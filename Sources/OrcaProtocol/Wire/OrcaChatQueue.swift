@@ -51,10 +51,11 @@ public struct OrcaQueueCard: Sendable, Equatable, Identifiable {
   public let paused: Bool
   public let failed: Bool
   public var steerable: Bool {
-    state == .waiting && !paused && !failed && !isCommand && !steering && isPersonal
+    state == .waiting && !paused && !failed && !isCommand && !steering && (isPersonal || waitingAgentMail)
   }
   public let steering: Bool
   public let fromAgent: Bool
+  public let waitingAgentMail: Bool
   public let body: JSONValue?
   public let isPersonal: Bool
   public let editText: String?
@@ -63,7 +64,7 @@ public struct OrcaQueueCard: Sendable, Equatable, Identifiable {
   public let failureKind: String?
 
   public func fingerprint(session: String) -> String? {
-    guard isPersonal, var payload = body?.objectValue else { return nil }
+    guard isPersonal || waitingAgentMail, var payload = body?.objectValue else { return nil }
     for key in [
       "from", "typedBy", "origin", "asker", "connectorConversation", "leaveEligible",
       "connectorDelivery", "connectorClaim", "carriedCards", "carriedAskers", "memorySource",
@@ -107,19 +108,30 @@ public struct OrcaQueueCard: Sendable, Equatable, Identifiable {
     let blocks = body?["blocks"]?.arrayValue ?? []
     hasImages = blocks.contains { $0["type"]?.stringValue == "image-ref" }
     let textBlocks = blocks.filter { $0["type"]?.stringValue == "text" }
-    // Edit only the text field. Omitting images and skills preserves both at the host.
-    if isPersonal, !isCommand, !blocks.isEmpty, textBlocks.count <= 1,
-      blocks.allSatisfy({ $0["type"]?.stringValue == "text" || $0["type"]?.stringValue == "image-ref" })
-    {
-      editText = textBlocks.first?["text"]?.stringValue ?? ""
-    } else {
-      editText = nil
-    }
-    steering = value["steers"]?.boolValue == true && !fromAgent
     paused = value["paused"]?.boolValue == true || value["pausedReason"]?.stringValue != nil
     failed =
       value["pausedReason"]?.stringValue == "send_failed" || value["returnedRejection"]?.objectValue != nil
       || value["returnedReason"]?.stringValue != nil
+    // A published agent message can be managed by its queue ID, never re-sent as a personal
+    // prompt. Commands, receipts, automation runs and malformed or failed deliveries stay in the strip.
+    let source = body?["from"].flatMap(AgentMessageSource.init)
+    waitingAgentMail =
+      state == .waiting && !isCommand && !paused && !failed
+      && body?["kind"] == "message" && body?["role"] == "user" && body?["from"]?["kind"] == "agent"
+      && (source?.senders.isEmpty == false || source?.orchestration != nil)
+      && body?["origin"] != "automation-run" && body?["automationRun"] == nil && !blocks.isEmpty
+      && blocks.allSatisfy { block in
+        (block["type"] == "text" && block["text"]?.stringValue != nil) || block["type"] == "image-ref"
+      }
+    // Edit only the text field. Omitting images and skills preserves both at the host.
+    if isPersonal || waitingAgentMail, !isCommand, !blocks.isEmpty, waitingAgentMail || textBlocks.count <= 1,
+      blocks.allSatisfy({ $0["type"]?.stringValue == "text" || $0["type"]?.stringValue == "image-ref" })
+    {
+      editText = textBlocks.compactMap { $0["text"]?.stringValue }.joined(separator: "\n")
+    } else {
+      editText = nil
+    }
+    steering = value["steers"]?.boolValue == true && !fromAgent
   }
 }
 

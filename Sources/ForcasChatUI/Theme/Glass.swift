@@ -93,11 +93,15 @@ public enum ActivityMark: String, Sendable, Equatable, Hashable {
   case idle, working, needsYou, unread
 }
 
+public extension EnvironmentValues {
+  @Entry var pauseActivityAnimation = false
+}
+
 public struct ActivityDot: View {
+  @Environment(\.pauseActivityAnimation) private var paused
   public let mark: ActivityMark
   @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceMotion) private var reduce
-  @State private var pulse = false
   public init(_ mark: ActivityMark) { self.mark = mark }
 
   public var body: some View {
@@ -106,16 +110,18 @@ public struct ActivityDot: View {
       switch mark {
       case .idle: Color.clear
       case .unread: Circle().fill(colors.secondary).frame(width: 4.5, height: 4.5)
-      case .needsYou: Circle().fill(colors.amber).frame(width: 7, height: 7)
+      case .needsYou: Circle().fill(colors.amber).frame(width: 6, height: 6)
       case .working:
-        Circle().fill(colors.amber.opacity(pulse ? 0.11 : 0.24)).scaleEffect(pulse ? 0.78 : 1)
-          .onAppear {
-            if !reduce {
-              withAnimation(.easeInOut(duration: 1.25).repeatForever(autoreverses: true)) { pulse = true }
-            }
+        let ring = Circle().strokeBorder(colors.amber, lineWidth: 2).frame(width: 8, height: 8)
+        if reduce || paused {
+          ring
+        } else {
+          ring.phaseAnimator([false, true]) { content, dim in
+            content.scaleEffect(dim ? 0.88 : 1).opacity(dim ? 0.35 : 1)
+          } animation: { _ in
+            .easeInOut(duration: 1.5)
           }
-          .onDisappear { pulse = false }
-        Circle().fill(colors.amber).frame(width: 5.5, height: 5.5)
+        }
       }
     }.frame(width: 12, height: 12).accessibilityHidden(true)
   }

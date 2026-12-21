@@ -2,7 +2,7 @@ SHELL := /usr/bin/env bash
 VERSION ?= $(shell tr -d '[:space:]' < VERSION)
 
 .PHONY: help format lint build test perf check probe probe-paired probe-isolated hooks clean app dmg render editor audit-chat
-ORCA_REPO ?= ../orca-repo
+ORCA_REPO ?= $(if $(wildcard ../orca-repo/src/shared),../orca-repo,$(HOME)/code/opensources/orca-repo)
 
 help:
 	@echo "Forcas (v$(VERSION)) — macOS companion for Orca"
@@ -15,12 +15,12 @@ help:
 	@echo "  make dmg           Create a disk image"
 	@echo "  make render        Render light and dark views offscreen under /tmp/forcas-v2-verify"
 	@echo "  make editor        Rebuild the offline CodeMirror bundle (npm)"
-	@echo "  make audit-chat    Compare the renderer registry with a read-only Orca checkout"
+	@echo "  make audit-chat    Check chat fields, RPCs and the registry against ORCA_REPO"
 	@echo "  make probe         Read the local runtime inventory over the Unix socket"
 	@echo "  make probe-isolated  Test PTY, port and workspace RPCs on a private loopback Orca runtime"
 	@echo "  make test          Run Swift 6 strict concurrency XCTest suites"
 	@echo "  make perf          Run release XCTest performance benchmarks (ForcasPerformanceTests)"
-	@echo "  make check         Full quality gate: lint + Swift 6 -warnings-as-errors + all tests"
+	@echo "  make check         Chat audit, lint, Swift 6 -warnings-as-errors and all tests"
 	@echo "  make probe-paired  Read existing paired host catalogs and histories (counts only)"
 	@echo "  make hooks         Install .githooks/pre-commit into local git config"
 	@echo "  make clean         Remove .build/ and dist/"
@@ -40,7 +40,7 @@ test:
 perf:
 	@source Scripts/resolve-developer-dir.sh && swift test -c release -Xswiftc -warnings-as-errors --filter ForcasPerformanceTests
 
-check: lint build test
+check: audit-chat lint build test
 
 app:
 	@./Scripts/build-app.sh

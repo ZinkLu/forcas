@@ -61,7 +61,7 @@ private actor MockUnixTransport: OrcaUnaryRpcTransport {
   }
 }
 
-private actor MockWebSocketTransport: OrcaStreamingRpcTransport {
+actor MockWebSocketTransport: OrcaStreamingRpcTransport {
   struct RecordedCall: Sendable {
     let method: String
     let params: [String: JSONValue]?
@@ -156,6 +156,11 @@ private actor MockWebSocketTransport: OrcaStreamingRpcTransport {
   func emit(method: String, result: JSONValue) {
     guard let entry = streamHandlersByMethod[method] else { return }
     entry.handler(OrcaRpcStreamFrame(id: entry.id, ok: true, result: result))
+  }
+
+  func refuse(method: String, code: String) {
+    guard let entry = streamHandlersByMethod[method] else { return }
+    entry.handler(OrcaRpcStreamFrame(id: entry.id, ok: false, errorCode: code))
   }
 
   /// Ends a live stream the way Orca does, with a final `end` frame.
@@ -2822,7 +2827,9 @@ extension ForcasStoreTests {
     for required in [
       "agent-session.structured.v1", "agent-session.structured.pi-dialogs.v1",
       "agent-session.structured.registered-agents.v1", "agent-session.structured.claude.v1",
-      "agent-session.structured.client-launch-mode.v1", OrcaRequestMarker.capability
+      "agent-session.structured.client-launch-mode.v1", OrcaRequestMarker.capability,
+      "agent-session.background-task-stop.v1", "agent-session.background-task-row-stop.v1",
+      "agent-session.background-task-child-views.v1", "orchestration.person-approvals.v1"
     ] {
       XCTAssertTrue(advertised.contains(required), required)
     }

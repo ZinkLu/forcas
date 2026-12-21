@@ -141,6 +141,8 @@ public struct OrcaChatDetail: Equatable, Sendable {
   public let origin: String?
   public let role: String?
   public let from: JSONValue?
+  public let agentSource: AgentMessageSource?
+  public let shortened: Bool
   public let typedBy: JSONValue?
   public let sentAs: String?
   public let lifecycle: JSONValue?
@@ -149,6 +151,8 @@ public struct OrcaChatDetail: Equatable, Sendable {
   public let interrupt: Bool
   public let contextClear: Bool
   public let automatic: Bool
+  public let personalPrompt: Bool
+  public let forkBoundary: Bool
   public var workedSeconds: Double? {
     if let seconds = lifecycle?["workedSeconds"]?.doubleValue { return seconds }
     if let duration = lifecycle?["durationMs"]?.doubleValue { return max(0, floor(duration / 1000)) }
@@ -162,14 +166,16 @@ public struct OrcaChatDetail: Equatable, Sendable {
   public let subject: OrcaApprovalSubject
   public let approvalSubject: String?
   public let restricted: Bool
-  public init(_ raw: JSONValue = .null) {
+  public init(_ raw: JSONValue = .null, shortened: Bool = false) {
     questions = OrcaQuestion.parse(raw)
+    self.shortened = shortened
     answers = OrcaQuestionAnswer.receipts(raw)
     grouped = raw["questions"]?.arrayValue != nil
     completedAt = raw["completedAt"]?.doubleValue
     origin = raw["origin"]?.stringValue ?? raw["orcaNotice"]?.stringValue
     role = raw["role"]?.stringValue
     from = raw["from"]
+    agentSource = from.flatMap(AgentMessageSource.init)
     typedBy = raw["typedBy"]
     sentAs = raw["sentAs"]?.stringValue
     lifecycle = raw["kind"] == "turn" ? raw : raw["turnLifecycle"]
@@ -180,6 +186,14 @@ public struct OrcaChatDetail: Equatable, Sendable {
     automatic =
       from?.objectValue != nil || raw["automationRun"]?.objectValue != nil
       || origin == "card-answer" || origin == "bot-created"
+    personalPrompt =
+      role == "user" && raw["kind"] == "message"
+      && from == nil && !automatic && origin == nil && sentAs == nil && raw["asker"] == nil
+      && raw["command"] == nil && !shortened && !blocks.isEmpty
+      && blocks.allSatisfy { $0["type"] == "text" || $0["type"] == "image-ref" }
+    forkBoundary =
+      raw["kind"] == "status"
+      && (raw["forkedFrom"] != nil || raw["presentation"] == "forked-from")
     sender =
       raw["from"]?["senders"]?.arrayValue?.compactMap { $0["name"]?.stringValue ?? $0["agent"]?.stringValue }
       .joined(separator: ", ") ?? raw["from"]?["name"]?.stringValue
@@ -217,9 +231,12 @@ public struct OrcaChatCard: Equatable, Sendable {
       "botMemoryUpdated", "connectorOffer", "botImportPlan", "botImportDone", "botRequest",
       "googleSetup", "composioSetup", "botCreateOffer", "toolAdded", "threadGoal", "automationResult",
       "botContext", "tidyUp", "forkedFrom", "automationRun", "tookOver", "botItemNote", "automationSaved",
-      "waitEnded", "automationRunNotStarted"
+      "waitEnded", "automationRunNotStarted", "sentSessionRequest"
     ] {
       if let value = raw[field], value.objectValue != nil { cards.append(Self(field, value)) }
+    }
+    if raw["presentation"] == "sent-session-request", raw["sentSessionRequest"]?.objectValue == nil {
+      cards.append(Self("sentSessionRequest", raw))
     }
     if let card = raw["botCard"] ?? raw["card"], let kind = card["kind"]?.stringValue {
       cards.append(Self(kind, card["value"] ?? card))

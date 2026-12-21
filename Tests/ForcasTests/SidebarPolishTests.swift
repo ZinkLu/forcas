@@ -1,4 +1,5 @@
 import AppKit
+import OrcaProtocol
 import SwiftUI
 import XCTest
 
@@ -343,6 +344,48 @@ final class SidebarPolishTests: XCTestCase {
         } else {
           try await withWindow(ui, scheme, RenderExamples.chatContent(mode), check)
         }
+      }
+    }
+  }
+
+  @MainActor
+  func testSidebarWorkerChildrenShareTheChatAnchorAndCollapseIndependently() async throws {
+    let samples = RenderExamples.bots()
+    let first = try XCTUnwrap(samples.first)
+    let parent = try XCTUnwrap(first.rows.first)
+    var reads = ReadMarkers()
+    let tree = BotChatWorkers(
+      chatId: "chat",
+      raw: [
+        "running": [
+          ["key": "a", "state": "needs-you", "title": "Check permissions", "agent": "codex", "startedAt": 5],
+          ["key": "b", "state": "running", "title": "Run tests", "agent": "claude", "startedAt": 2],
+          ["key": "c", "state": "asking-bot", "title": "Sign the bundle", "agent": "gemini", "startedAt": 1]
+        ],
+        "finished": [
+          ["key": "d", "state": "done", "title": "Review code", "agent": "codex", "startedAt": 0],
+          ["key": "e", "state": "failed", "title": "Build", "agent": "claude", "startedAt": 0]
+        ], "finishedTotal": 10, "failedTotal": 1
+      ])
+    let workers = SidebarWorkers(tree: tree, key: "bot", reads: &reads, viewing: false)
+    let chat = CompanionRow(
+      parent.id, title: "Home Chat", icon: parent.icon, activity: workers.activity, workers: workers)
+    let group = CompanionGroup(header: first.header, rows: [chat, first.rows[1]])
+    let snapshot = CompanionSnapshot(bots: [group] + samples.dropFirst())
+    for scheme in [ColorScheme.light, .dark] {
+      let ui = try await RenderExamples.window(.bots, snapshot: snapshot)
+      try await withWindow(ui, scheme, RenderExamples.chatContent(.bots)) { view in
+        let frame = try XCTUnwrap(ui.sidebarTargets[chat.id])
+        XCTAssertEqual(frame.size, CGSize(width: 188, height: 28))
+        let lower = try XCTUnwrap(ui.sidebarTargets[first.rows[1].id])
+        XCTAssertGreaterThan(lower.minY - frame.maxY, 125)
+        XCTAssertEqual(ui.anchors["status"]?.midX, 210)
+        try Self.capture(view, name: "workers", scheme: scheme)
+        try clickCompanion(view, at: CGPoint(x: frame.maxX - 49, y: frame.midY))
+        try await Task.sleep(for: .milliseconds(270))
+        let collapsed = try XCTUnwrap(ui.sidebarTargets[first.rows[1].id])
+        XCTAssertLessThan(collapsed.minY - frame.maxY, 8)
+        XCTAssertEqual(ui.store.selection, chat.id)
       }
     }
   }

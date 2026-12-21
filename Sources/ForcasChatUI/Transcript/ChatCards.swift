@@ -46,6 +46,14 @@ public struct ChatCardContent: Equatable, Sendable {
     case "botRequest":
       line(
         raw["toBotName"]?.stringValue, raw["client"]?["computer"]?.stringValue, raw["refusal"]?.stringValue)
+    case "sentSessionRequest":
+      heading = raw["recipient"]?.stringValue
+      switch raw["purpose"]?.stringValue {
+      case "question": status = "Question"
+      case "handoff": status = "Handoff"
+      default: break
+      }
+      line(raw["subject"]?.stringValue)
     case "createOffer":
       heading = raw["proposal"]?["name"]?.stringValue
       line(raw["proposal"]?["purpose"]?.stringValue, raw["proposal"]?["agent"]?.stringValue)
@@ -73,6 +81,17 @@ public struct ChatCardContent: Equatable, Sendable {
       heading = raw["automation"]?["name"]?.stringValue ?? raw["run"]?["name"]?.stringValue ?? card.title
       line(raw["ending"]?.stringValue, raw["error"]?.stringValue)
     case "subagent", "subagent-group", "background-task":
+      // A tool's own output can contain arbitrary exit text. Only the host's one-line
+      // background command summary records the exit code for this presentation.
+      if descriptor.name == "background-task", raw["kind"] == "command",
+        let id = raw["taskId"]?.stringValue, raw["parentToolUseId"]?.stringValue != id,
+        let summary = (raw["summary"]?.stringValue ?? raw["error"]?.stringValue)?
+          .trimmingCharacters(in: .whitespacesAndNewlines),
+        let code = summary.lowercased().wholeMatch(of: #/[^\n]*\bexit code:? ?(-?\d+)\b[^\n]*/#),
+        let value = Int(code.1)
+      {
+        status = "exit \(value)"
+      }
       let tokenCount = raw["tokens"]?.intValue.flatMap { $0 >= 0 ? "\($0) tokens" : nil }
       line(raw["agentType"]?.stringValue, raw["model"]?.stringValue, raw["effort"]?.stringValue, tokenCount)
       if status == "working", let operation = raw["operation"]?["toolName"]?.stringValue {
@@ -139,7 +158,8 @@ struct ProtocolCard: View {
         if let state = card.state {
           if ["running", "in_progress", "working"].contains(state) { ActivityDot(.working) }
           Text(state.capitalized).font(.chat(10)).lineLimit(1).foregroundStyle(
-            state == "failed" ? glass.error : glass.secondary)
+            state == "failed" || (state.hasPrefix("exit ") && state != "exit 0")
+              ? glass.error : glass.secondary)
         }
         if card.descriptor.opensHost || task {
           Button(action: callbacks.openOrca) {

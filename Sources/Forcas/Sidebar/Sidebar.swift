@@ -68,6 +68,8 @@ struct StandardSidebar: View {
               LazyVStack(spacing: 4) { list }
             }
           }
+          // Keep a newly inserted Working ring from starting a second animation during reveal.
+          .environment(\.pauseActivityAnimation, ui.sidebarReveal != nil)
           .padding(.horizontal, 12).padding(.bottom, 8)
           .animation(spring, value: store.collapsed)
           .animation(spring, value: store.retention.pinned)

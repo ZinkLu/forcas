@@ -36,15 +36,26 @@ final class ChatContractTests: XCTestCase {
       text[field] = ["title": .string(field)]
     }
     let item = try row(["kind": "message", "blocks": [.object(text)]])
-    XCTAssertEqual(item.fragments.count, 9)
+    XCTAssertEqual(item.fragments.count, 10)
     XCTAssertEqual(item.fragments.last?.kind, .assistantMessage(text: "Changes", isStreaming: false))
-    XCTAssertEqual(Set(item.fragments.map(\.id)).count, 9)
+    XCTAssertEqual(Set(item.fragments.map(\.id)).count, 10)
     XCTAssertEqual(Set(item.fragments.map(\.origin)), [item.id])
     XCTAssertEqual(Set(item.fragments.compactMap { $0.card?.name }), Set(ChatCardRegistry.statusFields.keys))
-    XCTAssertEqual(ChatCardRegistry.botKinds.count, 10)
+    XCTAssertEqual(ChatCardRegistry.botKinds.count, 11)
     XCTAssertTrue(ChatCardRegistry.botKinds.allSatisfy { ChatCardRegistry.resolve($0).known })
     XCTAssertEqual(ChatBlockRegistry.journalKinds.count, 14)
     XCTAssertEqual(ChatBlockRegistry.nativeBlocks.count, 7)
+  }
+  func testSentSessionRequestStatusPreservesQuestionRecipientAndSubject() throws {
+    let event = try row([
+      "kind": "status", "presentation": "sent-session-request", "text": "Asked Atlas",
+      "sentSessionRequest": ["purpose": "question", "recipient": "Atlas", "subject": "Ready?"]
+    ])
+    let card = ChatCardContent(try XCTUnwrap(event.card))
+    XCTAssertEqual(card.title, "Sent · Atlas")
+    XCTAssertEqual(card.state, "Question")
+    XCTAssertEqual(card.lines, ["Ready?"])
+    XCTAssertTrue(card.descriptor.opensHost)
   }
   func testUnknownFutureDataStaysDisplayOnly() throws {
     let future = try row(["kind": "provider-new", "message": "An update", "privateField": "do not show"])

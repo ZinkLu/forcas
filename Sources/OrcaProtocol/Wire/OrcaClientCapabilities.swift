@@ -26,6 +26,10 @@ public enum OrcaClientCapabilities {
     "agent-session.queued-image-cards.v1",
     "agent-session.accepted-send.v1",
     "agent-session.turn-item.v1",
+    "agent-session.background-task-stop.v1",
+    "agent-session.background-task-row-stop.v1",
+    "agent-session.background-task-child-views.v1",
+    "orchestration.person-approvals.v1",
     OrcaRequestMarker.capability
   ]
 }

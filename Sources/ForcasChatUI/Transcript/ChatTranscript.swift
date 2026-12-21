@@ -19,6 +19,7 @@ public struct ChatTurnIndicator: Equatable, Sendable {
   public var workers: String?
   public var tokens: Int?
   public var roster: [ChatWorker] = []
+  public var workerState = ChatWorkerState()
   public var append: InkAppend?
   public var suppressBotMarkers = true
   public init(
@@ -197,6 +198,10 @@ public struct ChatTranscript: View {
   }
 
   private let rows: [ChatRow]
+  private let threads: SubagentThreads
+  private let queue: QueuePresentation
+  private let queueActions: QueueActions
+  @State private var workerPresenter = WorkerPanelPresenter()
   private var turn: ChatTurnIndicator
   private let callbacks: ChatCallbacks
   @State private var disclosures: [String: Bool] = [:]
@@ -211,12 +216,19 @@ public struct ChatTranscript: View {
 
   public init(
     rows: [ChatRow], turn: ChatTurnIndicator = .init(), callbacks: ChatCallbacks = .init(),
-    dockedTaskID: String? = nil
+    dockedTaskID: String? = nil, queue: QueuePresentation = .init([], transcript: false),
+    queueActions: QueueActions = .init()
   ) {
+    self.queue = queue
+    self.queueActions = queueActions
     let presented =
       turn.suppressBotMarkers
       ? rows.compactMap { BotAnswers.project($0, streamingItem: turn.streamingItem) } : rows
-    self.rows = ChatRow.sections(presented, dockedTaskID: dockedTaskID)
+    let threads = SubagentThreads(
+      ChatRow.sections(presented, dockedTaskID: dockedTaskID, workers: turn.workerState.sessions),
+      roster: turn.workerState.subagents)
+    self.threads = threads
+    self.rows = WorkerApprovalTimeline.applying(turn.workerState.receipts, to: threads.conversation)
     self.turn = turn
     self.turn.suppressBotMarkers = false
     self.callbacks = callbacks
@@ -240,8 +252,32 @@ public struct ChatTranscript: View {
       ChatTranscriptMetrics.transcriptBodies &+= 1
       callbackBox.current = callbacks
     }()
+    let hasWorkers = WorkerRoster(turn).visible
+    let hasApprovals = !turn.workerState.pinned.isEmpty
+    GeometryReader { viewport in
+      let available = viewport.size.height
+      let approvalLimit = min(196, max(96, available * 0.55))
+      let dockLimit = min(204, max(48, available - (hasApprovals ? approvalLimit : 0) - 96))
+      VStack(spacing: 0) {
+        if hasWorkers {
+          LiveStrip(turn: turn, callbacks: callbacks, maxRosterHeight: dockLimit).padding(.horizontal, 16)
+            .padding(.top, 8)
+        }
+        transcript(hasWorkers: hasWorkers)
+        if hasApprovals {
+          WorkerApprovalStack(state: turn.workerState, callbacks: callbacks, limit: approvalLimit)
+            .padding(.horizontal, 16).padding(.bottom, 8).layoutPriority(1)
+        }
+      }
+    }.overlay {
+      WorkerDetails(presenter: workerPresenter, turn: turn, threads: threads, callbacks: callbacks)
+    }.environment(\.showWorkerDetail, workerPresenter)
+      .onChange(of: turn.workerState.visit) { _, _ in workerPresenter.close() }
+  }
+
+  private func transcript(hasWorkers: Bool) -> some View {
     let glass = Glass(scheme)
-    GeometryReader { size in
+    return GeometryReader { size in
       let height = size.size.height
       let space = viewport
       ScrollViewReader { proxy in
@@ -267,7 +303,12 @@ public struct ChatTranscript: View {
                 }
                 .onDisappear { reader.frames[row.id] = nil }
             }
-            if turn.working { LiveStrip(turn: turn, callbacks: callbacks) }
+            if !hasWorkers && turn.working { LiveStrip(turn: turn, callbacks: callbacks) }
+            ForEach(queue.mail) { card in
+              WaitingAgentMail(
+                card: card, turn: turn, actions: queueActions, callbacks: callbacks,
+                resume: queue.composer.isEmpty && queue.mail.first?.id == card.id)
+            }
             Color.clear.frame(height: 1).id(viewport)
           }.padding(.top, 12).padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
@@ -313,7 +354,7 @@ public struct ChatTranscript: View {
             }
           }
           .overlay(alignment: .bottom) {
-            if anchor.jump, !rows.isEmpty {
+            if anchor.jump, !rows.isEmpty || !queue.mail.isEmpty {
               Button {
                 reader.cancelSnap()
                 anchor.resume()
@@ -360,6 +401,11 @@ private struct ChatRowSlice: Equatable {
   let hasOpenWorker: Bool
   let hasStopWorker: Bool
   let hasRewind: Bool
+  let workerVisit: UUID?
+  let agentParts: [AgentMessagePart]
+  let canReadResult: Bool
+  let botQuestions: BotItemNote?
+  let questionGeneration: Int?
 
   @MainActor
   init(row: ChatRow, turn: ChatTurnIndicator, callbacks: ChatCallbacks) {
@@ -397,9 +443,25 @@ private struct ChatRowSlice: Equatable {
     hasCancelPrompt = callbacks.cancelPrompt != nil
     hasOpenFile = callbacks.openFile != nil
     hasViewDetails = callbacks.viewDetails != nil
+    workerVisit = renderer == .user || renderer == .card || renderer == .mail ? turn.workerState.visit : nil
+    if renderer == .card || renderer == .mail {
+      agentParts = actions.flatMap { AgentMessagePart.parts($0, workers: turn.workerState.sessions) }
+    } else {
+      agentParts = []
+    }
+    canReadResult = !agentParts.isEmpty && callbacks.workerResult != nil
+    if let note = item.card.flatMap(BotItemNote.init), !note.questions.isEmpty {
+      botQuestions = note
+      questionGeneration = callbacks.botQuestion == nil ? nil : turn.workerState.questionGeneration
+    } else {
+      botQuestions = nil
+      questionGeneration = nil
+    }
     hasOpenWorker = callbacks.openWorker != nil
     hasStopWorker = callbacks.stopWorker != nil
-    hasRewind = callbacks.rewind != nil
+    hasRewind =
+      renderer == .user && callbacks.rewind != nil
+      && callbacks.rewindableItems?.contains(item.origin) != false
   }
 }
 
@@ -448,65 +510,77 @@ public struct ChatMessage: View, Equatable {
     let item = row.item
     let callbacks = activeCallbacks
     VStack(alignment: .leading, spacing: 8) {
-      switch ChatBlockRegistry.resolve(item) {
-      case .user:
-        if case .userMessage(let text) = item.kind { UserBubble(text: text, row: row, callbacks: callbacks) }
-      case .assistant:
-        if case .assistantMessage(let source, let live) = item.kind {
-          let text =
-            slice.suppressBotMarkers
-            ? BotAnswers.words(source, streaming: live || slice.isStreamingItem) : source
-          if let event = Self.browserTitle(text) {
-            ChatNotice(text: event, annotation: .notice(.information))
-          } else if !text.isEmpty {
-            ChatMarkdownView(
-              text: text, assistant: true,
-              streaming: slice.working && (live || slice.isStreamingItem), callbacks: callbacks,
-              append: slice.append, directiveLimit: row.directiveLimit, callbackBox: callbackBox
-            )
-            .equatable()
-            .contextMenu {
-              Button("Copy") {
-                let prose = item.detail.textBlocks.compactMap { $0["text"]?.stringValue }.joined(
-                  separator: "\n\n")
-                activeCallbacks.copy(ChatMarkdown.copyText(prose.isEmpty ? source : prose))
+      if let receipt = row.workerReceipt {
+        WorkerApprovalReceipt(entry: receipt, callbacks: callbacks)
+      } else if let head = row.subagentHead {
+        SubagentHeadRow(head: head, callbacks: callbacks)
+      } else {
+        switch ChatBlockRegistry.resolve(item) {
+        case .user:
+          if case .userMessage(let text) = item.kind {
+            UserBubble(text: text, row: row, callbacks: callbacks)
+          }
+        case .assistant:
+          if case .assistantMessage(let source, let live) = item.kind {
+            let text =
+              slice.suppressBotMarkers
+              ? BotAnswers.words(source, streaming: live || slice.isStreamingItem) : source
+            if let event = Self.browserTitle(text) {
+              ChatNotice(text: event, annotation: .notice(.information))
+            } else if !text.isEmpty {
+              ChatMarkdownView(
+                text: text, assistant: true,
+                streaming: slice.working && (live || slice.isStreamingItem), callbacks: callbacks,
+                append: slice.append, directiveLimit: row.directiveLimit, callbackBox: callbackBox
+              )
+              .equatable()
+              .contextMenu {
+                Button("Copy") {
+                  let prose = item.detail.textBlocks.compactMap { $0["text"]?.stringValue }.joined(
+                    separator: "\n\n")
+                  activeCallbacks.copy(ChatMarkdown.copyText(prose.isEmpty ? source : prose))
+                }
               }
             }
           }
-        }
-      case .thinking: ThinkingStrip(actions: actions, working: slice.working)
-      case .tool:
-        ExecutionCard(actions: actions, callbacks: callbacks, working: slice.working, images: row.images)
-      case .tasks:
-        if let plan = item.acceptedTasks { ChatTasks(list: plan) }
-      case .diff:
-        if case .toolCall(_, _, let file, let patch) = item.kind {
-          ChatDiff(path: file ?? "Changes", patch: patch ?? "", callbacks: callbacks, item: item)
-        } else if case .diff(let path) = item.kind {
-          ChatDiff(path: path, patch: "", callbacks: callbacks)
-        }
-      case .question, .approval:
-        ChatPromptView(row: row, callbacks: callbacks)
-          .animation(.spring(response: 0.26, dampingFraction: 0.86), value: item.isPendingPrompt)
-      case .mail:
-        AgentMail(messages: actions)
-      case .card:
-        if let card = item.card {
-          let content = ChatCardContent(card, fallback: note)
-          if content.descriptor.name == "forkedFrom" {
-            ChatNotice(text: content.forkLabel, annotation: .notice(.information), showDivider: true)
-          } else {
-            ProtocolCard(card: content, callbacks: callbacks)
+        case .thinking: ThinkingStrip(actions: actions, working: slice.working)
+        case .tool:
+          ExecutionCard(actions: actions, callbacks: callbacks, working: slice.working, images: row.images)
+        case .tasks:
+          if let plan = item.acceptedTasks { ChatTasks(list: plan) }
+        case .diff:
+          if case .toolCall(_, _, let file, let patch) = item.kind {
+            ChatDiff(path: file ?? "Changes", patch: patch ?? "", callbacks: callbacks, item: item)
+          } else if case .diff(let path) = item.kind {
+            ChatDiff(path: path, patch: "", callbacks: callbacks)
           }
-        }
-      case .notice: ChatNotice(text: note, annotation: item.annotation, open: callbacks.openOrca)
-      case .image:
-        if row.images.isEmpty, case .image(let image) = item.annotation {
-          ChatGallery(images: [image], callbacks: callbacks)
-        }
-      case .turn:
-        if case .turn(_, let state, let outcome) = item.annotation, state != "running" {
-          ChatNotice(text: (outcome ?? state).capitalized, annotation: item.annotation)
+        case .question, .approval:
+          ChatPromptView(row: row, callbacks: callbacks)
+            .animation(.spring(response: 0.26, dampingFraction: 0.86), value: item.isPendingPrompt)
+        case .mail, .card:
+          if !slice.agentParts.isEmpty {
+            AgentMessageCard(parts: slice.agentParts, items: row.agentItems, callbacks: callbacks)
+          } else if let questions = slice.botQuestions {
+            BotQuestionCard(
+              note: questions, visit: slice.workerVisit, generation: slice.questionGeneration,
+              callbacks: callbacks)
+          } else if let card = item.card {
+            let content = ChatCardContent(card, fallback: note)
+            if content.descriptor.name == "forkedFrom" {
+              ChatNotice(text: content.forkLabel, annotation: .notice(.information), showDivider: true)
+            } else {
+              ProtocolCard(card: content, callbacks: callbacks)
+            }
+          }
+        case .notice: ChatNotice(text: note, annotation: item.annotation, open: callbacks.openOrca)
+        case .image:
+          if row.images.isEmpty, case .image(let image) = item.annotation {
+            ChatGallery(images: [image], callbacks: callbacks)
+          }
+        case .turn:
+          if case .turn(_, let state, let outcome) = item.annotation, state != "running" {
+            ChatNotice(text: (outcome ?? state).capitalized, annotation: item.annotation)
+          }
         }
       }
       if let status = slice.submissionProblem {

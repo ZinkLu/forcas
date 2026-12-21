@@ -32,7 +32,12 @@ struct SidebarAvatar: View {
 
   var body: some View {
     let glass = Glass(scheme)
-    Avatar(row: row, size: artworkSize, highlighted: selected)
+    Avatar(row: row, size: artworkSize, highlighted: selected, pip: false)
+      .overlay(alignment: .bottomTrailing) {
+        if row.id.mode != .term && row.activity != .idle {
+          ActivityDot(row.activity.mark).background(glass.shell, in: Circle()).offset(x: 3, y: 3)
+        }
+      }
       .frame(width: tileSize, height: tileSize)
       .glassBox(
         rail && selected ? glass.selected : .clear, radius: 10,
@@ -170,6 +175,7 @@ struct SidebarLeaf: View {
   let selected: Bool
   @Environment(\.colorScheme) private var scheme
   @State private var hover = false
+  var disclosure: SidebarWorkerDisclosure?
 
   var body: some View {
     let glass = Glass(scheme)
@@ -194,6 +200,7 @@ struct SidebarLeaf: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }.frame(height: 28).foregroundStyle(strong ? glass.primary : glass.secondary)
       }.glassControl().accessibilityAddTraits(selected ? .isSelected : [])
+      disclosure
       ZStack {
         if hover {
           IconAction(
@@ -201,8 +208,8 @@ struct SidebarLeaf: View {
           ) {
             Task { await ui.store.close(row.id) }
           }.foregroundStyle(glass.secondary).disabled(ui.store.busy)
-        } else if !row.id.isTerminal && row.activity >= .working {
-          Circle().fill(glass.amber).frame(width: 6, height: 6).saveAnchor("status", in: ui)
+        } else if !row.id.isTerminal && row.activity != .idle {
+          ActivityDot(row.activity.mark).saveAnchor("status", in: ui)
         }
       }.frame(width: 20, height: 20)
     }.padding(.horizontal, 8).frame(height: 28)
@@ -246,8 +253,19 @@ struct GroupChildren: View {
 
   private func rows(_ items: [CompanionRow]) -> some View {
     VStack(spacing: 2) {
-      ForEach(items) { row in
-        SidebarLeaf(ui: ui, row: row, selected: selected == row.id).id(row.id)
+      if group.id.mode == .bots {
+        ForEach(items) { row in
+          if let workers = row.workers, case .bot(let source, _, _) = row.id {
+            SidebarWorkerParent(
+              ui: ui, row: row, workers: workers, source: source, selected: selected == row.id)
+          } else {
+            SidebarLeaf(ui: ui, row: row, selected: selected == row.id).id(row.id)
+          }
+        }
+      } else {
+        ForEach(items) { row in
+          SidebarLeaf(ui: ui, row: row, selected: selected == row.id).id(row.id)
+        }
       }
     }
   }
