@@ -1,18 +1,17 @@
 import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
 
-// Ultra-restrained single-hue status dot vocabulary:
-// - Working (statusDotRunning): Breathing warm Amber dot with soft translucent outer halo
-// - Needs You (statusDotNeedsYou): Steady solid warm Amber dot (no halo — stops breathing)
-// - Unread / Settled (statusDotDone): Neutral monochrome micro-dot (NEVER green or blue!)
-// - Terminal (statusDotTerminal): Hidden (terminals show running command or current folder, zero dots!)
+// The default slot reserves space without showing a mark.
 @variants(
   statusDotRunning,
   statusDotDone,
+  statusDotUnread,
   statusDotTerminal,
   statusDotNeedsYou,
   statusDotError
 )
 export statusDot = frame {
+  meta: {code: "Sources/ForcasChatUI/Theme/Glass.swift#ActivityDot"},
   left: 40px,
   top: 40px,
   width: 12px,
@@ -21,81 +20,96 @@ export statusDot = frame {
   children: halo,
 
   halo = frame {
-    width: 12px,
-    height: 12px,
+    width: 100%,
+    height: 100%,
     layout: {stack: {justify-content: .center, align-items: .center}},
-    corner-radius: 999px,
+    corner-radius: lengthTokens.radius.pill,
     children: core,
 
     core = shape {
-      width: 6px,
-      height: 6px,
-      fill: colorTokens.accent.idle-dot,
+      width: lengthTokens.size.unread-dot,
+      height: lengthTokens.size.unread-dot,
+      display: .none,
+      fill: colorTokens.ink.secondary,
       type: .ellipse
     }
   }
 }
 
-// Working = Amber dot BREATHING (soft outer halo represents pulse)
 export statusDotRunning = frame : statusDot {
-  left: 110px,
+  doc: "Working. Pulse the hollow ring from 100% to 35% opacity and 1× to 0.88× scale, then back, over 1.5 s with ease-in-out. With Reduce Motion, hold the full-size ring at 100% opacity.",
+  left: 416px,
   top: 40px,
 
   halo {
-    fill[0].color: colorTokens.accent.needs-you-border,
-
     core {
-      fill[0].color: colorTokens.accent.needs-you,
-      width: 5.5px,
-      height: 5.5px
+      width: lengthTokens.size.working-ring,
+      height: lengthTokens.size.working-ring,
+      fill[0]: .nil,
+      border[0].color: colorTokens.accent.running,
+      border[0].width: lengthTokens.size.working-stroke,
+      border[0].position: .inside,
+      display: .visible
     }
   }
 }
 
-// Unread / Settled = subtle monochrome micro-dot (no green, no blue)
+// A settled item uses the same mark as unread activity.
 export statusDotDone = frame : statusDot {
-  left: 390px,
+  left: 800px,
   top: 40px,
 
   halo {
     core {
-      fill[0].color: colorTokens.ink.secondary,
-      width: 4.5px,
-      height: 4.5px
+      display: .visible
     }
   }
 }
 
-// Terminal = no status dot (command or folder name conveys state directly)
+export statusDotUnread = frame : statusDot {
+  left: 992px,
+  top: 40px,
+
+  halo {
+    core {
+      display: .visible
+    }
+  }
+}
+
 export statusDotTerminal = frame : statusDot {
-  left: 320px,
+  left: 1376px,
   top: 40px,
   display: .none
 }
 
-// Needs You = Steady solid Amber dot (no breathing halo — rock steady attention signal)
+// Needs You remains solid and stationary.
 export statusDotNeedsYou = frame : statusDot {
-  left: 180px,
+  left: 608px,
   top: 40px,
 
   halo {
     core {
       fill[0].color: colorTokens.accent.needs-you,
-      width: 7px,
-      height: 7px
+      width: lengthTokens.size.activity-dot,
+      height: lengthTokens.size.activity-dot,
+      display: .visible
     }
   }
 }
 
 export statusDotError = frame : statusDot {
-  left: 250px,
+  left: 1184px,
   top: 40px,
 
   halo {
     fill[0].color: colorTokens.accent.error-soft,
 
     core {
-      fill[0].color: colorTokens.accent.error
+      fill[0].color: colorTokens.accent.error,
+      width: lengthTokens.size.activity-dot,
+      height: lengthTokens.size.activity-dot,
+      display: .visible
     }
   }
 }

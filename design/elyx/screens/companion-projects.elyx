@@ -1,15 +1,26 @@
 import "tokens/colors.elyx" as colorTokens
+import "tokens/numbers.elyx" as numTokens
 import "tokens/lengths.elyx" as lengthTokens
+import "tokens/fonts.elyx" as fontTokens
+import "controls/action-button.elyx" as buttons
+import "controls/glass.elyx" as glass
+import "controls/sidebar-row.elyx" as rows
+import "resources/assets/plus.svg" as plusIcon
+import "resources/assets/claude.svg" as claudeIcon
+import "resources/assets/settings.svg" as settingsIcon
+import "resources/assets/refresh.svg" as refreshIcon
+import "resources/assets/x-close.svg" as dismissIcon
+import "resources/assets/alert-circle.svg" as warningIcon
 import "blocks/sidebar.elyx" as sidebarBlock
+import "controls/sidebar-subrow.elyx" as subrows
 import "blocks/sheet-header.elyx" as headerBlock
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composerBlock
 import "blocks/terminal-follow.elyx" as termBlock
-import "controls/sidebar-subrow.elyx" as subrows
-import "controls/glass.elyx" as glass
 
+@variants(projectNoSelection, projectChatUnavailable)
 export projectWorktreeAgent = frame {
-  doc: "Projects（Agent 任务）：2 层侧栏（Project 右侧显示 ⎇ worktree 数与 +，底下直铺任务），左侧分色垂线与细分割线解耦 worktree，右侧统一单层顶栏。",
+  doc: "Select an agent under a worktree. The branch rule aligns with the project avatar.",
   left: 320px,
   top: 80px,
   width: lengthTokens.size.window-w,
@@ -24,7 +35,7 @@ export projectWorktreeAgent = frame {
     {
       drop-shadow: {
         color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 22px),
+        offset: point(0px, 20px),
         blur-radius: 56px,
         spread: -8px
       }
@@ -33,7 +44,7 @@ export projectWorktreeAgent = frame {
       drop-shadow: {
         color: colorTokens.chrome.shadow-window-ambient,
         offset: point(0px, 4px),
-        blur-radius: 14px
+        blur-radius: 16px
       }
     }
   ],
@@ -42,18 +53,38 @@ export projectWorktreeAgent = frame {
   overflow: .clip,
   children: [windowMaterial, leftSidebar, sheetInsetWrapper],
 
-  leftSidebar = frame : sidebarBlock.sidebarProjects {}
+  leftSidebar = frame : sidebarBlock.sidebarProjects {
+    navScroll {
+      projForcas {
+        wtGroupMain {
+          rowsCol {
+            @with-variant(subrows.projectSessionRowNeedsYou)
+            sessClaude {
+              sessionGlyph {
+                contents: claudeIcon
+              }
+
+              sessionTitle {
+                contents: "Phase 0 architecture"
+              }
+
+              selection {
+                display: .visible
+              }
+            }
+          }
+        }
+
+        @with-variant(rows.projectRowNeedsYou)
+        projRow {}
+      }
+    }
+  }
 
   sheetInsetWrapper = frame {
     width: 100%,
     height: 100%,
     layout: {grid: {columns: 1fr, rows: 1fr}},
-    padding: [
-      lengthTokens.space.inset,
-      lengthTokens.space.inset,
-      lengthTokens.space.inset,
-      0px
-    ],
     children: insetPaperSheet,
 
     insetPaperSheet = frame {
@@ -61,17 +92,6 @@ export projectWorktreeAgent = frame {
       height: 100%,
       layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
       fill: colorTokens.surface.sheet,
-      border: {color: colorTokens.border.sheet-edge, width: 0.5px},
-      shadow: {
-        drop-shadow: {
-          color: colorTokens.chrome.shadow-sheet,
-          offset: point(0px, 2px),
-          blur-radius: 10px
-        }
-      },
-      corner-radius: lengthTokens.radius.sheet,
-      corner-smoothing: 0.6,
-      overflow: .clip,
       children: [sheetTopBar, conversationStream, composerDock],
 
       sheetTopBar = frame : headerBlock.sheetHeaderWorktreeAgent {
@@ -92,14 +112,14 @@ export projectWorktreeAgent = frame {
           width: 100%,
 
           bubble {
-            width: 390px,
+            width: 392px,
 
             pillMeta {
               display: .none
             }
 
             msgText {
-              contents: "开始写 Phase 0 之前，把几个窗口默认行为参数让我用选项拍个板。"
+              contents: "Before starting Phase 0, let me choose the default window behavior."
             }
           }
         }
@@ -122,17 +142,290 @@ export projectWorktreeAgent = frame {
     }
   }
 
-  windowMaterial = frame : glass.windowFrost {
+  windowMaterial = frame : glass.sidebarLens {
     left: 0px,
     top: 0px,
-    width: 100%,
+    width: lengthTokens.size.sidebar-w,
     height: 100%,
-    ignore-stack: .true
+    ignore-stack: .true,
+    border[0].sides: [.top, .bottom, .left],
+    border[1].color: colorTokens.border.glass-edge,
+    border[1].sides: .right,
+    border[1].width: lengthTokens.size.hairline
+  }
+}
+
+@variants(projectOffline)
+export projectNoSelection = frame : projectWorktreeAgent {
+  doc: "With no selection, the center action creates a project.",
+  left: 320px,
+  top: 912px,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      composerDock {
+        display: .none
+      }
+
+      conversationStream {
+        overrides: [insert(createProject, after = .nil)],
+
+        questionGate {
+          display: .none
+        }
+
+        msgUser {
+          display: .none
+        }
+
+        layout.stack.justify-content: .center,
+        layout.stack.align-items: .center,
+        padding-top: 0px,
+        padding-left: 0px,
+        padding-bottom: 0px,
+        padding-right: 0px
+      }
+
+      @with-variant(headerBlock.sheetHeaderNoSelection)
+      sheetTopBar {}
+    }
+  }
+
+  leftSidebar {
+    navScroll {
+      projPuzle {
+        display: .none
+      }
+
+      projOrca {
+        display: .none
+      }
+
+      projFireside {
+        display: .none
+      }
+
+      projForcas {
+        display: .none
+      }
+    }
+  }
+
+  createProject = frame : buttons.actionButton {
+    width: 96px,
+    overrides: [insert(glyph, after = buttons.actionButton.actionSurface)],
+
+    label {
+      contents: "Project"
+    }
+
+    glyph = asset {
+      width: 12px,
+      height: 12px,
+      fill: colorTokens.ink.on-accent,
+      contents: plusIcon
+    }
+  }
+}
+
+export projectOffline = frame : projectNoSelection {
+  doc: "Reconnect is available while offline. Settings remains accessible during connection attempts.",
+  left: 1520px,
+  top: 912px,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      sheetTopBar {
+        actionCluster {
+          portsTrigger {
+            display: .none
+          }
+        }
+      }
+
+      conversationStream {
+        overrides: [insert(offlineActions, after = .nil)],
+
+        createProject {
+          display: .none
+        }
+      }
+    }
+  }
+
+  offlineActions = frame {
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [status, settings, reconnect],
+
+    status = text {
+      fill: colorTokens.ink.secondary,
+      contents: "Offline",
+      font-size: numTokens.typeSize.label,
+      font-family: fontTokens.family.ui,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.label,
+      vertical-align: .center
+    }
+
+    settings = frame : buttons.secondaryButton {
+      width: 100px,
+      overrides: [insert(glyph, after = buttons.actionButton.actionSurface)],
+
+      label {
+        contents: "Settings"
+      }
+
+      glyph = asset {
+        width: 12px,
+        height: 12px,
+        fill: colorTokens.ink.secondary,
+        contents: settingsIcon
+      }
+    }
+
+    reconnect = frame : buttons.secondaryButton {
+      width: 116px,
+      overrides: [insert(glyph, after = buttons.actionButton.actionSurface)],
+
+      label {
+        contents: "Reconnect"
+      }
+
+      glyph = asset {
+        width: 12px,
+        height: 12px,
+        fill: colorTokens.ink.secondary,
+        contents: refreshIcon
+      }
+    }
+  }
+}
+
+export projectChatUnavailable = frame : projectWorktreeAgent {
+  doc: "Show the session problem in place of the chat. Dismiss only the transient error at the bottom.",
+  left: 2720px,
+  top: 912px,
+
+  leftSidebar {
+    navScroll {
+      projForcas {
+        wtGroupMain {
+          rowsCol {
+            sessClaude {
+              statusWrap {
+                dot {
+                  display: .none
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        layout.stack.justify-content: .center,
+        layout.stack.align-items: .center,
+        padding-top: 16px,
+        padding-left: 16px,
+        padding-bottom: 16px,
+        padding-right: 16px,
+        overrides: [
+          insert(problem, after = .nil),
+          insert(errorBar, after = problem)
+        ],
+
+        msgUser {
+          display: .none
+        }
+
+        questionGate {
+          display: .none
+        }
+      }
+
+      composerDock {
+        display: .none
+      }
+    }
+  }
+
+  problem = text {
+    fill: colorTokens.accent.error,
+    contents: "Chat no longer available",
+    font-size: numTokens.typeSize.caption,
+    font-family: fontTokens.family.ui,
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.caption,
+    vertical-align: .center
+  }
+
+  errorBar = frame {
+    doc: "Allow up to three lines. Hide this bar while another overlay is open.",
+    left: 112px,
+    bottom: 12px,
+    width: 400px,
+    min-height: 32px,
+    ignore-stack: .true,
+    layout: {
+      grid: {
+        columns: [16px, 1fr, 20px],
+        rows: .auto,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    padding: [8px, 12px],
+    children: [surface, warning, detail, dismiss],
+
+    surface = frame : glass.compactPanel {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true
+    }
+
+    warning = asset {
+      width: 16px,
+      height: 16px,
+      fill: colorTokens.accent.error,
+      contents: warningIcon
+    }
+
+    detail = text {
+      width: 100%,
+      max-height: 48px,
+      fill: colorTokens.ink.primary,
+      contents: "Agent unavailable",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    dismiss = frame {
+      width: 20px,
+      height: 20px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      children: glyph,
+
+      glyph = asset {
+        width: 12px,
+        height: 12px,
+        fill: colorTokens.ink.secondary,
+        contents: dismissIcon
+      }
+    }
   }
 }
 
 export projectWorktreeTerminal = frame {
-  doc: "Projects（Terminal 任务）：侧栏直接选中 swift test，右侧统一单层顶栏（带与左侧色段呼应的 worktree 色点），无横向 Tab 条，下方纯交互 PTY 终端全高展开。",
+  doc: "Select swift test to switch the full right column to the terminal, including its toolbar.",
   left: 1520px,
   top: 80px,
   width: lengthTokens.size.window-w,
@@ -147,7 +440,7 @@ export projectWorktreeTerminal = frame {
     {
       drop-shadow: {
         color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 22px),
+        offset: point(0px, 20px),
         blur-radius: 56px,
         spread: -8px
       }
@@ -156,7 +449,7 @@ export projectWorktreeTerminal = frame {
       drop-shadow: {
         color: colorTokens.chrome.shadow-window-ambient,
         offset: point(0px, 4px),
-        blur-radius: 14px
+        blur-radius: 16px
       }
     }
   ],
@@ -185,30 +478,13 @@ export projectWorktreeTerminal = frame {
     width: 100%,
     height: 100%,
     layout: {grid: {columns: 1fr, rows: 1fr}},
-    padding: [
-      lengthTokens.space.inset,
-      lengthTokens.space.inset,
-      lengthTokens.space.inset,
-      0px
-    ],
     children: insetPaperSheet,
 
     insetPaperSheet = frame {
       width: 100%,
       height: 100%,
       layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
-      fill: colorTokens.surface.sheet,
-      border: {color: colorTokens.border.sheet-edge, width: 0.5px},
-      shadow: {
-        drop-shadow: {
-          color: colorTokens.chrome.shadow-sheet,
-          offset: point(0px, 2px),
-          blur-radius: 10px
-        }
-      },
-      corner-radius: lengthTokens.radius.sheet,
-      corner-smoothing: 0.6,
-      overflow: .clip,
+      fill: colorTokens.surface.notch-bg,
       children: [sheetTopBar, termBodyWrap],
 
       sheetTopBar = frame : headerBlock.sheetHeaderWorktreeTerminal {
@@ -219,22 +495,27 @@ export projectWorktreeTerminal = frame {
         width: 100%,
         height: 100%,
         layout: {grid: {columns: 1fr, rows: 1fr}},
-        padding: [12px, 16px, 16px],
         children: worktreeTerm,
 
         worktreeTerm = frame : termBlock.liveWorktreeTerminalPanel {
           width: 100%,
-          height: 100%
+          height: 100%,
+          corner-radius: 0px,
+          border[0].visible: .false
         }
       }
     }
   }
 
-  windowMaterial = frame : glass.windowFrost {
+  windowMaterial = frame : glass.sidebarLens {
     left: 0px,
     top: 0px,
-    width: 100%,
+    width: lengthTokens.size.sidebar-w,
     height: 100%,
-    ignore-stack: .true
+    ignore-stack: .true,
+    border[0].sides: [.top, .bottom, .left],
+    border[1].color: colorTokens.border.glass-edge,
+    border[1].sides: .right,
+    border[1].width: lengthTokens.size.hairline
   }
 }

@@ -1,9 +1,9 @@
-// Strict 4px spatial scale, dimensions, and concentric corner radii for Forcas v2
+// Geometry in points. Keep xxs as a compatibility alias for the first grid step.
 export space = tokens {
-  xxs: 2,
   xs: 4,
+  xxs: xs,
   sm: 8,
-  inset: 8,
+  inset: sm,
   md: 12,
   base: 16,
   lg: 20,
@@ -15,11 +15,12 @@ export radius = tokens {
   xs: 4,
   sm: 8,
   md: 12,
-  row: 8,
-  card: 12,
+  row: sm,
+  card: md,
   sheet: 16,
   window: 24,
-  pill: 999
+  // Clamped to half of the shorter edge by the renderer.
+  pill: 1000
 }
 
 export size = tokens {
@@ -27,19 +28,39 @@ export size = tokens {
   window-minimal-w: 720,
   window-h: 632,
   sidebar-w: 240,
-  rail-w: 56,
+  drawer-w: 208,
+  rail-w: 44,
+  row-w: 216,
+  subrow-w: 188,
   row-h: 32,
   subrow-h: 28,
+  avatar: 24,
+  slot: 20,
   pill-h: 36,
+  action-h: 32,
+  icon-button: 28,
+  chip-h: 20,
   icon-sm: 12,
   icon-md: 16,
   traffic-dot: 12,
-  sheet-header-h: 44
+  sheet-header-h: 44,
+  // Optical marks are centered inside grid-sized slots.
+  working-ring: 8,
+  working-stroke: 2,
+  activity-dot: 6,
+  unread-dot: 4.5,
+  hairline: 0.5,
+  rule: 1
 }
 
+// Backdrop radii for the glass filter, independent of the contour radius.
 export frost = tokens {
   window: 28,
-  overlay: 22,
+  sidebar: 24,
+  overlay: 24,
   menu: 28,
+  notch: 16,
+  floating: 12,
+  input: 16,
   control: 8
 }

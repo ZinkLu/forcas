@@ -13,49 +13,63 @@ import "controls/glass.elyx" as glass
 export metaChip = frame {
   left: 40px,
   top: 40px,
-  height: 20px,
-  layout: {stack: {align-items: .center, item-gap: 4px}},
+  height: lengthTokens.size.chip-h,
+  min-width: 92px,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+  },
   fill: colorTokens.surface.sheet-subtle,
-  border: {color: colorTokens.border.subtle, width: 0.5px},
+  border: {color: colorTokens.border.subtle, width: lengthTokens.size.hairline},
   corner-radius: lengthTokens.radius.xs,
   padding: [0px, 8px],
   children: label,
 
   label = text {
-    fill: colorTokens.ink.secondary,
+    fill: colorTokens.ink.on-glass,
     contents: "local · main",
     font-size: numTokens.typeSize.micro,
     font-family: fontTokens.family.mono,
-    font-style: "Regular"
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.micro,
+    align: .center,
+    vertical-align: .center
   }
 }
 
 export kbdChip = frame {
   left: 40px,
-  top: 100px,
-  height: 20px,
+  top: 120px,
+  height: lengthTokens.size.chip-h,
+  min-width: 28px,
   layout: {stack: {justify-content: .center, align-items: .center}},
   fill: colorTokens.surface.sheet-subtle,
-  border: {color: colorTokens.border.subtle, width: 0.75px},
+  border: {color: colorTokens.border.subtle, width: lengthTokens.size.hairline},
   corner-radius: lengthTokens.radius.xs,
   padding: [0px, 4px],
   children: keyLabel,
 
   keyLabel = text {
-    fill: colorTokens.ink.tertiary,
+    fill: colorTokens.ink.on-glass,
     contents: "⌘K",
     font-size: numTokens.typeSize.micro,
     font-family: fontTokens.family.ui,
-    font-style: "Medium"
+    font-style: "Medium",
+    line-height: numTokens.lineHeight.micro,
+    align: .center,
+    vertical-align: .center
   }
 }
 
 @variants(portPillActive)
 export portPill = frame {
+  meta: {code: "Sources/Forcas/Workspace/PortPopover.swift#PortTrigger"},
   left: 40px,
-  top: 160px,
-  height: 28px,
-  layout: {stack: {align-items: .center, item-gap: 4px}},
+  top: 200px,
+  height: lengthTokens.size.icon-button,
+  min-width: 76px,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+  },
   corner-radius: lengthTokens.radius.pill,
   padding: [0px, 8px],
   children: [lens, globe, portText],
@@ -68,11 +82,14 @@ export portPill = frame {
   }
 
   portText = text {
-    fill: colorTokens.ink.secondary,
+    fill: colorTokens.ink.on-glass,
     contents: "2 ports",
     font-size: numTokens.typeSize.micro,
     font-family: fontTokens.family.mono,
-    font-style: "Regular"
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.micro,
+    align: .center,
+    vertical-align: .center
   }
 
   lens = frame : glass.controlLens {
@@ -86,7 +103,7 @@ export portPill = frame {
 
 export portPillActive = frame : portPill {
   left: 180px,
-  top: 160px,
+  top: 200px,
 
   portText {
     fill[0].color: colorTokens.accent.primary
@@ -100,10 +117,16 @@ export portPillActive = frame : portPill {
 
 @variants(quotaPillWarn, quotaPillActive)
 export quotaPill = frame {
+  meta: {
+    code: "Sources/Forcas/Workspace/Subscriptions.swift#SubscriptionTrigger"
+  },
   left: 320px,
-  top: 160px,
-  height: 28px,
-  layout: {stack: {align-items: .center, item-gap: 4px}},
+  top: 200px,
+  height: lengthTokens.size.icon-button,
+  min-width: 56px,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+  },
   corner-radius: lengthTokens.radius.pill,
   padding: [0px, 8px],
   children: [lens, ringBadge, pctTxt],
@@ -118,7 +141,7 @@ export quotaPill = frame {
       top: 0px,
       width: 16px,
       height: 16px,
-      fill: colorTokens.ink.secondary,
+      fill: colorTokens.ink.on-glass,
       contents: quotaArc68
     }
 
@@ -133,10 +156,14 @@ export quotaPill = frame {
   }
 
   pctTxt = text {
-    fill: colorTokens.ink.secondary,
+    fill: colorTokens.ink.on-glass,
     contents: "68%",
     font-size: numTokens.typeSize.micro,
-    font-family: fontTokens.family.mono
+    font-family: fontTokens.family.mono,
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.micro,
+    align: .center,
+    vertical-align: .center
   }
 
   lens = frame : glass.controlLens {
@@ -149,8 +176,8 @@ export quotaPill = frame {
 }
 
 export quotaPillWarn = frame : quotaPill {
-  left: 428px,
-  top: 160px,
+  left: 472px,
+  top: 200px,
 
   ringBadge {
     arcIco {
@@ -169,8 +196,8 @@ export quotaPillWarn = frame : quotaPill {
 }
 
 export quotaPillActive = frame : quotaPill {
-  left: 568px,
-  top: 160px,
+  left: 632px,
+  top: 200px,
 
   pctTxt {
     fill[0].color: colorTokens.accent.primary,
@@ -179,7 +206,7 @@ export quotaPillActive = frame : quotaPill {
 
   ringBadge {
     providerIco {
-      fill[0].color: colorTokens.accent.primary,
+      fill[0].color: colorTokens.ink.agent-icon,
       contents: codexIcon
     }
 
@@ -197,9 +224,12 @@ export quotaPillActive = frame : quotaPill {
 
 export statusPillRunning = frame {
   left: 40px,
-  top: 220px,
+  top: 280px,
   height: 24px,
-  layout: {stack: {align-items: .center, item-gap: 4px}},
+  min-width: 80px,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+  },
   fill: colorTokens.accent.primary-soft,
   corner-radius: lengthTokens.radius.pill,
   padding: [0px, 8px],
@@ -209,20 +239,29 @@ export statusPillRunning = frame {
 
   statusText = text {
     fill: colorTokens.accent.primary,
-    contents: "Running",
+    contents: "Working",
     font-size: numTokens.typeSize.caption,
     font-family: fontTokens.family.ui,
-    font-style: "Medium"
+    font-style: "Medium",
+    line-height: numTokens.lineHeight.caption,
+    align: .center,
+    vertical-align: .center
   }
 }
 
 export statusPillNeedsYou = frame {
   left: 180px,
-  top: 220px,
+  top: 280px,
   height: 24px,
-  layout: {stack: {align-items: .center, item-gap: 4px}},
+  min-width: 88px,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+  },
   fill: colorTokens.accent.needs-you-soft,
-  border: {color: colorTokens.accent.needs-you-border, width: 0.5px},
+  border: {
+    color: colorTokens.accent.needs-you-border,
+    width: lengthTokens.size.hairline
+  },
   corner-radius: lengthTokens.radius.pill,
   padding: [0px, 8px],
   children: [dot, statusText],
@@ -230,10 +269,54 @@ export statusPillNeedsYou = frame {
   dot = frame : dots.statusDotNeedsYou {}
 
   statusText = text {
-    fill: colorTokens.accent.needs-you,
-    contents: "Needs you",
+    fill: colorTokens.ink.primary,
+    contents: "Needs You",
     font-size: numTokens.typeSize.caption,
     font-family: fontTokens.family.ui,
-    font-style: "Medium"
+    font-style: "Medium",
+    line-height: numTokens.lineHeight.caption,
+    align: .center,
+    vertical-align: .center
   }
+}
+
+// At the lower right of a 24pt avatar use (16,16). A 40pt rail tile uses (28,28).
+@variants(railBadgeWorking, railBadgeNeedsYou, railBadgeUnread)
+export railBadge = frame {
+  left: 40px,
+  top: 408px,
+  width: 8px,
+  height: 8px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  children: mark,
+
+  mark = frame : dots.statusDot {
+    width: 100%,
+    height: 100%
+  }
+}
+
+export railBadgeWorking = frame : railBadge {
+  left: 400px,
+  top: 408px,
+
+  @with-variant(dots.statusDotRunning)
+  mark {}
+}
+
+export railBadgeNeedsYou = frame : railBadge {
+  left: 584px,
+  top: 408px,
+
+  @with-variant(dots.statusDotNeedsYou)
+  mark {}
+}
+
+export railBadgeUnread = frame : railBadge {
+  doc: "Keep the unread mark on the minimal rail when its title is hidden. Idle and terminal items have no mark.",
+  left: 928px,
+  top: 408px,
+
+  @with-variant(dots.statusDotUnread)
+  mark {}
 }

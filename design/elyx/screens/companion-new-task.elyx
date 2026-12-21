@@ -1,294 +1,372 @@
-import "tokens/colors.elyx" as colorTokens
-import "tokens/lengths.elyx" as lengthTokens
-import "tokens/numbers.elyx" as numTokens
-import "tokens/fonts.elyx" as fontTokens
-import "blocks/sidebar.elyx" as sidebarBlock
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "screens/companion-bot-add.elyx" as companion
+import "blocks/sidebar.elyx" as sidebar
 import "resources/assets/pin.svg" as pinIcon
-import "blocks/sheet-header.elyx" as headerBlock
-import "blocks/message-cards.elyx" as messages
-import "controls/action-button.elyx" as buttons
-import "blocks/composer.elyx" as composerBlock
-import "controls/sidebar-subrow.elyx" as subrows
 import "resources/assets/server.svg" as serverIcon
-import "blocks/new-task-panel.elyx" as newTaskBlock
-import "controls/glass.elyx" as glass
+import "controls/sidebar-subrow.elyx" as subrows
+import "blocks/sheet-header.elyx" as headers
+import "controls/action-button.elyx" as buttons
+import "blocks/new-task-panel.elyx" as add
 
-export projectNewFromProject = frame {
-  doc: "点 Project 行右侧 +：默认选中新建 Terminal（可一键切 Agent），下方左侧关联已有 Worktree，右侧紧挨「新建 Worktree」表单。",
+export projectNewFromProject = frame : companion.companionOverlayBase {
+  doc: "Project row +. Use the current worktree for a terminal or chat. Click the branch or agent to change it.",
   left: 320px,
   top: 80px,
-  width: lengthTokens.size.window-w,
-  height: lengthTokens.size.window-h,
-  layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-  border: {
-    color: colorTokens.border.shell-outer,
-    width: 0.5px,
-    position: .outside
-  },
-  shadow: [
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 22px),
-        blur-radius: 56px,
-        spread: -8px
-      }
-    },
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window-ambient,
-        offset: point(0px, 4px),
-        blur-radius: 14px
-      }
-    }
+  overrides: [
+    insert(leftSidebar, after = companion.companionOverlayBase.sidebarMaterial),
+    insert(addPopover, after = companion.companionOverlayBase.contentCanvas),
+    remove(companion.companionOverlayBase.leftSidebar)
   ],
-  corner-radius: lengthTokens.radius.window,
-  corner-smoothing: 0.6,
-  overflow: .clip,
-  children: [windowMaterial, leftSidebar, sheetInsetWrapper],
 
-  leftSidebar = frame : sidebarBlock.sidebarProjects {
+  contentCanvas {
+    overrides: [
+      insert(projectHeader, after = .nil),
+      remove(companion.companionOverlayBase.contentCanvas.sheetTopBar)
+    ]
+  }
+
+  leftSidebar = frame : sidebar.sidebarProjects {
+    left: 0px,
+    top: 0px,
+    height: 100%,
+
     navScroll {
       projForcas {
+        projRow {
+          trailingSlot {
+            newTaskBtn {
+              border[0].color: c.accent.primary-border,
+              fill[0].color: c.surface.lens-active,
+
+              plusGlyph {
+                fill[0].color: c.ink.primary
+              }
+
+              border[0].width: l.size.hairline
+            }
+
+            wtCountPill {
+              wtNum {
+                contents: "4"
+              }
+            }
+          }
+        }
+
         wtGroupMain {
+          layout.grid.columns: [8px, 1fr],
+
           rowsCol {
-            @with-variant(subrows.projectSessionRowRunning)
-            sessClaude {}
+            layout.stack.item-gap: 4px,
+
+            sessClaude {
+              sessionTitle {
+                contents: "Window behavior"
+              }
+            }
+          }
+
+          padding-top: 0px,
+          padding-left: 20px,
+          padding-bottom: 4px,
+          padding-right: 0px
+        }
+
+        wtGroupNotch {
+          layout.grid.columns: [8px, 1fr],
+
+          rowsCol {
+            layout.stack.item-gap: 4px,
+
+            sessNotch {
+              sessionTitle {
+                contents: "Window tests"
+              }
+            }
+          }
+        }
+
+        layout.stack.item-gap: 4px
+      }
+
+      projFireside {
+        wtGroupGlass {
+          layout.grid.columns: [8px, 1fr],
+
+          rowsCol {
+            layout.stack.item-gap: 4px,
+
+            sessGlass {
+              sessionTitle {
+                contents: "Glass rendering"
+              }
+            }
+          }
+
+          padding-top: 0px,
+          padding-left: 20px,
+          padding-bottom: 4px,
+          padding-right: 0px
+        }
+
+        layout.stack.item-gap: 4px
+      }
+    }
+  }
+
+  projectHeader = frame : headers.sheetHeaderWorktreeAgent {
+    width: 100%,
+
+    titleCluster {
+      sessionCluster {
+        sessionTitle {
+          contents: "Window behavior",
+          line-height: 1.4286,
+          vertical-align: .center
+        }
+      }
+    }
+  }
+
+  addPopover = frame : add.projectAddPopover {
+    left: 224px,
+    top: 88px,
+
+    newAgentChat {
+      agentPicker {
+        connections[0].target: projectChooseAgent,
+        connections[0].label: "Agent"
+      }
+    }
+
+    newWorktree {
+      connections[0].target: projectCreateWorktree,
+      connections[0].label: "New Worktree"
+    }
+
+    target {
+      connections[0].target: projectChooseWorktree,
+      connections[0].label: "Worktree"
+    }
+  }
+}
+
+export projectChooseWorktree = frame : projectNewFromProject {
+  doc: "Choose between local and remote worktrees without leaving the current session.",
+  left: 1520px,
+  top: 80px,
+  overrides: [
+    insert(worktreePicker, after = companion.companionOverlayBase.contentCanvas),
+    remove(projectNewFromProject.addPopover)
+  ],
+
+  worktreePicker = frame : add.projectAddWorktreePicker {
+    left: 224px,
+    top: 88px,
+
+    notchRemote {
+      connections[0].target: projectRemoteTarget,
+      connections[0].label: "feat/notch · rzbox"
+    }
+
+    mainLocal {
+      connections[0].target: projectNewFromProject,
+      connections[0].label: "main · Local"
+    }
+
+    header {
+      connections[0].target: projectNewFromProject,
+      connections[0].label: "Back"
+    }
+  }
+}
+
+export projectCreateWorktree = frame : projectNewFromProject {
+  doc: "Branch receives focus. Select a base revision, then create the worktree on the chosen host.",
+  left: 320px,
+  top: 944px,
+  overrides: [
+    insert(worktreeForm, after = companion.companionOverlayBase.contentCanvas),
+    remove(projectNewFromProject.addPopover)
+  ],
+
+  worktreeForm = frame : add.projectAddWorktreeForm {
+    left: 224px,
+    top: 88px,
+
+    header {
+      connections[0].target: projectNewFromProject,
+      connections[0].label: "Back"
+    }
+  }
+}
+
+export projectRemoteTarget = frame : projectNewFromProject {
+  doc: "The next action targets feat/notch on rzbox. The open conversation still belongs to main.",
+  left: 1520px,
+  top: 944px,
+
+  addPopover {
+    target {
+      wtDot {
+        dot {
+          fill[0].color: c.accent.wt-rail-2
+        }
+      }
+
+      hostPill {
+        ico {
+          contents: serverIcon
+        }
+
+        txt {
+          contents: "rzbox"
+        }
+      }
+
+      wtLabel {
+        contents: "feat/notch"
+      }
+    }
+
+    newAgentChat {
+      agentPicker {
+        connections[0].target: projectChooseRemoteAgent
+      }
+    }
+  }
+}
+
+export projectChooseAgent = frame : projectNewFromProject {
+  doc: "The agent menu keeps the local worktree selected.",
+  left: 320px,
+  top: 1808px,
+  overrides: [
+    insert(agentPicker, after = companion.companionOverlayBase.contentCanvas),
+    remove(projectNewFromProject.addPopover)
+  ],
+
+  agentPicker = frame : add.projectAddAgentPicker {
+    left: 224px,
+    top: 88px,
+
+    header {
+      connections[0].target: projectNewFromProject,
+      connections[0].label: "Back"
+    }
+  }
+}
+
+export projectChooseRemoteAgent = frame : projectChooseAgent {
+  doc: "Use the remote host’s roster. Back keeps the selected branch and host.",
+  left: 1520px,
+  top: 1808px,
+
+  agentPicker {
+    header {
+      connections[0].target: projectRemoteTarget,
+
+      context {
+        contents: "feat/notch · rzbox"
+      }
+    }
+  }
+}
+
+export projectNewFromWorktreeHover = frame : projectNewFromProject {
+  doc: "The + on feat/notch skips worktree selection. Return opens a terminal on rzbox.",
+  left: 320px,
+  top: 2672px,
+  overrides: [
+    insert(quickPopover, after = companion.companionOverlayBase.contentCanvas),
+    remove(projectNewFromProject.addPopover)
+  ],
+
+  leftSidebar {
+    navScroll {
+      projForcas {
+        wtGroupNotch {
+          rowsCol {
+            @with-variant(subrows.worktreeRailCapRemoteHover)
+            wtCap {}
           }
         }
 
         projRow {
           trailingSlot {
             newTaskBtn {
-              border[0].color: colorTokens.accent.primary-border,
-              fill[0].color: colorTokens.accent.primary-soft,
+              fill[0]: .nil,
+              border[0]: .nil,
 
               plusGlyph {
-                fill[0].color: colorTokens.accent.primary
-              }
-
-              border[0].width: 0.5px
-            }
-          }
-        }
-      }
-    }
-  }
-
-  sheetInsetWrapper = frame {
-    width: 100%,
-    height: 100%,
-    layout: {grid: {columns: 1fr, rows: 1fr}},
-    padding: [
-      lengthTokens.space.inset,
-      lengthTokens.space.inset,
-      lengthTokens.space.inset,
-      0px
-    ],
-    children: newSheet,
-
-    newSheet = frame : newTaskBlock.projectNewTaskSheet {
-      width: 100%,
-      height: 100%
-    }
-  }
-
-  windowMaterial = frame : glass.windowFrost {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
-}
-
-export projectNewFromWorktreeHover = frame {
-  doc: "Hover 已有任务的 worktree 分割线：右侧露出 +，点开直接在该 worktree 上新建 Terminal（默认）或 Agent，不打断右侧主内容。",
-  left: 1520px,
-  top: 80px,
-  width: lengthTokens.size.window-w,
-  height: lengthTokens.size.window-h,
-  border: {
-    color: colorTokens.border.shell-outer,
-    width: 0.5px,
-    position: .outside
-  },
-  shadow: [
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 22px),
-        blur-radius: 56px,
-        spread: -8px
-      }
-    },
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window-ambient,
-        offset: point(0px, 4px),
-        blur-radius: 14px
-      }
-    }
-  ],
-  corner-radius: lengthTokens.radius.window,
-  corner-smoothing: 0.6,
-  overflow: .clip,
-  children: [windowMaterial, baseGrid, quickPopover],
-
-  baseGrid = frame {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-    children: [leftSidebar, sheetInsetWrapper],
-
-    leftSidebar = frame : sidebarBlock.sidebarProjects {
-      navScroll {
-        projForcas {
-          wtGroupNotch {
-            rowsCol {
-              @with-variant(subrows.worktreeRailCapRemoteHover)
-              wtCap {}
-            }
-          }
-        }
-      }
-    }
-
-    sheetInsetWrapper = frame {
-      width: 100%,
-      height: 100%,
-      layout: {grid: {columns: 1fr, rows: 1fr}},
-      padding: [
-        lengthTokens.space.inset,
-        lengthTokens.space.inset,
-        lengthTokens.space.inset,
-        0px
-      ],
-      children: insetPaperSheet,
-
-      insetPaperSheet = frame {
-        width: 100%,
-        height: 100%,
-        layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
-        fill: colorTokens.surface.sheet,
-        border: {color: colorTokens.border.sheet-edge, width: 0.5px},
-        shadow: {
-          drop-shadow: {
-            color: colorTokens.chrome.shadow-sheet,
-            offset: point(0px, 2px),
-            blur-radius: 10px
-          }
-        },
-        corner-radius: lengthTokens.radius.sheet,
-        corner-smoothing: 0.6,
-        overflow: .clip,
-        children: [sheetTopBar, conversationStream, composerDock],
-
-        sheetTopBar = frame : headerBlock.sheetHeaderWorktreeAgent {
-          width: 100%
-        }
-
-        conversationStream = frame {
-          width: 100%,
-          height: 100%,
-          layout: {
-            stack: {direction: .column, align-items: .stretch, item-gap: 12px}
-          },
-          overflow: .clip,
-          padding: [12px, 16px, 8px],
-          children: [msgUser, questionGate],
-
-          msgUser = frame : messages.userMessageRow {
-            width: 100%,
-
-            bubble {
-              width: 390px,
-
-              pillMeta {
-                display: .none
-              }
-
-              msgText {
-                contents: "开始写 Phase 0 之前，把几个窗口默认行为参数让我用选项拍个板。"
+                fill[0].color: c.ink.tertiary
               }
             }
           }
-
-          questionGate = frame : messages.askQuestionCard {
-            width: 100%
-          }
-        }
-
-        composerDock = frame {
-          width: 100%,
-          layout: {stack: {direction: .column, align-items: .stretch}},
-          padding: [8px, 16px, 12px],
-          children: idleComposer,
-
-          idleComposer = frame : composerBlock.composerIdle {
-            width: 100%
-          }
         }
       }
     }
   }
 
-  // Anchored directly beside feat/notch's hover '+' button (x=209, y≈235)
-  quickPopover = frame : newTaskBlock.worktreeQuickCreatePopover {
+  quickPopover = frame : add.worktreeQuickCreatePopover {
     left: 224px,
-    top: 236px
-  }
-
-  windowMaterial = frame : glass.windowFrost {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
+    top: 248px
   }
 }
 
-export projectGroupLifecycle = frame {
-  doc: "分组置顶与延迟回收：main 已置顶（永久驻留）；feat/notch 刚关掉最后标签，暂留原位方便点 + 续开，对左侧栏做任意其他操作后再回收。",
-  left: 2720px,
-  top: 80px,
-  width: lengthTokens.size.window-w,
-  height: lengthTokens.size.window-h,
-  layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-  border: {
-    color: colorTokens.border.shell-outer,
-    width: 0.5px,
-    position: .outside
-  },
-  shadow: [
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 22px),
-        blur-radius: 56px,
-        spread: -8px
-      }
-    },
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window-ambient,
-        offset: point(0px, 4px),
-        blur-radius: 14px
+export projectGroupLifecycle = frame : projectNewFromWorktreeHover {
+  doc: "Pinned main stays visible. After the last session closes, feat/notch remains until the next sidebar action.",
+  left: 1520px,
+  top: 2672px,
+  overrides: [remove(projectNewFromWorktreeHover.quickPopover)],
+
+  contentCanvas {
+    overrides: [
+      insert(graceCenterCanvas, after = projectNewFromProject.projectHeader),
+      remove(companion.companionOverlayBase.contentCanvas.composerDock),
+      remove(companion.companionOverlayBase.contentCanvas.conversationStream)
+    ],
+
+    projectHeader {
+      titleCluster {
+        worktreeBadge {
+          wtDot {
+            fill[0].color: c.accent.wt-rail-2
+          }
+
+          wtHost {
+            contents: "· rzbox"
+          }
+
+          wtPath {
+            contents: "Forcas / feat/notch"
+          }
+        }
+
+        sessionCluster {
+          display: .none
+        }
       }
     }
-  ],
-  corner-radius: lengthTokens.radius.window,
-  corner-smoothing: 0.6,
-  overflow: .clip,
-  children: [windowMaterial, leftSidebar, sheetInsetWrapper],
 
-  leftSidebar = frame : sidebarBlock.sidebarProjects {
+    layout.grid.rows: [44px, 1fr]
+  }
+
+  leftSidebar {
     navScroll {
       projForcas {
         wtGroupNotch {
           rowsCol {
+            wtCap {
+              trailingCluster {
+                hoverAddBtn {
+                  connections[0].target: projectNewFromWorktreeHover,
+                  connections[0].label: "+"
+                }
+              }
+            }
+
             sessXcode {
               display: .none
             }
@@ -296,13 +374,10 @@ export projectGroupLifecycle = frame {
             sessNotch {
               display: .none
             }
-
-            @with-variant(subrows.worktreeRailCapRemoteHover)
-            wtCap {}
           }
 
           railBar {
-            fill[0].color: colorTokens.accent.wt-rail-2-line
+            fill[0].color: c.accent.wt-rail-2-line
           }
         }
 
@@ -316,162 +391,36 @@ export projectGroupLifecycle = frame {
     }
   }
 
-  sheetInsetWrapper = frame {
+  graceCenterCanvas = frame {
     width: 100%,
     height: 100%,
-    layout: {grid: {columns: 1fr, rows: 1fr}},
-    padding: [
-      lengthTokens.space.inset,
-      lengthTokens.space.inset,
-      lengthTokens.space.inset,
-      0px
-    ],
-    children: insetPaperSheet,
+    layout: {
+      stack: {justify-content: .center, align-items: .center, item-gap: 8px}
+    },
+    children: [reopenTermBtn, pinGroupBtn],
 
-    insetPaperSheet = frame {
-      width: 100%,
-      height: 100%,
-      layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
-      fill: colorTokens.surface.sheet,
-      border: {color: colorTokens.border.sheet-edge, width: 0.5px},
-      shadow: {
-        drop-shadow: {
-          color: colorTokens.chrome.shadow-sheet,
-          offset: point(0px, 2px),
-          blur-radius: 10px
-        }
-      },
-      corner-radius: lengthTokens.radius.sheet,
-      corner-smoothing: 0.6,
-      overflow: .clip,
-      children: [sheetTopBar, graceCenterCanvas],
+    reopenTermBtn = frame : buttons.actionButton {
+      width: 120px,
 
-      sheetTopBar = frame : headerBlock.sheetHeaderWorktreeAgent {
-        width: 100%,
-
-        titleCluster {
-          worktreeBadge {
-            wtDot {
-              fill[0].color: colorTokens.accent.wt-rail-2
-            }
-
-            wtHost {
-              contents: "· rzbox"
-            }
-
-            wtPath {
-              contents: "Forcas / feat/notch"
-            }
-          }
-
-          sessionCluster {
-            display: .none
-          }
-        }
-      }
-
-      graceCenterCanvas = frame {
-        width: 100%,
-        height: 100%,
-        layout: {
-          stack: {
-            direction: .column,
-            justify-content: .center,
-            align-items: .center,
-            item-gap: 12px
-          }
-        },
-        padding: 32px,
-        children: [contextChip, actionsRow],
-
-        contextChip = frame {
-          height: 24px,
-          layout: {stack: {align-items: .center, item-gap: 4px}},
-          fill: colorTokens.surface.sheet-subtle,
-          border: {color: colorTokens.border.subtle, width: 0.5px},
-          corner-radius: lengthTokens.radius.pill,
-          padding: [0px, 8px],
-          children: [dot, ico, lbl],
-
-          dot = shape {
-            width: 6px,
-            height: 6px,
-            fill: colorTokens.accent.wt-rail-2,
-            type: .ellipse
-          }
-
-          ico = asset {
-            width: 10px,
-            height: 10px,
-            fill: colorTokens.ink.tertiary,
-            contents: serverIcon
-          }
-
-          lbl = text {
-            fill: colorTokens.ink.secondary,
-            contents: "Forcas / feat/notch · rzbox",
-            font-size: 11,
-            font-family: fontTokens.family.mono
-          }
-        }
-
-        actionsRow = frame {
-          layout: {stack: {align-items: .center, item-gap: 8px}},
-          children: [reopenTermBtn, pinGroupBtn],
-
-          pinGroupBtn = frame {
-            height: 32px,
-            layout: {
-              stack: {
-                justify-content: .center,
-                align-items: .center,
-                item-gap: 4px
-              }
-            },
-            corner-radius: lengthTokens.radius.pill,
-            padding: [0px, 16px],
-            children: [pinLens, pinIco, lbl],
-
-            pinIco = asset {
-              width: 11px,
-              height: 11px,
-              fill: colorTokens.ink.primary,
-              contents: pinIcon
-            }
-
-            lbl = text {
-              fill: colorTokens.ink.primary,
-              contents: "Pin",
-              font-size: numTokens.typeSize.label,
-              font-family: fontTokens.family.ui,
-              font-style: "Medium"
-            }
-          }
-        }
+      label {
+        contents: "New Terminal"
       }
     }
-  }
 
-  pinLens = frame : glass.controlLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    fill[0].color: colorTokens.surface.lens-raised
-  }
+    pinGroupBtn = frame : buttons.secondaryButton {
+      width: 116px,
+      overrides: [insert(pinIco, after = buttons.actionButton.actionSurface)],
 
-  windowMaterial = frame : glass.windowFrost {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+      label {
+        contents: "Pin Group"
+      }
 
-  reopenTermBtn = frame : buttons.actionButton {
-    label {
-      contents: "+ Terminal"
+      pinIco = asset {
+        width: 12px,
+        height: 12px,
+        fill: c.ink.primary,
+        contents: pinIcon
+      }
     }
   }
 }

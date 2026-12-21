@@ -1,46 +1,58 @@
-import "tokens/colors.elyx" as colorTokens
-import "tokens/lengths.elyx" as lengthTokens
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
 import "controls/badge.elyx" as badges
+import "controls/glass.elyx" as glass
+import "controls/sidebar-subrow.elyx" as subrows
 import "blocks/sidebar.elyx" as sidebarBlock
 import "blocks/sheet-header.elyx" as headerBlock
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composerBlock
 import "blocks/ports-popover.elyx" as portsBlock
-import "controls/sidebar-subrow.elyx" as subrows
-import "controls/glass.elyx" as glass
 
+// Keep the shared sheet override path. The wrapper is layout only and the canvas touches all three outer edges.
+@variants(companionNeedsYouPorts)
 export companionNeedsYou = frame {
-  doc: "待审批直达 + 精简 Ports 弹层：firebuddy 审批门禁；右上 Ports 去掉说明标签与自动探测，仅保留映射开关与单行新增。",
+  doc: "A worker reports the block. Review the separate tool request before merging.",
   left: 320px,
   top: 80px,
-  width: lengthTokens.size.window-w,
-  height: lengthTokens.size.window-h,
+  width: l.size.window-w,
+  height: l.size.window-h,
   border: {
-    color: colorTokens.border.shell-outer,
-    width: 0.5px,
+    color: c.border.shell-outer,
+    width: l.size.hairline,
     position: .outside
   },
   shadow: [
     {
       drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 22px),
+        color: c.chrome.shadow-window,
+        offset: point(0px, 20px),
         blur-radius: 56px,
         spread: -8px
       }
     },
     {
       drop-shadow: {
-        color: colorTokens.chrome.shadow-window-ambient,
+        color: c.chrome.shadow-window-ambient,
         offset: point(0px, 4px),
-        blur-radius: 14px
+        blur-radius: 16px
       }
     }
   ],
-  corner-radius: lengthTokens.radius.window,
+  corner-radius: l.radius.window,
   corner-smoothing: 0.6,
   overflow: .clip,
   children: [windowMaterial, mainGrid, anchoredPortsPopover],
+
+  windowMaterial = frame : glass.sidebarLens {
+    left: 0px,
+    top: 0px,
+    width: l.size.sidebar-w,
+    height: 100%,
+    ignore-stack: .true
+  }
 
   mainGrid = frame {
     width: 100%,
@@ -63,8 +75,15 @@ export companionNeedsYou = frame {
           botForcass {
             chatsRailWrap {
               chatsRail {
-                @with-variant(subrows.botChatRow)
-                chat1 {}
+                chat1 {
+                  selection {
+                    display: .none
+                  }
+
+                  chatTitle {
+                    contents: "Transcript performance"
+                  }
+                }
               }
             }
           }
@@ -75,55 +94,39 @@ export companionNeedsYou = frame {
     sheetInsetWrapper = frame {
       width: 100%,
       height: 100%,
-      layout: {grid: {columns: 1fr, rows: 1fr}},
-      padding: [
-        lengthTokens.space.inset,
-        lengthTokens.space.inset,
-        lengthTokens.space.inset,
-        0px
-      ],
+      layout: {stack: {direction: .column, align-items: .stretch}},
       children: insetPaperSheet,
 
       insetPaperSheet = frame {
         width: 100%,
         height: 100%,
         layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
-        fill: colorTokens.surface.sheet,
-        border: {color: colorTokens.border.sheet-edge, width: 0.5px},
-        shadow: {
-          drop-shadow: {
-            color: colorTokens.chrome.shadow-sheet,
-            offset: point(0px, 2px),
-            blur-radius: 10px
-          }
-        },
-        corner-radius: lengthTokens.radius.sheet,
-        corner-smoothing: 0.6,
-        overflow: .clip,
+        fill: c.surface.sheet,
+        border: {color: c.border.strong, width: l.size.hairline, sides: .left},
         children: [sheetTopBar, conversationStream, composerDock],
 
         sheetTopBar = frame : headerBlock.sheetHeaderBot {
           width: 100%,
 
-          actionCluster {
-            @with-variant(badges.portPillActive)
-            portsTrigger {}
-          }
-
           titleCluster {
             sessionTitle {
-              contents: "Story Table 合并审批"
+              contents: "Story Table merge",
+              line-height: 1.4286,
+              vertical-align: .center
             }
 
             botBadge {
               bName {
-                contents: "firebuddy"
+                contents: "firebuddy",
+                line-height: n.lineHeight.micro,
+                vertical-align: .center
               }
             }
           }
         }
 
         conversationStream = frame {
+          meta: {earlierThreshold: 600, followThreshold: 4, latestThreshold: 48},
           width: 100%,
           height: 100%,
           layout: {
@@ -131,12 +134,95 @@ export companionNeedsYou = frame {
               direction: .column,
               justify-content: .end,
               align-items: .stretch,
-              item-gap: 12px
+              item-gap: 8px
             }
           },
           overflow: .clip,
-          padding: [12px, 16px, 8px],
-          children: approvalBlock,
+          padding: [12px, 16px, 0px],
+          children: [
+            msgUser,
+            msgTool,
+            review,
+            workerResult,
+            scope,
+            approvalBlock
+          ],
+
+          msgUser = frame : messages.userMessageRow {
+            width: 100%,
+
+            bubble {
+              width: 324px,
+
+              pillMeta {
+                display: .none
+              }
+
+              msgText {
+                contents: "Merge the Story Table branch if all tests pass."
+              }
+            }
+          }
+
+          msgTool = frame : messages.executionSummaryCollapsed {
+            width: 100%,
+
+            sumTitle {
+              contents: "Read 2 files · Ran 2 commands"
+            }
+
+            sumStats {
+              addDel {
+                contents: "32 tests passed"
+              }
+            }
+          }
+
+          review = frame : messages.pullRequestCard {
+            width: 100%,
+
+            summary {
+              title {
+                contents: "Pull request #42"
+              }
+
+              result {
+                contents: "Open · feature/story-table"
+              }
+            }
+          }
+
+          workerResult = frame : messages.workerCallbackBlocked {
+            width: 100%,
+
+            bubble {
+              result {
+                subject {
+                  contents: "Merge paused"
+                }
+
+                summary {
+                  contents: "All checks passed. The merge command needs permission."
+                }
+              }
+
+              details {
+                report {
+                  contents: "The working tree is clean. No commits were created."
+                }
+              }
+            }
+          }
+
+          scope = text {
+            fill: c.ink.primary,
+            contents: "The merge will create a commit on main.",
+            font-size: n.typeSize.body,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: 1.5385,
+            vertical-align: .center
+          }
 
           approvalBlock = frame : messages.approvalCard {
             width: 100%
@@ -145,45 +231,60 @@ export companionNeedsYou = frame {
 
         composerDock = frame {
           width: 100%,
-          layout: {stack: {direction: .column, align-items: .stretch}},
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+          },
           padding: [8px, 16px, 12px],
           children: idleComposer,
 
-          idleComposer = frame : composerBlock.composerIdle {
-            width: 100%,
-
-            inputBox {
-              inputRow {
-                filePill {
-                  display: .none
-                }
-
-                placeholderText {
-                  contents: "Add note before approving…"
-                }
-              }
-            }
-
-            tasksDockStrip {
-              display: .none
-            }
+          idleComposer = frame : composerBlock.composerWaiting {
+            width: 100%
           }
         }
       }
     }
   }
 
-  // Anchored cleanly beneath the active `2 ports` pill in the sheet header
   anchoredPortsPopover = frame : portsBlock.portsPopover {
-    left: 496px,
-    top: 52px
+    top: 52px,
+    right: 24px,
+    display: .none
+  }
+}
+
+export companionNeedsYouPorts = frame : companionNeedsYou {
+  doc: "Port controls stay above the transcript. Pending decisions remain available.",
+  left: 1520px,
+  top: 80px,
+
+  mainGrid {
+    sheetInsetWrapper {
+      insetPaperSheet {
+        conversationStream {
+          review {
+            display: .none
+          }
+
+          msgTool {
+            display: .none
+          }
+
+          msgUser {
+            display: .none
+          }
+        }
+
+        sheetTopBar {
+          actionCluster {
+            @with-variant(badges.portPillActive)
+            portsTrigger {}
+          }
+        }
+      }
+    }
   }
 
-  windowMaterial = frame : glass.windowFrost {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
+  anchoredPortsPopover {
+    display: .visible
   }
 }

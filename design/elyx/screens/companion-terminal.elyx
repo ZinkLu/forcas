@@ -1,211 +1,137 @@
-import "tokens/colors.elyx" as colorTokens
-import "tokens/lengths.elyx" as lengthTokens
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
 import "blocks/sidebar.elyx" as sidebarBlock
+import "controls/glass.elyx" as glass
+import "blocks/icon-rail.elyx" as rail
 import "blocks/sheet-header.elyx" as headerBlock
 import "blocks/terminal-follow.elyx" as termBlock
 import "blocks/new-task-panel.elyx" as newTaskBlock
-import "controls/glass.elyx" as glass
 
+// Only the window clips the outer silhouette. Sidebar glass stops at the divider.
+// Neither the header nor the terminal adds a second edge or a content inset.
 export companionTerminal = frame {
-  doc: "Term 分页：只展示有活跃终端的主机分组（不铺满全部 SSH 配置），顶部固定 [+ 主机] 按需检索全部配置，行右 + 直建终端。",
+  doc: "Single terminal on a remote host.",
   left: 320px,
   top: 80px,
-  width: lengthTokens.size.window-w,
-  height: lengthTokens.size.window-h,
+  width: l.size.window-w,
+  height: l.size.window-h,
   layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-  border: {
-    color: colorTokens.border.shell-outer,
-    width: 0.5px,
-    position: .outside
-  },
   shadow: [
     {
       drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 22px),
+        color: c.chrome.shadow-window,
+        offset: point(0px, 20px),
         blur-radius: 56px,
         spread: -8px
       }
     },
     {
       drop-shadow: {
-        color: colorTokens.chrome.shadow-window-ambient,
+        color: c.chrome.shadow-window-ambient,
         offset: point(0px, 4px),
-        blur-radius: 14px
+        blur-radius: 16px
       }
     }
   ],
-  corner-radius: lengthTokens.radius.window,
+  corner-radius: l.radius.window,
   corner-smoothing: 0.6,
   overflow: .clip,
-  children: [windowMaterial, leftSidebar, sheetInsetWrapper],
+  children: [windowMaterial, leftSidebar, terminalCanvas],
 
-  leftSidebar = frame : sidebarBlock.sidebarTerminals {}
-
-  sheetInsetWrapper = frame {
-    width: 100%,
+  windowMaterial = frame : glass.sidebarLens {
+    left: 0px,
+    top: 0px,
+    width: l.size.sidebar-w,
     height: 100%,
-    layout: {grid: {columns: 1fr, rows: 1fr}},
-    padding: [
-      lengthTokens.space.inset,
-      lengthTokens.space.inset,
-      lengthTokens.space.inset,
-      0px
-    ],
-    children: insetPaperSheet,
+    ignore-stack: .true,
+    border[0].sides: [.top, .bottom, .left]
+  }
 
-    insetPaperSheet = frame {
-      width: 100%,
-      height: 100%,
-      layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
-      fill: colorTokens.surface.sheet,
-      border: {color: colorTokens.border.sheet-edge, width: 0.5px},
-      shadow: {
-        drop-shadow: {
-          color: colorTokens.chrome.shadow-sheet,
-          offset: point(0px, 2px),
-          blur-radius: 10px
+  leftSidebar = frame : sidebarBlock.sidebarTerminals {
+    border[0].color: c.border.strong,
+    border[0].sides: .right,
+    border[0].width: l.size.hairline,
+
+    navScroll {
+      hostRzbox {
+        termsRailWrap {
+          termsRail {
+            termGpu {
+              display: .none
+            }
+          }
         }
-      },
-      corner-radius: lengthTokens.radius.sheet,
-      corner-smoothing: 0.6,
-      overflow: .clip,
-      children: [sheetTopBar, termBodyWrap],
-
-      sheetTopBar = frame : headerBlock.sheetHeaderWildTerminal {
-        width: 100%
       }
 
-      termBodyWrap = frame {
-        width: 100%,
-        height: 100%,
-        layout: {grid: {columns: 1fr, rows: 1fr}},
-        padding: [12px, 16px, 16px],
-        children: wildTerm,
+      hostLocal {
+        display: .none
+      }
 
-        wildTerm = frame : termBlock.liveWildTerminalPanel {
-          width: 100%,
-          height: 100%
-        }
+      hostJump {
+        display: .none
       }
     }
   }
 
-  windowMaterial = frame : glass.windowFrost {
-    left: 0px,
-    top: 0px,
+  terminalCanvas = frame {
     width: 100%,
     height: 100%,
-    ignore-stack: .true
+    layout: {grid: {columns: 1fr, rows: [44px, 1fr]}},
+    fill: c.surface.notch-bg,
+    children: [sheetTopBar, wildTerm],
+
+    sheetTopBar = frame : headerBlock.sheetHeaderWildTerminal {
+      width: 100%
+    }
+
+    wildTerm = frame : termBlock.liveWildTerminalPanel {
+      width: 100%,
+      height: 100%
+    }
   }
 }
 
+// Command-T opens the host picker. Return connects and adds the selected host.
+@variants(companionTerminalMinimalConnectHost)
 export companionTerminalConnectHost = frame {
-  doc: "Term 连接新主机（⌘T）：点顶部固定 [+ 主机] 弹出即时模糊搜索框，50+ 台 SSH 主机按需检索，回车直连后自动加入侧栏分组。",
+  doc: "Choose a host or enter an SSH address.",
   left: 1520px,
   top: 80px,
-  width: lengthTokens.size.window-w,
-  height: lengthTokens.size.window-h,
-  border: {
-    color: colorTokens.border.shell-outer,
-    width: 0.5px,
-    position: .outside
-  },
-  shadow: [
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 22px),
-        blur-radius: 56px,
-        spread: -8px
-      }
-    },
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window-ambient,
-        offset: point(0px, 4px),
-        blur-radius: 14px
-      }
-    }
-  ],
-  corner-radius: lengthTokens.radius.window,
-  corner-smoothing: 0.6,
-  overflow: .clip,
-  children: [windowMaterial, baseGrid, hostPicker],
+  width: l.size.window-w,
+  height: l.size.window-h,
+  children: [baseGrid, hostPicker],
 
-  baseGrid = frame {
+  baseGrid = frame : companionTerminal {
     left: 0px,
     top: 0px,
     width: 100%,
     height: 100%,
-    layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-    children: [leftSidebar, sheetInsetWrapper],
 
-    leftSidebar = frame : sidebarBlock.sidebarTerminals {
-      topChrome {
-        addTopPill {
-          fill[0].color: colorTokens.accent.primary-soft,
-
-          lbl {
-            fill[0].color: colorTokens.accent.primary
-          }
-
-          plusIco {
-            fill[0].color: colorTokens.accent.primary
-          }
-
-          lens {
-            border[0].color: colorTokens.accent.primary-border,
-            fill[0].color: colorTokens.surface.lens-active
-          }
+    terminalCanvas {
+      wildTerm {
+        ptyCanvas {
+          @with-variant(termBlock.terminalPromptUnfocused)
+          promptLine {}
         }
       }
     }
 
-    sheetInsetWrapper = frame {
-      width: 100%,
-      height: 100%,
-      layout: {grid: {columns: 1fr, rows: 1fr}},
-      padding: [
-        lengthTokens.space.inset,
-        lengthTokens.space.inset,
-        lengthTokens.space.inset,
-        0px
-      ],
-      children: insetPaperSheet,
+    leftSidebar {
+      topChrome {
+        addTopPill {
+          fill[0].color: c.accent.primary-soft,
 
-      insetPaperSheet = frame {
-        width: 100%,
-        height: 100%,
-        layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
-        fill: colorTokens.surface.sheet,
-        border: {color: colorTokens.border.sheet-edge, width: 0.5px},
-        shadow: {
-          drop-shadow: {
-            color: colorTokens.chrome.shadow-sheet,
-            offset: point(0px, 2px),
-            blur-radius: 10px
+          lbl {
+            fill[0].color: c.accent.primary
           }
-        },
-        corner-radius: lengthTokens.radius.sheet,
-        corner-smoothing: 0.6,
-        overflow: .clip,
-        children: [sheetTopBar, termBodyWrap],
 
-        sheetTopBar = frame : headerBlock.sheetHeaderWildTerminal {
-          width: 100%
-        }
+          plusIco {
+            fill[0].color: c.accent.primary
+          }
 
-        termBodyWrap = frame {
-          width: 100%,
-          height: 100%,
-          layout: {grid: {columns: 1fr, rows: 1fr}},
-          padding: [12px, 16px, 16px],
-          children: wildTerm,
-
-          wildTerm = frame : termBlock.liveWildTerminalPanel {
-            width: 100%,
-            height: 100%
+          lens {
+            border[0].color: c.accent.primary-border,
+            fill[0].color: c.surface.lens-active
           }
         }
       }
@@ -216,12 +142,38 @@ export companionTerminalConnectHost = frame {
     left: 228px,
     top: 12px
   }
+}
 
-  windowMaterial = frame : glass.windowFrost {
-    left: 0px,
-    top: 0px,
+// The compact picker follows the Add button, clamped to the window. Use y 140
+// until the rail has reported its anchor.
+export companionTerminalMinimalConnectHost = frame : companionTerminalConnectHost {
+  doc: "Host picker on the minimal rail.",
+  left: 320px,
+  top: 856px,
+  width: l.size.window-minimal-w,
+
+  hostPicker {
+    left: 60px,
+    top: 316px
+  }
+
+  baseGrid {
+    overrides: [
+      insert(leftRail, after = companionTerminal.windowMaterial),
+      remove(companionTerminal.leftSidebar)
+    ],
+
+    windowMaterial {
+      width: l.size.rail-w
+    }
+
+    layout.grid.columns: [44px, 1fr]
+  }
+
+  leftRail = frame : rail.iconRailTerm {
     width: 100%,
-    height: 100%,
-    ignore-stack: .true
+    border[0].color: c.border.strong,
+    border[0].sides: .right,
+    border[0].width: l.size.hairline
   }
 }

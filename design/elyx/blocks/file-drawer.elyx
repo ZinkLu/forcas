@@ -1,73 +1,223 @@
 import "tokens/colors.elyx" as colorTokens
-import "tokens/lengths.elyx" as lengthTokens
+import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as numTokens
-import "tokens/fonts.elyx" as fontTokens
-import "resources/assets/repo.svg" as folderIcon
-import "resources/assets/search.svg" as searchIcon
-import "controls/icon-button.elyx" as iconBtns
-import "resources/assets/chevron-down.svg" as chevronDownIcon
-import "resources/assets/play.svg" as playIcon
-import "resources/assets/copy.svg" as copyIcon
-import "resources/assets/arrow-left.svg" as arrowLeftIcon
-import "resources/assets/server.svg" as serverIcon
-import "resources/assets/laptop.svg" as laptopIcon
-import "resources/assets/panel-right.svg" as panelRightIcon
-import "resources/assets/file-text.svg" as fileTextIcon
-import "resources/assets/file-media.svg" as fileMediaIcon
+import "tokens/fonts.elyx" as f
+import "controls/icon-button.elyx" as buttons
+import "resources/assets/external-open.svg" as openIcon
 import "controls/glass.elyx" as glass
+import "screens/companion-files.elyx" as fileScreens
+import "resources/assets/plus.svg" as plus
+import "resources/assets/server.svg" as serverIcon
+import "resources/assets/search.svg" as searchIcon
+import "resources/assets/x-close.svg" as closeIcon
+import "resources/assets/laptop.svg" as laptopIcon
+import "resources/assets/file-text.svg" as fileTextIcon
+import "resources/assets/activity.svg" as pulse
+import "resources/assets/panel-right.svg" as panelRight
+import "resources/assets/chevron-down.svg" as down
+import "resources/assets/chevron-right.svg" as rightIcon
+import "resources/assets/folder.svg" as folderIcon
+import "resources/assets/folder-open.svg" as folderOpen
+import "resources/assets/file.svg" as fileIcon
+import "resources/assets/file-media.svg" as fileMediaIcon
+import "resources/assets/file-video.svg" as fileVideoIcon
+import "resources/assets/file-audio.svg" as fileAudioIcon
+import "resources/assets/arrow-left.svg" as backIcon
+import "resources/assets/refresh.svg" as refreshIcon
+import "resources/assets/play.svg" as play
+import "resources/assets/orca-mark.svg" as logo
 
-// The 208px drawer shares the window's frost pass. The preview remains an independent reading surface.
-@variants(fileTreeSidebarRemote)
-export fileTreeSidebar = frame {
-  left: 40px,
-  top: 40px,
-  width: 208px,
-  height: 616px,
-  layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
-  fill: [
-    colorTokens.surface.drawer,
-    {
-      opacity: 0.22,
-      linear-gradient: {
-        from: point(0%, 0%),
-        to: point(20%, 100%),
-        stops: [
-          stop(0%, colorTokens.border.pill-edge),
-          stop(100%, colorTokens.border.hairline)
-        ]
-      }
+// The offline editor owns these syntax colors. Only its palette changes with
+// appearance, so subranges and Git marks survive nesting in window instances.
+// Sources/Forcas/Resources/Editor/index.html and Files/FileTree.swift.
+@variants(fileScreens.darkEditorColors)
+export editorColors = tokens {
+  ink: rgb(14.1176%, 15.6863%, 19.6078%),
+  muted: rgb(45.4902%, 49.4118%, 56.4706%),
+  comment: rgb(37.6471%, 43.5294%, 50.9804%),
+  keyword: rgb(53.3333%, 23.1373%, 50.9804%),
+  type: rgb(2.7451%, 41.1765%, 43.9216%),
+  name: rgb(27.451%, 34.1176%, 49.8039%),
+  function: rgb(13.7255%, 35.6863%, 67.0588%),
+  string: rgb(63.1373%, 23.9216%, 19.6078%),
+  number: rgb(54.5098%, 31.7647%, 9.0196%),
+  modify: rgb(83.9216%, 59.6078%, 28.2353%),
+  add: rgb(34.5098%, 63.1373%, 54.1176%),
+  modifiedFile: rgb(72.9412%, 42.7451%, 7.0588%),
+  active: rgb(5.8824%, 9.0196%, 16.4706%, 4.5%),
+  selection: rgb(34.1176%, 49.8039%, 72.1569%, 19%)
+}
+
+// FileTree keeps a fixed trailing column as the window grows or contracts.
+// Siblings are sorted folder-first. Search resets indentation and uses paths.
+folderRow = frame {
+  left: 1264px,
+  top: 2400px,
+  width: 192px,
+  height: 24px,
+  layout: {
+    grid: {
+      columns: [12px, 12px, 1fr],
+      rows: 1fr,
+      column-gap: 4px,
+      align-items: .center
     }
-  ],
-  border: [
-    {color: colorTokens.border.subtle, width: 0.5px, sides: .left},
-    {color: colorTokens.border.pill-edge, width: 0.5px, sides: .top}
-  ],
+  },
+  corner-radius: l.radius.row,
+  padding: [0px, 8px],
+  children: [chev, ico, name],
+
+  chev = asset {
+    width: 12px,
+    height: 12px,
+    fill: colorTokens.ink.tertiary,
+    contents: down
+  }
+
+  ico = asset {
+    width: 12px,
+    height: 12px,
+    fill: colorTokens.ink.tertiary,
+    contents: folderOpen
+  }
+
+  name = text {
+    fill: colorTokens.ink.secondary,
+    contents: "Docs",
+    font-size: numTokens.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.caption,
+    vertical-align: .center
+  }
+}
+
+fileRow = frame {
+  left: 1264px,
+  top: 2480px,
+  width: 192px,
+  height: 28px,
+  layout: {
+    grid: {
+      columns: [12px, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  corner-radius: l.radius.row,
+  padding: [0px, 8px],
+  children: [ico, name, gitFlag, cloudDot],
+
+  ico = asset {
+    width: 12px,
+    height: 12px,
+    fill: colorTokens.ink.tertiary,
+    contents: fileTextIcon
+  }
+
+  name = text {
+    fill: colorTokens.ink.secondary,
+    contents: "README.md",
+    font-size: numTokens.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.caption,
+    vertical-align: .center
+  }
+
+  gitFlag = text {
+    display: .none,
+    fill: colorTokens.ink.secondary,
+    contents: "A",
+    font-size: numTokens.typeSize.micro,
+    font-family: f.family.mono,
+    font-style: "Bold",
+    line-height: numTokens.lineHeight.micro,
+    vertical-align: .center
+  }
+
+  cloudDot = asset {
+    meta: {label: "Remote file"},
+    width: 12px,
+    height: 12px,
+    display: .none,
+    fill: colorTokens.ink.tertiary,
+    contents: serverIcon
+  }
+}
+
+// Wait 140ms before showing. The 35% segment crosses the track in 1.1s.
+// With Reduce Motion it rests at the center.
+fileLoadingBar = frame {
+  left: 1264px,
+  top: 2560px,
+  width: 208px,
+  height: 2px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  fill: colorTokens.surface.segment-track,
+  corner-radius: l.radius.pill,
+  children: segment,
+
+  segment = frame {
+    width: 35%,
+    height: 100%,
+    fill: opacity(colorTokens.ink.tertiary, 75%),
+    corner-radius: l.radius.pill
+  }
+}
+
+@variants(
+  fileTreeSidebarRemote,
+  fileTreeSidebarSearch,
+  fileTreeSidebarError,
+  fileTreeSidebarBinary
+)
+export fileTreeSidebar = frame {
+  meta: {
+    code: "Sources/Forcas/Files/FileTree.swift#FileTree",
+    refreshSeconds: 30
+  },
+  left: 1264px,
+  top: 1600px,
+  width: l.size.drawer-w,
+  height: l.size.window-h,
+  layout: {grid: {columns: 1fr, rows: [44px, 1fr]}},
+  fill: colorTokens.surface.sheet-subtle,
+  border: {
+    color: colorTokens.border.strong,
+    width: l.size.hairline,
+    sides: .left
+  },
   children: [treeHeader, treeBody],
 
-  // 48px header seamlessly continuing the center sheet's bottom border
   treeHeader = frame {
     width: 100%,
-    height: lengthTokens.size.sheet-header-h,
+    height: l.size.sheet-header-h,
     layout: {
       grid: {
-        columns: [1fr, .auto],
+        columns: [1fr, 28px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
       }
     },
-    border: {color: colorTokens.border.subtle, width: 0.5px, sides: .bottom},
+    border: {
+      color: colorTokens.border.subtle,
+      width: l.size.hairline,
+      sides: .bottom
+    },
     padding: [0px, 12px],
-    children: [pathCluster, searchBtn],
+    children: [pathCluster, searchField, searchBtn, loading],
 
     pathCluster = frame {
       layout: {stack: {align-items: .center, item-gap: 4px}},
       children: [hostIco, rootName],
 
       hostIco = asset {
-        width: 11px,
-        height: 11px,
-        fill: colorTokens.ink.tertiary,
+        width: 12px,
+        height: 12px,
+        fill: colorTokens.ink.secondary,
         contents: laptopIcon
       }
 
@@ -75,553 +225,350 @@ export fileTreeSidebar = frame {
         fill: colorTokens.ink.primary,
         contents: "Forcas / main",
         font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.mono,
-        font-style: "Bold"
+        font-family: f.family.mono,
+        font-style: "Bold",
+        line-height: numTokens.lineHeight.micro,
+        vertical-align: .center
       }
+    }
+
+    searchField = frame {
+      width: 100%,
+      height: 28px,
+      display: .none,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      fill: colorTokens.surface.sheet,
+      border: {color: colorTokens.border.strong, width: l.size.hairline},
+      corner-radius: l.radius.sm,
+      padding: [0px, 8px],
+      children: [lens, query],
+
+      lens = asset {
+        width: 12px,
+        height: 12px,
+        fill: colorTokens.ink.secondary,
+        contents: searchIcon
+      }
+
+      query = text {
+        fill: colorTokens.ink.primary,
+        contents: "file",
+        font-size: numTokens.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: numTokens.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    searchBtn = frame : buttons.iconButton {
+      meta: {label: "Search"},
+      width: 28px,
+      height: 28px,
+
+      glyph {
+        width: 12px,
+        height: 12px,
+        contents: searchIcon
+      }
+    }
+
+    loading = frame : fileLoadingBar {
+      left: 0px,
+      bottom: 0px,
+      width: 100%,
+      display: .none,
+      ignore-stack: .true
     }
   }
 
   treeBody = frame {
     width: 100%,
     height: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 1px}},
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    overflow: .clip,
     padding: 8px,
     children: [
-      dirSources,
-      dirCompanion,
-      fileIsland,
-      fileBridge,
-      fileWindow,
-      dirTransport,
-      fileCache,
       dirAssets,
       filePdf,
       fileVideo,
+      fileImage,
+      fileAudio,
+      dirSources,
+      dirCompanion,
+      fileWindow,
+      fileBridge,
+      fileSearch,
+      fileIsland,
+      dirTransport,
+      fileCache,
+      dirTests,
+      fileArchive,
       filePkg,
       fileReadme
     ],
 
-    dirSources = frame {
+    dirAssets = frame : folderRow {
       width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [10px, 12px, 1fr],
-          rows: 1fr,
-          column-gap: 4px,
-          align-items: .center
-        }
-      },
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: [chev, ico, name],
+      padding-left: 8px,
 
-      chev = asset {
-        width: 9px,
-        height: 9px,
-        fill: colorTokens.ink.tertiary,
-        contents: chevronDownIcon
-      }
-
-      ico = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.tertiary,
-        contents: folderIcon
-      }
-
-      name = text {
-        fill: colorTokens.ink.secondary,
-        contents: "Sources",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.ui
+      name {
+        contents: "Docs"
       }
     }
 
-    dirCompanion = frame {
+    filePdf = frame : fileRow {
       width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [10px, 12px, 1fr],
-          rows: 1fr,
-          column-gap: 4px,
-          align-items: .center
-        }
-      },
-      corner-radius: 8px,
-      padding: [0px, 8px, 0px, 16px],
-      children: [chev, ico, name],
+      padding-left: 16px,
 
-      chev = asset {
-        width: 9px,
-        height: 9px,
-        fill: colorTokens.ink.tertiary,
-        contents: chevronDownIcon
-      }
-
-      ico = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.tertiary,
-        contents: folderIcon
-      }
-
-      name = text {
-        fill: colorTokens.ink.secondary,
-        contents: "Companion",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.ui
-      }
-    }
-
-    // Selected Modified file ('M' amber badge)
-    fileIsland = frame {
-      width: 100%,
-      height: 28px,
-      layout: {
-        grid: {
-          columns: [12px, 1fr, .auto],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      corner-radius: 8px,
-      padding: [0px, 8px, 0px, 28px],
-      children: [islandLens, ico, name, gitFlag],
-
-      ico = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.accent.primary,
-        contents: fileTextIcon
-      }
-
-      name = text {
-        fill: colorTokens.ink.primary,
-        contents: "NotchIsland.swift",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
-      }
-
-      gitFlag = text {
-        fill: colorTokens.accent.needs-you,
-        contents: "M",
-        font-size: 10,
-        font-family: fontTokens.family.mono,
-        font-style: "Bold"
-      }
-    }
-
-    // Added file ('A' emerald badge)
-    fileBridge = frame {
-      width: 100%,
-      height: 28px,
-      layout: {
-        grid: {
-          columns: [12px, 1fr, .auto],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      corner-radius: 8px,
-      padding: [0px, 8px, 0px, 28px],
-      children: [ico, name, gitFlag],
-
-      ico = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.secondary,
-        contents: fileTextIcon
-      }
-
-      name = text {
-        fill: colorTokens.ink.secondary,
-        contents: "FilePreview.swift",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.ui
-      }
-
-      gitFlag = text {
-        fill: colorTokens.ink.secondary,
-        contents: "A",
-        font-size: 10,
-        font-family: fontTokens.family.mono,
-        font-style: "Bold"
-      }
-    }
-
-    // Unmodified file (clean neutral)
-    fileWindow = frame {
-      width: 100%,
-      height: 28px,
-      layout: {
-        grid: {
-          columns: [12px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      corner-radius: 8px,
-      padding: [0px, 8px, 0px, 28px],
-      children: [ico, name],
-
-      ico = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.tertiary,
-        contents: fileTextIcon
-      }
-
-      name = text {
-        fill: colorTokens.ink.secondary,
-        contents: "CompanionWin.swift",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.ui
-      }
-    }
-
-    dirTransport = frame {
-      width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [10px, 12px, 1fr],
-          rows: 1fr,
-          column-gap: 4px,
-          align-items: .center
-        }
-      },
-      corner-radius: 8px,
-      padding: [0px, 8px, 0px, 16px],
-      children: [chev, ico, name],
-
-      chev = asset {
-        width: 9px,
-        height: 9px,
-        fill: colorTokens.ink.tertiary,
-        contents: chevronDownIcon
-      }
-
-      ico = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.tertiary,
-        contents: folderIcon
-      }
-
-      name = text {
-        fill: colorTokens.ink.secondary,
-        contents: "Transport",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.ui
-      }
-    }
-
-    fileCache = frame {
-      width: 100%,
-      height: 28px,
-      layout: {
-        grid: {
-          columns: [12px, 1fr, .auto],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      corner-radius: 8px,
-      padding: [0px, 8px, 0px, 28px],
-      children: [ico, name, gitFlag],
-
-      ico = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.secondary,
-        contents: fileTextIcon
-      }
-
-      name = text {
-        fill: colorTokens.ink.secondary,
-        contents: "RemoteCache.swift",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.ui
-      }
-
-      gitFlag = text {
-        fill: colorTokens.ink.secondary,
-        contents: "A",
-        font-size: 10,
-        font-family: fontTokens.family.mono,
-        font-style: "Bold"
-      }
-    }
-
-    dirAssets = frame {
-      width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [10px, 12px, 1fr],
-          rows: 1fr,
-          column-gap: 4px,
-          align-items: .center
-        }
-      },
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: [chev, ico, name],
-
-      chev = asset {
-        width: 9px,
-        height: 9px,
-        fill: colorTokens.ink.tertiary,
-        contents: chevronDownIcon
-      }
-
-      ico = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.tertiary,
-        contents: folderIcon
-      }
-
-      name = text {
-        fill: colorTokens.ink.secondary,
-        contents: "Docs",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.ui
-      }
-    }
-
-    filePdf = frame {
-      width: 100%,
-      height: 28px,
-      layout: {
-        grid: {
-          columns: [12px, 1fr, .auto],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      corner-radius: 8px,
-      padding: [0px, 7px, 0px, 18px],
-      children: [pdfLens, ico, name, cacheDot],
-
-      ico = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.tertiary,
+      ico {
         contents: fileMediaIcon
       }
 
-      name = text {
-        fill: colorTokens.ink.secondary,
-        contents: "architecture.pdf",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.ui
-      }
-
-      cacheDot = asset {
-        width: 10px,
-        height: 10px,
-        display: .none,
-        fill: colorTokens.ink.secondary,
-        contents: serverIcon
+      name {
+        contents: "architecture.pdf"
       }
     }
 
-    fileVideo = frame {
+    fileVideo = frame : fileRow {
       width: 100%,
-      height: 28px,
-      layout: {
-        grid: {
-          columns: [12px, 1fr, .auto],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      corner-radius: 8px,
-      padding: [0px, 7px, 0px, 18px],
-      children: [ico, name, cloudDot],
+      padding-left: 16px,
 
-      ico = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.tertiary,
-        contents: playIcon
+      ico {
+        contents: fileVideoIcon
       }
 
-      name = text {
-        fill: colorTokens.ink.secondary,
-        contents: "morph-demo.mp4",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.ui
-      }
-
-      cloudDot = asset {
-        width: 10px,
-        height: 10px,
-        display: .none,
-        fill: colorTokens.ink.tertiary,
-        contents: serverIcon
+      name {
+        contents: "morph-demo.mp4"
       }
     }
 
-    filePkg = frame {
+    fileImage = frame : fileRow {
       width: 100%,
-      height: 28px,
-      layout: {
-        grid: {
-          columns: [12px, 1fr, .auto],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      corner-radius: 8px,
-      padding: [0px, 7px, 0px, 6px],
-      children: [ico, name, gitFlag],
+      padding-left: 16px,
 
-      ico = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.tertiary,
+      ico {
+        contents: fileMediaIcon
+      }
+
+      name {
+        contents: "orca-mark.png"
+      }
+    }
+
+    fileAudio = frame : fileRow {
+      width: 100%,
+      padding-left: 16px,
+
+      ico {
+        contents: fileAudioIcon
+      }
+
+      name {
+        contents: "voice-note.m4a"
+      }
+    }
+
+    dirSources = frame : folderRow {
+      width: 100%,
+      padding-left: 8px,
+
+      name {
+        contents: "Sources"
+      }
+    }
+
+    dirCompanion = frame : folderRow {
+      width: 100%,
+      padding-left: 16px,
+
+      name {
+        contents: "Companion"
+      }
+    }
+
+    fileWindow = frame : fileRow {
+      width: 100%,
+      padding-left: 28px,
+
+      ico {
         contents: fileTextIcon
       }
 
-      name = text {
-        fill: colorTokens.accent.needs-you,
-        contents: "Package.swift",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.ui
+      name {
+        contents: "CompanionWin.swift"
+      }
+    }
+
+    fileBridge = frame : fileRow {
+      width: 100%,
+      padding-left: 28px,
+
+      gitFlag {
+        meta: {label: "Added"},
+        contents: "A",
+        display: .visible
       }
 
-      gitFlag = text {
-        fill: colorTokens.accent.needs-you,
+      ico {
+        contents: fileTextIcon
+      }
+
+      name {
+        contents: "FilePreview.swift"
+      }
+    }
+
+    fileSearch = frame : fileRow {
+      width: 100%,
+      padding-left: 28px,
+
+      name {
+        fill[0].color: editorColors.modifiedFile,
+        contents: "FileSearch.ts"
+      }
+
+      gitFlag {
+        fill[0].color: editorColors.modifiedFile,
+        meta: {label: "Modified"},
         contents: "M",
-        font-size: 10,
-        font-family: fontTokens.family.mono,
-        font-style: "Bold"
+        display: .visible
+      }
+
+      ico {
+        contents: fileTextIcon
       }
     }
 
-    fileReadme = frame {
+    fileIsland = frame : fileRow {
       width: 100%,
-      height: 28px,
-      layout: {
-        grid: {
-          columns: [12px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      corner-radius: 8px,
-      padding: [0px, 7px, 0px, 6px],
-      children: [ico, name],
+      padding-left: 28px,
+      border[0].color: colorTokens.border.subtle,
+      border[0].width: 0.5px,
+      fill[0].color: colorTokens.surface.shell-selected,
 
-      ico = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.tertiary,
+      ico {
+        fill[0].color: colorTokens.ink.primary,
         contents: fileTextIcon
       }
 
-      name = text {
-        fill: colorTokens.ink.secondary,
-        contents: "README.md",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.ui
-      }
-    }
-  }
-
-  searchBtn = frame : iconBtns.iconButton {
-    width: 24px,
-    height: 24px,
-
-    glyph {
-      width: 12px,
-      height: 12px,
-      contents: searchIcon
-    }
-  }
-
-  islandLens = frame : glass.rowSelection {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
-
-  pdfLens = frame : glass.rowSelection {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    display: .none,
-    ignore-stack: .true
-  }
-}
-
-// Remote Host variant (☁ rzbox): lists remote dirs over SSH/Orca + shows local-cache state on files
-export fileTreeSidebarRemote = frame : fileTreeSidebar {
-  left: 300px,
-  top: 40px,
-
-  treeBody {
-    filePdf {
       name {
         fill[0].color: colorTokens.ink.primary,
+        contents: "NotchIsland.swift",
         font-style: "Medium"
       }
 
-      ico {
-        fill[0].color: colorTokens.accent.primary
-      }
-
-      cacheDot {
-        display: .visible
-      }
-
-      pdfLens {
+      gitFlag {
+        fill[0].color: editorColors.modifiedFile,
+        meta: {label: "Modified"},
+        contents: "M",
         display: .visible
       }
     }
 
-    fileIsland {
+    dirTransport = frame : folderRow {
+      width: 100%,
+      padding-left: 16px,
+
       name {
-        fill[0].color: colorTokens.accent.needs-you,
-        font-style: "Regular"
-      }
-
-      ico {
-        fill[0].color: colorTokens.ink.tertiary
-      }
-
-      islandLens {
-        display: .none
+        contents: "Transport"
       }
     }
 
-    fileVideo {
-      cloudDot {
+    fileCache = frame : fileRow {
+      width: 100%,
+      padding-left: 28px,
+
+      gitFlag {
+        meta: {label: "Added"},
+        contents: "A",
         display: .visible
+      }
+
+      ico {
+        contents: fileTextIcon
+      }
+
+      name {
+        contents: "RemoteCache.swift"
+      }
+    }
+
+    dirTests = frame : folderRow {
+      width: 100%,
+      padding-left: 8px,
+
+      chev {
+        contents: rightIcon
+      }
+
+      ico {
+        contents: folderIcon
+      }
+
+      name {
+        contents: "Tests"
+      }
+    }
+
+    fileArchive = frame : fileRow {
+      width: 100%,
+      padding-left: 8px,
+
+      ico {
+        contents: fileIcon
+      }
+
+      name {
+        contents: "build.zip"
+      }
+    }
+
+    filePkg = frame : fileRow {
+      width: 100%,
+      padding-left: 8px,
+
+      name {
+        fill[0].color: editorColors.modifiedFile,
+        contents: "Package.swift"
+      }
+
+      gitFlag {
+        fill[0].color: editorColors.modifiedFile,
+        meta: {label: "Modified"},
+        contents: "M",
+        display: .visible
+      }
+
+      ico {
+        contents: fileTextIcon
+      }
+    }
+
+    fileReadme = frame : fileRow {
+      width: 100%,
+      padding-left: 8px,
+
+      ico {
+        contents: fileTextIcon
+      }
+
+      name {
+        contents: "README.md"
       }
     }
   }
+}
+
+// Server indicators follow media and cached files. Git marks take precedence.
+@variants(fileTreeSidebarLoading)
+export fileTreeSidebarRemote = frame : fileTreeSidebar {
+  left: 1536px,
+  top: 1600px,
 
   treeHeader {
     pathCluster {
       hostIco {
-        fill[0].color: colorTokens.accent.wt-rail-2,
         contents: serverIcon
       }
 
@@ -630,59 +577,669 @@ export fileTreeSidebarRemote = frame : fileTreeSidebar {
       }
     }
   }
-}
 
-export centerCodePreview = frame {
-  left: 560px,
-  top: 40px,
-  width: 612px,
-  height: 616px,
-  layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
-  fill: colorTokens.surface.sheet,
-  children: [previewHeader, codeViewport, statusFooter],
+  treeBody {
+    fileIsland {
+      fill[0]: .nil,
+      border[0]: .nil,
 
-  previewHeader = frame {
-    width: 100%,
-    height: lengthTokens.size.sheet-header-h,
-    layout: {
-      grid: {
-        columns: [1fr, .auto],
-        rows: 1fr,
-        column-gap: 12px,
-        align-items: .center
-      }
-    },
-    border: {color: colorTokens.border.subtle, width: 0.5px, sides: .bottom},
-    padding: [0px, 12px, 0px, 14px],
-    children: [leftCluster, rightCluster],
-
-    leftCluster = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [backBtn, fileIco, fileName],
-
-      fileIco = asset {
-        width: 13px,
-        height: 13px,
-        fill: colorTokens.accent.primary,
-        contents: fileTextIcon
+      ico {
+        fill[0].color: colorTokens.ink.tertiary
       }
 
-      fileName = text {
-        fill: colorTokens.ink.primary,
-        contents: "NotchIsland.swift",
-        font-size: numTokens.typeSize.title,
-        font-family: fontTokens.family.mono,
-        font-style: "Bold"
+      name {
+        fill[0].color: editorColors.modifiedFile,
+        font-style: "Regular"
       }
     }
 
-    rightCluster = frame {
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [copyBtn, openExtBtn, filesActiveBtn]
+    filePdf {
+      fill[0].color: colorTokens.surface.shell-selected,
+      border[0].color: colorTokens.border.subtle,
+
+      ico {
+        fill[0].color: colorTokens.ink.primary
+      }
+
+      name {
+        fill[0].color: colorTokens.ink.primary,
+        font-style: "Medium"
+      }
+
+      border[0].width: 0.5px,
+
+      cloudDot {
+        meta: {label: "Cached"},
+        display: .visible
+      }
+    }
+
+    fileVideo {
+      cloudDot {
+        display: .visible
+      }
+    }
+
+    fileAudio {
+      cloudDot {
+        display: .visible
+      }
+    }
+
+    fileImage {
+      cloudDot {
+        display: .visible
+      }
+    }
+  }
+}
+
+export fileTreeSidebarLoading = frame : fileTreeSidebarRemote {
+  left: 1808px,
+  top: 1600px,
+
+  treeHeader {
+    loading {
+      display: .visible
     }
   }
 
-  // WKWebView syntax-highlighted editor canvas with subtle Git gutter indicators
+  treeBody {
+    filePdf {
+      fill[0]: .nil,
+      border[0]: .nil,
+
+      ico {
+        fill[0].color: colorTokens.ink.tertiary
+      }
+
+      name {
+        fill[0].color: colorTokens.ink.secondary,
+        font-style: "Regular"
+      }
+
+      cloudDot {
+        meta: {label: "Remote file"}
+      }
+    }
+  }
+}
+
+// Return opens the first match. Escape closes search only. Changing sources clears it.
+export fileTreeSidebarSearch = frame : fileTreeSidebar {
+  meta: {debounceMilliseconds: 140},
+  left: 2080px,
+  top: 1600px,
+  overrides: [insert(matches, after = fileTreeSidebar.treeHeader)],
+
+  treeHeader {
+    searchBtn {
+      meta: {label: "Close Search"},
+
+      glyph {
+        contents: closeIcon
+      }
+    }
+
+    pathCluster {
+      display: .none
+    }
+
+    searchField {
+      display: .visible
+    }
+  }
+
+  treeBody {
+    display: .none
+  }
+
+  matches = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    padding: 8px,
+    children: [preview, search, tests],
+
+    preview = frame : fileRow {
+      width: 100%,
+      padding-left: 8px,
+
+      gitFlag {
+        meta: {label: "Added"},
+        contents: "A",
+        display: .visible
+      }
+
+      ico {
+        contents: fileTextIcon
+      }
+
+      name {
+        contents: "Sou…/FilePreview.swift"
+      }
+    }
+
+    search = frame : fileRow {
+      width: 100%,
+      padding-left: 8px,
+
+      name {
+        fill[0].color: editorColors.modifiedFile,
+        contents: "Sources/…/FileSearch.ts"
+      }
+
+      gitFlag {
+        fill[0].color: editorColors.modifiedFile,
+        meta: {label: "Modified"},
+        contents: "M",
+        display: .visible
+      }
+
+      ico {
+        contents: fileTextIcon
+      }
+    }
+
+    tests = frame : fileRow {
+      width: 100%,
+      padding-left: 8px,
+
+      ico {
+        contents: fileTextIcon
+      }
+
+      name {
+        contents: "Tests/FileTests.swift"
+      }
+    }
+  }
+}
+
+export fileTreeSidebarError = frame : fileTreeSidebar {
+  left: 2352px,
+  top: 1600px,
+  layout.grid.rows: [44px, 1fr, 44px],
+  overrides: [insert(issue, after = fileTreeSidebar.treeBody)],
+
+  issue = frame {
+    width: 100%,
+    height: 44px,
+    layout: {
+      grid: {
+        columns: [1fr, 28px],
+        rows: 1fr,
+        column-gap: 4px,
+        align-items: .center
+      }
+    },
+    padding: 8px,
+    children: [message, retry],
+
+    message = text {
+      fill: colorTokens.accent.error,
+      contents: "Couldn’t refresh files",
+      font-size: numTokens.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    retry = frame : buttons.iconButton {
+      meta: {label: "Refresh"},
+      width: 28px,
+      height: 28px,
+
+      glyph {
+        width: 12px,
+        height: 12px,
+        contents: refreshIcon
+      }
+    }
+  }
+}
+
+export fileTreeSidebarBinary = frame : fileTreeSidebar {
+  left: 2624px,
+  top: 1600px,
+
+  treeBody {
+    fileIsland {
+      fill[0]: .nil,
+      border[0]: .nil,
+
+      ico {
+        fill[0].color: colorTokens.ink.tertiary
+      }
+
+      name {
+        fill[0].color: editorColors.modifiedFile,
+        font-style: "Regular"
+      }
+    }
+
+    fileArchive {
+      fill[0].color: colorTokens.surface.shell-selected,
+      border[0].color: colorTokens.border.subtle,
+
+      ico {
+        fill[0].color: colorTokens.ink.primary
+      }
+
+      name {
+        fill[0].color: colorTokens.ink.primary,
+        font-style: "Medium"
+      }
+
+      border[0].width: 0.5px
+    }
+  }
+}
+
+// SheetHeader.wrapGlyph is a Swift path. Pair the Menlo hooked return arrow with
+// text rules in the same 16pt slot, without duplicating the path in an SVG.
+@variants(fileHeaderMedia)
+fileHeader = frame {
+  left: 320px,
+  top: 2400px,
+  width: 632px,
+  height: l.size.sheet-header-h,
+  layout: {
+    grid: {
+      columns: [1fr, .auto],
+      rows: 1fr,
+      column-gap: 12px,
+      align-items: .center
+    }
+  },
+  fill: colorTokens.surface.sheet,
+  border: {
+    color: colorTokens.border.subtle,
+    width: l.size.hairline,
+    sides: .bottom
+  },
+  padding: [0px, 12px, 0px, 16px],
+  children: [leftCluster, rightCluster],
+
+  leftCluster = frame {
+    height: 28px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [backBtn, fileIco, fileName],
+
+    backBtn = frame : buttons.iconButton {
+      meta: {label: "Back to Session"},
+      width: 24px,
+      height: 24px,
+
+      glyph {
+        width: 16px,
+        height: 16px,
+        contents: backIcon
+      }
+    }
+
+    fileIco = asset {
+      width: 16px,
+      height: 16px,
+      fill: colorTokens.accent.primary,
+      contents: fileTextIcon
+    }
+
+    fileName = text {
+      meta: {truncation: "middle"},
+      fill: colorTokens.ink.primary,
+      contents: "WorkspaceDocument…IntegrationTests.swift",
+      font-size: numTokens.typeSize.title,
+      font-family: f.family.mono,
+      font-style: "Bold",
+      line-height: 1.4286,
+      vertical-align: .center
+    }
+  }
+
+  rightCluster = frame {
+    height: 28px,
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [wrapBtn, filesActiveBtn],
+
+    wrapBtn = frame : buttons.iconButton {
+      meta: {label: "Toggle line wrap", value: "Off"},
+      overrides: [
+        insert(wrapGlyph, after = buttons.iconButton.iconLens),
+        remove(buttons.iconButton.glyph)
+      ],
+
+      wrapGlyph = frame {
+        width: 16px,
+        height: 16px,
+        children: [rule, baseline, turn],
+
+        rule = frame {
+          left: 0px,
+          top: 0px,
+          width: 16px,
+          height: 4px,
+          border: {color: colorTokens.ink.secondary, sides: .bottom}
+        }
+
+        baseline = frame {
+          left: 0px,
+          top: 4px,
+          width: 12px,
+          height: 4px,
+          border: {
+            color: colorTokens.ink.secondary,
+            position: .outside,
+            sides: .bottom
+          }
+        }
+
+        turn = text {
+          left: 4px,
+          top: 4px,
+          width: 12px,
+          height: 12px,
+          fill: colorTokens.ink.secondary,
+          contents: "↩",
+          font-size: 16,
+          font-family: f.family.mono,
+          font-style: "Regular",
+          line-height: 0.75,
+          align: .center,
+          vertical-align: .center
+        }
+      }
+    }
+
+    filesActiveBtn = frame : buttons.iconButtonActive {
+      meta: {label: "Toggle File Drawer"},
+      width: 28px,
+      height: 28px,
+
+      glyph {
+        width: 16px,
+        height: 16px,
+        contents: panelRight
+      }
+    }
+  }
+}
+
+fileHeaderMedia = frame : fileHeader {
+  left: 320px,
+  top: 2496px,
+
+  rightCluster {
+    wrapBtn {
+      display: .none
+    }
+  }
+
+  leftCluster {
+    fileIco {
+      contents: fileMediaIcon
+    }
+
+    fileName {
+      contents: "architecture.pdf"
+    }
+  }
+}
+
+// EditorStatus switches between clean, dirty, in-flight and a 1.25s success.
+// Keep dirty edits when saving fails. Switching files requires Save or Discard.
+@variants(
+  editorStatusDirty,
+  editorStatusSaving,
+  editorStatusSaved,
+  editorStatusError
+)
+export editorStatus = frame {
+  left: 320px,
+  top: 2592px,
+  width: 632px,
+  height: 28px,
+  layout: {
+    grid: {
+      columns: [1fr, .auto, .auto],
+      rows: 1fr,
+      column-gap: 12px,
+      align-items: .center
+    }
+  },
+  fill: colorTokens.surface.sheet,
+  border: {
+    color: colorTokens.border.subtle,
+    width: l.size.hairline,
+    sides: .top
+  },
+  padding: [0px, 16px],
+  children: [leftMeta, saveState, rightMeta],
+
+  leftMeta = text {
+    fill: colorTokens.ink.secondary,
+    contents: "Swift · UTF-8",
+    font-size: numTokens.typeSize.micro,
+    font-family: f.family.mono,
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.micro,
+    vertical-align: .center
+  }
+
+  saveState = frame {
+    height: 20px,
+    min-width: 4px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [feedback, saveBtn],
+
+    feedback = text {
+      display: .none,
+      fill: colorTokens.ink.secondary,
+      contents: "Saving…",
+      font-size: numTokens.typeSize.micro,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.micro,
+      vertical-align: .center
+    }
+
+    saveBtn = frame {
+      meta: {label: "Save Changes"},
+      width: 44px,
+      height: 20px,
+      display: .none,
+      layout: {
+        stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+      },
+      corner-radius: l.radius.xs,
+      padding: [0px, 8px],
+      children: [dirty, key],
+
+      dirty = shape {
+        width: l.size.activity-dot,
+        height: l.size.activity-dot,
+        fill: editorColors.modifiedFile,
+        type: .ellipse
+      }
+
+      key = text {
+        fill: colorTokens.ink.secondary,
+        contents: "⌘S",
+        font-size: numTokens.typeSize.micro,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: numTokens.lineHeight.micro,
+        align: .center,
+        vertical-align: .center
+      }
+    }
+  }
+
+  rightMeta = text {
+    fill: colorTokens.ink.secondary,
+    contents: "Ln 14, Col 22",
+    font-size: numTokens.typeSize.micro,
+    font-family: f.family.mono,
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.micro,
+    vertical-align: .center
+  }
+}
+
+export editorStatusDirty = frame : editorStatus {
+  left: 320px,
+  top: 2672px,
+
+  saveState {
+    saveBtn {
+      display: .visible
+    }
+  }
+}
+
+export editorStatusSaving = frame : editorStatus {
+  left: 320px,
+  top: 2752px,
+
+  saveState {
+    feedback {
+      display: .visible
+    }
+  }
+}
+
+export editorStatusSaved = frame : editorStatus {
+  left: 320px,
+  top: 2832px,
+
+  saveState {
+    feedback {
+      display: .visible,
+      contents: "Saved"
+    }
+  }
+}
+
+export editorStatusError = frame : editorStatus {
+  left: 320px,
+  top: 2912px,
+
+  saveState {
+    feedback {
+      fill[0].color: colorTokens.accent.error,
+      display: .visible,
+      contents: "Save failed"
+    }
+
+    saveBtn {
+      display: .visible
+    }
+  }
+}
+
+// The gutter has a 20pt number column, a 4pt outer inset and an 8pt gap.
+// Each 20pt code line is centered inside a 24pt slot. Continuations use the
+// same grid and leave the number blank. The active highlight spans both rows.
+editorLine = frame {
+  left: 320px,
+  top: 2992px,
+  width: 632px,
+  height: 24px,
+  layout: {
+    grid: {
+      columns: [20px, 4px, 1fr],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  padding: [0px, 12px, 0px, 4px],
+  children: [n, g, c],
+
+  n = text {
+    width: 20px,
+    fill: editorColors.muted,
+    contents: "1",
+    font-size: numTokens.typeSize.caption,
+    font-family: f.family.mono,
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.caption,
+    align: .right,
+    vertical-align: .center
+  }
+
+  g = frame {
+    width: 2px,
+    height: 100%,
+    opacity: 0,
+    fill: editorColors.modify
+  }
+
+  c = text {
+    fill: editorColors.ink,
+    contents: "import AppKit",
+    font-size: numTokens.typeSize.label,
+    font-family: f.family.mono,
+    font-style: "Regular",
+    line-height: 1.6667,
+    font-features: {calt: 0, liga: 0},
+    vertical-align: .center
+  }
+}
+
+@variants(centerCodePreviewUnwrapped)
+export centerCodePreview = frame {
+  doc: "Soft wrap keeps the original line number and selection.",
+  meta: {
+    code: "Sources/Forcas/Files/CodeEditor.swift#CodeEditor",
+    engine: "CodeMirror 6",
+    offline: .true
+  },
+  left: 320px,
+  top: 48px,
+  width: 632px,
+  height: l.size.window-h,
+  layout: {grid: {columns: 1fr, rows: [44px, 1fr, 28px]}},
+  fill: colorTokens.surface.sheet,
+  children: [previewHeader, codeViewport, statusFooter],
+
+  previewHeader = frame : fileHeader {
+    width: 100%,
+
+    rightCluster {
+      wrapBtn {
+        iconLens {
+          fill[0].color: colorTokens.surface.lens-active,
+          border[0].color: colorTokens.accent.primary-border,
+          display: .visible
+        }
+
+        wrapGlyph {
+          rule {
+            border[0].color: colorTokens.ink.primary
+          }
+
+          baseline {
+            border[0].color: colorTokens.ink.primary
+          }
+
+          turn {
+            fill[0].color: colorTokens.ink.primary
+          }
+        }
+
+        meta: {label: "Toggle line wrap", value: "On"}
+      }
+    }
+
+    leftCluster {
+      fileName {
+        contents: "NotchIsland.swift"
+      }
+    }
+  }
+
   codeViewport = frame {
     width: 100%,
     height: 100%,
@@ -705,691 +1262,677 @@ export centerCodePreview = frame {
       l12,
       l13,
       l14,
+      l14Continuation,
       l15,
       l16
     ],
 
-    l1 = frame {
+    l1 = frame : editorLine {
       width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [36px, 3px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 14px, 0px, 8px],
-      children: [n, g, c],
 
-      n = text {
-        fill: colorTokens.ink.tertiary,
-        contents: " 1",
-        font-size: 11,
-        font-family: fontTokens.family.mono
+      c {
+        subrange[0].range: [0, 6],
+        subrange[0].fill[0].color: editorColors.keyword,
+        subrange[1].range: [7, 13],
+        subrange[1].fill[0].color: editorColors.type,
+        contents: "import AppKit"
       }
 
-      g = frame {
-        width: 2px,
-        height: 100%
-      }
-
-      c = text {
-        fill: colorTokens.accent.wt-rail-1,
-        contents: "import AppKit",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono
+      n {
+        contents: "1"
       }
     }
 
-    l2 = frame {
+    l2 = frame : editorLine {
       width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [36px, 3px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 14px, 0px, 8px],
-      children: [n, g, c],
 
-      n = text {
-        fill: colorTokens.ink.tertiary,
-        contents: " 2",
-        font-size: 11,
-        font-family: fontTokens.family.mono
+      c {
+        subrange[0].range: [0, 6],
+        subrange[0].fill[0].color: editorColors.keyword,
+        subrange[1].range: [7, 14],
+        subrange[1].fill[0].color: editorColors.type,
+        contents: "import SwiftUI"
       }
 
-      g = frame {
-        width: 2px,
-        height: 100%
-      }
-
-      c = text {
-        fill: colorTokens.accent.wt-rail-1,
-        contents: "import SwiftUI",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono
+      n {
+        contents: "2"
       }
     }
 
-    l3 = frame {
+    l3 = frame : editorLine {
       width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [36px, 3px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 14px, 0px, 8px],
-      children: [n, g, c],
 
-      n = text {
-        fill: colorTokens.ink.tertiary,
-        contents: " 3",
-        font-size: 11,
-        font-family: fontTokens.family.mono
+      c {
+        display: .none
       }
 
-      g = frame {
-        width: 2px,
-        height: 100%
-      }
-
-      c = text {
-        fill: colorTokens.ink.tertiary,
-        contents: "",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono
+      n {
+        contents: "3"
       }
     }
 
-    l4 = frame {
+    l4 = frame : editorLine {
       width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [36px, 3px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 14px, 0px, 8px],
-      children: [n, g, c],
 
-      n = text {
-        fill: colorTokens.ink.tertiary,
-        contents: " 4",
-        font-size: 11,
-        font-family: fontTokens.family.mono
+      c {
+        subrange[0].range: [0, 50],
+        subrange[0].fill[0].color: editorColors.comment,
+        contents: "// Minimal Indicator: Bot + Agent + Priority Badge"
       }
 
-      g = frame {
-        width: 2px,
-        height: 100%
-      }
-
-      c = text {
-        fill: colorTokens.ink.tertiary,
-        contents: "// Minimal Indicator: Bot + Agent + Priority Badge",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono
+      n {
+        contents: "4"
       }
     }
 
-    l5 = frame {
+    l5 = frame : editorLine {
       width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [36px, 3px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 14px, 0px, 8px],
-      children: [n, g, c],
 
-      n = text {
-        fill: colorTokens.ink.tertiary,
-        contents: " 5",
-        font-size: 11,
-        font-family: fontTokens.family.mono
+      c {
+        subrange[0].range: [0, 6],
+        subrange[0].fill[0].color: editorColors.keyword,
+        subrange[1].range: [7, 26],
+        subrange[1].fill[0].color: editorColors.type,
+        subrange[2].range: [28, 37],
+        subrange[2].fill[0].color: editorColors.type,
+        contents: "struct NotchIndicatorState: Equatable {"
       }
 
-      g = frame {
-        width: 2px,
-        height: 100%
-      }
-
-      c = text {
-        fill: colorTokens.ink.primary,
-        contents: "struct NotchIndicatorState: Equatable {",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono,
-        font-style: "Bold"
+      n {
+        contents: "5"
       }
     }
 
-    l6 = frame {
+    l6 = frame : editorLine {
       width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [36px, 3px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 14px, 0px, 8px],
-      children: [n, g, c],
 
-      n = text {
-        fill: colorTokens.ink.tertiary,
-        contents: " 6",
-        font-size: 11,
-        font-family: fontTokens.family.mono
+      c {
+        subrange[0].range: [4, 7],
+        subrange[0].fill[0].color: editorColors.keyword,
+        subrange[1].range: [8, 17],
+        subrange[1].fill[0].color: editorColors.name,
+        subrange[2].range: [19, 37],
+        subrange[2].fill[0].color: editorColors.type,
+        contents: "    var latestBot: BotActivitySummary?"
       }
 
-      g = frame {
-        width: 2px,
-        height: 100%,
-        fill: colorTokens.accent.needs-you
+      n {
+        contents: "6"
       }
 
-      c = text {
-        fill: colorTokens.ink.primary,
-        contents: "    var latestBot: BotActivitySummary?",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono
+      g {
+        opacity: 1
       }
     }
 
-    l7 = frame {
+    l7 = frame : editorLine {
       width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [36px, 3px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 14px, 0px, 8px],
-      children: [n, g, c],
 
-      n = text {
-        fill: colorTokens.ink.tertiary,
-        contents: " 7",
-        font-size: 11,
-        font-family: fontTokens.family.mono
+      c {
+        subrange[0].range: [4, 7],
+        subrange[0].fill[0].color: editorColors.keyword,
+        subrange[1].range: [8, 19],
+        subrange[1].fill[0].color: editorColors.name,
+        subrange[2].range: [21, 41],
+        subrange[2].fill[0].color: editorColors.type,
+        contents: "    var latestAgent: AgentActivitySummary?"
       }
 
-      g = frame {
-        width: 2px,
-        height: 100%,
-        fill: colorTokens.accent.needs-you
+      n {
+        contents: "7"
       }
 
-      c = text {
-        fill: colorTokens.ink.primary,
-        contents: "    var latestAgent: AgentActivitySummary?",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono
+      g {
+        opacity: 1
       }
     }
 
-    l8 = frame {
+    l8 = frame : editorLine {
       width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [36px, 3px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 14px, 0px, 8px],
-      children: [n, g, c],
 
-      n = text {
-        fill: colorTokens.ink.tertiary,
-        contents: " 8",
-        font-size: 11,
-        font-family: fontTokens.family.mono
+      g {
+        fill[0].color: editorColors.add,
+        opacity: 1
       }
 
-      g = frame {
-        width: 2px,
-        height: 100%,
-        fill: colorTokens.accent.done
+      c {
+        subrange[0].range: [4, 7],
+        subrange[0].fill[0].color: editorColors.keyword,
+        subrange[1].range: [8, 21],
+        subrange[1].fill[0].color: editorColors.name,
+        subrange[2].range: [23, 26],
+        subrange[2].fill[0].color: editorColors.type,
+        subrange[3].range: [29, 30],
+        subrange[3].fill[0].color: editorColors.number,
+        contents: "    var needsYouCount: Int = 0"
       }
 
-      c = text {
-        fill: colorTokens.ink.primary,
-        contents: "    var needsYouCount: Int = 0",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono
+      n {
+        contents: "8"
       }
     }
 
-    l9 = frame {
+    l9 = frame : editorLine {
       width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [36px, 3px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 14px, 0px, 8px],
-      children: [n, g, c],
 
-      n = text {
-        fill: colorTokens.ink.tertiary,
-        contents: " 9",
-        font-size: 11,
-        font-family: fontTokens.family.mono
+      g {
+        fill[0].color: editorColors.add,
+        opacity: 1
       }
 
-      g = frame {
-        width: 2px,
-        height: 100%,
-        fill: colorTokens.accent.done
+      c {
+        subrange[0].range: [4, 7],
+        subrange[0].fill[0].color: editorColors.keyword,
+        subrange[1].range: [8, 22],
+        subrange[1].fill[0].color: editorColors.name,
+        subrange[2].range: [24, 27],
+        subrange[2].fill[0].color: editorColors.type,
+        subrange[3].range: [30, 31],
+        subrange[3].fill[0].color: editorColors.number,
+        contents: "    var completedCount: Int = 0"
       }
 
-      c = text {
-        fill: colorTokens.ink.primary,
-        contents: "    var completedCount: Int = 0",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono
+      n {
+        contents: "9"
       }
     }
 
-    l10 = frame {
+    l10 = frame : editorLine {
       width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [36px, 3px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 14px, 0px, 8px],
-      children: [n, g, c],
 
-      n = text {
-        fill: colorTokens.ink.tertiary,
-        contents: "10",
-        font-size: 11,
-        font-family: fontTokens.family.mono
+      n {
+        contents: "10"
       }
 
-      g = frame {
-        width: 2px,
-        height: 100%
-      }
-
-      c = text {
-        fill: colorTokens.ink.primary,
-        contents: "}",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono
+      c {
+        contents: "}"
       }
     }
 
-    l11 = frame {
+    l11 = frame : editorLine {
       width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [36px, 3px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 14px, 0px, 8px],
-      children: [n, g, c],
 
-      n = text {
-        fill: colorTokens.ink.tertiary,
-        contents: "11",
-        font-size: 11,
-        font-family: fontTokens.family.mono
+      c {
+        display: .none
       }
 
-      g = frame {
-        width: 2px,
-        height: 100%
-      }
-
-      c = text {
-        fill: colorTokens.ink.tertiary,
-        contents: "",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono
+      n {
+        contents: "11"
       }
     }
 
-    l12 = frame {
+    l12 = frame : editorLine {
       width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [36px, 3px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      fill: colorTokens.surface.shell-hover,
-      padding: [0px, 14px, 0px, 8px],
-      children: [n, g, c],
 
-      n = text {
-        fill: colorTokens.ink.secondary,
-        contents: "12",
-        font-size: 11,
-        font-family: fontTokens.family.mono
+      c {
+        subrange[0].range: [0, 5],
+        subrange[0].fill[0].color: editorColors.keyword,
+        subrange[1].range: [6, 11],
+        subrange[1].fill[0].color: editorColors.keyword,
+        subrange[2].range: [12, 32],
+        subrange[2].fill[0].color: editorColors.type,
+        subrange[3].range: [34, 50],
+        subrange[3].fill[0].color: editorColors.type,
+        contents: "final class NotchMorphController: ObservableObject {"
       }
 
-      g = frame {
-        width: 2px,
-        height: 100%
-      }
-
-      c = text {
-        fill: colorTokens.ink.primary,
-        contents: "final class NotchMorphController: ObservableObject {",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono
+      n {
+        contents: "12"
       }
     }
 
-    l13 = frame {
+    l13 = frame : editorLine {
       width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [36px, 3px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 14px, 0px, 8px],
-      children: [n, g, c],
 
-      n = text {
-        fill: colorTokens.ink.tertiary,
-        contents: "13",
-        font-size: 11,
-        font-family: fontTokens.family.mono
+      c {
+        subrange[0].range: [4, 8],
+        subrange[0].fill[0].color: editorColors.keyword,
+        subrange[1].range: [9, 26],
+        subrange[1].fill[0].color: editorColors.function,
+        subrange[2].range: [27, 31],
+        subrange[2].fill[0].color: editorColors.name,
+        subrange[3].range: [32, 36],
+        subrange[3].fill[0].color: editorColors.name,
+        subrange[4].range: [38, 44],
+        subrange[4].fill[0].color: editorColors.type,
+        contents: "    func expandToCompanion(from rect: NSRect) {"
       }
 
-      g = frame {
-        width: 2px,
-        height: 100%
-      }
-
-      c = text {
-        fill: colorTokens.accent.wt-rail-2,
-        contents: "    func expandToCompanion(from rect: NSRect) {",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono
+      n {
+        contents: "13"
       }
     }
 
-    l14 = frame {
+    l14 = frame : editorLine {
       width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [36px, 3px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 14px, 0px, 8px],
-      children: [n, g, c],
+      fill[0].color: editorColors.active,
+      overrides: [
+        insert(selection, after = editorLine.g),
+        insert(caret, after = editorLine.c)
+      ],
 
-      n = text {
-        fill: colorTokens.ink.tertiary,
-        contents: "14",
-        font-size: 11,
-        font-family: fontTokens.family.mono
+      n {
+        fill[0].color: editorColors.ink,
+        contents: "14"
       }
 
-      g = frame {
-        width: 2px,
-        height: 100%
+      c {
+        subrange[0].range: [8, 21],
+        subrange[0].fill[0].color: editorColors.function,
+        subrange[1].range: [22, 26],
+        subrange[1].fill[0].color: editorColors.name,
+        subrange[2].range: [28, 32],
+        subrange[2].fill[0].color: editorColors.name,
+        subrange[3].range: [34, 36],
+        subrange[3].fill[0].color: editorColors.name,
+        subrange[4].range: [39, 48],
+        subrange[4].fill[0].color: editorColors.name,
+        subrange[5].range: [50, 58],
+        subrange[5].fill[0].color: editorColors.name,
+        subrange[6].range: [60, 64],
+        subrange[6].fill[0].color: editorColors.number,
+        contents: "        animateSpring(from: rect, to: .companion, duration: 0.26,"
       }
 
-      c = text {
-        fill: colorTokens.ink.secondary,
-        contents: "        animateSpring(duration: 0.26, bounce: 0.14)",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono
+      selection = frame {
+        left: 100px,
+        top: 0px,
+        width: 96px,
+        height: 24px,
+        ignore-stack: .true,
+        fill: editorColors.selection
+      }
+
+      caret = frame {
+        left: 196px,
+        top: 0px,
+        width: 1px,
+        height: 24px,
+        ignore-stack: .true,
+        fill: editorColors.ink
       }
     }
 
-    l15 = frame {
+    l14Continuation = frame : editorLine {
       width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [36px, 3px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 14px, 0px, 8px],
-      children: [n, g, c],
+      fill[0].color: editorColors.active,
 
-      n = text {
-        fill: colorTokens.ink.tertiary,
-        contents: "15",
-        font-size: 11,
-        font-family: fontTokens.family.mono
+      n {
+        fill[0].color: editorColors.ink,
+        contents: " "
       }
 
-      g = frame {
-        width: 2px,
-        height: 100%
-      }
-
-      c = text {
-        fill: colorTokens.ink.secondary,
-        contents: "    }",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono
+      c {
+        subrange[0].range: [0, 6],
+        subrange[0].fill[0].color: editorColors.name,
+        subrange[1].range: [8, 12],
+        subrange[1].fill[0].color: editorColors.number,
+        subrange[2].range: [14, 19],
+        subrange[2].fill[0].color: editorColors.name,
+        subrange[3].range: [21, 35],
+        subrange[3].fill[0].color: editorColors.string,
+        contents: "bounce: 0.14, label: \"Expand panel\")"
       }
     }
 
-    l16 = frame {
+    l15 = frame : editorLine {
       width: 100%,
-      height: 24px,
-      layout: {
-        grid: {
-          columns: [36px, 3px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 14px, 0px, 8px],
-      children: [n, g, c],
 
-      n = text {
-        fill: colorTokens.ink.tertiary,
-        contents: "16",
-        font-size: 11,
-        font-family: fontTokens.family.mono
+      n {
+        contents: "15"
       }
 
-      g = frame {
-        width: 2px,
-        height: 100%
+      c {
+        contents: "    }"
+      }
+    }
+
+    l16 = frame : editorLine {
+      width: 100%,
+
+      n {
+        contents: "16"
       }
 
-      c = text {
-        fill: colorTokens.ink.primary,
-        contents: "}",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono
+      c {
+        contents: "}"
       }
     }
   }
 
-  statusFooter = frame {
-    width: 100%,
-    height: 28px,
-    layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
-    fill: colorTokens.surface.sheet,
-    border: {color: colorTokens.border.subtle, width: 0.5px, sides: .top},
-    padding: [0px, 16px],
-    children: [leftMeta, rightMeta],
+  statusFooter = frame : editorStatusDirty {
+    width: 100%
+  }
+}
 
-    leftMeta = text {
-      fill: colorTokens.ink.tertiary,
-      contents: "Swift · UTF-8",
-      font-size: 10,
-      font-family: fontTokens.family.mono
-    }
+// A wider viewport shows exactly the same text without wrapping.
+export centerCodePreviewUnwrapped = frame : centerCodePreview {
+  doc: "Wrap off. The cursor stays on the same logical line.",
+  left: 320px,
+  top: 824px,
+  width: 808px,
 
-    rightMeta = text {
-      fill: colorTokens.ink.tertiary,
-      contents: "Ln 12, Col 24",
-      font-size: 10,
-      font-family: fontTokens.family.mono
+  previewHeader {
+    rightCluster {
+      wrapBtn {
+        wrapGlyph {
+          rule {
+            border[0].color: colorTokens.ink.secondary
+          }
+
+          baseline {
+            border[0].color: colorTokens.ink.secondary
+          }
+
+          turn {
+            fill[0].color: colorTokens.ink.secondary
+          }
+        }
+
+        meta: {label: "Toggle line wrap", value: "Off"},
+
+        iconLens {
+          display: .none
+        }
+      }
     }
   }
 
-  backBtn = frame : iconBtns.iconButton {
-    width: 24px,
-    height: 24px,
-
-    glyph {
-      width: 13px,
-      height: 13px,
-      contents: arrowLeftIcon
+  codeViewport {
+    l14 {
+      c {
+        subrange[0].range: [8, 21],
+        subrange[0].fill[0].color: editorColors.function,
+        subrange[1].range: [22, 26],
+        subrange[1].fill[0].color: editorColors.name,
+        subrange[2].range: [28, 32],
+        subrange[2].fill[0].color: editorColors.name,
+        subrange[3].range: [34, 36],
+        subrange[3].fill[0].color: editorColors.name,
+        subrange[4].range: [39, 48],
+        subrange[4].fill[0].color: editorColors.name,
+        subrange[5].range: [50, 58],
+        subrange[5].fill[0].color: editorColors.name,
+        subrange[6].range: [60, 64],
+        subrange[6].fill[0].color: editorColors.number,
+        subrange[7].range: [66, 72],
+        subrange[7].fill[0].color: editorColors.name,
+        subrange[8].range: [74, 78],
+        subrange[8].fill[0].color: editorColors.number,
+        subrange[9].range: [80, 85],
+        subrange[9].fill[0].color: editorColors.name,
+        subrange[10].range: [87, 101],
+        subrange[10].fill[0].color: editorColors.string,
+        contents: "        animateSpring(from: rect, to: .companion, duration: 0.26, bounce: 0.14, label: \"Expand panel\")"
+      }
     }
-  }
 
-  copyBtn = frame : iconBtns.iconButton {
-    glyph {
-      contents: copyIcon
-    }
-  }
-
-  openExtBtn = frame : iconBtns.iconButton {}
-
-  filesActiveBtn = frame : iconBtns.iconButtonActive {
-    glyph {
-      contents: panelRightIcon
+    l14Continuation {
+      display: .none
     }
   }
 }
 
-export centerMediaPreview = frame {
-  left: 1240px,
-  top: 40px,
-  width: 612px,
-  height: 616px,
-  layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
-  fill: colorTokens.surface.sheet,
-  children: [previewHeader, viewerCanvas],
+// PreviewControls moves in 25% steps, preserves the viewport and resets on the percentage.
+@variants(imageZoomControls, minimumZoomControls, maximumZoomControls)
+export previewZoomControls = frame {
+  meta: {
+    code: "Sources/Forcas/Files/MediaSurface.swift#PreviewControls",
+    max: 600,
+    min: 25,
+    step: 25
+  },
+  left: 1624px,
+  top: 2400px,
+  width: 304px,
+  height: 28px,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 8px}
+  },
+  padding: [0px, 16px, 0px, 12px],
+  children: [controlsMaterial, pages, dimensions, sep1, zoom, sep2, sizeTxt],
 
-  previewHeader = frame {
+  controlsMaterial = frame : glass.floatingLens {
+    left: 0px,
+    top: 0px,
     width: 100%,
-    height: lengthTokens.size.sheet-header-h,
-    layout: {
-      grid: {
-        columns: [1fr, .auto],
-        rows: 1fr,
-        column-gap: 12px,
-        align-items: .center
-      }
-    },
-    border: {color: colorTokens.border.subtle, width: 0.5px, sides: .bottom},
-    padding: [0px, 12px, 0px, 14px],
-    children: [leftCluster, rightCluster],
+    height: 100%,
+    ignore-stack: .true
+  }
 
-    leftCluster = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [backBtn, fileIco, fileName, cachePill],
+  pages = frame {
+    height: 24px,
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [previous, pageTxt, next],
 
-      fileIco = asset {
-        width: 13px,
-        height: 13px,
-        fill: colorTokens.accent.primary,
-        contents: fileMediaIcon
-      }
+    previous = frame : buttons.iconButtonDisabled {
+      meta: {label: "Previous Page"},
+      width: 24px,
+      height: 24px,
 
-      fileName = text {
-        fill: colorTokens.ink.primary,
-        contents: "architecture.pdf",
-        font-size: numTokens.typeSize.title,
-        font-family: fontTokens.family.mono,
-        font-style: "Bold"
-      }
-
-      // Remote host + local cache status pill
-      cachePill = frame {
-        height: 20px,
-        layout: {stack: {align-items: .center, item-gap: 4px}},
-        fill: colorTokens.surface.shell-hover,
-        corner-radius: 4px,
-        padding: [0px, 8px],
-        children: [ico, txt],
-
-        ico = asset {
-          width: 10px,
-          height: 10px,
-          fill: colorTokens.ink.secondary,
-          contents: serverIcon
-        }
-
-        txt = text {
-          fill: colorTokens.ink.secondary,
-          contents: "rzbox · Cached",
-          font-size: 10,
-          font-family: fontTokens.family.ui,
-          font-style: "Medium"
-        }
+      glyph {
+        width: 12px,
+        height: 12px,
+        transform: [-1, 0, 0, 0, 1, 0],
+        contents: rightIcon
       }
     }
 
-    rightCluster = frame {
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [openExtBtn, filesActiveBtn]
+    pageTxt = text {
+      width: 40px,
+      fill: colorTokens.ink.primary,
+      contents: "1 / 4",
+      font-size: numTokens.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.caption,
+      align: .center,
+      vertical-align: .center
+    }
+
+    next = frame : buttons.iconButton {
+      meta: {label: "Next Page"},
+      width: 24px,
+      height: 24px,
+
+      glyph {
+        width: 12px,
+        height: 12px,
+        contents: rightIcon
+      }
     }
   }
 
-  // Native macOS PDFKit / QLPreviewView viewport
+  dimensions = text {
+    width: 72px,
+    display: .none,
+    fill: colorTokens.ink.secondary,
+    contents: "384 × 384",
+    font-size: numTokens.typeSize.micro,
+    font-family: f.family.mono,
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.micro,
+    align: .center,
+    vertical-align: .center
+  }
+
+  sep1 = frame {
+    width: 4px,
+    height: 12px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: rule,
+
+    rule = frame {
+      width: l.size.hairline,
+      height: 12px,
+      fill: colorTokens.border.strong
+    }
+  }
+
+  zoom = frame {
+    height: 24px,
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [minusBtn, zoomTxt, plusBtn],
+
+    minusBtn = frame {
+      meta: {label: "Zoom Out"},
+      width: 24px,
+      height: 24px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      children: minus,
+
+      minus = text {
+        fill: colorTokens.ink.secondary,
+        contents: "−",
+        font-size: numTokens.typeSize.heading,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: 1.25,
+        align: .center,
+        vertical-align: .center
+      }
+    }
+
+    zoomTxt = text {
+      meta: {label: "Reset Zoom"},
+      width: 40px,
+      height: 24px,
+      fill: colorTokens.ink.secondary,
+      contents: "100%",
+      font-size: numTokens.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.caption,
+      align: .center,
+      vertical-align: .center
+    }
+
+    plusBtn = frame : buttons.iconButton {
+      meta: {label: "Zoom In"},
+      width: 24px,
+      height: 24px,
+
+      glyph {
+        width: 16px,
+        height: 16px,
+        contents: plus
+      }
+    }
+  }
+
+  sep2 = frame {
+    width: 4px,
+    height: 12px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: rule,
+
+    rule = frame {
+      width: l.size.hairline,
+      height: 12px,
+      fill: colorTokens.border.strong
+    }
+  }
+
+  sizeTxt = text {
+    width: 44px,
+    fill: colorTokens.ink.secondary,
+    contents: "428 KB",
+    font-size: numTokens.typeSize.micro,
+    font-family: f.family.mono,
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.micro,
+    align: .right,
+    vertical-align: .center
+  }
+}
+
+export imageZoomControls = frame : previewZoomControls {
+  left: 1624px,
+  top: 2480px,
+  width: 280px,
+
+  pages {
+    display: .none
+  }
+
+  sizeTxt {
+    contents: "120 KB"
+  }
+
+  dimensions {
+    display: .visible
+  }
+}
+
+export minimumZoomControls = frame : previewZoomControls {
+  left: 1624px,
+  top: 2560px,
+
+  zoom {
+    minusBtn {
+      minus {
+        fill[0].color: colorTokens.ink.disabled
+      }
+
+      meta: {disabled: .true, label: "Zoom Out"}
+    }
+
+    zoomTxt {
+      contents: "25%"
+    }
+  }
+}
+
+export maximumZoomControls = frame : previewZoomControls {
+  left: 1624px,
+  top: 2640px,
+
+  zoom {
+    @with-variant(buttons.iconButtonDisabled)
+    plusBtn {}
+
+    zoomTxt {
+      contents: "600%"
+    }
+  }
+
+  pages {
+    @with-variant(buttons.iconButtonDisabled)
+    next {}
+
+    pageTxt {
+      contents: "4 / 4"
+    }
+
+    @with-variant(buttons.iconButton)
+    previous {}
+  }
+}
+
+// The white 400×456 page is document content from the four-page
+// ArchitecturePage fixture in FileDrawerAndPreviewPolishTests.swift.
+export centerMediaPreview = frame {
+  doc: "Cached PDF on the remote host. Page content keeps its original colors.",
+  meta: {
+    code: "Sources/Forcas/Files/PDFSurface.swift#PDFSurface",
+    selectable: .true
+  },
+  left: 1264px,
+  top: 48px,
+  width: 632px,
+  height: l.size.window-h,
+  layout: {grid: {columns: 1fr, rows: [44px, 1fr]}},
+  fill: colorTokens.surface.sheet,
+  children: [previewHeader, viewerCanvas],
+
+  previewHeader = frame : fileHeaderMedia {
+    width: 100%
+  }
+
   viewerCanvas = frame {
     width: 100%,
     height: 100%,
-    layout: {grid: {columns: 1fr, rows: [1fr, .auto]}},
+    layout: {grid: {columns: 1fr, rows: [1fr, 28px], row-gap: 12px}},
     fill: colorTokens.surface.sheet-code,
     padding: [24px, 32px, 16px],
     children: [pageContainer, nativeControlsPillWrap],
@@ -1403,21 +1946,16 @@ export centerMediaPreview = frame {
       pdfPageCard = frame {
         width: 400px,
         height: 456px,
-        layout: {
-          stack: {direction: .column, align-items: .stretch, item-gap: 12px}
-        },
-        fill: colorTokens.surface.sheet,
-        border: colorTokens.border.sheet-edge,
+        fill: .white,
         shadow: {
           drop-shadow: {
-            color: colorTokens.chrome.shadow-window,
-            offset: point(0px, 12px),
-            blur-radius: 28px,
-            spread: -6px
+            color: colorTokens.chrome.shadow-pill,
+            offset: point(0px, 4px),
+            blur-radius: 12px,
+            spread: -4px
           }
         },
-        corner-radius: 8px,
-        padding: [24px, 28px],
+        corner-radius: l.radius.sm,
         children: [
           docEyebrow,
           docTitle,
@@ -1429,236 +1967,746 @@ export centerMediaPreview = frame {
         ],
 
         docEyebrow = text {
-          fill: colorTokens.accent.primary,
+          left: 28px,
+          top: 24px,
+          fill: rgb(12.1569%, 12.1569%, 12.1569%),
           contents: "FORCAS V2 · SYSTEM ARCHITECTURE",
           font-size: numTokens.typeSize.micro,
-          font-family: fontTokens.family.mono,
-          font-style: "Bold"
+          font-family: f.family.mono,
+          font-style: "Regular",
+          line-height: numTokens.lineHeight.micro,
+          vertical-align: .center
         }
 
         docTitle = text {
-          fill: colorTokens.ink.primary,
+          left: 28px,
+          top: 48px,
+          fill: rgb(12.1569%, 12.1569%, 12.1569%),
           contents: "Remote File Cache & Native Viewer",
           font-size: numTokens.typeSize.heading,
-          font-family: fontTokens.family.ui,
-          font-style: "Medium"
+          font-family: f.family.ui,
+          font-style: "Medium",
+          line-height: 1.25,
+          vertical-align: .center
         }
 
         docLead = text {
-          fill: colorTokens.ink.secondary,
-          contents: "Text files render via WKWebView + lightweight editor; PDF, audio, video, and images open in native macOS viewers with local hash caching.",
-          font-size: 11,
-          font-family: fontTokens.family.ui
+          left: 28px,
+          top: 84px,
+          fill: rgb(32.1569%, 36.0784%, 43.1373%),
+          contents: "Text opens in the offline editor. Media is cached on the Mac\nand displayed with native controls.",
+          font-size: numTokens.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: numTokens.lineHeight.caption,
+          vertical-align: .center
         }
 
         diagramBox = frame {
-          width: 100%,
+          left: 28px,
+          top: 136px,
+          width: 344px,
           height: 144px,
           layout: {
             grid: {
-              columns: [1fr, .auto, 1fr],
+              columns: [136px, 1fr, 136px],
               rows: 1fr,
-              column-gap: 12px,
+              justify-items: .center,
               align-items: .center
             }
           },
-          fill: colorTokens.surface.sheet-subtle,
-          border: {color: colorTokens.border.subtle, width: 0.75px},
-          corner-radius: 8px,
+          fill: rgb(96.0784%, 96.8627%, 98.0392%),
+          corner-radius: l.radius.sm,
           padding: [12px, 16px],
           children: [boxRemote, arrowMid, boxLocal],
 
           boxRemote = frame {
-            width: 100%,
-            height: 100%,
+            width: 136px,
+            height: 120px,
             layout: {
               stack: {
                 direction: .column,
                 justify-content: .center,
                 align-items: .center,
-                item-gap: 8px
+                item-gap: 4px
               }
             },
-            fill: colorTokens.surface.sheet,
-            border: colorTokens.accent.wt-rail-2-line,
-            corner-radius: 8px,
-            padding: 8px,
+            fill: .white,
+            border: {
+              color: rgb(32.1569%, 36.0784%, 43.1373%, 15%),
+              width: l.size.hairline
+            },
+            corner-radius: l.radius.sm,
             children: [ico, t1, t2],
 
             ico = asset {
-              width: 16px,
-              height: 16px,
-              fill: colorTokens.accent.wt-rail-2,
+              width: 20px,
+              height: 20px,
+              fill: rgb(29.4118%, 55.6863%, 61.9608%),
               contents: serverIcon
             }
 
             t1 = text {
-              fill: colorTokens.ink.primary,
+              fill: rgb(12.1569%, 12.1569%, 12.1569%),
               contents: "rzbox (SSH)",
-              font-size: 11,
-              font-family: fontTokens.family.mono,
-              font-style: "Bold"
+              font-size: numTokens.typeSize.micro,
+              font-family: f.family.mono,
+              font-style: "Bold",
+              line-height: numTokens.lineHeight.micro,
+              align: .center,
+              vertical-align: .center
             }
 
             t2 = text {
-              fill: colorTokens.ink.tertiary,
-              contents: "list_dir + git status",
+              fill: rgb(32.1569%, 36.0784%, 43.1373%),
+              contents: "Git status",
               font-size: numTokens.typeSize.micro,
-              font-family: fontTokens.family.mono
+              font-family: f.family.mono,
+              font-style: "Regular",
+              line-height: numTokens.lineHeight.micro,
+              align: .center,
+              vertical-align: .center
             }
           }
 
-          arrowMid = text {
-            fill: colorTokens.ink.tertiary,
-            contents: "⇄",
-            font-size: 14,
-            font-family: fontTokens.family.mono
-          }
-
           boxLocal = frame {
-            width: 100%,
-            height: 100%,
+            width: 136px,
+            height: 120px,
             layout: {
               stack: {
                 direction: .column,
                 justify-content: .center,
                 align-items: .center,
-                item-gap: 8px
+                item-gap: 4px
               }
             },
-            fill: colorTokens.surface.sheet,
-            border: colorTokens.accent.primary-border,
-            corner-radius: 8px,
-            padding: 8px,
+            fill: .white,
+            border: {
+              color: rgb(32.1569%, 36.0784%, 43.1373%, 15%),
+              width: l.size.hairline
+            },
+            corner-radius: l.radius.sm,
             children: [ico, t1, t2],
 
             ico = asset {
-              width: 16px,
-              height: 16px,
-              fill: colorTokens.accent.primary,
+              width: 20px,
+              height: 20px,
+              fill: rgb(12.1569%, 12.1569%, 12.1569%),
               contents: laptopIcon
             }
 
             t1 = text {
-              fill: colorTokens.ink.primary,
-              contents: "Local Cache",
-              font-size: 11,
-              font-family: fontTokens.family.mono,
-              font-style: "Bold"
+              fill: rgb(12.1569%, 12.1569%, 12.1569%),
+              contents: "Local cache",
+              font-size: numTokens.typeSize.micro,
+              font-family: f.family.mono,
+              font-style: "Bold",
+              line-height: numTokens.lineHeight.micro,
+              align: .center,
+              vertical-align: .center
             }
 
             t2 = text {
-              fill: colorTokens.ink.tertiary,
-              contents: "PDFKit / QL / CM6",
+              fill: rgb(32.1569%, 36.0784%, 43.1373%),
+              contents: "PDFKit / AVKit",
               font-size: numTokens.typeSize.micro,
-              font-family: fontTokens.family.mono
+              font-family: f.family.mono,
+              font-style: "Regular",
+              line-height: numTokens.lineHeight.micro,
+              align: .center,
+              vertical-align: .center
             }
+          }
+
+          arrowMid = text {
+            fill: rgb(32.1569%, 36.0784%, 43.1373%),
+            contents: "⇄",
+            font-size: numTokens.typeSize.title,
+            font-family: f.family.mono,
+            font-style: "Regular",
+            line-height: 1.4286,
+            align: .center,
+            vertical-align: .center
           }
         }
 
         bullet1 = text {
-          fill: colorTokens.ink.secondary,
-          contents: "• Pure file tree with Git A/M markers only",
+          left: 28px,
+          top: 296px,
+          fill: rgb(32.1569%, 36.0784%, 43.1373%),
+          contents: "•  File status is shown in the project tree.",
           font-size: numTokens.typeSize.micro,
-          font-family: fontTokens.family.ui
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: numTokens.lineHeight.micro,
+          vertical-align: .center
         }
 
         bullet2 = text {
-          fill: colorTokens.ink.secondary,
-          contents: "• Remote files cached locally by (host, path, mtime/sha)",
+          left: 28px,
+          top: 320px,
+          fill: rgb(32.1569%, 36.0784%, 43.1373%),
+          contents: "•  Cached files are keyed by host, path and revision.",
           font-size: numTokens.typeSize.micro,
-          font-family: fontTokens.family.ui
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: numTokens.lineHeight.micro,
+          vertical-align: .center
         }
 
         bullet3 = text {
-          fill: colorTokens.ink.secondary,
-          contents: "• Media, PDF, and images routed to native macOS viewers",
+          left: 28px,
+          top: 344px,
+          fill: rgb(32.1569%, 36.0784%, 43.1373%),
+          contents: "•  The viewer reads the local copy after transfer.",
           font-size: numTokens.typeSize.micro,
-          font-family: fontTokens.family.ui
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: numTokens.lineHeight.micro,
+          vertical-align: .center
         }
       }
     }
 
     nativeControlsPillWrap = frame {
       width: 100%,
+      height: 28px,
       layout: {stack: {justify-content: .center, align-items: .center}},
-      padding: [12px, 0px, 0px],
       children: pill,
 
-      pill = frame {
-        height: 28px,
-        layout: {stack: {align-items: .center, item-gap: 12px}},
-        shadow: {
-          drop-shadow: {
-            color: colorTokens.chrome.shadow-sheet,
-            offset: point(0px, 3px),
-            blur-radius: 10px
-          }
-        },
-        corner-radius: lengthTokens.radius.pill,
-        padding: [0px, 16px],
-        children: [controlsMaterial, pageTxt, sep1, zoomTxt, sep2, sizeTxt],
+      pill = frame : previewZoomControls {}
+    }
+  }
+}
 
-        pageTxt = text {
-          fill: colorTokens.ink.primary,
-          contents: "1 / 4",
-          font-size: 11,
-          font-family: fontTokens.family.mono
-        }
+// The image has its own fixed colors, independent of the viewer appearance.
+export centerImagePreview = frame {
+  meta: {
+    code: "Sources/Forcas/Files/ImageSurface.swift#ImageSurface",
+    pan: .true
+  },
+  left: 2208px,
+  top: 48px,
+  width: 632px,
+  height: l.size.window-h,
+  layout: {grid: {columns: 1fr, rows: [44px, 1fr]}},
+  fill: colorTokens.surface.sheet,
+  children: [previewHeader, viewerCanvas],
 
-        sep1 = frame {
-          width: 1px,
-          height: 12px,
-          fill: colorTokens.border.subtle
-        }
+  previewHeader = frame : fileHeaderMedia {
+    width: 100%,
 
-        zoomTxt = text {
-          fill: colorTokens.ink.secondary,
-          contents: "−   100%   +",
-          font-size: 11,
-          font-family: fontTokens.family.mono
-        }
-
-        sep2 = frame {
-          width: 1px,
-          height: 12px,
-          fill: colorTokens.border.subtle
-        }
-
-        sizeTxt = text {
-          fill: colorTokens.ink.tertiary,
-          contents: "428 KB",
-          font-size: numTokens.typeSize.micro,
-          font-family: fontTokens.family.mono
-        }
+    leftCluster {
+      fileName {
+        contents: "orca-mark.png"
       }
     }
   }
 
-  backBtn = frame : iconBtns.iconButton {
+  viewerCanvas = frame {
+    width: 100%,
+    height: 100%,
+    layout: {grid: {columns: 1fr, rows: [1fr, 28px], row-gap: 12px}},
+    fill: colorTokens.surface.sheet-code,
+    padding: [24px, 24px, 16px],
+    children: [imageContainer, nativeControlsPillWrap],
+
+    imageContainer = frame {
+      width: 100%,
+      height: 100%,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      children: image,
+
+      image = frame {
+        width: 384px,
+        height: 384px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        fill: {
+          radial-gradient: {
+            at: point(32%, 4%),
+            angle: 0deg,
+            radius: [120%, 100%],
+            stops: [
+              stop(0%, rgb(53.7255%, 77.6471%, 83.1373%)),
+              stop(50%, rgb(21.9608%, 39.2157%, 57.6471%)),
+              stop(100%, rgb(7.0588%, 14.5098%, 22.3529%))
+            ]
+          }
+        },
+        children: mark,
+
+        mark = asset {
+          width: 208px,
+          height: 208px,
+          fill: .white,
+          contents: logo
+        }
+      }
+    }
+
+    nativeControlsPillWrap = frame {
+      width: 100%,
+      height: 28px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      children: pill,
+
+      pill = frame : imageZoomControls {}
+    }
+  }
+}
+
+// Native player controls are inline for audio and float over the video.
+// The track and time labels represent playback, not a scrolling surface.
+@variants(floatingPlayback)
+inlinePlayback = frame {
+  left: 1624px,
+  top: 2744px,
+  width: 380px,
+  height: 48px,
+  layout: {
+    grid: {
+      columns: [24px, .auto, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 12px,
+      align-items: .center
+    }
+  },
+  fill: colorTokens.surface.sheet-subtle,
+  padding: [0px, 16px],
+  children: [playBtn, elapsed, timeline, duration],
+
+  playBtn = frame : buttons.iconButton {
+    meta: {label: "Play"},
     width: 24px,
     height: 24px,
 
     glyph {
-      width: 13px,
-      height: 13px,
-      contents: arrowLeftIcon
+      width: 16px,
+      height: 16px,
+      contents: play
     }
   }
 
-  openExtBtn = frame : iconBtns.iconButton {}
+  elapsed = text {
+    fill: colorTokens.ink.secondary,
+    contents: "0:12",
+    font-size: numTokens.typeSize.micro,
+    font-family: f.family.mono,
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.micro,
+    vertical-align: .center
+  }
 
-  filesActiveBtn = frame : iconBtns.iconButtonActive {
+  timeline = frame {
+    width: 100%,
+    height: 4px,
+    fill: colorTokens.surface.segment-track,
+    corner-radius: l.radius.pill,
+    children: played,
+
+    played = frame {
+      left: 0px,
+      top: 0px,
+      width: 32%,
+      height: 100%,
+      fill: colorTokens.ink.secondary,
+      corner-radius: l.radius.pill
+    }
+  }
+
+  duration = text {
+    fill: colorTokens.ink.secondary,
+    contents: "0:38",
+    font-size: numTokens.typeSize.micro,
+    font-family: f.family.mono,
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.micro,
+    vertical-align: .center
+  }
+}
+
+floatingPlayback = frame : inlinePlayback {
+  left: 1624px,
+  top: 2856px,
+  height: 40px,
+  corner-radius: l.radius.sm,
+  fill[0].color: rgb(8.2353%, 9.4118%, 10.9804%, 92%),
+
+  playBtn {
     glyph {
-      contents: panelRightIcon
+      fill[0].color: colorTokens.surface.notch-ink
     }
   }
 
-  controlsMaterial = frame : glass.floatingLens {
-    left: 0px,
-    top: 0px,
+  elapsed {
+    fill[0].color: colorTokens.surface.notch-ink
+  }
+
+  duration {
+    fill[0].color: colorTokens.surface.notch-ink
+  }
+
+  timeline {
+    fill[0].color: rgb(100%, 100%, 100%, 24%),
+
+    played {
+      fill[0].color: colorTokens.surface.notch-ink
+    }
+  }
+}
+
+export centerAudioPreview = frame {
+  meta: {
+    code: "Sources/Forcas/Files/MediaSurface.swift#PlayerSurface",
+    controls: "inline"
+  },
+  left: 2208px,
+  top: 824px,
+  width: 632px,
+  height: l.size.window-h,
+  layout: {grid: {columns: 1fr, rows: [44px, 1fr]}},
+  fill: colorTokens.surface.sheet,
+  children: [previewHeader, viewerCanvas],
+
+  previewHeader = frame : fileHeaderMedia {
+    width: 100%,
+
+    leftCluster {
+      fileName {
+        contents: "voice-note.m4a"
+      }
+    }
+  }
+
+  viewerCanvas = frame {
     width: 100%,
     height: 100%,
-    ignore-stack: .true
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: colorTokens.surface.sheet-code,
+    padding: 32px,
+    children: player,
+
+    player = frame {
+      width: 380px,
+      height: 128px,
+      layout: {stack: {direction: .column, align-items: .center}},
+      fill: colorTokens.surface.sheet,
+      border: {
+        color: colorTokens.border.strong,
+        width: l.size.hairline,
+        position: .outside
+      },
+      shadow: {
+        drop-shadow: {
+          color: colorTokens.chrome.shadow-pill,
+          offset: point(0px, 4px),
+          blur-radius: 12px
+        }
+      },
+      corner-radius: l.radius.card,
+      overflow: .clip,
+      children: [artwork, controls],
+
+      artwork = frame {
+        width: 100%,
+        height: 80px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        children: waveform,
+
+        waveform = asset {
+          width: 28px,
+          height: 28px,
+          fill: colorTokens.ink.tertiary,
+          contents: pulse
+        }
+      }
+
+      controls = frame : inlinePlayback {
+        width: 100%
+      }
+    }
+  }
+}
+
+export centerVideoPreview = frame {
+  meta: {
+    code: "Sources/Forcas/Files/MediaSurface.swift#PlayerSurface",
+    controls: "floating"
+  },
+  left: 1328px,
+  top: 824px,
+  width: 632px,
+  height: l.size.window-h,
+  layout: {grid: {columns: 1fr, rows: [44px, 1fr]}},
+  fill: colorTokens.surface.sheet,
+  children: [previewHeader, viewerCanvas],
+
+  previewHeader = frame : fileHeaderMedia {
+    width: 100%,
+
+    leftCluster {
+      fileName {
+        contents: "morph-demo.mp4"
+      }
+    }
+  }
+
+  viewerCanvas = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: colorTokens.surface.sheet-code,
+    padding: 32px,
+    children: player,
+
+    player = frame {
+      width: 100%,
+      height: 100%,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: .black,
+      border: {
+        color: colorTokens.border.strong,
+        width: l.size.hairline,
+        position: .outside
+      },
+      shadow: {
+        drop-shadow: {
+          color: colorTokens.chrome.shadow-pill,
+          offset: point(0px, 4px),
+          blur-radius: 12px
+        }
+      },
+      corner-radius: l.radius.card,
+      overflow: .clip,
+      children: [still, controlOverlay],
+
+      still = frame {
+        width: 100%,
+        height: 320px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        fill: {
+          linear-gradient: {
+            angle: 125deg,
+            stops: [
+              stop(0%, rgb(75.2941%, 86.2745%, 87.451%)),
+              stop(50%, rgb(49.8039%, 61.1765%, 73.3333%)),
+              stop(100%, rgb(23.9216%, 32.549%, 41.9608%))
+            ]
+          }
+        },
+        children: logoFrame,
+
+        logoFrame = asset {
+          width: 112px,
+          height: 112px,
+          fill: rgb(6.2745%, 7.8431%, 10.5882%),
+          contents: logo
+        }
+      }
+
+      controlOverlay = frame {
+        left: 0px,
+        bottom: 20px,
+        width: 100%,
+        height: 40px,
+        ignore-stack: .true,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        children: controls,
+
+        controls = frame : floatingPlayback {}
+      }
+    }
+  }
+}
+
+// When media decoding fails, show this card for the original file.
+// Only offer the system opener once a local URL has been resolved.
+@variants(defaultAppOpening, defaultAppOpenFailed)
+export defaultAppCard = frame {
+  meta: {code: "Sources/Forcas/Files/MediaSurface.swift#DefaultAppCard"},
+  left: 2160px,
+  top: 2400px,
+  width: 212px,
+  layout: {stack: {direction: .column, align-items: .center, item-gap: 16px}},
+  fill: colorTokens.surface.sheet,
+  border: {color: colorTokens.border.strong, width: l.size.hairline},
+  shadow: {
+    drop-shadow: {
+      color: colorTokens.chrome.shadow-pill,
+      offset: point(0px, 4px),
+      blur-radius: 12px,
+      spread: -4px
+    }
+  },
+  corner-radius: l.radius.card,
+  padding: 16px,
+  children: [fileInfo, openButton, issue],
+
+  fileInfo = frame {
+    width: 100%,
+    height: 36px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [ico, metadata],
+
+    ico = asset {
+      width: 28px,
+      height: 28px,
+      fill: colorTokens.ink.secondary,
+      contents: fileIcon
+    }
+
+    metadata = frame {
+      layout: {stack: {direction: .column, item-gap: 4px}},
+      children: [fileName, fileSize],
+
+      fileName = text {
+        fill: colorTokens.ink.primary,
+        contents: "build.zip",
+        font-size: numTokens.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: numTokens.lineHeight.label,
+        vertical-align: .center
+      }
+
+      fileSize = text {
+        fill: colorTokens.ink.secondary,
+        contents: "2 KB",
+        font-size: numTokens.typeSize.micro,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: numTokens.lineHeight.micro,
+        vertical-align: .center
+      }
+    }
+  }
+
+  openButton = frame {
+    width: 100%,
+    height: 28px,
+    layout: {
+      stack: {justify-content: .center, align-items: .center, item-gap: 8px}
+    },
+    fill: colorTokens.surface.pill-bg,
+    border: {color: colorTokens.border.strong, width: l.size.hairline},
+    corner-radius: l.radius.sm,
+    children: [ico, label, loading],
+
+    ico = asset {
+      width: 12px,
+      height: 12px,
+      fill: colorTokens.ink.secondary,
+      contents: openIcon
+    }
+
+    label = text {
+      fill: colorTokens.ink.secondary,
+      contents: "Open in Default App",
+      font-size: numTokens.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: numTokens.lineHeight.caption,
+      align: .center,
+      vertical-align: .center
+    }
+
+    loading = frame : fileLoadingBar {
+      left: 8px,
+      bottom: 0px,
+      width: 164px,
+      display: .none,
+      ignore-stack: .true
+    }
+  }
+
+  issue = text {
+    display: .none,
+    fill: colorTokens.ink.secondary,
+    contents: "Couldn’t open this file",
+    font-size: numTokens.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.caption,
+    align: .center,
+    vertical-align: .center
+  }
+}
+
+export defaultAppOpening = frame : defaultAppCard {
+  left: 2424px,
+  top: 2400px,
+
+  openButton {
+    ico {
+      fill[0].color: colorTokens.ink.disabled
+    }
+
+    label {
+      fill[0].color: colorTokens.ink.disabled
+    }
+
+    meta: {disabled: .true},
+
+    loading {
+      display: .visible
+    }
+  }
+}
+
+export defaultAppOpenFailed = frame : defaultAppCard {
+  left: 2688px,
+  top: 2400px,
+
+  issue {
+    display: .visible
+  }
+}
+
+export centerDefaultAppPreview = frame {
+  left: 320px,
+  top: 1600px,
+  width: 632px,
+  height: l.size.window-h,
+  layout: {grid: {columns: 1fr, rows: [44px, 1fr]}},
+  fill: colorTokens.surface.sheet,
+  children: [previewHeader, viewerCanvas],
+
+  previewHeader = frame : fileHeaderMedia {
+    width: 100%,
+
+    leftCluster {
+      fileIco {
+        contents: fileIcon
+      }
+
+      fileName {
+        contents: "build.zip"
+      }
+    }
+  }
+
+  viewerCanvas = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: colorTokens.surface.sheet-code,
+    padding: [0px, 0px, 24px],
+    children: card,
+
+    card = frame : defaultAppCard {}
+  }
+}
+
+export imagePreviewLoading = frame {
+  left: 2160px,
+  top: 2664px,
+  width: 320px,
+  height: 152px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  fill: colorTokens.surface.sheet-code,
+  children: loading,
+
+  loading = frame : fileLoadingBar {
+    width: 120px
   }
 }

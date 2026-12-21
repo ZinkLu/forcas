@@ -2,141 +2,158 @@ import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
 
+// Use one backing layer below content. A full-width shell already covers its sidebar.
+@variants(sidebarLens, notchLens)
 export windowFrost = frame {
+  meta: {code: "Sources/Forcas/Window/Indicator.swift#IslandMaterial"},
   left: 40px,
   top: 40px,
   width: 408px,
   height: 272px,
-  fill: {
-    linear-gradient: {
-      from: point(0%, 0%),
-      to: point(20%, 100%),
-      stops: [
-        stop(0%, c.surface.shell-light),
-        stop(48%, c.surface.shell),
-        stop(100%, c.surface.shell-base)
-      ]
-    }
-  },
-  border: {
-    width: 0.5px,
-    linear-gradient: {
-      from: point(0%, 0%),
-      to: point(20%, 100%),
-      stops: [
-        stop(0%, c.border.shell-rim),
-        stop(50%, c.border.pill-edge),
-        stop(100%, c.border.subtle)
-      ]
-    }
-  },
+  fill: c.surface.shell,
+  border: {color: c.border.shell-rim, width: l.size.hairline},
   shadow: {
     inner-shadow: {
       color: c.border.shell-rim,
-      offset: point(0px, 0.5px),
-      blur-radius: 0.5px
+      offset: point(0px, 1px),
+      blur-radius: 4px
     }
   },
   filter: {
-    type: .background-blur,
+    type: .glass,
     radius: l.frost.window,
-    saturation: n.optics.vibrancy
+    depth: n.optics.depth,
+    refraction: n.optics.shell-bend,
+    dispersion: n.optics.fine-fringe,
+    light-angle: 325deg,
+    light-intensity: n.optics.shell-light
   },
   corner-radius: l.radius.window,
   corner-smoothing: 0.6
 }
 
-@variants(compactPanel, floatingLens)
-export panelLens = frame {
+export sidebarLens = frame : windowFrost {
   left: 544px,
   top: 40px,
+  width: l.size.sidebar-w,
+  height: 272px,
+  corner-radius: [24px, 0px, 0px, 24px],
+  fill[0].color: c.surface.sidebar,
+  filter[0].radius: l.frost.sidebar
+}
+
+// Attached to the menu bar. Foreground icons use the current appearance.
+export notchLens = frame : windowFrost {
+  left: 880px,
+  top: 40px,
+  width: 72px,
+  height: 24px,
+  corner-radius: [0px, 0px, 12px, 12px],
+  border[0].color: c.border.pill-edge,
+  border[0].sides: [.bottom, .left, .right],
+  fill[0].color: c.surface.notch-glass,
+  fill[0].opacity: 0.48,
+  filter[0].dispersion: n.optics.fringe,
+  filter[0].light-intensity: n.optics.notch-light,
+  filter[0].radius: l.frost.notch,
+  filter[0].refraction: n.optics.notch-bend,
+  shadow[0].inner-shadow.color: c.border.pill-edge,
+  shadow[0].inner-shadow.offset: [0px, -1px],
+  shadow[1].drop-shadow.blur-radius: 8px,
+  shadow[1].drop-shadow.color: c.chrome.shadow-pill,
+  shadow[1].drop-shadow.offset: [0px, 4px]
+}
+
+// Keep the single refracting surface on frostPass for existing menu overrides.
+// The outer frame carries the silhouette, edge and drop shadow.
+@variants(compactPanel, floatingLens, hoverLens)
+export panelLens = frame {
+  meta: {code: "Sources/Forcas/Components/Chrome.swift#PanelSurface"},
+  left: 40px,
+  top: 392px,
   width: 248px,
   height: 188px,
-  layout: {stack: {}},
-  fill: {color: c.surface.popover, opacity: 0.79},
-  border: [
-    {color: c.border.glass-edge, width: 0.5px, position: .outside},
-    {
-      width: 0.5px,
-      linear-gradient: {
-        from: point(0%, 0%),
-        to: point(70%, 100%),
-        stops: [
-          stop(0%, c.border.shell-rim),
-          stop(50%, c.border.hairline),
-          stop(100%, c.border.pill-edge)
-        ]
-      }
-    }
-  ],
-  shadow: {
-    inner-shadow: {
-      color: c.border.shell-rim,
-      offset: point(0px, 0.5px),
-      blur-radius: 0.5px
-    }
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  fill: {color: c.surface.popover, opacity: 0.08},
+  border: {
+    color: c.border.glass-edge,
+    width: l.size.hairline,
+    position: .outside
   },
-  filter: {
-    type: .glass,
-    depth: n.optics.panel-depth,
-    refraction: n.optics.panel-bend,
-    dispersion: n.optics.fringe,
-    light-angle: 325deg,
-    light-intensity: n.optics.panel-light
+  shadow: {
+    drop-shadow: {
+      color: c.chrome.shadow-pill,
+      offset: point(0px, 8px),
+      blur-radius: 20px,
+      spread: -4px
+    }
   },
   corner-radius: l.radius.sheet,
   corner-smoothing: 0.6,
-  padding: 0.5px,
   children: frostPass,
 
   frostPass = frame {
+    left: 0px,
+    top: 0px,
     width: 100%,
     height: 100%,
-    fill: [
-      {color: c.surface.popover, opacity: 0.68},
-      {
-        opacity: 0.25,
-        linear-gradient: {
-          angle: 165.9637deg,
-          stops: [stop(0%, c.border.pill-edge), stop(100%, c.border.hairline)]
-        }
-      }
-    ],
+    ignore-stack: .true,
+    fill: c.surface.popover,
+    border: {color: c.border.shell-rim, width: l.size.hairline},
     filter: {
-      type: .background-blur,
+      type: .glass,
       radius: l.frost.overlay,
-      saturation: n.optics.vibrancy
+      depth: n.optics.panel-depth,
+      refraction: n.optics.panel-bend,
+      dispersion: n.optics.fringe,
+      light-angle: 325deg,
+      light-intensity: n.optics.panel-light
     },
-    corner-radius: 15.5px,
+    corner-radius: l.radius.sheet,
     corner-smoothing: 0.6
   }
 }
 
 export compactPanel = frame : panelLens {
-  left: 856px,
-  top: 40px,
+  left: 352px,
+  top: 392px,
   width: 176px,
   height: 128px,
   corner-radius: l.radius.card,
 
   frostPass {
-    corner-radius: 11.5px
+    corner-radius: l.radius.card
+  }
+}
+
+export hoverLens = frame : panelLens {
+  left: 592px,
+  top: 392px,
+  width: 288px,
+  height: 188px,
+
+  frostPass {
+    filter[0].radius: l.frost.menu
   }
 }
 
 export floatingLens = frame : panelLens {
-  left: 544px,
-  top: 288px,
+  meta: {code: "Sources/Forcas/Window/Indicator.swift#IslandMaterial"},
+  left: 880px,
+  top: 152px,
   width: 232px,
-  height: 36px,
+  height: l.size.pill-h,
   corner-radius: l.radius.pill,
   fill[0].color: c.surface.pill-bg,
-  filter[0].depth: n.optics.lens-depth,
-  filter[0].light-intensity: n.optics.lens-light,
-  filter[0].refraction: n.optics.lens-bend,
+  shadow[0].drop-shadow.blur-radius: 12px,
+  shadow[0].drop-shadow.offset: [0px, 4px],
 
   frostPass {
     fill[0].color: c.surface.pill-bg,
+    border[0].color: c.border.pill-edge,
+    filter[0].radius: l.frost.floating,
+    filter[0].refraction: n.optics.lens-bend,
+    filter[0].light-intensity: n.optics.lens-light,
     corner-radius: l.radius.pill
   }
 }
@@ -144,43 +161,34 @@ export floatingLens = frame : panelLens {
 @variants(thumb, inkButton, rowSelection, inputLens, toolLens, fieldLens)
 export controlLens = frame {
   left: 40px,
-  top: 404px,
+  top: 656px,
   width: 124px,
-  height: 28px,
-  fill: [
-    c.surface.lens,
-    {
-      opacity: 0.26,
-      linear-gradient: {
-        angle: 180deg,
-        stops: [
-          stop(0%, c.border.pill-edge),
-          stop(52%, c.border.hairline),
-          stop(100%, c.border.pill-edge)
-        ]
-      }
-    }
-  ],
-  border: {color: c.border.glass-edge, width: 0.5px, position: .outside},
+  height: l.size.icon-button,
+  fill: c.surface.lens,
+  border: {
+    color: c.border.glass-edge,
+    width: l.size.hairline,
+    position: .outside
+  },
   shadow: [
     {
       drop-shadow: {
         color: c.chrome.shadow-sheet,
-        offset: point(0px, 2px),
-        blur-radius: 5px,
-        spread: -1px
+        offset: point(0px, 1px),
+        blur-radius: 4px
       }
     },
     {
       inner-shadow: {
         color: c.border.shell-rim,
-        offset: point(0px, 0.5px),
-        blur-radius: 0.5px
+        offset: point(0px, 1px),
+        blur-radius: 1px
       }
     }
   ],
   filter: {
     type: .glass,
+    radius: l.frost.control,
     depth: n.optics.lens-depth,
     refraction: n.optics.lens-bend,
     dispersion: n.optics.fringe,
@@ -193,100 +201,82 @@ export controlLens = frame {
 
 export thumb = frame : controlLens {
   left: 224px,
-  top: 404px,
+  top: 656px,
   width: 68px,
-  fill[0].color: c.surface.segment-thumb,
-  shadow[0].drop-shadow.blur-radius: 4px,
-  shadow[0].drop-shadow.offset: [0px, 1px]
+  fill[0].color: c.surface.segment-thumb
 }
 
 export inkButton = frame : controlLens {
   left: 352px,
-  top: 404px,
+  top: 656px,
   width: 96px,
-  height: 32px,
+  height: l.size.action-h,
   fill[0].color: c.surface.lens-tint,
-  fill[1].opacity: 0.12,
   shadow[1].inner-shadow.color: c.border.pill-edge
 }
 
 export rowSelection = frame : controlLens {
-  left: 544px,
-  top: 404px,
-  width: 216px,
+  left: 512px,
+  top: 656px,
+  width: l.size.row-w,
   corner-radius: l.radius.row,
   border[0].color: c.border.subtle,
   fill[0].color: c.surface.shell-selected,
-  fill[1].opacity: 0.1,
-  filter[0].depth: n.optics.panel-depth,
   filter[0].light-intensity: n.optics.glint,
-  filter[0].refraction: n.optics.panel-bend,
-  shadow[0].drop-shadow.blur-radius: 4px,
-  shadow[0].drop-shadow.offset: [0px, 1px]
+  filter[0].refraction: n.optics.panel-bend
 }
 
 @variants(focusedLens)
 export inputLens = frame : controlLens {
   left: 40px,
-  top: 520px,
+  top: 764px,
   width: 408px,
   height: 80px,
   corner-radius: l.radius.sheet,
   border[0].color: c.border.subtle,
   border[0].position: .inside,
-  border[0].width: 0.75px,
   fill[0].color: c.surface.composer,
-  fill[1].opacity: 0.2,
-  filter[0].depth: n.optics.panel-depth,
-  filter[0].light-intensity: n.optics.glint,
-  filter[0].refraction: n.optics.panel-bend,
+  filter[0].dispersion: n.optics.fine-fringe,
+  filter[0].light-intensity: n.optics.input-light,
+  filter[0].radius: l.frost.input,
+  filter[0].refraction: n.optics.input-bend,
   shadow[0].drop-shadow.blur-radius: 12px,
-  shadow[0].drop-shadow.offset: [0px, 3px],
-  shadow[0].drop-shadow.spread: -3px
+  shadow[0].drop-shadow.offset: [0px, 4px],
+  shadow[0].drop-shadow.spread: -4px
 }
 
 export focusedLens = frame : inputLens {
   left: 544px,
-  top: 520px,
+  top: 764px,
   border[0].color: c.accent.primary-border,
+  border[0].width: l.size.rule,
   fill[0].color: c.surface.composer-focus,
-  filter[0].light-intensity: n.optics.panel-light,
-  shadow[0].drop-shadow.blur-radius: 16px,
-  shadow[0].drop-shadow.offset: [0px, 4px]
+  filter[0].light-intensity: n.optics.lens-light,
+  shadow[0].drop-shadow.blur-radius: 16px
 }
 
-// Quiet controls on the composer and other frosted toolbars.
 export toolLens = frame : controlLens {
-  left: 856px,
-  top: 288px,
+  left: 800px,
+  top: 656px,
   width: 96px,
   height: 24px,
   corner-radius: l.radius.xs,
   border[0].color: c.border.subtle,
   border[0].position: .inside,
   fill[0].color: c.surface.lens-raised,
-  fill[1].opacity: 0.12,
-  filter[0].depth: n.optics.panel-depth,
   filter[0].light-intensity: n.optics.glint,
-  filter[0].refraction: n.optics.panel-bend,
-  shadow[0].drop-shadow.blur-radius: 3px,
-  shadow[0].drop-shadow.offset: [0px, 1px]
+  filter[0].refraction: n.optics.panel-bend
 }
 
-// Compact fields use the same rim, but only the surrounding panel diffuses the backdrop.
 export fieldLens = frame : controlLens {
-  left: 856px,
-  top: 404px,
+  left: 960px,
+  top: 656px,
   width: 128px,
   height: 28px,
   corner-radius: l.radius.sm,
   border[0].color: c.border.strong,
   border[0].position: .inside,
   fill[0].color: c.surface.lens-raised,
-  fill[1].opacity: 0.14,
-  filter[0].depth: n.optics.panel-depth,
   filter[0].light-intensity: n.optics.glint,
-  filter[0].refraction: n.optics.panel-bend,
-  shadow[0].drop-shadow.blur-radius: 4px,
-  shadow[0].drop-shadow.offset: [0px, 1px]
+  filter[0].refraction: n.optics.panel-bend
 }

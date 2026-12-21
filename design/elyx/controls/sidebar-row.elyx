@@ -10,6 +10,7 @@ import "resources/assets/plus.svg" as plusIcon
 import "resources/assets/branch.svg" as branchIcon
 import "resources/assets/server.svg" as serverIcon
 import "controls/glass.elyx" as glass
+import "controls/badge.elyx" as badges
 
 @variants(
   sidebarRowSelected,
@@ -17,13 +18,15 @@ import "controls/glass.elyx" as glass
   sidebarRowSelectedRunning,
   sidebarRowNeedsYou,
   sidebarRowSelectedNeedsYou,
+  sidebarRowUnread,
   sidebarRowHover,
   sidebarRowDragging
 )
 export sidebarRow = frame {
+  meta: {code: "Sources/Forcas/Sidebar/SidebarRows.swift#GroupHeader"},
   left: 40px,
   top: 40px,
-  width: 216px,
+  width: lengthTokens.size.row-w,
   height: lengthTokens.size.row-h,
   layout: {
     grid: {
@@ -38,21 +41,24 @@ export sidebarRow = frame {
   padding: [0px, 8px],
   children: [selection, avatarBox, titleText, trailingSlot],
 
-  // Framed Bot avatar badge with bottom-right status pip — cleanly distinguishes Bot rows from sub-chats
-  // and keeps the right rail strictly single-column aligned with sub-chat status dots!
   avatarBox = frame {
-    width: 24px,
-    height: 24px,
+    meta: {code: "Sources/Forcas/Components/Glyph.swift#Avatar"},
+    width: lengthTokens.size.avatar,
+    height: lengthTokens.size.avatar,
     children: [avatarBg, statusPip],
 
     avatarBg = frame {
+      meta: {fallback: "bot.svg", source: "row.icon.bot"},
       left: 0px,
       top: 0px,
-      width: 24px,
-      height: 24px,
+      width: lengthTokens.size.avatar,
+      height: lengthTokens.size.avatar,
       layout: {stack: {justify-content: .center, align-items: .center}},
       fill: colorTokens.surface.shell-hover,
-      border: {color: colorTokens.border.subtle, width: 0.5px},
+      border: {
+        color: colorTokens.border.subtle,
+        width: lengthTokens.size.hairline
+      },
       corner-radius: lengthTokens.radius.sm,
       children: leadingIcon,
 
@@ -64,15 +70,10 @@ export sidebarRow = frame {
       }
     }
 
-    statusPip = shape {
+    statusPip = frame : badges.railBadge {
       left: 16px,
       top: 16px,
-      width: 8px,
-      height: 8px,
-      display: .none,
-      fill: colorTokens.accent.needs-you,
-      border: {color: colorTokens.surface.shell, width: 1.5px},
-      type: .ellipse
+      display: .none
     }
   }
 
@@ -81,19 +82,31 @@ export sidebarRow = frame {
     contents: "forcass",
     font-size: numTokens.typeSize.label,
     font-family: fontTokens.family.ui,
-    font-style: "Medium"
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.label,
+    vertical-align: .center
   }
 
   trailingSlot = frame {
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [hostHint, moreBtn, newChatBtn],
+    layout: {
+      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+    },
+    children: [hostHint, moreBtn, unread, newChatBtn],
+
+    unread = frame : badges.railBadgeUnread {
+      display: .none
+    }
 
     hostHint = text {
       display: .none,
-      fill: colorTokens.ink.tertiary,
+      fill: colorTokens.ink.glass-caption,
       contents: "rzbox",
       font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.mono
+      font-family: fontTokens.family.mono,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.micro,
+      align: .center,
+      vertical-align: .center
     }
 
     moreBtn = asset {
@@ -151,6 +164,10 @@ export sidebarRowSelected = frame : sidebarRow {
     }
   }
 
+  titleText {
+    font-style: "Medium"
+  }
+
   selection {
     display: .visible
   }
@@ -169,15 +186,7 @@ export sidebarRowRunning = frame : sidebarRow {
   }
 
   avatarBox {
-    avatarBg {
-      border[0].color: colorTokens.accent.primary-border,
-      fill[0].color: colorTokens.accent.primary-soft,
-
-      leadingIcon {
-        fill[0].color: colorTokens.accent.primary
-      }
-    }
-
+    @with-variant(badges.railBadgeWorking)
     statusPip {
       display: .visible
     }
@@ -196,16 +205,12 @@ export sidebarRowSelectedRunning = frame : sidebarRow {
     }
   }
 
+  titleText {
+    font-style: "Medium"
+  }
+
   avatarBox {
-    avatarBg {
-      border[0].color: colorTokens.accent.primary-border,
-      fill[0].color: colorTokens.accent.primary-soft,
-
-      leadingIcon {
-        fill[0].color: colorTokens.accent.primary
-      }
-    }
-
+    @with-variant(badges.railBadgeWorking)
     statusPip {
       display: .visible
     }
@@ -229,15 +234,7 @@ export sidebarRowNeedsYou = frame : sidebarRow {
   }
 
   avatarBox {
-    avatarBg {
-      border[0].color: colorTokens.accent.needs-you-border,
-      fill[0].color: colorTokens.accent.needs-you-soft,
-
-      leadingIcon {
-        fill[0].color: colorTokens.accent.needs-you
-      }
-    }
-
+    @with-variant(badges.railBadgeNeedsYou)
     statusPip {
       display: .visible
     }
@@ -256,16 +253,12 @@ export sidebarRowSelectedNeedsYou = frame : sidebarRow {
     }
   }
 
+  titleText {
+    font-style: "Medium"
+  }
+
   avatarBox {
-    avatarBg {
-      border[0].color: colorTokens.accent.needs-you-border,
-      fill[0].color: colorTokens.accent.needs-you-soft,
-
-      leadingIcon {
-        fill[0].color: colorTokens.accent.needs-you
-      }
-    }
-
+    @with-variant(badges.railBadgeNeedsYou)
     statusPip {
       display: .visible
     }
@@ -273,6 +266,21 @@ export sidebarRowSelectedNeedsYou = frame : sidebarRow {
 
   selection {
     display: .visible
+  }
+}
+
+export sidebarRowUnread = frame : sidebarRow {
+  left: 40px,
+  top: 604px,
+
+  titleText {
+    font-style: "Medium"
+  }
+
+  trailingSlot {
+    unread {
+      display: .visible
+    }
   }
 }
 
@@ -310,17 +318,17 @@ export sidebarRowDragging = frame : sidebarRow {
   shadow[0].drop-shadow.blur-radius: 24px,
   shadow[0].drop-shadow.color: colorTokens.chrome.shadow-drag,
   shadow[0].drop-shadow.offset: [0px, 8px],
-  shadow[0].drop-shadow.spread: -2px,
+  shadow[0].drop-shadow.spread: -4px,
   shadow[1].drop-shadow.blur-radius: 8px,
   shadow[1].drop-shadow.color: colorTokens.chrome.shadow-window-ambient,
-  shadow[1].drop-shadow.offset: [0px, 2px],
+  shadow[1].drop-shadow.offset: [0px, 4px],
 
   trailingSlot {
     hostHint {
       fill[0].color: colorTokens.ink.on-dark-capsule-muted,
-      display: .visible,
       contents: "Reorder",
-      font-family: fontTokens.family.ui
+      font-family: fontTokens.family.ui,
+      display: .visible
     }
 
     newChatBtn {
@@ -329,7 +337,8 @@ export sidebarRowDragging = frame : sidebarRow {
   }
 
   titleText {
-    fill[0].color: colorTokens.ink.on-dark-capsule
+    fill[0].color: colorTokens.ink.on-dark-capsule,
+    font-style: "Medium"
   }
 
   avatarBox {
@@ -348,7 +357,6 @@ export sidebarRowDragging = frame : sidebarRow {
     fill[0].color: colorTokens.surface.drag-capsule,
 
     glass.panelLens.frostPass {
-      fill[1].opacity: 0.08,
       fill[0].color: colorTokens.surface.drag-capsule
     }
 
@@ -359,7 +367,7 @@ export sidebarRowDragging = frame : sidebarRow {
 export reorderDropSlot = frame {
   left: 320px,
   top: 40px,
-  width: 216px,
+  width: lengthTokens.size.row-w,
   height: lengthTokens.size.row-h,
   layout: {stack: {align-items: .center, item-gap: 8px}},
   fill: colorTokens.accent.primary-soft,
@@ -374,15 +382,23 @@ export reorderDropSlot = frame {
     contents: "Drop to reorder",
     font-size: numTokens.typeSize.caption,
     font-family: fontTokens.family.ui,
-    font-style: "Medium"
+    font-style: "Medium",
+    line-height: numTokens.lineHeight.caption,
+    vertical-align: .center
   }
 }
 
-@variants(projectRowRunning, projectRowNeedsYou, projectRowTermActive)
+@variants(
+  projectRowRunning,
+  projectRowNeedsYou,
+  projectRowUnread,
+  projectRowTermActive
+)
 export projectRow = frame {
+  meta: {code: "Sources/Forcas/Sidebar/SidebarRows.swift#GroupHeader"},
   left: 600px,
   top: 40px,
-  width: 216px,
+  width: lengthTokens.size.row-w,
   height: lengthTokens.size.row-h,
   layout: {
     grid: {
@@ -398,18 +414,23 @@ export projectRow = frame {
   children: [avatarBox, titleText, trailingSlot],
 
   avatarBox = frame {
-    width: 24px,
-    height: 24px,
+    meta: {code: "Sources/Forcas/Components/Glyph.swift#Avatar"},
+    width: lengthTokens.size.avatar,
+    height: lengthTokens.size.avatar,
     children: [avatarBg, statusPip],
 
     avatarBg = frame {
+      meta: {fallback: "repo.svg", source: "row.icon.project"},
       left: 0px,
       top: 0px,
-      width: 24px,
-      height: 24px,
+      width: lengthTokens.size.avatar,
+      height: lengthTokens.size.avatar,
       layout: {stack: {justify-content: .center, align-items: .center}},
       fill: colorTokens.surface.shell-hover,
-      border: {color: colorTokens.border.subtle, width: 0.5px},
+      border: {
+        color: colorTokens.border.subtle,
+        width: lengthTokens.size.hairline
+      },
       corner-radius: lengthTokens.radius.sm,
       children: leadingIcon,
 
@@ -421,15 +442,10 @@ export projectRow = frame {
       }
     }
 
-    statusPip = shape {
+    statusPip = frame : badges.railBadge {
       left: 16px,
       top: 16px,
-      width: 8px,
-      height: 8px,
-      display: .none,
-      fill: colorTokens.accent.needs-you,
-      border: {color: colorTokens.surface.shell, width: 1.5px},
-      type: .ellipse
+      display: .none
     }
   }
 
@@ -438,26 +454,40 @@ export projectRow = frame {
     contents: "Forcas",
     font-size: numTokens.typeSize.label,
     font-family: fontTokens.family.ui,
-    font-style: "Medium"
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.label,
+    vertical-align: .center
   }
 
   trailingSlot = frame {
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [wtCountPill, newTaskBtn],
+    layout: {
+      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+    },
+    children: [wtCountPill, unread, newTaskBtn],
+
+    unread = frame : badges.railBadgeUnread {
+      display: .none
+    }
 
     // Clickable worktree count badge (shows total worktrees across machines; opens worktree manager/creator)
     wtCountPill = frame {
       height: 20px,
-      layout: {stack: {align-items: .center, item-gap: 4px}},
+      min-width: 32px,
+      layout: {
+        stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+      },
       fill: colorTokens.surface.shell-hover,
-      border: {color: colorTokens.border.subtle, width: 0.5px},
+      border: {
+        color: colorTokens.border.subtle,
+        width: lengthTokens.size.hairline
+      },
       corner-radius: lengthTokens.radius.xs,
       padding: [0px, 4px],
       children: [wtIco, wtNum],
 
       wtIco = asset {
-        width: 10px,
-        height: 10px,
+        width: 12px,
+        height: 12px,
         fill: colorTokens.ink.tertiary,
         contents: branchIcon
       }
@@ -466,7 +496,11 @@ export projectRow = frame {
         fill: colorTokens.ink.secondary,
         contents: "2",
         font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.mono
+        font-family: fontTokens.family.mono,
+        font-style: "Regular",
+        line-height: numTokens.lineHeight.micro,
+        align: .center,
+        vertical-align: .center
       }
     }
 
@@ -491,27 +525,18 @@ export projectRowRunning = frame : projectRow {
   left: 600px,
   top: 120px,
 
-  avatarBox {
-    avatarBg {
-      fill[0].color: colorTokens.accent.primary-soft,
-      border[0].color: colorTokens.accent.primary-border,
-
-      leadingIcon {
-        fill[0].color: colorTokens.accent.primary
-      }
-    }
-
-    statusPip {
-      fill[0].color: colorTokens.accent.needs-you,
-      display: .visible
-    }
-  }
-
   trailingSlot {
     newTaskBtn {
       plusGlyph {
         fill[0].color: colorTokens.ink.secondary
       }
+    }
+  }
+
+  avatarBox {
+    @with-variant(badges.railBadgeWorking)
+    statusPip {
+      display: .visible
     }
   }
 }
@@ -520,27 +545,33 @@ export projectRowNeedsYou = frame : projectRow {
   left: 600px,
   top: 200px,
 
-  avatarBox {
-    avatarBg {
-      fill[0].color: colorTokens.accent.needs-you-soft,
-      border[0].color: colorTokens.accent.needs-you-border,
-
-      leadingIcon {
-        fill[0].color: colorTokens.accent.needs-you
-      }
-    }
-
-    statusPip {
-      fill[0].color: colorTokens.accent.needs-you,
-      display: .visible
-    }
-  }
-
   trailingSlot {
     newTaskBtn {
       plusGlyph {
         fill[0].color: colorTokens.ink.secondary
       }
+    }
+  }
+
+  avatarBox {
+    @with-variant(badges.railBadgeNeedsYou)
+    statusPip {
+      display: .visible
+    }
+  }
+}
+
+export projectRowUnread = frame : projectRow {
+  left: 600px,
+  top: 360px,
+
+  titleText {
+    font-style: "Medium"
+  }
+
+  trailingSlot {
+    unread {
+      display: .visible
     }
   }
 }
@@ -559,7 +590,6 @@ export projectRowTermActive = frame : projectRow {
     }
 
     statusPip {
-      fill[0].color: colorTokens.accent.needs-you,
       display: .none
     }
   }
@@ -567,9 +597,10 @@ export projectRowTermActive = frame : projectRow {
 
 @variants(hostRowActive, hostRowPinnedActive, hostRowPinnedIdle)
 export hostRow = frame {
+  meta: {code: "Sources/Forcas/Sidebar/SidebarRows.swift#GroupHeader"},
   left: 880px,
   top: 40px,
-  width: 216px,
+  width: lengthTokens.size.row-w,
   height: lengthTokens.size.row-h,
   layout: {
     grid: {
@@ -585,18 +616,22 @@ export hostRow = frame {
   children: [avatarBox, titleText, trailingSlot],
 
   avatarBox = frame {
-    width: 24px,
-    height: 24px,
+    meta: {code: "Sources/Forcas/Components/Glyph.swift#Avatar"},
+    width: lengthTokens.size.avatar,
+    height: lengthTokens.size.avatar,
     children: [avatarBg, statusPip],
 
     avatarBg = frame {
       left: 0px,
       top: 0px,
-      width: 24px,
-      height: 24px,
+      width: lengthTokens.size.avatar,
+      height: lengthTokens.size.avatar,
       layout: {stack: {justify-content: .center, align-items: .center}},
       fill: colorTokens.surface.shell-hover,
-      border: {color: colorTokens.border.subtle, width: 0.5px},
+      border: {
+        color: colorTokens.border.subtle,
+        width: lengthTokens.size.hairline
+      },
       corner-radius: lengthTokens.radius.sm,
       children: leadingIcon,
 
@@ -608,15 +643,10 @@ export hostRow = frame {
       }
     }
 
-    statusPip = shape {
+    statusPip = frame : badges.railBadge {
       left: 16px,
       top: 16px,
-      width: 8px,
-      height: 8px,
-      display: .none,
-      fill: colorTokens.accent.needs-you,
-      border: {color: colorTokens.surface.shell, width: 1.5px},
-      type: .ellipse
+      display: .none
     }
   }
 
@@ -625,11 +655,15 @@ export hostRow = frame {
     contents: "rzbox",
     font-size: numTokens.typeSize.label,
     font-family: fontTokens.family.ui,
-    font-style: "Medium"
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.label,
+    vertical-align: .center
   }
 
   trailingSlot = frame {
-    layout: {stack: {align-items: .center, item-gap: 4px}},
+    layout: {
+      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+    },
     children: [pinBadge, newTermBtn],
 
     newTermBtn = frame {
@@ -656,8 +690,8 @@ export hostRow = frame {
       children: pinGlyph,
 
       pinGlyph = asset {
-        width: 10px,
-        height: 10px,
+        width: 12px,
+        height: 12px,
         fill: colorTokens.ink.tertiary,
         contents: pinIcon
       }

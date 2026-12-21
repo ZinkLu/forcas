@@ -5,18 +5,19 @@ import "controls/glass.elyx" as glass
 
 @variants(iconButtonHover, iconButtonActive, iconButtonDisabled)
 export iconButton = frame {
+  meta: {code: "Sources/Forcas/Components/Chrome.swift#IconAction"},
   left: 40px,
   top: 40px,
-  width: 28px,
-  height: 28px,
+  width: lengthTokens.size.icon-button,
+  height: lengthTokens.size.icon-button,
   layout: {stack: {justify-content: .center, align-items: .center}},
   corner-radius: lengthTokens.radius.pill,
   corner-smoothing: 0.6,
   children: [iconLens, glyph],
 
   glyph = asset {
-    width: 16px,
-    height: 16px,
+    width: lengthTokens.size.icon-md,
+    height: lengthTokens.size.icon-md,
     fill: colorTokens.ink.secondary,
     contents: defaultIcon
   }
@@ -32,7 +33,7 @@ export iconButton = frame {
 }
 
 export iconButtonHover = frame : iconButton {
-  left: 120px,
+  left: 200px,
   top: 40px,
 
   glyph {
@@ -45,7 +46,7 @@ export iconButtonHover = frame : iconButton {
 }
 
 export iconButtonActive = frame : iconButton {
-  left: 200px,
+  left: 360px,
   top: 40px,
 
   glyph {
@@ -60,9 +61,9 @@ export iconButtonActive = frame : iconButton {
 }
 
 export iconButtonDisabled = frame : iconButton {
-  left: 280px,
+  left: 520px,
   top: 40px,
-  opacity: 0.45,
+  opacity: 0.9,
 
   glyph {
     fill[0].color: colorTokens.ink.disabled

@@ -12,8 +12,10 @@ import "resources/assets/server.svg" as serverIcon
 import "resources/assets/terminal.svg" as termIcon
 import "resources/assets/chat-bubble.svg" as chatIcon
 import "resources/assets/laptop.svg" as laptopIcon
+import "resources/assets/x-close.svg" as closeIcon
 
 @variants(
+  botChatRowHover,
   botChatRowSelected,
   botChatRowRunning,
   botChatRowNeedsYou,
@@ -21,9 +23,10 @@ import "resources/assets/laptop.svg" as laptopIcon
   botChatRowUnread
 )
 export botChatRow = frame {
+  meta: {code: "Sources/Forcas/Sidebar/SidebarRows.swift#SidebarLeaf"},
   left: 40px,
   top: 40px,
-  width: 188px,
+  width: lengthTokens.size.subrow-w,
   height: lengthTokens.size.subrow-h,
   layout: {
     grid: {
@@ -48,14 +51,25 @@ export botChatRow = frame {
     fill: colorTokens.ink.secondary,
     contents: "Home",
     font-size: numTokens.typeSize.caption,
-    font-family: fontTokens.family.ui
+    font-family: fontTokens.family.ui,
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.caption,
+    vertical-align: .center
   }
 
   statusWrap = frame {
     width: 20px,
     height: 20px,
     layout: {stack: {justify-content: .center, align-items: .center}},
-    children: dot,
+    children: [dot, closeGlyph],
+
+    closeGlyph = asset {
+      width: lengthTokens.size.icon-sm,
+      height: lengthTokens.size.icon-sm,
+      display: .none,
+      fill: colorTokens.ink.secondary,
+      contents: closeIcon
+    }
 
     dot = frame : dots.statusDot {
       display: .none
@@ -149,7 +163,7 @@ export botChatRowSelectedNeedsYou = frame : botChatRow {
   }
 
   chatGlyph {
-    fill[0].color: colorTokens.accent.needs-you
+    fill[0].color: colorTokens.ink.primary
   }
 
   selection {
@@ -162,7 +176,7 @@ export botChatRowUnread = frame : botChatRow {
   top: 440px,
 
   statusWrap {
-    @with-variant(dots.statusDotDone)
+    @with-variant(dots.statusDotUnread)
     dot {
       display: .visible
     }
@@ -179,6 +193,7 @@ export botChatRowUnread = frame : botChatRow {
 }
 
 @variants(
+  projectSessionRowHover,
   projectSessionRowSelected,
   projectSessionRowRunning,
   projectSessionRowSelectedRunning,
@@ -188,9 +203,10 @@ export botChatRowUnread = frame : botChatRow {
   projectSessionRowSelectedTermActive
 )
 export projectSessionRow = frame {
+  meta: {code: "Sources/Forcas/Sidebar/SidebarRows.swift#SidebarLeaf"},
   left: 320px,
   top: 40px,
-  width: 188px,
+  width: lengthTokens.size.subrow-w,
   height: lengthTokens.size.subrow-h,
   layout: {
     grid: {
@@ -207,7 +223,7 @@ export projectSessionRow = frame {
   sessionGlyph = asset {
     width: 12px,
     height: 12px,
-    fill: colorTokens.ink.tertiary,
+    fill: colorTokens.ink.agent-icon,
     contents: termIcon
   }
 
@@ -215,15 +231,25 @@ export projectSessionRow = frame {
     fill: colorTokens.ink.secondary,
     contents: "zsh",
     font-size: numTokens.typeSize.caption,
-    font-family: fontTokens.family.ui
+    font-family: fontTokens.family.ui,
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.caption,
+    vertical-align: .center
   }
 
-  // Fixed 20x20 slot with 7px right padding -> dead-aligned with Project row's '+' and Bot sub-chats!
   statusWrap = frame {
     width: 20px,
     height: 20px,
     layout: {stack: {justify-content: .center, align-items: .center}},
-    children: dot,
+    children: [dot, closeGlyph],
+
+    closeGlyph = asset {
+      width: lengthTokens.size.icon-sm,
+      height: lengthTokens.size.icon-sm,
+      display: .none,
+      fill: colorTokens.ink.secondary,
+      contents: closeIcon
+    }
 
     dot = frame : dots.statusDot {
       display: .none
@@ -250,7 +276,7 @@ export projectSessionRowSelected = frame : projectSessionRow {
   }
 
   sessionGlyph {
-    fill[0].color: colorTokens.ink.primary
+    fill[0].color: colorTokens.ink.agent-icon
   }
 
   selection {
@@ -271,11 +297,10 @@ export projectSessionRowRunning = frame : projectSessionRow {
 
   sessionTitle {
     fill[0].color: colorTokens.ink.primary,
-    contents: "Phase 0 架构设计"
+    contents: "Phase 0 architecture"
   }
 
   sessionGlyph {
-    fill[0].color: colorTokens.ink.agent-icon,
     contents: claudeIcon
   }
 }
@@ -293,12 +318,11 @@ export projectSessionRowSelectedRunning = frame : projectSessionRow {
 
   sessionTitle {
     fill[0].color: colorTokens.ink.primary,
-    contents: "Phase 0 架构设计",
+    contents: "Phase 0 architecture",
     font-style: "Medium"
   }
 
   sessionGlyph {
-    fill[0].color: colorTokens.ink.agent-icon,
     contents: claudeIcon
   }
 
@@ -325,17 +349,16 @@ export projectSessionRowNeedsYou = frame : projectSessionRow {
   }
 
   sessionGlyph {
-    fill[0].color: colorTokens.ink.agent-icon,
     contents: codexIcon
   }
 }
 
 export projectSessionRowUnread = frame : projectSessionRow {
   left: 320px,
-  top: 400px,
+  top: 440px,
 
   statusWrap {
-    @with-variant(dots.statusDotDone)
+    @with-variant(dots.statusDotUnread)
     dot {
       display: .visible
     }
@@ -343,19 +366,18 @@ export projectSessionRowUnread = frame : projectSessionRow {
 
   sessionTitle {
     fill[0].color: colorTokens.ink.primary,
-    contents: "玻璃材质渲染",
+    contents: "Glass rendering",
     font-style: "Medium"
   }
 
   sessionGlyph {
-    fill[0].color: colorTokens.ink.agent-icon,
     contents: codexIcon
   }
 }
 
 export projectSessionRowTermActive = frame : projectSessionRow {
   left: 320px,
-  top: 460px,
+  top: 520px,
 
   sessionGlyph {
     fill[0].color: colorTokens.ink.agent-icon
@@ -369,13 +391,13 @@ export projectSessionRowTermActive = frame : projectSessionRow {
 
 export projectSessionRowSelectedTermActive = frame : projectSessionRow {
   left: 320px,
-  top: 520px,
+  top: 600px,
 
   sessionTitle {
     fill[0].color: colorTokens.ink.primary,
     contents: "swift test",
     font-family: fontTokens.family.mono,
-    font-style: "Bold"
+    font-style: "Regular"
   }
 
   sessionGlyph {
@@ -393,9 +415,10 @@ export projectSessionRowSelectedTermActive = frame : projectSessionRow {
   worktreeRailCapRemoteHover
 )
 export worktreeRailCap = frame {
+  meta: {code: "Sources/Forcas/Sidebar/WorktreeCap.swift#WorktreeCap"},
   left: 320px,
-  top: 600px,
-  width: 188px,
+  top: 760px,
+  width: lengthTokens.size.subrow-w,
   height: 20px,
   layout: {
     grid: {
@@ -412,30 +435,38 @@ export worktreeRailCap = frame {
     fill: colorTokens.ink.glass-caption,
     contents: "main",
     font-size: numTokens.typeSize.micro,
-    font-family: fontTokens.family.mono
+    font-family: fontTokens.family.mono,
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.micro,
+    vertical-align: .center
   }
 
   inlineRule = frame {
     width: 100%,
-    height: 1px,
+    height: lengthTokens.size.rule,
+    min-width: 4px,
     fill: colorTokens.accent.wt-rail-1-line
   }
 
   trailingCluster = frame {
-    layout: {stack: {align-items: .center, item-gap: 4px}},
+    layout: {
+      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+    },
     children: [pinBadge, hostTag, hoverAddBtn],
 
     hostTag = frame {
       height: 16px,
-      layout: {stack: {align-items: .center, item-gap: 4px}},
+      layout: {
+        stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+      },
       fill: colorTokens.surface.shell-hover,
       corner-radius: lengthTokens.radius.pill,
       padding: [0px, 4px],
       children: [hostIco, hostName],
 
       hostIco = asset {
-        width: 10px,
-        height: 10px,
+        width: 12px,
+        height: 12px,
         fill: colorTokens.ink.tertiary,
         contents: laptopIcon
       }
@@ -444,7 +475,11 @@ export worktreeRailCap = frame {
         fill: colorTokens.ink.glass-caption,
         contents: "Local",
         font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui
+        font-family: fontTokens.family.ui,
+        font-style: "Regular",
+        line-height: numTokens.lineHeight.micro,
+        align: .center,
+        vertical-align: .center
       }
     }
 
@@ -458,27 +493,29 @@ export worktreeRailCap = frame {
       children: pinGlyph,
 
       pinGlyph = asset {
-        width: 10px,
-        height: 10px,
+        width: 12px,
+        height: 12px,
         fill: colorTokens.ink.tertiary,
         contents: pinIcon
       }
     }
 
-    // Appears on worktree divider hover — 20x18 centered on the exact x=199px right rail!
     hoverAddBtn = frame {
       width: 20px,
       height: 20px,
       display: .none,
       layout: {stack: {justify-content: .center, align-items: .center}},
       fill: colorTokens.accent.primary-soft,
-      border: {color: colorTokens.accent.primary-border, width: 0.5px},
+      border: {
+        color: colorTokens.accent.primary-border,
+        width: lengthTokens.size.hairline
+      },
       corner-radius: lengthTokens.radius.pill,
       children: plusGlyph,
 
       plusGlyph = asset {
-        width: 10px,
-        height: 10px,
+        width: 12px,
+        height: 12px,
         fill: colorTokens.accent.primary,
         contents: plusIcon
       }
@@ -488,7 +525,7 @@ export worktreeRailCap = frame {
 
 export worktreeRailCapPinned = frame : worktreeRailCap {
   left: 320px,
-  top: 640px,
+  top: 840px,
 
   trailingCluster {
     pinBadge {
@@ -499,12 +536,12 @@ export worktreeRailCapPinned = frame : worktreeRailCap {
 
 export worktreeRailCapRemote = frame : worktreeRailCap {
   left: 320px,
-  top: 680px,
+  top: 920px,
 
   trailingCluster {
     hostTag {
       border[0].color: colorTokens.border.subtle,
-      border[0].width: 0.5px,
+      border[0].width: lengthTokens.size.hairline,
 
       hostIco {
         contents: serverIcon
@@ -528,12 +565,13 @@ export worktreeRailCapRemote = frame : worktreeRailCap {
 
 export worktreeRailCapRemoteHover = frame : worktreeRailCap {
   left: 320px,
-  top: 720px,
+  top: 1000px,
+  layout.grid.column-gap: 4px,
 
   trailingCluster {
     hostTag {
       border[0].color: colorTokens.border.subtle,
-      border[0].width: 0.5px,
+      border[0].width: lengthTokens.size.hairline,
 
       hostIco {
         contents: serverIcon
@@ -568,7 +606,7 @@ export worktreeRailCapRemoteHover = frame : worktreeRailCap {
 export wildTermRow = frame {
   left: 600px,
   top: 40px,
-  width: 216px,
+  width: lengthTokens.size.row-w,
   height: lengthTokens.size.row-h,
   layout: {
     grid: {
@@ -585,26 +623,35 @@ export wildTermRow = frame {
   termGlyph = asset {
     width: 16px,
     height: 16px,
-    fill: colorTokens.ink.secondary,
+    fill: colorTokens.ink.agent-icon,
     contents: termIcon
   }
 
   termLabel = text {
     fill: colorTokens.ink.primary,
     contents: "htop · gpu check",
-    font-size: numTokens.typeSize.label,
-    font-family: fontTokens.family.ui
+    font-size: numTokens.typeSize.caption,
+    font-family: fontTokens.family.mono,
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.caption,
+    vertical-align: .center
   }
 
   rightMeta = frame {
-    layout: {stack: {align-items: .center, item-gap: 4px}},
+    layout: {
+      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+    },
     children: [hostChip, liveDot],
 
     hostChip = text {
-      fill: colorTokens.ink.tertiary,
+      fill: colorTokens.ink.glass-caption,
       contents: "rzbox",
       font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.mono
+      font-family: fontTokens.family.mono,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.micro,
+      align: .center,
+      vertical-align: .center
     }
 
     liveDot = frame : dots.statusDotTerminal {}
@@ -625,7 +672,7 @@ export wildTermRowSelected = frame : wildTermRow {
   top: 120px,
 
   termLabel {
-    font-style: "Medium"
+    font-style: "Bold"
   }
 
   selection {
@@ -638,6 +685,34 @@ export wildTermRowIdle = frame : wildTermRow {
   top: 200px,
 
   termGlyph {
-    fill[0].color: colorTokens.ink.tertiary
+    fill[0].color: colorTokens.ink.agent-icon
+  }
+
+  termLabel {
+    contents: "~/scratch"
+  }
+}
+
+export botChatRowHover = frame : botChatRow {
+  left: 40px,
+  top: 520px,
+  fill[0].color: colorTokens.surface.shell-hover,
+
+  statusWrap {
+    closeGlyph {
+      display: .visible
+    }
+  }
+}
+
+export projectSessionRowHover = frame : projectSessionRow {
+  left: 320px,
+  top: 680px,
+  fill[0].color: colorTokens.surface.shell-hover,
+
+  statusWrap {
+    closeGlyph {
+      display: .visible
+    }
   }
 }

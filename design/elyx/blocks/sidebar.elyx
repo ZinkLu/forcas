@@ -10,8 +10,11 @@ import "controls/traffic-lights.elyx" as chrome
 import "resources/assets/plus.svg" as plusIcon
 import "controls/sidebar-row.elyx" as rows
 import "resources/assets/repo.svg" as repoIcon
+import "resources/assets/pin.svg" as pinIcon
+import "resources/assets/branch.svg" as branchIcon
 import "resources/assets/search.svg" as searchIcon
-import "resources/assets/external-open.svg" as externalIcon
+import "resources/assets/x-close.svg" as closeIcon
+import "resources/assets/pin-off.svg" as pinOffIcon
 import "resources/assets/terminal.svg" as termIcon
 import "controls/sidebar-subrow.elyx" as subrows
 import "resources/assets/laptop.svg" as laptopIcon
@@ -26,7 +29,14 @@ export sidebarTabs = frame {
   top: 40px,
   width: 216px,
   height: 32px,
-  layout: {grid: {columns: [1fr, 1fr, 1fr], rows: 1fr, column-gap: 4px}},
+  layout: {
+    grid: {
+      columns: [64px, 72px, 64px],
+      rows: 1fr,
+      column-gap: 4px,
+      align-items: .center
+    }
+  },
   fill: colorTokens.surface.segment-track,
   border: {color: colorTokens.border.subtle, width: 0.5px},
   shadow: {
@@ -37,7 +47,7 @@ export sidebarTabs = frame {
     }
   },
   corner-radius: lengthTokens.radius.pill,
-  padding: 2px,
+  padding: 4px,
   children: [tabBots, tabProjects, tabTerminals],
 
   tabBots = frame {
@@ -61,7 +71,9 @@ export sidebarTabs = frame {
       contents: "Bots",
       font-size: numTokens.typeSize.caption,
       font-family: fontTokens.family.ui,
-      font-style: "Medium"
+      font-style: "Medium",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
     }
   }
 
@@ -85,7 +97,10 @@ export sidebarTabs = frame {
       fill: colorTokens.ink.secondary,
       contents: "Projects",
       font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui
+      font-family: fontTokens.family.ui,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
     }
   }
 
@@ -109,7 +124,10 @@ export sidebarTabs = frame {
       fill: colorTokens.ink.secondary,
       contents: "Term",
       font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui
+      font-family: fontTokens.family.ui,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
     }
   }
 
@@ -142,7 +160,7 @@ export sidebarTabs = frame {
 
 export sidebarTabsProjects = frame : sidebarTabs {
   left: 40px,
-  top: 100px,
+  top: 128px,
 
   tabProjects {
     lbl {
@@ -177,7 +195,7 @@ export sidebarTabsProjects = frame : sidebarTabs {
 
 export sidebarTabsTerminals = frame : sidebarTabs {
   left: 40px,
-  top: 160px,
+  top: 216px,
 
   tabTerminals {
     lbl {
@@ -210,9 +228,63 @@ export sidebarTabsTerminals = frame : sidebarTabs {
   }
 }
 
-export sidebarBots = frame {
+quickJump = frame {
   left: 40px,
-  top: 240px,
+  top: 304px,
+  width: lengthTokens.size.sidebar-w,
+  layout: {stack: {align-items: .center}},
+  padding: [8px, 12px, 12px],
+  children: quickJumpBtn,
+
+  quickJumpBtn = frame {
+    width: 100%,
+    height: 32px,
+    layout: {
+      grid: {
+        columns: [16px, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    corner-radius: lengthTokens.radius.pill,
+    padding: [0px, 12px],
+    children: [jumpSurface, searchGlyph, quickLabel, cmdKChip],
+
+    searchGlyph = asset {
+      width: 16px,
+      height: 16px,
+      fill: colorTokens.ink.tertiary,
+      contents: searchIcon
+    }
+
+    quickLabel = text {
+      fill: colorTokens.ink.glass-caption,
+      contents: "Quick jump…",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.ui,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.micro,
+      vertical-align: .center
+    }
+
+    cmdKChip = frame : badges.kbdChip {}
+  }
+
+  jumpSurface = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    corner-radius: lengthTokens.radius.pill
+  }
+}
+
+@variants(locateBotChat)
+export sidebarBots = frame {
+  left: 320px,
+  top: 416px,
   width: lengthTokens.size.sidebar-w,
   height: lengthTokens.size.window-h,
   layout: {grid: {columns: 1fr, rows: [.auto, .auto, 1fr, .auto]}},
@@ -235,6 +307,7 @@ export sidebarBots = frame {
     width: 100%,
     height: 100%,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    overflow: .scroll,
     padding: [0px, 12px, 8px],
     children: botsList,
 
@@ -249,35 +322,39 @@ export sidebarBots = frame {
       botForcass = frame {
         width: 100%,
         layout: {
-          stack: {direction: .column, align-items: .stretch, item-gap: 2px}
+          stack: {direction: .column, align-items: .stretch, item-gap: 4px}
         },
         children: [botRow, chatsRailWrap],
 
         botRow = frame : rows.sidebarRowRunning {
-          width: 100%
+          width: 100%,
+
+          trailingSlot {
+            overrides: [remove(rows.sidebarRow.trailingSlot.hostHint)]
+          }
         }
 
-        // Subtle left thread rail centered directly beneath the 22px Bot avatar badge
+        // Align the thread rule with the avatar center. Children start another 8 pt to the right.
         chatsRailWrap = frame {
           width: 100%,
           layout: {stack: {direction: .column, align-items: .stretch}},
-          padding: [2px, 0px, 4px, 20px],
+          padding: [0px, 0px, 4px, 20px],
           children: chatsRail,
 
           chatsRail = frame {
             width: 100%,
             layout: {
-              stack: {direction: .column, align-items: .stretch, item-gap: 2px}
+              stack: {direction: .column, align-items: .stretch, item-gap: 4px}
             },
             border: {color: colorTokens.border.subtle, sides: .left},
-            padding: [0px, 0px, 0px, 7px],
+            padding: [0px, 0px, 0px, 8px],
             children: [chat1, chat2],
 
             chat1 = frame : subrows.botChatRowRunning {
               width: 100%,
 
               chatTitle {
-                contents: "Forcas v2 原型与协议"
+                contents: "Forcas v2 protocol"
               }
             }
 
@@ -295,12 +372,16 @@ export sidebarBots = frame {
       botFirebuddy = frame {
         width: 100%,
         layout: {
-          stack: {direction: .column, align-items: .stretch, item-gap: 2px}
+          stack: {direction: .column, align-items: .stretch, item-gap: 4px}
         },
         children: [botRow, chatsRailWrap],
 
         botRow = frame : rows.sidebarRowNeedsYou {
           width: 100%,
+
+          trailingSlot {
+            overrides: [remove(rows.sidebarRow.trailingSlot.hostHint)]
+          }
 
           titleText {
             contents: "firebuddy"
@@ -310,31 +391,35 @@ export sidebarBots = frame {
         chatsRailWrap = frame {
           width: 100%,
           layout: {stack: {direction: .column, align-items: .stretch}},
-          padding: [2px, 0px, 4px, 20px],
+          padding: [0px, 0px, 4px, 20px],
           children: chatsRail,
 
           chatsRail = frame {
             width: 100%,
             layout: {
-              stack: {direction: .column, align-items: .stretch, item-gap: 2px}
+              stack: {direction: .column, align-items: .stretch, item-gap: 4px}
             },
             border: {color: colorTokens.border.subtle, sides: .left},
-            padding: [0px, 0px, 0px, 7px],
+            padding: [0px, 0px, 0px, 8px],
             children: chatNeeds,
 
             chatNeeds = frame : subrows.botChatRowNeedsYou {
               width: 100%,
 
               chatTitle {
-                contents: "Story Table 合并审批"
+                contents: "Story Table merge"
               }
             }
           }
         }
       }
 
-      botPuzle = frame : rows.sidebarRow {
+      botPuzle = frame : rows.sidebarRowUnread {
         width: 100%,
+
+        trailingSlot {
+          overrides: [remove(rows.sidebarRow.trailingSlot.hostHint)]
+        }
 
         titleText {
           contents: "puzle-bot"
@@ -344,6 +429,10 @@ export sidebarBots = frame {
       botOps = frame : rows.sidebarRow {
         width: 100%,
 
+        trailingSlot {
+          overrides: [remove(rows.sidebarRow.trailingSlot.hostHint)]
+        }
+
         titleText {
           contents: "infra-watch"
         }
@@ -352,6 +441,10 @@ export sidebarBots = frame {
       botReviewer = frame : rows.sidebarRow {
         width: 100%,
 
+        trailingSlot {
+          overrides: [remove(rows.sidebarRow.trailingSlot.hostHint)]
+        }
+
         titleText {
           contents: "pr-reviewer"
         }
@@ -359,58 +452,12 @@ export sidebarBots = frame {
     }
   }
 
-  quickJumpFooter = frame {
-    width: 100%,
-    layout: {stack: {align-items: .center}},
-    padding: [8px, 12px, 12px],
-    children: quickJumpBtn,
-
-    quickJumpBtn = frame {
-      width: 100%,
-      height: 32px,
-      layout: {
-        grid: {
-          columns: [16px, 1fr, .auto],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      corner-radius: lengthTokens.radius.pill,
-      padding: [0px, 12px],
-      children: [jumpSurface, searchGlyph, quickLabel, cmdKChip],
-
-      searchGlyph = asset {
-        width: 14px,
-        height: 14px,
-        fill: colorTokens.ink.tertiary,
-        contents: searchIcon
-      }
-
-      quickLabel = text {
-        fill: colorTokens.ink.glass-caption,
-        contents: "Quick jump…",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui
-      }
-
-      cmdKChip = frame : badges.kbdChip {}
-    }
-  }
-
-  jumpSurface = frame : glass.rowSelection {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    corner-radius: lengthTokens.radius.pill
-  }
+  quickJumpFooter = frame : quickJump {}
 }
 
 export sidebarProjects = frame {
-  left: 340px,
-  top: 240px,
+  left: 880px,
+  top: 416px,
   width: lengthTokens.size.sidebar-w,
   height: lengthTokens.size.window-h,
   layout: {grid: {columns: 1fr, rows: [.auto, .auto, 1fr, .auto]}},
@@ -439,13 +486,14 @@ export sidebarProjects = frame {
     width: 100%,
     height: 100%,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    overflow: .scroll,
     padding: [0px, 12px, 8px],
     children: [projForcas, projFireside, projOrca, projPuzle],
 
     projForcas = frame {
       width: 100%,
       layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 2px}
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
       },
       children: [projRow, wtGroupMain, wtGroupNotch],
 
@@ -465,31 +513,22 @@ export sidebarProjects = frame {
         }
       }
 
-      // Worktree 1 ('main'): Indigo-Violet 2px rounded left rail at x=18..20px (dead-center under 22px Project box)
       wtGroupMain = frame {
         width: 100%,
-        layout: {
-          grid: {
-            columns: [1px, 1fr],
-            rows: 1fr,
-            column-gap: 7px,
-            align-items: .stretch
-          }
-        },
-        padding: [2px, 0px, 2px, 20px],
+        layout: {grid: {columns: [8px, 1fr], rows: 1fr, align-items: .stretch}},
+        padding: [0px, 0px, 4px, 20px],
         children: [railBar, rowsCol],
 
         railBar = frame {
           width: 1px,
           height: 100%,
-          fill: colorTokens.accent.wt-rail-1,
-          corner-radius: 0.5px
+          fill: colorTokens.accent.wt-rail-1
         }
 
         rowsCol = frame {
           width: 100%,
           layout: {
-            stack: {direction: .column, align-items: .stretch, item-gap: 2px}
+            stack: {direction: .column, align-items: .stretch, item-gap: 4px}
           },
           children: [wtCap, sessClaude, sessCodex, sessSwiftTest],
 
@@ -515,31 +554,22 @@ export sidebarProjects = frame {
         }
       }
 
-      // Worktree 2 ('feat/notch'): Ocean-Cyan 2px rounded left rail — visually decoupled without extra tree nesting
       wtGroupNotch = frame {
         width: 100%,
-        layout: {
-          grid: {
-            columns: [1px, 1fr],
-            rows: 1fr,
-            column-gap: 7px,
-            align-items: .stretch
-          }
-        },
+        layout: {grid: {columns: [8px, 1fr], rows: 1fr, align-items: .stretch}},
         padding: [4px, 0px, 4px, 20px],
         children: [railBar, rowsCol],
 
         railBar = frame {
           width: 1px,
           height: 100%,
-          fill: colorTokens.accent.wt-rail-2,
-          corner-radius: 0.5px
+          fill: colorTokens.accent.wt-rail-2
         }
 
         rowsCol = frame {
           width: 100%,
           layout: {
-            stack: {direction: .column, align-items: .stretch, item-gap: 2px}
+            stack: {direction: .column, align-items: .stretch, item-gap: 4px}
           },
           children: [wtCap, sessNotch, sessXcode],
 
@@ -551,7 +581,7 @@ export sidebarProjects = frame {
             }
 
             sessionTitle {
-              contents: "灵动岛动效联调"
+              contents: "Island motion"
             }
           }
 
@@ -577,11 +607,11 @@ export sidebarProjects = frame {
     projFireside = frame {
       width: 100%,
       layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 2px}
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
       },
       children: [projRow, wtGroupGlass],
 
-      projRow = frame : rows.projectRowRunning {
+      projRow = frame : rows.projectRowUnread {
         width: 100%,
 
         titleText {
@@ -599,28 +629,20 @@ export sidebarProjects = frame {
 
       wtGroupGlass = frame {
         width: 100%,
-        layout: {
-          grid: {
-            columns: [1px, 1fr],
-            rows: 1fr,
-            column-gap: 7px,
-            align-items: .stretch
-          }
-        },
-        padding: [2px, 0px, 4px, 20px],
+        layout: {grid: {columns: [8px, 1fr], rows: 1fr, align-items: .stretch}},
+        padding: [0px, 0px, 4px, 20px],
         children: [railBar, rowsCol],
 
         railBar = frame {
           width: 1px,
           height: 100%,
-          fill: colorTokens.accent.wt-rail-1,
-          corner-radius: 0.5px
+          fill: colorTokens.accent.wt-rail-1
         }
 
         rowsCol = frame {
           width: 100%,
           layout: {
-            stack: {direction: .column, align-items: .stretch, item-gap: 2px}
+            stack: {direction: .column, align-items: .stretch, item-gap: 4px}
           },
           children: [wtCap, sessGlass, sessVite],
 
@@ -688,58 +710,13 @@ export sidebarProjects = frame {
     }
   }
 
-  quickJumpFooter = frame {
-    width: 100%,
-    layout: {stack: {align-items: .center}},
-    padding: [8px, 12px, 12px],
-    children: quickJumpBtn,
-
-    quickJumpBtn = frame {
-      width: 100%,
-      height: 32px,
-      layout: {
-        grid: {
-          columns: [16px, 1fr, .auto],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      corner-radius: lengthTokens.radius.pill,
-      padding: [0px, 12px],
-      children: [jumpSurface, searchGlyph, quickLabel, cmdKChip],
-
-      searchGlyph = asset {
-        width: 14px,
-        height: 14px,
-        fill: colorTokens.ink.tertiary,
-        contents: searchIcon
-      }
-
-      quickLabel = text {
-        fill: colorTokens.ink.glass-caption,
-        contents: "Quick jump…",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui
-      }
-
-      cmdKChip = frame : badges.kbdChip {}
-    }
-  }
-
-  jumpSurface = frame : glass.rowSelection {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    corner-radius: lengthTokens.radius.pill
-  }
+  quickJumpFooter = frame : quickJump {}
 }
 
+@variants(emptyPinnedHost)
 export sidebarTerminals = frame {
-  left: 640px,
-  top: 240px,
+  left: 1440px,
+  top: 416px,
   width: lengthTokens.size.sidebar-w,
   height: lengthTokens.size.window-h,
   layout: {grid: {columns: 1fr, rows: [.auto, .auto, 1fr, .auto]}},
@@ -768,13 +745,14 @@ export sidebarTerminals = frame {
     width: 100%,
     height: 100%,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    overflow: .scroll,
     padding: [0px, 12px, 8px],
     children: [hostRzbox, hostLocal, hostJump],
 
     hostRzbox = frame {
       width: 100%,
       layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 2px}
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
       },
       children: [hostRow, termsRailWrap],
 
@@ -785,16 +763,16 @@ export sidebarTerminals = frame {
       termsRailWrap = frame {
         width: 100%,
         layout: {stack: {direction: .column, align-items: .stretch}},
-        padding: [2px, 0px, 4px, 20px],
+        padding: [0px, 0px, 4px, 20px],
         children: termsRail,
 
         termsRail = frame {
           width: 100%,
           layout: {
-            stack: {direction: .column, align-items: .stretch, item-gap: 2px}
+            stack: {direction: .column, align-items: .stretch, item-gap: 4px}
           },
           border: {color: colorTokens.border.subtle, sides: .left},
-          padding: [0px, 0px, 0px, 7px],
+          padding: [0px, 0px, 0px, 8px],
           children: [termHtop, termGpu],
 
           termHtop = frame : subrows.projectSessionRowSelectedTermActive {
@@ -827,7 +805,7 @@ export sidebarTerminals = frame {
     hostJump = frame {
       width: 100%,
       layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 2px}
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
       },
       children: [hostRow, termsRailWrap],
 
@@ -842,16 +820,16 @@ export sidebarTerminals = frame {
       termsRailWrap = frame {
         width: 100%,
         layout: {stack: {direction: .column, align-items: .stretch}},
-        padding: [2px, 0px, 4px, 20px],
+        padding: [0px, 0px, 4px, 20px],
         children: termsRail,
 
         termsRail = frame {
           width: 100%,
           layout: {
-            stack: {direction: .column, align-items: .stretch, item-gap: 2px}
+            stack: {direction: .column, align-items: .stretch, item-gap: 4px}
           },
           border: {color: colorTokens.border.subtle, sides: .left},
-          padding: [0px, 0px, 0px, 7px],
+          padding: [0px, 0px, 0px, 8px],
           children: termNginx,
 
           termNginx = frame : subrows.projectSessionRowTermActive {
@@ -872,11 +850,11 @@ export sidebarTerminals = frame {
     hostLocal = frame {
       width: 100%,
       layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 2px}
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
       },
       children: [hostRow, termsRailWrap],
 
-      hostRow = frame : rows.hostRowPinnedIdle {
+      hostRow = frame : rows.hostRowPinnedActive {
         width: 100%,
 
         avatarBox {
@@ -895,19 +873,19 @@ export sidebarTerminals = frame {
       termsRailWrap = frame {
         width: 100%,
         layout: {stack: {direction: .column, align-items: .stretch}},
-        padding: [2px, 0px, 4px, 20px],
+        padding: [0px, 0px, 4px, 20px],
         children: termsRail,
 
         termsRail = frame {
           width: 100%,
           layout: {
-            stack: {direction: .column, align-items: .stretch, item-gap: 2px}
+            stack: {direction: .column, align-items: .stretch, item-gap: 4px}
           },
           border: {color: colorTokens.border.subtle, sides: .left},
-          padding: [0px, 0px, 0px, 7px],
+          padding: [0px, 0px, 0px, 8px],
           children: termZsh,
 
-          termZsh = frame : subrows.projectSessionRow {
+          termZsh = frame : subrows.projectSessionRowTermActive {
             width: 100%,
 
             sessionTitle {
@@ -920,58 +898,113 @@ export sidebarTerminals = frame {
     }
   }
 
-  quickJumpFooter = frame {
-    width: 100%,
-    layout: {stack: {align-items: .center}},
-    padding: [8px, 12px, 12px],
-    children: quickJumpBtn,
+  quickJumpFooter = frame : quickJump {}
+}
 
-    quickJumpBtn = frame {
-      width: 100%,
-      height: 32px,
-      layout: {
-        grid: {
-          columns: [16px, 1fr, .auto],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
+locateBotChat = frame : sidebarBots {
+  doc: "Locate in Sidebar scrolls the selected row into view. Hold its outline for 650 ms, then fade it out over 350 ms.",
+  left: 320px,
+  top: 1200px,
+
+  navScroll {
+    botsList {
+      botForcass {
+        chatsRailWrap {
+          chatsRail {
+            chat1 {
+              selection {
+                border[0].color: colorTokens.border.drop-slot,
+                border[0].width: lengthTokens.size.rule,
+                border[0].position: .inside
+              }
+            }
+          }
         }
-      },
-      corner-radius: lengthTokens.radius.pill,
-      padding: [0px, 12px],
-      children: [jumpSurface, searchGlyph, quickLabel, cmdKChip],
+      }
+    }
+  }
+}
 
-      searchGlyph = asset {
-        width: 14px,
-        height: 14px,
-        fill: colorTokens.ink.tertiary,
-        contents: searchIcon
+emptyPinnedHost = frame : sidebarTerminals {
+  doc: "Local stays pinned after its last terminal closes. The plus action starts a new terminal.",
+  left: 880px,
+  top: 1200px,
+
+  navScroll {
+    hostLocal {
+      termsRailWrap {
+        display: .none
       }
 
-      quickLabel = text {
-        fill: colorTokens.ink.glass-caption,
-        contents: "Quick jump…",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui
+      @with-variant(rows.hostRowPinnedIdle)
+      hostRow {
+        opacity: 0.72
+      }
+    }
+  }
+}
+
+hoverWindowControls = frame : chrome.windowChromeTop {
+  doc: "Hover either window control to show both actions. Red hides the window and yellow returns it to the notch.",
+  left: 1440px,
+  top: 1200px,
+
+  leftCluster {
+    trafficLights {
+      closeButton {
+        overrides: [
+          insert(closeGlyph, after = chrome.trafficLights.closeButton.closeDot)
+        ]
       }
 
-      cmdKChip = frame : badges.kbdChip {}
+      minimizeButton {
+        overrides: [
+          insert(
+            minimizeGlyph,
+            after = chrome.trafficLights.minimizeButton.minimizeDot
+          )
+        ]
+      }
     }
   }
 
-  jumpSurface = frame : glass.rowSelection {
+  closeGlyph = frame {
     left: 0px,
     top: 0px,
     width: 100%,
     height: 100%,
     ignore-stack: .true,
-    corner-radius: lengthTokens.radius.pill
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: glyph,
+
+    glyph = asset {
+      width: 8px,
+      height: 8px,
+      fill: opacity(colorTokens.primary.black, 58%),
+      contents: closeIcon
+    }
+  }
+
+  minimizeGlyph = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: rule,
+
+    rule = frame {
+      width: 8px,
+      height: 1px,
+      fill: opacity(colorTokens.primary.black, 58%)
+    }
   }
 }
 
 export companionSidebarDragPin = frame {
-  left: 940px,
-  top: 240px,
+  left: 2000px,
+  top: 416px,
   width: lengthTokens.size.sidebar-w,
   height: lengthTokens.size.window-h,
   layout: {grid: {columns: 1fr, rows: [.auto, .auto, 1fr, .auto]}},
@@ -983,35 +1016,61 @@ export companionSidebarDragPin = frame {
     width: 100%,
     height: 100%,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    overflow: .scroll,
     padding: [0px, 12px, 8px],
-    children: [rowForcass, dropTarget, rowFirebuddy, botReviewer, botOpsHover],
+    children: [rowForcass, rowFirebuddy, botReviewer, botOpsHover, dropTarget],
 
     rowForcass = frame : rows.sidebarRowSelectedRunning {
-      width: 100%
+      width: 100%,
+
+      trailingSlot {
+        overrides: [remove(rows.sidebarRow.trailingSlot.hostHint)]
+      }
     }
 
     dropTarget = frame : rows.reorderDropSlot {
-      width: 100%
+      doc: "Bot groups move with their chats. Match the slot to the measured height of the whole group.",
+      width: 100%,
+      height: 100px,
+      corner-radius: lengthTokens.radius.card,
+      border[0].dash: [4px, 3px],
+      border[0].width: lengthTokens.size.rule,
+
+      slotLabel {
+        display: .none
+      }
     }
 
     rowFirebuddy = frame : rows.sidebarRowNeedsYou {
       width: 100%,
+
+      trailingSlot {
+        overrides: [remove(rows.sidebarRow.trailingSlot.hostHint)]
+      }
 
       titleText {
         contents: "firebuddy"
       }
     }
 
-    botOpsHover = frame : rows.sidebarRowHover {
+    botOpsHover = frame : rows.sidebarRow {
       width: 100%,
+
+      trailingSlot {
+        overrides: [remove(rows.sidebarRow.trailingSlot.hostHint)]
+      }
 
       titleText {
         contents: "infra-watch"
       }
     }
 
-    botReviewer = frame : rows.sidebarRow {
+    botReviewer = frame : rows.sidebarRowUnread {
       width: 100%,
+
+      trailingSlot {
+        overrides: [remove(rows.sidebarRow.trailingSlot.hostHint)]
+      }
 
       titleText {
         contents: "pr-reviewer"
@@ -1019,44 +1078,7 @@ export companionSidebarDragPin = frame {
     }
   }
 
-  quickJumpFooter = frame {
-    width: 100%,
-    layout: {stack: {align-items: .center}},
-    padding: [8px, 12px, 12px],
-    children: quickJumpBtn,
-
-    quickJumpBtn = frame {
-      width: 100%,
-      height: 32px,
-      layout: {
-        grid: {
-          columns: [16px, 1fr, .auto],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      corner-radius: lengthTokens.radius.pill,
-      padding: [0px, 12px],
-      children: [jumpSurface, searchGlyph, quickLabel, cmdKChip],
-
-      searchGlyph = asset {
-        width: 14px,
-        height: 14px,
-        fill: colorTokens.ink.tertiary,
-        contents: searchIcon
-      }
-
-      quickLabel = text {
-        fill: colorTokens.ink.glass-caption,
-        contents: "Quick jump…",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui
-      }
-
-      cmdKChip = frame : badges.kbdChip {}
-    }
-  }
+  quickJumpFooter = frame : quickJump {}
 
   tabsWrap = frame {
     width: 100%,
@@ -1068,79 +1090,27 @@ export companionSidebarDragPin = frame {
       width: 100%
     }
   }
-
-  jumpSurface = frame : glass.rowSelection {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    corner-radius: lengthTokens.radius.pill
-  }
 }
 
+// ContextActions resolves the selected leaf to its parent for creation and pinning.
+// Only worktrees and hosts have a group key. Bot headers have a single action.
+@variants(botChatContext, projectContext, hostContext)
 export rowContextPopover = frame {
-  left: 340px,
+  meta: {code: "Sources/Forcas/Workspace/ContextActions.swift#ContextActions"},
+  left: 360px,
   top: 40px,
-  width: 152px,
+  width: 176px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-  shadow: {
-    drop-shadow: {
-      color: colorTokens.chrome.shadow-window,
-      offset: point(0px, 12px),
-      blur-radius: 32px,
-      spread: -4px
-    }
-  },
   corner-radius: lengthTokens.radius.card,
-  corner-smoothing: 0.6,
-  padding: 4px,
-  children: [menuMaterial, menuNewChat, menuOpenOrca],
-
-  menuNewChat = frame {
-    height: 28px,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    corner-radius: lengthTokens.radius.sm,
-    padding: [0px, 8px],
-    children: [menuHighlight, pIco, newChatLabel],
-
-    newChatLabel = text {
-      fill: colorTokens.ink.primary,
-      contents: "New Chat",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
-    }
-
-    pIco = asset {
-      width: 12px,
-      height: 12px,
-      fill: colorTokens.ink.primary,
-      contents: plusIcon
-    }
-  }
-
-  menuOpenOrca = frame {
-    height: 28px,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    corner-radius: lengthTokens.radius.sm,
-    padding: [0px, 8px],
-    children: [openIco, openLabel],
-
-    openIco = asset {
-      width: 12px,
-      height: 12px,
-      fill: colorTokens.ink.secondary,
-      contents: externalIcon
-    }
-
-    openLabel = text {
-      fill: colorTokens.ink.secondary,
-      contents: "Open in Orca",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui
-    }
-  }
+  padding: 8px,
+  children: [
+    menuMaterial,
+    menuNewChat,
+    newWorktree,
+    pinGroup,
+    separator,
+    closeSession
+  ],
 
   menuMaterial = frame : glass.compactPanel {
     left: 0px,
@@ -1150,12 +1120,271 @@ export rowContextPopover = frame {
     ignore-stack: .true
   }
 
-  menuHighlight = frame : glass.rowSelection {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    filter[0].visible: .false
+  menuNewChat = frame {
+    height: 28px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    padding: [0px, 8px],
+    children: [menuHighlight, pIco, newChatLabel],
+
+    menuHighlight = frame : glass.rowSelection {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true,
+      filter[0].visible: .false
+    }
+
+    pIco = asset {
+      width: 12px,
+      height: 12px,
+      fill: colorTokens.ink.primary,
+      contents: plusIcon
+    }
+
+    newChatLabel = text {
+      fill: colorTokens.ink.primary,
+      contents: "New Chat",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  newWorktree = frame {
+    height: 28px,
+    display: .none,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    padding: [0px, 8px],
+    children: [glyph, label],
+
+    glyph = asset {
+      width: 12px,
+      height: 12px,
+      fill: colorTokens.ink.secondary,
+      contents: branchIcon
+    }
+
+    label = text {
+      fill: colorTokens.ink.primary,
+      contents: "New Worktree",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  pinGroup = frame {
+    height: 28px,
+    display: .none,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    padding: [0px, 8px],
+    children: [highlight, glyph, label],
+
+    highlight = frame : glass.rowSelection {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true,
+      filter[0].visible: .false
+    }
+
+    glyph = asset {
+      width: 12px,
+      height: 12px,
+      fill: colorTokens.ink.primary,
+      contents: pinIcon
+    }
+
+    label = text {
+      fill: colorTokens.ink.primary,
+      contents: "Pin Group",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  separator = frame {
+    height: 4px,
+    display: .none,
+    layout: {stack: {align-items: .center}},
+    children: rule,
+
+    rule = frame {
+      width: 100%,
+      height: 1px,
+      fill: colorTokens.border.strong
+    }
+  }
+
+  closeSession = frame {
+    height: 28px,
+    display: .none,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    padding: [0px, 8px],
+    children: [glyph, label],
+
+    glyph = asset {
+      width: 12px,
+      height: 12px,
+      fill: colorTokens.accent.error,
+      contents: closeIcon
+    }
+
+    label = text {
+      fill: colorTokens.accent.error,
+      contents: "Close Chat",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+}
+
+export botChatContext = frame : rowContextPopover {
+  left: 360px,
+  top: 184px,
+
+  separator {
+    display: .visible
+  }
+
+  closeSession {
+    display: .visible
+  }
+}
+
+@variants(worktreeContext)
+projectContext = frame : rowContextPopover {
+  left: 624px,
+  top: 40px,
+
+  menuNewChat {
+    newChatLabel {
+      contents: "New Session"
+    }
+  }
+
+  newWorktree {
+    display: .visible
+  }
+}
+
+@variants(pinnedWorktreeContext, worktreeChatContext)
+export worktreeContext = frame : projectContext {
+  left: 880px,
+  top: 40px,
+
+  menuNewChat {
+    menuHighlight {
+      display: .none
+    }
+  }
+
+  pinGroup {
+    display: .visible
+  }
+}
+
+@variants(worktreeTerminalContext)
+export pinnedWorktreeContext = frame : worktreeContext {
+  left: 1136px,
+  top: 40px,
+
+  pinGroup {
+    glyph {
+      contents: pinOffIcon
+    }
+
+    label {
+      contents: "Unpin Group"
+    }
+  }
+}
+
+worktreeChatContext = frame : worktreeContext {
+  left: 1392px,
+  top: 40px,
+
+  separator {
+    display: .visible
+  }
+
+  closeSession {
+    display: .visible
+  }
+}
+
+worktreeTerminalContext = frame : pinnedWorktreeContext {
+  left: 1648px,
+  top: 40px,
+
+  closeSession {
+    label {
+      contents: "Close Terminal"
+    }
+
+    display: .visible
+  }
+
+  separator {
+    display: .visible
+  }
+}
+
+@variants(terminalContext)
+hostContext = frame : rowContextPopover {
+  left: 1904px,
+  top: 40px,
+
+  menuNewChat {
+    menuHighlight {
+      display: .none
+    }
+
+    newChatLabel {
+      contents: "New Terminal"
+    }
+  }
+
+  pinGroup {
+    display: .visible
+  }
+}
+
+terminalContext = frame : hostContext {
+  left: 2160px,
+  top: 40px,
+
+  pinGroup {
+    glyph {
+      contents: pinOffIcon
+    }
+
+    label {
+      contents: "Unpin Group"
+    }
+  }
+
+  closeSession {
+    label {
+      contents: "Close Terminal"
+    }
+
+    display: .visible
+  }
+
+  separator {
+    display: .visible
   }
 }

@@ -1,854 +1,583 @@
-import "tokens/colors.elyx" as colorTokens
-import "tokens/lengths.elyx" as lengthTokens
-import "tokens/numbers.elyx" as numTokens
-import "tokens/fonts.elyx" as fontTokens
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
 import "controls/status-dot.elyx" as dots
-import "resources/assets/check.svg" as checkIcon
-import "resources/assets/bot.svg" as botIcon
-import "resources/assets/sparkles.svg" as agentIcon
+import "controls/glass.elyx" as glass
+import "controls/badge.elyx" as badges
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
-import "resources/assets/quota-arc-84.svg" as quotaArc84
-import "controls/glass.elyx" as glass
+import "resources/assets/bot.svg" as botIcon
+import "resources/assets/sparkles.svg" as agentIcon
+import "resources/assets/chevron-down.svg" as downIcon
+import "resources/assets/terminal.svg" as terminalIcon
+import "resources/assets/send-up.svg" as sendIcon
 
+// One lens behind the controls. Its upper edge is flush with the display.
+@variants(
+  notchIslandWorking,
+  notchIslandNeedsYou,
+  notchIslandDone,
+  notchIslandPinnedQuota
+)
 export notchIslandIdle = frame {
-  left: 40px,
+  left: 320px,
   top: 40px,
-  width: 192px,
-  height: 32px,
-  layout: {grid: {columns: [1fr, 112px, 1fr], rows: 1fr, align-items: .center}},
-  fill: colorTokens.surface.notch-bg,
-  corner-radius: [0px, 0px, 16px, 16px],
-  padding: [0px, 12px],
-  children: [leftWing, cameraNotch, rightWing],
-
-  leftWing = frame {
-    width: 100%,
-    layout: {stack: {align-items: .center}},
-    children: botGlyph,
-
-    botGlyph = asset {
-      width: 12px,
-      height: 12px,
-      fill: colorTokens.surface.notch-muted,
-      contents: botIcon
-    }
-  }
-
-  cameraNotch = frame {
-    width: 112px,
-    height: 100%,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    children: lens,
-
-    lens = shape {
-      width: 8px,
-      height: 8px,
-      fill: colorTokens.surface.notch-camera,
-      border: {color: colorTokens.surface.notch-border, width: 0.75px},
-      type: .ellipse
-    }
-  }
-
-  rightWing = frame {
-    width: 100%,
-    layout: {stack: {justify-content: .end, align-items: .center}},
-    children: agentGlyph,
-
-    agentGlyph = asset {
-      width: 12px,
-      height: 12px,
-      fill: colorTokens.surface.notch-muted,
-      contents: agentIcon
-    }
-  }
-}
-
-export notchIslandDone = frame {
-  left: 40px,
-  top: 112px,
-  width: 416px,
-  height: 36px,
+  width: 72px,
+  height: 24px,
   layout: {
-    grid: {
-      columns: [1fr, 112px, 1fr],
-      rows: 1fr,
-      column-gap: 8px,
-      align-items: .center
-    }
+    stack: {justify-content: .center, align-items: .center, item-gap: 8px}
   },
-  fill: colorTokens.surface.notch-bg,
-  shadow: {
-    drop-shadow: {
-      color: colorTokens.chrome.shadow-drag,
-      offset: point(0px, 8px),
-      blur-radius: 20px,
-      spread: -4px
-    }
-  },
-  corner-radius: [0px, 0px, 16px, 16px],
-  padding: [0px, 12px],
-  children: [latestBotWing, cameraNotch, latestAgentWing],
+  corner-radius: [0px, 0px, 12px, 12px],
+  children: [
+    lens,
+    botGlyph,
+    divider,
+    agentGlyph,
+    nameLabel,
+    counter,
+    pinnedQuotaGroup
+  ],
 
-  latestBotWing = frame {
+  lens = frame : glass.notchLens {
+    left: 0px,
+    top: 0px,
     width: 100%,
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [botDot, botGlyph, botName],
-
-    botDot = frame : dots.statusDotRunning {}
-
-    botGlyph = asset {
-      width: 12px,
-      height: 12px,
-      fill: colorTokens.surface.notch-muted,
-      contents: botIcon
-    }
-
-    botName = text {
-      fill: colorTokens.surface.notch-ink,
-      contents: "forcass",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
-    }
-  }
-
-  cameraNotch = frame {
-    width: 112px,
     height: 100%,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    children: lens,
-
-    lens = shape {
-      width: 8px,
-      height: 8px,
-      fill: colorTokens.surface.notch-camera,
-      border: {color: colorTokens.surface.notch-border, width: 0.75px},
-      type: .ellipse
-    }
-  }
-
-  latestAgentWing = frame {
-    width: 100%,
-    layout: {
-      stack: {justify-content: .end, align-items: .center, item-gap: 8px}
-    },
-    children: [agentGroup, doneBadge],
-
-    agentGroup = frame {
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [agentDot, agentGlyph, agentName],
-
-      agentDot = frame : dots.statusDotDone {}
-
-      agentGlyph = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.surface.notch-muted,
-        contents: claudeIcon
-      }
-
-      agentName = text {
-        fill: colorTokens.surface.notch-ink,
-        contents: "Forcas",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
-      }
-    }
-
-    doneBadge = frame {
-      height: 20px,
-      layout: {
-        stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-      },
-      fill: colorTokens.surface.notch-border,
-      corner-radius: lengthTokens.radius.pill,
-      padding: [0px, 8px],
-      children: [doneCheck, doneNum],
-
-      doneCheck = asset {
-        width: 10px,
-        height: 10px,
-        fill: colorTokens.surface.notch-ink,
-        contents: checkIcon
-      }
-
-      doneNum = text {
-        fill: colorTokens.surface.notch-ink,
-        contents: "3",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
-      }
-    }
-  }
-}
-
-export notchIslandNeedsYou = frame {
-  left: 40px,
-  top: 184px,
-  width: 416px,
-  height: 36px,
-  layout: {
-    grid: {
-      columns: [1fr, 112px, 1fr],
-      rows: 1fr,
-      column-gap: 8px,
-      align-items: .center
-    }
-  },
-  fill: colorTokens.surface.notch-bg,
-  border: {
-    color: colorTokens.accent.needs-you-border,
-    sides: [.bottom, .left, .right]
-  },
-  shadow: {
-    drop-shadow: {
-      color: colorTokens.chrome.shadow-drag,
-      offset: point(0px, 8px),
-      blur-radius: 20px,
-      spread: -4px
-    }
-  },
-  corner-radius: [0px, 0px, 16px, 16px],
-  padding: [0px, 12px],
-  children: [latestBotWing, cameraNotch, latestAgentWing],
-
-  cameraNotch = frame {
-    width: 112px,
-    height: 100%,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    children: lens,
-
-    lens = shape {
-      width: 8px,
-      height: 8px,
-      fill: colorTokens.surface.notch-camera,
-      border: {color: colorTokens.surface.notch-border, width: 0.75px},
-      type: .ellipse
-    }
-  }
-
-  latestBotWing = frame {
-    width: 100%,
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [botDot, botGlyph, botName],
-
-    botDot = frame : dots.statusDotNeedsYou {}
-
-    botGlyph = asset {
-      width: 12px,
-      height: 12px,
-      fill: colorTokens.surface.notch-muted,
-      contents: botIcon
-    }
-
-    botName = text {
-      fill: colorTokens.surface.notch-ink,
-      contents: "firebuddy",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
-    }
-  }
-
-  latestAgentWing = frame {
-    width: 100%,
-    layout: {
-      stack: {justify-content: .end, align-items: .center, item-gap: 8px}
-    },
-    children: [agentGroup, needsBadge],
-
-    agentGroup = frame {
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [agentDot, agentGlyph, agentName],
-
-      agentDot = frame : dots.statusDotRunning {}
-
-      agentGlyph = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.surface.notch-muted,
-        contents: codexIcon
-      }
-
-      agentName = text {
-        fill: colorTokens.surface.notch-ink,
-        contents: "Forcas",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
-      }
-    }
-
-    needsBadge = frame {
-      height: 20px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: colorTokens.surface.notch-needs-you-bg,
-      corner-radius: lengthTokens.radius.pill,
-      padding: [0px, 8px],
-      children: needsNum,
-
-      needsNum = text {
-        fill: colorTokens.surface.notch-needs-you-ink,
-        contents: "2",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
-      }
-    }
-  }
-}
-
-export notchIslandPinnedQuota = frame {
-  left: 40px,
-  top: 256px,
-  width: 464px,
-  height: 36px,
-  layout: {
-    grid: {
-      columns: [1fr, 112px, 1fr],
-      rows: 1fr,
-      column-gap: 8px,
-      align-items: .center
-    }
-  },
-  fill: colorTokens.surface.notch-bg,
-  shadow: {
-    drop-shadow: {
-      color: colorTokens.chrome.shadow-drag,
-      offset: point(0px, 8px),
-      blur-radius: 20px,
-      spread: -4px
-    }
-  },
-  corner-radius: [0px, 0px, 16px, 16px],
-  padding: [0px, 12px],
-  children: [leftWing, cameraNotch, rightWing],
-
-  leftWing = frame {
-    width: 100%,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    children: [botGroup, wingSep, rollingQuotaSlot],
-
-    botGroup = frame {
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [botDot, botName],
-
-      botDot = frame : dots.statusDotRunning {}
-
-      botName = text {
-        fill: colorTokens.surface.notch-ink,
-        contents: "forcass",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
-      }
-    }
-
-    wingSep = frame {
-      width: 1px,
-      height: 12px,
-      fill: colorTokens.surface.notch-border
-    }
-
-    // Single-slot vertical ticker: Progress Ring with Provider Icon inside + mono % beside it
-    rollingQuotaSlot = frame {
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [ringBadge, pct],
-
-      ringBadge = frame {
-        width: 16px,
-        height: 16px,
-        children: [arcIco, providerIco],
-
-        arcIco = asset {
-          left: 0px,
-          top: 0px,
-          width: 16px,
-          height: 16px,
-          fill: colorTokens.surface.notch-needs-you-bg,
-          contents: quotaArc84
-        }
-
-        providerIco = asset {
-          left: 4px,
-          top: 4px,
-          width: 8px,
-          height: 8px,
-          fill: colorTokens.surface.notch-ink,
-          contents: codexIcon
-        }
-      }
-
-      pct = text {
-        fill: colorTokens.surface.notch-needs-you-bg,
-        contents: "84%",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.mono
-      }
-    }
-  }
-
-  cameraNotch = frame {
-    width: 112px,
-    height: 100%,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    children: lens,
-
-    lens = shape {
-      width: 8px,
-      height: 8px,
-      fill: colorTokens.surface.notch-camera,
-      border: {color: colorTokens.surface.notch-border, width: 0.75px},
-      type: .ellipse
-    }
-  }
-
-  rightWing = frame {
-    width: 100%,
-    layout: {
-      stack: {justify-content: .end, align-items: .center, item-gap: 8px}
-    },
-    children: [agentGroup, doneBadge],
-
-    agentGroup = frame {
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [agentDot, agentGlyph, agentName],
-
-      agentDot = frame : dots.statusDotDone {}
-
-      agentGlyph = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.surface.notch-muted,
-        contents: claudeIcon
-      }
-
-      agentName = text {
-        fill: colorTokens.surface.notch-ink,
-        contents: "Forcas",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
-      }
-    }
-
-    doneBadge = frame {
-      height: 20px,
-      layout: {
-        stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-      },
-      fill: colorTokens.surface.notch-border,
-      corner-radius: lengthTokens.radius.pill,
-      padding: [0px, 8px],
-      children: [doneCheck, doneNum],
-
-      doneCheck = asset {
-        width: 10px,
-        height: 10px,
-        fill: colorTokens.surface.notch-ink,
-        contents: checkIcon
-      }
-
-      doneNum = text {
-        fill: colorTokens.surface.notch-ink,
-        contents: "3",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
-      }
-    }
-  }
-}
-
-export ambientPillIdle = frame {
-  left: 600px,
-  top: 40px,
-  height: 28px,
-  layout: {stack: {align-items: .center, item-gap: 8px}},
-  shadow: {
-    drop-shadow: {
-      color: colorTokens.chrome.shadow-pill,
-      offset: point(0px, 4px),
-      blur-radius: 16px,
-      spread: -2px
-    }
-  },
-  corner-radius: lengthTokens.radius.pill,
-  padding: [0px, 12px],
-  children: [lens, botGlyph, sep, agentGlyph],
-
-  agentGlyph = asset {
-    width: 12px,
-    height: 12px,
-    fill: colorTokens.ink.tertiary,
-    contents: agentIcon
+    ignore-stack: .true
   }
 
   botGlyph = asset {
-    width: 12px,
-    height: 12px,
-    fill: colorTokens.ink.secondary,
+    width: 16px,
+    height: 16px,
+    fill: c.ink.primary,
     contents: botIcon
   }
 
-  sep = frame {
-    width: 1px,
+  divider = frame {
+    width: l.size.rule,
     height: 12px,
-    fill: colorTokens.border.subtle
+    fill: c.border.strong
   }
 
-  lens = frame : glass.floatingLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    fill[0].color: colorTokens.surface.pill-idle-bg,
-
-    frostPass {
-      fill[0].color: colorTokens.surface.pill-idle-bg
-    }
-  }
-}
-
-export ambientPillDone = frame {
-  left: 600px,
-  top: 112px,
-  height: 36px,
-  layout: {stack: {align-items: .center, item-gap: 8px}},
-  shadow: {
-    drop-shadow: {
-      color: colorTokens.chrome.shadow-pill,
-      offset: point(0px, 8px),
-      blur-radius: 20px,
-      spread: -4px
-    }
-  },
-  corner-radius: lengthTokens.radius.pill,
-  padding: [0px, 8px, 0px, 12px],
-  children: [lens, botSide, midDivider, agentSide, doneBadge],
-
-  botSide = frame {
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [botDot, botGlyph, botName],
-
-    botDot = frame : dots.statusDotRunning {}
-
-    botGlyph = asset {
-      width: 12px,
-      height: 12px,
-      fill: colorTokens.ink.tertiary,
-      contents: botIcon
-    }
-
-    botName = text {
-      fill: colorTokens.ink.primary,
-      contents: "forcass",
-      font-size: numTokens.typeSize.label,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
-    }
+  agentGlyph = asset {
+    width: 16px,
+    height: 16px,
+    fill: c.ink.on-glass,
+    contents: agentIcon
   }
 
-  midDivider = frame {
-    width: 1px,
-    height: 12px,
-    fill: colorTokens.border.subtle
+  nameLabel = text {
+    display: .none,
+    fill: c.ink.primary,
+    contents: "forcass",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
   }
 
-  agentSide = frame {
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [agentDot, agentGlyph, agentName],
-
-    agentDot = frame : dots.statusDotDone {}
-
-    agentGlyph = asset {
-      width: 12px,
-      height: 12px,
-      fill: colorTokens.ink.agent-icon,
-      contents: claudeIcon
-    }
-
-    agentName = text {
-      fill: colorTokens.ink.primary,
-      contents: "Forcas",
-      font-size: numTokens.typeSize.label,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
-    }
-  }
-
-  doneBadge = frame {
+  counter = frame {
     height: 20px,
-    layout: {
-      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-    },
-    fill: colorTokens.surface.shell-hover,
-    corner-radius: lengthTokens.radius.pill,
-    padding: [0px, 8px],
-    children: [doneCheck, doneNum],
-
-    doneCheck = asset {
-      width: 10px,
-      height: 10px,
-      fill: colorTokens.ink.secondary,
-      contents: checkIcon
-    }
-
-    doneNum = text {
-      fill: colorTokens.ink.secondary,
-      contents: "3",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
-    }
-  }
-
-  lens = frame : glass.floatingLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
-}
-
-export ambientPillNeedsYou = frame {
-  left: 600px,
-  top: 184px,
-  height: 36px,
-  layout: {stack: {align-items: .center, item-gap: 8px}},
-  shadow: {
-    drop-shadow: {
-      color: colorTokens.chrome.shadow-pill,
-      offset: point(0px, 8px),
-      blur-radius: 20px,
-      spread: -4px
-    }
-  },
-  corner-radius: lengthTokens.radius.pill,
-  padding: [0px, 8px, 0px, 12px],
-  children: [lens, botSide, midDivider, agentSide, needsBadge],
-
-  botSide = frame {
+    display: .none,
     layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [botDot, botGlyph, botName],
+    children: [status, count],
 
-    botDot = frame : dots.statusDotNeedsYou {}
+    status = frame : dots.statusDot {}
 
-    botGlyph = asset {
-      width: 12px,
-      height: 12px,
-      fill: colorTokens.ink.tertiary,
-      contents: botIcon
-    }
-
-    botName = text {
-      fill: colorTokens.ink.primary,
-      contents: "firebuddy",
-      font-size: numTokens.typeSize.label,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
-    }
-  }
-
-  agentSide = frame {
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [agentDot, agentGlyph, agentName],
-
-    agentDot = frame : dots.statusDotRunning {}
-
-    agentGlyph = asset {
-      width: 12px,
-      height: 12px,
-      fill: colorTokens.ink.agent-icon,
-      contents: codexIcon
-    }
-
-    agentName = text {
-      fill: colorTokens.ink.primary,
-      contents: "Forcas",
-      font-size: numTokens.typeSize.label,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
-    }
-  }
-
-  needsBadge = frame {
-    height: 20px,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    fill: colorTokens.accent.needs-you,
-    corner-radius: lengthTokens.radius.pill,
-    padding: [0px, 8px],
-    children: needsNum,
-
-    needsNum = text {
-      fill: colorTokens.ink.on-accent,
+    count = text {
+      display: .none,
+      fill: c.ink.primary,
       contents: "2",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Bold",
+      line-height: n.lineHeight.caption,
+      align: .center,
+      vertical-align: .center
     }
   }
 
-  midDivider = frame {
-    width: 1px,
-    height: 12px,
-    fill: colorTokens.accent.needs-you-border
-  }
+  pinnedQuotaGroup = frame : badges.quotaPill {
+    height: 20px,
+    min-width: 40px,
+    display: .none,
+    padding-top: 0px,
+    padding-left: 0px,
+    padding-bottom: 0px,
+    padding-right: 0px,
 
-  lens = frame : glass.floatingLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    border[0].color: colorTokens.accent.needs-you-border,
-    fill[0].color: colorTokens.surface.pill-needs-you-bg,
-
-    frostPass {
-      fill[0].color: colorTokens.surface.pill-needs-you-bg
+    lens {
+      display: .none
     }
   }
 }
 
-export ambientPillPinnedQuota = frame {
-  left: 600px,
-  top: 256px,
-  height: 36px,
-  layout: {stack: {align-items: .center, item-gap: 8px}},
-  shadow: {
-    drop-shadow: {
-      color: colorTokens.chrome.shadow-pill,
-      offset: point(0px, 8px),
-      blur-radius: 20px,
-      spread: -4px
-    }
-  },
-  corner-radius: lengthTokens.radius.pill,
-  padding: [0px, 8px, 0px, 12px],
-  children: [lens, botSide, div1, agentSide, div2, pinnedQuotaGroup, doneBadge],
+export notchIslandWorking = frame : notchIslandIdle {
+  left: 320px,
+  top: 144px,
+  width: 104px,
+  height: 28px,
 
-  botSide = frame {
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [botDot, botName],
+  counter {
+    display: .visible,
 
-    botDot = frame : dots.statusDotRunning {}
-
-    botName = text {
-      fill: colorTokens.ink.primary,
-      contents: "forcass",
-      font-size: numTokens.typeSize.label,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
-    }
+    @with-variant(dots.statusDotRunning)
+    status {}
   }
 
-  div1 = frame {
-    width: 1px,
-    height: 12px,
-    fill: colorTokens.border.subtle
+  agentGlyph {
+    fill[0].color: c.ink.agent-icon,
+    contents: claudeIcon
   }
 
-  agentSide = frame {
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [agentDot, agentGlyph, agentName],
+  divider {
+    display: .none
+  }
 
-    agentDot = frame : dots.statusDotDone {}
+  botGlyph {
+    display: .none
+  }
 
-    agentGlyph = asset {
-      width: 12px,
-      height: 12px,
-      fill: colorTokens.ink.agent-icon,
-      contents: claudeIcon
+  nameLabel {
+    display: .visible
+  }
+}
+
+export notchIslandNeedsYou = frame : notchIslandIdle {
+  left: 320px,
+  top: 272px,
+  width: 120px,
+  height: 28px,
+
+  counter {
+    display: .visible,
+
+    count {
+      display: .visible
     }
 
-    agentName = text {
-      fill: colorTokens.ink.primary,
-      contents: "Forcas",
-      font-size: numTokens.typeSize.label,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
+    @with-variant(dots.statusDotNeedsYou)
+    status {}
+  }
+
+  agentGlyph {
+    fill[0].color: c.ink.agent-icon,
+    contents: codexIcon
+  }
+
+  divider {
+    display: .none
+  }
+
+  botGlyph {
+    display: .none
+  }
+
+  nameLabel {
+    display: .visible,
+    contents: "firebuddy"
+  }
+}
+
+export notchIslandDone = frame : notchIslandIdle {
+  left: 320px,
+  top: 376px,
+  width: 112px,
+  height: 28px,
+
+  counter {
+    count {
+      contents: "3",
+      display: .visible
+    }
+
+    display: .visible,
+
+    @with-variant(dots.statusDotUnread)
+    status {}
+  }
+
+  agentGlyph {
+    fill[0].color: c.ink.agent-icon,
+    contents: claudeIcon
+  }
+
+  divider {
+    display: .none
+  }
+
+  botGlyph {
+    display: .none
+  }
+
+  nameLabel {
+    display: .visible
+  }
+}
+
+export notchIslandPinnedQuota = frame : notchIslandIdle {
+  doc: "Cycle pinned providers every 3.8 s. Hover pauses rotation. Click the meter for Subscriptions. Reduce Motion skips the slide.",
+  left: 320px,
+  top: 480px,
+  width: 144px,
+  height: 28px,
+  overrides: [move(notchIslandIdle.nameLabel, after = notchIslandIdle.botGlyph)],
+
+  agentGlyph {
+    display: .none
+  }
+
+  nameLabel {
+    display: .visible
+  }
+
+  pinnedQuotaGroup {
+    display: .visible
+  }
+}
+
+// Legacy entry points share the same attached silhouette. No separate floating mode.
+export ambientPillIdle = frame : notchIslandIdle {
+  left: 784px,
+  top: 40px,
+
+  agentGlyph {
+    contents: claudeIcon
+  }
+}
+
+export ambientPillNeedsYou = frame : notchIslandNeedsYou {
+  doc: "Waiting requests take priority over unread replies. Selecting the count cycles through them.",
+  left: 784px,
+  top: 272px,
+
+  counter {
+    count {
+      contents: "1"
     }
   }
+}
 
-  div2 = frame {
-    width: 1px,
-    height: 12px,
-    fill: colorTokens.border.subtle
+export ambientPillDone = frame : notchIslandDone {
+  left: 784px,
+  top: 376px,
+  width: 128px,
+
+  counter {
+    count {
+      contents: "99+"
+    }
   }
+}
 
-  // Optional pinned subscriptions rendered as whisper-quiet circular micro-arcs
-  pinnedQuotaGroup = frame {
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [ringBadge, pct],
+export ambientPillPinnedQuota = frame : notchIslandPinnedQuota {
+  doc: "At or above 80% the meter turns amber. Reserve space for three digits.",
+  left: 784px,
+  top: 480px,
 
-    ringBadge = frame {
-      width: 16px,
-      height: 16px,
-      children: [arcIco, providerIco],
+  pinnedQuotaGroup {
+    ringBadge {
+      overrides: [insert(fullRing, after = .nil)],
 
-      arcIco = asset {
-        left: 0px,
-        top: 0px,
-        width: 16px,
-        height: 16px,
-        fill: colorTokens.accent.quota-warn,
-        contents: quotaArc84
+      arcIco {
+        display: .none
       }
 
-      providerIco = asset {
-        left: 4px,
-        top: 4px,
-        width: 8px,
-        height: 8px,
-        fill: colorTokens.ink.agent-icon,
+      providerIco {
         contents: codexIcon
       }
     }
 
-    pct = text {
-      fill: colorTokens.accent.needs-you,
-      contents: "84%",
-      font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.mono
+    pctTxt {
+      contents: "100%"
     }
   }
 
-  doneBadge = frame {
-    height: 20px,
-    layout: {
-      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-    },
-    fill: colorTokens.surface.shell-hover,
-    corner-radius: lengthTokens.radius.pill,
-    padding: [0px, 8px],
-    children: [doneCheck, doneNum],
-
-    doneCheck = asset {
-      width: 10px,
-      height: 10px,
-      fill: colorTokens.ink.secondary,
-      contents: checkIcon
-    }
-
-    doneNum = text {
-      fill: colorTokens.ink.secondary,
-      contents: "3",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
-    }
+  fullRing = shape {
+    width: 16px,
+    height: 16px,
+    border: {color: c.accent.quota-warn, width: l.size.rule},
+    type: .ellipse
   }
+}
 
-  lens = frame : glass.floatingLens {
+export stickyMinimumChat = frame {
+  doc: "Click the notch to unfold this chat below it. Clicking outside folds it back into the notch while the agent keeps working.",
+  left: 1280px,
+  top: 40px,
+  width: 384px,
+  height: 336px,
+  layout: {grid: {columns: 1fr, rows: [48px, 1fr, 56px]}},
+  corner-radius: l.radius.sheet,
+  children: [material, header, conversation, composerDock],
+
+  material = frame : glass.panelLens {
     left: 0px,
     top: 0px,
     width: 100%,
     height: 100%,
     ignore-stack: .true
+  }
+
+  header = frame {
+    width: 100%,
+    height: 100%,
+    layout: {
+      grid: {
+        columns: [.auto, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 16px,
+        align-items: .center
+      }
+    },
+    border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
+    padding: [0px, 16px],
+    children: [botSwitch, agentSwitch, activity],
+
+    botSwitch = frame {
+      height: 32px,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [bot, botName, chevron],
+
+      bot = asset {
+        width: 16px,
+        height: 16px,
+        fill: c.ink.primary,
+        contents: botIcon
+      }
+
+      botName = text {
+        fill: c.ink.primary,
+        contents: "forcass",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+
+      chevron = asset {
+        width: 12px,
+        height: 12px,
+        fill: c.ink.secondary,
+        contents: downIcon
+      }
+    }
+
+    agentSwitch = frame {
+      height: 32px,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [agent, agentName, chevron],
+
+      agent = asset {
+        width: 16px,
+        height: 16px,
+        fill: c.ink.agent-icon,
+        contents: claudeIcon
+      }
+
+      agentName = text {
+        fill: c.ink.primary,
+        contents: "Claude",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+
+      chevron = asset {
+        width: 12px,
+        height: 12px,
+        fill: c.ink.secondary,
+        contents: downIcon
+      }
+    }
+
+    activity = frame {
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [status, label],
+
+      status = frame : dots.statusDotRunning {}
+
+      label = text {
+        fill: c.ink.secondary,
+        contents: "Working",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+  }
+
+  conversation = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 16px}},
+    overflow: .scroll,
+    padding: 16px,
+    children: [request, reply, followUp, command],
+
+    request = frame {
+      width: 100%,
+      layout: {stack: {justify-content: .end}},
+      children: bubble,
+
+      bubble = frame {
+        layout: {stack: {align-items: .center}},
+        fill: c.surface.segment-track,
+        corner-radius: l.radius.card,
+        padding: [8px, 12px],
+        children: message,
+
+        message = text {
+          fill: c.ink.primary,
+          contents: "Which tests failed on main?",
+          font-size: n.typeSize.body,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.relaxed,
+          vertical-align: .center
+        }
+      }
+    }
+
+    reply = frame {
+      width: 100%,
+      layout: {grid: {columns: [16px, 1fr], rows: .auto, column-gap: 8px}},
+      children: [agent, message],
+
+      agent = asset {
+        width: 16px,
+        height: 16px,
+        fill: c.ink.agent-icon,
+        contents: claudeIcon
+      }
+
+      message = text {
+        width: 100%,
+        fill: c.ink.primary,
+        contents: "The reconnect test timed out after 5 seconds. The other 42 tests passed.",
+        font-size: n.typeSize.body,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.relaxed,
+        vertical-align: .center
+      }
+    }
+
+    followUp = frame {
+      width: 100%,
+      layout: {stack: {justify-content: .end}},
+      children: bubble,
+
+      bubble = frame {
+        layout: {stack: {align-items: .center}},
+        fill: c.surface.segment-track,
+        corner-radius: l.radius.card,
+        padding: [8px, 12px],
+        children: message,
+
+        message = text {
+          fill: c.ink.primary,
+          contents: "Rerun just that test.",
+          font-size: n.typeSize.body,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.relaxed,
+          vertical-align: .center
+        }
+      }
+    }
+
+    command = frame {
+      height: 24px,
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [glyph, commandLine],
+
+      glyph = asset {
+        width: 16px,
+        height: 16px,
+        fill: c.ink.secondary,
+        contents: terminalIcon
+      }
+
+      commandLine = text {
+        fill: c.ink.secondary,
+        contents: "swift test --filter testReconnect",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+  }
+
+  composerDock = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {align-items: .center}},
+    padding: [4px, 12px, 12px],
+    children: input,
+
+    input = frame {
+      width: 100%,
+      height: 40px,
+      layout: {
+        grid: {
+          columns: [1fr, 32px],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      padding: [0px, 4px, 0px, 12px],
+      children: [lens, draft, submit],
+
+      lens = frame : glass.focusedLens {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        ignore-stack: .true
+      }
+
+      draft = text {
+        fill: c.ink.primary,
+        contents: "Show me the log if it fails again.",
+        font-size: n.typeSize.body,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.relaxed,
+        vertical-align: .center
+      }
+
+      submit = frame {
+        width: 32px,
+        height: 32px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        children: [button, send],
+
+        button = frame : glass.inkButton {
+          left: 0px,
+          top: 0px,
+          width: 100%,
+          height: 100%,
+          ignore-stack: .true
+        }
+
+        send = asset {
+          width: 16px,
+          height: 16px,
+          fill: c.ink.on-accent,
+          contents: sendIcon
+        }
+      }
+    }
   }
 }

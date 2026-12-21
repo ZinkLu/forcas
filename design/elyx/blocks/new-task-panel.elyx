@@ -1,43 +1,1176 @@
-import "tokens/colors.elyx" as colorTokens
-import "tokens/lengths.elyx" as lengthTokens
-import "tokens/numbers.elyx" as numTokens
-import "tokens/fonts.elyx" as fontTokens
-import "resources/assets/check.svg" as checkIcon
-import "resources/assets/claude.svg" as claudeIcon
-import "resources/assets/codex.svg" as codexIcon
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
 import "controls/glass.elyx" as glass
 import "controls/badge.elyx" as badges
-import "resources/assets/plus.svg" as plusIcon
-import "resources/assets/repo.svg" as repoIcon
+import "resources/assets/claude.svg" as claudeIcon
+import "resources/assets/codex.svg" as codexIcon
+import "controls/icon-button.elyx" as icons
+import "controls/action-button.elyx" as buttons
+import "resources/assets/bot.svg" as botIcon
+import "resources/assets/chat-bubble.svg" as chatIcon
+import "resources/assets/git-branch-plus.svg" as newBranchIcon
 import "resources/assets/branch.svg" as branchIcon
+import "resources/assets/antigravity.svg" as antigravityIcon
+import "resources/assets/gemini.svg" as geminiIcon
+import "resources/assets/sparkles.svg" as sparklesIcon
 import "resources/assets/server.svg" as serverIcon
 import "resources/assets/search.svg" as searchIcon
-import "resources/assets/terminal.svg" as termIcon
+import "resources/assets/terminal.svg" as terminalIcon
 import "resources/assets/laptop.svg" as laptopIcon
-import "controls/icon-button.elyx" as iconBtns
-import "resources/assets/chevron-down.svg" as chevronDownIcon
-import "resources/assets/chevron-right.svg" as chevronRightIcon
-import "controls/action-button.elyx" as buttons
-import "resources/assets/x-close.svg" as closeIcon
+import "resources/assets/check.svg" as checkIcon
 import "resources/assets/plug.svg" as plugIcon
-import "resources/assets/antigravity.svg" as antigravityIcon
+import "resources/assets/pin.svg" as pinIcon
+import "resources/assets/chevron-down.svg" as downIcon
+import "resources/assets/chevron-right.svg" as rightIcon
+import "resources/assets/arrow-left.svg" as backIcon
+import "resources/assets/x-close.svg" as closeIcon
 
-export worktreeQuickCreatePopover = frame {
-  left: 40px,
-  top: 40px,
-  width: 222px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-  shadow: {
-    drop-shadow: {
-      color: colorTokens.chrome.shadow-window,
-      offset: point(0px, 12px),
-      blur-radius: 32px,
-      spread: -4px
+// Shared row geometry for Project, Bot and Worktree actions.
+creationRow = frame {
+  left: 2152px,
+  top: 768px,
+  width: 248px,
+  height: l.size.row-h,
+  layout: {
+    grid: {
+      columns: [16px, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
     }
   },
-  corner-radius: 16px,
+  corner-radius: l.radius.row,
+  padding: [0px, 8px],
+  children: [highlight, ico, lbl, hint, chev],
+
+  highlight = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    display: .none,
+    ignore-stack: .true,
+    fill[0].color: c.surface.lens-active
+  }
+
+  ico = asset {
+    width: 16px,
+    height: 16px,
+    fill: c.ink.agent-icon,
+    contents: terminalIcon
+  }
+
+  lbl = text {
+    fill: c.ink.primary,
+    contents: "New Terminal",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.label,
+    vertical-align: .center
+  }
+
+  hint = text {
+    display: .none,
+    fill: c.ink.secondary,
+    contents: "↩",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.label,
+    align: .center,
+    vertical-align: .center
+  }
+
+  chev = asset {
+    width: 12px,
+    height: 12px,
+    display: .none,
+    fill: c.ink.secondary,
+    contents: rightIcon
+  }
+}
+
+pickerBar = frame {
+  left: 2152px,
+  top: 868px,
+  width: 248px,
+  height: 32px,
+  layout: {
+    grid: {
+      columns: [16px, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  padding: [0px, 8px],
+  children: [arrow, back, context],
+
+  arrow = asset {
+    width: 16px,
+    height: 16px,
+    fill: c.ink.primary,
+    contents: backIcon
+  }
+
+  back = text {
+    fill: c.ink.primary,
+    contents: "Back",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.label,
+    vertical-align: .center
+  }
+
+  context = text {
+    fill: c.ink.secondary,
+    contents: "Worktree",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+}
+
+worktreeOption = frame {
+  left: 2152px,
+  top: 968px,
+  width: 248px,
+  height: 32px,
+  layout: {
+    grid: {
+      columns: [16px, 1fr, .auto, 12px],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  corner-radius: l.radius.sm,
+  padding: [0px, 8px],
+  children: [highlight, wtDot, wtLabel, hostPill, chev],
+
+  highlight = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    display: .none,
+    ignore-stack: .true,
+    fill[0].color: c.surface.lens-active
+  }
+
+  wtDot = frame {
+    width: 16px,
+    height: 16px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: dot,
+
+    dot = shape {
+      width: 8px,
+      height: 8px,
+      fill: c.accent.wt-rail-1,
+      type: .ellipse
+    }
+  }
+
+  wtLabel = text {
+    fill: c.ink.primary,
+    contents: "main",
+    font-size: n.typeSize.caption,
+    font-family: f.family.mono,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+
+  hostPill = frame {
+    height: 20px,
+    max-width: 96px,
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    fill: c.surface.group-inset,
+    corner-radius: l.radius.pill,
+    padding: [0px, 8px],
+    children: [ico, txt],
+
+    ico = asset {
+      width: 12px,
+      height: 12px,
+      fill: c.ink.secondary,
+      contents: laptopIcon
+    }
+
+    txt = text {
+      fill: c.ink.secondary,
+      contents: "Local",
+      font-size: n.typeSize.micro,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      vertical-align: .center
+    }
+  }
+
+  chev = asset {
+    width: 12px,
+    height: 12px,
+    fill: c.ink.secondary,
+    contents: downIcon
+  }
+}
+
+formChoice = frame {
+  left: 2152px,
+  top: 1068px,
+  width: 248px,
+  layout: {
+    grid: {
+      columns: [48px, 1fr],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  children: [lbl, selectBox],
+
+  lbl = text {
+    fill: c.ink.secondary,
+    contents: "Base",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+
+  selectBox = frame {
+    width: 100%,
+    height: 28px,
+    layout: {
+      grid: {
+        columns: [1fr, 12px],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    padding: [0px, 8px],
+    children: [selectSurface, val, chev],
+
+    selectSurface = frame : glass.fieldLens {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true
+    }
+
+    val = text {
+      fill: c.ink.primary,
+      contents: "main",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    chev = asset {
+      width: 12px,
+      height: 12px,
+      fill: c.ink.secondary,
+      contents: downIcon
+    }
+  }
+}
+
+@variants(projectNewTaskSheet)
+export projectAddPopover = frame {
+  doc: "Project row +. Use the current worktree or change it above. The chat label starts Claude directly. The agent control opens the picker.",
+  left: 304px,
+  top: 56px,
+  width: 264px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  corner-radius: l.radius.sheet,
   corner-smoothing: 0.6,
-  padding: 7px,
+  padding: 8px,
+  children: [panel, target, dividerLine, newWorktree, newTerminal, newAgentChat],
+
+  panel = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  target = frame : worktreeOption {
+    meta: {selection: "current or most recent worktree"},
+    width: 100%,
+
+    wtLabel {
+      font-style: "Bold"
+    }
+  }
+
+  dividerLine = frame {
+    width: 100%,
+    height: 4px,
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 8px],
+    children: line,
+
+    line = frame {
+      width: 100%,
+      height: l.size.hairline,
+      fill: c.border.strong
+    }
+  }
+
+  newWorktree = frame : creationRow {
+    width: 100%,
+    height: 32px,
+
+    ico {
+      contents: newBranchIcon
+    }
+
+    lbl {
+      contents: "New Worktree"
+    }
+
+    chev {
+      display: .visible
+    }
+  }
+
+  newTerminal = frame : creationRow {
+    width: 100%,
+    height: 32px,
+
+    ico {
+      contents: terminalIcon
+    }
+
+    lbl {
+      contents: "New Terminal",
+      font-style: "Medium"
+    }
+
+    hint {
+      contents: "↩",
+      display: .visible
+    }
+
+    highlight {
+      display: .visible
+    }
+  }
+
+  newAgentChat = frame : creationRow {
+    meta: {accessory: "Switch agent", primary: "Start the current agent"},
+    width: 100%,
+    height: 32px,
+    overrides: [insert(agentPicker, after = creationRow.lbl)],
+
+    ico {
+      contents: sparklesIcon
+    }
+
+    lbl {
+      contents: "New Agent Chat"
+    }
+
+    agentPicker = frame {
+      width: 68px,
+      height: 24px,
+      layout: {
+        stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+      },
+      fill: c.surface.group-inset,
+      corner-radius: l.radius.sm,
+      padding: [0px, 4px, 0px, 8px],
+      children: [agent, arrow],
+
+      agent = text {
+        fill: c.ink.secondary,
+        contents: "Claude",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+
+      arrow = asset {
+        width: 12px,
+        height: 12px,
+        fill: c.ink.secondary,
+        contents: rightIcon
+      }
+    }
+  }
+}
+
+export projectAddWorktreePicker = frame {
+  doc: "Select by worktree and host. Return to the menu with the new target. Back or Esc preserves the prior selection.",
+  left: 920px,
+  top: 56px,
+  width: 264px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  corner-radius: l.radius.sheet,
+  corner-smoothing: 0.6,
+  padding: 8px,
+  children: [
+    panel,
+    header,
+    dividerLine,
+    mainLocal,
+    notchRemote,
+    mainRemote,
+    devRemote
+  ],
+
+  panel = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  header = frame : pickerBar {
+    width: 100%,
+
+    context {
+      contents: "Worktree"
+    }
+  }
+
+  dividerLine = frame {
+    width: 100%,
+    height: 4px,
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 8px],
+    children: line,
+
+    line = frame {
+      width: 100%,
+      height: l.size.hairline,
+      fill: c.border.strong
+    }
+  }
+
+  mainLocal = frame : worktreeOption {
+    width: 100%,
+
+    chev {
+      fill[0].color: c.ink.primary,
+      contents: checkIcon
+    }
+
+    wtLabel {
+      font-style: "Bold"
+    }
+
+    highlight {
+      display: .visible
+    }
+  }
+
+  notchRemote = frame : worktreeOption {
+    width: 100%,
+
+    wtDot {
+      dot {
+        fill[0].color: c.accent.wt-rail-2
+      }
+    }
+
+    chev {
+      display: .hidden
+    }
+
+    hostPill {
+      ico {
+        contents: serverIcon
+      }
+
+      txt {
+        contents: "rzbox"
+      }
+    }
+
+    wtLabel {
+      contents: "feat/notch"
+    }
+  }
+
+  mainRemote = frame : worktreeOption {
+    width: 100%,
+
+    wtDot {
+      dot {
+        fill[0].color: c.accent.wt-rail-3
+      }
+    }
+
+    chev {
+      display: .hidden
+    }
+
+    hostPill {
+      ico {
+        contents: serverIcon
+      }
+
+      txt {
+        contents: "rzbox"
+      }
+    }
+
+    wtLabel {
+      contents: "main"
+    }
+  }
+
+  devRemote = frame : worktreeOption {
+    width: 100%,
+
+    wtDot {
+      dot {
+        fill[0].color: c.accent.wt-rail-1
+      }
+    }
+
+    chev {
+      display: .hidden
+    }
+
+    hostPill {
+      ico {
+        contents: serverIcon
+      }
+
+      txt {
+        contents: "gpu-01"
+      }
+    }
+
+    wtLabel {
+      contents: "dev"
+    }
+  }
+}
+
+@variants(worktreeBranchEmpty, worktreeBranchConflict, worktreeBasePicker)
+export projectAddWorktreeForm = frame {
+  doc: "Focus Branch on entry. Base accepts a revision. Disable Create while busy or blank. On success, select the new worktree.",
+  left: 1536px,
+  top: 56px,
+  width: 264px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  corner-radius: l.radius.sheet,
+  corner-smoothing: 0.6,
+  padding: 8px,
+  children: [panel, header, dividerLine, formFields, createWtBtn],
+
+  panel = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  header = frame : pickerBar {
+    width: 100%,
+
+    context {
+      contents: "New Worktree"
+    }
+  }
+
+  dividerLine = frame {
+    width: 100%,
+    height: 4px,
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 8px],
+    children: line,
+
+    line = frame {
+      width: 100%,
+      height: l.size.hairline,
+      fill: c.border.strong
+    }
+  }
+
+  formFields = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+    padding: [4px, 4px, 8px, 8px],
+    children: [hostField, branchField, baseField],
+
+    hostField = frame : formChoice {
+      width: 100%,
+
+      lbl {
+        contents: "Host"
+      }
+
+      selectBox {
+        val {
+          contents: "Local"
+        }
+      }
+    }
+
+    branchField = frame {
+      width: 100%,
+      layout: {
+        grid: {
+          columns: [48px, 1fr],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      children: [lbl, inputBox],
+
+      lbl = text {
+        fill: c.ink.secondary,
+        contents: "Branch",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+
+      inputBox = frame {
+        width: 100%,
+        height: 32px,
+        layout: {stack: {align-items: .center, item-gap: 4px}},
+        padding: [0px, 8px],
+        children: [fieldSurface, val, caret],
+
+        fieldSurface = frame : glass.fieldLens {
+          left: 0px,
+          top: 0px,
+          width: 100%,
+          height: 100%,
+          ignore-stack: .true,
+          border[0].color: c.border.drop-slot,
+          border[0].width: l.size.rule
+        }
+
+        val = text {
+          fill: c.ink.primary,
+          contents: "feat/ports",
+          font-size: n.typeSize.caption,
+          font-family: f.family.mono,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
+        }
+
+        caret = frame {
+          width: 1px,
+          height: 16px,
+          fill: c.ink.primary
+        }
+      }
+    }
+
+    baseField = frame : formChoice {
+      width: 100%
+    }
+  }
+
+  createWtBtn = frame : buttons.actionButton {
+    width: 100%,
+
+    label {
+      contents: "Create"
+    }
+  }
+}
+
+@variants(botAddAgentPicker)
+export projectAddAgentPicker = frame {
+  doc: "New Agent Chat uses the selected worktree. Only available agents can start a session.",
+  left: 2152px,
+  top: 56px,
+  width: 264px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  corner-radius: l.radius.sheet,
+  corner-smoothing: 0.6,
+  padding: 8px,
+  children: [
+    panel,
+    header,
+    dividerLine,
+    rowClaude,
+    rowCodex,
+    rowAntigravity,
+    rowMoreAcp
+  ],
+
+  panel = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  header = frame : pickerBar {
+    width: 100%,
+
+    context {
+      contents: "main · Local",
+      font-family: f.family.mono,
+      font-style: "Regular"
+    }
+  }
+
+  dividerLine = frame {
+    width: 100%,
+    height: 4px,
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 8px],
+    children: line,
+
+    line = frame {
+      width: 100%,
+      height: l.size.hairline,
+      fill: c.border.strong
+    }
+  }
+
+  rowClaude = frame : creationRow {
+    width: 100%,
+    height: 32px,
+
+    ico {
+      contents: claudeIcon
+    }
+
+    lbl {
+      contents: "Claude",
+      font-style: "Medium"
+    }
+
+    hint {
+      contents: "↩",
+      display: .visible
+    }
+
+    highlight {
+      display: .visible
+    }
+  }
+
+  rowCodex = frame : creationRow {
+    width: 100%,
+    height: 32px,
+
+    ico {
+      contents: codexIcon
+    }
+
+    lbl {
+      contents: "Codex"
+    }
+  }
+
+  rowAntigravity = frame : creationRow {
+    width: 100%,
+    height: 32px,
+
+    ico {
+      contents: antigravityIcon
+    }
+
+    lbl {
+      contents: "Antigravity"
+    }
+  }
+
+  rowMoreAcp = frame : creationRow {
+    width: 100%,
+    height: 32px,
+
+    ico {
+      contents: plugIcon
+    }
+
+    lbl {
+      contents: "More ACP Agents…"
+    }
+
+    chev {
+      display: .visible
+    }
+  }
+}
+
+// The old export now represents the same menu after changing targets.
+export projectNewTaskSheet = frame : projectAddPopover {
+  doc: "After switching to feat/notch on rzbox. Terminal and agent actions use this target.",
+  left: 304px,
+  top: 404px,
+
+  target {
+    wtDot {
+      dot {
+        fill[0].color: c.accent.wt-rail-2
+      }
+    }
+
+    hostPill {
+      ico {
+        contents: serverIcon
+      }
+
+      txt {
+        contents: "rzbox"
+      }
+    }
+
+    wtLabel {
+      contents: "feat/notch"
+    }
+  }
+}
+
+export botAddPopover = frame {
+  doc: "Bot row + opens actions for the existing bot. Agent and terminal launches in its folder are planned. Toolbar + Bot creates a bot.",
+  left: 920px,
+  top: 404px,
+  width: 264px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  corner-radius: l.radius.sheet,
+  corner-smoothing: 0.6,
+  padding: 8px,
+  children: [
+    panel,
+    botContext,
+    dividerLine,
+    newBotChat,
+    newAgentChat,
+    newTerminal
+  ],
+
+  panel = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  botContext = frame {
+    width: 100%,
+    height: 32px,
+    layout: {
+      grid: {
+        columns: [24px, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    padding: [0px, 8px, 0px, 4px],
+    children: [avatar, name, host],
+
+    avatar = frame {
+      meta: {fallback: "bot.svg", source: "row.icon.bot"},
+      width: 24px,
+      height: 24px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: c.surface.shell-hover,
+      border: {color: c.border.subtle, width: l.size.hairline},
+      corner-radius: l.radius.sm,
+      children: glyph,
+
+      glyph = asset {
+        width: 12px,
+        height: 12px,
+        fill: c.ink.secondary,
+        contents: botIcon
+      }
+    }
+
+    name = text {
+      fill: c.ink.primary,
+      contents: "forcass",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+
+    host = text {
+      fill: c.ink.secondary,
+      contents: "Local",
+      font-size: n.typeSize.micro,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      vertical-align: .center
+    }
+  }
+
+  dividerLine = frame {
+    width: 100%,
+    height: 4px,
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 8px],
+    children: line,
+
+    line = frame {
+      width: 100%,
+      height: l.size.hairline,
+      fill: c.border.strong
+    }
+  }
+
+  newBotChat = frame : creationRow {
+    width: 100%,
+    height: 32px,
+
+    ico {
+      contents: chatIcon
+    }
+
+    lbl {
+      contents: "New Bot Chat",
+      font-style: "Medium"
+    }
+
+    hint {
+      contents: "↩",
+      display: .visible
+    }
+
+    highlight {
+      display: .visible
+    }
+  }
+
+  newAgentChat = frame : creationRow {
+    width: 100%,
+    height: 32px,
+
+    ico {
+      contents: sparklesIcon
+    }
+
+    lbl {
+      contents: "New Agent Chat"
+    }
+
+    chev {
+      display: .visible
+    }
+  }
+
+  newTerminal = frame : creationRow {
+    width: 100%,
+    height: 32px,
+
+    ico {
+      contents: terminalIcon
+    }
+
+    lbl {
+      contents: "New Terminal"
+    }
+  }
+}
+
+export botAddAgentPicker = frame : projectAddAgentPicker {
+  doc: "Agent selection stays in the forcass folder. Back restores the bot menu.",
+  left: 1536px,
+  top: 404px,
+
+  header {
+    context {
+      contents: "forcass",
+      font-family: f.family.ui,
+      font-style: "Medium"
+    }
+  }
+}
+
+export createBotModal = frame {
+  doc: "Toolbar + Bot. Host requires multiple online sources. Show Agent when available. A name is required.",
+  meta: {code: "Sources/Forcas/Workspace/PreferencesSheet.swift#AddResource"},
+  left: 2152px,
+  top: 404px,
+  width: 384px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 16px}},
+  corner-radius: l.radius.sheet,
+  corner-smoothing: 0.6,
+  padding: 16px,
+  children: [panel, heading, hostField, nameField, agentField, actions],
+
+  panel = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  heading = frame {
+    width: 100%,
+    height: 24px,
+    layout: {
+      grid: {
+        columns: [1fr, 24px],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    children: [title, closeBtn],
+
+    title = text {
+      fill: c.ink.primary,
+      contents: "New Bot",
+      font-size: n.typeSize.title,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: 1.4286,
+      vertical-align: .center
+    }
+
+    closeBtn = frame : icons.iconButton {
+      width: 24px,
+      height: 24px,
+
+      glyph {
+        contents: closeIcon
+      }
+    }
+  }
+
+  hostField = frame : formChoice {
+    width: 100%,
+    layout.grid.columns: [1fr, 160px],
+
+    lbl {
+      fill[0].color: c.ink.primary,
+      contents: "Host",
+      font-size: n.typeSize.label,
+      line-height: n.lineHeight.label
+    }
+
+    selectBox {
+      val {
+        contents: "Local",
+        font-family: f.family.ui
+      }
+    }
+  }
+
+  nameField = frame {
+    width: 100%,
+    height: 32px,
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    padding: [0px, 8px],
+    children: [material, caret, name],
+
+    material = frame : glass.fieldLens {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true,
+      border[0].color: c.border.drop-slot,
+      border[0].width: l.size.rule
+    }
+
+    caret = frame {
+      width: 1px,
+      height: 16px,
+      fill: c.ink.primary
+    }
+
+    name = text {
+      fill: c.ink.tertiary,
+      contents: "Name",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+  }
+
+  agentField = frame : formChoice {
+    width: 100%,
+    layout.grid.columns: [1fr, 160px],
+
+    lbl {
+      fill[0].color: c.ink.primary,
+      contents: "Agent",
+      font-size: n.typeSize.label,
+      line-height: n.lineHeight.label
+    }
+
+    selectBox {
+      val {
+        contents: "Default Agent",
+        font-family: f.family.ui
+      }
+    }
+  }
+
+  actions = frame {
+    width: 100%,
+    layout: {
+      stack: {justify-content: .end, align-items: .center, item-gap: 8px}
+    },
+    children: [cancelBtn, createBtn],
+
+    cancelBtn = frame : buttons.secondaryButton {
+      width: 76px,
+
+      label {
+        contents: "Cancel"
+      }
+    }
+
+    createBtn = frame : buttons.disabledButton {
+      width: 100px,
+
+      label {
+        contents: "Create Bot"
+      }
+    }
+  }
+}
+
+export worktreeQuickCreatePopover = frame {
+  doc: "Worktree row + skips target selection. Hover or use the arrow keys. Return starts the selected action. Unavailable agents are skipped.",
+  meta: {
+    code: "Sources/Forcas/Workspace/CreationPopovers.swift#WorktreeQuickCreate"
+  },
+  left: 304px,
+  top: 768px,
+  width: 224px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  corner-radius: l.radius.sheet,
+  corner-smoothing: 0.6,
+  padding: 8px,
   children: [
     panel,
     lockedContextBar,
@@ -50,253 +1183,357 @@ export worktreeQuickCreatePopover = frame {
     rowMoreAcp
   ],
 
-  // Locked target worktree indicator (color dot mirrors left rail)
-  lockedContextBar = frame {
+  panel = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
     width: 100%,
-    layout: {
-      grid: {
-        columns: [.auto, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  lockedContextBar = frame : worktreeOption {
+    width: 100%,
+    height: 24px,
+    layout.grid.columns: [16px, 1fr, .auto],
+
+    wtDot {
+      dot {
+        fill[0].color: c.accent.wt-rail-2
       }
-    },
-    padding: [3px, 8px, 5px],
-    children: [wtDot, wtLabel, hostPill],
-
-    wtDot = shape {
-      width: 6px,
-      height: 6px,
-      fill: colorTokens.accent.wt-rail-2,
-      type: .ellipse
     }
 
-    wtLabel = text {
-      fill: colorTokens.ink.primary,
-      contents: "feat/notch",
-      font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.mono,
-      font-style: "Bold"
+    chev {
+      display: .none
     }
 
-    hostPill = frame {
-      height: 16px,
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      fill: colorTokens.surface.group-inset,
-      border: {color: colorTokens.border.subtle, width: 0.5px},
-      corner-radius: 4px,
-      padding: [0px, 5px],
-      children: [ico, txt],
-
-      ico = asset {
-        width: 9px,
-        height: 9px,
-        fill: colorTokens.ink.tertiary,
+    hostPill {
+      ico {
         contents: serverIcon
       }
 
-      txt = text {
-        fill: colorTokens.ink.glass-caption,
-        contents: "rzbox",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.mono
+      txt {
+        contents: "rzbox"
       }
+    }
+
+    wtLabel {
+      contents: "feat/notch",
+      font-size: n.typeSize.micro,
+      line-height: n.lineHeight.micro
     }
   }
 
-  // Default action: immediately open an interactive Terminal in this worktree
-  termDefaultRow = frame {
+  termDefaultRow = frame : creationRow {
     width: 100%,
     height: 32px,
-    layout: {
-      grid: {
-        columns: [15px, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    corner-radius: 8px,
-    padding: [0px, 8px],
-    children: [highlight, ico, lbl, hint],
 
-    ico = asset {
-      width: 13px,
-      height: 13px,
-      fill: colorTokens.ink.secondary,
-      contents: termIcon
+    ico {
+      contents: terminalIcon
     }
 
-    lbl = text {
-      fill: colorTokens.ink.primary,
+    lbl {
       contents: "New Terminal",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
+      font-size: n.typeSize.caption,
+      font-style: "Medium",
+      line-height: n.lineHeight.caption
     }
 
-    hint = text {
-      fill: colorTokens.accent.primary,
-      contents: "Default ⏎",
-      font-size: 10,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
+    hint {
+      contents: "Default ↩",
+      font-size: n.typeSize.micro,
+      display: .visible,
+      line-height: n.lineHeight.micro
+    }
+
+    highlight {
+      display: .visible
     }
   }
 
   dividerLine = frame {
     width: 100%,
-    padding: [3px, 6px, 2px],
-    children: rule,
+    height: 4px,
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 8px],
+    children: line,
 
-    rule = frame {
+    line = frame {
       width: 100%,
-      height: 1px,
-      fill: colorTokens.border.subtle
+      height: l.size.hairline,
+      fill: c.border.strong
     }
   }
 
   agentSectionLabel = frame {
     width: 100%,
+    height: 20px,
     layout: {stack: {align-items: .center}},
-    padding: [2px, 8px],
+    padding: [0px, 8px],
     children: txt,
 
     txt = text {
-      fill: colorTokens.ink.glass-caption,
+      fill: c.ink.secondary,
       contents: "New Agent Chat",
-      font-size: 10,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
+      font-size: n.typeSize.micro,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      vertical-align: .center
     }
   }
 
-  rowClaude = frame {
+  rowClaude = frame : creationRow {
     width: 100%,
     height: 28px,
-    layout: {
-      grid: {
-        columns: [15px, 1fr],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    corner-radius: 8px,
-    padding: [0px, 8px],
-    children: [ico, lbl],
 
-    ico = asset {
-      width: 13px,
-      height: 13px,
-      fill: colorTokens.ink.agent-icon,
+    ico {
       contents: claudeIcon
     }
 
-    lbl = text {
-      fill: colorTokens.ink.primary,
-      contents: "Claude Code",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui
+    lbl {
+      contents: "Claude",
+      font-size: n.typeSize.caption,
+      line-height: n.lineHeight.caption
     }
   }
 
-  rowCodex = frame {
+  rowCodex = frame : creationRow {
     width: 100%,
     height: 28px,
-    layout: {
-      grid: {
-        columns: [15px, 1fr],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    corner-radius: 8px,
-    padding: [0px, 8px],
-    children: [ico, lbl],
 
-    ico = asset {
-      width: 13px,
-      height: 13px,
-      fill: colorTokens.ink.agent-icon,
+    ico {
       contents: codexIcon
     }
 
-    lbl = text {
-      fill: colorTokens.ink.primary,
+    lbl {
       contents: "Codex",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui
+      font-size: n.typeSize.caption,
+      line-height: n.lineHeight.caption
     }
   }
 
-  rowAntigravity = frame {
+  rowAntigravity = frame : creationRow {
     width: 100%,
     height: 28px,
-    layout: {
-      grid: {
-        columns: [15px, 1fr],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    corner-radius: 8px,
-    padding: [0px, 8px],
-    children: [ico, lbl],
+    opacity: 0.45,
 
-    ico = asset {
-      width: 13px,
-      height: 13px,
-      fill: colorTokens.ink.agent-icon,
+    ico {
       contents: antigravityIcon
     }
 
-    lbl = text {
-      fill: colorTokens.ink.primary,
+    lbl {
       contents: "Antigravity",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui
+      font-size: n.typeSize.caption,
+      line-height: n.lineHeight.caption
     }
   }
 
-  rowMoreAcp = frame {
+  rowMoreAcp = frame : creationRow {
     width: 100%,
     height: 28px,
-    layout: {
-      grid: {
-        columns: [15px, 1fr, 11px],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    corner-radius: 8px,
-    padding: [0px, 8px],
-    children: [ico, lbl, chev],
 
-    ico = asset {
-      width: 12px,
-      height: 12px,
-      fill: colorTokens.ink.tertiary,
+    ico {
       contents: plugIcon
     }
 
-    lbl = text {
-      fill: colorTokens.ink.secondary,
+    lbl {
       contents: "More ACP Agents…",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui
+      font-size: n.typeSize.caption,
+      line-height: n.lineHeight.caption
     }
 
-    chev = asset {
-      width: 10px,
-      height: 10px,
-      fill: colorTokens.ink.tertiary,
-      contents: chevronRightIcon
+    chev {
+      display: .visible
     }
   }
+}
+
+export worktreeQuickCreateCompact = frame {
+  doc: "Compact rail cascade. Pin Group changes to Unpin Group when pinned.",
+  meta: {
+    code: "Sources/Forcas/Workspace/CreationPopovers.swift#WorktreeQuickCreate"
+  },
+  left: 920px,
+  top: 768px,
+  width: 176px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  corner-radius: l.radius.card,
+  corner-smoothing: 0.6,
+  padding: 8px,
+  children: [
+    panel,
+    lockedContextBar,
+    termDefaultRow,
+    rowClaude,
+    rowCodex,
+    rowMoreAcp,
+    dividerLine,
+    pinGroup,
+    newWorktree
+  ],
+
+  panel = frame : glass.compactPanel {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  lockedContextBar = frame {
+    width: 100%,
+    height: 20px,
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 8px],
+    children: wtLabel,
+
+    wtLabel = text {
+      fill: c.ink.secondary,
+      contents: "feat/notch · rzbox",
+      font-size: n.typeSize.micro,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      vertical-align: .center
+    }
+  }
+
+  termDefaultRow = frame : creationRow {
+    width: 100%,
+    height: 28px,
+
+    ico {
+      contents: terminalIcon
+    }
+
+    lbl {
+      contents: "Terminal",
+      font-size: n.typeSize.caption,
+      font-style: "Medium",
+      line-height: n.lineHeight.caption
+    }
+
+    hint {
+      contents: "Default",
+      font-size: n.typeSize.micro,
+      display: .visible,
+      line-height: n.lineHeight.micro
+    }
+
+    highlight {
+      display: .visible
+    }
+  }
+
+  rowClaude = frame : creationRow {
+    width: 100%,
+    height: 28px,
+
+    ico {
+      contents: claudeIcon
+    }
+
+    lbl {
+      contents: "Claude",
+      font-size: n.typeSize.caption,
+      line-height: n.lineHeight.caption
+    }
+  }
+
+  rowCodex = frame : creationRow {
+    width: 100%,
+    height: 28px,
+
+    ico {
+      contents: codexIcon
+    }
+
+    lbl {
+      contents: "Codex",
+      font-size: n.typeSize.caption,
+      line-height: n.lineHeight.caption
+    }
+  }
+
+  rowMoreAcp = frame : creationRow {
+    width: 100%,
+    height: 28px,
+    layout.grid.column-gap: 4px,
+
+    ico {
+      contents: plugIcon
+    }
+
+    lbl {
+      contents: "More ACP Agents…",
+      font-size: n.typeSize.caption,
+      line-height: n.lineHeight.caption
+    }
+
+    chev {
+      display: .visible
+    }
+  }
+
+  dividerLine = frame {
+    width: 100%,
+    height: 4px,
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 8px],
+    children: line,
+
+    line = frame {
+      width: 100%,
+      height: l.size.hairline,
+      fill: c.border.strong
+    }
+  }
+
+  pinGroup = frame : creationRow {
+    width: 100%,
+    height: 28px,
+
+    ico {
+      contents: pinIcon
+    }
+
+    lbl {
+      contents: "Pin Group",
+      font-size: n.typeSize.caption,
+      line-height: n.lineHeight.caption
+    }
+  }
+
+  newWorktree = frame : creationRow {
+    width: 100%,
+    height: 28px,
+
+    ico {
+      contents: branchIcon
+    }
+
+    lbl {
+      contents: "New Worktree",
+      font-size: n.typeSize.caption,
+      line-height: n.lineHeight.caption
+    }
+
+    chev {
+      display: .visible
+    }
+  }
+}
+
+export worktreeAgentRegistry = frame {
+  doc: "More ACP Agents… shows the roster for the current host. Back restores the previous selection.",
+  left: 1536px,
+  top: 768px,
+  width: 224px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  corner-radius: l.radius.sheet,
+  corner-smoothing: 0.6,
+  padding: 8px,
+  children: [panel, header, dividerLine, agents],
 
   panel = frame : glass.panelLens {
     left: 0px,
@@ -306,1016 +1543,104 @@ export worktreeQuickCreatePopover = frame {
     ignore-stack: .true
   }
 
-  highlight = frame : glass.rowSelection {
-    left: 0px,
-    top: 0px,
+  header = frame : pickerBar {
     width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    filter[0].visible: .false
-  }
-}
 
-export projectNewTaskSheet = frame {
-  left: 340px,
-  top: 40px,
-  width: 616px,
-  height: 616px,
-  layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
-  fill: colorTokens.surface.sheet,
-  border: {color: colorTokens.border.sheet-edge, width: 0.5px},
-  shadow: {
-    drop-shadow: {
-      color: colorTokens.chrome.shadow-sheet,
-      offset: point(0px, 2px),
-      blur-radius: 10px
-    }
-  },
-  corner-radius: lengthTokens.radius.sheet,
-  corner-smoothing: 0.6,
-  overflow: .clip,
-  children: [sheetHeader, bodyWrap, footerBar],
-
-  // Unified 48px single-tier header
-  sheetHeader = frame {
-    width: 100%,
-    height: lengthTokens.size.sheet-header-h,
-    layout: {
-      grid: {
-        columns: [1fr, .auto],
-        rows: 1fr,
-        column-gap: 12px,
-        align-items: .center
-      }
-    },
-    border: {color: colorTokens.border.subtle, width: 0.5px, sides: .bottom},
-    padding: [0px, 14px, 0px, 18px],
-    children: [leftCluster, rightCluster],
-
-    leftCluster = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [projPill, pageTitle],
-
-      projPill = frame {
-        layout: {stack: {align-items: .center, item-gap: 4px}},
-        fill: colorTokens.surface.sheet-subtle,
-        border: {color: colorTokens.border.subtle, width: 0.5px},
-        corner-radius: lengthTokens.radius.sm,
-        padding: [2px, 7px],
-        children: [pIco, pName],
-
-        pIco = asset {
-          width: 12px,
-          height: 12px,
-          fill: colorTokens.accent.primary,
-          contents: repoIcon
-        }
-
-        pName = text {
-          fill: colorTokens.ink.primary,
-          contents: "Forcas",
-          font-size: numTokens.typeSize.micro,
-          font-family: fontTokens.family.ui,
-          font-style: "Medium"
-        }
-      }
-
-      pageTitle = text {
-        fill: colorTokens.ink.primary,
-        contents: "New Session",
-        font-size: numTokens.typeSize.title,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
-      }
-    }
-
-    rightCluster = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [escKey, closeBtn],
-
-      escKey = frame : badges.kbdChip {
-        keyLabel {
-          contents: "Esc"
-        }
-      }
+    context {
+      contents: "feat/notch · rzbox",
+      font-family: f.family.mono,
+      font-style: "Regular"
     }
   }
 
-  bodyWrap = frame {
+  dividerLine = frame {
     width: 100%,
-    height: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 16px}},
-    padding: [18px, 20px, 14px],
-    children: [launchTypeSection, worktreeSplitSection],
+    height: 4px,
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 8px],
+    children: line,
 
-    // Section 1: Launch Type — Terminal selected by default, 1-click switch to ChatUI Agents
-    launchTypeSection = frame {
+    line = frame {
       width: 100%,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
-      children: [secHead, typeGrid],
-
-      secHead = frame {
-        width: 100%,
-        layout: {stack: {align-items: .center}},
-        children: lbl,
-
-        lbl = text {
-          fill: colorTokens.ink.secondary,
-          contents: "Launch",
-          font-size: numTokens.typeSize.caption,
-          font-family: fontTokens.family.ui,
-          font-style: "Medium"
-        }
-      }
-
-      typeGrid = frame {
-        width: 100%,
-        layout: {
-          grid: {columns: [1fr, 1fr, 1fr, 1fr], rows: 1fr, column-gap: 8px}
-        },
-        children: [tileTerminal, tileClaude, tileCodex, tileAcp],
-
-        // Default selected tile: Terminal
-        tileTerminal = frame {
-          width: 100%,
-          layout: {
-            stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-          },
-          corner-radius: 12px,
-          padding: [10px, 11px],
-          children: [terminalChoice, topRow, titleTxt, subTxt],
-
-          topRow = frame {
-            width: 100%,
-            layout: {
-              grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}
-            },
-            children: [ico, chk],
-
-            ico = asset {
-              width: 16px,
-              height: 16px,
-              fill: colorTokens.ink.primary,
-              contents: termIcon
-            }
-
-            chk = asset {
-              width: 12px,
-              height: 12px,
-              fill: colorTokens.accent.primary,
-              contents: checkIcon
-            }
-          }
-
-          titleTxt = text {
-            fill: colorTokens.ink.primary,
-            contents: "Terminal",
-            font-size: numTokens.typeSize.label,
-            font-family: fontTokens.family.ui,
-            font-style: "Medium"
-          }
-
-          subTxt = text {
-            fill: colorTokens.accent.primary,
-            contents: "Interactive PTY",
-            font-size: 10,
-            font-family: fontTokens.family.ui
-          }
-        }
-
-        tileClaude = frame {
-          width: 100%,
-          layout: {
-            stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-          },
-          fill: colorTokens.surface.group-inset,
-          border: {color: colorTokens.border.hairline, width: 0.5px},
-          corner-radius: 12px,
-          padding: [10px, 11px],
-          children: [ico, titleTxt, subTxt],
-
-          ico = asset {
-            width: 16px,
-            height: 16px,
-            fill: colorTokens.accent.primary,
-            contents: claudeIcon
-          }
-
-          titleTxt = text {
-            fill: colorTokens.ink.primary,
-            contents: "Claude",
-            font-size: numTokens.typeSize.label,
-            font-family: fontTokens.family.ui,
-            font-style: "Medium"
-          }
-
-          subTxt = text {
-            fill: colorTokens.ink.tertiary,
-            contents: "Native Chat",
-            font-size: 10,
-            font-family: fontTokens.family.ui
-          }
-        }
-
-        tileCodex = frame {
-          width: 100%,
-          layout: {
-            stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-          },
-          fill: colorTokens.surface.group-inset,
-          border: {color: colorTokens.border.hairline, width: 0.5px},
-          corner-radius: 12px,
-          padding: [10px, 11px],
-          children: [ico, titleTxt, subTxt],
-
-          ico = asset {
-            width: 16px,
-            height: 16px,
-            fill: colorTokens.ink.secondary,
-            contents: codexIcon
-          }
-
-          titleTxt = text {
-            fill: colorTokens.ink.primary,
-            contents: "Codex",
-            font-size: numTokens.typeSize.label,
-            font-family: fontTokens.family.ui,
-            font-style: "Medium"
-          }
-
-          subTxt = text {
-            fill: colorTokens.ink.tertiary,
-            contents: "Native Chat",
-            font-size: 10,
-            font-family: fontTokens.family.ui
-          }
-        }
-
-        tileAcp = frame {
-          width: 100%,
-          layout: {
-            stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-          },
-          fill: colorTokens.surface.group-inset,
-          border: {color: colorTokens.border.hairline, width: 0.5px},
-          corner-radius: 12px,
-          padding: [10px, 11px],
-          children: [ico, titleTxt, subTxt],
-
-          ico = asset {
-            width: 15px,
-            height: 15px,
-            fill: colorTokens.ink.tertiary,
-            contents: plugIcon
-          }
-
-          titleTxt = text {
-            fill: colorTokens.ink.primary,
-            contents: "More Agents",
-            font-size: numTokens.typeSize.label,
-            font-family: fontTokens.family.ui,
-            font-style: "Medium"
-          }
-
-          subTxt = text {
-            fill: colorTokens.ink.tertiary,
-            contents: "ACP Registry",
-            font-size: 10,
-            font-family: fontTokens.family.mono
-          }
-        }
-      }
+      height: l.size.hairline,
+      fill: c.border.strong
     }
+  }
 
-    // Section 2: Side-by-Side Worktree Association (Left) & Create New Worktree (Right)
-    worktreeSplitSection = frame {
+  agents = frame {
+    width: 100%,
+    max-height: 252px,
+    layout: {stack: {direction: .column, item-gap: 4px}},
+    overflow: .scroll,
+    children: [rowClaude, rowCodex, rowGemini],
+
+    rowClaude = frame : creationRow {
       width: 100%,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
-      children: [secHead, twoColCards],
+      height: 28px,
 
-      secHead = frame {
-        width: 100%,
-        layout: {stack: {align-items: .center}},
-        children: lbl,
-
-        lbl = text {
-          fill: colorTokens.ink.secondary,
-          contents: "Worktree",
-          font-size: numTokens.typeSize.caption,
-          font-family: fontTokens.family.ui,
-          font-style: "Medium"
-        }
+      ico {
+        contents: claudeIcon
       }
 
-      twoColCards = frame {
-        width: 100%,
-        layout: {
-          grid: {
-            columns: [1fr, 1fr],
-            rows: 1fr,
-            column-gap: 12px,
-            align-items: .stretch
-          }
-        },
-        children: [existingWtCard, createWtCard],
-
-        // LEFT CARD: Associate existing worktree (active + idle across hosts)
-        existingWtCard = frame {
-          width: 100%,
-          layout: {
-            stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-          },
-          fill: colorTokens.surface.group-inset,
-          border: {color: colorTokens.border.hairline, width: 0.5px},
-          corner-radius: 12px,
-          padding: 12px,
-          children: [cardHead, wtOpt1, wtOpt2, wtOpt3, wtOpt4],
-
-          cardHead = frame {
-            width: 100%,
-            layout: {
-              grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}
-            },
-            padding: [0px, 2px, 4px],
-            children: [title, cnt],
-
-            title = text {
-              fill: colorTokens.ink.primary,
-              contents: "Worktrees",
-              font-size: numTokens.typeSize.caption,
-              font-family: fontTokens.family.ui,
-              font-style: "Medium"
-            }
-
-            cnt = text {
-              fill: colorTokens.ink.tertiary,
-              contents: "4",
-              font-size: numTokens.typeSize.micro,
-              font-family: fontTokens.family.ui
-            }
-          }
-
-          wtOpt1 = frame {
-            width: 100%,
-            layout: {
-              grid: {
-                columns: [.auto, 1fr, .auto],
-                rows: 1fr,
-                column-gap: 8px,
-                align-items: .center
-              }
-            },
-            corner-radius: 8px,
-            padding: [8px, 9px],
-            children: [branchChoice, dot, infoCol, chk],
-
-            dot = shape {
-              width: 7px,
-              height: 7px,
-              fill: colorTokens.accent.wt-rail-1,
-              type: .ellipse
-            }
-
-            infoCol = frame {
-              layout: {
-                stack: {
-                  direction: .column,
-                  align-items: .stretch,
-                  item-gap: 2px
-                }
-              },
-              children: [branchName, metaLine],
-
-              branchName = text {
-                fill: colorTokens.ink.primary,
-                contents: "main",
-                font-size: numTokens.typeSize.caption,
-                font-family: fontTokens.family.mono,
-                font-style: "Bold"
-              }
-
-              metaLine = text {
-                fill: colorTokens.ink.glass-caption,
-                contents: "Local · 3 active",
-                font-size: 10,
-                font-family: fontTokens.family.ui
-              }
-            }
-
-            chk = asset {
-              width: 12px,
-              height: 12px,
-              fill: colorTokens.accent.primary,
-              contents: checkIcon
-            }
-          }
-
-          wtOpt2 = frame {
-            width: 100%,
-            layout: {
-              grid: {
-                columns: [.auto, 1fr, .auto],
-                rows: 1fr,
-                column-gap: 8px,
-                align-items: .center
-              }
-            },
-            fill: colorTokens.surface.shell-hover,
-            border: {color: colorTokens.border.subtle, width: 0.5px},
-            corner-radius: 8px,
-            padding: [8px, 9px],
-            children: [dot, infoCol, hostPill],
-
-            dot = shape {
-              width: 7px,
-              height: 7px,
-              fill: colorTokens.accent.wt-rail-2,
-              type: .ellipse
-            }
-
-            infoCol = frame {
-              layout: {
-                stack: {
-                  direction: .column,
-                  align-items: .stretch,
-                  item-gap: 2px
-                }
-              },
-              children: [branchName, metaLine],
-
-              branchName = text {
-                fill: colorTokens.ink.primary,
-                contents: "feat/notch",
-                font-size: numTokens.typeSize.caption,
-                font-family: fontTokens.family.mono
-              }
-
-              metaLine = text {
-                fill: colorTokens.ink.glass-caption,
-                contents: "2 active",
-                font-size: 10,
-                font-family: fontTokens.family.ui
-              }
-            }
-
-            hostPill = frame {
-              height: 17px,
-              layout: {stack: {align-items: .center, item-gap: 4px}},
-              fill: colorTokens.surface.sheet-subtle,
-              border: {color: colorTokens.border.subtle, width: 0.5px},
-              corner-radius: 4px,
-              padding: [0px, 5px],
-              children: [ico, lbl],
-
-              ico = asset {
-                width: 9px,
-                height: 9px,
-                fill: colorTokens.ink.tertiary,
-                contents: serverIcon
-              }
-
-              lbl = text {
-                fill: colorTokens.ink.tertiary,
-                contents: "rzbox",
-                font-size: numTokens.typeSize.micro,
-                font-family: fontTokens.family.mono
-              }
-            }
-          }
-
-          wtOpt3 = frame {
-            width: 100%,
-            layout: {
-              grid: {
-                columns: [.auto, 1fr, .auto],
-                rows: 1fr,
-                column-gap: 8px,
-                align-items: .center
-              }
-            },
-            corner-radius: 8px,
-            padding: [7px, 9px],
-            children: [dot, infoCol, hostPill],
-
-            dot = shape {
-              width: 7px,
-              height: 7px,
-              fill: colorTokens.accent.idle-dot,
-              type: .ellipse
-            }
-
-            infoCol = frame {
-              layout: {
-                stack: {
-                  direction: .column,
-                  align-items: .stretch,
-                  item-gap: 2px
-                }
-              },
-              children: [branchName, metaLine],
-
-              branchName = text {
-                fill: colorTokens.ink.secondary,
-                contents: "main",
-                font-size: numTokens.typeSize.caption,
-                font-family: fontTokens.family.mono
-              }
-
-              metaLine = text {
-                fill: colorTokens.ink.glass-caption,
-                contents: "Idle",
-                font-size: 10,
-                font-family: fontTokens.family.ui
-              }
-            }
-
-            hostPill = frame {
-              height: 17px,
-              layout: {stack: {align-items: .center, item-gap: 4px}},
-              fill: colorTokens.surface.sheet,
-              border: {color: colorTokens.border.subtle, width: 0.5px},
-              corner-radius: 4px,
-              padding: [0px, 5px],
-              children: [ico, lbl],
-
-              ico = asset {
-                width: 9px,
-                height: 9px,
-                fill: colorTokens.ink.tertiary,
-                contents: serverIcon
-              }
-
-              lbl = text {
-                fill: colorTokens.ink.tertiary,
-                contents: "rzbox",
-                font-size: numTokens.typeSize.micro,
-                font-family: fontTokens.family.mono
-              }
-            }
-          }
-
-          wtOpt4 = frame {
-            width: 100%,
-            layout: {
-              grid: {
-                columns: [.auto, 1fr, .auto],
-                rows: 1fr,
-                column-gap: 8px,
-                align-items: .center
-              }
-            },
-            corner-radius: 8px,
-            padding: [7px, 9px],
-            children: [dot, infoCol, hostPill],
-
-            dot = shape {
-              width: 7px,
-              height: 7px,
-              fill: colorTokens.accent.idle-dot,
-              type: .ellipse
-            }
-
-            infoCol = frame {
-              layout: {
-                stack: {
-                  direction: .column,
-                  align-items: .stretch,
-                  item-gap: 2px
-                }
-              },
-              children: [branchName, metaLine],
-
-              branchName = text {
-                fill: colorTokens.ink.secondary,
-                contents: "main",
-                font-size: numTokens.typeSize.caption,
-                font-family: fontTokens.family.mono
-              }
-
-              metaLine = text {
-                fill: colorTokens.ink.glass-caption,
-                contents: "Idle",
-                font-size: 10,
-                font-family: fontTokens.family.ui
-              }
-            }
-
-            hostPill = frame {
-              height: 17px,
-              layout: {stack: {align-items: .center, item-gap: 4px}},
-              fill: colorTokens.surface.sheet,
-              border: {color: colorTokens.border.subtle, width: 0.5px},
-              corner-radius: 4px,
-              padding: [0px, 5px],
-              children: [ico, lbl],
-
-              ico = asset {
-                width: 9px,
-                height: 9px,
-                fill: colorTokens.ink.tertiary,
-                contents: serverIcon
-              }
-
-              lbl = text {
-                fill: colorTokens.ink.tertiary,
-                contents: "gpu",
-                font-size: numTokens.typeSize.micro,
-                font-family: fontTokens.family.mono
-              }
-            }
-          }
-        }
-
-        // RIGHT CARD: Create New Worktree directly beside existing worktrees
-        createWtCard = frame {
-          width: 100%,
-          layout: {
-            grid: {columns: 1fr, rows: [.auto, 1fr, .auto], row-gap: 12px}
-          },
-          fill: colorTokens.surface.group-inset,
-          border: {color: colorTokens.border.hairline, width: 0.5px},
-          corner-radius: 12px,
-          padding: 12px,
-          children: [cardHead, formFields, createWtBtn],
-
-          cardHead = frame {
-            width: 100%,
-            layout: {stack: {align-items: .center, item-gap: 4px}},
-            padding: [0px, 2px, 2px],
-            children: [ico, title],
-
-            ico = asset {
-              width: 12px,
-              height: 12px,
-              fill: colorTokens.accent.primary,
-              contents: plusIcon
-            }
-
-            title = text {
-              fill: colorTokens.ink.primary,
-              contents: "New Worktree",
-              font-size: numTokens.typeSize.caption,
-              font-family: fontTokens.family.ui,
-              font-style: "Medium"
-            }
-          }
-
-          formFields = frame {
-            width: 100%,
-            layout: {
-              stack: {direction: .column, align-items: .stretch, item-gap: 12px}
-            },
-            children: [hostField, branchField, baseField],
-
-            hostField = frame {
-              width: 100%,
-              layout: {
-                stack: {
-                  direction: .column,
-                  align-items: .stretch,
-                  item-gap: 4px
-                }
-              },
-              children: [lbl, pillsRow],
-
-              lbl = text {
-                fill: colorTokens.ink.glass-caption,
-                contents: "Host",
-                font-size: numTokens.typeSize.micro,
-                font-family: fontTokens.family.ui
-              }
-
-              pillsRow = frame {
-                width: 100%,
-                layout: {
-                  grid: {columns: [1fr, 1fr, 1fr], rows: 1fr, column-gap: 4px}
-                },
-                children: [hLocal, hRzbox, hGpu],
-
-                hLocal = frame {
-                  width: 100%,
-                  height: 28px,
-                  layout: {
-                    stack: {
-                      justify-content: .center,
-                      align-items: .center,
-                      item-gap: 4px
-                    }
-                  },
-                  corner-radius: 8px,
-                  children: [hostChoice, ico, txt],
-
-                  ico = asset {
-                    width: 10px,
-                    height: 10px,
-                    fill: colorTokens.accent.primary,
-                    contents: laptopIcon
-                  }
-
-                  txt = text {
-                    fill: colorTokens.ink.primary,
-                    contents: "Local",
-                    font-size: numTokens.typeSize.micro,
-                    font-family: fontTokens.family.ui,
-                    font-style: "Medium"
-                  }
-                }
-
-                hRzbox = frame {
-                  width: 100%,
-                  height: 28px,
-                  layout: {
-                    stack: {
-                      justify-content: .center,
-                      align-items: .center,
-                      item-gap: 4px
-                    }
-                  },
-                  fill: colorTokens.surface.group-inset,
-                  border: {color: colorTokens.border.subtle, width: 0.5px},
-                  corner-radius: 8px,
-                  children: [ico, txt],
-
-                  ico = asset {
-                    width: 10px,
-                    height: 10px,
-                    fill: colorTokens.ink.tertiary,
-                    contents: serverIcon
-                  }
-
-                  txt = text {
-                    fill: colorTokens.ink.secondary,
-                    contents: "rzbox",
-                    font-size: numTokens.typeSize.micro,
-                    font-family: fontTokens.family.mono
-                  }
-                }
-
-                hGpu = frame {
-                  width: 100%,
-                  height: 28px,
-                  layout: {
-                    stack: {
-                      justify-content: .center,
-                      align-items: .center,
-                      item-gap: 4px
-                    }
-                  },
-                  fill: colorTokens.surface.group-inset,
-                  border: {color: colorTokens.border.subtle, width: 0.5px},
-                  corner-radius: 8px,
-                  children: [ico, txt],
-
-                  ico = asset {
-                    width: 10px,
-                    height: 10px,
-                    fill: colorTokens.ink.tertiary,
-                    contents: serverIcon
-                  }
-
-                  txt = text {
-                    fill: colorTokens.ink.secondary,
-                    contents: "gpu",
-                    font-size: numTokens.typeSize.micro,
-                    font-family: fontTokens.family.mono
-                  }
-                }
-              }
-            }
-
-            branchField = frame {
-              width: 100%,
-              layout: {
-                stack: {
-                  direction: .column,
-                  align-items: .stretch,
-                  item-gap: 4px
-                }
-              },
-              children: [lbl, inputBox],
-
-              lbl = text {
-                fill: colorTokens.ink.glass-caption,
-                contents: "Branch",
-                font-size: numTokens.typeSize.micro,
-                font-family: fontTokens.family.ui
-              }
-
-              inputBox = frame {
-                width: 100%,
-                height: 32px,
-                layout: {
-                  grid: {
-                    columns: [13px, 1fr],
-                    rows: 1fr,
-                    column-gap: 8px,
-                    align-items: .center
-                  }
-                },
-                corner-radius: 8px,
-                padding: [0px, 8px],
-                children: [fieldSurface, ico, val],
-
-                ico = asset {
-                  width: 11px,
-                  height: 11px,
-                  fill: colorTokens.ink.tertiary,
-                  contents: branchIcon
-                }
-
-                val = text {
-                  fill: colorTokens.ink.primary,
-                  contents: "feat/file-preview",
-                  font-size: numTokens.typeSize.caption,
-                  font-family: fontTokens.family.mono
-                }
-              }
-            }
-
-            baseField = frame {
-              width: 100%,
-              layout: {
-                stack: {
-                  direction: .column,
-                  align-items: .stretch,
-                  item-gap: 4px
-                }
-              },
-              children: [lbl, selectBox],
-
-              lbl = text {
-                fill: colorTokens.ink.glass-caption,
-                contents: "Base",
-                font-size: numTokens.typeSize.micro,
-                font-family: fontTokens.family.ui
-              }
-
-              selectBox = frame {
-                width: 100%,
-                height: 28px,
-                layout: {
-                  grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}
-                },
-                corner-radius: 8px,
-                padding: [0px, 8px],
-                children: [selectSurface, val, chev],
-
-                val = text {
-                  fill: colorTokens.ink.secondary,
-                  contents: "origin/main",
-                  font-size: numTokens.typeSize.micro,
-                  font-family: fontTokens.family.mono
-                }
-
-                chev = asset {
-                  width: 11px,
-                  height: 11px,
-                  fill: colorTokens.ink.tertiary,
-                  contents: chevronDownIcon
-                }
-              }
-            }
-          }
-
-          createWtBtn = frame : buttons.secondaryButton {
-            width: 100%,
-
-            label {
-              contents: "+ Create Worktree & Terminal"
-            }
-          }
-        }
-      }
-    }
-  }
-
-  // Sheet Footer CTA Bar
-  footerBar = frame {
-    width: 100%,
-    layout: {
-      grid: {
-        columns: [1fr, .auto],
-        rows: 1fr,
-        column-gap: 12px,
-        align-items: .center
-      }
-    },
-    border: {color: colorTokens.border.subtle, width: 0.5px, sides: .top},
-    padding: [10px, 20px],
-    children: [summaryCluster, actionsCluster],
-
-    summaryCluster = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [dot, txt],
-
-      dot = shape {
-        width: 6px,
-        height: 6px,
-        fill: colorTokens.accent.wt-rail-1,
-        type: .ellipse
+      lbl {
+        contents: "Claude",
+        font-size: n.typeSize.caption,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption
       }
 
-      txt = text {
-        fill: colorTokens.ink.secondary,
-        contents: "Open Terminal in Forcas / main (Local)",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.ui
+      hint {
+        contents: "↩",
+        display: .visible
+      }
+
+      highlight {
+        display: .visible
       }
     }
 
-    actionsCluster = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [cancelBtn, confirmBtn],
+    rowCodex = frame : creationRow {
+      width: 100%,
+      height: 28px,
 
-      cancelBtn = frame : buttons.secondaryButton {
-        label {
-          contents: "Cancel"
-        }
+      ico {
+        contents: codexIcon
+      }
+
+      lbl {
+        contents: "Codex",
+        font-size: n.typeSize.caption,
+        line-height: n.lineHeight.caption
       }
     }
-  }
 
-  closeBtn = frame : iconBtns.iconButton {
-    glyph {
-      contents: closeIcon
+    rowGemini = frame : creationRow {
+      width: 100%,
+      height: 28px,
+
+      ico {
+        contents: geminiIcon
+      }
+
+      lbl {
+        contents: "Gemini",
+        font-size: n.typeSize.caption,
+        line-height: n.lineHeight.caption
+      }
     }
-  }
-
-  confirmBtn = frame : buttons.actionButton {
-    label {
-      contents: "Open Terminal ⏎"
-    }
-  }
-
-  terminalChoice = frame : glass.inputLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    corner-radius: lengthTokens.radius.card,
-    border[0].color: colorTokens.accent.primary-border,
-    fill[0].color: colorTokens.surface.lens-active
-  }
-
-  branchChoice = frame : glass.rowSelection {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    border[0].color: colorTokens.accent.primary-border
-  }
-
-  hostChoice = frame : glass.fieldLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    border[0].color: colorTokens.accent.primary-border,
-    border[0].width: 0.75px,
-    fill[0].color: colorTokens.surface.segment-thumb
-  }
-
-  fieldSurface = frame : glass.fieldLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    border[0].width: 0.75px
-  }
-
-  selectSurface = frame : glass.fieldLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
   }
 }
 
 export sshHostPickerPopover = frame {
-  left: 40px,
-  top: 400px,
+  doc: "Show the selected SSH address and count only listed hosts. The list scrolls after eight rows.",
+  meta: {code: "Sources/Forcas/Workspace/CreationPopovers.swift#SSHHostPicker"},
+  left: 304px,
+  top: 1136px,
   width: 256px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-  shadow: {
-    drop-shadow: {
-      color: colorTokens.chrome.shadow-window,
-      offset: point(0px, 12px),
-      blur-radius: 32px,
-      spread: -4px
-    }
-  },
-  corner-radius: 16px,
+  corner-radius: l.radius.sheet,
   corner-smoothing: 0.6,
-  padding: 7px,
+  padding: 8px,
   children: [
     panel,
     searchBar,
@@ -1323,48 +1648,66 @@ export sshHostPickerPopover = frame {
     hostMatch1,
     hostMatch2,
     hostMatch3,
-    divider2,
     footerMeta
   ],
+
+  panel = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
 
   searchBar = frame {
     width: 100%,
     height: 32px,
     layout: {
       grid: {
-        columns: [14px, 1fr, .auto],
+        columns: [16px, 1fr, 28px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
       }
     },
-    corner-radius: 8px,
     padding: [0px, 8px],
     children: [searchSurface, ico, queryCluster, escChip],
 
+    searchSurface = frame : glass.fieldLens {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true,
+      border[0].color: c.border.drop-slot,
+      border[0].width: l.size.rule
+    }
+
     ico = asset {
-      width: 12px,
-      height: 12px,
-      fill: colorTokens.ink.tertiary,
+      width: 16px,
+      height: 16px,
+      fill: c.ink.secondary,
       contents: searchIcon
     }
 
     queryCluster = frame {
-      layout: {stack: {align-items: .center, item-gap: 1px}},
-      children: [queryTxt, caret],
-
-      queryTxt = text {
-        fill: colorTokens.ink.primary,
-        contents: "gpu",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono
-      }
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [caret, queryTxt],
 
       caret = frame {
-        width: 1.5px,
-        height: 13px,
-        fill: colorTokens.accent.primary,
-        corner-radius: 1px
+        width: 1px,
+        height: 16px,
+        fill: c.ink.primary
+      }
+
+      queryTxt = text {
+        fill: c.ink.tertiary,
+        contents: "Host",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
       }
     }
 
@@ -1377,53 +1720,77 @@ export sshHostPickerPopover = frame {
 
   divider1 = frame {
     width: 100%,
-    padding: [1px, 4px],
+    height: 4px,
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 4px],
     children: line,
 
     line = frame {
       width: 100%,
-      height: 1px,
-      fill: colorTokens.border.subtle
+      height: l.size.hairline,
+      fill: c.border.strong
     }
   }
 
-  // Highlighted fuzzy match from ~/.ssh/config
   hostMatch1 = frame {
     width: 100%,
     height: 32px,
     layout: {
       grid: {
-        columns: [14px, 1fr, .auto],
+        columns: [16px, 1fr, .auto, 16px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
       }
     },
-    corner-radius: 8px,
     padding: [0px, 8px],
-    children: [highlight, ico, nameTxt, rightHint],
+    children: [highlight, ico, nameTxt, typeTxt, rightHint],
+
+    highlight = frame : glass.rowSelection {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true,
+      fill[0].color: c.surface.lens-active
+    }
 
     ico = asset {
-      width: 13px,
-      height: 13px,
-      fill: colorTokens.accent.primary,
+      width: 16px,
+      height: 16px,
+      fill: c.ink.primary,
       contents: serverIcon
     }
 
     nameTxt = text {
-      fill: colorTokens.ink.primary,
-      contents: "gpu-worker-02",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.mono,
-      font-style: "Bold"
+      fill: c.ink.primary,
+      contents: "rzbox",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Bold",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    typeTxt = text {
+      fill: c.ink.secondary,
+      contents: "SSH",
+      font-size: n.typeSize.micro,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      vertical-align: .center
     }
 
     rightHint = text {
-      fill: colorTokens.accent.primary,
-      contents: "⏎",
-      font-size: 11,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
+      fill: c.ink.primary,
+      contents: "↩",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.label,
+      align: .center,
+      vertical-align: .center
     }
   }
 
@@ -1432,35 +1799,40 @@ export sshHostPickerPopover = frame {
     height: 32px,
     layout: {
       grid: {
-        columns: [14px, 1fr, .auto],
+        columns: [16px, 1fr, .auto],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
       }
     },
-    corner-radius: 8px,
     padding: [0px, 8px],
     children: [ico, nameTxt, ipTxt],
 
     ico = asset {
-      width: 13px,
-      height: 13px,
-      fill: colorTokens.ink.tertiary,
-      contents: serverIcon
+      width: 16px,
+      height: 16px,
+      fill: c.ink.secondary,
+      contents: laptopIcon
     }
 
     nameTxt = text {
-      fill: colorTokens.ink.primary,
-      contents: "gpu-train-a100",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.mono
+      fill: c.ink.secondary,
+      contents: "MacBook Pro",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
     }
 
     ipTxt = text {
-      fill: colorTokens.ink.glass-caption,
-      contents: "10.0.4.88",
-      font-size: 10,
-      font-family: fontTokens.family.mono
+      fill: c.ink.secondary,
+      contents: "Local",
+      font-size: n.typeSize.micro,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      vertical-align: .center
     }
   }
 
@@ -1469,96 +1841,244 @@ export sshHostPickerPopover = frame {
     height: 32px,
     layout: {
       grid: {
-        columns: [14px, 1fr, .auto],
+        columns: [16px, 1fr, .auto],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
       }
     },
-    corner-radius: 8px,
     padding: [0px, 8px],
     children: [ico, nameTxt, ipTxt],
 
     ico = asset {
-      width: 13px,
-      height: 13px,
-      fill: colorTokens.ink.tertiary,
+      width: 16px,
+      height: 16px,
+      fill: c.ink.secondary,
       contents: serverIcon
     }
 
     nameTxt = text {
-      fill: colorTokens.ink.primary,
-      contents: "gpu-eval-01",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.mono
+      fill: c.ink.secondary,
+      contents: "gpu-01",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
     }
 
     ipTxt = text {
-      fill: colorTokens.ink.glass-caption,
-      contents: "10.0.4.91",
-      font-size: 10,
-      font-family: fontTokens.family.mono
-    }
-  }
-
-  divider2 = frame {
-    width: 100%,
-    padding: [1px, 4px],
-    children: line,
-
-    line = frame {
-      width: 100%,
-      height: 1px,
-      fill: colorTokens.border.subtle
+      fill: c.ink.secondary,
+      contents: "Orca",
+      font-size: n.typeSize.micro,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      vertical-align: .center
     }
   }
 
   footerMeta = frame {
     width: 100%,
-    layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
-    padding: [2px, 8px],
-    children: [leftTxt, rightTxt],
+    height: 20px,
+    layout: {
+      grid: {
+        columns: [1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    padding: [4px, 8px, 0px],
+    children: [divider2, leftTxt, rightTxt],
+
+    divider2 = frame {
+      left: 4px,
+      top: 0px,
+      right: 4px,
+      height: l.size.hairline,
+      ignore-stack: .true,
+      fill: c.border.strong
+    }
 
     leftTxt = text {
-      fill: colorTokens.ink.glass-caption,
-      contents: "3 of 50 hosts",
-      font-size: 10,
-      font-family: fontTokens.family.ui
+      fill: c.ink.secondary,
+      contents: "3 of 3 hosts",
+      font-size: n.typeSize.micro,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      vertical-align: .center
     }
 
     rightTxt = text {
-      fill: colorTokens.ink.glass-caption,
-      contents: "user@host supported",
-      font-size: 10,
-      font-family: fontTokens.family.mono
+      fill: c.ink.secondary,
+      contents: "dev@rzbox",
+      font-size: n.typeSize.micro,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      vertical-align: .center
+    }
+  }
+}
+
+// The form stays at the same anchor during revision selection and validation.
+worktreeBranchEmpty = frame : projectAddWorktreeForm {
+  doc: "Initial focus. Hide Host when only one source is online.",
+  left: 920px,
+  top: 1136px,
+
+  @with-variant(buttons.disabledButton)
+  createWtBtn {}
+
+  formFields {
+    branchField {
+      inputBox {
+        val {
+          display: .none
+        }
+      }
+    }
+
+    hostField {
+      display: .none
+    }
+  }
+}
+
+worktreeBranchConflict = frame : projectAddWorktreeForm {
+  doc: "Preserve the draft and host after a failed request.",
+  left: 1536px,
+  top: 1136px,
+  overrides: [insert(issue, after = projectAddWorktreeForm.formFields)],
+
+  @with-variant(buttons.disabledButton)
+  createWtBtn {}
+
+  formFields {
+    branchField {
+      inputBox {
+        fieldSurface {
+          border[0].color: c.accent.error
+        }
+
+        val {
+          contents: "main"
+        }
+      }
     }
   }
 
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
+  issue = text {
+    fill: c.accent.error,
+    contents: "Branch already exists",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+}
+
+worktreeBasePicker = frame : projectAddWorktreeForm {
+  doc: "Select a base or enter a revision. Esc closes this list first.",
+  left: 2152px,
+  top: 1192px,
+  overrides: [insert(revisions, after = projectAddWorktreeForm.formFields)],
+
+  formFields {
+    branchField {
+      inputBox {
+        fieldSurface {
+          border[0].color: c.border.strong,
+          border[0].width: l.size.hairline
+        }
+
+        caret {
+          display: .none
+        }
+      }
+    }
+
+    baseField {
+      selectBox {
+        selectSurface {
+          border[0].color: c.border.drop-slot,
+          border[0].width: l.size.rule
+        }
+
+        chev {
+          transform: [-1, 0, 0, 0, -1, 0]
+        }
+      }
+    }
   }
 
-  searchSurface = frame : glass.fieldLens {
-    left: 0px,
-    top: 0px,
+  revisions = frame {
     width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    border[0].color: colorTokens.accent.primary-border,
-    border[0].width: 0.75px,
-    filter[0].visible: .false
-  }
+    max-height: 140px,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    fill: c.surface.group-inset,
+    corner-radius: l.radius.sm,
+    overflow: .scroll,
+    padding: 4px,
+    children: [main, remote, custom],
 
-  highlight = frame : glass.rowSelection {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    filter[0].visible: .false
+    main = frame : creationRow {
+      width: 100%,
+      height: 28px,
+
+      ico {
+        contents: branchIcon
+      }
+
+      chev {
+        contents: checkIcon,
+        display: .visible
+      }
+
+      lbl {
+        contents: "main",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        line-height: n.lineHeight.caption
+      }
+
+      highlight {
+        display: .visible
+      }
+    }
+
+    remote = frame : creationRow {
+      width: 100%,
+      height: 28px,
+
+      ico {
+        contents: branchIcon
+      }
+
+      lbl {
+        contents: "origin/main",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        line-height: n.lineHeight.caption
+      }
+    }
+
+    custom = frame : creationRow {
+      width: 100%,
+      height: 28px,
+
+      ico {
+        contents: searchIcon
+      }
+
+      lbl {
+        contents: "Custom Revision…",
+        font-size: n.typeSize.caption,
+        line-height: n.lineHeight.caption
+      }
+    }
   }
 }

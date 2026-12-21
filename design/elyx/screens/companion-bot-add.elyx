@@ -1,0 +1,349 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/glass.elyx" as glass
+import "blocks/sidebar.elyx" as sidebar
+import "blocks/sheet-header.elyx" as headers
+import "blocks/message-cards.elyx" as messages
+import "blocks/composer.elyx" as composer
+import "blocks/new-task-panel.elyx" as add
+
+// Shared unoccluded state for the four overlay examples.
+export companionOverlayBase = frame {
+  doc: "The conversation stays in place while a row menu is open. Toolbar + Bot and the bot row + have separate destinations.",
+  left: 320px,
+  top: 80px,
+  width: l.size.window-w,
+  height: l.size.window-h,
+  border: {
+    color: c.border.shell-outer,
+    width: l.size.hairline,
+    position: .outside
+  },
+  shadow: [
+    {
+      drop-shadow: {
+        color: c.chrome.shadow-window,
+        offset: point(0px, 20px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      drop-shadow: {
+        color: c.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 12px
+      }
+    }
+  ],
+  corner-radius: l.radius.window,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [sidebarMaterial, leftSidebar, contentCanvas],
+
+  sidebarMaterial = frame : glass.sidebarLens {
+    left: 0px,
+    top: 0px,
+    width: l.size.sidebar-w,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  leftSidebar = frame : sidebar.sidebarBots {
+    left: 0px,
+    top: 0px,
+    height: 100%,
+
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            trailingSlot {
+              newChatBtn {
+                connections[0].target: companionBotAdd,
+                connections[0].label: "+"
+              }
+            }
+          }
+
+          chatsRailWrap {
+            chatsRail {
+              chat1 {
+                chatTitle {
+                  contents: "Window behavior"
+                }
+              }
+            }
+          }
+        }
+
+        botFirebuddy {
+          chatsRailWrap {
+            chatsRail {
+              chatNeeds {
+                chatTitle {
+                  contents: "Review changes"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    topChrome {
+      addTopPill {
+        connections[0].target: companionCreateBot,
+        connections[0].label: "+ Bot"
+      }
+    }
+  }
+
+  contentCanvas = frame {
+    left: 240px,
+    top: 0px,
+    width: 624px,
+    height: 100%,
+    layout: {grid: {columns: 1fr, rows: [44px, 1fr, .auto]}},
+    fill: c.surface.sheet,
+    children: [sheetTopBar, conversationStream, composerDock],
+
+    sheetTopBar = frame : headers.sheetHeaderBot {
+      width: 100%,
+
+      titleCluster {
+        sessionTitle {
+          contents: "Window behavior",
+          line-height: 1.4286,
+          vertical-align: .center
+        }
+      }
+    }
+
+    conversationStream = frame {
+      width: 100%,
+      height: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 16px}
+      },
+      padding: [12px, 16px, 8px],
+      children: [request, reasoning, changes, reply, followUp, working],
+
+      request = frame : messages.userMessageRow {
+        width: 100%,
+
+        bubble {
+          width: 296px,
+
+          pillMeta {
+            display: .none
+          }
+
+          msgText {
+            contents: "Check the sidebar and chat history.",
+            line-height: 1.5385,
+            vertical-align: .center
+          }
+        }
+      }
+
+      reasoning = frame : messages.reasoningCollapsedStrip {
+        width: 100%
+      }
+
+      changes = frame : messages.executionSummaryExpanded {
+        width: 100%
+      }
+
+      reply = text {
+        width: 100%,
+        fill: c.ink.primary,
+        contents: "The sidebar keeps the selected chat in view. Loading older messages now preserves the scroll position in the conversation.",
+        font-size: n.typeSize.body,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: 1.5385,
+        vertical-align: .center
+      }
+
+      followUp = frame : messages.userMessageRow {
+        width: 100%,
+
+        bubble {
+          width: 320px,
+
+          pillMeta {
+            display: .none
+          }
+
+          msgText {
+            contents: "Run the window tests in dark mode too.",
+            line-height: 1.5385,
+            vertical-align: .center
+          }
+        }
+      }
+
+      working = frame : messages.workingStatusWithWorkerDock {
+        width: 100%,
+
+        workerDockChip {
+          height: 28px
+        }
+
+        workingBar {
+          statusTxt {
+            contents: "Running window tests",
+            font-style: "Regular",
+            line-height: n.lineHeight.label,
+            vertical-align: .center
+          }
+        }
+      }
+    }
+
+    composerDock = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, align-items: .stretch}},
+      padding: [8px, 16px, 12px],
+      children: idleComposer,
+
+      idleComposer = frame : composer.composerIdle {
+        width: 100%,
+
+        inputBox {
+          inputRow {
+            filePill {
+              display: .none
+            }
+
+            caretLine {
+              display: .none
+            }
+          }
+
+          toolbarRow {
+            leftTools {
+              planChip {
+                display: .none
+              }
+            }
+          }
+        }
+
+        tasksDockStrip {
+          display: .none
+        }
+      }
+    }
+  }
+}
+
+export companionBotAdd = frame : companionOverlayBase {
+  doc: "The forcass row + opens actions in its working directory. Return starts a bot chat.",
+  left: 1520px,
+  top: 80px,
+  overrides: [insert(addPopover, after = companionOverlayBase.contentCanvas)],
+
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            trailingSlot {
+              newChatBtn {
+                fill[0].color: c.surface.lens-active,
+                border[0].color: c.accent.primary-border,
+
+                plusGlyph {
+                  fill[0].color: c.ink.primary
+                }
+
+                border[0].width: l.size.hairline
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  addPopover = frame : add.botAddPopover {
+    left: 224px,
+    top: 88px,
+
+    newAgentChat {
+      connections[0].target: companionBotAddAgent,
+      connections[0].label: "New Agent Chat"
+    }
+  }
+}
+
+export companionBotAddAgent = frame : companionBotAdd {
+  doc: "Choose a coding agent for the same bot folder.",
+  left: 1520px,
+  top: 944px,
+  overrides: [
+    insert(agentPicker, after = companionOverlayBase.contentCanvas),
+    remove(companionBotAdd.addPopover)
+  ],
+
+  agentPicker = frame : add.botAddAgentPicker {
+    left: 224px,
+    top: 88px,
+
+    header {
+      connections[0].target: companionBotAdd,
+      connections[0].label: "Back"
+    }
+  }
+}
+
+export companionCreateBot = frame : companionOverlayBase {
+  doc: "Toolbar + Bot creates a separate bot on the selected host.",
+  left: 320px,
+  top: 944px,
+  overrides: [
+    insert(dimScrim, after = companionOverlayBase.contentCanvas),
+    insert(modal, after = dimScrim)
+  ],
+
+  leftSidebar {
+    topChrome {
+      addTopPill {
+        lens {
+          fill[0].color: c.surface.lens-active
+        }
+      }
+    }
+  }
+
+  dimScrim = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    fill: c.surface.scrim
+  }
+
+  modal = frame : add.createBotModal {
+    left: 240px,
+    top: 196px,
+
+    actions {
+      cancelBtn {
+        connections[0].target: companionOverlayBase,
+        connections[0].label: "Cancel"
+      }
+    }
+
+    heading {
+      closeBtn {
+        connections[0].target: companionOverlayBase,
+        connections[0].label: "Close"
+      }
+    }
+  }
+}
