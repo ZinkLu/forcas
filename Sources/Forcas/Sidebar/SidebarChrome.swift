@@ -4,21 +4,16 @@ import SwiftUI
 
 struct TrafficLights: View {
   let ui: CompanionUI
-  var vertical = false
   @State private var hover = false
 
   var body: some View {
-    Group {
-      if vertical {
-        VStack(spacing: 0) { lights }
-      } else {
-        HStack(spacing: 0) { lights }
-      }
+    VStack(spacing: 0) {
+      lights
     }.onHover { hover = $0 }.saveAnchor("traffic", in: ui)
   }
 
   @ViewBuilder private var lights: some View {
-    light(0xFF5F57, "Close", "xmark", ui.onClose)
+    light(0xFF5F57, "Hide", "xmark", ui.onClose)
     light(0xFEBC2E, "Minimize", "minus", ui.onMinimize)
   }
 
@@ -26,7 +21,7 @@ struct TrafficLights: View {
     -> some View
   {
     Button(action: action) {
-      Circle().fill(Glass(.light).ink(hex, hex)).frame(width: 12, height: 12)
+      Circle().fill(ForcasChatUI.Glass(.light).ink(hex, hex)).frame(width: 12, height: 12)
         .overlay { Circle().strokeBorder(.black.opacity(0.12), lineWidth: 0.5) }
         .overlay {
           if hover {
@@ -40,23 +35,25 @@ struct TrafficLights: View {
 }
 
 struct ModeStrip: View {
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   let ui: CompanionUI
   let mode: CompanionMode
   var vertical = false
   var body: some View {
-    let glass = Glass(scheme)
-    SlidingChoice(values: CompanionMode.allCases, selection: mode, vertical: vertical, choose: ui.mode) {
+    SlidingChoice(
+      values: CompanionMode.allCases, selection: mode, vertical: vertical, height: vertical ? 28 : 24,
+      segmentWidth: vertical ? nil : { $0 == .projects ? 72 : 64 }, choose: ui.mode
+    ) {
       item in
       HStack(spacing: 4) {
-        Glyph(item.glyph, size: vertical ? 14 : 12)
+        Glyph(item.glyph, size: vertical ? 16 : 12)
           .foregroundStyle(mode == item ? glass.primary : glass.tertiary)
         if !vertical {
           Text(verbatim: item.rawValue).font(
             mode == item ? CompanionType.caption.medium : CompanionType.caption.regular)
         }
-      }.lineLimit(1).fixedSize().accessibilityLabel(item.rawValue).help(item.rawValue)
-    }.frame(width: vertical ? 40 : 216, height: vertical ? 100 : 32)
+      }.lineLimit(1).truncationMode(.tail).fixedSize().accessibilityLabel(item.rawValue).help(item.rawValue)
+    }.frame(width: vertical ? 36 : 216, height: vertical ? 100 : 32)
       .clipShape(Capsule())
   }
 }
@@ -64,9 +61,9 @@ struct ModeStrip: View {
 struct SidebarChrome: View {
   let ui: CompanionUI
   let mode: CompanionMode
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   var body: some View {
-    let colors = Glass(scheme)
+    let colors = glass
     VStack(spacing: 0) {
       HStack(spacing: 12) {
         TrafficLights(ui: ui)
@@ -77,7 +74,7 @@ struct SidebarChrome: View {
           HStack(spacing: 4) {
             Glyph("plus")
             Text(verbatim: mode.creationLabel).font(CompanionType.micro.medium)
-          }.padding(.horizontal, 8).frame(height: 24)
+          }.padding(.horizontal, 8).frame(minWidth: 68).frame(height: 24)
             .sidebarPill(colors)
         }.glassControl().accessibilityLabel("Add " + mode.creationLabel)
           .saveAnchor("sidebarAdd", in: ui)
@@ -91,9 +88,9 @@ struct SidebarChrome: View {
 
 struct JumpButton: View {
   let ui: CompanionUI
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   var body: some View {
-    let colors = Glass(scheme)
+    let colors = glass
     Button(action: ui.quickJump) {
       HStack(spacing: 8) {
         Glyph("search", size: 14).frame(width: 16, alignment: .leading)
@@ -109,7 +106,7 @@ struct JumpButton: View {
 }
 
 private extension View {
-  func sidebarPill(_ glass: Glass) -> some View {
+  func sidebarPill(_ glass: ForcasChatUI.Glass) -> some View {
     background(glass.selected, in: Capsule())
       .highlightOnHover(radius: 16)
       .clipShape(Capsule())

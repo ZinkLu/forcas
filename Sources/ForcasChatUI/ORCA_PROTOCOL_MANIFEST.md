@@ -2,7 +2,18 @@
 
 ForcasChatUI imports OrcaProtocol, SwiftUI, ImageIO and WebKit. The embedding app supplies ChatCallbacks, ChatComposerActions and QueueActions. No session, runtime client, file reader, credential, panel or navigation controller crosses this boundary.
 
-Run `python3 Scripts/audit-chat-protocol.py /path/to/orca-repo` against a read-only Orca checkout on each update. It checks the three upstream unions against the public registry and this manifest. Extend the typed decoder, add a rendering rule and a fixture, then run `make check`. A new upstream type or an unreadable declaration fails the audit.
+Run `python3 Scripts/audit-chat-protocol.py /path/to/orca-repo` against a read-only Orca checkout on each update. It checks the three upstream unions, worker RPC registrations, interactive capabilities, owner gates and background task fields against the local decoders, stream consumers, registry and this manifest. Local checks also run without a checkout. Extend the typed decoder, add a rendering rule and a fixture, then run `make check`. A new upstream type or an unreadable declaration fails the audit.
+
+## Worker state and actions
+
+`agentSession.history` supplies `backgroundTasks` and `subagentRoster`. Snapshot, reset and batch frames publish `backgroundTasks` at the top level. A missing field preserves state. Null clears it. The status summary carries a task array instead of the monitoring object.
+
+The WebSocket handshake advertises `agent-session.background-task-stop.v1`, `agent-session.background-task-row-stop.v1`, `agent-session.background-task-child-views.v1` and `orchestration.person-approvals.v1`. For paired connections the host must separately grant `orchestration.paired-worker-approvals.v1` and `orchestration.paired-worker-dock-owner.v1` for their corresponding actions. A read-only probe can verify the first snapshot with an existing local pairing via `FORCAS_LOCAL_STREAM_PROBE=read-only make probe`.
+
+- A visible session owns `workerDock`, `tasks`, `settledTasks`, `children` and `incomplete` independently of the parent turn. `orchestration.workerDockRead` seeds a cold visit or reads a detail window. `orchestration.workerDockSubscribe` publishes identities and details. `orchestration.sessionWorkers` supplies dispatch activity.
+- `orchestration.workerApprovalsSubscribe` replaces the list at complete. `orchestration.workerApprovalsUnsubscribe` releases either subscription by request ID. `orchestration.approvalAnswer` uses the nested dispatch and approval IDs.
+- Owner actions use `orchestration.workerDockStop` and `orchestration.workerDockAcknowledge`. Reports use `orchestration.workerDockResult`. Navigation resolves `orchestration.partyLocation` before an explicit terminal reopen via `orchestration.partyOpen`.
+- `supportsTaskStop` and `supportsStopAll` gate separate background-scoped `agentSession.cancel` actions. Only current `commandDetailsAvailable` tuples authorize `agentSession.backgroundCommand`. Confirmed `agentSession.rewind` writes carry the original journal item ID, epoch and fence.
 
 ## Journal items
 
@@ -17,13 +28,13 @@ The root contract is `src/shared/agent-session/journal/agent-session-journal-typ
 | `question` | QuestionStepper. Legacy choices and free text, grouped answers, optional steps and receipts. |
 | `status` | ChatNotice, embedded cards, goal, usage, compaction, context boundary, warnings and errors. Legacy turnLifecycle uses the turn path. |
 | `turn` | Live state, observed outcome and cancellation. An absent verdict never implies success. |
-| `agent-start` | Worker name and task, from agent-journal-creation-facts.ts. |
-| `agent-handoff` | Launched agent and task. |
+| `agent-start` | Started, Reopened or Follow-up with a worker chip, live dispatch state and Markdown task. Adjacent updates merge only for the same dispatch and scope. |
+| `agent-handoff` | Handed off with the destination worker and Markdown task. |
 | `automation-saved` | Saved automation name and change. |
 | `tool-added` | Tool added, with setup delegated to Orca. |
 | `wait-ended` | Wait and automation facts. |
 | `automation-run-not-started` | Run, message and failure. Retry belongs to the original host. |
-| `bot-item-note` | Item numbers, titles, changes and status. |
+| `bot-item-note` | Item numbers, titles, changes and status. A `commented.question` shows Needs You or Answered when an up-to-date owner snapshot resolves the question. |
 
 ## Native blocks and roles
 
@@ -31,7 +42,7 @@ See `src/shared/native-chat/native-chat-types.ts` (NativeChatRole and NativeChat
 
 | Native block | Renderer |
 | --- | --- |
-| `text` | UserBubble or ChatMarkdownView for user and assistant. ThinkingStrip for reasoning. System and tool roles use ChatNotice. Typed from.senders routes to Agent mail. |
+| `text` | UserBubble or ChatMarkdownView for user and assistant. ThinkingStrip for reasoning. System and tool roles use ChatNotice. Typed `from` metadata or a matching `mail-notice` source identifies trailing agent replies. UTF-16 ranges separate the subject, body and payload. `worker_done` reports use the original dispatch. |
 | `tool-call` | Calls and `tool-result` pair by producer, attempt, turn and call ID. The timeline can revise either side. |
 | `image-ref` | ChatPicture requests bounded, host-authorized bytes. It never opens a local path from prose. |
 | `subagent-group` | Roster entries become agent cards in host order. |
@@ -51,6 +62,7 @@ The source of truth is `src/shared/native-chat/bot-cards/native-chat-bot-card-ki
 | botImportPlan | `importPlan` | Source, items, destinations and reasons. |
 | botImportDone | `importDone` | Created items and paused schedules. |
 | botRequest | `botRequest` | Subject, destination and refusal. |
+| sent-session-request | `sentSessionRequest` | Question or handoff, recipient, subject and Open in Orca. |
 | googleSetup | `googleSetup` | Google setup on the source host. |
 | composioSetup | `composioSetup` | Composio setup on the source host. |
 | botCreateOffer | `createOffer` | Bot proposal, purpose and agent. |
@@ -69,7 +81,7 @@ Additional carriers include automationRun, automationResult, botContext, tidyUp,
 | Composer | `agentSession.commands` supplies slash commands and skills. File suggestions use `files.searchPaths`. Skill references preserve host paths. Attachments use the host upload contract. Dictation crosses a host callback. |
 | Models and permissions | `agentSession.options`, `agentSession.modelCatalog`, `agentSession.setOption` control model, effort, permissionMode, fastMode, serviceTier, interactionMode, thread goal and context usage. Choices are scoped to one draft and fenced by the current connection. |
 | Delivery | `agentSession.send` carries a message or injects into a supported live turn. Queue adds queue-if-active. Stop uses `agentSession.cancel`. Compact uses `agentSession.conversationCommand`. |
-| Queue | OrcaQueueCard waiting, returned, dispatched and withdrawn states. Personal messages alone expose mutation actions. Edit requires `agentSession.queuedMessageEditHold`, then `agentSession.queuedMessageUpdate`. Send, remove and resume use `agentSession.queuedMessageSend`, `agentSession.queuedMessageDelete` and `agentSession.queuedMessagesResume`. The host publication supersedes unary receipts. |
+| Queue | OrcaQueueCard waiting, returned, dispatched and withdrawn states. Waiting agent mail appears in the transcript with host-authorized send, steer, edit, delete and resume actions. Only personal messages can be reordered. Edit requires `agentSession.queuedMessageEditHold`, then `agentSession.queuedMessageUpdate`. Send, remove and resume use `agentSession.queuedMessageSend`, `agentSession.queuedMessageDelete` and `agentSession.queuedMessagesResume`. The host publication supersedes unary receipts. |
 
 ## Task lists
 
@@ -81,7 +93,7 @@ Standalone transcripts and individual messages hide the assistant's terminal `NO
 
 The host supplies `streamingItem` and an `InkAppend` with the newly arrived character count and a monotonic timestamp. Only a fresh, append-only suffix is animated. History, replacements, reduced motion and expired deltas draw at full opacity. The timeline follows content growth until the reader scrolls up. Explicit disclosure choices survive settling.
 
-Only the host can execute `rewind`, `openWorker` and `stopWorker`. Without those optional capabilities the interface links back to Orca. A missing child stop capability cannot cancel the parent. The roster uses the latest state per subagent ID and excludes background tasks.
+Only the host can execute `rewind`, `openWorker` and `stopWorker`. Without those optional capabilities the interface links back to Orca. A missing child stop capability cannot cancel the parent. The roster keeps provider tasks and subagents separate. Child messages open in their own sheet. Working uses a breathing amber ring. Reduced motion freezes the ring. Needs You uses a steady amber dot and Done & Unread uses a 4.5 pt ink dot.
 
 ## Offline rendering
 

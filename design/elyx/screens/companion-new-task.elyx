@@ -167,7 +167,7 @@ export projectChooseWorktree = frame : projectNewFromProject {
 
     notchRemote {
       connections[0].target: projectRemoteTarget,
-      connections[0].label: "feat/notch · rzbox"
+      connections[0].label: "feat/notch · lab-1"
     }
 
     mainLocal {
@@ -203,7 +203,7 @@ export projectCreateWorktree = frame : projectNewFromProject {
 }
 
 export projectRemoteTarget = frame : projectNewFromProject {
-  doc: "The next action targets feat/notch on rzbox. The open conversation still belongs to main.",
+  doc: "The next action targets feat/notch on lab-1. The open conversation still belongs to main.",
   left: 1520px,
   top: 944px,
 
@@ -221,7 +221,7 @@ export projectRemoteTarget = frame : projectNewFromProject {
         }
 
         txt {
-          contents: "rzbox"
+          contents: "lab-1"
         }
       }
 
@@ -268,14 +268,14 @@ export projectChooseRemoteAgent = frame : projectChooseAgent {
       connections[0].target: projectRemoteTarget,
 
       context {
-        contents: "feat/notch · rzbox"
+        contents: "feat/notch · lab-1"
       }
     }
   }
 }
 
 export projectNewFromWorktreeHover = frame : projectNewFromProject {
-  doc: "The + on feat/notch skips worktree selection. Return opens a terminal on rzbox.",
+  doc: "The + on feat/notch skips worktree selection. Return opens a terminal on lab-1.",
   left: 320px,
   top: 2672px,
   overrides: [
@@ -324,8 +324,8 @@ export projectGroupLifecycle = frame : projectNewFromWorktreeHover {
   contentCanvas {
     overrides: [
       insert(graceCenterCanvas, after = projectNewFromProject.projectHeader),
-      remove(companion.companionOverlayBase.contentCanvas.composerDock),
-      remove(companion.companionOverlayBase.contentCanvas.conversationStream)
+      remove(companion.companionOverlayBase.contentCanvas.conversationStream),
+      remove(companion.companionOverlayBase.contentCanvas.composerDock)
     ],
 
     projectHeader {
@@ -336,7 +336,7 @@ export projectGroupLifecycle = frame : projectNewFromWorktreeHover {
           }
 
           wtHost {
-            contents: "· rzbox"
+            contents: "· lab-1"
           }
 
           wtPath {

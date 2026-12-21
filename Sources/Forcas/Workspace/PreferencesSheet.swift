@@ -6,20 +6,20 @@ import SwiftUI
 struct ModalControls<Content: View>: View {
   let ui: CompanionUI
   let name: String
+  var minHeight: CGFloat? = nil
   @ViewBuilder let content: () -> Content
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     VStack(alignment: .leading, spacing: 16) {
       HStack {
-        Text(verbatim: name).font(.system(size: 14, weight: .medium))
+        Text(verbatim: name).font(.chat(14, medium: true)).lineLimit(1).truncationMode(.tail)
         Spacer(minLength: 4)
         IconAction("Close", "x-close", size: 14, svg: true) { ui.show(nil) }
       }.foregroundStyle(glass.primary)
       content()
     }.font(.system(size: 12)).foregroundStyle(glass.secondary).padding(16)
-      .frame(width: 384).panelSurface(radius: 16)
+      .frame(width: 384).frame(minHeight: minHeight, alignment: .top).panelSurface(radius: 16)
   }
 }
 
@@ -33,11 +33,10 @@ struct PreferencesSheet: View {
   @State private var active = false
   @State private var confirming = false
   @State private var issue: String?
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.allowsRuntimeRequests) private var runtime
 
   var body: some View {
-    let glass = Glass(scheme)
     ModalControls(ui: ui, name: "Settings") {
       HStack {
         Text("Minimal Rail")
@@ -157,18 +156,26 @@ struct AddResource: View {
   @State private var value = ""
   @FocusState private var focused: Bool
   @Environment(\.allowsRuntimeRequests) private var runtime
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
+  @Environment(\.agentChoices) private var choicesForPreview
   private var sources: [WorkspaceSource] {
     store.directory.sources.filter { $0.session.connectionStatus.isConnected }
   }
 
   var body: some View {
-    let glass = Glass(scheme)
-    ModalControls(ui: ui, name: bot ? "New Bot" : "Add Project") {
-      if sources.count > 1 {
-        CustomSelection(label: "Host", values: sources.map(\.id), selection: $host) { id in
-          guard let item = sources.first(where: { $0.id == id }) else { return "Host" }
-          return item.isLocal ? "Local" : item.label
+    ModalControls(ui: ui, name: bot ? "Create Bot" : "Add Project", minHeight: bot ? 240 : nil) {
+      if bot || sources.count > 1 {
+        HStack(alignment: .top) {
+          Text("Host").frame(height: 28)
+          Spacer()
+          let ids = runtime ? sources.map(\.id) : ["local"]
+          if ids.count > 1 {
+            CustomSelection(label: "Host", values: ids, selection: $host) { hostTitle($0) }.frame(width: 160)
+          } else {
+            Text(verbatim: hostTitle(ids.first ?? "")).lineLimit(1).truncationMode(.tail)
+              .padding(.horizontal, 8).frame(width: 160, height: 28, alignment: .leading).glassBox(
+                glass.pill, stroke: glass.subtle)
+          }
         }
       }
       HStack(spacing: 8) {
@@ -179,9 +186,13 @@ struct AddResource: View {
           IconAction("Choose Folder", "folder-open", size: 16, svg: true, action: browse)
         }
       }
-      if bot, !agents.isEmpty {
-        CustomSelection(label: "Agent", values: [""] + agents, selection: $agent) { id in
-          id.isEmpty ? "Default Agent" : AgentLabel.name(id)
+      if bot {
+        HStack(alignment: .top) {
+          Text("Agent").frame(height: 28)
+          Spacer()
+          CustomSelection(label: "Agent", values: [""] + agents, selection: $agent) { id in
+            id.isEmpty ? "Default Agent" : AgentLabel.name(id)
+          }.frame(width: 160).disabled(agents.isEmpty)
         }
       }
       if let issue = store.error {
@@ -189,19 +200,31 @@ struct AddResource: View {
       }
       HStack(spacing: 8) {
         Spacer(minLength: 4)
-        PillButton("Cancel") { ui.show(nil) }
-        PillButton(bot ? "Create Bot" : "Add Project", primary: true, action: save)
-          .disabled(value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.busy)
+        PillButton("Cancel", height: 32, width: 76) { ui.show(nil) }
+        PillButton(bot ? "Create Bot" : "Add Project", primary: true, height: 32, width: 100, action: save)
+          .disabled(
+            host.isEmpty || value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.busy)
       }
     }.onAppear {
-      host = store.source?.id ?? sources.first?.id ?? ""
+      host = sources.first(where: { $0.id == store.source?.id })?.id ?? sources.first?.id ?? ""
       if runtime { focused = true }
     }.task(id: host) {
-      guard runtime, bot, !host.isEmpty else { return }
+      if !runtime {
+        agents = choicesForPreview
+        return
+      }
+      guard bot, !host.isEmpty else { return }
       agent = ""
+      agents = []
       let roster = await store.availableAgents(for: .bot(source: host, bot: "", chat: nil), creatingBot: true)
       if !Task.isCancelled { agents = roster }
     }
+  }
+
+  private func hostTitle(_ id: String) -> String {
+    if !runtime { return "Local" }
+    guard let item = sources.first(where: { $0.id == id }) else { return "Unavailable" }
+    return item.isLocal ? "Local" : item.label
   }
 
   private func browse() {
@@ -217,7 +240,9 @@ struct AddResource: View {
     }
   }
   private func save() {
-    guard !value.isEmpty, !store.busy else { return }
+    guard !host.isEmpty, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !store.busy else {
+      return
+    }
     Task {
       let success =
         bot
@@ -234,7 +259,7 @@ struct DiscardChanges: View {
     ModalControls(ui: ui, name: "Discard Changes?") {
       if let document = ui.store.files.document {
         Text(verbatim: document.name).font(.system(size: 12, design: .monospaced)).lineLimit(1)
-          .truncationMode(.middle)
+          .truncationMode(.tail)
       }
       HStack(spacing: 8) {
         Spacer(minLength: 8)

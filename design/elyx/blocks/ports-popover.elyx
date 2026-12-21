@@ -97,7 +97,7 @@ export portsPopover = frame {
 
         remotePort = text {
           fill: c.ink.secondary,
-          contents: "rzbox:4187",
+          contents: "lab-1:4187",
           font-size: n.typeSize.micro,
           font-family: f.family.mono,
           font-style: "Regular",
@@ -333,7 +333,7 @@ export portsPopover = frame {
 
       txt = text {
         fill: c.ink.primary,
-        contents: "rzbox",
+        contents: "lab-1",
         font-size: n.typeSize.micro,
         font-family: f.family.mono,
         font-style: "Regular",
@@ -444,7 +444,7 @@ export portsPopover = frame {
     corner-radius: l.radius.sm,
     overflow: .scroll,
     padding: 4px,
-    children: [local, rzbox, gpu],
+    children: [local, remoteHost, gpu],
 
     local = frame {
       width: 100%,
@@ -478,7 +478,7 @@ export portsPopover = frame {
       }
     }
 
-    rzbox = frame {
+    remoteHost = frame {
       width: 100%,
       height: 28px,
       layout: {
@@ -503,7 +503,7 @@ export portsPopover = frame {
 
       label = text {
         fill: c.ink.primary,
-        contents: "rzbox",
+        contents: "lab-1",
         font-size: n.typeSize.caption,
         font-family: f.family.ui,
         font-style: "Medium",

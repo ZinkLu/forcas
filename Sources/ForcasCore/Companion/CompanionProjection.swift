@@ -65,7 +65,8 @@ extension CompanionStore {
       let header = CompanionRow(
         id, title: project.title,
         icon: .project(icon: first.source.session.icon(for: first.project), color: first.project.badgeColor),
-        activity: rows.map(\.activity).max() ?? .idle, updated: rows.map(\.updated).max() ?? 0)
+        activity: rows.lazy.filter { !$0.id.isTerminal }.map(\.activity).max() ?? .idle,
+        updated: rows.map(\.updated).max() ?? 0)
       return .init(header: header, branches: branches, count: all.count)
     }
     catalogBranches = allBranches
@@ -188,20 +189,20 @@ extension CompanionStore {
     let mark = CompanionActivity(
       status: status.status,
       unread: !viewing && reads.unread(key, at: readStamp, hostUnseen: chat.unread || chat.unseen))
+    let workers =
+      id.mode == .bots && !chat.workers.isEmpty
+      ? SidebarWorkers(tree: chat.workers, key: key, reads: &reads, viewing: viewing) : nil
     return .init(
-      id, title: title, icon: icon, activity: mark, updated: updated, agent: chat.agent ?? status.agent)
+      id, title: title, icon: icon, activity: max(mark, workers?.activity ?? .idle),
+      updated: updated, agent: chat.agent ?? status.agent, workers: workers)
   }
 
   private func terminalRow(
     _ id: CompanionTarget, tty: OrcaTerminal, source: String, agent: String?, worktree: String? = nil
   ) -> CompanionRow {
     let reading = commandInfo[terminalKey(tty, source: source)]
-    let process = reading?.idle == true ? "shell" : reading?.command
-    let title = CommandIcons.title(tty, process: process, cwd: reading?.directory, worktree: worktree)
-    let icon = CommandIcons.name(
-      reading?.idle == true ? nil : process ?? tty.command,
-      detectedAgent: tty.agentIdentity ?? agent)
-    return .init(id, title: title, icon: .asset(icon))
+    let state = self.source(source)?.session.terminal.state(for: tty) ?? TerminalLiveState()
+    return state.row(id, terminal: tty, inspection: reading, agent: agent, worktree: worktree)
   }
 
   func chatKey(source: String, chat: String) -> String {

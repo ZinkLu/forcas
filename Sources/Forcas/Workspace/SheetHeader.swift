@@ -12,8 +12,7 @@ struct SheetHeader: View {
   @ObservedObject var ui: CompanionUI
   @ObservedObject var store: CompanionStore
   @ObservedObject var files: WorkspaceExplorer
-  @Environment(\.colorScheme) private var scheme
-  private var glass: Glass { Glass(scheme) }
+  @Environment(\.glassPalette) private var glass
   private var branch: CompanionBranch? {
     guard let selected = store.selection, case .worktree = selected else { return nil }
     return store.group?.branches.first { $0.id.groupKey == selected.groupKey }
@@ -39,15 +38,34 @@ struct SheetHeader: View {
           PortTrigger(center: store.forwards, ui: ui)
           buttons
         }.fixedSize()
+          .backgroundPreferenceValue(HeaderPlates.self) { anchors in
+            GeometryReader { proxy in
+              ZStack(alignment: .topLeading) {
+                ForEach(anchors.indices, id: \.self) { index in
+                  let frame = proxy[anchors[index]]
+                  Color.clear.frame(width: frame.width, height: frame.height)
+                    .glassSurface(.control, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .position(x: frame.midX, y: frame.midY)
+                }
+              }.glassGroup(spacing: 4)
+            }.allowsHitTesting(false)
+          }
       }
     }
     .foregroundStyle(glass.secondary)
     .padding(.leading, previewing ? 14 : 16)
     .padding(.trailing, previewing ? 12 : 16)
     .frame(height: CompanionLayout.header)
+    .background {
+      if !previewing, store.selection?.isTerminal == true {
+        TerminalHeaderBackground(terminal: store.session.terminal)
+      }
+    }
     .contentShape(Rectangle()).windowDrag(ui)
     .overlay(alignment: .bottom) {
-      Rectangle().fill(glass.subtle).frame(height: CompanionLayout.hairline).allowsHitTesting(false)
+      if previewing || store.selection?.isTerminal != true {
+        Rectangle().fill(glass.subtle).frame(height: CompanionLayout.hairline).allowsHitTesting(false)
+      }
     }
     .saveAnchor("sheetHeader", in: ui)
   }
@@ -60,7 +78,7 @@ struct SheetHeader: View {
       )
       .foregroundStyle(glass.accent)
       Text(verbatim: document.name).font(.system(size: 14, weight: .medium, design: .monospaced))
-        .foregroundStyle(glass.primary).lineLimit(1).truncationMode(.middle)
+        .foregroundStyle(glass.primary).lineLimit(1).truncationMode(.tail)
         .help(document.path.joined(separator: "/"))
     }.frame(maxWidth: .infinity, alignment: .leading)
   }
@@ -126,7 +144,7 @@ struct SheetHeader: View {
                   ? .system(size: 13, weight: .medium, design: .monospaced)
                   : .system(size: 14, weight: .medium)
               )
-              .foregroundStyle(glass.primary).lineLimit(1)
+              .foregroundStyle(glass.primary).lineLimit(1).truncationMode(.tail)
           }
           if store.mode == .bots {
             Glyph("chevron-down").foregroundStyle(glass.tertiary)
@@ -143,9 +161,8 @@ struct SheetHeader: View {
 struct ContextChip: View {
   let group: CompanionGroup
   var branch: CompanionBranch?
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   var body: some View {
-    let glass = Glass(scheme)
     HStack(spacing: 4) {
       if let branch {
         Circle().fill(glass.rail(branch.rail)).frame(width: 6, height: 6)
@@ -157,20 +174,26 @@ struct ContextChip: View {
         Text(verbatim: group.header.title)
           .font(group.id.mode == .term ? CompanionType.micro.mono : CompanionType.micro.medium)
       }
-    }.lineLimit(1).truncationMode(.middle).foregroundStyle(glass.primary)
+    }.lineLimit(1).truncationMode(.tail).foregroundStyle(glass.primary)
       .padding(.horizontal, 8).frame(height: 24)
       .glassBox(group.id.mode == .bots ? glass.hover : glass.sheetSubtle, stroke: glass.subtle)
   }
 }
 
+/// The container groups just the two empty lenses. Its filter must never sample labels or icons.
+private struct HeaderPlates: PreferenceKey {
+  static var defaultValue: [Anchor<CGRect>] { [] }
+  static func reduce(value: inout [Anchor<CGRect>], nextValue: () -> [Anchor<CGRect>]) {
+    value.append(contentsOf: nextValue())
+  }
+}
+
 extension View {
-  func headerCapsule(_ glass: Glass, active: Bool) -> some View {
-    let shape = RoundedRectangle(cornerRadius: 14, style: .circular)
-    return padding(.horizontal, 8.5).frame(height: 28)
-      .background(active ? glass.hover : glass.pill, in: shape)
-      .overlay {
-        shape.strokeBorder(active ? glass.focus : glass.strong, lineWidth: CompanionLayout.hairline)
-      }
+  func headerCapsule(_ glass: ForcasChatUI.Glass, active: Bool) -> some View {
+    let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+    return padding(.horizontal, 8).frame(height: 28)
+      .background(active ? glass.hover : .clear, in: shape)
       .highlightOnHover(radius: 14).clipShape(shape)
+      .anchorPreference(key: HeaderPlates.self, value: .bounds) { [$0] }
   }
 }

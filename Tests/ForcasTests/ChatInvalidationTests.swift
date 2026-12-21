@@ -187,12 +187,12 @@ final class ChatInvalidationTests: XCTestCase {
 
     ChatRenderCache.clearAll()
     let sample = "let x = 42 // comment"
-    let light = CodeColors.highlighted(sample, language: "swift", glass: Glass(.light))
-    let dark = CodeColors.highlighted(sample, language: "swift", glass: Glass(.dark))
+    let light = CodeColors.highlighted(sample, language: "swift", glass: ForcasChatUI.Glass(.light))
+    let dark = CodeColors.highlighted(sample, language: "swift", glass: ForcasChatUI.Glass(.dark))
     XCTAssertEqual(String(light.characters), sample)
     XCTAssertEqual(String(dark.characters), sample)
     XCTAssertNotEqual(light, dark)
-    XCTAssertEqual(CodeColors.highlighted(sample, language: "swift", glass: Glass(.dark)), dark)
+    XCTAssertEqual(CodeColors.highlighted(sample, language: "swift", glass: ForcasChatUI.Glass(.dark)), dark)
   }
 
   @MainActor

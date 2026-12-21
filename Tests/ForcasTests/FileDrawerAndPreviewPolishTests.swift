@@ -637,7 +637,7 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
     host.layoutSubtreeIfNeeded()
     try await Task.sleep(for: .milliseconds(240))
     host.layoutSubtreeIfNeeded()
-    XCTAssertEqual(ui.anchors["drawer"], CGRect(x: 864, y: 8, width: 208, height: 616))
+    XCTAssertEqual(ui.anchors["drawer"], CGRect(x: 872, y: 0, width: 208, height: 632))
     OffscreenTests.checkScrollers(in: host, scene: scene)
     if let doc = ui.store.files.document, doc.text != nil {
       let web = try XCTUnwrap(find(WKWebView.self, in: host))

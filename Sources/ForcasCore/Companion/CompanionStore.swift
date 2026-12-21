@@ -362,6 +362,15 @@ public final class CompanionStore: ObservableObject {
     preferences.save(value, key: "companion.minimal")
   }
 
+  /// A drag out of the notch always lands on the full sidebar. Preserve an open document.
+  public func prepareFullWindow() {
+    if minimal { setMinimal(false) }
+    if showingFiles {
+      showingFiles = false
+      files.cancelLoading()
+    }
+  }
+
   public func toggleFiles() async {
     guard mode != .bots else { return }
     showingFiles.toggle()

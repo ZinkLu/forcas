@@ -81,16 +81,18 @@ public struct CompanionRow: Identifiable, Equatable, Sendable {
   public let activity: CompanionActivity
   public let updated: Double
   public let agent: String?
+  public let workers: SidebarWorkers?
   public init(
     _ id: CompanionTarget, title: String, icon: CompanionIcon, activity: CompanionActivity = .idle,
-    updated: Double = 0, agent: String? = nil
+    updated: Double = 0, agent: String? = nil, workers: SidebarWorkers? = nil
   ) {
     self.id = id
     self.title = title
     self.icon = icon
-    self.activity = id.isTerminal ? .idle : activity
+    self.activity = activity
     self.updated = updated
     self.agent = agent
+    self.workers = id.mode == .bots ? workers : nil
   }
 }
 
@@ -228,6 +230,12 @@ public struct CompanionSnapshot: Equatable, Sendable {
     self.hosts = hosts
     indicator = .init(bots: bots, projects: projects, waiting: waiting)
   }
+  /// The sticky chat can be summoned with a terminal or an empty group selected.
+  public var recentChat: CompanionTarget? {
+    (bots + projects).flatMap(\.leaves)
+      .filter { $0.id.session != nil }.max { $0.updated < $1.updated }?.id
+  }
+
   public func groups(_ mode: CompanionMode) -> [CompanionGroup] {
     switch mode {
     case .bots: bots

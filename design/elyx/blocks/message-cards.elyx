@@ -954,9 +954,10 @@ export executionSummaryExpanded = frame {
       fill: c.ink.secondary,
       contents: "12s",
       font-size: n.typeSize.caption,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
@@ -1938,13 +1939,10 @@ export taskListExpanded = frame : taskListCollapsed {
   }
 }
 
+// Keep the legacy paths for overrides. Presence is rendered by worker-dock outside the transcript.
+@variants(turnWorking)
 export workingStatusWithWorkerDock = frame {
-  meta: {
-    card: "subagent-group",
-    code: "ChatWorkers.swift#LiveStrip",
-    renderer: "turn",
-    state: "working"
-  },
+  meta: {card: "activity", renderer: "turn", source: "turn.working"},
   width: 592px,
   height: 28px,
   layout: {
@@ -1977,9 +1975,10 @@ export workingStatusWithWorkerDock = frame {
       fill: c.ink.secondary,
       contents: "0:42",
       font-size: n.typeSize.caption,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       align: .right,
       vertical-align: .center
     }
@@ -1987,6 +1986,7 @@ export workingStatusWithWorkerDock = frame {
 
   workerDockChip = frame {
     height: 28px,
+    display: .none,
     layout: {stack: {align-items: .center, item-gap: 8px}},
     fill: c.accent.primary-soft,
     corner-radius: 8px,
@@ -2038,18 +2038,9 @@ export workerRosterExpanded = frame {
   corner-radius: 8px,
   children: [strip, review, test],
 
-  strip = frame : workingStatusWithWorkerDock {
+  strip = frame : turnWorking {
     width: 100%,
-    padding-top: 0px,
-    padding-left: 8px,
-    padding-bottom: 0px,
-    padding-right: 8px,
-
-    workerDockChip {
-      chev {
-        contents: chevronDownIcon
-      }
-    }
+    display: .none
   }
 
   review = frame {
@@ -2778,9 +2769,10 @@ export compactionDivider = frame {
     fill: c.ink.secondary,
     contents: "Context compacted · 48k to 12k tokens",
     font-size: n.typeSize.micro,
-    font-family: f.family.mono,
+    font-family: f.family.ui,
     font-style: "Regular",
     line-height: n.lineHeight.micro,
+    font-features: .tabular-figures,
     vertical-align: .center
   }
 
@@ -2910,7 +2902,23 @@ export approvalCard = frame {
       vertical-align: .center
     }
 
-    badgeNeeds = frame : badges.statusPillNeedsYou {}
+    badgeNeeds = frame {
+      height: 24px,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [dot, statusText],
+
+      dot = frame : dots.statusDotNeedsYou {}
+
+      statusText = text {
+        fill: c.ink.primary,
+        contents: "Needs You",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
   }
 
   descText = text {
@@ -3610,9 +3618,10 @@ export questionReceipt = frame {
     fill: c.ink.secondary,
     contents: "14:32",
     font-size: n.typeSize.micro,
-    font-family: f.family.mono,
+    font-family: f.family.ui,
     font-style: "Regular",
     line-height: n.lineHeight.micro,
+    font-features: .tabular-figures,
     vertical-align: .center
   }
 }
@@ -3667,7 +3676,7 @@ export pageOpenedReceipt = frame : questionReceipt {
 
 // B · Recovery and host actions. Show only safe display fields, never raw payloads.
 // Use the provider reset time. When local action is unavailable keep Open in Orca visible.
-@variants(failureRecoveryCard)
+@variants(failureRecoveryCard, usageResume, rewindConfirm)
 export usageLimitCard = frame {
   meta: {card: "usageLimit", renderer: "card"},
   width: 592px,
@@ -4010,7 +4019,13 @@ export goalAndUsageCards = frame {
 
 // C · Both user+from and card.kind=mail route here. Unknown kinds and untrusted prose never mint a worker identity.
 // Align callbacks to the user edge. The header toggles optional body text. Keep outcome and report link visible. Approval and question requests always render separately.
-@variants(workerCallbackExpanded, workerCallbackBlocked, agentMailRow)
+@variants(
+  workerCallbackExpanded,
+  workerCallbackBlocked,
+  agentMailRow,
+  dispatchMail,
+  agentMailWaiting
+)
 export workerCallbackRow = frame {
   meta: {
     card: "mail",
@@ -4072,11 +4087,12 @@ export workerCallbackRow = frame {
 
       source = text {
         fill: c.ink.secondary,
-        contents: "worker_done",
+        contents: "Report · #3",
         font-size: n.typeSize.micro,
-        font-family: f.family.mono,
+        font-family: f.family.ui,
         font-style: "Regular",
         line-height: n.lineHeight.micro,
+        font-features: .tabular-figures,
         vertical-align: .center
       }
 
@@ -4085,13 +4101,13 @@ export workerCallbackRow = frame {
         layout: {
           stack: {justify-content: .center, align-items: .center, item-gap: 4px}
         },
-        fill: c.accent.done-soft,
+        fill: c.surface.group-inset,
         corner-radius: 8px,
         padding: [0px, 8px],
         children: txt,
 
         txt = text {
-          fill: c.accent.diff-add-ink,
+          fill: c.ink.secondary,
           contents: "Completed",
           font-size: n.typeSize.micro,
           font-family: f.family.ui,
@@ -4118,7 +4134,7 @@ export workerCallbackRow = frame {
 
       subject = text {
         fill: c.ink.primary,
-        contents: "Transcript performance",
+        contents: "Transcript speed",
         font-size: n.typeSize.label,
         font-family: f.family.ui,
         font-style: "Medium",
@@ -4226,6 +4242,10 @@ export workerCallbackBlocked = frame : workerCallbackRow {
 
       sender {
         contents: "Mira · Claude"
+      }
+
+      source {
+        contents: "Report · #2"
       }
     }
 
@@ -4335,7 +4355,7 @@ export inlineVisualTrigger = frame {
       fill: c.ink.secondary,
       contents: "HTML",
       font-size: n.typeSize.micro,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.micro,
       vertical-align: .center
@@ -4396,7 +4416,7 @@ export inlineVisualHover = frame {
       fill: c.ink.secondary,
       contents: "HTML",
       font-size: n.typeSize.micro,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.micro,
       vertical-align: .center
@@ -5371,24 +5391,16 @@ export inlineVisualPopup = frame {
       vertical-align: .center
     }
 
-    open = frame {
-      width: 112px,
+    open = frame : buttons.secondaryButton {
       height: 28px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary-soft,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
+      min-width: 24px,
+      padding-top: 0px,
+      padding-left: 12px,
+      padding-bottom: 0px,
+      padding-right: 12px,
 
-      label = text {
-        fill: c.ink.primary,
-        contents: "Open in Orca",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        align: .center,
-        vertical-align: .center
+      label {
+        contents: "Open in Orca"
       }
     }
   }
@@ -5418,7 +5430,12 @@ export inlineVisualError = frame : inlineVisualPopup {
     corner-radius: 12px,
     children: [anchor, title, description, retry],
 
-    anchor = frame : dots.statusDotError {}
+    anchor = asset {
+      width: 20px,
+      height: 20px,
+      fill: c.ink.secondary,
+      contents: alertCircleIcon
+    }
 
     title = text {
       fill: c.ink.primary,
@@ -6626,5 +6643,2208 @@ export turnInterrupted = frame {
     font-style: "Regular",
     line-height: n.lineHeight.caption,
     vertical-align: .center
+  }
+}
+
+// The transcript reads sessionWorkers by dispatchId, trusted dispatch address or chatSessionId.
+// Handoffs have their own launchId. Never merge by name or derive an approval from the progress line.
+dispatchLibrary = frame {
+  doc: "Turn activity and the independent sessionWorkers projection. Same-name handoffs keep their own launch identity.",
+  left: 320px,
+  top: 4704px,
+  width: 640px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 32px}},
+  fill: c.surface.sheet,
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: l.radius.window,
+  padding: [32px, 24px, 24px],
+  children: [
+    turnWorking,
+    dispatchCard,
+    dispatchReopened,
+    dispatchFollowUp,
+    dispatchHandoff,
+    dispatchCompleted,
+    dispatchFailed,
+    dispatchStopped,
+    dispatchQuestion,
+    dispatchWaiting,
+    dispatchGroup,
+    dispatchExpanded
+  ]
+}
+
+export turnWorking = frame : workingStatusWithWorkerDock {
+  meta: {card: "activity", renderer: "turn", source: "turn.working"},
+
+  workerDockChip {
+    display: .none
+  }
+}
+
+@variants(
+  dispatchReopened,
+  dispatchFollowUp,
+  dispatchHandoff,
+  dispatchCompleted,
+  dispatchFailed,
+  dispatchStopped,
+  dispatchQuestion,
+  dispatchWaiting,
+  dispatchGroup,
+  dispatchExpanded
+)
+export dispatchCard = frame {
+  meta: {
+    card: "agent-start",
+    dispatchId: "profile",
+    expanded: .false,
+    source: "sessionWorkers",
+    state: "working"
+  },
+  width: 592px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  fill: c.surface.sheet-subtle,
+  corner-radius: l.radius.card,
+  padding: [8px, 12px, 12px],
+  children: [header, task, progress, history, details],
+
+  header = frame {
+    width: 100%,
+    height: 24px,
+    layout: {
+      grid: {
+        columns: [24px, .auto, .auto, .auto, 1fr, .auto, .auto, 12px],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    children: [avatar, action, name, item, count, live, time, disclosure],
+
+    avatar = frame {
+      width: 24px,
+      height: 24px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: c.surface.sheet,
+      corner-radius: 8px,
+      children: glyph,
+
+      glyph = asset {
+        width: 16px,
+        height: 16px,
+        fill: c.ink.agent-icon,
+        contents: codexIcon
+      }
+    }
+
+    action = text {
+      fill: c.ink.secondary,
+      contents: "Started",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+
+    name = text {
+      fill: c.ink.primary,
+      contents: "Atlas",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+
+    item = frame {
+      height: 20px,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      fill: c.surface.group-inset,
+      corner-radius: 8px,
+      padding: [0px, 8px],
+      children: label,
+
+      label = text {
+        fill: c.ink.secondary,
+        contents: "for #3",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    count = text {
+      width: 100%,
+      fill: c.ink.secondary,
+      contents: "",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    live = frame {
+      height: 20px,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      fill: c.surface.group-inset,
+      corner-radius: l.radius.pill,
+      padding: [0px, 8px],
+      children: [mark, label],
+
+      mark = frame : dots.statusDotRunning {}
+
+      label = text {
+        fill: c.ink.primary,
+        contents: "Working",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    time = text {
+      fill: c.ink.secondary,
+      contents: "14:30",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
+
+    disclosure = asset {
+      width: 12px,
+      height: 12px,
+      fill: c.ink.secondary,
+      contents: chevronRightIcon
+    }
+  }
+
+  task = text {
+    width: 100%,
+    fill: c.ink.primary,
+    contents: "Compare history loading with main.",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.label,
+    vertical-align: .center
+  }
+
+  progress = text {
+    width: 100%,
+    fill: c.ink.secondary,
+    contents: "Sampling run 4 of 5.",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+
+  history = frame {
+    width: 100%,
+    display: .none,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    border: {color: c.border.strong, width: l.size.hairline, sides: .top},
+    padding: [4px, 0px],
+    children: [start, follow],
+
+    start = text {
+      fill: c.ink.secondary,
+      contents: "14:30   Started · Compare history loading with main.",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    follow = text {
+      fill: c.ink.secondary,
+      contents: "14:32   Follow-up · Include the slowest run in the report.",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  details = frame {
+    width: 100%,
+    display: .none,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+    padding: [4px, 0px, 0px],
+    children: [body, image],
+
+    body = text : bodyLine {
+      width: 100%,
+      contents: "Run the transcript suite five times on the same Mac. Record the median and the slowest load, then check the restored line against this screenshot."
+    }
+
+    image = frame : imageReference {
+      width: 100%,
+
+      others {
+        display: .none
+      }
+    }
+  }
+}
+
+export dispatchReopened = frame : dispatchCard {
+  meta: {
+    card: "agent-start",
+    dispatchId: "profile-reopened",
+    followUp: .true,
+    reopened: .true,
+    source: "sessionWorkers",
+    state: "working"
+  },
+
+  header {
+    action {
+      contents: "Reopened"
+    }
+
+    time {
+      contents: "14:40"
+    }
+
+    live {
+      label {
+        contents: "Working"
+      }
+    }
+  }
+
+  task {
+    contents: "Rerun the profile on a clean checkout."
+  }
+
+  progress {
+    contents: "Preparing the test run."
+  }
+}
+
+export dispatchFollowUp = frame : dispatchCard {
+  meta: {
+    card: "agent-start",
+    dispatchId: "profile",
+    followUp: .true,
+    source: "sessionWorkers",
+    state: "working"
+  },
+
+  header {
+    action {
+      contents: "Follow-up"
+    }
+
+    time {
+      contents: "14:32"
+    }
+
+    live {
+      label {
+        contents: "Working"
+      }
+    }
+  }
+
+  task {
+    contents: "Include the slowest run in the report."
+  }
+
+  progress {
+    contents: "Preparing the test run."
+  }
+}
+
+export dispatchHandoff = frame : dispatchCard {
+  meta: {
+    card: "agent-handoff",
+    launchId: "release-build",
+    match: "launchId",
+    source: "sessionWorkers",
+    state: "unverifiable"
+  },
+
+  header {
+    live {
+      mark {
+        display: .none
+      }
+
+      label {
+        contents: "Unverifiable"
+      }
+    }
+
+    action {
+      contents: "Handed off"
+    }
+
+    time {
+      contents: "14:42"
+    }
+  }
+
+  progress {
+    display: .none
+  }
+
+  task {
+    contents: "Take over the release build on build-mac."
+  }
+}
+
+export dispatchCompleted = frame : dispatchCard {
+  meta: {
+    card: "agent-start",
+    dispatchId: "profile",
+    settled: .true,
+    source: "sessionWorkers",
+    state: "completed"
+  },
+
+  progress {
+    display: .none
+  }
+
+  header {
+    live {
+      label {
+        contents: "Completed"
+      }
+
+      @with-variant(dots.statusDotUnread)
+      mark {}
+    }
+  }
+}
+
+export dispatchFailed = frame : dispatchCard {
+  meta: {
+    card: "agent-start",
+    dispatchId: "profile-reopened",
+    followUp: .true,
+    reopened: .true,
+    source: "sessionWorkers",
+    state: "failed"
+  },
+
+  header {
+    live {
+      mark {
+        display: .none
+      }
+
+      label {
+        contents: "Failed"
+      }
+    }
+
+    action {
+      contents: "Reopened"
+    }
+
+    time {
+      contents: "14:40"
+    }
+  }
+
+  task {
+    contents: "Repeat the profile on build-mac."
+  }
+
+  progress {
+    contents: "Build host disconnected before the trace was saved."
+  }
+}
+
+export dispatchStopped = frame : dispatchCard {
+  meta: {
+    card: "agent-start",
+    dispatchId: "profile",
+    followUp: .true,
+    source: "sessionWorkers",
+    state: "stopped"
+  },
+
+  header {
+    live {
+      mark {
+        display: .none
+      }
+
+      label {
+        contents: "Stopped"
+      }
+    }
+
+    action {
+      contents: "Follow-up"
+    }
+
+    time {
+      contents: "14:33"
+    }
+  }
+
+  task {
+    contents: "Include simulator timings."
+  }
+
+  progress {
+    contents: "Stopped by the coordinator."
+  }
+}
+
+export dispatchQuestion = frame : dispatchCard {
+  meta: {
+    card: "agent-start",
+    dispatchId: "profile",
+    pendingQuestion: .true,
+    source: "sessionWorkers",
+    state: "working"
+  },
+
+  progress {
+    fill[0].color: c.ink.primary,
+    contents: "Can I save the trace to Reports/?",
+    font-style: "Medium"
+  }
+
+  header {
+    live {
+      label {
+        contents: "Needs You"
+      }
+
+      @with-variant(dots.statusDotNeedsYou)
+      mark {}
+    }
+  }
+}
+
+export dispatchWaiting = frame : dispatchCard {
+  meta: {
+    backgroundWait: .true,
+    card: "agent-start",
+    dispatchId: "profile",
+    source: "sessionWorkers",
+    state: "working"
+  },
+
+  header {
+    action {
+      contents: "Started"
+    }
+
+    time {
+      contents: "14:30"
+    }
+
+    live {
+      label {
+        contents: "Waiting"
+      }
+    }
+  }
+
+  task {
+    contents: "Compare history loading with main."
+  }
+
+  progress {
+    contents: "Waiting for the simulator."
+  }
+}
+
+export dispatchGroup = frame : dispatchCard {
+  meta: {
+    card: "agent-start",
+    dispatchId: "profile",
+    events: 2,
+    source: "sessionWorkers",
+    state: "working"
+  },
+
+  header {
+    count {
+      contents: "2 updates"
+    }
+
+    time {
+      contents: "14:32"
+    }
+  }
+
+  task {
+    contents: "Include the slowest run in the report."
+  }
+}
+
+export dispatchExpanded = frame : dispatchCard {
+  meta: {
+    card: "agent-start",
+    dispatchId: "profile",
+    events: 2,
+    expanded: .true,
+    source: "sessionWorkers",
+    state: "working"
+  },
+
+  task {
+    display: .none
+  }
+
+  header {
+    disclosure {
+      contents: chevronDownIcon
+    }
+
+    count {
+      contents: "2 updates"
+    }
+
+    time {
+      contents: "14:32"
+    }
+  }
+
+  history {
+    display: .visible
+  }
+
+  details {
+    display: .visible
+  }
+}
+
+// Resolve content.subject, body and payload from their exact ranges before rendering Markdown.
+// Group by the verified dispatch, never the display name. Keep messageId order and preserve owner attribution.
+mailLibrary = frame {
+  doc: "Folded reports, owner attribution and in-place mail delivery. The personal queue excludes all of these rows.",
+  left: 1280px,
+  top: 4704px,
+  width: 640px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 32px}},
+  fill: c.surface.sheet,
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: l.radius.window,
+  padding: [32px, 24px, 24px],
+  children: [
+    dispatchMail,
+    dispatchMailExpanded,
+    itemOwnerMail,
+    unverifiedMail,
+    agentMailWaiting,
+    agentMailSending,
+    agentMailFailure,
+    agentMailDelivered
+  ]
+}
+
+@variants(dispatchMailExpanded, itemOwnerMail)
+export dispatchMail = frame : workerCallbackRow {
+  meta: {
+    dispatchId: "profile",
+    expanded: .false,
+    messages: 3,
+    source: "mail-notice"
+  },
+
+  bubble {
+    header {
+      outcome {
+        fill[0].color: c.surface.group-inset,
+
+        txt {
+          fill[0].color: c.ink.secondary
+        }
+      }
+
+      source {
+        contents: "3 messages · #3"
+      }
+    }
+
+    result {
+      subject {
+        contents: "History profile complete"
+      }
+
+      summary {
+        contents: "48 tests passed. Median load time fell to 172 ms."
+      }
+    }
+  }
+}
+
+export dispatchMailExpanded = frame : dispatchMail {
+  meta: {dispatchId: "profile", expanded: .true, messages: 3},
+
+  bubble {
+    overrides: [insert(thread, after = workerCallbackRow.bubble.header)],
+
+    result {
+      display: .none
+    }
+
+    header {
+      chev {
+        contents: chevronDownIcon
+      }
+    }
+  }
+
+  thread = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+    children: [status, question, done],
+
+    status = frame {
+      meta: {type: "status"},
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+      },
+      border: {color: c.border.strong, width: l.size.hairline, sides: .top},
+      padding: [8px, 0px, 0px],
+      children: [subject, body],
+
+      subject = frame {
+        width: 100%,
+        layout: {
+          grid: {
+            columns: [.auto, 1fr, .auto],
+            rows: 1fr,
+            column-gap: 8px,
+            align-items: .center
+          }
+        },
+        children: [kind, title, time],
+
+        kind = text {
+          fill: c.ink.secondary,
+          contents: "Status",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
+        }
+
+        title = text {
+          fill: c.ink.primary,
+          contents: "Baseline recorded",
+          font-size: n.typeSize.label,
+          font-family: f.family.ui,
+          font-style: "Medium",
+          line-height: n.lineHeight.label,
+          vertical-align: .center
+        }
+
+        time = text {
+          fill: c.ink.secondary,
+          contents: "14:31",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          font-features: .tabular-figures,
+          vertical-align: .center
+        }
+      }
+
+      body = text {
+        width: 100%,
+        fill: c.ink.primary,
+        subrange: {range: [35, 41], font-style: "Medium"},
+        contents: "Five runs on main took a median of 340 ms.",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+    }
+
+    question = frame {
+      meta: {state: "answered", type: "question"},
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+      },
+      border: {color: c.border.strong, width: l.size.hairline, sides: .top},
+      padding: [8px, 0px, 0px],
+      children: [subject, body],
+
+      subject = frame {
+        width: 100%,
+        layout: {
+          grid: {
+            columns: [.auto, 1fr, .auto, .auto],
+            rows: 1fr,
+            column-gap: 8px,
+            align-items: .center
+          }
+        },
+        children: [kind, title, state, time],
+
+        kind = text {
+          fill: c.ink.secondary,
+          contents: "Question",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
+        }
+
+        title = text {
+          fill: c.ink.primary,
+          contents: "Trace format",
+          font-size: n.typeSize.label,
+          font-family: f.family.ui,
+          font-style: "Medium",
+          line-height: n.lineHeight.label,
+          vertical-align: .center
+        }
+
+        state = text {
+          fill: c.ink.secondary,
+          contents: "Answered",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
+        }
+
+        time = text {
+          fill: c.ink.secondary,
+          contents: "14:34",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          font-features: .tabular-figures,
+          vertical-align: .center
+        }
+      }
+
+      body = text {
+        fill: c.ink.primary,
+        contents: "Should I attach the raw trace or just the timings?",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+    }
+
+    done = frame {
+      meta: {outcome: "succeeded", type: "worker_done"},
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+      },
+      border: {color: c.border.strong, width: l.size.hairline, sides: .top},
+      padding: [8px, 0px, 0px],
+      children: [subject, body, code, payload],
+
+      subject = frame {
+        width: 100%,
+        layout: {
+          grid: {
+            columns: [.auto, 1fr, .auto],
+            rows: 1fr,
+            column-gap: 8px,
+            align-items: .center
+          }
+        },
+        children: [kind, title, time],
+
+        kind = text {
+          fill: c.ink.secondary,
+          contents: "Report",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
+        }
+
+        title = text {
+          fill: c.ink.primary,
+          contents: "History profile complete",
+          font-size: n.typeSize.label,
+          font-family: f.family.ui,
+          font-style: "Medium",
+          line-height: n.lineHeight.label,
+          vertical-align: .center
+        }
+
+        time = text {
+          fill: c.ink.secondary,
+          contents: "14:38",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          font-features: .tabular-figures,
+          vertical-align: .center
+        }
+      }
+
+      body = text {
+        width: 100%,
+        fill: c.ink.primary,
+        subrange: {range: [0, 15], font-style: "Medium"},
+        contents: "48 tests passed. Median load time fell to 172 ms.",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+
+      code = frame {
+        width: 100%,
+        height: 28px,
+        layout: {stack: {align-items: .center, item-gap: 8px}},
+        fill: c.surface.sheet-code,
+        corner-radius: 8px,
+        padding: [0px, 8px],
+        children: command,
+
+        command = text {
+          fill: c.ink.secondary,
+          contents: "swift test --filter ScrollRestorationTests",
+          font-size: n.typeSize.caption,
+          font-family: f.family.mono,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
+        }
+      }
+
+      payload = frame {
+        meta: {source: "content.payload"},
+        width: 100%,
+        height: 24px,
+        layout: {stack: {align-items: .center, item-gap: 8px}},
+        children: [label, values],
+
+        label = text {
+          fill: c.ink.primary,
+          contents: "Results",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Medium",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
+        }
+
+        values = text {
+          fill: c.ink.secondary,
+          contents: "5 runs · 172 ms median · 188 ms max",
+          font-size: n.typeSize.caption,
+          font-family: f.family.mono,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
+        }
+      }
+    }
+  }
+}
+
+export itemOwnerMail = frame : dispatchMail {
+  meta: {
+    itemOwner: "Sam",
+    messages: 1,
+    ownerSourced: .true,
+    source: "itemOwner"
+  },
+
+  bubble {
+    header {
+      outcome {
+        display: .none
+      }
+
+      chev {
+        display: .hidden
+      }
+
+      avatar {
+        glyph {
+          contents: botIcon
+        }
+      }
+
+      sender {
+        contents: "Sam"
+      }
+
+      source {
+        contents: "Item owner · #3"
+      }
+    }
+
+    attachment {
+      display: .none
+    }
+
+    result {
+      subject {
+        contents: "Trace format"
+      }
+
+      summary {
+        contents: "Attach just the timings. Keep the raw trace local."
+      }
+    }
+  }
+}
+
+// No trusted sender or offsets. Keep the original readable text without manufacturing identity or actions.
+export unverifiedMail = frame : userMessageRow {
+  meta: {renderer: "plain-text", trustedSender: .false},
+
+  bubble {
+    pillMeta {
+      display: .none
+    }
+
+    msgText {
+      contents: "The host disconnected before the upload finished. Please check the local report."
+    }
+  }
+}
+
+// Stable deliveryId anchors this transcript row. Each action depends on the host. Acknowledgement replaces the row and restores the editor focus.
+@variants(agentMailSending, agentMailFailure, agentMailDelivered)
+export agentMailWaiting = frame : workerCallbackRow {
+  meta: {
+    deliveryId: "timings-3",
+    dispatchId: "profile",
+    outcome: "pending",
+    personalQueue: .false,
+    source: "fromAgent",
+    state: "waiting",
+    type: "worker_done"
+  },
+
+  bubble {
+    overrides: [insert(delivery, after = workerCallbackRow.bubble.attachment)],
+
+    header {
+      outcome {
+        fill[0].color: c.accent.needs-you-soft,
+
+        txt {
+          fill[0].color: c.ink.primary,
+          contents: "Awaiting delivery"
+        }
+      }
+
+      chev {
+        display: .hidden
+      }
+
+      source {
+        contents: "Report · #3"
+      }
+    }
+
+    result {
+      subject {
+        contents: "History profile complete"
+      }
+
+      summary {
+        contents: "48 tests passed. Median load time fell to 172 ms."
+      }
+    }
+  }
+
+  delivery = frame {
+    width: 100%,
+    height: 24px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [send, steer, edit, remove, ring, status],
+
+    send = frame : buttons.actionButton {
+      height: 24px,
+      min-width: 24px,
+      padding-top: 0px,
+      padding-left: 8px,
+      padding-bottom: 0px,
+      padding-right: 8px,
+
+      label {
+        contents: "Send",
+        font-size: n.typeSize.caption,
+        line-height: n.lineHeight.caption
+      }
+    }
+
+    steer = frame : buttons.secondaryButton {
+      height: 24px,
+      min-width: 24px,
+      padding-top: 0px,
+      padding-left: 8px,
+      padding-bottom: 0px,
+      padding-right: 8px,
+
+      label {
+        contents: "Steer",
+        font-size: n.typeSize.caption,
+        line-height: n.lineHeight.caption
+      }
+    }
+
+    edit = frame : buttons.secondaryButton {
+      height: 24px,
+      min-width: 24px,
+      padding-top: 0px,
+      padding-left: 8px,
+      padding-bottom: 0px,
+      padding-right: 8px,
+
+      label {
+        contents: "Edit",
+        font-size: n.typeSize.caption,
+        line-height: n.lineHeight.caption
+      }
+    }
+
+    remove = frame : buttons.secondaryButton {
+      height: 24px,
+      min-width: 24px,
+      padding-top: 0px,
+      padding-left: 8px,
+      padding-bottom: 0px,
+      padding-right: 8px,
+
+      label {
+        contents: "Delete",
+        font-size: n.typeSize.caption,
+        line-height: n.lineHeight.caption
+      }
+    }
+
+    ring = frame : dots.statusDotRunning {
+      display: .none
+    }
+
+    status = text {
+      display: .none,
+      fill: c.ink.secondary,
+      contents: "Sending…",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+}
+
+export agentMailSending = frame : agentMailWaiting {
+  meta: {
+    deliveryId: "timings-3",
+    locked: .true,
+    personalQueue: .false,
+    source: "fromAgent",
+    state: "sending"
+  },
+
+  bubble {
+    header {
+      outcome {
+        display: .none
+      }
+    }
+
+    delivery {
+      send {
+        display: .none
+      }
+
+      steer {
+        display: .none
+      }
+
+      edit {
+        display: .none
+      }
+
+      remove {
+        display: .none
+      }
+
+      ring {
+        display: .visible
+      }
+
+      status {
+        display: .visible
+      }
+    }
+  }
+}
+
+export agentMailFailure = frame : agentMailWaiting {
+  meta: {
+    deliveryId: "timings-3",
+    personalQueue: .false,
+    source: "fromAgent",
+    state: "failed"
+  },
+
+  bubble {
+    header {
+      outcome {
+        txt {
+          contents: "Delivery failed"
+        }
+      }
+    }
+
+    delivery {
+      send {
+        label {
+          contents: "Retry"
+        }
+      }
+
+      status {
+        display: .visible,
+        contents: "Connection lost."
+      }
+    }
+  }
+}
+
+export agentMailDelivered = frame : agentMailWaiting {
+  meta: {
+    deliveryId: "timings-3",
+    dispatchId: "profile",
+    outcome: "succeeded",
+    personalQueue: .false,
+    source: "mail-notice",
+    state: "delivered"
+  },
+
+  bubble {
+    header {
+      outcome {
+        fill[0].color: c.surface.group-inset,
+
+        txt {
+          fill[0].color: c.ink.secondary,
+          contents: "Delivered · 14:38"
+        }
+      }
+
+      chev {
+        display: .visible
+      }
+    }
+
+    delivery {
+      display: .none
+    }
+  }
+}
+
+// A non-owner commented.question is actionable only until that specific question id is answered.
+responseLibrary = frame {
+  doc: "Item questions, outgoing session requests, rewind and host-provided recovery options.",
+  left: 2240px,
+  top: 4704px,
+  width: 640px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 32px}},
+  fill: c.surface.sheet,
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: l.radius.window,
+  padding: [32px, 24px, 24px],
+  children: [
+    itemQuestion,
+    itemAnswered,
+    sentSessionRequest,
+    sentHandoff,
+    rewindConfirm,
+    rewindUnavailable,
+    rewindResult,
+    usageResume,
+    usageWaiting,
+    usageFailed,
+    interruptedResume,
+    restartResume,
+    hostLink
+  ]
+}
+
+@variants(itemAnswered)
+export itemQuestion = frame {
+  meta: {
+    by: "other-chat",
+    card: "bot-item-note",
+    change: "commented.question",
+    questionId: "build-3",
+    state: "open"
+  },
+  width: 592px,
+  layout: {
+    grid: {
+      columns: [1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  fill: c.surface.sheet,
+  border: c.accent.needs-you-border,
+  corner-radius: l.radius.card,
+  padding: 12px,
+  children: [content, open],
+
+  content = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    children: [header, question],
+
+    header = frame {
+      width: 100%,
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [title, from, status],
+
+      title = text {
+        fill: c.ink.primary,
+        contents: "#3 · Transcript speed",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+
+      from = text {
+        fill: c.ink.secondary,
+        contents: "Mira · UI review",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+
+      status = frame {
+        layout: {stack: {align-items: .center, item-gap: 4px}},
+        children: [mark, check, label],
+
+        mark = frame : dots.statusDotNeedsYou {}
+
+        check = asset {
+          width: 12px,
+          height: 12px,
+          display: .none,
+          fill: c.ink.secondary,
+          contents: checkIcon
+        }
+
+        label = text {
+          fill: c.ink.primary,
+          contents: "Needs You",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Medium",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
+        }
+      }
+    }
+
+    question = text {
+      fill: c.ink.primary,
+      contents: "Should the report include the first cold launch?",
+      font-size: n.typeSize.body,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: 1.5385,
+      vertical-align: .center
+    }
+  }
+
+  open = frame : buttons.secondaryButton {
+    height: 28px,
+    min-width: 24px,
+    padding-top: 0px,
+    padding-left: 12px,
+    padding-bottom: 0px,
+    padding-right: 12px,
+
+    label {
+      contents: "Open Item",
+      font-size: n.typeSize.label,
+      line-height: n.lineHeight.label
+    }
+  }
+}
+
+export itemAnswered = frame : itemQuestion {
+  meta: {needsYou: .false, state: "answered"},
+  border[0].color: c.border.strong,
+  border[0].width: l.size.hairline,
+
+  content {
+    header {
+      status {
+        label {
+          fill[0].color: c.ink.secondary,
+          contents: "Answered"
+        }
+
+        mark {
+          display: .none
+        }
+
+        check {
+          display: .visible
+        }
+      }
+    }
+  }
+}
+
+@variants(sentHandoff)
+export sentSessionRequest = frame {
+  meta: {card: "sentSessionRequest", type: "question"},
+  width: 592px,
+  layout: {
+    grid: {
+      columns: [16px, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  fill: c.surface.sheet-subtle,
+  corner-radius: 8px,
+  padding: [8px, 12px],
+  children: [glyph, body, open],
+
+  glyph = asset {
+    width: 16px,
+    height: 16px,
+    fill: c.ink.secondary,
+    contents: chatBubbleIcon
+  }
+
+  body = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    children: [target, subject],
+
+    target = text {
+      fill: c.ink.secondary,
+      contents: "Question sent to UI review · Mira",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    subject = text {
+      fill: c.ink.primary,
+      contents: "Include the cold launch in the report?",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+  }
+
+  open = frame : buttons.secondaryButton {
+    height: 24px,
+    min-width: 24px,
+    padding-top: 0px,
+    padding-left: 8px,
+    padding-bottom: 0px,
+    padding-right: 8px,
+
+    label {
+      contents: "Open",
+      font-size: n.typeSize.caption,
+      line-height: n.lineHeight.caption
+    }
+  }
+}
+
+export sentHandoff = frame : sentSessionRequest {
+  meta: {type: "handoff"},
+
+  glyph {
+    contents: botIcon
+  }
+
+  body {
+    target {
+      contents: "Handoff sent to Release checks · Atlas"
+    }
+
+    subject {
+      contents: "Review the trace before merging"
+    }
+  }
+}
+
+// Use the selected checkpoint and host-provided scope. Only offer a local rewind when the callback is available.
+@variants(rewindUnavailable, rewindResult)
+export rewindConfirm = frame : usageLimitCard {
+  meta: {card: "rewindCheckpoint", scope: "conversation", state: "confirm"},
+
+  uActions {
+    @with-variant(buttons.actionButton)
+    handoffBtn {
+      label {
+        contents: "Rewind"
+      }
+    }
+
+    switchBtn {
+      label {
+        contents: "Cancel"
+      }
+
+      display: .visible
+    }
+  }
+
+  uBody {
+    uSub {
+      contents: "Remove 3 later turns from this chat. Keep file changes."
+    }
+
+    uTitle {
+      contents: "Rewind to the message at 14:28?"
+    }
+  }
+}
+
+export rewindUnavailable = frame : rewindConfirm {
+  meta: {state: "unavailable"},
+  border[0].color: c.border.strong,
+  border[0].width: l.size.hairline,
+
+  uActions {
+    @with-variant(buttons.secondaryButton)
+    handoffBtn {
+      label {
+        contents: "Open in Orca"
+      }
+    }
+
+    switchBtn {
+      display: .none
+    }
+  }
+
+  aIco {
+    display: .hidden
+  }
+
+  uBody {
+    uSub {
+      contents: "Only Orca can restore this checkpoint."
+    }
+
+    uTitle {
+      contents: "Rewind unavailable here"
+    }
+  }
+}
+
+export rewindResult = frame : rewindConfirm {
+  meta: {state: "completed"},
+  border[0].color: c.border.strong,
+  border[0].width: l.size.hairline,
+
+  aIco {
+    display: .hidden
+  }
+
+  uBody {
+    uSub {
+      display: .none
+    }
+
+    uTitle {
+      contents: "Rewound to 14:28 · Files unchanged"
+    }
+  }
+
+  uActions {
+    display: .none
+  }
+}
+
+// Continue, Cancel and Switch are independent capabilities. Never offer a switch without a verified destination.
+@variants(usageWaiting, usageFailed, interruptedResume, restartResume)
+export usageResume = frame : usageLimitCard {
+  meta: {
+    canContinue: .true,
+    canSwitch: .true,
+    card: "usageLimit",
+    state: "ready",
+    target: "Claude"
+  },
+
+  uBody {
+    uTitle {
+      contents: "Codex usage reset at 16:00"
+    }
+
+    uSub {
+      contents: "Continue with Codex or switch to Claude."
+    }
+  }
+
+  uActions {
+    overrides: [insert(resume, after = .nil)],
+
+    switchBtn {
+      label {
+        contents: "Switch"
+      }
+
+      display: .visible
+    }
+
+    handoffBtn {
+      label {
+        contents: "Cancel"
+      }
+    }
+  }
+
+  resume = frame : buttons.actionButton {
+    height: 24px,
+    min-width: 24px,
+    padding-top: 0px,
+    padding-left: 8px,
+    padding-bottom: 0px,
+    padding-right: 8px,
+
+    label {
+      contents: "Continue",
+      font-size: n.typeSize.caption,
+      line-height: n.lineHeight.caption
+    }
+  }
+}
+
+export usageWaiting = frame : usageResume {
+  meta: {canContinue: .false, canSwitch: .false, state: "waiting"},
+
+  uActions {
+    switchBtn {
+      display: .none
+    }
+
+    resume {
+      display: .none
+    }
+  }
+
+  uBody {
+    uSub {
+      contents: "Resumes after the reset today at 16:00."
+    }
+
+    uTitle {
+      contents: "Waiting for Codex"
+    }
+  }
+
+  @with-variant(dots.statusDotRunning)
+  aIco {}
+}
+
+export usageFailed = frame : usageResume {
+  meta: {canSwitch: .false, state: "failed"},
+
+  uActions {
+    switchBtn {
+      display: .none
+    }
+
+    resume {
+      label {
+        contents: "Retry"
+      }
+    }
+  }
+
+  uBody {
+    uTitle {
+      contents: "Couldn’t resume after the 16:00 reset"
+    }
+
+    uSub {
+      contents: "Codex disconnected. Your draft is saved."
+    }
+  }
+}
+
+export interruptedResume = frame : usageResume {
+  meta: {canSwitch: .false, card: "continueInterrupted", state: "interrupted"},
+
+  uActions {
+    switchBtn {
+      display: .none
+    }
+  }
+
+  uBody {
+    uTitle {
+      contents: "Turn interrupted"
+    }
+
+    uSub {
+      contents: "Continue the transcript tests with Codex."
+    }
+  }
+}
+
+export restartResume = frame : usageResume {
+  meta: {canSwitch: .false, card: "restartResume", state: "ready"},
+
+  uActions {
+    switchBtn {
+      display: .none
+    }
+  }
+
+  uBody {
+    uTitle {
+      contents: "Orca restarted"
+    }
+
+    uSub {
+      contents: "Resume the last test run on build-mac."
+    }
+  }
+}
+
+// Keep configuration, publishing and permissions in Orca. Only render this summary for an actual host event.
+export hostLink = frame {
+  meta: {source: "mcp", state: "disconnected"},
+  width: 592px,
+  height: 36px,
+  layout: {
+    grid: {
+      columns: [16px, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  fill: c.surface.sheet-subtle,
+  corner-radius: 8px,
+  padding: [0px, 12px],
+  children: [glyph, detail, open],
+
+  glyph = asset {
+    width: 16px,
+    height: 16px,
+    fill: c.ink.secondary,
+    contents: wrenchIcon
+  }
+
+  detail = text {
+    fill: c.ink.primary,
+    contents: "MCP · Linear disconnected",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.label,
+    vertical-align: .center
+  }
+
+  open = frame : buttons.secondaryButton {
+    height: 24px,
+    min-width: 24px,
+    padding-top: 0px,
+    padding-left: 8px,
+    padding-bottom: 0px,
+    padding-right: 8px,
+
+    label {
+      contents: "Open in Orca",
+      font-size: n.typeSize.caption,
+      line-height: n.lineHeight.caption
+    }
+  }
+}
+
+// Source rows with an agentId belong to the matching provider sheet. Keep only the head in the parent transcript.
+providerLibrary = frame {
+  doc: "Provider tasks and per-turn changes. Provider children never count as orchestration workers.",
+  left: 3200px,
+  top: 4704px,
+  width: 640px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 32px}},
+  fill: c.surface.sheet,
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: l.radius.window,
+  padding: [32px, 24px, 24px],
+  children: [
+    subagentHead,
+    providerTasks,
+    providerIncomplete,
+    turnChanges,
+    turnChangesExpanded
+  ]
+}
+
+export subagentHead = frame {
+  meta: {
+    agentId: "focus-review",
+    countAsWorker: .false,
+    source: "subagentRoster",
+    state: "working"
+  },
+  width: 592px,
+  layout: {
+    grid: {
+      columns: [24px, 1fr, .auto, .auto, 12px],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  fill: c.surface.sheet-subtle,
+  corner-radius: l.radius.card,
+  padding: [8px, 12px],
+  children: [avatar, identity, state, elapsed, disclosure],
+
+  avatar = frame {
+    width: 24px,
+    height: 24px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: c.surface.sheet,
+    corner-radius: 8px,
+    children: glyph,
+
+    glyph = asset {
+      width: 16px,
+      height: 16px,
+      fill: c.ink.agent-icon,
+      contents: codexIcon
+    }
+  }
+
+  identity = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    children: [name, summary],
+
+    name = text {
+      fill: c.ink.primary,
+      contents: "Subagent · Focus review",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+
+    summary = text {
+      fill: c.ink.secondary,
+      contents: "Checking keyboard focus after a history load.",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  state = frame {
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [mark, label],
+
+    mark = frame : dots.statusDotRunning {}
+
+    label = text {
+      fill: c.ink.secondary,
+      contents: "Working",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  elapsed = text {
+    fill: c.ink.secondary,
+    contents: "1:24 · 4.2k tokens",
+    font-size: n.typeSize.caption,
+    font-family: f.family.mono,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+
+  disclosure = asset {
+    width: 12px,
+    height: 12px,
+    fill: c.ink.secondary,
+    contents: chevronRightIcon
+  }
+}
+
+// Stop a command only when supportsTaskStop and the row capability agree. Stop All has a separate host gate.
+@variants(providerIncomplete)
+export providerTasks = frame {
+  meta: {
+    incomplete: .false,
+    source: "backgroundTasks",
+    supportsStopAll: .true,
+    supportsTaskStop: .true
+  },
+  width: 592px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  fill: c.surface.sheet-subtle,
+  corner-radius: l.radius.card,
+  padding: [4px, 0px, 8px],
+  children: [header, child, command, settled],
+
+  header = frame {
+    width: 100%,
+    height: 32px,
+    layout: {
+      grid: {
+        columns: [16px, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    padding: [0px, 12px],
+    children: [glyph, title, all],
+
+    glyph = asset {
+      width: 16px,
+      height: 16px,
+      fill: c.ink.secondary,
+      contents: activityIcon
+    }
+
+    title = text {
+      fill: c.ink.primary,
+      contents: "Background tasks · Codex",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+
+    all = frame : buttons.secondaryButton {
+      height: 24px,
+      min-width: 24px,
+      padding-top: 0px,
+      padding-left: 8px,
+      padding-bottom: 0px,
+      padding-right: 8px,
+
+      label {
+        contents: "Stop All",
+        font-size: n.typeSize.caption,
+        line-height: n.lineHeight.caption
+      }
+    }
+  }
+
+  child = frame : subagentHead {
+    meta: {agentId: "focus-review", source: "children"},
+    width: 100%,
+    fill[0].color: c.surface.group-inset
+  }
+
+  command = frame {
+    meta: {source: "tasks", stoppable: .true},
+    width: 100%,
+    height: 32px,
+    layout: {
+      grid: {
+        columns: [16px, 1fr, .auto, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    padding: [0px, 12px],
+    children: [glyph, task, time, stop],
+
+    glyph = asset {
+      width: 16px,
+      height: 16px,
+      fill: c.ink.secondary,
+      contents: terminalIcon
+    }
+
+    task = text {
+      fill: c.ink.secondary,
+      contents: "swift test --filter TranscriptTests",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    time = text {
+      fill: c.ink.secondary,
+      contents: "0:28",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
+
+    stop = frame : buttons.secondaryButton {
+      height: 24px,
+      min-width: 24px,
+      padding-top: 0px,
+      padding-left: 8px,
+      padding-bottom: 0px,
+      padding-right: 8px,
+
+      label {
+        contents: "Stop",
+        font-size: n.typeSize.caption,
+        line-height: n.lineHeight.caption
+      }
+    }
+  }
+
+  settled = frame {
+    meta: {exitCode: 1, source: "settledTasks", state: "failed"},
+    width: 100%,
+    height: 28px,
+    layout: {
+      grid: {
+        columns: [16px, 1fr, .auto, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    border: {color: c.border.strong, width: l.size.hairline, sides: .top},
+    padding: [0px, 12px],
+    children: [glyph, task, time, result],
+
+    glyph = asset {
+      width: 16px,
+      height: 16px,
+      fill: c.ink.secondary,
+      contents: terminalIcon
+    }
+
+    task = text {
+      fill: c.ink.secondary,
+      contents: "swift build -c release",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    time = text {
+      fill: c.ink.secondary,
+      contents: "0:18",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
+
+    result = text {
+      fill: c.ink.primary,
+      contents: "Exit 1",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+}
+
+export providerIncomplete = frame : providerTasks {
+  meta: {
+    commandDetailsAvailable: .false,
+    incomplete: .true,
+    supportsStopAll: .false,
+    supportsTaskStop: .false
+  },
+
+  header {
+    all {
+      display: .none
+    }
+
+    title {
+      contents: "Background tasks · Details unavailable"
+    }
+  }
+
+  child {
+    display: .none
+  }
+
+  command {
+    display: .none
+  }
+
+  settled {
+    display: .none
+  }
+}
+
+// Totals count distinct files in this turn only. The disclosure reuses single-file diffs and the pull request card.
+@variants(turnChangesExpanded)
+export turnChanges = frame {
+  meta: {added: 39, expanded: .false, files: 3, removed: 8, scope: "turn"},
+  width: 592px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  children: [summary, changes],
+
+  summary = frame : gitDiffCollapsed {
+    width: 100%,
+
+    diffHeader {
+      fileGlyph {
+        contents: layersSummaryIcon
+      }
+
+      filePath {
+        contents: "3 files changed",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.label
+      }
+
+      statCounts {
+        addCount {
+          contents: "+39"
+        }
+
+        delCount {
+          contents: "−8"
+        }
+      }
+    }
+  }
+
+  changes = frame {
+    width: 100%,
+    display: .none,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    padding: [0px, 0px, 0px, 16px],
+    children: [transcript, stream, tests, pr],
+
+    transcript = frame : gitDiffCard {
+      width: 100%
+    }
+
+    stream = frame : gitDiffCollapsed {
+      width: 100%,
+
+      diffHeader {
+        filePath {
+          contents: "Sources/ForcasChatUI/Transcript/ChatStream.swift"
+        }
+
+        statCounts {
+          addCount {
+            contents: "+9"
+          }
+
+          delCount {
+            contents: "−2"
+          }
+        }
+      }
+    }
+
+    tests = frame : gitDiffCollapsed {
+      width: 100%,
+
+      diffHeader {
+        filePath {
+          contents: "Tests/ForcasChatUITests/ScrollRestorationTests.swift"
+        }
+
+        statCounts {
+          addCount {
+            contents: "+12"
+          }
+
+          delCount {
+            contents: "−0"
+          }
+        }
+      }
+    }
+
+    pr = frame : pullRequestCard {
+      width: 100%
+    }
+  }
+}
+
+export turnChangesExpanded = frame : turnChanges {
+  meta: {expanded: .true},
+
+  summary {
+    diffHeader {
+      chev {
+        contents: chevronDownIcon
+      }
+    }
+  }
+
+  changes {
+    display: .visible
   }
 }

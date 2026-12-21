@@ -6,7 +6,7 @@ import XCTest
 @testable import Forcas
 @testable import ForcasCore
 
-private struct PreviewFileSource: WorkspaceFileTransport {
+struct PreviewFileSource: WorkspaceFileTransport {
   let contents = Data(
     """
     import AppKit
@@ -49,7 +49,7 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
       XCTAssertEqual(right - ports.maxX, 16 + 36 * CGFloat(labels.count), accuracy: 0.5)
       for key in ["subscriptions", "ports", "sessions"] {
         let frame = try XCTUnwrap(ui.anchors[key])
-        XCTAssertEqual(frame.midY, 30)
+        XCTAssertEqual(frame.midY, 22)
         XCTAssertEqual(frame.height, 28)
       }
       if mode == .bots {
@@ -91,7 +91,7 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
     XCTAssertNil(ui.anchors["sessions"])
     let header = SheetHeader(ui: ui, store: ui.store, files: files)
     XCTAssertEqual(header.actions.map(\.rawValue), ["Toggle line wrap", "Toggle File Drawer"])
-    XCTAssertEqual(ui.anchors["fileActions"], CGRect(x: 792, y: 16, width: 60, height: 28))
+    XCTAssertEqual(ui.anchors["fileActions"], CGRect(x: 800, y: 8, width: 60, height: 28))
     ui.dismissFile()
     XCTAssertNil(files.document)
   }
@@ -133,7 +133,8 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
     center.showInPill = true
     XCTAssertFalse(IndicatorProfile(store).quota)
     for item in center.entries.prefix(2) { center.togglePin(item.id) }
-    XCTAssertTrue(IndicatorProfile(store).quota)
+    XCTAssertTrue(IndicatorProfile(store).attention)
+    XCTAssertFalse(IndicatorProfile(store).quota)
     let ui = CompanionUI(store: store)
     ui.toggle(.subscriptions)
     try await renderWindow(ui, name: "subscriptions")
@@ -232,7 +233,7 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
       }
       let header = try XCTUnwrap(ui.anchors["sheetHeader"])
       XCTAssertEqual(header.height, 44)
-      XCTAssertEqual(header.midY, 30)
+      XCTAssertEqual(header.midY, 22)
       XCTAssertEqual(header.width, ui.companion.center)
     }
   }

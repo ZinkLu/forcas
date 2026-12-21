@@ -61,7 +61,7 @@ struct ComposerEditor: NSViewRepresentable {
   var onToken: (ComposerToken?) -> Void = { _ in }
   var onKey: (ComposerKey) -> Bool = { _ in false }
   var onPaste: ((NSPasteboard, NSRange) -> Bool)?
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   func makeNSView(context: Context) -> NSScrollView {
     let scroll = NSScrollView()
@@ -79,7 +79,7 @@ struct ComposerEditor: NSViewRepresentable {
 
   func updateNSView(_ scroll: NSScrollView, context: Context) {
     guard let view = scroll.documentView as? ComposerTextView else { return }
-    view.update(self, glass: Glass(scheme))
+    view.update(self, glass: glass)
   }
 
   func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
@@ -145,7 +145,9 @@ final class ComposerTextView: NSTextView, NSTextViewDelegate {
   func update(_ input: ComposerEditor, glass: Glass) {
     updating = true
     defer { updating = false }
-    let restyle = editor == nil || self.glass.dark != glass.dark
+    let restyle =
+      editor == nil || self.glass.dark != glass.dark || self.glass.increased != glass.increased
+      || editor?.placeholder != input.placeholder
     editor = input
     self.glass = glass
     if isEditable != input.editable { isEditable = input.editable }
@@ -243,8 +245,8 @@ final class ComposerTextView: NSTextView, NSTextViewDelegate {
     }
     guard bounds.width - offset > 60 else { return }
     let attributes: [NSAttributedString.Key: Any] = [
-      .font: NSFont.systemFont(ofSize: 11),
-      .foregroundColor: NSColor(glass.tertiary)
+      .font: NSFont.systemFont(ofSize: 13),
+      .foregroundColor: NSColor(glass.secondary)
     ]
     let hint = NSAttributedString(string: editor.placeholder, attributes: attributes)
     hint.draw(

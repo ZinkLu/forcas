@@ -24,13 +24,12 @@ public struct QueueStrip: View {
   let cards: [OrcaQueueCard]
   let actions: QueueActions
   let working: Bool
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var expanded = false
   @State private var scope = UUID()
   @State private var destination: String?
   @State private var moving = false
-  private var glass: Glass { Glass(scheme) }
   private var spring: Animation? { reduce ? nil : .spring(duration: 0.24, bounce: 0.1) }
 
   public init(_ cards: [OrcaQueueCard], working: Bool, actions: QueueActions = .init()) {
@@ -57,8 +56,8 @@ public struct QueueStrip: View {
         } else {
           card(first)
         }
-      }.glassBox(glass.card, radius: 8, stroke: glass.strong, width: 0.75)
-        .clipShape(.rect(cornerRadius: 8))
+      }.glassBox(glass.card, radius: 8)
+        .clipShape(.rect(cornerRadius: 8, style: .continuous))
         .onChange(of: cards) {
           scope = UUID()
           destination = nil
@@ -89,10 +88,10 @@ public struct QueueStrip: View {
       badge(row, first: first)
       preview(row)
       HStack(spacing: 4) {
-        if row.isPersonal, actions.editable(row) {
+        if row.isPersonal || row.waitingAgentMail, actions.editable(row) {
           chip("pencil", "Edit") { actions.edit(row) }
         }
-        if row.isPersonal, actions.sendable(row) {
+        if row.isPersonal || row.waitingAgentMail, actions.sendable(row) {
           chip(
             working ? "arrow.turn.up.right" : "arrow.up", working ? "Steer now" : "Send now",
             label: actions.resume == nil && actions.pause == nil ? (working ? "Steer" : "Send") : nil
@@ -105,10 +104,10 @@ public struct QueueStrip: View {
         } else if first, let pause = actions.pause, !row.paused {
           chip("pause", "Pause queue", label: "Pause") { Task { await pause() } }
         }
-        if row.isPersonal, actions.removable(row) {
+        if row.isPersonal || row.waitingAgentMail, actions.removable(row) {
           chip("xmark", "Remove") { Task { await actions.remove(row) } }
-        } else if !row.isPersonal {
-          chip("arrow.up.forward.square", "Open in Orca", action: actions.openOrca)
+        } else if !row.isPersonal && row.id != actions.editingID {
+          OpenInOrca(action: actions.openOrca)
         }
       }.fixedSize()
     }.padding(.horizontal, 12).frame(height: 40)
@@ -129,22 +128,24 @@ public struct QueueStrip: View {
 
   private func preview(_ row: OrcaQueueCard) -> some View {
     Text(verbatim: row.text.replacingOccurrences(of: "\n", with: " "))
-      .lineLimit(1).truncationMode(.tail).font(.chat(11))
+      .lineLimit(1).truncationMode(.tail).font(.chat(12))
       .foregroundStyle(glass.secondary).frame(maxWidth: .infinity, alignment: .leading).help(row.text)
   }
 
   @ViewBuilder
   private func badge(_ row: OrcaQueueCard, first: Bool) -> some View {
     let title =
-      row.fromAgent
-      ? "Agent mail"
-      : row.failed ? "Failed" : row.state == .returned ? "Returned" : row.steering ? "Steer" : "Queued"
+      row.failed
+      ? "Failed"
+      : row.state == .returned
+        ? "Returned"
+        : row.fromAgent ? "Agent mail" : row.steering ? "Steer" : "Queued"
     let expandable = first && cards.count > 1
     let mark = HStack(spacing: 4) {
       Text(verbatim: first ? "\(title) · \(cards.count)" : title)
       if expandable { Image(systemName: expanded ? "chevron.down" : "chevron.right").font(.system(size: 9)) }
-    }.font(.chatMono(10)).foregroundStyle(row.failed ? glass.error : glass.primary)
-      .padding(.horizontal, 8).frame(height: 20).glassBox(glass.track, radius: 4, stroke: glass.subtle)
+    }.font(.chat(10)).foregroundStyle(row.failed ? glass.error : glass.primary)
+      .padding(.horizontal, 8).frame(height: 20).glassBox(glass.track, radius: 8)
       .fixedSize()
     if expandable {
       Button {
@@ -177,11 +178,14 @@ public struct QueueStrip: View {
   {
     Button(action: action) {
       HStack(spacing: 4) {
-        Image(systemName: icon).font(.system(size: label == nil ? 11 : 10))
-        if let label { Text(verbatim: label).font(.chat(10, medium: true)) }
+        if let label {
+          Text(verbatim: label).font(.chat(11, medium: true))
+        } else {
+          Image(systemName: icon).font(.system(size: 11))
+        }
       }.foregroundStyle(label == nil ? glass.secondary : glass.primary)
         .padding(.horizontal, label == nil ? 0 : 8).frame(minWidth: 24, minHeight: 24)
-        .glassBox(glass.sheet, radius: 5, stroke: glass.subtle)
+        .glassBox(label == nil ? .clear : glass.track, radius: 8)
     }.composerControl().accessibilityLabel(name).help(name)
   }
 }
@@ -194,7 +198,7 @@ public struct QueueEditor: View {
   let issue: String?
   let save: () async -> Void
   let cancel: () -> Void
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var editor = ComposerEditorHandle()
   @State private var saving = false
@@ -212,9 +216,8 @@ public struct QueueEditor: View {
   }
 
   public var body: some View {
-    let glass = Glass(scheme)
     let spring: Animation? = reduce ? nil : .spring(duration: 0.22)
-    VStack(alignment: .leading, spacing: 6) {
+    VStack(alignment: .leading, spacing: 8) {
       if let issue { Text(verbatim: issue).font(.system(size: 11)).foregroundStyle(glass.error) }
       HStack(spacing: 8) {
         Image(systemName: "pencil").foregroundStyle(glass.secondary)
@@ -235,11 +238,11 @@ public struct QueueEditor: View {
         ).frame(maxWidth: .infinity, minHeight: 20)
           .animation(spring, value: text).accessibilityLabel("Queued message")
         Button(action: cancel) {
-          Text("Cancel").padding(.horizontal, 10).frame(height: 24).glassBox(
+          Text("Cancel").padding(.horizontal, 12).frame(height: 24).glassBox(
             glass.card, radius: 6, stroke: glass.strong)
         }.composerControl().disabled(saving).keyboardShortcut(.cancelAction)
         Button(action: commit) {
-          Text("Save").padding(.horizontal, 10).frame(height: 24).foregroundStyle(glass.inverted)
+          Text("Save").padding(.horizontal, 12).frame(height: 24).foregroundStyle(glass.inverted)
             .glassBox(glass.accent, radius: 6)
         }.composerControl().disabled(!held || !canSave || saving).keyboardShortcut(
           .return, modifiers: .command)

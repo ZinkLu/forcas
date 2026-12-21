@@ -7,7 +7,7 @@ struct DocumentSurface: View {
   let document: WorkspaceDocument
   @ObservedObject var explorer: WorkspaceExplorer
   var wrapLines: Bool = false
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.allowsRuntimeRequests) private var runtime
 
   var body: some View {
@@ -18,7 +18,7 @@ struct DocumentSurface: View {
             document: document, explorer: explorer, saveRequest: explorer.saveRequest, wrapLines: wrapLines
           )
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background(Glass(scheme).code)
+          .background(glass.code)
           EditorStatus(document: document, explorer: explorer).id(document.id)
         }
       } else {
@@ -41,7 +41,7 @@ extension NSScrollView {
 private struct EditorStatus: View {
   let document: WorkspaceDocument
   @ObservedObject var explorer: WorkspaceExplorer
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @State private var saved: UUID?
 
   private var language: String {
@@ -55,7 +55,6 @@ private struct EditorStatus: View {
   }
 
   var body: some View {
-    let glass = Glass(scheme)
     HStack(spacing: 12) {
       Text(verbatim: language + " · UTF-8").lineLimit(1)
       Spacer(minLength: 4)

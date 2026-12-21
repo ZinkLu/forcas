@@ -5,7 +5,7 @@ struct UserBubble: View {
   let text: String
   let row: ChatRow
   let callbacks: ChatCallbacks
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var localExpanded = false
   @State private var overflows = false
@@ -25,7 +25,6 @@ struct UserBubble: View {
   }
 
   var body: some View {
-    let glass = Glass(scheme)
     let references = ChatReferences(text, editing: false)
     let rest = references.body
     let key = DisclosureKey.user(row.id)
@@ -38,7 +37,7 @@ struct UserBubble: View {
             ForEach(Array(references.parts.enumerated()), id: \.offset) { _, token in
               Text(verbatim: token.title).font(.chatMono(10))
                 .foregroundStyle(token.skill ? glass.secondary : glass.primary)
-                .padding(.horizontal, 8).frame(height: 18)
+                .padding(.horizontal, 8).frame(height: 20)
                 .glassBox(
                   token.skill ? glass.sheet : glass.accent.opacity(0.055), radius: 4,
                   stroke: token.skill ? glass.subtle : .clear
@@ -69,8 +68,8 @@ struct UserBubble: View {
       if !row.images.isEmpty { ChatGallery(images: row.images, callbacks: callbacks) }
     }.font(.chat(13)).foregroundStyle(glass.primary)
       .padding(.vertical, 8).padding(.horizontal, 12)
-      .frame(maxWidth: references.parts.isEmpty && !long ? 390 : 456, alignment: .leading)
-      .glassBox(glass.sheetSubtle, radius: 12, stroke: glass.subtle)
+      .frame(maxWidth: references.parts.isEmpty && !long ? 388 : 456, alignment: .leading)
+      .glassBox(glass.sheetHover, radius: 12)
       .overlay(alignment: .bottomTrailing) {
         if hovering {
           HStack(spacing: 8) {
@@ -82,11 +81,11 @@ struct UserBubble: View {
               callbacks.copy(text)
               copied = true
             } label: {
-              Image(systemName: copied ? "checkmark" : "doc.on.doc").frame(width: 18, height: 20)
+              Image(systemName: copied ? "checkmark" : "doc.on.doc").frame(width: 20, height: 20)
             }.glassControl().accessibilityLabel("Copy").help("Copy")
             if rewindable {
               Button(action: rewind) {
-                Image(systemName: "arrow.uturn.backward").frame(width: 18, height: 20)
+                Image(systemName: "arrow.uturn.backward").frame(width: 20, height: 20)
               }.glassControl().accessibilityLabel(rewindTitle).help(rewindTitle)
             }
           }.font(.chat(10)).foregroundStyle(glass.secondary)
@@ -105,8 +104,11 @@ struct UserBubble: View {
       }
       .frame(maxWidth: .infinity, alignment: .trailing)
   }
-  private var rewindTitle: String { callbacks.rewind == nil ? "Rewind in Orca ↗" : "Rewind…" }
+  private var hasRewind: Bool {
+    callbacks.rewind != nil && callbacks.rewindableItems?.contains(row.item.origin) != false
+  }
+  private var rewindTitle: String { hasRewind ? "Rewind…" : "Rewind in Orca ↗" }
   private func rewind() {
-    if let action = callbacks.rewind { action(row.item) } else { callbacks.openOrca() }
+    if hasRewind, let action = callbacks.rewind { action(row.item) } else { callbacks.openOrca() }
   }
 }

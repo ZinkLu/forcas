@@ -46,6 +46,14 @@ public struct ChatCardContent: Equatable, Sendable {
     case "botRequest":
       line(
         raw["toBotName"]?.stringValue, raw["client"]?["computer"]?.stringValue, raw["refusal"]?.stringValue)
+    case "sentSessionRequest":
+      heading = raw["recipient"]?.stringValue
+      switch raw["purpose"]?.stringValue {
+      case "question": status = "Question"
+      case "handoff": status = "Handoff"
+      default: break
+      }
+      line(raw["subject"]?.stringValue)
     case "createOffer":
       heading = raw["proposal"]?["name"]?.stringValue
       line(raw["proposal"]?["purpose"]?.stringValue, raw["proposal"]?["agent"]?.stringValue)
@@ -73,6 +81,17 @@ public struct ChatCardContent: Equatable, Sendable {
       heading = raw["automation"]?["name"]?.stringValue ?? raw["run"]?["name"]?.stringValue ?? card.title
       line(raw["ending"]?.stringValue, raw["error"]?.stringValue)
     case "subagent", "subagent-group", "background-task":
+      // A tool's own output can contain arbitrary exit text. Only the host's one-line
+      // background command summary records the exit code for this presentation.
+      if descriptor.name == "background-task", raw["kind"] == "command",
+        let id = raw["taskId"]?.stringValue, raw["parentToolUseId"]?.stringValue != id,
+        let summary = (raw["summary"]?.stringValue ?? raw["error"]?.stringValue)?
+          .trimmingCharacters(in: .whitespacesAndNewlines),
+        let code = summary.lowercased().wholeMatch(of: #/[^\n]*\bexit code:? ?(-?\d+)\b[^\n]*/#),
+        let value = Int(code.1)
+      {
+        status = "exit \(value)"
+      }
       let tokenCount = raw["tokens"]?.intValue.flatMap { $0 >= 0 ? "\($0) tokens" : nil }
       line(raw["agentType"]?.stringValue, raw["model"]?.stringValue, raw["effort"]?.stringValue, tokenCount)
       if status == "working", let operation = raw["operation"]?["toolName"]?.stringValue {
@@ -122,51 +141,45 @@ public struct ChatCardContent: Equatable, Sendable {
 struct ProtocolCard: View {
   let card: ChatCardContent
   let callbacks: ChatCallbacks
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @State private var expanded = false
+  @Environment(\.accessibilityReduceMotion) private var reduce
   var body: some View {
-    let glass = Glass(scheme)
     let summary = card.lines.joined(separator: "\n")
     let attention = ["usageLimit", "auth"].contains(card.descriptor.name)
     let task = ["subagent", "background-task"].contains(card.descriptor.name)
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
-        Image(systemName: card.descriptor.symbol).font(.chat(12))
+        Image(systemName: card.descriptor.symbol).font(.chat(13)).frame(width: 16)
           .foregroundStyle(attention ? glass.amber : glass.secondary)
-        Text(card.title).font(.chat(11, medium: true)).foregroundStyle(glass.primary)
-          .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+        Text(card.title).font(.chat(12, medium: true)).foregroundStyle(glass.primary)
+          .lineLimit(1).truncationMode(.tail).help(card.title)
         Spacer(minLength: 0)
         if let state = card.state {
           if ["running", "in_progress", "working"].contains(state) { ActivityDot(.working) }
-          Text(state.capitalized).font(.chat(10)).lineLimit(1).foregroundStyle(
-            state == "failed" ? glass.error : glass.secondary)
+          Text(state.capitalized).font(.chat(10)).lineLimit(1).truncationMode(.tail).foregroundStyle(
+            state == "failed" || (state.hasPrefix("exit ") && state != "exit 0")
+              ? glass.error : glass.secondary)
         }
         if card.descriptor.opensHost || task {
-          Button(action: callbacks.openOrca) {
-            HStack(spacing: 4) {
-              Text(task ? "Open" : "Open in Orca")
-              Image(systemName: "arrow.up.forward.square")
-            }
-            .font(.chat(10)).foregroundStyle(glass.secondary).fixedSize()
-            .padding(.horizontal, 8).frame(height: 24).glassBox(glass.sheet, radius: 12, stroke: glass.strong)
-          }.glassControl()
+          OpenInOrca(action: callbacks.openOrca)
         }
         if !summary.isEmpty {
           Button {
-            withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) { expanded.toggle() }
+            withAnimation(reduce ? nil : disclosureSpring) { expanded.toggle() }
           } label: {
             ChatChevron(expanded: expanded).frame(width: 16, height: 16)
           }.glassControl().foregroundStyle(glass.tertiary).accessibilityLabel(
             expanded ? "Collapse" : "Expand")
         }
-      }
-      if !summary.isEmpty {
+      }.frame(minHeight: 24)
+      if !summary.isEmpty, expanded || attention || !card.descriptor.known {
         Text(summary).font(.chat(11)).foregroundStyle(glass.secondary).lineSpacing(3)
           .lineLimit(expanded ? nil : 2).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
       }
-    }.padding(.horizontal, 12).padding(.vertical, 8)
+    }.padding(.horizontal, 12).padding(.vertical, expanded || attention ? 8 : 4)
       .glassBox(
-        attention ? glass.sheet : glass.sheetSubtle, radius: 12,
+        attention ? glass.sheet : glass.sheetSubtle, radius: expanded || attention ? 12 : 8,
         stroke: attention ? glass.needsYouBorder : glass.subtle)
   }
 }
@@ -176,7 +189,7 @@ struct ChatNotice: View {
   let annotation: OrcaChatAnnotation
   var open: (() -> Void)?
   var showDivider = false
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   private var notice: OrcaChatNotice {
     if case .notice(let kind) = annotation { return kind }
     return .information
@@ -193,7 +206,6 @@ struct ChatNotice: View {
     }
   }
   var body: some View {
-    let glass = Glass(scheme)
     if !label.isEmpty {
       let divider = showDivider || [.cleared, .compacted, .skipped].contains(notice)
       HStack(spacing: 8) {
@@ -215,9 +227,9 @@ struct ChatNotice: View {
         }
         if let open, notice == .failure {
           Spacer(minLength: 0)
-          Button("Open in Orca ↗", action: open).glassControl().fixedSize()
+          OpenInOrca(action: open)
         }
-      }.font(divider ? .chatMono(10) : .chat(11))
+      }.font(.chat(11))
         .foregroundStyle(divider ? glass.tertiary : glass.secondary)
         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
     }

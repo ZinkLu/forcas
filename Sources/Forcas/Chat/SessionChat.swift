@@ -12,6 +12,23 @@ struct SessionChat: View {
   @Environment(\.allowsRuntimeRequests) private var runtime
   @Environment(\.controlActiveState) private var activation
 
+  @Environment(\.effectiveGlassTier) private var tier
+  @State private var workerVisit = UUID()
+  @State private var rewindRequest: ChatRewindRequest?
+
+  private struct WorkerVisitKey: Equatable {
+    let epoch: UUID
+    let session: String?
+    let draft: ObjectIdentifier
+    let visible: Bool
+  }
+
+  private var visitKey: WorkerVisitKey {
+    .init(
+      epoch: session.connectionID, session: session.activeSessionId, draft: ObjectIdentifier(draft),
+      visible: runtime && session.canObserveWorkers)
+  }
+
   private var viewedSession: String? {
     guard runtime, activation == .key, ui.overlay == nil, session.chatReady,
       ui.store.session === session, case .bot(_, let bot, let id?) = ui.store.detailTarget,
@@ -31,7 +48,7 @@ struct SessionChat: View {
   private var key: SessionKey {
     .init(
       epoch: session.connectionID, id: session.activeSessionId, agent: session.followUpAgent,
-      ready: session.chatReady && session.readOnlyReason == nil && session.historyProblem == nil)
+      ready: runtime && session.chatReady && session.readOnlyReason == nil && session.historyProblem == nil)
   }
 
   private var rows: [ChatRow] {
@@ -52,18 +69,34 @@ struct SessionChat: View {
     VStack(spacing: 0) {
       SessionGoalBanner(draft: draft)
       SessionTranscriptPane(
-        ui: ui, session: session, draft: draft, rows: rows, dockedTaskID: taskItem?.id,
-        transcriptID: transcriptID, tailReady: tailReady
+        ui: ui, session: session, draft: draft, rows: rows, taskItem: taskItem,
+        promptOwnsFocus: promptOwnsFocus,
+        transcriptID: transcriptID, tailReady: tailReady, requestRewind: { rewindRequest = $0 }
       )
-      SessionComposerDock(
-        ui: ui, session: session, draft: draft, taskItem: taskItem,
-        promptOwnsFocus: promptOwnsFocus
-      )
+    }
+    .environment(\.chatReveal, ui.chatReveal)
+    .environment(\.glassTier, runtime ? tier : .solid)
+    .overlay {
+      if let request = rewindRequest {
+        ChatRewindConfirmation(cancel: { rewindRequest = nil }) {
+          rewindRequest = nil
+          Task { await session.rewind(request, in: draft) }
+        }
+      }
     }
     .id(ObjectIdentifier(draft))
     .onChange(of: session.chatGate, initial: true) { _, _ in
       if runtime && draft === session.activeDraft { session.logChatGate() }
     }
+    .onChange(of: visitKey, initial: true) { _, visit in
+      rewindRequest = nil
+      if visit.visible {
+        session.beginWorkerObservation(visit: workerVisit, for: draft)
+      } else {
+        session.endWorkerObservation(visit: workerVisit)
+      }
+    }
+    .onDisappear { session.endWorkerObservation(visit: workerVisit) }
     .task(id: viewedSession) {
       if let id = viewedSession { await session.markViewedBotChat(session: id, focused: true) }
     }
@@ -95,18 +128,23 @@ private struct SessionTranscriptPane: View {
   @ObservedObject var session: ForcasStore
   @Bindable var draft: ChatDraft
   let rows: [ChatRow]
-  let dockedTaskID: String?
+  let taskItem: OrcaChatItem?
+  let promptOwnsFocus: Bool
   let transcriptID: String
   let tailReady: Bool
+  let requestRewind: (ChatRewindRequest) -> Void
+  @Environment(\.allowsRuntimeRequests) private var runtime
 
   var body: some View {
-    // Mount the scroll view with its first tail. The editor stays alive while history loads.
-    if tailReady {
-      ChatTranscript(rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: dockedTaskID)
-        .id(transcriptID)
-        .transition(.identity)
-    } else {
-      Color.clear
+    let presentation = QueuePresentation(
+      draft.queue.cards, editing: draft.editor?.card.id, transcript: tailReady)
+    ChatTranscript(
+      rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: taskItem?.id,
+      queue: presentation, queueActions: .chat(session: session, draft: draft, ui: ui)
+    ).composerDock(transcriptID: transcriptID, tailReady: tailReady) {
+      SessionComposerDock(
+        ui: ui, session: session, draft: draft, taskItem: taskItem,
+        promptOwnsFocus: promptOwnsFocus)
     }
   }
 
@@ -115,17 +153,47 @@ private struct SessionTranscriptPane: View {
     let live = session.liveTurn
     let running = session.isActiveSessionWorking && !session.waitingForAction
     let start = status?.statusStartedAt.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0 / 1000) : nil }
-    let workers = ChatWorkers(running ? session.chatItems : [])
     var indicator = ChatTurnIndicator(
-      working: running, activity: live.activity, start: start, streamingItem: live.append?.item,
-      workers: workers.label, tokens: workers.tokens)
-    if workers.label != nil { indicator.roster = ChatWorker.active(in: session.chatItems) }
+      working: running, activity: live.activity, start: start, streamingItem: live.append?.item)
+    indicator.workerState = workerState
+    indicator.roster = ChatWorker.active(in: session.chatItems, roster: session.chat.subagentRoster)
     if let append = live.append {
       indicator.append = InkAppend(count: append.count, arrived: append.arrived)
     }
     // The store projects bot answers before grouping tools and preserves project prose.
     indicator.suppressBotMarkers = false
     return indicator
+  }
+
+  private var workerState: ChatWorkerState {
+    let chat = session.chat
+    var state = ChatWorkerState()
+    state.background = chat.backgroundTasks
+    state.dockClosed = chat.backgroundTasksKnown && chat.backgroundTasks?.workerDock == nil
+    state.subagents = chat.subagentRoster
+    if !chat.backgroundTasksKnown, let status = session.activeSessionStatus {
+      state.statusTasks = status.backgroundTasks
+      state.statusChildren = status.children
+    }
+    if let feeds = chat.workerFeeds {
+      state.visit = feeds.id
+      state.dockIdentities = feeds.dock.identities
+      state.dock = feeds.dock.rows
+      state.dockAvailable = feeds.dock.available
+      state.dockRefused = feeds.dock.refused
+      state.dockGeneration = feeds.dock.generation
+      state.elsewhere = feeds.dock.elsewhere
+      state.sessions = feeds.sessionWorkers.workers
+      state.approvals = feeds.approvals.entries
+      state.submitting = feeds.approvals.submitting
+      state.confirmed = feeds.approvals.confirmed
+      state.failed = feeds.approvals.failed
+      state.pending = feeds.pending
+      state.stoppingProvider = feeds.stoppingProvider
+      state.commandGeneration = feeds.commandGeneration
+      state.questionGeneration = feeds.questions.generation
+    }
+    return state
   }
 
   private var callbacks: ChatCallbacks {
@@ -156,7 +224,54 @@ private struct SessionTranscriptPane: View {
       guard let id else { return nil }
       return await session.readVisual(name, session: id)
     }
+    output.visualEscape = { [weak ui] close in ui?.onEscape = close }
     output.openOrca = ui.openOrca
+    output.workerIcon = { [runtime] agent, size in
+      guard let name = CommandIcons.agent(agent) else { return nil }
+      let bundled = GlyphCache.image(named: name, size: size)
+      let artwork = runtime ? await GlyphCache.official(name, size: size) ?? bundled : bundled
+      return artwork.map { Image(nsImage: $0) }
+    }
+    if let feeds = session.chat.workerFeeds {
+      if let source = ui.store.source, source.session === session {
+        output.openWorker = { [ui, session] link in
+          guard session.chat.workerFeeds === feeds else { return }
+          ui.openWorker(link, source: source.id)
+        }
+      }
+      output.botQuestion = { await session.botQuestionState(for: $0, in: feeds) }
+      output.workerResult = { await session.workerResult(dispatch: $0, for: feeds) }
+      if session.canControlWorkerDock {
+        let generation = feeds.dock.generation
+        output.stopWorker = {
+          guard generation == feeds.dock.generation else { return }
+          await session.stopWorker($0, for: feeds)
+        }
+        output.clearWorker = {
+          guard generation == feeds.dock.generation else { return }
+          await session.clearWorker($0, for: feeds)
+        }
+      }
+      if session.canAnswerWorkerApproval {
+        output.answerWorker = { await session.answerWorkerApproval($0, decision: $1, for: feeds) }
+      }
+      if session.canStopBackgroundRow {
+        output.stopBackgroundTask = { await session.stopBackgroundTask($0, for: feeds) }
+      }
+      if session.canStopAllBackgroundTasks {
+        output.stopAllBackgroundTasks = { await session.stopAllBackgroundTasks(for: feeds) }
+      }
+      if session.followUps?.capabilities?.backgroundTaskChildViews == true {
+        output.backgroundCommand = { await session.backgroundCommand($0, for: feeds) }
+      }
+      output.rewindableItems = session.rewindableItems
+      output.rewind = { [session, requestRewind] row in
+        guard session.chat.workerFeeds === feeds, let request = session.rewindRequest(for: row) else {
+          return
+        }
+        requestRewind(request)
+      }
+    }
     output.copy = { value in
       let board = NSPasteboard.general
       board.clearContents()
@@ -196,17 +311,29 @@ struct SessionComposerDock: View {
   }
 
   var body: some View {
+    let presentation = QueuePresentation(
+      draft.queue.cards, editing: draft.editor?.card.id,
+      transcript: session.chatReady || !session.presentedRows.isEmpty)
+    let hasSummaries =
+      feedback != nil || taskItem != nil || !presentation.composer.isEmpty || draft.editor != nil
     VStack(spacing: 8) {
-      if let feedback { FeedbackStrip(note: feedback) }
-      if let tasks = taskItem?.acceptedTasks { ChatTasks(list: tasks, docked: true) }
-      if !draft.queue.cards.isEmpty {
-        QueueStrip(draft.queue.cards, working: working, actions: queueActions)
+      if hasSummaries {
+        ChatDockSummaries {
+          if let feedback { FeedbackStrip(note: feedback) }
+          if let tasks = taskItem?.acceptedTasks { ChatTasks(list: tasks, docked: true) }
+          if !presentation.composer.isEmpty {
+            QueueStrip(
+              presentation.composer, working: working, actions: .chat(session: session, draft: draft, ui: ui))
+          }
+          if let editor = draft.editor { ActiveQueueEdit(editor: editor, draft: draft, session: session) }
+        }
       }
-      if let editor = draft.editor { ActiveQueueEdit(editor: editor, draft: draft, session: session) }
-      ChatComposer(
-        text: $draft.text, state: composer, actions: actions, promptOwnsFocus: promptOwnsFocus)
+      if !session.transcriptOnly {
+        ChatComposer(
+          text: $draft.text, state: composer, actions: actions, promptOwnsFocus: promptOwnsFocus)
+      }
     }
-    .padding(.horizontal, 16).padding(.bottom, 12)
+    .padding(.horizontal, 16).padding(.bottom, session.transcriptOnly ? (hasSummaries ? 16 : 0) : 12)
     .onReceive(
       NotificationCenter.default.publisher(for: NSTextInputContext.keyboardSelectionDidChangeNotification)
     ) { _ in
@@ -302,24 +429,6 @@ struct SessionComposerDock: View {
     return output
   }
 
-  private var queueActions: QueueActions {
-    var output = QueueActions()
-    if session.followUps?.capabilities?.reorder == true {
-      output.move = { [session, draft] card, anchor, after in
-        await session.moveQueued(card, relativeTo: anchor, after: after, in: draft)
-      }
-    }
-    output.editable = { [session] in session.canChange($0, edit: true) }
-    output.removable = { [session] in session.canChange($0) }
-    output.sendable = session.canSendNow
-    output.remove = { [session, draft] in await session.removeQueued($0, in: draft) }
-    output.send = { [session, draft] in await session.sendQueued($0, in: draft) }
-    output.edit = { [session, draft] in session.editQueued($0, in: draft) }
-    if session.canResumeQueue { output.resume = { [session, draft] in await session.resumeQueue(draft) } }
-    output.openOrca = ui.openOrca
-    return output
-  }
-
   private static var systemDictationActive: Bool {
     guard let view = NSApp.keyWindow?.firstResponder as? NSTextView else { return false }
     return view.inputContext?.selectedKeyboardInputSource?.lowercased().contains("dictation") == true
@@ -356,5 +465,26 @@ private struct ActiveQueueEdit: View {
       save: { await session.saveQueued(editor, in: draft) }, cancel: { session.endEditing(editor, in: draft) }
     )
     .task(id: editor.id) { await session.hold(editor, in: draft) }
+  }
+}
+
+private extension QueueActions {
+  static func chat(session: ForcasStore, draft: ChatDraft, ui: CompanionUI) -> QueueActions {
+    var output = QueueActions()
+    output.editingID = draft.editor?.card.id
+    if session.followUps?.capabilities?.reorder == true {
+      output.move = { [session, draft] card, anchor, after in
+        await session.moveQueued(card, relativeTo: anchor, after: after, in: draft)
+      }
+    }
+    output.editable = { [session] in session.canChange($0, edit: true) }
+    output.removable = { [session] in session.canChange($0) }
+    output.sendable = session.canSendNow
+    output.remove = { [session, draft] in await session.removeQueued($0, in: draft) }
+    output.send = { [session, draft] in await session.sendQueued($0, in: draft) }
+    output.edit = { [session, draft] in session.editQueued($0, in: draft) }
+    if session.canResumeQueue { output.resume = { [session, draft] in await session.resumeQueue(draft) } }
+    output.openOrca = ui.openOrca
+    return output
   }
 }

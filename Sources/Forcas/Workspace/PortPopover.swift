@@ -6,10 +6,9 @@ import SwiftUI
 struct PortTrigger: View {
   @ObservedObject var center: PortForwardCenter
   @ObservedObject var ui: CompanionUI
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     let count = center.active.count
     Button {
       ui.toggle(.ports)
@@ -17,9 +16,9 @@ struct PortTrigger: View {
       HStack(spacing: 4) {
         Glyph("port-globe").foregroundStyle(glass.accent)
         Text(verbatim: "\(count) " + (count == 1 ? "port" : "ports"))
-          .font(CompanionType.micro.mono).foregroundStyle(glass.secondary)
+          .font(CompanionType.micro.regular).foregroundStyle(glass.secondary)
           .contentTransition(.numericText())
-      }.headerCapsule(glass, active: ui.overlay == .ports)
+      }.frame(minWidth: 60).headerCapsule(glass, active: ui.overlay == .ports)
     }.glassControl().help("Ports").saveAnchor("ports", in: ui)
   }
 }
@@ -84,9 +83,8 @@ struct PortPanel: View {
   @State private var input = PortInput()
   @State private var hostsVisible = false
   @FocusState private var focused: Field?
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  private var glass: Glass { Glass(scheme) }
   private var spring: Animation? { reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.88) }
 
   private var host: CompanionHost? {
@@ -151,7 +149,7 @@ struct PortPanel: View {
     } label: {
       HStack(spacing: 4) {
         Text(verbatim: host?.title ?? "Host").font(CompanionType.micro.mono)
-          .lineLimit(1).truncationMode(.middle)
+          .lineLimit(1).truncationMode(.tail)
         Glyph("chevron-down", size: 10).rotationEffect(.degrees(hostsVisible ? 180 : 0))
       }.foregroundStyle(glass.primary).padding(.horizontal, 8)
         .frame(width: 88, height: 28, alignment: .leading)
@@ -184,10 +182,10 @@ struct PortPanel: View {
   private func portField(_ field: Field, prompt: String, text: Binding<String>) -> some View {
     TextField("", text: text)
       .textFieldStyle(.plain).focusEffectDisabled().tint(glass.accent)
-      .font(CompanionType.micro.mono).foregroundStyle(glass.primary)
+      .font(CompanionType.micro.regular).foregroundStyle(glass.primary)
       .background(alignment: .leading) {
         if text.wrappedValue.isEmpty {
-          Text(verbatim: prompt).font(CompanionType.micro.mono).foregroundStyle(glass.tertiary)
+          Text(verbatim: prompt).font(CompanionType.micro.regular).foregroundStyle(glass.tertiary)
             .allowsHitTesting(false).accessibilityHidden(true)
         }
       }
@@ -211,16 +209,15 @@ struct PortPanel: View {
 struct PortForwardRow: View {
   let item: PortMapping
   let close: () -> Void
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     HStack(spacing: 4) {
-      Text(verbatim: ":\(item.local)").font(.system(size: 11, weight: .medium, design: .monospaced))
+      Text(verbatim: ":\(item.local)").font(.chat(11, medium: true))
         .foregroundStyle(glass.primary)
       Glyph("arrow-left").foregroundStyle(glass.tertiary)
-      Text(verbatim: item.target).font(CompanionType.micro.mono).lineLimit(1)
-        .truncationMode(.middle).foregroundStyle(glass.secondary)
+      Text(verbatim: item.target).font(CompanionType.micro.regular).lineLimit(1)
+        .truncationMode(.tail).foregroundStyle(glass.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
       IconAction("Open", "external-open", size: 12, svg: true) {
         if let url = item.url { NSWorkspace.shared.open(url) }

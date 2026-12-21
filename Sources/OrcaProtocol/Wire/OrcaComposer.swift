@@ -44,6 +44,9 @@ public struct OrcaComposerOptions: Equatable, Sendable {
   public let window: Int?
   public let categories: [Category]
   public let hostGoal: Bool
+  public let rewind: Bool
+  public let contextFloorEpoch: String?
+  public let contextFloorSequence: Int?
   public let goal: String?
   public let contextPercent: Int?
   public let tokens: Int?
@@ -56,6 +59,12 @@ public struct OrcaComposerOptions: Equatable, Sendable {
     serviceTier = current?["serviceTier"]?.stringValue
     interaction = current?["interactionMode"]?.stringValue
     let active = raw["threadGoal"]?["current"] ?? raw["reportedThreadGoal"]?["current"]
+    rewind = raw["rewind"]?["supported"] == true
+    let floor =
+      raw["contextUsage"]?["contextFloor"] ?? raw["threadGoal"]?["contextFloor"]
+      ?? raw["reportedThreadGoal"]?["contextFloor"]
+    contextFloorEpoch = floor?["epoch"]?.stringValue
+    contextFloorSequence = floor?["sequence"]?.intValue
     hostGoal = raw["threadGoal"]?.objectValue != nil
     goal = active?["objective"]?.stringValue?.nonEmpty
     let context = raw["contextUsage"]?["current"]

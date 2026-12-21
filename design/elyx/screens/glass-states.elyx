@@ -1,0 +1,1355 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "blocks/sidebar.elyx" as side
+import "controls/glass.elyx" as glass
+import "controls/badge.elyx" as badges
+import "blocks/icon-rail.elyx" as rail
+import "blocks/sheet-header.elyx" as headers
+import "blocks/message-cards.elyx" as messages
+import "blocks/composer.elyx" as editor
+import "blocks/ambient-pill.elyx" as pills
+import "blocks/new-task-panel.elyx" as creation
+import "./ambient-pills.elyx" as desktop
+
+// A shared desktop under every sample. No prototype navigation or tier controls.
+export glassTierMatrix = frame {
+  doc: "GlassTier from left to right — liquid, frost, solid. Compare each row against the same wallpaper in both appearances. The system chooses the column.",
+  left: 320px,
+  top: 80px,
+  layout: {stack: {item-gap: 20px}},
+  children: [liquid, frost, solid]
+}
+
+// 1:1 material details for both navigation widths.
+@variants(railDetail)
+sidebarDetail = frame {
+  width: 384px,
+  height: 248px,
+  layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
+  border: {
+    color: c.border.shell-outer,
+    width: l.size.hairline,
+    position: .outside
+  },
+  shadow: {
+    drop-shadow: {
+      color: c.chrome.shadow-window,
+      offset: point(0px, 8px),
+      blur-radius: 20px,
+      spread: -4px
+    }
+  },
+  corner-radius: l.radius.window,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [backing, sidebar, icons, paper],
+
+  backing = frame : glass.sidebarLens {
+    left: 0px,
+    top: 0px,
+    width: l.size.sidebar-w,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  sidebar = frame : side.sidebarBots {
+    height: 100%,
+    layout.grid.rows: [.auto, .auto, 1fr],
+
+    topChrome {
+      addTopPill {
+        lens {
+          filter[0].visible: .false
+        }
+      }
+    }
+
+    tabsWrap {
+      seg {
+        tabBots {
+          botsLens {
+            filter[0].visible: .false
+          }
+        }
+      }
+    }
+
+    navScroll {
+      botsList {
+        botForcass {
+          chatsRailWrap {
+            chatsRail {
+              chat1 {
+                selection {
+                  filter[0].visible: .false
+                }
+
+                chatTitle {
+                  contents: "Test results"
+                }
+              }
+            }
+          }
+        }
+
+        botFirebuddy {
+          chatsRailWrap {
+            display: .none
+          }
+        }
+
+        botPuzle {
+          display: .none
+        }
+
+        botOps {
+          display: .none
+        }
+
+        botReviewer {
+          display: .none
+        }
+      }
+    }
+
+    quickJumpFooter {
+      display: .none
+    }
+  }
+
+  icons = frame : rail.iconRailBots {
+    height: 100%,
+    display: .none,
+    layout.grid.rows: [.auto, .auto, .auto, 1fr],
+
+    modeCapsule {
+      mBots {
+        modeLens {
+          filter[0].visible: .false
+        }
+      }
+    }
+
+    level1Stack {
+      item1Active {
+        activeLens {
+          filter[0].visible: .false
+        }
+      }
+
+      item2NeedsYou {
+        display: .none
+      }
+
+      itemUnread {
+        display: .none
+      }
+
+      item3Idle {
+        display: .none
+      }
+
+      addBtn {
+        display: .none
+      }
+    }
+
+    bottomActions {
+      display: .none
+    }
+  }
+
+  paper = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    fill: c.surface.sheet,
+    border: {color: c.border.glass-edge, width: l.size.hairline, sides: .left},
+    children: [header, thread],
+
+    header = frame : headers.sheetHeaderBot {
+      width: 100%,
+      layout.grid.columns: 1fr,
+
+      titleCluster {
+        botBadge {
+          display: .none
+        }
+
+        sessionTitle {
+          contents: "Test results"
+        }
+      }
+
+      actionCluster {
+        display: .none
+      }
+    }
+
+    thread = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, item-gap: 16px}},
+      padding: 16px,
+      children: [request, reply],
+
+      request = frame : messages.userMessageRow {
+        width: 100%,
+
+        bubble {
+          width: 112px,
+
+          pillMeta {
+            display: .none
+          }
+
+          msgText {
+            contents: "Any failures?"
+          }
+        }
+      }
+
+      reply = frame : messages.assistantMessageRow {
+        width: 100%,
+
+        detail {
+          width: 100%,
+          contents: "I’m rerunning the reconnect test."
+        }
+
+        summary {
+          contents: "One timeout."
+        }
+      }
+    }
+  }
+}
+
+railDetail = frame : sidebarDetail {
+  width: 188px,
+  layout.grid.columns: [44px, 1fr],
+
+  backing {
+    width: l.size.rail-w
+  }
+
+  sidebar {
+    display: .none
+  }
+
+  icons {
+    display: .visible
+  }
+}
+
+@variants(frost, solid)
+liquid = frame {
+  doc: "Liquid — macOS 26+ .glassEffect target for stable, active surfaces. Give each surface one material behind its content. Paint nested selections, chips and buttons flat so they never sample glass twice.",
+  meta: {tier: "liquid"},
+  width: 640px,
+  layout: {stack: {direction: .column, item-gap: 16px}},
+  children: [shells, attached, composer, popovers, controls],
+
+  shells = frame : desktop.menuPreview {
+    doc: "Only the 240 pt sidebar or the 44 pt rail samples the desktop. The same edge-to-edge paper meets the divider in either density. No inset or inner shadow on the sheet.",
+    width: 100%,
+    height: 296px,
+    layout.stack.align-items: .center,
+    layout.stack.item-gap: 20px,
+    layout.stack.justify-content: .center,
+    overrides: [
+      insert(sidebarDetail, after = .nil),
+      insert(railDetail, after = sidebarDetail)
+    ],
+
+    menuStrip {
+      display: .none
+    }
+
+    notchAnchor {
+      display: .none
+    }
+  }
+
+  attached = frame {
+    doc: "Idle 72 × 24 and Working 104 × 28. The notch has a flat top and r12 lower corners. A separate panel owns the sticky chat’s single backdrop.",
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    children: [idle, sticky],
+
+    idle = frame : desktop.menuPreview {
+      width: 100%,
+      height: 52px,
+
+      notchAnchor {
+        @with-variant(pills.notchIslandIdle)
+        island {}
+      }
+
+      menuStrip {
+        menus {
+          menuItems {
+            display: .none
+          }
+        }
+      }
+    }
+
+    sticky = frame : desktop.notchStickyChat {
+      width: 100%,
+      height: 400px,
+      connections[0]: .nil,
+
+      chat {
+        left: 128px
+      }
+
+      menuStrip {
+        menus {
+          menuItems {
+            display: .none
+          }
+        }
+      }
+    }
+  }
+
+  composer = frame : desktop.menuPreview {
+    doc: "A single r16 inputLens becomes focusedLens with a 1 pt inside edge. Icons and text stay sharp above it.",
+    width: 100%,
+    height: 224px,
+    layout.stack.align-items: .center,
+    layout.stack.direction: .column,
+    layout.stack.item-gap: 16px,
+    layout.stack.justify-content: .center,
+    overrides: [insert(resting, after = .nil), insert(focused, after = resting)],
+
+    menuStrip {
+      display: .none
+    }
+
+    notchAnchor {
+      display: .none
+    }
+
+    resting = frame : editor.composerIdle {}
+
+    focused = frame : editor.composerFocused {}
+  }
+
+  popovers = frame : desktop.menuPreview {
+    doc: "Project + and Bot + use panelLens at r16. Below them, compare hoverLens with compactPanel at r12. Group adjacent panels in one GlassEffectContainer and keep all row highlights flat.",
+    width: 100%,
+    height: 436px,
+    layout: {
+      grid: {
+        columns: [1fr, 1fr],
+        rows: [164px, 204px],
+        column-gap: 16px,
+        row-gap: 20px,
+        justify-items: .center
+      }
+    },
+    padding-top: 24px,
+    padding-left: 48px,
+    padding-bottom: 24px,
+    padding-right: 48px,
+    overrides: [
+      insert(project, after = .nil),
+      insert(bot, after = project),
+      insert(hover, after = bot),
+      insert(compact, after = hover)
+    ],
+
+    menuStrip {
+      display: .none
+    }
+
+    notchAnchor {
+      display: .none
+    }
+
+    project = frame : creation.projectAddPopover {
+      newTerminal {
+        highlight {
+          filter[0].visible: .false
+        }
+      }
+    }
+
+    bot = frame : creation.botAddPopover {
+      newBotChat {
+        highlight {
+          filter[0].visible: .false
+        }
+      }
+    }
+
+    hover = frame : rail.railPopupBotForcass {}
+
+    compact = frame : rail.railCascadeWorktreeActions {}
+  }
+
+  controls = frame : desktop.menuPreview {
+    doc: "ModeStrip at 216 × 32, Quota and Ports at 28 pt high. The track is flat. Share the container for the thumb and neighboring controlLens capsules.",
+    width: 100%,
+    height: 96px,
+    layout.stack.align-items: .center,
+    layout.stack.item-gap: 12px,
+    layout.stack.justify-content: .center,
+    overrides: [insert(mode, after = .nil), insert(capsules, after = mode)],
+
+    menuStrip {
+      display: .none
+    }
+
+    notchAnchor {
+      display: .none
+    }
+
+    mode = frame : side.sidebarTabs {}
+
+    capsules = frame {
+      layout: {stack: {item-gap: 8px}},
+      children: [quota, ports],
+
+      quota = frame : badges.quotaPill {}
+
+      ports = frame : badges.portPill {}
+    }
+  }
+}
+
+frost = frame : liquid {
+  doc: "Frost — macOS 14–15, non-key windows and moving panels. Use active backdrop blur and a restrained edge in place of refraction. Restore liquid only after settling.",
+  meta: {tier: "frost"},
+
+  shells {
+    sidebarDetail {
+      backing {
+        filter[0]: .nil,
+        filter[0].type: .background-blur,
+        fill[0].color: opacity(c.surface.sidebar, 86%),
+        border[0].color: c.border.glass-edge,
+        filter[0].radius: l.frost.sidebar,
+        filter[0].saturation: 1.15
+      }
+    }
+
+    railDetail {
+      backing {
+        filter[0]: .nil,
+        filter[0].type: .background-blur,
+        fill[0].color: opacity(c.surface.sidebar, 86%),
+        border[0].color: c.border.glass-edge,
+        filter[0].radius: l.frost.sidebar,
+        filter[0].saturation: 1.15
+      }
+    }
+  }
+
+  attached {
+    idle {
+      notchAnchor {
+        island {
+          lens {
+            filter[0]: .nil,
+            filter[0].type: .background-blur,
+            filter[0].radius: l.frost.notch,
+            fill[0].opacity: 0.68,
+            filter[0].saturation: 1.15
+          }
+        }
+      }
+    }
+
+    sticky {
+      notchAnchor {
+        island {
+          lens {
+            filter[0]: .nil,
+            filter[0].type: .background-blur,
+            filter[0].radius: l.frost.notch,
+            fill[0].opacity: 0.68,
+            filter[0].saturation: 1.15
+          }
+        }
+      }
+
+      chat {
+        material {
+          frostPass {
+            filter[0]: .nil,
+            filter[0].type: .background-blur,
+            filter[0].radius: l.frost.overlay,
+            filter[0].saturation: 1.15
+          }
+        }
+      }
+    }
+  }
+
+  composer {
+    resting {
+      inputBox {
+        inputMaterial {
+          filter[0]: .nil,
+          filter[0].type: .background-blur,
+          filter[0].radius: l.frost.input,
+          filter[0].saturation: 1.15
+        }
+      }
+    }
+
+    focused {
+      inputBox {
+        inputMaterial {
+          filter[0]: .nil,
+          filter[0].type: .background-blur,
+          filter[0].radius: l.frost.input,
+          filter[0].saturation: 1.15
+        }
+      }
+    }
+  }
+
+  popovers {
+    project {
+      panel {
+        frostPass {
+          filter[0]: .nil,
+          filter[0].type: .background-blur,
+          filter[0].radius: l.frost.overlay,
+          filter[0].saturation: 1.15
+        }
+      }
+    }
+
+    bot {
+      panel {
+        frostPass {
+          filter[0]: .nil,
+          filter[0].type: .background-blur,
+          filter[0].radius: l.frost.overlay,
+          filter[0].saturation: 1.15
+        }
+      }
+    }
+
+    hover {
+      lens {
+        frostPass {
+          filter[0]: .nil,
+          filter[0].type: .background-blur,
+          filter[0].radius: l.frost.menu,
+          filter[0].saturation: 1.15
+        }
+      }
+    }
+
+    compact {
+      lens {
+        frostPass {
+          filter[0]: .nil,
+          filter[0].type: .background-blur,
+          filter[0].radius: l.frost.overlay,
+          filter[0].saturation: 1.15
+        }
+      }
+    }
+  }
+
+  controls {
+    mode {
+      tabBots {
+        botsLens {
+          filter[0]: .nil,
+          filter[0].type: .background-blur,
+          filter[0].radius: l.frost.control,
+          filter[0].saturation: 1.15
+        }
+      }
+    }
+
+    capsules {
+      quota {
+        lens {
+          filter[0]: .nil,
+          filter[0].type: .background-blur,
+          filter[0].radius: l.frost.control,
+          filter[0].saturation: 1.15
+        }
+      }
+
+      ports {
+        lens {
+          filter[0]: .nil,
+          filter[0].type: .background-blur,
+          filter[0].radius: l.frost.control,
+          filter[0].saturation: 1.15
+        }
+      }
+    }
+  }
+}
+
+solid = frame : liquid {
+  doc: "Solid — Reduce Transparency or deterministic offscreen rendering. No backdrop sampling. Opaque surfaces preserve the same geometry, focus and elevation.",
+  meta: {tier: "solid"},
+
+  shells {
+    sidebarDetail {
+      backing {
+        fill[0].color: opacity(c.surface.sidebar, 100%),
+        border[0].color: c.border.strong,
+        filter[0].visible: .false
+      }
+
+      paper {
+        fill[0].color: opacity(c.surface.sheet, 100%),
+        border[0].width: l.size.rule
+      }
+    }
+
+    railDetail {
+      backing {
+        fill[0].color: opacity(c.surface.sidebar, 100%),
+        border[0].color: c.border.strong,
+        filter[0].visible: .false
+      }
+
+      paper {
+        fill[0].color: opacity(c.surface.sheet, 100%),
+        border[0].width: l.size.rule
+      }
+    }
+  }
+
+  attached {
+    idle {
+      notchAnchor {
+        island {
+          lens {
+            fill[0].color: opacity(c.surface.notch-glass, 100%),
+            border[0].color: c.border.strong,
+            filter[0].visible: .false,
+            fill[0].opacity: 1
+          }
+        }
+      }
+    }
+
+    sticky {
+      notchAnchor {
+        island {
+          lens {
+            fill[0].color: opacity(c.surface.notch-glass, 100%),
+            border[0].color: c.border.strong,
+            filter[0].visible: .false,
+            fill[0].opacity: 1
+          }
+        }
+      }
+
+      chat {
+        material {
+          frostPass {
+            fill[0].color: opacity(c.surface.popover, 100%),
+            filter[0].visible: .false
+          }
+        }
+
+        composerDock {
+          input {
+            lens {
+              fill[0].color: opacity(c.surface.composer-focus, 100%)
+            }
+          }
+        }
+      }
+    }
+  }
+
+  composer {
+    resting {
+      inputBox {
+        inputMaterial {
+          fill[0].color: opacity(c.surface.composer, 100%),
+          border[0].color: c.border.strong,
+          filter[0].visible: .false
+        }
+      }
+    }
+
+    focused {
+      inputBox {
+        inputMaterial {
+          fill[0].color: opacity(c.surface.composer-focus, 100%),
+          filter[0].visible: .false
+        }
+      }
+    }
+  }
+
+  popovers {
+    project {
+      panel {
+        frostPass {
+          fill[0].color: opacity(c.surface.popover, 100%),
+          filter[0].visible: .false
+        }
+      }
+    }
+
+    bot {
+      panel {
+        frostPass {
+          fill[0].color: opacity(c.surface.popover, 100%),
+          filter[0].visible: .false
+        }
+      }
+    }
+
+    hover {
+      lens {
+        frostPass {
+          fill[0].color: opacity(c.surface.popover, 100%),
+          filter[0].visible: .false
+        }
+      }
+    }
+
+    compact {
+      lens {
+        frostPass {
+          fill[0].color: opacity(c.surface.popover, 100%),
+          filter[0].visible: .false
+        }
+      }
+    }
+  }
+
+  controls {
+    mode {
+      fill[0].color: opacity(c.surface.sidebar, 100%),
+
+      tabBots {
+        botsLens {
+          fill[0].color: opacity(c.surface.sheet, 100%),
+          border[0].color: c.accent.primary-border,
+          filter[0].visible: .false
+        }
+      }
+    }
+
+    capsules {
+      quota {
+        lens {
+          fill[0].color: c.surface.shell-elevated,
+          filter[0].visible: .false
+        }
+      }
+
+      ports {
+        lens {
+          fill[0].color: c.surface.shell-elevated,
+          filter[0].visible: .false
+        }
+      }
+    }
+  }
+}
+
+// Keep the exact same pending request and draft in all system and focus states.
+export glassAccessibility = frame {
+  doc: "Normal and Increase Contrast above, Reduce Transparency and Both below. Compare the same active window in both appearances.",
+  left: 2704px,
+  top: 80px,
+  width: 1936px,
+  height: 1520px,
+  layout: {
+    grid: {
+      columns: [1fr, 1fr],
+      rows: [1fr, 1fr],
+      column-gap: 16px,
+      row-gap: 16px
+    }
+  },
+  children: [
+    normal,
+    increaseContrast,
+    reduceTransparency,
+    glassHighContrastSolid
+  ]
+}
+
+@variants(increaseContrast, reduceTransparency, glassUnfocused)
+normal = frame : desktop.notchPendingRelease {
+  doc: "Normal. One active, full-size window with a focused draft. The notch shows the current pending count across chats.",
+  meta: {increaseContrast: .false, key: .true, reduceTransparency: .false},
+
+  companion {
+    mainGrid {
+      sheetInsetWrapper {
+        insetPaperSheet {
+          composerDock {
+            @with-variant(editor.composerFocused)
+            idleComposer {
+              inputBox {
+                inputRow {
+                  filePill {
+                    display: .none
+                  }
+
+                  placeholderText {
+                    contents: "Wait for review before merging."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  notchAnchor {
+    display: .visible
+  }
+}
+
+@variants(glassHighContrastSolid)
+increaseContrast = frame : normal {
+  doc: "Increase Contrast. Retain system glass. Replace faint gradients and highlights with flat tints, stronger text and 1 pt edges for focus, selection and actions.",
+  meta: {increaseContrast: .true, key: .true, reduceTransparency: .false},
+
+  notchAnchor {
+    island {
+      lens {
+        fill[0].color: opacity(c.surface.notch-glass, 92%),
+        border[0].color: c.ink.secondary,
+        border[0].width: l.size.rule,
+        shadow[0].inner-shadow.visible: .false,
+        fill[0].opacity: 1
+      }
+
+      nameLabel {
+        font-style: "Semibold"
+      }
+    }
+  }
+
+  companion {
+    border[0].color: c.ink.secondary,
+
+    windowMaterial {
+      fill[0].color: opacity(c.surface.sidebar, 92%),
+      border[0].color: c.border.strong,
+      border[0].width: l.size.rule,
+      shadow[0].inner-shadow.visible: .false
+    }
+
+    mainGrid {
+      leftSidebar {
+        topChrome {
+          addTopPill {
+            lens {
+              border[0].color: c.ink.secondary,
+              border[0].width: l.size.rule
+            }
+          }
+        }
+
+        tabsWrap {
+          seg {
+            border[0].color: c.border.strong,
+
+            tabBots {
+              botsLens {
+                border[0].color: c.ink.secondary,
+                border[0].width: l.size.rule
+              }
+
+              lbl {
+                font-style: "Semibold"
+              }
+            }
+
+            tabProjects {
+              lbl {
+                fill[0].color: c.ink.primary
+              }
+            }
+
+            tabTerminals {
+              lbl {
+                fill[0].color: c.ink.primary
+              }
+            }
+
+            border[0].width: l.size.rule
+          }
+        }
+
+        navScroll {
+          botsList {
+            botFirebuddy {
+              botRow {
+                titleText {
+                  fill[0].color: c.ink.primary,
+                  font-style: "Semibold"
+                }
+              }
+
+              chatsRailWrap {
+                chatsRail {
+                  chatNeeds {
+                    selection {
+                      fill[0].color: c.ink.primary,
+                      border[0].color: c.ink.primary,
+                      border[0].width: l.size.rule,
+                      shadow[1].inner-shadow.visible: .false
+                    }
+
+                    chatTitle {
+                      fill[0].color: c.ink.on-accent,
+                      font-style: "Semibold"
+                    }
+
+                    chatGlyph {
+                      fill[0].color: c.ink.on-accent
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        quickJumpFooter {
+          quickJumpBtn {
+            jumpSurface {
+              border[0].color: c.ink.secondary,
+              border[0].width: l.size.rule
+            }
+
+            quickLabel {
+              fill[0].color: c.ink.primary
+            }
+          }
+        }
+      }
+
+      sheetInsetWrapper {
+        insetPaperSheet {
+          border[0].color: c.ink.secondary,
+
+          sheetTopBar {
+            border[0].color: c.border.strong,
+
+            actionCluster {
+              quotaTrigger {
+                lens {
+                  border[0].color: c.ink.secondary,
+                  border[0].width: l.size.rule
+                }
+
+                pctTxt {
+                  fill[0].color: c.ink.primary
+                }
+              }
+
+              portsTrigger {
+                lens {
+                  border[0].color: c.ink.secondary,
+                  border[0].width: l.size.rule
+                }
+
+                portText {
+                  fill[0].color: c.ink.primary
+                }
+              }
+            }
+
+            border[0].width: l.size.rule,
+
+            titleCluster {
+              sessionTitle {
+                font-style: "Semibold"
+              }
+            }
+          }
+
+          conversationStream {
+            approvalBlock {
+              border[0].color: c.ink.secondary,
+
+              descText {
+                fill[0].color: c.ink.primary
+              }
+
+              cmdPreview {
+                cmdLine2 {
+                  fill[0].color: c.ink.primary
+                }
+              }
+
+              actionsRow {
+                allowAlwaysBtn {
+                  actionSurface {
+                    border[0].color: c.ink.secondary,
+                    border[0].width: l.size.rule
+                  }
+                }
+
+                denyBtn {
+                  actionSurface {
+                    border[0].color: c.ink.secondary,
+                    border[0].width: l.size.rule
+                  }
+                }
+
+                denyAlwaysBtn {
+                  actionSurface {
+                    border[0].color: c.ink.secondary,
+                    border[0].width: l.size.rule
+                  }
+                }
+
+                openInOrcaBtn {
+                  actionSurface {
+                    border[0].color: c.ink.secondary,
+                    border[0].width: l.size.rule
+                  }
+                }
+              }
+
+              border[0].width: l.size.rule,
+
+              topRow {
+                titleText {
+                  font-style: "Semibold"
+                }
+              }
+            }
+          }
+
+          composerDock {
+            idleComposer {
+              inputBox {
+                inputMaterial {
+                  fill[0].color: opacity(c.surface.composer-focus, 94%),
+                  border[0].color: c.ink.primary,
+                  border[0].width: l.size.rule,
+                  shadow[1].inner-shadow.visible: .false
+                }
+
+                inputRow {
+                  placeholderText {
+                    font-style: "Medium"
+                  }
+                }
+              }
+            }
+          }
+
+          border[0].width: l.size.rule
+        }
+      }
+    }
+
+    border[0].width: l.size.rule
+  }
+}
+
+reduceTransparency = frame : normal {
+  doc: "Reduce Transparency. Select solid, preserving the ordinary type hierarchy and focus edge. All surfaces remain independent of the wallpaper.",
+  meta: {increaseContrast: .false, key: .true, reduceTransparency: .true},
+
+  notchAnchor {
+    island {
+      lens {
+        fill[0].color: opacity(c.surface.notch-glass, 100%),
+        border[0].color: c.border.strong,
+        filter[0].visible: .false,
+        fill[0].opacity: 1
+      }
+    }
+  }
+
+  companion {
+    windowMaterial {
+      fill[0].color: opacity(c.surface.sidebar, 100%),
+      border[0].color: c.border.strong,
+      filter[0].visible: .false
+    }
+
+    mainGrid {
+      sheetInsetWrapper {
+        insetPaperSheet {
+          fill[0].color: opacity(c.surface.sheet, 100%),
+
+          sheetTopBar {
+            actionCluster {
+              quotaTrigger {
+                lens {
+                  fill[0].color: c.surface.shell-elevated,
+                  filter[0].visible: .false
+                }
+              }
+
+              portsTrigger {
+                lens {
+                  fill[0].color: c.surface.shell-elevated,
+                  filter[0].visible: .false
+                }
+              }
+            }
+          }
+
+          composerDock {
+            idleComposer {
+              inputBox {
+                inputMaterial {
+                  fill[0].color: opacity(c.surface.composer-focus, 100%),
+                  filter[0].visible: .false
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+export glassHighContrastSolid = frame : increaseContrast {
+  doc: "Both. Apply the stronger boundaries and selection to opaque surfaces. Solid takes priority over liquid and frost.",
+  meta: {increaseContrast: .true, key: .true, reduceTransparency: .true},
+
+  notchAnchor {
+    island {
+      lens {
+        fill[0].color: opacity(c.surface.notch-glass, 100%),
+        filter[0].visible: .false
+      }
+    }
+  }
+
+  companion {
+    windowMaterial {
+      fill[0].color: opacity(c.surface.sidebar, 100%),
+      filter[0].visible: .false
+    }
+
+    mainGrid {
+      sheetInsetWrapper {
+        insetPaperSheet {
+          fill[0].color: opacity(c.surface.sheet, 100%),
+
+          sheetTopBar {
+            actionCluster {
+              quotaTrigger {
+                lens {
+                  fill[0].color: c.surface.shell-elevated,
+                  filter[0].visible: .false
+                }
+              }
+
+              portsTrigger {
+                lens {
+                  fill[0].color: c.surface.shell-elevated,
+                  filter[0].visible: .false
+                }
+              }
+            }
+          }
+
+          composerDock {
+            idleComposer {
+              inputBox {
+                inputMaterial {
+                  fill[0].color: opacity(c.surface.composer-focus, 100%),
+                  filter[0].visible: .false
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+export glassWindowFocus = frame {
+  doc: "Active Key → Unfocused → Re-activated. A full window stays open on an outside click. Only the temporary chat retracts.",
+  left: 320px,
+  top: 2128px,
+  layout: {stack: {item-gap: 16px}},
+  children: [activeKey, glassUnfocused, reactivated],
+
+  activeKey = frame : normal {
+    doc: "The draft owns keyboard focus. Keep both vertical window controls active."
+  }
+
+  reactivated = frame : normal {
+    doc: "Restore the original selection, draft focus and material after reactivation. No new session or change to the pending count."
+  }
+}
+
+export glassUnfocused = frame : normal {
+  doc: "Unfocused. Use active frost, neutralize the red and yellow dots, lower selection emphasis and release keyboard focus. Preserve the pending count and full-strength request actions.",
+  meta: {increaseContrast: .false, key: .false, reduceTransparency: .false},
+
+  menuStrip {
+    menus {
+      appMenu {
+        contents: "Finder"
+      }
+
+      menuItems {
+        contents: "File    Edit    View    Go    Window    Help"
+      }
+    }
+  }
+
+  notchAnchor {
+    island {
+      lens {
+        filter[0]: .nil,
+        filter[0].type: .background-blur,
+        filter[0].radius: l.frost.notch,
+        fill[0].opacity: 0.68,
+        filter[0].saturation: 1.15
+      }
+    }
+  }
+
+  companion {
+    shadow[0].drop-shadow.offset: [0px, 8px],
+    shadow[0].drop-shadow.blur-radius: 28px,
+
+    windowMaterial {
+      filter[0]: .nil,
+      filter[0].type: .background-blur,
+      fill[0].color: opacity(c.surface.sidebar, 86%),
+      border[0].color: c.border.glass-edge,
+      filter[0].radius: l.frost.sidebar,
+      shadow[0].inner-shadow.visible: .false,
+      filter[0].saturation: 1.15
+    }
+
+    mainGrid {
+      leftSidebar {
+        topChrome {
+          leftCluster {
+            trafficLights {
+              closeButton {
+                closeDot {
+                  fill[0].color: opacity(c.ink.secondary, 32%)
+                }
+              }
+
+              minimizeButton {
+                minimizeDot {
+                  fill[0].color: opacity(c.ink.secondary, 32%)
+                }
+              }
+            }
+          }
+
+          addTopPill {
+            opacity: 0.72
+          }
+        }
+
+        navScroll {
+          botsList {
+            botFirebuddy {
+              chatsRailWrap {
+                chatsRail {
+                  chatNeeds {
+                    chatTitle {
+                      fill[0].color: c.ink.on-glass
+                    }
+
+                    selection {
+                      opacity: 0.52
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        tabsWrap {
+          seg {
+            tabBots {
+              botsLens {
+                opacity: 0.56
+              }
+            }
+          }
+        }
+      }
+
+      sheetInsetWrapper {
+        insetPaperSheet {
+          sheetTopBar {
+            titleCluster {
+              sessionTitle {
+                fill[0].color: c.ink.secondary
+              }
+
+              botBadge {
+                bName {
+                  fill[0].color: c.ink.secondary
+                }
+              }
+            }
+
+            actionCluster {
+              quotaTrigger {
+                lens {
+                  filter[0]: .nil,
+                  filter[0].type: .background-blur,
+                  filter[0].radius: l.frost.control,
+                  filter[0].saturation: 1.15
+                }
+              }
+
+              portsTrigger {
+                lens {
+                  filter[0]: .nil,
+                  filter[0].type: .background-blur,
+                  filter[0].radius: l.frost.control,
+                  filter[0].saturation: 1.15
+                }
+              }
+            }
+          }
+
+          composerDock {
+            idleComposer {
+              meta: {state: "unfocused"},
+
+              inputBox {
+                inputMaterial {
+                  filter[0]: .nil,
+                  filter[0].type: .background-blur,
+                  fill[0].color: c.surface.composer,
+                  border[0].color: c.border.subtle,
+                  filter[0].radius: l.frost.input,
+                  shadow[0].drop-shadow.blur-radius: 8px,
+                  border[0].width: l.size.hairline,
+                  shadow[1].inner-shadow.visible: .false,
+                  filter[0].saturation: 1.15
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

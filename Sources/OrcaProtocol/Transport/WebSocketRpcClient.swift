@@ -4,7 +4,7 @@ import OSLog
 /// Full E2EE v2 WebSocket RPC client for Orca supporting both unary calls (with per-call
 /// timeouts, cancellation cleanup, and strictly ordered encrypted frame delivery) and
 /// multiplexed real-time streaming subscriptions.
-public actor WebSocketRpcClient: OrcaTerminalTransport {
+public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
   private struct PendingCall {
     let continuation: CheckedContinuation<JSONValue, any Error>
     let timeoutTask: Task<Void, Never>
@@ -15,8 +15,7 @@ public actor WebSocketRpcClient: OrcaTerminalTransport {
   private let offer: OrcaPairingOffer
   private let capabilities: [String]?
   private let otherBinary: (@Sendable (Data) -> Void)?
-  private var terminalRequests: Set<String> = []
-  private var terminalStreams: [UInt32: String] = [:]
+  private var terminalRoutes = TerminalRoutes()
   private var session: URLSession?
   private var task: URLSessionWebSocketTask?
   private var e2ee: E2EEv2ClientSession?
@@ -145,9 +144,11 @@ public actor WebSocketRpcClient: OrcaTerminalTransport {
       call.timeoutTask.cancel()
       call.continuation.resume(throwing: OrcaRpcError.closed)
     }
+    for id in terminalRoutes.requests {
+      streamHandlers[id]?(.init(id: id, ok: false, errorCode: "connection_closed"))
+    }
     streamHandlers.removeAll()
-    terminalRequests.removeAll()
-    terminalStreams.removeAll()
+    terminalRoutes = TerminalRoutes()
 
     if let reason = failureReason {
       updateState(.failed(reason))
@@ -226,8 +227,8 @@ public actor WebSocketRpcClient: OrcaTerminalTransport {
       req["params"] = .object(params)
     }
     let jsonText = try JSONValue.object(req).encodeToString()
+    try terminalRoutes.register(method, id: requestId)
     streamHandlers[requestId] = onFrame
-    if method == "terminal.subscribe" { terminalRequests.insert(requestId) }
     do {
       try await enqueueEncryptedSend(plaintext: jsonText, wsTask: wsTask)
     } catch {
@@ -239,13 +240,18 @@ public actor WebSocketRpcClient: OrcaTerminalTransport {
 
   public func cancelLocalStream(requestId: String) {
     streamHandlers.removeValue(forKey: requestId)
-    terminalRequests.remove(requestId)
-    terminalStreams = terminalStreams.filter { $0.value != requestId }
+    terminalRoutes.cancel(requestId)
   }
 
   public func sendTerminalFrame(_ frame: TerminalFrame, requestID: String) async throws {
-    guard terminalStreams[frame.streamID] == requestID else { throw OrcaRpcError.closed }
-    try await sendBinary(frame.encoded, streamID: frame.streamID, requestID: requestID)
+    let reserved = try terminalRoutes.prepare(frame, request: requestID)
+    do {
+      try await sendBinary(frame.encoded, streamID: frame.streamID, requestID: requestID)
+      if frame.opcode == .unsubscribe { terminalRoutes.release(frame.streamID, request: requestID) }
+    } catch {
+      if let reserved { terminalRoutes.release(reserved, request: requestID) }
+      throw error
+    }
   }
 
   public func sendAuxiliaryBinary(_ data: Data) async throws {
@@ -274,7 +280,7 @@ public actor WebSocketRpcClient: OrcaTerminalTransport {
     _ data: Data, task socket: URLSessionWebSocketTask, streamID: UInt32?, requestID: String?
   ) throws -> Data {
     guard task === socket, var session = e2ee, !Task.isCancelled else { throw OrcaRpcError.closed }
-    if let streamID, terminalStreams[streamID] != requestID { throw OrcaRpcError.closed }
+    if let streamID, terminalRoutes[streamID] != requestID { throw OrcaRpcError.closed }
     let frame = try session.seal(data, payloadKind: .binary)
     e2ee = session
     return frame
@@ -436,7 +442,7 @@ public actor WebSocketRpcClient: OrcaTerminalTransport {
       return
     }
     guard let frame = TerminalFrame(decoding: payload),
-      let id = terminalStreams[frame.streamID], let observer = streamHandlers[id]
+      let id = terminalRoutes[frame.streamID], let observer = streamHandlers[id]
     else { return }
     observer(OrcaRpcStreamFrame(id: id, ok: true, terminal: frame))
   }
@@ -469,13 +475,11 @@ public actor WebSocketRpcClient: OrcaTerminalTransport {
         refusal: OrcaRefusal(error: err)
       )
       let type = frame.result?["type"]?.stringValue
-      if terminalRequests.contains(id), type == "subscribed",
-        let value = frame.result?["streamId"]?.intValue, let stream = UInt32(exactly: value)
-      {
-        guard terminalStreams[stream] == nil || terminalStreams[stream] == id else {
-          throw OrcaRpcError.invalidResponse
-        }
-        terminalStreams[stream] = id
+      if terminalRoutes.requests.contains(id) {
+        let delivery = try terminalRoutes.receive(frame)
+        if delivery != .ignore { handler(frame) }
+        if delivery == .finish { cancelLocalStream(requestId: id) }
+        return
       }
       handler(frame)
       if !ok || type == "end" { cancelLocalStream(requestId: id) }

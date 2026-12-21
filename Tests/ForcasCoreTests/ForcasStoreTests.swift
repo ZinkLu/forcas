@@ -61,7 +61,7 @@ private actor MockUnixTransport: OrcaUnaryRpcTransport {
   }
 }
 
-private actor MockWebSocketTransport: OrcaStreamingRpcTransport {
+actor MockWebSocketTransport: OrcaStreamingRpcTransport {
   struct RecordedCall: Sendable {
     let method: String
     let params: [String: JSONValue]?
@@ -156,6 +156,11 @@ private actor MockWebSocketTransport: OrcaStreamingRpcTransport {
   func emit(method: String, result: JSONValue) {
     guard let entry = streamHandlersByMethod[method] else { return }
     entry.handler(OrcaRpcStreamFrame(id: entry.id, ok: true, result: result))
+  }
+
+  func refuse(method: String, code: String) {
+    guard let entry = streamHandlersByMethod[method] else { return }
+    entry.handler(OrcaRpcStreamFrame(id: entry.id, ok: false, errorCode: code))
   }
 
   /// Ends a live stream the way Orca does, with a final `end` frame.
@@ -902,7 +907,9 @@ final class ForcasStoreTests: XCTestCase {
     XCTAssertEqual(store.bots.first?.id, "remote")
     await ws.setFailConnect(true)
     await ws.disconnect(failureReason: "network dropped")
-    for _ in 0..<60 where store.connectionStatus != .liveUnix(runtimeId: "rt") {
+    // The Unix connection goes live before the first asynchronous bots.list reply.
+    for _ in 0..<60
+    where store.connectionStatus != .liveUnix(runtimeId: "rt") || store.bots.first?.id != "local" {
       try await Task.sleep(for: .milliseconds(20))
     }
     XCTAssertEqual(store.connectionStatus, .liveUnix(runtimeId: "rt"))
@@ -1854,7 +1861,7 @@ extension ForcasStoreTests {
     let source = try XCTUnwrap(app.source)
     let original: JSONValue = [
       "handle": "tty", "executionHostId": "local", "worktreeId": "global-floating-terminal",
-      "connected": true, "ptyId": "pty", "incarnationId": "first", "cwd": "/tmp/scratch"
+      "connected": true, "ptyId": "pty", "incarnationId": "first", "worktreePath": "/tmp/scratch"
     ]
     let terminal = try XCTUnwrap(OrcaTerminal(original))
     let key = app.terminalKey(terminal, source: source.id)
@@ -1883,10 +1890,13 @@ extension ForcasStoreTests {
     let terminal: JSONValue = [
       "handle": "same-tty", "tabId": "tab", "leafId": "l", "executionHostId": "local",
       "worktreeId": "global-floating-terminal", "incarnationId": "live", "ptyId": "pty",
-      "connected": true, "writable": true, "foregroundCommand": "swift test"
+      "connected": true, "writable": true, "worktreePath": "/tmp/Fixture"
     ]
     await factory.second.on("terminal.create") { _ in ["terminal": terminal] }
     await factory.second.on("terminal.list") { _ in ["terminals": [terminal]] }
+    await factory.second.on("terminal.inspectProcess") { _ in
+      ["process": ["foregroundProcess": "swift", "runningWork": "running"]]
+    }
     await factory.second.on("terminal.close") { _ in ["close": ["closed": true]] }
     let root = peerRoot(factory)
     defer { root.stop() }
@@ -1901,6 +1911,10 @@ extension ForcasStoreTests {
     XCTAssertTrue(app.session === west.session)
     XCTAssertEqual(app.terminalSelection?.incarnation, "live")
     XCTAssertEqual(app.selected?.activity, .idle)
+    XCTAssertEqual(app.selected?.title, "Fixture")
+    await app.refreshTerminals(on: west)
+    XCTAssertEqual(app.selected?.activity, .working)
+    XCTAssertEqual(app.selected?.icon, .asset("swift"))
     XCTAssertEqual(app.selected?.title, "swift")
     XCTAssertTrue(app.quickJump("swift").contains { $0.id == .show(tab) })
     let closed = await app.close(tab)
@@ -2064,7 +2078,7 @@ extension ForcasStoreTests {
         "terminals": [
           [
             "handle": "tty", "ptyId": "a", "worktreeId": "main", "executionHostId": "local",
-            "connected": true, "foregroundCommand": "swift"
+            "connected": true, "worktreePath": "/tmp/Fixture"
           ],
           [
             "handle": "retired", "ptyId": "b", "worktreeId": "main", "executionHostId": "local",
@@ -2822,7 +2836,9 @@ extension ForcasStoreTests {
     for required in [
       "agent-session.structured.v1", "agent-session.structured.pi-dialogs.v1",
       "agent-session.structured.registered-agents.v1", "agent-session.structured.claude.v1",
-      "agent-session.structured.client-launch-mode.v1", OrcaRequestMarker.capability
+      "agent-session.structured.client-launch-mode.v1", OrcaRequestMarker.capability,
+      "agent-session.background-task-stop.v1", "agent-session.background-task-row-stop.v1",
+      "agent-session.background-task-child-views.v1", "orchestration.person-approvals.v1"
     ] {
       XCTAssertTrue(advertised.contains(required), required)
     }

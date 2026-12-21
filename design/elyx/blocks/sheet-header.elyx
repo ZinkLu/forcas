@@ -1,24 +1,29 @@
+import "resources/assets/chevron-right.svg" as forward
+import "resources/assets/external-open.svg" as external
+import "resources/assets/chat-bubble.svg" as answer
+import "resources/assets/shield.svg" as approval
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
+import "controls/status-dot.elyx" as dots
 import "controls/badge.elyx" as badges
 import "resources/assets/claude.svg" as claude
 import "controls/glass.elyx" as glass
 import "controls/icon-button.elyx" as buttons
 import "controls/action-button.elyx" as actions
 import "controls/sidebar-subrow.elyx" as leaves
+import "resources/assets/swift.svg" as swift
+import "resources/assets/chevron-down.svg" as down
+import "resources/assets/check.svg" as check
 import "resources/assets/plus.svg" as plus
 import "resources/assets/pin.svg" as pin
 import "resources/assets/server.svg" as server
 import "resources/assets/laptop.svg" as laptop
 import "resources/assets/bot.svg" as bot
-import "resources/assets/swift.svg" as swift
 import "resources/assets/activity.svg" as activity
 import "resources/assets/panel-right.svg" as panelRight
-import "resources/assets/chevron-down.svg" as down
 import "resources/assets/target.svg" as targetIcon
-import "resources/assets/check.svg" as check
 import "resources/assets/repo.svg" as repo
 
 // The header stretches with the center column. Hidden triggers leave no gaps.
@@ -500,7 +505,7 @@ export sheetHeaderWildTerminal = frame {
 
       hTxt = text {
         fill: c.surface.notch-ink,
-        contents: "rzbox",
+        contents: "lab-1",
         font-size: n.typeSize.micro,
         font-family: f.family.mono,
         font-style: "Regular",
@@ -627,7 +632,7 @@ export sheetHeaderWildTerminalFilesOpen = frame : sheetHeaderWildTerminal {
 // Anchor at sidebar width + 16, y 52. Selection stays checked while focus moves.
 // Up and Down cycle through leaves. Return opens the focused leaf. Hover replaces
 // the 20px activity slot with Close, disabled while busy. Limit the list to 348px.
-@variants(sessionListEmpty)
+@variants(sessionListEmpty, sessionListPending)
 export sessionListPopover = frame {
   doc: "Move focus with the arrow keys. Return switches sessions.",
   meta: {code: "Sources/Forcas/Workspace/ContextActions.swift#SessionList"},
@@ -933,6 +938,273 @@ export groupContextProject = frame : groupContextEmpty {
       font-style: "Medium",
       line-height: n.lineHeight.micro,
       vertical-align: .center
+    }
+  }
+}
+
+// Count unique pending requests for this Bot, including those in other chats.
+// Answered, expired and owner-authored notes leave the list and the count together.
+@variants(sessionListNeedsYou)
+export sessionListPending = frame : sessionListPopover {
+  doc: "Choose Needs You from the Bot title menu. Hide the entry at zero.",
+  left: 2240px,
+  top: 48px,
+  overrides: [insert(pending, after = sessionListPopover.groupHeader)],
+
+  sessions {
+    unread {
+      chatTitle {
+        contents: "Critique of Forcas"
+      }
+    }
+
+    @with-variant(leaves.botChatRowSelectedNeedsYou)
+    selected {
+      selection {
+        filter[0].visible: .false
+      }
+    }
+  }
+
+  pending = frame {
+    width: 100%,
+    height: 28px,
+    layout: {
+      grid: {
+        columns: [12px, 1fr, .auto, 12px],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    padding: [0px, 8px],
+    connections: {target: sessionListNeedsYou, label: "Needs You"},
+    children: [pip, label, count, chevron],
+
+    pip = frame : dots.statusDotNeedsYou {}
+
+    label = text {
+      fill: c.ink.primary,
+      contents: "Needs You",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.label
+    }
+
+    count = text {
+      fill: c.ink.primary,
+      contents: "3",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.label
+    }
+
+    chevron = asset {
+      width: 12px,
+      height: 12px,
+      fill: c.ink.secondary,
+      contents: forward
+    }
+  }
+}
+
+pendingRequest = frame {
+  left: 2240px,
+  top: 352px,
+  width: 252px,
+  height: 44px,
+  layout: {
+    grid: {
+      columns: [16px, 1fr, 12px],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  corner-radius: l.radius.row,
+  padding: [4px, 8px],
+  children: [kind, detail, go],
+
+  kind = asset {
+    width: 16px,
+    height: 16px,
+    fill: c.ink.agent-icon,
+    contents: approval
+  }
+
+  detail = frame {
+    width: 100%,
+    layout: {stack: {direction: .column}},
+    children: [source, question],
+
+    source = text {
+      fill: c.ink.primary,
+      contents: "Mira · Approval",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.label
+    }
+
+    question = text {
+      fill: c.ink.secondary,
+      contents: "Allow writing snapshots?",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      line-height: n.lineHeight.caption
+    }
+  }
+
+  go = asset {
+    width: 12px,
+    height: 12px,
+    fill: c.ink.secondary,
+    contents: forward
+  }
+}
+
+export sessionListNeedsYou = frame : sessionListPending {
+  doc: "Return opens the request in its source chat or item. Keep the board, activity history and bulk actions in Orca.",
+  left: 2840px,
+  top: 48px,
+  overrides: [
+    insert(requests, after = sessionListPending.pending),
+    insert(openOrca, after = requests)
+  ],
+
+  pending {
+    connections[0].target: sessionListPending,
+    connections[0].label: "Collapse",
+
+    chevron {
+      contents: down
+    }
+  }
+
+  sessions {
+    display: .none
+  }
+
+  requests = frame {
+    width: 100%,
+    max-height: 320px,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    overflow: .scroll,
+    padding: [0px, 0px, 4px],
+    children: [chat, mira, iris, item, release],
+
+    chat = frame {
+      width: 100%,
+      height: 24px,
+      layout: {stack: {align-items: .center}},
+      padding: [0px, 8px],
+      children: name,
+
+      name = text {
+        fill: c.ink.secondary,
+        contents: "Forcas v2 protocol",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption
+      }
+    }
+
+    mira = frame : pendingRequest {
+      meta: {
+        action: "Review approval",
+        chat: "Forcas v2 protocol",
+        target: "chat",
+        worker: "Mira"
+      },
+      width: 100%,
+      fill[0].color: c.surface.shell-hover
+    }
+
+    iris = frame : pendingRequest {
+      meta: {
+        action: "Answer",
+        chat: "Forcas v2 protocol",
+        target: "chat",
+        worker: "Iris"
+      },
+      width: 100%,
+
+      kind {
+        contents: answer
+      }
+
+      detail {
+        source {
+          contents: "Iris · Question"
+        }
+
+        question {
+          contents: "Which branch should I use?"
+        }
+      }
+    }
+
+    item = frame {
+      width: 100%,
+      height: 24px,
+      layout: {stack: {align-items: .center}},
+      padding: [0px, 8px],
+      children: name,
+
+      name = text {
+        fill: c.ink.secondary,
+        contents: "Item #42 · Review access",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption
+      }
+    }
+
+    release = frame : pendingRequest {
+      meta: {action: "Open Item", item: 42, target: "item"},
+      width: 100%,
+
+      kind {
+        contents: answer
+      }
+
+      detail {
+        source {
+          contents: "Kai · Question"
+        }
+
+        question {
+          contents: "Who needs reviewer access?"
+        }
+      }
+    }
+  }
+
+  openOrca = frame {
+    width: 100%,
+    height: 32px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    border: {color: c.border.strong, width: l.size.hairline, sides: .top},
+    padding: [0px, 8px],
+    children: [launchGlyph, label],
+
+    launchGlyph = asset {
+      width: 16px,
+      height: 16px,
+      fill: c.ink.secondary,
+      contents: external
+    }
+
+    label = text {
+      fill: c.ink.primary,
+      contents: "Open in Orca",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      line-height: n.lineHeight.label
     }
   }
 }

@@ -447,3 +447,14 @@ final class ChatComposerPolishTests: XCTestCase {
     return data
   }
 }
+
+extension ChatComposerPolishTests {
+  @MainActor func testIdleComposerHasOneLinePromptAndEightyPointLens() throws {
+    _ = NSApplication.shared
+    let host = NSHostingView(
+      rootView: ChatComposer(text: .constant(""), state: .init())
+        .frame(width: 592).environment(\.glassTier, .solid))
+    XCTAssertEqual(host.fittingSize.height, 80, accuracy: 0.5)
+    XCTAssertEqual(ChatComposer.placeholder, "Message, /command, or @file…")
+  }
+}

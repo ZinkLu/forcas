@@ -22,7 +22,8 @@ public enum ChatCardRegistry {
   public static let statusFields = [
     "botMemoryUpdated": "memoryUpdated", "connectorOffer": "connectorOffer",
     "botImportPlan": "importPlan", "botImportDone": "importDone", "botRequest": "botRequest",
-    "googleSetup": "googleSetup", "composioSetup": "composioSetup", "botCreateOffer": "createOffer"
+    "googleSetup": "googleSetup", "composioSetup": "composioSetup", "botCreateOffer": "createOffer",
+    "sentSessionRequest": "sentSessionRequest"
   ]
   public static let botKinds = Set(statusFields.values).union(["toolAdded", "webhook"])
   public static let descriptors: [ChatCardDescriptor] = [
@@ -31,6 +32,7 @@ public enum ChatCardRegistry {
     .init("importPlan", "Import plan", "square.and.arrow.down", opensHost: true),
     .init("importDone", "Import complete", "checkmark.circle"),
     .init("botRequest", "Request", "person.crop.circle.badge.questionmark", opensHost: true),
+    .init("sentSessionRequest", "Sent", "arrow.up.forward", opensHost: true),
     .init("googleSetup", "Google setup", "key", opensHost: true),
     .init("composioSetup", "Composio setup", "link", opensHost: true),
     .init("createOffer", "New Bot", "plus.circle", opensHost: true),
@@ -54,7 +56,7 @@ public enum ChatCardRegistry {
     .init("subagent", "Agent", "person"),
     .init("subagent-group", "Agents", "person.2"),
     .init("background-task", "Background task", "terminal"),
-    .init("mail", "Agent mail", "envelope"),
+    .init("mail", "Agent mail", "person.crop.circle"),
     .init("pullRequest", "Pull request", "arrow.triangle.pull"),
     .init("tasks", "Tasks", "checklist")
   ]
@@ -89,7 +91,7 @@ public enum ChatBlockRegistry {
     default: break
     }
     switch item.kind {
-    case .userMessage: return item.detail.from == nil ? .user : .mail
+    case .userMessage: return item.detail.agentSource == nil ? .user : .mail
     case .assistantMessage: return .assistant
     case .reasoning: return .thinking
     case .toolCall(let name, _, _, _):
@@ -111,6 +113,9 @@ public struct ChatRow: Identifiable, Sendable, Equatable {
   public let images: [OrcaChatImage]
   public let actionable: Bool
   var directiveLimit = 8
+  var workerReceipt: WorkerApprovalEntry?
+  var subagentHead: SubagentHead?
+  var agentItems: [BotItemNote.Entry] = []
   public init(
     item: OrcaChatItem, actions: [OrcaChatItem] = [], approvalTool: OrcaChatItem? = nil,
     images: [OrcaChatImage] = [], actionable: Bool = false
@@ -123,7 +128,9 @@ public struct ChatRow: Identifiable, Sendable, Equatable {
   }
 
   /// Separate reasoning, execution summaries and diffs without changing journal identities.
-  public static func sections(_ rows: [ChatRow], dockedTaskID: String? = nil) -> [ChatRow] {
+  public static func sections(_ rows: [ChatRow], dockedTaskID: String? = nil, workers: [SessionWorker] = [])
+    -> [ChatRow]
+  {
     var result: [ChatRow] = []
     var run: [OrcaChatItem] = []
     var images: [OrcaChatImage] = []
@@ -148,7 +155,7 @@ public struct ChatRow: Identifiable, Sendable, Equatable {
         let kind = ChatBlockRegistry.resolve(item)
         if case .image(let ref) = item.annotation, dependents.isEmpty { dependents = [ref] }
         let attachments = item.id == owner ? dependents : []
-        let merge = kind == .tool || kind == .mail
+        let merge = kind == .tool
         if !merge || active != kind || run.last?.scope != item.scope { flush() }
         if item.id == dockedTaskID, kind == .tasks, attachments.isEmpty { continue }
         if merge {
@@ -156,11 +163,11 @@ public struct ChatRow: Identifiable, Sendable, Equatable {
           run.append(item)
           images.append(contentsOf: attachments)
         } else if let previous = result.last, previous.item.origin == item.origin,
-          previous.item.scope == item.scope, kind == .image || kind == .user,
-          [.image, .user].contains(ChatBlockRegistry.resolve(previous.item)),
+          previous.item.scope == item.scope, kind == .image || kind == .user || kind == .mail,
+          [.image, .user, .mail].contains(ChatBlockRegistry.resolve(previous.item)),
           kind == .image || ChatBlockRegistry.resolve(previous.item) == .image
         {
-          let anchor = kind == .user ? item : previous.item
+          let anchor = kind == .image ? previous.item : item
           result[result.count - 1] = ChatRow(item: anchor, images: previous.images + attachments)
         } else {
           result.append(
@@ -178,7 +185,7 @@ public struct ChatRow: Identifiable, Sendable, Equatable {
       }
     }
     flush()
-    return result
+    return AgentTranscript.apply(result, workers: workers)
   }
 }
 

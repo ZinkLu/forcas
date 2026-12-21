@@ -40,16 +40,11 @@ public enum MagneticSnapEngine {
     let vertical = max(0, screen.frame.maxY - projectedY)
     let strength = pow(max(0, 1 - vertical / zone), 2)
     var free = initial.offsetBy(dx: dx, dy: dy)
-    var target = screen.indicator(idle: idle, quota: quota, floating: !nearNotch, needsYou: needsYou)
-    if !nearNotch {
-      target.origin.x = projectedX - target.width / 2
-      target = screen.constrained(target)
-    }
+    let target = screen.indicator(idle: idle, quota: quota, needsYou: needsYou)
     if docked {
-      let floating = screen.indicator(idle: idle, quota: quota, floating: true, needsYou: needsYou)
       free = CGRect(
-        x: pointer.x - floating.width / 2, y: pointer.y - floating.height / 2,
-        width: floating.width, height: floating.height)
+        x: pointer.x - target.width / 2, y: pointer.y - target.height / 2,
+        width: target.width, height: target.height)
     }
     let centerPull = (target.midX - free.midX) * strength * 0.38
     let rise = (target.maxY - free.maxY) * strength * 0.48

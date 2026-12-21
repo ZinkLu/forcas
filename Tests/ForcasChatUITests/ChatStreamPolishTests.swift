@@ -71,7 +71,7 @@ final class ChatStreamPolishTests: XCTestCase {
   func testToolsAndGuttersUseReportedMetadata() throws {
     let calls = try tools()
     let summary = ToolRun(calls, working: false)
-    XCTAssertEqual(summary.title, "Ran 3 tool calls · read, shell, search")
+    XCTAssertEqual(summary.title, "Read 1 file · Ran 1 command · 1 search")
     XCTAssertEqual(summary.status, "exit 0 · 0.9s")
     let failed = try item(["kind": "tool-call", "name": "Bash", "exitCode": 7, "state": "completed"])
     let failure = ToolRun([failed] + calls, working: false)
@@ -380,7 +380,7 @@ extension ChatStreamPolishTests {
         ThinkingStrip(actions: [thought], working: true, expanded: true)
         ExecutionCard(actions: run, callbacks: callbacks, working: true, disclosure: true)
         ChatDiff(path: "Sources/Companion/NotchDynamicIsland.swift", patch: diff, callbacks: callbacks)
-        LiveStrip(turn: turn, callbacks: callbacks)
+        LiveStrip(turn: turn)
       }
 
       let question = try item([
@@ -460,7 +460,7 @@ extension ChatStreamPolishTests {
       try await capture("markdown-protocol", scheme: scheme, in: directory, spacing: 12) {
         ChatMarkdownView(text: sample, assistant: true, streaming: false, callbacks: callbacks)
         ChatNotice(text: "Context compacted · 38k tokens freed", annotation: .notice(.compacted))
-        AgentMail(messages: mail)
+        ChatMessage(row: ChatRow(item: mail[1], actions: mail), callbacks: callbacks)
         ProtocolCard(
           card: .init(
             .init(
@@ -482,13 +482,13 @@ extension ChatStreamPolishTests {
         ThinkingStrip(actions: [thought], working: false)
         ExecutionCard(actions: run, callbacks: callbacks, working: false)
         ExecutionCard(actions: run, callbacks: callbacks, working: true, disclosure: true)
-        LiveStrip(turn: turn, callbacks: callbacks)
+        LiveStrip(turn: turn)
       }
     }
   }
 
   @MainActor
-  private func capture<Content: View>(
+  func capture<Content: View>(
     _ name: String, scheme: ColorScheme, in directory: URL, spacing: CGFloat = 8,
     settle: Duration = .milliseconds(80), @ViewBuilder _ content: () -> Content
   ) async throws {
@@ -530,16 +530,16 @@ extension ChatStreamPolishTests {
 extension ChatStreamPolishTests {
   @MainActor
   func testNumberAndReturnKeysSendOrderedAnswers() async throws {
-    try await checkKeys(folding: false)
+    try await checkKeys(escaping: false)
   }
 
   @MainActor
-  func testEscapeFoldsWithoutSubmitting() async throws {
-    try await checkKeys(folding: true)
+  func testEscapeLeavesDecisionVisibleWithoutSubmitting() async throws {
+    try await checkKeys(escaping: true)
   }
 
   @MainActor
-  private func checkKeys(folding: Bool) async throws {
+  private func checkKeys(escaping: Bool) async throws {
     _ = NSApplication.shared
     let request = try item([
       "kind": "question",
@@ -572,7 +572,7 @@ extension ChatStreamPolishTests {
     host.layoutSubtreeIfNeeded()
     try await Task.sleep(for: .milliseconds(50))
     let openHeight = host.fittingSize.height
-    let keys = folding ? [("2", 19), ("\u{1B}", 53)] : [("2", 19), ("\r", 36), ("1", 18), ("\r", 36)]
+    let keys = escaping ? [("2", 19), ("\u{1B}", 53)] : [("2", 19), ("\r", 36), ("1", 18), ("\r", 36)]
     for (key, code) in keys {
       let event = try XCTUnwrap(
         NSEvent.keyEvent(
@@ -582,10 +582,10 @@ extension ChatStreamPolishTests {
       window.sendEvent(event)
       try await Task.sleep(for: .milliseconds(60))
     }
-    if folding {
+    if escaping {
       try await Task.sleep(for: .milliseconds(320))
       host.layoutSubtreeIfNeeded()
-      XCTAssertLessThan(host.fittingSize.height, openHeight / 2)
+      XCTAssertEqual(host.fittingSize.height, openHeight, accuracy: 1)
       XCTAssertTrue(received.isEmpty)
     } else {
       XCTAssertEqual(received.map(\.optionIDs), [["b"], ["c"]])

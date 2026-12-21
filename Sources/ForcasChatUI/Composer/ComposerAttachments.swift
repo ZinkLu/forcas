@@ -41,15 +41,14 @@ struct ComposerAttachments: View {
   let text: [ComposerTextAttachment]
   let remove: (UUID) -> Void
   let removeText: ((UUID) -> Void)?
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
 
   var body: some View {
     let thumbnails = images.contains { $0.data != nil }
     ScrollView(.horizontal) {
-      HStack(spacing: 6) {
+      HStack(spacing: 8) {
         ForEach(text) { file in
-          let glass = Glass(scheme)
           HStack(spacing: 4) {
             Image(systemName: "doc.text")
             Text(verbatim: file.title).lineLimit(1).truncationMode(.middle).frame(maxWidth: 160)
@@ -60,11 +59,11 @@ struct ComposerAttachments: View {
                 Image(systemName: "xmark").font(.system(size: 9)).frame(width: 16, height: 16)
               }.composerControl().accessibilityLabel("Remove " + file.title)
             }
-          }.padding(.horizontal, 6).frame(height: 24).font(.system(size: 11))
+          }.padding(.horizontal, 8).frame(height: 24).font(.system(size: 11))
             .foregroundStyle(glass.secondary).glassBox(glass.sheet, radius: 5, stroke: glass.strong)
         }
         ForEach(Array(images.enumerated()), id: \.element.id) { number, image in
-          Thumbnail(image: image, number: number + 1, large: thumbnails, glass: Glass(scheme)) {
+          Thumbnail(image: image, number: number + 1, large: thumbnails, glass: glass) {
             remove(image.id)
           }.transition(.opacity.combined(with: .scale(scale: 0.95)))
         }
@@ -93,14 +92,15 @@ struct ComposerAttachments: View {
               Image(systemName: "photo").foregroundStyle(glass.secondary).frame(width: 80, height: 58)
             }
             badge.glassBox(glass.overlay, radius: 4, stroke: glass.subtle).padding(4)
-          }.glassBox(glass.card, radius: 8, stroke: glass.strong).clipShape(.rect(cornerRadius: 8))
+          }.glassBox(glass.card, radius: 8, stroke: glass.strong).clipShape(
+            .rect(cornerRadius: 8, style: .continuous))
         } else {
-          HStack(spacing: 3) {
+          HStack(spacing: 4) {
             Image(systemName: "photo")
             badge
             Text(verbatim: image.title).lineLimit(1).truncationMode(.middle).frame(maxWidth: 104)
           }.font(.system(size: 10)).foregroundStyle(glass.secondary)
-            .padding(.leading, 6).padding(.trailing, 24).frame(height: 24)
+            .padding(.leading, 8).padding(.trailing, 24).frame(height: 24)
             .glassBox(glass.sheet, radius: 5, stroke: glass.strong)
         }
         Button(action: remove) {

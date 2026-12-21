@@ -1,4 +1,5 @@
 import AppKit
+import OrcaProtocol
 import SwiftUI
 import XCTest
 
@@ -13,15 +14,64 @@ final class SidebarPolishTests: XCTestCase {
       var actions: [String] = []
       ui.onClose = { actions.append("hide") }
       ui.onMinimize = { actions.append("fold") }
-      ui.onZoom = { XCTFail("Unexpected zoom") }
       try await withWindow(ui, .light, EmptyView()) { view in
         let lights = try XCTUnwrap(ui.anchors["traffic"])
+        XCTAssertEqual(lights.size, CGSize(width: 20, height: 40))
         let first = CGPoint(x: lights.minX + 10, y: lights.minY + 10)
         let last = CGPoint(x: lights.maxX - 10, y: lights.maxY - 10)
         try clickCompanion(view, at: first)
         try clickCompanion(view, at: last)
         XCTAssertEqual(actions, ["hide", "fold"])
       }
+    }
+  }
+
+  @MainActor
+  func testRowCreationPopupsStayAnchoredAndEscapeReturnsFromAgentChoice() async throws {
+    for mode in [CompanionMode.bots, .projects] {
+      let ui = try await RenderExamples.window(mode)
+      let target = try XCTUnwrap(ui.store.group?.id)
+      try await withWindow(ui, .light, EmptyView()) { view in
+        let frame = try XCTUnwrap(ui.sidebarTargets[target])
+        try clickCompanion(view, at: .init(x: frame.maxX - 14, y: frame.midY))
+        try await Task.sleep(for: .milliseconds(360))
+        XCTAssertEqual(ui.overlay, .newSession(target, worktree: false))
+        XCTAssertEqual(ui.overlayFrame.size, .init(width: 264, height: 164))
+        XCTAssertEqual(ui.overlayFrame.minX, 224)
+        XCTAssertEqual(ui.anchors["sheetHeader"]?.height, 44)
+        if mode == .projects {
+          try clickCompanion(view, at: .init(x: ui.overlayFrame.midX, y: ui.overlayFrame.maxY - 23))
+          try await Task.sleep(for: .milliseconds(240))
+          XCTAssertEqual(ui.overlayFrame.size, .init(width: 264, height: 200))
+          XCTAssertTrue(ui.routeKey(ShellKeyCode.escape, composing: false))
+          try await Task.sleep(for: .milliseconds(240))
+          XCTAssertEqual(ui.overlayFrame.size, .init(width: 264, height: 164))
+          try clickCompanion(view, at: .init(x: ui.overlayFrame.midX, y: ui.overlayFrame.minY + 66))
+          try await Task.sleep(for: .milliseconds(240))
+          XCTAssertTrue(ui.routeKey(ShellKeyCode.escape, composing: false))
+          XCTAssertEqual(ui.overlay, .newSession(target, worktree: false))
+        }
+        ui.dismissOutside(.init(x: 600, y: 300))
+        XCTAssertNil(ui.overlay)
+      }
+    }
+  }
+
+  @MainActor
+  func testTitleMenuPendingRowsAndSessionRowsHaveSeparateKeyboardTargets() async throws {
+    let ui = try await RenderExamples.window(.bots)
+    let bot = RenderExamples.bots()[1]
+    ui.store.selection = bot.rows[0].id
+    ui.overlay = .sessionList
+    try await withWindow(ui, .dark, EmptyView()) { view in
+      XCTAssertEqual(ui.overlayFrame.origin, .init(x: 328, y: 44))
+      XCTAssertEqual(ui.overlayFrame.size, .init(width: 268, height: 108))
+      try clickCompanion(view, at: .init(x: ui.overlayFrame.midX, y: ui.overlayFrame.minY + 52))
+      try await Task.sleep(for: .milliseconds(120))
+      XCTAssertEqual(ui.overlayFrame.size, .init(width: 268, height: 160))
+      XCTAssertTrue(ui.routeKey(ShellKeyCode.downArrow, composing: false))
+      XCTAssertTrue(ui.routeKey(ShellKeyCode.returnKey, composing: false))
+      XCTAssertNil(ui.overlay)
     }
   }
 
@@ -221,7 +271,7 @@ final class SidebarPolishTests: XCTestCase {
     let hover = RailHover()
     let first = RenderExamples.projects()[1].id
     let next = RenderExamples.project
-    let box = CGRect(x: 11, y: 189, width: 34, height: 34)
+    let box = CGRect(x: 4, y: 192, width: 36, height: 36)
     hover.enter(first, anchor: box.offsetBy(dx: 0, dy: 42), immediate: true)
     hover.enter(next, anchor: box)
     hover.leave(first)
@@ -269,11 +319,12 @@ final class SidebarPolishTests: XCTestCase {
     for mode in [CompanionMode.bots, .term] {
       let ui = try await RenderExamples.window(mode, minimal: true)
       let group = try XCTUnwrap(ui.store.groups.first)
-      ui.hover.enter(group.id, anchor: .init(x: 11, y: 189, width: 34, height: 34), immediate: true)
+      ui.hover.enter(group.id, anchor: .init(x: 4, y: 192, width: 36, height: 36), immediate: true)
       try await withWindow(ui, .light, EmptyView()) { _ in
-        XCTAssertEqual(ui.hover.groupPanel, CGRect(x: 60, y: 180, width: 224, height: 123))
+        XCTAssertEqual(
+          ui.hover.groupPanel, CGRect(x: 48, y: 184, width: mode == .bots ? 248 : 224, height: 128))
         let row = try XCTUnwrap(ui.sidebarTargets[group.rows[0].id])
-        XCTAssertEqual(row, CGRect(x: 72, y: 233, width: 200, height: 28))
+        XCTAssertEqual(row, CGRect(x: 60, y: 240, width: mode == .bots ? 224 : 200, height: 28))
         if mode == .term { XCTAssertNil(ui.anchors["status"]) }
       }
     }
@@ -294,7 +345,7 @@ final class SidebarPolishTests: XCTestCase {
           let groups = ui.store.groups
           if minimal {
             let icon = try XCTUnwrap(ui.sidebarTargets[groups[0].id])
-            XCTAssertEqual(icon, CGRect(x: 11, y: 189, width: 34, height: 34))
+            XCTAssertEqual(icon, CGRect(x: 4, y: 192, width: 36, height: 36))
             let lights = try XCTUnwrap(ui.anchors["traffic"])
             XCTAssertEqual(lights.size, CGSize(width: 20, height: 40))
             XCTAssertEqual(lights.midX, icon.midX)
@@ -302,8 +353,8 @@ final class SidebarPolishTests: XCTestCase {
             if name == "cascade" {
               ui.hover.enter(groups[0].id, anchor: icon)
               try await Task.sleep(for: .milliseconds(525))
-              XCTAssertEqual(ui.hover.groupPanel.minX, 60, accuracy: 0.1)
-              XCTAssertEqual(ui.hover.groupPanel.minY, 180, accuracy: 0.1)
+              XCTAssertEqual(ui.hover.groupPanel.minX, 48, accuracy: 0.1)
+              XCTAssertEqual(ui.hover.groupPanel.minY, 184, accuracy: 0.1)
               XCTAssertEqual(ui.hover.groupPanel.width, 248, accuracy: 0.1)
               let branch = groups[0].branches[1]
               let cap = try XCTUnwrap(ui.sidebarTargets[branch.id])
@@ -311,13 +362,13 @@ final class SidebarPolishTests: XCTestCase {
               ui.hover.enterBranch(
                 branch.id, anchor: .init(x: cap.maxX - 28, y: cap.minY, width: 20, height: 20))
               try await Task.sleep(for: .milliseconds(525))
-              XCTAssertEqual(ui.hover.branchPanel.minX, 316, accuracy: 0.1)
+              XCTAssertEqual(ui.hover.branchPanel.minX, 304, accuracy: 0.1)
               XCTAssertEqual(ui.hover.branchPanel.width, 176, accuracy: 0.1)
               XCTAssertEqual(ui.hover.branch?.anchor, ui.anchors["worktreeAction"])
               XCTAssertLessThanOrEqual(ui.hover.branchPanel.maxY, CompanionLayout.height - 12)
             }
           } else {
-            XCTAssertEqual(ui.anchors["traffic"], CGRect(x: 12, y: 20, width: 40, height: 20))
+            XCTAssertEqual(ui.anchors["traffic"], CGRect(x: 12, y: 10, width: 20, height: 40))
             XCTAssertEqual(ui.anchors["sidebarAdd"]?.midY, 30)
             XCTAssertEqual(ui.anchors["avatar"]?.midX, 32)
             XCTAssertEqual(ui.anchors["sidebarRail"]?.minX, 32)
@@ -332,8 +383,8 @@ final class SidebarPolishTests: XCTestCase {
               }
             }
             if mode == .projects {
-              XCTAssertEqual(ui.sidebarTargets[groups[0].branches[1].id]?.minY, 250)
-              XCTAssertEqual(ui.sidebarTargets[groups[1].id]?.minY, 338)
+              XCTAssertEqual(ui.sidebarTargets[groups[0].branches[1].id]?.minY, 254)
+              XCTAssertEqual(ui.sidebarTargets[groups[1].id]?.minY, 344)
             }
           }
           try Self.capture(view, name: name, scheme: scheme)
@@ -343,6 +394,48 @@ final class SidebarPolishTests: XCTestCase {
         } else {
           try await withWindow(ui, scheme, RenderExamples.chatContent(mode), check)
         }
+      }
+    }
+  }
+
+  @MainActor
+  func testSidebarWorkerChildrenShareTheChatAnchorAndCollapseIndependently() async throws {
+    let samples = RenderExamples.bots()
+    let first = try XCTUnwrap(samples.first)
+    let parent = try XCTUnwrap(first.rows.first)
+    var reads = ReadMarkers()
+    let tree = BotChatWorkers(
+      chatId: "chat",
+      raw: [
+        "running": [
+          ["key": "a", "state": "needs-you", "title": "Check permissions", "agent": "codex", "startedAt": 5],
+          ["key": "b", "state": "running", "title": "Run tests", "agent": "claude", "startedAt": 2],
+          ["key": "c", "state": "asking-bot", "title": "Sign the bundle", "agent": "gemini", "startedAt": 1]
+        ],
+        "finished": [
+          ["key": "d", "state": "done", "title": "Review code", "agent": "codex", "startedAt": 0],
+          ["key": "e", "state": "failed", "title": "Build", "agent": "claude", "startedAt": 0]
+        ], "finishedTotal": 10, "failedTotal": 1
+      ])
+    let workers = SidebarWorkers(tree: tree, key: "bot", reads: &reads, viewing: false)
+    let chat = CompanionRow(
+      parent.id, title: "Home Chat", icon: parent.icon, activity: workers.activity, workers: workers)
+    let group = CompanionGroup(header: first.header, rows: [chat, first.rows[1]])
+    let snapshot = CompanionSnapshot(bots: [group] + samples.dropFirst())
+    for scheme in [ColorScheme.light, .dark] {
+      let ui = try await RenderExamples.window(.bots, snapshot: snapshot)
+      try await withWindow(ui, scheme, RenderExamples.chatContent(.bots)) { view in
+        let frame = try XCTUnwrap(ui.sidebarTargets[chat.id])
+        XCTAssertEqual(frame.size, CGSize(width: 188, height: 28))
+        let lower = try XCTUnwrap(ui.sidebarTargets[first.rows[1].id])
+        XCTAssertGreaterThan(lower.minY - frame.maxY, 125)
+        XCTAssertEqual(ui.anchors["status"]?.midX, 210)
+        try Self.capture(view, name: "workers", scheme: scheme)
+        try clickCompanion(view, at: CGPoint(x: frame.minX + 18, y: frame.maxY + 16))
+        try await Task.sleep(for: .milliseconds(270))
+        let collapsed = try XCTUnwrap(ui.sidebarTargets[first.rows[1].id])
+        XCTAssertEqual(collapsed.minY - frame.maxY, 32)
+        XCTAssertEqual(ui.store.selection, chat.id)
       }
     }
   }

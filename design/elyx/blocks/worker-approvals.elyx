@@ -1,0 +1,739 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/status-dot.elyx" as dots
+import "controls/action-button.elyx" as buttons
+import "resources/assets/codex.svg" as codexIcon
+import "resources/assets/claude.svg" as claudeIcon
+import "resources/assets/check.svg" as checkIcon
+import "resources/assets/chevron-down.svg" as chevronDownIcon
+import "resources/assets/chevron-right.svg" as chevronRightIcon
+import "resources/assets/server.svg" as serverIcon
+import "resources/assets/shield.svg" as shieldIcon
+
+workerApprovalLibrary = frame {
+  doc: "Two worker requests with independent decisions, receipts and a separate paired host request.",
+  left: 320px,
+  top: 80px,
+  width: 640px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 32px}},
+  fill: c.surface.sheet,
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: l.radius.window,
+  padding: [32px, 24px, 24px],
+  children: [
+    workerApprovalStack,
+    workerApprovalSwitched,
+    workerApprovalSubmitting,
+    workerApprovalRetry,
+    workerApprovalReadOnly,
+    workerApprovalExpired,
+    workerApprovalElsewhere,
+    workerApprovalReceipt,
+    workerDenialReceipt,
+    pairedServerAsk,
+    workerApproval,
+    workerApprovalOnce,
+    workerApprovalQueued
+  ]
+}
+
+// Match the requester by dispatchId. Deduplicate by approvalId across reconnects and the dock.
+// Only the selected request's allowedActions can be submitted. Session grants also require allowForSession.
+@variants(
+  workerApprovalOnce,
+  workerApprovalSubmitting,
+  workerApprovalRetry,
+  workerApprovalExpired,
+  workerApprovalElsewhere,
+  workerApprovalReadOnly,
+  workerApprovalQueued
+)
+export workerApproval = frame {
+  meta: {
+    allowForSession: .true,
+    approvalId: "test-run",
+    dispatchId: "restore",
+    source: "workerApprovals",
+    state: "open"
+  },
+  width: 592px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+  fill: c.surface.sheet,
+  border: c.accent.needs-you-border,
+  corner-radius: l.radius.card,
+  padding: [8px, 12px, 12px],
+  children: [heading, scope, actions],
+
+  heading = frame {
+    width: 100%,
+    height: 24px,
+    layout: {
+      grid: {
+        columns: [16px, .auto, 1fr, .auto, 12px],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    children: [avatar, identity, task, status, chevron],
+
+    avatar = asset {
+      width: 16px,
+      height: 16px,
+      fill: c.ink.agent-icon,
+      contents: claudeIcon
+    }
+
+    identity = text {
+      fill: c.ink.primary,
+      contents: "Mira · Claude",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+
+    task = text {
+      fill: c.ink.secondary,
+      contents: "Test scroll restoration",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    status = frame {
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [dot, label],
+
+      dot = frame : dots.statusDotNeedsYou {}
+
+      label = text {
+        fill: c.ink.primary,
+        contents: "Needs You",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    chevron = asset {
+      width: 12px,
+      height: 12px,
+      fill: c.ink.secondary,
+      contents: chevronDownIcon
+    }
+  }
+
+  scope = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    children: [tool, reason],
+
+    tool = frame {
+      width: 100%,
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [shield, name, target],
+
+      shield = asset {
+        width: 16px,
+        height: 16px,
+        fill: c.ink.secondary,
+        contents: shieldIcon
+      }
+
+      name = text {
+        fill: c.ink.primary,
+        contents: "Shell",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+
+      target = text {
+        fill: c.ink.primary,
+        contents: "swift test --filter ScrollRestorationTests",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    reason = text {
+      fill: c.ink.secondary,
+      contents: "Run the UI tests on this Mac to verify the restored scroll position.",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+  }
+
+  actions = frame {
+    width: 100%,
+    height: 28px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [allow, session, deny, spinner, feedback, retry, open],
+
+    allow = frame : buttons.actionButton {
+      height: 28px,
+      min-width: 24px,
+      padding-top: 0px,
+      padding-left: 12px,
+      padding-bottom: 0px,
+      padding-right: 12px,
+
+      label {
+        contents: "Allow",
+        font-size: n.typeSize.label,
+        line-height: n.lineHeight.label
+      }
+    }
+
+    session = frame : buttons.secondaryButton {
+      height: 28px,
+      min-width: 24px,
+      padding-top: 0px,
+      padding-left: 12px,
+      padding-bottom: 0px,
+      padding-right: 12px,
+
+      label {
+        contents: "Allow for Session",
+        font-size: n.typeSize.label,
+        line-height: n.lineHeight.label
+      }
+    }
+
+    deny = frame : buttons.secondaryButton {
+      height: 28px,
+      min-width: 24px,
+      padding-top: 0px,
+      padding-left: 12px,
+      padding-bottom: 0px,
+      padding-right: 12px,
+
+      label {
+        contents: "Deny",
+        font-size: n.typeSize.label,
+        line-height: n.lineHeight.label
+      }
+    }
+
+    spinner = frame : dots.statusDotRunning {
+      display: .none
+    }
+
+    feedback = text {
+      fill: c.ink.secondary,
+      contents: "Session access is limited to Mira.",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    retry = frame : buttons.secondaryButton {
+      height: 28px,
+      min-width: 24px,
+      display: .none,
+      padding-top: 0px,
+      padding-left: 12px,
+      padding-bottom: 0px,
+      padding-right: 12px,
+
+      label {
+        contents: "Retry",
+        font-size: n.typeSize.label,
+        line-height: n.lineHeight.label
+      }
+    }
+
+    open = frame : buttons.secondaryButton {
+      height: 28px,
+      min-width: 24px,
+      display: .none,
+      padding-top: 0px,
+      padding-left: 12px,
+      padding-bottom: 0px,
+      padding-right: 12px,
+
+      label {
+        contents: "Open in Orca",
+        font-size: n.typeSize.label,
+        line-height: n.lineHeight.label
+      }
+    }
+  }
+}
+
+export workerApprovalOnce = frame : workerApproval {
+  meta: {
+    allowForSession: .false,
+    approvalId: "save-trace",
+    dispatchId: "profile",
+    state: "open"
+  },
+
+  actions {
+    session {
+      display: .none
+    }
+
+    feedback {
+      display: .none
+    }
+  }
+
+  heading {
+    avatar {
+      contents: codexIcon
+    }
+
+    identity {
+      contents: "Atlas · Codex"
+    }
+
+    task {
+      contents: "Profile history loading"
+    }
+  }
+
+  scope {
+    tool {
+      name {
+        contents: "Write file"
+      }
+
+      target {
+        contents: "Reports/history.trace"
+      }
+    }
+
+    reason {
+      contents: "Save the trace so you can compare timings with main."
+    }
+  }
+}
+
+// The next header remains selectable while this request is in flight.
+export workerApprovalSubmitting = frame : workerApproval {
+  meta: {locked: .true, state: "submitting"},
+
+  heading {
+    status {
+      dot {
+        display: .none
+      }
+
+      label {
+        contents: "Submitting"
+      }
+    }
+  }
+
+  actions {
+    allow {
+      display: .none
+    }
+
+    session {
+      display: .none
+    }
+
+    deny {
+      display: .none
+    }
+
+    feedback {
+      contents: "Allowing Shell for Mira’s session…"
+    }
+
+    spinner {
+      display: .visible
+    }
+  }
+}
+
+export workerApprovalRetry = frame : workerApproval {
+  meta: {state: "failed"},
+
+  actions {
+    allow {
+      display: .none
+    }
+
+    session {
+      display: .none
+    }
+
+    deny {
+      display: .none
+    }
+
+    feedback {
+      contents: "Couldn’t allow Shell for Mira’s session. Connection lost."
+    }
+
+    retry {
+      display: .visible
+    }
+  }
+}
+
+export workerApprovalReadOnly = frame : workerApproval {
+  meta: {canDecide: .false, state: "open"},
+
+  actions {
+    allow {
+      display: .none
+    }
+
+    session {
+      display: .none
+    }
+
+    deny {
+      display: .none
+    }
+
+    feedback {
+      display: .none
+    }
+
+    open {
+      display: .visible
+    }
+  }
+
+  heading {
+    status {
+      label {
+        contents: "Read only"
+      }
+    }
+  }
+}
+
+export workerApprovalExpired = frame : workerApproval {
+  meta: {state: "expired"},
+  border[0].color: c.border.strong,
+  border[0].width: l.size.hairline,
+
+  heading {
+    status {
+      label {
+        fill[0].color: c.ink.secondary,
+        contents: "Expired"
+      }
+
+      dot {
+        display: .none
+      }
+    }
+
+    chevron {
+      display: .hidden
+    }
+  }
+
+  scope {
+    reason {
+      display: .none
+    }
+  }
+
+  actions {
+    display: .none
+  }
+}
+
+export workerApprovalElsewhere = frame : workerApproval {
+  meta: {by: "other", state: "answered"},
+  border[0].color: c.border.strong,
+  border[0].width: l.size.hairline,
+
+  heading {
+    status {
+      label {
+        fill[0].color: c.ink.secondary,
+        contents: "Allowed in Orca · 14:36"
+      }
+
+      dot {
+        display: .none
+      }
+    }
+
+    chevron {
+      display: .hidden
+    }
+  }
+
+  scope {
+    reason {
+      display: .none
+    }
+  }
+
+  actions {
+    display: .none
+  }
+}
+
+export workerApprovalQueued = frame : workerApproval {
+  meta: {collapsed: .true, state: "open"},
+  padding-top: 8px,
+  padding-left: 12px,
+  padding-bottom: 8px,
+  padding-right: 12px,
+  border[0].color: c.border.strong,
+  border[0].width: l.size.hairline,
+  fill[0].color: c.surface.sheet-subtle,
+
+  scope {
+    display: .none
+  }
+
+  actions {
+    display: .none
+  }
+
+  heading {
+    chevron {
+      contents: chevronRightIcon
+    }
+
+    status {
+      label {
+        contents: "1 queued"
+      }
+    }
+  }
+}
+
+// Keep the selected request open, preserve queue order and advance after acknowledgement.
+// When space is tight only the request list scrolls. The latest message and the editor stay on screen.
+@variants(workerApprovalSwitched)
+export workerApprovalStack = frame {
+  meta: {deduplicate: "approvalId", pending: 2, selected: "test-run"},
+  width: 592px,
+  max-height: 176px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  overflow: .scroll,
+  children: [current, queued],
+
+  current = frame : workerApproval {
+    width: 100%
+  }
+
+  queued = frame : workerApprovalQueued {
+    meta: {
+      allowForSession: .false,
+      approvalId: "save-trace",
+      dispatchId: "profile"
+    },
+    width: 100%,
+
+    heading {
+      avatar {
+        contents: codexIcon
+      }
+
+      identity {
+        contents: "Atlas · Codex"
+      }
+
+      task {
+        contents: "Write file · Reports/history.trace"
+      }
+    }
+  }
+}
+
+export workerApprovalSwitched = frame : workerApprovalStack {
+  meta: {pending: 2, selected: "save-trace"},
+
+  queued {
+    meta: {
+      allowForSession: .true,
+      approvalId: "test-run",
+      dispatchId: "restore"
+    },
+
+    heading {
+      avatar {
+        contents: claudeIcon
+      }
+
+      task {
+        contents: "Shell · Test scroll restoration"
+      }
+
+      identity {
+        contents: "Mira · Claude"
+      }
+    }
+  }
+
+  @with-variant(workerApprovalOnce)
+  current {}
+}
+
+// Render only from a settled outcome. Mail text never creates an approval, a grant or a receipt.
+@variants(workerDenialReceipt)
+export workerApprovalReceipt = frame {
+  meta: {
+    approvalId: "test-run",
+    decision: "allow",
+    forSession: .true,
+    source: "workerApprovals.outcome",
+    state: "answered"
+  },
+  width: 592px,
+  height: 36px,
+  layout: {
+    grid: {
+      columns: [16px, .auto, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  fill: c.surface.sheet-subtle,
+  corner-radius: 8px,
+  padding: [0px, 12px],
+  children: [mark, worker, scope, time],
+
+  mark = asset {
+    width: 16px,
+    height: 16px,
+    fill: c.ink.secondary,
+    contents: checkIcon
+  }
+
+  worker = text {
+    fill: c.ink.primary,
+    contents: "Mira · Claude",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.label,
+    vertical-align: .center
+  }
+
+  scope = text {
+    fill: c.ink.secondary,
+    contents: "Shell allowed for Mira’s session",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.label,
+    vertical-align: .center
+  }
+
+  time = text {
+    fill: c.ink.secondary,
+    contents: "14:36",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    font-features: .tabular-figures,
+    vertical-align: .center
+  }
+}
+
+export workerDenialReceipt = frame : workerApprovalReceipt {
+  meta: {approvalId: "save-trace", decision: "deny", forSession: .false},
+
+  worker {
+    contents: "Atlas · Codex"
+  }
+
+  scope {
+    contents: "Write denied · Reports/history.trace"
+  }
+
+  time {
+    contents: "14:37"
+  }
+}
+
+// Paired requests use their own review flow and never affect the worker approval count.
+export pairedServerAsk = frame {
+  meta: {permission: "send", review: "Orca", source: "paired-server"},
+  width: 592px,
+  layout: {
+    grid: {
+      columns: [16px, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  fill: c.surface.sheet-subtle,
+  corner-radius: l.radius.card,
+  padding: 12px,
+  children: [server, body, open],
+
+  server = asset {
+    width: 16px,
+    height: 16px,
+    fill: c.ink.secondary,
+    contents: serverIcon
+  }
+
+  body = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    children: [sender, scope],
+
+    sender = text {
+      fill: c.ink.primary,
+      contents: "Paired server · Mira on build-mac",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+
+    scope = text {
+      fill: c.ink.secondary,
+      contents: "Send one message to forcass / Transcript speed on this Mac.",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+  }
+
+  open = frame : buttons.secondaryButton {
+    height: 28px,
+    min-width: 24px,
+    padding-top: 0px,
+    padding-left: 12px,
+    padding-bottom: 0px,
+    padding-right: 12px,
+
+    label {
+      contents: "Open in Orca",
+      font-size: n.typeSize.label,
+      line-height: n.lineHeight.label
+    }
+  }
+}

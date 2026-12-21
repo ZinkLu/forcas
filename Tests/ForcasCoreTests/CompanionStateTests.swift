@@ -14,20 +14,30 @@ final class CompanionStateTests: XCTestCase {
     leftArea: CGRect(x: 0, y: 950, width: 700, height: 32),
     rightArea: CGRect(x: 812, y: 950, width: 700, height: 32))
 
-  func testCameraAndFloatingFramesUseGlobalTopEdge() {
-    XCTAssertEqual(retina.notch, CGRect(x: 700, y: 950, width: 112, height: 32))
-    XCTAssertEqual(retina.indicator(idle: true, quota: false), CGRect(x: 660, y: 950, width: 192, height: 32))
-    XCTAssertEqual(retina.indicator(idle: false, quota: false).width, 416)
-    XCTAssertEqual(retina.indicator(idle: false, quota: true), CGRect(x: 524, y: 946, width: 464, height: 36))
-    XCTAssertEqual(
-      retina.indicator(idle: true, quota: false, floating: true),
-      CGRect(x: 723.5, y: 918, width: 65, height: 28))
-    XCTAssertNil(monitor.notch)
-    XCTAssertEqual(
-      monitor.indicator(idle: false, quota: true),
-      CGRect(x: -1158, y: 1280, width: 268, height: 36))
-    XCTAssertEqual(monitor.indicator(idle: false, quota: false, needsYou: true).width, 225)
-    XCTAssertEqual(monitor.indicator(idle: false, quota: false).width, 228)
+  func testTopEdgeCameraClearanceAndStickyFootprint() throws {
+    let camera = try XCTUnwrap(retina.notch)
+    for display in [retina, monitor] {
+      let frames = [
+        display.indicator(idle: true, quota: false),
+        display.indicator(idle: false, quota: false),
+        display.indicator(idle: false, quota: false, needsYou: true),
+        display.indicator(idle: false, quota: false, unread: 99),
+        display.indicator(idle: false, quota: false, unread: 100),
+        display.indicator(idle: false, quota: true)
+      ]
+      XCTAssertEqual(frames.map(\.width), [72, 104, 120, 112, 128, 144])
+      XCTAssertEqual(frames.map(\.height), [24, 28, 28, 28, 28, 28])
+      for frame in frames {
+        XCTAssertEqual(frame.maxY, display.frame.maxY)
+        XCTAssertFalse(frame.intersects(camera))
+        if display.notch == nil { XCTAssertEqual(frame.midX, display.frame.midX) }
+        let chat = display.stickyChat(below: frame)
+        XCTAssertEqual(chat.size, CGSize(width: 384, height: 336))
+        XCTAssertFalse(chat.intersects(camera))
+        XCTAssertEqual(frame.minY - chat.maxY, display.notch != nil && frame.height == 24 ? 8 : 4)
+        XCTAssertEqual(frame.midX, chat.midX)
+      }
+    }
     XCTAssertEqual(retina.pixel(10.26), 10.5)
     XCTAssertEqual(monitor.pixel(10.26), 10)
   }
@@ -61,11 +71,9 @@ final class CompanionStateTests: XCTestCase {
     XCTAssertEqual(sample(756, 890, velocity: 820).target, retina.indicator(idle: false, quota: false))
     XCTAssertGreaterThan(sample(756, 976).attraction, sample(756, 918).attraction)
     XCTAssertNil(sample(756, 978, velocity: -560).target)
-    let edge = sample(210, 970)
-    XCTAssertEqual(edge.target?.midX, 210)
-    XCTAssertEqual(edge.target?.maxY, retina.visible.maxY - 4)
-    XCTAssertEqual(sample(5, 970).target?.minX, 0)
-    XCTAssertEqual(sample(1500, 970).target?.maxX, retina.frame.maxX)
+    for x in [5, 210, 1500] {
+      XCTAssertEqual(sample(CGFloat(x), 970).target, retina.indicator(idle: false, quota: false))
+    }
   }
 
   func testDampedDetachmentMovesFreelyAfterThreshold() {
@@ -84,7 +92,7 @@ final class CompanionStateTests: XCTestCase {
     let detached = sample(120)
     XCTAssertTrue(detached.detached)
     XCTAssertNil(detached.target)
-    XCTAssertEqual(detached.frame.width, 268)
+    XCTAssertEqual(detached.frame.width, 144)
     XCTAssertEqual(detached.frame.midY, start.y - 120)
     XCTAssertEqual(detached.attraction, 0)
   }
@@ -214,8 +222,13 @@ final class CompanionStateTests: XCTestCase {
         row(tty, .needsYou, 10), row(agent, .needsYou, 5), row(finished, .unread, 7)
       ])
     let value = IndicatorSnapshot(bots: [botGroup], projects: [project], waiting: [bot: 3])
-    XCTAssertEqual(project.rows.first?.activity, .idle)
-    XCTAssertEqual(row(.terminal(host: "r", handle: "h"), .unread, 100).activity, .idle)
+    XCTAssertEqual(project.rows.first?.activity, .needsYou)
+    XCTAssertEqual(row(.terminal(host: "r", handle: "h"), .working, 100).activity, .working)
+    let terminalOnly = IndicatorSnapshot(
+      bots: [], projects: [.init(header: project.header, rows: [row(tty, .needsYou, 10)])])
+    XCTAssertTrue(terminalOnly.isIdle)
+    XCTAssertNil(terminalOnly.next(after: nil))
+    XCTAssertEqual(terminalOnly.waitingCount, 0)
     XCTAssertEqual(value.bot?.id, chat)
     XCTAssertEqual(value.agent?.id, finished)
     XCTAssertEqual(value.waitingCount, 4)

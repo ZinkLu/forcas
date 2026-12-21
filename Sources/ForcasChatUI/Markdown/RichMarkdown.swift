@@ -5,10 +5,9 @@ struct Callout: View {
   let kind: String
   let text: String
   let callbacks: ChatCallbacks
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   private var style: (String, Color) {
-    let glass = Glass(scheme)
     switch kind {
     case "WARNING": return ("exclamationmark.triangle", glass.amber)
     case "CAUTION": return ("exclamationmark.octagon", glass.error)

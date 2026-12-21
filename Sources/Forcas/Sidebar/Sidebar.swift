@@ -42,11 +42,12 @@ struct BotDrag {
 struct StandardSidebar: View {
   @ObservedObject var store: CompanionStore
   @ObservedObject var ui: CompanionUI
+  @Environment(\.pauseActivityAnimation) private var paused
   @State private var drag: BotDrag?
   @GestureState private var dragging = false
   @State private var frames: [CompanionTarget: CGRect] = [:]
   @State private var viewport: CGRect = .zero
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
 
   private var spring: Animation? { reduce ? nil : .spring(duration: 0.24, bounce: 0.08) }
@@ -68,6 +69,8 @@ struct StandardSidebar: View {
               LazyVStack(spacing: 4) { list }
             }
           }
+          // Keep a newly inserted Working ring from starting a second animation during reveal.
+          .environment(\.pauseActivityAnimation, paused || ui.sidebarReveal != nil)
           .padding(.horizontal, 12).padding(.bottom, 8)
           .animation(spring, value: store.collapsed)
           .animation(spring, value: store.retention.pinned)
@@ -109,7 +112,6 @@ struct StandardSidebar: View {
   private func reveal(_ request: SidebarReveal, row: CGRect?, reader: ScrollViewProxy) -> some View {
     GeometryReader { proxy in
       if let row {
-        let glass = Glass(scheme)
         let bounds = proxy.frame(in: .named("Companion"))
         RoundedRectangle(cornerRadius: 8, style: .continuous)
           .fill(glass.strong).strokeBorder(glass.focus, lineWidth: 1)
@@ -152,14 +154,13 @@ struct StandardSidebar: View {
   private func block(_ group: CompanionGroup, destination: CompanionTarget?) -> some View {
     let collapsed = store.collapsed.contains(group.id)
     let moving = drag?.id == group.id
-    let glass = Glass(scheme)
     let offset: CGFloat = {
       guard let drag, let destination else { return 0 }
       return moving
         ? drag.offset(in: frames)
         : drag.displacement(of: group.id, destination: destination, frames: frames)
     }()
-    return VStack(spacing: 2) {
+    return VStack(spacing: 4) {
       GroupHeader(
         ui: ui, group: group, collapsed: collapsed,
         reorder: group.id.mode == .bots ? reorder(group.id) : nil)
@@ -225,14 +226,13 @@ private struct GroupFrameKey: PreferenceKey {
 struct MinimalSidebar: View {
   @ObservedObject var store: CompanionStore
   let ui: CompanionUI
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   var body: some View {
-    let glass = Glass(scheme)
     VStack(spacing: 12) {
-      TrafficLights(ui: ui, vertical: true)
+      TrafficLights(ui: ui)
       ModeStrip(ui: ui, mode: store.mode, vertical: true)
-      Rectangle().fill(glass.subtle).frame(width: 24, height: 1)
+      Rectangle().fill(glass.subtle).frame(width: 24, height: 1).frame(height: 4)
       ScrollView {
         LazyVStack(spacing: 8) {
           ForEach(store.groups) { group in
@@ -259,7 +259,7 @@ struct MinimalSidebar: View {
         )
         .foregroundStyle(glass.secondary)
       }
-    }.padding(.vertical, 12).padding(.horizontal, 8)
+    }.padding(.vertical, 12).padding(.horizontal, 4)
       .frame(width: CompanionLayout.rail)
   }
 }
@@ -268,6 +268,7 @@ private struct RailIcon: View {
   let ui: CompanionUI
   let group: CompanionGroup
   let selected: Bool
+  @FocusState private var focused: Bool
   @State private var box: CGRect = .zero
   var body: some View {
     Button {
@@ -278,6 +279,9 @@ private struct RailIcon: View {
     } label: {
       SidebarAvatar(row: group.header, rail: true, selected: selected).highlightOnHover(radius: 10)
     }.glassControl().accessibilityLabel(group.header.title)
+      .focused($focused).onChange(of: focused) { _, active in
+        if active, ui.overlay == nil { ui.hover.enter(group.id, anchor: box, immediate: true) }
+      }
       .frameInCompanion { value in
         box = value
         ui.hover.updateGroupAnchor(group.id, to: value)

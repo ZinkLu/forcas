@@ -1,0 +1,1221 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/status-dot.elyx" as dots
+import "controls/action-button.elyx" as buttons
+import "controls/glass.elyx" as glass
+import "resources/assets/codex.svg" as codexIcon
+import "resources/assets/claude.svg" as claudeIcon
+import "resources/assets/gemini.svg" as geminiIcon
+import "resources/assets/chevron-right.svg" as chevronRightIcon
+import "resources/assets/chevron-down.svg" as chevronDownIcon
+import "resources/assets/layers-summary.svg" as layersSummaryIcon
+import "resources/assets/server.svg" as serverIcon
+import "resources/assets/check.svg" as checkIcon
+
+workerDockLibrary = frame {
+  doc: "Coordinator presence, roster states and the worker session timer.",
+  left: 320px,
+  top: 80px,
+  width: 640px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 32px}},
+  fill: c.surface.sheet,
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: l.radius.window,
+  padding: [32px, 24px, 24px],
+  children: [
+    workerDock,
+    workerDockAttention,
+    workerDockExpanded,
+    states,
+    workerDockUnavailable,
+    workerAutoClose,
+    workerKeptOpen,
+    workerKeepFailed
+  ],
+
+  states = frame {
+    width: 592px,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 32px}},
+    children: [
+      workerRow,
+      workerRowStarting,
+      workerRowWaiting,
+      workerRowCoordinator,
+      workerRowIdle,
+      workerRowSaving,
+      workerRowStopping,
+      workerRowNeedsYou,
+      workerRowFailed,
+      workerRowUnexpected,
+      workerRowUnavailable,
+      workerRowReadOnly,
+      workerRowStopFailed,
+      workerElsewhere
+    ]
+  }
+}
+
+// Key presence by server and session. Reuse the seed, discard duplicate revisions and reset on session change.
+// An omitted workerDock preserves the last value. Null or open=false removes this entire row, including padding.
+@variants(workerDockAttention, workerDockUnavailable)
+export workerDock = frame {
+  meta: {
+    independentOfTurn: .true,
+    source: "backgroundTasks.workerDock.open",
+    state: "running"
+  },
+  width: 592px,
+  height: 36px,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
+  children: [chip, feedback, open],
+
+  chip = frame {
+    height: 28px,
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    padding: [0px, 12px],
+    children: [lens, glyph, title, mark, count, disclosure],
+
+    lens = frame : glass.controlLens {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true
+    }
+
+    glyph = asset {
+      width: 16px,
+      height: 16px,
+      fill: c.ink.secondary,
+      contents: layersSummaryIcon
+    }
+
+    title = text {
+      fill: c.ink.primary,
+      contents: "Workers",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+
+    mark = frame : dots.statusDotRunning {}
+
+    count = text {
+      fill: c.ink.secondary,
+      contents: "3 running",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    disclosure = asset {
+      width: 12px,
+      height: 12px,
+      fill: c.ink.secondary,
+      contents: chevronRightIcon
+    }
+  }
+
+  feedback = text {
+    display: .none,
+    fill: c.ink.secondary,
+    contents: "Status unavailable",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+
+  open = frame : buttons.secondaryButton {
+    height: 24px,
+    min-width: 24px,
+    display: .none,
+    padding-top: 0px,
+    padding-left: 8px,
+    padding-bottom: 0px,
+    padding-right: 8px,
+
+    label {
+      contents: "Open in Orca",
+      font-size: n.typeSize.caption,
+      line-height: n.lineHeight.caption
+    }
+  }
+}
+
+export workerDockAttention = frame : workerDock {
+  meta: {needsYou: 2, state: "needs-you", workers: 5},
+
+  chip {
+    count {
+      fill[0].color: c.ink.primary,
+      contents: "2 need you · 5 workers",
+      font-size: n.typeSize.label,
+      font-style: "Medium",
+      line-height: n.lineHeight.label
+    }
+
+    @with-variant(dots.statusDotNeedsYou)
+    mark {}
+
+    title {
+      display: .none
+    }
+  }
+}
+
+export workerDockUnavailable = frame : workerDock {
+  meta: {state: "unavailable"},
+
+  chip {
+    lens {
+      display: .none
+    }
+
+    mark {
+      display: .none
+    }
+
+    count {
+      display: .none
+    }
+
+    disclosure {
+      display: .none
+    }
+  }
+
+  feedback {
+    display: .visible
+  }
+
+  open {
+    display: .visible
+  }
+}
+
+// Pending questions replace progressNote. Only show Stop while running and stoppable. Result requires a resultId.
+// Open resolves the party's session or terminal. Clear acknowledges a settled dispatch, never a running task.
+@variants(
+  workerRowStarting,
+  workerRowWaiting,
+  workerRowCoordinator,
+  workerRowIdle,
+  workerRowSaving,
+  workerRowStopping,
+  workerRowNeedsYou,
+  workerRowFailed,
+  workerRowUnexpected,
+  workerRowUnavailable,
+  workerRowReadOnly,
+  workerRowStopFailed
+)
+export workerRow = frame {
+  meta: {ownerActionsAvailable: .true, state: "running", stoppable: .true},
+  width: 592px,
+  height: 48px,
+  layout: {
+    grid: {
+      columns: [24px, 1fr, 100px, 44px, 148px],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  border: {color: c.border.subtle, width: l.size.hairline, sides: .top},
+  padding: [0px, 12px],
+  children: [avatar, identity, activity, time, actions],
+
+  avatar = frame {
+    width: 24px,
+    height: 24px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: c.surface.group-inset,
+    corner-radius: 8px,
+    children: glyph,
+
+    glyph = asset {
+      width: 16px,
+      height: 16px,
+      fill: c.ink.agent-icon,
+      contents: codexIcon
+    }
+  }
+
+  identity = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    children: [heading, note],
+
+    heading = frame {
+      width: 100%,
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [name, task],
+
+      name = text {
+        fill: c.ink.primary,
+        contents: "Atlas",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+
+      task = text {
+        fill: c.ink.secondary,
+        contents: "Profile history loading",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+    }
+
+    note = text {
+      fill: c.ink.secondary,
+      contents: "Sampling run 4 of 5",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  activity = frame {
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [mark, state],
+
+    mark = frame : dots.statusDotRunning {}
+
+    state = text {
+      fill: c.ink.secondary,
+      contents: "Running",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  time = text {
+    width: 100%,
+    fill: c.ink.secondary,
+    contents: "1:42",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    font-features: .tabular-figures,
+    align: .right,
+    vertical-align: .center
+  }
+
+  actions = frame {
+    width: 100%,
+    layout: {
+      stack: {justify-content: .end, align-items: .center, item-gap: 4px}
+    },
+    children: [stop, result, clear, open],
+
+    stop = frame : buttons.secondaryButton {
+      height: 24px,
+      min-width: 24px,
+      padding-top: 0px,
+      padding-left: 8px,
+      padding-bottom: 0px,
+      padding-right: 8px,
+
+      label {
+        contents: "Stop",
+        font-size: n.typeSize.caption,
+        line-height: n.lineHeight.caption
+      }
+    }
+
+    result = frame : buttons.secondaryButton {
+      height: 24px,
+      min-width: 24px,
+      display: .none,
+      padding-top: 0px,
+      padding-left: 8px,
+      padding-bottom: 0px,
+      padding-right: 8px,
+
+      label {
+        contents: "Result",
+        font-size: n.typeSize.caption,
+        line-height: n.lineHeight.caption
+      }
+    }
+
+    clear = frame : buttons.secondaryButton {
+      height: 24px,
+      min-width: 24px,
+      display: .none,
+      padding-top: 0px,
+      padding-left: 8px,
+      padding-bottom: 0px,
+      padding-right: 8px,
+
+      label {
+        contents: "Clear",
+        font-size: n.typeSize.caption,
+        line-height: n.lineHeight.caption
+      }
+    }
+
+    open = frame : buttons.secondaryButton {
+      height: 24px,
+      min-width: 24px,
+      padding-top: 0px,
+      padding-left: 8px,
+      padding-bottom: 0px,
+      padding-right: 8px,
+
+      label {
+        contents: "Open",
+        font-size: n.typeSize.caption,
+        line-height: n.lineHeight.caption
+      }
+    }
+  }
+}
+
+export workerRowStarting = frame : workerRow {
+  meta: {ownerActionsAvailable: .true, state: "starting", stoppable: .false},
+
+  actions {
+    stop {
+      display: .none
+    }
+  }
+
+  avatar {
+    glyph {
+      contents: geminiIcon
+    }
+  }
+
+  identity {
+    heading {
+      name {
+        contents: "Orion"
+      }
+
+      task {
+        contents: "Review memory use"
+      }
+    }
+
+    note {
+      contents: "Opening the worktree"
+    }
+  }
+
+  activity {
+    state {
+      contents: "Starting"
+    }
+  }
+
+  time {
+    contents: "0:03"
+  }
+}
+
+export workerRowWaiting = frame : workerRow {
+  meta: {ownerActionsAvailable: .true, state: "waiting", stoppable: .false},
+
+  activity {
+    mark {
+      display: .hidden
+    }
+
+    state {
+      contents: "Waiting"
+    }
+  }
+
+  actions {
+    stop {
+      display: .none
+    }
+  }
+
+  avatar {
+    glyph {
+      contents: claudeIcon
+    }
+  }
+
+  identity {
+    heading {
+      name {
+        contents: "Reed"
+      }
+
+      task {
+        contents: "Capture a trace"
+      }
+    }
+
+    note {
+      contents: "Waiting for the simulator"
+    }
+  }
+
+  time {
+    contents: "2:06"
+  }
+}
+
+export workerRowCoordinator = frame : workerRow {
+  meta: {ownerActionsAvailable: .true, state: "coordinator", stoppable: .false},
+
+  activity {
+    mark {
+      display: .hidden
+    }
+
+    state {
+      contents: "Coordinator"
+    }
+  }
+
+  actions {
+    stop {
+      display: .none
+    }
+  }
+
+  avatar {
+    glyph {
+      contents: codexIcon
+    }
+  }
+
+  identity {
+    heading {
+      name {
+        contents: "Nova"
+      }
+
+      task {
+        contents: "Review changes"
+      }
+    }
+
+    note {
+      contents: "Waiting for the coordinator’s reply"
+    }
+  }
+
+  time {
+    contents: "3:20"
+  }
+}
+
+export workerRowIdle = frame : workerRow {
+  meta: {ownerActionsAvailable: .true, state: "idle", stoppable: .false},
+
+  activity {
+    mark {
+      display: .hidden
+    }
+
+    state {
+      contents: "Idle"
+    }
+  }
+
+  actions {
+    stop {
+      display: .none
+    }
+
+    result {
+      display: .visible
+    }
+
+    clear {
+      display: .visible
+    }
+  }
+
+  avatar {
+    glyph {
+      contents: geminiIcon
+    }
+  }
+
+  identity {
+    heading {
+      name {
+        contents: "Vale"
+      }
+
+      task {
+        contents: "Compare log formats"
+      }
+    }
+
+    note {
+      contents: "Report saved"
+    }
+  }
+
+  time {
+    contents: "4:14"
+  }
+}
+
+export workerRowSaving = frame : workerRow {
+  meta: {ownerActionsAvailable: .true, state: "saving", stoppable: .false},
+
+  actions {
+    stop {
+      display: .none
+    }
+  }
+
+  avatar {
+    glyph {
+      contents: claudeIcon
+    }
+  }
+
+  identity {
+    heading {
+      name {
+        contents: "Reed"
+      }
+
+      task {
+        contents: "Capture a trace"
+      }
+    }
+
+    note {
+      contents: "Saving the trace"
+    }
+  }
+
+  activity {
+    state {
+      contents: "Saving"
+    }
+  }
+
+  time {
+    contents: "2:48"
+  }
+}
+
+export workerRowStopping = frame : workerRow {
+  meta: {ownerActionsAvailable: .true, state: "stopping", stoppable: .false},
+
+  actions {
+    stop {
+      display: .none
+    }
+  }
+
+  avatar {
+    glyph {
+      contents: codexIcon
+    }
+  }
+
+  identity {
+    heading {
+      name {
+        contents: "Atlas"
+      }
+
+      task {
+        contents: "Profile history loading"
+      }
+    }
+
+    note {
+      contents: "Stop requested"
+    }
+  }
+
+  activity {
+    state {
+      contents: "Stopping"
+    }
+  }
+
+  time {
+    contents: "1:49"
+  }
+}
+
+export workerRowNeedsYou = frame : workerRow {
+  meta: {ownerActionsAvailable: .true, state: "needs-you", stoppable: .false},
+
+  actions {
+    stop {
+      display: .none
+    }
+  }
+
+  time {
+    contents: "1:08"
+  }
+
+  activity {
+    state {
+      contents: "Needs You"
+    }
+
+    @with-variant(dots.statusDotNeedsYou)
+    mark {}
+  }
+
+  identity {
+    note {
+      fill[0].color: c.ink.primary,
+      contents: "Can I run the UI tests on this Mac?"
+    }
+
+    heading {
+      task {
+        contents: "Test scroll restoration"
+      }
+
+      name {
+        contents: "Mira"
+      }
+    }
+  }
+
+  avatar {
+    glyph {
+      contents: claudeIcon
+    }
+  }
+}
+
+export workerRowFailed = frame : workerRow {
+  meta: {ownerActionsAvailable: .true, state: "failed", stoppable: .false},
+
+  activity {
+    mark {
+      display: .hidden
+    }
+
+    state {
+      contents: "Failed"
+    }
+  }
+
+  actions {
+    stop {
+      display: .none
+    }
+
+    result {
+      display: .visible
+    }
+
+    clear {
+      display: .visible
+    }
+  }
+
+  avatar {
+    glyph {
+      contents: geminiIcon
+    }
+  }
+
+  identity {
+    heading {
+      name {
+        contents: "Finn"
+      }
+
+      task {
+        contents: "Check the release build"
+      }
+    }
+
+    note {
+      contents: "Build exited with code 1"
+    }
+  }
+
+  time {
+    contents: "0:54"
+  }
+}
+
+export workerRowUnexpected = frame : workerRow {
+  meta: {ownerActionsAvailable: .true, state: "unexpected", stoppable: .false},
+
+  activity {
+    mark {
+      display: .hidden
+    }
+
+    state {
+      contents: "Unexpected"
+    }
+  }
+
+  actions {
+    stop {
+      display: .none
+    }
+  }
+
+  avatar {
+    glyph {
+      contents: codexIcon
+    }
+  }
+
+  identity {
+    heading {
+      name {
+        contents: "Rae"
+      }
+
+      task {
+        contents: "Test remote sessions"
+      }
+    }
+
+    note {
+      contents: "Session ended without a report"
+    }
+  }
+
+  time {
+    contents: "0:36"
+  }
+}
+
+export workerRowUnavailable = frame : workerRow {
+  meta: {ownerActionsAvailable: .false, state: "unavailable", stoppable: .false},
+
+  activity {
+    mark {
+      display: .hidden
+    }
+
+    state {
+      contents: "Unavailable"
+    }
+  }
+
+  actions {
+    stop {
+      display: .none
+    }
+
+    open {
+      label {
+        contents: "Open in Orca"
+      }
+    }
+  }
+
+  avatar {
+    glyph {
+      contents: claudeIcon
+    }
+  }
+
+  identity {
+    heading {
+      name {
+        contents: "Jules"
+      }
+
+      task {
+        contents: "Review shortcuts"
+      }
+    }
+
+    note {
+      contents: "Build host offline"
+    }
+  }
+
+  time {
+    contents: "—"
+  }
+}
+
+export workerRowReadOnly = frame : workerRow {
+  meta: {ownerActionsAvailable: .false, state: "running", stoppable: .false},
+
+  actions {
+    stop {
+      display: .none
+    }
+
+    open {
+      label {
+        contents: "Open in Orca"
+      }
+    }
+  }
+
+  avatar {
+    glyph {
+      contents: codexIcon
+    }
+  }
+
+  identity {
+    heading {
+      name {
+        contents: "Leo"
+      }
+
+      task {
+        contents: "Check navigation"
+      }
+    }
+
+    note {
+      contents: "Read only · Paired host"
+    }
+  }
+
+  activity {
+    state {
+      contents: "Running"
+    }
+  }
+
+  time {
+    contents: "2:12"
+  }
+}
+
+export workerRowStopFailed = frame : workerRow {
+  meta: {ownerActionsAvailable: .true, state: "running", stoppable: .true},
+
+  avatar {
+    glyph {
+      contents: geminiIcon
+    }
+  }
+
+  identity {
+    heading {
+      name {
+        contents: "Theo"
+      }
+
+      task {
+        contents: "Compare timings"
+      }
+    }
+
+    note {
+      contents: "Stop failed · Host timed out"
+    }
+  }
+
+  activity {
+    state {
+      contents: "Running"
+    }
+  }
+
+  time {
+    contents: "2:30"
+  }
+
+  actions {
+    stop {
+      label {
+        contents: "Retry Stop"
+      }
+    }
+  }
+}
+
+// The currentOnly subscription cannot supply a complete cross-window list. Omit this section without a separate verified read.
+export workerElsewhere = frame {
+  meta: {currentOnly: .false, source: "workerDockRead.elsewhere"},
+  width: 592px,
+  height: 40px,
+  layout: {
+    grid: {
+      columns: [16px, .auto, 1fr, .auto, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  border: {color: c.border.strong, width: l.size.hairline, sides: .top},
+  padding: [0px, 12px],
+  children: [host, label, source, count, open],
+
+  host = asset {
+    width: 16px,
+    height: 16px,
+    fill: c.ink.secondary,
+    contents: serverIcon
+  }
+
+  label = text {
+    fill: c.ink.primary,
+    contents: "Elsewhere",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+
+  source = text {
+    fill: c.ink.secondary,
+    contents: "CI review · Window 2 · Forcas / release",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+
+  count = text {
+    fill: c.ink.secondary,
+    contents: "2 running",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+
+  open = frame : buttons.secondaryButton {
+    height: 24px,
+    min-width: 24px,
+    padding-top: 0px,
+    padding-left: 8px,
+    padding-bottom: 0px,
+    padding-right: 8px,
+
+    label {
+      contents: "Open",
+      font-size: n.typeSize.caption,
+      line-height: n.lineHeight.caption
+    }
+  }
+}
+
+export workerDockExpanded = frame {
+  meta: {
+    currentOnly: .true,
+    sort: "needs-you first",
+    source: "workerDockSubscribe"
+  },
+  width: 592px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  children: [summary, roster],
+
+  summary = frame : workerDockAttention {
+    width: 100%,
+
+    chip {
+      disclosure {
+        contents: chevronDownIcon
+      }
+    }
+  }
+
+  roster = frame {
+    width: 100%,
+    max-height: 280px,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    fill: c.surface.sheet-subtle,
+    corner-radius: l.radius.card,
+    overflow: .scroll,
+    children: [mira, atlas, reed, leo, finn, elsewhere],
+
+    mira = frame : workerRowNeedsYou {
+      meta: {approvalId: "test-run", dispatchId: "restore", state: "needs-you"},
+      width: 100%,
+      border[0].visible: .false
+    }
+
+    atlas = frame : workerRowNeedsYou {
+      meta: {
+        approvalId: "save-trace",
+        dispatchId: "profile",
+        state: "needs-you"
+      },
+      width: 100%,
+
+      avatar {
+        glyph {
+          contents: codexIcon
+        }
+      }
+
+      identity {
+        heading {
+          name {
+            contents: "Atlas"
+          }
+
+          task {
+            contents: "Profile history loading"
+          }
+        }
+
+        note {
+          contents: "Can I save the trace to Reports/?"
+        }
+      }
+
+      time {
+        contents: "1:56"
+      }
+    }
+
+    reed = frame : workerRow {
+      width: 100%,
+
+      avatar {
+        glyph {
+          contents: claudeIcon
+        }
+      }
+
+      identity {
+        heading {
+          name {
+            contents: "Reed"
+          }
+
+          task {
+            contents: "Test navigation"
+          }
+        }
+
+        note {
+          contents: "Checking keyboard focus"
+        }
+      }
+    }
+
+    leo = frame : workerRowReadOnly {
+      width: 100%,
+
+      identity {
+        heading {
+          task {
+            contents: "Check remote builds"
+          }
+        }
+      }
+    }
+
+    finn = frame : workerRowFailed {
+      width: 100%
+    }
+
+    elsewhere = frame : workerElsewhere {
+      width: 100%
+    }
+  }
+}
+
+// Worker's own conversation only. Hide when the host does not provide a deadline or a keep-open action.
+@variants(workerKeptOpen, workerKeepFailed)
+export workerAutoClose = frame {
+  meta: {scope: "worker-session", state: "scheduled"},
+  width: 592px,
+  height: 40px,
+  layout: {
+    grid: {
+      columns: [16px, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  fill: c.surface.sheet-subtle,
+  corner-radius: 8px,
+  padding: [0px, 12px],
+  children: [glyph, detail, keep],
+
+  glyph = asset {
+    width: 16px,
+    height: 16px,
+    fill: c.ink.secondary,
+    contents: checkIcon
+  }
+
+  detail = text {
+    fill: c.ink.primary,
+    contents: "Mira finished · This chat closes in 1:42.",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.label,
+    vertical-align: .center
+  }
+
+  keep = frame : buttons.secondaryButton {
+    height: 24px,
+    min-width: 24px,
+    padding-top: 0px,
+    padding-left: 8px,
+    padding-bottom: 0px,
+    padding-right: 8px,
+
+    label {
+      contents: "Keep Open",
+      font-size: n.typeSize.caption,
+      line-height: n.lineHeight.caption
+    }
+  }
+}
+
+export workerKeptOpen = frame : workerAutoClose {
+  meta: {state: "kept"},
+
+  keep {
+    display: .none
+  }
+
+  detail {
+    contents: "Mira finished · Chat kept open"
+  }
+}
+
+export workerKeepFailed = frame : workerAutoClose {
+  meta: {state: "failed"},
+
+  detail {
+    contents: "Couldn’t keep this chat open · Closes in 1:26."
+  }
+
+  keep {
+    label {
+      contents: "Retry"
+    }
+  }
+}

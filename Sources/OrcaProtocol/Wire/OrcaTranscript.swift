@@ -4,13 +4,25 @@ import Foundation
 /// A missing agentId means the root, not a wildcard.
 public struct OrcaChatScope: Hashable, Sendable {
   public let agent: String?
+  public let transcriptAgent: String?
   public let attempt: Int
   public let turn: String?
   public let thread: Bool
   public let unknown: Bool
 
   public init(_ item: JSONValue = .null) {
-    agent = item["agentId"]?.stringValue
+    let owner = item["agentId"]?.stringValue
+    agent = owner
+    // The background task's own lifecycle card belongs to the agent that launched it.
+    if let owner, item["producerKind"] == "background", let parent = item["parentAgentId"]?.stringValue,
+      item["body"]?["blocks"]?.arrayValue?.contains(where: {
+        $0["type"] == "background-task" && $0["taskId"]?.stringValue == owner
+      }) == true
+    {
+      transcriptAgent = parent
+    } else {
+      transcriptAgent = owner
+    }
     attempt = item["attempt"]?.intValue ?? 1
     let scope = item["turnScope"]
     turn = scope?["kind"]?.stringValue == "turn" ? scope?["turnItemId"]?.stringValue : nil

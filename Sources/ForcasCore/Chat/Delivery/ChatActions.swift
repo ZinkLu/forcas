@@ -108,8 +108,12 @@ extension ForcasStore {
   }
 
   private func current(_ card: OrcaQueueCard) -> Bool {
-    card.isPersonal
-      && activeDraft.queue.cards.contains { $0.id == card.id && $0.body == card.body && $0.isPersonal }
+    guard card.isPersonal || card.waitingAgentMail else { return false }
+    return activeDraft.queue.cards.contains {
+      $0.id == card.id && $0.body == card.body && $0.state == card.state
+        && $0.paused == card.paused && $0.failed == card.failed && $0.steering == card.steering
+        && ($0.isPersonal || $0.waitingAgentMail)
+    }
   }
 
   public func canSendNow(_ card: OrcaQueueCard) -> Bool {
@@ -185,7 +189,7 @@ extension ForcasStore {
     _ card: OrcaQueueCard, relativeTo anchor: OrcaQueueCard, after: Bool, in draft: ChatDraft
   ) async {
     guard draft === activeDraft, followUps?.capabilities?.reorder == true, canChange(card),
-      card.id != anchor.id, draft.queue.cards.contains(anchor)
+      card.isPersonal, anchor.isPersonal, card.id != anchor.id, draft.queue.cards.contains(anchor)
     else { return }
     await perform(.move(id: card.id, anchor: anchor.id, after: after), on: draft)
   }

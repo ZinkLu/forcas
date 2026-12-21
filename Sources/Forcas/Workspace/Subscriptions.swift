@@ -6,11 +6,10 @@ import SwiftUI
 struct QuotaRing: View {
   let entry: Subscription?
   var size: CGFloat = 16
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
-    let glass = Glass(scheme)
     let value = entry?.percent ?? 0
     ZStack {
       Circle().strokeBorder(glass.quota, lineWidth: 1.5)
@@ -29,10 +28,9 @@ struct QuotaRing: View {
 struct SubscriptionTrigger: View {
   @ObservedObject var center: SubscriptionCenter
   @ObservedObject var ui: CompanionUI
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     let entry = center.pinned.first ?? center.entries.first
     let value = entry.map { "\($0.percent)%" } ?? "—"
     Button {
@@ -40,9 +38,9 @@ struct SubscriptionTrigger: View {
     } label: {
       HStack(spacing: 4) {
         QuotaRing(entry: entry)
-        Text(verbatim: value).font(CompanionType.micro.mono)
+        Text(verbatim: value).font(CompanionType.micro.regular)
           .foregroundStyle(glass.secondary).contentTransition(.numericText())
-      }.headerCapsule(glass, active: ui.overlay == .subscriptions)
+      }.frame(minWidth: 42).headerCapsule(glass, active: ui.overlay == .subscriptions)
     }.glassControl().saveAnchor("subscriptions", in: ui)
       .help("Subscriptions").accessibilityLabel("Subscriptions").accessibilityValue(value)
   }
@@ -53,10 +51,9 @@ struct SubscriptionsPanel: View {
   @ObservedObject var center: SubscriptionCenter
   @State private var pinnedOnly = false
   @Namespace private var filter
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.allowsRuntimeRequests) private var runtime
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  private var glass: Glass { Glass(scheme) }
   private var spring: Animation? { reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.86) }
   private var hostCount: Int { runtime ? directory.sources.count : center.hostCount }
 
@@ -80,10 +77,10 @@ struct SubscriptionsPanel: View {
       }
       HStack(spacing: 4) {
         Glyph("pin", size: 10).foregroundStyle(glass.tertiary)
-        Text(verbatim: "Show in Pill (\(center.pinned.count))").font(CompanionType.caption.regular)
+        Text(verbatim: "Show in Notch (\(center.pinned.count))").font(CompanionType.caption.regular)
           .contentTransition(.numericText())
         Spacer(minLength: 0)
-        GlassSwitch(name: "Show in Pill", value: $center.showInPill)
+        GlassSwitch(name: "Show in Notch", value: $center.showInPill)
       }.foregroundStyle(glass.secondary).padding(.horizontal, 4).frame(height: 24)
     }.fixedSize(horizontal: false, vertical: true).padding(12).frame(width: 376)
       .panelSurface(radius: 16)
@@ -109,7 +106,7 @@ struct SubscriptionsPanel: View {
       IconAction("Refresh", "refresh-cw", size: 12, svg: true) {
         Task { await center.refresh(directory, manual: true) }
       }.foregroundStyle(glass.tertiary).disabled(center.refreshing)
-    }.padding(.horizontal, 4).frame(height: 24).lineLimit(1)
+    }.padding(.horizontal, 4).frame(height: 24).lineLimit(1).truncationMode(.tail)
   }
 
   private func segment(_ pinned: Bool) -> some View {
@@ -149,9 +146,8 @@ struct SubscriptionRow: View {
   let entry: Subscription
   let pinned: Bool
   let toggle: () -> Void
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  private var glass: Glass { Glass(scheme) }
 
   var body: some View {
     let account = entry.account
@@ -167,7 +163,7 @@ struct SubscriptionRow: View {
           {
             Text(verbatim: owner).font(CompanionType.micro.mono).foregroundStyle(glass.tertiary)
           }
-        }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+        }.lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
         hostBadge
         IconAction(pinned ? "Unpin" : "Pin", "pin", side: 20, size: 10, svg: true, action: toggle)
           .foregroundStyle(pinned ? glass.accent : glass.tertiary)
@@ -190,7 +186,7 @@ struct SubscriptionRow: View {
     let label = entry.hosts.joined(separator: " · ")
     return HStack(spacing: 4) {
       Glyph(entry.hosts.first == "Local" ? "laptop" : "server", size: 10)
-      Text(verbatim: label).font(CompanionType.micro.regular).lineLimit(1).truncationMode(.middle)
+      Text(verbatim: label).font(CompanionType.micro.regular).lineLimit(1).truncationMode(.tail)
     }.foregroundStyle(glass.tertiary).padding(.horizontal, 8).frame(height: 16)
       .background(glass.hover, in: Capsule()).frame(maxWidth: 136, alignment: .trailing).fixedSize()
       .help(label)
@@ -200,11 +196,12 @@ struct SubscriptionRow: View {
     let high = quota.percent >= 80
     return VStack(spacing: 4) {
       HStack(spacing: 4) {
-        Text(verbatim: Self.label(quota)).font(CompanionType.micro.regular).lineLimit(1).foregroundStyle(
-          glass.tertiary)
+        Text(verbatim: Self.label(quota)).font(CompanionType.micro.regular).lineLimit(1).truncationMode(.tail)
+          .foregroundStyle(
+            glass.tertiary)
         Spacer(minLength: 0)
         Text(verbatim: "\(Int(quota.percent.rounded()))%")
-          .font(CompanionType.micro.mono.weight(high ? .medium : .regular))
+          .font(CompanionType.micro.regular.weight(high ? .medium : .regular))
           .foregroundStyle(high ? glass.amber : glass.secondary).contentTransition(.numericText())
       }.frame(height: 14)
       GeometryReader { bounds in

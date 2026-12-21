@@ -43,12 +43,12 @@ final class WindowInteractionTests: XCTestCase {
       frame: .init(x: -1728, y: 0, width: 1728, height: 1117),
       visible: .init(x: -1728, y: 52, width: 1728, height: 1033), scale: 2)
     let companion = IslandPose.expanded(display.companion(minimal: false, files: true))
-    let camera = IslandPose.indicator(CGRect(x: -1096, y: 1081, width: 464, height: 36), camera: 112)
-    let pill = IslandPose.indicator(display.indicator(idle: true, quota: false), camera: 0)
+    let camera = IslandPose.indicator(CGRect(x: -1096, y: 1081, width: 464, height: 36))
+    let pill = IslandPose.indicator(display.indicator(idle: true, quota: false))
     XCTAssertEqual(companion.top, 24)
     XCTAssertEqual(camera.top, 0)
-    XCTAssertEqual(camera.bottom, 16)
-    XCTAssertEqual(pill.top, 14)
+    XCTAssertEqual(camera.bottom, 12)
+    XCTAssertEqual(pill.top, 0)
     for (from, to) in [
       (companion, camera), (camera, companion), (companion, pill), (pill, companion), (pill, camera)
     ] {

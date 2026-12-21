@@ -25,7 +25,6 @@ func permissionLabel(_ mode: String) -> String {
 
 func permissionIcon(_ mode: String) -> String {
   switch mode {
-  case "ask": "questionmark.circle"
   case "accept-edits": "checkmark.shield"
   case "full-access": "lock.open"
   default: "shield"
@@ -41,8 +40,7 @@ struct ComposerChoices: View {
   @State private var modelQuery = ""
   @State private var modelIndex = 0
   @FocusState private var searching: Bool
-  @Environment(\.colorScheme) private var scheme
-  private var glass: Glass { Glass(scheme) }
+  @Environment(\.glassPalette) private var glass
   private var options: OrcaComposerOptions { state.currentOptions }
   private var current: OrcaModel? { state.currentModel }
   private var matches: [OrcaModel] {
@@ -69,13 +67,13 @@ struct ComposerChoices: View {
       case .model: models
       case .context: context
       }
-    }.composerPopup(glass).onExitCommand(perform: dismiss)
+    }.composerPopup().onExitCommand(perform: dismiss)
   }
 
   private func iconButton(_ icon: String, _ title: String, _ action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Image(systemName: icon).font(.system(size: 11)).foregroundStyle(glass.secondary)
-        .frame(width: 22, height: 22).glassBox(hover == icon ? glass.hover : .clear, radius: 5)
+        .frame(width: 24, height: 24).glassBox(hover == icon ? glass.hover : .clear, radius: 5)
     }.composerControl().help(title).accessibilityLabel(title)
       .onHover { hover = $0 ? icon : nil }
   }
@@ -107,7 +105,7 @@ struct ComposerChoices: View {
     let tiers = current?.serviceTiers ?? []
     let effort = state.effort ?? (state.customSelection ? nil : state.catalog?.currentEffort)
     let fast = current?.supportsFastMode == false ? nil : options.fastMode
-    HStack(spacing: 6) {
+    HStack(spacing: 8) {
       Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(glass.tertiary)
       TextField("", text: $modelQuery, prompt: Text("Search models").foregroundColor(glass.tertiary))
         .glassInput(size: 12).focused($searching).foregroundStyle(glass.primary)
@@ -124,7 +122,7 @@ struct ComposerChoices: View {
         }
       if !modelQuery.isEmpty { iconButton("xmark.circle.fill", "Clear search") { modelQuery = "" } }
     }.padding(.horizontal, 8).frame(height: 28)
-      .glassBox(glass.card, radius: 7, stroke: searching ? glass.focus : glass.subtle, width: 0.75)
+      .glassBox(glass.card, radius: 8, stroke: searching ? glass.focus : glass.subtle, width: 0.75)
     modelList(entries)
     if state.customSelection {
       option("Session default", icon: "arrow.uturn.backward", selected: false, enabled: state.changeModel) {
@@ -133,8 +131,8 @@ struct ComposerChoices: View {
     }
     if let current, current.effortsKnown, !current.efforts.isEmpty {
       separator
-      Text("Reasoning effort").padding(.leading, 6).font(.system(size: 11)).foregroundStyle(glass.secondary)
-        .frame(height: 18)
+      Text("Reasoning effort").padding(.leading, 8).font(.system(size: 11)).foregroundStyle(glass.secondary)
+        .frame(height: 20)
       segments(
         current.efforts.map { ($0.id, $0.label) }, selected: effort ?? current.defaultEffort,
         enabled: state.changeModel
@@ -153,16 +151,16 @@ struct ComposerChoices: View {
       Button {
         Task { await actions.change("fastMode", String(!fast)) }
       } label: {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
           Image(systemName: fast ? "bolt.fill" : "bolt").foregroundStyle(fast ? glass.amber : glass.secondary)
           Text("Fast mode")
           Spacer(minLength: 4)
-          Capsule().fill(fast ? glass.accent : glass.strong).frame(width: 28, height: 16)
+          Capsule(style: .continuous).fill(fast ? glass.accent : glass.strong).frame(width: 28, height: 16)
             .overlay(alignment: fast ? .trailing : .leading) {
               Circle().fill(fast ? glass.inverted : glass.sheet).frame(width: 12, height: 12).padding(2)
             }.animation(.spring(duration: 0.18), value: fast)
         }.font(.system(size: 11, weight: .medium)).foregroundStyle(glass.primary)
-          .padding(.horizontal, 8).frame(height: 28).glassBox(glass.card, radius: 7, stroke: glass.subtle)
+          .padding(.horizontal, 8).frame(height: 28).glassBox(glass.card, radius: 8, stroke: glass.subtle)
       }.composerControl().disabled(!state.changeOptions).accessibilityValue(fast ? "On" : "Off")
     }
   }
@@ -180,7 +178,7 @@ struct ComposerChoices: View {
               chooseModel(row)
             } label: {
               HStack(spacing: 8) {
-                Text(verbatim: row.label).font(.chat(12)).lineLimit(1).truncationMode(.middle)
+                Text(verbatim: row.label).font(.chat(12)).lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 0)
                 if current?.id == row.id {
                   Image(systemName: "checkmark").font(.system(size: 11, weight: .medium))
@@ -218,7 +216,7 @@ struct ComposerChoices: View {
     _ items: [(String, String)], selected: String?, enabled: Bool,
     choose: @escaping @MainActor (String) async -> Void
   ) -> some View {
-    let row = HStack(spacing: 2) {
+    let row = HStack(spacing: 4) {
       ForEach(items.indices, id: \.self) { index in
         let (id, label) = items[index]
         let active = id == selected
@@ -226,8 +224,8 @@ struct ComposerChoices: View {
           Task { await choose(id) }
         } label: {
           Text(verbatim: label).font(.chat(11, medium: active))
-            .lineLimit(1).foregroundStyle(active ? glass.primary : glass.secondary)
-            .padding(.horizontal, 5).frame(maxWidth: .infinity, minHeight: 23)
+            .lineLimit(1).truncationMode(.tail).foregroundStyle(active ? glass.primary : glass.secondary)
+            .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 24)
             .glassBox(
               active ? glass.thumb : hover == id ? glass.hover : .clear, radius: 5,
               stroke: active ? glass.subtle : .clear)
@@ -238,7 +236,7 @@ struct ComposerChoices: View {
     return ViewThatFits(in: .horizontal) {
       row
       ScrollView(.horizontal) { row.fixedSize() }.scrollIndicators(.never, axes: [.vertical, .horizontal])
-    }.frame(height: 23).padding(2).glassBox(glass.track, radius: 7)
+    }.frame(height: 24).padding(2).glassBox(glass.track, radius: 8)
   }
 
   @ViewBuilder
@@ -259,29 +257,30 @@ struct ComposerChoices: View {
           }
           Spacer(minLength: 0)
           Text(verbatim: "\(max(0, percent))%").foregroundStyle(tint).fontWeight(.medium)
-        }.font(.system(size: 11.5)).monospacedDigit().foregroundStyle(glass.primary)
-        Capsule().fill(glass.strong).frame(height: 5)
+        }.font(.system(size: 11)).monospacedDigit().foregroundStyle(glass.primary)
+        Capsule(style: .continuous).fill(glass.strong).frame(height: 4)
           .overlay(alignment: .leading) {
             GeometryReader { proxy in
-              Capsule().fill(tint).frame(width: proxy.size.width * ComposerContextRing.fraction(percent))
+              Capsule(style: .continuous).fill(tint).frame(
+                width: proxy.size.width * ComposerContextRing.fraction(percent))
             }
           }
         if !rows.isEmpty {
           ScrollView {
             VStack(spacing: 0) {
               ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                HStack(spacing: 6) {
-                  Text(verbatim: row.name).lineLimit(1).truncationMode(.middle)
+                HStack(spacing: 8) {
+                  Text(verbatim: row.name).lineLimit(1).truncationMode(.tail)
                   if row.deferred { Text("Deferred").font(.system(size: 10)).foregroundStyle(glass.tertiary) }
                   Spacer(minLength: 0)
                   Text("\(row.tokens)").foregroundStyle(glass.primary).monospacedDigit()
-                }.font(.system(size: 11)).foregroundStyle(glass.secondary).frame(height: 22)
+                }.font(.system(size: 11)).foregroundStyle(glass.secondary).frame(height: 24)
               }
             }
           }.scrollIndicators(.never, axes: [.vertical, .horizontal])
-            .frame(height: CGFloat(min(6, rows.count) * 22))
+            .frame(height: CGFloat(min(6, rows.count) * 24))
         }
-      }.padding(.horizontal, 8).padding(.vertical, 6)
+      }.padding(.horizontal, 8).padding(.vertical, 8)
     }
     if state.supportsCompact {
       separator
@@ -295,7 +294,7 @@ struct ComposerChoices: View {
   }
 
   private var separator: some View {
-    Rectangle().fill(glass.strong).frame(height: 0.5).padding(.horizontal, 6)
+    Rectangle().fill(glass.strong).frame(height: 0.5).padding(.horizontal, 8)
   }
 
   private func option(
@@ -308,7 +307,7 @@ struct ComposerChoices: View {
     } label: {
       HStack(spacing: 8) {
         Image(systemName: icon).frame(width: 14).foregroundStyle(glass.secondary)
-        Text(verbatim: title).lineLimit(1)
+        Text(verbatim: title).lineLimit(1).truncationMode(.tail)
         Spacer(minLength: 0)
         if selected { Image(systemName: "checkmark").font(.system(size: 10, weight: .medium)) }
       }.font(.chat(12, medium: selected)).foregroundStyle(glass.primary)

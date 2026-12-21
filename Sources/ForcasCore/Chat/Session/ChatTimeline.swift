@@ -93,6 +93,8 @@ struct ChatPageFingerprint: Equatable {
   let working: Bool?
   let actionablePromptIds: JSONValue?
   let latestTurn: JSONValue?
+  let backgroundTasks: JSONValue?
+  let subagentRoster: JSONValue?
   let activity: JSONValue?
   let currentRequests: JSONValue?
   let queuedMessages: JSONValue?
@@ -122,6 +124,8 @@ struct ChatPageFingerprint: Equatable {
     working = raw["working"]?.boolValue
     actionablePromptIds = raw["actionablePromptIds"]
     latestTurn = raw["latestTurn"]
+    backgroundTasks = raw["backgroundTasks"]
+    subagentRoster = raw["subagentRoster"]
     activity = raw["activity"]
     currentRequests = raw["currentRequests"]
     queuedMessages = raw["queuedMessages"]
@@ -288,6 +292,13 @@ extension ForcasStore {
       {
         batchWindow.cursor = (epoch, number)
       }
+      chat.journalEpoch = raw["epoch"]?.stringValue ?? batchWindow.cursor?.epoch
+      chat.observeWorkers(
+        backgroundTasks: raw["backgroundTasks"], roster: raw["subagentRoster"],
+        newRow: items.last?.id != chatItems.last?.id)
+      if !polling || items.last?.id != chatItems.last?.id {
+        chat.workerFeeds?.questions.invalidate()
+      }
       let priorSubmissionHidden = activeDraft.submissions.hidden
       let priorSubmissionAliases = activeDraft.submissions.aliases
       var next = ChatLiveTurn()
@@ -330,6 +341,12 @@ extension ForcasStore {
     }
     let removed = batch["removedItemIds"]?.stringArrayValue ?? []
     let rows = (batch["items"]?.arrayValue ?? []).compactMap(OrcaChatItem.parse)
+    chat.observeWorkers(
+      backgroundTasks: frame["backgroundTasks"], roster: frame["subagentRoster"],
+      newRow: rows.last.map { $0.id != chatItems.last?.id } ?? false)
+    if rows.contains(where: { $0.card?.name == "bot-item-note" || $0.card?.name == "botItemNote" }) {
+      chat.workerFeeds?.questions.invalidate()
+    }
     observeRequests(frame, opening: false)
     let prior = activeDraft.history.floor?.sequence
     let trimmed = activeDraft.history.trim(rows, epoch: batch["cursor"]?["epoch"]?.stringValue)

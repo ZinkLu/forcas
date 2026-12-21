@@ -129,7 +129,7 @@ final class OffscreenTests: XCTestCase {
             CompanionFrame(ui: ui) { conversation })
         }
         XCTAssertEqual(ui.anchors["traffic"]?.midY, 30)
-        XCTAssertEqual(ui.anchors["subscriptions"]?.midY, 30)
+        XCTAssertEqual(ui.anchors["subscriptions"]?.midY, 22)
         XCTAssertEqual(ui.anchors["avatar"]?.midX, 32)
         XCTAssertEqual(ui.anchors["groupAction"]?.midX, 210)
         XCTAssertEqual(ui.anchors["groupAction"]?.size, .init(width: 20, height: 20))
@@ -247,15 +247,12 @@ final class OffscreenTests: XCTestCase {
     ] {
       ui.store.subscriptions.showInPill = name == "quota"
       let profile = IndicatorProfile(ui.store)
-      for floating in [true, false] {
-        let size = profile.rect(on: display, floating: floating).size
-        let radius = floating ? size.height / 2 : 16
-        for scheme in [ColorScheme.light, .dark] {
-          let indicator = IslandIndicator(ui: ui, notchWidth: floating ? 0 : 112)
-            .frame(width: size.width, height: size.height)
-            .clipShape(DynamicIslandShape(top: floating ? radius : 0, bottom: radius))
-          try await render((floating ? "pill-" : "notch-") + name, scheme: scheme, size: size, indicator)
-        }
+      let size = profile.rect(on: display).size
+      for scheme in [ColorScheme.light, .dark] {
+        let indicator = IslandIndicator(ui: ui)
+          .frame(width: size.width, height: size.height)
+          .clipShape(DynamicIslandShape(top: 0, bottom: 12))
+        try await render("notch-" + name, scheme: scheme, size: size, indicator)
       }
     }
   }

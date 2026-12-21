@@ -1,0 +1,230 @@
+import AppKit
+import SwiftUI
+
+/// Inject once on the host window. Accessibility can lower the tier, never raise it.
+public enum GlassTier: Sendable, Equatable {
+  case liquid, frost, solid
+
+  public static var supported: Self {
+    #if compiler(>=6.2)
+      if #available(macOS 26, *) { return .liquid }
+    #endif
+    return .frost
+  }
+
+  public func resolved(reduceTransparency: Bool, runtime: Bool = true) -> Self {
+    guard runtime && !reduceTransparency else { return .solid }
+    return self == .liquid ? .supported : self
+  }
+}
+
+public extension EnvironmentValues {
+  @Entry var glassTier: GlassTier = .supported
+
+  var effectiveGlassTier: GlassTier {
+    glassTier.resolved(reduceTransparency: accessibilityReduceTransparency)
+  }
+
+  var glassPalette: Glass { Glass(colorScheme, contrast: colorSchemeContrast) }
+}
+
+/// Independent materials. Inside a lens, use flat ink, raised or selection fills.
+public enum GlassSurface: Equatable, Sendable {
+  case sidebar, notch, panel, compactPanel, hover, control
+  case composer(focused: Bool)
+
+  public var radius: CGFloat {
+    switch self {
+    case .sidebar: 24
+    case .notch, .compactPanel: 12
+    case .panel, .hover, .composer: 16
+    case .control: 1000
+    }
+  }
+
+  var light: Double {
+    switch self {
+    case .sidebar: 0.26
+    case .panel, .compactPanel, .hover: 0.32
+    case .notch, .composer(false): 0.36
+    case .control, .composer(true): 0.42
+    }
+  }
+
+  var edgeWidth: CGFloat { self == .composer(focused: true) ? 1 : 0.5 }
+
+  func fill(_ glass: Glass, solid: Bool) -> Color {
+    func tint(_ light: UInt32, _ dark: UInt32, _ day: Double, _ night: Double) -> Color {
+      let base = solid ? 1.0 : glass.increased ? 0.90 : 0
+      return glass.ink(light, dark, max(day, base), max(night, base))
+    }
+    switch self {
+    case .sidebar: return tint(0xEBF2FC, 0x212630, 0.76, 0.82)
+    case .notch: return tint(0xFBFCFF, 0x1C1E25, 0.3936, 0.4032)
+    case .panel, .compactPanel, .hover: return tint(0xFCFDFE, 0x1E2128, 0.84, 0.88)
+    case .composer(false): return tint(0xF0F5FC, 0x262B36, 0.78, 0.84)
+    case .composer(true): return tint(0xFAFCFF, 0x2B303D, 0.87, 0.90)
+    case .control: return solid || glass.increased ? glass.sheetHover : glass.lens
+    }
+  }
+
+  var shadow: (radius: CGFloat, y: CGFloat, inset: CGFloat) {
+    switch self {
+    case .sidebar: (0, 0, 0)
+    case .notch: (4, 4, 0)
+    case .panel, .compactPanel, .hover: (10, 8, 4)
+    case .composer(let focused): (focused ? 8 : 6, 4, 4)
+    case .control: (2, 1, 0)
+    }
+  }
+}
+
+public extension View {
+  /// A single empty backplate. Content never passes through the glass filter.
+  func glassSurface<S: InsettableShape>(_ role: GlassSurface, in shape: S) -> some View {
+    background { GlassBackplate(role: role, shape: shape).allowsHitTesting(false) }
+  }
+
+  func glassSurface(_ role: GlassSurface) -> some View {
+    let radius = role.radius
+    return glassSurface(
+      role,
+      in: UnevenRoundedRectangle(
+        topLeadingRadius: role == .notch ? 0 : radius, bottomLeadingRadius: radius,
+        bottomTrailingRadius: role == .sidebar ? 0 : radius,
+        topTrailingRadius: role == .notch || role == .sidebar ? 0 : radius, style: .continuous))
+  }
+
+  func glassGroup(spacing: CGFloat = 4) -> some View {
+    modifier(GlassGroup(spacing: spacing))
+  }
+}
+
+private struct GlassGroup: ViewModifier {
+  @Environment(\.effectiveGlassTier) private var tier
+  let spacing: CGFloat
+  func body(content: Content) -> some View {
+    #if compiler(>=6.2)
+      if #available(macOS 26, *), tier == .liquid {
+        GlassEffectContainer(spacing: spacing) { content }
+      } else {
+        content
+      }
+    #else
+      content
+    #endif
+  }
+}
+
+private struct WindowFrost: NSViewRepresentable {
+  let behind: Bool
+  func makeNSView(context: Context) -> NSVisualEffectView {
+    let view = NSVisualEffectView()
+    view.blendingMode = behind ? .behindWindow : .withinWindow
+    view.material = behind ? .underWindowBackground : .popover
+    view.state = .active
+    return view
+  }
+  func updateNSView(_ view: NSVisualEffectView, context: Context) {
+    view.appearance = NSAppearance(named: context.environment.colorScheme == .dark ? .darkAqua : .aqua)
+  }
+}
+
+private struct GlassBackplate<S: InsettableShape>: View {
+  @Environment(\.effectiveGlassTier) private var tier
+  @Environment(\.glassPalette) private var glass
+  @Environment(\.controlActiveState) private var activation
+  let role: GlassSurface
+  let shape: S
+
+  var body: some View {
+    let shadow = role.shadow
+    ZStack {
+      if shadow.radius > 0 {
+        shape.inset(by: shadow.inset).fill(.black)
+          .shadow(
+            color: shadow.radius == 10 || role == .notch ? glass.panelShadow : glass.sheetShadow,
+            radius: shadow.radius, y: shadow.y
+          )
+          .overlay { shape.fill(.black).blendMode(.destinationOut) }
+          .compositingGroup()
+      }
+      surface
+      if role == .sidebar, tier != .solid, !glass.increased {
+        shape.fill(
+          LinearGradient(
+            colors: [glass.rim.opacity(0.18), .clear, glass.lens.opacity(0.14)], startPoint: .topLeading,
+            endPoint: .bottomTrailing))
+      }
+      rim.opacity(activation == .inactive && !glass.increased ? 0.56 : 1)
+        .mask {
+          Rectangle().padding(.top, role == .notch ? 1 : 0).padding(.trailing, role == .sidebar ? 1 : 0)
+        }
+    }
+  }
+
+  private var external: Bool { role == .sidebar || role == .notch }
+
+  @ViewBuilder private var surface: some View {
+    #if compiler(>=6.2)
+      if #available(macOS 26, *), tier == .liquid {
+        if external {
+          WindowFrost(behind: true).clipShape(shape)
+        }
+        Color.clear.glassEffect(role == .notch ? .clear : .regular, in: shape)
+          .overlay {
+            shape.fill(liquidTint)
+          }
+      } else {
+        fallback
+      }
+    #else
+      fallback
+    #endif
+  }
+
+  private var liquidTint: Color {
+    if role == .sidebar {
+      return glass.ink(0xD2DDEC, 0x10131B, glass.increased ? 0.46 : 0.32, glass.increased ? 0.52 : 0.72)
+    }
+    return role.fill(glass, solid: true).opacity(glass.increased ? 0.34 : external ? 0.26 : 0.1)
+  }
+
+  @ViewBuilder private var fallback: some View {
+    if tier == .solid {
+      shape.fill(role.fill(glass, solid: true))
+    } else {
+      WindowFrost(behind: external).clipShape(shape)
+      shape.fill(role.fill(glass, solid: false))
+    }
+  }
+
+  @ViewBuilder private var rim: some View {
+    let focused = role == .composer(focused: true)
+    if glass.increased {
+      shape.strokeBorder(focused ? glass.primary : glass.strong, lineWidth: 1)
+    } else {
+      let angle = Angle.degrees(325).radians
+      let start = UnitPoint(x: 0.5 + sin(angle) / 2, y: 0.5 - cos(angle) / 2)
+      let peak = role.light * (glass.dark ? 0.45 : 1)
+      if role != .sidebar && role != .notch && !isComposer {
+        shape.inset(by: -0.5).strokeBorder(glass.glassEdge, lineWidth: 0.5)
+      }
+      shape.strokeBorder(
+        focused ? glass.focus : isComposer ? glass.subtle : glass.rim, lineWidth: role.edgeWidth)
+      shape.inset(by: role.edgeWidth).strokeBorder(
+        LinearGradient(
+          stops: [
+            .init(color: .white.opacity(peak), location: 0),
+            .init(color: .clear, location: 0.4), .init(color: .clear, location: 0.6),
+            .init(color: .white.opacity(peak * 0.6), location: 1)
+          ],
+          startPoint: start, endPoint: .init(x: 1 - start.x, y: 1 - start.y)), lineWidth: 0.5)
+    }
+  }
+
+  private var isComposer: Bool {
+    if case .composer = role { return true }
+    return false
+  }
+}

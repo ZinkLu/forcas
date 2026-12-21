@@ -10,6 +10,9 @@ import "resources/assets/terminal.svg" as terminalIcon
 import "controls/traffic-lights.elyx" as chrome
 import "resources/assets/search.svg" as searchIcon
 import "./companion-drag-pin.elyx" as windows
+import "blocks/message-cards.elyx" as messages
+import "blocks/composer.elyx" as editor
+import "./companion-needs-you.elyx" as review
 
 file {
   draw-connections: .true
@@ -18,7 +21,7 @@ file {
 // The wallpaper and menu bar are the desktop behind the transparent panel.
 // Only the visible notch or window participates in hit testing.
 @variants(macosDynamicIsland, notchStickyChat, notchPoppedOut)
-menuPreview = frame {
+export menuPreview = frame {
   left: 320px,
   top: 1720px,
   width: 864px,
@@ -159,8 +162,15 @@ export macosDynamicIsland = frame : menuPreview {
   connections[1].target: morphSequence
 }
 
+@variants(
+  notchClickSequence.unfold,
+  notchClickSequence.openChat,
+  notchClickSequence.retract,
+  notchReducedMotion.clickFade,
+  notchReducedMotion.clicked
+)
 export notchStickyChat = frame : menuPreview {
-  doc: "Unfold from the top center. Click outside to retract the chat and leave the agent running.",
+  doc: "Top-center click opens a temporary chat. Click outside to return focus, retain the draft and retract without stopping the agent.",
   left: 1648px,
   top: 80px,
   height: 424px,
@@ -174,8 +184,23 @@ export notchStickyChat = frame : menuPreview {
   overrides: [insert(chat, after = menuPreview.notchAnchor)],
 
   chat = frame : pills.stickyMinimumChat {
+    doc: "Keep 48 pt for the header, 232 for messages and 56 for input. Only the panel samples the desktop. The 360 × 40 input and send button use flat fills.",
     left: 240px,
-    top: 32px
+    top: 32px,
+
+    composerDock {
+      input {
+        lens {
+          filter[0].visible: .false
+        }
+
+        submit {
+          button {
+            filter[0].visible: .false
+          }
+        }
+      }
+    }
   }
 }
 
@@ -250,6 +275,7 @@ export ambientPillStates = frame {
   }
 }
 
+@variants(notchDragSequence.pull.detach)
 export morphSequence = frame {
   doc: "Hold at the top, then pull down. From 32 to 84 pt the notch releases and grows into the companion.",
   left: 320px,
@@ -267,14 +293,18 @@ export morphSequence = frame {
 
     notchAnchor {
       island {
-        lens {
-          border[0].width: 2px,
-          corner-radius: [0px, 0px, 16px, 16px]
-        }
-
         width: 128px,
         height: 48px,
-        corner-radius: [0px, 0px, 16px, 16px]
+        corner-radius: [0px, 0px, 16px, 16px],
+
+        lens {
+          filter[0]: .nil,
+          filter[0].type: .background-blur,
+          filter[0].radius: l.frost.notch,
+          border[0].width: 2px,
+          filter[0].saturation: 1.15,
+          corner-radius: [0px, 0px, 16px, 16px]
+        }
       }
 
       height: 48px
@@ -331,7 +361,11 @@ export morphSequence = frame {
         width: l.size.rail-w,
         height: 100%,
         ignore-stack: .true,
-        corner-radius: [16px, 0px, 0px, 16px]
+        corner-radius: [16px, 0px, 0px, 16px],
+        filter[0]: .nil,
+        filter[0].radius: l.frost.sidebar,
+        filter[0].saturation: 1.15,
+        filter[0].type: .background-blur
       }
 
       rail = frame {
@@ -419,6 +453,7 @@ export morphSequence = frame {
   }
 }
 
+@variants(notchDragSequence.finish.released)
 export notchPoppedOut = frame : menuPreview {
   doc: "Open at the release position. Minimize to return to the notch. The red button hides the window.",
   left: 1648px,
@@ -435,5 +470,757 @@ export notchPoppedOut = frame : menuPreview {
     doc: "Expand the panel canvas before the spring and trim it after settling. Use response 0.34 s and damping 0.86. Transparent margins pass clicks through.",
     left: 48px,
     top: 68px
+  }
+}
+
+// Each tile uses the same display origin. The desktop is reference scenery only.
+export notchClickSequence = frame {
+  doc: "Click and dismiss, left to right in two rows. Hold the top center at x236. The temporary chat never becomes a detached window.",
+  left: 320px,
+  top: 2200px,
+  width: 1448px,
+  height: 816px,
+  layout: {
+    grid: {
+      columns: [1fr, 1fr, 1fr],
+      rows: [1fr, 1fr],
+      column-gap: 16px,
+      row-gap: 16px
+    }
+  },
+  children: [rest, press, unfold, openChat, retract, restored],
+
+  rest = frame : menuPreview {
+    width: 100%,
+    height: 100%,
+
+    menuStrip {
+      menus {
+        menuItems {
+          display: .none
+        }
+      }
+    }
+  }
+
+  press = frame : menuPreview {
+    doc: "Press compresses the attached contour. Wait for mouse-up before taking the click path.",
+    width: 100%,
+    height: 100%,
+
+    notchAnchor {
+      island {
+        width: 96px,
+        height: 24px,
+        layout.stack.item-gap: 4px
+      }
+    }
+
+    menuStrip {
+      menus {
+        menuItems {
+          display: .none
+        }
+      }
+    }
+  }
+
+  unfold = frame : notchStickyChat {
+    doc: "Expand the transparent canvas first. Reveal the top of the fixed-width conversation without reflowing its text. Keep keyboard focus with the previous app.",
+    width: 100%,
+    height: 100%,
+    connections[0]: .nil,
+
+    chat {
+      left: 44px,
+      height: 176px,
+
+      composerDock {
+        display: .none
+      }
+
+      conversation {
+        command {
+          display: .none
+        }
+
+        followUp {
+          display: .none
+        }
+      }
+
+      layout.grid.rows: [48px, 1fr]
+    }
+
+    menuStrip {
+      menus {
+        menuItems {
+          display: .none
+        }
+      }
+    }
+  }
+
+  openChat = frame : notchStickyChat {
+    doc: "At rest, enable keyboard input and restore the draft selection. The 104 × 28 notch and 384 × 336 chat are separate hit regions. The 4 pt gap and clear margins pass clicks through.",
+    width: 100%,
+    height: 100%,
+    connections[0]: .nil,
+
+    chat {
+      left: 44px
+    }
+
+    menuStrip {
+      menus {
+        menuItems {
+          display: .none
+        }
+      }
+    }
+  }
+
+  retract = frame : notchStickyChat {
+    doc: "On an outside click, release keyboard focus immediately. Withdraw the input first, then close toward the same top anchor.",
+    width: 100%,
+    height: 100%,
+    connections[0]: .nil,
+
+    chat {
+      left: 44px,
+      height: 224px,
+
+      composerDock {
+        display: .none
+      }
+
+      conversation {
+        command {
+          display: .none
+        }
+      }
+
+      layout.grid.rows: [48px, 1fr]
+    }
+
+    menuStrip {
+      menus {
+        menuItems {
+          display: .none
+        }
+      }
+    }
+  }
+
+  restored = frame : menuPreview {
+    doc: "Shrink the canvas only after settling. Keep the live session, message position and unsent draft for the next click.",
+    width: 100%,
+    height: 100%,
+
+    menuStrip {
+      menus {
+        menuItems {
+          display: .none
+        }
+      }
+    }
+  }
+}
+
+export notchDragSequence = frame {
+  doc: "Drag distance in screen points controls attachment and release. Content progress controls the handoff independently. Track NSEvent.mouseLocation in global coordinates.",
+  left: 320px,
+  top: 3680px,
+  width: 1304px,
+  layout: {stack: {direction: .column, item-gap: 16px}},
+  children: [cancel, pull, finish],
+
+  cancel = frame {
+    width: 100%,
+    height: 112px,
+    layout: {grid: {columns: [1fr, 1fr, 1fr], rows: 1fr, column-gap: 16px}},
+    children: [resistance, snapBack, cancelled],
+
+    resistance = frame : menuPreview {
+      doc: "Below 32 pt, stretch only the lower edge with resistance. A release cancels the drag and suppresses the click.",
+      meta: {dragDistance: 20},
+      width: 100%,
+      height: 100%,
+
+      notchAnchor {
+        island {
+          width: 112px,
+          height: 36px,
+
+          lens {
+            filter[0]: .nil,
+            filter[0].type: .background-blur,
+            filter[0].radius: l.frost.notch,
+            filter[0].saturation: 1.15
+          }
+        }
+
+        height: 36px
+      }
+
+      menuStrip {
+        menus {
+          menuItems {
+            display: .none
+          }
+        }
+      }
+    }
+
+    snapBack = frame : menuPreview {
+      doc: "Return to the attached shape before trimming the hit region. No chat opens and focus stays put.",
+      width: 100%,
+      height: 100%,
+
+      notchAnchor {
+        island {
+          width: 108px,
+          height: 32px
+        }
+
+        height: 32px
+      }
+
+      menuStrip {
+        menus {
+          menuItems {
+            display: .none
+          }
+        }
+      }
+    }
+
+    cancelled = frame : menuPreview {
+      width: 100%,
+      height: 100%,
+
+      menuStrip {
+        menus {
+          menuItems {
+            display: .none
+          }
+        }
+      }
+    }
+  }
+
+  pull = frame {
+    width: 100%,
+    height: 272px,
+    layout: {stack: {item-gap: 16px}},
+    children: [threshold, detach],
+
+    threshold = frame : menuPreview {
+      doc: "At 32 pt the top edge is still pinned. Pre-expand the canvas for the detached silhouette. Keep one frost backing while moving.",
+      meta: {dragDistance: 32},
+      width: 424px,
+      height: 100%,
+
+      notchAnchor {
+        island {
+          lens {
+            border[0].width: 2px,
+            corner-radius: [0px, 0px, 16px, 16px],
+            filter[0]: .nil,
+            filter[0].type: .background-blur,
+            filter[0].radius: l.frost.notch,
+            filter[0].saturation: 1.15
+          }
+
+          width: 128px,
+          height: 48px,
+          corner-radius: [0px, 0px, 16px, 16px]
+        }
+
+        height: 48px
+      }
+
+      menuStrip {
+        menus {
+          menuItems {
+            display: .none
+          }
+        }
+      }
+    }
+
+    detach = frame : morphSequence {
+      doc: "The indicator leaves the menu bar, fades out by 40% content progress, then yields to the 44 pt rail. Keep this preview through the drag. It never enters temporary chat.",
+      connections[0]: .nil,
+
+      held {
+        notchAnchor {
+          island {
+            lens {
+              fill[0].opacity: 0.84,
+              border[0].width: l.size.hairline,
+              border[0].sides: .all,
+              corner-radius: l.radius.sheet
+            }
+
+            width: 176px,
+            height: 64px,
+
+            counter {
+              opacity: 0.6
+            }
+
+            nameLabel {
+              opacity: 0.6
+            }
+
+            agentGlyph {
+              opacity: 0.6
+            }
+
+            corner-radius: l.radius.sheet
+          }
+
+          top: 36px,
+          height: 64px
+        }
+
+        doc: "Just past the threshold, round the top corners and track the pointer. Re-entering the snap zone still allows cancellation.",
+        meta: {contentProgress: 0.16, dragDistance: 36}
+      }
+
+      detaching {
+        doc: "At 40% the glyphs have gone. Introduce the paper and rail at 0.96×, with no second glass pass behind content.",
+        meta: {contentProgress: 0.4, dragDistance: 60},
+
+        expandingWindow {
+          opacity: 0.84,
+          transform: [0.96, 0, 0, 0, 0.96, 0]
+        }
+      }
+    }
+  }
+
+  finish = frame {
+    width: 100%,
+    height: 752px,
+    layout: {stack: {item-gap: 16px}},
+    children: [released, exits],
+
+    released = frame : notchPoppedOut {
+      doc: "Release beyond 84 pt to commit. Replace the 44 pt preview rail with the 240 pt sidebar as the 864 × 632 window settles at 1×. Restore liquid once stable. Outside clicks only defocus it.",
+      meta: {contentProgress: 1, dragDistance: 96},
+
+      companion {
+        mainGrid {
+          leftSidebar {
+            topChrome {
+              addTopPill {
+                lens {
+                  filter[0].visible: .false
+                }
+              }
+            }
+
+            tabsWrap {
+              seg {
+                tabBots {
+                  botsLens {
+                    filter[0].visible: .false
+                  }
+                }
+              }
+            }
+
+            navScroll {
+              botsList {
+                botForcass {
+                  chatsRailWrap {
+                    chatsRail {
+                      chat1 {
+                        selection {
+                          filter[0].visible: .false
+                        }
+
+                        chatTitle {
+                          contents: "Reconnect timeout"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+
+            quickJumpFooter {
+              quickJumpBtn {
+                jumpSurface {
+                  filter[0].visible: .false
+                }
+              }
+            }
+          }
+
+          sheetInsetWrapper {
+            insetPaperSheet {
+              sheetTopBar {
+                titleCluster {
+                  sessionTitle {
+                    contents: "Reconnect timeout"
+                  }
+                }
+              }
+
+              conversationStream {
+                overrides: [
+                  insert(question, after = .nil),
+                  insert(failed, after = question),
+                  insert(answer, after = failed),
+                  insert(followUp, after = answer),
+                  insert(rerun, after = followUp)
+                ],
+
+                protocolStream {
+                  display: .none
+                }
+              }
+
+              composerDock {
+                overrides: [insert(draft, after = .nil)],
+
+                idleComposer {
+                  display: .none
+                }
+              }
+            }
+          }
+        }
+      }
+
+      question = frame : messages.userMessageRow {
+        bubble {
+          width: 196px,
+
+          pillMeta {
+            display: .none
+          }
+
+          msgText {
+            contents: "Which tests failed on main?"
+          }
+        }
+      }
+
+      failed = frame : messages.executionFailedStrip {
+        sumTitle {
+          contents: "swift test · Exit 1"
+        }
+      }
+
+      answer = frame : messages.assistantMessageRow {
+        summary {
+          contents: "The reconnect test timed out after 5 seconds."
+        }
+
+        detail {
+          contents: "The other 42 tests passed."
+        }
+      }
+
+      followUp = frame : messages.userMessageRow {
+        bubble {
+          width: 148px,
+
+          pillMeta {
+            display: .none
+          }
+
+          msgText {
+            contents: "Rerun just that test."
+          }
+        }
+      }
+
+      rerun = frame : messages.executionSummaryCollapsed {
+        sumStats {
+          addDel {
+            fill[0].color: c.ink.secondary,
+            contents: "Running"
+          }
+
+          okIco {
+            display: .none
+          }
+        }
+
+        sumTitle {
+          contents: "swift test --filter testReconnect"
+        }
+      }
+
+      draft = frame : editor.composerStreaming {
+        draftInput {
+          contents: "Show me the log if it fails again."
+        }
+
+        controlsRow {
+          leftMeta {
+            modelChip {
+              mTxt {
+                contents: "Claude · High"
+              }
+            }
+          }
+        }
+      }
+    }
+
+    exits = frame {
+      width: 328px,
+      height: 100%,
+      layout: {grid: {columns: 1fr, rows: [1fr, 1fr, 1fr], row-gap: 16px}},
+      children: [minimizing, minimized, hidden],
+
+      minimizing = frame : menuPreview {
+        doc: "Yellow minimizes the full window toward the display's top center. Keep the canvas expanded through the spring.",
+        width: 100%,
+        height: 100%,
+
+        notchAnchor {
+          island {
+            lens {
+              fill[0].opacity: 0.84,
+              border[0].sides: .all,
+              filter[0]: .nil,
+              filter[0].type: .background-blur,
+              filter[0].radius: l.frost.notch,
+              filter[0].saturation: 1.15,
+              corner-radius: l.radius.sheet
+            }
+
+            width: 192px,
+            height: 80px,
+            corner-radius: l.radius.sheet
+          }
+
+          top: 44px,
+          height: 80px
+        }
+
+        menuStrip {
+          menus {
+            menuItems {
+              display: .none
+            }
+          }
+
+          menuExtras {
+            search {
+              display: .none
+            }
+          }
+        }
+      }
+
+      minimized = frame : menuPreview {
+        doc: "After yellow, show the attached working notch and preserve the full session.",
+        width: 100%,
+        height: 100%,
+
+        menuStrip {
+          menus {
+            menuItems {
+              display: .none
+            }
+          }
+
+          menuExtras {
+            search {
+              display: .none
+            }
+          }
+        }
+      }
+
+      hidden = frame : menuPreview {
+        doc: "Red is a separate exit from the full window. Hide both the window and the notch, leaving no hit surface.",
+        width: 100%,
+        height: 100%,
+
+        menuStrip {
+          menus {
+            menuItems {
+              display: .none
+            }
+          }
+
+          menuExtras {
+            search {
+              display: .none
+            }
+          }
+        }
+
+        notchAnchor {
+          display: .none
+        }
+      }
+    }
+  }
+}
+
+export notchReducedMotion = frame {
+  doc: "Reduce Motion. Fade at the destination size and position, with no translation, scale, spring or blur animation. The same thresholds and focus rules apply.",
+  left: 2224px,
+  top: 2200px,
+  width: 1936px,
+  height: 1192px,
+  layout: {
+    grid: {
+      columns: [1fr, 1fr],
+      rows: [424px, 752px],
+      column-gap: 16px,
+      row-gap: 16px
+    }
+  },
+  children: [clickFade, clicked, dragFade, notchPendingRelease],
+
+  clickFade = frame : notchStickyChat {
+    doc: "Fade the chat in or out at y32. Keep the hollow 8 pt Working ring still and fully visible.",
+    width: 100%,
+    connections[0]: .nil,
+
+    chat {
+      left: 288px,
+      opacity: 0.52
+    }
+  }
+
+  clicked = frame : notchStickyChat {
+    doc: "Only take focus once fully visible.",
+    width: 100%,
+    connections[0]: .nil,
+
+    chat {
+      left: 288px
+    }
+  }
+
+  dragFade = frame : notchPendingRelease {
+    doc: "Fade in at the release position. Keep the static solid 6 pt Needs You dot and count legible until the selected chat takes over.",
+
+    companion {
+      opacity: 0.52
+    }
+
+    notchAnchor {
+      display: .visible
+    }
+  }
+}
+
+@variants(notchReducedMotion.dragFade)
+export notchPendingRelease = frame : menuPreview {
+  doc: "The same pending session opens at full size. No 44 pt rail, moving panel or spring in this branch.",
+  width: 960px,
+  height: 752px,
+  overrides: [insert(companion, after = menuPreview.notchAnchor)],
+
+  notchAnchor {
+    display: .none,
+
+    @with-variant(pills.notchIslandNeedsYou)
+    island {}
+  }
+
+  companion = frame : review.companionNeedsYou {
+    left: 48px,
+    top: 68px,
+
+    mainGrid {
+      leftSidebar {
+        topChrome {
+          addTopPill {
+            lens {
+              filter[0].visible: .false
+            }
+          }
+        }
+
+        tabsWrap {
+          seg {
+            tabBots {
+              botsLens {
+                filter[0].visible: .false
+              }
+            }
+          }
+        }
+
+        navScroll {
+          botsList {
+            botFirebuddy {
+              chatsRailWrap {
+                chatsRail {
+                  chatNeeds {
+                    selection {
+                      filter[0].visible: .false
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        quickJumpFooter {
+          quickJumpBtn {
+            jumpSurface {
+              filter[0].visible: .false
+            }
+          }
+        }
+      }
+
+      sheetInsetWrapper {
+        insetPaperSheet {
+          conversationStream {
+            approvalBlock {
+              actionsRow {
+                allowOnceBtn {
+                  actionSurface {
+                    filter[0].visible: .false
+                  }
+                }
+
+                allowAlwaysBtn {
+                  actionSurface {
+                    filter[0].visible: .false
+                  }
+                }
+
+                denyBtn {
+                  actionSurface {
+                    filter[0].visible: .false
+                  }
+                }
+
+                denyAlwaysBtn {
+                  actionSurface {
+                    filter[0].visible: .false
+                  }
+                }
+
+                openInOrcaBtn {
+                  actionSurface {
+                    filter[0].visible: .false
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
   }
 }

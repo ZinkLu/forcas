@@ -41,18 +41,42 @@ public struct OrcaSSHConfigLink: Sendable, Equatable {
 }
 
 public struct TerminalForeground: Equatable, Sendable {
+  public enum Work: String, Sendable { case running, idle, unverifiable }
   public let command: String?
-  public let directory: String?
-  public let idle: Bool
+  public let work: Work
+  public var idle: Bool { work == .idle }
   public init?(_ raw: JSONValue, terminal: OrcaTerminal) {
     guard let value = raw["process"], value.objectValue != nil,
-      value["verdict"] != "unverifiable",
-      (value["ptyId"]?.stringValue ?? terminal.ptyID) == terminal.ptyID,
-      (value["ptyIncarnationId"]?.stringValue ?? terminal.incarnation) == terminal.incarnation
+      value["verdict"] != "unverifiable"
     else { return nil }
-    command = value["foregroundProcess"]?.stringValue?.nonEmpty
-    directory = value["cwd"]?.stringValue?.nonEmpty
-    idle = value["idleShellProven"] == true || value["runningWork"] == "idle"
+    let observation = value["foregroundObservation"]
+    let evidence = value["foregroundProcessEvidence"]
+    // Orca rewrites the evidence PTY to the public handle. A nested SSH observation can
+    // use the relay's own id. The incarnation is always owned by the execution host.
+    for field in [value, observation, evidence].compactMap({ $0 }) {
+      if let id = field["ptyIncarnationId"]?.stringValue, id != terminal.incarnation { return nil }
+    }
+    for id in [value["ptyId"]?.stringValue, evidence?["ptyId"]?.stringValue].compactMap({ $0 }) {
+      guard id == terminal.ptyID || id == terminal.id else { return nil }
+    }
+    let observed = observation?["verdict"] == "observed"
+    let name = observed ? observation?["processName"]?.stringValue : nil
+    let fallback = evidence?["verdict"] == "live" ? evidence?["processName"]?.stringValue : nil
+    command = name?.nonEmpty ?? value["foregroundProcess"]?.stringValue?.nonEmpty ?? fallback?.nonEmpty
+    if value["idleShellProven"] == true {
+      work = .idle
+    } else if let state = value["runningWork"]?.stringValue.flatMap(Work.init(rawValue:)) {
+      work = state
+    } else if observed && observation?["foregroundKind"] == "non-shell"
+      || value["childProcessEvidence"] == "children"
+      // Serve and older SSH providers can return only the compatibility pair. A positive
+      // child observation is useful for display, false alone never proves an idle shell.
+      || (value["childProcessEvidence"] == nil && value["hasChildProcesses"] == true)
+    {
+      work = .running
+    } else {
+      work = .unverifiable
+    }
   }
 }
 
@@ -96,7 +120,8 @@ public struct CompanionRPC: Sendable {
     }
     var seen = Set<String>()
     return raw.compactMap(OrcaTerminal.init).filter {
-      $0.connected && (workspace == nil || $0.workspace == workspace) && (handle == nil || $0.id == handle)
+      ($0.connected || (handle != nil && $0.unverifiable)) && (workspace == nil || $0.workspace == workspace)
+        && (handle == nil || $0.id == handle)
         && seen.insert($0.id).inserted
     }
   }
@@ -106,7 +131,8 @@ public struct CompanionRPC: Sendable {
     let result = try await client.call(
       method: "terminal.inspectProcess",
       params: [
-        "terminal": .string(terminal.id), "expectedIncarnationId": .string(incarnation)
+        "terminal": .string(terminal.id), "expectedIncarnationId": .string(incarnation),
+        "scanChildProcesses": true
       ], timeoutSeconds: 4)
     return TerminalForeground(result, terminal: terminal)
   }
@@ -117,7 +143,8 @@ public struct CompanionRPC: Sendable {
   ) async throws -> OrcaTerminal {
     var fields: [String: JSONValue] = [
       "worktree": .string(workspace.selector), "focus": false, "activate": false,
-      "presentation": "background",
+      "presentation": "background", "terminalKittyKeyboardProtocol": true,
+      "terminalColorQueryReplies": ["foreground": "#f5f7fa", "background": "#07080b"],
       "keepOpen": true, "clientMutationId": .string(mutationID)
     ]
     if let alias = sshAlias {
@@ -154,6 +181,20 @@ public struct CompanionRPC: Sendable {
     return parts.allSatisfy {
       $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || ".-_:".contains($0)) }
     }
+  }
+
+  public func clearBuffer(_ terminal: OrcaTerminal) async throws {
+    guard terminal.writable else { throw OrcaRpcError.invalidResponse }
+    let matches = try await terminals(workspace: terminal.workspace, handle: terminal.id)
+    guard let current = matches.first, current.writable, current.isSameProcess(as: terminal) else {
+      throw OrcaRpcError.invalidResponse
+    }
+    try Task.checkCancellation()
+    // Unlike terminal.close, this method accepts only TerminalHandle.
+    let result = try await client.call(
+      method: "terminal.clearBuffer", params: ["terminal": .string(current.id)], timeoutSeconds: 5)
+    guard result["clear"]?["cleared"] == true, result["clear"]?["handle"]?.stringValue == current.id
+    else { throw OrcaRpcError.invalidResponse }
   }
 
   public func close(_ terminal: OrcaTerminal) async throws {

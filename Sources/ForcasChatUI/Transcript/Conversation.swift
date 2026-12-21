@@ -37,8 +37,6 @@ public struct Conversation<Editor: View>: View {
   private let transcriptID: String?
   private let tailReady: Bool
   private let editor: Editor
-  @Environment(\.colorScheme) private var scheme
-
   public init(
     rows: [ChatRow], turn: ChatTurnIndicator = .init(), callbacks: ChatCallbacks = .init(),
     text: Binding<String>, composer: ChatComposerState, actions: ChatComposerActions = .init(),
@@ -62,40 +60,45 @@ public struct Conversation<Editor: View>: View {
   }
 
   public var body: some View {
+    let presentation = QueuePresentation(queue, editing: queueActions.editingID, transcript: tailReady)
     VStack(spacing: 0) {
       if let goal = composer.currentOptions.goal {
         GoalBanner(text: goal).padding(.horizontal, 16).padding(.top, 12)
       }
-      // Mount the scroll view with its first tail. The editor stays alive while history loads.
-      if tailReady {
-        ChatTranscript(rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: taskItem?.id)
-          .id(transcriptID)
-          .transition(.identity)
-      } else {
-        Color.clear
+      ChatTranscript(
+        rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: taskItem?.id,
+        queue: presentation, queueActions: queueActions
+      ).composerDock(transcriptID: transcriptID, tailReady: tailReady) {
+        VStack(spacing: 8) {
+          if feedback != nil || taskItem != nil || !presentation.composer.isEmpty
+            || Editor.self != EmptyView.self
+          {
+            ChatDockSummaries {
+              if let feedback { FeedbackStrip(note: feedback) }
+              if let tasks = taskItem?.acceptedTasks { ChatTasks(list: tasks, docked: true) }
+              if !presentation.composer.isEmpty {
+                QueueStrip(presentation.composer, working: turn.working, actions: queueActions)
+              }
+              editor
+            }
+          }
+          ChatComposer(
+            text: $text, state: composer, actions: actions,
+            promptOwnsFocus: rows.contains { ChatPrompt.ownsFocus($0) })
+        }.padding(.horizontal, 16).padding(.bottom, 12)
       }
-      VStack(spacing: 8) {
-        if let feedback { FeedbackStrip(note: feedback) }
-        if let tasks = taskItem?.acceptedTasks { ChatTasks(list: tasks, docked: true) }
-        if !queue.isEmpty { QueueStrip(queue, working: turn.working, actions: queueActions) }
-        editor
-        ChatComposer(
-          text: $text, state: composer, actions: actions,
-          promptOwnsFocus: rows.contains { ChatPrompt.ownsFocus($0) })
-      }.padding(.horizontal, 16).padding(.bottom, 12)
     }
   }
 }
 
 public struct GoalBanner: View {
   let text: String
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @State private var expanded = false
   public init(text: String) {
     self.text = text
   }
   public var body: some View {
-    let glass = Glass(scheme)
     Button {
       withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) { expanded.toggle() }
     } label: {
@@ -113,12 +116,11 @@ public struct GoalBanner: View {
 
 public struct FeedbackStrip: View {
   let note: ChatFeedback
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   public init(note: ChatFeedback) {
     self.note = note
   }
   public var body: some View {
-    let glass = Glass(scheme)
     HStack(spacing: 8) {
       if note.error {
         Image(systemName: "exclamationmark.circle").font(.system(size: 12)).foregroundStyle(glass.error)
@@ -128,10 +130,8 @@ public struct FeedbackStrip: View {
       )
       .lineLimit(3).frame(maxWidth: .infinity, alignment: .leading).help(note.text)
       ForEach(Array(note.actions.enumerated()), id: \.offset) { _, item in
-        Button(action: item.perform) {
-          Text(verbatim: item.label).font(.chat(10, medium: true)).foregroundStyle(glass.primary)
-            .padding(.horizontal, 8).frame(height: 24).glassBox(glass.sheet, radius: 12, stroke: glass.strong)
-        }.glassControl()
+        Button(action: item.perform) { Text(verbatim: item.label) }
+          .buttonStyle(ChatActionStyle(.compact)).fixedSize()
       }
     }.padding(.vertical, 4).padding(.horizontal, 8)
       .glassBox(

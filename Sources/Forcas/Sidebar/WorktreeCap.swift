@@ -4,13 +4,12 @@ import SwiftUI
 
 struct HostTag: View {
   let title: String
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     HStack(spacing: 4) {
       Glyph(title == "Local" ? "laptop" : "server", size: 10)
-      Text(verbatim: title).lineLimit(1).truncationMode(.middle)
+      Text(verbatim: title).lineLimit(1).truncationMode(.tail)
         .font(title == "Local" ? CompanionType.micro.regular : CompanionType.micro.mono)
     }.foregroundStyle(glass.tertiary).padding(.horizontal, 4).frame(height: 16)
       .background(glass.hover, in: Capsule())
@@ -21,7 +20,7 @@ struct HostTag: View {
 struct WorktreeCap: View {
   let ui: CompanionUI
   let branch: CompanionBranch
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var hovered = false
   @State private var anchor: CGRect = .zero
@@ -34,14 +33,13 @@ struct WorktreeCap: View {
   }
 
   var body: some View {
-    let glass = Glass(scheme)
     let active = hovered || hover.branch?.id == branch.id
     HStack(spacing: 8) {
       Button {
         ui.selectSidebarGroup(branch.rows.first?.id ?? branch.id)
       } label: {
         HStack(spacing: 8) {
-          Text(verbatim: branch.title).truncationMode(.middle)
+          Text(verbatim: branch.title).lineLimit(1).truncationMode(.tail)
             .font(CompanionType.micro.mono).foregroundStyle(glass.tertiary)
             .layoutPriority(1)
           Rectangle().fill(glass.rail(branch.rail, line: true))
@@ -57,7 +55,7 @@ struct WorktreeCap: View {
           .fixedSize(horizontal: true, vertical: false).help(branch.host)
       }.layoutPriority(2)
     }
-    .lineLimit(1)
+    .lineLimit(1).truncationMode(.tail)
     .padding(.trailing, active ? 24 : 0)
     .overlay(alignment: .trailing) {
       // Measure a stable, unscaled hit target even before hover. A quick first click

@@ -24,7 +24,7 @@ public struct ChatTasks: View {
   let list: OrcaTaskList
   var docked = false
   @State private var expanded = false
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   public init(list: OrcaTaskList, docked: Bool = false) {
     self.list = list
@@ -33,10 +33,9 @@ public struct ChatTasks: View {
   private var subtitle: String {
     if list.entries.isEmpty { return "Cleared" }
     guard let current = list.current else { return "Completed" }
-    return (current.state == .active ? "Running · " : "") + current.title
+    return current.title
   }
   public var body: some View {
-    let glass = Glass(scheme)
     VStack(spacing: 0) {
       Button {
         withAnimation(reduce ? nil : disclosureSpring) { expanded.toggle() }
@@ -46,10 +45,10 @@ public struct ChatTasks: View {
             glass.primary
           )
           .frame(width: 16)
-          Text(verbatim: "Tasks \(list.completed)/\(list.entries.count)")
-            .font(.chatMono(10)).foregroundStyle(glass.primary).fixedSize()
-          Text(verbatim: subtitle).font(.chat(10)).foregroundStyle(glass.secondary)
-            .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+          Text(verbatim: "Tasks · \(list.completed)/\(list.entries.count)")
+            .font(.chat(11, medium: true)).foregroundStyle(glass.primary).fixedSize()
+          Text(verbatim: subtitle).font(.chat(12)).foregroundStyle(glass.secondary)
+            .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
             .contentTransition(.interpolate)
           if !list.entries.isEmpty {
             ChatChevron(expanded: expanded)
@@ -72,7 +71,8 @@ public struct ChatTasks: View {
                 Text(verbatim: task.title).font(.chat(11))
                   .foregroundStyle(task.state == .active ? glass.primary : glass.secondary)
                   .strikethrough(task.state == .completed, color: glass.tertiary)
-                  .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).help(task.text)
+                  .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading).help(
+                    task.text)
               }.frame(minHeight: 28).padding(.horizontal, 12)
             }
           }

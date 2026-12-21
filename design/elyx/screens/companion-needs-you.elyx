@@ -1,14 +1,16 @@
+import "screens/companion-workers.elyx" as workerScreens
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
-import "controls/badge.elyx" as badges
 import "controls/glass.elyx" as glass
-import "controls/sidebar-subrow.elyx" as subrows
+import "controls/badge.elyx" as badges
 import "blocks/sidebar.elyx" as sidebarBlock
+import "controls/sidebar-subrow.elyx" as subrows
 import "blocks/sheet-header.elyx" as headerBlock
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composerBlock
+import "blocks/worker-approvals.elyx" as decisions
 import "blocks/ports-popover.elyx" as portsBlock
 
 // Keep the shared sheet override path. The wrapper is layout only and the canvas touches all three outer edges.
@@ -81,7 +83,7 @@ export companionNeedsYou = frame {
                   }
 
                   chatTitle {
-                    contents: "Transcript performance"
+                    contents: "Transcript speed"
                   }
                 }
               }
@@ -286,5 +288,369 @@ export companionNeedsYouPorts = frame : companionNeedsYou {
 
   anchoredPortsPopover {
     display: .visible
+  }
+}
+
+// Authority belongs to the selected worker approval, never the adjacent transcript content.
+// Compress plans and the personal queue to summaries before reducing the approval list viewport.
+@variants(
+  companionWorkerSwitch,
+  companionWorkerSubmitting,
+  companionWorkerReceipt,
+  companionMixedApprovals,
+  companionWorkerOverflow
+)
+export companionWorkerApprovals = frame : workerScreens.companionWorkersAttention {
+  doc: "The first of two workers requests access. Only Mira can receive a session grant.",
+  meta: {pendingApprovals: 2, selected: "test-run"},
+  left: 320px,
+  top: 880px,
+
+  workerSheet {
+    conversationStream {
+      overrides: [
+        insert(
+          workerReceipt,
+          after = workerScreens.companionWorkers.workerSheet.conversationStream.receipt
+        ),
+        insert(mainApproval, after = workerReceipt)
+      ],
+
+      request {
+        display: .none
+      }
+
+      steps {
+        display: .none
+      }
+
+      mira {
+        display: .none
+      }
+
+      reed {
+        display: .none
+      }
+    }
+
+    composerDock {
+      overrides: [
+        insert(approvals, after = .nil),
+        insert(paired, after = approvals),
+        insert(rootTask, after = paired),
+        insert(personal, after = rootTask)
+      ]
+    }
+  }
+
+  workerReceipt = frame : decisions.workerApprovalReceipt {
+    width: 100%,
+    display: .none
+  }
+
+  mainApproval = frame : messages.approvalCard {
+    width: 100%,
+    display: .none,
+
+    topRow {
+      titleText {
+        contents: "Allow this command for forcass?"
+      }
+    }
+
+    descText {
+      contents: "Both Always options apply to this command in Transcript speed."
+    }
+
+    cmdPreview {
+      cmdLine1 {
+        contents: "swift test --filter ChatTranscriptTests"
+      }
+
+      cmdLine2 {
+        contents: "Forcas · fix/scroll"
+      }
+    }
+  }
+
+  approvals = frame : decisions.workerApprovalStack {
+    width: 100%,
+
+    queued {
+      connections[0].target: companionWorkerSwitch,
+      connections[0].label: "Review Atlas"
+    }
+
+    current {
+      actions {
+        session {
+          connections[0].target: companionWorkerSubmitting,
+          connections[0].label: "Allow for Session"
+        }
+      }
+    }
+  }
+
+  paired = frame : decisions.pairedServerAsk {
+    width: 100%,
+    display: .none
+  }
+
+  rootTask = frame : composerBlock.rootTaskDock {
+    width: 100%,
+
+    currentStep {
+      contents: "Verify scroll restoration"
+    }
+  }
+
+  personal = frame : composerBlock.queueStrip {
+    width: 100%
+  }
+}
+
+export companionWorkerSwitch = frame : companionWorkerApprovals {
+  doc: "Atlas is selected. This write request allows a single decision.",
+  meta: {pendingApprovals: 2, selected: "save-trace"},
+  left: 1520px,
+  top: 880px,
+
+  workerSheet {
+    composerDock {
+      @with-variant(decisions.workerApprovalSwitched)
+      approvals {
+        queued {
+          connections[0].target: companionWorkerApprovals,
+          connections[0].label: "Review Mira"
+        }
+      }
+    }
+  }
+}
+
+export companionWorkerSubmitting = frame : companionWorkerApprovals {
+  doc: "Mira’s decision is in flight. Atlas and the editor stay available.",
+  left: 2720px,
+  top: 880px,
+
+  workerSheet {
+    composerDock {
+      approvals {
+        @with-variant(decisions.workerApprovalSubmitting)
+        current {
+          connections[0].target: companionWorkerReceipt,
+          connections[0].label: "Acknowledged"
+        }
+      }
+    }
+  }
+}
+
+export companionWorkerReceipt = frame : companionWorkerApprovals {
+  doc: "Mira’s decision moves into history. Atlas advances without inheriting the session grant.",
+  meta: {needsYou: 1, pendingApprovals: 1, selected: "save-trace"},
+  left: 3920px,
+  top: 880px,
+
+  workerSheet {
+    composerDock {
+      approvals {
+        meta: {pending: 1, selected: "save-trace"},
+
+        queued {
+          display: .none
+        }
+
+        @with-variant(decisions.workerApprovalOnce)
+        current {
+          actions {
+            deny {
+              connections[0].target: workerScreens.companionWorkersSettled,
+              connections[0].label: "Deny and finish checks"
+            }
+          }
+        }
+      }
+    }
+
+    workerRegion {
+      dock {
+        meta: {needsYou: 1},
+        connections[0]: .nil,
+
+        chip {
+          count {
+            contents: "1 needs you · 5 workers"
+          }
+        }
+      }
+    }
+
+    conversationStream {
+      reply {
+        summary {
+          contents: "Atlas still needs permission to save the trace."
+        }
+      }
+
+      workerReceipt {
+        display: .visible
+      }
+    }
+  }
+}
+
+export companionMixedApprovals = frame : companionWorkerApprovals {
+  doc: "Main chat permission stays in history. A separate paired host request opens in Orca.",
+  left: 320px,
+  top: 1680px,
+
+  workerSheet {
+    conversationStream {
+      atlas {
+        display: .none
+      }
+
+      reply {
+        display: .none
+      }
+
+      receipt {
+        display: .none
+      }
+
+      mainApproval {
+        display: .visible
+      }
+    }
+
+    composerDock {
+      rootTask {
+        display: .none
+      }
+
+      personal {
+        display: .none
+      }
+
+      paired {
+        display: .visible
+      }
+    }
+  }
+}
+
+// At this height two complete requests fit. The third is below the scroll boundary, away from the draft.
+// Scroll the selected approval into view on keyboard navigation. Do not scroll the history or change the queue.
+export companionWorkerOverflow = frame : companionWorkerApprovals {
+  doc: "Three requests share a 168 pt scroll area. The newest message and a two-line draft remain visible.",
+  meta: {needsYou: 3, pendingApprovals: 3, selected: "test-run"},
+  left: 1520px,
+  top: 1680px,
+
+  workerSheet {
+    workerRegion {
+      dock {
+        connections[0]: .nil,
+
+        chip {
+          count {
+            contents: "3 need you · 5 workers"
+          }
+        }
+      }
+    }
+
+    composerDock {
+      approvals {
+        meta: {pending: 3, scroll: "internal", selected: "test-run"},
+        height: 168px,
+        max-height: 168px,
+        overrides: [
+          insert(third, after = decisions.workerApprovalStack.queued),
+          insert(scrollThumb, after = third)
+        ],
+
+        current {
+          min-height: 124px,
+
+          actions {
+            session {
+              connections[0]: .nil
+            }
+          }
+        }
+
+        queued {
+          min-height: 40px,
+          connections[0]: .nil,
+
+          heading {
+            status {
+              label {
+                contents: "2 queued"
+              }
+            }
+          }
+        }
+      }
+
+      editor {
+        inputBox {
+          inputRow {
+            height: 40px,
+
+            placeholderText {
+              contents: "Compare the slowest run with main.\nKeep the raw trace on this Mac."
+            }
+          }
+        }
+      }
+    }
+
+    conversationStream {
+      reply {
+        summary {
+          contents: "Mira, Atlas and Reed need permission to finish their checks."
+        }
+      }
+    }
+  }
+
+  third = frame : decisions.workerApprovalQueued {
+    meta: {
+      allowForSession: .false,
+      approvalId: "focus-test",
+      dispatchId: "navigation",
+      state: "open"
+    },
+    width: 100%,
+    min-height: 40px,
+
+    heading {
+      identity {
+        contents: "Reed · Claude"
+      }
+
+      task {
+        contents: "Shell · Check keyboard focus"
+      }
+
+      status {
+        label {
+          contents: "2 queued"
+        }
+      }
+    }
+  }
+
+  scrollThumb = frame {
+    top: 4px,
+    right: 4px,
+    width: 4px,
+    height: 124px,
+    ignore-stack: .true,
+    fill: opacity(c.ink.secondary, 28%),
+    corner-radius: 4px
   }
 }

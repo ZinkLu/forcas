@@ -160,9 +160,21 @@ public struct OrcaModelCapabilities: Sendable, Equatable {
   public let attachments: Bool
   public let attachmentChunks: Bool
   public let registeredAgents: Bool
+  public let pairedWorkerApprovals: Bool
+  public let pairedWorkerDockOwner: Bool
+  public let backgroundTaskStop: Bool
+  public let backgroundTaskRowStop: Bool
+  public let backgroundTaskChildViews: Bool
+  public let rewind: Bool
 
   public init(status: JSONValue) {
     let flags = Set(status["capabilities"]?.stringArrayValue ?? [])
+    pairedWorkerApprovals = flags.contains("orchestration.paired-worker-approvals.v1")
+    pairedWorkerDockOwner = flags.contains("orchestration.paired-worker-dock-owner.v1")
+    backgroundTaskStop = flags.contains("agent-session.background-task-stop.v1")
+    backgroundTaskRowStop = flags.contains("agent-session.background-task-row-stop.v1")
+    backgroundTaskChildViews = flags.contains("agent-session.background-task-child-views.v1")
+    rewind = flags.contains("agent-session.rewind.v1") && flags.contains("agent-session.rewind-recovery.v1")
     appends = flags.contains("agent-session.text-append.v1")
     toolAppends = appends && flags.contains("agent-session.tool-output-append.v1")
     queuedMessages = flags.contains("agent-session.queued-messages.v2")

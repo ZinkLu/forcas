@@ -22,6 +22,8 @@ public struct ChatCallbacks {
   public var answer: (OrcaChatItem, [OrcaQuestionAnswer]) async -> Void = { _, _ in }
   public var loadImage: (OrcaChatImage) async -> Data? = { _ in nil }
   public var readVisual: (String) async -> String? = { _ in nil }
+  /// Let a window that routes key equivalents before SwiftUI close the topmost visual first.
+  public var visualEscape: ((@MainActor () -> Bool)?) -> Void = { _ in }
   public var openOrca: () -> Void = {}
   public var copy: (String) -> Void = { _ in }
   public var disclosures: Binding<[String: Bool]>?
@@ -32,8 +34,17 @@ public struct ChatCallbacks {
   public var openURL: ((URL) -> Void)?
   /// Supplied only by hosts with the corresponding command. A child stop
   /// must never fall through to cancellation of the parent turn.
-  public var openWorker: ((String) -> Void)?
-  public var stopWorker: ((String) async -> Void)?
+  public var workerIcon: ((String, CGFloat) async -> Image?)?
+  public var openWorker: ((WorkerLink) -> Void)?
+  public var stopWorker: ((WorkerDockEntry) async -> Void)?
+  public var clearWorker: ((WorkerDockEntry) async -> Void)?
+  public var botQuestion: ((String) async -> BotItemQuestionState?)?
+  public var workerResult: ((String) async -> WorkerDockResult?)?
+  public var answerWorker: ((WorkerApprovalEntry, WorkerApprovalDecision) async -> Void)?
+  public var stopBackgroundTask: ((String) async -> Void)?
+  public var stopAllBackgroundTasks: (() async -> Void)?
+  public var backgroundCommand: ((ChildInvocation) async -> String?)?
+  public var rewindableItems: Set<String>?
   public var rewind: ((OrcaChatItem) -> Void)?
   public init() {}
 }

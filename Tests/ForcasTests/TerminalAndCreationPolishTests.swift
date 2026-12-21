@@ -9,6 +9,15 @@ import XCTest
 /// Drives the production subscription, Ghostty decoder and NSView without affecting a user's PTY.
 private actor CanvasTransport: OrcaTerminalTransport {
   private(set) var frames: [TerminalFrame] = []
+  private(set) var clears = 0
+  private var listener: (@Sendable (OrcaRpcStreamFrame) -> Void)?
+
+  func output(_ text: String) {
+    listener?(
+      .init(
+        id: "terminal-subscription", ok: true,
+        terminal: .init(opcode: .output, streamID: 9, payload: Data(text.utf8))))
+  }
   func setStateHandler(_ handler: @escaping @Sendable (OrcaRpcTransportState) -> Void) {}
   func connect() {}
   func disconnect(failureReason: String?) {}
@@ -17,6 +26,10 @@ private actor CanvasTransport: OrcaTerminalTransport {
 
   func call(method: String, params: [String: JSONValue]?, timeoutSeconds: TimeInterval) -> JSONValue {
     if method == "terminal.unsubscribe" { return ["ok": true] }
+    if method == "terminal.clearBuffer" {
+      clears += 1
+      return ["clear": ["handle": "terminal-test", "cleared": true]]
+    }
     return [
       "terminals": [
         [
@@ -32,6 +45,7 @@ private actor CanvasTransport: OrcaTerminalTransport {
     onFrame: @escaping @Sendable (OrcaRpcStreamFrame) -> Void
   ) throws -> String {
     let id = "terminal-subscription"
+    listener = onFrame
     let size = try TerminalViewport(columns: 80, rows: 24).json.encodeToData()
     let prompt = Data("hello 中文\u{1b}[?2004h\u{1b}[?1h".utf8)
     onFrame(.init(id: id, ok: true, result: ["type": "subscribed", "streamId": 9]))
@@ -94,10 +108,11 @@ final class TerminalAndCreationPolishTests: XCTestCase {
       XCTAssertEqual(rect.minX * 2, (rect.minX * 2).rounded())
       XCTAssertEqual(rect.minX, CGFloat(i) * layout.column, accuracy: 0.25)
     }
-    let screen = try TerminalScreen.decode(
-      Data("aa 前\u{1b}[32m中\u{1b}[0mword\u{301}   z".utf8),
-      viewport: layout.viewport)
-    let word = try XCTUnwrap(screen.word(at: .init(column: 6, row: 0)))
+    let grid = try TerminalGrid(layout.viewport)
+    grid.write(Data("aa 前\u{1b}[32m中\u{1b}[0mword\u{301}   z".utf8))
+    let screen = try grid.screen()
+    let click = TerminalCell(column: 6, row: 0)
+    let word = try XCTUnwrap(grid.select(.init(click, click), unit: .words))
     XCTAssertEqual(word.text(from: screen), "前中word\u{301}")
     let wide = screen.selection(from: .init(column: 5, row: 0), to: .init(column: 4, row: 0))
     XCTAssertEqual(wide.start.column, 3)
@@ -115,10 +130,12 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     XCTAssertEqual(wheel.lines(delta: 0, precise: true, began: false), 0)
   }
 
-  private func canvasWindow(_ session: TerminalSession) -> (NSWindow, NSView) {
-    let host = NSHostingView(rootView: LiveTerminal(terminal: session) {})
+  private func canvasWindow(
+    _ session: TerminalSession, openLink: @escaping @MainActor (TerminalLink) -> Void = { _ in }
+  ) -> (NSWindow, NSView) {
+    let host = NSHostingView(rootView: LiveTerminal(terminal: session, openLink: openLink) {})
     host.sizingOptions = []
-    let bounds = CGRect(x: 0, y: 0, width: 616, height: 572)
+    let bounds = CGRect(x: 0, y: 0, width: 624, height: 588)
     let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
     window.contentView = host
@@ -127,12 +144,25 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     return (window, host)
   }
 
+  /// Opt-in visual regression captures share the suite's external render directory.
+  private func captureCanvas(_ host: NSView, name: String) throws {
+    guard let path = ProcessInfo.processInfo.environment["FORCAS_TERMINAL_RENDER_DIR"] else { return }
+    let folder = URL(fileURLWithPath: path, isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    host.layoutSubtreeIfNeeded()
+    let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+    host.cacheDisplay(in: host.bounds, to: bitmap)
+    let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+    try png.write(to: folder.appending(path: name + ".png"), options: .atomic)
+  }
+
   private func keyEvent(
-    _ window: NSWindow, _ code: UInt16, _ text: String, _ modifiers: NSEvent.ModifierFlags
+    _ window: NSWindow, _ code: UInt16, _ text: String, _ modifiers: NSEvent.ModifierFlags,
+    type: NSEvent.EventType = .keyDown
   ) throws -> NSEvent {
     try XCTUnwrap(
       NSEvent.keyEvent(
-        with: .keyDown, location: .zero, modifierFlags: modifiers,
+        with: type, location: .zero, modifierFlags: modifiers,
         timestamp: 1, windowNumber: window.windowNumber, context: nil, characters: text,
         charactersIgnoringModifiers: text, isARepeat: false, keyCode: code))
   }
@@ -175,7 +205,8 @@ final class TerminalAndCreationPolishTests: XCTestCase {
       window.contentView = nil
       window.close()
     }
-    let viewport = TerminalViewport(columns: Int(552 / TerminalLayout.cellWidth), rows: 32)
+    // Standard to minimal sidebar. Only the grid's 16 pt content padding surrounds the PTY.
+    let viewport = TerminalViewport(columns: Int(592 / TerminalLayout.cellWidth), rows: 34)
     try await until(timeout: .seconds(12)) { session.controlling && session.screen?.viewport == viewport }
     guard session.selection?.isSameProcess(as: tty) == true else {
       return XCTFail("Private terminal changed.")
@@ -187,16 +218,258 @@ final class TerminalAndCreationPolishTests: XCTestCase {
       "printf 'CANVAS_%s_%s\\n' LIVE 中文", replacementRange: .init(location: NSNotFound, length: 0))
     view.keyDown(with: try keyEvent(window, 36, "\r", []))
     try await until(timeout: .seconds(8)) { session.screen?.visibleText.contains("CANVAS_LIVE_中文") == true }
-    window.setContentSize(.init(width: 652, height: 604))
+    window.setContentSize(.init(width: 676, height: 588))
     host.layoutSubtreeIfNeeded()
-    let resized = TerminalViewport(columns: Int(588 / TerminalLayout.cellWidth), rows: 34)
+    let resized = TerminalViewport(columns: Int(644 / TerminalLayout.cellWidth), rows: 34)
     try await until { session.screen?.viewport == resized }
+    // A local optimistic paint alone must not satisfy the PTY resize check.
+    let dimensions = "\(resized.rows) \(resized.columns)"
+    let check = """
+      for i in {1..40}; do [ "$(stty size)" = "\(dimensions)" ] && break; sleep 0.05; done
+      printf 'GRID_%s\\n' "$(stty size)"
+      """
+    session.type(check.replacingOccurrences(of: "\n", with: "\r") + "\r")
+    try await until { session.screen?.visibleText.contains("GRID_\(dimensions)") == true }
+    print("Private canvas host rows and columns \(dimensions)")
     observation.cancel()
     await observation.value
     let closed = await app.close(target)
     XCTAssertTrue(closed)
     XCTAssertNil(app.terminalSelection)
     XCTAssertEqual(app.retainedContext, .host("primary"))
+  }
+
+  func testKittyResponderPreservesPhysicalReleasesAndIMEUsesHiddenCursor() async throws {
+    _ = NSApplication.shared
+    let session = TerminalSession()
+    let client = CanvasTransport()
+    let binding = Task {
+      await session.bind(
+        workspace: .init(host: "local", worktree: "worktree"), runtime: "test", client: client)
+    }
+    defer {
+      binding.cancel()
+      session.unbind()
+    }
+    let (window, host) = canvasWindow(session)
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    try await until { !session.terminals.isEmpty }
+    session.select(try XCTUnwrap(session.terminals.first))
+    try await until { session.controlling }
+    await client.output("\u{1b}[>31u\u{1b}[?25l\u{1b}[6;20H")
+    let view = try XCTUnwrap(find(TerminalResponder.InputView.self, in: host).first)
+    XCTAssertTrue(window.makeFirstResponder(view))
+    try await until { view.parent.screen.kittyKeyboardFlags == 31 }
+    XCTAssertNil(view.parent.screen.cursor)
+    XCTAssertEqual(view.parent.screen.inputCursor, .init(column: 19, row: 5))
+    view.keyDown(with: try keyEvent(window, 36, "\r", []))
+    let up = try keyEvent(window, 36, "\r", [], type: .keyUp)
+    view.keyUp(with: up)
+    view.keyUp(with: up)
+    view.keyDown(with: try keyEvent(window, 123, "", [.command, .shift]))
+    view.keyUp(with: try keyEvent(window, 123, "", [.command, .shift], type: .keyUp))
+    view.keyDown(with: try keyEvent(window, 36, "\r", []))
+    XCTAssertTrue(window.makeFirstResponder(nil))
+    XCTAssertTrue(window.makeFirstResponder(view))
+    view.keyUp(with: up)
+    let none = NSRange(location: NSNotFound, length: 0)
+    view.setMarkedText("a🦊好", selectedRange: .init(location: 3, length: 0), replacementRange: none)
+    var actual = none
+    let candidate = view.firstRect(forCharacterRange: .init(location: 1, length: 1), actualRange: &actual)
+    XCTAssertEqual(actual, NSRange(location: 1, length: 2))
+    let point = view.convert(window.convertPoint(fromScreen: candidate.origin), from: nil)
+    XCTAssertEqual(point.y, 16 + 6 * TerminalLayout.row, accuracy: 1)
+    XCTAssertGreaterThan(point.x, 16 + 19 * view.parent.layout.column)
+    view.insertText("🦊好", replacementRange: none)
+    try await until { await client.frames.filter { $0.opcode == .input }.count >= 7 }
+    let bytes = await client.frames.filter { $0.opcode == .input }.map {
+      String(decoding: $0.payload, as: UTF8.self)
+    }
+    XCTAssertEqual(
+      bytes,
+      [
+        "\u{1b}[13u", "\u{1b}[13;1:3u", "\u{1b}[1;10:1D", "\u{1b}[1;10:3D",
+        "\u{1b}[13u", "\u{1b}[13;1:3u", "🦊好"
+      ])
+    await client.output("\u{1b}[?1002h\u{1b}[?1006h")
+    try await until { view.parent.screen.mouseMode == 1002 && view.parent.screen.sgrMouse }
+    for direction in [Int32(1), -1] {
+      let scroll = try XCTUnwrap(
+        CGEvent(
+          scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: 0, wheel2: direction, wheel3: 0))
+      scroll.flags = []
+      view.scrollWheel(with: try XCTUnwrap(NSEvent(cgEvent: scroll)))
+    }
+    try await until { await client.frames.filter { $0.opcode == .input }.count >= 9 }
+    let gestures = await client.frames.filter { $0.opcode == .input }.dropFirst(bytes.count).map {
+      String(decoding: $0.payload, as: UTF8.self)
+    }
+    XCTAssertTrue(gestures.first?.hasPrefix("\u{1b}[<66;") == true)
+    XCTAssertTrue(gestures.last?.hasPrefix("\u{1b}[<67;") == true)
+  }
+
+  func testCommandHoverAndClickResolveOnlyTheCurrentLinkAndJumpToPrompts() async throws {
+    _ = NSApplication.shared
+    let session = TerminalSession()
+    let client = CanvasTransport()
+    let binding = Task {
+      await session.bind(
+        workspace: .init(host: "local", worktree: "worktree"), runtime: "test", client: client)
+    }
+    defer {
+      binding.cancel()
+      session.unbind()
+    }
+    var opened: [URL] = []
+    let (window, host) = canvasWindow(session) { opened.append($0.url) }
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    try await until { !session.terminals.isEmpty }
+    session.select(try XCTUnwrap(session.terminals.first))
+    try await until { session.controlling }
+    let view = try XCTUnwrap(find(TerminalResponder.InputView.self, in: host).first)
+    XCTAssertTrue(window.makeFirstResponder(view))
+    await client.output("\r\n\u{1b}]8;;https://example.org/first\u{7}Docs\u{1b}]8;;\u{7}")
+    try await until { view.parent.screen.visibleText.contains("Docs") }
+    func mouse(_ type: NSEvent.EventType, flags: NSEvent.ModifierFlags) throws -> NSEvent {
+      try XCTUnwrap(
+        NSEvent.mouseEvent(
+          with: type, location: view.convert(.init(x: 24, y: 40), to: nil),
+          modifierFlags: flags, timestamp: 1, windowNumber: window.windowNumber, context: nil,
+          eventNumber: 1, clickCount: 1, pressure: 1))
+    }
+    view.mouseMoved(with: try mouse(.mouseMoved, flags: .command))
+    try await until { view.parent.hoveredLink.wrappedValue?.url.lastPathComponent == "first" }
+    try captureCanvas(host, name: "terminal-link")
+    await client.output("\r\u{1b}]8;;https://example.org/second\u{7}Docs\u{1b}]8;;\u{7}")
+    try await until { await session.link(at: .init(column: 0, row: 1))?.url.lastPathComponent == "second" }
+    view.mouseDown(with: try mouse(.leftMouseDown, flags: .command))
+    view.mouseUp(with: try mouse(.leftMouseUp, flags: .command))
+    try await until { !opened.isEmpty }
+    XCTAssertEqual(opened.map(\.absoluteString), ["https://example.org/second"])
+    view.mouseMoved(with: try mouse(.mouseMoved, flags: []))
+    XCTAssertNil(view.parent.hoveredLink.wrappedValue)
+    await client.output(
+      String(repeating: "\r\n\u{1b}]133;A\u{7}$ cmd\r\n\u{1b}]133;C\u{7}output\u{1b}]133;D;0\u{7}", count: 30)
+    )
+    try await until { view.parent.screen.scrollOffset > 10 }
+    let bottom = view.parent.screen.scrollOffset
+    XCTAssertTrue(view.performKeyEquivalent(with: try keyEvent(window, 126, "", .command)))
+    try await until { view.parent.screen.scrollOffset < bottom }
+    let older = view.parent.screen.scrollOffset
+    XCTAssertTrue(view.performKeyEquivalent(with: try keyEvent(window, 125, "", .command)))
+    try await until { view.parent.screen.scrollOffset > older }
+    let input = await client.frames.filter { $0.opcode == .input }
+    XCTAssertTrue(input.isEmpty)
+  }
+
+  func testFindBarEditsHistorySelectionAndReturnsKeyboardFocusOnEscape() async throws {
+    _ = NSApplication.shared
+    let session = TerminalSession()
+    let client = CanvasTransport()
+    let binding = Task {
+      await session.bind(
+        workspace: .init(host: "local", worktree: "worktree"), runtime: "test", client: client)
+    }
+    defer {
+      binding.cancel()
+      session.unbind()
+    }
+    let (window, host) = canvasWindow(session)
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    try await until { !session.terminals.isEmpty }
+    session.select(try XCTUnwrap(session.terminals.first))
+    try await until { session.controlling }
+    let view = try XCTUnwrap(find(TerminalResponder.InputView.self, in: host).first)
+    XCTAssertTrue(window.makeFirstResponder(view))
+    await client.output(String(repeating: "\r\nline", count: 48) + "\r\nHELLO hello")
+    try await until { view.parent.screen.scrollOffset > 12 }
+    XCTAssertTrue(view.performKeyEquivalent(with: try keyEvent(window, 3, "f", .command)))
+    try await until { self.find(NSTextField.self, in: host).contains(where: \.isEditable) }
+    let field = try XCTUnwrap(find(NSTextField.self, in: host).first(where: \.isEditable))
+    XCTAssertTrue(window.makeFirstResponder(field))
+    let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
+    editor.insertText("hello", replacementRange: editor.selectedRange())
+    try await until { view.parent.screen.matches?.count == 3 }
+    XCTAssertEqual(view.parent.screen.matches?.position, 1)
+    XCTAssertEqual(view.parent.screen.matches?.visible.count, 2)
+    try captureCanvas(host, name: "terminal-find")
+    session.find("hello", step: .older)
+    session.find("hello", step: .older)
+    try await until { view.parent.screen.matches?.position == 3 }
+    XCTAssertEqual(view.parent.screen.scrollOffset, 0)
+    editor.keyDown(with: try keyEvent(window, 53, "\u{1b}", []))
+    try await until { window.firstResponder === view && view.parent.screen.matches == nil }
+    let packets = await client.frames.filter { $0.opcode == .input }
+    XCTAssertTrue(packets.isEmpty)
+  }
+
+  func testDraggingAtBothEdgesExtendsSelectionIntoHistoryAndStopsOnRelease() async throws {
+    _ = NSApplication.shared
+    let session = TerminalSession()
+    let client = CanvasTransport()
+    let binding = Task {
+      await session.bind(
+        workspace: .init(host: "local", worktree: "worktree"), runtime: "test", client: client)
+    }
+    defer {
+      binding.cancel()
+      session.unbind()
+    }
+    let (window, host) = canvasWindow(session)
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    try await until { !session.terminals.isEmpty }
+    session.select(try XCTUnwrap(session.terminals.first))
+    try await until { session.controlling }
+    let view = try XCTUnwrap(find(TerminalResponder.InputView.self, in: host).first)
+    XCTAssertTrue(window.makeFirstResponder(view))
+    await client.output((0..<90).map { "\r\nitem-\($0)   " }.joined())
+    try await until { view.parent.screen.scrollOffset >= 50 }
+    func mouse(_ type: NSEvent.EventType, x: CGFloat, y: CGFloat, count: Int = 1) throws -> NSEvent {
+      try XCTUnwrap(
+        NSEvent.mouseEvent(
+          with: type, location: view.convert(.init(x: x + 16, y: y + 16), to: nil), modifierFlags: [],
+          timestamp: 1, windowNumber: window.windowNumber, context: nil, eventNumber: 2,
+          clickCount: count, pressure: 1))
+    }
+    let bottom = view.parent.screen.scrollOffset
+    view.mouseDown(with: try mouse(.leftMouseDown, x: 71, y: 8))
+    view.mouseDragged(with: try mouse(.leftMouseDragged, x: 0, y: -110))
+    try await until { (view.parent.selection?.start.row ?? bottom) < bottom - 8 }
+    view.mouseUp(with: try mouse(.leftMouseUp, x: 0, y: -110))
+    let chosen = try XCTUnwrap(session.textSelection)
+    let text = await session.selectedText()
+    XCTAssertEqual(text, (chosen.start.row...bottom).map { "item-\($0 - 1)" }.joined(separator: "\n"))
+    try await Task.sleep(for: .milliseconds(75))
+    let held = session.screen?.scrollOffset
+    try await Task.sleep(for: .milliseconds(95))
+    XCTAssertEqual(session.screen?.scrollOffset, held)
+    XCTAssertEqual(session.textSelection, chosen)
+    view.mouseDown(with: try mouse(.leftMouseDown, x: 0, y: 8))
+    view.mouseDragged(with: try mouse(.leftMouseDragged, x: 68, y: 596))
+    try await until { view.parent.screen.scrollOffset == bottom }
+    view.mouseUp(with: try mouse(.leftMouseUp, x: 68, y: 596))
+    let forward = await session.selectedText()
+    XCTAssertTrue(forward?.hasSuffix("item-89") == true)
+    view.mouseDown(with: try mouse(.leftMouseDown, x: 12, y: 8, count: 3))
+    view.mouseUp(with: try mouse(.leftMouseUp, x: 12, y: 8, count: 3))
+    let line = await session.selectedText()
+    XCTAssertEqual(line, "item-\(bottom - 1)")
+    view.selectAll(nil)
+    let all = await session.selectedText()
+    XCTAssertTrue(all?.hasPrefix("hello 中文\nitem-0\n") == true)
+    XCTAssertTrue(all?.hasSuffix("item-89") == true)
   }
 
   func testLiveAttachmentMouseInputIMEAndLocalClear() async throws {
@@ -222,7 +495,7 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     XCTAssertTrue(window.makeFirstResponder(view))
     XCTAssertTrue(window.firstResponder === view)
     let layout = view.parent.layout
-    XCTAssertEqual(layout.size, CGSize(width: 552, height: 512))
+    XCTAssertEqual(layout.size, CGSize(width: 592, height: 556))
     let first = await client.frames
     XCTAssertEqual(first.map(\.opcode), [.claimViewport, .resize])
     XCTAssertEqual(try JSONValue.decode(from: first[1].payload), layout.viewport.json)
@@ -241,8 +514,8 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     view.mouseUp(with: try mouse(.leftMouseUp, column: 4))
     XCTAssertEqual(view.parent.selection?.text(from: view.parent.screen), "hello")
     let menu = view.terminalMenu()
-    XCTAssertTrue(menu.item(withTitle: "Copy")?.isEnabled == true)
-    XCTAssertEqual(menu.item(withTitle: "Clear")?.keyEquivalentModifierMask, [.option, .command])
+    XCTAssertTrue(menu.enabled(.copy))
+    XCTAssertEqual(TerminalMenu.Command.clear.shortcut, "⌥⌘K")
 
     view.keyDown(with: try keyEvent(window, 8, "c", .control))
     view.keyDown(with: try keyEvent(window, 2, "d", .control))
@@ -271,6 +544,21 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     XCTAssertFalse(view.performKeyEquivalent(with: try keyEvent(window, 40, "k", .command)))
     XCTAssertTrue(view.performKeyEquivalent(with: try keyEvent(window, 40, "k", [.command, .option])))
     try await until { session.screen?.visibleText.contains("hello") == false }
+    try await until { await client.clears == 1 }
+    await client.output(String(repeating: "discard\r\n", count: 60))
+    try await until { (session.screen?.totalRows ?? 0) > 50 }
+    view.rightMouseDown(with: try mouse(.rightMouseDown, column: 3))
+    try await until { view.parent.menu.wrappedValue != nil }
+    try captureCanvas(host, name: "terminal-menu")
+    view.keyDown(with: try keyEvent(window, 126, "", []))
+    XCTAssertEqual(view.parent.menu.wrappedValue?.active, .clear)
+    view.keyDown(with: try keyEvent(window, 36, "\r", []))
+    try await until { await client.clears == 2 }
+    XCTAssertNil(view.parent.menu.wrappedValue)
+    XCTAssertEqual(session.screen?.totalRows, session.screen?.viewport.rows)
+    XCTAssertFalse(session.screen?.visibleText.contains("discard") == true)
+    XCTAssertTrue(session.screen?.bracketedPaste == true)
+    XCTAssertTrue(session.screen?.applicationCursor == true)
     let afterClear = await client.frames
     XCTAssertEqual(afterClear.count, 9)
     for width in [622, 640, 652] {
@@ -282,7 +570,7 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     XCTAssertEqual(resized.count, 11)
     XCTAssertEqual(
       try JSONValue.decode(from: resized[10].payload),
-      TerminalViewport(columns: Int(588 / TerminalLayout.cellWidth), rows: 34).json)
+      TerminalViewport(columns: Int(620 / TerminalLayout.cellWidth), rows: 35).json)
   }
 
   func testHostSearchKeepsSourceAndDirectSSHDestination() throws {
@@ -332,6 +620,7 @@ final class TerminalAndCreationPolishTests: XCTestCase {
       project.overlay = .newSession(target, worktree: false)
       let chat = try RenderExamples.chatContent(.projects)
       try await render("new-session", scheme, CompanionFrame(ui: project) { chat })
+      project.overlay = .newSession(target, worktree: true)
       try await render(
         "new-worktree", scheme, CompanionFrame(ui: project) { chat },
         fields: ["feat/file-preview", "origin/main"])
