@@ -210,6 +210,8 @@ struct AddResource: View {
     panel.canChooseFiles = false
     panel.allowsMultipleSelection = false
     panel.prompt = "Choose"
+    // The expanded companion floats above document windows. Never open the panel behind it.
+    panel.level = .modalPanel
     panel.begin { reply in
       if reply == .OK, let location = panel.url { value = location.path }
     }
