@@ -1,12 +1,20 @@
 import Foundation
 import OrcaProtocol
+import os
 
 /// Disk cache shared across launches. Keys are scoped to the authenticated server and the
 /// host's upload revision or content ID. Unversioned misses remain retryable.
-actor SidebarArtwork {
-  static let shared = SidebarArtwork()
+public actor SidebarArtwork {
+  public static let shared = SidebarArtwork()
+  private static let injectedRoots = OSAllocatedUnfairLock<[URL]>(initialState: [])
+
+  /// Called by the embedding shell so `ForcasCore` never hardcodes bundle names.
+  public static func configureResourceRoots(_ roots: [URL]) {
+    injectedRoots.withLock { $0 = roots }
+  }
+
   private let cache: RemoteFileCache
-  private let resources: URL?
+  private let explicitResources: URL?
   private var missed: [RemoteFileCache.Key: ContinuousClock.Instant] = [:]
 
   private func shouldRead(_ key: RemoteFileCache.Key) -> Bool {
@@ -20,10 +28,17 @@ actor SidebarArtwork {
   init(
     cache: RemoteFileCache = RemoteFileCache(
       directory: URL.cachesDirectory.appending(path: "ai.forcas.app/Sidebar"),
-      byteLimit: 32 * 1024 * 1024, countLimit: 256), resources: URL? = Bundle.main.resourceURL
+      byteLimit: 32 * 1024 * 1024, countLimit: 256), resources: URL? = nil
   ) {
     self.cache = cache
-    self.resources = resources
+    self.explicitResources = resources
+  }
+
+  private var resourceRoots: [URL] {
+    if let explicitResources { return [explicitResources] }
+    let configured = Self.injectedRoots.withLock { $0 }
+    if !configured.isEmpty { return configured }
+    return Bundle.main.resourceURL.map { [$0] } ?? []
   }
 
   private func read(_ key: RemoteFileCache.Key) async -> Data? {
@@ -35,10 +50,10 @@ actor SidebarArtwork {
     guard let avatar = bot.avatar else { return nil }
     if avatar.hasPrefix("mascot:") {
       let id = String(avatar.dropFirst(7))
-      guard id.count == 2, id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }),
-        let resources
-      else { return nil }
-      for root in [resources, resources.appending(path: "Forcas_Forcas.bundle/Contents/Resources")] {
+      guard id.count == 2, id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else {
+        return nil
+      }
+      for root in resourceRoots {
         let file = root.appending(path: "Assets/BotMascots/\(id).webp")
         if let data = try? Data(contentsOf: file) { return data }
       }

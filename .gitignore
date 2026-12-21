@@ -9,6 +9,13 @@ xcuserdata/
 # Distribution outputs
 dist/
 
+# Local agent tools
+/.agents/
+/.claude/
+/.codex/
+/.mcp.json
+/skills-lock.json
+
 # macOS clutter
 .DS_Store
 *.swp

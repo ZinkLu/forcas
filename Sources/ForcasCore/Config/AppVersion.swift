@@ -2,7 +2,11 @@ import Foundation
 
 public enum AppVersion {
   public static var shortVersion: String {
-    (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.1.0-dev"
+    shortVersion(in: .main)
+  }
+
+  public static func shortVersion(in bundle: Bundle) -> String {
+    (bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "dev"
   }
 
   public static var buildNumber: String {

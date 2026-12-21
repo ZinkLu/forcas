@@ -3,6 +3,15 @@ import ForcasChatUI
 import ForcasCore
 import SwiftUI
 
+enum ShellKeyCode {
+  static let returnKey: UInt16 = 36
+  static let tab: UInt16 = 48
+  static let escape: UInt16 = 53
+  static let enter: UInt16 = 76
+  static let downArrow: UInt16 = 125
+  static let upArrow: UInt16 = 126
+}
+
 enum CompanionOverlay: Equatable {
   case subscriptions
   case ports
@@ -134,19 +143,19 @@ final class CompanionUI: ObservableObject {
   func routeKey(_ key: UInt16, composing: Bool) -> Bool {
     guard !composing else { return false }
     // A focused field or an open menu that owns Escape takes it before the presentation around it.
-    if key == 53, choices.active == nil, onEscape?() == true { return true }
+    if key == ShellKeyCode.escape, choices.active == nil, onEscape?() == true { return true }
     guard hasPresentation else { return false }
-    if key == 53 {
+    if key == ShellKeyCode.escape {
       dismissPresentation()
       return true
     }
-    if key == 125 || key == 126, let onNavigate,
+    if key == ShellKeyCode.downArrow || key == ShellKeyCode.upArrow, let onNavigate,
       overlay == .quickJump || overlay == .hosts || overlay == .sessionList || hover.branch != nil
     {
-      onNavigate(key == 125 ? 1 : -1)
+      onNavigate(key == ShellKeyCode.downArrow ? 1 : -1)
       return true
     }
-    if key == 36 || key == 76, overlay == .sessionList, let onConfirm {
+    if key == ShellKeyCode.returnKey || key == ShellKeyCode.enter, overlay == .sessionList, let onConfirm {
       onConfirm()
       return true
     }

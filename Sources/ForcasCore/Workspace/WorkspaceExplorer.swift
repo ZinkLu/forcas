@@ -112,7 +112,8 @@ public struct WorkspaceExplorerService: Sendable {
         path: path, content: media, url: url, cached: false, bytes: info.size, revision: info.revision)
     }
     guard info.size <= 268_435_456 else { throw OrcaFileProblem.large }
-    let existing = localScope == nil ? await cache.lookup(key, size: info.size) : nil
+    let allowDiskCache = localScope == nil && !RemoteFileCache.isSensitivePath(path)
+    let existing = allowDiskCache ? await cache.lookup(key, size: info.size) : nil
     if let media, media == .binary || existing != nil {
       return .init(
         path: path, content: media, url: existing, cached: existing != nil, bytes: info.size,
@@ -125,7 +126,7 @@ public struct WorkspaceExplorerService: Sendable {
       data = try Data(contentsOf: existing, options: .mappedIfSafe)
     } else {
       data = try await readBytes(path, info: info)
-      url = localScope == nil ? try await cache.store(data, for: key) : nil
+      url = allowDiskCache ? try await cache.store(data, for: key) : nil
     }
     let content: WorkspaceDocument.Content
     if let media {

@@ -394,7 +394,7 @@ final class IslandWindowController: NSObject {
   private func handle(_ event: NSEvent) -> Bool {
     // A click or Tab says where the user wants the keyboard. Typing doesn't, so it keeps a request.
     if event.type == .leftMouseDown || event.type == .rightMouseDown
-      || (event.type == .keyDown && event.keyCode == 48)
+      || (event.type == .keyDown && event.keyCode == ShellKeyCode.tab)
     {
       ui.cancelComposerFocus()
     }

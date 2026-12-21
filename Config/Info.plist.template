@@ -34,9 +34,15 @@
     </dict>
   </array>
   <key>LSMinimumSystemVersion</key>
-  <string>14.0</string>
+  <string>__MIN_MACOS__</string>
   <key>LSUIElement</key>
   <false/>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>Forcas reads and saves workspace files when you open a project located on your Desktop.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>Forcas reads and saves workspace files when you open a project located in your Documents folder.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>Forcas reads and saves workspace files when you open a project located in your Downloads folder.</string>
   <key>NSHighResolutionCapable</key>
   <true/>
   <key>NSPrincipalClass</key>

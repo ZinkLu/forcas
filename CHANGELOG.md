@@ -27,4 +27,4 @@ All notable changes to Forcas are documented in this file.
 - Capped exponential reconnect backoff with jitter (`ReconnectBackoff`).
 - Native macOS integrations: Launch at Login (`SMAppService`), `forcas://pair?code=...` URL scheme handler, hardware Notch detection, 120Hz magnetic edge/notch spring physics, Trackpad haptics, global `⌥Space` hotkey, and single-instance handoff.
 - Strict protocol, store, navigation, geometry, rendering and window regressions. Separate probes exercise paired catalogs, disposable loopback Orca, OpenSSH, and a scripted offline ACP provider.
-- Engineering tooling: root `VERSION`, `.swift-format`, `make format/lint/check/probe/hooks/app/dmg`, `.githooks/pre-commit`, GitHub Actions CI, and `docs/ARCHITECTURE.md`.
+- Engineering tooling: root `VERSION`, `.swift-format`, `make format/lint/check/probe/hooks/app/dmg`, `.githooks/pre-commit`, and GitHub Actions CI.

@@ -245,6 +245,9 @@ public final class WorkspaceDirectory: ObservableObject {
     for old in additional where !next.contains(where: { $0.session === old.session }) {
       loaders.removeValue(forKey: old.id)?.cancel()
       loaderIDs[old.id] = nil
+      if let host = old.session.remoteIdentity?.base64EncodedString() {
+        Task { await RemoteFileCache.shared.removeHost(host) }
+      }
       old.session.stop()
       if old.id == selectedID {
         selectedID = "primary"
@@ -299,15 +302,6 @@ public final class WorkspaceDirectory: ObservableObject {
       await self.discover()
       guard !Task.isCancelled else { return }
       for item in self.sources { self.load(item) }
-    }
-  }
-
-  /// Refresh only while the outline is visible. Each host has its own
-  /// cancellable loader, including per-host child request limits.
-  public func observeOutline() async {
-    while !Task.isCancelled {
-      do { try await Task.sleep(for: .seconds(10)) } catch { break }
-      for source in sources where source.session.connectionStatus.isConnected { load(source) }
     }
   }
 

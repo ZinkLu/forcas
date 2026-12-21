@@ -569,16 +569,24 @@ public final class ForcasStore: ObservableObject {
     scheduleDiscoveryRetry()
   }
 
+  public nonisolated static func pairingURLString(from urls: [URL]) -> String? {
+    urls.first { url in
+      guard let scheme = url.scheme?.lowercased(),
+        scheme == "forcas" || scheme == "orca",
+        url.host?.lowercased() == "pair"
+      else { return false }
+      return true
+    }?.absoluteString
+  }
+
   @discardableResult
   public func handleIncomingURL(_ url: URL) async -> Bool {
-    guard let scheme = url.scheme?.lowercased(),
-      scheme == "forcas" || scheme == "orca",
-      url.host?.lowercased() == "pair"
-    else {
+    guard let raw = Self.pairingURLString(from: [url]) else {
       return false
     }
+    let scheme = url.scheme?.lowercased() ?? "forcas"
     AppLogger.app.info("Handling deep-link pairing URL (\(scheme)://pair)")
-    await connectWithPairingURL(url.absoluteString)
+    await connectWithPairingURL(raw)
     return true
   }
 
@@ -644,8 +652,12 @@ public final class ForcasStore: ObservableObject {
   }
 
   public func clearSavedPairingAndReconnect() async {
+    let priorHost = remoteIdentity?.base64EncodedString()
     let credentials = credentialStore
     await Task.detached { credentials.clearPairingOffer() }.value
+    if let priorHost {
+      await RemoteFileCache.shared.removeHost(priorHost)
+    }
     hasSavedPairingCredential = false
     AppLogger.credentials.info("Cleared saved Keychain pairing credential")
     if let ws = wsClient {

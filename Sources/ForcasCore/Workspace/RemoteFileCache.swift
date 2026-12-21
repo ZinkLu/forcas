@@ -4,6 +4,22 @@ import OrcaProtocol
 
 /// Versioned disk entries. Filesystem modification dates are access times, so eviction survives restarts.
 public actor RemoteFileCache {
+  private static let sensitiveExtensions: Set<String> = [
+    "pem", "key", "p12", "pfx", "jks", "keystore", "p8", "mobileprovision", "kdbx"
+  ]
+  private static let sensitiveBasenames: Set<String> = [
+    ".env", ".netrc", ".npmrc", ".pypirc", "pairing.json", "credentials.json",
+    "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"
+  ]
+
+  /// Sensitive credential and secret files stay in memory only and are never written to disk caches.
+  public static func isSensitivePath(_ components: [String]) -> Bool {
+    guard let name = components.last?.lowercased(), !name.isEmpty else { return false }
+    if sensitiveBasenames.contains(name) || name.hasPrefix(".env.") { return true }
+    let ext = (name as NSString).pathExtension
+    return !ext.isEmpty && sensitiveExtensions.contains(ext)
+  }
+
   public struct Key: Hashable, Sendable {
     public let host: String
     public let path: String
@@ -13,6 +29,10 @@ public actor RemoteFileCache {
       self.path = path
       self.revision = revision
     }
+    static func hostPrefix(_ host: String) -> String {
+      let digest = SHA256.hash(data: Data(host.utf8)).prefix(8)
+      return "v2-" + digest.map { String(format: "%02x", $0) }.joined() + "-"
+    }
     var name: String {
       let material = [host, path, revision].map { "\($0.utf8.count):\($0)" }.joined()
       let hash = SHA256.hash(data: Data(material.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -20,7 +40,7 @@ public actor RemoteFileCache {
       let suffix =
         !ext.isEmpty && ext.count <= 12 && ext.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
         ? ext : "bin"
-      return "v2-" + hash + "." + suffix
+      return Self.hostPrefix(host) + hash + "." + suffix
     }
   }
   public static let shared = RemoteFileCache()
@@ -53,6 +73,17 @@ public actor RemoteFileCache {
     return url
   }
   public func remove(_ key: Key) { try? manager.removeItem(at: directory.appendingPathComponent(key.name)) }
+
+  public func removeHost(_ host: String) {
+    let prefix = Key.hostPrefix(host)
+    guard let entries = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+    else {
+      return
+    }
+    for entry in entries where entry.lastPathComponent.hasPrefix(prefix) {
+      try? manager.removeItem(at: entry)
+    }
+  }
   @discardableResult
   public func store(_ data: Data, for key: Key) throws -> URL {
     guard data.count <= byteLimit else { throw OrcaFileProblem.large }

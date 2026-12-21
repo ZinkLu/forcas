@@ -79,4 +79,30 @@ final class RemoteFileCacheTests: XCTestCase {
     XCTAssertEqual(LineMarkers.calculate(original: nil, latest: "new", status: "M"), [:])
     XCTAssertEqual(LineMarkers.calculate(original: "x", latest: "new", status: nil), [:])
   }
+
+  func testSensitivePathsAndHostScopedCacheRemoval() async throws {
+    XCTAssertTrue(RemoteFileCache.isSensitivePath([".env"]))
+    XCTAssertTrue(RemoteFileCache.isSensitivePath(["config", ".env.production"]))
+    XCTAssertTrue(RemoteFileCache.isSensitivePath(["certs", "server.pem"]))
+    XCTAssertTrue(RemoteFileCache.isSensitivePath(["secrets", "private.key"]))
+    XCTAssertTrue(RemoteFileCache.isSensitivePath(["pairing.json"]))
+    XCTAssertFalse(RemoteFileCache.isSensitivePath(["Sources", "App.swift"]))
+    XCTAssertFalse(RemoteFileCache.isSensitivePath(["README.md"]))
+
+    let cache = RemoteFileCache(directory: root, byteLimit: 4096, countLimit: 16)
+    let workA = Key(host: "work", path: "Sources/A.swift", revision: "1")
+    let workB = Key(host: "work", path: "Sources/B.swift", revision: "1")
+    let homeA = Key(host: "home", path: "Sources/A.swift", revision: "1")
+    _ = try await cache.store(Data("a".utf8), for: workA)
+    _ = try await cache.store(Data("b".utf8), for: workB)
+    _ = try await cache.store(Data("h".utf8), for: homeA)
+
+    await cache.removeHost("work")
+    let removedA = await cache.lookup(workA)
+    let removedB = await cache.lookup(workB)
+    let keptHome = await cache.lookup(homeA)
+    XCTAssertNil(removedA)
+    XCTAssertNil(removedB)
+    XCTAssertNotNil(keptHome)
+  }
 }

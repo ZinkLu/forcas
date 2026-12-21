@@ -20,6 +20,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
   private lazy var hotKey = GlobalHotKey { [weak self] in self?.controller?.toggle() }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
+    SidebarArtwork.configureResourceRoots(AppResources.resourceRoots)
     NSApp.mainMenu = menus()
     ui.onQuit = { NSApp.terminate(nil) }
     startController()
@@ -39,8 +40,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     return true
   }
   func application(_ application: NSApplication, open urls: [URL]) {
-    guard let input = urls.first(where: { $0.scheme == "forcas" && $0.host == "pair" }) else { return }
-    ui.pendingPairing = input.absoluteString
+    guard let input = ForcasStore.pairingURLString(from: urls) else { return }
+    ui.pendingPairing = input
     showSettings()
   }
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

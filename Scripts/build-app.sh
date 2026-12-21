@@ -8,6 +8,12 @@ cd "$ROOT_DIR"
 source "$ROOT_DIR/Scripts/resolve-developer-dir.sh"
 
 VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
+MIN_MACOS_MAJOR="$(sed -nE 's/.*\.macOS\(\.v([0-9]+)\).*/\1/p' "$ROOT_DIR/Package.swift" | head -n 1)"
+if [[ ! "$MIN_MACOS_MAJOR" =~ ^[0-9]+$ ]]; then
+  echo "Could not determine minimum macOS version from Package.swift." >&2
+  exit 1
+fi
+MIN_MACOS="${MIN_MACOS_MAJOR}.0"
 CONFIG="${1:-release}"
 BUILD_NUMBER="${FORCAS_BUILD_NUMBER:-$(git rev-list --count HEAD 2>/dev/null || echo 1)}"
 if [[ ! "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
@@ -58,9 +64,15 @@ cp "$ROOT_DIR/Resources/ThirdPartyNotices.txt" "$APP_DIR/Contents/Resources/Thir
 sed \
   -e "s/__VERSION__/$VERSION/g" \
   -e "s/__BUILD_NUMBER__/$BUILD_NUMBER/g" \
+  -e "s/__MIN_MACOS__/$MIN_MACOS/g" \
   "$ROOT_DIR/Config/Info.plist.template" > "$APP_DIR/Contents/Info.plist"
 
 plutil -lint "$APP_DIR/Contents/Info.plist"
+STAMPED_MIN_MACOS="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$APP_DIR/Contents/Info.plist")"
+if [[ "$STAMPED_MIN_MACOS" != "$MIN_MACOS" ]]; then
+  echo "Info.plist LSMinimumSystemVersion ($STAMPED_MIN_MACOS) does not match Package.swift ($MIN_MACOS)." >&2
+  exit 1
+fi
 codesign --force --deep --entitlements "$ROOT_DIR/Config/Forcas.entitlements" --sign "$CODESIGN_IDENTITY" "$APP_DIR"
 codesign --verify --deep --strict "$APP_DIR"
 

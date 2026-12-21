@@ -14,4 +14,6 @@ swift format lint \
   --configuration "$ROOT_DIR/.swift-format" \
   Package.swift Resources/generate-icon.swift Sources Tests
 
+"$ROOT_DIR/Scripts/check-architecture.sh"
+
 echo "Lint passed with zero diagnostics."

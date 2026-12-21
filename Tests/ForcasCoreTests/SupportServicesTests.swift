@@ -44,4 +44,15 @@ final class SupportServicesTests: XCTestCase {
     XCTAssertTrue(report.contains("msg-5"))
     XCTAssertFalse(report.contains("msg-1"))
   }
+
+  func testPairingURLSelectionMatchesProductionSchemesAndAppVersionFallback() throws {
+    let other = try XCTUnwrap(URL(string: "https://example.org/pair?code=abc"))
+    let forcas = try XCTUnwrap(URL(string: "forcas://pair?code=xyz"))
+    let orca = try XCTUnwrap(URL(string: "orca://pair?code=123"))
+    XCTAssertEqual(ForcasStore.pairingURLString(from: [other, forcas]), forcas.absoluteString)
+    XCTAssertEqual(ForcasStore.pairingURLString(from: [other, orca]), orca.absoluteString)
+    XCTAssertNil(ForcasStore.pairingURLString(from: [other]))
+    XCTAssertFalse(AppVersion.shortVersion.isEmpty)
+    XCTAssertNotEqual(AppVersion.shortVersion(in: Bundle(for: Self.self)), "0.1.0-dev")
+  }
 }

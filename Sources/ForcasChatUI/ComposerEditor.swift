@@ -2,6 +2,16 @@ import AppKit
 import OrcaProtocol
 import SwiftUI
 
+private enum ComposerKeyCode {
+  static let returnKey: UInt16 = 36
+  static let tab: UInt16 = 48
+  static let delete: UInt16 = 51
+  static let escape: UInt16 = 53
+  static let enter: UInt16 = 76
+  static let downArrow: UInt16 = 125
+  static let upArrow: UInt16 = 126
+}
+
 enum ComposerKey: Equatable {
   case up, down, tab, escape, steerHead
   case submit(command: Bool)
@@ -283,7 +293,7 @@ final class ComposerTextView: NSTextView, NSTextViewDelegate {
 
   static func steersHead(_ event: NSEvent) -> Bool {
     let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
-    return (event.keyCode == 36 || event.keyCode == 76)
+    return (event.keyCode == ComposerKeyCode.returnKey || event.keyCode == ComposerKeyCode.enter)
       && (flags == [.command, .shift] || flags == [.control, .shift])
   }
 
@@ -294,7 +304,7 @@ final class ComposerTextView: NSTextView, NSTextViewDelegate {
     guard isEditable, focused, !hasMarkedText(),
       event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command
     else { return super.performKeyEquivalent(with: event) }
-    if event.keyCode == 36 || event.keyCode == 76 {
+    if event.keyCode == ComposerKeyCode.returnKey || event.keyCode == ComposerKeyCode.enter {
       return event.isARepeat || editor?.onKey(.submit(command: true)) == true
     }
     if event.charactersIgnoringModifiers == "v" {
@@ -311,7 +321,7 @@ final class ComposerTextView: NSTextView, NSTextViewDelegate {
       return
     }
     let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
-    let enter = event.keyCode == 36 || event.keyCode == 76
+    let enter = event.keyCode == ComposerKeyCode.returnKey || event.keyCode == ComposerKeyCode.enter
     if Self.steersHead(event) {
       if !event.isARepeat { _ = editor.onKey(.steerHead) }
       return
@@ -325,11 +335,11 @@ final class ComposerTextView: NSTextView, NSTextViewDelegate {
     }
     if modifiers.isEmpty {
       switch event.keyCode {
-      case 53: if editor.onKey(.escape) { return }
-      case 126: if editor.onKey(.up) { return }
-      case 125: if editor.onKey(.down) { return }
-      case 48: if editor.onKey(.tab) { return }
-      case 51:
+      case ComposerKeyCode.escape: if editor.onKey(.escape) { return }
+      case ComposerKeyCode.upArrow: if editor.onKey(.up) { return }
+      case ComposerKeyCode.downArrow: if editor.onKey(.down) { return }
+      case ComposerKeyCode.tab: if editor.onKey(.tab) { return }
+      case ComposerKeyCode.delete:
         let caret = selectedRange()
         if caret.length == 0, let pill = pills.last(where: { NSMaxRange($0) + 1 == caret.location }) {
           insertText("", replacementRange: .init(location: pill.location, length: pill.length + 1))
