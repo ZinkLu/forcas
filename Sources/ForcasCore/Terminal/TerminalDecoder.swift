@@ -24,6 +24,7 @@ actor TerminalDecoder {
   private var keyboardFlags: Int?
   private var received = 0
   private var creditBytes = Data()
+  private var queryOrder = TerminalQueryOrder()
   private var heldSince: ContinuousClock.Instant?
   private var cellSize: TerminalCellSize
   private var geometry = TerminalGeometry()
@@ -44,17 +45,20 @@ actor TerminalDecoder {
   /// units still count towards resume. Never spend a token twice or resume a partial scalar.
   func takeResume() -> JSONValue? {
     defer { streamToken = nil }
-    guard let streamToken, !streamToken.isEmpty, grid != nil, incoming == nil, creditBytes.isEmpty
+    guard let streamToken, !streamToken.isEmpty, grid != nil, incoming == nil, creditBytes.isEmpty,
+      !queryOrder.holdingBell
     else { return nil }
     return ["streamToken": .string(streamToken), "units": .int(appliedUnits)]
   }
 
   func resume(stream: UInt32, token: String?, size: TerminalViewport?) throws -> TerminalLiveState {
     try Task.checkCancellation()
-    guard let grid, incoming == nil, creditBytes.isEmpty else { throw OrcaRpcError.invalidResponse }
+    guard let grid, incoming == nil, creditBytes.isEmpty, !queryOrder.holdingBell
+    else { throw OrcaRpcError.invalidResponse }
     if let size { try grid.resize(size) }
     self.stream = stream
     streamToken = token
+    queryOrder = TerminalQueryOrder()
     appliedUnits = 0
     geometry = TerminalGeometry()
     return grid.state
@@ -86,6 +90,7 @@ actor TerminalDecoder {
       }
       // A recovery snapshot replaces part of the output ledger and cannot be resumed.
       if grid != nil { streamToken = nil }
+      queryOrder = TerminalQueryOrder()
       incoming = try TerminalGrid(size, cellSize: cellSize)
       if let prior = grid?.state ?? previousState { try incoming?.inheritMetadata(prior) }
       previousState = nil
@@ -142,7 +147,7 @@ actor TerminalDecoder {
         bytes = packet.payload
       }
       let prior = grid.state
-      let replies = grid.writeLive(bytes)
+      let replies = queryOrder.write(bytes, sequence: packet.sequence, grid: grid)
       let units = countUTF16(bytes)
       appliedUnits += Int64(units)
       return Output(
@@ -242,6 +247,7 @@ actor TerminalDecoder {
   func clearScrollback() throws -> TerminalScreen? {
     guard let grid else { return nil }
     streamToken = nil
+    queryOrder = TerminalQueryOrder()
     try grid.clearScrollback()
     return try grid.screen()
   }
@@ -249,6 +255,47 @@ actor TerminalDecoder {
   func scroll(to row: Int) throws -> TerminalScreen? {
     grid?.scroll(to: row)
     return try grid?.screen()
+  }
+}
+
+/// Orca's PTY ingress can release a held echo before a torn colour query. In a batch
+/// ending CPR, OSC 10, OSC 11 the owner strips seven units, then emits a standalone
+/// BEL followed by the six-byte OSC prefix. Preserve the actual byte for one frame.
+/// Plain split OSCs, unsequenced data and snapshots must never trigger this repair.
+private struct TerminalQueryOrder {
+  private typealias Boundary = (sequence: UInt64, time: ContinuousClock.Instant)
+  private var cursorReport: Boundary?
+  private var bell: Boundary?
+  var holdingBell: Bool { bell != nil }
+
+  mutating func write(_ bytes: Data, sequence: UInt64, grid: TerminalGrid) -> Data {
+    let report = cursorReport
+    cursorReport = nil
+    var ordered = bytes
+    if let bell {
+      self.bell = nil
+      if sequence > bell.sequence, sequence - bell.sequence == 6, bytes.count == 6,
+        bell.time.duration(to: .now) < .milliseconds(150),
+        bytes.elementsEqual("\u{1b}]11;?".utf8) || bytes.elementsEqual("\u{1b}]10;?".utf8)
+      {
+        ordered.append(7)
+      } else {
+        ordered.insert(7, at: ordered.startIndex)
+      }
+    } else if let report, sequence > report.sequence, report.time.duration(to: .now) < .seconds(1) {
+      if sequence - report.sequence == 7, bytes.isEmpty {
+        // Multiplex can explicitly report the stripped span between the two queries.
+        cursorReport = report
+      } else if sequence - report.sequence == 8, bytes.count == 1, bytes.first == 7 {
+        bell = (sequence, .now)
+        return Data()
+      }
+    }
+    let replies = grid.writeLive(ordered)
+    if !replies.isEmpty, sequence > 0, bytes.suffix(4).elementsEqual("\u{1b}[6n".utf8) {
+      cursorReport = (sequence, .now)
+    }
+    return replies
   }
 }
 

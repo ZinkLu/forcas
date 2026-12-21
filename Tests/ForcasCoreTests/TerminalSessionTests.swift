@@ -297,6 +297,74 @@ final class TerminalSessionTests: XCTestCase {
     }
   }
 
+  func testSplitColorBatchFromOrcaRestoresOnlyTheEarlyTerminatorAndCreditsWireUnits() async throws {
+    let decoder = TerminalDecoder(stream: 4, token: "cursor")
+    let size = try TerminalViewport(columns: 84, rows: 24).json.encodeToData()
+    _ = try await decoder.consume(.init(opcode: .snapshotStart, streamID: 4, payload: size))
+    _ = try await decoder.consume(.init(opcode: .snapshotEnd, streamID: 4))
+    func feed(_ text: String, _ seq: UInt64) async throws -> String {
+      let result = try await decoder.consume(
+        .init(opcode: .output, streamID: 4, sequence: seq, payload: Data(text.utf8)))
+      XCTAssertEqual(result.credit, text.utf16.count)
+      return String(decoding: result.replies, as: UTF8.self)
+    }
+    // Recorded on a disposable Orca PTY. The owner consumed OSC 10 (seven units),
+    // released the final BEL first, then released the six-byte OSC 11 prefix.
+    let initial = try await feed("\u{1b}[>c\u{1b}[6n", 7431)
+    XCTAssertTrue(initial.hasSuffix("\u{1b}[1;1R"))
+    let bell = try await feed("\u{7}", 7439)
+    XCTAssertTrue(bell.isEmpty)
+    let response = try await feed("\u{1b}]11;?", 7445)
+    XCTAssertTrue(response.hasPrefix("\u{1b}]11;rgb:0707/0808/0b0b"))
+    let receipt = try await feed("receipt\r\n", 7454)
+    XCTAssertTrue(receipt.isEmpty)
+    let screen = try await decoder.screen()
+    XCTAssertTrue(screen?.visibleText.hasPrefix("receipt") == true)
+    let offered = await decoder.takeResume()
+    XCTAssertEqual(offered, ["streamToken": "cursor", "units": 24])
+
+    // An ordinary bell followed by an incomplete OSC must never produce a speculative reply.
+    _ = try await feed("\u{1b}[6n", 7458)
+    _ = try await feed("\u{7}", 7459)
+    let prefix = try await feed("\u{1b}]11;?", 7465)
+    XCTAssertTrue(prefix.isEmpty)
+    let finished = try await feed("\u{7}", 7466)
+    XCTAssertTrue(finished.hasPrefix("\u{1b}]11;rgb:"))
+  }
+
+  func testPendingQueryByteNeverCrossesASnapshotOrAResumeBoundary() async throws {
+    let decoder = TerminalDecoder(stream: 8, token: "old")
+    let size = try TerminalViewport(columns: 84, rows: 24).json.encodeToData()
+    func snapshot() async throws {
+      _ = try await decoder.consume(.init(opcode: .snapshotStart, streamID: 8, payload: size))
+      _ = try await decoder.consume(.init(opcode: .snapshotEnd, streamID: 8))
+    }
+    func output(_ text: String, _ seq: UInt64) async throws -> Data {
+      try await decoder.consume(
+        .init(opcode: .output, streamID: 8, sequence: seq, payload: Data(text.utf8))
+      ).replies
+    }
+    try await snapshot()
+    _ = try await output("\u{1b}[6n", 100)
+    let stripped: JSONValue = ["data": "", "rawLength": 7, "transformed": true]
+    _ = try await decoder.consume(
+      .init(opcode: .outputSpan, streamID: 8, sequence: 107, payload: stripped.encodeToData()))
+    _ = try await output("\u{7}", 108)
+    let offer = await decoder.takeResume()
+    XCTAssertNil(offer)
+    try await snapshot()
+    let incomplete = try await output("\u{1b}]11;?", 114)
+    XCTAssertTrue(incomplete.isEmpty)
+    let live = try await output("\u{7}", 115)
+    XCTAssertFalse(live.isEmpty)
+    _ = try await output("\u{1b}[6n", 119)
+    _ = try await output("\u{7}", 127)
+    let plain = try await output("ordinary", 135)
+    XCTAssertTrue(plain.isEmpty)
+    let screen = try await decoder.screen()
+    XCTAssertTrue(screen?.visibleText.hasPrefix("ordinary") == true)
+  }
+
   func testQueryRepliesUseOrderedInputOnlyOnLiveWritableAttachment() async throws {
     let session = TerminalSession()
     let client = PTYTransport()
