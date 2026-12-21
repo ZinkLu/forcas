@@ -20,6 +20,7 @@ actor TerminalDecoder {
   private var snapshotMetadata: TerminalMetadata?
   private var pendingMetadata: TerminalMetadata?
   private var tail = Data()
+  private var keyboardFlags: Int?
   private var received = 0
   private var creditBytes = Data()
   private var heldSince: ContinuousClock.Instant?
@@ -64,6 +65,7 @@ actor TerminalDecoder {
       if grid != nil { streamToken = nil }
       incoming = try TerminalGrid(size)
       snapshotMetadata = TerminalMetadata(meta)
+      keyboardFlags = meta["kittyKeyboardFlags"]?.intValue
       tail = Data((meta["pendingEscapeTailAnsi"]?.stringValue ?? "").utf8)
       received = 0
     case .snapshotChunk:
@@ -76,6 +78,11 @@ actor TerminalDecoder {
       if let pendingMetadata { try incoming.apply(pendingMetadata, from: .metadata) }
       snapshotMetadata = nil
       pendingMetadata = nil
+      if let keyboardFlags, (0...31).contains(keyboardFlags) {
+        // Restore serialized modes on the active screen before restoring any split ESC sequence.
+        incoming.write(Data("\u{1b}[=\(keyboardFlags)u".utf8))
+      }
+      keyboardFlags = nil
       incoming.write(tail)
       if let restoreOffset { incoming.scroll(to: restoreOffset) }
       restoreOffset = nil
@@ -117,6 +124,11 @@ actor TerminalDecoder {
       break
     }
     return Output()
+  }
+
+  func encode(_ input: TerminalInput) -> [Data] {
+    guard !Task.isCancelled, let grid else { return [] }
+    return grid.encode(input)
   }
 
   private func countUTF16(_ data: Data) -> Int {

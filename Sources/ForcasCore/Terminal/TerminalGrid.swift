@@ -48,11 +48,15 @@ public struct TerminalScreen: Equatable, Sendable {
   public let rows: [[TerminalRun]]
   public let background: TerminalColor
   public let cursor: TerminalCursor?
+  /// Composition remains anchored to the PTY even when a TUI hides the painted cursor.
+  public let inputCursor: TerminalCell
   public let scrollOffset: Int
   public let totalRows: Int
   public let applicationCursor: Bool
+  public let kittyKeyboardFlags: UInt8
   public let bracketedPaste: Bool
   public let alternate: Bool
+  public let alternateScroll: Bool
   public let mouseMode: Int
   public let sgrMouse: Bool
   public let focusEvents: Bool
@@ -91,6 +95,7 @@ final class TerminalGrid {
   private var cachedRows: [[TerminalRun]] = []
   private var graphemeBytes = [UInt8](repeating: 0, count: 128)
   private var replies: Data?
+  private let encoder = TerminalEventEncoder()
   private(set) var state = TerminalLiveState()
   private(set) var viewport: TerminalViewport
 
@@ -239,6 +244,21 @@ final class TerminalGrid {
     return replies ?? Data()
   }
 
+  func encode(_ input: TerminalInput) -> [Data] {
+    let packet: Data
+    switch input {
+    case .key(let event): packet = encoder.key(event, terminal: terminal)
+    case .pointer(let event):
+      packet = encoder.pointer(event, terminal: terminal, viewport: viewport, pixels: mode(1016))
+    case .focus(let active):
+      guard mode(1004) else { return [] }
+      packet = TerminalEventEncoder.focus(active)
+    case .paste(let text):
+      return TerminalInput.paste(text, bracketed: mode(2004)).map { Data($0.utf8) }
+    }
+    return packet.isEmpty ? [] : [packet]
+  }
+
   func resize(_ size: TerminalViewport) throws {
     guard viewport != size else { return }
     guard ghostty_terminal_resize(terminal, UInt16(size.columns), UInt16(size.rows), 8, 17) == GHOSTTY_SUCCESS
@@ -306,11 +326,18 @@ final class TerminalGrid {
     }
     var active = GHOSTTY_TERMINAL_SCREEN_PRIMARY
     ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_ACTIVE_SCREEN, &active)
+    var inputX: UInt16 = 0
+    var inputY: UInt16 = 0
+    ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_CURSOR_X, &inputX)
+    ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_CURSOR_Y, &inputY)
+    var flags: GhosttyKittyKeyFlags = 0
+    ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_KITTY_KEYBOARD_FLAGS, &flags)
     return TerminalScreen(
       viewport: viewport, rows: cachedRows, background: TerminalColor(colors.background), cursor: caret,
+      inputCursor: .init(column: Int(inputX), row: Int(inputY)),
       scrollOffset: Int(clamping: bar.offset), totalRows: Int(clamping: bar.total),
-      applicationCursor: mode(1), bracketedPaste: mode(2004),
-      alternate: active == GHOSTTY_TERMINAL_SCREEN_ALTERNATE,
+      applicationCursor: mode(1), kittyKeyboardFlags: flags, bracketedPaste: mode(2004),
+      alternate: active == GHOSTTY_TERMINAL_SCREEN_ALTERNATE, alternateScroll: mode(1007),
       mouseMode: [1003, 1002, 1000, 9].first(where: { mode(UInt16($0)) }) ?? 0,
       sgrMouse: mode(1006), focusEvents: mode(1004), state: state
     )

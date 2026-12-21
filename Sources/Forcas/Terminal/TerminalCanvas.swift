@@ -150,7 +150,7 @@ struct TerminalCanvas: View {
   }
 
   private func markedText(_ layout: TerminalLayout) -> some View {
-    let line = layout.markedLine(composition, at: screen.cursor, insertion: markedSelection.location)
+    let line = layout.markedLine(composition, at: screen.inputCursor, insertion: markedSelection.location)
     let limit = composition.utf16.count
     let start = layout.pixel(line.x(at: min(markedSelection.location, limit)))
     let end = layout.pixel(line.x(at: min(NSMaxRange(markedSelection), limit)))

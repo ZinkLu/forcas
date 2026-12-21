@@ -237,6 +237,19 @@ final class TerminalSessionTests: XCTestCase {
     XCTAssertEqual(other.last, .null)
   }
 
+  func testSnapshotRestoresKittyFlagsBeforeThePendingEscapeTail() async throws {
+    let decoder = TerminalDecoder(stream: 42)
+    let meta: JSONValue = [
+      "cols": 80, "rows": 24, "kittyKeyboardFlags": 31, "pendingEscapeTailAnsi": "\u{1b}["
+    ]
+    _ = try await decoder.consume(.init(opcode: .snapshotStart, streamID: 42, payload: meta.encodeToData()))
+    _ = try await decoder.consume(.init(opcode: .snapshotEnd, streamID: 42))
+    let first = try await decoder.consume(.init(opcode: .output, streamID: 42, payload: Data("6n".utf8)))
+    XCTAssertEqual(first.replies, Data("\u{1b}[1;1R".utf8))
+    let encoded = await decoder.encode(.key(.init(.enter, action: .release)))
+    XCTAssertEqual(encoded, [Data("\u{1b}[13;1:3u".utf8)])
+  }
+
   func testPartialAndInterruptedSnapshotsNeverYieldResumeTokens() async throws {
     let decoder = TerminalDecoder(stream: 7, token: "one")
     let size = try TerminalViewport(columns: 64, rows: 20).json.encodeToData()

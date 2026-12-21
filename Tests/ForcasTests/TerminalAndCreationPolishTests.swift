@@ -9,6 +9,14 @@ import XCTest
 /// Drives the production subscription, Ghostty decoder and NSView without affecting a user's PTY.
 private actor CanvasTransport: OrcaTerminalTransport {
   private(set) var frames: [TerminalFrame] = []
+  private var listener: (@Sendable (OrcaRpcStreamFrame) -> Void)?
+
+  func output(_ text: String) {
+    listener?(
+      .init(
+        id: "terminal-subscription", ok: true,
+        terminal: .init(opcode: .output, streamID: 9, payload: Data(text.utf8))))
+  }
   func setStateHandler(_ handler: @escaping @Sendable (OrcaRpcTransportState) -> Void) {}
   func connect() {}
   func disconnect(failureReason: String?) {}
@@ -32,6 +40,7 @@ private actor CanvasTransport: OrcaTerminalTransport {
     onFrame: @escaping @Sendable (OrcaRpcStreamFrame) -> Void
   ) throws -> String {
     let id = "terminal-subscription"
+    listener = onFrame
     let size = try TerminalViewport(columns: 80, rows: 24).json.encodeToData()
     let prompt = Data("hello 中文\u{1b}[?2004h\u{1b}[?1h".utf8)
     onFrame(.init(id: id, ok: true, result: ["type": "subscribed", "streamId": 9]))
@@ -197,6 +206,56 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     XCTAssertTrue(closed)
     XCTAssertNil(app.terminalSelection)
     XCTAssertEqual(app.retainedContext, .host("primary"))
+  }
+
+  func testKittyResponderPreservesPhysicalReleasesAndIMEUsesHiddenCursor() async throws {
+    _ = NSApplication.shared
+    let session = TerminalSession()
+    let client = CanvasTransport()
+    let binding = Task {
+      await session.bind(
+        workspace: .init(host: "local", worktree: "worktree"), runtime: "test", client: client)
+    }
+    defer {
+      binding.cancel()
+      session.unbind()
+    }
+    let (window, host) = canvasWindow(session)
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    try await until { !session.terminals.isEmpty }
+    session.select(try XCTUnwrap(session.terminals.first))
+    try await until { session.controlling }
+    await client.output("\u{1b}[>31u\u{1b}[?25l\u{1b}[6;20H")
+    let view = try XCTUnwrap(find(TerminalResponder.InputView.self, in: host).first)
+    XCTAssertTrue(window.makeFirstResponder(view))
+    try await until { view.parent.screen.kittyKeyboardFlags == 31 }
+    XCTAssertNil(view.parent.screen.cursor)
+    XCTAssertEqual(view.parent.screen.inputCursor, .init(column: 19, row: 5))
+    view.keyDown(with: try keyEvent(window, 36, "\r", []))
+    let up = try XCTUnwrap(
+      NSEvent.keyEvent(
+        with: .keyUp, location: .zero, modifierFlags: [],
+        timestamp: 1, windowNumber: window.windowNumber, context: nil, characters: "\r",
+        charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+    view.keyUp(with: up)
+    view.keyUp(with: up)
+    let none = NSRange(location: NSNotFound, length: 0)
+    view.setMarkedText("a🦊好", selectedRange: .init(location: 3, length: 0), replacementRange: none)
+    var actual = none
+    let candidate = view.firstRect(forCharacterRange: .init(location: 1, length: 1), actualRange: &actual)
+    XCTAssertEqual(actual, NSRange(location: 1, length: 2))
+    let point = view.convert(window.convertPoint(fromScreen: candidate.origin), from: nil)
+    XCTAssertEqual(point.y, 16 + 6 * TerminalLayout.row, accuracy: 1)
+    XCTAssertGreaterThan(point.x, 16 + 19 * view.parent.layout.column)
+    view.insertText("🦊好", replacementRange: none)
+    try await until { await client.frames.filter { $0.opcode == .input }.count >= 3 }
+    let bytes = await client.frames.filter { $0.opcode == .input }.map {
+      String(decoding: $0.payload, as: UTF8.self)
+    }
+    XCTAssertEqual(bytes, ["\u{1b}[13u", "\u{1b}[13;1:3u", "🦊好"])
   }
 
   func testLiveAttachmentMouseInputIMEAndLocalClear() async throws {

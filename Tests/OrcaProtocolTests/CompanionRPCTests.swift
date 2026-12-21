@@ -61,6 +61,8 @@ final class CompanionRPCTests: XCTestCase {
     XCTAssertEqual(launch["startupCommandDelivery"], "shell-ready")
     XCTAssertEqual(launch["worktree"], "id:global-floating-terminal")
     XCTAssertEqual(launch["keepOpen"], true)
+    XCTAssertEqual(launch["terminalKittyKeyboardProtocol"], true)
+    XCTAssertEqual(launch["terminalColorQueryReplies"]?["background"], "#07080b")
     XCTAssertEqual(launch["presentation"], "background")
     XCTAssertEqual(launch["clientMutationId"], "event")
     XCTAssertEqual(launch["focus"], false)

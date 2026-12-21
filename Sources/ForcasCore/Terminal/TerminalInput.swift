@@ -1,4 +1,5 @@
 import Foundation
+import GhosttyVt
 
 public struct TerminalModifiers: OptionSet, Sendable {
   public let rawValue: Int
@@ -6,85 +7,132 @@ public struct TerminalModifiers: OptionSet, Sendable {
   public static let shift = Self(rawValue: 1)
   public static let option = Self(rawValue: 2)
   public static let control = Self(rawValue: 4)
+  public static let command = Self(rawValue: 8)
+  public static let capsLock = Self(rawValue: 16)
+  public static let rightOption = Self(rawValue: 32)
+  public static let rightShift = Self(rawValue: 64)
+  public static let rightControl = Self(rawValue: 128)
+  public static let rightCommand = Self(rawValue: 256)
 }
 
-/// VT keys are independent from AppKit so keyboard behavior can be tested without a first responder.
-public enum TerminalInput {
-  public enum Key: Sendable {
+public struct TerminalKeystroke: Equatable, Sendable {
+  public enum Action: Sendable { case press, repeated, release }
+  public let key: TerminalInput.Key
+  public let action: Action
+  public let modifiers: TerminalModifiers
+  public let consumed: TerminalModifiers
+  public let text: String
+  public let unshifted: UInt32
+
+  public init(
+    _ key: TerminalInput.Key, action: Action = .press, modifiers: TerminalModifiers = [],
+    consumed: TerminalModifiers = [], text: String = "", unshifted: UInt32 = 0
+  ) {
+    self.key = key
+    self.action = action
+    self.modifiers = modifiers
+    self.consumed = consumed
+    self.text = text
+    self.unshifted = unshifted
+  }
+}
+
+public struct TerminalPointer: Sendable {
+  public enum Action: Sendable { case press, release, motion }
+  public enum Button: Sendable { case left, right, middle, wheelUp, wheelDown, wheelLeft, wheelRight }
+  public let action: Action
+  public let button: Button?
+  public let modifiers: TerminalModifiers
+  public let cell: TerminalCell
+  public let pixelX: Float
+  public let pixelY: Float
+  public let cellWidth: UInt32
+  public let cellHeight: UInt32
+
+  public init(
+    _ action: Action, button: Button?, modifiers: TerminalModifiers = [],
+    cell: TerminalCell, pixelX: Float = 0, pixelY: Float = 0,
+    cellWidth: UInt32 = 1, cellHeight: UInt32 = 1
+  ) {
+    self.action = action
+    self.button = button
+    self.modifiers = modifiers
+    self.cell = cell
+    self.pixelX = pixelX
+    self.pixelY = pixelY
+    self.cellWidth = max(1, min(4096, cellWidth))
+    self.cellHeight = max(1, min(4096, cellHeight))
+  }
+}
+
+public enum TerminalInput: Sendable {
+  case key(TerminalKeystroke)
+  case pointer(TerminalPointer)
+  case focus(Bool)
+  case paste(String)
+
+  public enum Key: Equatable, Sendable {
     case up, down, left, right, home, end, pageUp, pageDown, insert, delete, backspace, escape, tab, enter
     case function(Int)
+    case printable(UInt32)
+    case keypad(UInt32)
+    case modifier(TerminalModifiers, right: Bool)
   }
+
+  /// Stateless conveniences for callers without a live terminal. Live input always reads the
+  /// active grid's modes in the same actor that parses the PTY.
   public static func encode(_ key: Key, modifiers: TerminalModifiers = [], application: Bool = false)
     -> String
   {
-    let parameter = modifiers.rawValue + 1
-    let meta = modifiers.contains(.option) ? "\u{1B}" : ""
-    func cursor(_ final: String, ss3: Bool) -> String {
-      if parameter > 1 { return "\u{1B}[1;\(parameter)" + final }
-      return (ss3 ? "\u{1B}O" : "\u{1B}[") + final
-    }
-    func tilde(_ number: Int) -> String {
-      "\u{1B}[\(number)" + (parameter > 1 ? ";\(parameter)" : "") + "~"
-    }
-    switch key {
-    case .up: return cursor("A", ss3: application)
-    case .down: return cursor("B", ss3: application)
-    case .left: return cursor("D", ss3: application)
-    case .right: return cursor("C", ss3: application)
-    case .home: return cursor("H", ss3: application)
-    case .end: return cursor("F", ss3: application)
-    case .insert: return tilde(2)
-    case .delete: return tilde(3)
-    case .pageUp: return tilde(5)
-    case .pageDown: return tilde(6)
-    case .backspace: return meta + (modifiers.contains(.control) ? "\u{8}" : "\u{7F}")
-    case .escape: return meta + "\u{1B}"
-    case .tab: return modifiers.contains(.shift) ? "\u{1B}[Z" : meta + "\t"
-    case .enter: return meta + (modifiers.contains(.shift) ? "\n" : "\r")
-    case .function(let key):
-      if (1...4).contains(key) { return cursor(["P", "Q", "R", "S"][key - 1], ss3: true) }
-      let fn = [15, 17, 18, 19, 20, 21, 23, 24, 25, 26, 28, 29, 31, 32, 33, 34]
-      return (5...20).contains(key) ? tilde(fn[key - 5]) : ""
-    }
+    let bytes = TerminalEventEncoder().key(.init(key, modifiers: modifiers), application: application)
+    return String(decoding: bytes, as: UTF8.self)
   }
+
   public static func control(_ raw: String) -> String? {
-    guard raw.utf8.count == 1, let value = raw.uppercased().utf8.first else { return nil }
-    switch value {
-    case 64...95: return String(UnicodeScalar(value - 64))
-    case 32, 50: return "\0"
-    case 51...55: return String(UnicodeScalar(value - 24))
-    case 56, 63: return "\u{7F}"
-    case 47: return "\u{1F}"
-    default: return nil
-    }
+    guard raw.utf8.count == 1, let code = raw.unicodeScalars.first?.value else { return nil }
+    let event = TerminalKeystroke(.printable(code), modifiers: .control, text: raw, unshifted: code)
+    let bytes = TerminalEventEncoder().key(event)
+    guard bytes.count == 1, let byte = bytes.first, byte < 32 || byte == 127 else { return nil }
+    return String(decoding: bytes, as: UTF8.self)
   }
+
   public static func paste(_ raw: String, bracketed: Bool) -> [String] {
+    guard !raw.isEmpty, raw.utf8.count <= 1_048_576 else { return [] }
     let clean = raw.replacingOccurrences(of: "\0", with: "").replacingOccurrences(of: "\u{1b}", with: "")
       .replacingOccurrences(of: "\u{9b}", with: "").replacingOccurrences(of: "\r\n", with: "\n")
-    let payload =
-      bracketed ? "\u{1B}[200~" + clean + "\u{1B}[201~" : clean.replacingOccurrences(of: "\n", with: "\r")
-    var chunks: [String] = []
-    var current = ""
-    for scalar in payload.unicodeScalars {
-      if current.utf8.count + scalar.utf8.count > 32_768 {
-        chunks.append(current)
-        current = ""
-      }
-      current.unicodeScalars.append(scalar)
+    guard !clean.isEmpty else { return [] }
+    var source = clean.utf8CString
+    var result = [UInt8](repeating: 0, count: source.count + 12)
+    var length = 0
+    let count = source.count - 1
+    let capacity = result.count
+    let status = source.withUnsafeMutableBufferPointer { bytes in
+      ghostty_paste_encode(bytes.baseAddress, count, bracketed, &result, capacity, &length)
     }
-    if !current.isEmpty { chunks.append(current) }
+    guard status == GHOSTTY_SUCCESS else { return [] }
+    var chunks: [String] = []
+    var offset = 0
+    while offset < length {
+      var end = min(offset + 32_768, length)
+      while end < length && result[end] & 0xc0 == 0x80 { end -= 1 }
+      chunks.append(String(decoding: result[offset..<end], as: UTF8.self))
+      offset = end
+    }
     return chunks
   }
 
   public static func mouse(
     button: Int, at cell: TerminalCell, release: Bool, sgr: Bool, modifiers: TerminalModifiers = []
   ) -> String? {
-    guard cell.column >= 0, cell.row >= 0 else { return nil }
-    let mask = modifiers.rawValue * 4
-    if sgr { return "\u{1B}[<\(button+mask);\(cell.column+1);\(cell.row+1)" + (release ? "m" : "M") }
-    guard cell.row < 95, cell.column < 95 else { return nil }
-    let values = [32 + (release ? 3 : button) + mask, 33 + cell.column, 33 + cell.row]
-    return "\u{1B}[M" + String(decoding: values.map { UInt8(clamping: $0) }, as: UTF8.self)
+    let buttons: [Int: TerminalPointer.Button] = [
+      0: .left, 1: .middle, 2: .right, 64: .wheelUp, 65: .wheelDown, 66: .wheelLeft, 67: .wheelRight
+    ]
+    let motion = button & 32 != 0
+    let pointer = TerminalPointer(
+      motion ? .motion : release ? .release : .press, button: buttons[button & ~32],
+      modifiers: modifiers, cell: cell)
+    let bytes = TerminalEventEncoder().pointer(pointer, sgr: sgr)
+    return bytes.isEmpty ? nil : String(data: bytes, encoding: .utf8)
   }
 }
 

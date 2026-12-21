@@ -53,7 +53,12 @@ public final class TerminalSession: ObservableObject {
   private var watchdog: Task<Void, Never>?
   private var scrollTask: Task<Void, Never>?
   private var needsPaint = false
-  private var writes: AsyncStream<TerminalFrame>.Continuation?
+  private enum Write: Sendable {
+    case frame(TerminalFrame)
+    case event(TerminalInput)
+  }
+
+  private var writes: AsyncStream<Write>.Continuation?
   private var firstReplies: (time: ContinuousClock.Instant, bytes: Data)?
 
   public init() {}
@@ -318,15 +323,27 @@ public final class TerminalSession: ObservableObject {
   private func startWriter(
     _ connection: TerminalSubscription, stream: UInt32, generation id: UUID
   ) {
+    guard let decoder else { return }
     let (packets, sink) = AsyncStream.makeStream(
-      of: TerminalFrame.self, bufferingPolicy: .bufferingOldest(64))
+      of: Write.self, bufferingPolicy: .bufferingOldest(192))
     writes = sink
     input = Task { [weak self] in
       do {
         for await packet in packets {
           guard let self, self.generation == id, self.streamID == stream, self.controlling, !Task.isCancelled
           else { break }
-          try await connection.send(packet)
+          switch packet {
+          case .frame(let frame):
+            try await connection.send(frame)
+          case .event(let event):
+            for bytes in await decoder.encode(event) {
+              guard self.generation == id, self.controlling, !Task.isCancelled else { return }
+              try await connection.send(.init(opcode: .input, streamID: stream, payload: bytes))
+              if self.liveState.phase == .unknown && (bytes == Data([13]) || bytes == Data([3])) {
+                self.inspectForeground()
+              }
+            }
+          }
         }
       } catch {
         if self?.generation == id, !Task.isCancelled { self?.finish(.failure(error)) }
@@ -382,6 +399,23 @@ public final class TerminalSession: ObservableObject {
     send(.resize, bytes: payload)
   }
 
+  /// Encode in the ordered writer, after all preceding events and against live VT state.
+  public func input(_ event: TerminalInput) {
+    guard controlling, canControl, let writes else { return }
+    switch event {
+    case .key(let key) where key.action != .release:
+      if case .modifier = key.key { break }
+      if let screen, !screen.atBottom { scroll(to: screen.totalRows) }
+    case .paste:
+      if let screen, !screen.atBottom { scroll(to: screen.totalRows) }
+    default: break
+    }
+    if case .dropped = writes.yield(.event(event)) {
+      if case .pointer(let pointer) = event, pointer.action == .motion { return }
+      finish(.overloaded)
+    }
+  }
+
   public func type(_ text: String) {
     guard controlling, canControl, !text.isEmpty else { return }
     guard text.utf8.count <= 65_536 else {
@@ -397,7 +431,7 @@ public final class TerminalSession: ObservableObject {
 
   private func send(_ opcode: TerminalFrame.Opcode, bytes: Data) {
     guard controlling, let streamID, let writes else { return }
-    if case .dropped = writes.yield(.init(opcode: opcode, streamID: streamID, payload: bytes)) {
+    if case .dropped = writes.yield(.frame(.init(opcode: opcode, streamID: streamID, payload: bytes))) {
       finish(.overloaded)
     }
   }

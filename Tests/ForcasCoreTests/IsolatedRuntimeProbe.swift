@@ -98,7 +98,7 @@ final class IsolatedRuntimeProbe: XCTestCase {
     // This command runs only on the newly created disposable PTY. Read in raw mode, and
     // verify the actual VT220 answer rather than a substring that could be command echo.
     let probe = #"""
-      /usr/bin/python3 -c 'import os,select,termios,time,tty
+      /usr/bin/python3 -c 'import os,re,select,termios,time,tty
       saved=termios.tcgetattr(0)
       try:
        tty.setraw(0)
@@ -107,9 +107,14 @@ final class IsolatedRuntimeProbe: XCTestCase {
        data=os.read(0,256) if select.select([0],[],[],2)[0] else b""
        ms=int((time.monotonic()-start)*1000)
        if select.select([0],[],[],0.1)[0]: data+=os.read(0,256)
+       os.write(1,b"\x1b[>c\x1b[6n\x1b]10;?\x07\x1b]11;?\x07")
+       extra=b""
+       while len(extra)<1024 and select.select([0],[],[],0.2 if extra else 1)[0]:
+        extra+=os.read(0,256)
+       counts=[extra.count(b"\x1b[>1;0;0c"),len(re.findall(rb"\x1b\[\d+;\d+R",extra)),extra.count(b"\x1b]10;rgb:"),extra.count(b"\x1b]11;rgb:")]
       finally:
        termios.tcsetattr(0,termios.TCSANOW,saved)
-      print("DA1_" + ("OK" if data==b"\x1b[?62;22c" else "FAIL"),ms)'
+      print("DA1_" + ("OK" if data==b"\x1b[?62;22c" else "FAIL"),ms,"QUERIES",*counts)'
       """#
     session.type(probe.replacingOccurrences(of: "\n", with: "\r") + "\r")
     for _ in 0..<150 where session.screen?.visibleText.contains("DA1_OK ") != true {
@@ -120,6 +125,9 @@ final class IsolatedRuntimeProbe: XCTestCase {
     guard let match, let latency = Int(match.1) else { return XCTFail("Missing or duplicate DA1 reply") }
     print("Private PTY DA1 round trip \(latency) ms")
     XCTAssertLessThan(latency, 2000)
+    let counts = session.screen?.visibleText.firstMatch(of: /QUERIES (\d+ \d+ \d+ \d+)/)
+    XCTAssertEqual(counts.map { String($0.1) }, "1 1 1 1")
+    if let counts { print("Private PTY DA2 CPR OSC10 OSC11 counts \(counts.1)") }
     // Login shells can reset HOME and the private profile may lack startup hooks.
     session.type("cd Fixture && printf '\\033]7;file://localhost%s\\007' \"$PWD\"\r")
     for _ in 0..<100 where session.liveState.directoryPath?.hasSuffix("/Fixture") != true {

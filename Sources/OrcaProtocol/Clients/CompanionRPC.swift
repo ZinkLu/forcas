@@ -140,7 +140,8 @@ public struct CompanionRPC: Sendable {
   ) async throws -> OrcaTerminal {
     var fields: [String: JSONValue] = [
       "worktree": .string(workspace.selector), "focus": false, "activate": false,
-      "presentation": "background",
+      "presentation": "background", "terminalKittyKeyboardProtocol": true,
+      "terminalColorQueryReplies": ["foreground": "#f5f7fa", "background": "#07080b"],
       "keepOpen": true, "clientMutationId": .string(mutationID)
     ]
     if let alias = sshAlias {

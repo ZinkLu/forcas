@@ -23,6 +23,8 @@ struct TerminalResponder: NSViewRepresentable {
     var parent: TerminalResponder
     private var marked = NSAttributedString(string: "")
     private var insertion = NSRange(location: 0, length: 0)
+    private var interpreting: NSEvent?
+    private var pressed: [UInt16: TerminalKeystroke] = [:]
     private var anchor: TerminalCell?
     private var wheel = TerminalWheel()
     private var scrollTarget: Int?
@@ -39,7 +41,9 @@ struct TerminalResponder: NSViewRepresentable {
     required init?(coder: NSCoder) { nil }
 
     func update(_ next: TerminalResponder) {
-      let geometryChanged = parent.layout != next.layout || parent.screen.cursor != next.screen.cursor
+      let geometryChanged =
+        parent.layout != next.layout || parent.screen.inputCursor != next.screen.inputCursor
+        || parent.screen.scrollOffset != next.screen.scrollOffset
       if next.screen.scrollOffset == scrollTarget || parent.screen.totalRows != next.screen.totalRows
         || parent.screen.viewport != next.screen.viewport || parent.screen.alternate != next.screen.alternate
       {
@@ -86,9 +90,8 @@ struct TerminalResponder: NSViewRepresentable {
     private func setActive(_ value: Bool) {
       guard value != active else { return }
       active = value
-      if parent.screen.focusEvents && parent.screen.atBottom {
-        parent.terminal.type(value ? "\u{1b}[I" : "\u{1b}[O")
-      }
+      if !value { pressed.removeAll() }
+      if parent.screen.focusEvents { parent.terminal.input(.focus(value)) }
       Task { @MainActor [weak self] in
         guard let self, active == value else { return }
         parent.focused = value
@@ -136,9 +139,7 @@ struct TerminalResponder: NSViewRepresentable {
         unmarkText()
       }
       parent.selection = nil
-      for chunk in TerminalInput.paste(text, bracketed: parent.screen.bracketedPaste) {
-        parent.terminal.type(chunk)
-      }
+      parent.terminal.input(.paste(text))
     }
     @objc func clearScrollback(_ sender: Any?) {
       parent.selection = nil
@@ -182,24 +183,11 @@ struct TerminalResponder: NSViewRepresentable {
       }
       return false
     }
-    private func modifiers(_ e: NSEvent) -> TerminalModifiers {
-      var value = TerminalModifiers()
-      if e.modifierFlags.contains(.shift) { value.insert(.shift) }
-      if e.modifierFlags.contains(.option) { value.insert(.option) }
-      if e.modifierFlags.contains(.control) { value.insert(.control) }
-      return value
+    private func sendKey(_ event: NSEvent, text: String? = nil) {
+      let stroke = TerminalKeys.stroke(event, text: text)
+      pressed[event.keyCode] = stroke
+      parent.terminal.input(.key(stroke))
     }
-    private static let keys: [UInt16: TerminalInput.Key] = [
-      36: .enter, 76: .enter, 48: .tab, 51: .backspace, 53: .escape, 114: .insert, 115: .home, 116: .pageUp,
-      117: .delete,
-      119: .end, 121: .pageDown, 123: .left, 124: .right, 125: .down, 126: .up, 122: .function(1),
-      120: .function(2),
-      99: .function(3), 118: .function(4), 96: .function(5), 97: .function(6), 98: .function(7),
-      100: .function(8),
-      101: .function(9), 109: .function(10), 103: .function(11), 111: .function(12), 105: .function(13),
-      107: .function(14), 113: .function(15), 106: .function(16), 64: .function(17), 79: .function(18),
-      80: .function(19), 90: .function(20)
-    ]
 
     override func keyDown(with event: NSEvent) {
       if event.modifierFlags.contains(.command) {
@@ -211,9 +199,11 @@ struct TerminalResponder: NSViewRepresentable {
         interpretKeyEvents([event])
         return
       }
-      let flags = modifiers(event)
-      if let key = Self.keys[event.keyCode] {
-        if flags == .shift && !parent.screen.alternate {
+      let flags = TerminalKeys.modifiers(event)
+      if let key = TerminalKeys.special[event.keyCode] {
+        if event.modifierFlags.intersection([.shift, .option, .control]) == .shift,
+          parent.screen.kittyKeyboardFlags == 0, !parent.screen.alternate
+        {
           switch key {
           case .pageUp:
             scroll(lines: parent.screen.viewport.rows)
@@ -224,27 +214,49 @@ struct TerminalResponder: NSViewRepresentable {
           default: break
           }
         }
-        parent.terminal.type(
-          TerminalInput.encode(key, modifiers: flags, application: parent.screen.applicationCursor))
+        sendKey(event)
+      } else if flags.contains(.control) || (flags.contains(.option) && !flags.contains(.rightOption)) {
+        sendKey(event)
+      } else {
+        // Let the text system arbitrate dead keys and IME. Only an ordinary one-key
+        // commit is encoded as a key. A composition is committed exactly once as text.
+        interpreting = event
+        defer { interpreting = nil }
+        interpretKeyEvents([event])
+      }
+    }
+
+    override func keyUp(with event: NSEvent) {
+      guard let stroke = pressed.removeValue(forKey: event.keyCode) else { return }
+      parent.terminal.input(
+        .key(
+          .init(
+            stroke.key, action: .release, modifiers: TerminalKeys.modifiers(event),
+            consumed: stroke.consumed, unshifted: stroke.unshifted)))
+    }
+
+    override func flagsChanged(with event: NSEvent) {
+      guard let (modifier, right) = TerminalKeys.modifierKeys[event.keyCode],
+        !hasMarkedText(), parent.screen.kittyKeyboardFlags != 0
+      else { return }
+      let flags = TerminalKeys.modifiers(event)
+      let down = flags.contains(modifier) && pressed[event.keyCode] == nil
+      let stroke = TerminalKeystroke(
+        .modifier(modifier, right: right),
+        action: down ? .press : .release, modifiers: flags)
+      if down {
+        pressed[event.keyCode] = stroke
+      } else if pressed.removeValue(forKey: event.keyCode) == nil {
         return
       }
-      if flags.contains(.control), let raw = event.charactersIgnoringModifiers,
-        let value = TerminalInput.control(raw)
-      {
-        parent.terminal.type((flags.contains(.option) ? "\u{1b}" : "") + value)
-        return
-      }
-      if flags.contains(.option), let raw = event.charactersIgnoringModifiers, !raw.isEmpty {
-        parent.terminal.type("\u{1b}" + raw)
-        return
-      }
-      interpretKeyEvents([event])
+      parent.terminal.input(.key(stroke))
     }
 
     private func string(_ value: Any) -> String {
       (value as? NSAttributedString)?.string ?? value as? String ?? ""
     }
     func insertText(_ string: Any, replacementRange: NSRange) {
+      let fromIME = hasMarkedText()
       var text = self.string(string)
       if hasMarkedText(), replacementRange.location != NSNotFound,
         let range = Range(replacementRange, in: marked.string)
@@ -253,9 +265,15 @@ struct TerminalResponder: NSViewRepresentable {
       }
       unmarkText()
       parent.selection = nil
-      parent.terminal.type(text)
+      if !fromIME, let event = interpreting, text.count == 1, replacementRange.location == NSNotFound {
+        sendKey(event, text: text)
+      } else {
+        parent.terminal.type(text)
+      }
     }
     func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+      interpreting = nil
+      if !hasMarkedText(), !parent.screen.atBottom { parent.terminal.scroll(to: parent.screen.totalRows) }
       let value = string as? NSAttributedString ?? NSAttributedString(string: self.string(string))
       if hasMarkedText(), replacementRange.location != NSNotFound,
         Range(replacementRange, in: marked.string) != nil
@@ -300,7 +318,7 @@ struct TerminalResponder: NSViewRepresentable {
     }
 
     private var markedLine: TerminalLayout.MarkedLine {
-      parent.layout.markedLine(marked.string, at: parent.screen.cursor, insertion: insertion.location)
+      parent.layout.markedLine(marked.string, at: parent.screen.inputCursor, insertion: insertion.location)
     }
 
     func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect {
@@ -308,11 +326,15 @@ struct TerminalResponder: NSViewRepresentable {
       let line = markedLine
       let start = range.location > marked.length ? insertion.location : max(0, range.location)
       let length = max(0, min(marked.length - start, range.length))
-      actualRange?.pointee = .init(location: start, length: length)
-      let x = line.x(at: start)
+      let proposed = NSRange(location: start, length: length)
+      let actual =
+        length > 0 ? (marked.string as NSString).rangeOfComposedCharacterSequences(for: proposed) : proposed
+      actualRange?.pointee = actual
+      let width = max(1, parent.layout.size.width)
+      let x = min(width - 1, max(0, line.x(at: actual.location)))
       let rect = NSRect(
         x: x + gridOrigin.x, y: line.frame.minY + gridOrigin.y,
-        width: max(1, line.x(at: start + length) - x), height: TerminalLayout.row)
+        width: max(1, min(width, line.x(at: NSMaxRange(actual))) - x), height: TerminalLayout.row)
       return window.convertToScreen(convert(rect, to: nil))
     }
     func characterIndex(for point: NSPoint) -> Int {
@@ -325,9 +347,9 @@ struct TerminalResponder: NSViewRepresentable {
     }
     override func doCommand(by selector: Selector) {
       switch selector {
-      case #selector(insertNewline(_:)): parent.terminal.type("\r")
-      case #selector(insertTab(_:)): parent.terminal.type("\t")
-      case #selector(deleteBackward(_:)): parent.terminal.type("\u{7f}")
+      case #selector(insertNewline(_:)): parent.terminal.input(.key(.init(.enter)))
+      case #selector(insertTab(_:)): parent.terminal.input(.key(.init(.tab)))
+      case #selector(deleteBackward(_:)): parent.terminal.input(.key(.init(.backspace)))
       case #selector(cancelOperation(_:)): unmarkText()
       default: break
       }
@@ -340,17 +362,21 @@ struct TerminalResponder: NSViewRepresentable {
         column: min(cell.column, parent.screen.viewport.columns - 1),
         row: min(cell.row, parent.screen.viewport.rows - 1))
     }
-    private func report(_ event: NSEvent, button: Int, release: Bool = false) -> Bool {
+    private func report(
+      _ event: NSEvent, _ action: TerminalPointer.Action, button: TerminalPointer.Button?
+    ) -> Bool {
       guard parent.screen.mouseMode > 0, !event.modifierFlags.contains(.shift),
-        !event.modifierFlags.contains(.option)
+        !event.modifierFlags.contains(.command)
       else { return false }
-      if release && parent.screen.mouseMode == 9 { return true }
-      if let data = TerminalInput.mouse(
-        button: button, at: cell(event), release: release, sgr: parent.screen.sgrMouse,
-        modifiers: modifiers(event))
-      {
-        parent.terminal.type(data)
-      }
+      let point = convert(event.locationInWindow, from: nil)
+      let layout = parent.layout
+      let scale = layout.scale
+      let pointer = TerminalPointer(
+        action, button: button, modifiers: TerminalKeys.modifiers(event), cell: cell(event),
+        pixelX: Float((point.x - gridOrigin.x) * scale), pixelY: Float((point.y - gridOrigin.y) * scale),
+        cellWidth: UInt32((layout.column * scale).rounded()),
+        cellHeight: UInt32((TerminalLayout.row * scale).rounded()))
+      parent.terminal.input(.pointer(pointer))
       return true
     }
     override func mouseDown(with event: NSEvent) {
@@ -360,7 +386,7 @@ struct TerminalResponder: NSViewRepresentable {
         showMenu(event)
         return
       }
-      guard !report(event, button: 0) else { return }
+      guard !report(event, .press, button: .left) else { return }
       let cell = cell(event)
       anchor = cell
       if event.clickCount >= 3 {
@@ -379,19 +405,19 @@ struct TerminalResponder: NSViewRepresentable {
       if let anchor {
         parent.selection = parent.screen.selection(from: anchor, to: cell(event))
       } else if parent.screen.mouseMode >= 1002 {
-        _ = report(event, button: 32)
+        _ = report(event, .motion, button: .left)
       }
     }
     override func mouseMoved(with event: NSEvent) {
-      if parent.screen.mouseMode == 1003 { _ = report(event, button: 35) }
+      if parent.screen.mouseMode == 1003 { _ = report(event, .motion, button: nil) }
     }
     override func mouseUp(with event: NSEvent) {
-      if anchor == nil { _ = report(event, button: 0, release: true) }
+      if anchor == nil { _ = report(event, .release, button: .left) }
       anchor = nil
     }
     override func rightMouseDown(with event: NSEvent) {
       window?.makeFirstResponder(self)
-      if !report(event, button: 2) { showMenu(event) }
+      if !report(event, .press, button: .right) { showMenu(event) }
     }
 
     func terminalMenu() -> NSMenu {
@@ -413,19 +439,21 @@ struct TerminalResponder: NSViewRepresentable {
     private func showMenu(_ event: NSEvent) {
       NSMenu.popUpContextMenu(terminalMenu(), with: event, for: self)
     }
-    override func rightMouseUp(with event: NSEvent) { _ = report(event, button: 2, release: true) }
-    override func otherMouseDown(with event: NSEvent) { _ = report(event, button: 1) }
-    override func otherMouseUp(with event: NSEvent) { _ = report(event, button: 1, release: true) }
+    override func rightMouseDragged(with event: NSEvent) { _ = report(event, .motion, button: .right) }
+    override func otherMouseDragged(with event: NSEvent) { _ = report(event, .motion, button: .middle) }
+    override func rightMouseUp(with event: NSEvent) { _ = report(event, .release, button: .right) }
+    override func otherMouseDown(with event: NSEvent) { _ = report(event, .press, button: .middle) }
+    override func otherMouseUp(with event: NSEvent) { _ = report(event, .release, button: .middle) }
     override func scrollWheel(with event: NSEvent) {
       let step = wheel.lines(
         delta: event.scrollingDeltaY, precise: event.hasPreciseScrollingDeltas,
         began: event.phase.contains(.began))
       guard step != 0 else { return }
-      if parent.screen.mouseMode != 0, event.modifierFlags.intersection([.shift, .option]).isEmpty {
-        for _ in 0..<abs(step) { _ = report(event, button: step > 0 ? 64 : 65) }
+      if parent.screen.mouseMode != 0, event.modifierFlags.intersection([.shift, .command]).isEmpty {
+        for _ in 0..<abs(step) { _ = report(event, .press, button: step > 0 ? .wheelUp : .wheelDown) }
       } else if parent.screen.alternate {
-        let arrow = TerminalInput.encode(step > 0 ? .up : .down, application: parent.screen.applicationCursor)
-        parent.terminal.type(String(repeating: arrow, count: abs(step)))
+        guard parent.screen.alternateScroll else { return }
+        for _ in 0..<abs(step) { parent.terminal.input(.key(.init(step > 0 ? .up : .down))) }
       } else {
         scroll(lines: step)
       }

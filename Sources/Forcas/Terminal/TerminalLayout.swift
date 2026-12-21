@@ -45,13 +45,13 @@ struct TerminalLayout: Sendable, Equatable {
     return .init(x: start, y: CGFloat(cell.row) * Self.row, width: end - start, height: Self.row)
   }
 
-  @MainActor func markedLine(_ text: String, at cursor: TerminalCursor?, insertion: Int) -> MarkedLine {
+  @MainActor func markedLine(_ text: String, at cursor: TerminalCell, insertion: Int) -> MarkedLine {
     let line = CTLineCreateWithAttributedString(
       NSAttributedString(string: text, attributes: [.font: Self.font, .ligature: 0]))
     let count = text.utf16.count
     let advance = CTLineGetTypographicBounds(line, nil, nil, nil)
     let caret = CTLineGetOffsetForStringIndex(line, min(count, max(0, insertion)), nil)
-    let rect = frame(.init(column: cursor?.column ?? 0, row: cursor?.row ?? 0))
+    let rect = frame(cursor)
     // Fit preedit text to the trailing edge. Long preedits pan only as far as the insertion point.
     let x = min(max(0, min(rect.minX, size.width - advance - 1)), size.width - caret - 1)
     return MarkedLine(
