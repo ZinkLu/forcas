@@ -175,26 +175,12 @@ struct SidebarLeaf: View {
   let selected: Bool
   @Environment(\.colorScheme) private var scheme
   @State private var hover = false
-  @State private var disclosure: Bool?
-  @Environment(\.accessibilityReduceMotion) private var reduce
-
-  private var expanded: Bool {
-    disclosure ?? ((row.workers?.tree.runningTotal ?? 0) > 0 || row.workers?.activity == .unread)
-  }
+  var disclosure: SidebarWorkerDisclosure?
 
   var body: some View {
-    VStack(spacing: 1) {
-      leaf
-      if expanded, let workers = row.workers, case .bot(let source, _, _) = row.id {
-        SidebarWorkersView(ui: ui, row: row, workers: workers, source: source)
-      }
-    }
-  }
-
-  private var leaf: some View {
     let glass = Glass(scheme)
     let strong = selected || row.activity == .unread
-    return HStack(spacing: 8) {
+    HStack(spacing: 8) {
       Button {
         ui.select(row.id)
       } label: {
@@ -214,11 +200,7 @@ struct SidebarLeaf: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }.frame(height: 28).foregroundStyle(strong ? glass.primary : glass.secondary)
       }.glassControl().accessibilityAddTraits(selected ? .isSelected : [])
-      if let workers = row.workers {
-        SidebarWorkerDisclosure(workers: workers, expanded: expanded) {
-          withAnimation(reduce ? nil : .easeInOut(duration: 0.18)) { disclosure = !expanded }
-        }
-      }
+      disclosure
       ZStack {
         if hover {
           IconAction(
@@ -271,8 +253,19 @@ struct GroupChildren: View {
 
   private func rows(_ items: [CompanionRow]) -> some View {
     VStack(spacing: 2) {
-      ForEach(items) { row in
-        SidebarLeaf(ui: ui, row: row, selected: selected == row.id).id(row.id)
+      if group.id.mode == .bots {
+        ForEach(items) { row in
+          if let workers = row.workers, case .bot(let source, _, _) = row.id {
+            SidebarWorkerParent(
+              ui: ui, row: row, workers: workers, source: source, selected: selected == row.id)
+          } else {
+            SidebarLeaf(ui: ui, row: row, selected: selected == row.id).id(row.id)
+          }
+        }
+      } else {
+        ForEach(items) { row in
+          SidebarLeaf(ui: ui, row: row, selected: selected == row.id).id(row.id)
+        }
       }
     }
   }

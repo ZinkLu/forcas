@@ -3,6 +3,35 @@ import ForcasCore
 import OrcaProtocol
 import SwiftUI
 
+/// Keep the scroll target on the 28 pt chat row even when it has many worker children.
+struct SidebarWorkerParent: View {
+  let ui: CompanionUI
+  let row: CompanionRow
+  let workers: SidebarWorkers
+  let source: String
+  let selected: Bool
+  @State private var disclosure: Bool?
+  @Environment(\.accessibilityReduceMotion) private var reduce
+
+  private var expanded: Bool {
+    disclosure ?? (workers.tree.runningTotal > 0 || workers.activity == .unread)
+  }
+
+  var body: some View {
+    VStack(spacing: 1) {
+      SidebarLeaf(
+        ui: ui, row: row, selected: selected,
+        disclosure: SidebarWorkerDisclosure(workers: workers, expanded: expanded) {
+          withAnimation(reduce ? nil : .easeInOut(duration: 0.18)) { disclosure = !expanded }
+        }
+      ).id(row.id)
+      if expanded {
+        SidebarWorkersView(ui: ui, row: row, workers: workers, source: source)
+      }
+    }
+  }
+}
+
 struct SidebarWorkerDisclosure: View {
   let workers: SidebarWorkers
   let expanded: Bool
