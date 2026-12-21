@@ -2,6 +2,22 @@ import Foundation
 import OrcaProtocol
 
 extension CompanionStore {
+  /// Reveal the existing route without suspending its session or reclaiming its retained empty group.
+  public func revealSelectionInSidebar() -> CompanionTarget? {
+    guard let selection, let group else { return nil }
+    if minimal {
+      minimal = false
+      preferences.save(false, key: "companion.minimal")
+    }
+    if mode != selection.mode { mode = selection.mode }
+    if collapsed.contains(group.id) { collapsed.remove(group.id) }
+    if case .worktree(let source, let key, _) = selection {
+      let branch = CompanionTarget.worktree(source: source, key: key, tab: nil)
+      if collapsed.contains(branch) { collapsed.remove(branch) }
+    }
+    return selection
+  }
+
   public var canNavigate: Bool {
     if files.saving {
       error = "Saving file"

@@ -144,7 +144,7 @@ struct QuickJump: View {
               }
           }
         }.padding(8).id("results")
-      }.scrollIndicators(.never).frame(height: 268)
+      }.scrollIndicators(.never, axes: [.vertical, .horizontal]).frame(height: 268)
         .overlay {
           if current.isEmpty {
             Text("No results").font(CompanionType.label.regular).foregroundStyle(glass.tertiary)

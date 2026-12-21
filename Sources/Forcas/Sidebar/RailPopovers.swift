@@ -44,7 +44,7 @@ struct RailPopovers: View {
             parentHeight = $0
           }
           .onHover(perform: hover.inside)
-          .offset(x: CompanionLayout.rail + 4, y: top(target.anchor.minY - 28, height: parentHeight))
+          .offset(x: CompanionLayout.rail + 4, y: top(target.anchor.midY - 24, height: parentHeight))
           .transition(entrance)
           .task(id: group.id) {
             if runtime { await store.loadChildren(group.id) }
@@ -109,7 +109,8 @@ struct RailPopovers: View {
         let contents = GroupChildren(ui: ui, group: group, selected: store.selection, compact: true)
         ViewThatFits(in: .vertical) {
           contents.fixedSize(horizontal: false, vertical: true)
-          ScrollView { contents }.scrollIndicators(.hidden).frame(height: 460)
+          ScrollView { contents }
+            .scrollIndicators(.never, axes: [.vertical, .horizontal]).frame(height: 460)
         }.frame(maxHeight: 480)
       }
     }.fixedSize(horizontal: false, vertical: true)

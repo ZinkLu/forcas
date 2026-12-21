@@ -167,6 +167,10 @@ struct Glyph: View {
   }
 }
 
+private extension Glass {
+  var border: Color { ink(0x0F172A, 0xFFFFFF, 0.14, 0.16) }
+}
+
 struct IdentityGlyph: View {
   let icon: CompanionIcon
   var size: CGFloat = 12
@@ -188,17 +192,17 @@ struct IdentityGlyph: View {
       case .host(let local): Glyph(local ? "laptop" : "server", size: size)
       case .bot(let data, let avatar, _):
         if let data, let photo = GlyphCache.avatar(data) {
-          picture(photo)
+          picture(Image(nsImage: photo))
         } else if let avatar, avatar.count <= 2, !avatar.isEmpty,
           avatar.unicodeScalars.contains(where: { $0.properties.isEmojiPresentation })
         {
-          Text(verbatim: avatar).font(.system(size: size))
+          Text(verbatim: avatar).font(.system(size: size / CGFloat(avatar.count))).fixedSize()
         } else {
-          Glyph("bot", size: size)
+          Glyph("bot", size: min(14, size))
         }
       case .project(let mark, _):
         switch mark {
-        case .emoji(let value): Text(verbatim: value).font(.system(size: size))
+        case .emoji(let value): Text(verbatim: value).font(.system(size: size)).fixedSize()
         case .letters(let value):
           Text(verbatim: value).font(.system(size: size, weight: .medium)).minimumScaleFactor(0.7)
         case .lucide(let name):
@@ -213,23 +217,26 @@ struct IdentityGlyph: View {
     }.frame(width: size, height: size).lineLimit(1).accessibilityHidden(true)
   }
 
-  private func picture(_ photo: NSImage) -> some View {
-    Image(nsImage: photo).resizable().scaledToFit().frame(width: size, height: size)
+  private func picture(_ image: Image) -> some View {
+    let mask = RoundedRectangle(cornerRadius: 6, style: .continuous)
+    return image.resizable().interpolation(.high).aspectRatio(contentMode: .fill)
+      .frame(width: size, height: size).clipped().clipShape(mask)
+      .overlay { mask.strokeBorder(glass.border, lineWidth: 0.5).allowsHitTesting(false) }
   }
 
   @ViewBuilder private func projectPhoto(_ source: String) -> some View {
     if source.hasPrefix("data:image/"), let payload = source.split(separator: ",", maxSplits: 1).last,
       let data = Data(base64Encoded: String(payload)), let image = GlyphCache.avatar(data)
     {
-      picture(image)
+      picture(Image(nsImage: image))
     } else if runtime, let url = URL(string: source), url.scheme == "https",
       let host = url.host, ["github.com", "avatars.githubusercontent.com", "www.google.com"].contains(host)
     {
       AsyncImage(url: url) { phase in
-        if let image = phase.image { image.resizable().scaledToFit() } else { Glyph("repo", size: size) }
+        if let image = phase.image { picture(image) } else { Glyph("repo", size: min(14, size)) }
       }
     } else {
-      Glyph("repo", size: size)
+      Glyph("repo", size: min(14, size))
     }
   }
 }
@@ -242,37 +249,31 @@ struct Avatar: View {
   @Environment(\.colorScheme) private var scheme
   private var color: Color? {
     switch row.icon {
-    case .bot(let data, let avatar, let color): (data != nil || avatar != nil) ? Color(avatarHex: color) : nil
+    case .bot(let data, let avatar, let color):
+      data != nil || (avatar != nil && avatar != "bot") ? Color(avatarHex: color) : nil
     case .project(_, let color): Color(avatarHex: color)
     default: nil
     }
   }
-  private var painted: Bool {
+  private var photo: Bool {
     switch row.icon {
-    case .bot(.some, _, _), .project(.image, _), .project(.emoji, _): true
+    case .bot(.some, _, _), .project(.image, _): true
     default: false
     }
   }
   var body: some View {
     let glass = Glass(scheme)
-    let large = size > 24
-    let fill =
-      color?.opacity(glass.dark ? 0.23 : 0.2) ?? (large && row.activity == .idle ? .clear : glass.subtle)
+    let fill = color?.opacity(glass.dark ? 0.23 : 0.2) ?? glass.hover
     let foreground = color ?? (highlighted ? glass.primary : glass.secondary)
-    IdentityGlyph(icon: row.icon, size: painted ? size : (large ? 16 : 12))
+    IdentityGlyph(icon: row.icon, size: photo ? size : min(14, size - 6))
       .foregroundStyle(foreground)
       .frame(width: size, height: size)
-      .glassBox(
-        highlighted && large ? glass.selected : fill, radius: large ? 12 : 8,
-        stroke: large ? (highlighted ? glass.subtle : .clear) : color?.opacity(0.24) ?? glass.strong
-      )
-      .clipShape(RoundedRectangle(cornerRadius: large ? 12 : 8, style: .continuous))
-      .shadow(color: Color.black.opacity(highlighted && large ? 0.055 : 0), radius: 5, y: 2)
+      .glassBox(fill, radius: 6, stroke: photo ? .clear : color?.opacity(0.24) ?? glass.strong)
       .overlay(alignment: .bottomTrailing) {
         if pip, row.activity >= .working, row.id.mode != .term {
-          Circle().fill(glass.amber).frame(width: 8, height: 8)
-            .overlay { Circle().strokeBorder(glass.shell, lineWidth: 1.5) }
-            .offset(x: large ? -2 : 0, y: large ? -2 : 0)
+          Circle().fill(glass.amber).frame(width: 5.5, height: 5.5)
+            .padding(1.25).background(glass.shell, in: Circle())
+            .offset(x: 1, y: 1)
         }
       }
   }

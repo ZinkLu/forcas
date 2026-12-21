@@ -1,9 +1,14 @@
-import AppKit
 import ForcasChatUI
 import ForcasCore
 import SwiftUI
 
 struct SheetHeader: View {
+  enum Action: String {
+    case locate = "Locate in sidebar"
+    case wrap = "Toggle line wrap"
+    case drawer = "Toggle File Drawer"
+  }
+
   @ObservedObject var ui: CompanionUI
   @ObservedObject var store: CompanionStore
   @ObservedObject var files: WorkspaceExplorer
@@ -14,15 +19,26 @@ struct SheetHeader: View {
     return store.group?.branches.first { $0.id.groupKey == selected.groupKey }
   }
 
+  var actions: [Action] {
+    if let document = files.document { return document.text == nil ? [.drawer] : [.wrap, .drawer] }
+    var items: [Action] = store.mode == .bots ? [] : [.drawer]
+    if store.selection != nil { items.append(.locate) }
+    return items
+  }
+
   var body: some View {
     let previewing = files.document != nil
     HStack(spacing: 12) {
       if let document = files.document {
         fileTitle(document)
-        fileActions(document).fixedSize()
+        HStack(spacing: 4) { buttons }.fixedSize().saveAnchor("fileActions", in: ui)
       } else {
         title.frame(maxWidth: .infinity, alignment: .leading)
-        sessionActions.fixedSize()
+        HStack(spacing: 8) {
+          SubscriptionTrigger(center: store.subscriptions, ui: ui)
+          PortTrigger(center: store.forwards, ui: ui)
+          buttons
+        }.fixedSize()
       }
     }
     .foregroundStyle(glass.secondary)
@@ -49,61 +65,50 @@ struct SheetHeader: View {
     }.frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  private func fileActions(_ document: WorkspaceDocument) -> some View {
-    HStack(spacing: 4) {
-      IconAction("Copy Path", "copy", side: 28, size: 16, svg: true) {
-        let board = NSPasteboard.general
-        board.clearContents()
-        board.setString(document.path.joined(separator: "/"), forType: .string)
+  private var buttons: some View {
+    ForEach(actions, id: \.self) { action in
+      switch action {
+      case .locate:
+        IconAction(action.rawValue, "scope", side: 28, size: 14, action: ui.locateInSidebar)
+          .disabled(store.group == nil)
+      case .drawer:
+        IconAction(action.rawValue, "panel-right", side: 28, size: 16, svg: true, action: ui.toggleFiles)
+          .foregroundStyle(store.showingFiles ? glass.accent : glass.secondary)
+          .glassBox(
+            store.showingFiles ? glass.subtle : .clear, stroke: store.showingFiles ? glass.focus : .clear
+          )
+          .accessibilityValue(store.showingFiles ? "Open" : "Closed")
+      case .wrap:
+        Button {
+          ui.wrapLines.toggle()
+        } label: {
+          wrapGlyph.frame(width: 28, height: 28).highlightOnHover()
+        }.glassControl()
+          .foregroundStyle(ui.wrapLines ? glass.accent : glass.secondary)
+          .glassBox(ui.wrapLines ? glass.track : .clear, stroke: ui.wrapLines ? glass.focus : .clear)
+          .accessibilityLabel(action.rawValue).accessibilityValue(ui.wrapLines ? "On" : "Off")
+          .help(action.rawValue)
       }
-      IconAction("Open Externally", "external-open", side: 28, size: 16, svg: true) {
-        Task { await openExternal(document) }
-      }
-      drawer
-    }.saveAnchor("fileActions", in: ui)
-  }
-
-  private func openExternal(_ document: WorkspaceDocument) async {
-    var url = document.url
-    if document.content == .binary {
-      url = await files.binaryURL(for: document.id)
-    } else if url == nil, case .worktree(let source, let key, _) = store.selection,
-      store.source?.id == source, let scope = store.session.fileScope, scope.workspace == key,
-      let file = files.visibleFiles.first(where: { $0.components == document.path })
-    {
-      url = try? await WorkspaceFileReader().validatedURL(scope: scope, file: file)
-    }
-    guard files.document?.id == document.id else { return }
-    if let url {
-      if !DefaultAppCard.open(url, using: { NSWorkspace.shared.open($0) }) {
-        store.error = WorkspaceFileError.openFailed.localizedDescription
-      }
-    } else if document.text != nil {
-      ui.openOrca()
-    } else {
-      store.error = WorkspaceFileError.unavailable.localizedDescription
     }
   }
 
-  private var sessionActions: some View {
-    HStack(spacing: 8) {
-      SubscriptionTrigger(center: store.subscriptions, ui: ui)
-      PortTrigger(center: store.forwards, ui: ui)
-      if store.mode != .bots { drawer }
-      if let id = store.selection, id.isTerminal {
-        IconAction("Close Terminal", "power-off", side: 28, size: 16, svg: true) {
-          Task { await store.close(id) }
-        }.foregroundStyle(glass.error).disabled(store.busy)
-      }
-      IconAction("Open in Orca", "external-open", side: 28, size: 16, svg: true, action: ui.openOrca)
-    }
-  }
-
-  private var drawer: some View {
-    IconAction("Toggle File Drawer", "panel-right", side: 28, size: 16, svg: true, action: ui.toggleFiles)
-      .foregroundStyle(store.showingFiles ? glass.accent : glass.secondary)
-      .glassBox(store.showingFiles ? glass.subtle : .clear, stroke: store.showingFiles ? glass.focus : .clear)
-      .accessibilityValue(store.showingFiles ? "Open" : "Closed")
+  private var wrapGlyph: some View {
+    Path { path in
+      path.move(to: .init(x: 1.5, y: 3))
+      path.addLine(to: .init(x: 14.5, y: 3))
+      path.move(to: .init(x: 1.5, y: 7.5))
+      path.addLine(to: .init(x: 12, y: 7.5))
+      path.addArc(
+        center: .init(x: 12, y: 10), radius: 2.5, startAngle: .degrees(-90),
+        endAngle: .degrees(90), clockwise: false)
+      path.addLine(to: .init(x: 8, y: 12.5))
+      path.move(to: .init(x: 10, y: 10.5))
+      path.addLine(to: .init(x: 8, y: 12.5))
+      path.addLine(to: .init(x: 10, y: 14.5))
+      path.move(to: .init(x: 1.5, y: 12.5))
+      path.addLine(to: .init(x: 4.5, y: 12.5))
+    }.stroke(style: .init(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+      .frame(width: 16, height: 16)
   }
 
   @ViewBuilder private var title: some View {

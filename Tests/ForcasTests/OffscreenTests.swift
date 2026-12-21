@@ -153,7 +153,7 @@ final class OffscreenTests: XCTestCase {
       ui.overlay = overlay
       if name == "cascade" {
         ui.hover.enter(
-          RenderExamples.project, anchor: .init(x: 8, y: 161, width: 40, height: 40), immediate: true)
+          RenderExamples.project, anchor: .init(x: 11, y: 189, width: 34, height: 34), immediate: true)
         await Task.yield()
       }
       if name == "cascade" || name == "quick-create" {

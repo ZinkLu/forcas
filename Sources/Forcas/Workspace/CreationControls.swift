@@ -132,7 +132,8 @@ struct CreationMenu: View {
             }.glassControl().onHover { inside in if inside { active = item } }.id(item)
           }
         }
-      }.scrollIndicators(.hidden).frame(height: min(168, CGFloat(entries.count) * 28))
+      }.scrollIndicators(.never, axes: [.vertical, .horizontal])
+        .frame(height: min(168, CGFloat(entries.count) * 28))
         .onChange(of: active) { _, item in if let item { proxy.scrollTo(item) } }
     }.padding(6).panelSurface().focusable().focusEffectDisabled().focused($focused)
       .onAppear {

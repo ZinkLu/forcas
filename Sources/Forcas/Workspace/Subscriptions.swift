@@ -73,7 +73,8 @@ struct SubscriptionsPanel: View {
       if !items.isEmpty {
         ViewThatFits(in: .vertical) {
           rows(items).fixedSize(horizontal: false, vertical: true)
-          ScrollView { rows(items) }.scrollIndicators(.never).frame(height: 424)
+          ScrollView { rows(items) }
+            .scrollIndicators(.never, axes: [.vertical, .horizontal]).frame(height: 424)
         }.frame(maxHeight: 424)
         divider
       }

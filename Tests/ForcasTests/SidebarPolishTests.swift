@@ -7,6 +7,149 @@ import XCTest
 
 final class SidebarPolishTests: XCTestCase {
   @MainActor
+  func testTrafficLightsHideAndFoldInBothLayouts() async throws {
+    for minimal in [false, true] {
+      let ui = try await RenderExamples.window(.bots, minimal: minimal)
+      var actions: [String] = []
+      ui.onClose = { actions.append("hide") }
+      ui.onMinimize = { actions.append("fold") }
+      ui.onZoom = { XCTFail("Unexpected zoom") }
+      try await withWindow(ui, .light, EmptyView()) { view in
+        let lights = try XCTUnwrap(ui.anchors["traffic"])
+        let first = CGPoint(x: lights.minX + 10, y: lights.minY + 10)
+        let last = CGPoint(x: lights.maxX - 10, y: lights.maxY - 10)
+        try clickCompanion(view, at: first)
+        try clickCompanion(view, at: last)
+        XCTAssertEqual(actions, ["hide", "fold"])
+      }
+    }
+  }
+
+  @MainActor
+  func testLocateExpandsOnlyTheActiveRouteAndKeepsSession() async throws {
+    for mode in CompanionMode.allCases {
+      let ui = try await RenderExamples.window(mode, minimal: true)
+      let store = ui.store
+      let active = try XCTUnwrap(store.selection)
+      let parent = try XCTUnwrap(store.group)
+      let unrelated = store.groups[1].id
+      let route = store.routeID
+      store.mode = mode == .bots ? .term : .bots
+      store.collapsed = [parent.id, unrelated]
+      if mode == .projects { store.collapsed.insert(RenderExamples.branch) }
+      var resized = 0
+      ui.onResize = { resized += 1 }
+      ui.hover.enter(parent.id, anchor: .zero, immediate: true)
+      ui.locateInSidebar()
+      XCTAssertFalse(store.minimal)
+      XCTAssertFalse(store.preferences.bool(forKey: "companion.minimal"))
+      XCTAssertEqual(resized, 1)
+      XCTAssertEqual(store.mode, mode)
+      XCTAssertEqual(store.selection, active)
+      XCTAssertEqual(store.routeID, route)
+      XCTAssertEqual(store.collapsed, [unrelated])
+      XCTAssertNil(ui.hover.group)
+      let first = try XCTUnwrap(ui.sidebarReveal)
+      XCTAssertEqual(first.target, active)
+      ui.locateInSidebar()
+      XCTAssertEqual(ui.sidebarReveal?.target, active)
+      XCTAssertNotEqual(ui.sidebarReveal?.id, first.id)
+      XCTAssertEqual(resized, 1)
+    }
+  }
+
+  @MainActor
+  func testLocatePreservesRetainedWorktreeAndDoesNothingWithoutSelection() async throws {
+    let ui = try await RenderExamples.window(.projects, minimal: true, empty: true)
+    let store = ui.store
+    store.selection = nil
+    ui.locateInSidebar()
+    XCTAssertTrue(store.minimal)
+    XCTAssertNil(ui.sidebarReveal)
+    let branch = try XCTUnwrap(store.groups.first?.branches.last?.id)
+    let key = try XCTUnwrap(branch.groupKey)
+    let generation = store.retention.sidebarAction()
+    store.retention.didClose(key, remaining: 0, action: generation)
+    store.selection = branch
+    ui.locateInSidebar()
+    XCTAssertEqual(store.retainedContext, branch)
+    XCTAssertEqual(ui.sidebarReveal?.target, branch)
+  }
+
+  @MainActor
+  func testSidebarsScrollWithoutNativeScrollersAndLocateNestedRow() async throws {
+    let defaults = UserDefaults.standard
+    let original = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+    var options = original
+    options["AppleShowScrollBars"] = "Always"
+    defaults.setVolatileDomain(options, forName: UserDefaults.argumentDomain)
+    defer { defaults.setVolatileDomain(original, forName: UserDefaults.argumentDomain) }
+    XCTAssertEqual(defaults.string(forKey: "AppleShowScrollBars"), "Always")
+
+    let ui = try await RenderExamples.window(.projects, minimal: true)
+    let selected = RenderExamples.agent
+    let project = try XCTUnwrap(ui.store.group)
+    let worktree = try XCTUnwrap(project.branches.first)
+    var rows = (0..<50).map { i in
+      let id = CompanionTarget.worktree(source: "desktop", key: RenderExamples.main, tab: .chat("c\(i)"))
+      return CompanionRow(id, title: "Session \(i)", icon: .asset("codex"))
+    }
+    rows.insert(try XCTUnwrap(ui.store.selected), at: 36)
+    let branch = CompanionBranch(worktree.id, title: "main", host: "Local", rail: 0, rows: rows)
+    var groups = (0..<40).map { i in
+      let id = CompanionTarget.project(source: "desktop", id: "p\(i)")
+      return CompanionGroup(header: .init(id, title: "Project \(i)", icon: .asset("repo")))
+    }
+    groups.append(CompanionGroup(header: project.header, branches: [branch]))
+    ui.store.snapshot = .init(projects: groups)
+    ui.store.collapsed = [project.id]
+    try await withWindow(ui, .light, Color.clear) { view in
+      @MainActor func checkScrollView() throws {
+        @MainActor func find(in node: NSView) -> NSScrollView? {
+          if let scroll = node as? NSScrollView { return scroll }
+          for child in node.subviews {
+            if let scroll = find(in: child) { return scroll }
+          }
+          return nil
+        }
+        let scroll = try XCTUnwrap(find(in: view))
+        XCTAssertFalse(scroll.hasVerticalScroller)
+        XCTAssertFalse(scroll.hasHorizontalScroller)
+        XCTAssertGreaterThan(try XCTUnwrap(scroll.documentView).frame.height, scroll.contentSize.height)
+      }
+      try checkScrollView()
+      XCTAssertNil(ui.sidebarTargets[selected])
+      ui.onResize = { [weak view, weak ui] in
+        if let ui { view?.window?.setContentSize(ui.companion.size) }
+      }
+      let header = try XCTUnwrap(ui.anchors["sheetHeader"])
+      try clickCompanion(view, at: CGPoint(x: header.maxX - 30, y: header.midY))
+      XCTAssertEqual(ui.sidebarReveal?.target, selected)
+      try await Task.sleep(for: .milliseconds(480))
+      view.layoutSubtreeIfNeeded()
+      try checkScrollView()
+      let row = try XCTUnwrap(ui.sidebarTargets[selected])
+      XCTAssertEqual(row.midY, 338, accuracy: 2)
+      @MainActor func sampleHighlight() throws -> CGFloat {
+        view.layoutSubtreeIfNeeded()
+        let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        let scale = CGFloat(bitmap.pixelsWide) / view.bounds.width
+        let x = Int((row.maxX - 40) * scale)
+        let y = Int(row.midY * scale)
+        return try XCTUnwrap(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB)).greenComponent
+      }
+      let highlighted = try sampleHighlight()
+      ui.locateInSidebar()
+      try await Task.sleep(for: .milliseconds(480))
+      XCTAssertEqual(try XCTUnwrap(ui.sidebarTargets[selected]).midY, 338, accuracy: 2)
+      try await Task.sleep(for: .milliseconds(740))
+      XCTAssertNil(ui.sidebarReveal)
+      XCTAssertGreaterThan(try sampleHighlight() - highlighted, 0.04)
+    }
+  }
+
+  @MainActor
   func testReorderUsesWholeGroupSlotsAndPersistsOnlyOnDrop() throws {
     let bots = RenderExamples.bots()
     let ids = bots.map(\.id)
@@ -78,13 +221,13 @@ final class SidebarPolishTests: XCTestCase {
     let hover = RailHover()
     let first = RenderExamples.projects()[1].id
     let next = RenderExamples.project
-    let box = CGRect(x: 8, y: 161, width: 40, height: 40)
-    hover.enter(first, anchor: box.offsetBy(dx: 0, dy: 48), immediate: true)
+    let box = CGRect(x: 11, y: 189, width: 34, height: 34)
+    hover.enter(first, anchor: box.offsetBy(dx: 0, dy: 42), immediate: true)
     hover.enter(next, anchor: box)
     hover.leave(first)
     try await Task.sleep(for: .milliseconds(160))
     XCTAssertEqual(hover.group?.id, next)
-    hover.groupPanel = CGRect(x: 60, y: 132, width: 248, height: 211)
+    hover.groupPanel = CGRect(x: 60, y: 180, width: 248, height: 211)
     let button = CGRect(x: 268, y: 279, width: 20, height: 20)
     hover.enterBranch(RenderExamples.branch, anchor: button, immediate: true)
     hover.track(.init(x: 620, y: 400))
@@ -126,11 +269,11 @@ final class SidebarPolishTests: XCTestCase {
     for mode in [CompanionMode.bots, .term] {
       let ui = try await RenderExamples.window(mode, minimal: true)
       let group = try XCTUnwrap(ui.store.groups.first)
-      ui.hover.enter(group.id, anchor: .init(x: 8, y: 161, width: 40, height: 40), immediate: true)
+      ui.hover.enter(group.id, anchor: .init(x: 11, y: 189, width: 34, height: 34), immediate: true)
       try await withWindow(ui, .light, EmptyView()) { _ in
-        XCTAssertEqual(ui.hover.groupPanel, CGRect(x: 60, y: 132, width: 224, height: 123))
+        XCTAssertEqual(ui.hover.groupPanel, CGRect(x: 60, y: 180, width: 224, height: 123))
         let row = try XCTUnwrap(ui.sidebarTargets[group.rows[0].id])
-        XCTAssertEqual(row, CGRect(x: 72, y: 185, width: 200, height: 28))
+        XCTAssertEqual(row, CGRect(x: 72, y: 233, width: 200, height: 28))
         if mode == .term { XCTAssertNil(ui.anchors["status"]) }
       }
     }
@@ -138,24 +281,29 @@ final class SidebarPolishTests: XCTestCase {
 
   @MainActor
   func testRetinaSidebars() async throws {
+    let artwork = try RenderExamples.sidebarArtwork()
     let cases: [(String, CompanionMode, Bool)] = [
       ("bots", .bots, false), ("projects", .projects, false), ("terminal", .term, false),
-      ("minimal", .bots, true), ("cascade", .projects, true)
+      ("minimal", .bots, true), ("minimal-projects", .projects, true), ("cascade", .projects, true)
     ]
     for (name, mode, minimal) in cases {
       for scheme in [ColorScheme.light, .dark] {
         let ui = try await RenderExamples.window(mode, minimal: minimal)
+        ui.store.snapshot = artwork
         let check: @MainActor (NSView) async throws -> Void = { view in
           let groups = ui.store.groups
           if minimal {
             let icon = try XCTUnwrap(ui.sidebarTargets[groups[0].id])
-            XCTAssertEqual(icon, CGRect(x: 8, y: 161, width: 40, height: 40))
+            XCTAssertEqual(icon, CGRect(x: 11, y: 189, width: 34, height: 34))
+            let lights = try XCTUnwrap(ui.anchors["traffic"])
+            XCTAssertEqual(lights.size, CGSize(width: 20, height: 40))
+            XCTAssertEqual(lights.midX, icon.midX)
             XCTAssertEqual(ui.sidebarTargets.count, groups.count)
             if name == "cascade" {
               ui.hover.enter(groups[0].id, anchor: icon)
               try await Task.sleep(for: .milliseconds(525))
               XCTAssertEqual(ui.hover.groupPanel.minX, 60, accuracy: 0.1)
-              XCTAssertEqual(ui.hover.groupPanel.minY, 132, accuracy: 0.1)
+              XCTAssertEqual(ui.hover.groupPanel.minY, 180, accuracy: 0.1)
               XCTAssertEqual(ui.hover.groupPanel.width, 248, accuracy: 0.1)
               let branch = groups[0].branches[1]
               let cap = try XCTUnwrap(ui.sidebarTargets[branch.id])
@@ -169,6 +317,7 @@ final class SidebarPolishTests: XCTestCase {
               XCTAssertLessThanOrEqual(ui.hover.branchPanel.maxY, CompanionLayout.height - 12)
             }
           } else {
+            XCTAssertEqual(ui.anchors["traffic"], CGRect(x: 12, y: 20, width: 40, height: 20))
             XCTAssertEqual(ui.anchors["sidebarAdd"]?.midY, 30)
             XCTAssertEqual(ui.anchors["avatar"]?.midX, 32)
             XCTAssertEqual(ui.anchors["sidebarRail"]?.minX, 32)
@@ -231,7 +380,8 @@ final class SidebarPolishTests: XCTestCase {
 
   @MainActor
   private static func capture(_ view: NSView, name: String, scheme: ColorScheme) throws {
-    guard let path = ProcessInfo.processInfo.environment["FORCAS_SIDEBAR_RENDER_DIR"] else { return }
+    let path = ProcessInfo.processInfo.environment["FORCAS_SIDEBAR_RENDER_DIR"]
+    guard path != nil || ProcessInfo.processInfo.environment["FORCAS_RENDER_DIR"] != nil else { return }
     let size = view.bounds.size
     let bitmap = try XCTUnwrap(
       NSBitmapImageRep(
@@ -241,9 +391,29 @@ final class SidebarPolishTests: XCTestCase {
     bitmap.size = size
     view.cacheDisplay(in: view.bounds, to: bitmap)
     let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+    try OffscreenTests.export(data, name: "sidebar-" + name, scheme: scheme, scale: 2)
+    guard let path else { return }
     let directory = URL(fileURLWithPath: path, isDirectory: true)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     try data.write(
       to: directory.appending(path: name + (scheme == .dark ? "-dark.png" : "-light.png")), options: .atomic)
+  }
+}
+
+/// Exercise the SwiftUI button through AppKit without making the test window key or visible.
+@MainActor
+func clickCompanion(_ view: NSView, at point: CGPoint) throws {
+  let window = try XCTUnwrap(view.window)
+  window.alphaValue = 0
+  window.isExcludedFromWindowsMenu = true
+  window.orderBack(nil)
+  defer { window.orderOut(nil) }
+  for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+    let event = try XCTUnwrap(
+      NSEvent.mouseEvent(
+        with: kind, location: NSPoint(x: point.x, y: view.bounds.height - point.y),
+        modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+        windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+    NSApplication.shared.sendEvent(event)
   }
 }

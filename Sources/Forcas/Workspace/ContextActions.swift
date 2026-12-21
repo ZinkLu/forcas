@@ -100,7 +100,8 @@ struct SessionList: View {
                 session(row, selected: ui.store.selection == row.id, active: active == row.id).id(row.id)
               }
             }
-          }.scrollIndicators(.never).frame(height: min(350, CGFloat(rows.count) * 32 - 2))
+          }.scrollIndicators(.never, axes: [.vertical, .horizontal])
+            .frame(height: min(350, CGFloat(rows.count) * 32 - 2))
             .onAppear {
               if let selected = ui.store.selection { proxy.scrollTo(selected) }
             }

@@ -40,6 +40,11 @@ enum CompanionOverlay: Equatable {
   }
 }
 
+struct SidebarReveal: Identifiable, Equatable {
+  let id = UUID()
+  let target: CompanionTarget
+}
+
 /// Window-level presentation state. RPCs and ownership stay in CompanionStore.
 @MainActor
 final class CompanionUI: ObservableObject {
@@ -63,6 +68,8 @@ final class CompanionUI: ObservableObject {
   @Published private(set) var composerFocus: ChatFocusRequest?
   private var focusRequests = 0
   private var arrival = 0
+  @Published var wrapLines = false
+  @Published var sidebarReveal: SidebarReveal?
   var onClose: () -> Void = {}
   var onMinimize: () -> Void = {}
   var onZoom: () -> Void = {}
@@ -169,6 +176,14 @@ final class CompanionUI: ObservableObject {
     show(nil)
     store.setMinimal(!store.minimal)
     onResize()
+  }
+
+  func locateInSidebar() {
+    let expanding = store.minimal
+    guard let target = store.revealSelectionInSidebar() else { return }
+    show(nil)
+    sidebarReveal = SidebarReveal(target: target)
+    if expanding { onResize() }
   }
 
   func toggleFiles() {

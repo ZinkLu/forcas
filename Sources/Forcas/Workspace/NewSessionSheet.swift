@@ -111,7 +111,7 @@ struct NewSessionSheet: View {
             Text(verbatim: problem).font(CompanionType.caption.regular).foregroundStyle(glass.error)
           }
         }.padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 14)
-      }.scrollIndicators(.hidden)
+      }.scrollIndicators(.never, axes: [.vertical, .horizontal])
         .background { Color.clear.contentShape(Rectangle()).onTapGesture { menu = nil } }
       footer
     }.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -262,7 +262,7 @@ struct NewSessionSheet: View {
               worktreeRow(node, current: tree?.id == node.id).id(node.id)
             }
           }
-        }.scrollIndicators(.hidden)
+        }.scrollIndicators(.never, axes: [.vertical, .horizontal])
           .onChange(of: tree?.id, initial: true) { _, id in if let id { proxy.scrollTo(id) } }
       }
     }.padding(12).frame(maxWidth: .infinity).frame(height: 263, alignment: .top)
@@ -374,7 +374,7 @@ struct NewSessionSheet: View {
                 .accessibilityAddTraits(current ? .isSelected : [])
             }
           }
-        }.scrollIndicators(.hidden)
+        }.scrollIndicators(.never, axes: [.vertical, .horizontal])
           .onChange(of: tree.flatMap(Origin.init), initial: true) { _, host in
             if let item = items.first(where: { Origin($0) == host }) { proxy.scrollTo(item.id) }
           }

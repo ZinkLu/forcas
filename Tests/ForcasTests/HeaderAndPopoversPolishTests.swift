@@ -39,6 +39,14 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
       let ui = try await RenderExamples.window(mode)
       let name = mode == .bots ? "bots" : mode == .projects ? "projects" : "terminal"
       try await renderWindow(ui, name: name)
+      let header = SheetHeader(ui: ui, store: ui.store, files: ui.store.files)
+      let labels = header.actions.map(\.rawValue)
+      let expected = mode == .bots ? ["Locate in sidebar"] : ["Toggle File Drawer", "Locate in sidebar"]
+      XCTAssertEqual(labels, expected)
+      XCTAssertTrue(labels.allSatisfy { !$0.hasPrefix("Close") && $0 != "Open in Orca" })
+      let ports = try XCTUnwrap(ui.anchors["ports"])
+      let right = try XCTUnwrap(ui.anchors["sheetHeader"]).maxX
+      XCTAssertEqual(right - ports.maxX, 16 + 36 * CGFloat(labels.count), accuracy: 0.5)
       for key in ["subscriptions", "ports", "sessions"] {
         let frame = try XCTUnwrap(ui.anchors[key])
         XCTAssertEqual(frame.midY, 30)
@@ -81,7 +89,9 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
     XCTAssertNil(ui.anchors["subscriptions"])
     XCTAssertNil(ui.anchors["ports"])
     XCTAssertNil(ui.anchors["sessions"])
-    XCTAssertEqual(ui.anchors["fileActions"], CGRect(x: 760, y: 16, width: 92, height: 28))
+    let header = SheetHeader(ui: ui, store: ui.store, files: files)
+    XCTAssertEqual(header.actions.map(\.rawValue), ["Toggle line wrap", "Toggle File Drawer"])
+    XCTAssertEqual(ui.anchors["fileActions"], CGRect(x: 792, y: 16, width: 60, height: 28))
     ui.dismissFile()
     XCTAssertNil(files.document)
   }
@@ -217,7 +227,8 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
         let content = try RenderExamples.chatContent(ui.store.mode)
         try await capture(
           name, scheme: scheme, size: size, view: CompanionFrame(ui: ui) { content },
-          settle: name == "file" ? .milliseconds(480) : .milliseconds(100), jump: name == "jump" ? ui : nil)
+          settle: name == "file" ? .milliseconds(480) : .milliseconds(100),
+          jump: name == "jump" ? ui : nil, preview: name == "file" ? ui : nil)
       }
       let header = try XCTUnwrap(ui.anchors["sheetHeader"])
       XCTAssertEqual(header.height, 44)
@@ -229,7 +240,7 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
   @MainActor
   private func capture(
     _ name: String, scheme: ColorScheme, size: CGSize, view: some View,
-    settle: Duration = .milliseconds(100), jump: CompanionUI? = nil
+    settle: Duration = .milliseconds(100), jump: CompanionUI? = nil, preview: CompanionUI? = nil
   ) async throws {
     _ = NSApplication.shared
     let bounds = CGRect(origin: .zero, size: size)
@@ -263,6 +274,21 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
     let data = try XCTUnwrap(image.representation(using: .png, properties: [:]))
     XCTAssertGreaterThan(data.count, 1024)
     try OffscreenTests.export(data, name: "header-" + name, scheme: scheme, scale: 2)
+    if let preview {
+      let actions = try XCTUnwrap(preview.anchors["fileActions"])
+      let wrap = CGPoint(x: actions.minX + 14, y: actions.midY)
+      XCTAssertFalse(preview.wrapLines)
+      try clickCompanion(host, at: wrap)
+      XCTAssertTrue(preview.wrapLines)
+      try await Task.sleep(for: .milliseconds(160))
+      host.layoutSubtreeIfNeeded()
+      host.cacheDisplay(in: bounds, to: image)
+      let wrapped = try XCTUnwrap(image.representation(using: .png, properties: [:]))
+      try OffscreenTests.export(wrapped, name: "header-file-wrap", scheme: scheme, scale: 2)
+      try clickCompanion(host, at: wrap)
+      XCTAssertFalse(preview.wrapLines)
+      XCTAssertTrue(preview.store.showingFiles)
+    }
     if let jump {
       // Sample the empty area between the result text and its host chip.
       let x = Int(jump.overlayFrame.midX + 80) * 2

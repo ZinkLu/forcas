@@ -134,7 +134,7 @@ struct PortPanel: View {
               .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
           }
         }
-      }.scrollIndicators(.never)
+      }.scrollIndicators(.never, axes: [.vertical, .horizontal])
         .frame(height: min(hostsVisible ? 276 : 316, CGFloat(mappings.count) * 40 - 4))
         .onChange(of: mappings) { old, new in
           if let added = new.first(where: { $0.managed && !old.contains($0) }) {
@@ -174,7 +174,8 @@ struct PortPanel: View {
             }.id(item.id)
           }
         }
-      }.scrollIndicators(.never).frame(height: min(140, CGFloat(hosts.count) * 28))
+      }.scrollIndicators(.never, axes: [.vertical, .horizontal])
+        .frame(height: min(140, CGFloat(hosts.count) * 28))
         .onAppear { if let host { proxy.scrollTo(host.id) } }
     }.padding(4).glassBox(glass.sheetSubtle, stroke: glass.subtle)
       .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .topLeading)))

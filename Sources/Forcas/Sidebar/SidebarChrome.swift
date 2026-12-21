@@ -4,29 +4,37 @@ import SwiftUI
 
 struct TrafficLights: View {
   let ui: CompanionUI
-  var compact = false
+  var vertical = false
   @State private var hover = false
 
   var body: some View {
-    HStack(spacing: compact ? 4 : 8) {
-      light(0xFF5F57, "Close", "xmark", ui.onClose)
-      light(0xFEBC2E, "Minimize", "minus", ui.onMinimize)
-      light(0x28C840, "Zoom", "arrow.up.left.and.arrow.down.right", ui.onZoom)
-    }.onHover { hover = $0 }
+    Group {
+      if vertical {
+        VStack(spacing: 0) { lights }
+      } else {
+        HStack(spacing: 0) { lights }
+      }
+    }.onHover { hover = $0 }.saveAnchor("traffic", in: ui)
   }
+
+  @ViewBuilder private var lights: some View {
+    light(0xFF5F57, "Close", "xmark", ui.onClose)
+    light(0xFEBC2E, "Minimize", "minus", ui.onMinimize)
+  }
+
   private func light(_ hex: UInt32, _ label: String, _ symbol: String, _ action: @escaping () -> Void)
     -> some View
   {
-    let side: CGFloat = compact ? 8 : 12
-    return Button(action: action) {
-      Circle().fill(Glass(.light).ink(hex, hex)).frame(width: side, height: side)
+    Button(action: action) {
+      Circle().fill(Glass(.light).ink(hex, hex)).frame(width: 12, height: 12)
         .overlay { Circle().strokeBorder(.black.opacity(0.12), lineWidth: 0.5) }
         .overlay {
           if hover {
-            Image(systemName: symbol).font(.system(size: compact ? 5 : 8, weight: .medium)).foregroundStyle(
-              .black.opacity(0.54))
+            Image(systemName: symbol).font(.system(size: 8, weight: .semibold))
+              .foregroundStyle(.black.opacity(0.58))
           }
         }
+        .frame(width: 20, height: 20)
     }.glassControl().accessibilityLabel(label).help(label)
   }
 }
@@ -60,8 +68,8 @@ struct SidebarChrome: View {
   var body: some View {
     let colors = Glass(scheme)
     VStack(spacing: 0) {
-      HStack(spacing: 16) {
-        TrafficLights(ui: ui).saveAnchor("traffic", in: ui)
+      HStack(spacing: 12) {
+        TrafficLights(ui: ui)
         IconAction(
           "Toggle Minimal Rail", "sidebar-toggle", side: 28, size: 16, svg: true, action: ui.toggleMinimal)
         Spacer(minLength: 0)
@@ -74,7 +82,7 @@ struct SidebarChrome: View {
         }.glassControl().accessibilityLabel("Add " + mode.creationLabel)
           .saveAnchor("sidebarAdd", in: ui)
       }.foregroundStyle(colors.secondary).frame(height: 44).padding(.top, 8)
-        .padding(.leading, 16).padding(.trailing, 12)
+        .padding(.horizontal, 12)
         .contentShape(Rectangle()).windowDrag(ui)
       ModeStrip(ui: ui, mode: mode).padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 8)
     }

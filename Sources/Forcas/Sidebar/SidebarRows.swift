@@ -20,45 +20,23 @@ extension View {
   }
 }
 
-/// Use the same Orca artwork and activity marks in both densities. The avatar mask
-/// belongs to the artwork only, so the halo can extend past the bottom corner.
+/// Keep the rail's hit area independent of the cropped artwork.
 struct SidebarAvatar: View {
   let row: CompanionRow
   var rail = false
   var selected = false
   @Environment(\.colorScheme) private var scheme
 
-  var body: some View {
-    artwork
-      .overlay(alignment: .bottomTrailing) {
-        if row.id.mode != .term, row.activity >= .working {
-          ActivityDot(row.activity.mark)
-            .scaleEffect(row.activity == .working ? 0.85 : 0.75)
-            .frame(width: 8, height: 8)
-            .background(Glass(scheme).shell, in: Circle())
-            .offset(x: rail ? -2 : 0, y: rail ? -2 : 0)
-        }
-      }
-  }
+  var artworkSize: CGFloat { rail ? 22 : 24 }
+  var tileSize: CGFloat { rail ? 34 : artworkSize }
 
-  @ViewBuilder private var artwork: some View {
+  var body: some View {
     let glass = Glass(scheme)
-    if case .bot(nil, let avatar, _) = row.icon, avatar == nil || avatar == "bot" {
-      let alert = row.activity == .needsYou && !rail
-      let tile: Color = alert ? glass.amber.opacity(glass.dark ? 0.15 : 0.095) : glass.hover
-      let fill: Color = rail ? (selected ? glass.selected : row.activity == .idle ? .clear : tile) : tile
-      let stroke: Color = alert ? glass.attentionEdge : rail && !selected ? .clear : glass.subtle
-      Glyph("bot", size: rail ? 16 : 12)
-        .foregroundStyle(
-          alert
-            ? glass.amber
-            : selected ? glass.primary : rail && row.activity == .idle ? glass.tertiary : glass.secondary
-        )
-        .frame(width: rail ? 40 : 24, height: rail ? 40 : 24)
-        .glassBox(fill, radius: rail ? 12 : 8, stroke: stroke)
-    } else {
-      Avatar(row: row, size: rail ? 40 : 24, highlighted: selected, pip: false)
-    }
+    Avatar(row: row, size: artworkSize, highlighted: selected)
+      .frame(width: tileSize, height: tileSize)
+      .glassBox(
+        rail && selected ? glass.selected : .clear, radius: 10,
+        stroke: rail && selected ? glass.subtle : .clear)
   }
 }
 
@@ -223,8 +201,8 @@ struct SidebarLeaf: View {
           ) {
             Task { await ui.store.close(row.id) }
           }.foregroundStyle(glass.secondary).disabled(ui.store.busy)
-        } else if !row.id.isTerminal {
-          ActivityDot(row.activity.mark).saveAnchor("status", in: ui)
+        } else if !row.id.isTerminal && row.activity >= .working {
+          Circle().fill(glass.amber).frame(width: 6, height: 6).saveAnchor("status", in: ui)
         }
       }.frame(width: 20, height: 20)
     }.padding(.horizontal, 8).frame(height: 28)
@@ -254,7 +232,7 @@ struct GroupChildren: View {
       }
       ForEach(group.branches) { branch in
         VStack(spacing: 2) {
-          WorktreeCap(ui: ui, branch: branch)
+          WorktreeCap(ui: ui, branch: branch).id(branch.id)
           if !branch.rows.isEmpty { rows(branch.rows) }
         }
         .padding(.leading, compact ? 9 : 8)
@@ -269,7 +247,7 @@ struct GroupChildren: View {
   private func rows(_ items: [CompanionRow]) -> some View {
     VStack(spacing: 2) {
       ForEach(items) { row in
-        SidebarLeaf(ui: ui, row: row, selected: selected == row.id)
+        SidebarLeaf(ui: ui, row: row, selected: selected == row.id).id(row.id)
       }
     }
   }

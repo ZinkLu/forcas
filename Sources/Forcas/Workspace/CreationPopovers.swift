@@ -93,7 +93,7 @@ struct WorktreeQuickCreate: View {
       }.padding(.horizontal, 8).frame(height: compact ? 20 : 24)
       if registry {
         ScrollViewReader { proxy in
-          ScrollView { rows }.scrollIndicators(.hidden)
+          ScrollView { rows }.scrollIndicators(.never, axes: [.vertical, .horizontal])
             .frame(height: min(252, CGFloat(actions.count) * 32 - 4))
             .onChange(of: active) { _, value in proxy.scrollTo(value) }
         }
@@ -240,7 +240,7 @@ struct SSHHostPicker: View {
               row(entry, active: entry.id == active?.id).id(entry.id)
             }
           }
-        }.scrollIndicators(.hidden)
+        }.scrollIndicators(.never, axes: [.vertical, .horizontal])
           .frame(height: Self.listHeight(rows: current.count))
           .onChange(of: active?.id) { _, next in
             if let next { proxy.scrollTo(next) }

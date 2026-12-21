@@ -371,7 +371,8 @@ struct CustomSelection<Value: Hashable>: View {
               }
             }
           }
-        }.scrollIndicators(.hidden).frame(height: min(140, CGFloat(values.count) * 28))
+        }.scrollIndicators(.never, axes: [.vertical, .horizontal])
+          .frame(height: min(140, CGFloat(values.count) * 28))
           .padding(4).glassBox(glass.card)
       }
     }.frameInCompanion { frame in

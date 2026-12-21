@@ -41,7 +41,7 @@ struct BotDrag {
 
 struct StandardSidebar: View {
   @ObservedObject var store: CompanionStore
-  let ui: CompanionUI
+  @ObservedObject var ui: CompanionUI
   @State private var drag: BotDrag?
   @GestureState private var dragging = false
   @State private var frames: [CompanionTarget: CGRect] = [:]
@@ -72,9 +72,18 @@ struct StandardSidebar: View {
           .animation(spring, value: store.collapsed)
           .animation(spring, value: store.retention.pinned)
           .animation(spring, value: store.retention.retained)
-        }.scrollIndicators(.hidden)
+        }.scrollIndicators(.never, axes: [.vertical, .horizontal])
           .reclaimEmptyGroupOnBlankClick(ui)
           .frameInCompanion { viewport = $0 }
+          .overlayPreferenceValue(SidebarFrameKey.self) { rows in
+            if let request = ui.sidebarReveal, request.target == store.selection, !store.minimal {
+              reveal(request, row: rows[request.target], reader: reader)
+                .id(request.id).clipped().allowsHitTesting(false).accessibilityHidden(true)
+                .onDisappear {
+                  if ui.sidebarReveal == request { ui.sidebarReveal = nil }
+                }
+            }
+          }
           .onChange(of: store.selection) { _, next in
             if let next, drag == nil { withAnimation(spring) { reader.scrollTo(next) } }
           }
@@ -95,6 +104,35 @@ struct StandardSidebar: View {
       .onChange(of: dragging) { _, active in
         if !active && drag != nil { withAnimation(spring) { drag = nil } }
       }
+  }
+
+  private func reveal(_ request: SidebarReveal, row: CGRect?, reader: ScrollViewProxy) -> some View {
+    GeometryReader { proxy in
+      if let row {
+        let glass = Glass(scheme)
+        let bounds = proxy.frame(in: .named("Companion"))
+        RoundedRectangle(cornerRadius: 8, style: .continuous)
+          .fill(glass.strong).strokeBorder(glass.focus, lineWidth: 1)
+          .frame(width: row.width, height: row.height)
+          .offset(x: row.minX - bounds.minX, y: row.minY - bounds.minY)
+      }
+    }
+    .onAppear {
+      // Lazy groups register their nested IDs only after the parent has been laid out.
+      if row == nil, let group = store.group {
+        reader.scrollTo(group.id, anchor: .center)
+      }
+    }
+    .task(id: row != nil) {
+      if row != nil {
+        await Task.yield()
+        guard !Task.isCancelled, ui.sidebarReveal == request else { return }
+        withAnimation(spring) { reader.scrollTo(request.target, anchor: .center) }
+      }
+      do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
+      guard ui.sidebarReveal == request else { return }
+      withAnimation(reduce ? nil : .easeOut(duration: 0.35)) { ui.sidebarReveal = nil }
+    }
   }
 
   private var scrollEdge: Edge? {
@@ -192,7 +230,7 @@ struct MinimalSidebar: View {
   var body: some View {
     let glass = Glass(scheme)
     VStack(spacing: 12) {
-      TrafficLights(ui: ui, compact: true).frame(width: 40)
+      TrafficLights(ui: ui, vertical: true)
       ModeStrip(ui: ui, mode: store.mode, vertical: true)
       Rectangle().fill(glass.subtle).frame(width: 24, height: 1)
       ScrollView {
@@ -209,7 +247,7 @@ struct MinimalSidebar: View {
             // instead of closing it as an outside click and reopening it.
             .saveAnchor("sidebarAdd", in: ui)
         }
-      }.scrollIndicators(.hidden)
+      }.scrollIndicators(.never, axes: [.vertical, .horizontal])
         .reclaimEmptyGroupOnBlankClick(ui)
         .animation(reduce ? nil : .spring(duration: 0.24, bounce: 0.08), value: store.retention.pinned)
         .animation(reduce ? nil : .spring(duration: 0.24, bounce: 0.08), value: store.retention.retained)
@@ -221,7 +259,7 @@ struct MinimalSidebar: View {
         )
         .foregroundStyle(glass.secondary)
       }
-    }.padding(.top, 16).padding(.bottom, 12).padding(.horizontal, 8)
+    }.padding(.vertical, 12).padding(.horizontal, 8)
       .frame(width: CompanionLayout.rail)
   }
 }
@@ -238,7 +276,7 @@ private struct RailIcon: View {
       }
       ui.hover.enter(group.id, anchor: box, immediate: true)
     } label: {
-      SidebarAvatar(row: group.header, rail: true, selected: selected).highlightOnHover(radius: 12)
+      SidebarAvatar(row: group.header, rail: true, selected: selected).highlightOnHover(radius: 10)
     }.glassControl().accessibilityLabel(group.header.title)
       .frameInCompanion { value in
         box = value

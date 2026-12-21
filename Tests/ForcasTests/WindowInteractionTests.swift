@@ -89,7 +89,7 @@ final class WindowInteractionTests: XCTestCase {
     let hover = RailHover()
     let first = RenderExamples.project
     let second = RenderExamples.branch
-    let frame = CGRect(x: 8, y: 161, width: 40, height: 40)
+    let frame = CGRect(x: 11, y: 189, width: 34, height: 34)
     hover.enter(first, anchor: frame)
     hover.leave(first)
     try await Task.sleep(for: .milliseconds(120))
@@ -98,8 +98,8 @@ final class WindowInteractionTests: XCTestCase {
     XCTAssertNil(hover.group)
     try await Task.sleep(for: .milliseconds(130))
     XCTAssertEqual(hover.group?.id, first)
-    hover.groupPanel = .init(x: 60, y: 130, width: 248, height: 218)
-    hover.track(.init(x: 52, y: 192))
+    hover.groupPanel = .init(x: 60, y: 180, width: 248, height: 218)
+    hover.track(.init(x: 52, y: 206))
     hover.leave(first)
     try await Task.sleep(for: .milliseconds(180))
     XCTAssertEqual(hover.group?.id, first)
