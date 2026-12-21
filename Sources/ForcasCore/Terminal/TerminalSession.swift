@@ -7,6 +7,12 @@ public final class TerminalSession: ObservableObject {
   @Published public private(set) var terminals: [OrcaTerminal] = []
   @Published public private(set) var selection: OrcaTerminal?
   @Published public private(set) var screen: TerminalScreen?
+  /// The last frame may outlive an ended or read-only PTY. Never use it as a live input surface.
+  @Published public private(set) var finalFrame: TerminalScreen?
+  @Published public private(set) var syncingSnapshot = false
+  public var reconnecting: Bool {
+    (issue?.retryable == true && reconnect != nil) || (isConnecting && screen != nil)
+  }
   @Published public private(set) var textSelection: TerminalSelection?
   @Published public private(set) var isConnecting = false
   @Published public private(set) var controlling = false
@@ -278,6 +284,7 @@ public final class TerminalSession: ObservableObject {
             let result = try await decoder.consume(packet)
             guard self.generation == id, !Task.isCancelled else { return }
             if packet.opcode == .snapshotEnd {
+              self.syncingSnapshot = false
               self.resetSelection()
               if !self.searchText.isEmpty { self.find(self.searchText) }
             }
@@ -308,6 +315,7 @@ public final class TerminalSession: ObservableObject {
                 self.updateState(state, terminal: confirmed)
                 self.paint(prior, generation: id)
               } else {
+                self.syncingSnapshot = self.screen != nil
                 // Keep the old image while a distinct decoder assembles the replacement.
                 self.decoder = TerminalDecoder(
                   stream: stream, token: token,
@@ -670,8 +678,10 @@ public final class TerminalSession: ObservableObject {
   private func finish(_ problem: TerminalIssue) {
     guard problem.retryable, let chosen = selection, transport != nil else {
       let previous = selection
+      let last = problem == .ended || problem == .readOnly ? screen : nil
       retire(remember: false)
       selection = previous
+      finalFrame = last
       issue = problem
       return
     }
@@ -713,6 +723,7 @@ public final class TerminalSession: ObservableObject {
     subscription?.close(keeping: keepWarm ? decoder : nil)
     subscription = nil
     streamID = nil
+    syncingSnapshot = false
     isConnecting = false
     needsPaint = false
     nextPaint = nil
@@ -752,6 +763,7 @@ public final class TerminalSession: ObservableObject {
     }
     liveState = TerminalLiveState()
     decoder = nil
+    finalFrame = nil
     screen = nil
     issue = nil
     selection = nil

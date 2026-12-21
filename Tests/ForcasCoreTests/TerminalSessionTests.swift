@@ -152,6 +152,7 @@ final class TerminalSessionTests: XCTestCase {
     await client.interrupt(resumable: true)
     try await until { session.issue == .unavailable }
     XCTAssertEqual(session.screen, before)
+    XCTAssertTrue(session.reconnecting)
     XCTAssertFalse(session.canControl)
     session.type("lost")
     try await until { session.controlling && session.screen?.visibleText.hasPrefix("shell中文🦊!+gap") == true }
@@ -162,13 +163,14 @@ final class TerminalSessionTests: XCTestCase {
     let writes = await client.writes
     XCTAssertEqual(writes.filter { $0.opcode == .input }.map(\.payload), [Data("once".utf8)])
     await client.interrupt(resumable: false, deferCommit: true)
-    try await until { await client.subscriptions == 3 }
+    try await until { session.syncingSnapshot }
     let latest = await client.cursors.last
     XCTAssertEqual(latest, ["streamToken": "token-2", "units": 4])
     XCTAssertFalse(session.canControl)
     XCTAssertTrue(session.screen?.visibleText.hasPrefix("shell中文🦊!+gap") == true)
     await client.commit()
     try await until { session.controlling && session.screen?.visibleText.hasPrefix("replacement") == true }
+    XCTAssertFalse(session.syncingSnapshot)
     try await until { await client.writes.count >= 7 }
     let latestWrites = await client.writes
     XCTAssertEqual(latestWrites.filter { $0.opcode == .input }.count, 1)
@@ -189,9 +191,13 @@ final class TerminalSessionTests: XCTestCase {
     await client.end("unverifiable")
     try await until { await client.subscriptions == 2 }
     try await until { session.canControl }
+    try await until { session.screen != nil }
+    let last = session.screen
     await client.end("exited")
     try await until { session.issue == .ended }
     XCTAssertNil(session.screen)
+    XCTAssertEqual(session.finalFrame, last)
+    XCTAssertFalse(session.canControl)
     try await Task.sleep(for: .milliseconds(410))
     let count = await client.subscriptions
     XCTAssertEqual(count, 2)
@@ -202,6 +208,7 @@ final class TerminalSessionTests: XCTestCase {
     try await until { session.issue == .mismatch }
     let final = await client.subscriptions
     XCTAssertEqual(final, 3)
+    XCTAssertNil(session.finalFrame)
     XCTAssertNil(session.screen)
     XCTAssertFalse(session.canControl)
   }
