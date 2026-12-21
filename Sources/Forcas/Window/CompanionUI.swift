@@ -121,7 +121,7 @@ final class CompanionUI: ObservableObject {
     if key == 53, choices.active == nil, onEscape?() == true { return true }
     guard hasPresentation else { return false }
     if key == 53 {
-      dismiss()
+      dismissPresentation()
       return true
     }
     if key == 125 || key == 126, let onNavigate,
@@ -135,19 +135,17 @@ final class CompanionUI: ObservableObject {
   func toggle(_ item: CompanionOverlay) {
     show(overlay == item ? nil : item)
   }
-  func dismiss() {
+  /// Escape closes the innermost presentation: an inline menu, a rail hover panel, then a popover or
+  /// sheet. It never closes a document and never folds the island. ⌘W and the traffic lights do that.
+  private func dismissPresentation() {
     if choices.active != nil {
       choices.active = nil
     } else if hover.branch != nil {
       hover.cancelBranch()
     } else if hover.group != nil {
       hover.clear()
-    } else if overlay != nil {
-      show(nil)
-    } else if store.files.document != nil {
-      dismissFile()
     } else {
-      onMinimize()
+      show(nil)
     }
   }
   func dismissFile() {
