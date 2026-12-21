@@ -1,177 +1,439 @@
-import "tokens/colors.elyx" as colorTokens
-import "tokens/lengths.elyx" as lengthTokens
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
 import "blocks/sidebar.elyx" as sidebarBlock
-import "blocks/file-drawer.elyx" as fileBlock
 import "controls/glass.elyx" as glass
+import "controls/traffic-lights.elyx" as chrome
+import "blocks/file-drawer.elyx" as fileBlock
+import "controls/icon-button.elyx" as buttons
+import "blocks/terminal-follow.elyx" as terminal
+import "blocks/sheet-header.elyx" as headers
+import "blocks/icon-rail.elyx" as rail
 
+// This registers the companion editor's alternate color group. It does not
+// select the appearance of any screen or change the shared palette.
+@context(appearance="dark")
+file {}
+
+export darkEditorColors = tokens : fileBlock.editorColors {
+  ink: rgb(88.6274%, 90.1961%, 93.7255%),
+  muted: rgb(52.1569%, 56.4706%, 63.9216%),
+  comment: rgb(57.6471%, 62.7451%, 70.5882%),
+  keyword: rgb(83.5294%, 60.7843%, 83.1373%),
+  type: rgb(47.451%, 78.8235%, 76.4706%),
+  name: rgb(71.7647%, 78.8235%, 90.5882%),
+  function: rgb(56.4706%, 74.1176%, 100%),
+  string: rgb(93.7255%, 65.8824%, 58.8235%),
+  number: rgb(89.8039%, 73.3333%, 50.9804%),
+  modify: rgb(83.5294%, 62.7451%, 34.902%),
+  add: rgb(39.2157%, 67.8431%, 56.8627%),
+  modifiedFile: rgb(90.9804%, 65.8824%, 32.9412%),
+  active: rgb(100%, 100%, 100%, 5.5%),
+  selection: rgb(49.4118%, 63.9216%, 87.451%, 25%)
+}
+
+@variants(companionFileDrawerClosed)
 export companionFileCodePreview = frame {
-  doc: "文件管理与代码预览（本机）：右侧按需展开纯文件列表（读取 Git 仅标 A/M，不做 Git 视图），中间走 WKWebView + 轻量代码编辑器。",
+  doc: "Offline editor with unsaved changes.",
   left: 320px,
   top: 80px,
   width: 1080px,
-  height: lengthTokens.size.window-h,
-  layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-  border: {
-    color: colorTokens.border.shell-outer,
-    width: 0.5px,
-    position: .outside
-  },
+  height: l.size.window-h,
+  layout: {grid: {columns: [240px, 1fr, 208px], rows: 1fr}},
   shadow: [
     {
       drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 22px),
+        color: c.chrome.shadow-window,
+        offset: point(0px, 20px),
         blur-radius: 56px,
         spread: -8px
       }
     },
     {
       drop-shadow: {
-        color: colorTokens.chrome.shadow-window-ambient,
+        color: c.chrome.shadow-window-ambient,
         offset: point(0px, 4px),
-        blur-radius: 14px
+        blur-radius: 16px
       }
     }
   ],
-  corner-radius: lengthTokens.radius.window,
+  corner-radius: l.radius.window,
   corner-smoothing: 0.6,
   overflow: .clip,
-  children: [windowMaterial, leftSidebar, sheetInsetWrapper],
+  children: [windowMaterial, leftSidebar, centerPreview, rightFileTree],
 
-  leftSidebar = frame : sidebarBlock.sidebarProjects {}
-
-  sheetInsetWrapper = frame {
-    width: 100%,
+  windowMaterial = frame : glass.sidebarLens {
+    left: 0px,
+    top: 0px,
+    width: l.size.sidebar-w,
     height: 100%,
-    layout: {grid: {columns: 1fr, rows: 1fr}},
-    padding: [
-      lengthTokens.space.inset,
-      lengthTokens.space.inset,
-      lengthTokens.space.inset,
-      0px
-    ],
-    children: insetPaperSheet,
+    ignore-stack: .true,
+    border[0].sides: [.top, .bottom, .left]
+  }
 
-    insetPaperSheet = frame {
-      width: 100%,
-      height: 100%,
-      layout: {grid: {columns: [1fr, 208px], rows: 1fr}},
-      border: {color: colorTokens.border.sheet-edge, width: 0.5px},
-      shadow: {
-        drop-shadow: {
-          color: colorTokens.chrome.shadow-sheet,
-          offset: point(0px, 2px),
-          blur-radius: 10px
+  leftSidebar = frame : sidebarBlock.sidebarProjects {
+    border[0].color: c.border.strong,
+    border[0].sides: .right,
+    border[0].width: l.size.hairline,
+
+    navScroll {
+      projForcas {
+        wtGroupMain {
+          rowsCol {
+            sessClaude {
+              sessionTitle {
+                contents: "Phase 0 architecture"
+              }
+            }
+          }
         }
-      },
-      corner-radius: lengthTokens.radius.sheet,
-      corner-smoothing: 0.6,
-      overflow: .clip,
-      children: [centerPreview, rightFileTree],
 
-      centerPreview = frame : fileBlock.centerCodePreview {
-        width: 100%,
-        height: 100%
+        wtGroupNotch {
+          rowsCol {
+            sessNotch {
+              sessionTitle {
+                contents: "Island motion"
+              }
+            }
+          }
+        }
       }
 
-      rightFileTree = frame : fileBlock.fileTreeSidebar {
-        width: 100%,
-        height: 100%
+      projFireside {
+        wtGroupGlass {
+          rowsCol {
+            sessGlass {
+              sessionTitle {
+                contents: "Glass rendering"
+              }
+            }
+          }
+        }
       }
     }
   }
 
-  windowMaterial = frame : glass.windowFrost {
-    left: 0px,
-    top: 0px,
+  centerPreview = frame : fileBlock.centerCodePreview {
     width: 100%,
-    height: 100%,
-    ignore-stack: .true
+    height: 100%
+  }
+
+  rightFileTree = frame : fileBlock.fileTreeSidebar {
+    width: 100%,
+    height: 100%
   }
 }
 
 export companionFileMediaPreview = frame {
-  doc: "远端 Host 文件浏览与系统预览（☁ rzbox）：右侧直接列出远端目录并标记本地缓存，PDF/音视频/图片缓存后直接交 macOS 原生 Viewer。",
+  doc: "Remote PDF from the terminal working directory.",
   left: 1720px,
   top: 80px,
   width: 1080px,
-  height: lengthTokens.size.window-h,
-  layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-  border: {
-    color: colorTokens.border.shell-outer,
-    width: 0.5px,
-    position: .outside
-  },
+  height: l.size.window-h,
+  layout: {grid: {columns: [240px, 1fr, 208px], rows: 1fr}},
   shadow: [
     {
       drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 22px),
+        color: c.chrome.shadow-window,
+        offset: point(0px, 20px),
         blur-radius: 56px,
         spread: -8px
       }
     },
     {
       drop-shadow: {
-        color: colorTokens.chrome.shadow-window-ambient,
+        color: c.chrome.shadow-window-ambient,
         offset: point(0px, 4px),
-        blur-radius: 14px
+        blur-radius: 16px
       }
     }
   ],
-  corner-radius: lengthTokens.radius.window,
+  corner-radius: l.radius.window,
   corner-smoothing: 0.6,
   overflow: .clip,
-  children: [windowMaterial, leftSidebar, sheetInsetWrapper],
+  children: [windowMaterial, leftSidebar, centerPreview, rightFileTree],
 
-  leftSidebar = frame : sidebarBlock.sidebarTerminals {}
+  windowMaterial = frame : glass.sidebarLens {
+    left: 0px,
+    top: 0px,
+    width: l.size.sidebar-w,
+    height: 100%,
+    ignore-stack: .true,
+    border[0].sides: [.top, .bottom, .left]
+  }
 
-  sheetInsetWrapper = frame {
+  leftSidebar = frame : sidebarBlock.sidebarTerminals {
+    border[0].color: c.border.strong,
+    border[0].sides: .right,
+    border[0].width: l.size.hairline
+  }
+
+  centerPreview = frame : fileBlock.centerMediaPreview {
+    width: 100%,
+    height: 100%
+  }
+
+  rightFileTree = frame : fileBlock.fileTreeSidebarRemote {
+    width: 100%,
+    height: 100%
+  }
+}
+
+// Collapsing the drawer preserves the file, edits, wrap setting and caret.
+export companionFileDrawerClosed = frame : companionFileCodePreview {
+  doc: "The editor stays open after closing the drawer.",
+  left: 320px,
+  top: 856px,
+  width: l.size.window-w,
+  layout.grid.columns: [240px, 1fr],
+
+  rightFileTree {
+    display: .none
+  }
+
+  centerPreview {
+    previewHeader {
+      rightCluster {
+        @with-variant(buttons.iconButton)
+        filesActiveBtn {}
+      }
+    }
+  }
+}
+
+export companionFileTerminalDrawer = frame {
+  doc: "Terminal remains visible while a remote file loads.",
+  left: 1720px,
+  top: 856px,
+  width: 1080px,
+  height: l.size.window-h,
+  layout: {grid: {columns: [240px, 1fr, 208px], rows: 1fr}},
+  shadow: [
+    {
+      drop-shadow: {
+        color: c.chrome.shadow-window,
+        offset: point(0px, 20px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      drop-shadow: {
+        color: c.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 16px
+      }
+    }
+  ],
+  corner-radius: l.radius.window,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [windowMaterial, leftSidebar, centerPreview, rightFileTree],
+
+  windowMaterial = frame : glass.sidebarLens {
+    left: 0px,
+    top: 0px,
+    width: l.size.sidebar-w,
+    height: 100%,
+    ignore-stack: .true,
+    border[0].sides: [.top, .bottom, .left]
+  }
+
+  leftSidebar = frame : sidebarBlock.sidebarTerminals {
+    border[0].color: c.border.strong,
+    border[0].sides: .right,
+    border[0].width: l.size.hairline
+  }
+
+  centerPreview = frame {
     width: 100%,
     height: 100%,
-    layout: {grid: {columns: 1fr, rows: 1fr}},
-    padding: [
-      lengthTokens.space.inset,
-      lengthTokens.space.inset,
-      lengthTokens.space.inset,
-      0px
-    ],
-    children: insetPaperSheet,
+    layout: {grid: {columns: 1fr, rows: [44px, 1fr]}},
+    fill: c.surface.notch-bg,
+    children: [sheetTopBar, wildTerm],
 
-    insetPaperSheet = frame {
+    sheetTopBar = frame : headers.sheetHeaderWildTerminalFilesOpen {
+      width: 100%
+    }
+
+    wildTerm = frame : terminal.liveWildTerminalPanel {
       width: 100%,
-      height: 100%,
-      layout: {grid: {columns: [1fr, 208px], rows: 1fr}},
-      border: {color: colorTokens.border.sheet-edge, width: 0.5px},
-      shadow: {
-        drop-shadow: {
-          color: colorTokens.chrome.shadow-sheet,
-          offset: point(0px, 2px),
-          blur-radius: 10px
-        }
-      },
-      corner-radius: lengthTokens.radius.sheet,
-      corner-smoothing: 0.6,
-      overflow: .clip,
-      children: [centerPreview, rightFileTree],
+      height: 100%
+    }
+  }
 
-      centerPreview = frame : fileBlock.centerMediaPreview {
-        width: 100%,
-        height: 100%
+  rightFileTree = frame : fileBlock.fileTreeSidebarLoading {
+    width: 100%,
+    height: 100%
+  }
+}
+
+export companionFileBinaryPreview = frame {
+  doc: "Open a binary file with its default application.",
+  left: 320px,
+  top: 1632px,
+  width: 1080px,
+  height: l.size.window-h,
+  layout: {grid: {columns: [240px, 1fr, 208px], rows: 1fr}},
+  shadow: [
+    {
+      drop-shadow: {
+        color: c.chrome.shadow-window,
+        offset: point(0px, 20px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      drop-shadow: {
+        color: c.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 16px
+      }
+    }
+  ],
+  corner-radius: l.radius.window,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [windowMaterial, leftSidebar, centerPreview, rightFileTree],
+
+  windowMaterial = frame : glass.sidebarLens {
+    left: 0px,
+    top: 0px,
+    width: l.size.sidebar-w,
+    height: 100%,
+    ignore-stack: .true,
+    border[0].sides: [.top, .bottom, .left]
+  }
+
+  leftSidebar = frame : sidebarBlock.sidebarProjects {
+    border[0].color: c.border.strong,
+    border[0].sides: .right,
+    border[0].width: l.size.hairline,
+
+    navScroll {
+      projForcas {
+        wtGroupMain {
+          rowsCol {
+            sessClaude {
+              sessionTitle {
+                contents: "Phase 0 architecture"
+              }
+            }
+          }
+        }
+
+        wtGroupNotch {
+          rowsCol {
+            sessNotch {
+              sessionTitle {
+                contents: "Island motion"
+              }
+            }
+          }
+        }
       }
 
-      rightFileTree = frame : fileBlock.fileTreeSidebarRemote {
-        width: 100%,
-        height: 100%
+      projFireside {
+        wtGroupGlass {
+          rowsCol {
+            sessGlass {
+              sessionTitle {
+                contents: "Glass rendering"
+              }
+            }
+          }
+        }
       }
     }
   }
 
-  windowMaterial = frame : glass.windowFrost {
+  centerPreview = frame : fileBlock.centerDefaultAppPreview {
+    width: 100%,
+    height: 100%
+  }
+
+  rightFileTree = frame : fileBlock.fileTreeSidebarBinary {
+    width: 100%,
+    height: 100%
+  }
+}
+
+export companionFileMinimalSearch = frame {
+  doc: "Search files without closing the document.",
+  left: 1720px,
+  top: 1632px,
+  width: 936px,
+  height: l.size.window-h,
+  layout: {grid: {columns: [44px, 1fr, 208px], rows: 1fr}},
+  shadow: [
+    {
+      drop-shadow: {
+        color: c.chrome.shadow-window,
+        offset: point(0px, 20px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      drop-shadow: {
+        color: c.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 16px
+      }
+    }
+  ],
+  corner-radius: l.radius.window,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [windowMaterial, leftSidebar, centerPreview, rightFileTree],
+
+  windowMaterial = frame : glass.sidebarLens {
     left: 0px,
     top: 0px,
+    width: 44px,
+    height: 100%,
+    ignore-stack: .true,
+    border[0].sides: [.top, .bottom, .left]
+  }
+
+  leftSidebar = frame : rail.iconRailProjects {
+    width: 100%,
+    padding-top: 12px,
+    padding-left: 4px,
+    padding-bottom: 12px,
+    padding-right: 4px,
+    border[0].color: c.border.strong,
+    border[0].sides: .right,
+    border[0].width: l.size.hairline,
+    overrides: [insert(windowButtons, after = .nil)],
+
+    trafficMini {
+      display: .none
+    }
+  }
+
+  windowButtons = frame : chrome.trafficLights {}
+
+  centerPreview = frame : fileBlock.centerCodePreview {
     width: 100%,
     height: 100%,
-    ignore-stack: .true
+
+    statusFooter {
+      saveState {
+        saveBtn {
+          display: .none
+        }
+
+        feedback {
+          display: .visible,
+          contents: "Saved"
+        }
+      }
+    }
+  }
+
+  rightFileTree = frame : fileBlock.fileTreeSidebarSearch {
+    width: 100%,
+    height: 100%
   }
 }

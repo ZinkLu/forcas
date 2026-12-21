@@ -1,224 +1,1108 @@
-import "tokens/colors.elyx" as colorTokens
-import "tokens/lengths.elyx" as lengthTokens
-import "tokens/numbers.elyx" as numTokens
-import "tokens/fonts.elyx" as fontTokens
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/glass.elyx" as glass
 
-// Pure Interactive Terminal Viewports (584px wide on 4px grid, always directly interactive)
-export liveWildTerminalPanel = frame {
-  left: 40px,
-  top: 40px,
-  width: 584px,
-  height: 540px,
-  layout: {grid: {columns: 1fr, rows: 1fr}},
-  fill: colorTokens.surface.notch-bg,
-  border: colorTokens.border.strong,
-  corner-radius: lengthTokens.radius.card,
-  overflow: .clip,
-  children: ptyCanvas,
+// The PTY owns its colors. Each row is 16pt with no leading between rows.
+// Native cells use the advance of M, rounding only painted edges to the display scale.
+// Blink every 560ms with a 120ms fade to 18%. Reduce Motion keeps the cursor solid.
+@variants(
+  terminalPromptUnfocused,
+  terminalPromptBar,
+  terminalPromptUnderline,
+  terminalPromptWide,
+  terminalMarkedText,
+  terminalSelectedText
+)
+export terminalPrompt = frame {
+  left: 320px,
+  top: 1504px,
+  width: 624px,
+  height: 48px,
+  layout: {stack: {align-items: .center}},
+  fill: c.surface.notch-bg,
+  padding: 16px,
+  children: [promptHost, promptCmd, blockCursor],
 
-  ptyCanvas = frame {
-    width: 100%,
-    height: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-    padding: 16px,
-    children: [l1, l2, l3, l4, l5, l6, l7, l8, l9, promptLine],
+  promptHost = text {
+    fill: c.surface.notch-ink,
+    subrange: [
+      {
+        range: [0, 9],
+        font-style: "Bold",
+        fill: rgb(46.2745%, 85.8824%, 63.1373%)
+      },
+      {range: [10, 18], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
+      {range: [19, 20], fill: c.surface.notch-muted}
+    ],
+    contents: "dev@rzbox ~/Forcas $",
+    font-size: n.typeSize.caption,
+    font-family: f.family.mono,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    font-features: {calt: 0, liga: 0},
+    vertical-align: .center
+  }
 
-    l1 = text {
-      width: 100%,
-      fill: colorTokens.surface.notch-ink,
-      contents: "zinklu@rzbox ~/scratch $ nvidia-smi --query-gpu=name,memory.used,utilization.gpu --format=csv",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.mono
+  promptCmd = text {
+    fill: c.surface.notch-ink,
+    contents: " htop",
+    font-size: n.typeSize.caption,
+    font-family: f.family.mono,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    font-features: {calt: 0, liga: 0},
+    vertical-align: .center
+  }
+
+  blockCursor = frame {
+    width: 8px,
+    height: 16px,
+    fill: c.accent.terminal-active
+  }
+}
+
+export terminalPromptUnfocused = frame : terminalPrompt {
+  left: 320px,
+  top: 1600px,
+
+  blockCursor {
+    fill[0]: .nil,
+    border[0].color: c.accent.terminal-active,
+    border[0].width: 1
+  }
+}
+
+export terminalPromptBar = frame : terminalPrompt {
+  left: 320px,
+  top: 1696px,
+
+  blockCursor {
+    width: 1px
+  }
+}
+
+export terminalPromptUnderline = frame : terminalPrompt {
+  left: 320px,
+  top: 1792px,
+
+  blockCursor {
+    fill[0]: .nil,
+    border[0].color: c.accent.terminal-active,
+    border[0].width: 1,
+    border[0].sides: .bottom
+  }
+}
+
+// A full-width Latin letter occupies two cells. A block caret redraws the glyph
+// in the PTY background color so that the covered character remains legible.
+export terminalPromptWide = frame : terminalPrompt {
+  left: 320px,
+  top: 1888px,
+
+  blockCursor {
+    width: 16px,
+    layout.stack.justify-content: .center,
+    layout.stack.align-items: .center,
+    overrides: [insert(wideCharacter, after = .nil)]
+  }
+
+  promptCmd {
+    contents: " echo "
+  }
+
+  wideCharacter = text {
+    fill: c.surface.notch-bg,
+    contents: "Ｗ",
+    font-size: n.typeSize.caption,
+    font-family: f.family.mono,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    align: .center,
+    vertical-align: .center
+  }
+}
+
+// Follow the IME insertion point at the right edge. Marked text hides the PTY cursor.
+export terminalMarkedText = frame : terminalPrompt {
+  left: 1264px,
+  top: 1504px,
+  overrides: [insert(marked, after = terminalPrompt.promptCmd)],
+
+  blockCursor {
+    fill[0].color: .white,
+    width: 1px
+  }
+
+  promptCmd {
+    contents: " git switch -c "
+  }
+
+  marked = frame {
+    height: 16px,
+    layout: {stack: {align-items: .center}},
+    children: [preedit, markedSelection],
+
+    preedit = text {
+      fill: .white,
+      contents: "feature/",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      underline: .single,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
     }
 
-    l2 = text {
-      width: 100%,
-      fill: colorTokens.surface.notch-muted,
-      contents: "name, memory.used [MiB], utilization.gpu [%]",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.mono
-    }
+    markedSelection = frame {
+      height: 16px,
+      layout: {stack: {align-items: .center}},
+      fill: rgb(100%, 100%, 100%, 20%),
+      children: composition,
 
-    l3 = text {
-      width: 100%,
-      fill: colorTokens.accent.terminal-active,
-      contents: "NVIDIA RTX 4090, 14820 MiB, 64 %",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.mono
-    }
-
-    l4 = text {
-      width: 100%,
-      fill: colorTokens.surface.notch-muted,
-      contents: " ",
-      font-size: 8,
-      font-family: fontTokens.family.mono
-    }
-
-    l5 = text {
-      width: 100%,
-      fill: colorTokens.surface.notch-ink,
-      contents: "zinklu@rzbox ~/scratch $ ss -tlnp | grep -E '4187|8080'",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.mono
-    }
-
-    l6 = text {
-      width: 100%,
-      fill: colorTokens.accent.running,
-      contents: "LISTEN 0  511  127.0.0.1:4187  0.0.0.0:*  users:((\"node\",pid=19304))",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.mono
-    }
-
-    l7 = text {
-      width: 100%,
-      fill: colorTokens.accent.needs-you,
-      contents: "LISTEN 0  128  127.0.0.1:8080  0.0.0.0:*  users:((\"python3\",pid=24011))",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.mono
-    }
-
-    l8 = text {
-      width: 100%,
-      fill: colorTokens.surface.notch-muted,
-      contents: " ",
-      font-size: 8,
-      font-family: fontTokens.family.mono
-    }
-
-    l9 = text {
-      width: 100%,
-      fill: colorTokens.surface.notch-muted,
-      contents: "zinklu@rzbox ~/scratch $ tail -n 1 /var/log/preview.log -> [21:24:12] 200 GET /__shots/",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.mono
-    }
-
-    promptLine = frame {
-      width: 100%,
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      padding: [4px, 0px, 0px],
-      children: [promptHost, promptCmd, blockCursor],
-
-      promptHost = text {
-        fill: colorTokens.accent.terminal-active,
-        contents: "zinklu@rzbox ~/scratch $",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono
-      }
-
-      promptCmd = text {
-        fill: colorTokens.surface.notch-ink,
-        contents: "htop",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono
-      }
-
-      blockCursor = frame {
-        width: 8px,
-        height: 16px,
-        fill: colorTokens.accent.terminal-active,
-        corner-radius: 1.5px
+      composition = text {
+        fill: .white,
+        contents: "terminal",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        underline: .single,
+        font-features: {calt: 0, liga: 0},
+        vertical-align: .center
       }
     }
   }
 }
 
-export liveWorktreeTerminalPanel = frame {
-  left: 680px,
-  top: 40px,
-  width: 584px,
-  height: 540px,
+// Double-click selects a word. Drag to extend unless the application captures mouse
+// input. Scrolling clears selection and hides the caret until the last row returns.
+export terminalSelectedText = frame : terminalPrompt {
+  left: 1264px,
+  top: 1600px,
+  overrides: [insert(selection, after = terminalPrompt.promptCmd)],
+
+  blockCursor {
+    display: .none
+  }
+
+  promptCmd {
+    contents: " cat "
+  }
+
+  selection = frame {
+    height: 16px,
+    layout: {stack: {align-items: .center}},
+    fill: rgb(39%, 65%, 100%, 32%),
+    children: selectedText,
+
+    selectedText = text {
+      fill: c.surface.notch-ink,
+      contents: "Package.swift",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+  }
+}
+
+export liveWildTerminalPanel = frame {
+  meta: {code: "Sources/Forcas/Terminal/TerminalCanvas.swift#TerminalCanvas"},
+  left: 320px,
+  top: 48px,
+  width: 624px,
+  height: 588px,
   layout: {grid: {columns: 1fr, rows: 1fr}},
-  fill: colorTokens.surface.notch-bg,
-  border: colorTokens.border.strong,
-  corner-radius: lengthTokens.radius.card,
+  fill: c.surface.notch-bg,
   overflow: .clip,
   children: ptyCanvas,
 
   ptyCanvas = frame {
     width: 100%,
     height: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    layout: {stack: {direction: .column, align-items: .stretch}},
     padding: 16px,
-    children: [l1, l2, l3, l4, l5, l6, l7, promptLine],
+    children: [
+      l1,
+      l2,
+      l3,
+      l4,
+      l5,
+      l6,
+      l7,
+      l8,
+      l9,
+      l10,
+      l11,
+      l12,
+      l13,
+      l14,
+      l15,
+      l16,
+      l17,
+      l18,
+      l19,
+      l20,
+      l21,
+      promptLine
+    ],
 
     l1 = text {
-      width: 100%,
-      fill: colorTokens.surface.notch-ink,
-      contents: "➜ Forcas git:(main) swift test --parallel",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.mono
+      fill: c.surface.notch-ink,
+      subrange: [
+        {
+          range: [0, 9],
+          font-style: "Bold",
+          fill: rgb(46.2745%, 85.8824%, 63.1373%)
+        },
+        {range: [10, 18], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
+        {range: [19, 20], fill: c.surface.notch-muted},
+        {range: [21, 31], fill: rgb(52.1569%, 85.098%, 86.6667%)}
+      ],
+      contents: "dev@rzbox ~/Forcas $ nvidia-smi",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
     }
 
     l2 = text {
-      width: 100%,
-      fill: colorTokens.surface.notch-muted,
-      contents: "[1/3] Compiling OrcaTransport UnixSocketClient.swift",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.mono
+      fill: c.surface.notch-muted,
+      contents: "Thu Jun 18 21:24:12 2026",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
     }
 
     l3 = text {
-      width: 100%,
-      fill: colorTokens.surface.notch-muted,
-      contents: "[2/3] Compiling CompanionWindowController.swift",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.mono
+      fill: c.surface.notch-muted,
+      contents: "+-----------------------------------------------------------------------------+",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
     }
 
     l4 = text {
-      width: 100%,
-      fill: colorTokens.surface.notch-ink,
-      contents: "[3/3] Linking ForcasTests (1.28s)",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.mono
+      fill: c.surface.notch-ink,
+      subrange: [
+        {
+          range: [2, 12],
+          font-style: "Bold",
+          fill: rgb(46.2745%, 85.8824%, 63.1373%)
+        },
+        {range: [29, 44], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
+        {range: [59, 72], fill: rgb(56.8627%, 74.1176%, 98.8235%)}
+      ],
+      contents: "| NVIDIA-SMI 535.183.01      Driver Version: 535.183.01    CUDA Version: 12.2 |",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
     }
 
     l5 = text {
-      width: 100%,
-      fill: colorTokens.accent.terminal-active,
-      contents: "✔ Suite 'NotchMorphTests' passed (8 tests, 0.03s)",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.mono
+      fill: c.surface.notch-muted,
+      contents: "|-------------------------------+----------------------+----------------------+",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
     }
 
     l6 = text {
-      width: 100%,
-      fill: colorTokens.accent.terminal-active,
-      contents: "✔ Suite 'ChatProtocolReducerTests' passed (14 tests, 0.05s)",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.mono
+      fill: rgb(52.1569%, 85.098%, 86.6667%),
+      contents: "| GPU  Name        Persistence-M| Bus-Id        Disp.A | Volatile Uncorr. ECC |\n| Fan  Temp  Perf  Pwr:Usage/Cap|         Memory-Usage | GPU-Util  Compute M. |",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
     }
 
     l7 = text {
-      width: 100%,
-      fill: colorTokens.surface.notch-muted,
-      contents: "Test run with 22 tests in 2 suites passed after 0.082 seconds.",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.mono
+      fill: c.surface.notch-muted,
+      contents: "|===============================+======================+======================|",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
     }
 
-    promptLine = frame {
+    l8 = text {
+      fill: c.surface.notch-ink,
+      subrange: {
+        range: [7, 22],
+        font-style: "Bold",
+        fill: rgb(46.2745%, 85.8824%, 63.1373%)
+      },
+      contents: "|   0  NVIDIA RTX 4090      On  | 00000000:01:00.0 Off |                  Off |",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l9 = text {
+      fill: c.surface.notch-ink,
+      subrange: [
+        {range: [8, 11], fill: rgb(46.2745%, 85.8824%, 63.1373%)},
+        {
+          range: [35, 43],
+          font-style: "Bold",
+          fill: rgb(98.0392%, 78.0392%, 47.451%)
+        },
+        {
+          range: [61, 64],
+          font-style: "Bold",
+          fill: rgb(46.2745%, 85.8824%, 63.1373%)
+        }
+      ],
+      contents: "| 42%   62C    P2   216W / 450W |  14820MiB / 24564MiB |     64%      Default |",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l10 = text {
+      fill: c.surface.notch-muted,
+      contents: "+-------------------------------+----------------------+----------------------+\n",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l11 = text {
+      fill: c.surface.notch-ink,
+      subrange: [
+        {
+          range: [0, 9],
+          font-style: "Bold",
+          fill: rgb(46.2745%, 85.8824%, 63.1373%)
+        },
+        {range: [10, 18], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
+        {range: [19, 20], fill: c.surface.notch-muted},
+        {range: [21, 23], fill: rgb(52.1569%, 85.098%, 86.6667%)},
+        {range: [71, 72], fill: rgb(84.3137%, 65.098%, 93.7255%)},
+        {range: [73, 77], fill: rgb(52.1569%, 85.098%, 86.6667%)}
+      ],
+      contents: "dev@rzbox ~/Forcas $ ps -eo pid,user,%cpu,%mem,etime,comm --sort=-%cpu | head -6",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l12 = frame {
       width: 100%,
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      padding: [4px, 0px, 0px],
-      children: [pLeft, blockCursor],
+      height: 16px,
+      layout: {stack: {align-items: .center}},
+      fill: rgb(8.2353%, 15.6863%, 20%),
+      children: run,
 
-      pLeft = text {
-        fill: colorTokens.accent.terminal-active,
-        contents: "➜ Forcas git:(main)",
-        font-size: numTokens.typeSize.caption,
-        font-family: fontTokens.family.mono
+      run = text {
+        fill: rgb(52.1569%, 85.098%, 86.6667%),
+        contents: "    PID USER       %CPU  %MEM      ELAPSED COMMAND",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        font-style: "Bold",
+        line-height: n.lineHeight.caption,
+        font-features: {calt: 0, liga: 0},
+        vertical-align: .center
+      }
+    }
+
+    l13 = text {
+      fill: c.surface.notch-ink,
+      subrange: [
+        {range: [19, 23], fill: rgb(98.0392%, 78.0392%, 47.451%)},
+        {range: [43, 50], fill: rgb(46.2745%, 85.8824%, 63.1373%)}
+      ],
+      contents: "  24011 dev        38.4   9.6     02:16:52 python3",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l14 = text {
+      fill: c.surface.notch-ink,
+      subrange: [
+        {range: [19, 23], fill: rgb(46.2745%, 85.8824%, 63.1373%)},
+        {range: [43, 47], fill: rgb(46.2745%, 85.8824%, 63.1373%)}
+      ],
+      contents: "  19304 dev        12.7   1.8        24:08 node",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l15 = text {
+      fill: c.surface.notch-ink,
+      contents: "  19572 dev         3.2   0.6        24:07 esbuild\n    884 root        1.2   0.3   1-04:12:48 dockerd\n   1093 root        0.8   0.2   1-04:12:47 containerd\n",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l16 = text {
+      fill: c.surface.notch-ink,
+      subrange: [
+        {
+          range: [0, 9],
+          font-style: "Bold",
+          fill: rgb(46.2745%, 85.8824%, 63.1373%)
+        },
+        {range: [10, 18], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
+        {range: [19, 20], fill: c.surface.notch-muted},
+        {range: [21, 23], fill: rgb(52.1569%, 85.098%, 86.6667%)},
+        {range: [30, 31], fill: rgb(84.3137%, 65.098%, 93.7255%)},
+        {range: [32, 36], fill: rgb(52.1569%, 85.098%, 86.6667%)},
+        {range: [40, 51], fill: rgb(98.0392%, 78.0392%, 47.451%)}
+      ],
+      contents: "dev@rzbox ~/Forcas $ ss -tlpn | grep -E \"4187|8080\"",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l17 = text {
+      fill: c.surface.notch-ink,
+      subrange: [
+        {range: [0, 6], fill: rgb(46.2745%, 85.8824%, 63.1373%)},
+        {
+          range: [26, 30],
+          font-style: "Bold",
+          fill: rgb(98.0392%, 78.0392%, 47.451%)
+        }
+      ],
+      contents: "LISTEN  0  511  127.0.0.1:4187  0.0.0.0:*  users:((\"node\",pid=19304,fd=22))",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l18 = text {
+      fill: c.surface.notch-ink,
+      subrange: [
+        {range: [0, 6], fill: rgb(46.2745%, 85.8824%, 63.1373%)},
+        {
+          range: [26, 30],
+          font-style: "Bold",
+          fill: rgb(98.0392%, 78.0392%, 47.451%)
+        }
+      ],
+      contents: "LISTEN  0  128  127.0.0.1:8080  0.0.0.0:*  users:((\"python3\",pid=24011,fd=7))\n",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l19 = text {
+      fill: c.surface.notch-ink,
+      subrange: [
+        {
+          range: [0, 9],
+          font-style: "Bold",
+          fill: rgb(46.2745%, 85.8824%, 63.1373%)
+        },
+        {range: [10, 18], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
+        {range: [19, 20], fill: c.surface.notch-muted},
+        {range: [21, 25], fill: rgb(52.1569%, 85.098%, 86.6667%)}
+      ],
+      contents: "dev@rzbox ~/Forcas $ tail -n 2 preview.log",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l20 = text {
+      fill: c.surface.notch-ink,
+      subrange: [
+        {range: [0, 10], fill: c.surface.notch-muted},
+        {range: [12, 15], fill: rgb(46.2745%, 85.8824%, 63.1373%)},
+        {range: [17, 20], fill: rgb(56.8627%, 74.1176%, 98.8235%)}
+      ],
+      contents: "[21:24:12]  200  GET  /api/devices       8 ms",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l21 = text {
+      fill: c.surface.notch-ink,
+      subrange: [
+        {range: [0, 10], fill: c.surface.notch-muted},
+        {range: [12, 15], fill: rgb(46.2745%, 85.8824%, 63.1373%)},
+        {range: [17, 20], fill: rgb(56.8627%, 74.1176%, 98.8235%)}
+      ],
+      contents: "[21:24:12]  200  GET  /api/metrics      14 ms\n",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    promptLine = frame : terminalPrompt {
+      width: 100%,
+      height: 16px,
+      padding-top: 0px,
+      padding-left: 0px,
+      padding-bottom: 0px,
+      padding-right: 0px
+    }
+  }
+}
+
+export liveWorktreeTerminalPanel = frame {
+  meta: {code: "Sources/Forcas/Terminal/TerminalCanvas.swift#TerminalCanvas"},
+  left: 1264px,
+  top: 48px,
+  width: 624px,
+  height: 588px,
+  layout: {grid: {columns: 1fr, rows: 1fr}},
+  fill: c.surface.notch-bg,
+  overflow: .clip,
+  children: ptyCanvas,
+
+  ptyCanvas = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    padding: 16px,
+    children: [
+      l1,
+      l2,
+      l3,
+      l4,
+      l5,
+      l6,
+      l7,
+      l8,
+      l9,
+      l10,
+      l11,
+      l12,
+      l13,
+      l14,
+      l15,
+      l16,
+      promptLine
+    ],
+
+    l1 = text {
+      fill: c.surface.notch-ink,
+      subrange: [
+        {
+          range: [0, 6],
+          font-style: "Bold",
+          fill: rgb(56.8627%, 74.1176%, 98.8235%)
+        },
+        {range: [7, 17], fill: rgb(46.2745%, 85.8824%, 63.1373%)},
+        {range: [20, 25], fill: rgb(52.1569%, 85.098%, 86.6667%)},
+        {range: [31, 41], fill: rgb(98.0392%, 78.0392%, 47.451%)}
+      ],
+      contents: "Forcas git:(main) $ swift test --parallel",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l2 = text {
+      fill: c.surface.notch-muted,
+      contents: "Building for debugging...",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l3 = text {
+      fill: c.surface.notch-ink,
+      subrange: [
+        {range: [0, 5], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
+        {range: [50, 55], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
+        {range: [83, 88], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
+        {range: [127, 132], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
+        {range: [156, 161], fill: rgb(56.8627%, 74.1176%, 98.8235%)}
+      ],
+      contents: "[1/5] Compiling ForcasCore ReconnectBackoff.swift\n[2/5] Emitting module ForcasCore\n[3/5] Compiling Forcas TerminalCanvas.swift\n[4/5] Emitting module Forcas\n[5/5] Linking ForcasPackageTests",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l4 = text {
+      fill: rgb(46.2745%, 85.8824%, 63.1373%),
+      contents: "Build complete! (1.28s)\n",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l5 = frame {
+      width: 100%,
+      height: 16px,
+      layout: {stack: {align-items: .center}},
+      fill: rgb(8.2353%, 15.6863%, 20%),
+      children: run,
+
+      run = text {
+        fill: rgb(52.1569%, 85.098%, 86.6667%),
+        contents: "Test Suite   ForcasPackageTests",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        font-style: "Bold",
+        line-height: n.lineHeight.caption,
+        font-features: {calt: 0, liga: 0},
+        vertical-align: .center
+      }
+    }
+
+    l6 = text {
+      fill: c.surface.notch-ink,
+      subrange: {range: [13, 28], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
+      contents: "Test Suite   ForcasCoreTests started at 21:24:12.102",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l7 = text {
+      fill: c.surface.notch-ink,
+      subrange: {
+        range: [2, 8],
+        font-style: "Bold",
+        fill: rgb(46.2745%, 85.8824%, 63.1373%)
+      },
+      contents: "  Passed     ReconnectBackoffTests (4 tests, 0.012 s)",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l8 = text {
+      fill: c.surface.notch-ink,
+      subrange: {
+        range: [2, 8],
+        font-style: "Bold",
+        fill: rgb(46.2745%, 85.8824%, 63.1373%)
+      },
+      contents: "  Passed     WorkspaceExplorerTests (6 tests, 0.021 s)",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l9 = text {
+      fill: c.surface.notch-ink,
+      subrange: {range: [13, 24], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
+      contents: "Test Suite   ForcasTests started at 21:24:12.135",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l10 = text {
+      fill: c.surface.notch-ink,
+      subrange: {
+        range: [2, 8],
+        font-style: "Bold",
+        fill: rgb(46.2745%, 85.8824%, 63.1373%)
+      },
+      contents: "  Passed     TerminalLayoutTests (8 tests, 0.018 s)",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l11 = text {
+      fill: c.surface.notch-ink,
+      subrange: {
+        range: [2, 8],
+        font-style: "Bold",
+        fill: rgb(46.2745%, 85.8824%, 63.1373%)
+      },
+      contents: "  Passed     FileDrawerAndPreviewPolishTests (4 tests, 0.031 s)\n",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l12 = text {
+      fill: rgb(46.2745%, 85.8824%, 63.1373%),
+      contents: "Executed 22 tests, with 0 failures in 0.082 seconds\n",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l13 = text {
+      fill: c.surface.notch-ink,
+      subrange: [
+        {
+          range: [0, 6],
+          font-style: "Bold",
+          fill: rgb(56.8627%, 74.1176%, 98.8235%)
+        },
+        {range: [7, 17], fill: rgb(46.2745%, 85.8824%, 63.1373%)},
+        {range: [20, 23], fill: rgb(52.1569%, 85.098%, 86.6667%)},
+        {range: [31, 47], fill: rgb(98.0392%, 78.0392%, 47.451%)}
+      ],
+      contents: "Forcas git:(main) $ git status --short --branch",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l14 = text {
+      fill: rgb(56.8627%, 74.1176%, 98.8235%),
+      contents: "## main...origin/main",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l15 = text {
+      fill: c.surface.notch-ink,
+      subrange: {
+        range: [1, 2],
+        font-style: "Bold",
+        fill: rgb(98.0392%, 78.0392%, 47.451%)
+      },
+      contents: " M Sources/Forcas/Terminal/TerminalCanvas.swift",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    l16 = text {
+      fill: c.surface.notch-ink,
+      subrange: {
+        range: [0, 1],
+        font-style: "Bold",
+        fill: rgb(46.2745%, 85.8824%, 63.1373%)
+      },
+      contents: "A  Tests/ForcasTests/TerminalLayoutTests.swift\n",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    promptLine = frame : terminalPrompt {
+      width: 100%,
+      height: 16px,
+      padding-top: 0px,
+      padding-left: 0px,
+      padding-bottom: 0px,
+      padding-right: 0px,
+
+      promptHost {
+        subrange[0].range: [0, 6],
+        subrange[0].fill[0].color: rgb(56.8627%, 74.1176%, 98.8235%),
+        subrange[1].range: [7, 17],
+        subrange[1].fill[0].color: rgb(46.2745%, 85.8824%, 63.1373%),
+        subrange[2].range: [18, 19],
+        subrange[0].font-style: "Bold",
+        contents: "Forcas git:(main) $"
       }
 
-      blockCursor = frame {
-        width: 8px,
-        height: 16px,
-        fill: colorTokens.accent.terminal-active,
-        corner-radius: 1.5px
+      promptCmd {
+        display: .none
       }
+    }
+  }
+}
+
+// Attach after the viewport reaches 20 columns by 8 rows.
+@variants(terminalDisconnected)
+export terminalConnecting = frame {
+  doc: "First attachment to the remote PTY.",
+  left: 320px,
+  top: 776px,
+  width: 624px,
+  height: 588px,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 12px}
+  },
+  fill: c.surface.notch-bg,
+  padding: 16px,
+  children: [message, retry],
+
+  message = text {
+    fill: rgb(100%, 100%, 100%, 72%),
+    contents: "Connecting…",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+
+  retry = frame {
+    width: 84px,
+    height: 28px,
+    display: .none,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: rgb(100%, 100%, 100%, 14%),
+    border: {color: rgb(100%, 100%, 100%, 20%), width: 0.5px},
+    corner-radius: l.radius.sm,
+    padding: [0px, 12px],
+    children: label,
+
+    label = text {
+      fill: .white,
+      contents: "Reconnect",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.caption,
+      align: .center,
+      vertical-align: .center
+    }
+  }
+}
+
+export terminalDisconnected = frame : terminalConnecting {
+  doc: "Reconnect after remote disconnection.",
+  left: 1264px,
+  top: 776px,
+
+  message {
+    contents: "Connection lost"
+  }
+
+  retry {
+    display: .visible
+  }
+}
+
+// Disable Copy without a selection and Paste without control.
+export terminalContextMenu = frame {
+  left: 1264px,
+  top: 1696px,
+  width: 192px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  padding: 8px,
+  children: [panel, copy, paste, selectAll, clear],
+
+  panel = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  copy = frame {
+    width: 100%,
+    height: 28px,
+    layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
+    fill: c.surface.shell-hover,
+    corner-radius: l.radius.row,
+    padding: [0px, 8px],
+    children: [label, keys],
+
+    label = text {
+      fill: c.ink.primary,
+      contents: "Copy",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+
+    keys = text {
+      fill: c.ink.secondary,
+      contents: "⌘C",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  paste = frame {
+    width: 100%,
+    height: 28px,
+    layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
+    padding: [0px, 8px],
+    children: [label, keys],
+
+    label = text {
+      fill: c.ink.disabled,
+      contents: "Paste",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+
+    keys = text {
+      fill: c.ink.disabled,
+      contents: "⌘V",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  selectAll = frame {
+    width: 100%,
+    height: 28px,
+    layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
+    padding: [0px, 8px],
+    children: [label, keys],
+
+    label = text {
+      fill: c.ink.primary,
+      contents: "Select All",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+
+    keys = text {
+      fill: c.ink.secondary,
+      contents: "⌘A",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  clear = frame {
+    width: 100%,
+    height: 28px,
+    layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
+    padding: [0px, 8px],
+    children: [label, keys],
+
+    label = text {
+      fill: c.ink.primary,
+      contents: "Clear",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+
+    keys = text {
+      fill: c.ink.secondary,
+      contents: "⌥⌘K",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
     }
   }
 }
