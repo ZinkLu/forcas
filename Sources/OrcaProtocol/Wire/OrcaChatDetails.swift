@@ -217,9 +217,12 @@ public struct OrcaChatCard: Equatable, Sendable {
       "botMemoryUpdated", "connectorOffer", "botImportPlan", "botImportDone", "botRequest",
       "googleSetup", "composioSetup", "botCreateOffer", "toolAdded", "threadGoal", "automationResult",
       "botContext", "tidyUp", "forkedFrom", "automationRun", "tookOver", "botItemNote", "automationSaved",
-      "waitEnded", "automationRunNotStarted"
+      "waitEnded", "automationRunNotStarted", "sentSessionRequest"
     ] {
       if let value = raw[field], value.objectValue != nil { cards.append(Self(field, value)) }
+    }
+    if raw["presentation"] == "sent-session-request", raw["sentSessionRequest"]?.objectValue == nil {
+      cards.append(Self("sentSessionRequest", raw))
     }
     if let card = raw["botCard"] ?? raw["card"], let kind = card["kind"]?.stringValue {
       cards.append(Self(kind, card["value"] ?? card))

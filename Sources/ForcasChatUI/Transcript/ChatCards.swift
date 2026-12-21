@@ -46,6 +46,14 @@ public struct ChatCardContent: Equatable, Sendable {
     case "botRequest":
       line(
         raw["toBotName"]?.stringValue, raw["client"]?["computer"]?.stringValue, raw["refusal"]?.stringValue)
+    case "sentSessionRequest":
+      heading = raw["recipient"]?.stringValue
+      switch raw["purpose"]?.stringValue {
+      case "question": status = "Question"
+      case "handoff": status = "Handoff"
+      default: break
+      }
+      line(raw["subject"]?.stringValue)
     case "createOffer":
       heading = raw["proposal"]?["name"]?.stringValue
       line(raw["proposal"]?["purpose"]?.stringValue, raw["proposal"]?["agent"]?.stringValue)

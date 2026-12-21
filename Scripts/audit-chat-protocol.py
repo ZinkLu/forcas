@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
-"""Check the shipped card registry against a local, read-only Orca source tree."""
+"""Check Forcas chat contracts, using a read-only Orca checkout when available."""
+import os
 import re
 import sys
 from pathlib import Path
 
-root = Path(__file__).resolve().parent.parent / "Sources" / "ForcasChatUI"
-shared = Path(sys.argv[1] if len(sys.argv) > 1 else root.parents[2] / "orca-repo") / "src" / "shared"
-registry = (root / "ChatRegistry.swift").read_text()
+sources = Path(__file__).resolve().parent.parent / "Sources"
+root = sources / "ForcasChatUI"
+checkout = Path(sys.argv[1] if len(sys.argv) > 1 else os.getenv("ORCA_REPO", Path.home() / "code/opensources/orca-repo"))
+shared = checkout / "src" / "shared"
+registry = (root / "Transcript" / "ChatRegistry.swift").read_text()
 manifest = (root / "ORCA_PROTOCOL_MANIFEST.md").read_text()
 
 
 def content(name):
-    return (shared / name).read_text()
+    path = shared / name
+    if not path.is_file():
+        sys.exit(f"Chat audit: missing upstream declaration {path}. Check ORCA_REPO.")
+    return path.read_text()
 
 
 def field(name):
@@ -23,10 +29,6 @@ def field(name):
 
 def swift_set(name):
     return set(re.findall(r'"([\w-]+)"', field(name)))
-
-
-def discriminants(source, tag):
-    return set(re.findall(r"^\s+" + tag + r":\s*'([\w-]+)'", source, re.M))
 
 
 def union_members(source, name):
@@ -46,6 +48,10 @@ def check(label, upstream, local):
     print(f"{label} verified {len(upstream)} kinds")
     return True
 
+
+if not checkout.exists():
+    print("Chat audit: no Orca checkout. Set ORCA_REPO to compare upstream declarations.")
+    sys.exit(0)
 
 journal = content("agent-session/journal/agent-session-journal-types.ts")
 direct = content("agent-journal-orca-card-items.ts")
@@ -81,6 +87,10 @@ members += union_members(direct, "AgentJournalOrcaCardItem")
 journal_kinds = kinds(members, supporting, "kind")
 native_kinds = kinds(union_members(native, "NativeChatBlock"), [native], "type")
 bot_kinds = set(re.findall(r"\{\s*kind: '([\w-]+)', value\b", bots))
+# Orca 1.4.315 publishes this carrier. Keep requiring it when auditing an older checkout.
+if bot_kinds and "sentSessionRequest" not in bot_kinds:
+    print("NativeChatBotCardKind: checkout predates sentSessionRequest, checking it locally")
+    bot_kinds.add("sentSessionRequest")
 swift_bots = set(re.findall(r':\s*"([\w-]+)"', field("statusFields")))
 extra = re.search(r"Set\(statusFields\.values\)\.union\(\[(.*?)\]\)", registry, re.S)
 swift_bots.update(re.findall(r'"([\w-]+)"', extra.group(1)))

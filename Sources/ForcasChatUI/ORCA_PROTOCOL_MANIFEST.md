@@ -51,6 +51,7 @@ The source of truth is `src/shared/native-chat/bot-cards/native-chat-bot-card-ki
 | botImportPlan | `importPlan` | Source, items, destinations and reasons. |
 | botImportDone | `importDone` | Created items and paused schedules. |
 | botRequest | `botRequest` | Subject, destination and refusal. |
+| sent-session-request | `sentSessionRequest` | Question or handoff, recipient, subject and Open in Orca. |
 | googleSetup | `googleSetup` | Google setup on the source host. |
 | composioSetup | `composioSetup` | Composio setup on the source host. |
 | botCreateOffer | `createOffer` | Bot proposal, purpose and agent. |

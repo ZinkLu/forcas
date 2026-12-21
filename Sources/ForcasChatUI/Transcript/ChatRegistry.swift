@@ -22,7 +22,8 @@ public enum ChatCardRegistry {
   public static let statusFields = [
     "botMemoryUpdated": "memoryUpdated", "connectorOffer": "connectorOffer",
     "botImportPlan": "importPlan", "botImportDone": "importDone", "botRequest": "botRequest",
-    "googleSetup": "googleSetup", "composioSetup": "composioSetup", "botCreateOffer": "createOffer"
+    "googleSetup": "googleSetup", "composioSetup": "composioSetup", "botCreateOffer": "createOffer",
+    "sentSessionRequest": "sentSessionRequest"
   ]
   public static let botKinds = Set(statusFields.values).union(["toolAdded", "webhook"])
   public static let descriptors: [ChatCardDescriptor] = [
@@ -31,6 +32,7 @@ public enum ChatCardRegistry {
     .init("importPlan", "Import plan", "square.and.arrow.down", opensHost: true),
     .init("importDone", "Import complete", "checkmark.circle"),
     .init("botRequest", "Request", "person.crop.circle.badge.questionmark", opensHost: true),
+    .init("sentSessionRequest", "Sent", "arrow.up.forward", opensHost: true),
     .init("googleSetup", "Google setup", "key", opensHost: true),
     .init("composioSetup", "Composio setup", "link", opensHost: true),
     .init("createOffer", "New Bot", "plus.circle", opensHost: true),
