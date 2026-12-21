@@ -74,6 +74,7 @@ struct SessionChat: View {
         transcriptID: transcriptID, tailReady: tailReady, requestRewind: { rewindRequest = $0 }
       )
     }
+    .environment(\.chatReveal, ui.chatReveal)
     .environment(\.glassTier, runtime ? tier : .solid)
     .overlay {
       if let request = rewindRequest {

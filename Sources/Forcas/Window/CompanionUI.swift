@@ -78,6 +78,7 @@ final class CompanionUI: ObservableObject {
   private var focusRequests = 0
   private var arrival = 0
   @Published var wrapLines = false
+  @Published var chatReveal: ChatReveal?
   @Published var sidebarReveal: SidebarReveal?
   var onClose: () -> Void = {}
   var onMinimize: () -> Void = {}
