@@ -188,7 +188,7 @@ extension OffscreenTests {
         try await render(
           media ? "media" : "editor", scheme: scheme, size: ui.companion.size, content,
           settle: .milliseconds(480))
-        XCTAssertEqual(ui.anchors["drawer"], CGRect(x: 864, y: 8, width: 208, height: 616))
+        XCTAssertEqual(ui.anchors["drawer"], CGRect(x: 872, y: 0, width: 208, height: 632))
       }
     }
   }

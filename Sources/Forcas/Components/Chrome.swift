@@ -3,8 +3,6 @@ import ForcasChatUI
 import ForcasCore
 import SwiftUI
 
-typealias Glass = ForcasChatUI.Glass
-
 /// Elyx point sizes with the native macOS UI and monospaced faces, including system CJK fallback.
 enum CompanionType: CGFloat, CaseIterable {
   case micro = 10
@@ -23,10 +21,6 @@ extension ForcasChatUI.Glass {
   var shellHighlight: Color { .white.opacity(dark ? 0.18 : 0.92) }
   var paperShadow: Color { ink(0x0F172A, 0, 0.05, 0.30) }
   var floatingShadow: Color { ink(0x0F172A, 0, 0.14, 0.45) }
-  var attentionEdge: Color { amber.opacity(dark ? 0.34 : 0.22) }
-  var pillEdge: Color { .white.opacity(dark ? 0.15 : 0.78) }
-  var notchInk: Color { ink(0xF5F7FA, 0xF5F7FA) }
-  var notchBackground: Color { ink(0x07080B, 0x07080B) }
 }
 
 struct CompanionLayout: Equatable {
@@ -81,21 +75,6 @@ struct CompanionViewport: Equatable {
     .init(
       size: size, leading: screen.pixel(leading + (next.leading - leading) * progress),
       drawer: screen.pixel(drawer + (next.drawer - drawer) * progress))
-  }
-}
-
-struct Frost: NSViewRepresentable {
-  var behind = false
-  func makeNSView(context: Context) -> NSVisualEffectView {
-    let view = NSVisualEffectView()
-    view.state = .active
-    view.isEmphasized = false
-    return view
-  }
-  func updateNSView(_ view: NSVisualEffectView, context: Context) {
-    view.material = behind ? .underWindowBackground : .popover
-    view.blendingMode = behind ? .behindWindow : .withinWindow
-    view.appearance = NSAppearance(named: context.environment.colorScheme == .dark ? .darkAqua : .aqua)
   }
 }
 

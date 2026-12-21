@@ -8,19 +8,27 @@ struct IslandPose: Equatable {
   var companion: CGFloat
   var top: CGFloat
   var bottom: CGFloat
-  var camera: CGFloat
+  var sticky: CGRect?
+  var reveal: CGFloat = 0
+  var preview: CGFloat = 0
+  var footprint: CGRect { sticky.map { frame.union($0) } ?? frame }
+  func stickyLocal(in canvas: CGRect) -> CGRect? {
+    guard let sticky else { return nil }
+    return CGRect(
+      x: sticky.minX - canvas.minX, y: canvas.maxY - sticky.maxY,
+      width: sticky.width, height: sticky.height * reveal)
+  }
   var notch: CGFloat = 0
   var viewport: CompanionViewport?
 
   static func expanded(_ rect: CGRect, layout: CompanionLayout? = nil) -> Self {
     Self(
       frame: rect, companion: 1, top: CompanionLayout.windowRadius, bottom: CompanionLayout.windowRadius,
-      camera: 0, viewport: layout.map { CompanionViewport($0, size: rect.size) })
+      viewport: layout.map { CompanionViewport($0, size: rect.size) })
   }
-  static func indicator(_ rect: CGRect, camera: CGFloat) -> Self {
+  static func indicator(_ rect: CGRect, sticky: CGRect? = nil) -> Self {
     Self(
-      frame: rect, companion: 0, top: camera > 0 ? 0 : rect.height / 2,
-      bottom: camera > 0 ? 16 : rect.height / 2, camera: camera, notch: camera > 0 ? 1 : 0)
+      frame: rect, companion: 0, top: 0, bottom: 12, sticky: sticky, reveal: sticky == nil ? 0 : 1, notch: 1)
   }
 
   func interpolated(to next: Self, progress: Double, screen: DisplayGeometry) -> Self {
@@ -41,11 +49,25 @@ struct IslandPose: Equatable {
     } else {
       columns = next.viewport ?? viewport
     }
-    let cameraWidth = next.camera > 0 ? next.camera : camera
+    var chat = next.sticky ?? sticky
+    if let from = sticky, let to = next.sticky {
+      chat = MagneticSnapEngine.interpolate(from, to, progress: unit)
+    }
     return .init(
       frame: rect, companion: companion + (next.companion - companion) * unit,
       top: top + (next.top - top) * unit, bottom: bottom + (next.bottom - bottom) * unit,
-      camera: cameraWidth, notch: notch + (next.notch - notch) * unit, viewport: columns)
+      sticky: chat, reveal: reveal + (next.reveal - reveal) * unit,
+      preview: preview + (next.preview - preview) * unit, notch: notch + (next.notch - notch) * unit,
+      viewport: columns)
+  }
+
+  func contains(_ point: CGPoint, in canvas: CGRect) -> Bool {
+    if let chat = stickyLocal(in: canvas), chat.height > 0,
+      DynamicIslandShape(top: 16, bottom: 16).path(in: chat).contains(point)
+    {
+      return true
+    }
+    return DynamicIslandShape(top: top, bottom: bottom).path(in: local(in: canvas)).contains(point)
   }
 
   func local(in canvas: CGRect) -> CGRect {
@@ -61,12 +83,14 @@ struct IslandTransition {
   let velocity: Double
   let display: DisplayGeometry
   let canvas: CGRect
+  let reduced: Bool
   var includesCompanion: Bool { start.companion > 0 || destination.companion > 0 }
 
   init(
     from start: IslandPose, to destination: IslandPose, began: CFTimeInterval, velocity: Double,
-    display: DisplayGeometry
+    display: DisplayGeometry, reduced: Bool = false
   ) {
+    self.reduced = reduced
     self.start = start
     self.destination = destination
     self.began = began
@@ -74,13 +98,14 @@ struct IslandTransition {
     self.display = display
     response = start.companion == destination.companion ? 0.28 : 0.34
     // Reserve the excursion of all four edges before presenting the first expansion frame.
-    let union = start.frame.union(destination.frame)
+    let union = start.footprint.union(destination.footprint)
     let margin = max(24, ceil(max(union.width, union.height) * 0.04))
     canvas = union.insetBy(dx: -margin, dy: -margin).integral
   }
 
   func pose(at time: CFTimeInterval) -> IslandPose? {
     let elapsed = max(0, time - began)
+    if reduced { return elapsed < 0.16 ? destination : nil }
     guard elapsed < response * 1.65 else { return nil }
     let position = MagneticSnapEngine.progress(
       elapsed: elapsed, response: response, damping: 0.86, initialVelocity: velocity)
@@ -94,11 +119,13 @@ final class CanvasState: ObservableObject {
     var pose: IslandPose
     var canvas: CGRect
     var pull: CGFloat = 0
+    var opacity: CGFloat = 1
+    var moving = false
     var transition = false
     var includesCompanion = false
   }
   @Published var sample: Sample
-  init(_ origin: IslandPose) { sample = .init(pose: origin, canvas: origin.frame) }
+  init(_ origin: IslandPose) { sample = .init(pose: origin, canvas: origin.footprint) }
 }
 
 struct PanelCanvas: View {
@@ -121,53 +148,106 @@ struct PanelCanvas: View {
     let pose = sample.pose
     let rect = pose.local(in: sample.canvas)
     let shape = DynamicIslandShape(top: pose.top, bottom: pose.bottom)
-    let profile = IndicatorProfile(store)
-    ZStack {
-      IslandMaterial(companion: pose.companion, notch: pose.notch, profile: profile)
-      if pose.companion > 0 || files.dirty || files.saving || sample.includesCompanion {
-        // During a fold the scene keeps its natural, unwarped layout. During a resize its columns
-        // use the actual intermediate width, so a header or terminal glyph is never stretched.
-        let opacity = fade((pose.companion - 0.40) / 0.60)
-        CompanionScene(ui: ui, viewport: pose.viewport ?? CompanionViewport(ui.companion))
-          .scaleEffect(0.96 + 0.04 * opacity)
-          .modifier(TransitionBlur(radius: opacity < 0.999 ? (1 - opacity) * 5 : 0))
-          .opacity(opacity)
-          .allowsHitTesting(!sample.transition && pose.companion == 1)
-          .accessibilityHidden(pose.companion < 1)
+    ZStack(alignment: .topLeading) {
+      ZStack {
+        if pose.companion < 1 {
+          Color.clear.glassSurface(
+            pose.top == 0 ? .notch : .panel,
+            in: UnevenRoundedRectangle(
+              topLeadingRadius: pose.top, bottomLeadingRadius: pose.bottom, bottomTrailingRadius: pose.bottom,
+              topTrailingRadius: pose.top, style: .continuous))
+        }
+        if pose.companion > 0 || files.dirty || files.saving || sample.includesCompanion {
+          // During a fold the scene keeps its natural, unwarped layout. During a resize its columns
+          // use the actual intermediate width, so a header or terminal glyph is never stretched.
+          let opacity = fade((pose.companion - 0.40) / 0.60)
+          CompanionScene(ui: ui, viewport: pose.viewport ?? CompanionViewport(ui.companion))
+            .scaleEffect(0.96 + 0.04 * opacity)
+            .modifier(TransitionBlur(radius: opacity < 0.999 ? (1 - opacity) * 5 : 0))
+            .opacity(opacity)
+            .allowsHitTesting(!sample.transition && pose.companion == 1)
+            .accessibilityHidden(pose.companion < 1)
+        }
+        if pose.companion < 1 {
+          let detached = pose.preview > 0 && (sample.moving || sample.includesCompanion)
+          IslandHandoff(ui: ui, progress: detached ? 1 : 0)
+            .animation(.linear(duration: 0.18), value: detached)
+            .frame(width: rect.width, height: rect.height)
+            .opacity(fade(1 - pose.companion / 0.40))
+            .allowsHitTesting(!sample.transition && pose.companion == 0)
+            .accessibilityHidden(pose.companion > 0)
+        }
       }
-      if pose.companion < 1 {
-        let show = fade(1 - pose.companion / 0.40)
-        let mix = min(1, pose.notch / max(0.0001, 1 - pose.companion))
-        ZStack {
-          if mix > 0 {
-            IslandIndicator(ui: ui, notchWidth: pose.camera, hosted: true)
-              .opacity(mix)
-          }
-          if mix < 1 {
-            IslandIndicator(ui: ui, hosted: true).opacity(1 - mix)
-          }
-        }.frame(width: rect.width, height: rect.height)
-          .opacity(show)
-          .modifier(TransitionBlur(radius: show < 0.999 ? (1 - show) * 4 : 0))
-          .allowsHitTesting(!sample.transition && pose.companion == 0)
-          .accessibilityHidden(pose.companion > 0)
+      .frame(width: rect.width, height: rect.height)
+      .overlay {
+        if sample.pull > 0 {
+          shape.stroke(.white.opacity(0.68 * sample.pull), lineWidth: 2)
+            .allowsHitTesting(false)
+        }
+      }
+      .clipShape(shape)
+      .offset(x: rect.minX, y: rect.minY)
+      if let chat = pose.stickyLocal(in: sample.canvas), chat.height > 0 {
+        StickyChat(ui: ui, store: store, session: store.session, ready: !sample.transition)
+          .frame(width: chat.width, height: chat.height, alignment: .top)
+          .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+          .opacity(pose.reveal).allowsHitTesting(!sample.transition)
+          .offset(x: chat.minX, y: chat.minY)
       }
     }
-    .frame(width: rect.width, height: rect.height)
-    .overlay {
-      if sample.pull > 0 {
-        shape.stroke(.white.opacity(0.68 * sample.pull), lineWidth: 2)
-          .allowsHitTesting(false)
-      }
-    }
-    .clipShape(shape)
-    .offset(x: rect.minX, y: rect.minY)
+    .environment(\.glassTier, sample.transition || sample.moving ? .frost : .supported)
+    .opacity(sample.opacity)
     .frame(width: sample.canvas.width, height: sample.canvas.height, alignment: .topLeading)
   }
 
   private func fade(_ amount: CGFloat) -> CGFloat {
     let t = max(0, min(1, amount))
     return t * t * (3 - 2 * t)
+  }
+}
+
+/// Content follows a short, interruptible time animation, independent of mouse travel.
+/// The glass is painted once by PanelCanvas and is not included in the fade.
+struct IslandHandoff: View, Animatable {
+  let ui: CompanionUI
+  nonisolated var progress: CGFloat
+  nonisolated var animatableData: CGFloat {
+    get { progress }
+    set { progress = newValue }
+  }
+  var glyphOpacity: Double { max(0, 1 - progress / 0.4) }
+  var previewProgress: Double { max(0, (progress - 0.4) / 0.6) }
+
+  var body: some View {
+    ZStack {
+      IslandIndicator(ui: ui, backed: false).opacity(glyphOpacity)
+      if progress >= 0.4 {
+        IslandPreview(store: ui.store)
+          .scaleEffect(0.96 + 0.04 * previewProgress)
+          .opacity(0.84 + 0.16 * previewProgress)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      }
+    }
+  }
+}
+
+private struct IslandPreview: View {
+  @ObservedObject var store: CompanionStore
+  @Environment(\.glassPalette) private var glass
+  var body: some View {
+    HStack(spacing: 0) {
+      VStack(spacing: 10) {
+        ForEach(CompanionMode.allCases, id: \.self) { mode in
+          Glyph(mode.glyph, size: 16).frame(width: 28, height: 28)
+            .glassBox(store.mode == mode ? glass.selected : .clear, radius: 14)
+        }
+      }.frame(width: 44, height: 156).background(glass.shell)
+      VStack(alignment: .leading, spacing: 0) {
+        Text(verbatim: store.selected?.title ?? store.mode.rawValue).font(.chat(13, medium: true))
+          .lineLimit(1).truncationMode(.tail).padding(.horizontal, 12).frame(height: 44)
+        StickyHistory(items: store.session.presentedRows.suffix(3).map(\.item))
+      }.frame(width: 292, height: 156).background(glass.sheet)
+    }.foregroundStyle(glass.secondary).allowsHitTesting(false)
   }
 }
 
@@ -192,11 +272,7 @@ final class IslandHost: NSHostingView<PanelCanvas> {
   }
   override func hitTest(_ point: NSPoint) -> NSView? {
     let sample = rootView.state.sample
-    let rect = sample.pose.local(in: sample.canvas)
-    let location = convert(point, from: superview)
-    guard
-      DynamicIslandShape(top: sample.pose.top, bottom: sample.pose.bottom).path(in: rect).contains(location)
-    else { return nil }
+    guard sample.pose.contains(convert(point, from: superview), in: sample.canvas) else { return nil }
     return super.hitTest(point)
   }
 }

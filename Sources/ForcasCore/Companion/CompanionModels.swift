@@ -230,6 +230,12 @@ public struct CompanionSnapshot: Equatable, Sendable {
     self.hosts = hosts
     indicator = .init(bots: bots, projects: projects, waiting: waiting)
   }
+  /// The sticky chat can be summoned with a terminal or an empty group selected.
+  public var recentChat: CompanionTarget? {
+    (bots + projects).flatMap(\.leaves)
+      .filter { $0.id.session != nil }.max { $0.updated < $1.updated }?.id
+  }
+
   public func groups(_ mode: CompanionMode) -> [CompanionGroup] {
     switch mode {
     case .bots: bots

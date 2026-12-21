@@ -77,8 +77,8 @@ final class CompanionUI: ObservableObject {
   @Published var sidebarReveal: SidebarReveal?
   var onClose: () -> Void = {}
   var onMinimize: () -> Void = {}
-  var onZoom: () -> Void = {}
   var onToggle: () -> Void = {}
+  var onSticky: () -> Void = {}
   var onExpand: () -> Void = {}
   var onQuit: () -> Void = {}
   var onDrag: () -> Void = {}

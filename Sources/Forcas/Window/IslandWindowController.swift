@@ -13,15 +13,21 @@ extension NSScreen {
   }
 }
 
+enum IslandPresentation {
+  case notch, sticky, window
+  var tappingNotch: Self {
+    switch self {
+    case .notch: .sticky
+    case .sticky: .notch
+    case .window: .window
+    }
+  }
+}
+
 /// All motion here uses global screen coordinates. A display link is active only for the
 /// spring, and each frame updates the visible content inside an already expanded NSPanel.
 @MainActor
 final class IslandWindowController: NSObject {
-  enum Placement: Equatable {
-    case automatic
-    case menu(CGFloat)
-    case floating(CGPoint)
-  }
   struct Drag {
     let start: CGPoint
     let initial: IslandPose
@@ -38,7 +44,6 @@ final class IslandWindowController: NSObject {
   let panel: IslandPanel
   let host: IslandHost
   private var active: DisplayGeometry
-  private var position: Placement = .automatic
   private var anchor: CGPoint?
   private var link: CADisplayLink?
   private var animation: IslandTransition?
@@ -48,7 +53,10 @@ final class IslandWindowController: NSObject {
   private weak var previousResponder: NSView?
   private var observers = Set<AnyCancellable>()
   private var reflow: Task<Void, Never>?
-  private(set) var expanded = true
+  private var presentation = IslandPresentation.window
+  var expanded: Bool { presentation == .window }
+  var sticky: Bool { presentation == .sticky }
+  private var outsideClick: Any?
   private var profile: IndicatorProfile { IndicatorProfile(ui.store) }
   private var rect: CGRect { state.sample.pose.frame }
   private var screens: [DisplayGeometry] { NSScreen.screens.map(\.displayGeometry) }
@@ -70,7 +78,7 @@ final class IslandWindowController: NSObject {
     panel.route = { [weak self] event in self?.handle(event) ?? false }
     ui.onClose = { [weak self] in self?.hide() }
     ui.onMinimize = { [weak self] in self?.collapse() }
-    ui.onZoom = { [weak self] in self?.recenter() }
+    ui.onSticky = { [weak self] in self?.toggleSticky() }
     ui.onExpand = { [weak self] in self?.expand() }
     ui.onToggle = { [weak self] in self?.toggle() }
     ui.onResize = { [weak self] in self?.resize() }
@@ -104,6 +112,7 @@ final class IslandWindowController: NSObject {
     panel.makeKeyAndOrderFront(nil)
   }
   func stop() {
+    leaveSticky()
     link?.invalidate()
     link = nil
     if let interval = transitionSignpost {
@@ -124,7 +133,8 @@ final class IslandWindowController: NSObject {
   func expand() {
     let changed = !expanded || !panel.isVisible
     drag = nil
-    expanded = true
+    leaveSticky()
+    presentation = .window
     panel.acceptsKeyboard = true
     ui.store.setVisible(true)
     if changed { animate(to: expandedPose()) }
@@ -133,13 +143,50 @@ final class IslandWindowController: NSObject {
     // Arriving at a writable chat puts the keyboard in its composer, unless something else holds it.
     if changed { ui.requestComposerFocus() }
   }
+  func toggleSticky() {
+    switch presentation.tappingNotch {
+    case .window: return
+    case .notch:
+      collapse()
+      return
+    case .sticky: presentation = .sticky
+    }
+    panel.acceptsKeyboard = true
+    ui.store.setVisible(true)
+    if ui.store.selection?.session == nil, ui.store.files.document == nil,
+      let target = ui.store.snapshot.recentChat
+    {
+      ui.select(target)
+    }
+    animate(to: indicatorPose())
+    panel.makeKeyAndOrderFront(nil)
+    NSApp.activate()
+    outsideClick = NSEvent.addGlobalMonitorForEvents(matching: [
+      .leftMouseDown, .rightMouseDown, .otherMouseDown
+    ]) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self, self.sticky else { return }
+        self.collapse()
+      }
+    }
+  }
+
+  private func leaveSticky() {
+    if sticky { presentation = .notch }
+    if let outsideClick {
+      NSEvent.removeMonitor(outsideClick)
+      self.outsideClick = nil
+    }
+  }
+
   func collapse() {
-    guard expanded else { return }
+    guard expanded || sticky else { return }
     drag = nil
     ui.show(nil)
     ui.cancelComposerFocus()
-    rememberAnchor()
-    expanded = false
+    if expanded { rememberAnchor() }
+    leaveSticky()
+    presentation = .notch
     releaseKeyboard()
     ui.store.setVisible(false)
     animate(to: indicatorPose())
@@ -157,18 +204,10 @@ final class IslandWindowController: NSObject {
     ui.show(nil)
     ui.cancelComposerFocus()
     if expanded { rememberAnchor() }
+    leaveSticky()
     panel.orderOut(nil)
     ui.store.setVisible(false)
     if let target = animation?.destination { finish(target) }
-  }
-  private func recenter() {
-    anchor = nil
-    if expanded {
-      animate(to: expandedPose())
-    } else {
-      position = .automatic
-      animate(to: indicatorPose())
-    }
   }
   private func rememberAnchor() {
     let source = animation?.destination.frame ?? rect
@@ -181,19 +220,8 @@ final class IslandWindowController: NSObject {
   }
 
   private func indicatorPose() -> IslandPose {
-    switch position {
-    case .automatic:
-      return .indicator(profile.rect(on: active, floating: false), camera: active.notch?.width ?? 0)
-    case .menu(let x):
-      var frame = profile.rect(on: active, floating: true)
-      frame.origin.x = x - frame.width / 2
-      frame.origin.y = active.visible.maxY - frame.height
-      return .indicator(active.constrained(frame), camera: 0)
-    case .floating(let point):
-      var frame = profile.rect(on: active, floating: true)
-      frame.origin = .init(x: point.x - frame.width / 2, y: point.y - frame.height / 2)
-      return .indicator(active.constrained(frame), camera: 0)
-    }
+    let notch = profile.rect(on: active)
+    return .indicator(notch, sticky: sticky ? active.stickyChat(below: notch) : nil)
   }
 
   private func scheduleReflow() {
@@ -213,11 +241,11 @@ final class IslandWindowController: NSObject {
   }
 
   @objc private func systemWillSleep(_ note: Notification) {
-    if expanded { ui.store.setVisible(false) }
+    if expanded || sticky { ui.store.setVisible(false) }
   }
 
   @objc private func systemDidWake(_ note: Notification) {
-    if expanded && panel.isVisible { ui.store.setVisible(true) }
+    if (expanded || sticky) && panel.isVisible { ui.store.setVisible(true) }
   }
 
   @objc private func topologyChanged(_ note: Notification) {
@@ -227,7 +255,6 @@ final class IslandWindowController: NSObject {
     if drag != nil { drag = nil }
     if next.frame != active.frame {
       anchor = nil
-      position = .automatic
     }
     active = next
     // Screen removals must clamp immediately, before re-enabling pointer interaction.
@@ -238,18 +265,20 @@ final class IslandWindowController: NSObject {
   private func animate(to target: IslandPose, velocity: Double = 0) {
     let origin = state.sample.pose
     if target.companion == 0 { panel.level = .init(rawValue: NSWindow.Level.statusBar.rawValue + 1) }
-    if isReduced || target == origin || !panel.isVisible {
+    if target == origin || !panel.isVisible {
       finish(target)
       return
     }
     let transition = IslandTransition(
-      from: origin, to: target, began: CACurrentMediaTime(), velocity: velocity, display: active)
+      from: origin, to: target, began: CACurrentMediaTime(), velocity: velocity, display: active,
+      reduced: isReduced)
     animation = transition
     if let previous = transitionSignpost { ForcasSignposts.end(previous) }
     transitionSignpost = ForcasSignposts.begin("panel.transition")
     present(
       .init(
-        pose: origin, canvas: transition.canvas, transition: true,
+        pose: transition.reduced ? target : origin, canvas: transition.canvas,
+        opacity: transition.reduced ? 0 : 1, transition: true,
         includesCompanion: transition.includesCompanion))
     if link == nil {
       let clock = host.displayLink(target: self, selector: #selector(step(_:)))
@@ -269,7 +298,9 @@ final class IslandWindowController: NSObject {
     }
     if let pose = animation.pose(at: clock.targetTimestamp) {
       state.sample = .init(
-        pose: pose, canvas: animation.canvas, transition: true,
+        pose: pose, canvas: animation.canvas,
+        opacity: animation.reduced ? min(1, max(0, (clock.targetTimestamp - animation.began) / 0.16)) : 1,
+        transition: true,
         includesCompanion: animation.includesCompanion)
     } else {
       finish(animation.destination)
@@ -289,7 +320,7 @@ final class IslandWindowController: NSObject {
     } else {
       panel.level = .init(rawValue: NSWindow.Level.statusBar.rawValue + 1)
     }
-    present(.init(pose: destination, canvas: destination.frame))
+    present(.init(pose: destination, canvas: destination.footprint))
     panel.invalidateShadow()
   }
 
@@ -309,12 +340,11 @@ final class IslandWindowController: NSObject {
   }
 
   private func trackDrag() {
-    guard animation == nil else { return }
+    guard animation == nil, !sticky, press != nil else { return }
     let now = CACurrentMediaTime()
     let mouse = NSEvent.mouseLocation
     let screen = MagneticSnapEngine.screen(at: mouse, on: screens) ?? active
-    let docked: Bool
-    if case .floating = position { docked = false } else { docked = !expanded }
+    let docked = !expanded
     let start = press?.point ?? mouse
     var current =
       drag
@@ -340,7 +370,9 @@ final class IslandWindowController: NSObject {
     current.last = mouse
     current.time = now
     drag = current
-    present(.init(pose: sample.pose, canvas: sample.pose.frame, pull: sample.attraction))
+    let canvas =
+      docked ? current.initial.frame.union(sample.pose.frame).insetBy(dx: -12, dy: -12) : sample.pose.frame
+    present(.init(pose: sample.pose, canvas: canvas, pull: sample.attraction, moving: true))
   }
 
   private func endDrag() {
@@ -349,22 +381,24 @@ final class IslandWindowController: NSObject {
     let changedScreen = active.frame != current.display.frame
     if changedScreen {
       anchor = nil
-      position = .automatic
     }
     active = current.display
+    if sample.release == .openWindow {
+      anchor = .init(x: current.last.x, y: current.last.y + 6)
+      ui.store.prepareFullWindow()
+      expand()
+      return
+    }
     let target: IslandPose
-    if let capture = sample.target {
+    if sample.release == .returnToNotch {
       if expanded {
         if !changedScreen {
           anchor = .init(x: current.initial.frame.midX, y: current.initial.frame.maxY)
         }
         ui.show(nil)
-        expanded = false
+        presentation = .notch
         releaseKeyboard()
         ui.store.setVisible(false)
-      }
-      if sample.detached {
-        position = capture.camera > 0 ? .automatic : .menu(capture.frame.midX)
       }
       target = indicatorPose()
     } else if expanded {
@@ -372,7 +406,6 @@ final class IslandWindowController: NSObject {
       anchor = .init(x: frame.midX, y: frame.maxY)
       target = expandedPose()
     } else {
-      position = .floating(.init(x: sample.free.midX, y: sample.free.midY))
       target = indicatorPose()
     }
     let dx = target.frame.midX - rect.midX
@@ -383,6 +416,7 @@ final class IslandWindowController: NSObject {
 
   @objc private func resignedKey(_ note: Notification) {
     ui.resignKey()
+    if sticky { collapse() }
   }
 
   private func updateFocus(from old: CompanionOverlay?, to next: CompanionOverlay?) {
@@ -415,11 +449,20 @@ final class IslandWindowController: NSObject {
     if event.type == .leftMouseDown {
       press = (NSEvent.mouseLocation, CACurrentMediaTime())
     } else if event.type == .leftMouseUp {
+      if drag != nil {
+        trackDrag()
+        endDrag()
+      }
       press = nil
-      if drag != nil { endDrag() }
     } else if event.type == .leftMouseDragged, drag != nil {
       // Keep tracking even when the SwiftUI view that began the gesture changes form.
       trackDrag()
+    }
+    if sticky, event.type == .keyDown, event.keyCode == ShellKeyCode.escape,
+      (panel.firstResponder as? any NSTextInputClient)?.hasMarkedText() != true
+    {
+      collapse()
+      return true
     }
     guard expanded else { return false }
     if event.type == .keyDown {

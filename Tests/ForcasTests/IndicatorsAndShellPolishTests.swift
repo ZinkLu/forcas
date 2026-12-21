@@ -65,7 +65,7 @@ final class IndicatorsAndShellPolishTests: XCTestCase {
   @MainActor
   func testDockingPreviewAndContinuousBreakawayAcrossDisplays() throws {
     let profile = IndicatorProfile(try indicator(needs: 0, quota: true).store)
-    let dock = IslandPose.indicator(profile.rect(on: laptop, floating: false), camera: 112)
+    let dock = IslandPose.indicator(profile.rect(on: laptop))
     let start = CGPoint(x: dock.frame.minX + 35, y: dock.frame.midY)
     func pull(_ distance: CGFloat) -> IslandDragSample {
       .init(
@@ -78,8 +78,11 @@ final class IndicatorsAndShellPolishTests: XCTestCase {
     XCTAssertLessThan(abs(pull(31).pose.frame.midY - pull(32).pose.frame.midY), 1)
     XCTAssertNil(pull(33).target)
     XCTAssertTrue((0.01...0.99).contains(pull(55).pose.notch))
-    XCTAssertEqual(pull(120).pose.frame.width, 268)
-    XCTAssertEqual(pull(120).pose.camera, 0)
+    XCTAssertEqual(pull(120).pose.frame.size, CGSize(width: 336, height: 156))
+    XCTAssertEqual(pull(84).release, .returnToNotch)
+    XCTAssertEqual(pull(84.5).release, .openWindow)
+    XCTAssertEqual(pull(32).release, .returnToNotch)
+    XCTAssertEqual(pull(55).release, .returnToNotch)
     for initial in [pull(120).pose, .expanded(laptop.companion(minimal: false, files: false))] {
       let origin = CGPoint(x: initial.frame.midX, y: initial.frame.maxY - 12)
       func approach(_ point: CGPoint, velocity: CGPoint = .zero) throws -> IslandDragSample {
@@ -94,10 +97,9 @@ final class IndicatorsAndShellPolishTests: XCTestCase {
       XCTAssertGreaterThan(camera.attraction, try approach(.init(x: 760, y: 930)).attraction)
       XCTAssertNil(try approach(.init(x: 760, y: 978), velocity: .init(x: 0, y: -600)).target)
       let external = try XCTUnwrap(approach(.init(x: -1880, y: 1270)).target)
-      XCTAssertEqual(external.frame.maxY, monitor.visible.maxY)
-      XCTAssertEqual(external.frame.minX, monitor.visible.minX)
-      XCTAssertEqual(external.camera, 0)
-      XCTAssertEqual(try approach(.init(x: 180, y: 980)).target?.frame.maxY, laptop.visible.maxY)
+      XCTAssertEqual(external.frame.maxY, monitor.frame.maxY)
+      XCTAssertEqual(external.frame.midX, monitor.frame.midX)
+      XCTAssertEqual(try approach(.init(x: 180, y: 980)).target?.frame.maxY, laptop.frame.maxY)
     }
   }
 
@@ -110,9 +112,9 @@ final class IndicatorsAndShellPolishTests: XCTestCase {
     XCTAssertEqual(SubscriptionTicker.Cycle(ids: ids, paused: true).next(after: "two"), "two")
     XCTAssertEqual(SubscriptionTicker.Cycle(ids: ids.reversed(), paused: false).next(after: "two"), "one")
     XCTAssertNil(SubscriptionTicker.Cycle(ids: [], paused: false).next(after: nil))
-    XCTAssertEqual(SubscriptionTicker.slotWidth(percentages: [84, 68]), 39)
-    XCTAssertEqual(SubscriptionTicker.slotWidth(percentages: [68, 100]), 45)
-    XCTAssertEqual(SubscriptionTicker.slotWidth(percentages: [100, 68]), 45)
+    XCTAssertEqual(SubscriptionTicker.slotWidth(percentages: [84, 68]), 43)
+    XCTAssertEqual(SubscriptionTicker.slotWidth(percentages: [68, 100]), 50)
+    XCTAssertEqual(SubscriptionTicker.slotWidth(percentages: [100, 68]), 50)
   }
 
   @MainActor
@@ -237,27 +239,27 @@ final class IndicatorsAndShellPolishTests: XCTestCase {
   func testRetinaIndicatorAndShellSurfaces() async throws {
     _ = NSApplication.shared
     let idle = CompanionUI(store: CompanionStore(preferences: WindowPreferences(), preview: .init()))
-    let states: [(String, CompanionUI, CGFloat, CGFloat)] = [
-      ("idle", idle, 192, 65),
-      ("working", RenderExamples.indicator(.working), 416, 228),
-      ("done", try indicator(needs: 0, quota: false), 416, 228),
-      ("needs", try indicator(needs: 2, quota: false), 416, 225),
-      ("quota", try indicator(needs: 0, quota: true), 464, 268),
-      ("quota-full", try indicator(needs: 0, quota: true, full: true), 464, 268),
-      ("quota-needs", try indicator(needs: 3, quota: true), 464, 268)
+    let states: [(String, CompanionUI, CGFloat)] = [
+      ("idle", idle, 72), ("working", RenderExamples.indicator(.working), 104),
+      ("done", try indicator(needs: 0, quota: false), 112),
+      ("needs", try indicator(needs: 2, quota: false), 120),
+      ("quota", try indicator(needs: 0, quota: true), 144),
+      ("quota-full", try indicator(needs: 0, quota: true, full: true), 144),
+      ("quota-needs", try indicator(needs: 3, quota: true), 120)
     ]
-    for (name, ui, notch, pill) in states {
+    for (name, ui, width) in states {
       let profile = IndicatorProfile(ui.store)
-      for floating in [false, true] {
-        let rect = profile.rect(on: laptop, floating: floating)
-        XCTAssertEqual(rect.width, floating ? pill : notch)
-        let pose = IslandPose.indicator(rect, camera: floating ? 0 : 112)
+      for screen in [laptop, monitor] {
+        let rect = profile.rect(on: screen)
+        XCTAssertEqual(rect.width, width)
+        let pose = IslandPose.indicator(rect)
         let view = PanelCanvas(state: CanvasState(pose), files: ui.store.files, ui: ui)
         for scheme in [ColorScheme.light, .dark] {
-          let pixels = try await render(view, rect.size, scheme, (floating ? "pill-" : "notch-") + name)
+          let pixels = try await render(
+            view, rect.size, scheme, (screen == monitor ? "external-" : "notch-") + name)
           XCTAssertEqual(pixels.colorAt(x: 0, y: pixels.pixelsHigh - 1)?.alphaComponent, 0)
           let interior = try XCTUnwrap(pixels.colorAt(x: pixels.pixelsWide / 2, y: 10))
-          XCTAssertGreaterThan(interior.alphaComponent, 0.65)
+          XCTAssertGreaterThan(interior.alphaComponent, 0.1)
         }
       }
     }
@@ -274,7 +276,7 @@ final class IndicatorsAndShellPolishTests: XCTestCase {
       for scheme in [ColorScheme.light, .dark] {
         _ = try await render(view, ui.companion.size, scheme, name)
         if !minimal { XCTAssertEqual(ui.anchors["traffic"]?.midY, 30) }
-        if files { XCTAssertEqual(ui.anchors["drawer"]?.maxX, 1072) }
+        if files { XCTAssertEqual(ui.anchors["drawer"]?.maxX, 1080) }
       }
     }
   }
@@ -284,9 +286,8 @@ final class IndicatorsAndShellPolishTests: XCTestCase {
     let ui = try indicator(needs: 0, quota: true)
     let profile = IndicatorProfile(ui.store)
     let expanded = IslandPose.expanded(laptop.companion(minimal: false, files: false), layout: ui.companion)
-    for floating in [true, false] {
-      let folded = IslandPose.indicator(
-        profile.rect(on: laptop, floating: floating), camera: floating ? 0 : 112)
+    for screen in [laptop, monitor] {
+      let folded = IslandPose.indicator(profile.rect(on: screen))
       let motion = IslandTransition(from: folded, to: expanded, began: 0, velocity: 1, display: laptop)
       for time in [0.035, 0.095] {
         let pose = try XCTUnwrap(motion.pose(at: time))

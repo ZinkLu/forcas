@@ -1,73 +1,75 @@
 import CoreGraphics
 import ForcasCore
 
-/// The engine decides where the magnet is. The shell controls the presentation of its preview and
-/// the hand-off from a stationary camera housing to a movable pill.
+/// Downward travel decides release. Horizontal movement alone never opens a window.
 struct IslandDragSample {
+  enum Release: Equatable { case returnToNotch, openWindow, moveWindow }
   let pose: IslandPose
   let target: IslandPose?
   let attraction: CGFloat
   let detached: Bool
   let free: CGRect
+  let release: Release
 
   init(
     initial: IslandPose, docked: Bool, start: CGPoint, pointer: CGPoint, velocity: CGPoint,
     display: DisplayGeometry, profile: IndicatorProfile, reduceMotion: Bool
   ) {
-    func sample(_ point: CGPoint) -> MagneticSnapEngine.Sample {
-      MagneticSnapEngine.drag(
-        initial: initial.frame, start: start, pointer: point, velocity: velocity, screen: display,
-        docked: docked, idle: profile.idle, quota: profile.quota, needsYou: profile.attention)
-    }
-    let motion = sample(pointer)
-    detached = motion.detached
-    free = motion.frame
-    if !motion.detached {
+    if docked {
+      let travel = max(0, start.y - pointer.y)
+      detached = travel >= 32
+      release = travel > 84 ? .openWindow : .returnToNotch
+      target = detached ? nil : initial
+      let stretch = min(1, travel / 32)
+      let detach = min(1, max(0, (travel - 32) / 4))
+      let widen = min(1, max(0, (travel - 36) / 24))
+      attraction = reduceMotion ? 0 : stretch * (1 - detach)
+
+      // Pin the top edge through the resistance phase. The geometry keyframes here
+      // never drive the clock for the glyph-to-rail transition.
       var held = initial
-      held.frame = motion.frame
-      pose = held
-      target = initial
-      attraction = motion.attraction
+      let extra = max(0, 128 - initial.frame.width) * pow(stretch, 2.3)
+      let width = display.pixel(initial.frame.width + extra)
+      let height = display.pixel(initial.frame.height + (48 - initial.frame.height) * stretch * stretch)
+      held.frame = CGRect(
+        x: display.pixel(initial.frame.midX - width / 2), y: initial.frame.maxY - height,
+        width: width, height: height)
+      held.bottom = 12 + 4 * stretch
+      var lifted = held
+      lifted.frame = display.constrained(
+        CGRect(x: pointer.x - 88, y: pointer.y + 6 - 64, width: 176, height: 64), in: display.frame)
+      lifted.top = 16
+      lifted.notch = 0.84
+      lifted.preview = 0.16
+      var preview = lifted
+      preview.frame = display.constrained(
+        CGRect(x: pointer.x - 168, y: pointer.y + 6 - 156, width: 336, height: 156), in: display.frame)
+      preview.preview = 1
+      preview.notch = 0
+      free = preview.frame
+      if reduceMotion {
+        pose = initial
+      } else if travel < 36 {
+        pose = held.interpolated(to: lifted, progress: detach, screen: display)
+      } else {
+        pose = lifted.interpolated(to: preview, progress: widen, screen: display)
+      }
       return
     }
 
-    let dx = pointer.x - start.x
-    let dy = pointer.y - start.y
-    let distance = hypot(dx, dy)
+    let motion = MagneticSnapEngine.drag(
+      initial: initial.frame, start: start, pointer: pointer, velocity: velocity, screen: display,
+      docked: false, idle: profile.idle, quota: profile.quota, needsYou: profile.attention)
+    detached = true
+    free = motion.frame
+    target = motion.target == nil ? nil : .indicator(profile.rect(on: display))
+    release = target == nil ? .moveWindow : .returnToNotch
+    attraction = motion.attraction
     var moving = initial
-    if docked {
-      moving = .indicator(motion.frame, camera: 0)
-      if distance < 84 && !reduceMotion {
-        // Continue from the resisted position at the breakaway edge. Switching straight from
-        // 464 to 268 points on the threshold makes the window jump out from under the pointer.
-        var held = initial
-        held.frame =
-          sample(.init(x: start.x + dx * 31.99 / distance, y: start.y + dy * 31.99 / distance)).frame
-        let t = min(1, max(0, (distance - 32) / 52))
-        moving = held.interpolated(to: moving, progress: t * t * (3 - 2 * t), screen: display)
-      }
-    } else {
-      moving.frame.origin = CGPoint(x: display.pixel(motion.frame.minX), y: display.pixel(motion.frame.minY))
-    }
-
-    // A deliberate downward pull should not immediately re-capture the same notch.
-    let releasing = docked && display.frame.contains(start) && dy <= -32 && pointer.y < display.visible.maxY
-    if let capture = motion.target, !releasing {
-      if let notch = display.notch, capture.maxY == display.frame.maxY {
-        target = .indicator(capture, camera: notch.width)
-      } else {
-        var frame = capture
-        frame.origin.y = display.visible.maxY - frame.height
-        target = .indicator(display.constrained(frame), camera: 0)
-      }
-    } else {
-      target = nil
-    }
-    attraction = releasing ? 0 : motion.attraction
+    moving.frame.origin = CGPoint(x: display.pixel(free.minX), y: display.pixel(free.minY))
     if let target, !reduceMotion {
-      let pull = max(0, (attraction - 0.16) / 0.84)
-      let fraction: CGFloat = initial.companion == 1 ? 0.10 : 0.42
-      pose = moving.interpolated(to: target, progress: pull * fraction, screen: display)
+      pose = moving.interpolated(
+        to: target, progress: max(0, (attraction - 0.16) / 0.84) * 0.1, screen: display)
     } else {
       pose = moving
     }
