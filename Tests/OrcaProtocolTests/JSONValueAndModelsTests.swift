@@ -31,6 +31,68 @@ final class JSONValueAndModelsTests: XCTestCase {
     XCTAssertEqual(decoded["nested"]?["k"]?.stringValue, "v")
   }
 
+  func testStrictUTF8JSONParserMatchesJSONDecoderAndHandlesEdgeCases() throws {
+    let sample = """
+      {
+        "empty": "",
+        "unicode": "中文 👩‍💻 \\u4E2D\\u6587 \\uD83D\\uDE80",
+        "escapes": "\\\"\\\\\\/\\b\\f\\n\\r\\t",
+        "intMin": -9223372036854775808,
+        "intMax": 9223372036854775807,
+        "negZero": -0,
+        "bigFloat": 9223372036854775808,
+        "sci": -1.25e-4,
+        "nested": [[{}, [true, false, null]], {"k": [1, 2.5, 3e2]}]
+      }
+      """
+    let data = Data(sample.utf8)
+    let fast = try JSONValue.decode(from: data)
+    let reference = try JSONDecoder().decode(JSONValue.self, from: data)
+    XCTAssertEqual(fast["empty"], .string(""))
+    XCTAssertEqual(fast["unicode"], .string("中文 👩‍💻 中文 🚀"))
+    XCTAssertEqual(fast["escapes"], .string("\"\\/\u{08}\u{0C}\n\r\t"))
+    XCTAssertEqual(fast["intMin"], .int(Int64.min))
+    XCTAssertEqual(fast["intMax"], .int(Int64.max))
+    XCTAssertEqual(fast["negZero"], .int(0))
+    XCTAssertEqual(fast["bigFloat"]?.doubleValue ?? 0, 9223372036854775808.0, accuracy: 1024)
+    XCTAssertEqual(fast["sci"]?.doubleValue ?? 0, -1.25e-4, accuracy: 1e-12)
+    XCTAssertEqual(fast["unicode"], reference["unicode"])
+    XCTAssertEqual(fast["escapes"], reference["escapes"])
+    XCTAssertEqual(fast["intMin"], reference["intMin"])
+    XCTAssertEqual(fast["intMax"], reference["intMax"])
+
+    let invalidInputs = [
+      "",
+      "   ",
+      "{",
+      "[1,]",
+      "{\"a\":1,}",
+      "01",
+      "-01",
+      "+1",
+      ".5",
+      "1.",
+      "1e",
+      "1e+",
+      "\"unterminated",
+      "\"raw\nnewline\"",
+      "\"\\x20\"",
+      "\"\\uD800\"",
+      "\"\\uDC00\"",
+      "\"\\uD800\\u0041\"",
+      "true false",
+      "nul",
+      String(repeating: "[", count: 300) + String(repeating: "]", count: 300)
+    ]
+    for bad in invalidInputs {
+      XCTAssertThrowsError(try JSONValue.decode(from: bad), "Expected parse failure for: \(bad)")
+    }
+
+    // Reject invalid UTF-8 byte sequences inside strings.
+    let badUTF8 = Data([0x22, 0xFF, 0xFE, 0x22])
+    XCTAssertThrowsError(try JSONValue.decode(from: badUTF8))
+  }
+
   func testPairingURLParsingSupportsAllSchemesAndRejectsInvalid() throws {
     let json = """
       {"v":2,"endpoint":"ws://127.0.0.1:6768","deviceToken":"tok_abc123","publicKeyB64":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","scope":"runtime"}
