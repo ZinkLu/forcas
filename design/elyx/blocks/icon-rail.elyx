@@ -15,17 +15,17 @@ import "resources/assets/server.svg" as serverIcon
 import "resources/assets/search.svg" as searchIcon
 import "resources/assets/terminal.svg" as termIcon
 import "controls/sidebar-subrow.elyx" as subrows
-import "resources/assets/laptop.svg" as laptopIcon
 import "resources/assets/swift.svg" as swiftIcon
-import "resources/assets/activity.svg" as activityIcon
 import "resources/assets/chevron-right.svg" as chevronRightIcon
+import "resources/assets/laptop.svg" as laptopIcon
+import "resources/assets/activity.svg" as activityIcon
 import "resources/assets/docker.svg" as dockerIcon
 import "controls/traffic-lights.elyx" as chrome
 import "controls/badge.elyx" as badges
 import "resources/assets/list-checks.svg" as reviewIcon
 import "resources/assets/plug.svg" as opsIcon
 
-@variants(iconRailProjects, iconRailTerm)
+@variants(iconRailProjects, iconRailTerm, iconRailBotPending)
 export iconRailBots = frame {
   left: 320px,
   top: 40px,
@@ -303,9 +303,9 @@ export iconRailProjects = frame : iconRailBots {
       insert(projForcasHover, after = .nil),
       insert(projOrca, after = projForcasHover),
       insert(projFireside, after = projOrca),
+      remove(iconRailBots.level1Stack.itemUnread),
       remove(iconRailBots.level1Stack.item3Idle),
       remove(iconRailBots.level1Stack.item2NeedsYou),
-      remove(iconRailBots.level1Stack.itemUnread),
       remove(iconRailBots.level1Stack.item1Active)
     ]
   }
@@ -429,9 +429,9 @@ export iconRailTerm = frame : iconRailBots {
       insert(hostRzboxHover, after = .nil),
       insert(hostLocal, after = hostRzboxHover),
       insert(hostJump, after = hostLocal),
+      remove(iconRailBots.level1Stack.itemUnread),
       remove(iconRailBots.level1Stack.item3Idle),
       remove(iconRailBots.level1Stack.item2NeedsYou),
-      remove(iconRailBots.level1Stack.itemUnread),
       remove(iconRailBots.level1Stack.item1Active)
     ]
   }
@@ -519,7 +519,7 @@ export iconRailTerm = frame : iconRailBots {
   }
 }
 
-@variants(longProjectList)
+@variants(longProjectList, railPopupProjectIdle)
 export railPopupProjectForcas = frame {
   doc: "Hover for 90 ms or click to open immediately. Wait 140 ms on exit and keep the menu open along the diagonal path to its submenu.",
   left: 1440px,
@@ -945,7 +945,7 @@ export railCascadeWorktreeActions = frame {
   }
 }
 
-@variants(emptyHost)
+@variants(emptyHost, railPopupHostIdle)
 export railPopupHostRzbox = frame {
   left: 1440px,
   top: 360px,
@@ -1074,6 +1074,7 @@ export railPopupHostRzbox = frame {
   }
 }
 
+@variants(railPopupBotWorkers)
 export railPopupBotForcass = frame {
   left: 2016px,
   top: 360px,
@@ -1212,8 +1213,8 @@ longProjectList = frame : railPopupProjectForcas {
   top: 40px,
   overrides: [
     insert(viewport, after = railPopupProjectForcas.sep),
-    remove(railPopupProjectForcas.wtNotchBlock),
-    remove(railPopupProjectForcas.wtMainBlock)
+    remove(railPopupProjectForcas.wtMainBlock),
+    remove(railPopupProjectForcas.wtNotchBlock)
   ],
 
   viewport = frame {
@@ -1443,5 +1444,154 @@ longProjectList = frame : railPopupProjectForcas {
         }
       }
     }
+  }
+}
+
+// A pending worker outranks other activity. The rail never shows per-worker icons.
+export iconRailBotPending = frame : iconRailBots {
+  left: 320px,
+  top: 856px,
+
+  level1Stack {
+    item1Active {
+      @with-variant(badges.railBadgeNeedsYou)
+      pip {}
+    }
+  }
+}
+
+@variants(railPopupBotWorkersAll)
+export railPopupBotWorkers = frame : railPopupBotForcass {
+  doc: "Hover or focus the Bot to open its chats. Keep the header fixed. Escape closes and returns focus to the Bot.",
+  left: 1440px,
+  top: 856px,
+  width: 248px,
+
+  chatList {
+    overrides: [insert(workers, after = railPopupBotForcass.chatList.c1)],
+
+    c3 {
+      display: .none
+    }
+
+    c2 {
+      chatTitle {
+        contents: "Critique of Forcas"
+      }
+    }
+
+    @with-variant(subrows.botChatRowSelectedNeedsYou)
+    c1 {}
+  }
+
+  workers = frame : subrows.chatWorkers {
+    width: 100%
+  }
+}
+
+export railPopupBotWorkersAll = frame : railPopupBotWorkers {
+  doc: "Scroll only the worker list. Keep the Bot, the selected chat and totals fixed.",
+  left: 2016px,
+  top: 856px,
+
+  chatList {
+    @with-variant(subrows.chatWorkersAll)
+    workers {}
+  }
+}
+
+// Bind the focused PTY directly to the shared terminal leaf. Keep the
+// original sample rows available to older screens without their sample text
+// or command icons overriding the active terminal after normalization.
+@variants(railPopupProjectRunning)
+export railPopupProjectIdle = frame : railPopupProjectForcas {
+  left: 320px,
+  top: 1664px,
+
+  wtNotchBlock {
+    col {
+      rowCodex {
+        statusWrap {
+          display: .none
+        }
+      }
+    }
+  }
+
+  wtMainBlock {
+    col {
+      overrides: [
+        insert(
+          focusedTerminal,
+          after = railPopupProjectForcas.wtMainBlock.col.rowAgent
+        )
+      ],
+
+      rowTerm {
+        display: .none
+      }
+
+      rowAgent {
+        statusWrap {
+          display: .none
+        }
+
+        selection {
+          display: .none
+        }
+      }
+    }
+  }
+
+  focusedTerminal = frame : subrows.terminalRowIdle {
+    width: 100%,
+
+    selection {
+      filter[0].visible: .false
+    }
+  }
+}
+
+@variants(railPopupHostRunning)
+export railPopupHostIdle = frame : railPopupHostRzbox {
+  left: 1440px,
+  top: 1664px,
+
+  termList {
+    overrides: [insert(focusedTerminal, after = .nil)],
+
+    t1 {
+      display: .none
+    }
+  }
+
+  focusedTerminal = frame : subrows.terminalRowIdle {
+    width: 100%,
+
+    selection {
+      filter[0].visible: .false
+    }
+  }
+}
+
+export railPopupProjectRunning = frame : railPopupProjectIdle {
+  left: 880px,
+  top: 1664px,
+
+  wtMainBlock {
+    col {
+      @with-variant(subrows.terminalRowRunning)
+      focusedTerminal {}
+    }
+  }
+}
+
+export railPopupHostRunning = frame : railPopupHostIdle {
+  left: 2000px,
+  top: 1664px,
+
+  termList {
+    @with-variant(subrows.terminalRowRunning)
+    focusedTerminal {}
   }
 }
