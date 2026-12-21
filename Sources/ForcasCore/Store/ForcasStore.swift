@@ -844,7 +844,12 @@ public final class ForcasStore: ObservableObject {
       default: break
       }
     }
-    if type == "botsChanged" || type == "botItemsChanged" {
+    if type == "orchestrationSessionWorkersChanged", let session = frame.result?["sessionId"]?.stringValue {
+      if session == activeSessionId { chat.workerFeeds?.sessionWorkers.refresh() }
+      if let bot = selectedBotId, activeBotChats.contains(where: { $0.sessionID == session }) {
+        scheduleBotRefresh(ids: [bot])
+      }
+    } else if type == "botsChanged" || type == "botItemsChanged" {
       if let counts = frame.result?["needsYou"] { applyCounts(counts) }
       scheduleBotRefresh(ids: frame.result?["botIds"]?.stringArrayValue)
     } else if drivesSidebar {
@@ -1355,7 +1360,7 @@ public final class ForcasStore: ObservableObject {
       && !workspaceSuspended && !transcriptOnly && historyProblem == nil && chatReady
   }
 
-  private func handleChatStreamFrame(_ result: JSONValue, expectedSessionId: String) {
+  func handleChatStreamFrame(_ result: JSONValue, expectedSessionId: String) {
     guard activeSessionId == expectedSessionId,
       result["sessionId"]?.stringValue == nil || result["sessionId"]?.stringValue == expectedSessionId,
       let type = result["type"]?.stringValue
@@ -1374,7 +1379,7 @@ public final class ForcasStore: ObservableObject {
         var snapshot = pageVal.objectValue ?? [:]
         for key in [
           "queuedMessages", "queuePause", "nextQueuedMessageId", "activity", "working", "actionablePromptIds",
-          "latestTurn", "currentRequests"
+          "latestTurn", "currentRequests", "backgroundTasks", "subagentRoster"
         ] {
           if let field = result[key] { snapshot[key] = field }
         }

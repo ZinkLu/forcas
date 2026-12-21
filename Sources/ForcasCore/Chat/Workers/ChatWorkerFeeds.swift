@@ -1,0 +1,78 @@
+import Foundation
+import Observation
+import OrcaProtocol
+
+/// A visit only exists while a real chat surface is visible. Previews, cached drafts and hidden
+/// workspaces never own a stream or a poll timer.
+@MainActor
+@Observable
+public final class ChatWorkerFeeds {
+  let visit: UUID
+  let session: String
+  let connection: UUID
+  let party: String
+  public let dock: WorkerDockFeed
+  public let approvals = WorkerApprovalsFeed()
+  public let sessionWorkers: SessionWorkersFeed
+  public internal(set) var pending: Set<String> = []
+  public internal(set) var rewinding = false
+
+  init(visit: UUID, session: String, party: String, connection: UUID, client: any OrcaUnaryRpcTransport) {
+    self.visit = visit
+    self.session = session
+    self.party = party
+    self.connection = connection
+    dock = WorkerDockFeed(party: party, client: client)
+    sessionWorkers = SessionWorkersFeed(session: session, client: client)
+    sessionWorkers.refresh()
+    if let stream = client as? any OrcaStreamingRpcTransport {
+      approvals.start(client: stream, party: party)
+    }
+  }
+
+  func stop() {
+    dock.stop()
+    sessionWorkers.stop()
+    approvals.stop()
+  }
+}
+
+extension ChatSession {
+  func observeWorkers(backgroundTasks raw: JSONValue?, roster: JSONValue?, newRow: Bool) {
+    // The stream sends sparse updates, including batches with no journal edits.
+    // A missing key retains the previous publication. An explicit null revokes it.
+    if let raw {
+      let next = raw == .null ? nil : BackgroundTaskState(raw)
+      if backgroundTasks != next { backgroundTasks = next }
+      if !backgroundTasksKnown { backgroundTasksKnown = true }
+      workerFeeds?.dock.observe(next?.workerDock)
+    }
+    if let roster {
+      let next = roster.arrayValue?.compactMap(SubagentRosterEntry.init) ?? []
+      if subagentRoster != next { subagentRoster = next }
+    }
+    if newRow { workerFeeds?.sessionWorkers.refresh(newRow: true) }
+  }
+}
+
+extension ForcasStore {
+  public func beginWorkerObservation(visit: UUID, for draft: ChatDraft) {
+    guard draft === activeDraft, chatReady, !workspaceSuspended, !transcriptOnly, historyProblem == nil,
+      let id = activeSessionId, let party = WorkerParty.address(session: id), let client = transport
+    else { return }
+    if let feeds = chat.workerFeeds {
+      if feeds.visit == visit, feeds.connection == connectionID, feeds.session == id { return }
+      feeds.stop()
+    }
+    let feeds = ChatWorkerFeeds(
+      visit: visit, session: id, party: party, connection: connectionID, client: client)
+    chat.workerFeeds = feeds
+    feeds.dock.observe(chat.backgroundTasks?.workerDock)
+  }
+
+  public func endWorkerObservation(visit: UUID) {
+    guard chat.workerFeeds?.visit == visit else { return }
+    chat.workerFeeds?.stop()
+    chat.workerFeeds = nil
+  }
+}

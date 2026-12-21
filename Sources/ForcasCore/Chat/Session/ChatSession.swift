@@ -11,6 +11,7 @@ public final class ChatSession {
   public var activeSessionId: String? {
     didSet {
       if activeSessionId != oldValue {
+        clearWorkerState()
         lastInstalledPage = nil
         drafts.select(activeSessionId)
         activeSessionChanged.send(activeSessionId)
@@ -31,6 +32,11 @@ public final class ChatSession {
       }
     }
   }
+  public internal(set) var backgroundTasks: BackgroundTaskState?
+  public internal(set) var backgroundTasksKnown = false
+  public internal(set) var subagentRoster: [SubagentRosterEntry] = []
+  public internal(set) var workerFeeds: ChatWorkerFeeds?
+  public internal(set) var journalEpoch: String?
   public internal(set) var submissionProblems: [String: String] = [:]
   internal var promptLocks: Set<PromptKey> = []
   internal var requests = ChatRequests() {
@@ -40,7 +46,10 @@ public final class ChatSession {
   }
   public internal(set) var chatReady = false {
     didSet {
-      if oldValue != chatReady { chatReadyChanged.send(chatReady) }
+      if oldValue != chatReady {
+        if !chatReady { clearWorkerState() }
+        chatReadyChanged.send(chatReady)
+      }
     }
   }
   public internal(set) var historyProblem: String?
@@ -119,6 +128,15 @@ public final class ChatSession {
         requests.overlay(visible), working: liveTurn.working, bot: context.isBot,
         aliases: activeDraft.submissions.aliases)
     }
+  }
+
+  private func clearWorkerState() {
+    workerFeeds?.stop()
+    workerFeeds = nil
+    backgroundTasks = nil
+    backgroundTasksKnown = false
+    subagentRoster = []
+    journalEpoch = nil
   }
 
   public func releaseTranscript() {

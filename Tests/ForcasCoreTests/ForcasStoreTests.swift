@@ -61,7 +61,7 @@ private actor MockUnixTransport: OrcaUnaryRpcTransport {
   }
 }
 
-private actor MockWebSocketTransport: OrcaStreamingRpcTransport {
+actor MockWebSocketTransport: OrcaStreamingRpcTransport {
   struct RecordedCall: Sendable {
     let method: String
     let params: [String: JSONValue]?
@@ -156,6 +156,11 @@ private actor MockWebSocketTransport: OrcaStreamingRpcTransport {
   func emit(method: String, result: JSONValue) {
     guard let entry = streamHandlersByMethod[method] else { return }
     entry.handler(OrcaRpcStreamFrame(id: entry.id, ok: true, result: result))
+  }
+
+  func refuse(method: String, code: String) {
+    guard let entry = streamHandlersByMethod[method] else { return }
+    entry.handler(OrcaRpcStreamFrame(id: entry.id, ok: false, errorCode: code))
   }
 
   /// Ends a live stream the way Orca does, with a final `end` frame.

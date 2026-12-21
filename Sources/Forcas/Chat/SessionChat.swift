@@ -12,6 +12,22 @@ struct SessionChat: View {
   @Environment(\.allowsRuntimeRequests) private var runtime
   @Environment(\.controlActiveState) private var activation
 
+  @State private var workerVisit = UUID()
+
+  private struct WorkerVisitKey: Equatable {
+    let epoch: UUID
+    let session: String?
+    let draft: ObjectIdentifier
+    let visible: Bool
+  }
+
+  private var visitKey: WorkerVisitKey {
+    .init(
+      epoch: session.connectionID, session: session.activeSessionId, draft: ObjectIdentifier(draft),
+      visible: runtime && session.chatReady && !session.transcriptOnly
+        && session.historyProblem == nil && session.connectionStatus.isConnected)
+  }
+
   private var viewedSession: String? {
     guard runtime, activation == .key, ui.overlay == nil, session.chatReady,
       ui.store.session === session, case .bot(_, let bot, let id?) = ui.store.detailTarget,
@@ -64,6 +80,14 @@ struct SessionChat: View {
     .onChange(of: session.chatGate, initial: true) { _, _ in
       if runtime && draft === session.activeDraft { session.logChatGate() }
     }
+    .onChange(of: visitKey, initial: true) { _, visit in
+      if visit.visible {
+        session.beginWorkerObservation(visit: workerVisit, for: draft)
+      } else {
+        session.endWorkerObservation(visit: workerVisit)
+      }
+    }
+    .onDisappear { session.endWorkerObservation(visit: workerVisit) }
     .task(id: viewedSession) {
       if let id = viewedSession { await session.markViewedBotChat(session: id, focused: true) }
     }

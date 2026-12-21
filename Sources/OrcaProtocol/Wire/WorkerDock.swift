@@ -92,8 +92,8 @@ public struct WorkerDockEntry: Identifiable, Sendable, Equatable {
   public private(set) var ownerActionsAvailable: Bool
 
   public var canStop: Bool {
-    ownerActionsAvailable && stoppable && !state.failure && state != .stopping && state != .saving
-      && state != .unavailable && settlement == nil
+    ownerActionsAvailable && stoppable && ![.failed, .stopping, .saving].contains(state)
+      && settlement == nil
   }
   public var canClear: Bool { ownerActionsAvailable && state.failure && settlement != nil }
 
@@ -128,7 +128,7 @@ public struct WorkerDockEntry: Identifiable, Sendable, Equatable {
     row.state = identity.state
     row.changedAt = identity.changedAt
     row.kind = identity.kind ?? kind
-    row.settlement = identity.settlement
+    row.settlement = identity.settlement ?? settlement
     row.ownerActionsAvailable = ownerActionsAvailable && identity.ownerActionsAvailable
     return row
   }
