@@ -8,6 +8,7 @@ public struct ChatWorkerState: Equatable, Sendable {
   public var statusTasks: [BackgroundTask] = []
   public var statusChildren: [AgentChildWorkView] = []
   public var subagents: [SubagentRosterEntry] = []
+  public var dockIdentities: [WorkerDockIdentity] = []
   public var dock: [WorkerDockEntry] = []
   public var elsewhere: [WorkerDockElsewhere] = []
   public var dockAvailable = false
@@ -68,13 +69,14 @@ struct WorkerBadge: Equatable, Sendable {
     case .failed: return .failed
     case .unverifiable: return .unknown
     case .working:
-      if worker.pendingQuestion || worker.activity == .blocked { return .needsYou }
-      switch worker.activity {
-      case .done: return Self(label: "Idle")
-      case .waiting: return Self(label: "Waiting on coordinator")
-      case .unknown: return .unknown
-      default: return .running
+      // An ask sent to the coordinator is not a prompt for the person viewing the chat.
+      if worker.backgroundWait == nil && (worker.activity == .blocked || worker.activity == .waiting) {
+        return .needsYou
       }
+      if worker.pendingQuestion { return Self(label: "Waiting on coordinator") }
+      if worker.backgroundWait != nil { return Self(label: "Waiting on background task") }
+      if worker.activity == .done { return Self(label: "Idle") }
+      return .running
     }
   }
 
@@ -159,7 +161,8 @@ struct WorkerRoster: Equatable, Sendable {
     let state = turn.workerState
     var roster: [WorkerRosterRow] = []
     var dispatches = Set<String>()
-    for entry in state.dock where dispatches.insert(entry.dispatchId).inserted {
+    func appendEntry(_ entry: WorkerDockEntry) {
+      guard dispatches.insert(entry.dispatchId).inserted else { return }
       let prompt = state.approval(entry.dispatchId)
       let worker = state.worker(entry.dispatchId)
       let badge = prompt != nil ? WorkerBadge.needsYou : .dock(entry.state)
@@ -173,6 +176,30 @@ struct WorkerRoster: Equatable, Sendable {
           detail: entry.reason, start: entry.startedAt ?? worker?.startedAt,
           end: entry.state.failure ? entry.changedAt : nil, link: WorkerLink(dispatch: entry.dispatchId),
           dock: entry, background: ![.agent, .worker].contains(entry.kind), settled: entry.settlement != nil))
+    }
+    if state.dockIdentities.isEmpty {
+      for entry in state.dock { appendEntry(entry) }
+    } else {
+      let details = Dictionary(state.dock.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+      for identity in state.dockIdentities {
+        if let entry = details[identity.id], entry.dispatchId == identity.dispatchId {
+          appendEntry(entry)
+          continue
+        }
+        // Large docks page details. Count every identity now without inventing owner actions.
+        guard dispatches.insert(identity.dispatchId).inserted else { continue }
+        let prompt = state.approval(identity.dispatchId)
+        let worker = state.worker(identity.dispatchId)
+        roster.append(
+          .init(
+            id: "dock:" + identity.dispatchId, title: worker?.title ?? prompt?.worker.label ?? "Worker",
+            badge: prompt == nil ? .dock(identity.state) : .needsYou, agent: worker?.agent,
+            note: prompt?.approval.summary.title ?? worker?.progressNote, start: worker?.startedAt,
+            end: identity.state.failure ? identity.changedAt : nil,
+            link: WorkerLink(dispatch: identity.dispatchId),
+            background: ![.agent, .worker].contains(identity.kind ?? .worker),
+            settled: identity.settlement != nil))
+      }
     }
     for entry in state.pinned where dispatches.insert(entry.id.dispatchId).inserted {
       roster.append(

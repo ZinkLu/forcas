@@ -180,13 +180,72 @@ final class WorkerFeedTests: XCTestCase {
     await client.finish(method: dock)
     try await waitFor { await client.subscribedMethods.count == 2 }
     XCTAssertFalse(feed.available)
+    XCTAssertEqual(feed.rows.first?.dispatchId, "d1")
+    XCTAssertEqual(feed.revision, 1)
+    await client.emit(method: dock, result: snapshot(0, state: "failed"))
+    await client.emit(method: dock, result: snapshot(1))
+    try await waitFor { feed.available }
+    XCTAssertEqual(feed.rows.first?.state, .running)
     await client.refuse(method: dock, code: "forbidden")
     try await waitFor { feed.refused }
+    XCTAssertTrue(feed.rows.isEmpty)
+    XCTAssertTrue(feed.identities.isEmpty)
     feed.observe(presence)
     try await Task.sleep(for: .milliseconds(35))
     let methods = await client.subscribedMethods
     XCTAssertEqual(methods, [dock, dock])
     feed.stop()
+  }
+
+  func testIdentityWindowIsVisibleBeforeDetailsAndRequestsTheSameRevision() async throws {
+    let client = MockWebSocketTransport()
+    let feed = WorkerDockFeed(party: party, client: client)
+    let detail = snapshot(7, state: "needs-you")
+    await client.on("orchestration.workerDockRead") { _ in detail }
+    let metadata = snapshot(7, state: "needs-you", detail: false)
+    XCTAssertTrue(feed.accept(metadata))
+    XCTAssertTrue(feed.accept(metadata))
+    XCTAssertTrue(feed.rows.isEmpty)
+    XCTAssertEqual(feed.identities.first?.state, .needsYou)
+    try await waitFor { feed.rows.first?.dispatchId == "d1" }
+    XCTAssertEqual(feed.rows.first?.state, .needsYou)
+    let reads = await client.calls.filter { $0.method == "orchestration.workerDockRead" }
+    XCTAssertEqual(reads.count, 1)
+    XCTAssertEqual(
+      reads.first?.params,
+      [
+        "party": .string(party), "includeRows": true, "currentOnly": true, "anchor": "r1", "revision": 7
+      ])
+    feed.stop()
+    XCTAssertTrue(feed.identities.isEmpty)
+  }
+
+  func testOlderDockExpiresOnlyStaleRecordsAndKeepsFourNewestFailures() throws {
+    let now = 100_000_000.0
+    func member(_ id: String, _ state: String, age: Int = 0) -> JSONValue {
+      [
+        "id": .string(id), "dispatchId": .string(id), "state": .string(state),
+        "changedAt": .int(Int64(now) - Int64(age)), "settlement": "s"
+      ]
+    }
+    let identities =
+      (0..<6).map { member("f\($0)", "failed", age: $0) } + [
+        member("unverified", "unavailable", age: 86_399_999),
+        member("stale", "unavailable", age: 86_400_000),
+        member("saved", "saving"), member("live", "running"),
+        member("old", "unexpected", age: 14_400_000)
+      ]
+    let legacy = try XCTUnwrap(
+      WorkerDockSnapshot(["revision": 1, "identities": .array(identities), "rows": []]))
+    let kept = WorkerDockMembership(legacy, now: now)
+    XCTAssertEqual(kept.identities.map(\.id), ["f0", "f1", "f2", "f3", "unverified", "live"])
+    XCTAssertEqual(kept.nextExpiry, now + 1)
+    let current = try XCTUnwrap(
+      WorkerDockSnapshot([
+        "revision": 2, "currentOnly": true, "identities": .array(identities), "rows": []
+      ]))
+    XCTAssertEqual(WorkerDockMembership(current, now: now).identities, current.identities)
+    XCTAssertNil(WorkerDockMembership(current, now: now).nextExpiry)
   }
 
   func testSessionWorkersPollOnlyDuringVisibleOpenDispatch() async throws {

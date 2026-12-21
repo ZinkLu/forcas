@@ -64,8 +64,13 @@ extension ChatSession {
 }
 
 extension ForcasStore {
+  public var canObserveWorkers: Bool {
+    chatReady && !workspaceSuspended && !transcriptOnly && historyProblem == nil
+      && connectionStatus.isConnected
+  }
+
   public func beginWorkerObservation(visit: UUID, for draft: ChatDraft) {
-    guard draft === activeDraft, chatReady, !workspaceSuspended, !transcriptOnly, historyProblem == nil,
+    guard draft === activeDraft, canObserveWorkers,
       let id = activeSessionId, let party = WorkerParty.address(session: id), let client = transport
     else { return }
     if let feeds = chat.workerFeeds {

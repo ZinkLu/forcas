@@ -6,6 +6,7 @@ import OrcaProtocol
 @Observable
 @MainActor
 public final class WorkerDockFeed {
+  public private(set) var identities: [WorkerDockIdentity] = []
   public private(set) var rows: [WorkerDockEntry] = []
   public private(set) var elsewhere: [WorkerDockElsewhere] = []
   public private(set) var available = false
@@ -19,6 +20,7 @@ public final class WorkerDockFeed {
   @ObservationIgnored private var seed: Task<Void, Never>?
   @ObservationIgnored private var stream: Task<Void, Never>?
   @ObservationIgnored private var window: Task<Void, Never>?
+  @ObservationIgnored private var expiry: Task<Void, Never>?
   @ObservationIgnored private var latest: WorkerDockSnapshot?
 
   init(party: String, client: any OrcaUnaryRpcTransport, retry: Duration = .seconds(5)) {
@@ -53,10 +55,7 @@ public final class WorkerDockFeed {
       stream = WorkerSubscription.start(
         client: ws, method: "orchestration.workerDockSubscribe", params: params, retry: retry,
         receive: { [weak self] raw in self?.accept(raw) == true },
-        lost: { [weak self] refusal in
-          self?.refused = refusal
-          self?.reset()
-        })
+        lost: { [weak self] refusal in self?.lost(refusal) })
     } else if changed || stream == nil {
       // Unix dispatch is unary. Use the revision already published by the history poller.
       stream?.cancel()
@@ -64,15 +63,14 @@ public final class WorkerDockFeed {
         while !Task.isCancelled {
           do {
             let raw = try await client.call(method: "orchestration.workerDockRead", params: params)
-            if !Task.isCancelled { self?.accept(raw) }
-            return
+            guard !Task.isCancelled else { return }
+            if self?.accept(raw) != false { return }
+            throw OrcaRpcError.invalidResponse
           } catch {
             guard !Task.isCancelled else { return }
-            self?.reset()
-            if WorkerSubscription.refused((error as? OrcaRpcError)?.situation) {
-              self?.refused = true
-              return
-            }
+            let refusal = WorkerSubscription.refused((error as? OrcaRpcError)?.situation)
+            self?.lost(refusal)
+            if refusal { return }
             do { try await Task.sleep(for: retry) } catch { return }
           }
         }
@@ -82,24 +80,42 @@ public final class WorkerDockFeed {
 
   @discardableResult
   func accept(_ raw: JSONValue) -> Bool {
-    guard let snapshot = WorkerDockSnapshot(raw) else {
-      reset()
-      return false
-    }
-    guard snapshot.revision >= (revision ?? 0), snapshot != latest else { return true }
+    guard let snapshot = WorkerDockSnapshot(raw) else { return false }
+    guard snapshot.revision >= (revision ?? 0), snapshot != latest || !available else { return true }
+    publish(snapshot)
+    return true
+  }
+
+  private func publish(_ snapshot: WorkerDockSnapshot) {
     window?.cancel()
+    expiry?.cancel()
     latest = snapshot
     revision = snapshot.revision
     available = !snapshot.unavailable && !snapshot.expired
-    let current = snapshot.currentRows(cached: rows)
+    let now = Date().timeIntervalSince1970 * 1000
+    let membership = WorkerDockMembership(snapshot, now: now)
+    let visible = available ? membership.identities : []
+    if identities != visible { identities = visible }
+    let ids = Set(visible.map(\.id))
+    let current = snapshot.currentRows(cached: rows).filter { ids.contains($0.id) }
     if current != rows { rows = current }
     let other = available ? snapshot.elsewhere : []
     if elsewhere != other { elsewhere = other }
-    guard available, current.count < snapshot.identities.count else { return true }
+    guard available else { return }
+    if let until = membership.nextExpiry {
+      expiry = Task { [weak self] in
+        do { try await Task.sleep(for: .milliseconds(min(86_400_000, until - now))) } catch { return }
+        guard !Task.isCancelled, let self, self.available, self.latest == snapshot else { return }
+        self.publish(snapshot)
+      }
+    }
+    guard current.count < ids.count else { return }
     // A large dock may send all identities but only one detail window.
     window = Task { [weak self, client, party] in
-      var missing = Set(snapshot.identities.map(\.id)).subtracting(current.map(\.id))
-      while let anchor = missing.first, !Task.isCancelled {
+      var missing = ids.subtracting(current.map(\.id))
+      for identity in visible where missing.contains(identity.id) {
+        guard !Task.isCancelled else { return }
+        let anchor = identity.id
         guard
           let raw = try? await client.call(
             method: "orchestration.workerDockRead",
@@ -109,21 +125,36 @@ public final class WorkerDockFeed {
             ]),
           let page = WorkerDockSnapshot(raw), page.revision == snapshot.revision,
           !page.expired, !page.unavailable, !Task.isCancelled, let self,
-          self.revision == page.revision, page.rows.contains(where: { $0.id == anchor })
+          self.revision == page.revision,
+          page.rows.contains(where: { $0.id == anchor && $0.dispatchId == identity.dispatchId })
         else { return }
         missing.subtract(page.rows.map(\.id))
-        self.rows = snapshot.currentRows(cached: self.rows + page.rows)
+        self.rows = snapshot.currentRows(cached: self.rows + page.rows).filter { ids.contains($0.id) }
       }
     }
-    return true
+  }
+
+  private func lost(_ refusal: Bool) {
+    refused = refusal
+    if refusal {
+      reset()
+    } else {
+      // During reconnect the last known roster is useful, but no longer authorizes owner actions.
+      window?.cancel()
+      expiry?.cancel()
+      available = false
+    }
   }
 
   private func reset() {
     window?.cancel()
     window = nil
+    expiry?.cancel()
+    expiry = nil
     latest = nil
     revision = nil
     available = false
+    identities = []
     rows = []
     elsewhere = []
   }
@@ -141,5 +172,6 @@ public final class WorkerDockFeed {
     stream?.cancel()
     seed?.cancel()
     window?.cancel()
+    expiry?.cancel()
   }
 }

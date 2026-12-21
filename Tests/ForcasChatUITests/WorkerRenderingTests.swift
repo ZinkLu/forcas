@@ -92,6 +92,42 @@ final class WorkerRenderingTests: XCTestCase {
     XCTAssertEqual(WorkerRoster(turn).needsYou, 1)
   }
 
+  func testMetadataOnlyDockKeepsOrderAndNeverSynthesizesOwnerActions() throws {
+    var turn = ChatTurnIndicator()
+    turn.workerState.dockAvailable = true
+    turn.workerState.dock = [try WorkerFixtures.entry("b", state: "running", name: "Atlas", task: "Test")]
+    let id = try XCTUnwrap(turn.workerState.dock.first?.id)
+    turn.workerState.dockIdentities = [
+      try XCTUnwrap(WorkerDockIdentity(["id": "missing", "dispatchId": "a", "state": "needs-you"])),
+      try XCTUnwrap(WorkerDockIdentity(["id": .string(id), "dispatchId": "b", "state": "running"]))
+    ]
+    turn.workerState.sessions = [try AgentFixtures.worker("a")]
+    let roster = WorkerRoster(turn)
+    XCTAssertEqual(roster.rows.map(\.id), ["dock:a", "dock:b"])
+    XCTAssertEqual(roster.rows.first?.title, "Audit")
+    XCTAssertNil(roster.rows.first?.dock)
+    XCTAssertEqual(roster.rows.last?.dock?.dispatchId, "b")
+    XCTAssertEqual(roster.running, 1)
+    XCTAssertEqual(roster.needsYou, 1)
+  }
+
+  func testWorkerAskingItsCoordinatorIsDistinctFromAUserPrompt() throws {
+    func badge(_ activity: String, ask: Bool = false, background: Bool = false) throws -> WorkerBadge {
+      var raw: [String: JSONValue] = [
+        "dispatchId": "d", "taskId": "t", "runId": "r", "title": "Review", "state": "working",
+        "activity": .string(activity), "pendingQuestion": .bool(ask),
+        "liveness": "live", "host": "local", "startedAt": 1
+      ]
+      if background { raw["backgroundWait"] = ["since": 2, "commands": ["test"]] }
+      return .session(try XCTUnwrap(SessionWorker(.object(raw))))
+    }
+    XCTAssertEqual(try badge("working", ask: true).label, "Waiting on coordinator")
+    XCTAssertEqual(try badge("waiting", ask: true), .needsYou)
+    XCTAssertEqual(try badge("blocked"), .needsYou)
+    XCTAssertEqual(try badge("unknown"), .running)
+    XCTAssertEqual(try badge("working", background: true).mark, .idle)
+  }
+
   func testAuthoritativeChildViewsSuppressTaskDuplicatesAndStopsForSettledRows() throws {
     var turn = ChatTurnIndicator()
     turn.workerState.background = try XCTUnwrap(

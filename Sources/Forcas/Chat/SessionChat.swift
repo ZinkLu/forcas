@@ -25,8 +25,7 @@ struct SessionChat: View {
   private var visitKey: WorkerVisitKey {
     .init(
       epoch: session.connectionID, session: session.activeSessionId, draft: ObjectIdentifier(draft),
-      visible: runtime && session.chatReady && !session.transcriptOnly
-        && session.historyProblem == nil && session.connectionStatus.isConnected)
+      visible: runtime && session.canObserveWorkers)
   }
 
   private var viewedSession: String? {
@@ -48,7 +47,7 @@ struct SessionChat: View {
   private var key: SessionKey {
     .init(
       epoch: session.connectionID, id: session.activeSessionId, agent: session.followUpAgent,
-      ready: session.chatReady && session.readOnlyReason == nil && session.historyProblem == nil)
+      ready: runtime && session.chatReady && session.readOnlyReason == nil && session.historyProblem == nil)
   }
 
   private var rows: [ChatRow] {
@@ -179,6 +178,7 @@ private struct SessionTranscriptPane: View {
     }
     if let feeds = chat.workerFeeds {
       state.visit = feeds.id
+      state.dockIdentities = feeds.dock.identities
       state.dock = feeds.dock.rows
       state.dockAvailable = feeds.dock.available
       state.dockRefused = feeds.dock.refused
