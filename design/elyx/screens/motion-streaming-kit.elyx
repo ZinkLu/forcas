@@ -1,611 +1,912 @@
-import "tokens/colors.elyx" as colorTokens
-import "tokens/lengths.elyx" as lengthTokens
-import "tokens/numbers.elyx" as numTokens
-import "tokens/fonts.elyx" as fontTokens
-import "resources/assets/check.svg" as checkIcon
+import "screens/companion-main.elyx" as mainScreen
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/status-dot.elyx" as dots
 import "blocks/message-cards.elyx" as messages
+import "resources/assets/stop-square.svg" as stopSquareIcon
 import "blocks/composer.elyx" as composerBlock
 import "resources/assets/send-up.svg" as sendUpIcon
-import "resources/assets/stop-square.svg" as stopSquareIcon
-import "controls/glass.elyx" as glass
 
 export motionStreamingKit = frame {
-  doc: "流式文本动画与克制交互区规范：左栏展示「墨迹柔焦显影」流式输出 + 思考过程（流式预览/单行折叠）+ 执行总结（折叠/展开）；右栏展示交互区静息/聚焦玻璃高光与发送↔停止平滑形变。",
+  doc: "Static keyframes. Reduce Motion keeps the working ring still, removes ink blur and skips scale and spring transitions.",
   left: 320px,
   top: 80px,
-  width: 1240px,
-  layout: {grid: {columns: [1fr, 1fr], rows: .auto, column-gap: 20px}},
-  border: {
-    color: colorTokens.border.shell-outer,
-    width: 0.5px,
-    position: .outside
-  },
-  shadow: {
-    drop-shadow: {
-      color: colorTokens.chrome.shadow-window,
-      offset: point(0px, 20px),
-      blur-radius: 48px,
-      spread: -8px
-    }
-  },
-  corner-radius: lengthTokens.radius.window,
-  corner-smoothing: 0.6,
-  padding: 20px,
-  children: [windowMaterial, colStreaming, colInteraction],
+  layout: {stack: {item-gap: 32px}},
+  fill: c.surface.sheet,
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: l.radius.window,
+  padding: 24px,
+  children: [colStreaming, colInteraction],
 
-  // --------------------------------------------------------------------------
-  // Column 1: Streaming Text Reveal + Collapsible Thinking + Collapsible Execution Summary
-  // --------------------------------------------------------------------------
   colStreaming = frame {
-    width: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
-    fill: colorTokens.surface.sheet,
-    border: {color: colorTokens.border.sheet-edge, width: 0.5px},
-    corner-radius: lengthTokens.radius.sheet,
-    corner-smoothing: 0.6,
-    padding: 16px,
-    children: [
-      sec1Head,
-      streamingStageCard,
-      div1,
-      sec2Head,
-      thinkingLive,
-      thinkingFolded,
-      div2,
-      sec3Head,
-      execFolded,
-      execExpanded
-    ],
+    width: 592px,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 24px}},
+    children: [streaming, activity, disclosures, optionLensDemo],
 
-    sec1Head = frame {
-      width: 100%,
-      layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
-      children: [t, spec],
+    streaming = frame {
+      width: 592px,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      children: [titleBar, streamingStageCard],
 
-      t = text {
-        fill: colorTokens.ink.primary,
-        contents: "01 · 墨迹柔焦显影（Liquid Ink Reveal）",
-        font-size: numTokens.typeSize.label,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
+      titleBar = frame {
+        width: 100%,
+        height: 32px,
+        layout: {
+          stack: {
+            justify-content: .space-between,
+            align-items: .center,
+            item-gap: 8px
+          }
+        },
+        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
+        children: [title, detail],
+
+        title = text {
+          fill: c.ink.primary,
+          contents: "Liquid Ink",
+          font-size: n.typeSize.heading,
+          font-family: f.family.ui,
+          font-style: "Medium",
+          line-height: n.lineHeight.tight,
+          vertical-align: .center
+        }
+
+        detail = text {
+          fill: c.ink.secondary,
+          contents: "180 ms · Blur 1.8 to 0 · Rise 1.5 pt · Opacity 0 to 1",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
+        }
       }
 
-      spec = text {
-        fill: colorTokens.ink.tertiary,
-        contents: "blur 1.8px→0 · opacity 0→1 · 180ms",
-        font-size: 10,
-        font-family: fontTokens.family.mono
+      streamingStageCard = frame {
+        width: 592px,
+        layout: {
+          stack: {direction: .column, align-items: .stretch, item-gap: 12px}
+        },
+        fill: c.surface.sheet-subtle,
+        corner-radius: 12px,
+        padding: 12px,
+        children: [regular, reduced],
+
+        regular = frame {
+          width: 100%,
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+          },
+          children: [mode, liveStream],
+
+          mode = text {
+            fill: c.ink.primary,
+            contents: "Live",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Medium",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
+
+          liveStream = frame : messages.streamingTextLiquidInk {
+            width: 100%
+          }
+        }
+
+        reduced = frame {
+          width: 100%,
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+          },
+          children: [mode, staticStream],
+
+          mode = text {
+            fill: c.ink.primary,
+            contents: "Reduce Motion",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Medium",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
+
+          staticStream = frame : messages.streamingTextReduced {
+            width: 100%
+          }
+        }
       }
     }
 
-    streamingStageCard = frame {
-      width: 100%,
+    activity = frame {
+      width: 592px,
       layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 12px}
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
       },
-      fill: colorTokens.surface.sheet-subtle,
-      border: {color: colorTokens.border.hairline, width: 0.75px},
-      corner-radius: 12px,
-      padding: [12px, 16px],
-      children: [liveStream, motionLegend],
+      children: [titleBar, phases, liveStrip],
 
-      liveStream = frame : messages.streamingTextLiquidInk {
+      titleBar = frame {
+        width: 100%,
+        height: 32px,
+        layout: {
+          stack: {
+            justify-content: .space-between,
+            align-items: .center,
+            item-gap: 8px
+          }
+        },
+        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
+        children: [title, detail],
+
+        title = text {
+          fill: c.ink.primary,
+          contents: "Activity",
+          font-size: n.typeSize.heading,
+          font-family: f.family.ui,
+          font-style: "Medium",
+          line-height: n.lineHeight.tight,
+          vertical-align: .center
+        }
+
+        detail = text {
+          fill: c.ink.secondary,
+          contents: "1.5 s · Ease in and out",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
+        }
+      }
+
+      phases = frame {
+        width: 592px,
+        height: 32px,
+        layout: {
+          stack: {
+            justify-content: .space-between,
+            align-items: .center,
+            item-gap: 8px
+          }
+        },
+        children: [high, low, reduced, pending, error],
+
+        high = frame {
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          children: [indicator, description],
+
+          indicator = frame : dots.statusDotRunning {}
+
+          description = text {
+            fill: c.ink.secondary,
+            contents: "Working · 100%",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
+        }
+
+        low = frame {
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          children: [indicator, description],
+
+          indicator = frame : dots.statusDotRunning {
+            opacity: 0.35,
+            transform: [0.88, 0, 0, 0, 0.88, 0]
+          }
+
+          description = text {
+            fill: c.ink.secondary,
+            contents: "35% · 0.88×",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
+        }
+
+        reduced = frame {
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          children: [indicator, description],
+
+          indicator = frame : dots.statusDotRunning {}
+
+          description = text {
+            fill: c.ink.secondary,
+            contents: "Reduce Motion",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
+        }
+
+        pending = frame {
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          children: [indicator, description],
+
+          indicator = frame : dots.statusDotNeedsYou {}
+
+          description = text {
+            fill: c.ink.secondary,
+            contents: "Needs you",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
+        }
+
+        error = frame {
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          children: [indicator, description],
+
+          indicator = frame : dots.statusDotError {}
+
+          description = text {
+            fill: c.ink.secondary,
+            contents: "Error",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
+        }
+      }
+
+      liveStrip = frame : messages.workingStatusWithWorkerDock {
+        width: 100%
+      }
+    }
+
+    disclosures = frame {
+      width: 592px,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      children: [
+        titleBar,
+        thinkingLive,
+        thinkingFolded,
+        execFolded,
+        execExpanded,
+        diffExpanded
+      ],
+
+      titleBar = frame {
+        width: 100%,
+        height: 32px,
+        layout: {
+          stack: {
+            justify-content: .space-between,
+            align-items: .center,
+            item-gap: 8px
+          }
+        },
+        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
+        children: [title, detail],
+
+        title = text {
+          fill: c.ink.primary,
+          contents: "Disclosure",
+          font-size: n.typeSize.heading,
+          font-family: f.family.ui,
+          font-style: "Medium",
+          line-height: n.lineHeight.tight,
+          vertical-align: .center
+        }
+
+        detail = text {
+          fill: c.ink.secondary,
+          contents: "Spring · 220 ms · Damping 0.9",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
+        }
+      }
+
+      thinkingLive = frame : messages.reasoningStreamingStrip {
         width: 100%
       }
 
-      motionLegend = frame {
-        width: 100%,
-        layout: {stack: {align-items: .center, item-gap: 12px}},
-        border: {color: colorTokens.border.hairline, width: 0.5px, sides: .top},
-        padding: [8px, 0px, 0px],
-        children: [p1, p2, p3],
-
-        p1 = text {
-          fill: colorTokens.ink.tertiary,
-          contents: "已定稿 100% 锐利",
-          font-size: 10,
-          font-family: fontTokens.family.ui
-        }
-
-        p2 = text {
-          fill: colorTokens.ink.tertiary,
-          contents: "入场字组 180ms 柔焦落位",
-          font-size: 10,
-          font-family: fontTokens.family.ui
-        }
-
-        p3 = text {
-          fill: colorTokens.ink.tertiary,
-          contents: "2px 呼吸墨尖（无硬闪烁光标）",
-          font-size: 10,
-          font-family: fontTokens.family.ui
-        }
-      }
-    }
-
-    div1 = frame {
-      width: 100%,
-      height: 1px,
-      fill: colorTokens.border.hairline
-    }
-
-    sec2Head = frame {
-      width: 100%,
-      layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
-      children: [t, spec],
-
-      t = text {
-        fill: colorTokens.ink.primary,
-        contents: "02 · 思考过程（流式呼吸窗口 → 单行折叠）",
-        font-size: numTokens.typeSize.label,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
+      thinkingFolded = frame : messages.reasoningCollapsedStrip {
+        width: 100%
       }
 
-      spec = text {
-        fill: colorTokens.ink.tertiary,
-        contents: "spring 220ms · 无旋转菊花",
-        font-size: 10,
-        font-family: fontTokens.family.mono
-      }
-    }
-
-    thinkingLive = frame : messages.reasoningStreamingStrip {
-      width: 100%
-    }
-
-    thinkingFolded = frame : messages.reasoningCollapsedStrip {
-      width: 100%
-    }
-
-    div2 = frame {
-      width: 100%,
-      height: 1px,
-      fill: colorTokens.border.hairline
-    }
-
-    sec3Head = frame {
-      width: 100%,
-      layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
-      children: [t, spec],
-
-      t = text {
-        fill: colorTokens.ink.primary,
-        contents: "03 · 执行总结（默认单行折叠，按需展开清单）",
-        font-size: numTokens.typeSize.label,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
+      execFolded = frame : messages.executionSummaryCollapsed {
+        width: 100%
       }
 
-      spec = text {
-        fill: colorTokens.ink.tertiary,
-        contents: "0.5px 极淡分隔",
-        font-size: 10,
-        font-family: fontTokens.family.mono
-      }
-    }
-
-    execFolded = frame : messages.executionSummaryCollapsed {
-      width: 100%
-    }
-
-    execExpanded = frame : messages.executionSummaryExpanded {
-      width: 100%
-    }
-  }
-
-  // --------------------------------------------------------------------------
-  // Column 2: Restrained Interaction Zone (Composer Focus Halo, Send↔Stop Morph, Option Glass Lens)
-  // --------------------------------------------------------------------------
-  colInteraction = frame {
-    width: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
-    fill: colorTokens.surface.sheet,
-    border: {color: colorTokens.border.sheet-edge, width: 0.5px},
-    corner-radius: lengthTokens.radius.sheet,
-    corner-smoothing: 0.6,
-    padding: 16px,
-    children: [
-      sec4Head,
-      actionMorphStrip,
-      div3,
-      sec5Head,
-      composerIdleView,
-      composerStreamView,
-      div4,
-      sec6Head,
-      optionLensDemo
-    ],
-
-    sec4Head = frame {
-      width: 100%,
-      layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
-      children: [t, spec],
-
-      t = text {
-        fill: colorTokens.ink.primary,
-        contents: "04 · 主操作按钮微形变（静息 → 可发送 → 生成中 → 已完成）",
-        font-size: numTokens.typeSize.label,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
+      execExpanded = frame : messages.executionSummaryExpanded {
+        width: 100%
       }
 
-      spec = text {
-        fill: colorTokens.ink.tertiary,
-        contents: "scale 0.94↔1 · 180ms",
-        font-size: 10,
-        font-family: fontTokens.family.mono
-      }
-    }
-
-    actionMorphStrip = frame {
-      width: 100%,
-      layout: {
-        grid: {
-          columns: [1fr, 1fr, 1fr, 1fr],
-          rows: .auto,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      fill: colorTokens.surface.sheet-subtle,
-      border: {color: colorTokens.border.hairline, width: 0.75px},
-      corner-radius: 12px,
-      padding: 12px,
-      children: [stIdle, stReady, stRunning, stDone],
-
-      stIdle = frame {
-        width: 100%,
-        layout: {
-          stack: {direction: .column, align-items: .center, item-gap: 8px}
-        },
-        children: [btn, lbl],
-
-        btn = frame {
-          width: 28px,
-          height: 28px,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: colorTokens.surface.shell-hover,
-          border: {color: colorTokens.border.subtle, width: 0.5px},
-          corner-radius: lengthTokens.radius.pill,
-          children: ico,
-
-          ico = asset {
-            width: 12px,
-            height: 12px,
-            fill: colorTokens.ink.disabled,
-            contents: sendUpIcon
-          }
-        }
-
-        lbl = text {
-          fill: colorTokens.ink.tertiary,
-          contents: "空输入 · 静息",
-          font-size: 10,
-          font-family: fontTokens.family.ui
-        }
-      }
-
-      stReady = frame {
-        width: 100%,
-        layout: {
-          stack: {direction: .column, align-items: .center, item-gap: 8px}
-        },
-        children: [btn, lbl],
-
-        btn = frame {
-          width: 28px,
-          height: 28px,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          corner-radius: lengthTokens.radius.pill,
-          children: [sendSurface, ico],
-
-          ico = asset {
-            width: 12px,
-            height: 12px,
-            fill: colorTokens.ink.on-accent,
-            contents: sendUpIcon
-          }
-        }
-
-        lbl = text {
-          fill: colorTokens.ink.secondary,
-          contents: "墨色就绪 · 发送",
-          font-size: 10,
-          font-family: fontTokens.family.ui
-        }
-      }
-
-      stRunning = frame {
-        width: 100%,
-        layout: {
-          stack: {direction: .column, align-items: .center, item-gap: 8px}
-        },
-        children: [ringWrap, lbl],
-
-        ringWrap = frame {
-          width: 32px,
-          height: 32px,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          border: colorTokens.border.strong,
-          corner-radius: lengthTokens.radius.pill,
-          children: btn,
-
-          btn = frame {
-            width: 24px,
-            height: 24px,
-            layout: {stack: {justify-content: .center, align-items: .center}},
-            corner-radius: lengthTokens.radius.pill,
-            children: [stopSurface, ico],
-
-            ico = asset {
-              width: 9px,
-              height: 9px,
-              fill: colorTokens.ink.primary,
-              contents: stopSquareIcon
-            }
-          }
-        }
-
-        lbl = text {
-          fill: colorTokens.ink.secondary,
-          contents: "呼吸外环 · 停止",
-          font-size: 10,
-          font-family: fontTokens.family.ui
-        }
-      }
-
-      stDone = frame {
-        width: 100%,
-        layout: {
-          stack: {direction: .column, align-items: .center, item-gap: 8px}
-        },
-        children: [btn, lbl],
-
-        btn = frame {
-          width: 28px,
-          height: 28px,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: colorTokens.accent.done-soft,
-          corner-radius: lengthTokens.radius.pill,
-          children: ico,
-
-          ico = asset {
-            width: 12px,
-            height: 12px,
-            fill: colorTokens.accent.done,
-            contents: checkIcon
-          }
-        }
-
-        lbl = text {
-          fill: colorTokens.ink.tertiary,
-          contents: "轻落定 · 复归",
-          font-size: 10,
-          font-family: fontTokens.family.ui
-        }
-      }
-    }
-
-    div3 = frame {
-      width: 100%,
-      height: 1px,
-      fill: colorTokens.border.hairline
-    }
-
-    sec5Head = frame {
-      width: 100%,
-      layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
-      children: [t, spec],
-
-      t = text {
-        fill: colorTokens.ink.primary,
-        contents: "05 · 输入交互区（玻璃折射边高光，无刺眼粗蓝框）",
-        font-size: numTokens.typeSize.label,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
-      }
-
-      spec = text {
-        fill: colorTokens.ink.tertiary,
-        contents: "0.75px border + top rim",
-        font-size: 10,
-        font-family: fontTokens.family.mono
-      }
-    }
-
-    composerIdleView = frame : composerBlock.composerIdle {
-      width: 100%
-    }
-
-    composerStreamView = frame : composerBlock.composerStreamingWithQueue {
-      width: 100%
-    }
-
-    div4 = frame {
-      width: 100%,
-      height: 1px,
-      fill: colorTokens.border.hairline
-    }
-
-    sec6Head = frame {
-      width: 100%,
-      layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
-      children: [t, spec],
-
-      t = text {
-        fill: colorTokens.ink.primary,
-        contents: "06 · 交互选项与回执（玻璃滑片选中 → 静默单行回执）",
-        font-size: numTokens.typeSize.label,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
-      }
-
-      spec = text {
-        fill: colorTokens.ink.tertiary,
-        contents: "settled receipt",
-        font-size: 10,
-        font-family: fontTokens.family.mono
+      diffExpanded = frame : messages.gitDiffCard {
+        width: 100%
       }
     }
 
     optionLensDemo = frame {
-      width: 100%,
+      width: 592px,
       layout: {
         stack: {direction: .column, align-items: .stretch, item-gap: 8px}
       },
-      children: [optCard, settledReceipt],
+      children: [titleBar, optCard, settledReceipt],
 
-      optCard = frame {
+      titleBar = frame {
         width: 100%,
+        height: 32px,
         layout: {
-          stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+          stack: {
+            justify-content: .space-between,
+            align-items: .center,
+            item-gap: 8px
+          }
         },
-        fill: colorTokens.surface.sheet-subtle,
-        border: {color: colorTokens.border.hairline, width: 0.75px},
-        corner-radius: 12px,
-        padding: 8px,
-        children: [rowSelected, rowIdle],
+        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
+        children: [title, detail],
 
-        rowSelected = frame {
-          width: 100%,
-          height: 32px,
-          layout: {
-            grid: {
-              columns: [18px, 1fr, 14px],
-              rows: 1fr,
-              column-gap: 8px,
-              align-items: .center
-            }
-          },
-          corner-radius: 8px,
-          padding: [0px, 12px],
-          children: [optionLens, k1, lbl, chk],
-
-          k1 = text {
-            fill: colorTokens.ink.tertiary,
-            contents: "1",
-            font-size: 10,
-            font-family: fontTokens.family.mono
-          }
-
-          lbl = text {
-            fill: colorTokens.ink.primary,
-            contents: "CodeMirror 6 (~200KB · 30ms boot)",
-            font-size: numTokens.typeSize.caption,
-            font-family: fontTokens.family.ui,
-            font-style: "Medium"
-          }
-
-          chk = asset {
-            width: 12px,
-            height: 12px,
-            fill: colorTokens.accent.primary,
-            contents: checkIcon
-          }
+        title = text {
+          fill: c.ink.primary,
+          contents: "Question",
+          font-size: n.typeSize.heading,
+          font-family: f.family.ui,
+          font-style: "Medium",
+          line-height: n.lineHeight.tight,
+          vertical-align: .center
         }
 
-        rowIdle = frame {
-          width: 100%,
-          height: 30px,
-          layout: {
-            grid: {
-              columns: [18px, 1fr],
-              rows: 1fr,
-              column-gap: 8px,
-              align-items: .center
-            }
-          },
-          corner-radius: 8px,
-          padding: [0px, 12px],
-          children: [k2, lbl],
-
-          k2 = text {
-            fill: colorTokens.ink.tertiary,
-            contents: "2",
-            font-size: 10,
-            font-family: fontTokens.family.mono
-          }
-
-          lbl = text {
-            fill: colorTokens.ink.secondary,
-            contents: "Monaco Editor (Full VS Code core)",
-            font-size: numTokens.typeSize.caption,
-            font-family: fontTokens.family.ui
-          }
+        detail = text {
+          fill: c.ink.secondary,
+          contents: "Collapse only after submission",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
         }
       }
 
-      settledReceipt = frame {
+      optCard = frame : messages.askQuestionMultiple {
+        width: 100%
+      }
+
+      settledReceipt = frame : messages.questionReceipt {
+        width: 100%
+      }
+    }
+  }
+
+  colInteraction = frame {
+    width: 592px,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 24px}},
+    children: [action, editor, inlineVisual],
+
+    action = frame {
+      width: 592px,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      children: [titleBar, actionMorphStrip],
+
+      titleBar = frame {
         width: 100%,
-        height: 28px,
+        height: 32px,
         layout: {
-          grid: {
-            columns: [12px, 1fr, .auto],
-            rows: 1fr,
-            column-gap: 8px,
-            align-items: .center
+          stack: {
+            justify-content: .space-between,
+            align-items: .center,
+            item-gap: 8px
           }
         },
-        border: {color: colorTokens.border.hairline, width: 0.5px},
-        corner-radius: 8px,
-        padding: [0px, 12px],
-        children: [chk, txt, ts],
+        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
+        children: [title, detail],
 
-        chk = asset {
-          width: 11px,
-          height: 11px,
-          fill: colorTokens.accent.done,
-          contents: checkIcon
+        title = text {
+          fill: c.ink.primary,
+          contents: "Delivery",
+          font-size: n.typeSize.heading,
+          font-family: f.family.ui,
+          font-style: "Medium",
+          line-height: n.lineHeight.tight,
+          vertical-align: .center
         }
 
-        txt = text {
-          fill: colorTokens.ink.secondary,
-          contents: "Selected · CodeMirror 6",
-          font-size: numTokens.typeSize.micro,
-          font-family: fontTokens.family.ui
+        detail = text {
+          fill: c.ink.secondary,
+          contents: "Running 200 ms · Draft 180 ms · Command 90 ms",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
+        }
+      }
+
+      actionMorphStrip = frame {
+        width: 592px,
+        layout: {
+          stack: {
+            justify-content: .space-between,
+            align-items: .center,
+            item-gap: 8px
+          }
+        },
+        fill: c.surface.sheet-subtle,
+        corner-radius: 12px,
+        padding: [8px, 12px],
+        children: [stIdle, stReady, stRunning, stStopping],
+
+        stIdle = frame {
+          width: 132px,
+          height: 32px,
+          layout: {
+            stack: {
+              justify-content: .center,
+              align-items: .center,
+              item-gap: 8px
+            }
+          },
+          children: [btn, stage],
+
+          btn = frame {
+            width: 28px,
+            height: 28px,
+            layout: {stack: {justify-content: .center, align-items: .center}},
+            fill: c.accent.primary-soft,
+            corner-radius: l.radius.pill,
+            children: glyph,
+
+            glyph = asset {
+              width: 16px,
+              height: 16px,
+              fill: c.ink.secondary,
+              contents: sendUpIcon
+            }
+          }
+
+          stage = text {
+            fill: c.ink.secondary,
+            contents: "Empty",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
         }
 
-        ts = text {
-          fill: colorTokens.ink.tertiary,
-          contents: "00:34",
-          font-size: numTokens.typeSize.micro,
-          font-family: fontTokens.family.mono
+        stReady = frame {
+          width: 132px,
+          height: 32px,
+          layout: {
+            stack: {
+              justify-content: .center,
+              align-items: .center,
+              item-gap: 8px
+            }
+          },
+          children: [btn, stage],
+
+          btn = frame {
+            width: 28px,
+            height: 28px,
+            layout: {stack: {justify-content: .center, align-items: .center}},
+            fill: c.accent.primary,
+            corner-radius: l.radius.pill,
+            children: glyph,
+
+            glyph = asset {
+              width: 16px,
+              height: 16px,
+              fill: c.ink.on-accent,
+              contents: sendUpIcon
+            }
+          }
+
+          stage = text {
+            fill: c.ink.secondary,
+            contents: "Send",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
+        }
+
+        stRunning = frame {
+          width: 132px,
+          height: 32px,
+          layout: {
+            stack: {
+              justify-content: .center,
+              align-items: .center,
+              item-gap: 8px
+            }
+          },
+          children: [btn, stage],
+
+          btn = frame {
+            width: 28px,
+            height: 28px,
+            layout: {stack: {justify-content: .center, align-items: .center}},
+            fill: c.accent.primary-soft,
+            corner-radius: 8px,
+            children: glyph,
+
+            glyph = asset {
+              width: 12px,
+              height: 12px,
+              fill: c.ink.secondary,
+              contents: stopSquareIcon
+            }
+          }
+
+          stage = text {
+            fill: c.ink.secondary,
+            contents: "Stop · Esc",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
+        }
+
+        stStopping = frame {
+          width: 132px,
+          height: 32px,
+          layout: {
+            stack: {
+              justify-content: .center,
+              align-items: .center,
+              item-gap: 8px
+            }
+          },
+          children: [btn, stage],
+
+          btn = frame {
+            width: 28px,
+            height: 28px,
+            opacity: 0.45,
+            transform: [0.94, 0, 0, 0, 0.94, 0],
+            layout: {stack: {justify-content: .center, align-items: .center}},
+            fill: c.accent.primary-soft,
+            corner-radius: 8px,
+            children: glyph,
+
+            glyph = asset {
+              width: 12px,
+              height: 12px,
+              fill: c.ink.secondary,
+              contents: stopSquareIcon
+            }
+          }
+
+          stage = text {
+            fill: c.ink.secondary,
+            contents: "Stopping",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
+        }
+      }
+    }
+
+    editor = frame {
+      width: 592px,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 12px}
+      },
+      children: [titleBar, composerIdleView, composerStreamView, command],
+
+      titleBar = frame {
+        width: 100%,
+        height: 32px,
+        layout: {
+          stack: {
+            justify-content: .space-between,
+            align-items: .center,
+            item-gap: 8px
+          }
+        },
+        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
+        children: [title, detail],
+
+        title = text {
+          fill: c.ink.primary,
+          contents: "Focus",
+          font-size: n.typeSize.heading,
+          font-family: f.family.ui,
+          font-style: "Medium",
+          line-height: n.lineHeight.tight,
+          vertical-align: .center
+        }
+
+        detail = text {
+          fill: c.ink.secondary,
+          contents: "Glass rim · 140 ms",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
+        }
+      }
+
+      composerIdleView = frame : composerBlock.composerIdle {
+        width: 100%
+      }
+
+      composerStreamView = frame : composerBlock.composerStreamingWithQueue {
+        width: 100%
+      }
+
+      command = frame : composerBlock.composerQueuePrimary {
+        width: 100%
+      }
+    }
+
+    inlineVisual = frame {
+      width: 592px,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 12px}
+      },
+      children: [titleBar, trigger, review, large],
+
+      titleBar = frame {
+        width: 100%,
+        height: 32px,
+        layout: {
+          stack: {
+            justify-content: .space-between,
+            align-items: .center,
+            item-gap: 8px
+          }
+        },
+        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
+        children: [title, detail],
+
+        title = text {
+          fill: c.ink.primary,
+          contents: "HTML preview",
+          font-size: n.typeSize.heading,
+          font-family: f.family.ui,
+          font-style: "Medium",
+          line-height: n.lineHeight.tight,
+          vertical-align: .center
+        }
+
+        detail = text {
+          fill: c.ink.secondary,
+          contents: "32 pt trigger · Fixed scroll position",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
+        }
+      }
+
+      trigger = frame : messages.inlineVisualTrigger {
+        width: 100%
+      }
+
+      review = frame {
+        width: 592px,
+        height: 220px,
+        layout: {
+          stack: {
+            justify-content: .space-between,
+            align-items: .center,
+            item-gap: 12px
+          }
+        },
+        children: [bindings, preview],
+
+        bindings = frame {
+          width: 244px,
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 12px}
+          },
+          children: [hover, expand, close],
+
+          hover = frame {
+            width: 100%,
+            layout: {
+              stack: {
+                justify-content: .space-between,
+                align-items: .center,
+                item-gap: 8px
+              }
+            },
+            children: [event, effect],
+
+            event = text {
+              fill: c.ink.primary,
+              contents: "Hover or focus",
+              font-size: n.typeSize.label,
+              font-family: f.family.ui,
+              font-style: "Medium",
+              line-height: n.lineHeight.label,
+              vertical-align: .center
+            }
+
+            effect = text {
+              fill: c.ink.secondary,
+              contents: "Quick preview",
+              font-size: n.typeSize.caption,
+              font-family: f.family.ui,
+              font-style: "Regular",
+              line-height: n.lineHeight.caption,
+              vertical-align: .center
+            }
+          }
+
+          expand = frame {
+            width: 100%,
+            layout: {
+              stack: {
+                justify-content: .space-between,
+                align-items: .center,
+                item-gap: 8px
+              }
+            },
+            children: [event, effect],
+
+            event = text {
+              fill: c.ink.primary,
+              contents: "Click or Return",
+              font-size: n.typeSize.label,
+              font-family: f.family.ui,
+              font-style: "Medium",
+              line-height: n.lineHeight.label,
+              vertical-align: .center
+            }
+
+            effect = text {
+              fill: c.ink.secondary,
+              contents: "Open modal",
+              font-size: n.typeSize.caption,
+              font-family: f.family.ui,
+              font-style: "Regular",
+              line-height: n.lineHeight.caption,
+              vertical-align: .center
+            }
+          }
+
+          close = frame {
+            width: 100%,
+            layout: {
+              stack: {
+                justify-content: .space-between,
+                align-items: .center,
+                item-gap: 8px
+              }
+            },
+            children: [event, effect],
+
+            event = text {
+              fill: c.ink.primary,
+              contents: "Close or Esc",
+              font-size: n.typeSize.label,
+              font-family: f.family.ui,
+              font-style: "Medium",
+              line-height: n.lineHeight.label,
+              vertical-align: .center
+            }
+
+            effect = text {
+              fill: c.ink.secondary,
+              contents: "Restore focus",
+              font-size: n.typeSize.caption,
+              font-family: f.family.ui,
+              font-style: "Regular",
+              line-height: n.lineHeight.caption,
+              vertical-align: .center
+            }
+          }
+        }
+
+        preview = frame : messages.inlineVisualHover {}
+      }
+
+      large = frame {
+        width: 592px,
+        height: 452px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        fill: c.surface.sheet-hover,
+        corner-radius: 16px,
+        children: popup,
+
+        popup = frame : messages.inlineVisualPopup {}
+      }
+    }
+  }
+}
+
+export companionVisualHover = frame {
+  doc: "Hover and keyboard focus share a preview above the trigger. Pointer exit or Esc closes it without changing the transcript.",
+  left: 1904px,
+  top: 80px,
+  width: l.size.window-w,
+  height: l.size.window-h,
+  children: [conversation, preview],
+
+  conversation = frame : mainScreen.companionMain {
+    left: 0px,
+    top: 0px,
+
+    sheetInsetWrapper {
+      insetPaperSheet {
+        conversationStream {
+          inlineVisual {
+            border[0].color: c.accent.primary-border,
+            border[0].width: 1
+          }
         }
       }
     }
   }
 
-  windowMaterial = frame : glass.windowFrost {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
+  preview = frame : messages.inlineVisualHover {
+    left: 528px,
+    top: 168px,
     ignore-stack: .true
   }
+}
 
-  sendSurface = frame : glass.inkButton {
+export companionVisualPopup = frame {
+  doc: "A click or Return replaces the quick preview. Trap focus in the dialog and restore the trigger on Close or Esc.",
+  left: 1904px,
+  top: 900px,
+  width: l.size.window-w,
+  height: l.size.window-h,
+  children: [conversation, modal],
+
+  conversation = frame : mainScreen.companionMain {
     left: 0px,
     top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
+
+    sheetInsetWrapper {
+      insetPaperSheet {
+        conversationStream {
+          inlineVisual {
+            border[0].color: c.accent.primary-border,
+            border[0].width: 1
+          }
+        }
+      }
+    }
   }
 
-  stopSurface = frame : glass.controlLens {
+  modal = frame {
     left: 0px,
     top: 0px,
     width: 100%,
     height: 100%,
     ignore-stack: .true,
-    fill[0].color: colorTokens.surface.lens-raised
-  }
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: c.surface.scrim,
+    corner-radius: l.radius.window,
+    children: visual,
 
-  optionLens = frame : glass.rowSelection {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
+    visual = frame : messages.inlineVisualPopup {}
   }
 }
