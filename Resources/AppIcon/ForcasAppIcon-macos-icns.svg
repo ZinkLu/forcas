@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <filter id="macos-icon-shadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000000" flood-opacity="0.34"/>
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <g transform="translate(100, 100) scale(0.80468750)" filter="url(#macos-icon-shadow)">
+
+  <defs>
+    <clipPath id="forcas-app-icon-clip">
+      <path d="M 416.2 8.0 L 607.8 8.0 C 963.1 8.0 1016.0 60.9 1016.0 416.2 L 1016.0 607.8 C 1016.0 963.1 963.1 1016.0 607.8 1016.0 L 416.2 1016.0 C 60.9 1016.0 8.0 963.1 8.0 607.8 L 8.0 416.2 C 8.0 60.9 60.9 8.0 416.2 8.0 Z"/>
+    </clipPath>
+    <linearGradient id="forcas-app-icon-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#15171C"/>
+      <stop offset="45%" stop-color="#090A0D"/>
+      <stop offset="100%" stop-color="#040507"/>
+    </linearGradient>
+    <radialGradient id="forcas-app-icon-glow" cx="50%" cy="28%" r="62%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.062"/>
+      <stop offset="65%" stop-color="#FFFFFF" stop-opacity="0.012"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="forcas-app-icon-rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.62"/>
+      <stop offset="30%" stop-color="#FFFFFF" stop-opacity="0.24"/>
+      <stop offset="75%" stop-color="#FFFFFF" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.34"/>
+    </linearGradient>
+    <linearGradient id="forcas-app-icon-stroke" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E4E8F0"/>
+    </linearGradient>
+
+  </defs>
+
+  <path d="M 416.2 8.0 L 607.8 8.0 C 963.1 8.0 1016.0 60.9 1016.0 416.2 L 1016.0 607.8 C 1016.0 963.1 963.1 1016.0 607.8 1016.0 L 416.2 1016.0 C 60.9 1016.0 8.0 963.1 8.0 607.8 L 8.0 416.2 C 8.0 60.9 60.9 8.0 416.2 8.0 Z" fill="url(#forcas-app-icon-bg)"/>
+  <path d="M 416.2 8.0 L 607.8 8.0 C 963.1 8.0 1016.0 60.9 1016.0 416.2 L 1016.0 607.8 C 1016.0 963.1 963.1 1016.0 607.8 1016.0 L 416.2 1016.0 C 60.9 1016.0 8.0 963.1 8.0 607.8 L 8.0 416.2 C 8.0 60.9 60.9 8.0 416.2 8.0 Z" fill="url(#forcas-app-icon-glow)"/>
+<g class="bp-grid" id="forcas-app-icon-grid" fill="none" clip-path="url(#forcas-app-icon-clip)">
+  <circle cx="512" cy="512" r="396" stroke="#FFFFFF" stroke-opacity="0.133" stroke-width="1.5"/>
+  <circle cx="512" cy="512" r="280" stroke="#FFFFFF" stroke-opacity="0.133" stroke-width="1.4"/>
+  <circle cx="512" cy="512" r="168" stroke="#FFFFFF" stroke-opacity="0.081" stroke-width="1.3"/>
+  <rect x="232" y="232" width="560" height="560" stroke="#FFFFFF" stroke-opacity="0.081" stroke-width="1.3"/>
+  <rect x="116" y="116" width="792" height="792" stroke="#FFFFFF" stroke-opacity="0.069" stroke-width="1.1" stroke-dasharray="6 10"/>
+  <line x1="0" y1="512" x2="1024" y2="512" stroke="#FFFFFF" stroke-opacity="0.133" stroke-width="1.3"/>
+  <line x1="512" y1="0" x2="512" y2="1024" stroke="#FFFFFF" stroke-opacity="0.133" stroke-width="1.3"/>
+  <line x1="64" y1="64" x2="960" y2="960" stroke="#FFFFFF" stroke-opacity="0.133" stroke-width="1.3"/>
+  <line x1="960" y1="64" x2="64" y2="960" stroke="#FFFFFF" stroke-opacity="0.133" stroke-width="1.3"/>
+  <line x1="160" y1="22" x2="160" y2="38" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="160" y1="986" x2="160" y2="1002" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="22" y1="160" x2="38" y2="160" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="986" y1="160" x2="1002" y2="160" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="224" y1="22" x2="224" y2="38" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="224" y1="986" x2="224" y2="1002" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="22" y1="224" x2="38" y2="224" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="986" y1="224" x2="1002" y2="224" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="288" y1="22" x2="288" y2="38" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="288" y1="986" x2="288" y2="1002" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="22" y1="288" x2="38" y2="288" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="986" y1="288" x2="1002" y2="288" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="352" y1="22" x2="352" y2="38" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="352" y1="986" x2="352" y2="1002" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="22" y1="352" x2="38" y2="352" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="986" y1="352" x2="1002" y2="352" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="416" y1="22" x2="416" y2="38" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="416" y1="986" x2="416" y2="1002" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="22" y1="416" x2="38" y2="416" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="986" y1="416" x2="1002" y2="416" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="480" y1="22" x2="480" y2="38" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="480" y1="986" x2="480" y2="1002" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="22" y1="480" x2="38" y2="480" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="986" y1="480" x2="1002" y2="480" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="544" y1="22" x2="544" y2="38" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="544" y1="986" x2="544" y2="1002" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="22" y1="544" x2="38" y2="544" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="986" y1="544" x2="1002" y2="544" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="608" y1="22" x2="608" y2="38" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="608" y1="986" x2="608" y2="1002" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="22" y1="608" x2="38" y2="608" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="986" y1="608" x2="1002" y2="608" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="672" y1="22" x2="672" y2="38" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="672" y1="986" x2="672" y2="1002" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="22" y1="672" x2="38" y2="672" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="986" y1="672" x2="1002" y2="672" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="736" y1="22" x2="736" y2="38" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="736" y1="986" x2="736" y2="1002" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="22" y1="736" x2="38" y2="736" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="986" y1="736" x2="1002" y2="736" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="800" y1="22" x2="800" y2="38" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="800" y1="986" x2="800" y2="1002" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="22" y1="800" x2="38" y2="800" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="986" y1="800" x2="1002" y2="800" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="864" y1="22" x2="864" y2="38" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="864" y1="986" x2="864" y2="1002" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="22" y1="864" x2="38" y2="864" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <line x1="986" y1="864" x2="1002" y2="864" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <circle cx="232" cy="232" r="5" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <circle cx="792" cy="232" r="5" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <circle cx="232" cy="792" r="5" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+  <circle cx="792" cy="792" r="5" stroke="#FFFFFF" stroke-opacity="0.193" stroke-width="1.3"/>
+</g>
+  <g clip-path="url(#forcas-app-icon-clip)">
+    <g class="bp-guides" fill="none" stroke="#FFFFFF">
+      <circle cx="534" cy="708" r="396" stroke-opacity="0.11" stroke-width="1.3" stroke-dasharray="5 8"/>
+      <circle cx="488" cy="196" r="42" stroke-opacity="0.14" stroke-width="1.3" stroke-dasharray="4 6"/>
+    </g>
+
+    <path d="M 858 438 C 852 358, 764 310, 650 326 C 588 334, 548 310, 512 220 C 494 176, 468 172, 462 196 C 454 242, 462 318, 428 386 C 386 472, 316 530, 232 558 C 196 550, 162 548, 136 566 C 170 590, 200 612, 222 638 C 196 670, 184 708, 188 746 C 232 722, 268 684, 294 646 C 374 636, 456 618, 542 586 C 526 646, 514 686, 540 698 C 580 704, 636 654, 668 552 C 752 528, 860 488, 858 438 Z" fill="#FFFFFF" fill-opacity="0.03" stroke="none"/>
+    <path d="M 858 438 C 852 358, 764 310, 650 326 C 588 334, 548 310, 512 220 C 494 176, 468 172, 462 196 C 454 242, 462 318, 428 386 C 386 472, 316 530, 232 558 C 196 550, 162 548, 136 566 C 170 590, 200 612, 222 638 C 196 670, 184 708, 188 746 C 232 722, 268 684, 294 646 C 374 636, 456 618, 542 586 C 526 646, 514 686, 540 698 C 580 704, 636 654, 668 552 C 752 528, 860 488, 858 438 Z" fill="none" stroke="url(#forcas-app-icon-stroke)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <ellipse cx="724" cy="396" rx="48" ry="18" transform="rotate(-14 724 396)"
+             fill="#FFFFFF" fill-opacity="0.035" stroke="url(#forcas-app-icon-stroke)" stroke-width="9.5"/>
+
+    <path d="M 840 460 C 764 484, 696 496, 650 518 C 590 546, 514 562, 434 574 C 464 544, 496 526, 536 520" fill="none" stroke="#FFFFFF" stroke-opacity="0.62" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 466 382 C 444 434, 404 480, 354 510" fill="none" stroke="#FFFFFF" stroke-opacity="0.38" stroke-width="6.5" stroke-linecap="round"/>
+    <path d="M 254 812 C 424 768, 624 768, 794 812" fill="none" stroke="#FFFFFF" stroke-opacity="0.44" stroke-width="8" stroke-linecap="round"/>
+  </g>
+  <path class="bp-inner-rim" d="M 419.7 26.0 L 604.3 26.0 C 947.0 26.0 998.0 77.0 998.0 419.7 L 998.0 604.3 C 998.0 947.0 947.0 998.0 604.3 998.0 L 419.7 998.0 C 77.0 998.0 26.0 947.0 26.0 604.3 L 26.0 419.7 C 26.0 77.0 77.0 26.0 419.7 26.0 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="2.0"/>
+  <path d="M 415.9 6.0 L 608.1 6.0 C 964.9 6.0 1018.0 59.1 1018.0 415.9 L 1018.0 608.1 C 1018.0 964.9 964.9 1018.0 608.1 1018.0 L 415.9 1018.0 C 59.1 1018.0 6.0 964.9 6.0 608.1 L 6.0 415.9 C 6.0 59.1 59.1 6.0 415.9 6.0 Z" fill="none" stroke="url(#forcas-app-icon-rim)" stroke-width="5"/>
+
+  </g>
+</svg>

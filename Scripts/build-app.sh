@@ -21,12 +21,6 @@ swift build -c "$CONFIG" -Xswiftc -warnings-as-errors --product Forcas
 BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
 BIN_PATH="$BIN_DIR/Forcas"
 APP_DIR="$ROOT_DIR/dist/Forcas.app"
-ICON_PATH="$ROOT_DIR/.build/AppIcon.icns"
-
-if [[ ! -s "$ICON_PATH" || "$ROOT_DIR/Resources/generate-icon.swift" -nt "$ICON_PATH" ||
-      "$ROOT_DIR/Sources/Forcas/Resources/Assets/terminal.svg" -nt "$ICON_PATH" ]]; then
-  swift -swift-version 6 -warnings-as-errors "$ROOT_DIR/Resources/generate-icon.swift" "$ICON_PATH"
-fi
 
 linked_libraries="$(otool -L "$BIN_PATH")"
 if [[ "$linked_libraries" == *QuickLookUI* ]]; then
@@ -57,7 +51,8 @@ for source in "$ROOT_DIR"/Sources/Forcas/Resources/Assets/BotMascots/*.webp; do
 done
 test -s "$APP_DIR/Contents/Resources/Assets/LUCIDE-LICENSE.txt"
 chmod +x "$APP_DIR/Contents/MacOS/Forcas"
-cp "$ICON_PATH" "$APP_DIR/Contents/Resources/AppIcon.icns"
+swift -swift-version 6 -warnings-as-errors "$ROOT_DIR/Resources/generate-icon.swift" \
+  "$APP_DIR/Contents/Resources/AppIcon.icns"
 cp "$ROOT_DIR/Resources/ThirdPartyNotices.txt" "$APP_DIR/Contents/Resources/ThirdPartyNotices.txt"
 
 sed \
