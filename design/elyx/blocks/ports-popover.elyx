@@ -1,44 +1,52 @@
-import "tokens/colors.elyx" as colorTokens
-import "tokens/lengths.elyx" as lengthTokens
-import "tokens/numbers.elyx" as numTokens
-import "tokens/fonts.elyx" as fontTokens
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
 import "controls/glass.elyx" as glass
-import "resources/assets/plus.svg" as plusIcon
-import "resources/assets/external-open.svg" as externalIcon
-import "resources/assets/power-off.svg" as powerOffIcon
+import "resources/assets/external-open.svg" as openIcon
 import "resources/assets/copy.svg" as copyIcon
-import "resources/assets/arrow-left.svg" as arrowLeftIcon
+import "resources/assets/power-off.svg" as powerIcon
+import "resources/assets/arrow-left.svg" as arrowIcon
+import "resources/assets/plus.svg" as plusIcon
+import "resources/assets/chevron-down.svg" as downIcon
+import "resources/assets/server.svg" as serverIcon
+import "resources/assets/laptop.svg" as laptopIcon
+import "resources/assets/check.svg" as checkIcon
 
+@variants(
+  portsChooseHost,
+  portsEmpty,
+  portsConflict,
+  portsStarting,
+  portsInvalid,
+  portsMissingHost,
+  portsSamePort
+)
 export portsPopover = frame {
-  left: 40px,
-  top: 40px,
+  doc: "Return or + starts forwarding. An empty local port uses the remote port. Scroll to a new mapping. Only managed forwards can be closed.",
+  meta: {code: "Sources/Forcas/Workspace/PortPopover.swift#PortPanel"},
+  left: 304px,
+  top: 56px,
   width: 344px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  shadow: [
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 16px),
-        blur-radius: 36px,
-        spread: -4px
-      }
-    },
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window-ambient,
-        offset: point(0px, 4px),
-        blur-radius: 12px
-      }
-    }
-  ],
-  corner-radius: lengthTokens.radius.sheet,
+  corner-radius: l.radius.sheet,
   corner-smoothing: 0.6,
   padding: 12px,
-  children: [panel, activeList, divider, addRow],
+  children: [panel, activeList, divider, addRow, hostChoices, issue],
+
+  panel = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
 
   activeList = frame {
     width: 100%,
+    max-height: 316px,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    overflow: .scroll,
     children: [row4187, row3000],
 
     row4187 = frame {
@@ -46,42 +54,55 @@ export portsPopover = frame {
       height: 36px,
       layout: {
         grid: {
-          columns: [1fr, .auto],
+          columns: [1fr, 80px],
           rows: 1fr,
-          column-gap: 8px,
+          column-gap: 4px,
           align-items: .center
         }
       },
-      fill: colorTokens.surface.group-inset,
-      border: {color: colorTokens.border.hairline, width: 0.5px},
-      corner-radius: lengthTokens.radius.sm,
+      fill: c.surface.sheet-subtle,
+      border: {color: c.border.subtle, width: l.size.hairline},
+      corner-radius: l.radius.sm,
       padding: [0px, 8px, 0px, 12px],
       children: [mappingCluster, actions],
 
       mappingCluster = frame {
-        layout: {stack: {align-items: .center, item-gap: 4px}},
+        width: 100%,
+        layout: {
+          grid: {
+            columns: [.auto, 12px, 1fr],
+            rows: 1fr,
+            column-gap: 4px,
+            align-items: .center
+          }
+        },
         children: [localPort, arrowIco, remotePort],
 
         localPort = text {
-          fill: colorTokens.ink.primary,
+          fill: c.ink.primary,
           contents: ":4187",
-          font-size: numTokens.typeSize.caption,
-          font-family: fontTokens.family.mono,
-          font-style: "Bold"
+          font-size: n.typeSize.caption,
+          font-family: f.family.mono,
+          font-style: "Bold",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
         }
 
         arrowIco = asset {
           width: 12px,
           height: 12px,
-          fill: colorTokens.ink.tertiary,
-          contents: arrowLeftIcon
+          fill: c.ink.secondary,
+          contents: arrowIcon
         }
 
         remotePort = text {
-          fill: colorTokens.ink.secondary,
+          fill: c.ink.secondary,
           contents: "rzbox:4187",
-          font-size: numTokens.typeSize.micro,
-          font-family: fontTokens.family.mono
+          font-size: n.typeSize.micro,
+          font-family: f.family.mono,
+          font-style: "Regular",
+          line-height: n.lineHeight.micro,
+          vertical-align: .center
         }
       }
 
@@ -90,52 +111,55 @@ export portsPopover = frame {
         children: [openBtn, copyBtn, closeBtn],
 
         openBtn = frame {
+          meta: {enabled: .true, help: "Open"},
           width: 24px,
           height: 24px,
           layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: colorTokens.surface.lens-active,
-          border: {color: colorTokens.accent.primary-border, width: 0.5px},
-          corner-radius: lengthTokens.radius.xs,
+          fill: c.surface.sheet,
+          border: {color: c.border.strong, width: l.size.hairline},
+          corner-radius: l.radius.xs,
           children: ico,
 
           ico = asset {
             width: 12px,
             height: 12px,
-            fill: colorTokens.accent.primary,
-            contents: externalIcon
+            fill: c.ink.secondary,
+            contents: openIcon
           }
         }
 
         copyBtn = frame {
+          meta: {enabled: .true, help: "Copy"},
           width: 24px,
           height: 24px,
           layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: colorTokens.surface.lens-raised,
-          border: {color: colorTokens.border.subtle, width: 0.5px},
-          corner-radius: lengthTokens.radius.xs,
+          fill: c.surface.sheet,
+          border: {color: c.border.strong, width: l.size.hairline},
+          corner-radius: l.radius.xs,
           children: ico,
 
           ico = asset {
             width: 12px,
             height: 12px,
-            fill: colorTokens.ink.secondary,
+            fill: c.ink.secondary,
             contents: copyIcon
           }
         }
 
         closeBtn = frame {
+          meta: {enabled: .true, help: "Close Forward"},
           width: 24px,
           height: 24px,
           layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: colorTokens.accent.error-soft,
-          corner-radius: lengthTokens.radius.xs,
+          fill: c.accent.error-soft,
+          corner-radius: l.radius.xs,
           children: ico,
 
           ico = asset {
             width: 12px,
             height: 12px,
-            fill: colorTokens.accent.error,
-            contents: powerOffIcon
+            fill: c.accent.error,
+            contents: powerIcon
           }
         }
       }
@@ -146,42 +170,55 @@ export portsPopover = frame {
       height: 36px,
       layout: {
         grid: {
-          columns: [1fr, .auto],
+          columns: [1fr, 80px],
           rows: 1fr,
-          column-gap: 8px,
+          column-gap: 4px,
           align-items: .center
         }
       },
-      fill: colorTokens.surface.group-inset,
-      border: {color: colorTokens.border.hairline, width: 0.5px},
-      corner-radius: lengthTokens.radius.sm,
+      fill: c.surface.sheet-subtle,
+      border: {color: c.border.subtle, width: l.size.hairline},
+      corner-radius: l.radius.sm,
       padding: [0px, 8px, 0px, 12px],
       children: [mappingCluster, actions],
 
       mappingCluster = frame {
-        layout: {stack: {align-items: .center, item-gap: 4px}},
+        width: 100%,
+        layout: {
+          grid: {
+            columns: [.auto, 12px, 1fr],
+            rows: 1fr,
+            column-gap: 4px,
+            align-items: .center
+          }
+        },
         children: [localPort, arrowIco, remotePort],
 
         localPort = text {
-          fill: colorTokens.ink.primary,
+          fill: c.ink.primary,
           contents: ":3000",
-          font-size: numTokens.typeSize.caption,
-          font-family: fontTokens.family.mono,
-          font-style: "Bold"
+          font-size: n.typeSize.caption,
+          font-family: f.family.mono,
+          font-style: "Bold",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
         }
 
         arrowIco = asset {
           width: 12px,
           height: 12px,
-          fill: colorTokens.ink.tertiary,
-          contents: arrowLeftIcon
+          fill: c.ink.secondary,
+          contents: arrowIcon
         }
 
         remotePort = text {
-          fill: colorTokens.ink.secondary,
-          contents: "local:3000",
-          font-size: numTokens.typeSize.micro,
-          font-family: fontTokens.family.mono
+          fill: c.ink.secondary,
+          contents: "gpu-01:3000",
+          font-size: n.typeSize.micro,
+          font-family: f.family.mono,
+          font-style: "Regular",
+          line-height: n.lineHeight.micro,
+          vertical-align: .center
         }
       }
 
@@ -190,52 +227,55 @@ export portsPopover = frame {
         children: [openBtn, copyBtn, closeBtn],
 
         openBtn = frame {
+          meta: {enabled: .true, help: "Open"},
           width: 24px,
           height: 24px,
           layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: colorTokens.surface.lens-raised,
-          border: {color: colorTokens.border.subtle, width: 0.5px},
-          corner-radius: lengthTokens.radius.xs,
+          fill: c.surface.sheet,
+          border: {color: c.border.strong, width: l.size.hairline},
+          corner-radius: l.radius.xs,
           children: ico,
 
           ico = asset {
             width: 12px,
             height: 12px,
-            fill: colorTokens.ink.secondary,
-            contents: externalIcon
+            fill: c.ink.secondary,
+            contents: openIcon
           }
         }
 
         copyBtn = frame {
+          meta: {enabled: .true, help: "Copy"},
           width: 24px,
           height: 24px,
           layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: colorTokens.surface.lens-raised,
-          border: {color: colorTokens.border.subtle, width: 0.5px},
-          corner-radius: lengthTokens.radius.xs,
+          fill: c.surface.sheet,
+          border: {color: c.border.strong, width: l.size.hairline},
+          corner-radius: l.radius.xs,
           children: ico,
 
           ico = asset {
             width: 12px,
             height: 12px,
-            fill: colorTokens.ink.secondary,
+            fill: c.ink.secondary,
             contents: copyIcon
           }
         }
 
         closeBtn = frame {
+          meta: {enabled: .false, help: "Managed by Orca"},
           width: 24px,
           height: 24px,
           layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: colorTokens.accent.error-soft,
-          corner-radius: lengthTokens.radius.xs,
+          border: {color: c.border.strong, width: l.size.hairline},
+          corner-radius: l.radius.xs,
           children: ico,
 
           ico = asset {
             width: 12px,
             height: 12px,
-            fill: colorTokens.accent.error,
-            contents: powerOffIcon
+            fill: c.ink.disabled,
+            contents: powerIcon
           }
         }
       }
@@ -244,17 +284,25 @@ export portsPopover = frame {
 
   divider = frame {
     width: 100%,
-    height: 1px,
-    fill: colorTokens.border.hairline
+    height: 4px,
+    layout: {stack: {align-items: .center}},
+    padding: 0px,
+    children: line,
+
+    line = frame {
+      width: 100%,
+      height: l.size.hairline,
+      fill: c.border.strong
+    }
   }
 
-  // Compact single-line add forward: [host ▾] [remote] -> [local] [+]
   addRow = frame {
     width: 100%,
+    height: 28px,
     layout: {
       grid: {
-        columns: [88px, 1fr, .auto, 1fr, 28px],
-        rows: 28px,
+        columns: [88px, 1fr, 12px, 1fr, 28px],
+        rows: 1fr,
         column-gap: 4px,
         align-items: .center
       }
@@ -262,18 +310,42 @@ export portsPopover = frame {
     children: [hostSelect, remoteField, sepTxt, localField, addBtn],
 
     hostSelect = frame {
-      width: 100%,
+      width: 88px,
       height: 28px,
-      layout: {stack: {align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
+      layout: {
+        grid: {
+          columns: [1fr, 12px],
+          rows: 1fr,
+          column-gap: 4px,
+          align-items: .center
+        }
+      },
       padding: [0px, 8px],
-      children: [selector, txt],
+      children: [selector, txt, chev],
+
+      selector = frame : glass.fieldLens {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        ignore-stack: .true
+      }
 
       txt = text {
-        fill: colorTokens.ink.primary,
-        contents: "rzbox ▾",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.mono
+        fill: c.ink.primary,
+        contents: "rzbox",
+        font-size: n.typeSize.micro,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.micro,
+        vertical-align: .center
+      }
+
+      chev = asset {
+        width: 12px,
+        height: 12px,
+        fill: c.ink.secondary,
+        contents: downIcon
       }
     }
 
@@ -281,105 +353,417 @@ export portsPopover = frame {
       width: 100%,
       height: 28px,
       layout: {stack: {align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
       padding: [0px, 8px],
       children: [remoteInset, txt],
 
+      remoteInset = frame : glass.fieldLens {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        ignore-stack: .true
+      }
+
       txt = text {
-        fill: colorTokens.ink.glass-caption,
-        contents: ":5432",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.mono
+        fill: c.ink.primary,
+        contents: "8080",
+        font-size: n.typeSize.micro,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.micro,
+        vertical-align: .center
       }
     }
 
-    sepTxt = text {
-      fill: colorTokens.ink.tertiary,
-      contents: "→",
-      font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.mono
+    sepTxt = asset {
+      width: 12px,
+      height: 12px,
+      transform: [-1, 0, 0, 0, -1, 0],
+      fill: c.ink.secondary,
+      contents: arrowIcon
     }
 
     localField = frame {
       width: 100%,
       height: 28px,
       layout: {stack: {align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
       padding: [0px, 8px],
       children: [localInset, txt],
 
+      localInset = frame : glass.fieldLens {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        ignore-stack: .true
+      }
+
       txt = text {
-        fill: colorTokens.ink.glass-caption,
-        contents: ":5432",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.mono
+        fill: c.ink.tertiary,
+        contents: ":8080",
+        font-size: n.typeSize.micro,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.micro,
+        vertical-align: .center
       }
     }
 
     addBtn = frame {
+      meta: {help: "Add Forward"},
       width: 28px,
       height: 28px,
       layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
       children: [addLens, ico],
+
+      addLens = frame : glass.inkButton {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        ignore-stack: .true,
+        corner-radius: l.radius.sm
+      }
 
       ico = asset {
         width: 12px,
         height: 12px,
-        fill: colorTokens.ink.on-accent,
+        fill: c.ink.on-accent,
         contents: plusIcon
       }
     }
   }
 
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
+  hostChoices = frame {
     width: 100%,
-    height: 100%,
-    ignore-stack: .true
+    max-height: 148px,
+    display: .none,
+    layout: {stack: {direction: .column}},
+    fill: c.surface.sheet-subtle,
+    border: {color: c.border.subtle, width: l.size.hairline},
+    corner-radius: l.radius.sm,
+    overflow: .scroll,
+    padding: 4px,
+    children: [local, rzbox, gpu],
+
+    local = frame {
+      width: 100%,
+      height: 28px,
+      layout: {
+        grid: {
+          columns: [16px, 1fr, 12px],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      padding: [0px, 8px],
+      children: [glyph, label],
+
+      glyph = asset {
+        width: 16px,
+        height: 16px,
+        fill: c.ink.secondary,
+        contents: laptopIcon
+      }
+
+      label = text {
+        fill: c.ink.primary,
+        contents: "Local",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    rzbox = frame {
+      width: 100%,
+      height: 28px,
+      layout: {
+        grid: {
+          columns: [16px, 1fr, 12px],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      fill: c.surface.group-inset,
+      corner-radius: l.radius.xs,
+      padding: [0px, 8px],
+      children: [glyph, label, mark],
+
+      glyph = asset {
+        width: 16px,
+        height: 16px,
+        fill: c.ink.secondary,
+        contents: serverIcon
+      }
+
+      label = text {
+        fill: c.ink.primary,
+        contents: "rzbox",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+
+      mark = asset {
+        width: 12px,
+        height: 12px,
+        fill: c.ink.primary,
+        contents: checkIcon
+      }
+    }
+
+    gpu = frame {
+      width: 100%,
+      height: 28px,
+      layout: {
+        grid: {
+          columns: [16px, 1fr, 12px],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      padding: [0px, 8px],
+      children: [glyph, label],
+
+      glyph = asset {
+        width: 16px,
+        height: 16px,
+        fill: c.ink.secondary,
+        contents: serverIcon
+      }
+
+      label = text {
+        fill: c.ink.primary,
+        contents: "gpu-01",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
   }
 
-  selector = frame : glass.controlLens {
-    left: 0px,
-    top: 0px,
+  issue = text {
     width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    corner-radius: lengthTokens.radius.sm,
-    fill[0].color: colorTokens.surface.lens-raised,
-    filter[0].visible: .false
+    max-height: 32px,
+    display: .none,
+    fill: c.accent.error,
+    contents: "Local port 4187 is in use",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+}
+
+portsChooseHost = frame : portsPopover {
+  doc: "Changing hosts refocuses the remote field. Hide the list on field focus.",
+  left: 984px,
+  top: 56px,
+
+  addRow {
+    hostSelect {
+      selector {
+        border[0].color: c.border.drop-slot,
+        border[0].width: l.size.rule
+      }
+
+      chev {
+        transform: [-1, 0, 0, 0, -1, 0]
+      }
+    }
   }
 
-  remoteInset = frame : glass.inputLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    corner-radius: lengthTokens.radius.sm,
-    fill[0].color: colorTokens.surface.lens-raised,
-    filter[0].visible: .false
+  activeList {
+    max-height: 276px
   }
 
-  localInset = frame : glass.inputLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    corner-radius: lengthTokens.radius.sm,
-    fill[0].color: colorTokens.surface.lens-raised,
-    filter[0].visible: .false
+  hostChoices {
+    display: .visible
+  }
+}
+
+portsEmpty = frame : portsPopover {
+  doc: "With no forwards, show only the form.",
+  left: 1664px,
+  top: 56px,
+
+  addRow {
+    remoteField {
+      txt {
+        fill[0].color: c.ink.tertiary,
+        contents: ":remote"
+      }
+    }
+
+    addBtn {
+      opacity: 0.45
+    }
+
+    localField {
+      txt {
+        contents: ":local"
+      }
+    }
   }
 
-  addLens = frame : glass.inkButton {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    corner-radius: lengthTokens.radius.sm,
-    filter[0].visible: .false
+  activeList {
+    display: .none
+  }
+
+  divider {
+    display: .none
+  }
+}
+
+portsConflict = frame : portsPopover {
+  doc: "Disable submission on conflict. Editing clears the previous error.",
+  left: 304px,
+  top: 412px,
+
+  addRow {
+    localField {
+      txt {
+        fill[0].color: c.ink.primary,
+        contents: "4187"
+      }
+    }
+
+    addBtn {
+      opacity: 0.45
+    }
+  }
+
+  issue {
+    display: .visible
+  }
+}
+
+portsStarting = frame : portsPopover {
+  doc: "Disable the form while starting. Open is disabled when no URL is available.",
+  left: 984px,
+  top: 412px,
+
+  activeList {
+    row3000 {
+      actions {
+        openBtn {
+          meta: {enabled: .false, help: "Open"},
+          opacity: 0.45
+        }
+      }
+    }
+  }
+
+  addRow {
+    opacity: 0.45
+  }
+}
+
+portsInvalid = frame : portsPopover {
+  left: 1664px,
+  top: 412px,
+
+  activeList {
+    display: .none
+  }
+
+  divider {
+    display: .none
+  }
+
+  addRow {
+    addBtn {
+      opacity: 0.45
+    }
+
+    remoteField {
+      txt {
+        contents: "65536"
+      }
+    }
+
+    localField {
+      txt {
+        contents: ":local"
+      }
+    }
+  }
+
+  issue {
+    display: .visible,
+    contents: "Use ports from 1 to 65535"
+  }
+}
+
+portsMissingHost = frame : portsPopover {
+  left: 304px,
+  top: 696px,
+
+  activeList {
+    display: .none
+  }
+
+  divider {
+    display: .none
+  }
+
+  addRow {
+    hostSelect {
+      opacity: 0.45,
+
+      txt {
+        contents: "Host"
+      }
+    }
+
+    addBtn {
+      opacity: 0.45
+    }
+  }
+
+  issue {
+    display: .visible,
+    contents: "Select a host"
+  }
+}
+
+portsSamePort = frame : portsPopover {
+  left: 984px,
+  top: 696px,
+
+  activeList {
+    display: .none
+  }
+
+  divider {
+    display: .none
+  }
+
+  addRow {
+    addBtn {
+      opacity: 0.45
+    }
+
+    hostSelect {
+      txt {
+        contents: "Local"
+      }
+    }
+  }
+
+  issue {
+    display: .visible,
+    contents: "Choose a different local port"
   }
 }

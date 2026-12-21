@@ -1,82 +1,79 @@
-import "tokens/colors.elyx" as colorTokens
-import "tokens/lengths.elyx" as lengthTokens
-import "tokens/numbers.elyx" as numTokens
-import "tokens/fonts.elyx" as fontTokens
-import "controls/status-dot.elyx" as dots
-import "resources/assets/bot.svg" as botIcon
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
 import "controls/glass.elyx" as glass
+import "controls/status-dot.elyx" as dots
 import "controls/badge.elyx" as badges
 import "resources/assets/port-globe.svg" as portIcon
+import "resources/assets/claude.svg" as claudeIcon
+import "resources/assets/bot.svg" as botIcon
 import "resources/assets/repo.svg" as repoIcon
-import "resources/assets/server.svg" as serverIcon
 import "resources/assets/search.svg" as searchIcon
-import "resources/assets/terminal.svg" as termIcon
+import "resources/assets/server.svg" as serverIcon
+import "resources/assets/activity.svg" as activityIcon
 
+@variants(commandPaletteHosts, commandPaletteEmpty)
 export commandPalette = frame {
-  left: 40px,
-  top: 40px,
+  doc: "Keep the selected destination by ID on refresh. Editing the query resets the list and selection. Mouse movement resumes hover after keyboard navigation.",
+  meta: {code: "Sources/Forcas/Workspace/QuickJump.swift#QuickJump"},
+  left: 304px,
+  top: 56px,
   width: 528px,
   layout: {stack: {direction: .column, align-items: .stretch}},
-  shadow: [
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 20px),
-        blur-radius: 48px,
-        spread: -4px
-      }
-    },
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window-ambient,
-        offset: point(0px, 4px),
-        blur-radius: 12px
-      }
-    }
-  ],
-  corner-radius: lengthTokens.radius.sheet,
+  corner-radius: l.radius.sheet,
   corner-smoothing: 0.6,
-  overflow: .clip,
+  padding: 0px,
   children: [panel, searchHeader, resultsList, footerLegend],
+
+  panel = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
 
   searchHeader = frame {
     width: 100%,
     height: 44px,
     layout: {
       grid: {
-        columns: [16px, 1fr, .auto],
+        columns: [16px, 1fr, 28px],
         rows: 1fr,
         column-gap: 12px,
         align-items: .center
       }
     },
-    border: {color: colorTokens.border.subtle, width: 0.75px, sides: .bottom},
+    border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
     padding: [0px, 16px],
     children: [searchGlyph, queryCluster, escChip],
 
     searchGlyph = asset {
       width: 16px,
       height: 16px,
-      fill: colorTokens.accent.primary,
+      fill: c.ink.primary,
       contents: searchIcon
     }
 
     queryCluster = frame {
-      layout: {stack: {align-items: .center, item-gap: 1px}},
+      layout: {stack: {align-items: .center}},
       children: [queryText, caret],
 
       queryText = text {
-        fill: colorTokens.ink.primary,
+        fill: c.ink.primary,
         contents: "rz",
-        font-size: numTokens.typeSize.title,
-        font-family: fontTokens.family.ui
+        font-size: n.typeSize.title,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: 1.4286,
+        vertical-align: .center
       }
 
       caret = frame {
-        width: 1.5px,
+        width: 1px,
         height: 16px,
-        fill: colorTokens.accent.primary,
-        corner-radius: 1px
+        fill: c.ink.primary
       }
     }
 
@@ -89,11 +86,14 @@ export commandPalette = frame {
 
   resultsList = frame {
     width: 100%,
+    height: 268px,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    overflow: .scroll,
     padding: 8px,
     children: [
       secBotsProjects,
       itemBotSelected,
+      itemAgent,
       itemWorktree,
       secTermsPorts,
       itemWildTerm,
@@ -102,16 +102,20 @@ export commandPalette = frame {
     ],
 
     secBotsProjects = frame {
+      width: 100%,
+      height: 24px,
       layout: {stack: {align-items: .center}},
-      padding: [4px, 8px],
+      padding: [0px, 8px],
       children: lbl,
 
       lbl = text {
-        fill: colorTokens.ink.glass-caption,
+        fill: c.ink.secondary,
         contents: "Bots & Project Worktrees",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
+        font-size: n.typeSize.micro,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.micro,
+        vertical-align: .center
       }
     }
 
@@ -120,32 +124,47 @@ export commandPalette = frame {
       height: 36px,
       layout: {
         grid: {
-          columns: [16px, 1fr, .auto, .auto],
+          columns: [16px, 1fr, .auto, 12px],
           rows: 1fr,
           column-gap: 8px,
           align-items: .center
         }
       },
-      corner-radius: lengthTokens.radius.sm,
+      corner-radius: l.radius.row,
       padding: [0px, 8px],
       children: [selectedSurface, ico, titleTxt, hostChip, attnDot],
 
+      selectedSurface = frame : glass.rowSelection {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        ignore-stack: .true,
+        fill[0].color: c.surface.lens-active
+      }
+
       ico = asset {
+        meta: {source: "row.icon.bot"},
         width: 16px,
         height: 16px,
-        fill: colorTokens.accent.primary,
+        fill: c.ink.primary,
         contents: botIcon
       }
 
       titleTxt = text {
-        fill: colorTokens.ink.primary,
-        contents: "firebuddy · Story Table 合并审批",
-        font-size: numTokens.typeSize.label,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
+        fill: c.ink.primary,
+        contents: "firebuddy · Review changes",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
       }
 
       hostChip = frame : badges.metaChip {
+        min-width: 0px,
+        max-width: 132px,
+
         label {
           contents: "rzbox"
         }
@@ -154,53 +173,110 @@ export commandPalette = frame {
       attnDot = frame : dots.statusDotNeedsYou {}
     }
 
-    itemWorktree = frame {
+    itemAgent = frame {
       width: 100%,
       height: 36px,
       layout: {
         grid: {
-          columns: [16px, 1fr, .auto],
+          columns: [16px, 1fr, .auto, 12px],
           rows: 1fr,
           column-gap: 8px,
           align-items: .center
         }
       },
-      corner-radius: lengthTokens.radius.sm,
+      corner-radius: l.radius.row,
       padding: [0px, 8px],
-      children: [ico, titleTxt, hostChip],
+      children: [ico, titleTxt, hostChip, activity],
 
       ico = asset {
         width: 16px,
         height: 16px,
-        fill: colorTokens.ink.secondary,
-        contents: repoIcon
+        fill: c.ink.secondary,
+        contents: claudeIcon
       }
 
       titleTxt = text {
-        fill: colorTokens.ink.primary,
-        contents: "Fireside · feat/glass (1 Chat · 1 Term)",
-        font-size: numTokens.typeSize.label,
-        font-family: fontTokens.family.ui
+        fill: c.ink.primary,
+        contents: "Forcas · feat/notch · Window tests",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
       }
 
       hostChip = frame : badges.metaChip {
+        min-width: 0px,
+        max-width: 132px,
+
         label {
           contents: "rzbox"
         }
       }
+
+      activity = frame : dots.statusDotRunning {}
+    }
+
+    itemWorktree = frame {
+      width: 100%,
+      height: 36px,
+      layout: {
+        grid: {
+          columns: [16px, 1fr, .auto, 12px],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      corner-radius: l.radius.row,
+      padding: [0px, 8px],
+      children: [ico, titleTxt, hostChip, activity],
+
+      ico = asset {
+        meta: {source: "row.icon.project"},
+        width: 16px,
+        height: 16px,
+        fill: c.ink.secondary,
+        contents: repoIcon
+      }
+
+      titleTxt = text {
+        fill: c.ink.primary,
+        contents: "Fireside · feat/glass",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+
+      hostChip = frame : badges.metaChip {
+        min-width: 0px,
+        max-width: 132px,
+
+        label {
+          contents: "rzbox"
+        }
+      }
+
+      activity = frame : dots.statusDotUnread {}
     }
 
     secTermsPorts = frame {
+      width: 100%,
+      height: 24px,
       layout: {stack: {align-items: .center}},
-      padding: [8px, 8px, 4px],
+      padding: [0px, 8px],
       children: lbl,
 
       lbl = text {
-        fill: colorTokens.ink.glass-caption,
+        fill: c.ink.secondary,
         contents: "Terminals, SSH Hosts & Ports",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
+        font-size: n.typeSize.micro,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.micro,
+        vertical-align: .center
       }
     }
 
@@ -209,73 +285,43 @@ export commandPalette = frame {
       height: 36px,
       layout: {
         grid: {
-          columns: [16px, 1fr, .auto, .auto],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      corner-radius: lengthTokens.radius.sm,
-      padding: [0px, 8px],
-      children: [ico, titleTxt, metaTxt, liveDot],
-
-      ico = asset {
-        width: 16px,
-        height: 16px,
-        fill: colorTokens.ink.secondary,
-        contents: termIcon
-      }
-
-      titleTxt = text {
-        fill: colorTokens.ink.primary,
-        contents: "htop · gpu check",
-        font-size: numTokens.typeSize.label,
-        font-family: fontTokens.family.ui
-      }
-
-      metaTxt = text {
-        fill: colorTokens.ink.glass-caption,
-        contents: "rzbox",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.mono
-      }
-
-      liveDot = frame : dots.statusDotTerminal {}
-    }
-
-    itemNewSshTerm = frame {
-      width: 100%,
-      height: 36px,
-      layout: {
-        grid: {
           columns: [16px, 1fr, .auto],
           rows: 1fr,
           column-gap: 8px,
           align-items: .center
         }
       },
-      corner-radius: lengthTokens.radius.sm,
+      corner-radius: l.radius.row,
       padding: [0px, 8px],
-      children: [ico, titleTxt, keyHint],
+      children: [ico, titleTxt, metaTxt],
 
       ico = asset {
         width: 16px,
         height: 16px,
-        fill: colorTokens.accent.primary,
-        contents: serverIcon
+        fill: c.ink.secondary,
+        contents: activityIcon
       }
 
       titleTxt = text {
-        fill: colorTokens.accent.primary,
-        contents: "New SSH Terminal · rzbox",
-        font-size: numTokens.typeSize.label,
-        font-family: fontTokens.family.ui
+        fill: c.ink.primary,
+        contents: "htop · gpu check",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
       }
 
-      keyHint = frame : badges.kbdChip {
-        keyLabel {
-          contents: "⌘T"
-        }
+      metaTxt = text {
+        height: 20px,
+        max-width: 132px,
+        fill: c.ink.secondary,
+        contents: "rzbox",
+        font-size: n.typeSize.micro,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.micro,
+        vertical-align: .center
       }
     }
 
@@ -290,29 +336,83 @@ export commandPalette = frame {
           align-items: .center
         }
       },
-      corner-radius: lengthTokens.radius.sm,
+      corner-radius: l.radius.row,
       padding: [0px, 8px],
       children: [ico, titleTxt, urlTxt],
 
       ico = asset {
         width: 16px,
         height: 16px,
-        fill: colorTokens.ink.secondary,
+        fill: c.ink.secondary,
         contents: portIcon
       }
 
       titleTxt = text {
-        fill: colorTokens.ink.primary,
+        fill: c.ink.primary,
         contents: "Open 127.0.0.1:4187 ← rzbox:4187",
-        font-size: numTokens.typeSize.label,
-        font-family: fontTokens.family.ui
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
       }
 
       urlTxt = text {
-        fill: colorTokens.ink.glass-caption,
+        height: 20px,
+        max-width: 132px,
+        fill: c.ink.secondary,
         contents: "Fireside",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.mono
+        font-size: n.typeSize.micro,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.micro,
+        vertical-align: .center
+      }
+    }
+
+    itemNewSshTerm = frame {
+      width: 100%,
+      height: 36px,
+      display: .none,
+      layout: {
+        grid: {
+          columns: [16px, 1fr, .auto],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      corner-radius: l.radius.row,
+      padding: [0px, 8px],
+      children: [ico, titleTxt, keyHint],
+
+      ico = asset {
+        width: 16px,
+        height: 16px,
+        fill: c.ink.secondary,
+        contents: serverIcon
+      }
+
+      titleTxt = text {
+        fill: c.ink.primary,
+        contents: "New SSH Terminal · gpu-01",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+
+      keyHint = text {
+        height: 20px,
+        max-width: 132px,
+        fill: c.ink.secondary,
+        contents: "SSH",
+        font-size: n.typeSize.micro,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.micro,
+        vertical-align: .center
       }
     }
   }
@@ -320,41 +420,143 @@ export commandPalette = frame {
   footerLegend = frame {
     width: 100%,
     height: 32px,
-    layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
-    fill: colorTokens.surface.group-inset,
-    border: {color: colorTokens.border.subtle, width: 0.5px, sides: .top},
+    layout: {
+      grid: {
+        columns: [1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    fill: c.surface.group-inset,
+    border: {color: c.border.strong, width: l.size.hairline, sides: .top},
+    corner-radius: [0px, 0px, 16px, 16px],
     padding: [0px, 16px],
     children: [hostsConnected, keyTips],
 
     hostsConnected = text {
-      fill: colorTokens.ink.glass-caption,
-      contents: "Hosts: Local · rzbox · myUbuntuAmdJump · gpu-worker-02",
-      font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.ui
+      fill: c.ink.secondary,
+      contents: "Hosts: Local · rzbox · gpu-01",
+      font-size: n.typeSize.micro,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      vertical-align: .center
     }
 
     keyTips = text {
-      fill: colorTokens.ink.glass-caption,
+      fill: c.ink.secondary,
       contents: "↑↓ Navigate · ↩ Open",
-      font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.ui
+      font-size: n.typeSize.micro,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      vertical-align: .center
+    }
+  }
+}
+
+commandPaletteHosts = frame : commandPalette {
+  doc: "Omit empty groups. A terminal has no activity mark.",
+  left: 1168px,
+  top: 56px,
+
+  resultsList {
+    itemWildTerm {
+      fill[0].color: c.surface.lens-active,
+
+      titleTxt {
+        font-style: "Medium"
+      }
+    }
+
+    secBotsProjects {
+      display: .none
+    }
+
+    itemBotSelected {
+      display: .none
+    }
+
+    itemAgent {
+      display: .none
+    }
+
+    itemWorktree {
+      display: .none
+    }
+
+    itemPortForward {
+      display: .none
+    }
+
+    itemNewSshTerm {
+      display: .visible
     }
   }
 
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
+  searchHeader {
+    queryCluster {
+      queryText {
+        contents: "gpu"
+      }
+    }
+  }
+}
+
+commandPaletteEmpty = frame : commandPalette {
+  doc: "No matching destinations. Hide host details when no hosts are connected.",
+  left: 304px,
+  top: 536px,
+
+  footerLegend {
+    keyTips {
+      width: 100%,
+      align: .right
+    }
+
+    hostsConnected {
+      display: .none
+    }
+
+    layout.grid.columns: 1fr
   }
 
-  selectedSurface = frame : glass.rowSelection {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    filter[0].visible: .false
+  resultsList {
+    secBotsProjects {
+      display: .none
+    }
+
+    itemBotSelected {
+      display: .none
+    }
+
+    itemAgent {
+      display: .none
+    }
+
+    itemWorktree {
+      display: .none
+    }
+
+    secTermsPorts {
+      display: .none
+    }
+
+    itemWildTerm {
+      display: .none
+    }
+
+    itemPortForward {
+      display: .none
+    }
+  }
+
+  searchHeader {
+    queryCluster {
+      queryText {
+        contents: "staging"
+      }
+    }
   }
 }

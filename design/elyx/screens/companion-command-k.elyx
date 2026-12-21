@@ -1,45 +1,22 @@
-import "tokens/colors.elyx" as colorTokens
-import "tokens/lengths.elyx" as lengthTokens
-import "screens/companion-main.elyx" as mainScreen
+import "tokens/colors.elyx" as c
+import "screens/companion-bot-add.elyx" as companion
 import "blocks/command-palette.elyx" as paletteBlock
 
-export companionCommandK = frame {
-  doc: "全局速达（⌘K）：跨 Bots、Projects、各主机终端与活跃端口映射一键直达或新建。",
+export companionCommandK = frame : companion.companionOverlayBase {
+  doc: "Quick Jump searches across hosts. Esc dismisses the palette without changing the active chat.",
   left: 320px,
   top: 80px,
-  width: lengthTokens.size.window-w,
-  height: lengthTokens.size.window-h,
-  border: {
-    color: colorTokens.border.shell-outer,
-    width: 0.5px,
-    position: .outside
-  },
-  shadow: {
-    drop-shadow: {
-      color: colorTokens.chrome.shadow-window,
-      offset: point(0px, 22px),
-      blur-radius: 56px,
-      spread: -8px
-    }
-  },
-  corner-radius: lengthTokens.radius.window,
-  corner-smoothing: 0.6,
-  overflow: .clip,
-  children: [underlyingCompanion, dimScrim, centeredPalette],
-
-  underlyingCompanion = frame : mainScreen.companionMain {
-    left: 0px,
-    top: 0px,
-    shadow[0]: .nil,
-    shadow[1]: .nil
-  }
+  overrides: [
+    insert(dimScrim, after = companion.companionOverlayBase.contentCanvas),
+    insert(centeredPalette, after = dimScrim)
+  ],
 
   dimScrim = frame {
     left: 0px,
     top: 0px,
-    width: lengthTokens.size.window-w,
-    height: lengthTokens.size.window-h,
-    fill: colorTokens.surface.scrim
+    width: 100%,
+    height: 100%,
+    fill: c.surface.scrim
   }
 
   centeredPalette = frame : paletteBlock.commandPalette {
