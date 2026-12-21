@@ -15,7 +15,7 @@ struct TerminalMenu {
       case .copy: "⌘C"
       case .paste: "⌘V"
       case .selectAll: "⌘A"
-      case .clear: "⌘K"
+      case .clear: "⌥⌘K"
       }
     }
   }
@@ -81,8 +81,7 @@ struct TerminalMenuView: View {
           }
         }
         .padding(6).frame(width: width, height: height)
-        .glassBox(Color(white: 0.12), radius: 10, stroke: .white.opacity(0.18))
-        .shadow(color: .black.opacity(0.3), radius: 7, y: 3)
+        .panelSurface().environment(\.colorScheme, .dark)
         .offset(
           x: max(0, min(menu.origin.x, geometry.size.width - width)),
           y: max(0, min(menu.origin.y, geometry.size.height - height)))

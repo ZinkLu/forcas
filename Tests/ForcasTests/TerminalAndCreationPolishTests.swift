@@ -494,7 +494,7 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     XCTAssertTrue(window.makeFirstResponder(view))
     XCTAssertTrue(window.firstResponder === view)
     let layout = view.parent.layout
-    XCTAssertEqual(layout.size, CGSize(width: 552, height: 512))
+    XCTAssertEqual(layout.size, CGSize(width: 584, height: 540))
     let first = await client.frames
     XCTAssertEqual(first.map(\.opcode), [.claimViewport, .resize])
     XCTAssertEqual(try JSONValue.decode(from: first[1].payload), layout.viewport.json)
@@ -514,7 +514,7 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     XCTAssertEqual(view.parent.selection?.text(from: view.parent.screen), "hello")
     let menu = view.terminalMenu()
     XCTAssertTrue(menu.enabled(.copy))
-    XCTAssertEqual(TerminalMenu.Command.clear.shortcut, "⌘K")
+    XCTAssertEqual(TerminalMenu.Command.clear.shortcut, "⌥⌘K")
 
     view.keyDown(with: try keyEvent(window, 8, "c", .control))
     view.keyDown(with: try keyEvent(window, 2, "d", .control))
@@ -540,7 +540,8 @@ final class TerminalAndCreationPolishTests: XCTestCase {
         "\u{3}", "\u{4}", "\u{c}", "\u{1b}OA", "\u{1b}f", "你好🦊",
         "\u{1b}[200~a\nb\u{1b}[201~"
       ])
-    XCTAssertTrue(view.performKeyEquivalent(with: try keyEvent(window, 40, "k", .command)))
+    XCTAssertFalse(view.performKeyEquivalent(with: try keyEvent(window, 40, "k", .command)))
+    XCTAssertTrue(view.performKeyEquivalent(with: try keyEvent(window, 40, "k", [.command, .option])))
     try await until { session.screen?.visibleText.contains("hello") == false }
     try await until { await client.clears == 1 }
     await client.output(String(repeating: "discard\r\n", count: 60))
@@ -568,7 +569,7 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     XCTAssertEqual(resized.count, 11)
     XCTAssertEqual(
       try JSONValue.decode(from: resized[10].payload),
-      TerminalViewport(columns: Int(588 / TerminalLayout.cellWidth), rows: 34).json)
+      TerminalViewport(columns: Int(620 / TerminalLayout.cellWidth), rows: 35).json)
   }
 
   func testHostSearchKeepsSourceAndDirectSSHDestination() throws {
@@ -618,6 +619,7 @@ final class TerminalAndCreationPolishTests: XCTestCase {
       project.overlay = .newSession(target, worktree: false)
       let chat = try RenderExamples.chatContent(.projects)
       try await render("new-session", scheme, CompanionFrame(ui: project) { chat })
+      project.overlay = .newSession(target, worktree: true)
       try await render(
         "new-worktree", scheme, CompanionFrame(ui: project) { chat },
         fields: ["feat/file-preview", "origin/main"])

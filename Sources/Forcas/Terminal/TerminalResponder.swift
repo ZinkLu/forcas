@@ -204,7 +204,7 @@ struct TerminalResponder: NSViewRepresentable {
     private func shortcut(_ event: NSEvent) -> Bool {
       let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
       let key = event.charactersIgnoringModifiers?.lowercased()
-      if flags == .command || flags == [.command, .option], key == "k" {
+      if flags == [.command, .option], key == "k" {
         clearScrollback(nil)
         return true
       }

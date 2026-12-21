@@ -12,10 +12,11 @@ struct TerminalFindBar: View {
   @FocusState private var focused: Bool
 
   var body: some View {
-    HStack(spacing: 1) {
+    HStack(spacing: 4) {
+      Glyph("search", size: 16).padding(.leading, 8)
       TextField("Find", text: $query)
         .glassInput(size: 12).focused($focused)
-        .frame(minWidth: 30, maxWidth: 152).padding(.horizontal, 6)
+        .frame(minWidth: 30, maxWidth: .infinity)
         .onSubmit { step(.older) }
         .onExitCommand(perform: close)
         .onKeyPress(keys: [.upArrow, .downArrow, .return]) { key in
@@ -27,15 +28,14 @@ struct TerminalFindBar: View {
       if !query.isEmpty {
         Text(verbatim: "\(matches?.position ?? 0)/\(matches?.count ?? 0)")
           .font(.system(size: 10).monospacedDigit()).foregroundStyle(.white.opacity(0.68))
-          .lineLimit(1).fixedSize().padding(.horizontal, 4)
+          .lineLimit(1).fixedSize()
       }
       navigation(.older, label: "Previous Match", up: true)
       navigation(.newer, label: "Next Match", up: false)
-      IconAction("Close Find", "x-close", side: 22, size: 12, svg: true, action: close)
+      IconAction("Close Find", "x-close", side: 28, size: 16, svg: true, action: close)
     }
-    .foregroundStyle(.white).padding(5)
-    .glassBox(Color(white: 0.12), radius: 9, stroke: .white.opacity(0.19))
-    .shadow(color: .black.opacity(0.32), radius: 6, y: 2)
+    .foregroundStyle(.white).padding(4).frame(width: 288, height: 36)
+    .panelSurface()
     .environment(\.colorScheme, .dark)
     .task(id: focus) {
       await Task.yield()
@@ -48,7 +48,7 @@ struct TerminalFindBar: View {
       step(direction)
     } label: {
       Glyph("chevron-down", size: 12).rotationEffect(.degrees(up ? 180 : 0))
-        .frame(width: 22, height: 22).highlightOnHover(radius: 5)
+        .frame(width: 28, height: 28).highlightOnHover(radius: 5)
     }
     .glassControl().help(label).accessibilityLabel(label)
     .keyboardShortcut("g", modifiers: up ? .command : [.command, .shift])

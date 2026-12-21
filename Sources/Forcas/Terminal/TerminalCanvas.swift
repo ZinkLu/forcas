@@ -181,14 +181,14 @@ private struct TerminalCaret: View {
   let layout: TerminalLayout
   let background: TerminalColor
   let run: TerminalRun?
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var dimmed = false
 
   private var tint: Color {
     let color = cursor.color
     if color.red == 245 && color.green == 247 && color.blue == 250 {
-      return Glass(scheme).ink(0x0BA16A, 0x30D158)
+      return glass.ink(0x0BA16A, 0x30D158)
     }
     return color.color
   }
@@ -231,6 +231,17 @@ private struct TerminalCaret: View {
   }
 }
 
+private extension Optional where Wrapped == TerminalScreen {
+  var terminalBackground: Color {
+    self?.background.color ?? Color(.sRGB, red: 7 / 255, green: 8 / 255, blue: 11 / 255)
+  }
+}
+
+struct TerminalHeaderBackground: View {
+  @ObservedObject var terminal: TerminalSession
+  var body: some View { (terminal.screen ?? terminal.finalFrame).terminalBackground }
+}
+
 struct TerminalBackdrop<Content: View>: View {
   let screen: TerminalScreen?
   @ViewBuilder var content: () -> Content
@@ -238,13 +249,7 @@ struct TerminalBackdrop<Content: View>: View {
     content().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(
       TerminalLayout.padding
     )
-    .background(screen?.background.color ?? Color(.sRGB, red: 7 / 255, green: 8 / 255, blue: 11 / 255))
-    .clipShape(.rect(cornerRadius: 12))
-    .overlay {
-      RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.055), lineWidth: 0.5).allowsHitTesting(
-        false)
-    }
-    .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 16)
+    .background(screen.terminalBackground).clipped()
   }
 }
 
@@ -308,13 +313,21 @@ struct LiveTerminal: View {
         step: { terminal.find(query, step: $0) }, close: closeFind
       )
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+      .offset(y: -4)
       .onChange(of: query) { _, value in terminal.find(value) }
+    }
+    if let hoveredLink {
+      Text(verbatim: hoveredLink.url.isFileURL ? hoveredLink.url.path : hoveredLink.url.absoluteString)
+        .font(.chatMono(11)).lineLimit(1).truncationMode(.middle)
+        .padding(.horizontal, 12).frame(height: 28).panelSurface()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .allowsHitTesting(false)
     }
     TerminalMenuView(menu: $menu)
   }
 
   var body: some View {
-    TerminalBackdrop(screen: terminal.screen) {
+    TerminalBackdrop(screen: terminal.screen ?? terminal.finalFrame) {
       GeometryReader { geometry in
         let layout = TerminalLayout(column: TerminalLayout.cellWidth, size: geometry.size, scale: scale)
         let attachment = Attachment(
@@ -325,16 +338,19 @@ struct LiveTerminal: View {
           if let screen = terminal.screen {
             surface(screen, layout: layout)
           }
-          if let issue = terminal.issue?.errorDescription ?? terminal.listError {
-            HStack(spacing: 12) {
-              Text(verbatim: issue).font(.system(size: 11)).foregroundStyle(.white.opacity(0.72))
-              Button(action: retry) {
-                Text("Reconnect").font(.system(size: 11, weight: .medium)).padding(.horizontal, 12).frame(
-                  height: 28
-                )
-                .foregroundStyle(.white).glassBox(.white.opacity(0.14), stroke: .white.opacity(0.20))
-              }.glassControl()
-            }
+          if let last = terminal.finalFrame, terminal.screen == nil {
+            TerminalCanvas(screen: last, focused: false).allowsHitTesting(false)
+          }
+          if let status {
+            HStack(spacing: 8) {
+              Text(verbatim: status).font(.chat(11)).foregroundStyle(.white.opacity(0.86)).lineLimit(1)
+              if terminal.issue != nil && !terminal.reconnecting && terminal.issue != .ended
+                && terminal.issue != .readOnly
+              {
+                Button("Reconnect", action: retry).buttonStyle(ChatActionStyle(.compact))
+              }
+            }.padding(.horizontal, 12).frame(height: 32).panelSurface()
+              .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
           }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
           .onChange(of: attachment, initial: true) { _, value in
@@ -344,5 +360,14 @@ struct LiveTerminal: View {
           }
       }
     }
+    .environment(\.colorScheme, .dark)
+  }
+
+  private var status: String? {
+    if terminal.syncingSnapshot { return "Snapshot sync" }
+    if terminal.reconnecting { return "Reconnecting…" }
+    if terminal.issue == .ended { return "Process exited" }
+    if terminal.issue == .readOnly || terminal.selection?.writable == false { return "Read-only" }
+    return terminal.issue?.errorDescription ?? terminal.listError
   }
 }
