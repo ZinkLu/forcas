@@ -12,6 +12,30 @@ private actor PTYTransport: OrcaTerminalTransport {
   var detachments = 0
   var denied = false
   private var writable = true
+  private(set) var cursors: [JSONValue] = []
+  private(set) var credits: [[String: JSONValue]] = []
+  private var acceptResume = false
+  private var deferCommit = false
+
+  func interrupt(resumable: Bool, deferCommit: Bool = false) {
+    acceptResume = resumable
+    self.deferCommit = deferCommit
+    callback?(.init(id: "subscription-\(subscriptions)", ok: false, errorCode: "connection_closed"))
+  }
+
+  func end(_ verdict: String) {
+    callback?(
+      .init(
+        id: "subscription-\(subscriptions)", ok: true,
+        result: ["type": "end", "verdict": .string(verdict)]))
+  }
+
+  func commit() {
+    callback?(
+      .init(
+        id: "subscription-\(subscriptions)", ok: true,
+        terminal: .init(opcode: .snapshotEnd, streamID: 8)))
+  }
 
   func output(_ text: String) {
     callback?(
@@ -29,6 +53,10 @@ private actor PTYTransport: OrcaTerminalTransport {
   func disconnect(failureReason: String?) {}
 
   func call(method: String, params: [String: JSONValue]?, timeoutSeconds: TimeInterval) throws -> JSONValue {
+    if method == "terminal.ackOutput" {
+      credits.append(params ?? [:])
+      return ["credited": true]
+    }
     if method == "terminal.unsubscribe" {
       detachments += 1
       return ["ok": true]
@@ -55,16 +83,29 @@ private actor PTYTransport: OrcaTerminalTransport {
     callback = onFrame
     subscriptions += 1
     let id = "subscription-\(subscriptions)"
-    onFrame(.init(id: id, ok: true, result: ["type": "subscribed", "streamId": 8]))
+    cursors.append(params?["resume"] ?? .null)
+    let resumed = acceptResume && params?["resume"] != nil
+    onFrame(
+      .init(
+        id: id, ok: true,
+        result: [
+          "type": "subscribed", "streamId": 8, "outputAck": true,
+          "streamToken": .string("token-\(subscriptions)"), "resumed": .bool(resumed)
+        ]))
+    if resumed {
+      output("+gap")
+      return id
+    }
     let size = try TerminalViewport(columns: 64, rows: 20).json.encodeToData()
+    let history = deferCommit ? "replacement\u{1b}[c" : "shell"
     for packet in [
       TerminalFrame(opcode: .snapshotStart, streamID: 8, payload: size),
-      .init(opcode: .snapshotChunk, streamID: 8, payload: Data("shell".utf8)),
-      .init(opcode: .snapshotEnd, streamID: 8),
+      .init(opcode: .snapshotChunk, streamID: 8, payload: Data(history.utf8)),
       .init(opcode: .output, streamID: 99, payload: Data("UNRELATED".utf8))
     ] {
       onFrame(.init(id: id, ok: true, terminal: packet))
     }
+    if !deferCommit { commit() }
     return id
   }
 
@@ -87,6 +128,132 @@ final class TerminalSessionTests: XCTestCase {
       guard ContinuousClock.now < limit else { throw OrcaRpcError.timeout }
       try await Task.sleep(for: .milliseconds(15))
     }
+  }
+
+  func testRetryResumesAtTotalAppliedUTF16AndNeverReplaysUncertainInput() async throws {
+    let session = TerminalSession()
+    let client = PTYTransport()
+    let binding = Task { await session.bind(workspace: key, runtime: "A", client: client) }
+    defer {
+      binding.cancel()
+      session.unbind()
+    }
+    try await until { !session.terminals.isEmpty }
+    session.select(try XCTUnwrap(session.terminals.first))
+    try await until { session.canControl }
+    session.updateViewport(.init(columns: 64, rows: 20))
+    session.setControl(true)
+    session.type("once")
+    await client.output("中文🦊")
+    try await until { await client.credits.count == 1 }
+    await client.output("!")
+    try await until { session.screen?.visibleText.hasPrefix("shell中文🦊!") == true }
+    let before = session.screen
+    await client.interrupt(resumable: true)
+    try await until { session.issue == .unavailable }
+    XCTAssertEqual(session.screen, before)
+    XCTAssertFalse(session.canControl)
+    session.type("lost")
+    try await until { session.controlling && session.screen?.visibleText.hasPrefix("shell中文🦊!+gap") == true }
+    let credits = await client.credits
+    XCTAssertEqual(credits.first, ["streamToken": "token-1", "units": 4])
+    let cursors = await client.cursors
+    XCTAssertEqual(cursors, [.null, ["streamToken": "token-1", "units": 5]])
+    let writes = await client.writes
+    XCTAssertEqual(writes.filter { $0.opcode == .input }.map(\.payload), [Data("once".utf8)])
+    await client.interrupt(resumable: false, deferCommit: true)
+    try await until { await client.subscriptions == 3 }
+    let latest = await client.cursors.last
+    XCTAssertEqual(latest, ["streamToken": "token-2", "units": 4])
+    XCTAssertFalse(session.canControl)
+    XCTAssertTrue(session.screen?.visibleText.hasPrefix("shell中文🦊!+gap") == true)
+    await client.commit()
+    try await until { session.controlling && session.screen?.visibleText.hasPrefix("replacement") == true }
+    try await until { await client.writes.count >= 7 }
+    let latestWrites = await client.writes
+    XCTAssertEqual(latestWrites.filter { $0.opcode == .input }.count, 1)
+  }
+
+  func testUnverifiableRetriesButExitAndProcessReplacementAreTerminal() async throws {
+    let session = TerminalSession()
+    let client = PTYTransport()
+    let binding = Task { await session.bind(workspace: key, runtime: "A", client: client) }
+    defer {
+      binding.cancel()
+      session.unbind()
+    }
+    try await until { !session.terminals.isEmpty }
+    let chosen = try XCTUnwrap(session.terminals.first)
+    session.select(chosen)
+    try await until { session.canControl }
+    await client.end("unverifiable")
+    try await until { await client.subscriptions == 2 }
+    try await until { session.canControl }
+    await client.end("exited")
+    try await until { session.issue == .ended }
+    XCTAssertNil(session.screen)
+    try await Task.sleep(for: .milliseconds(410))
+    let count = await client.subscriptions
+    XCTAssertEqual(count, 2)
+    session.select(chosen)
+    try await until { session.canControl }
+    await client.replaceProcess()
+    await client.interrupt(resumable: true)
+    try await until { session.issue == .mismatch }
+    let final = await client.subscriptions
+    XCTAssertEqual(final, 3)
+    XCTAssertNil(session.screen)
+    XCTAssertFalse(session.canControl)
+  }
+
+  func testSocketRebindUsesOnlyMatchingRuntimeAndIncarnation() async throws {
+    let session = TerminalSession()
+    let client = PTYTransport()
+    let first = Task { await session.bind(workspace: key, runtime: "A", client: client) }
+    try await until { !session.terminals.isEmpty }
+    let chosen = try XCTUnwrap(session.terminals.first)
+    session.select(chosen)
+    try await until { session.canControl }
+    await client.output("PS")
+    try await until { session.screen?.visibleText.hasPrefix("shellPS") == true }
+    first.cancel()
+    await first.value
+    let replacement = PTYTransport()
+    let second = Task {
+      await session.bind(workspace: key, runtime: "A", client: replacement, target: chosen)
+    }
+    try await until { session.canControl }
+    let same = await replacement.cursors
+    XCTAssertEqual(same, [["streamToken": "token-1", "units": 2]])
+    second.cancel()
+    await second.value
+    let third = Task { await session.bind(workspace: key, runtime: "B", client: replacement, target: chosen) }
+    defer {
+      third.cancel()
+      session.unbind()
+    }
+    try await until { session.canControl }
+    let other = await replacement.cursors
+    XCTAssertEqual(other.last, .null)
+  }
+
+  func testPartialAndInterruptedSnapshotsNeverYieldResumeTokens() async throws {
+    let decoder = TerminalDecoder(stream: 7, token: "one")
+    let size = try TerminalViewport(columns: 64, rows: 20).json.encodeToData()
+    _ = try await decoder.consume(.init(opcode: .snapshotStart, streamID: 7, payload: size))
+    let partial = await decoder.takeResume()
+    XCTAssertNil(partial)
+    _ = try await decoder.consume(.init(opcode: .snapshotEnd, streamID: 7))
+    _ = try await decoder.resume(stream: 8, token: "two", size: nil)
+    _ = try await decoder.consume(.init(opcode: .output, streamID: 8, payload: Data([0xf0, 0x9f])))
+    let scalar = await decoder.takeResume()
+    XCTAssertNil(scalar)
+    _ = try await decoder.consume(.init(opcode: .output, streamID: 8, payload: Data([0xa6, 0x8a])))
+    _ = try await decoder.resume(stream: 9, token: "three", size: nil)
+    let offered = await decoder.takeResume()
+    let spent = await decoder.takeResume()
+    XCTAssertEqual(offered, ["streamToken": "three", "units": 0])
+    XCTAssertNil(spent)
   }
 
   func testGhosttyOnlyAnswersLiveQueriesIncludingSplitWritesAndReplacementSnapshots() async throws {

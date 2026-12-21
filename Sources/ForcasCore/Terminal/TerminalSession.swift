@@ -18,7 +18,23 @@ public final class TerminalSession: ObservableObject {
   private var inspection: Task<Void, Never>?
   private var recentDirectories: [(OrcaTerminal, TerminalLiveState)] = []
   private var inspectOffset = 0
-  public var canControl: Bool { screen != nil && issue == nil && selection?.writable == true }
+  public var canControl: Bool {
+    !isConnecting && streamID != nil && screen != nil && issue == nil && selection?.writable == true
+  }
+
+  private struct Retained {
+    let terminal: OrcaTerminal
+    let screen: TerminalScreen
+    let decoder: TerminalDecoder
+    let state: TerminalLiveState
+    let until: ContinuousClock.Instant
+  }
+
+  private var retained: [Retained] = []
+  private var evict: Task<Void, Never>?
+  private var reconnect: Task<Void, Never>?
+  private var backoff = ReconnectBackoff(baseDelaySeconds: 0.3, maxDelaySeconds: 8)
+  private var reclaimControl = false
 
   private var transport: (any OrcaUnaryRpcTransport)?
   private var workspace: OrcaWorkspace.Key?
@@ -26,8 +42,7 @@ public final class TerminalSession: ObservableObject {
   private var choice: OrcaTerminal?
   private var binding = UUID()
   private var generation = UUID()
-  private var request: String?
-  private var clientID = ""
+  private var subscription: TerminalSubscription?
   private var streamID: UInt32?
   private var decoder: TerminalDecoder?
   private var viewport: TerminalViewport?
@@ -92,7 +107,11 @@ public final class TerminalSession: ObservableObject {
     guard !Task.isCancelled else { return }
     let sameContext = workspace == self.workspace && runtime == self.runtime
     unbind()
-    if runtime != self.runtime { recentDirectories = [] }
+    if runtime != self.runtime {
+      recentDirectories = []
+      retained = []
+      evict?.cancel()
+    }
     if !sameContext { choice = nil }
     if let target { choice = target }
     self.workspace = workspace
@@ -100,15 +119,12 @@ public final class TerminalSession: ObservableObject {
     transport = client
     let id = binding
     defer { if id == binding { unbind() } }
-    await refresh()
-    guard id == binding, !Task.isCancelled else { return }
-    if let chosen = choice {
-      if let terminal = terminals.first(where: { $0.isSameProcess(as: chosen) }), terminal.connected {
-        select(terminal)
-      } else {
-        choice = nil
-        issue = .mismatch
-      }
+    if let chosen = choice, chosen.workspace == workspace, chosen.connected {
+      // attach always verifies this exact handle with requireFreshPtyLiveness.
+      terminals = [chosen]
+      select(chosen)
+    } else {
+      await refresh()
     }
     while !Task.isCancelled, id == binding {
       do { try await Task.sleep(for: .seconds(8), tolerance: .seconds(1)) } catch { break }
@@ -133,6 +149,10 @@ public final class TerminalSession: ObservableObject {
           choice = nil
           return
         }
+        if updated.unverifiable {
+          finish(.unavailable)
+          return
+        }
         if updated != selection { self.selection = updated }
         if !updated.writable && controlling { finish(.readOnly) }
       }
@@ -140,7 +160,7 @@ public final class TerminalSession: ObservableObject {
       guard binding == id, !Task.isCancelled else { return }
       listError = "Couldn’t load terminals"
       terminals = []
-      if selection != nil { finish(.unavailable) }
+      if selection != nil, issue == nil { finish(.failure(error)) }
     }
   }
 
@@ -156,13 +176,23 @@ public final class TerminalSession: ObservableObject {
     retire()
     choice = terminal
     selection = terminal
+    retained.removeAll { $0.until <= .now }
+    if let index = retained.firstIndex(where: { $0.terminal.isSameProcess(as: terminal) }) {
+      let cached = retained.remove(at: index)
+      decoder = cached.decoder
+      screen = cached.screen
+      liveState = cached.state
+    }
+    attach(terminal)
+  }
+
+  private func attach(_ terminal: OrcaTerminal) {
     guard let client = transport as? any OrcaTerminalTransport else {
-      issue = .noStream
+      finish(.noStream)
       return
     }
-    let id = generation
-    clientID = "forcas-" + id.uuidString
     isConnecting = true
+    let id = generation
     watchdog = Task { [weak self] in
       do { try await Task.sleep(for: .seconds(15)) } catch { return }
       guard self?.generation == id, self?.isConnecting == true else { return }
@@ -172,79 +202,75 @@ public final class TerminalSession: ObservableObject {
       do {
         let current = try await Self.list(client, workspace: terminal.workspace, handle: terminal.id)
         guard self?.generation == id, !Task.isCancelled else { return }
-        guard let confirmed = current.first(where: { $0.isSameProcess(as: terminal) && $0.connected }) else {
+        guard let confirmed = current.first(where: { $0.isSameProcess(as: terminal) }) else {
           throw TerminalIssue.mismatch
         }
-        // A user may lose write access between listing the chooser and selecting its row.
+        guard !confirmed.unverifiable else { throw TerminalIssue.unavailable }
+        guard confirmed.connected else { throw TerminalIssue.ended }
+        // A chooser entry, reconnect or cached frame never grants write permission.
         self?.selection = confirmed
         self?.choice = confirmed
+        self?.listError = nil
         if let index = self?.terminals.firstIndex(where: { $0.id == confirmed.id }) {
           self?.terminals[index] = confirmed
+        } else {
+          self?.terminals.append(confirmed)
         }
-        let (frames, sink) = AsyncThrowingStream.makeStream(
-          of: OrcaRpcStreamFrame.self, bufferingPolicy: .bufferingOldest(192)
-        )
-        let viewer = "forcas-" + id.uuidString
-        let params: [String: JSONValue] = [
-          "terminal": .string(terminal.id),
-          "client": ["type": "desktop", "id": .string(viewer)],
-          "capabilities": [
-            "terminalBinaryStream": 1, "desktopViewportClaims": 1, "outputAck": 1, "writeUnavailable": 1
-          ],
-          "snapshotByteBudget": .int(2_097_152)
-        ]
-        let subscription = try await client.subscribe(method: "terminal.subscribe", params: params) { frame in
-          if case .dropped = sink.yield(frame) { sink.finish(throwing: TerminalIssue.overloaded) }
-          if !frame.ok || frame.result?["type"]?.stringValue == "end" { sink.finish() }
-        }
+        let connection = try await TerminalSubscription.open(
+          client, terminal: terminal.id, prior: self?.decoder)
         guard self?.generation == id, !Task.isCancelled else {
-          sink.finish()
-          Self.cancel(client: client, request: subscription, terminal: terminal.id, viewer: viewer)
+          connection.close()
           return
         }
-        self?.request = subscription
+        self?.subscription = connection
         var token: String?
-        var units = 0
-        var lastCredit = ContinuousClock.now
-        for try await frame in frames {
-          guard let self, self.generation == id, !Task.isCancelled else { break }
-          guard frame.id == subscription, frame.ok else { throw TerminalIssue.unavailable }
+        for try await frame in connection.frames {
+          guard let self, self.generation == id, !Task.isCancelled else { return }
+          guard frame.id == connection.request else { throw OrcaRpcError.invalidResponse }
+          guard frame.ok else { throw TerminalIssue.failure(code: frame.errorCode) }
           if let packet = frame.terminal {
             guard let decoder = self.decoder, self.streamID == packet.streamID else { continue }
             let result = try await decoder.consume(packet)
-            guard self.generation == id, !Task.isCancelled else { break }
+            guard self.generation == id, !Task.isCancelled else { return }
             if !result.replies.isEmpty { self.answer(result.replies) }
             if let state = result.state { self.updateState(state, terminal: confirmed) }
             if result.changed { self.paint(decoder, generation: id) }
-            units += result.credit
-            if let token, units > 0, units >= 32_768 || lastCredit.duration(to: .now) > .milliseconds(180) {
-              let reply = try await client.call(
-                method: "terminal.ackOutput",
-                params: ["streamToken": .string(token), "units": .int(Int64(units))], timeoutSeconds: 4
-              )
-              guard reply["credited"]?.boolValue != false else { throw TerminalIssue.ended }
-              units = 0
-              lastCredit = .now
-            }
+            connection.acknowledge(result.credit, token: token)
           } else if let result = frame.result {
             switch result["type"]?.stringValue {
             case "subscribed":
-              guard let value = result["streamId"]?.intValue, let stream = UInt32(exactly: value) else {
-                throw TerminalIssue.ended
+              guard self.streamID == nil, let value = result["streamId"]?.intValue,
+                let stream = UInt32(exactly: value), stream > 0
+              else { throw OrcaRpcError.invalidResponse }
+              if result["outputAck"] == true { token = result["streamToken"]?.stringValue }
+              if result["resumed"] == true {
+                guard connection.offeredResume, let prior = self.decoder else {
+                  throw OrcaRpcError.invalidResponse
+                }
+                let state = try await prior.resume(
+                  stream: stream, token: token, size: TerminalViewport(result))
+                guard self.generation == id, !Task.isCancelled else { return }
+                self.updateState(state, terminal: confirmed)
+                self.paint(prior, generation: id)
+              } else {
+                // Keep the old image while a distinct decoder assembles the replacement.
+                self.decoder = TerminalDecoder(
+                  stream: stream, token: token,
+                  scrollOffset: self.screen.flatMap { $0.atBottom ? nil : $0.scrollOffset })
               }
               self.streamID = stream
-              self.decoder = TerminalDecoder(stream: stream)
               self.inspectForeground()
-              if result["outputAck"]?.boolValue == true { token = result["streamToken"]?.stringValue }
-              self.startWriter(client: client, request: subscription, stream: stream, generation: id)
-            case "end": throw TerminalIssue.ended
+              self.startWriter(connection, stream: stream, generation: id)
+            case "end":
+              throw result["verdict"] == "unverifiable" ? TerminalIssue.unavailable : TerminalIssue.ended
             default: break
             }
           }
         }
+        throw TerminalIssue.unavailable
       } catch {
         guard self?.generation == id, !Task.isCancelled else { return }
-        self?.finish(error as? TerminalIssue ?? .unavailable)
+        self?.finish(.failure(error))
       }
     }
   }
@@ -269,7 +295,13 @@ public final class TerminalSession: ObservableObject {
           if let screen {
             self.watchdog?.cancel()
             self.isConnecting = false
+            self.issue = nil
+            self.backoff.reset()
             self.screen = screen
+            if self.reclaimControl {
+              self.reclaimControl = false
+              self.setControl(true)
+            }
           } else {
             self.needsPaint = true
           }
@@ -284,7 +316,7 @@ public final class TerminalSession: ObservableObject {
   }
 
   private func startWriter(
-    client: any OrcaTerminalTransport, request: String, stream: UInt32, generation id: UUID
+    _ connection: TerminalSubscription, stream: UInt32, generation id: UUID
   ) {
     let (packets, sink) = AsyncStream.makeStream(
       of: TerminalFrame.self, bufferingPolicy: .bufferingOldest(64))
@@ -294,10 +326,10 @@ public final class TerminalSession: ObservableObject {
         for await packet in packets {
           guard let self, self.generation == id, self.streamID == stream, self.controlling, !Task.isCancelled
           else { break }
-          try await client.sendTerminalFrame(packet, requestID: request)
+          try await connection.send(packet)
         }
       } catch {
-        if self?.generation == id, !Task.isCancelled { self?.finish(.readOnly) }
+        if self?.generation == id, !Task.isCancelled { self?.finish(.failure(error)) }
       }
     }
   }
@@ -305,7 +337,7 @@ public final class TerminalSession: ObservableObject {
   public func setControl(_ enabled: Bool) {
     guard enabled != controlling, let chosen = selection else { return }
     if !enabled {
-      retire()
+      retire(remember: false)
       select(chosen)
       return
     }
@@ -393,63 +425,81 @@ public final class TerminalSession: ObservableObject {
     }
   }
 
-  private static func cancel(
-    client: any OrcaTerminalTransport, request: String, terminal: String, viewer: String
-  ) {
-    Task {
-      await client.cancelLocalStream(requestId: request)
-      _ = try? await client.call(
-        method: "terminal.unsubscribe",
-        params: [
-          "requestId": .string(request), "subscriptionId": .string("\(terminal):\(viewer)"),
-          "client": ["id": .string(viewer)]
-        ], timeoutSeconds: 3
-      )
-    }
-  }
-
   private func finish(_ problem: TerminalIssue) {
-    let previous = selection
-    retire()
-    selection = previous
+    guard problem.retryable, let chosen = selection, transport != nil else {
+      let previous = selection
+      retire(remember: false)
+      selection = previous
+      issue = problem
+      return
+    }
+    reclaimControl = reclaimControl || controlling
+    stopStream()
     issue = problem
+    let id = generation
+    let delay = backoff.nextDelaySeconds()
+    reconnect = Task { [weak self] in
+      do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+      guard let self, self.generation == id, !Task.isCancelled else { return }
+      self.attach(chosen)
+    }
   }
 
-  private func retire() {
-    inspection?.cancel()
-    inspection = nil
-    if let selection, screen != nil {
-      recentDirectories.removeAll { $0.0.id == selection.id }
-      var last = liveState
-      last.phase = .unknown
-      last.command = nil
-      recentDirectories.insert((selection, last), at: 0)
-      if recentDirectories.count > 8 { recentDirectories.removeLast() }
-    }
-    liveState = TerminalLiveState()
+  /// Stop delivery before inspecting the decoder cursor. Never replay input across a disconnect.
+  private func stopStream() {
     generation = UUID()
     controlling = false
     writes?.finish()
     writes = nil
     firstReplies = nil
-    for task in [input, output, render, resize, watchdog, scrollTask] { task?.cancel() }
+    for task in [input, output, render, resize, watchdog, scrollTask, inspection, reconnect] {
+      task?.cancel()
+    }
     input = nil
     output = nil
     render = nil
     resize = nil
     watchdog = nil
     scrollTask = nil
-    if let request, let terminal = selection, let client = transport as? any OrcaTerminalTransport {
-      Self.cancel(client: client, request: request, terminal: terminal.id, viewer: clientID)
-    }
-    request = nil
+    inspection = nil
+    reconnect = nil
+    subscription?.close()
+    subscription = nil
     streamID = nil
+    isConnecting = false
+    needsPaint = false
+  }
+
+  private func retire(remember: Bool = true) {
+    stopStream()
+    backoff.reset()
+    reclaimControl = false
+    if let selection {
+      recentDirectories.removeAll { $0.0.id == selection.id }
+      retained.removeAll { $0.terminal.id == selection.id || $0.until <= .now }
+      if remember, let screen, let decoder {
+        var last = liveState
+        last.phase = .unknown
+        last.command = nil
+        recentDirectories.insert((selection, last), at: 0)
+        if recentDirectories.count > 8 { recentDirectories.removeLast() }
+        retained.insert(
+          .init(
+            terminal: selection, screen: screen, decoder: decoder, state: liveState,
+            until: .now + .seconds(120)), at: 0)
+        if retained.count > 2 { retained.removeLast() }
+        evict?.cancel()
+        evict = Task { [weak self] in
+          do { try await Task.sleep(for: .seconds(120)) } catch { return }
+          self?.retained.removeAll { $0.until <= .now }
+        }
+      }
+    }
+    liveState = TerminalLiveState()
     decoder = nil
     screen = nil
     issue = nil
     selection = nil
-    isConnecting = false
-    needsPaint = false
   }
 
   public func unbind() {

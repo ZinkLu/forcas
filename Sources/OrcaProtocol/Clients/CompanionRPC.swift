@@ -117,7 +117,8 @@ public struct CompanionRPC: Sendable {
     }
     var seen = Set<String>()
     return raw.compactMap(OrcaTerminal.init).filter {
-      $0.connected && (workspace == nil || $0.workspace == workspace) && (handle == nil || $0.id == handle)
+      ($0.connected || (handle != nil && $0.unverifiable)) && (workspace == nil || $0.workspace == workspace)
+        && (handle == nil || $0.id == handle)
         && seen.insert($0.id).inserted
     }
   }

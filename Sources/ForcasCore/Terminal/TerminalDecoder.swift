@@ -11,7 +11,10 @@ actor TerminalDecoder {
     var state: TerminalLiveState?
   }
 
-  private let stream: UInt32
+  private var stream: UInt32
+  private var streamToken: String?
+  private var appliedUnits: Int64 = 0
+  private var restoreOffset: Int?
   private var grid: TerminalGrid?
   private var incoming: TerminalGrid?
   private var snapshotMetadata: TerminalMetadata?
@@ -21,9 +24,33 @@ actor TerminalDecoder {
   private var creditBytes = Data()
   private var heldSince: ContinuousClock.Instant?
 
-  init(stream: UInt32) { self.stream = stream }
+  init(stream: UInt32, token: String? = nil, scrollOffset: Int? = nil) {
+    self.stream = stream
+    streamToken = token
+    restoreOffset = scrollOffset
+  }
+
+  /// Read the cursor on the decoder actor after the old reader has stopped. Acknowledged
+  /// units still count towards resume. Never spend a token twice or resume a partial scalar.
+  func takeResume() -> JSONValue? {
+    defer { streamToken = nil }
+    guard let streamToken, !streamToken.isEmpty, grid != nil, incoming == nil, creditBytes.isEmpty
+    else { return nil }
+    return ["streamToken": .string(streamToken), "units": .int(appliedUnits)]
+  }
+
+  func resume(stream: UInt32, token: String?, size: TerminalViewport?) throws -> TerminalLiveState {
+    try Task.checkCancellation()
+    guard let grid, incoming == nil, creditBytes.isEmpty else { throw OrcaRpcError.invalidResponse }
+    if let size { try grid.resize(size) }
+    self.stream = stream
+    streamToken = token
+    appliedUnits = 0
+    return grid.state
+  }
 
   func consume(_ packet: TerminalFrame) throws -> Output {
+    try Task.checkCancellation()
     guard packet.streamID == stream else { return Output() }
     switch packet.opcode {
     case .snapshotStart:
@@ -33,6 +60,8 @@ actor TerminalDecoder {
       else {
         throw OrcaRpcError.invalidResponse
       }
+      // A recovery snapshot replaces part of the output ledger and cannot be resumed.
+      if grid != nil { streamToken = nil }
       incoming = try TerminalGrid(size)
       snapshotMetadata = TerminalMetadata(meta)
       tail = Data((meta["pendingEscapeTailAnsi"]?.stringValue ?? "").utf8)
@@ -48,6 +77,8 @@ actor TerminalDecoder {
       snapshotMetadata = nil
       pendingMetadata = nil
       incoming.write(tail)
+      if let restoreOffset { incoming.scroll(to: restoreOffset) }
+      restoreOffset = nil
       tail = Data()
       grid = incoming
       self.incoming = nil
@@ -67,8 +98,10 @@ actor TerminalDecoder {
       guard let grid, incoming == nil else { throw OrcaRpcError.invalidResponse }
       let prior = grid.state
       let replies = grid.writeLive(packet.payload)
+      let units = countUTF16(packet.payload)
+      appliedUnits += Int64(units)
       return Output(
-        changed: true, credit: countUTF16(packet.payload), replies: replies,
+        changed: true, credit: units, replies: replies,
         state: grid.state == prior ? nil : grid.state)
     case .resized:
       guard let size = TerminalViewport(try JSONValue.decode(from: packet.payload)) else {
@@ -134,6 +167,30 @@ public enum TerminalIssue: Error, LocalizedError, Sendable {
   case overloaded
   case timedOut
   case unavailable
+
+  var retryable: Bool {
+    switch self {
+    case .overloaded, .timedOut, .unavailable: true
+    case .readOnly, .noStream, .mismatch, .ended: false
+    }
+  }
+
+  static func failure(_ error: any Error) -> Self {
+    if let issue = error as? Self { return issue }
+    if case OrcaRpcError.rpcError(let code, _, _) = error {
+      return failure(code: code)
+    }
+    return error as? OrcaRpcError == .timeout ? .timedOut : .unavailable
+  }
+
+  static func failure(code: String?) -> Self {
+    switch code?.lowercased() {
+    case "unauthorized", "forbidden", "permission_denied", "terminal_write_unavailable": .readOnly
+    case "terminal_not_found", "pty_not_found", "terminal_exited": .ended
+    case "terminal_incarnation_mismatch": .mismatch
+    default: .unavailable
+    }
+  }
 
   public var errorDescription: String? {
     switch self {

@@ -145,6 +145,9 @@ public actor WebSocketRpcClient: OrcaTerminalTransport {
       call.timeoutTask.cancel()
       call.continuation.resume(throwing: OrcaRpcError.closed)
     }
+    for id in terminalRequests {
+      streamHandlers[id]?(.init(id: id, ok: false, errorCode: "connection_closed"))
+    }
     streamHandlers.removeAll()
     terminalRequests.removeAll()
     terminalStreams.removeAll()

@@ -142,6 +142,8 @@ final class IsolatedRuntimeProbe: XCTestCase {
     XCTAssertEqual(app.selected?.activity, .idle)
     task.cancel()
     await task.value
+    let transport = try XCTUnwrap(store.transport as? any OrcaTerminalTransport)
+    try await verifyRecovery(tty, over: transport)
     let closed = await app.close(target)
     XCTAssertTrue(closed)
     XCTAssertNil(app.terminalSelection)
