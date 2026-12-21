@@ -1,16 +1,64 @@
 import Foundation
+import os
 
 // Offline, immutable WebKit resources. Regeneration instructions in ORCA_PROTOCOL_MANIFEST.md.
 // Never resolve a script from a chat message, the workspace, a CDN or a user-installed library.
 enum ChatRenderScripts {
+  private struct Cache {
+    var katex: String?
+    var mermaid: String?
+    var warming = false
+  }
+  private static let cache = OSAllocatedUnfairLock(initialState: Cache())
+
   private static func unpack(_ source: String) -> String {
     guard let bytes = Data(base64Encoded: source, options: .ignoreUnknownCharacters),
       let plain = try? (bytes as NSData).decompressed(using: .lzma)
     else { return "" }
     return String(decoding: plain, as: UTF8.self)
   }
+
+  /// Decompresses render scripts once off the main thread and populates the shared cache.
+  static func warmUp() {
+    let shouldStart = cache.withLock { state -> Bool in
+      guard !state.warming && (state.katex == nil || state.mermaid == nil) else { return false }
+      state.warming = true
+      return true
+    }
+    guard shouldStart else { return }
+    Task.detached(priority: .utility) {
+      let decodedKatex = unpack(katexCompressed)
+      let decodedMermaid = unpack(mermaidCompressed)
+      cache.withLock { state in
+        if state.katex == nil { state.katex = decodedKatex }
+        if state.mermaid == nil { state.mermaid = decodedMermaid }
+        state.warming = false
+      }
+    }
+  }
+
+  static var katex: String {
+    if let cached = cache.withLock({ $0.katex }) { return cached }
+    let decoded = unpack(katexCompressed)
+    return cache.withLock { state in
+      if let existing = state.katex { return existing }
+      state.katex = decoded
+      return decoded
+    }
+  }
+
+  static var mermaid: String {
+    if let cached = cache.withLock({ $0.mermaid }) { return cached }
+    let decoded = unpack(mermaidCompressed)
+    return cache.withLock { state in
+      if let existing = state.mermaid { return existing }
+      state.mermaid = decoded
+      return decoded
+    }
+  }
+
   // katex/dist/katex.min.js from katex@0.18.10. Licenses are preserved in the source.
-  static let katex = unpack(
+  private static let katexCompressed =
     """
     /Td6WFoAAAD/EtlBAgAhARYAAAB0L+Wj4/2I7/5dABeKfU9ayJx47SYkMU3HEaH1lmtc95OUCiuu
     xUuEXK5uClj3gj3kirXKi37nXBaGXFx28ryqkP5bupun52IWj0UzLln5jK+uI7ShZX9CipxNMJTT
@@ -1150,9 +1198,8 @@ enum ChatRenderScripts {
     b/8kGpvbhrY+XymZmLK/4322uESdKYb8q0Jntt1x6LVgI6+wTlZoXWhWmlyWBWxBeXQ7/9gcTZ3Q
     omnvhQAAAAAAAen5A87bEK+0xUGoAAr8AgAAAAAAWVo=
     """
-  )
   // mermaid/dist/mermaid.min.js from mermaid@11.17.2. Licenses are preserved in the source.
-  static let mermaid = unpack(
+  private static let mermaidCompressed =
     """
     /Td6WFoAAAD/EtlBAgAhARYAAAB0L+Wj5Xtn7/5dABeKfU9ayJx47SYkMU3HEaH1lmtc95OUCiuu
     xUuEXK5uClj3gj3kirXKi37nXGU/k1jZLLtIP2o+KTieQp1G/Q75T6Z8RNm36pdd0zqkKzsGbht6
@@ -14388,5 +14435,4 @@ enum ChatRenderScripts {
     pz41e9woJiEjuoT5beGDyjg172wyrII+xzeDUsFHtX3PMevv8US6ufC3JaCRVFtXKgj6978lbnKX
     O+VO+4Pydwq+xnBw5wAAAAABsoQu3OjaAQAAAM+TkAoN01Y3AwAAAAAAWVo=
     """
-  )
 }

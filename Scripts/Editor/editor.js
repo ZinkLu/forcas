@@ -105,7 +105,8 @@ function changedLines(markers) {
 }
 let editor;
 let documentId;
-let baseline;
+let baselineDoc;
+let lineSeparator = "\n";
 const wrapping = new Compartment();
 let unwrappedLeft = 0;
 const notify = message => window.webkit.messageHandlers.forcas.postMessage(JSON.stringify({id:documentId, ...message}));
@@ -124,18 +125,15 @@ window.setLineWrap = enabled => {
 window.setFile = ({id, text, suffix, name, markers, dark, writable, wrapLines}) => {
   editor?.destroy();
   documentId = id;
-  baseline = text;
   unwrappedLeft = 0;
   window.setScheme(dark);
-  const separator = text.includes("\r\n") ? "\r\n" : "\n";
+  lineSeparator = text.includes("\r\n") ? "\r\n" : "\n";
   const save = view => {
     if (writable) notify({action:"save", text:view.state.sliceDoc()});
     return true;
   };
-  editor = new EditorView({
-    parent:document.body,
-    state:EditorState.create({doc:text, extensions:[
-      EditorState.lineSeparator.of(separator), EditorState.readOnly.of(!writable),
+  const initialState = EditorState.create({doc:text, extensions:[
+      EditorState.lineSeparator.of(lineSeparator), EditorState.readOnly.of(!writable),
       EditorView.editable.of(writable),
       EditorView.contentAttributes.of({spellcheck:"false",autocorrect:"off",autocapitalize:"off","aria-label":"File contents"}),
       lineNumbers(), changedLines(markers), highlightActiveLine(), highlightActiveLineGutter(),
@@ -148,10 +146,11 @@ window.setFile = ({id, text, suffix, name, markers, dark, writable, wrapLines}) 
         const pos = update.state.selection.main.head;
         const line = update.state.doc.lineAt(pos);
         notify({action:"cursor", line:line.number, column:pos-line.from+1,
-          ...(update.docChanged ? {dirty:update.state.sliceDoc()!==baseline} : {})});
+          ...(update.docChanged ? {dirty:!update.state.doc.eq(baselineDoc)} : {})});
       })
-    ]})
-  });
+    ]});
+  baselineDoc = initialState.doc;
+  editor = new EditorView({parent:document.body, state:initialState});
   // WebKit can defer the first animation frame of an inset or hidden window. Read
   // the first line once so CodeMirror synchronizes gutter heights before first paint.
   editor.coordsAtPos(0);
@@ -159,8 +158,8 @@ window.setFile = ({id, text, suffix, name, markers, dark, writable, wrapLines}) 
 window.requestSave = () => notify({action:"save",text:editor.state.sliceDoc()});
 window.saved = (id,text,markers) => {
   if (documentId !== id) return;
-  baseline = text;
-  const dirty = editor.state.sliceDoc()!==baseline;
+  baselineDoc = EditorState.create({doc:text, extensions:[EditorState.lineSeparator.of(lineSeparator)]}).doc;
+  const dirty = !editor.state.doc.eq(baselineDoc);
   if (!dirty) editor.dispatch({effects:replaceStripes.of(markers)});
   notify({action:"dirty",dirty});
 };

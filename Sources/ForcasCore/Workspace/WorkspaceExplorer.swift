@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import Observation
 import OrcaProtocol
 
 public struct WorkspaceDocument: Equatable, Sendable, Identifiable {
@@ -171,6 +172,15 @@ extension ForcasStore {
   }
 }
 
+/// Isolated cursor readout so CodeMirror caret updates never invalidate the file tree,
+/// sheet header, or root companion panel.
+@MainActor
+@Observable
+public final class EditorCursorState {
+  public var location = "Ln 1, Col 1"
+  public init() {}
+}
+
 /// A separate ticket per directory prevents unrelated expansions from cancelling one another.
 @MainActor
 public final class WorkspaceExplorer: ObservableObject {
@@ -190,7 +200,11 @@ public final class WorkspaceExplorer: ObservableObject {
   @Published public private(set) var issue: String?
   @Published public private(set) var saving = false
   @Published public var dirty = false
-  @Published public var location = "Ln 1, Col 1"
+  public let cursor = EditorCursorState()
+  public var location: String {
+    get { cursor.location }
+    set { if cursor.location != newValue { cursor.location = newValue } }
+  }
   @Published public var saveRequest = 0
   private var service: WorkspaceExplorerService?
   private var generation = UUID()

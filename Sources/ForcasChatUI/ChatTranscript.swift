@@ -281,6 +281,7 @@ public struct ChatTranscript: View {
         }.environment(\.chatDisclosures, callbacks.disclosures ?? $disclosures)
           .coordinateSpace(name: viewport).scrollIndicators(.never, axes: [.vertical, .horizontal])
           .modifier(TranscriptScroll(interacting: $interacting))
+          .onAppear { ChatRenderScripts.warmUp() }
           .onDisappear { reader.cancelSnap() }
           .onChange(of: interacting) { _, active in
             if active {

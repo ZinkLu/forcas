@@ -217,11 +217,15 @@ struct ChatVisual: View {
 /// Author-supplied visual content only runs in an opaque sandbox origin.
 /// There is no native message bridge, persistent store, network or file access.
 struct VisualFrame: NSViewRepresentable {
+  /// Share one ephemeral in-memory data store across sandboxed visual frames so WebKit
+  /// does not allocate a fresh data store and process slot for every formula or diagram.
+  @MainActor static let sharedDataStore = WKWebsiteDataStore.nonPersistent()
+
   let html: String
   func makeCoordinator() -> Policy { Policy() }
   func makeNSView(context: Context) -> WKWebView {
     let config = WKWebViewConfiguration()
-    config.websiteDataStore = .nonPersistent()
+    config.websiteDataStore = Self.sharedDataStore
     config.preferences.javaScriptCanOpenWindowsAutomatically = false
     config.mediaTypesRequiringUserActionForPlayback = .all
     let web = WKWebView(frame: .zero, configuration: config)

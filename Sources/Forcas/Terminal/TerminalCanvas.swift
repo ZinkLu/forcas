@@ -19,21 +19,48 @@ private extension TerminalColor {
 /// A VT run is already positioned, so never kern, wrap, or substitute ligatures across grid cells.
 @MainActor
 private enum TerminalInk {
+  private struct LineKey: Hashable {
+    let text: String
+    let red: UInt8
+    let green: UInt8
+    let blue: UInt8
+    let bold: Bool
+    let italic: Bool
+    let faint: Bool
+  }
+
   static let regular = TerminalLayout.font
   static let bold = NSFont.monospacedSystemFont(ofSize: TerminalLayout.fontSize, weight: .bold)
   static let italic = NSFontManager.shared.convert(regular, toHaveTrait: .italicFontMask)
   static let boldItalic = NSFontManager.shared.convert(bold, toHaveTrait: .italicFontMask)
+  private static var lineCache: [LineKey: CTLine] = [:]
+  private static let maxCacheEntries = 2_048
+
+  private static func line(for run: TerminalRun, color: TerminalColor, faint: Bool) -> CTLine {
+    let key = LineKey(
+      text: run.text, red: color.red, green: color.green, blue: color.blue,
+      bold: run.bold, italic: run.italic, faint: faint)
+    if let cached = lineCache[key] { return cached }
+    let font = run.italic ? (run.bold ? boldItalic : italic) : (run.bold ? bold : regular)
+    let ink = color.ink(alpha: faint ? 0.56 : 1)
+    let string = NSAttributedString(
+      string: run.text,
+      attributes: [.font: font, .foregroundColor: ink, .ligature: 0, .kern: 0])
+    let created = CTLineCreateWithAttributedString(string)
+    if lineCache.count >= maxCacheEntries {
+      lineCache.removeAll(keepingCapacity: true)
+    }
+    lineCache[key] = created
+    return created
+  }
 
   static func draw(
     _ run: TerminalRun, in context: CGContext, rect: CGRect, layout: TerminalLayout,
     override: TerminalColor? = nil
   ) {
-    let font = run.italic ? (run.bold ? boldItalic : italic) : (run.bold ? bold : regular)
-    let ink = (override ?? run.foreground).ink(alpha: run.faint && override == nil ? 0.56 : 1)
-    let string = NSAttributedString(
-      string: run.text,
-      attributes: [.font: font, .foregroundColor: ink, .ligature: 0, .kern: 0])
-    let line = CTLineCreateWithAttributedString(string)
+    let color = override ?? run.foreground
+    let faint = run.faint && override == nil
+    let line = line(for: run, color: color, faint: faint)
     let baseline = layout.pixel(rect.midY + (regular.ascender + regular.descender) * 0.5)
     context.saveGState()
     context.translateBy(x: rect.minX, y: baseline)
@@ -44,6 +71,7 @@ private enum TerminalInk {
     CTLineDraw(line, context)
     context.restoreGState()
     if run.underline || run.strike {
+      let ink = color.ink(alpha: faint ? 0.56 : 1)
       context.setFillColor(ink.cgColor)
       if run.underline {
         context.fill(CGRect(x: rect.minX, y: baseline + 1, width: rect.width, height: 1))
@@ -117,7 +145,8 @@ struct TerminalCanvas: View {
           })
       }
     }.background(screen.background.color).clipped()
-      .accessibilityElement().accessibilityLabel("Terminal").accessibilityValue(screen.visibleText)
+      .accessibilityElement().accessibilityLabel("Terminal")
+      .accessibilityValue(NSWorkspace.shared.isVoiceOverEnabled ? screen.visibleText : "")
   }
 
   private func markedText(_ layout: TerminalLayout) -> some View {

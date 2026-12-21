@@ -71,4 +71,23 @@ final class ChatInvalidationTests: XCTestCase {
       ChatTranscriptMetrics.messageBodies, 0,
       "Keystrokes on ChatDraft.text must not re-evaluate ChatMessage rows")
   }
+
+  @MainActor
+  func testCursorLocationMovesDoNotPublishWorkspaceExplorerChanges() {
+    let explorer = WorkspaceExplorer()
+    var explorerPublications = 0
+    let cancellable = explorer.objectWillChange.sink {
+      explorerPublications += 1
+    }
+    defer { cancellable.cancel() }
+
+    for line in 1...50 {
+      explorer.location = "Ln \(line), Col \(line * 2)"
+    }
+    XCTAssertEqual(explorer.location, "Ln 50, Col 100")
+    XCTAssertEqual(explorer.cursor.location, "Ln 50, Col 100")
+    XCTAssertEqual(
+      explorerPublications, 0,
+      "Updating explorer.location must not trigger WorkspaceExplorer.objectWillChange")
+  }
 }

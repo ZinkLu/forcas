@@ -73,7 +73,7 @@ private struct EditorStatus: View {
       } else if saved != nil {
         Text("Saved")
       }
-      Text(verbatim: explorer.location).fixedSize()
+      EditorLocationLabel(cursor: explorer.cursor)
     }.padding(.horizontal, 16).frame(height: 28).font(CompanionType.micro.mono)
       .foregroundStyle(glass.tertiary).background(glass.sheet)
       .overlay(alignment: .top) { Rectangle().fill(glass.subtle).frame(height: 0.5) }
@@ -85,5 +85,13 @@ private struct EditorStatus: View {
         do { try await Task.sleep(for: .milliseconds(1250)) } catch { return }
         saved = nil
       }
+  }
+}
+
+private struct EditorLocationLabel: View {
+  let cursor: EditorCursorState
+
+  var body: some View {
+    Text(verbatim: cursor.location).fixedSize()
   }
 }

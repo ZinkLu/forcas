@@ -130,7 +130,7 @@ struct PanelCanvas: View {
         let opacity = fade((pose.companion - 0.40) / 0.60)
         CompanionScene(ui: ui, viewport: pose.viewport ?? CompanionViewport(ui.companion))
           .scaleEffect(0.96 + 0.04 * opacity)
-          .blur(radius: (1 - opacity) * 5)
+          .modifier(TransitionBlur(radius: opacity < 0.999 ? (1 - opacity) * 5 : 0))
           .opacity(opacity)
           .allowsHitTesting(!sample.transition && pose.companion == 1)
           .accessibilityHidden(pose.companion < 1)
@@ -147,7 +147,8 @@ struct PanelCanvas: View {
             IslandIndicator(ui: ui, hosted: true).opacity(1 - mix)
           }
         }.frame(width: rect.width, height: rect.height)
-          .opacity(show).blur(radius: (1 - show) * 4)
+          .opacity(show)
+          .modifier(TransitionBlur(radius: show < 0.999 ? (1 - show) * 4 : 0))
           .allowsHitTesting(!sample.transition && pose.companion == 0)
           .accessibilityHidden(pose.companion > 0)
       }
@@ -167,6 +168,18 @@ struct PanelCanvas: View {
   private func fade(_ amount: CGFloat) -> CGFloat {
     let t = max(0, min(1, amount))
     return t * t * (3 - 2 * t)
+  }
+}
+
+private struct TransitionBlur: ViewModifier {
+  let radius: CGFloat
+
+  func body(content: Content) -> some View {
+    if radius > 0.01 {
+      content.blur(radius: radius)
+    } else {
+      content
+    }
   }
 }
 
