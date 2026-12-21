@@ -907,7 +907,9 @@ final class ForcasStoreTests: XCTestCase {
     XCTAssertEqual(store.bots.first?.id, "remote")
     await ws.setFailConnect(true)
     await ws.disconnect(failureReason: "network dropped")
-    for _ in 0..<60 where store.connectionStatus != .liveUnix(runtimeId: "rt") {
+    // The Unix connection goes live before the first asynchronous bots.list reply.
+    for _ in 0..<60
+    where store.connectionStatus != .liveUnix(runtimeId: "rt") || store.bots.first?.id != "local" {
       try await Task.sleep(for: .milliseconds(20))
     }
     XCTAssertEqual(store.connectionStatus, .liveUnix(runtimeId: "rt"))
