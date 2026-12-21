@@ -7,6 +7,37 @@ import XCTest
 @testable import ForcasCore
 
 final class KeyboardAndFocusPolishTests: XCTestCase {
+  func testRailPopoversStayOnTheGridInsideTheCompanion() {
+    XCTAssertEqual(CompanionLayout.railPopoverTop(200, height: 188), 200)
+    XCTAssertEqual(CompanionLayout.railPopoverTop(203, height: 188), 200)
+    XCTAssertEqual(CompanionLayout.railPopoverTop(4, height: 188), 12)
+    XCTAssertEqual(CompanionLayout.railPopoverTop(600, height: 224), 396)
+    XCTAssertEqual(CompanionLayout.railPopoverTop(600, height: 213.5), 404)
+    XCTAssertEqual(CompanionLayout.railPopoverTop(300, height: 700), 12)
+  }
+
+  @MainActor
+  func testMinimalHostPickerOpensBesideTheAddButton() {
+    XCTAssertEqual(SSHHostPicker.height(rows: 0), 84)
+    XCTAssertEqual(SSHHostPicker.height(rows: 4), 224)
+    XCTAssertEqual(SSHHostPicker.height(rows: 20), 368)
+    let rail = CompanionLayout.rail + 4
+    // The search field sits level with the button.
+    let add = CGRect(x: 12, y: 305, width: 32, height: 32)
+    XCTAssertEqual(SSHHostPicker.railOffset(beside: add, height: 224), .init(width: rail, height: 296))
+    // Far down the rail, the picker rises just enough to keep its bottom margin.
+    for height in [SSHHostPicker.height(rows: 4), SSHHostPicker.height(rows: 20)] {
+      let low = SSHHostPicker.railOffset(beside: .init(x: 12, y: 590, width: 32, height: 32), height: height)
+      XCTAssertEqual(low.width, rail)
+      XCTAssertLessThanOrEqual(low.height + height, CompanionLayout.height - 12)
+      XCTAssertGreaterThan(low.height + height, CompanionLayout.height - 16)
+    }
+    // Near the top it keeps the top margin.
+    let high = SSHHostPicker.railOffset(beside: .init(x: 12, y: 8, width: 32, height: 32), height: 224)
+    XCTAssertEqual(high.height, 12)
+    XCTAssertEqual(SSHHostPicker.railOffset(beside: nil, height: 224), .init(width: rail, height: 140))
+  }
+
   @MainActor
   func testJumpTagTruncatesInsideItsSlot() {
     _ = NSApplication.shared

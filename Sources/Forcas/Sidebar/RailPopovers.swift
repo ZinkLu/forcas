@@ -81,7 +81,7 @@ struct RailPopovers: View {
   }
 
   private func top(_ proposed: CGFloat, height: CGFloat) -> CGFloat {
-    max(12, min(CompanionLayout.height - height - 12, floor(proposed / 4) * 4))
+    CompanionLayout.railPopoverTop(proposed, height: height)
   }
 
   private func parent(_ group: CompanionGroup) -> some View {

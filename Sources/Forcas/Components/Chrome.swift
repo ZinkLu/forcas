@@ -47,6 +47,13 @@ struct CompanionLayout: Equatable {
   }
   var leading: CGFloat { minimal ? Self.rail : Self.sidebar }
   var center: CGFloat { size.width - leading - Self.inset - (files ? Self.drawer : 0) }
+
+  /// The top of a popover beside the rail: on the 4 pt grid and at least 12 pt inside the
+  /// companion's top and bottom edges, whatever its height.
+  static func railPopoverTop(_ proposed: CGFloat, height: CGFloat) -> CGFloat {
+    let lowest = floor((Self.height - height - 12) / 4) * 4
+    return max(12, min(lowest, floor(proposed / 4) * 4))
+  }
 }
 
 /// Point dimensions of the live columns, sampled on the same clock as the panel frame.

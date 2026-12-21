@@ -243,7 +243,7 @@ struct SSHHostPicker: View {
             }
           }
         }.scrollIndicators(.hidden)
-          .frame(height: min(284, max(0, CGFloat(current.count) * 36 - 4)))
+          .frame(height: Self.listHeight(rows: current.count))
           .onChange(of: active?.id) { _, next in
             if let next { proxy.scrollTo(next) }
           }
@@ -274,6 +274,23 @@ struct SSHHostPicker: View {
 
   private var rule: some View {
     Rectangle().fill(glass.subtle).frame(height: 0.5).padding(.horizontal, 4).frame(height: 2)
+  }
+
+  /// The search field's vertical center, below the 7 pt panel padding.
+  static let fieldCenter: CGFloat = 23
+
+  static func listHeight(rows: Int) -> CGFloat { min(284, max(0, CGFloat(rows) * 36 - 4)) }
+
+  /// The search field, two rules, the list and the footer, with the stack spacing and panel padding.
+  static func height(rows: Int) -> CGFloat { 84 + listHeight(rows: rows) }
+
+  /// In the minimal rail the picker opens beside the add button, its search field level with the
+  /// button. It stays inside the companion's top and bottom margins however far down the rail the
+  /// button sits.
+  static func railOffset(beside add: CGRect?, height: CGFloat) -> CGSize {
+    let proposed = add.map { $0.midY - fieldCenter } ?? 140
+    return .init(
+      width: CompanionLayout.rail + 4, height: CompanionLayout.railPopoverTop(proposed, height: height))
   }
 
   static func preview(_ active: QuickDestination?, host: CompanionHost?) -> String {

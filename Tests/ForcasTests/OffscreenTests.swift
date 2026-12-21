@@ -145,6 +145,7 @@ final class OffscreenTests: XCTestCase {
       ("new-worktree", .projects, false, .newSession(RenderExamples.project, worktree: true)),
       ("sessions", .bots, false, .sessionList), ("minimal-usage", .term, true, .subscriptions),
       ("context-group", .term, false, .context(RenderExamples.terminal, CGPoint(x: 148, y: 178))),
+      ("minimal-hosts", .term, true, .hosts), ("minimal-hosts-low", .term, true, .hosts),
       ("jump-long", .bots, false, .quickJump)
     ]
     for (name, mode, minimal, overlay) in samples {
@@ -171,6 +172,7 @@ final class OffscreenTests: XCTestCase {
           try await render(name, scheme: scheme, size: ui.companion.size, CompanionFrame(ui: ui) { chat })
         }
         if name == "quick-create" { XCTAssertEqual(ui.anchors["worktreeAction"]?.midX, 210) }
+        if name.hasPrefix("minimal-hosts") { try checkRailHostPicker(ui, low: name.hasSuffix("low")) }
       }
       ui.hover.clear()
     }
@@ -180,6 +182,13 @@ final class OffscreenTests: XCTestCase {
   @MainActor
   private static func snapshot(for name: String) -> CompanionSnapshot? {
     switch name {
+    case "minimal-hosts-low":
+      // Enough hosts to put the rail's add button near the bottom of the companion.
+      let extra = (1...4).map { index in
+        CompanionGroup(
+          header: .init(.host("extra-\(index)"), title: "extra-\(index)", icon: .host(local: false)))
+      }
+      return RenderExamples.snapshot(terminals: RenderExamples.terminals() + extra)
     case "jump-long":
       // A host title far wider than the tag slot. The tag must end in an ellipsis inside it.
       let title = "Studio Mac · build-farm-eu-west-1.internal"
@@ -189,6 +198,26 @@ final class OffscreenTests: XCTestCase {
       }
       return RenderExamples.snapshot(hosts: hosts)
     default: return nil
+    }
+  }
+
+  /// The minimal rail's host picker opens beside the add button and inside the companion.
+  @MainActor
+  private func checkRailHostPicker(_ ui: CompanionUI, low: Bool) throws {
+    let add = try XCTUnwrap(ui.anchors["sidebarAdd"])
+    let picker = ui.overlayFrame
+    let height = SSHHostPicker.height(rows: ui.store.quickJump("", hostsOnly: true).count)
+    XCTAssertEqual(picker.height, height, accuracy: 0.5)
+    XCTAssertEqual(picker.origin.x, CompanionLayout.rail + 4, accuracy: 0.5)
+    XCTAssertEqual(
+      picker.origin.y, SSHHostPicker.railOffset(beside: add, height: height).height, accuracy: 0.5)
+    XCTAssertGreaterThanOrEqual(picker.minY, 12)
+    XCTAssertLessThanOrEqual(picker.maxY, CompanionLayout.height - 12 + 0.5)
+    XCTAssertTrue((picker.minY...picker.maxY).contains(add.midY))
+    if low {
+      XCTAssertGreaterThan(add.midY - SSHHostPicker.fieldCenter, picker.minY + 8)
+    } else {
+      XCTAssertEqual(picker.minY + SSHHostPicker.fieldCenter, add.midY, accuracy: 4)
     }
   }
 

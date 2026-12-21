@@ -108,6 +108,7 @@ private struct OverlayHost: View {
   @ObservedObject var ui: CompanionUI
   @ObservedObject var store: CompanionStore
   @Environment(\.colorScheme) private var scheme
+  @State private var pickerHeight: CGFloat = 0
 
   var body: some View {
     if let overlay = ui.overlay, !overlay.inSheet {
@@ -119,7 +120,9 @@ private struct OverlayHost: View {
         }
         panel(overlay, size: size)
           .frameInCompanion { frame in
-            if ui.overlay == overlay { ui.overlayFrame = frame }
+            guard ui.overlay == overlay else { return }
+            ui.overlayFrame = frame
+            if overlay == .hosts { pickerHeight = frame.height }
           }
           .offset(offset(for: overlay, size: size))
           .transition(
@@ -137,7 +140,12 @@ private struct OverlayHost: View {
     case .subscriptions: return .init(width: right - 376, height: 54)
     case .ports: return .init(width: right - 344, height: 52)
     case .quickJump: return .init(width: (size.width - 528) / 2, height: 96)
-    case .hosts: return .init(width: store.minimal ? 60 : 228, height: store.minimal ? 140 : 12)
+    case .hosts:
+      guard store.minimal else { return .init(width: 228, height: 12) }
+      // Clamp with the unfiltered list so the field stays put while a search shortens the list.
+      let rows = store.quickJump("", hostsOnly: true).count
+      let height = max(pickerHeight, SSHHostPicker.height(rows: rows))
+      return SSHHostPicker.railOffset(beside: ui.anchors["sidebarAdd"], height: height)
     case .context(_, let point):
       return .init(width: min(point.x, size.width - 184), height: min(point.y, size.height - 168))
     case .sessionList: return .init(width: ui.companion.leading + 16, height: 52)
@@ -150,7 +158,7 @@ private struct OverlayHost: View {
     case .subscriptions: SubscriptionsPanel(ui: ui, center: store.subscriptions)
     case .ports: PortPopover(store: store, center: store.forwards)
     case .quickJump: QuickJump(ui: ui, store: store, ports: store.forwards)
-    case .hosts: SSHHostPicker(ui: ui, store: store)
+    case .hosts: SSHHostPicker(ui: ui, store: store).onDisappear { pickerHeight = 0 }
     case .context(let target, _): ContextActions(ui: ui, target: target)
     case .sessionList:
       if let group = store.group { SessionList(ui: ui, group: group) }
