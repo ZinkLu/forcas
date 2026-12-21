@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import SwiftUI
 import XCTest
 
@@ -10,6 +11,50 @@ import XCTest
 /// synchronous offscreen bitmap copy, not WindowServer composition or display latency.
 @MainActor
 final class TerminalPerformanceTests: XCTestCase {
+  func testTerminalThroughputAndThreeResidentGrids() throws {
+    let viewport = TerminalViewport(columns: 120, rows: 40)
+    let line = "\u{1b}[32m[001]\u{1b}[0m Building ForcasCore • 中文 🦊 \u{1b}[36mSwift 6\u{1b}[0m\r\n"
+    let packet = Data(String(repeating: line, count: 512).utf8)
+    let before = try footprint()
+    var grids: [TerminalGrid] = []
+    for _ in 0..<3 {
+      let grid = try TerminalGrid(viewport)
+      for _ in 0..<12 { grid.write(packet) }
+      let screen = try grid.screen()
+      XCTAssertTrue(screen.visibleText.contains("Building ForcasCore"))
+      XCTAssertGreaterThan(screen.totalRows, viewport.rows)
+      XCTAssertLessThanOrEqual(screen.totalRows, viewport.rows + 5000)
+      grids.append(grid)
+    }
+    // Process-wide differential, including allocator effects. The PTYs themselves live in Orca.
+    let delta = (try footprint() - before) / 1_048_576
+    print(
+      String(format: "Terminal three 120x40 grids with 5000 history rows, footprint delta %.2f MiB", delta))
+    let active = try XCTUnwrap(grids.last)
+    let rounds = 256
+    let start = ContinuousClock.now
+    for _ in 0..<rounds {
+      _ = active.writeLive(packet)
+      _ = try active.screen()
+    }
+    let elapsed = milliseconds(start.duration(to: .now)) / 1000
+    let throughput = Double(packet.count * rounds) / 1_048_576 / elapsed
+    print(String(format: "Terminal mixed VT parse and visible-row extraction %.2f MiB/s", throughput))
+    XCTAssertTrue(try grids.allSatisfy { try $0.screen().atBottom })
+  }
+
+  private func footprint() throws -> Double {
+    var info = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: info) / MemoryLayout<integer_t>.stride)
+    let status = withUnsafeMutablePointer(to: &info) { pointer in
+      pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+        task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+      }
+    }
+    guard status == KERN_SUCCESS else { throw OrcaRpcError.invalidResponse }
+    return Double(info.phys_footprint)
+  }
+
   func testTerminalFrameTimes() throws {
     _ = NSApplication.shared
     let viewport = TerminalViewport(columns: 120, rows: 40)

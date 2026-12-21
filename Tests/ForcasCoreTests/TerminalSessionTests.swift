@@ -465,6 +465,33 @@ final class TerminalSessionTests: XCTestCase {
     try await until { await client.writes.last?.payload == Data("\u{1b}[6;16;7t".utf8) }
   }
 
+  func testSynchronizedOutputHoldsPartialPaintThenReleasesWithoutFurtherTraffic() async throws {
+    let session = TerminalSession()
+    let client = PTYTransport()
+    let observing = Task { await session.bind(workspace: key, runtime: "local", client: client) }
+    defer {
+      observing.cancel()
+      session.unbind()
+    }
+    try await until { !session.terminals.isEmpty }
+    session.select(try XCTUnwrap(session.terminals.first))
+    try await until { session.canControl }
+    session.updateViewport(.init(columns: 64, rows: 20))
+    session.setControl(true)
+    session.type("x")
+    await client.output("\u{1b}[?2026hpartial")
+    try await Task.sleep(for: .milliseconds(40))
+    XCTAssertFalse(session.screen?.visibleText.contains("partial") == true)
+    await client.output("-done\u{1b}[?2026l")
+    try await until { session.screen?.visibleText.contains("partial-done") == true }
+    await client.output("\u{1b}[?2026hforgotten")
+    try await until { session.screen?.visibleText.contains("forgotten") == true }
+    session.unbind()
+    await client.output("late")
+    try await Task.sleep(for: .milliseconds(35))
+    XCTAssertNil(session.screen)
+  }
+
   func testProcessReuseRejectedBeforeSubscribeAndPermissionLossClearsListing() async throws {
     let session = TerminalSession()
     let client = PTYTransport()

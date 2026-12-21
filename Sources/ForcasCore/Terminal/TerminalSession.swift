@@ -65,6 +65,9 @@ public final class TerminalSession: ObservableObject {
   private var searchText = ""
   private var clearTask: Task<Bool, Never>?
   private var needsPaint = false
+  private var waitingToPaint = false
+  private var nextPaint: ContinuousClock.Instant?
+  private var echoDeadline: ContinuousClock.Instant?
   private enum Write: Sendable {
     case frame(TerminalFrame)
     case event(TerminalInput)
@@ -277,7 +280,12 @@ public final class TerminalSession: ObservableObject {
             }
             if !result.replies.isEmpty { self.answer(result.replies) }
             if let state = result.state { self.updateState(state, terminal: confirmed) }
-            if result.changed { self.paint(decoder, generation: id) }
+            if result.changed {
+              let output = packet.opcode == .output || packet.opcode == .outputSpan
+              let echo = output && self.echoDeadline.map { $0 >= .now } == true
+              if output { self.echoDeadline = nil }
+              self.paint(decoder, generation: id, immediate: echo || packet.opcode == .snapshotEnd)
+            }
             connection.acknowledge(packet, units: result.credit, token: token)
           } else if let result = frame.result {
             switch result["type"]?.stringValue {
@@ -320,42 +328,50 @@ public final class TerminalSession: ObservableObject {
     }
   }
 
-  private func paint(_ decoder: TerminalDecoder, generation id: UUID) {
+  /// Throttle continuous PTY output, but never leave a keystroke echo behind a sleeping
+  /// frame. At most one native screen read is in flight. Idle terminals have no frame timer.
+  private func paint(_ decoder: TerminalDecoder, generation id: UUID, immediate: Bool = false) {
     needsPaint = true
+    if immediate {
+      nextPaint = nil
+      if waitingToPaint {
+        render?.cancel()
+        render = nil
+      }
+    }
     guard render == nil else { return }
+    let deadline = nextPaint
+    waitingToPaint = deadline.map { $0 > .now } == true
     render = Task { [weak self] in
-      while let self, self.generation == id, !Task.isCancelled {
-        guard self.needsPaint else {
-          self.render = nil
-          return
-        }
-        self.needsPaint = false
-        do {
-          let paintInterval = ForcasSignposts.begin("terminal.paint")
-          let screen = try await decoder.screen()
-          guard self.generation == id, !Task.isCancelled else {
-            ForcasSignposts.end(paintInterval)
-            return
+      if let deadline, deadline > .now {
+        do { try await Task.sleep(until: deadline, tolerance: .milliseconds(1)) } catch { return }
+      }
+      guard let self, self.generation == id, !Task.isCancelled else { return }
+      self.waitingToPaint = false
+      self.needsPaint = false
+      self.nextPaint = .now + .milliseconds(16)
+      do {
+        let interval = ForcasSignposts.begin("terminal.paint")
+        defer { ForcasSignposts.end(interval) }
+        let screen = try await decoder.screen()
+        guard self.generation == id, !Task.isCancelled else { return }
+        if let screen {
+          self.watchdog?.cancel()
+          self.isConnecting = false
+          self.issue = nil
+          self.backoff.reset()
+          self.present(screen)
+          if self.reclaimControl {
+            self.reclaimControl = false
+            self.setControl(true)
           }
-          if let screen {
-            self.watchdog?.cancel()
-            self.isConnecting = false
-            self.issue = nil
-            self.backoff.reset()
-            self.present(screen)
-            if self.reclaimControl {
-              self.reclaimControl = false
-              self.setControl(true)
-            }
-          } else {
-            self.needsPaint = true
-          }
-          ForcasSignposts.end(paintInterval)
-          try await Task.sleep(for: .milliseconds(16))
-        } catch {
-          if self.generation == id, !Task.isCancelled { self.finish(.unavailable) }
-          return
+        } else {
+          self.needsPaint = true
         }
+        self.render = nil
+        if self.needsPaint { self.paint(decoder, generation: id) }
+      } catch {
+        if self.generation == id, !Task.isCancelled { self.finish(.unavailable) }
       }
     }
   }
@@ -453,7 +469,7 @@ public final class TerminalSession: ObservableObject {
         let result = try await decoder.preview(size, cellSize: self.cellSize)
         guard self.generation == id, self.controlling else { return }
         if !result.replies.isEmpty { self.answer(result.replies) }
-        if result.changed { self.paint(decoder, generation: id) }
+        if result.changed { self.paint(decoder, generation: id, immediate: true) }
       } catch {
         if self.generation == id, !Task.isCancelled { self.finish(.failure(error)) }
       }
@@ -472,8 +488,10 @@ public final class TerminalSession: ObservableObject {
     switch event {
     case .key(let key) where key.action != .release:
       if case .modifier = key.key { break }
+      echoDeadline = .now + .milliseconds(200)
       if let screen, !screen.atBottom { scroll(to: screen.totalRows) }
     case .paste:
+      echoDeadline = .now + .milliseconds(200)
       if let screen, !screen.atBottom { scroll(to: screen.totalRows) }
     default: break
     }
@@ -490,6 +508,7 @@ public final class TerminalSession: ObservableObject {
       return
     }
     if let screen, !screen.atBottom { scroll(to: screen.totalRows) }
+    echoDeadline = .now + .milliseconds(200)
     send(.input, bytes: Data(text.utf8))
     if liveState.phase == .unknown && (text == "\r" || text == "\n" || text == "\u{3}") {
       inspectForeground()
@@ -693,6 +712,9 @@ public final class TerminalSession: ObservableObject {
     streamID = nil
     isConnecting = false
     needsPaint = false
+    nextPaint = nil
+    echoDeadline = nil
+    waitingToPaint = false
   }
 
   private func retire(remember: Bool = true) {
