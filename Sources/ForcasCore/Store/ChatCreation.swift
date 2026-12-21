@@ -1,17 +1,17 @@
-import Combine
 import Foundation
+import Observation
 import OrcaProtocol
 
 /// A separate, explicit creation flow. Until Create is pressed the old chat stays mounted
 /// in the store and its draft, model selection and reading position are untouched.
 @MainActor
-public final class ChatCreation: ObservableObject {
+@Observable
+public final class ChatCreation {
   /// A new conversation can be prepared without sending or editing the current one.
   /// Keep the text separate even when Orca later returns an existing empty Bot chat.
-  @Published public var firstMessage = ""
+  public var firstMessage = ""
   public private(set) var attachments = ChatAttachments()
-  @Published public internal(set) var acceptsImages = false
-  private var changes: AnyCancellable?
+  public internal(set) var acceptsImages = false
   func restore(_ seed: ChatDraftCache.Seed?) {
     if let seed {
       firstMessage = seed.text
@@ -19,15 +19,14 @@ public final class ChatCreation: ObservableObject {
       agent = seed.agent
       models.choice = seed.choice
     }
-    changes = attachments.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
   }
   var hasDraft: Bool { !firstMessage.isEmpty || attachments.pending }
-  @Published public internal(set) var agents: [String] = []
-  @Published public internal(set) var agent: String?
-  @Published public internal(set) var models = ChatModelMenu()
-  @Published public internal(set) var supported = false
-  @Published public internal(set) var busy = false
-  @Published public internal(set) var error: String?
+  public internal(set) var agents: [String] = []
+  public internal(set) var agent: String?
+  public internal(set) var models = ChatModelMenu()
+  public internal(set) var supported = false
+  public internal(set) var busy = false
+  public internal(set) var error: String?
   public var isBot: Bool { botID != nil }
   public var ready: Bool {
     supported && !busy && !models.loading && !models.invalid && agent != nil

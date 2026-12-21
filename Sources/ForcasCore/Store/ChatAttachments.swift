@@ -1,5 +1,5 @@
-import Combine
 import Foundation
+import Observation
 import OrcaProtocol
 
 /// Encoded pixels only. Names are local display labels, never paths or wire fields.
@@ -17,11 +17,12 @@ public struct ChatDraftImage: Identifiable, Equatable, Sendable {
 /// Owned by precisely one draft, including while an importer finishes in another chat.
 /// An incomplete import blocks delivery until acknowledged. Never send a partial batch.
 @MainActor
-public final class ChatAttachments: ObservableObject {
-  @Published public private(set) var items: [ChatDraftImage] = []
-  @Published public private(set) var importing = false
-  @Published public private(set) var issue: String?
-  @Published public internal(set) var uploading: Int?
+@Observable
+public final class ChatAttachments {
+  public private(set) var items: [ChatDraftImage] = []
+  public private(set) var importing = false
+  public private(set) var issue: String?
+  public internal(set) var uploading: Int?
   public var busy: Bool { importing || uploading != nil }
   public var pending: Bool { !items.isEmpty || busy || issue != nil }
   public var ready: Bool { !busy && issue == nil }

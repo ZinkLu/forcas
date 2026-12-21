@@ -1,7 +1,7 @@
 import ForcasChatUI
 import SwiftUI
 
-extension SessionChat {
+extension SessionComposerDock {
   var feedback: ChatFeedback? {
     let open = ChatFeedback.Action("Open in Orca", perform: ui.openOrca)
     let retry = ChatFeedback.Action("Retry") { Task { await session.retryHistory(for: draft) } }

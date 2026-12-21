@@ -174,6 +174,18 @@ private struct ScrollOwner: NSViewRepresentable {
   }
 }
 
+/// Main-actor counters for SwiftUI invalidation tests. Zero runtime overhead in production.
+@MainActor
+enum ChatTranscriptMetrics {
+  static var transcriptBodies = 0
+  static var messageBodies = 0
+
+  static func reset() {
+    transcriptBodies = 0
+    messageBodies = 0
+  }
+}
+
 public struct ChatTranscript: View {
   private struct Measurement: Equatable {
     let frame: CGRect
@@ -219,6 +231,7 @@ public struct ChatTranscript: View {
   }
 
   public var body: some View {
+    let _ = { ChatTranscriptMetrics.transcriptBodies &+= 1 }()
     let glass = Glass(scheme)
     GeometryReader { size in
       let height = size.size.height
@@ -333,6 +346,7 @@ public struct ChatMessage: View {
     self.callbacks = callbacks
   }
   public var body: some View {
+    let _ = { ChatTranscriptMetrics.messageBodies &+= 1 }()
     let item = row.item
     VStack(alignment: .leading, spacing: 8) {
       switch ChatBlockRegistry.resolve(item) {

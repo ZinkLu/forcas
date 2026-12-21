@@ -54,8 +54,9 @@ public struct ChatComposer: View {
   }
 
   /// `promptOwnsFocus` is true while a question in this chat waits for an answer and holds the keyboard.
-  init(
-    text: Binding<String>, state: ChatComposerState, actions: ChatComposerActions, promptOwnsFocus: Bool
+  public init(
+    text: Binding<String>, state: ChatComposerState, actions: ChatComposerActions = .init(),
+    promptOwnsFocus: Bool
   ) {
     self.init(text: text, state: state, actions: actions)
     self.promptOwnsFocus = promptOwnsFocus

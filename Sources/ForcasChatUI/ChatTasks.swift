@@ -8,7 +8,7 @@ public extension ChatRow {
     dockedTaskItem(in: rows)?.acceptedTasks
   }
 
-  internal static func dockedTaskItem(in rows: [ChatRow]) -> OrcaChatItem? {
+  static func dockedTaskItem(in rows: [ChatRow]) -> OrcaChatItem? {
     for row in rows.reversed() {
       let entries = row.actions.isEmpty ? [row.item] : row.actions
       for item in entries.reversed() where item.scope.agent == nil {
@@ -20,18 +20,22 @@ public extension ChatRow {
   }
 }
 
-struct ChatTasks: View {
+public struct ChatTasks: View {
   let list: OrcaTaskList
   var docked = false
   @State private var expanded = false
   @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceMotion) private var reduce
+  public init(list: OrcaTaskList, docked: Bool = false) {
+    self.list = list
+    self.docked = docked
+  }
   private var subtitle: String {
     if list.entries.isEmpty { return "Cleared" }
     guard let current = list.current else { return "Completed" }
     return (current.state == .active ? "Running · " : "") + current.title
   }
-  var body: some View {
+  public var body: some View {
     let glass = Glass(scheme)
     VStack(spacing: 0) {
       Button {

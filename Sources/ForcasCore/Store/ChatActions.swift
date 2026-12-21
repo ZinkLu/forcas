@@ -1,5 +1,5 @@
-import Combine
 import Foundation
+import Observation
 import OrcaProtocol
 
 public struct ChatCompactInput: Equatable, Sendable {
@@ -13,13 +13,14 @@ public struct ChatCompactInput: Equatable, Sendable {
 }
 
 @MainActor
-public final class ChatQueueEditor: ObservableObject, Identifiable {
+@Observable
+public final class ChatQueueEditor: Identifiable {
   public let id = UUID()
   public let card: OrcaQueueCard
-  @Published public var text: String
-  @Published public private(set) var held = false
-  @Published public private(set) var issue: String?
-  fileprivate var leaseID: String?
+  public var text: String
+  public private(set) var held = false
+  public private(set) var issue: String?
+  @ObservationIgnored fileprivate var leaseID: String?
   fileprivate init(_ card: OrcaQueueCard, text: String) {
     self.card = card
     self.text = text

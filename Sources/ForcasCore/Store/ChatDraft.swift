@@ -1,5 +1,5 @@
-import Combine
 import Foundation
+import Observation
 import OrcaProtocol
 
 /// A dispatch can fail after the RPC itself succeeded. Use the public rejection
@@ -35,18 +35,20 @@ struct ChatDispatchRefusal: LocalizedError {
   }
 }
 
-/// The composer observes only its own text. Keystrokes never invalidate the whole workspace.
+/// The composer observes only its own text. Keystrokes never invalidate the whole workspace
+/// or the mounted chat transcript.
 @MainActor
-public final class ChatDraft: ObservableObject {
-  @Published public internal(set) var commands: [OrcaComposerCommand] = []
-  @Published public internal(set) var changingOption = false
-  public private(set) var chosenSkills: [OrcaComposerCommand] = []
+@Observable
+public final class ChatDraft {
+  public internal(set) var commands: [OrcaComposerCommand] = []
+  public internal(set) var changingOption = false
+  @ObservationIgnored public private(set) var chosenSkills: [OrcaComposerCommand] = []
   public func selectSkill(_ command: OrcaComposerCommand) {
     guard command.category == .skill, command.path != nil, commands.contains(command) else { return }
     chosenSkills.removeAll { $0.name == command.name }
     if chosenSkills.count < 16 { chosenSkills.append(command) }
   }
-  @Published public var text = "" {
+  public var text = "" {
     didSet {
       if text != oldValue {
         restoredAfterUncertainty = nil
@@ -66,7 +68,7 @@ public final class ChatDraft: ObservableObject {
     public let text: String
     var offset: Int
   }
-  @Published public private(set) var textAttachments: [TextAttachment] = []
+  public private(set) var textAttachments: [TextAttachment] = []
   public func pasteText(_ value: String, selection: NSRange) -> Bool {
     guard !submitting, value.utf8.count >= 32 * 1024, selection.location >= 0, selection.length >= 0,
       selection.location <= text.utf16.count,
@@ -93,42 +95,41 @@ public final class ChatDraft: ObservableObject {
     return result
   }
   public let attachments = ChatAttachments()
-  private var changes: AnyCancellable?
-  var lastImages: [ChatDraftImage] = []
-  private var failedImages: [ChatDraftImage] = []
-  @Published public internal(set) var models = ChatModelMenu()
-  @Published public internal(set) var submitting = false
-  @Published public internal(set) var stopping = false
-  @Published public internal(set) var deliveryWarning: String?
-  @Published public internal(set) var failedSubmission: String?
-  @Published public var disclosures: [String: Bool] = [:]
-  public var readingOffset: Double?
-  @Published public internal(set) var loadingEarlier = false
-  var history = ChatHistoryWindow()
-  var submissions = ChatSubmissions()
-  @Published public internal(set) var followUps: OrcaFollowUps?
-  @Published public internal(set) var queue = ChatQueue()
-  @Published public internal(set) var action: OrcaChatAction?
-  @Published public internal(set) var actionError: String?
-  @Published public internal(set) var actionNote: String?
-  @Published public internal(set) var editor: ChatQueueEditor?
+  @ObservationIgnored var lastImages: [ChatDraftImage] = []
+  @ObservationIgnored private var failedImages: [ChatDraftImage] = []
+  public internal(set) var models = ChatModelMenu()
+  public internal(set) var submitting = false
+  public internal(set) var stopping = false
+  public internal(set) var deliveryWarning: String?
+  public internal(set) var failedSubmission: String?
+  public var disclosures: [String: Bool] = [:]
+  @ObservationIgnored public var readingOffset: Double?
+  public internal(set) var loadingEarlier = false
+  @ObservationIgnored var history = ChatHistoryWindow()
+  @ObservationIgnored var submissions = ChatSubmissions()
+  public internal(set) var followUps: OrcaFollowUps?
+  public internal(set) var queue = ChatQueue()
+  public internal(set) var action: OrcaChatAction?
+  public internal(set) var actionError: String?
+  public internal(set) var actionNote: String?
+  public internal(set) var editor: ChatQueueEditor?
   public func dismissActionNotice() {
     actionError = nil
     actionNote = nil
   }
-  @Published public internal(set) var awaitingDispatch = false
-  var followUpAgent: String?
-  var followUpEpoch: UUID?
-  var observedOperation: String?
-  var dispatchConfirmed = false
-  var restoredAfterUncertainty: String?
-  var lastOperation: String? {
+  public internal(set) var awaitingDispatch = false
+  @ObservationIgnored var followUpAgent: String?
+  @ObservationIgnored var followUpEpoch: UUID?
+  @ObservationIgnored var observedOperation: String?
+  @ObservationIgnored var dispatchConfirmed = false
+  @ObservationIgnored var restoredAfterUncertainty: String?
+  @ObservationIgnored var lastOperation: String? {
     didSet { if oldValue != lastOperation { pendingOnHost = false } }
   }
-  private(set) var pendingOnHost = false
-  var lastText: String?
-  var originalSelection: OrcaChatSelection?
-  @Published var pendingResponse = false
+  @ObservationIgnored private(set) var pendingOnHost = false
+  @ObservationIgnored var lastText: String?
+  @ObservationIgnored var originalSelection: OrcaChatSelection?
+  var pendingResponse = false
   func clearHeldWarning() {
     if !awaitingDispatch && lastOperation == nil && restoredAfterUncertainty == nil { deliveryWarning = nil }
   }
@@ -233,9 +234,7 @@ public final class ChatDraft: ObservableObject {
     }
   }
 
-  public init() {
-    changes = attachments.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
-  }
+  public init() {}
 }
 
 /// In-memory only. A runtime identity change discards this cache.

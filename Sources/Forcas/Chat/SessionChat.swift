@@ -8,11 +8,9 @@ import UniformTypeIdentifiers
 struct SessionChat: View {
   @ObservedObject var ui: CompanionUI
   @ObservedObject var session: ForcasStore
-  @ObservedObject var draft: ChatDraft
+  let draft: ChatDraft
   @Environment(\.allowsRuntimeRequests) private var runtime
-
   @Environment(\.controlActiveState) private var activation
-  @State private var dictating = false
 
   private var viewedSession: String? {
     guard runtime, activation == .key, ui.overlay == nil, session.chatReady,
@@ -29,20 +27,38 @@ struct SessionChat: View {
     let agent: String?
     let ready: Bool
   }
+
   private var key: SessionKey {
     .init(
       epoch: session.connectionID, id: session.activeSessionId, agent: session.followUpAgent,
       ready: session.chatReady && session.readOnlyReason == nil && session.historyProblem == nil)
   }
 
+  private var rows: [ChatRow] {
+    session.presentedRows.map { row in
+      ChatRow(
+        item: row.item, actions: row.actions, approvalTool: row.approvalTool, images: row.images,
+        actionable: session.canAnswer(row.item))
+    }
+  }
+
   var body: some View {
-    Conversation(
-      rows: rows, turn: turn, callbacks: callbacks, text: $draft.text, composer: composer, actions: actions,
-      queue: draft.queue.cards, queueActions: queueActions, feedback: feedback,
-      transcriptID: (ui.store.source?.id ?? "local") + "\u{1f}" + (session.activeSessionId ?? ""),
-      tailReady: session.chatReady || !session.presentedRows.isEmpty
-    ) {
-      if let editor = draft.editor { ActiveQueueEdit(editor: editor, draft: draft, session: session) }
+    let rows = self.rows
+    let taskItem = ChatRow.dockedTaskItem(in: rows)
+    let promptOwnsFocus = rows.contains { ChatPrompt.ownsFocus($0) }
+    let transcriptID = (ui.store.source?.id ?? "local") + "\u{1f}" + (session.activeSessionId ?? "")
+    let tailReady = session.chatReady || !session.presentedRows.isEmpty
+
+    VStack(spacing: 0) {
+      SessionGoalBanner(draft: draft)
+      SessionTranscriptPane(
+        ui: ui, session: session, draft: draft, rows: rows, dockedTaskID: taskItem?.id,
+        transcriptID: transcriptID, tailReady: tailReady
+      )
+      SessionComposerDock(
+        ui: ui, session: session, draft: draft, taskItem: taskItem,
+        promptOwnsFocus: promptOwnsFocus
+      )
     }
     .id(ObjectIdentifier(draft))
     .onChange(of: session.chatGate, initial: true) { _, _ in
@@ -50,14 +66,6 @@ struct SessionChat: View {
     }
     .task(id: viewedSession) {
       if let id = viewedSession { await session.markViewedBotChat(session: id, focused: true) }
-    }
-    .onReceive(
-      NotificationCenter.default.publisher(for: NSTextInputContext.keyboardSelectionDidChangeNotification)
-    ) { _ in
-      dictating = Self.systemDictationActive
-    }
-    .onChange(of: activation) { _, state in
-      dictating = state == .key && Self.systemDictationActive
     }
     .task(id: key) { if runtime && key.ready { await session.prepareComposer(draft) } }
     .task(id: draft.awaitingDispatch) {
@@ -69,14 +77,39 @@ struct SessionChat: View {
       return true
     }
   }
+}
 
-  private var rows: [ChatRow] {
-    session.presentedRows.map { row in
-      ChatRow(
-        item: row.item, actions: row.actions, approvalTool: row.approvalTool, images: row.images,
-        actionable: session.canAnswer(row.item))
+private struct SessionGoalBanner: View {
+  let draft: ChatDraft
+
+  var body: some View {
+    if let goal = draft.models.catalog?.options.goal {
+      GoalBanner(text: goal).padding(.horizontal, 16).padding(.top, 12)
     }
   }
+}
+
+/// Observes only transcript inputs. Keystrokes on `draft.text` never invalidate this subtree.
+private struct SessionTranscriptPane: View {
+  let ui: CompanionUI
+  @ObservedObject var session: ForcasStore
+  @Bindable var draft: ChatDraft
+  let rows: [ChatRow]
+  let dockedTaskID: String?
+  let transcriptID: String
+  let tailReady: Bool
+
+  var body: some View {
+    // Mount the scroll view with its first tail. The editor stays alive while history loads.
+    if tailReady {
+      ChatTranscript(rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: dockedTaskID)
+        .id(transcriptID)
+        .transition(.identity)
+    } else {
+      Color.clear
+    }
+  }
+
   private var turn: ChatTurnIndicator {
     let status = session.activeSessionStatus
     let live = session.liveTurn
@@ -144,6 +177,44 @@ struct SessionChat: View {
       }
     }
     return output
+  }
+}
+
+/// Owns the composer, feedback banner, docked tasks, and queue strip.
+/// Keystrokes on `@Observable ChatDraft.text` re-evaluate only this dock.
+struct SessionComposerDock: View {
+  @ObservedObject var ui: CompanionUI
+  @ObservedObject var session: ForcasStore
+  @Bindable var draft: ChatDraft
+  let taskItem: OrcaChatItem?
+  let promptOwnsFocus: Bool
+  @Environment(\.controlActiveState) private var activation
+  @State private var dictating = false
+
+  private var working: Bool {
+    session.isActiveSessionWorking && !session.waitingForAction
+  }
+
+  var body: some View {
+    VStack(spacing: 8) {
+      if let feedback { FeedbackStrip(note: feedback) }
+      if let tasks = taskItem?.acceptedTasks { ChatTasks(list: tasks, docked: true) }
+      if !draft.queue.cards.isEmpty {
+        QueueStrip(draft.queue.cards, working: working, actions: queueActions)
+      }
+      if let editor = draft.editor { ActiveQueueEdit(editor: editor, draft: draft, session: session) }
+      ChatComposer(
+        text: $draft.text, state: composer, actions: actions, promptOwnsFocus: promptOwnsFocus)
+    }
+    .padding(.horizontal, 16).padding(.bottom, 12)
+    .onReceive(
+      NotificationCenter.default.publisher(for: NSTextInputContext.keyboardSelectionDidChangeNotification)
+    ) { _ in
+      dictating = Self.systemDictationActive
+    }
+    .onChange(of: activation) { _, state in
+      dictating = state == .key && Self.systemDictationActive
+    }
   }
 
   private var composer: ChatComposerState {
@@ -276,7 +347,7 @@ struct SessionChat: View {
 }
 
 private struct ActiveQueueEdit: View {
-  @ObservedObject var editor: ChatQueueEditor
+  @Bindable var editor: ChatQueueEditor
   let draft: ChatDraft
   let session: ForcasStore
   var body: some View {

@@ -87,11 +87,14 @@ public struct Conversation<Editor: View>: View {
   }
 }
 
-struct GoalBanner: View {
+public struct GoalBanner: View {
   let text: String
   @Environment(\.colorScheme) private var scheme
   @State private var expanded = false
-  var body: some View {
+  public init(text: String) {
+    self.text = text
+  }
+  public var body: some View {
     let glass = Glass(scheme)
     Button {
       withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) { expanded.toggle() }
@@ -108,10 +111,13 @@ struct GoalBanner: View {
   }
 }
 
-struct FeedbackStrip: View {
+public struct FeedbackStrip: View {
   let note: ChatFeedback
   @Environment(\.colorScheme) private var scheme
-  var body: some View {
+  public init(note: ChatFeedback) {
+    self.note = note
+  }
+  public var body: some View {
     let glass = Glass(scheme)
     HStack(spacing: 8) {
       if note.error {
