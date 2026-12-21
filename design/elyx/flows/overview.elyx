@@ -1,0 +1,187 @@
+import "screens/ambient-pills.elyx" as pillsScreen
+import "screens/companion-main.elyx" as mainScreen
+import "screens/companion-drag-pin.elyx" as dragScreen
+import "screens/companion-needs-you.elyx" as needsScreen
+import "screens/companion-command-k.elyx" as cmdkScreen
+import "screens/companion-terminal.elyx" as termScreen
+import "screens/companion-projects.elyx" as projectsScreen
+import "screens/chat-protocol-kit.elyx" as protocolScreen
+import "screens/motion-streaming-kit.elyx" as motionScreen
+import "screens/companion-new-task.elyx" as newTaskScreen
+import "screens/companion-minimal.elyx" as minimalScreen
+import "screens/companion-subscriptions.elyx" as subsScreen
+import "screens/companion-files.elyx" as filesScreen
+
+file {
+  draw-connections: .true
+}
+
+// Row 1 (Light): macOS Notch Dynamic Island (with Optional Pinned Quota) -> Bots Main -> Projects
+dynamicIslandLight = frame : pillsScreen.macosDynamicIsland {
+  left: 320px,
+  top: 120px,
+  connections[0].label: "左翼点击 → 最新 Bot",
+  connections[0].target: companionBotsMainLight,
+  connections[1].label: "右翼点击 → 最新 Agent",
+  connections[1].route: [{y: -300px}],
+  connections[1].target: projectAgentLight
+}
+
+companionBotsMainLight = frame : mainScreen.companionMain {
+  left: 1520px,
+  top: 120px,
+  connections[0].label: "切 Projects 标签",
+  connections[0].target: projectAgentLight,
+  connections[1].label: "点 Needs you / Ports 管理",
+  connections[1].target: companionNeedsYouLight,
+  connections[2].label: "收起侧栏 → 极简 56px 图标轨",
+  connections[2].route: [{y: 0px}],
+  connections[2].target: minimalZenLight
+}
+
+projectAgentLight = frame : projectsScreen.projectWorktreeAgent {
+  left: 2720px,
+  top: 120px,
+  connections[0].label: "侧栏直切 >_ swift test",
+  connections[0].target: projectTerminalLight
+}
+
+projectTerminalLight = frame : projectsScreen.projectWorktreeTerminal {
+  left: 3920px,
+  top: 120px
+}
+
+// Row 2 (Light): Floating Indicator Pill -> Needs You + Ports -> Term -> Drag Reorder
+floatingPillLight = frame : pillsScreen.ambientPillStates {
+  left: 320px,
+  top: 980px,
+  connections[0].label: "点击「需要你」直达审批",
+  connections[0].target: companionNeedsYouLight
+}
+
+companionNeedsYouLight = frame : needsScreen.companionNeedsYou {
+  left: 1520px,
+  top: 980px
+}
+
+companionWildTermLight = frame : termScreen.companionTerminal {
+  left: 2720px,
+  top: 980px
+}
+
+companionDragPinLight = frame : dragScreen.companionDragPin {
+  left: 3920px,
+  top: 980px
+}
+
+// Row 3 (Light): 3-Phase Morph + ⌘K + Full Orca Chat Protocol Kit + Motion & Streaming Kit
+morphKeyframesLight = frame : pillsScreen.morphSequence {
+  left: 320px,
+  top: 1840px
+}
+
+companionCommandKLight = frame : cmdkScreen.companionCommandK {
+  left: 1520px,
+  top: 1840px
+}
+
+orcaProtocolKitLight = frame : protocolScreen.orcaChatProtocolKit {
+  left: 2720px,
+  top: 1840px
+}
+
+motionStreamingKitLight = frame : motionScreen.motionStreamingKit {
+  left: 4320px,
+  top: 1840px
+}
+
+// Row 4 (Light): Creation & Group Lifecycle Flows
+projectNewFromWorktreeHoverLight = frame : newTaskScreen.projectNewFromWorktreeHover {
+  left: 320px,
+  top: 3260px,
+  connections[0].label: "点 Project +（关联或新建 Worktree）",
+  connections[0].target: projectNewFromProjectLight
+}
+
+projectNewFromProjectLight = frame : newTaskScreen.projectNewFromProject {
+  left: 1520px,
+  top: 3260px
+}
+
+termConnectHostLight = frame : termScreen.companionTerminalConnectHost {
+  left: 2720px,
+  top: 3260px
+}
+
+projectGroupLifecycleLight = frame : newTaskScreen.projectGroupLifecycle {
+  left: 3920px,
+  top: 3260px
+}
+
+// Row 5 (Light): Ultra-Minimal "清凉" 56px Rail Mode (Zen + Hover Cascade Pop-ups) & Global Multi-Server Subscriptions
+minimalZenLight = frame : minimalScreen.minimalCompanionZen {
+  left: 320px,
+  top: 4120px,
+  connections[0].label: "悬停第一层级图标 → 级联弹窗",
+  connections[0].target: minimalHoverProjectsLight
+}
+
+minimalHoverProjectsLight = frame : minimalScreen.minimalCompanionHoverProjects {
+  left: 1400px,
+  top: 4120px,
+  connections[0].label: "Term 图标轨悬停主机",
+  connections[0].target: minimalHoverTermLight
+}
+
+minimalHoverTermLight = frame : minimalScreen.minimalCompanionHoverTerm {
+  left: 2480px,
+  top: 4120px
+}
+
+subscriptionsFullLight = frame : subsScreen.companionSubscriptionsFull {
+  left: 3560px,
+  top: 4120px
+}
+
+// Row 6 (Light): Collapsible Right File Tree + Remote System Viewer + Minimal Mode Subscriptions
+fileCodePreviewLight = frame : filesScreen.companionFileCodePreview {
+  left: 320px,
+  top: 4980px,
+  connections[0].label: "远端 Host 富媒体 / PDF 系统预览",
+  connections[0].target: fileMediaPreviewLight
+}
+
+fileMediaPreviewLight = frame : filesScreen.companionFileMediaPreview {
+  left: 1740px,
+  top: 4980px
+}
+
+subscriptionsMinimalLight = frame : subsScreen.companionSubscriptionsMinimal {
+  left: 3160px,
+  top: 4980px
+}
+
+// Row 7 (Dark Mode via @with-context): Minimal Zen Dark + Minimal Hover Cascade Dark + Global Subscriptions Dark + Projects Dark
+@with-context(appearance="dark")
+minimalZenDark = frame : minimalScreen.minimalCompanionZen {
+  left: 320px,
+  top: 5840px
+}
+
+@with-context(appearance="dark")
+minimalHoverProjectsDark = frame : minimalScreen.minimalCompanionHoverProjects {
+  left: 1400px,
+  top: 5840px
+}
+
+@with-context(appearance="dark")
+subscriptionsFullDark = frame : subsScreen.companionSubscriptionsFull {
+  left: 2480px,
+  top: 5840px
+}
+
+@with-context(appearance="dark")
+projectAgentDark = frame : projectsScreen.projectWorktreeAgent {
+  left: 3700px,
+  top: 5840px
+}

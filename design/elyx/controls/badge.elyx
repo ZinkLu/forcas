@@ -1,0 +1,223 @@
+import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
+import "tokens/numbers.elyx" as numTokens
+import "tokens/fonts.elyx" as fontTokens
+import "controls/status-dot.elyx" as dots
+import "resources/assets/port-globe.svg" as portIcon
+import "resources/assets/quota-arc-68.svg" as quotaArc68
+import "resources/assets/quota-arc-84.svg" as quotaArc84
+import "resources/assets/claude.svg" as claudeIcon
+import "resources/assets/codex.svg" as codexIcon
+
+export metaChip = frame {
+  left: 40px,
+  top: 40px,
+  height: 20px,
+  layout: {stack: {align-items: .center, item-gap: 4px}},
+  fill: colorTokens.surface.sheet-subtle,
+  border: {color: colorTokens.border.subtle, width: 0.5px},
+  corner-radius: lengthTokens.radius.xs,
+  padding: [0px, 8px],
+  children: label,
+
+  label = text {
+    fill: colorTokens.ink.secondary,
+    contents: "local · main",
+    font-size: numTokens.typeSize.micro,
+    font-family: fontTokens.family.mono,
+    font-style: "Regular"
+  }
+}
+
+export kbdChip = frame {
+  left: 40px,
+  top: 100px,
+  height: 20px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  fill: colorTokens.surface.sheet-subtle,
+  border: {color: colorTokens.border.subtle, width: 0.75px},
+  corner-radius: lengthTokens.radius.xs,
+  padding: [0px, 4px],
+  children: keyLabel,
+
+  keyLabel = text {
+    fill: colorTokens.ink.tertiary,
+    contents: "⌘K",
+    font-size: numTokens.typeSize.micro,
+    font-family: fontTokens.family.ui,
+    font-style: "Medium"
+  }
+}
+
+@variants(portPillActive)
+export portPill = frame {
+  left: 40px,
+  top: 160px,
+  height: 28px,
+  layout: {stack: {align-items: .center, item-gap: 4px}},
+  fill: colorTokens.surface.sheet-subtle,
+  border: {color: colorTokens.border.subtle, width: 0.75px},
+  corner-radius: lengthTokens.radius.pill,
+  padding: [0px, 8px],
+  children: [globe, portText],
+
+  globe = asset {
+    width: 12px,
+    height: 12px,
+    fill: colorTokens.accent.primary,
+    contents: portIcon
+  }
+
+  portText = text {
+    fill: colorTokens.ink.secondary,
+    contents: "2 ports",
+    font-size: numTokens.typeSize.micro,
+    font-family: fontTokens.family.mono,
+    font-style: "Regular"
+  }
+}
+
+export portPillActive = frame : portPill {
+  left: 180px,
+  top: 160px,
+  border[0].color: colorTokens.accent.primary-border,
+  fill[0].color: colorTokens.accent.primary-soft,
+
+  portText {
+    fill[0].color: colorTokens.accent.primary
+  }
+}
+
+// Restrained global multi-server subscription/quota trigger pill (16px Ring + Centered 8px Provider SVG + %)
+@variants(quotaPillWarn, quotaPillActive)
+export quotaPill = frame {
+  left: 320px,
+  top: 160px,
+  height: 28px,
+  layout: {stack: {align-items: .center, item-gap: 4px}},
+  fill: colorTokens.surface.sheet-subtle,
+  border: {color: colorTokens.border.subtle, width: 0.75px},
+  corner-radius: lengthTokens.radius.pill,
+  padding: [0px, 8px],
+  children: [ringBadge, pctTxt],
+
+  ringBadge = frame {
+    width: 16px,
+    height: 16px,
+    children: [arcIco, providerIco],
+
+    arcIco = asset {
+      left: 0px,
+      top: 0px,
+      width: 16px,
+      height: 16px,
+      fill: colorTokens.ink.secondary,
+      contents: quotaArc68
+    }
+
+    providerIco = asset {
+      left: 4px,
+      top: 4px,
+      width: 8px,
+      height: 8px,
+      fill: colorTokens.ink.agent-icon,
+      contents: claudeIcon
+    }
+  }
+
+  pctTxt = text {
+    fill: colorTokens.ink.secondary,
+    contents: "68%",
+    font-size: numTokens.typeSize.micro,
+    font-family: fontTokens.family.mono
+  }
+}
+
+export quotaPillWarn = frame : quotaPill {
+  left: 420px,
+  top: 160px,
+
+  ringBadge {
+    arcIco {
+      fill[0].color: colorTokens.accent.quota-warn,
+      contents: quotaArc84
+    }
+
+    providerIco {
+      fill[0].color: colorTokens.ink.agent-icon,
+      contents: codexIcon
+    }
+  }
+
+  pctTxt {
+    fill[0].color: colorTokens.ink.secondary,
+    contents: "84%"
+  }
+}
+
+export quotaPillActive = frame : quotaPill {
+  left: 520px,
+  top: 160px,
+  border[0].color: colorTokens.accent.primary-border,
+  fill[0].color: colorTokens.accent.primary-soft,
+
+  ringBadge {
+    arcIco {
+      fill[0].color: colorTokens.accent.quota-warn,
+      contents: quotaArc84
+    }
+
+    providerIco {
+      fill[0].color: colorTokens.accent.primary,
+      contents: codexIcon
+    }
+  }
+
+  pctTxt {
+    fill[0].color: colorTokens.accent.primary,
+    contents: "84%"
+  }
+}
+
+export statusPillRunning = frame {
+  left: 40px,
+  top: 220px,
+  height: 24px,
+  layout: {stack: {align-items: .center, item-gap: 4px}},
+  fill: colorTokens.accent.primary-soft,
+  corner-radius: lengthTokens.radius.pill,
+  padding: [0px, 8px],
+  children: [dot, statusText],
+
+  dot = frame : dots.statusDotRunning {}
+
+  statusText = text {
+    fill: colorTokens.accent.primary,
+    contents: "Running",
+    font-size: numTokens.typeSize.caption,
+    font-family: fontTokens.family.ui,
+    font-style: "Medium"
+  }
+}
+
+export statusPillNeedsYou = frame {
+  left: 180px,
+  top: 220px,
+  height: 24px,
+  layout: {stack: {align-items: .center, item-gap: 4px}},
+  fill: colorTokens.accent.needs-you-soft,
+  border: {color: colorTokens.accent.needs-you-border, width: 0.5px},
+  corner-radius: lengthTokens.radius.pill,
+  padding: [0px, 8px],
+  children: [dot, statusText],
+
+  dot = frame : dots.statusDotNeedsYou {}
+
+  statusText = text {
+    fill: colorTokens.accent.needs-you,
+    contents: "Needs you",
+    font-size: numTokens.typeSize.caption,
+    font-family: fontTokens.family.ui,
+    font-style: "Medium"
+  }
+}

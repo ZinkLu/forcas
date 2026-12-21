@@ -1,0 +1,83 @@
+import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
+import "tokens/numbers.elyx" as numTokens
+import "tokens/fonts.elyx" as fontTokens
+
+@variants(secondaryButton, ghostButton, disabledButton)
+export actionButton = frame {
+  left: 40px,
+  top: 40px,
+  height: 32px,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 8px}
+  },
+  fill: colorTokens.accent.primary,
+  shadow: [
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-sheet,
+        offset: point(0px, 2px),
+        blur-radius: 6px
+      }
+    },
+    {
+      inner-shadow: {
+        color: colorTokens.border.shell-rim,
+        offset: point(0px, 1px),
+        blur-radius: 0.5px
+      }
+    }
+  ],
+  corner-radius: lengthTokens.radius.pill,
+  corner-smoothing: 0.6,
+  padding: [0px, 16px],
+  children: label,
+
+  label = text {
+    fill: colorTokens.ink.on-accent,
+    contents: "Allow",
+    font-size: numTokens.typeSize.label,
+    font-family: fontTokens.family.ui,
+    font-style: "Medium"
+  }
+}
+
+export secondaryButton = frame : actionButton {
+  left: 160px,
+  top: 40px,
+  border[0].color: colorTokens.border.strong,
+  border[0].width: 0.75px,
+  fill[0].color: colorTokens.surface.sheet,
+
+  label {
+    fill[0].color: colorTokens.ink.primary,
+    contents: "Deny"
+  }
+}
+
+export ghostButton = frame : actionButton {
+  left: 280px,
+  top: 40px,
+  border[0].color: colorTokens.border.subtle,
+  border[0].width: 0.5px,
+  fill[0].color: colorTokens.surface.sheet-subtle,
+
+  label {
+    fill[0].color: colorTokens.ink.secondary,
+    contents: "Open in Orca"
+  }
+}
+
+export disabledButton = frame : actionButton {
+  left: 440px,
+  top: 40px,
+  opacity: 0.55,
+  border[0].color: colorTokens.border.subtle,
+  border[0].width: 0.5px,
+  fill[0].color: colorTokens.surface.sheet-subtle,
+
+  label {
+    fill[0].color: colorTokens.ink.disabled,
+    contents: "Locked"
+  }
+}

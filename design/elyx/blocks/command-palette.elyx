@@ -1,0 +1,354 @@
+import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
+import "tokens/numbers.elyx" as numTokens
+import "tokens/fonts.elyx" as fontTokens
+import "controls/status-dot.elyx" as dots
+import "controls/badge.elyx" as badges
+import "resources/assets/port-globe.svg" as portIcon
+import "resources/assets/search.svg" as searchIcon
+import "resources/assets/repo.svg" as repoIcon
+import "resources/assets/bot.svg" as botIcon
+import "resources/assets/terminal.svg" as termIcon
+import "resources/assets/server.svg" as serverIcon
+
+// Global ⌘K Quick Switcher (528px wide, strict 4px grid, 100% English static chrome)
+export commandPalette = frame {
+  left: 40px,
+  top: 40px,
+  width: 528px,
+  layout: {stack: {direction: .column, align-items: .stretch}},
+  fill: colorTokens.surface.popover,
+  border: colorTokens.border.strong,
+  shadow: [
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window,
+        offset: point(0px, 20px),
+        blur-radius: 48px,
+        spread: -4px
+      }
+    },
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 12px
+      }
+    },
+    {
+      inner-shadow: {
+        color: colorTokens.border.shell-rim,
+        offset: point(0px, 1px),
+        blur-radius: 1px
+      }
+    }
+  ],
+  filter: {type: .background-blur, radius: 24px, saturation: 1.15},
+  corner-radius: lengthTokens.radius.sheet,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [searchHeader, resultsList, footerLegend],
+
+  searchHeader = frame {
+    width: 100%,
+    height: 44px,
+    layout: {
+      grid: {
+        columns: [16px, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 12px,
+        align-items: .center
+      }
+    },
+    border: {color: colorTokens.border.subtle, width: 0.75px, sides: .bottom},
+    padding: [0px, 16px],
+    children: [searchGlyph, queryCluster, escChip],
+
+    searchGlyph = asset {
+      width: 16px,
+      height: 16px,
+      fill: colorTokens.accent.primary,
+      contents: searchIcon
+    }
+
+    queryCluster = frame {
+      layout: {stack: {align-items: .center, item-gap: 1px}},
+      children: [queryText, caret],
+
+      queryText = text {
+        fill: colorTokens.ink.primary,
+        contents: "rz",
+        font-size: numTokens.typeSize.title,
+        font-family: fontTokens.family.ui
+      }
+
+      caret = frame {
+        width: 1.5px,
+        height: 16px,
+        fill: colorTokens.accent.primary,
+        corner-radius: 1px
+      }
+    }
+
+    escChip = frame : badges.kbdChip {
+      keyLabel {
+        contents: "Esc"
+      }
+    }
+  }
+
+  resultsList = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    padding: 8px,
+    children: [
+      secBotsProjects,
+      itemBotSelected,
+      itemWorktree,
+      secTermsPorts,
+      itemWildTerm,
+      itemPortForward,
+      itemNewSshTerm
+    ],
+
+    secBotsProjects = frame {
+      layout: {stack: {align-items: .center}},
+      padding: [4px, 8px],
+      children: lbl,
+
+      lbl = text {
+        fill: colorTokens.ink.tertiary,
+        contents: "Bots & Project Worktrees",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.ui,
+        font-style: "Medium"
+      }
+    }
+
+    itemBotSelected = frame {
+      width: 100%,
+      height: 36px,
+      layout: {
+        grid: {
+          columns: [16px, 1fr, .auto, .auto],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      fill: colorTokens.accent.primary-soft,
+      corner-radius: lengthTokens.radius.sm,
+      padding: [0px, 8px],
+      children: [ico, titleTxt, hostChip, attnDot],
+
+      ico = asset {
+        width: 16px,
+        height: 16px,
+        fill: colorTokens.accent.primary,
+        contents: botIcon
+      }
+
+      titleTxt = text {
+        fill: colorTokens.ink.primary,
+        contents: "firebuddy · Story Table 合并审批",
+        font-size: numTokens.typeSize.label,
+        font-family: fontTokens.family.ui,
+        font-style: "Medium"
+      }
+
+      hostChip = frame : badges.metaChip {
+        label {
+          contents: "rzbox"
+        }
+      }
+
+      attnDot = frame : dots.statusDotNeedsYou {}
+    }
+
+    itemWorktree = frame {
+      width: 100%,
+      height: 36px,
+      layout: {
+        grid: {
+          columns: [16px, 1fr, .auto],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      corner-radius: lengthTokens.radius.sm,
+      padding: [0px, 8px],
+      children: [ico, titleTxt, hostChip],
+
+      ico = asset {
+        width: 16px,
+        height: 16px,
+        fill: colorTokens.ink.secondary,
+        contents: repoIcon
+      }
+
+      titleTxt = text {
+        fill: colorTokens.ink.primary,
+        contents: "Fireside · feat/glass (1 Chat · 1 Term)",
+        font-size: numTokens.typeSize.label,
+        font-family: fontTokens.family.ui
+      }
+
+      hostChip = frame : badges.metaChip {
+        label {
+          contents: "rzbox"
+        }
+      }
+    }
+
+    secTermsPorts = frame {
+      layout: {stack: {align-items: .center}},
+      padding: [8px, 8px, 4px],
+      children: lbl,
+
+      lbl = text {
+        fill: colorTokens.ink.tertiary,
+        contents: "Terminals, SSH Hosts & Ports",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.ui,
+        font-style: "Medium"
+      }
+    }
+
+    itemWildTerm = frame {
+      width: 100%,
+      height: 36px,
+      layout: {
+        grid: {
+          columns: [16px, 1fr, .auto, .auto],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      corner-radius: lengthTokens.radius.sm,
+      padding: [0px, 8px],
+      children: [ico, titleTxt, metaTxt, liveDot],
+
+      ico = asset {
+        width: 16px,
+        height: 16px,
+        fill: colorTokens.ink.secondary,
+        contents: termIcon
+      }
+
+      titleTxt = text {
+        fill: colorTokens.ink.primary,
+        contents: "htop · gpu check",
+        font-size: numTokens.typeSize.label,
+        font-family: fontTokens.family.ui
+      }
+
+      metaTxt = text {
+        fill: colorTokens.ink.tertiary,
+        contents: "rzbox",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.mono
+      }
+
+      liveDot = frame : dots.statusDotTerminal {}
+    }
+
+    itemPortForward = frame {
+      width: 100%,
+      height: 36px,
+      layout: {
+        grid: {
+          columns: [16px, 1fr, .auto],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      corner-radius: lengthTokens.radius.sm,
+      padding: [0px, 8px],
+      children: [ico, titleTxt, urlTxt],
+
+      ico = asset {
+        width: 16px,
+        height: 16px,
+        fill: colorTokens.ink.secondary,
+        contents: portIcon
+      }
+
+      titleTxt = text {
+        fill: colorTokens.ink.primary,
+        contents: "Open 127.0.0.1:4187 ← rzbox:4187",
+        font-size: numTokens.typeSize.label,
+        font-family: fontTokens.family.ui
+      }
+
+      urlTxt = text {
+        fill: colorTokens.ink.tertiary,
+        contents: "Fireside",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.mono
+      }
+    }
+
+    itemNewSshTerm = frame {
+      width: 100%,
+      height: 36px,
+      layout: {
+        grid: {
+          columns: [16px, 1fr, .auto],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      corner-radius: lengthTokens.radius.sm,
+      padding: [0px, 8px],
+      children: [ico, titleTxt, keyHint],
+
+      ico = asset {
+        width: 16px,
+        height: 16px,
+        fill: colorTokens.accent.primary,
+        contents: serverIcon
+      }
+
+      titleTxt = text {
+        fill: colorTokens.accent.primary,
+        contents: "New SSH Terminal · rzbox",
+        font-size: numTokens.typeSize.label,
+        font-family: fontTokens.family.ui
+      }
+
+      keyHint = frame : badges.kbdChip {
+        keyLabel {
+          contents: "⌘T"
+        }
+      }
+    }
+  }
+
+  footerLegend = frame {
+    width: 100%,
+    height: 32px,
+    layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
+    fill: colorTokens.surface.sheet-subtle,
+    border: {color: colorTokens.border.subtle, width: 0.5px, sides: .top},
+    padding: [0px, 16px],
+    children: [hostsConnected, keyTips],
+
+    hostsConnected = text {
+      fill: colorTokens.ink.tertiary,
+      contents: "Hosts: Local · rzbox · myUbuntuAmdJump · gpu-worker-02",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.ui
+    }
+
+    keyTips = text {
+      fill: colorTokens.ink.tertiary,
+      contents: "↑↓ Navigate · ↩ Open",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.ui
+    }
+  }
+}

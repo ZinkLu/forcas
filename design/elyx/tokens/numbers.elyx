@@ -1,0 +1,16 @@
+// Unified integer macOS HIG typographic scale (zero fractional sizes)
+export typeSize = tokens {
+  micro: 10,
+  caption: 11,
+  label: 12,
+  body: 13,
+  title: 14,
+  heading: 16
+}
+
+export lineHeight = tokens {
+  tight: 1.25,
+  normal: 1.45,
+  relaxed: 1.55,
+  code: 1.5
+}

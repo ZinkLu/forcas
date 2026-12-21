@@ -1,0 +1,980 @@
+import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
+import "tokens/numbers.elyx" as numTokens
+import "tokens/fonts.elyx" as fontTokens
+import "resources/assets/claude.svg" as claudeIcon
+import "resources/assets/codex.svg" as codexIcon
+import "resources/assets/antigravity.svg" as antigravityIcon
+import "resources/assets/pin.svg" as pinIcon
+import "resources/assets/refresh.svg" as refreshIcon
+import "resources/assets/server.svg" as serverIcon
+import "resources/assets/laptop.svg" as laptopIcon
+
+// ============================================================================
+// Unified Multi-Server Subscriptions Popover (376px wide, strict 4px grid, 100% English)
+// ============================================================================
+export subscriptionsPopover = frame {
+  left: 40px,
+  top: 40px,
+  width: 376px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+  fill: colorTokens.surface.popover,
+  border: colorTokens.border.strong,
+  shadow: [
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window,
+        offset: point(0px, 16px),
+        blur-radius: 36px,
+        spread: -4px
+      }
+    },
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 12px
+      }
+    },
+    {
+      inner-shadow: {
+        color: colorTokens.border.shell-rim,
+        offset: point(0px, 1px),
+        blur-radius: 1px
+      }
+    }
+  ],
+  filter: {type: .background-blur, radius: 22px, saturation: 1.15},
+  corner-radius: lengthTokens.radius.sheet,
+  corner-smoothing: 0.6,
+  padding: 12px,
+  children: [topBar, div1, subList, div2, footerToggle],
+
+  topBar = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [.auto, 1fr, .auto, 24px],
+        rows: 24px,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    padding: [0px, 4px],
+    children: [titleCluster, spacer, filterSeg, refreshBtn],
+
+    titleCluster = frame {
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [tLbl, nodeCount],
+
+      tLbl = text {
+        fill: colorTokens.ink.primary,
+        contents: "Subscriptions",
+        font-size: numTokens.typeSize.label,
+        font-family: fontTokens.family.ui,
+        font-style: "Medium"
+      }
+
+      nodeCount = frame {
+        height: 20px,
+        layout: {stack: {align-items: .center, item-gap: 4px}},
+        fill: colorTokens.surface.shell-hover,
+        corner-radius: lengthTokens.radius.pill,
+        padding: [0px, 8px],
+        children: [sIco, sTxt],
+
+        sIco = asset {
+          width: 10px,
+          height: 10px,
+          fill: colorTokens.ink.tertiary,
+          contents: serverIcon
+        }
+
+        sTxt = text {
+          fill: colorTokens.ink.tertiary,
+          contents: "4 Hosts",
+          font-size: numTokens.typeSize.micro,
+          font-family: fontTokens.family.ui
+        }
+      }
+    }
+
+    spacer = frame {
+      height: 1px
+    }
+
+    filterSeg = frame {
+      height: 24px,
+      layout: {stack: {align-items: .center, item-gap: 2px}},
+      fill: colorTokens.surface.segment-track,
+      corner-radius: lengthTokens.radius.pill,
+      padding: 2px,
+      children: [fAll, fPinned],
+
+      fAll = frame {
+        height: 20px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        fill: colorTokens.surface.segment-thumb,
+        corner-radius: lengthTokens.radius.pill,
+        padding: [0px, 8px],
+        children: txt,
+
+        txt = text {
+          fill: colorTokens.ink.primary,
+          contents: "All",
+          font-size: numTokens.typeSize.micro,
+          font-family: fontTokens.family.ui,
+          font-style: "Medium"
+        }
+      }
+
+      fPinned = frame {
+        height: 20px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        corner-radius: lengthTokens.radius.pill,
+        padding: [0px, 8px],
+        children: txt,
+
+        txt = text {
+          fill: colorTokens.ink.tertiary,
+          contents: "Pinned",
+          font-size: numTokens.typeSize.micro,
+          font-family: fontTokens.family.ui
+        }
+      }
+    }
+
+    refreshBtn = frame {
+      width: 24px,
+      height: 24px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      corner-radius: lengthTokens.radius.xs,
+      children: ico,
+
+      ico = asset {
+        width: 12px,
+        height: 12px,
+        fill: colorTokens.ink.tertiary,
+        contents: refreshIcon
+      }
+    }
+  }
+
+  div1 = frame {
+    width: 100%,
+    height: 1px,
+    fill: colorTokens.border.hairline
+  }
+
+  subList = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+    children: [cardCodex, cardClaudeMax, cardAntigravity, cardClaudeRemote],
+
+    cardCodex = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      fill: colorTokens.surface.sheet-subtle,
+      border: {color: colorTokens.border.hairline, width: 0.75px},
+      corner-radius: lengthTokens.radius.card,
+      padding: [8px, 12px],
+      children: [headRow, barsRow],
+
+      headRow = frame {
+        width: 100%,
+        layout: {
+          grid: {
+            columns: [16px, 1fr, .auto, 20px],
+            rows: 20px,
+            column-gap: 8px,
+            align-items: .center
+          }
+        },
+        children: [ico, nameWrap, hostsTag, pinBtn],
+
+        ico = asset {
+          width: 14px,
+          height: 14px,
+          fill: colorTokens.ink.agent-icon,
+          contents: codexIcon
+        }
+
+        nameWrap = frame {
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          children: [pName, acct],
+
+          pName = text {
+            fill: colorTokens.ink.primary,
+            contents: "Codex Pro",
+            font-size: numTokens.typeSize.caption,
+            font-family: fontTokens.family.ui,
+            font-style: "Medium"
+          }
+
+          acct = text {
+            fill: colorTokens.ink.tertiary,
+            contents: "zink@",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.mono
+          }
+        }
+
+        hostsTag = frame {
+          height: 16px,
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          fill: colorTokens.surface.shell-hover,
+          corner-radius: lengthTokens.radius.pill,
+          padding: [0px, 8px],
+          children: [hIco, hTxt],
+
+          hIco = asset {
+            width: 10px,
+            height: 10px,
+            fill: colorTokens.ink.tertiary,
+            contents: serverIcon
+          }
+
+          hTxt = text {
+            fill: colorTokens.ink.tertiary,
+            contents: "rzbox · gpu-01",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.mono
+          }
+        }
+
+        pinBtn = frame {
+          width: 20px,
+          height: 20px,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          fill: colorTokens.accent.primary-soft,
+          corner-radius: lengthTokens.radius.xs,
+          children: pIco,
+
+          pIco = asset {
+            width: 10px,
+            height: 10px,
+            fill: colorTokens.ink.primary,
+            contents: pinIcon
+          }
+        }
+      }
+
+      barsRow = frame {
+        width: 100%,
+        layout: {grid: {columns: [1fr, 1fr], rows: .auto, column-gap: 12px}},
+        children: [win5h, win7d],
+
+        win5h = frame {
+          width: 100%,
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+          },
+          children: [lblRow, track],
+
+          lblRow = frame {
+            width: 100%,
+            layout: {
+              grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}
+            },
+            children: [k, v],
+
+            k = text {
+              fill: colorTokens.ink.tertiary,
+              contents: "5h · resets 32m",
+              font-size: numTokens.typeSize.micro,
+              font-family: fontTokens.family.ui
+            }
+
+            v = text {
+              fill: colorTokens.accent.needs-you,
+              contents: "84%",
+              font-size: numTokens.typeSize.micro,
+              font-family: fontTokens.family.mono,
+              font-style: "Bold"
+            }
+          }
+
+          track = frame {
+            width: 100%,
+            height: 4px,
+            layout: {stack: {align-items: .stretch}},
+            fill: colorTokens.accent.quota-track,
+            corner-radius: lengthTokens.radius.pill,
+            overflow: .clip,
+            children: fillBar,
+
+            fillBar = frame {
+              width: 84%,
+              height: 100%,
+              fill: colorTokens.accent.quota-warn,
+              corner-radius: lengthTokens.radius.pill
+            }
+          }
+        }
+
+        win7d = frame {
+          width: 100%,
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+          },
+          children: [lblRow, track],
+
+          lblRow = frame {
+            width: 100%,
+            layout: {
+              grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}
+            },
+            children: [k, v],
+
+            k = text {
+              fill: colorTokens.ink.tertiary,
+              contents: "7d weekly",
+              font-size: numTokens.typeSize.micro,
+              font-family: fontTokens.family.ui
+            }
+
+            v = text {
+              fill: colorTokens.ink.secondary,
+              contents: "52%",
+              font-size: numTokens.typeSize.micro,
+              font-family: fontTokens.family.mono
+            }
+          }
+
+          track = frame {
+            width: 100%,
+            height: 4px,
+            layout: {stack: {align-items: .stretch}},
+            fill: colorTokens.accent.quota-track,
+            corner-radius: lengthTokens.radius.pill,
+            overflow: .clip,
+            children: fillBar,
+
+            fillBar = frame {
+              width: 52%,
+              height: 100%,
+              fill: colorTokens.accent.quota-fill,
+              corner-radius: lengthTokens.radius.pill
+            }
+          }
+        }
+      }
+    }
+
+    cardClaudeMax = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      fill: colorTokens.surface.sheet-subtle,
+      border: {color: colorTokens.border.hairline, width: 0.75px},
+      corner-radius: lengthTokens.radius.card,
+      padding: [8px, 12px],
+      children: [headRow, barsRow],
+
+      headRow = frame {
+        width: 100%,
+        layout: {
+          grid: {
+            columns: [16px, 1fr, .auto, 20px],
+            rows: 20px,
+            column-gap: 8px,
+            align-items: .center
+          }
+        },
+        children: [ico, nameWrap, hostsTag, pinBtn],
+
+        ico = asset {
+          width: 14px,
+          height: 14px,
+          fill: colorTokens.ink.agent-icon,
+          contents: claudeIcon
+        }
+
+        nameWrap = frame {
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          children: [pName, acct],
+
+          pName = text {
+            fill: colorTokens.ink.primary,
+            contents: "Claude Max",
+            font-size: numTokens.typeSize.caption,
+            font-family: fontTokens.family.ui,
+            font-style: "Medium"
+          }
+
+          acct = text {
+            fill: colorTokens.ink.tertiary,
+            contents: "personal@",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.mono
+          }
+        }
+
+        hostsTag = frame {
+          height: 16px,
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          fill: colorTokens.surface.shell-hover,
+          corner-radius: lengthTokens.radius.pill,
+          padding: [0px, 8px],
+          children: [hIco, hTxt],
+
+          hIco = asset {
+            width: 10px,
+            height: 10px,
+            fill: colorTokens.ink.tertiary,
+            contents: laptopIcon
+          }
+
+          hTxt = text {
+            fill: colorTokens.ink.tertiary,
+            contents: "Local · rzbox",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.ui
+          }
+        }
+
+        pinBtn = frame {
+          width: 20px,
+          height: 20px,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          fill: colorTokens.accent.primary-soft,
+          corner-radius: lengthTokens.radius.xs,
+          children: pIco,
+
+          pIco = asset {
+            width: 10px,
+            height: 10px,
+            fill: colorTokens.ink.primary,
+            contents: pinIcon
+          }
+        }
+      }
+
+      barsRow = frame {
+        width: 100%,
+        layout: {grid: {columns: [1fr, 1fr], rows: .auto, column-gap: 12px}},
+        children: [win5h, win7d],
+
+        win5h = frame {
+          width: 100%,
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+          },
+          children: [lblRow, track],
+
+          lblRow = frame {
+            width: 100%,
+            layout: {
+              grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}
+            },
+            children: [k, v],
+
+            k = text {
+              fill: colorTokens.ink.tertiary,
+              contents: "5h · resets 1h42m",
+              font-size: numTokens.typeSize.micro,
+              font-family: fontTokens.family.ui
+            }
+
+            v = text {
+              fill: colorTokens.ink.primary,
+              contents: "68%",
+              font-size: numTokens.typeSize.micro,
+              font-family: fontTokens.family.mono
+            }
+          }
+
+          track = frame {
+            width: 100%,
+            height: 4px,
+            layout: {stack: {align-items: .stretch}},
+            fill: colorTokens.accent.quota-track,
+            corner-radius: lengthTokens.radius.pill,
+            overflow: .clip,
+            children: fillBar,
+
+            fillBar = frame {
+              width: 68%,
+              height: 100%,
+              fill: colorTokens.accent.quota-fill,
+              corner-radius: lengthTokens.radius.pill
+            }
+          }
+        }
+
+        win7d = frame {
+          width: 100%,
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+          },
+          children: [lblRow, track],
+
+          lblRow = frame {
+            width: 100%,
+            layout: {
+              grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}
+            },
+            children: [k, v],
+
+            k = text {
+              fill: colorTokens.ink.tertiary,
+              contents: "7d · resets Thu",
+              font-size: numTokens.typeSize.micro,
+              font-family: fontTokens.family.ui
+            }
+
+            v = text {
+              fill: colorTokens.ink.secondary,
+              contents: "41%",
+              font-size: numTokens.typeSize.micro,
+              font-family: fontTokens.family.mono
+            }
+          }
+
+          track = frame {
+            width: 100%,
+            height: 4px,
+            layout: {stack: {align-items: .stretch}},
+            fill: colorTokens.accent.quota-track,
+            corner-radius: lengthTokens.radius.pill,
+            overflow: .clip,
+            children: fillBar,
+
+            fillBar = frame {
+              width: 41%,
+              height: 100%,
+              fill: colorTokens.accent.quota-fill,
+              corner-radius: lengthTokens.radius.pill
+            }
+          }
+        }
+      }
+    }
+
+    cardAntigravity = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      fill: colorTokens.surface.sheet-subtle,
+      border: {color: colorTokens.border.hairline, width: 0.75px},
+      corner-radius: lengthTokens.radius.card,
+      padding: [8px, 12px],
+      children: [headRow, barsRow],
+
+      headRow = frame {
+        width: 100%,
+        layout: {
+          grid: {
+            columns: [16px, 1fr, .auto, 20px],
+            rows: 20px,
+            column-gap: 8px,
+            align-items: .center
+          }
+        },
+        children: [ico, nameWrap, hostsTag, pinBtn],
+
+        ico = asset {
+          width: 14px,
+          height: 14px,
+          fill: colorTokens.ink.agent-icon,
+          contents: antigravityIcon
+        }
+
+        nameWrap = frame {
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          children: [pName, acct],
+
+          pName = text {
+            fill: colorTokens.ink.primary,
+            contents: "Antigravity",
+            font-size: numTokens.typeSize.caption,
+            font-family: fontTokens.family.ui,
+            font-style: "Medium"
+          }
+
+          acct = text {
+            fill: colorTokens.ink.tertiary,
+            contents: "zinklu@",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.mono
+          }
+        }
+
+        hostsTag = frame {
+          height: 16px,
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          fill: colorTokens.surface.shell-hover,
+          corner-radius: lengthTokens.radius.pill,
+          padding: [0px, 8px],
+          children: hTxt,
+
+          hTxt = text {
+            fill: colorTokens.ink.tertiary,
+            contents: "Local · rzbox · jump",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.ui
+          }
+        }
+
+        pinBtn = frame {
+          width: 20px,
+          height: 20px,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          corner-radius: lengthTokens.radius.xs,
+          children: pIco,
+
+          pIco = asset {
+            width: 10px,
+            height: 10px,
+            fill: colorTokens.ink.disabled,
+            contents: pinIcon
+          }
+        }
+      }
+
+      barsRow = frame {
+        width: 100%,
+        layout: {grid: {columns: [1fr, 1fr], rows: .auto, column-gap: 12px}},
+        children: [winPro, winFlash],
+
+        winPro = frame {
+          width: 100%,
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+          },
+          children: [lblRow, track],
+
+          lblRow = frame {
+            width: 100%,
+            layout: {
+              grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}
+            },
+            children: [k, v],
+
+            k = text {
+              fill: colorTokens.ink.tertiary,
+              contents: "Pro quota",
+              font-size: numTokens.typeSize.micro,
+              font-family: fontTokens.family.ui
+            }
+
+            v = text {
+              fill: colorTokens.ink.secondary,
+              contents: "24%",
+              font-size: numTokens.typeSize.micro,
+              font-family: fontTokens.family.mono
+            }
+          }
+
+          track = frame {
+            width: 100%,
+            height: 4px,
+            layout: {stack: {align-items: .stretch}},
+            fill: colorTokens.accent.quota-track,
+            corner-radius: lengthTokens.radius.pill,
+            overflow: .clip,
+            children: fillBar,
+
+            fillBar = frame {
+              width: 24%,
+              height: 100%,
+              fill: colorTokens.accent.quota-fill,
+              corner-radius: lengthTokens.radius.pill
+            }
+          }
+        }
+
+        winFlash = frame {
+          width: 100%,
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+          },
+          children: [lblRow, track],
+
+          lblRow = frame {
+            width: 100%,
+            layout: {
+              grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}
+            },
+            children: [k, v],
+
+            k = text {
+              fill: colorTokens.ink.tertiary,
+              contents: "Flash quota",
+              font-size: numTokens.typeSize.micro,
+              font-family: fontTokens.family.ui
+            }
+
+            v = text {
+              fill: colorTokens.ink.secondary,
+              contents: "9%",
+              font-size: numTokens.typeSize.micro,
+              font-family: fontTokens.family.mono
+            }
+          }
+
+          track = frame {
+            width: 100%,
+            height: 4px,
+            layout: {stack: {align-items: .stretch}},
+            fill: colorTokens.accent.quota-track,
+            corner-radius: lengthTokens.radius.pill,
+            overflow: .clip,
+            children: fillBar,
+
+            fillBar = frame {
+              width: 9%,
+              height: 100%,
+              fill: colorTokens.accent.quota-fill,
+              corner-radius: lengthTokens.radius.pill
+            }
+          }
+        }
+      }
+    }
+
+    cardClaudeRemote = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      fill: colorTokens.surface.sheet-subtle,
+      border: {color: colorTokens.border.hairline, width: 0.75px},
+      corner-radius: lengthTokens.radius.card,
+      padding: [8px, 12px],
+      children: [headRow, barsRow],
+
+      headRow = frame {
+        width: 100%,
+        layout: {
+          grid: {
+            columns: [16px, 1fr, .auto, 20px],
+            rows: 20px,
+            column-gap: 8px,
+            align-items: .center
+          }
+        },
+        children: [ico, nameWrap, hostsTag, pinBtn],
+
+        ico = asset {
+          width: 14px,
+          height: 14px,
+          fill: colorTokens.ink.agent-icon,
+          contents: claudeIcon
+        }
+
+        nameWrap = frame {
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          children: [pName, acct],
+
+          pName = text {
+            fill: colorTokens.ink.primary,
+            contents: "Claude Team",
+            font-size: numTokens.typeSize.caption,
+            font-family: fontTokens.family.ui,
+            font-style: "Medium"
+          }
+
+          acct = text {
+            fill: colorTokens.ink.tertiary,
+            contents: "ops@",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.mono
+          }
+        }
+
+        hostsTag = frame {
+          height: 16px,
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          fill: colorTokens.surface.shell-hover,
+          corner-radius: lengthTokens.radius.pill,
+          padding: [0px, 8px],
+          children: [hIco, hTxt],
+
+          hIco = asset {
+            width: 10px,
+            height: 10px,
+            fill: colorTokens.ink.tertiary,
+            contents: serverIcon
+          }
+
+          hTxt = text {
+            fill: colorTokens.ink.tertiary,
+            contents: "gpu-01 only",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.ui
+          }
+        }
+
+        pinBtn = frame {
+          width: 20px,
+          height: 20px,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          corner-radius: lengthTokens.radius.xs,
+          children: pIco,
+
+          pIco = asset {
+            width: 10px,
+            height: 10px,
+            fill: colorTokens.ink.disabled,
+            contents: pinIcon
+          }
+        }
+      }
+
+      barsRow = frame {
+        width: 100%,
+        layout: {grid: {columns: [1fr, 1fr], rows: .auto, column-gap: 12px}},
+        children: [win5h, win7d],
+
+        win5h = frame {
+          width: 100%,
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+          },
+          children: [lblRow, track],
+
+          lblRow = frame {
+            width: 100%,
+            layout: {
+              grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}
+            },
+            children: [k, v],
+
+            k = text {
+              fill: colorTokens.ink.tertiary,
+              contents: "5h · resets 4h15m",
+              font-size: numTokens.typeSize.micro,
+              font-family: fontTokens.family.ui
+            }
+
+            v = text {
+              fill: colorTokens.ink.secondary,
+              contents: "19%",
+              font-size: numTokens.typeSize.micro,
+              font-family: fontTokens.family.mono
+            }
+          }
+
+          track = frame {
+            width: 100%,
+            height: 4px,
+            layout: {stack: {align-items: .stretch}},
+            fill: colorTokens.accent.quota-track,
+            corner-radius: lengthTokens.radius.pill,
+            overflow: .clip,
+            children: fillBar,
+
+            fillBar = frame {
+              width: 19%,
+              height: 100%,
+              fill: colorTokens.accent.quota-fill,
+              corner-radius: lengthTokens.radius.pill
+            }
+          }
+        }
+
+        win7d = frame {
+          width: 100%,
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+          },
+          children: [lblRow, track],
+
+          lblRow = frame {
+            width: 100%,
+            layout: {
+              grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}
+            },
+            children: [k, v],
+
+            k = text {
+              fill: colorTokens.ink.tertiary,
+              contents: "7d weekly",
+              font-size: numTokens.typeSize.micro,
+              font-family: fontTokens.family.ui
+            }
+
+            v = text {
+              fill: colorTokens.ink.secondary,
+              contents: "12%",
+              font-size: numTokens.typeSize.micro,
+              font-family: fontTokens.family.mono
+            }
+          }
+
+          track = frame {
+            width: 100%,
+            height: 4px,
+            layout: {stack: {align-items: .stretch}},
+            fill: colorTokens.accent.quota-track,
+            corner-radius: lengthTokens.radius.pill,
+            overflow: .clip,
+            children: fillBar,
+
+            fillBar = frame {
+              width: 12%,
+              height: 100%,
+              fill: colorTokens.accent.quota-fill,
+              corner-radius: lengthTokens.radius.pill
+            }
+          }
+        }
+      }
+    }
+  }
+
+  div2 = frame {
+    width: 100%,
+    height: 1px,
+    fill: colorTokens.border.hairline
+  }
+
+  footerToggle = frame {
+    width: 100%,
+    height: 24px,
+    layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
+    padding: [0px, 4px],
+    children: [leftLabel, switchPill],
+
+    leftLabel = frame {
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [pIco, lbl],
+
+      pIco = asset {
+        width: 10px,
+        height: 10px,
+        fill: colorTokens.ink.tertiary,
+        contents: pinIcon
+      }
+
+      lbl = text {
+        fill: colorTokens.ink.secondary,
+        contents: "Show in Pill (2)",
+        font-size: numTokens.typeSize.caption,
+        font-family: fontTokens.family.ui
+      }
+    }
+
+    switchPill = frame {
+      width: 32px,
+      height: 16px,
+      layout: {stack: {justify-content: .end, align-items: .center}},
+      fill: colorTokens.accent.primary,
+      corner-radius: lengthTokens.radius.pill,
+      padding: [0px, 2px],
+      children: knob,
+
+      knob = shape {
+        width: 12px,
+        height: 12px,
+        fill: colorTokens.ink.on-accent,
+        type: .ellipse
+      }
+    }
+  }
+}

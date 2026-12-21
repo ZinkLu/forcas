@@ -1,0 +1,1672 @@
+import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
+import "tokens/numbers.elyx" as numTokens
+import "tokens/fonts.elyx" as fontTokens
+import "controls/action-button.elyx" as buttons
+import "controls/badge.elyx" as badges
+import "controls/status-dot.elyx" as dots
+import "resources/assets/sparkles.svg" as sparkleIcon
+import "resources/assets/wrench.svg" as wrenchIcon
+import "resources/assets/diff-file.svg" as diffFileIcon
+import "resources/assets/chevron-down.svg" as chevronDownIcon
+import "resources/assets/chevron-right.svg" as chevronRightIcon
+import "resources/assets/check.svg" as checkIcon
+import "resources/assets/alert-circle.svg" as alertIcon
+import "resources/assets/external-open.svg" as externalIcon
+import "resources/assets/bot.svg" as botIcon
+import "resources/assets/git-pr.svg" as gitPrIcon
+import "resources/assets/mail.svg" as mailIcon
+import "resources/assets/chart.svg" as chartIcon
+import "resources/assets/target.svg" as targetIcon
+import "resources/assets/search.svg" as searchIcon
+import "resources/assets/terminal.svg" as termIcon
+import "resources/assets/layers-summary.svg" as layersIcon
+
+// 1. User Message Row (NativeChatUserBubble with inline @file pill & goal/meta support)
+export userMessageRow = frame {
+  left: 40px,
+  top: 40px,
+  width: 584px,
+  layout: {stack: {justify-content: .end}},
+  children: bubble,
+
+  bubble = frame {
+    width: 456px,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+    fill: colorTokens.surface.sheet-subtle,
+    border: {color: colorTokens.border.subtle, width: 0.75px},
+    corner-radius: 12px,
+    padding: [8px, 12px],
+    children: [pillMeta, msgText],
+
+    pillMeta = frame {
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [filePill, skillPill],
+
+      filePill = frame {
+        height: 18px,
+        layout: {stack: {align-items: .center}},
+        fill: colorTokens.accent.primary-soft,
+        corner-radius: 4px,
+        padding: [0px, 8px],
+        children: txt,
+
+        txt = text {
+          fill: colorTokens.accent.primary,
+          contents: "@Forcas/CompanionWindow.swift",
+          font-size: numTokens.typeSize.micro,
+          font-family: fontTokens.family.mono
+        }
+      }
+
+      skillPill = frame {
+        height: 18px,
+        layout: {stack: {align-items: .center}},
+        fill: colorTokens.surface.sheet,
+        border: {color: colorTokens.border.subtle, width: 0.5px},
+        corner-radius: 4px,
+        padding: [0px, 8px],
+        children: txt,
+
+        txt = text {
+          fill: colorTokens.ink.secondary,
+          contents: "$elyx",
+          font-size: numTokens.typeSize.micro,
+          font-family: fontTokens.family.mono
+        }
+      }
+    }
+
+    msgText = text {
+      width: 100%,
+      fill: colorTokens.ink.primary,
+      contents: "把灵动岛精简成最新 Bot + 最新 Agent + 待确认/完成数，并把 Orca 全部 Chat UI 协议卡片补齐到原型里。",
+      font-size: numTokens.typeSize.body,
+      font-family: fontTokens.family.ui,
+      line-height: numTokens.lineHeight.normal
+    }
+  }
+}
+
+// 2. Thinking / Reasoning Disclosure (NativeChatReasoningDisclosure)
+export reasoningCard = frame {
+  left: 40px,
+  top: 170px,
+  width: 584px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  fill: colorTokens.surface.sheet-subtle,
+  border: {color: colorTokens.border.subtle, width: 0.75px},
+  corner-radius: 12px,
+  padding: [8px, 12px],
+  children: [headerRow, reasoningBody],
+
+  headerRow = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [14px, 1fr, 14px],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    children: [sparkGlyph, headerText, chevronGlyph],
+
+    sparkGlyph = asset {
+      width: 13px,
+      height: 13px,
+      fill: colorTokens.accent.primary,
+      contents: sparkleIcon
+    }
+
+    headerText = text {
+      fill: colorTokens.ink.secondary,
+      contents: "Thought for 1.4s",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium"
+    }
+
+    chevronGlyph = asset {
+      width: 13px,
+      height: 13px,
+      fill: colorTokens.ink.tertiary,
+      contents: chevronDownIcon
+    }
+  }
+
+  reasoningBody = text {
+    width: 100%,
+    fill: colorTokens.ink.tertiary,
+    contents: "先核对 AgentJournalItemBody 与 NativeChatBlock 协议联合类型，再把工具分组、审批门禁、ask_question 步进卡、队列与上下文环逐一映射到轻伴侣窗。",
+    font-size: numTokens.typeSize.caption,
+    font-family: fontTokens.family.ui,
+    line-height: numTokens.lineHeight.normal
+  }
+}
+
+// 3. Grouped Tool Call Run (NativeChatToolRun — folds consecutive calls with exit code, duration & category icons)
+export toolCallCard = frame {
+  left: 40px,
+  top: 300px,
+  width: 584px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+  fill: colorTokens.surface.sheet-subtle,
+  border: {color: colorTokens.border.subtle, width: 0.75px},
+  corner-radius: 12px,
+  padding: [8px, 12px],
+  children: [runHeader, memberRow1, memberRow2],
+
+  runHeader = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [14px, 1fr, .auto, 14px],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    children: [toolGlyph, summaryTxt, statusMeta, disclosureIcon],
+
+    toolGlyph = asset {
+      width: 13px,
+      height: 13px,
+      fill: colorTokens.ink.secondary,
+      contents: wrenchIcon
+    }
+
+    summaryTxt = text {
+      fill: colorTokens.ink.primary,
+      contents: "Ran 3 tool calls · read, shell, search",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium"
+    }
+
+    statusMeta = frame {
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [okGlyph, durationText],
+
+      okGlyph = asset {
+        width: 11px,
+        height: 11px,
+        fill: colorTokens.accent.terminal-active,
+        contents: checkIcon
+      }
+
+      durationText = text {
+        fill: colorTokens.ink.tertiary,
+        contents: "exit 0 · 0.9s",
+        font-size: 10,
+        font-family: fontTokens.family.mono
+      }
+    }
+
+    disclosureIcon = asset {
+      width: 13px,
+      height: 13px,
+      fill: colorTokens.ink.tertiary,
+      contents: chevronDownIcon
+    }
+  }
+
+  memberRow1 = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [12px, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    padding: [3px, 6px, 3px, 20px],
+    children: [ico, cmd, meta],
+
+    ico = asset {
+      width: 11px,
+      height: 11px,
+      fill: colorTokens.ink.tertiary,
+      contents: searchIcon
+    }
+
+    cmd = text {
+      fill: colorTokens.ink.secondary,
+      contents: "read  src/shared/native-chat/native-chat-types.ts",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.mono
+    }
+
+    meta = text {
+      fill: colorTokens.ink.tertiary,
+      contents: "420 lines",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.mono
+    }
+  }
+
+  memberRow2 = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [12px, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    padding: [3px, 6px, 3px, 20px],
+    children: [ico, cmd, meta],
+
+    ico = asset {
+      width: 11px,
+      height: 11px,
+      fill: colorTokens.ink.tertiary,
+      contents: termIcon
+    }
+
+    cmd = text {
+      fill: colorTokens.ink.primary,
+      contents: "swift test --filter NotchMorphTests",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.mono
+    }
+
+    meta = text {
+      fill: colorTokens.accent.primary,
+      contents: "8 passed · Show output",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.mono
+    }
+  }
+}
+
+// 4. Unified Colored Diff Card (NativeChatDiffCard)
+export gitDiffCard = frame {
+  left: 40px,
+  top: 450px,
+  width: 584px,
+  layout: {stack: {direction: .column, align-items: .stretch}},
+  fill: colorTokens.surface.sheet-code,
+  border: {color: colorTokens.border.subtle, width: 0.75px},
+  corner-radius: 12px,
+  overflow: .clip,
+  children: [diffHeader, diffLines],
+
+  diffHeader = frame {
+    width: 100%,
+    height: 29px,
+    layout: {
+      grid: {
+        columns: [14px, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    fill: colorTokens.surface.sheet-subtle,
+    border: {color: colorTokens.border.subtle, width: 0.5px, sides: .bottom},
+    padding: [0px, 12px],
+    children: [fileGlyph, filePath, statCounts],
+
+    fileGlyph = asset {
+      width: 13px,
+      height: 13px,
+      fill: colorTokens.ink.secondary,
+      contents: diffFileIcon
+    }
+
+    filePath = text {
+      fill: colorTokens.ink.primary,
+      contents: "Sources/Companion/NotchDynamicIsland.swift",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.mono
+    }
+
+    statCounts = frame {
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [addCount, delCount],
+
+      addCount = text {
+        fill: colorTokens.accent.diff-add-ink,
+        contents: "+18",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.mono
+      }
+
+      delCount = text {
+        fill: colorTokens.accent.diff-del-ink,
+        contents: "-5",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.mono
+      }
+    }
+  }
+
+  diffLines = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    padding: [5px, 0px],
+    children: [lineDel1, lineAdd1, lineAdd2, lineAdd3],
+
+    lineDel1 = frame {
+      width: 100%,
+      layout: {stack: {align-items: .center}},
+      fill: colorTokens.accent.diff-del-bg,
+      padding: [2px, 12px],
+      children: codeTxt,
+
+      codeTxt = text {
+        fill: colorTokens.accent.diff-del-ink,
+        contents: "-  islandLayout = .singleBadge(agentSummary)",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.mono
+      }
+    }
+
+    lineAdd1 = frame {
+      width: 100%,
+      layout: {stack: {align-items: .center}},
+      fill: colorTokens.accent.diff-add-bg,
+      padding: [2px, 12px],
+      children: codeTxt,
+
+      codeTxt = text {
+        fill: colorTokens.accent.diff-add-ink,
+        contents: "+  islandLayout = .indicator(bot: latestBot, agent: latestAgent, badge: priorityCount)",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.mono
+      }
+    }
+
+    lineAdd2 = frame {
+      width: 100%,
+      layout: {stack: {align-items: .center}},
+      fill: colorTokens.accent.diff-add-bg,
+      padding: [2px, 12px],
+      children: codeTxt,
+
+      codeTxt = text {
+        fill: colorTokens.accent.diff-add-ink,
+        contents: "+  terminalView.attachAutomatically(mode: .interactivePTY)",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.mono
+      }
+    }
+
+    lineAdd3 = frame {
+      width: 100%,
+      layout: {stack: {align-items: .center}},
+      fill: colorTokens.accent.diff-add-bg,
+      padding: [2px, 12px],
+      children: codeTxt,
+
+      codeTxt = text {
+        fill: colorTokens.accent.diff-add-ink,
+        contents: "+  displayLink.add(to: .main, forMode: .common)",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.mono
+      }
+    }
+  }
+}
+
+// 5. Turn Working Status + Floating Subagent / Worker Crew Dock Pill (NativeChatWorkingStatus + WorkerDockPill)
+export workingStatusWithWorkerDock = frame {
+  left: 40px,
+  top: 630px,
+  width: 584px,
+  layout: {
+    grid: {
+      columns: [1fr, .auto],
+      rows: 1fr,
+      column-gap: 12px,
+      align-items: .center
+    }
+  },
+  children: [workingBar, workerDockChip],
+
+  workingBar = frame {
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [dot, statusTxt],
+
+    dot = frame : dots.statusDotRunning {}
+
+    statusTxt = text {
+      fill: colorTokens.ink.secondary,
+      contents: "Working for 18s · Syncing Chat UI cards…",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui
+    }
+  }
+
+  // NativeChatWorkerDockFrame / WorkerDockPill
+  workerDockChip = frame {
+    height: 26px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    fill: colorTokens.surface.sheet-subtle,
+    border: {color: colorTokens.border.subtle, width: 0.75px},
+    corner-radius: lengthTokens.radius.pill,
+    padding: [0px, 8px],
+    children: [bIco, lbl, cnt],
+
+    bIco = asset {
+      width: 12px,
+      height: 12px,
+      fill: colorTokens.accent.primary,
+      contents: botIcon
+    }
+
+    lbl = text {
+      fill: colorTokens.ink.primary,
+      contents: "1 worker · madtom",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium"
+    }
+
+    cnt = text {
+      fill: colorTokens.ink.tertiary,
+      contents: "14.2k tok",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.mono
+    }
+  }
+}
+
+// 6. Orca `ask_question` Multi-Choice Stepper Card (NativeChatQuestionCard)
+export askQuestionCard = frame {
+  left: 40px,
+  top: 710px,
+  width: 584px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
+  fill: colorTokens.surface.sheet,
+  border: colorTokens.accent.primary-border,
+  shadow: {
+    drop-shadow: {
+      color: colorTokens.chrome.shadow-sheet,
+      offset: point(0px, 4px),
+      blur-radius: 14px
+    }
+  },
+  corner-radius: 12px,
+  padding: 16px,
+  children: [qHeader, qTitle, opt1Selected, opt2, optOther, qFooter],
+
+  qHeader = frame {
+    width: 100%,
+    layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
+    children: [stepBadge, keyTip],
+
+    stepBadge = text {
+      fill: colorTokens.accent.primary,
+      contents: "QUESTION 1 OF 2",
+      font-size: 10,
+      font-family: fontTokens.family.mono
+    }
+
+    keyTip = text {
+      fill: colorTokens.ink.tertiary,
+      contents: "Keys 1–3 · Esc to fold",
+      font-size: 10,
+      font-family: fontTokens.family.ui
+    }
+  }
+
+  qTitle = text {
+    width: 100%,
+    fill: colorTokens.ink.primary,
+    contents: "失焦（点击伴侣窗外部）时，Forcas 默认应该采用哪种收拢行为？",
+    font-size: numTokens.typeSize.body,
+    font-family: fontTokens.family.ui,
+    font-style: "Medium"
+  }
+
+  opt1Selected = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [20px, 1fr, 14px],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    fill: colorTokens.accent.primary-soft,
+    border: colorTokens.accent.primary-border,
+    corner-radius: 8px,
+    padding: [8px, 10px],
+    children: [numKey, optBody, chk],
+
+    numKey = frame : badges.kbdChip {
+      keyLabel {
+        contents: "1"
+      }
+    }
+
+    optBody = frame {
+      layout: {stack: {direction: .column, item-gap: 1px}},
+      children: [oTitle, oDesc],
+
+      oTitle = text {
+        fill: colorTokens.ink.primary,
+        contents: "自动缩回灵动岛（推荐）",
+        font-size: numTokens.typeSize.caption,
+        font-family: fontTokens.family.ui,
+        font-style: "Medium"
+      }
+
+      oDesc = text {
+        fill: colorTokens.ink.secondary,
+        contents: "点击窗外即丝滑缩回灵动岛/胶囊，可用 ⌘P 临时钉住窗口",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.ui
+      }
+    }
+
+    chk = asset {
+      width: 13px,
+      height: 13px,
+      fill: colorTokens.accent.primary,
+      contents: checkIcon
+    }
+  }
+
+  opt2 = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [20px, 1fr],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    fill: colorTokens.surface.sheet-subtle,
+    border: {color: colorTokens.border.subtle, width: 0.75px},
+    corner-radius: 8px,
+    padding: [8px, 10px],
+    children: [numKey, optBody],
+
+    numKey = frame : badges.kbdChip {
+      keyLabel {
+        contents: "2"
+      }
+    }
+
+    optBody = frame {
+      layout: {stack: {direction: .column, item-gap: 1px}},
+      children: [oTitle, oDesc],
+
+      oTitle = text {
+        fill: colorTokens.ink.primary,
+        contents: "保持展开，仅按 ⌥Space 手动收拢",
+        font-size: numTokens.typeSize.caption,
+        font-family: fontTokens.family.ui
+      }
+
+      oDesc = text {
+        fill: colorTokens.ink.tertiary,
+        contents: "适合边盯终端输出边切回编辑器对照操作",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.ui
+      }
+    }
+  }
+
+  optOther = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [20px, 1fr],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    fill: colorTokens.surface.sheet,
+    border: {color: colorTokens.border.subtle, width: 0.75px},
+    corner-radius: 8px,
+    padding: [8px, 12px],
+    children: [numKey, otherHint],
+
+    numKey = frame : badges.kbdChip {
+      keyLabel {
+        contents: "3"
+      }
+    }
+
+    otherHint = text {
+      fill: colorTokens.ink.tertiary,
+      contents: "Other…",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui
+    }
+  }
+
+  qFooter = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [1fr, .auto, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    children: [gap, skipBtn, nextBtn],
+
+    gap = frame {
+      height: 1px
+    }
+
+    skipBtn = frame : buttons.secondaryButton {
+      height: 28px,
+
+      label {
+        contents: "Skip"
+      }
+    }
+
+    nextBtn = frame : buttons.actionButton {
+      height: 28px,
+
+      label {
+        contents: "Next ↩"
+      }
+    }
+  }
+}
+
+// 7. Approval / Permission Gate (NativeChatApprovalCard with Allow once / Always allow / Deny + blockedPath + Open in Orca)
+export approvalCard = frame {
+  left: 40px,
+  top: 1040px,
+  width: 584px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+  fill: colorTokens.surface.sheet,
+  border: colorTokens.accent.needs-you-border,
+  shadow: {
+    drop-shadow: {
+      color: colorTokens.chrome.shadow-sheet,
+      offset: point(0px, 4px),
+      blur-radius: 14px
+    }
+  },
+  corner-radius: 12px,
+  padding: 13px,
+  children: [topRow, descText, cmdPreview, actionsRow],
+
+  topRow = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [16px, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    children: [alertGlyph, titleText, badgeNeeds],
+
+    alertGlyph = asset {
+      width: 15px,
+      height: 15px,
+      fill: colorTokens.accent.needs-you,
+      contents: alertIcon
+    }
+
+    titleText = text {
+      fill: colorTokens.ink.primary,
+      contents: "Permission · Run shell command on rzbox",
+      font-size: numTokens.typeSize.body,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium"
+    }
+
+    badgeNeeds = frame : badges.statusPillNeedsYou {}
+  }
+
+  descText = text {
+    width: 100%,
+    fill: colorTokens.ink.secondary,
+    contents: "Needs access to /home/zinklu/Fireside · worker firebuddy 请求快进合并并重启预览端口 :4187",
+    font-size: numTokens.typeSize.caption,
+    font-family: fontTokens.family.ui,
+    line-height: numTokens.lineHeight.normal
+  }
+
+  cmdPreview = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: 2px}},
+    fill: colorTokens.surface.sheet-code,
+    border: {color: colorTokens.border.subtle, width: 0.5px},
+    corner-radius: 8px,
+    padding: [8px, 10px],
+    children: [cmdLine1, cmdLine2],
+
+    cmdLine1 = text {
+      fill: colorTokens.ink.primary,
+      contents: "git checkout main && git merge --ff-only feat/story-table-glass",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.mono
+    }
+
+    cmdLine2 = text {
+      fill: colorTokens.ink.secondary,
+      contents: "pnpm run preview --host 127.0.0.1 --port 4187",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.mono
+    }
+  }
+
+  actionsRow = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [.auto, .auto, .auto, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    children: [allowOnceBtn, allowAlwaysBtn, denyBtn, gapSpacer, openInOrcaBtn],
+
+    allowOnceBtn = frame : buttons.actionButton {
+      height: 28px,
+
+      label {
+        contents: "Allow Once"
+      }
+    }
+
+    allowAlwaysBtn = frame : buttons.secondaryButton {
+      height: 28px,
+
+      label {
+        contents: "Always Allow"
+      }
+    }
+
+    denyBtn = frame : buttons.secondaryButton {
+      height: 28px,
+
+      label {
+        contents: "Deny"
+      }
+    }
+
+    gapSpacer = frame {
+      height: 1px
+    }
+
+    openInOrcaBtn = frame {
+      height: 28px,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      fill: colorTokens.surface.sheet-subtle,
+      border: {color: colorTokens.border.subtle, width: 0.5px},
+      corner-radius: lengthTokens.radius.md,
+      padding: [0px, 8px],
+      children: [orcaLabel, orcaGlyph],
+
+      orcaLabel = text {
+        fill: colorTokens.ink.secondary,
+        contents: "Open in Orca",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.ui,
+        font-style: "Medium"
+      }
+
+      orcaGlyph = asset {
+        width: 11px,
+        height: 11px,
+        fill: colorTokens.ink.secondary,
+        contents: externalIcon
+      }
+    }
+  }
+}
+
+// 8. Rich Assistant Markdown + Inline HTML Visual Card + Inter-Agent Mail & ItemChip
+export assistantProtocolReply = frame {
+  left: 690px,
+  top: 40px,
+  width: 584px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
+  children: [compactedDivider, agentMailCard, inlineVisualCard, prRollupCard],
+
+  // NativeChatCompactionRow
+  compactedDivider = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [1fr, .auto, 1fr],
+        rows: 1fr,
+        column-gap: 12px,
+        align-items: .center
+      }
+    },
+    children: [lineL, lbl, lineR],
+
+    lineL = frame {
+      width: 100%,
+      height: 1px,
+      fill: colorTokens.border.subtle
+    }
+
+    lbl = text {
+      fill: colorTokens.ink.tertiary,
+      contents: "Context compacted · 38k tokens freed",
+      font-size: 10,
+      font-family: fontTokens.family.mono
+    }
+
+    lineR = frame {
+      width: 100%,
+      height: 1px,
+      fill: colorTokens.border.subtle
+    }
+  }
+
+  // NativeChatAgentMessageCard + ItemChip
+  agentMailCard = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [14px, 1fr, .auto, 13px],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    fill: colorTokens.surface.sheet-subtle,
+    border: {color: colorTokens.border.subtle, width: 0.75px},
+    corner-radius: 12px,
+    padding: [9px, 11px],
+    children: [mIco, mTxt, itemChip, chev],
+
+    mIco = asset {
+      width: 13px,
+      height: 13px,
+      fill: colorTokens.accent.primary,
+      contents: mailIcon
+    }
+
+    mTxt = text {
+      fill: colorTokens.ink.primary,
+      contents: "worker_done · madtom 完成 orca-repo Chat UI 协议盘点",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium"
+    }
+
+    itemChip = frame {
+      layout: {stack: {align-items: .center}},
+      fill: colorTokens.accent.primary-soft,
+      corner-radius: 4px,
+      padding: [2px, 6px],
+      children: txt,
+
+      txt = text {
+        fill: colorTokens.accent.primary,
+        contents: "Item · Chat 协议对齐",
+        font-size: 10,
+        font-family: fontTokens.family.ui
+      }
+    }
+
+    chev = asset {
+      width: 12px,
+      height: 12px,
+      fill: colorTokens.ink.tertiary,
+      contents: chevronRightIcon
+    }
+  }
+
+  // NativeChatInlineVisual (::orca-visual{file="morph-curve.html"} card)
+  inlineVisualCard = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    fill: colorTokens.surface.sheet,
+    border: {color: colorTokens.border.subtle, width: 0.75px},
+    corner-radius: 12px,
+    overflow: .clip,
+    children: [vHeader, vBody],
+
+    vHeader = frame {
+      width: 100%,
+      height: 30px,
+      layout: {
+        grid: {
+          columns: [14px, 1fr, .auto],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      fill: colorTokens.surface.sheet-subtle,
+      border: {color: colorTokens.border.subtle, width: 0.5px, sides: .bottom},
+      padding: [0px, 12px],
+      children: [cIco, vTitle, vActions],
+
+      cIco = asset {
+        width: 13px,
+        height: 13px,
+        fill: colorTokens.accent.primary,
+        contents: chartIcon
+      }
+
+      vTitle = text {
+        fill: colorTokens.ink.primary,
+        contents: "Inline Visual · 120Hz Spring Curves",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.ui,
+        font-style: "Medium"
+      }
+
+      vActions = text {
+        fill: colorTokens.ink.tertiary,
+        contents: "Open in tab ↗  ·  Share",
+        font-size: 10,
+        font-family: fontTokens.family.ui
+      }
+    }
+
+    vBody = frame {
+      width: 100%,
+      height: 76px,
+      layout: {
+        grid: {
+          columns: [1fr, 1fr, 1fr],
+          rows: 1fr,
+          column-gap: 12px,
+          align-items: .end
+        }
+      },
+      padding: [12px, 16px],
+      children: [bar1, bar2, bar3],
+
+      bar1 = frame {
+        width: 100%,
+        layout: {
+          stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+        },
+        children: [bFill, bLbl],
+
+        bFill = frame {
+          width: 100%,
+          height: 22px,
+          fill: colorTokens.accent.primary-soft,
+          border: {color: colorTokens.accent.primary-border, width: 0.75px},
+          corner-radius: 4px
+        }
+
+        bLbl = text {
+          fill: colorTokens.ink.secondary,
+          contents: "Settle 120ms",
+          font-size: numTokens.typeSize.micro,
+          font-family: fontTokens.family.mono
+        }
+      }
+
+      bar2 = frame {
+        width: 100%,
+        layout: {
+          stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+        },
+        children: [bFill, bLbl],
+
+        bFill = frame {
+          width: 100%,
+          height: 36px,
+          fill: colorTokens.accent.primary,
+          corner-radius: 4px
+        }
+
+        bLbl = text {
+          fill: colorTokens.ink.primary,
+          contents: "Morph 260ms",
+          font-size: numTokens.typeSize.micro,
+          font-family: fontTokens.family.mono
+        }
+      }
+
+      bar3 = frame {
+        width: 100%,
+        layout: {
+          stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+        },
+        children: [bFill, bLbl],
+
+        bFill = frame {
+          width: 100%,
+          height: 28px,
+          fill: colorTokens.accent.terminal-soft,
+          border: {color: colorTokens.accent.terminal-active, width: 0.75px},
+          corner-radius: 4px
+        }
+
+        bLbl = text {
+          fill: colorTokens.ink.secondary,
+          contents: "Wings 180ms",
+          font-size: numTokens.typeSize.micro,
+          font-family: fontTokens.family.mono
+        }
+      }
+    }
+  }
+
+  // NativeChatOpenedPullRequestCard + Turn Diff Rollup
+  prRollupCard = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [14px, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    fill: colorTokens.surface.sheet-subtle,
+    border: {color: colorTokens.border.subtle, width: 0.75px},
+    corner-radius: 12px,
+    padding: [9px, 11px],
+    children: [prIco, prTitle, prStats],
+
+    prIco = asset {
+      width: 13px,
+      height: 13px,
+      fill: colorTokens.accent.terminal-active,
+      contents: gitPrIcon
+    }
+
+    prTitle = text {
+      fill: colorTokens.ink.primary,
+      contents: "PR #98 · Forcas v2 Notch Island & Live PTY",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium"
+    }
+
+    prStats = frame {
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [checksOk, diffAdd, diffDel],
+
+      checksOk = text {
+        fill: colorTokens.accent.terminal-active,
+        contents: "✓ checks",
+        font-size: 10,
+        font-family: fontTokens.family.mono
+      }
+
+      diffAdd = text {
+        fill: colorTokens.accent.diff-add-ink,
+        contents: "+312",
+        font-size: 10,
+        font-family: fontTokens.family.mono
+      }
+
+      diffDel = text {
+        fill: colorTokens.accent.diff-del-ink,
+        contents: "-48",
+        font-size: 10,
+        font-family: fontTokens.family.mono
+      }
+    }
+  }
+}
+
+// 9. Thread Goal Banner & Usage Limit Dock (NativeChatThreadGoalBanner + NativeChatUsageLimitDock)
+export goalAndUsageCards = frame {
+  left: 690px,
+  top: 390px,
+  width: 584px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
+  children: [goalBanner, usageLimitCard],
+
+  goalBanner = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [14px, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    fill: colorTokens.accent.primary-soft,
+    border: {color: colorTokens.accent.primary-border, width: 0.75px},
+    corner-radius: 12px,
+    padding: [9px, 12px],
+    children: [tIco, gTxt, gActions],
+
+    tIco = asset {
+      width: 13px,
+      height: 13px,
+      fill: colorTokens.accent.primary,
+      contents: targetIcon
+    }
+
+    gTxt = text {
+      fill: colorTokens.ink.primary,
+      contents: "Goal Active · 14m · Phase 0 spring morph & protocol tests",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium"
+    }
+
+    gActions = text {
+      fill: colorTokens.accent.primary,
+      contents: "Pause  ·  Clear",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.ui
+    }
+  }
+
+  usageLimitCard = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [14px, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    fill: colorTokens.surface.sheet,
+    border: colorTokens.accent.needs-you-border,
+    corner-radius: 12px,
+    padding: [10px, 12px],
+    children: [aIco, uBody, uActions],
+
+    aIco = asset {
+      width: 14px,
+      height: 14px,
+      fill: colorTokens.accent.needs-you,
+      contents: alertIcon
+    }
+
+    uBody = frame {
+      layout: {stack: {direction: .column, item-gap: 1px}},
+      children: [uTitle, uSub],
+
+      uTitle = text {
+        fill: colorTokens.ink.primary,
+        contents: "Rate limit reached · resets in 12m 40s",
+        font-size: numTokens.typeSize.caption,
+        font-family: fontTokens.family.ui,
+        font-style: "Medium"
+      }
+
+      uSub = text {
+        fill: colorTokens.ink.secondary,
+        contents: "Auto-continue scheduled · Switch account or hand off",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.ui
+      }
+    }
+
+    uActions = frame {
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [switchBtn, handoffBtn],
+
+      switchBtn = frame : buttons.secondaryButton {
+        height: 24px,
+        padding-top: 0px,
+        padding-left: 8px,
+        padding-bottom: 0px,
+        padding-right: 8px,
+
+        label {
+          contents: "Switch Account",
+          font-size: numTokens.typeSize.micro
+        }
+      }
+
+      handoffBtn = frame : buttons.actionButton {
+        height: 24px,
+        padding-top: 0px,
+        padding-left: 8px,
+        padding-bottom: 0px,
+        padding-right: 8px,
+
+        label {
+          contents: "Hand off",
+          font-size: numTokens.typeSize.micro
+        }
+      }
+    }
+  }
+}
+
+// ============================================================================
+// 10. Restrained Streaming Text — "Liquid Ink Reveal" (墨迹柔焦显影)
+//     Settled spans crisp at 100%; incoming spans enter via optical de-blur
+//     (blur 2px -> 0, opacity 0 -> 1, dy 1.5px -> 0 in 180ms easeOutExpo) led by
+//     a whisper-thin breathing capillary ink tip (zero harsh blinking cursor).
+// ============================================================================
+export streamingTextLiquidInk = frame {
+  left: 690px,
+  top: 620px,
+  width: 584px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  children: [settledLine, activeRevealLine],
+
+  settledLine = text {
+    width: 100%,
+    fill: colorTokens.ink.primary,
+    contents: "已将所有分割线压低至低饱和半透明灰，并把左侧栏折叠为 56px 极简图标轨；",
+    font-size: numTokens.typeSize.body,
+    font-family: fontTokens.family.ui,
+    line-height: numTokens.lineHeight.normal
+  }
+
+  activeRevealLine = frame {
+    width: 100%,
+    layout: {stack: {align-items: .center, item-gap: 2px}},
+    children: [crispLead, settlingMid, incomingTail, capillaryTip],
+
+    crispLead = text {
+      fill: colorTokens.ink.primary,
+      contents: "全服订阅用量聚合在统一入口，",
+      font-size: numTokens.typeSize.body,
+      font-family: fontTokens.family.ui
+    }
+
+    settlingMid = text {
+      opacity: 0.72,
+      fill: colorTokens.ink.primary,
+      filter: {type: .gaussian-blur, radius: 0.7px},
+      contents: "可按需 Pin 到",
+      font-size: numTokens.typeSize.body,
+      font-family: fontTokens.family.ui
+    }
+
+    incomingTail = text {
+      opacity: 0.34,
+      fill: colorTokens.ink.secondary,
+      filter: {type: .gaussian-blur, radius: 1.6px},
+      contents: "浮窗顶部",
+      font-size: numTokens.typeSize.body,
+      font-family: fontTokens.family.ui
+    }
+
+    capillaryTip = frame {
+      width: 2px,
+      height: 13px,
+      opacity: 0.45,
+      fill: colorTokens.ink.secondary,
+      corner-radius: lengthTokens.radius.pill
+    }
+  }
+}
+
+// ============================================================================
+// 11. Collapsible Thinking Process — Streaming Rolling Preview & Collapsed Row
+//     Ultra-restrained hairline chrome, zero frantic spinner, click to unfold.
+// ============================================================================
+export reasoningStreamingStrip = frame {
+  left: 690px,
+  top: 710px,
+  width: 584px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  fill: colorTokens.surface.sheet-subtle,
+  border: {color: colorTokens.border.hairline, width: 0.75px},
+  corner-radius: 12px,
+  padding: [8px, 12px],
+  children: [headRow, rollingPreview],
+
+  headRow = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [12px, 1fr, .auto, 12px],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    children: [breathDot, lbl, timerTxt, chev],
+
+    breathDot = frame {
+      width: 10px,
+      height: 10px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: colorTokens.accent.needs-you-border,
+      corner-radius: lengthTokens.radius.pill,
+      children: core,
+
+      core = shape {
+        width: 4.5px,
+        height: 4.5px,
+        fill: colorTokens.accent.needs-you,
+        type: .ellipse
+      }
+    }
+
+    lbl = text {
+      fill: colorTokens.ink.secondary,
+      contents: "Thinking · Balancing icon rail hover timing",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium"
+    }
+
+    timerTxt = text {
+      fill: colorTokens.ink.tertiary,
+      contents: "2.1s",
+      font-size: 10,
+      font-family: fontTokens.family.mono
+    }
+
+    chev = asset {
+      width: 11px,
+      height: 11px,
+      fill: colorTokens.ink.tertiary,
+      contents: chevronDownIcon
+    }
+  }
+
+  rollingPreview = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: 2px}},
+    border: {color: colorTokens.border.subtle, sides: .left},
+    padding: [1px, 0px, 1px, 10px],
+    children: [prevLine, activeLine],
+
+    prevLine = text {
+      opacity: 0.48,
+      fill: colorTokens.ink.tertiary,
+      contents: "悬停 90ms 防抖弹出第一层，移出 140ms 宽限期保持级联手势稳定…",
+      font-size: 11,
+      font-family: fontTokens.family.ui
+    }
+
+    activeLine = text {
+      opacity: 0.85,
+      fill: colorTokens.ink.secondary,
+      contents: "收敛分割线透明度至 20%，避免与代码正文争抢视觉焦点。",
+      font-size: 11,
+      font-family: fontTokens.family.ui
+    }
+  }
+}
+
+export reasoningCollapsedStrip = frame {
+  left: 690px,
+  top: 825px,
+  width: 584px,
+  height: 28px,
+  layout: {
+    grid: {
+      columns: [13px, 1fr, .auto, 12px],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  border: {color: colorTokens.border.hairline, width: 0.5px},
+  corner-radius: 8px,
+  padding: [0px, 12px],
+  children: [sparkIco, summaryTxt, metaTxt, chev],
+
+  sparkIco = asset {
+    width: 12px,
+    height: 12px,
+    fill: colorTokens.ink.tertiary,
+    contents: sparkleIcon
+  }
+
+  summaryTxt = text {
+    fill: colorTokens.ink.secondary,
+    contents: "Thought 3.4s · 3 steps",
+    font-size: numTokens.typeSize.caption,
+    font-family: fontTokens.family.ui
+  }
+
+  metaTxt = text {
+    fill: colorTokens.ink.tertiary,
+    contents: "Show",
+    font-size: 10,
+    font-family: fontTokens.family.ui
+  }
+
+  chev = asset {
+    width: 11px,
+    height: 11px,
+    fill: colorTokens.ink.tertiary,
+    contents: chevronRightIcon
+  }
+}
+
+// ============================================================================
+// 12. Collapsible Execution Summary — Collapsed Quiet Strip & Expanded Trace
+//     Rolls up read/edit/test actions into one restrained collapsible block.
+// ============================================================================
+export executionSummaryCollapsed = frame {
+  left: 690px,
+  top: 880px,
+  width: 584px,
+  height: 30px,
+  layout: {
+    grid: {
+      columns: [13px, 1fr, .auto, 12px],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  fill: colorTokens.surface.sheet-subtle,
+  border: {color: colorTokens.border.hairline, width: 0.75px},
+  corner-radius: 8px,
+  padding: [0px, 12px],
+  children: [sumIco, sumTitle, sumStats, chev],
+
+  sumIco = asset {
+    width: 12px,
+    height: 12px,
+    fill: colorTokens.ink.tertiary,
+    contents: layersIcon
+  }
+
+  sumTitle = text {
+    fill: colorTokens.ink.secondary,
+    contents: "Summary · 4 reads · 2 edits · Tests passed",
+    font-size: numTokens.typeSize.caption,
+    font-family: fontTokens.family.ui
+  }
+
+  sumStats = frame {
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [okIco, addDel],
+
+    okIco = asset {
+      width: 10.5px,
+      height: 10.5px,
+      fill: colorTokens.accent.done,
+      contents: checkIcon
+    }
+
+    addDel = text {
+      fill: colorTokens.ink.tertiary,
+      contents: "+46 -12 · 1.2s",
+      font-size: 10,
+      font-family: fontTokens.family.mono
+    }
+  }
+
+  chev = asset {
+    width: 11px,
+    height: 11px,
+    fill: colorTokens.ink.tertiary,
+    contents: chevronRightIcon
+  }
+}
+
+export executionSummaryExpanded = frame {
+  left: 690px,
+  top: 935px,
+  width: 584px,
+  layout: {stack: {direction: .column, align-items: .stretch}},
+  fill: colorTokens.surface.sheet-subtle,
+  border: {color: colorTokens.border.subtle, width: 0.75px},
+  corner-radius: 12px,
+  overflow: .clip,
+  children: [sumHead, row1, row2, row3],
+
+  sumHead = frame {
+    width: 100%,
+    height: 30px,
+    layout: {
+      grid: {
+        columns: [13px, 1fr, .auto, 12px],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    border: {color: colorTokens.border.hairline, width: 0.5px, sides: .bottom},
+    padding: [0px, 12px],
+    children: [sumIco, sumTitle, sumDur, chev],
+
+    sumIco = asset {
+      width: 12px,
+      height: 12px,
+      fill: colorTokens.ink.secondary,
+      contents: layersIcon
+    }
+
+    sumTitle = text {
+      fill: colorTokens.ink.primary,
+      contents: "Summary · 4 reads · 2 edits · 12/12 passed",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium"
+    }
+
+    sumDur = text {
+      fill: colorTokens.ink.tertiary,
+      contents: "1.2s",
+      font-size: 10,
+      font-family: fontTokens.family.mono
+    }
+
+    chev = asset {
+      width: 11px,
+      height: 11px,
+      fill: colorTokens.ink.tertiary,
+      contents: chevronDownIcon
+    }
+  }
+
+  row1 = frame {
+    width: 100%,
+    height: 26px,
+    layout: {
+      grid: {
+        columns: [12px, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    border: {color: colorTokens.border.hairline, width: 0.5px, sides: .bottom},
+    padding: [0px, 11px, 0px, 14px],
+    children: [ico, pathTxt, diffTxt],
+
+    ico = asset {
+      width: 11px,
+      height: 11px,
+      fill: colorTokens.ink.tertiary,
+      contents: diffFileIcon
+    }
+
+    pathTxt = text {
+      fill: colorTokens.ink.secondary,
+      contents: "Sources/Companion/MinimalRailView.swift",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.mono
+    }
+
+    diffTxt = text {
+      fill: colorTokens.accent.diff-add-ink,
+      contents: "+34 -8",
+      font-size: 10,
+      font-family: fontTokens.family.mono
+    }
+  }
+
+  row2 = frame {
+    width: 100%,
+    height: 26px,
+    layout: {
+      grid: {
+        columns: [12px, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    border: {color: colorTokens.border.hairline, width: 0.5px, sides: .bottom},
+    padding: [0px, 11px, 0px, 14px],
+    children: [ico, pathTxt, diffTxt],
+
+    ico = asset {
+      width: 11px,
+      height: 11px,
+      fill: colorTokens.ink.tertiary,
+      contents: diffFileIcon
+    }
+
+    pathTxt = text {
+      fill: colorTokens.ink.secondary,
+      contents: "Sources/Quota/AggregatedSubscriptions.swift",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.mono
+    }
+
+    diffTxt = text {
+      fill: colorTokens.accent.diff-add-ink,
+      contents: "+12 -4",
+      font-size: 10,
+      font-family: fontTokens.family.mono
+    }
+  }
+
+  row3 = frame {
+    width: 100%,
+    height: 26px,
+    layout: {
+      grid: {
+        columns: [12px, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    padding: [0px, 11px, 0px, 14px],
+    children: [ico, cmdTxt, resTxt],
+
+    ico = asset {
+      width: 11px,
+      height: 11px,
+      fill: colorTokens.accent.done,
+      contents: checkIcon
+    }
+
+    cmdTxt = text {
+      fill: colorTokens.ink.secondary,
+      contents: "swift test --filter CompanionTests",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.mono
+    }
+
+    resTxt = text {
+      fill: colorTokens.ink.tertiary,
+      contents: "12 passed · 0.8s",
+      font-size: 10,
+      font-family: fontTokens.family.mono
+    }
+  }
+}

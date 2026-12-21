@@ -1,0 +1,5 @@
+// Font families for native macOS bilingual (CN/EN) rendering
+export family = tokens {
+  ui: "PingFang SC",
+  mono: "Menlo"
+}

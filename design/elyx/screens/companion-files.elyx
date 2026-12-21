@@ -1,0 +1,154 @@
+import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
+import "blocks/sidebar.elyx" as sidebarBlock
+import "blocks/file-drawer.elyx" as fileBlock
+
+// Screen A: Local Project with Collapsible Right File Tree Open (Git A/M only, NO Git view) + Center Code Preview (WKWebView)
+export companionFileCodePreview = frame {
+  doc: "文件管理与代码预览（本机）：右侧按需展开纯文件列表（读取 Git 仅标 A/M，不做 Git 视图），中间走 WKWebView + 轻量代码编辑器。",
+  left: 320px,
+  top: 80px,
+  width: 1080px,
+  height: lengthTokens.size.window-h,
+  layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
+  fill: colorTokens.surface.shell,
+  border: colorTokens.border.shell-outer,
+  shadow: [
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window,
+        offset: point(0px, 22px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 14px
+      }
+    }
+  ],
+  corner-radius: lengthTokens.radius.window,
+  overflow: .clip,
+  children: [leftSidebar, sheetInsetWrapper],
+
+  leftSidebar = frame : sidebarBlock.sidebarProjects {}
+
+  sheetInsetWrapper = frame {
+    width: 100%,
+    height: 100%,
+    layout: {grid: {columns: 1fr, rows: 1fr}},
+    padding: [
+      lengthTokens.space.inset,
+      lengthTokens.space.inset,
+      lengthTokens.space.inset,
+      0px
+    ],
+    children: insetPaperSheet,
+
+    insetPaperSheet = frame {
+      width: 100%,
+      height: 100%,
+      layout: {grid: {columns: [1fr, 208px], rows: 1fr}},
+      fill: colorTokens.surface.sheet,
+      border: colorTokens.border.sheet-edge,
+      shadow: {
+        drop-shadow: {
+          color: colorTokens.chrome.shadow-sheet,
+          offset: point(0px, 2px),
+          blur-radius: 10px
+        }
+      },
+      corner-radius: lengthTokens.radius.sheet,
+      overflow: .clip,
+      children: [centerPreview, rightFileTree],
+
+      centerPreview = frame : fileBlock.centerCodePreview {
+        width: 100%,
+        height: 100%
+      }
+
+      rightFileTree = frame : fileBlock.fileTreeSidebar {
+        width: 100%,
+        height: 100%
+      }
+    }
+  }
+}
+
+// Screen B: Remote Host ('☁ rzbox') File Tree + Native macOS System Viewer (PDFKit / AVKit / Quick Look) with Local Cache
+export companionFileMediaPreview = frame {
+  doc: "远端 Host 文件浏览与系统预览（☁ rzbox）：右侧直接列出远端目录并标记本地缓存，PDF/音视频/图片缓存后直接交 macOS 原生 Viewer。",
+  left: 1720px,
+  top: 80px,
+  width: 1080px,
+  height: lengthTokens.size.window-h,
+  layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
+  fill: colorTokens.surface.shell,
+  border: colorTokens.border.shell-outer,
+  shadow: [
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window,
+        offset: point(0px, 22px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 14px
+      }
+    }
+  ],
+  corner-radius: lengthTokens.radius.window,
+  overflow: .clip,
+  children: [leftSidebar, sheetInsetWrapper],
+
+  leftSidebar = frame : sidebarBlock.sidebarTerminals {}
+
+  sheetInsetWrapper = frame {
+    width: 100%,
+    height: 100%,
+    layout: {grid: {columns: 1fr, rows: 1fr}},
+    padding: [
+      lengthTokens.space.inset,
+      lengthTokens.space.inset,
+      lengthTokens.space.inset,
+      0px
+    ],
+    children: insetPaperSheet,
+
+    insetPaperSheet = frame {
+      width: 100%,
+      height: 100%,
+      layout: {grid: {columns: [1fr, 208px], rows: 1fr}},
+      fill: colorTokens.surface.sheet,
+      border: colorTokens.border.sheet-edge,
+      shadow: {
+        drop-shadow: {
+          color: colorTokens.chrome.shadow-sheet,
+          offset: point(0px, 2px),
+          blur-radius: 10px
+        }
+      },
+      corner-radius: lengthTokens.radius.sheet,
+      overflow: .clip,
+      children: [centerPreview, rightFileTree],
+
+      centerPreview = frame : fileBlock.centerMediaPreview {
+        width: 100%,
+        height: 100%
+      }
+
+      rightFileTree = frame : fileBlock.fileTreeSidebarRemote {
+        width: 100%,
+        height: 100%
+      }
+    }
+  }
+}

@@ -1,0 +1,672 @@
+import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
+import "tokens/numbers.elyx" as numTokens
+import "tokens/fonts.elyx" as fontTokens
+import "resources/assets/bot.svg" as botIcon
+import "resources/assets/repo.svg" as repoIcon
+import "resources/assets/branch.svg" as branchIcon
+import "resources/assets/server.svg" as serverIcon
+import "resources/assets/pin.svg" as pinIcon
+import "resources/assets/plus.svg" as plusIcon
+import "resources/assets/more-dots.svg" as moreIcon
+
+// Strict 4px Sidebar Level-1 Rows (216px wide, 32px tall, 8px horizontal padding):
+// - Leading 24x24 avatar centered at local x=20px (dead above Level-2 1px rail!)
+// - Trailing 20x20 '+' button centered at local x=198px (dead above Level-2 status dots!)
+@variants(
+  sidebarRowSelected,
+  sidebarRowRunning,
+  sidebarRowSelectedRunning,
+  sidebarRowNeedsYou,
+  sidebarRowSelectedNeedsYou,
+  sidebarRowHover,
+  sidebarRowDragging
+)
+export sidebarRow = frame {
+  left: 40px,
+  top: 40px,
+  width: 216px,
+  height: lengthTokens.size.row-h,
+  layout: {
+    grid: {
+      columns: [24px, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  corner-radius: lengthTokens.radius.row,
+  corner-smoothing: 0.6,
+  padding: [0px, 8px],
+  children: [avatarBox, titleText, trailingSlot],
+
+  avatarBox = frame {
+    width: 24px,
+    height: 24px,
+    children: [avatarBg, statusPip],
+
+    avatarBg = frame {
+      left: 0px,
+      top: 0px,
+      width: 24px,
+      height: 24px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: colorTokens.surface.shell-hover,
+      border: {color: colorTokens.border.subtle, width: 0.5px},
+      corner-radius: lengthTokens.radius.sm,
+      children: leadingIcon,
+
+      leadingIcon = asset {
+        width: 12px,
+        height: 12px,
+        fill: colorTokens.ink.secondary,
+        contents: botIcon
+      }
+    }
+
+    statusPip = shape {
+      left: 16px,
+      top: 16px,
+      width: 8px,
+      height: 8px,
+      display: .none,
+      fill: colorTokens.accent.needs-you,
+      border: {color: colorTokens.surface.shell, width: 1.5px},
+      type: .ellipse
+    }
+  }
+
+  titleText = text {
+    fill: colorTokens.ink.primary,
+    contents: "forcass",
+    font-size: numTokens.typeSize.label,
+    font-family: fontTokens.family.ui,
+    font-style: "Medium"
+  }
+
+  trailingSlot = frame {
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [hostHint, moreBtn, newChatBtn],
+
+    hostHint = text {
+      display: .none,
+      fill: colorTokens.ink.tertiary,
+      contents: "rzbox",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.mono
+    }
+
+    moreBtn = asset {
+      width: 12px,
+      height: 12px,
+      display: .none,
+      fill: colorTokens.ink.tertiary,
+      contents: moreIcon
+    }
+
+    newChatBtn = frame {
+      width: 20px,
+      height: 20px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      corner-radius: lengthTokens.radius.xs,
+      children: plusGlyph,
+
+      plusGlyph = asset {
+        width: 12px,
+        height: 12px,
+        fill: colorTokens.ink.tertiary,
+        contents: plusIcon
+      }
+    }
+  }
+}
+
+export sidebarRowSelected = frame : sidebarRow {
+  left: 40px,
+  top: 120px,
+  fill[0].color: colorTokens.surface.shell-selected,
+
+  avatarBox {
+    avatarBg {
+      leadingIcon {
+        fill[0].color: colorTokens.ink.primary
+      }
+    }
+  }
+
+  trailingSlot {
+    newChatBtn {
+      plusGlyph {
+        fill[0].color: colorTokens.ink.secondary
+      }
+    }
+  }
+}
+
+export sidebarRowRunning = frame : sidebarRow {
+  left: 40px,
+  top: 200px,
+
+  avatarBox {
+    avatarBg {
+      fill[0].color: colorTokens.accent.primary-soft,
+      border[0].color: colorTokens.accent.primary-border,
+
+      leadingIcon {
+        fill[0].color: colorTokens.accent.primary
+      }
+    }
+
+    statusPip {
+      fill[0].color: colorTokens.accent.needs-you,
+      display: .visible
+    }
+  }
+
+  trailingSlot {
+    newChatBtn {
+      plusGlyph {
+        fill[0].color: colorTokens.ink.secondary
+      }
+    }
+  }
+}
+
+export sidebarRowSelectedRunning = frame : sidebarRow {
+  left: 40px,
+  top: 280px,
+  fill[0].color: colorTokens.surface.shell-selected,
+
+  avatarBox {
+    avatarBg {
+      fill[0].color: colorTokens.accent.primary-soft,
+      border[0].color: colorTokens.accent.primary-border,
+
+      leadingIcon {
+        fill[0].color: colorTokens.accent.primary
+      }
+    }
+
+    statusPip {
+      fill[0].color: colorTokens.accent.needs-you,
+      display: .visible
+    }
+  }
+
+  trailingSlot {
+    newChatBtn {
+      plusGlyph {
+        fill[0].color: colorTokens.ink.secondary
+      }
+    }
+  }
+}
+
+export sidebarRowNeedsYou = frame : sidebarRow {
+  left: 40px,
+  top: 360px,
+
+  avatarBox {
+    avatarBg {
+      fill[0].color: colorTokens.accent.needs-you-soft,
+      border[0].color: colorTokens.accent.needs-you-border,
+
+      leadingIcon {
+        fill[0].color: colorTokens.accent.needs-you
+      }
+    }
+
+    statusPip {
+      fill[0].color: colorTokens.accent.needs-you,
+      display: .visible
+    }
+  }
+
+  trailingSlot {
+    newChatBtn {
+      plusGlyph {
+        fill[0].color: colorTokens.ink.secondary
+      }
+    }
+  }
+}
+
+export sidebarRowSelectedNeedsYou = frame : sidebarRow {
+  left: 320px,
+  top: 120px,
+  fill[0].color: colorTokens.surface.shell-selected,
+
+  avatarBox {
+    avatarBg {
+      fill[0].color: colorTokens.accent.needs-you-soft,
+      border[0].color: colorTokens.accent.needs-you-border,
+
+      leadingIcon {
+        fill[0].color: colorTokens.accent.needs-you
+      }
+    }
+
+    statusPip {
+      fill[0].color: colorTokens.accent.needs-you,
+      display: .visible
+    }
+  }
+
+  trailingSlot {
+    newChatBtn {
+      plusGlyph {
+        fill[0].color: colorTokens.ink.secondary
+      }
+    }
+  }
+}
+
+export sidebarRowHover = frame : sidebarRow {
+  left: 40px,
+  top: 440px,
+  fill[0].color: colorTokens.surface.shell-hover,
+
+  trailingSlot {
+    newChatBtn {
+      fill[0].color: colorTokens.surface.shell-selected,
+
+      plusGlyph {
+        fill[0].color: colorTokens.ink.primary
+      }
+    }
+
+    moreBtn {
+      display: .visible
+    }
+
+    hostHint {
+      display: .visible
+    }
+  }
+}
+
+// Floating dark capsule lifted during Drag-to-Reorder
+export sidebarRowDragging = frame : sidebarRow {
+  left: 40px,
+  top: 520px,
+  width: 216px,
+  height: 36px,
+  corner-radius: lengthTokens.radius.row,
+  padding-left: 8px,
+  padding-right: 12px,
+  fill[0].color: colorTokens.surface.drag-capsule,
+  shadow[0].drop-shadow.blur-radius: 24px,
+  shadow[0].drop-shadow.color: colorTokens.chrome.shadow-drag,
+  shadow[0].drop-shadow.offset: [0px, 8px],
+  shadow[0].drop-shadow.spread: -2px,
+  shadow[1].drop-shadow.blur-radius: 8px,
+  shadow[1].drop-shadow.color: colorTokens.chrome.shadow-window-ambient,
+  shadow[1].drop-shadow.offset: [0px, 2px],
+
+  avatarBox {
+    avatarBg {
+      fill[0].color: colorTokens.surface.notch-border,
+      border[0]: .nil,
+
+      leadingIcon {
+        fill[0].color: colorTokens.ink.on-dark-capsule
+      }
+    }
+  }
+
+  trailingSlot {
+    hostHint {
+      fill[0].color: colorTokens.ink.on-dark-capsule-muted,
+      display: .visible,
+      contents: "Reorder",
+      font-family: fontTokens.family.ui
+    }
+
+    newChatBtn {
+      display: .none
+    }
+  }
+
+  titleText {
+    fill[0].color: colorTokens.ink.on-dark-capsule
+  }
+}
+
+export reorderDropSlot = frame {
+  left: 320px,
+  top: 40px,
+  width: 216px,
+  height: lengthTokens.size.row-h,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
+  fill: colorTokens.accent.primary-soft,
+  border: {color: colorTokens.border.drop-slot, dash: [4px, 4px]},
+  corner-radius: lengthTokens.radius.row,
+  corner-smoothing: 0.6,
+  padding: [0px, 8px],
+  children: slotLabel,
+
+  slotLabel = text {
+    fill: colorTokens.accent.primary,
+    contents: "Drop to reorder",
+    font-size: numTokens.typeSize.caption,
+    font-family: fontTokens.family.ui,
+    font-style: "Medium"
+  }
+}
+
+// ============================================================================
+// Project Level-1 Row — Exact 24x24 avatar + 20x20 '+' right rail alignment
+// ============================================================================
+@variants(projectRowRunning, projectRowNeedsYou, projectRowTermActive)
+export projectRow = frame {
+  left: 600px,
+  top: 40px,
+  width: 216px,
+  height: lengthTokens.size.row-h,
+  layout: {
+    grid: {
+      columns: [24px, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  corner-radius: lengthTokens.radius.row,
+  corner-smoothing: 0.6,
+  padding: [0px, 8px],
+  children: [avatarBox, titleText, trailingSlot],
+
+  avatarBox = frame {
+    width: 24px,
+    height: 24px,
+    children: [avatarBg, statusPip],
+
+    avatarBg = frame {
+      left: 0px,
+      top: 0px,
+      width: 24px,
+      height: 24px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: colorTokens.surface.shell-hover,
+      border: {color: colorTokens.border.subtle, width: 0.5px},
+      corner-radius: lengthTokens.radius.sm,
+      children: leadingIcon,
+
+      leadingIcon = asset {
+        width: 12px,
+        height: 12px,
+        fill: colorTokens.ink.secondary,
+        contents: repoIcon
+      }
+    }
+
+    statusPip = shape {
+      left: 16px,
+      top: 16px,
+      width: 8px,
+      height: 8px,
+      display: .none,
+      fill: colorTokens.accent.needs-you,
+      border: {color: colorTokens.surface.shell, width: 1.5px},
+      type: .ellipse
+    }
+  }
+
+  titleText = text {
+    fill: colorTokens.ink.primary,
+    contents: "Forcas",
+    font-size: numTokens.typeSize.label,
+    font-family: fontTokens.family.ui,
+    font-style: "Medium"
+  }
+
+  trailingSlot = frame {
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [wtCountPill, newTaskBtn],
+
+    wtCountPill = frame {
+      height: 20px,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      fill: colorTokens.surface.shell-hover,
+      border: {color: colorTokens.border.subtle, width: 0.5px},
+      corner-radius: lengthTokens.radius.xs,
+      padding: [0px, 4px],
+      children: [wtIco, wtNum],
+
+      wtIco = asset {
+        width: 10px,
+        height: 10px,
+        fill: colorTokens.ink.tertiary,
+        contents: branchIcon
+      }
+
+      wtNum = text {
+        fill: colorTokens.ink.secondary,
+        contents: "2",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.mono
+      }
+    }
+
+    newTaskBtn = frame {
+      width: 20px,
+      height: 20px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      corner-radius: lengthTokens.radius.xs,
+      children: plusGlyph,
+
+      plusGlyph = asset {
+        width: 12px,
+        height: 12px,
+        fill: colorTokens.ink.tertiary,
+        contents: plusIcon
+      }
+    }
+  }
+}
+
+export projectRowRunning = frame : projectRow {
+  left: 600px,
+  top: 120px,
+
+  avatarBox {
+    avatarBg {
+      fill[0].color: colorTokens.accent.primary-soft,
+      border[0].color: colorTokens.accent.primary-border,
+
+      leadingIcon {
+        fill[0].color: colorTokens.accent.primary
+      }
+    }
+
+    statusPip {
+      fill[0].color: colorTokens.accent.needs-you,
+      display: .visible
+    }
+  }
+
+  trailingSlot {
+    newTaskBtn {
+      plusGlyph {
+        fill[0].color: colorTokens.ink.secondary
+      }
+    }
+  }
+}
+
+export projectRowNeedsYou = frame : projectRow {
+  left: 600px,
+  top: 200px,
+
+  avatarBox {
+    avatarBg {
+      fill[0].color: colorTokens.accent.needs-you-soft,
+      border[0].color: colorTokens.accent.needs-you-border,
+
+      leadingIcon {
+        fill[0].color: colorTokens.accent.needs-you
+      }
+    }
+
+    statusPip {
+      fill[0].color: colorTokens.accent.needs-you,
+      display: .visible
+    }
+  }
+
+  trailingSlot {
+    newTaskBtn {
+      plusGlyph {
+        fill[0].color: colorTokens.ink.secondary
+      }
+    }
+  }
+}
+
+export projectRowTermActive = frame : projectRow {
+  left: 600px,
+  top: 280px
+}
+
+// ============================================================================
+// Host Level-1 Row (Term Tab) — Exact 24x24 avatar + 20x20 '+' right rail alignment
+// ============================================================================
+@variants(hostRowActive, hostRowPinnedActive, hostRowPinnedIdle)
+export hostRow = frame {
+  left: 880px,
+  top: 40px,
+  width: 216px,
+  height: lengthTokens.size.row-h,
+  layout: {
+    grid: {
+      columns: [24px, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  corner-radius: lengthTokens.radius.row,
+  corner-smoothing: 0.6,
+  padding: [0px, 8px],
+  children: [avatarBox, titleText, trailingSlot],
+
+  avatarBox = frame {
+    width: 24px,
+    height: 24px,
+    children: [avatarBg, statusPip],
+
+    avatarBg = frame {
+      left: 0px,
+      top: 0px,
+      width: 24px,
+      height: 24px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: colorTokens.surface.shell-hover,
+      border: {color: colorTokens.border.subtle, width: 0.5px},
+      corner-radius: lengthTokens.radius.sm,
+      children: leadingIcon,
+
+      leadingIcon = asset {
+        width: 12px,
+        height: 12px,
+        fill: colorTokens.ink.secondary,
+        contents: serverIcon
+      }
+    }
+
+    statusPip = shape {
+      left: 16px,
+      top: 16px,
+      width: 8px,
+      height: 8px,
+      display: .none,
+      fill: colorTokens.accent.needs-you,
+      border: {color: colorTokens.surface.shell, width: 1.5px},
+      type: .ellipse
+    }
+  }
+
+  titleText = text {
+    fill: colorTokens.ink.primary,
+    contents: "rzbox",
+    font-size: numTokens.typeSize.label,
+    font-family: fontTokens.family.ui,
+    font-style: "Medium"
+  }
+
+  trailingSlot = frame {
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [pinBadge, newTermBtn],
+
+    pinBadge = frame {
+      width: 16px,
+      height: 16px,
+      display: .none,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      children: pinGlyph,
+
+      pinGlyph = asset {
+        width: 10px,
+        height: 10px,
+        fill: colorTokens.ink.tertiary,
+        contents: pinIcon
+      }
+    }
+
+    newTermBtn = frame {
+      width: 20px,
+      height: 20px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      corner-radius: lengthTokens.radius.xs,
+      children: plusGlyph,
+
+      plusGlyph = asset {
+        width: 12px,
+        height: 12px,
+        fill: colorTokens.ink.tertiary,
+        contents: plusIcon
+      }
+    }
+  }
+}
+
+export hostRowActive = frame : hostRow {
+  left: 880px,
+  top: 120px,
+
+  trailingSlot {
+    newTermBtn {
+      plusGlyph {
+        fill[0].color: colorTokens.ink.secondary
+      }
+    }
+  }
+}
+
+export hostRowPinnedActive = frame : hostRow {
+  left: 880px,
+  top: 200px,
+
+  trailingSlot {
+    newTermBtn {
+      plusGlyph {
+        fill[0].color: colorTokens.ink.secondary
+      }
+    }
+
+    pinBadge {
+      display: .visible
+    }
+  }
+}
+
+export hostRowPinnedIdle = frame : hostRow {
+  left: 880px,
+  top: 280px,
+
+  trailingSlot {
+    pinBadge {
+      display: .visible
+    }
+  }
+}

@@ -1,0 +1,118 @@
+import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
+import "tokens/numbers.elyx" as numTokens
+import "tokens/fonts.elyx" as fontTokens
+import "resources/assets/sidebar-toggle.svg" as sidebarToggleIcon
+import "resources/assets/plus.svg" as plusIcon
+
+// 52px total height (8px top shell inset + 44px row) aligns center axis (y=30px)
+// pixel-for-pixel with the floating sheet's 44px header (starting at top: 8px)!
+export windowChromeTop = frame {
+  left: 40px,
+  top: 40px,
+  width: lengthTokens.size.sidebar-w,
+  height: 52px,
+  layout: {
+    grid: {
+      columns: [1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  padding: [8px, 12px, 0px, 16px],
+  children: [leftCluster, addTopPill],
+
+  leftCluster = frame {
+    layout: {stack: {align-items: .center, item-gap: 16px}},
+    children: [trafficLights, sidebarToggleBtn],
+
+    trafficLights = frame {
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [closeDot, minimizeDot, zoomDot],
+
+      closeDot = shape {
+        width: lengthTokens.size.traffic-dot,
+        height: lengthTokens.size.traffic-dot,
+        fill: colorTokens.chrome.traffic-red,
+        border: {color: colorTokens.chrome.traffic-stroke, width: 0.5px},
+        type: .ellipse
+      }
+
+      minimizeDot = shape {
+        width: lengthTokens.size.traffic-dot,
+        height: lengthTokens.size.traffic-dot,
+        fill: colorTokens.chrome.traffic-yellow,
+        border: {color: colorTokens.chrome.traffic-stroke, width: 0.5px},
+        type: .ellipse
+      }
+
+      zoomDot = shape {
+        width: lengthTokens.size.traffic-dot,
+        height: lengthTokens.size.traffic-dot,
+        fill: colorTokens.chrome.traffic-green,
+        border: {color: colorTokens.chrome.traffic-stroke, width: 0.5px},
+        type: .ellipse
+      }
+    }
+
+    sidebarToggleBtn = frame {
+      width: 28px,
+      height: 28px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      corner-radius: lengthTokens.radius.sm,
+      children: toggleGlyph,
+
+      toggleGlyph = asset {
+        width: 16px,
+        height: 16px,
+        fill: colorTokens.ink.secondary,
+        contents: sidebarToggleIcon
+      }
+    }
+  }
+
+  // Pinned top-right Liquid Glass capsule ('+ Bot' / '+ Project' / '+ Host')
+  addTopPill = frame {
+    height: 24px,
+    layout: {
+      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+    },
+    fill: colorTokens.surface.shell-selected,
+    border: {color: colorTokens.border.subtle, width: 0.5px},
+    shadow: [
+      {
+        drop-shadow: {
+          color: colorTokens.chrome.shadow-sheet,
+          offset: point(0px, 1px),
+          blur-radius: 3px
+        }
+      },
+      {
+        inner-shadow: {
+          color: colorTokens.border.shell-rim,
+          offset: point(0px, 1px),
+          blur-radius: 0.5px
+        }
+      }
+    ],
+    corner-radius: lengthTokens.radius.pill,
+    padding: [0px, 8px],
+    children: [plusIco, lbl],
+
+    plusIco = asset {
+      width: 12px,
+      height: 12px,
+      fill: colorTokens.ink.secondary,
+      contents: plusIcon
+    }
+
+    lbl = text {
+      fill: colorTokens.ink.secondary,
+      contents: "Bot",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium"
+    }
+  }
+}

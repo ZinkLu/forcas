@@ -1,0 +1,197 @@
+import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
+import "blocks/sidebar.elyx" as sidebarBlock
+import "blocks/sheet-header.elyx" as headerBlock
+import "blocks/terminal-follow.elyx" as termBlock
+import "blocks/new-task-panel.elyx" as newTaskBlock
+
+export companionTerminal = frame {
+  doc: "Term 分页：只展示有活跃终端的主机分组（不铺满全部 SSH 配置），顶部固定 [+ 主机] 按需检索全部配置，行右 + 直建终端。",
+  left: 320px,
+  top: 80px,
+  width: lengthTokens.size.window-w,
+  height: lengthTokens.size.window-h,
+  layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
+  fill: colorTokens.surface.shell,
+  border: colorTokens.border.shell-outer,
+  shadow: [
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window,
+        offset: point(0px, 22px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 14px
+      }
+    }
+  ],
+  corner-radius: lengthTokens.radius.window,
+  overflow: .clip,
+  children: [leftSidebar, sheetInsetWrapper],
+
+  leftSidebar = frame : sidebarBlock.sidebarTerminals {}
+
+  sheetInsetWrapper = frame {
+    width: 100%,
+    height: 100%,
+    layout: {grid: {columns: 1fr, rows: 1fr}},
+    padding: [
+      lengthTokens.space.inset,
+      lengthTokens.space.inset,
+      lengthTokens.space.inset,
+      0px
+    ],
+    children: insetPaperSheet,
+
+    insetPaperSheet = frame {
+      width: 100%,
+      height: 100%,
+      layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
+      fill: colorTokens.surface.sheet,
+      border: colorTokens.border.sheet-edge,
+      shadow: {
+        drop-shadow: {
+          color: colorTokens.chrome.shadow-sheet,
+          offset: point(0px, 2px),
+          blur-radius: 10px
+        }
+      },
+      corner-radius: lengthTokens.radius.sheet,
+      overflow: .clip,
+      children: [sheetTopBar, termBodyWrap],
+
+      sheetTopBar = frame : headerBlock.sheetHeaderWildTerminal {
+        width: 100%
+      }
+
+      termBodyWrap = frame {
+        width: 100%,
+        height: 100%,
+        layout: {grid: {columns: 1fr, rows: 1fr}},
+        padding: [12px, 16px, 16px],
+        children: wildTerm,
+
+        wildTerm = frame : termBlock.liveWildTerminalPanel {
+          width: 100%,
+          height: 100%
+        }
+      }
+    }
+  }
+}
+
+// Screen B: Click top-right '[+ 主机]' (or ⌘T) -> Searchable SSH Host Picker popover (handles 50+ hosts cleanly!)
+export companionTerminalConnectHost = frame {
+  doc: "Term 连接新主机（⌘T）：点顶部固定 [+ 主机] 弹出即时模糊搜索框，50+ 台 SSH 主机按需检索，回车直连后自动加入侧栏分组。",
+  left: 1520px,
+  top: 80px,
+  width: lengthTokens.size.window-w,
+  height: lengthTokens.size.window-h,
+  fill: colorTokens.surface.shell,
+  border: colorTokens.border.shell-outer,
+  shadow: [
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window,
+        offset: point(0px, 22px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 14px
+      }
+    }
+  ],
+  corner-radius: lengthTokens.radius.window,
+  overflow: .clip,
+  children: [baseGrid, hostPicker],
+
+  baseGrid = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
+    children: [leftSidebar, sheetInsetWrapper],
+
+    leftSidebar = frame : sidebarBlock.sidebarTerminals {
+      topChrome {
+        addTopPill {
+          fill[0].color: colorTokens.accent.primary-soft,
+          border[0].color: colorTokens.accent.primary-border,
+
+          lbl {
+            fill[0].color: colorTokens.accent.primary
+          }
+
+          plusIco {
+            fill[0].color: colorTokens.accent.primary
+          }
+        }
+      }
+    }
+
+    sheetInsetWrapper = frame {
+      width: 100%,
+      height: 100%,
+      layout: {grid: {columns: 1fr, rows: 1fr}},
+      padding: [
+        lengthTokens.space.inset,
+        lengthTokens.space.inset,
+        lengthTokens.space.inset,
+        0px
+      ],
+      children: insetPaperSheet,
+
+      insetPaperSheet = frame {
+        width: 100%,
+        height: 100%,
+        layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
+        fill: colorTokens.surface.sheet,
+        border: colorTokens.border.sheet-edge,
+        shadow: {
+          drop-shadow: {
+            color: colorTokens.chrome.shadow-sheet,
+            offset: point(0px, 2px),
+            blur-radius: 10px
+          }
+        },
+        corner-radius: lengthTokens.radius.sheet,
+        overflow: .clip,
+        children: [sheetTopBar, termBodyWrap],
+
+        sheetTopBar = frame : headerBlock.sheetHeaderWildTerminal {
+          width: 100%
+        }
+
+        termBodyWrap = frame {
+          width: 100%,
+          height: 100%,
+          layout: {grid: {columns: 1fr, rows: 1fr}},
+          padding: [12px, 16px, 16px],
+          children: wildTerm,
+
+          wildTerm = frame : termBlock.liveWildTerminalPanel {
+            width: 100%,
+            height: 100%
+          }
+        }
+      }
+    }
+  }
+
+  hostPicker = frame : newTaskBlock.sshHostPickerPopover {
+    left: 228px,
+    top: 12px
+  }
+}

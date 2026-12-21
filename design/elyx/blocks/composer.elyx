@@ -1,0 +1,614 @@
+import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
+import "tokens/numbers.elyx" as numTokens
+import "tokens/fonts.elyx" as fontTokens
+import "controls/badge.elyx" as badges
+import "resources/assets/paperclip.svg" as paperclipIcon
+import "resources/assets/send-up.svg" as sendUpIcon
+import "resources/assets/stop-square.svg" as stopSquareIcon
+import "resources/assets/edit.svg" as editIcon
+import "resources/assets/x-close.svg" as closeIcon
+import "resources/assets/play.svg" as playIcon
+import "resources/assets/shield.svg" as shieldIcon
+import "resources/assets/mic.svg" as micIcon
+import "resources/assets/list-checks.svg" as listChecksIcon
+import "resources/assets/chevron-down.svg" as chevronDownIcon
+import "resources/assets/chevron-right.svg" as chevronRightIcon
+
+// ============================================================================
+// Orca Native Chat Composer — Idle / Rich Protocol State (584px wide, strict 4px grid)
+// ============================================================================
+export composerIdle = frame {
+  left: 40px,
+  top: 40px,
+  width: 584px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+  children: [tasksDockStrip, inputBox],
+
+  tasksDockStrip = frame {
+    width: 100%,
+    height: 32px,
+    layout: {
+      grid: {
+        columns: [16px, .auto, 1fr, 12px],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    fill: colorTokens.surface.sheet-subtle,
+    border: {color: colorTokens.border.subtle, width: 0.75px},
+    corner-radius: lengthTokens.radius.sm,
+    padding: [0px, 12px],
+    children: [tasksIco, tasksCount, currentStep, expandChev],
+
+    tasksIco = asset {
+      width: 14px,
+      height: 14px,
+      fill: colorTokens.accent.primary,
+      contents: listChecksIcon
+    }
+
+    tasksCount = text {
+      fill: colorTokens.ink.primary,
+      contents: "Tasks 3/5",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.mono
+    }
+
+    currentStep = text {
+      fill: colorTokens.ink.secondary,
+      contents: "Running: Sync Orca Chat UI protocol cards",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.ui
+    }
+
+    expandChev = asset {
+      width: 12px,
+      height: 12px,
+      fill: colorTokens.ink.tertiary,
+      contents: chevronRightIcon
+    }
+  }
+
+  inputBox = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+    fill: colorTokens.surface.sheet-subtle,
+    border: {color: colorTokens.border.subtle, width: 0.75px},
+    corner-radius: lengthTokens.radius.card,
+    padding: 12px,
+    children: [inputRow, toolbarRow],
+
+    inputRow = frame {
+      width: 100%,
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [filePill, caretLine, placeholderText],
+
+      filePill = frame {
+        height: 20px,
+        layout: {stack: {align-items: .center}},
+        fill: colorTokens.accent.primary-soft,
+        border: {color: colorTokens.accent.primary-border, width: 0.5px},
+        corner-radius: lengthTokens.radius.xs,
+        padding: [0px, 8px],
+        children: txt,
+
+        txt = text {
+          fill: colorTokens.accent.primary,
+          contents: "@overview.elyx",
+          font-size: numTokens.typeSize.micro,
+          font-family: fontTokens.family.mono
+        }
+      }
+
+      caretLine = frame {
+        width: 1.5px,
+        height: 16px,
+        fill: colorTokens.accent.primary,
+        corner-radius: 1px
+      }
+
+      placeholderText = text {
+        fill: colorTokens.ink.tertiary,
+        contents: "Message, /command, or @file · Shift+↩ newline",
+        font-size: numTokens.typeSize.caption,
+        font-family: fontTokens.family.ui
+      }
+    }
+
+    toolbarRow = frame {
+      width: 100%,
+      layout: {
+        grid: {
+          columns: [.auto, 1fr, .auto],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      children: [leftTools, spacer, rightTools],
+
+      leftTools = frame {
+        layout: {stack: {align-items: .center, item-gap: 4px}},
+        children: [attachBtn, permPicker, planChip],
+
+        attachBtn = frame {
+          width: 24px,
+          height: 24px,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          corner-radius: lengthTokens.radius.xs,
+          children: ico,
+
+          ico = asset {
+            width: 14px,
+            height: 14px,
+            fill: colorTokens.ink.secondary,
+            contents: paperclipIcon
+          }
+        }
+
+        permPicker = frame {
+          height: 24px,
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          fill: colorTokens.surface.sheet,
+          border: {color: colorTokens.border.subtle, width: 0.75px},
+          corner-radius: lengthTokens.radius.xs,
+          padding: [0px, 8px],
+          children: [sIco, sTxt, chev],
+
+          sIco = asset {
+            width: 12px,
+            height: 12px,
+            fill: colorTokens.ink.secondary,
+            contents: shieldIcon
+          }
+
+          sTxt = text {
+            fill: colorTokens.ink.secondary,
+            contents: "Accept edits",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.ui
+          }
+
+          chev = asset {
+            width: 10px,
+            height: 10px,
+            fill: colorTokens.ink.tertiary,
+            contents: chevronDownIcon
+          }
+        }
+
+        planChip = frame {
+          height: 24px,
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          fill: colorTokens.accent.primary-soft,
+          corner-radius: lengthTokens.radius.xs,
+          padding: [0px, 8px],
+          children: [pTxt, xIco],
+
+          pTxt = text {
+            fill: colorTokens.accent.primary,
+            contents: "/plan",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.mono
+          }
+
+          xIco = asset {
+            width: 10px,
+            height: 10px,
+            fill: colorTokens.accent.primary,
+            contents: closeIcon
+          }
+        }
+      }
+
+      spacer = frame {
+        height: 1px
+      }
+
+      rightTools = frame {
+        layout: {stack: {align-items: .center, item-gap: 8px}},
+        children: [modelEffortBtn, contextRing, micBtn, sendBtn],
+
+        modelEffortBtn = frame {
+          height: 24px,
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          fill: colorTokens.surface.sheet,
+          border: {color: colorTokens.border.subtle, width: 0.75px},
+          corner-radius: lengthTokens.radius.xs,
+          padding: [0px, 8px],
+          children: [mTxt, chev],
+
+          mTxt = text {
+            fill: colorTokens.ink.secondary,
+            contents: "Neon · XHigh",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.ui,
+            font-style: "Medium"
+          }
+
+          chev = asset {
+            width: 10px,
+            height: 10px,
+            fill: colorTokens.ink.tertiary,
+            contents: chevronDownIcon
+          }
+        }
+
+        contextRing = frame {
+          height: 24px,
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          corner-radius: lengthTokens.radius.xs,
+          padding: [0px, 4px],
+          children: [ringDot, pctTxt],
+
+          ringDot = shape {
+            width: 12px,
+            height: 12px,
+            border: {color: colorTokens.accent.primary, width: 2px},
+            type: .ellipse
+          }
+
+          pctTxt = text {
+            fill: colorTokens.ink.tertiary,
+            contents: "42%",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.mono
+          }
+        }
+
+        micBtn = frame {
+          width: 24px,
+          height: 24px,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          corner-radius: lengthTokens.radius.xs,
+          children: ico,
+
+          ico = asset {
+            width: 14px,
+            height: 14px,
+            fill: colorTokens.ink.secondary,
+            contents: micIcon
+          }
+        }
+
+        sendBtn = frame {
+          width: 28px,
+          height: 28px,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          fill: colorTokens.accent.primary,
+          corner-radius: lengthTokens.radius.pill,
+          children: sendGlyph,
+
+          sendGlyph = asset {
+            width: 12px,
+            height: 12px,
+            fill: colorTokens.ink.on-accent,
+            contents: sendUpIcon
+          }
+        }
+      }
+    }
+  }
+}
+
+// ============================================================================
+// Orca Native Chat Composer — Streaming + Host-Owned Editable Message Queue
+// ============================================================================
+export composerStreamingWithQueue = frame {
+  left: 40px,
+  top: 220px,
+  width: 584px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+  children: [queueCard, inputShell],
+
+  queueCard = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [.auto, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    fill: colorTokens.surface.sheet-subtle,
+    border: {color: colorTokens.accent.primary-border, width: 0.75px},
+    corner-radius: lengthTokens.radius.sm,
+    padding: [8px, 12px],
+    children: [queueBadge, queuePreview, queueActions],
+
+    queueBadge = frame {
+      height: 20px,
+      layout: {stack: {align-items: .center}},
+      fill: colorTokens.accent.primary-soft,
+      corner-radius: lengthTokens.radius.xs,
+      padding: [0px, 8px],
+      children: badgeText,
+
+      badgeText = text {
+        fill: colorTokens.accent.primary,
+        contents: "Queued · 1",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.mono
+      }
+    }
+
+    queuePreview = text {
+      fill: colorTokens.ink.secondary,
+      contents: "验证完灵动岛双翼形变后，顺手测一下 SSH 端口转发关闭逻辑",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui
+    }
+
+    queueActions = frame {
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [editBtn, resumeBtn, removeBtn],
+
+      editBtn = frame {
+        width: 24px,
+        height: 24px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        fill: colorTokens.surface.sheet,
+        border: {color: colorTokens.border.subtle, width: 0.5px},
+        corner-radius: lengthTokens.radius.xs,
+        children: editGlyph,
+
+        editGlyph = asset {
+          width: 12px,
+          height: 12px,
+          fill: colorTokens.ink.secondary,
+          contents: editIcon
+        }
+      }
+
+      resumeBtn = frame {
+        height: 24px,
+        layout: {
+          stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+        },
+        fill: colorTokens.surface.sheet,
+        border: {color: colorTokens.border.subtle, width: 0.5px},
+        corner-radius: lengthTokens.radius.xs,
+        padding: [0px, 8px],
+        children: [playGlyph, playLabel],
+
+        playGlyph = asset {
+          width: 10px,
+          height: 10px,
+          fill: colorTokens.accent.primary,
+          contents: playIcon
+        }
+
+        playLabel = text {
+          fill: colorTokens.ink.primary,
+          contents: "Resume",
+          font-size: numTokens.typeSize.micro,
+          font-family: fontTokens.family.ui,
+          font-style: "Medium"
+        }
+      }
+
+      removeBtn = frame {
+        width: 24px,
+        height: 24px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        fill: colorTokens.surface.sheet,
+        border: {color: colorTokens.border.subtle, width: 0.5px},
+        corner-radius: lengthTokens.radius.xs,
+        children: removeGlyph,
+
+        removeGlyph = asset {
+          width: 12px,
+          height: 12px,
+          fill: colorTokens.ink.tertiary,
+          contents: closeIcon
+        }
+      }
+    }
+  }
+
+  inputShell = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+    fill: colorTokens.surface.sheet,
+    border: {color: colorTokens.border.strong, width: 0.75px},
+    shadow: [
+      {
+        drop-shadow: {
+          color: colorTokens.chrome.shadow-sheet,
+          offset: point(0px, 4px),
+          blur-radius: 16px,
+          spread: -4px
+        }
+      },
+      {
+        inner-shadow: {
+          color: colorTokens.border.shell-rim,
+          offset: point(0px, 1px),
+          blur-radius: 1px
+        }
+      }
+    ],
+    corner-radius: lengthTokens.radius.card,
+    padding: 12px,
+    children: [draftInput, controlsRow],
+
+    draftInput = text {
+      width: 100%,
+      fill: colorTokens.ink.primary,
+      contents: "把灵动岛需要你角标调成实心琥珀，收拢动画压到 260ms",
+      font-size: numTokens.typeSize.body,
+      font-family: fontTokens.family.ui
+    }
+
+    controlsRow = frame {
+      width: 100%,
+      layout: {
+        grid: {
+          columns: [.auto, 1fr, .auto],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      children: [leftMeta, spacer, streamingButtons],
+
+      leftMeta = frame {
+        layout: {stack: {align-items: .center, item-gap: 4px}},
+        children: [attachBtn, permChip, modelChip, ctxRing],
+
+        attachBtn = frame {
+          width: 24px,
+          height: 24px,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          corner-radius: lengthTokens.radius.xs,
+          children: attachGlyph,
+
+          attachGlyph = asset {
+            width: 14px,
+            height: 14px,
+            fill: colorTokens.ink.secondary,
+            contents: paperclipIcon
+          }
+        }
+
+        permChip = frame {
+          height: 24px,
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          fill: colorTokens.surface.sheet-subtle,
+          border: {color: colorTokens.border.subtle, width: 0.75px},
+          corner-radius: lengthTokens.radius.xs,
+          padding: [0px, 8px],
+          children: [sIco, sTxt],
+
+          sIco = asset {
+            width: 10px,
+            height: 10px,
+            fill: colorTokens.ink.secondary,
+            contents: shieldIcon
+          }
+
+          sTxt = text {
+            fill: colorTokens.ink.secondary,
+            contents: "Auto",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.ui
+          }
+        }
+
+        modelChip = frame {
+          height: 24px,
+          layout: {stack: {align-items: .center}},
+          fill: colorTokens.surface.sheet-subtle,
+          border: {color: colorTokens.border.subtle, width: 0.75px},
+          corner-radius: lengthTokens.radius.xs,
+          padding: [0px, 8px],
+          children: mTxt,
+
+          mTxt = text {
+            fill: colorTokens.ink.secondary,
+            contents: "Neon · XHigh",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.ui
+          }
+        }
+
+        ctxRing = frame {
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          children: [ring, pct],
+
+          ring = shape {
+            width: 12px,
+            height: 12px,
+            border: {color: colorTokens.accent.primary, width: 2px},
+            type: .ellipse
+          }
+
+          pct = text {
+            fill: colorTokens.ink.tertiary,
+            contents: "48%",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.mono
+          }
+        }
+      }
+
+      spacer = frame {
+        height: 1px
+      }
+
+      streamingButtons = frame {
+        layout: {stack: {align-items: .center, item-gap: 4px}},
+        children: [stopBtn, queueBtn, steerBtn],
+
+        stopBtn = frame {
+          width: 28px,
+          height: 28px,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          fill: colorTokens.surface.sheet-subtle,
+          border: {color: colorTokens.border.subtle, width: 0.75px},
+          corner-radius: lengthTokens.radius.sm,
+          children: stopGlyph,
+
+          stopGlyph = asset {
+            width: 10px,
+            height: 10px,
+            fill: colorTokens.ink.secondary,
+            contents: stopSquareIcon
+          }
+        }
+
+        queueBtn = frame {
+          height: 28px,
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          fill: colorTokens.surface.sheet-subtle,
+          border: {color: colorTokens.border.strong, width: 0.75px},
+          corner-radius: lengthTokens.radius.sm,
+          padding: [0px, 8px],
+          children: [queueLabel, queueKey],
+
+          queueLabel = text {
+            fill: colorTokens.ink.primary,
+            contents: "Queue",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.ui,
+            font-style: "Medium"
+          }
+
+          queueKey = frame : badges.kbdChip {
+            keyLabel {
+              contents: "⌘↩"
+            }
+          }
+        }
+
+        steerBtn = frame {
+          height: 28px,
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          fill: colorTokens.accent.primary,
+          corner-radius: lengthTokens.radius.sm,
+          padding: [0px, 8px],
+          children: [steerLabel, steerKey],
+
+          steerLabel = text {
+            fill: colorTokens.ink.on-accent,
+            contents: "Steer",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.ui,
+            font-style: "Medium"
+          }
+
+          steerKey = text {
+            opacity: 0.82,
+            fill: colorTokens.ink.on-accent,
+            contents: "↩",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.ui
+          }
+        }
+      }
+    }
+  }
+}

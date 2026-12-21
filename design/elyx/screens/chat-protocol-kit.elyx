@@ -1,0 +1,115 @@
+import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
+import "tokens/numbers.elyx" as numTokens
+import "tokens/fonts.elyx" as fontTokens
+import "blocks/message-cards.elyx" as messages
+import "blocks/composer.elyx" as composerBlock
+
+// Dedicated reference board documenting the full Orca Native Chat UI Protocol mapped into Forcas v2
+export orcaChatProtocolKit = frame {
+  doc: "Orca Native Chat UI 协议完整图谱（源自 orca-repo 盘点）：涵盖消息块、工具、Diff、ask_question、审批、Goal/限额与完整 Composer。",
+  left: 320px,
+  top: 80px,
+  width: 1260px,
+  layout: {grid: {columns: [1fr, 1fr], rows: .auto, column-gap: 28px}},
+  fill: colorTokens.surface.sheet,
+  border: colorTokens.border.sheet-edge,
+  shadow: {
+    drop-shadow: {
+      color: colorTokens.chrome.shadow-window,
+      offset: point(0px, 14px),
+      blur-radius: 36px,
+      spread: -6px
+    }
+  },
+  corner-radius: lengthTokens.radius.window,
+  padding: 24px,
+  children: [leftCol, rightCol],
+
+  leftCol = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
+    children: [
+      colHeadL,
+      userMsg,
+      reasoning,
+      toolRun,
+      diffCard,
+      workingDock,
+      streamingComp
+    ],
+
+    colHeadL = text {
+      fill: colorTokens.ink.secondary,
+      contents: "A · 转录流与流式交互（Transcript Blocks & Streaming Queue）",
+      font-size: numTokens.typeSize.label,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium"
+    }
+
+    userMsg = frame : messages.userMessageRow {
+      width: 100%
+    }
+
+    reasoning = frame : messages.reasoningCard {
+      width: 100%
+    }
+
+    toolRun = frame : messages.toolCallCard {
+      width: 100%
+    }
+
+    diffCard = frame : messages.gitDiffCard {
+      width: 100%
+    }
+
+    workingDock = frame : messages.workingStatusWithWorkerDock {
+      width: 100%
+    }
+
+    streamingComp = frame : composerBlock.composerStreamingWithQueue {
+      width: 100%
+    }
+  }
+
+  rightCol = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
+    children: [
+      colHeadR,
+      questionCard,
+      approvalGate,
+      protocolRich,
+      goalUsage,
+      idleComp
+    ],
+
+    colHeadR = text {
+      fill: colorTokens.ink.secondary,
+      contents: "B · 协议门禁、富卡片与完整输入器（Gates, Cards & Composer）",
+      font-size: numTokens.typeSize.label,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium"
+    }
+
+    questionCard = frame : messages.askQuestionCard {
+      width: 100%
+    }
+
+    approvalGate = frame : messages.approvalCard {
+      width: 100%
+    }
+
+    protocolRich = frame : messages.assistantProtocolReply {
+      width: 100%
+    }
+
+    goalUsage = frame : messages.goalAndUsageCards {
+      width: 100%
+    }
+
+    idleComp = frame : composerBlock.composerIdle {
+      width: 100%
+    }
+  }
+}

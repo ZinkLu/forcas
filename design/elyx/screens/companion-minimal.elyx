@@ -1,0 +1,363 @@
+import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
+import "blocks/icon-rail.elyx" as railBlock
+import "blocks/sheet-header.elyx" as headerBlock
+import "blocks/message-cards.elyx" as messages
+import "blocks/composer.elyx" as composerBlock
+import "blocks/terminal-follow.elyx" as terminalBlock
+
+// ============================================================================
+// Screen 1: Ultra-Minimal "清凉" Companion Window (720x628) — Pure Center Sheet
+// Only 56px Level-1 Icon Rail on left + serene floating Chat sheet with
+// collapsed Thinking, collapsed Execution Summary & Liquid Ink Reveal stream.
+// ============================================================================
+export minimalCompanionZen = frame {
+  doc: "极简清凉模式（720×628）：收起左边栏仅保留 56px 第一层级图标轨，聚焦中间纸片；思考与执行总结默认单行折叠，正文呈墨迹柔焦显影。",
+  left: 320px,
+  top: 80px,
+  width: lengthTokens.size.window-minimal-w,
+  height: lengthTokens.size.window-h,
+  layout: {grid: {columns: [56px, 1fr], rows: 1fr}},
+  fill: colorTokens.surface.shell,
+  border: colorTokens.border.shell-outer,
+  shadow: [
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window,
+        offset: point(0px, 22px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 14px
+      }
+    },
+    {
+      inner-shadow: {
+        color: colorTokens.border.shell-rim,
+        offset: point(0px, 1px),
+        blur-radius: 1px
+      }
+    }
+  ],
+  corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [leftRail, sheetInsetWrapper],
+
+  leftRail = frame : railBlock.iconRailBots {}
+
+  sheetInsetWrapper = frame {
+    width: 100%,
+    height: 100%,
+    layout: {grid: {columns: 1fr, rows: 1fr}},
+    padding: [
+      lengthTokens.space.inset,
+      lengthTokens.space.inset,
+      lengthTokens.space.inset,
+      0px
+    ],
+    children: insetPaperSheet,
+
+    insetPaperSheet = frame {
+      width: 100%,
+      height: 100%,
+      layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
+      fill: colorTokens.surface.sheet,
+      border: colorTokens.border.sheet-edge,
+      shadow: {
+        drop-shadow: {
+          color: colorTokens.chrome.shadow-sheet,
+          offset: point(0px, 2px),
+          blur-radius: 10px
+        }
+      },
+      corner-radius: lengthTokens.radius.sheet,
+      overflow: .clip,
+      children: [sheetTopBar, conversationStream, composerDock],
+
+      sheetTopBar = frame : headerBlock.sheetHeaderBot {
+        width: 100%
+      }
+
+      conversationStream = frame {
+        width: 100%,
+        height: 100%,
+        layout: {
+          stack: {direction: .column, align-items: .stretch, item-gap: 12px}
+        },
+        overflow: .clip,
+        padding: [16px, 24px, 12px],
+        children: [msgUser, thinkingFolded, summaryFolded, liquidStream],
+
+        msgUser = frame : messages.userMessageRow {
+          width: 100%,
+
+          bubble {
+            pillMeta {
+              display: .none
+            }
+
+            msgText {
+              contents: "收起左边栏成极简图标轨，把思考和执行过程折叠成克制的单行，文字用柔和一点的流式显影。"
+            }
+          }
+        }
+
+        thinkingFolded = frame : messages.reasoningCollapsedStrip {
+          width: 100%
+        }
+
+        summaryFolded = frame : messages.executionSummaryCollapsed {
+          width: 100%
+        }
+
+        liquidStream = frame : messages.streamingTextLiquidInk {
+          width: 100%
+        }
+      }
+
+      composerDock = frame {
+        width: 100%,
+        layout: {stack: {direction: .column, align-items: .stretch}},
+        padding: [8px, 16px, 12px],
+        children: idleComposer,
+
+        idleComposer = frame : composerBlock.composerIdle {
+          width: 100%,
+
+          tasksDockStrip {
+            display: .none
+          }
+
+          inputBox {
+            inputRow {
+              filePill {
+                display: .none
+              }
+
+              placeholderText {
+                contents: "Message, /command, or @file…"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// ============================================================================
+// Screen 2: Minimal Rail — Hover Level-1 Project Icon → Cascaded Level-2 Pop-up
+// All browsing, switching, pinning, and task creation happen purely in floating pop-ups!
+// ============================================================================
+export minimalCompanionHoverProjects = frame {
+  doc: "极简模式 · Hover 级联弹窗（Projects）：图标轨只显示第一层级项目图标；悬停 Fc 浮出 Worktree 与任务列表，再悬停 feat/notch 的 + 级联浮出新建与置顶菜单，全程不挤压中间栏。",
+  left: 1380px,
+  top: 80px,
+  width: lengthTokens.size.window-minimal-w,
+  height: lengthTokens.size.window-h,
+  fill: colorTokens.surface.shell,
+  border: colorTokens.border.shell-outer,
+  shadow: [
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window,
+        offset: point(0px, 22px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      inner-shadow: {
+        color: colorTokens.border.shell-rim,
+        offset: point(0px, 1px),
+        blur-radius: 1px
+      }
+    }
+  ],
+  corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [baseGrid, hoverPopupLevel1, hoverPopupLevel2],
+
+  baseGrid = frame {
+    width: 100%,
+    height: 100%,
+    layout: {grid: {columns: [56px, 1fr], rows: 1fr}},
+    children: [leftRail, sheetInsetWrapper],
+
+    leftRail = frame : railBlock.iconRailProjects {}
+
+    sheetInsetWrapper = frame {
+      width: 100%,
+      height: 100%,
+      layout: {grid: {columns: 1fr, rows: 1fr}},
+      padding: [
+        lengthTokens.space.inset,
+        lengthTokens.space.inset,
+        lengthTokens.space.inset,
+        0px
+      ],
+      children: insetPaperSheet,
+
+      insetPaperSheet = frame {
+        width: 100%,
+        height: 100%,
+        layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
+        fill: colorTokens.surface.sheet,
+        border: colorTokens.border.sheet-edge,
+        corner-radius: lengthTokens.radius.sheet,
+        overflow: .clip,
+        children: [sheetTopBar, conversationStream, composerDock],
+
+        sheetTopBar = frame : headerBlock.sheetHeaderWorktreeAgent {
+          width: 100%
+        }
+
+        conversationStream = frame {
+          width: 100%,
+          height: 100%,
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 12px}
+          },
+          overflow: .clip,
+          padding: [16px, 24px, 12px],
+          children: [thinkingLive, summaryExpanded, liquidStream],
+
+          thinkingLive = frame : messages.reasoningStreamingStrip {
+            width: 100%
+          }
+
+          summaryExpanded = frame : messages.executionSummaryExpanded {
+            width: 100%
+          }
+
+          liquidStream = frame : messages.streamingTextLiquidInk {
+            width: 100%
+          }
+        }
+
+        composerDock = frame {
+          width: 100%,
+          layout: {stack: {direction: .column, align-items: .stretch}},
+          padding: [8px, 16px, 12px],
+          children: idleComposer,
+
+          idleComposer = frame : composerBlock.composerIdle {
+            width: 100%,
+
+            tasksDockStrip {
+              display: .none
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Floating Level-1 Project Pop-up anchored beside 'Fc' icon
+  hoverPopupLevel1 = frame : railBlock.railPopupProjectForcas {
+    left: 60px,
+    top: 132px
+  }
+
+  // Floating Level-2 Cascade Pop-up anchored beside hovered 'feat/notch +'
+  hoverPopupLevel2 = frame : railBlock.railCascadeWorktreeActions {
+    left: 316px,
+    top: 256px
+  }
+}
+
+// ============================================================================
+// Screen 3: Minimal Rail — Term Mode Hover Host Pop-up (Full-Width Live PTY)
+// ============================================================================
+export minimalCompanionHoverTerm = frame {
+  doc: "极简模式 · Term 主机悬停弹窗：图标轨仅展示已 Pin / 活跃主机图标，悬停 rzbox 弹出终端列表与新建/置顶，中间栏全宽直连可交互 PTY。",
+  left: 2440px,
+  top: 80px,
+  width: lengthTokens.size.window-minimal-w,
+  height: lengthTokens.size.window-h,
+  fill: colorTokens.surface.shell,
+  border: colorTokens.border.shell-outer,
+  shadow: [
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window,
+        offset: point(0px, 22px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      inner-shadow: {
+        color: colorTokens.border.shell-rim,
+        offset: point(0px, 1px),
+        blur-radius: 1px
+      }
+    }
+  ],
+  corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [baseGrid, hoverPopupHost],
+
+  baseGrid = frame {
+    width: 100%,
+    height: 100%,
+    layout: {grid: {columns: [56px, 1fr], rows: 1fr}},
+    children: [leftRail, sheetInsetWrapper],
+
+    leftRail = frame : railBlock.iconRailTerm {}
+
+    sheetInsetWrapper = frame {
+      width: 100%,
+      height: 100%,
+      layout: {grid: {columns: 1fr, rows: 1fr}},
+      padding: [
+        lengthTokens.space.inset,
+        lengthTokens.space.inset,
+        lengthTokens.space.inset,
+        0px
+      ],
+      children: insetPaperSheet,
+
+      insetPaperSheet = frame {
+        width: 100%,
+        height: 100%,
+        layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
+        fill: colorTokens.surface.sheet,
+        border: colorTokens.border.sheet-edge,
+        corner-radius: lengthTokens.radius.sheet,
+        overflow: .clip,
+        children: [sheetTopBar, termCanvas],
+
+        sheetTopBar = frame : headerBlock.sheetHeaderWildTerminal {
+          width: 100%
+        }
+
+        termCanvas = frame {
+          width: 100%,
+          height: 100%,
+          layout: {grid: {columns: 1fr, rows: 1fr}},
+          padding: [12px, 16px, 16px],
+          children: wildTerm,
+
+          wildTerm = frame : terminalBlock.liveWildTerminalPanel {
+            width: 100%,
+            height: 100%
+          }
+        }
+      }
+    }
+  }
+
+  hoverPopupHost = frame : railBlock.railPopupHostRzbox {
+    left: 60px,
+    top: 132px
+  }
+}

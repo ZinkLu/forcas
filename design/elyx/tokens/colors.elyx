@@ -1,0 +1,127 @@
+import "./colors-dark.elyx" as dark
+
+@variants(dark.darkPrimary)
+export primary = tokens {
+  white: .white,
+  black: .black,
+  canvas: rgb(95.2941%, 95.6863%, 96.4706%)
+}
+
+@variants(dark.darkSurface)
+export surface = tokens {
+  // macOS 26 Liquid Glass shell (translucent pearlescent glass + lifted white glass selection lens)
+  shell: rgb(92.549%, 94.1176%, 96.4706%),
+  shell-elevated: rgb(96.4706%, 97.2549%, 98.8235%),
+  shell-hover: rgb(5.8824%, 9.0196%, 16.4706%, 4.5%),
+  shell-selected: rgb(100%, 100%, 100%, 84%),
+  // Floating luminous inset glass sheet
+  sheet: rgb(100%, 100%, 100%, 94%),
+  sheet-subtle: rgb(96.0784%, 97.0588%, 98.4314%),
+  sheet-code: rgb(95.2941%, 96.2745%, 97.8431%),
+  sheet-hover: rgb(93.7255%, 94.902%, 97.2549%),
+  // Liquid Glass ambient pill & dragged obsidian capsule
+  pill-bg: rgb(98.4314%, 99.0196%, 100%, 82%),
+  pill-idle-bg: rgb(96.8627%, 97.6471%, 99.2157%, 72%),
+  pill-needs-you-bg: rgb(100%, 97.6471%, 93.7255%, 90%),
+  drag-capsule: rgb(8.2353%, 9.0196%, 11.3725%),
+  // Full-pill Liquid Glass segmented switcher
+  segment-track: rgb(5.8824%, 9.0196%, 18.0392%, 6.5%),
+  segment-thumb: rgb(100%, 100%, 100%, 96%),
+  // macOS physical Notch Dynamic Island (always obsidian black seamlessly extending hardware notch)
+  notch-bg: rgb(2.7451%, 3.1373%, 4.3137%),
+  notch-card: rgb(8.2353%, 9.0196%, 11.3725%),
+  notch-border: rgb(100%, 100%, 100%, 14%),
+  notch-ink: rgb(96.0784%, 96.8627%, 98.0392%),
+  notch-muted: rgb(96.0784%, 96.8627%, 98.0392%, 56%),
+  notch-camera: rgb(8.2353%, 9.4118%, 12.549%),
+  notch-done-soft: rgb(18.8235%, 81.9608%, 34.5098%, 18%),
+  notch-done-ink: rgb(18.8235%, 81.9608%, 34.5098%),
+  notch-needs-you-bg: rgb(100%, 62.3529%, 3.9216%),
+  notch-needs-you-ink: rgb(5.8824%, 6.2745%, 8.2353%),
+  // Floating Liquid Glass overlays & popovers (high frosted opacity so text underneath never bleeds through)
+  popover: rgb(98.8235%, 99.2157%, 99.8039%, 96.5%),
+  scrim: rgb(5.8824%, 9.0196%, 16.4706%, 20%),
+  terminal-bg: rgb(96.0784%, 97.0588%, 98.4314%),
+  // macOS desktop atmospheric backdrop tint
+  backdrop-top: rgb(86.2745%, 89.4118%, 94.5098%),
+  backdrop-bottom: rgb(92.1569%, 91.3725%, 94.1176%),
+  menubar: rgb(97.2549%, 98.0392%, 99.2157%, 74%)
+}
+
+@variants(dark.darkInk)
+export ink = tokens {
+  primary: rgb(7.8431%, 8.6275%, 10.1961%),
+  secondary: rgb(32.1569%, 34.5098%, 40%),
+  tertiary: rgb(52.549%, 55.2941%, 61.1765%),
+  agent-icon: rgb(34.5098%, 37.2549%, 43.1373%),
+  disabled: rgb(70.1961%, 72.549%, 77.2549%),
+  on-accent: .white,
+  on-dark-capsule: rgb(98.0392%, 98.0392%, 98.0392%),
+  on-dark-capsule-muted: rgb(98.0392%, 98.0392%, 98.0392%, 65%)
+}
+
+@variants(dark.darkBorder)
+export border = tokens {
+  // Liquid Glass specular refraction inner rim highlight & whisper-quiet dividers
+  shell-rim: rgb(100%, 100%, 100%, 92%),
+  shell-outer: rgb(78.8235%, 82.7451%, 88.6275%, 64%),
+  sheet-edge: rgb(83.5294%, 86.2745%, 90.1961%, 62%),
+  hairline: rgb(5.8824%, 9.0196%, 16.4706%, 4%),
+  subtle: rgb(5.8824%, 9.0196%, 16.4706%, 5.5%),
+  strong: rgb(5.8824%, 9.0196%, 16.4706%, 10.5%),
+  pill-edge: rgb(100%, 100%, 100%, 78%),
+  drop-slot: rgb(8.2353%, 9.0196%, 11.3725%, 22%)
+}
+
+@variants(dark.darkAccent)
+export accent = tokens {
+  // macOS 26 Liquid Glass Monochrome Ink Accent (color reserved strictly for live semantic signals!)
+  primary: rgb(8.2353%, 9.0196%, 11.3725%),
+  primary-hover: rgb(16.4706%, 18.0392%, 21.9608%),
+  primary-soft: rgb(8.2353%, 9.0196%, 11.3725%, 5.5%),
+  primary-border: rgb(8.2353%, 9.0196%, 11.3725%, 14%),
+  // Restrained live semantic signals (Apple Sapphire / Emerald / Amber)
+  running: rgb(0%, 47.8431%, 100%),
+  running-halo: rgb(0%, 47.8431%, 100%, 20%),
+  done: rgb(4.3137%, 63.1373%, 41.5686%),
+  done-halo: rgb(4.3137%, 63.1373%, 41.5686%, 20%),
+  done-soft: rgb(4.3137%, 63.1373%, 41.5686%, 10%),
+  terminal-active: rgb(4.3137%, 63.1373%, 41.5686%),
+  terminal-halo: rgb(4.3137%, 63.1373%, 41.5686%, 20%),
+  terminal-soft: rgb(4.3137%, 63.1373%, 41.5686%, 10%),
+  needs-you: rgb(87.8431%, 48.2353%, 0%),
+  needs-you-soft: rgb(87.8431%, 48.2353%, 0%, 9.5%),
+  needs-you-border: rgb(87.8431%, 48.2353%, 0%, 22%),
+  error: rgb(86.2745%, 14.902%, 14.902%),
+  error-soft: rgb(86.2745%, 14.902%, 14.902%, 8.5%),
+  idle-dot: rgb(61.1765%, 63.9216%, 68.6275%),
+  // Whisper-quiet grayish translucent worktree optical rails & inline dividers (never distract eyes)
+  wt-rail-1: rgb(43.1373%, 44.7059%, 65.8824%, 52%),
+  wt-rail-1-line: rgb(43.1373%, 44.7059%, 65.8824%, 20%),
+  wt-rail-2: rgb(23.5294%, 51.7647%, 58.0392%, 52%),
+  wt-rail-2-line: rgb(23.5294%, 51.7647%, 58.0392%, 20%),
+  wt-rail-3: rgb(56.8627%, 41.1765%, 58.8235%, 52%),
+  wt-rail-3-line: rgb(56.8627%, 41.1765%, 58.8235%, 20%),
+  // Restrained subscription quota meters
+  quota-track: rgb(5.8824%, 9.0196%, 16.4706%, 7%),
+  quota-fill: rgb(24.3137%, 27.0588%, 32.9412%, 72%),
+  quota-warn: rgb(82.7451%, 47.0588%, 5.8824%, 82%),
+  // Code diff semantics (used strictly inside diff blocks)
+  diff-add-bg: rgb(8.6275%, 63.9216%, 29.0196%, 10%),
+  diff-add-ink: rgb(8.2353%, 50.1961%, 23.9216%),
+  diff-del-bg: rgb(86.2745%, 14.902%, 14.902%, 9%),
+  diff-del-ink: rgb(72.549%, 10.9804%, 10.9804%)
+}
+
+@variants(dark.darkChrome)
+export chrome = tokens {
+  traffic-red: rgb(100%, 37.2549%, 34.1176%),
+  traffic-yellow: rgb(99.6078%, 73.7255%, 18.0392%),
+  traffic-green: rgb(15.6863%, 78.4314%, 25.098%),
+  traffic-stroke: rgb(0%, 0%, 0%, 12%),
+  shadow-window: rgb(5.8824%, 9.0196%, 16.4706%, 16%),
+  shadow-window-ambient: rgb(5.8824%, 9.0196%, 16.4706%, 8%),
+  shadow-sheet: rgb(5.8824%, 9.0196%, 16.4706%, 5%),
+  shadow-pill: rgb(5.8824%, 9.0196%, 16.4706%, 14%),
+  shadow-drag: rgb(0%, 0%, 0%, 26%)
+}

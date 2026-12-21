@@ -1,0 +1,224 @@
+import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
+import "tokens/numbers.elyx" as numTokens
+import "tokens/fonts.elyx" as fontTokens
+
+// Pure Interactive Terminal Viewports (584px wide on 4px grid, always directly interactive)
+export liveWildTerminalPanel = frame {
+  left: 40px,
+  top: 40px,
+  width: 584px,
+  height: 540px,
+  layout: {grid: {columns: 1fr, rows: 1fr}},
+  fill: colorTokens.surface.notch-bg,
+  border: colorTokens.border.strong,
+  corner-radius: lengthTokens.radius.card,
+  overflow: .clip,
+  children: ptyCanvas,
+
+  ptyCanvas = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    padding: 16px,
+    children: [l1, l2, l3, l4, l5, l6, l7, l8, l9, promptLine],
+
+    l1 = text {
+      width: 100%,
+      fill: colorTokens.surface.notch-ink,
+      contents: "zinklu@rzbox ~/scratch $ nvidia-smi --query-gpu=name,memory.used,utilization.gpu --format=csv",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.mono
+    }
+
+    l2 = text {
+      width: 100%,
+      fill: colorTokens.surface.notch-muted,
+      contents: "name, memory.used [MiB], utilization.gpu [%]",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.mono
+    }
+
+    l3 = text {
+      width: 100%,
+      fill: colorTokens.accent.terminal-active,
+      contents: "NVIDIA RTX 4090, 14820 MiB, 64 %",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.mono
+    }
+
+    l4 = text {
+      width: 100%,
+      fill: colorTokens.surface.notch-muted,
+      contents: " ",
+      font-size: 8,
+      font-family: fontTokens.family.mono
+    }
+
+    l5 = text {
+      width: 100%,
+      fill: colorTokens.surface.notch-ink,
+      contents: "zinklu@rzbox ~/scratch $ ss -tlnp | grep -E '4187|8080'",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.mono
+    }
+
+    l6 = text {
+      width: 100%,
+      fill: colorTokens.accent.running,
+      contents: "LISTEN 0  511  127.0.0.1:4187  0.0.0.0:*  users:((\"node\",pid=19304))",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.mono
+    }
+
+    l7 = text {
+      width: 100%,
+      fill: colorTokens.accent.needs-you,
+      contents: "LISTEN 0  128  127.0.0.1:8080  0.0.0.0:*  users:((\"python3\",pid=24011))",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.mono
+    }
+
+    l8 = text {
+      width: 100%,
+      fill: colorTokens.surface.notch-muted,
+      contents: " ",
+      font-size: 8,
+      font-family: fontTokens.family.mono
+    }
+
+    l9 = text {
+      width: 100%,
+      fill: colorTokens.surface.notch-muted,
+      contents: "zinklu@rzbox ~/scratch $ tail -n 1 /var/log/preview.log -> [21:24:12] 200 GET /__shots/",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.mono
+    }
+
+    promptLine = frame {
+      width: 100%,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      padding: [4px, 0px, 0px],
+      children: [promptHost, promptCmd, blockCursor],
+
+      promptHost = text {
+        fill: colorTokens.accent.terminal-active,
+        contents: "zinklu@rzbox ~/scratch $",
+        font-size: numTokens.typeSize.caption,
+        font-family: fontTokens.family.mono
+      }
+
+      promptCmd = text {
+        fill: colorTokens.surface.notch-ink,
+        contents: "htop",
+        font-size: numTokens.typeSize.caption,
+        font-family: fontTokens.family.mono
+      }
+
+      blockCursor = frame {
+        width: 8px,
+        height: 16px,
+        fill: colorTokens.accent.terminal-active,
+        corner-radius: 1.5px
+      }
+    }
+  }
+}
+
+export liveWorktreeTerminalPanel = frame {
+  left: 680px,
+  top: 40px,
+  width: 584px,
+  height: 540px,
+  layout: {grid: {columns: 1fr, rows: 1fr}},
+  fill: colorTokens.surface.notch-bg,
+  border: colorTokens.border.strong,
+  corner-radius: lengthTokens.radius.card,
+  overflow: .clip,
+  children: ptyCanvas,
+
+  ptyCanvas = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    padding: 16px,
+    children: [l1, l2, l3, l4, l5, l6, l7, promptLine],
+
+    l1 = text {
+      width: 100%,
+      fill: colorTokens.surface.notch-ink,
+      contents: "➜ Forcas git:(main) swift test --parallel",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.mono
+    }
+
+    l2 = text {
+      width: 100%,
+      fill: colorTokens.surface.notch-muted,
+      contents: "[1/3] Compiling OrcaTransport UnixSocketClient.swift",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.mono
+    }
+
+    l3 = text {
+      width: 100%,
+      fill: colorTokens.surface.notch-muted,
+      contents: "[2/3] Compiling CompanionWindowController.swift",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.mono
+    }
+
+    l4 = text {
+      width: 100%,
+      fill: colorTokens.surface.notch-ink,
+      contents: "[3/3] Linking ForcasTests (1.28s)",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.mono
+    }
+
+    l5 = text {
+      width: 100%,
+      fill: colorTokens.accent.terminal-active,
+      contents: "✔ Suite 'NotchMorphTests' passed (8 tests, 0.03s)",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.mono
+    }
+
+    l6 = text {
+      width: 100%,
+      fill: colorTokens.accent.terminal-active,
+      contents: "✔ Suite 'ChatProtocolReducerTests' passed (14 tests, 0.05s)",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.mono
+    }
+
+    l7 = text {
+      width: 100%,
+      fill: colorTokens.surface.notch-muted,
+      contents: "Test run with 22 tests in 2 suites passed after 0.082 seconds.",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.mono
+    }
+
+    promptLine = frame {
+      width: 100%,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      padding: [4px, 0px, 0px],
+      children: [pLeft, blockCursor],
+
+      pLeft = text {
+        fill: colorTokens.accent.terminal-active,
+        contents: "➜ Forcas git:(main)",
+        font-size: numTokens.typeSize.caption,
+        font-family: fontTokens.family.mono
+      }
+
+      blockCursor = frame {
+        width: 8px,
+        height: 16px,
+        fill: colorTokens.accent.terminal-active,
+        corner-radius: 1.5px
+      }
+    }
+  }
+}

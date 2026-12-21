@@ -1,0 +1,362 @@
+import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
+import "tokens/numbers.elyx" as numTokens
+import "tokens/fonts.elyx" as fontTokens
+import "controls/badge.elyx" as badges
+import "resources/assets/claude.svg" as claudeIcon
+import "controls/icon-button.elyx" as iconBtns
+import "resources/assets/external-open.svg" as externalIcon
+import "resources/assets/bot.svg" as botIcon
+import "resources/assets/swift.svg" as swiftIcon
+import "resources/assets/activity.svg" as activityIcon
+import "resources/assets/server.svg" as serverIcon
+import "resources/assets/panel-right.svg" as panelRightIcon
+import "resources/assets/chevron-down.svg" as chevronDownIcon
+import "resources/assets/power-off.svg" as powerOffIcon
+
+// ============================================================================
+// 1. Bot Chat Sheet Header — 616px x 44px, symmetric 16px horizontal padding, 8px action gap
+// ============================================================================
+@variants(sheetHeaderBotPortsOpen, sheetHeaderBotQuotaOpen)
+export sheetHeaderBot = frame {
+  left: 40px,
+  top: 40px,
+  width: 616px,
+  height: lengthTokens.size.sheet-header-h,
+  layout: {
+    grid: {
+      columns: [1fr, .auto],
+      rows: 1fr,
+      column-gap: 12px,
+      align-items: .center
+    }
+  },
+  border: {color: colorTokens.border.subtle, width: 0.5px, sides: .bottom},
+  padding: [0px, 16px],
+  children: [titleCluster, actionCluster],
+
+  titleCluster = frame {
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [botBadge, sessionTitle, threadChevron],
+
+    botBadge = frame {
+      height: 24px,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      fill: colorTokens.accent.primary-soft,
+      corner-radius: lengthTokens.radius.sm,
+      padding: [0px, 8px],
+      children: [bIco, bName],
+
+      bIco = asset {
+        width: 12px,
+        height: 12px,
+        fill: colorTokens.accent.primary,
+        contents: botIcon
+      }
+
+      bName = text {
+        fill: colorTokens.accent.primary,
+        contents: "forcass",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.ui,
+        font-style: "Medium"
+      }
+    }
+
+    sessionTitle = text {
+      fill: colorTokens.ink.primary,
+      contents: "Forcas v2 原型与协议",
+      font-size: numTokens.typeSize.title,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium"
+    }
+
+    threadChevron = asset {
+      width: 12px,
+      height: 12px,
+      fill: colorTokens.ink.tertiary,
+      contents: chevronDownIcon
+    }
+  }
+
+  actionCluster = frame {
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [quotaTrigger, portsTrigger, openOrcaBtn],
+
+    quotaTrigger = frame : badges.quotaPillWarn {}
+
+    portsTrigger = frame : badges.portPill {
+      portText {
+        contents: "2 ports"
+      }
+    }
+
+    openOrcaBtn = frame : iconBtns.iconButton {
+      glyph {
+        contents: externalIcon
+      }
+    }
+  }
+}
+
+export sheetHeaderBotPortsOpen = frame : sheetHeaderBot {
+  left: 40px,
+  top: 120px,
+
+  actionCluster {
+    @with-variant(badges.portPillActive)
+    portsTrigger {}
+  }
+}
+
+export sheetHeaderBotQuotaOpen = frame : sheetHeaderBot {
+  left: 40px,
+  top: 180px,
+
+  actionCluster {
+    @with-variant(badges.quotaPillActive)
+    quotaTrigger {}
+  }
+}
+
+// ============================================================================
+// 2. Project Session Sheet Header — Unified Single-Tier 44px Header
+// ============================================================================
+@variants(sheetHeaderWorktreeTerminal, sheetHeaderWorktreePortsOpen)
+export sheetHeaderWorktreeAgent = frame {
+  left: 40px,
+  top: 260px,
+  width: 616px,
+  height: lengthTokens.size.sheet-header-h,
+  layout: {
+    grid: {
+      columns: [1fr, .auto],
+      rows: 1fr,
+      column-gap: 12px,
+      align-items: .center
+    }
+  },
+  border: {color: colorTokens.border.subtle, width: 0.5px, sides: .bottom},
+  padding: [0px, 16px],
+  children: [titleCluster, actionCluster],
+
+  titleCluster = frame {
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [worktreeBadge, sessionCluster],
+
+    worktreeBadge = frame {
+      height: 24px,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      fill: colorTokens.surface.sheet-subtle,
+      border: {color: colorTokens.border.subtle, width: 0.5px},
+      corner-radius: lengthTokens.radius.sm,
+      padding: [0px, 8px],
+      children: [wtDot, wtPath, wtHost],
+
+      wtDot = shape {
+        width: 6px,
+        height: 6px,
+        fill: colorTokens.accent.wt-rail-1,
+        type: .ellipse
+      }
+
+      wtPath = text {
+        fill: colorTokens.ink.primary,
+        contents: "Forcas / main",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.mono
+      }
+
+      wtHost = text {
+        fill: colorTokens.ink.tertiary,
+        contents: "· Local",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.ui
+      }
+    }
+
+    sessionCluster = frame {
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [sessionIco, sessionTitle],
+
+      sessionIco = asset {
+        width: 12px,
+        height: 12px,
+        fill: colorTokens.ink.agent-icon,
+        contents: claudeIcon
+      }
+
+      sessionTitle = text {
+        fill: colorTokens.ink.primary,
+        contents: "Phase 0 架构设计",
+        font-size: numTokens.typeSize.title,
+        font-family: fontTokens.family.ui,
+        font-style: "Medium"
+      }
+    }
+  }
+
+  actionCluster = frame {
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [quotaTrigger, portsTrigger, filesToggleBtn, openOrcaBtn],
+
+    quotaTrigger = frame : badges.quotaPillWarn {}
+
+    portsTrigger = frame : badges.portPill {
+      portText {
+        contents: "2 ports"
+      }
+    }
+
+    filesToggleBtn = frame : iconBtns.iconButton {
+      glyph {
+        contents: panelRightIcon
+      }
+    }
+
+    openOrcaBtn = frame : iconBtns.iconButton {
+      glyph {
+        contents: externalIcon
+      }
+    }
+  }
+}
+
+export sheetHeaderWorktreeTerminal = frame : sheetHeaderWorktreeAgent {
+  left: 40px,
+  top: 340px,
+
+  titleCluster {
+    sessionCluster {
+      sessionIco {
+        fill[0].color: colorTokens.ink.agent-icon,
+        contents: swiftIcon
+      }
+
+      sessionTitle {
+        contents: "swift test",
+        font-size: numTokens.typeSize.body,
+        font-family: fontTokens.family.mono,
+        font-style: "Bold"
+      }
+    }
+  }
+}
+
+export sheetHeaderWorktreePortsOpen = frame : sheetHeaderWorktreeAgent {
+  left: 40px,
+  top: 420px,
+
+  actionCluster {
+    @with-variant(badges.portPillActive)
+    portsTrigger {}
+  }
+}
+
+// ============================================================================
+// 3. Standalone Terminal Sheet Header — 616px x 44px
+// ============================================================================
+export sheetHeaderWildTerminal = frame {
+  left: 40px,
+  top: 520px,
+  width: 616px,
+  height: lengthTokens.size.sheet-header-h,
+  layout: {
+    grid: {
+      columns: [1fr, .auto],
+      rows: 1fr,
+      column-gap: 12px,
+      align-items: .center
+    }
+  },
+  border: {color: colorTokens.border.subtle, width: 0.5px, sides: .bottom},
+  padding: [0px, 16px],
+  children: [titleCluster, actionCluster],
+
+  titleCluster = frame {
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [hostBadge, sessionCluster],
+
+    hostBadge = frame {
+      height: 24px,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      fill: colorTokens.surface.sheet-subtle,
+      border: {color: colorTokens.border.subtle, width: 0.5px},
+      corner-radius: lengthTokens.radius.sm,
+      padding: [0px, 8px],
+      children: [hIco, hTxt],
+
+      hIco = asset {
+        width: 12px,
+        height: 12px,
+        fill: colorTokens.ink.secondary,
+        contents: serverIcon
+      }
+
+      hTxt = text {
+        fill: colorTokens.ink.primary,
+        contents: "rzbox",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.mono
+      }
+    }
+
+    sessionCluster = frame {
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [termIco, termTitle],
+
+      termIco = asset {
+        width: 12px,
+        height: 12px,
+        fill: colorTokens.ink.agent-icon,
+        contents: activityIcon
+      }
+
+      termTitle = text {
+        fill: colorTokens.ink.primary,
+        contents: "htop · gpu check",
+        font-size: numTokens.typeSize.body,
+        font-family: fontTokens.family.mono,
+        font-style: "Bold"
+      }
+    }
+  }
+
+  actionCluster = frame {
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [
+      quotaTrigger,
+      portsTrigger,
+      filesToggleBtn,
+      closeTermBtn,
+      openExternalBtn
+    ],
+
+    quotaTrigger = frame : badges.quotaPillWarn {}
+
+    portsTrigger = frame : badges.portPill {
+      portText {
+        contents: "2 ports"
+      }
+    }
+
+    filesToggleBtn = frame : iconBtns.iconButton {
+      glyph {
+        contents: panelRightIcon
+      }
+    }
+
+    closeTermBtn = frame : iconBtns.iconButton {
+      glyph {
+        fill[0].color: colorTokens.accent.error,
+        contents: powerOffIcon
+      }
+    }
+
+    openExternalBtn = frame : iconBtns.iconButton {
+      glyph {
+        contents: externalIcon
+      }
+    }
+  }
+}

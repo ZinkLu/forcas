@@ -1,0 +1,43 @@
+import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
+import "screens/companion-main.elyx" as mainScreen
+import "blocks/command-palette.elyx" as paletteBlock
+
+export companionCommandK = frame {
+  doc: "全局速达（⌘K）：跨 Bots、Projects、各主机终端与活跃端口映射一键直达或新建。",
+  left: 320px,
+  top: 80px,
+  width: lengthTokens.size.window-w,
+  height: lengthTokens.size.window-h,
+  shadow: {
+    drop-shadow: {
+      color: colorTokens.chrome.shadow-window,
+      offset: point(0px, 22px),
+      blur-radius: 56px,
+      spread: -8px
+    }
+  },
+  corner-radius: lengthTokens.radius.window,
+  overflow: .clip,
+  children: [underlyingCompanion, dimScrim, centeredPalette],
+
+  underlyingCompanion = frame : mainScreen.companionMain {
+    left: 0px,
+    top: 0px,
+    shadow[0]: .nil,
+    shadow[1]: .nil
+  }
+
+  dimScrim = frame {
+    left: 0px,
+    top: 0px,
+    width: lengthTokens.size.window-w,
+    height: lengthTokens.size.window-h,
+    fill: colorTokens.surface.scrim
+  }
+
+  centeredPalette = frame : paletteBlock.commandPalette {
+    left: 168px,
+    top: 96px
+  }
+}

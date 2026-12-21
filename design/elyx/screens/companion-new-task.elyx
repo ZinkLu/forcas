@@ -1,0 +1,456 @@
+import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
+import "tokens/numbers.elyx" as numTokens
+import "tokens/fonts.elyx" as fontTokens
+import "controls/action-button.elyx" as buttons
+import "blocks/sidebar.elyx" as sidebarBlock
+import "resources/assets/server.svg" as serverIcon
+import "resources/assets/pin.svg" as pinIcon
+import "controls/sidebar-subrow.elyx" as subrows
+import "blocks/sheet-header.elyx" as headerBlock
+import "blocks/message-cards.elyx" as messages
+import "blocks/composer.elyx" as composerBlock
+import "blocks/new-task-panel.elyx" as newTaskBlock
+
+// Screen A: Click Project '+' -> Defaults to creating a Terminal, prompts associating a Worktree (left)
+// with the Create New Worktree form sitting right beside it (right).
+export projectNewFromProject = frame {
+  doc: "点 Project 行右侧 +：默认选中新建 Terminal（可一键切 Agent），下方左侧关联已有 Worktree，右侧紧挨「新建 Worktree」表单。",
+  left: 320px,
+  top: 80px,
+  width: lengthTokens.size.window-w,
+  height: lengthTokens.size.window-h,
+  layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
+  fill: colorTokens.surface.shell,
+  border: colorTokens.border.shell-outer,
+  shadow: [
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window,
+        offset: point(0px, 22px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 14px
+      }
+    }
+  ],
+  corner-radius: lengthTokens.radius.window,
+  overflow: .clip,
+  children: [leftSidebar, sheetInsetWrapper],
+
+  leftSidebar = frame : sidebarBlock.sidebarProjects {
+    navScroll {
+      projForcas {
+        wtGroupMain {
+          rowsCol {
+            @with-variant(subrows.projectSessionRowRunning)
+            sessClaude {}
+          }
+        }
+
+        projRow {
+          trailingSlot {
+            newTaskBtn {
+              fill[0].color: colorTokens.accent.primary-soft,
+              border[0].color: colorTokens.accent.primary-border,
+
+              plusGlyph {
+                fill[0].color: colorTokens.accent.primary
+              }
+
+              border[0].width: 0.5px
+            }
+          }
+        }
+      }
+    }
+  }
+
+  sheetInsetWrapper = frame {
+    width: 100%,
+    height: 100%,
+    layout: {grid: {columns: 1fr, rows: 1fr}},
+    padding: [
+      lengthTokens.space.inset,
+      lengthTokens.space.inset,
+      lengthTokens.space.inset,
+      0px
+    ],
+    children: newSheet,
+
+    newSheet = frame : newTaskBlock.projectNewTaskSheet {
+      width: 100%,
+      height: 100%
+    }
+  }
+}
+
+// Screen B: Hover an active worktree divider ('feat/notch ── rzbox') -> reveals inline '+' aligned on x=199px ->
+// quick popover creates Terminal (default) or Agent ChatUI directly in that worktree without interrupting right sheet.
+export projectNewFromWorktreeHover = frame {
+  doc: "Hover 已有任务的 worktree 分割线：右侧露出 +，点开直接在该 worktree 上新建 Terminal（默认）或 Agent，不打断右侧主内容。",
+  left: 1520px,
+  top: 80px,
+  width: lengthTokens.size.window-w,
+  height: lengthTokens.size.window-h,
+  fill: colorTokens.surface.shell,
+  border: colorTokens.border.shell-outer,
+  shadow: [
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window,
+        offset: point(0px, 22px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 14px
+      }
+    }
+  ],
+  corner-radius: lengthTokens.radius.window,
+  overflow: .clip,
+  children: [baseGrid, quickPopover],
+
+  baseGrid = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
+    children: [leftSidebar, sheetInsetWrapper],
+
+    leftSidebar = frame : sidebarBlock.sidebarProjects {
+      navScroll {
+        projForcas {
+          wtGroupNotch {
+            rowsCol {
+              @with-variant(subrows.worktreeRailCapRemoteHover)
+              wtCap {}
+            }
+          }
+        }
+      }
+    }
+
+    sheetInsetWrapper = frame {
+      width: 100%,
+      height: 100%,
+      layout: {grid: {columns: 1fr, rows: 1fr}},
+      padding: [
+        lengthTokens.space.inset,
+        lengthTokens.space.inset,
+        lengthTokens.space.inset,
+        0px
+      ],
+      children: insetPaperSheet,
+
+      insetPaperSheet = frame {
+        width: 100%,
+        height: 100%,
+        layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
+        fill: colorTokens.surface.sheet,
+        border: colorTokens.border.sheet-edge,
+        shadow: {
+          drop-shadow: {
+            color: colorTokens.chrome.shadow-sheet,
+            offset: point(0px, 2px),
+            blur-radius: 10px
+          }
+        },
+        corner-radius: lengthTokens.radius.sheet,
+        overflow: .clip,
+        children: [sheetTopBar, conversationStream, composerDock],
+
+        sheetTopBar = frame : headerBlock.sheetHeaderWorktreeAgent {
+          width: 100%
+        }
+
+        conversationStream = frame {
+          width: 100%,
+          height: 100%,
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 12px}
+          },
+          overflow: .clip,
+          padding: [12px, 16px, 8px],
+          children: [msgUser, questionGate],
+
+          msgUser = frame : messages.userMessageRow {
+            width: 100%,
+
+            bubble {
+              width: 390px,
+
+              pillMeta {
+                display: .none
+              }
+
+              msgText {
+                contents: "开始写 Phase 0 之前，把几个窗口默认行为参数让我用选项拍个板。"
+              }
+            }
+          }
+
+          questionGate = frame : messages.askQuestionCard {
+            width: 100%
+          }
+        }
+
+        composerDock = frame {
+          width: 100%,
+          layout: {stack: {direction: .column, align-items: .stretch}},
+          padding: [8px, 16px, 12px],
+          children: idleComposer,
+
+          idleComposer = frame : composerBlock.composerIdle {
+            width: 100%
+          }
+        }
+      }
+    }
+  }
+
+  // Anchored directly beside feat/notch's hover '+' button (x=209, y≈240)
+  quickPopover = frame : newTaskBlock.worktreeQuickCreatePopover {
+    left: 224px,
+    top: 236px
+  }
+}
+
+// Screen C: Group Pinning (Worktree / Host) + Deferred Empty-Group Reclamation
+// When the user closes the last tab in an unpinned group ('feat/notch'), do NOT immediately drop the group;
+// hold it gracefully in place until the user performs any other action on the left sidebar (or pins it).
+export projectGroupLifecycle = frame {
+  doc: "分组置顶与延迟回收：main 已置顶（永久驻留）；feat/notch 刚关掉最后标签，暂留原位方便点 + 续开，对左侧栏做任意其他操作后再回收。",
+  left: 2720px,
+  top: 80px,
+  width: lengthTokens.size.window-w,
+  height: lengthTokens.size.window-h,
+  layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
+  fill: colorTokens.surface.shell,
+  border: colorTokens.border.shell-outer,
+  shadow: [
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window,
+        offset: point(0px, 22px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 14px
+      }
+    },
+    {
+      inner-shadow: {
+        color: colorTokens.border.shell-rim,
+        offset: point(0px, 1px),
+        blur-radius: 1px
+      }
+    }
+  ],
+  corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [leftSidebar, sheetInsetWrapper],
+
+  leftSidebar = frame : sidebarBlock.sidebarProjects {
+    navScroll {
+      projForcas {
+        wtGroupNotch {
+          rowsCol {
+            sessXcode {
+              display: .none
+            }
+
+            sessNotch {
+              display: .none
+            }
+
+            @with-variant(subrows.worktreeRailCapRemoteHover)
+            wtCap {}
+          }
+
+          railBar {
+            fill[0].color: colorTokens.accent.wt-rail-2-line
+          }
+        }
+
+        wtGroupMain {
+          rowsCol {
+            @with-variant(subrows.projectSessionRowRunning)
+            sessClaude {}
+          }
+        }
+      }
+    }
+  }
+
+  sheetInsetWrapper = frame {
+    width: 100%,
+    height: 100%,
+    layout: {grid: {columns: 1fr, rows: 1fr}},
+    padding: [
+      lengthTokens.space.inset,
+      lengthTokens.space.inset,
+      lengthTokens.space.inset,
+      0px
+    ],
+    children: insetPaperSheet,
+
+    insetPaperSheet = frame {
+      width: 100%,
+      height: 100%,
+      layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
+      fill: colorTokens.surface.sheet,
+      border: colorTokens.border.sheet-edge,
+      shadow: [
+        {
+          drop-shadow: {
+            color: colorTokens.chrome.shadow-sheet,
+            offset: point(0px, 2px),
+            blur-radius: 10px
+          }
+        },
+        {
+          inner-shadow: {
+            color: colorTokens.border.shell-rim,
+            offset: point(0px, 1px),
+            blur-radius: 1px
+          }
+        }
+      ],
+      corner-radius: lengthTokens.radius.sheet,
+      corner-smoothing: 0.6,
+      overflow: .clip,
+      children: [sheetTopBar, graceCenterCanvas],
+
+      sheetTopBar = frame : headerBlock.sheetHeaderWorktreeAgent {
+        width: 100%,
+
+        titleCluster {
+          worktreeBadge {
+            wtDot {
+              fill[0].color: colorTokens.accent.wt-rail-2
+            }
+
+            wtHost {
+              contents: "· rzbox"
+            }
+
+            wtPath {
+              contents: "Forcas / feat/notch"
+            }
+          }
+
+          sessionCluster {
+            display: .none
+          }
+        }
+      }
+
+      graceCenterCanvas = frame {
+        width: 100%,
+        height: 100%,
+        layout: {
+          stack: {
+            direction: .column,
+            justify-content: .center,
+            align-items: .center,
+            item-gap: 12px
+          }
+        },
+        padding: 32px,
+        children: [contextChip, actionsRow],
+
+        contextChip = frame {
+          height: 24px,
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          fill: colorTokens.surface.sheet-subtle,
+          border: {color: colorTokens.border.subtle, width: 0.5px},
+          corner-radius: lengthTokens.radius.pill,
+          padding: [0px, 8px],
+          children: [dot, ico, lbl],
+
+          dot = shape {
+            width: 6px,
+            height: 6px,
+            fill: colorTokens.accent.wt-rail-2,
+            type: .ellipse
+          }
+
+          ico = asset {
+            width: 10px,
+            height: 10px,
+            fill: colorTokens.ink.tertiary,
+            contents: serverIcon
+          }
+
+          lbl = text {
+            fill: colorTokens.ink.secondary,
+            contents: "Forcas / feat/notch · rzbox",
+            font-size: 11,
+            font-family: fontTokens.family.mono
+          }
+        }
+
+        actionsRow = frame {
+          layout: {stack: {align-items: .center, item-gap: 8px}},
+          children: [reopenTermBtn, pinGroupBtn],
+
+          reopenTermBtn = frame : buttons.actionButton {
+            label {
+              contents: "+ Terminal"
+            }
+          }
+
+          pinGroupBtn = frame {
+            height: 32px,
+            layout: {
+              stack: {
+                justify-content: .center,
+                align-items: .center,
+                item-gap: 4px
+              }
+            },
+            fill: colorTokens.surface.sheet,
+            border: {color: colorTokens.border.strong, width: 0.75px},
+            corner-radius: lengthTokens.radius.pill,
+            padding: [0px, 16px],
+            children: [pinIco, lbl],
+
+            pinIco = asset {
+              width: 11px,
+              height: 11px,
+              fill: colorTokens.ink.primary,
+              contents: pinIcon
+            }
+
+            lbl = text {
+              fill: colorTokens.ink.primary,
+              contents: "Pin",
+              font-size: numTokens.typeSize.label,
+              font-family: fontTokens.family.ui,
+              font-style: "Medium"
+            }
+          }
+        }
+      }
+    }
+  }
+}

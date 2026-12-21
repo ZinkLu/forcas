@@ -1,0 +1,101 @@
+import "./colors.elyx" as base
+
+@context(appearance="dark")
+file {}
+
+export darkPrimary = tokens : base.primary {
+  canvas: rgb(5.4902%, 6.2745%, 7.451%)
+}
+
+export darkSurface = tokens : base.surface {
+  // Smoked obsidian Liquid Glass shell
+  shell: rgb(10.5882%, 11.3725%, 13.7255%),
+  shell-elevated: rgb(14.1176%, 15.2941%, 18.0392%),
+  shell-hover: rgb(100%, 100%, 100%, 5.5%),
+  shell-selected: rgb(100%, 100%, 100%, 12%),
+  // Deep smoked obsidian glass sheet
+  sheet: rgb(7.451%, 8.2353%, 10.1961%),
+  sheet-subtle: rgb(10.9804%, 12.1569%, 14.902%),
+  sheet-code: rgb(6.2745%, 7.0588%, 8.8235%),
+  sheet-hover: rgb(13.7255%, 15.2941%, 18.8235%),
+  // Translucent dark glass pills & dragged high-contrast capsule
+  pill-bg: rgb(10.9804%, 11.7647%, 14.5098%, 84%),
+  pill-idle-bg: rgb(9.8039%, 10.5882%, 12.9412%, 74%),
+  pill-needs-you-bg: rgb(16.4706%, 12.9412%, 7.8431%, 90%),
+  drag-capsule: rgb(96.0784%, 96.8627%, 98.4314%),
+  segment-track: rgb(100%, 100%, 100%, 6.5%),
+  segment-thumb: rgb(100%, 100%, 100%, 14%),
+  // Floating Liquid Glass overlays & popovers
+  popover: rgb(11.7647%, 12.9412%, 15.6863%, 96.5%),
+  scrim: rgb(0%, 0%, 0%, 52%),
+  terminal-bg: rgb(6.2745%, 7.0588%, 8.8235%),
+  backdrop-top: rgb(9.4118%, 11.3725%, 15.6863%),
+  backdrop-bottom: rgb(6.6667%, 7.451%, 10.1961%),
+  menubar: rgb(8.6275%, 9.4118%, 11.7647%, 78%)
+}
+
+export darkInk = tokens : base.ink {
+  primary: rgb(96.0784%, 96.8627%, 98.4314%),
+  secondary: rgb(63.1373%, 65.8824%, 71.7647%),
+  tertiary: rgb(44.3137%, 47.0588%, 53.3333%),
+  agent-icon: rgb(72.549%, 75.2941%, 80.7843%),
+  disabled: rgb(28.6275%, 30.9804%, 36.0784%),
+  on-accent: rgb(6.6667%, 7.451%, 9.4118%),
+  on-dark-capsule: rgb(6.6667%, 7.451%, 9.4118%),
+  on-dark-capsule-muted: rgb(6.6667%, 7.451%, 9.4118%, 62%)
+}
+
+export darkBorder = tokens : base.border {
+  shell-rim: rgb(100%, 100%, 100%, 18%),
+  shell-outer: rgb(100%, 100%, 100%, 11%),
+  sheet-edge: rgb(100%, 100%, 100%, 8%),
+  hairline: rgb(100%, 100%, 100%, 4.5%),
+  subtle: rgb(100%, 100%, 100%, 6.5%),
+  strong: rgb(100%, 100%, 100%, 12%),
+  pill-edge: rgb(100%, 100%, 100%, 15%),
+  drop-slot: rgb(100%, 100%, 100%, 26%)
+}
+
+export darkAccent = tokens : base.accent {
+  // Luminous monochrome white primary accent in dark glass mode
+  primary: rgb(96.0784%, 96.8627%, 98.4314%),
+  primary-hover: .white,
+  primary-soft: rgb(100%, 100%, 100%, 10%),
+  primary-border: rgb(100%, 100%, 100%, 24%),
+  running: rgb(21.9608%, 60.7843%, 100%),
+  running-halo: rgb(21.9608%, 60.7843%, 100%, 28%),
+  done: rgb(18.8235%, 81.9608%, 34.5098%),
+  done-halo: rgb(18.8235%, 81.9608%, 34.5098%, 24%),
+  done-soft: rgb(18.8235%, 81.9608%, 34.5098%, 15%),
+  terminal-active: rgb(18.8235%, 81.9608%, 34.5098%),
+  terminal-halo: rgb(18.8235%, 81.9608%, 34.5098%, 24%),
+  terminal-soft: rgb(18.8235%, 81.9608%, 34.5098%, 14%),
+  needs-you: rgb(100%, 62.3529%, 3.9216%),
+  needs-you-soft: rgb(100%, 62.3529%, 3.9216%, 15%),
+  needs-you-border: rgb(100%, 62.3529%, 3.9216%, 34%),
+  error: rgb(97.2549%, 44.3137%, 44.3137%),
+  error-soft: rgb(97.2549%, 44.3137%, 44.3137%, 14%),
+  idle-dot: rgb(41.9608%, 44.7059%, 50.1961%),
+  wt-rail-1: rgb(58.0392%, 59.6078%, 78.4314%, 52%),
+  wt-rail-1-line: rgb(58.0392%, 59.6078%, 78.4314%, 20%),
+  wt-rail-2: rgb(37.6471%, 67.451%, 72.9412%, 52%),
+  wt-rail-2-line: rgb(37.6471%, 67.451%, 72.9412%, 20%),
+  wt-rail-3: rgb(71.3725%, 55.2941%, 74.1176%, 52%),
+  wt-rail-3-line: rgb(71.3725%, 55.2941%, 74.1176%, 20%),
+  quota-track: rgb(100%, 100%, 100%, 9%),
+  quota-fill: rgb(88.2353%, 90.1961%, 94.1176%, 72%),
+  quota-warn: rgb(96.0784%, 63.1373%, 16.4706%, 85%),
+  diff-add-bg: rgb(13.3333%, 77.2549%, 36.8627%, 14%),
+  diff-add-ink: rgb(29.0196%, 87.0588%, 50.1961%),
+  diff-del-bg: rgb(97.2549%, 44.3137%, 44.3137%, 14%),
+  diff-del-ink: rgb(98.8235%, 64.7059%, 64.7059%)
+}
+
+export darkChrome = tokens : base.chrome {
+  traffic-stroke: rgb(100%, 100%, 100%, 12%),
+  shadow-window: rgb(0%, 0%, 0%, 52%),
+  shadow-window-ambient: rgb(0%, 0%, 0%, 28%),
+  shadow-sheet: rgb(0%, 0%, 0%, 30%),
+  shadow-pill: rgb(0%, 0%, 0%, 45%),
+  shadow-drag: rgb(0%, 0%, 0%, 50%)
+}

@@ -1,0 +1,38 @@
+// Strict 4px spatial scale, dimensions, and concentric corner radii for Forcas v2
+export space = tokens {
+  xxs: 2,
+  xs: 4,
+  sm: 8,
+  inset: 8,
+  md: 12,
+  base: 16,
+  lg: 20,
+  xl: 24,
+  xxl: 32
+}
+
+export radius = tokens {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  row: 8,
+  card: 12,
+  sheet: 16,
+  window: 24,
+  pill: 999
+}
+
+export size = tokens {
+  window-w: 864,
+  window-minimal-w: 720,
+  window-h: 632,
+  sidebar-w: 240,
+  rail-w: 56,
+  row-h: 32,
+  subrow-h: 28,
+  pill-h: 36,
+  icon-sm: 12,
+  icon-md: 16,
+  traffic-dot: 12,
+  sheet-header-h: 44
+}

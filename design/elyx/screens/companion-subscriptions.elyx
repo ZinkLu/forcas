@@ -1,0 +1,238 @@
+import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
+import "blocks/sidebar.elyx" as sidebarBlock
+import "blocks/icon-rail.elyx" as railBlock
+import "blocks/sheet-header.elyx" as headerBlock
+import "blocks/message-cards.elyx" as messages
+import "blocks/composer.elyx" as composerBlock
+import "blocks/subscriptions-popover.elyx" as subsBlock
+
+// ============================================================================
+// Screen 1: Full Companion Window — Unified Multi-Server Subscriptions Popover
+// Aggregated across ALL registered Orca nodes (本机, rzbox, gpu-01, jump) in one
+// global place regardless of which Bot/Project/Host is currently active.
+// ============================================================================
+export companionSubscriptionsFull = frame {
+  doc: "全服订阅聚合弹层（标准窗）：顶栏全局用量胶囊聚合所有已注册 Orca 节点（本机、rzbox、gpu-01、jump）的模型订阅，不随当前选中节点割裂；每项可一键 Pin 到灵动岛/浮窗。",
+  left: 320px,
+  top: 80px,
+  width: lengthTokens.size.window-w,
+  height: lengthTokens.size.window-h,
+  fill: colorTokens.surface.shell,
+  border: colorTokens.border.shell-outer,
+  shadow: [
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window,
+        offset: point(0px, 22px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      inner-shadow: {
+        color: colorTokens.border.shell-rim,
+        offset: point(0px, 1px),
+        blur-radius: 1px
+      }
+    }
+  ],
+  corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [baseGrid, anchoredSubsPopover],
+
+  baseGrid = frame {
+    width: 100%,
+    height: 100%,
+    layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
+    children: [leftSidebar, sheetInsetWrapper],
+
+    leftSidebar = frame : sidebarBlock.sidebarBots {}
+
+    sheetInsetWrapper = frame {
+      width: 100%,
+      height: 100%,
+      layout: {grid: {columns: 1fr, rows: 1fr}},
+      padding: [
+        lengthTokens.space.inset,
+        lengthTokens.space.inset,
+        lengthTokens.space.inset,
+        0px
+      ],
+      children: insetPaperSheet,
+
+      insetPaperSheet = frame {
+        width: 100%,
+        height: 100%,
+        layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
+        fill: colorTokens.surface.sheet,
+        border: colorTokens.border.sheet-edge,
+        corner-radius: lengthTokens.radius.sheet,
+        overflow: .clip,
+        children: [sheetTopBar, conversationStream, composerDock],
+
+        sheetTopBar = frame : headerBlock.sheetHeaderBotQuotaOpen {
+          width: 100%
+        }
+
+        conversationStream = frame {
+          width: 100%,
+          height: 100%,
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 12px}
+          },
+          overflow: .clip,
+          padding: [12px, 16px, 8px],
+          children: [thinkingFolded, summaryFolded, liquidStream],
+
+          thinkingFolded = frame : messages.reasoningCollapsedStrip {
+            width: 100%
+          }
+
+          summaryFolded = frame : messages.executionSummaryCollapsed {
+            width: 100%
+          }
+
+          liquidStream = frame : messages.streamingTextLiquidInk {
+            width: 100%
+          }
+        }
+
+        composerDock = frame {
+          width: 100%,
+          layout: {stack: {direction: .column, align-items: .stretch}},
+          padding: [8px, 16px, 12px],
+          children: idleComposer,
+
+          idleComposer = frame : composerBlock.composerIdle {
+            width: 100%,
+
+            tasksDockStrip {
+              display: .none
+            }
+          }
+        }
+      }
+    }
+  }
+
+  anchoredSubsPopover = frame : subsBlock.subscriptionsPopover {
+    left: 464px,
+    top: 54px
+  }
+}
+
+// ============================================================================
+// Screen 2: Minimal 56px Rail Companion — Same Global Subscriptions Popover
+// ============================================================================
+export companionSubscriptionsMinimal = frame {
+  doc: "全服订阅聚合弹层（极简 56px 图标轨模式）：同样通过顶栏全局胶囊直达全部节点订阅，并可随时开关浮窗置顶展示。",
+  left: 1520px,
+  top: 80px,
+  width: lengthTokens.size.window-minimal-w,
+  height: lengthTokens.size.window-h,
+  fill: colorTokens.surface.shell,
+  border: colorTokens.border.shell-outer,
+  shadow: [
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window,
+        offset: point(0px, 22px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      inner-shadow: {
+        color: colorTokens.border.shell-rim,
+        offset: point(0px, 1px),
+        blur-radius: 1px
+      }
+    }
+  ],
+  corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [baseGrid, anchoredSubsPopover],
+
+  baseGrid = frame {
+    width: 100%,
+    height: 100%,
+    layout: {grid: {columns: [56px, 1fr], rows: 1fr}},
+    children: [leftRail, sheetInsetWrapper],
+
+    leftRail = frame : railBlock.iconRailBots {}
+
+    sheetInsetWrapper = frame {
+      width: 100%,
+      height: 100%,
+      layout: {grid: {columns: 1fr, rows: 1fr}},
+      padding: [
+        lengthTokens.space.inset,
+        lengthTokens.space.inset,
+        lengthTokens.space.inset,
+        0px
+      ],
+      children: insetPaperSheet,
+
+      insetPaperSheet = frame {
+        width: 100%,
+        height: 100%,
+        layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
+        fill: colorTokens.surface.sheet,
+        border: colorTokens.border.sheet-edge,
+        corner-radius: lengthTokens.radius.sheet,
+        overflow: .clip,
+        children: [sheetTopBar, conversationStream, composerDock],
+
+        sheetTopBar = frame : headerBlock.sheetHeaderBotQuotaOpen {
+          width: 100%
+        }
+
+        conversationStream = frame {
+          width: 100%,
+          height: 100%,
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 12px}
+          },
+          overflow: .clip,
+          padding: [16px, 24px, 12px],
+          children: [thinkingFolded, summaryFolded, liquidStream],
+
+          thinkingFolded = frame : messages.reasoningCollapsedStrip {
+            width: 100%
+          }
+
+          summaryFolded = frame : messages.executionSummaryCollapsed {
+            width: 100%
+          }
+
+          liquidStream = frame : messages.streamingTextLiquidInk {
+            width: 100%
+          }
+        }
+
+        composerDock = frame {
+          width: 100%,
+          layout: {stack: {direction: .column, align-items: .stretch}},
+          padding: [8px, 16px, 12px],
+          children: idleComposer,
+
+          idleComposer = frame : composerBlock.composerIdle {
+            width: 100%,
+
+            tasksDockStrip {
+              display: .none
+            }
+          }
+        }
+      }
+    }
+  }
+
+  anchoredSubsPopover = frame : subsBlock.subscriptionsPopover {
+    left: 320px,
+    top: 54px
+  }
+}

@@ -1,0 +1,604 @@
+import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
+import "tokens/numbers.elyx" as numTokens
+import "tokens/fonts.elyx" as fontTokens
+import "blocks/message-cards.elyx" as messages
+import "resources/assets/check.svg" as checkIcon
+import "blocks/composer.elyx" as composerBlock
+import "resources/assets/send-up.svg" as sendUpIcon
+import "resources/assets/stop-square.svg" as stopSquareIcon
+
+// ============================================================================
+// Motion & Streaming Kit — Restrained Liquid Ink Reveal, Collapsible Thinking &
+// Execution Summary, plus Tactile Composer / Interactive Zone Micro-Motion
+// ============================================================================
+export motionStreamingKit = frame {
+  doc: "流式文本动画与克制交互区规范：左栏展示「墨迹柔焦显影」流式输出 + 思考过程（流式预览/单行折叠）+ 执行总结（折叠/展开）；右栏展示交互区静息/聚焦玻璃高光与发送↔停止平滑形变。",
+  left: 320px,
+  top: 80px,
+  width: 1240px,
+  layout: {grid: {columns: [1fr, 1fr], rows: .auto, column-gap: 20px}},
+  fill: colorTokens.surface.shell,
+  border: colorTokens.border.shell-outer,
+  shadow: [
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window,
+        offset: point(0px, 20px),
+        blur-radius: 48px,
+        spread: -8px
+      }
+    },
+    {
+      inner-shadow: {
+        color: colorTokens.border.shell-rim,
+        offset: point(0px, 1px),
+        blur-radius: 1px
+      }
+    }
+  ],
+  corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
+  padding: 20px,
+  children: [colStreaming, colInteraction],
+
+  // --------------------------------------------------------------------------
+  // Column 1: Streaming Text Reveal + Collapsible Thinking + Collapsible Execution Summary
+  // --------------------------------------------------------------------------
+  colStreaming = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
+    fill: colorTokens.surface.sheet,
+    border: colorTokens.border.sheet-edge,
+    corner-radius: lengthTokens.radius.sheet,
+    padding: 16px,
+    children: [
+      sec1Head,
+      streamingStageCard,
+      div1,
+      sec2Head,
+      thinkingLive,
+      thinkingFolded,
+      div2,
+      sec3Head,
+      execFolded,
+      execExpanded
+    ],
+
+    sec1Head = frame {
+      width: 100%,
+      layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
+      children: [t, spec],
+
+      t = text {
+        fill: colorTokens.ink.primary,
+        contents: "01 · 墨迹柔焦显影（Liquid Ink Reveal）",
+        font-size: numTokens.typeSize.label,
+        font-family: fontTokens.family.ui,
+        font-style: "Medium"
+      }
+
+      spec = text {
+        fill: colorTokens.ink.tertiary,
+        contents: "blur 1.8px→0 · opacity 0→1 · 180ms",
+        font-size: 10,
+        font-family: fontTokens.family.mono
+      }
+    }
+
+    streamingStageCard = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 12px}
+      },
+      fill: colorTokens.surface.sheet-subtle,
+      border: {color: colorTokens.border.hairline, width: 0.75px},
+      corner-radius: 12px,
+      padding: [12px, 16px],
+      children: [liveStream, motionLegend],
+
+      liveStream = frame : messages.streamingTextLiquidInk {
+        width: 100%
+      }
+
+      motionLegend = frame {
+        width: 100%,
+        layout: {stack: {align-items: .center, item-gap: 12px}},
+        border: {color: colorTokens.border.hairline, width: 0.5px, sides: .top},
+        padding: [8px, 0px, 0px],
+        children: [p1, p2, p3],
+
+        p1 = text {
+          fill: colorTokens.ink.tertiary,
+          contents: "已定稿 100% 锐利",
+          font-size: 10,
+          font-family: fontTokens.family.ui
+        }
+
+        p2 = text {
+          fill: colorTokens.ink.tertiary,
+          contents: "入场字组 180ms 柔焦落位",
+          font-size: 10,
+          font-family: fontTokens.family.ui
+        }
+
+        p3 = text {
+          fill: colorTokens.ink.tertiary,
+          contents: "2px 呼吸墨尖（无硬闪烁光标）",
+          font-size: 10,
+          font-family: fontTokens.family.ui
+        }
+      }
+    }
+
+    div1 = frame {
+      width: 100%,
+      height: 1px,
+      fill: colorTokens.border.hairline
+    }
+
+    sec2Head = frame {
+      width: 100%,
+      layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
+      children: [t, spec],
+
+      t = text {
+        fill: colorTokens.ink.primary,
+        contents: "02 · 思考过程（流式呼吸窗口 → 单行折叠）",
+        font-size: numTokens.typeSize.label,
+        font-family: fontTokens.family.ui,
+        font-style: "Medium"
+      }
+
+      spec = text {
+        fill: colorTokens.ink.tertiary,
+        contents: "spring 220ms · 无旋转菊花",
+        font-size: 10,
+        font-family: fontTokens.family.mono
+      }
+    }
+
+    thinkingLive = frame : messages.reasoningStreamingStrip {
+      width: 100%
+    }
+
+    thinkingFolded = frame : messages.reasoningCollapsedStrip {
+      width: 100%
+    }
+
+    div2 = frame {
+      width: 100%,
+      height: 1px,
+      fill: colorTokens.border.hairline
+    }
+
+    sec3Head = frame {
+      width: 100%,
+      layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
+      children: [t, spec],
+
+      t = text {
+        fill: colorTokens.ink.primary,
+        contents: "03 · 执行总结（默认单行折叠，按需展开清单）",
+        font-size: numTokens.typeSize.label,
+        font-family: fontTokens.family.ui,
+        font-style: "Medium"
+      }
+
+      spec = text {
+        fill: colorTokens.ink.tertiary,
+        contents: "0.5px 极淡分隔",
+        font-size: 10,
+        font-family: fontTokens.family.mono
+      }
+    }
+
+    execFolded = frame : messages.executionSummaryCollapsed {
+      width: 100%
+    }
+
+    execExpanded = frame : messages.executionSummaryExpanded {
+      width: 100%
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // Column 2: Restrained Interaction Zone (Composer Focus Halo, Send↔Stop Morph, Option Glass Lens)
+  // --------------------------------------------------------------------------
+  colInteraction = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
+    fill: colorTokens.surface.sheet,
+    border: colorTokens.border.sheet-edge,
+    corner-radius: lengthTokens.radius.sheet,
+    padding: 16px,
+    children: [
+      sec4Head,
+      actionMorphStrip,
+      div3,
+      sec5Head,
+      composerIdleView,
+      composerStreamView,
+      div4,
+      sec6Head,
+      optionLensDemo
+    ],
+
+    sec4Head = frame {
+      width: 100%,
+      layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
+      children: [t, spec],
+
+      t = text {
+        fill: colorTokens.ink.primary,
+        contents: "04 · 主操作按钮微形变（静息 → 可发送 → 生成中 → 已完成）",
+        font-size: numTokens.typeSize.label,
+        font-family: fontTokens.family.ui,
+        font-style: "Medium"
+      }
+
+      spec = text {
+        fill: colorTokens.ink.tertiary,
+        contents: "scale 0.94↔1 · 180ms",
+        font-size: 10,
+        font-family: fontTokens.family.mono
+      }
+    }
+
+    actionMorphStrip = frame {
+      width: 100%,
+      layout: {
+        grid: {
+          columns: [1fr, 1fr, 1fr, 1fr],
+          rows: .auto,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      fill: colorTokens.surface.sheet-subtle,
+      border: {color: colorTokens.border.hairline, width: 0.75px},
+      corner-radius: 12px,
+      padding: 12px,
+      children: [stIdle, stReady, stRunning, stDone],
+
+      stIdle = frame {
+        width: 100%,
+        layout: {
+          stack: {direction: .column, align-items: .center, item-gap: 8px}
+        },
+        children: [btn, lbl],
+
+        btn = frame {
+          width: 28px,
+          height: 28px,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          fill: colorTokens.surface.shell-hover,
+          border: {color: colorTokens.border.subtle, width: 0.5px},
+          corner-radius: lengthTokens.radius.pill,
+          children: ico,
+
+          ico = asset {
+            width: 12px,
+            height: 12px,
+            fill: colorTokens.ink.disabled,
+            contents: sendUpIcon
+          }
+        }
+
+        lbl = text {
+          fill: colorTokens.ink.tertiary,
+          contents: "空输入 · 静息",
+          font-size: 10,
+          font-family: fontTokens.family.ui
+        }
+      }
+
+      stReady = frame {
+        width: 100%,
+        layout: {
+          stack: {direction: .column, align-items: .center, item-gap: 8px}
+        },
+        children: [btn, lbl],
+
+        btn = frame {
+          width: 28px,
+          height: 28px,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          fill: colorTokens.accent.primary,
+          shadow: {
+            drop-shadow: {
+              color: colorTokens.chrome.shadow-sheet,
+              offset: point(0px, 2px),
+              blur-radius: 6px
+            }
+          },
+          corner-radius: lengthTokens.radius.pill,
+          children: ico,
+
+          ico = asset {
+            width: 12px,
+            height: 12px,
+            fill: colorTokens.ink.on-accent,
+            contents: sendUpIcon
+          }
+        }
+
+        lbl = text {
+          fill: colorTokens.ink.secondary,
+          contents: "墨色就绪 · 发送",
+          font-size: 10,
+          font-family: fontTokens.family.ui
+        }
+      }
+
+      stRunning = frame {
+        width: 100%,
+        layout: {
+          stack: {direction: .column, align-items: .center, item-gap: 8px}
+        },
+        children: [ringWrap, lbl],
+
+        ringWrap = frame {
+          width: 32px,
+          height: 32px,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          border: colorTokens.border.strong,
+          corner-radius: lengthTokens.radius.pill,
+          children: btn,
+
+          btn = frame {
+            width: 24px,
+            height: 24px,
+            layout: {stack: {justify-content: .center, align-items: .center}},
+            fill: colorTokens.surface.sheet,
+            border: {color: colorTokens.border.subtle, width: 0.5px},
+            corner-radius: lengthTokens.radius.pill,
+            children: ico,
+
+            ico = asset {
+              width: 9px,
+              height: 9px,
+              fill: colorTokens.ink.primary,
+              contents: stopSquareIcon
+            }
+          }
+        }
+
+        lbl = text {
+          fill: colorTokens.ink.secondary,
+          contents: "呼吸外环 · 停止",
+          font-size: 10,
+          font-family: fontTokens.family.ui
+        }
+      }
+
+      stDone = frame {
+        width: 100%,
+        layout: {
+          stack: {direction: .column, align-items: .center, item-gap: 8px}
+        },
+        children: [btn, lbl],
+
+        btn = frame {
+          width: 28px,
+          height: 28px,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          fill: colorTokens.accent.done-soft,
+          corner-radius: lengthTokens.radius.pill,
+          children: ico,
+
+          ico = asset {
+            width: 12px,
+            height: 12px,
+            fill: colorTokens.accent.done,
+            contents: checkIcon
+          }
+        }
+
+        lbl = text {
+          fill: colorTokens.ink.tertiary,
+          contents: "轻落定 · 复归",
+          font-size: 10,
+          font-family: fontTokens.family.ui
+        }
+      }
+    }
+
+    div3 = frame {
+      width: 100%,
+      height: 1px,
+      fill: colorTokens.border.hairline
+    }
+
+    sec5Head = frame {
+      width: 100%,
+      layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
+      children: [t, spec],
+
+      t = text {
+        fill: colorTokens.ink.primary,
+        contents: "05 · 输入交互区（玻璃折射边高光，无刺眼粗蓝框）",
+        font-size: numTokens.typeSize.label,
+        font-family: fontTokens.family.ui,
+        font-style: "Medium"
+      }
+
+      spec = text {
+        fill: colorTokens.ink.tertiary,
+        contents: "0.75px border + top rim",
+        font-size: 10,
+        font-family: fontTokens.family.mono
+      }
+    }
+
+    composerIdleView = frame : composerBlock.composerIdle {
+      width: 100%
+    }
+
+    composerStreamView = frame : composerBlock.composerStreamingWithQueue {
+      width: 100%
+    }
+
+    div4 = frame {
+      width: 100%,
+      height: 1px,
+      fill: colorTokens.border.hairline
+    }
+
+    sec6Head = frame {
+      width: 100%,
+      layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
+      children: [t, spec],
+
+      t = text {
+        fill: colorTokens.ink.primary,
+        contents: "06 · 交互选项与回执（玻璃滑片选中 → 静默单行回执）",
+        font-size: numTokens.typeSize.label,
+        font-family: fontTokens.family.ui,
+        font-style: "Medium"
+      }
+
+      spec = text {
+        fill: colorTokens.ink.tertiary,
+        contents: "settled receipt",
+        font-size: 10,
+        font-family: fontTokens.family.mono
+      }
+    }
+
+    optionLensDemo = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      children: [optCard, settledReceipt],
+
+      optCard = frame {
+        width: 100%,
+        layout: {
+          stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+        },
+        fill: colorTokens.surface.sheet-subtle,
+        border: {color: colorTokens.border.hairline, width: 0.75px},
+        corner-radius: 12px,
+        padding: 8px,
+        children: [rowSelected, rowIdle],
+
+        rowSelected = frame {
+          width: 100%,
+          height: 32px,
+          layout: {
+            grid: {
+              columns: [18px, 1fr, 14px],
+              rows: 1fr,
+              column-gap: 8px,
+              align-items: .center
+            }
+          },
+          fill: colorTokens.surface.sheet,
+          border: {color: colorTokens.border.subtle, width: 0.5px},
+          shadow: {
+            drop-shadow: {
+              color: colorTokens.chrome.shadow-sheet,
+              offset: point(0px, 1px),
+              blur-radius: 4px
+            }
+          },
+          corner-radius: 8px,
+          padding: [0px, 12px],
+          children: [k1, lbl, chk],
+
+          k1 = text {
+            fill: colorTokens.ink.tertiary,
+            contents: "1",
+            font-size: 10,
+            font-family: fontTokens.family.mono
+          }
+
+          lbl = text {
+            fill: colorTokens.ink.primary,
+            contents: "CodeMirror 6 (~200KB · 30ms boot)",
+            font-size: numTokens.typeSize.caption,
+            font-family: fontTokens.family.ui,
+            font-style: "Medium"
+          }
+
+          chk = asset {
+            width: 12px,
+            height: 12px,
+            fill: colorTokens.accent.primary,
+            contents: checkIcon
+          }
+        }
+
+        rowIdle = frame {
+          width: 100%,
+          height: 30px,
+          layout: {
+            grid: {
+              columns: [18px, 1fr],
+              rows: 1fr,
+              column-gap: 8px,
+              align-items: .center
+            }
+          },
+          corner-radius: 8px,
+          padding: [0px, 12px],
+          children: [k2, lbl],
+
+          k2 = text {
+            fill: colorTokens.ink.tertiary,
+            contents: "2",
+            font-size: 10,
+            font-family: fontTokens.family.mono
+          }
+
+          lbl = text {
+            fill: colorTokens.ink.secondary,
+            contents: "Monaco Editor (Full VS Code core)",
+            font-size: numTokens.typeSize.caption,
+            font-family: fontTokens.family.ui
+          }
+        }
+      }
+
+      settledReceipt = frame {
+        width: 100%,
+        height: 28px,
+        layout: {
+          grid: {
+            columns: [12px, 1fr, .auto],
+            rows: 1fr,
+            column-gap: 8px,
+            align-items: .center
+          }
+        },
+        border: {color: colorTokens.border.hairline, width: 0.5px},
+        corner-radius: 8px,
+        padding: [0px, 12px],
+        children: [chk, txt, ts],
+
+        chk = asset {
+          width: 11px,
+          height: 11px,
+          fill: colorTokens.accent.done,
+          contents: checkIcon
+        }
+
+        txt = text {
+          fill: colorTokens.ink.secondary,
+          contents: "Selected · CodeMirror 6",
+          font-size: numTokens.typeSize.micro,
+          font-family: fontTokens.family.ui
+        }
+
+        ts = text {
+          fill: colorTokens.ink.tertiary,
+          contents: "00:34",
+          font-size: numTokens.typeSize.micro,
+          font-family: fontTokens.family.mono
+        }
+      }
+    }
+  }
+}
