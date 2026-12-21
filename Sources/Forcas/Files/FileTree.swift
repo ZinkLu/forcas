@@ -55,6 +55,8 @@ struct FileTree: View {
         closeSearch()
         pending = nil
       }
+      .onChange(of: focused) { _, active in claimEscape(active) }
+      .onDisappear { if ui.overlay == nil { ui.onEscape = nil } }
       // Opening a preview suspends the terminal. Retain its root only for that terminal.
       .onReceive(store.session.terminal.$selection) { terminal in
         guard let target = store.selection, case .terminal(_, let handle) = target,
@@ -152,6 +154,18 @@ struct FileTree: View {
     searching = false
     query = ""
     matches = []
+  }
+
+  /// Escape in the search field closes the search. It never reaches a chat shortcut beside it.
+  private func claimEscape(_ active: Bool) {
+    guard active else {
+      ui.onEscape = nil
+      return
+    }
+    ui.onEscape = {
+      closeSearch()
+      return true
+    }
   }
 
   private func choose(_ file: WorkspaceFile) {

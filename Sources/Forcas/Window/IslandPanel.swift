@@ -199,6 +199,13 @@ final class IslandPanel: NSPanel {
     if route?(event) == true { return }
     super.sendEvent(event)
   }
+  /// AppKit offers a key-down to key equivalents, SwiftUI shortcuts included, before it reaches
+  /// `sendEvent(_:)`. Escape must close the innermost presentation first and never fall through
+  /// to a shortcut underneath it, such as Stop on a running chat.
+  override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    if event.type == .keyDown, isKeyWindow, route?(event) == true { return true }
+    return super.performKeyEquivalent(with: event)
+  }
 
   init(rect: CGRect) {
     super.init(

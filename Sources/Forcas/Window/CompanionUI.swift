@@ -51,6 +51,7 @@ final class CompanionUI: ObservableObject {
       choices.active = nil
       overlayFrame = .zero
       onNavigate = nil
+      onEscape = nil
       onOverlayChange(oldValue, overlay)
     }
   }
@@ -65,6 +66,9 @@ final class CompanionUI: ObservableObject {
   var onRelease: () -> Void = {}
   var onResize: () -> Void = {}
   var onNavigate: ((Int) -> Void)?
+  /// A focused field or open menu that owns Escape closes before anything around it. Return true
+  /// when it closed something. False passes Escape on, so it never folds the island by itself.
+  var onEscape: (@MainActor () -> Bool)?
   var onOverlayChange: (CompanionOverlay?, CompanionOverlay?) -> Void = { _, _ in }
   var overlayFrame: CGRect = .zero
   var anchors: [String: CGRect] = [:]
@@ -112,7 +116,10 @@ final class CompanionUI: ObservableObject {
   }
 
   func routeKey(_ key: UInt16, composing: Bool) -> Bool {
-    guard !composing, hasPresentation else { return false }
+    guard !composing else { return false }
+    // A focused field or an open menu that owns Escape takes it before the presentation around it.
+    if key == 53, choices.active == nil, onEscape?() == true { return true }
+    guard hasPresentation else { return false }
     if key == 53 {
       dismiss()
       return true

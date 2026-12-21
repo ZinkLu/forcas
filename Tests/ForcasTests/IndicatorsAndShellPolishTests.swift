@@ -159,6 +159,40 @@ final class IndicatorsAndShellPolishTests: XCTestCase {
   }
 
   @MainActor
+  func testEscapeOwnersCloseTheirMenuBeforeThePresentation() throws {
+    let ui = try indicator(needs: 2, quota: false)
+    var menuOpen = true
+    let closeMenu: @MainActor () -> Bool = {
+      guard menuOpen else { return false }
+      menuOpen = false
+      return true
+    }
+    var minimized = false
+    ui.onMinimize = { minimized = true }
+    // A focused file search owns Escape without any presentation around it.
+    ui.onEscape = closeMenu
+    XCTAssertFalse(ui.routeKey(53, composing: true))
+    XCTAssertTrue(menuOpen)
+    XCTAssertTrue(ui.routeKey(53, composing: false))
+    XCTAssertFalse(menuOpen)
+    XCTAssertFalse(ui.routeKey(125, composing: false))
+    // With nothing left to close, Escape passes on and never folds the island.
+    XCTAssertFalse(ui.routeKey(53, composing: false))
+    // Inside a presentation, Escape closes the open menu first and the presentation second.
+    ui.show(.addBot)
+    XCTAssertNil(ui.onEscape)
+    menuOpen = true
+    ui.onEscape = closeMenu
+    XCTAssertTrue(ui.routeKey(53, composing: false))
+    XCTAssertFalse(menuOpen)
+    XCTAssertEqual(ui.overlay, .addBot)
+    XCTAssertTrue(ui.routeKey(53, composing: false))
+    XCTAssertNil(ui.overlay)
+    XCTAssertNil(ui.onEscape)
+    XCTAssertFalse(minimized)
+  }
+
+  @MainActor
   private func indicator(needs: Int, quota: Bool, full: Bool = false) throws -> CompanionUI {
     let bot = needs > 0 ? "firebuddy" : "forcass"
     let id = CompanionTarget.bot(source: "desktop", bot: bot, chat: nil)

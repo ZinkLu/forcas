@@ -91,7 +91,10 @@ struct NewSessionSheet: View {
       }
       .onChange(of: menu) { _, next in
         if runtime && next == nil && !branchFocused && !baseFocused { sheetFocused = true }
+        claimEscape(menuOpen: next != nil)
       }
+      // The sheet unmounts when the island folds. A reopened sheet starts with its menus closed.
+      .onDisappear { ui.onEscape = nil }
       .onChange(of: branchFocused) { _, focused in if focused { menu = nil } }
       .onChange(of: baseFocused) { _, focused in if focused { menu = nil } }
       .task(id: tree?.id) {
@@ -193,6 +196,18 @@ struct NewSessionSheet: View {
             .frame(width: 208).offset(y: 88)
         }
       }
+  }
+
+  /// Escape closes an open agent or branch menu before the sheet and its typed branch.
+  private func claimEscape(menuOpen: Bool) {
+    guard menuOpen else {
+      ui.onEscape = nil
+      return
+    }
+    ui.onEscape = {
+      menu = nil
+      return true
+    }
   }
 
   private func chooseAgent(_ value: String?) {
