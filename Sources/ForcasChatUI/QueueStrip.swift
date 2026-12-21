@@ -52,7 +52,8 @@ public struct QueueStrip: View {
                   }
               }
             }
-          }.frame(height: CGFloat(min(cards.count, 4) * 40)).scrollIndicators(.hidden)
+          }.scrollIndicators(.never, axes: [.vertical, .horizontal])
+            .frame(height: CGFloat(min(cards.count, 4) * 40))
         } else {
           card(first)
         }

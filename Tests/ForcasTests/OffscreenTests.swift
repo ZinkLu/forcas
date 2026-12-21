@@ -40,6 +40,7 @@ final class OffscreenTests: XCTestCase {
     XCTAssertFalse(holder.isVisible)
     XCTAssertFalse(holder.isKeyWindow)
     XCTAssertEqual(host.bounds.size, size)
+    Self.checkScrollers(in: host, scene: name)
     if name == "editor" {
       let editor: WKWebView = try XCTUnwrap(Self.find(WKWebView.self, in: host))
       try await Self.checkEditor(editor, scheme: scheme)
@@ -82,6 +83,15 @@ final class OffscreenTests: XCTestCase {
       _ = try capture(scale: 2)
     }
     return bitmap
+  }
+
+  @MainActor
+  static func checkScrollers(in node: NSView, scene: String) {
+    if let scroll = node as? NSScrollView {
+      XCTAssertFalse(scroll.hasVerticalScroller, scene)
+      XCTAssertFalse(scroll.hasHorizontalScroller, scene)
+    }
+    for child in node.subviews { checkScrollers(in: child, scene: scene) }
   }
 
   @MainActor

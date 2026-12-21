@@ -46,7 +46,7 @@ struct UserBubble: View {
                 .textSelection(.enabled)
             }
           }
-        }.scrollIndicators(.hidden)
+        }.scrollIndicators(.never, axes: [.vertical, .horizontal])
       }
       if !rest.isEmpty {
         ChatMarkdownView(text: rest, assistant: false, streaming: false, callbacks: callbacks)

@@ -113,7 +113,7 @@ private struct ChatTable: View {
       }.font(.chat(12)).textSelection(.enabled)
         .background(alignment: .top) { Rectangle().fill(glass.hover).frame(height: 32) }
         .clipShape(.rect(cornerRadius: 8)).glassBox(glass.card, stroke: glass.subtle)
-    }.scrollIndicators(.hidden)
+    }.scrollIndicators(.never, axes: [.vertical, .horizontal])
   }
 }
 
@@ -167,7 +167,7 @@ struct ChatCode: View {
           Text(CodeColors.highlighted(source, language: syntax, glass: glass))
             .font(.chatMono(11)).lineSpacing(3)
             .textSelection(.enabled).fixedSize().padding(.vertical, 8).padding(.horizontal, 12)
-        }.scrollIndicators(.hidden)
+        }.scrollIndicators(.never, axes: [.vertical, .horizontal])
       }
     }.clipShape(.rect(cornerRadius: 8)).glassBox(glass.code, stroke: glass.subtle)
   }

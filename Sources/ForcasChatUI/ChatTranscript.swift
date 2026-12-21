@@ -266,7 +266,7 @@ public struct ChatTranscript: View {
             }
             .opacity(anchor.positioned || rows.isEmpty ? 1 : 0)
         }.environment(\.chatDisclosures, callbacks.disclosures ?? $disclosures)
-          .coordinateSpace(name: viewport).scrollIndicators(.never, axes: .vertical)
+          .coordinateSpace(name: viewport).scrollIndicators(.never, axes: [.vertical, .horizontal])
           .modifier(TranscriptScroll(interacting: $interacting))
           .onDisappear { reader.cancelSnap() }
           .onChange(of: interacting) { _, active in

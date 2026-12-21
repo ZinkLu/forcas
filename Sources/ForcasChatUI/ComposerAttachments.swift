@@ -69,7 +69,7 @@ struct ComposerAttachments: View {
           }.transition(.opacity.combined(with: .scale(scale: 0.95)))
         }
       }
-    }.frame(height: thumbnails ? 58 : 24).scrollIndicators(.hidden)
+    }.frame(height: thumbnails ? 58 : 24).scrollIndicators(.never, axes: [.vertical, .horizontal])
       .animation(reduce ? nil : .spring(duration: 0.22), value: images.map(\.id) + text.map(\.id))
   }
 

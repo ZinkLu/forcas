@@ -251,7 +251,8 @@ private struct ToolMember: View {
           if let output, !output.isEmpty {
             ScrollView([.vertical, .horizontal]) {
               Text(verbatim: output).textSelection(.enabled).fixedSize()
-            }.frame(height: CGFloat(min(192, output.prefix(8192).filter(\.isNewline).count * 16 + 20)))
+            }.scrollIndicators(.never, axes: [.vertical, .horizontal])
+              .frame(height: CGFloat(min(192, output.prefix(8192).filter(\.isNewline).count * 16 + 20)))
               .padding(8).glassBox(glass.code)
           }
           if failed { Button("Open in Orca", action: callbacks.openOrca).glassControl() }

@@ -473,7 +473,8 @@ struct ComposerSuggestions: View {
             }.composerControl().onHover { if $0 { highlighted = index } }.id(index)
           }
         }
-      }.scrollIndicators(.hidden).onChange(of: highlighted) { proxy.scrollTo(highlighted) }
+      }.scrollIndicators(.never, axes: [.vertical, .horizontal])
+        .onChange(of: highlighted) { proxy.scrollTo(highlighted) }
     }.frame(height: CGFloat(min(6, items.count) * 30)).composerPopup(glass)
   }
 

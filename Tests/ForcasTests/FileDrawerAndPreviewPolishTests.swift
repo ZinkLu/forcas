@@ -215,8 +215,8 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
   @MainActor
   private func hostWindow(_ view: NSView, size: CGSize) -> NSWindow {
     let window = NSWindow(
-      contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false
-    )
+      contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless,
+      backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
     window.contentView = view
     view.layoutSubtreeIfNeeded()
@@ -267,7 +267,8 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
       """#
     for (file, source) in samples {
       let doc = WorkspaceDocument(
-        path: [file], content: .text(source, markers: [:]), url: nil, cached: false, bytes: source.utf8.count)
+        path: [file], content: .text(source, markers: [:]), url: nil,
+        cached: false, bytes: source.utf8.count)
       var light: [JSONValue] = []
       for dark in [false, true] {
         bridge.update(doc, dark: dark, saveRequest: 0)
@@ -424,7 +425,8 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
     let ui = try await RenderExamples.window(.projects)
     let files = ui.store.files
     await files.bind(.init(transport: DrawerTransport(pdf: Data()), host: "sample", root: "/work"))
-    let tree = FileTree(ui: ui, store: ui.store, explorer: files).environment(\.allowsRuntimeRequests, false)
+    let tree = FileTree(ui: ui, store: ui.store, explorer: files)
+      .environment(\.allowsRuntimeRequests, false)
     let host = NSHostingView(rootView: tree)
     host.sizingOptions = []
     let window = hostWindow(host, size: CGSize(width: 208, height: 100))
@@ -613,6 +615,8 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
 
   @MainActor
   private func capture(scene: String, ui: CompanionUI, scheme: ColorScheme) async throws {
+    XCTAssertFalse(ui.wrapLines)
+    defer { ui.wrapLines = false }
     let bounds = CGRect(origin: .zero, size: ui.companion.size)
     let frame = CompanionFrame(ui: ui) { EmptyView() }
       .environment(\.colorScheme, scheme).environment(\.allowsRuntimeRequests, false)
@@ -634,6 +638,7 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
     try await Task.sleep(for: .milliseconds(240))
     host.layoutSubtreeIfNeeded()
     XCTAssertEqual(ui.anchors["drawer"], CGRect(x: 864, y: 8, width: 208, height: 616))
+    OffscreenTests.checkScrollers(in: host, scene: scene)
     if let doc = ui.store.files.document, doc.text != nil {
       let web = try XCTUnwrap(find(WKWebView.self, in: host))
       let bridge = try XCTUnwrap(web.navigationDelegate as? EditorBridge)
@@ -645,14 +650,32 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
       // Allow the hidden web process to commit its painted cursor layer to the host.
       try await Task.sleep(for: .milliseconds(120))
       try export(host, scene: scene, scheme: scheme)
-      bridge.update(doc, dark: scheme == .dark, saveRequest: ui.store.files.saveRequest, wrapLines: true)
-      let wrapped = try await OffscreenTests.inspect(
-        web,
-        "String([...document.querySelectorAll('.cm-lineWrapping .cm-line')].some(row => row.offsetHeight > 24))"
-      )
-      XCTAssertEqual(wrapped, "true")
-      try await Task.sleep(for: .milliseconds(120))
-      try export(host, scene: scene + "-wrapped", scheme: scheme)
+      // Exercise the live header, CompanionFrame and editor together, including the reverse toggle.
+      let actions = try XCTUnwrap(ui.anchors["fileActions"])
+      let wrap = CGPoint(x: actions.minX + 14, y: actions.midY)
+      let isWrapped = "String(!!document.querySelector('.cm-lineWrapping'))"
+      let initial = try await OffscreenTests.inspect(web, isWrapped)
+      XCTAssertEqual(initial, "false")
+      for enabled in [true, false] {
+        try clickCompanion(host, at: wrap)
+        XCTAssertEqual(ui.wrapLines, enabled)
+        host.layoutSubtreeIfNeeded()
+        for _ in 0..<40 {
+          if try await OffscreenTests.inspect(web, isWrapped) == String(enabled) { break }
+          try await Task.sleep(for: .milliseconds(25))
+        }
+        let actual = try await OffscreenTests.inspect(web, isWrapped)
+        XCTAssertEqual(actual, String(enabled))
+        XCTAssertTrue(find(WKWebView.self, in: host) === web)
+        XCTAssertEqual(bridge.presented, doc.id)
+        if enabled {
+          let tall = try await OffscreenTests.inspect(
+            web, "String([...document.querySelectorAll('.cm-line')].some(row => row.offsetHeight > 24))")
+          XCTAssertEqual(tall, "true")
+          try await Task.sleep(for: .milliseconds(120))
+          try export(host, scene: scene + "-wrapped", scheme: scheme)
+        }
+      }
       return
     } else if scene == "media" {
       let viewer = try XCTUnwrap(find(PDFView.self, in: host))
@@ -730,7 +753,9 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
       """#
     let valid = try await OffscreenTests.inspect(web, command)
     XCTAssertEqual(valid, "true")
-    for _ in 0..<40 where files.location != "Ln 12, Col 24" { try await Task.sleep(for: .milliseconds(20)) }
+    for _ in 0..<40 where files.location != "Ln 12, Col 24" {
+      try await Task.sleep(for: .milliseconds(20))
+    }
     XCTAssertEqual(files.location, "Ln 12, Col 24")
     let active = try await OffscreenTests.inspect(
       web, "String(document.querySelector('.cm-activeLine').getBoundingClientRect().top)")

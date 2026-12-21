@@ -86,6 +86,35 @@ final class ChatTranscriptAuditTests: XCTestCase {
   }
 
   @MainActor
+  private func scrollViews(_ node: NSView) -> [NSScrollView] {
+    if let scroll = node as? NSScrollView { return [scroll] }
+    return node.subviews.flatMap { scrollViews($0) }
+  }
+
+  @MainActor
+  func testLongCodeLineScrollsHorizontallyWithoutScrollers() throws {
+    _ = NSApplication.shared
+    let code = "~~~swift\n" + String(repeating: "value ", count: 64) + "\n~~~"
+    let view = ChatMarkdownView(text: code, assistant: true, streaming: false, callbacks: .init())
+    let host = NSHostingView(rootView: view.frame(width: 300, height: 120))
+    host.sizingOptions = []
+    host.frame = CGRect(x: 0, y: 0, width: 300, height: 120)
+    let window = NSWindow(
+      contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = host
+    defer { window.close() }
+    host.layoutSubtreeIfNeeded()
+    let scroll = try XCTUnwrap(scrollViews(host).first)
+    XCTAssertFalse(scroll.hasHorizontalScroller)
+    XCTAssertFalse(scroll.hasVerticalScroller)
+    let document = try XCTUnwrap(scroll.documentView)
+    XCTAssertGreaterThan(document.bounds.width, scroll.contentSize.width)
+    scroll.contentView.scroll(to: CGPoint(x: 40, y: 0))
+    XCTAssertEqual(scroll.documentVisibleRect.minX, 40, accuracy: 0.5)
+  }
+
+  @MainActor
   func testConversationInstallsDelayedTailAndSwitchesHostsAtBottomWithSameEditor() async throws {
     _ = NSApplication.shared
     let bounds = CGRect(x: 0, y: 0, width: 550, height: 440)
@@ -104,10 +133,6 @@ final class ChatTranscriptAuditTests: XCTestCase {
         transcriptID: key, tailReady: count > 0
       ) { EmptyView() }.frame(width: bounds.width, height: bounds.height)
     }
-    func scrollViews(_ node: NSView) -> [NSScrollView] {
-      if let scroll = node as? NSScrollView { return [scroll] }
-      return node.subviews.flatMap { scrollViews($0) }
-    }
     let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
     let host = NSHostingView(rootView: conversation("local/same", 0))
@@ -121,6 +146,7 @@ final class ChatTranscriptAuditTests: XCTestCase {
     host.layoutSubtreeIfNeeded()
     let editor = try XCTUnwrap(scrollViews(host).first { $0.documentView is ComposerTextView })
     XCTAssertFalse(editor.hasVerticalScroller)
+    XCTAssertFalse(editor.hasHorizontalScroller)
     for (key, count) in [("local/same", 32), ("paired/same", 48)] {
       host.rootView = conversation(key, count)
       host.layoutSubtreeIfNeeded()
@@ -130,6 +156,7 @@ final class ChatTranscriptAuditTests: XCTestCase {
       XCTAssertTrue(views.contains { $0 === editor })
       let transcript = try XCTUnwrap(views.first { $0 !== editor })
       XCTAssertFalse(transcript.hasVerticalScroller)
+      XCTAssertFalse(transcript.hasHorizontalScroller)
       let document = try XCTUnwrap(transcript.documentView)
       XCTAssertGreaterThan(document.bounds.height, transcript.contentSize.height)
       XCTAssertEqual(transcript.documentVisibleRect.maxY, document.bounds.maxY, accuracy: 4)

@@ -429,6 +429,7 @@ struct Questions: View {
     let text = stepper.answer?.other ?? ""
     let lines = min(8, max(3, text.reduce(1) { $1.isNewline ? $0 + 1 : $0 }))
     return TextEditor(text: answerText(current))
+      .scrollIndicators(.never, axes: [.vertical, .horizontal])
       .font(.system(size: 11)).scrollContentBackground(.hidden).focusEffectDisabled().tint(.primary)
       .frame(height: CGFloat(lines) * 14 + 4)
       .overlay(alignment: .topLeading) {

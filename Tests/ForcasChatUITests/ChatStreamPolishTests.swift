@@ -167,7 +167,14 @@ final class ChatStreamPolishTests: XCTestCase {
         const poll = setInterval(() => {
           if (!document.querySelector('\(selector)')) return;
           clearInterval(poll);
-          parent.postMessage('rendered','*');
+          const box = document.createElement('div');
+          box.style = 'width:60px;height:60px;overflow:auto';
+          box.innerHTML = '<div style="width:180px;height:180px"></div>';
+          document.body.appendChild(box);
+          box.scrollTo(20, 20);
+          const scrollable = box.scrollLeft === 20 && box.scrollTop === 20;
+          const full = box.clientWidth === 60 && box.clientHeight === 60;
+          parent.postMessage(scrollable && full ? 'rendered' : 'scroll failed','*');
         }, 40);
         </script>
         """

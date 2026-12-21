@@ -192,7 +192,7 @@ struct ComposerChoices: View {
           }
         }
       }.frame(height: 28 * CGFloat(max(1, min(entries.count, state.customSelection ? 3 : 4))))
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never, axes: [.vertical, .horizontal])
         .onAppear {
           modelIndex = entries.firstIndex { $0.id == current?.id } ?? 0
           reader.scrollTo(modelIndex, anchor: .center)
@@ -237,7 +237,7 @@ struct ComposerChoices: View {
     }
     return ViewThatFits(in: .horizontal) {
       row
-      ScrollView(.horizontal) { row.fixedSize() }.scrollIndicators(.hidden)
+      ScrollView(.horizontal) { row.fixedSize() }.scrollIndicators(.never, axes: [.vertical, .horizontal])
     }.frame(height: 23).padding(2).glassBox(glass.track, radius: 7)
   }
 
@@ -278,7 +278,8 @@ struct ComposerChoices: View {
                 }.font(.system(size: 11)).foregroundStyle(glass.secondary).frame(height: 22)
               }
             }
-          }.frame(height: CGFloat(min(6, rows.count) * 22))
+          }.scrollIndicators(.never, axes: [.vertical, .horizontal])
+            .frame(height: CGFloat(min(6, rows.count) * 22))
         }
       }.padding(.horizontal, 8).padding(.vertical, 6)
     }

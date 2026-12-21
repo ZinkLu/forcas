@@ -58,6 +58,7 @@ struct ComposerEditor: NSViewRepresentable {
     scroll.drawsBackground = false
     scroll.borderType = .noBorder
     scroll.hasVerticalScroller = false
+    scroll.hasHorizontalScroller = false
     scroll.focusRingType = .none
     let view = ComposerTextView(frame: .zero)
     view.configure()

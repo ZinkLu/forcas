@@ -78,7 +78,7 @@ struct CompanionFrame<Content: View>: View {
           SheetHeader(ui: ui, store: store, files: files)
           Group {
             if let document = files.document {
-              DocumentSurface(document: document, explorer: files)
+              DocumentSurface(document: document, explorer: files, wrapLines: ui.wrapLines)
             } else {
               content
             }

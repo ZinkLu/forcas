@@ -23,7 +23,7 @@ struct ChatGallery: View {
           }.glassControl().accessibilityLabel(image.alt ?? "Image \(index + 1)")
         }
       }.fixedSize(horizontal: false, vertical: true)
-    }.scrollIndicators(.hidden)
+    }.scrollIndicators(.never, axes: [.vertical, .horizontal])
       .sheet(isPresented: Binding(get: { selection != nil }, set: { if !$0 { selection = nil } })) {
         if let index = selection, images.indices.contains(index) {
           ImageLightbox(images: images, callbacks: callbacks, index: index)
@@ -237,7 +237,11 @@ struct VisualFrame: NSViewRepresentable {
   }
 
   static func sandbox(_ html: String) -> String {
-    let content = html.replacingOccurrences(of: "&", with: "&amp;")
+    // The sandbox has a separate style tree. Keep overflow scrollable in both documents.
+    let scrollStyle = """
+      <style>*{scrollbar-width:none!important}*::-webkit-scrollbar{display:none!important}</style>
+      """
+    let content = (html + scrollStyle).replacingOccurrences(of: "&", with: "&amp;")
       .replacingOccurrences(of: "\"", with: "&quot;")
       .replacingOccurrences(of: "<", with: "&lt;")
       .replacingOccurrences(of: ">", with: "&gt;")
@@ -245,6 +249,7 @@ struct VisualFrame: NSViewRepresentable {
       <!doctype html><meta charset="utf-8">
       <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src about:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data: blob:; base-uri 'none'; form-action 'none'">
       <meta name="referrer" content="no-referrer">
+      \(scrollStyle)
       <style>html,body,iframe{width:100%;height:100%;margin:0;border:0;display:block;color-scheme:light dark}</style>
       <iframe sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="\(content)"></iframe>
       """

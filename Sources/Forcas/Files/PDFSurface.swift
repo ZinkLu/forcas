@@ -118,6 +118,7 @@ final class PDFReader: NSObject, ObservableObject {
     if let scroll = view.documentView?.enclosingScrollView {
       // The legacy style reserves space even before PDFKit lays out the first page.
       scroll.scrollerStyle = .overlay
+      scroll.hideFileScrollers()
       // PDFKit restores both scrollers on zoom, page changes and clip-view scrolling.
       scrollerObservation = scroll.publisher(for: \.hasVerticalScroller)
         .merge(with: scroll.publisher(for: \.hasHorizontalScroller))

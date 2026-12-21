@@ -72,7 +72,7 @@ struct ChatTasks: View {
               }.frame(minHeight: 28).padding(.horizontal, 12)
             }
           }
-        }.scrollIndicators(.hidden)
+        }.scrollIndicators(.never, axes: [.vertical, .horizontal])
           .frame(
             height: min(
               docked ? 144 : 224, CGFloat(list.entries.count * 32) + (list.explanation == nil ? 0 : 32))
