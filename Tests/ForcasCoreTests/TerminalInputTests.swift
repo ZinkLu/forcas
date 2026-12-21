@@ -115,6 +115,8 @@ final class TerminalInputTests: XCTestCase {
     XCTAssertEqual(send(.motion, nil), "")
     XCTAssertEqual(send(.release, .left), "\u{1b}[<0;5;3m")
     XCTAssertEqual(send(.press, .wheelUp), "\u{1b}[<64;5;3M")
+    XCTAssertEqual(send(.press, .wheelLeft), "\u{1b}[<66;5;3M")
+    XCTAssertEqual(send(.press, .wheelRight), "\u{1b}[<67;5;3M")
     grid.write(Data("\u{1b}[?1003h\u{1b}[?1016h".utf8))
     XCTAssertEqual(send(.motion, nil), "\u{1b}[<35;61;72M")
     XCTAssertEqual(send(.press, .right), "\u{1b}[<2;61;72M")

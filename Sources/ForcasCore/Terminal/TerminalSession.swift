@@ -24,6 +24,9 @@ public final class TerminalSession: ObservableObject {
     !isConnecting && streamID != nil && screen != nil && issue == nil && selection?.writable == true
   }
 
+  /// A responder may outlive its writer. Key releases only belong to the attachment that saw the press.
+  public var inputGeneration: UUID? { controlling && canControl ? generation : nil }
+
   private struct Retained {
     let terminal: OrcaTerminal
     let screen: TerminalScreen

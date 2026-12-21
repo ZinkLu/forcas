@@ -157,11 +157,12 @@ final class TerminalAndCreationPolishTests: XCTestCase {
   }
 
   private func keyEvent(
-    _ window: NSWindow, _ code: UInt16, _ text: String, _ modifiers: NSEvent.ModifierFlags
+    _ window: NSWindow, _ code: UInt16, _ text: String, _ modifiers: NSEvent.ModifierFlags,
+    type: NSEvent.EventType = .keyDown
   ) throws -> NSEvent {
     try XCTUnwrap(
       NSEvent.keyEvent(
-        with: .keyDown, location: .zero, modifierFlags: modifiers,
+        with: type, location: .zero, modifierFlags: modifiers,
         timestamp: 1, windowNumber: window.windowNumber, context: nil, characters: text,
         charactersIgnoringModifiers: text, isARepeat: false, keyCode: code))
   }
@@ -264,12 +265,14 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     XCTAssertNil(view.parent.screen.cursor)
     XCTAssertEqual(view.parent.screen.inputCursor, .init(column: 19, row: 5))
     view.keyDown(with: try keyEvent(window, 36, "\r", []))
-    let up = try XCTUnwrap(
-      NSEvent.keyEvent(
-        with: .keyUp, location: .zero, modifierFlags: [],
-        timestamp: 1, windowNumber: window.windowNumber, context: nil, characters: "\r",
-        charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+    let up = try keyEvent(window, 36, "\r", [], type: .keyUp)
     view.keyUp(with: up)
+    view.keyUp(with: up)
+    view.keyDown(with: try keyEvent(window, 123, "", [.command, .shift]))
+    view.keyUp(with: try keyEvent(window, 123, "", [.command, .shift], type: .keyUp))
+    view.keyDown(with: try keyEvent(window, 36, "\r", []))
+    XCTAssertTrue(window.makeFirstResponder(nil))
+    XCTAssertTrue(window.makeFirstResponder(view))
     view.keyUp(with: up)
     let none = NSRange(location: NSNotFound, length: 0)
     view.setMarkedText("a🦊好", selectedRange: .init(location: 3, length: 0), replacementRange: none)
@@ -280,11 +283,31 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     XCTAssertEqual(point.y, 16 + 6 * TerminalLayout.row, accuracy: 1)
     XCTAssertGreaterThan(point.x, 16 + 19 * view.parent.layout.column)
     view.insertText("🦊好", replacementRange: none)
-    try await until { await client.frames.filter { $0.opcode == .input }.count >= 3 }
+    try await until { await client.frames.filter { $0.opcode == .input }.count >= 7 }
     let bytes = await client.frames.filter { $0.opcode == .input }.map {
       String(decoding: $0.payload, as: UTF8.self)
     }
-    XCTAssertEqual(bytes, ["\u{1b}[13u", "\u{1b}[13;1:3u", "🦊好"])
+    XCTAssertEqual(
+      bytes,
+      [
+        "\u{1b}[13u", "\u{1b}[13;1:3u", "\u{1b}[1;10:1D", "\u{1b}[1;10:3D",
+        "\u{1b}[13u", "\u{1b}[13;1:3u", "🦊好"
+      ])
+    await client.output("\u{1b}[?1002h\u{1b}[?1006h")
+    try await until { view.parent.screen.mouseMode == 1002 && view.parent.screen.sgrMouse }
+    for direction in [Int32(1), -1] {
+      let scroll = try XCTUnwrap(
+        CGEvent(
+          scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: 0, wheel2: direction, wheel3: 0))
+      scroll.flags = []
+      view.scrollWheel(with: try XCTUnwrap(NSEvent(cgEvent: scroll)))
+    }
+    try await until { await client.frames.filter { $0.opcode == .input }.count >= 9 }
+    let gestures = await client.frames.filter { $0.opcode == .input }.dropFirst(bytes.count).map {
+      String(decoding: $0.payload, as: UTF8.self)
+    }
+    XCTAssertTrue(gestures.first?.hasPrefix("\u{1b}[<66;") == true)
+    XCTAssertTrue(gestures.last?.hasPrefix("\u{1b}[<67;") == true)
   }
 
   func testCommandHoverAndClickResolveOnlyTheCurrentLinkAndJumpToPrompts() async throws {
