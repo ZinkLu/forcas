@@ -18,6 +18,8 @@ struct ChatLayout<Composer: View>: View {
   let transcriptID: String?
   let tailReady: Bool
   let composer: Composer
+  @Environment(\.visualPresenter) private var parentVisuals
+  @State private var localVisuals = VisualPresenter()
   @State private var presenter = WorkerPanelPresenter()
   @State private var localExpansion = false
   @State private var composerHeight: CGFloat = 0
@@ -31,6 +33,7 @@ struct ChatLayout<Composer: View>: View {
   }
 
   var body: some View {
+    let visuals = parentVisuals ?? localVisuals
     let turn = history.turn
     let state = turn.workerState
     let roster = WorkerRoster(turn)
@@ -72,7 +75,10 @@ struct ChatLayout<Composer: View>: View {
       WorkerDetails(presenter: presenter, turn: turn, threads: history.threads, callbacks: history.callbacks)
     }
     .environment(\.showWorkerDetail, presenter)
+    .modifier(VisualOverlays(presenter: visuals))
+    .onChange(of: transcriptID) { _, _ in visuals.dismiss() }
     .onChange(of: state.visit) { _, _ in
+      visuals.dismiss()
       presenter.close()
       localExpansion = false
     }

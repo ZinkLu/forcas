@@ -223,6 +223,7 @@ private struct SessionTranscriptPane: View {
       guard let id else { return nil }
       return await session.readVisual(name, session: id)
     }
+    output.visualEscape = { [weak ui] close in ui?.onEscape = close }
     output.openOrca = ui.openOrca
     output.workerIcon = { [runtime] agent, size in
       guard let name = CommandIcons.agent(agent) else { return nil }

@@ -168,51 +168,6 @@ private struct ImageLightbox: View {
   }
 }
 
-struct ChatVisual: View {
-  let file: String
-  let title: String?
-  let callbacks: ChatCallbacks
-  @State private var html: String?
-  @State private var expanded = true
-  @State private var loading = true
-  @Environment(\.glassPalette) private var glass
-
-  var body: some View {
-    VStack(spacing: 0) {
-      Button {
-        withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) { expanded.toggle() }
-      } label: {
-        HStack(spacing: 8) {
-          Image(systemName: "chart.xyaxis.line")
-          Text(title ?? file).font(.system(size: 12, weight: .medium)).lineLimit(1).truncationMode(.tail)
-          Spacer(minLength: 0)
-          Image(systemName: expanded ? "chevron.down" : "chevron.right")
-        }.font(.system(size: 11)).foregroundStyle(glass.secondary).padding(.horizontal, 12).frame(height: 32)
-      }.glassControl()
-      if expanded {
-        if let html {
-          VisualFrame(html: html).frame(height: 304).id(file)
-        } else if !loading {
-          OpenInOrca(action: callbacks.openOrca)
-            .font(.system(size: 11)).foregroundStyle(glass.primary).padding(8).glassBox(glass.pill).padding(
-              .bottom, 8)
-        }
-      }
-    }
-    .clipShape(.rect(cornerRadius: 12, style: .continuous))
-    .glassBox(glass.card, radius: 12, stroke: glass.subtle)
-    .task(id: file) {
-      html = nil
-      loading = true
-      defer { loading = false }
-      guard ChatMarkdown.validVisualFile(file), let page = await callbacks.readVisual(file),
-        !Task.isCancelled, page.utf8.count <= 524_288
-      else { return }
-      html = page
-    }
-  }
-}
-
 /// Author-supplied visual content only runs in an opaque sandbox origin.
 /// There is no native message bridge, persistent store, network or file access.
 struct VisualFrame: NSViewRepresentable {

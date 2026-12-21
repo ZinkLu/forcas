@@ -92,11 +92,13 @@ final class TranscriptReader: NSObject {
   var prior: [(String, CGRect)] = []
   var requested: String?
   weak var scroll: NSScrollView?
+  private var visualOffset: CGPoint?
   private var clock: CADisplayLink?
   private var pending: (() -> Void)?
 
   /// Merge geometry updates into one correction on the next display frame.
   func scheduleSnap(_ action: @escaping () -> Void) {
+    guard visualOffset == nil else { return }
     pending = action
     guard clock == nil else { return }
     guard let screen = scroll?.window?.screen ?? NSScreen.main else {
@@ -122,6 +124,18 @@ final class TranscriptReader: NSObject {
     clock?.invalidate()
     clock = nil
     pending = nil
+  }
+
+  func presentingVisual(_ presented: Bool) {
+    if presented {
+      cancelSnap()
+      visualOffset = scroll?.contentView.bounds.origin
+    } else {
+      defer { visualOffset = nil }
+      guard let visualOffset, let scroll else { return }
+      scroll.contentView.scroll(to: visualOffset)
+      scroll.reflectScrolledClipView(scroll.contentView)
+    }
   }
 
   func capture(height: CGFloat) {
@@ -225,6 +239,7 @@ struct ChatHistory: View {
   @State private var anchor = TranscriptAnchor()
   @State private var interacting = false
   @State private var loadingEarlier = false
+  @Environment(\.visualPresenter) private var visuals
   @State private var reader = TranscriptReader()
   @State private var callbackBox = ChatCallbackBox()
   @Environment(\.glassPalette) private var glass
@@ -333,6 +348,8 @@ struct ChatHistory: View {
           .coordinateSpace(name: viewport).scrollIndicators(.never, axes: [.vertical, .horizontal])
           .modifier(TranscriptScroll(interacting: $interacting))
           .modifier(HistoryEdge(bottom: bottom, following: anchor.following))
+          .scrollDisabled(visuals?.popup != nil)
+          .onChange(of: visuals?.popup != nil) { _, shown in reader.presentingVisual(shown) }
           .onAppear { ChatRenderScripts.warmUp() }
           .onDisappear { reader.cancelSnap() }
           .onChange(of: interacting) { _, active in
