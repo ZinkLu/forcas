@@ -1,47 +1,92 @@
-import { EditorState, RangeSet, StateEffect, StateField } from "@codemirror/state";
-import { EditorView, GutterMarker, gutter, keymap, lineNumbers } from "@codemirror/view";
+import { Compartment, EditorState, RangeSet, StateEffect, StateField } from "@codemirror/state";
+import {
+  EditorView, GutterMarker, gutter, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers
+} from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { StreamLanguage, HighlightStyle, syntaxHighlighting, indentOnInput } from "@codemirror/language";
+import { c, cpp, csharp, java, kotlin, objectiveC, objectiveCpp } from "@codemirror/legacy-modes/mode/clike";
+import { diff } from "@codemirror/legacy-modes/mode/diff";
 import { swift } from "@codemirror/legacy-modes/mode/swift";
 import { shell } from "@codemirror/legacy-modes/mode/shell";
 import { go } from "@codemirror/legacy-modes/mode/go";
+import { standardSQL } from "@codemirror/legacy-modes/mode/sql";
+import { toml } from "@codemirror/legacy-modes/mode/toml";
+import { xml } from "@codemirror/legacy-modes/mode/xml";
+import { yaml } from "@codemirror/legacy-modes/mode/yaml";
 import { javascript } from "@codemirror/lang-javascript";
 import { python } from "@codemirror/lang-python";
 import { rust } from "@codemirror/lang-rust";
-import { markdown } from "@codemirror/lang-markdown";
+import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { html } from "@codemirror/lang-html";
 import { css } from "@codemirror/lang-css";
 import { json } from "@codemirror/lang-json";
-import { tags } from "@lezer/highlight";
+import { tags as t } from "@lezer/highlight";
 
-const languages = {
-  swift: () => StreamLanguage.define(swift),
-  go: () => StreamLanguage.define(go),
-  sh: () => StreamLanguage.define(shell),
-  js: javascript, ts: () => javascript({typescript:true}),
-  tsx: () => javascript({typescript:true, jsx:true}), jsx: () => javascript({jsx:true}),
-  py: python, rs: rust, md: markdown, html, css, json
-};
-const palette = HighlightStyle.define([
-  {tag: [tags.keyword, tags.controlKeyword], color: "var(--keyword)", fontWeight: "500"},
-  {tag: [tags.typeName, tags.className, tags.function(tags.variableName)], color: "var(--type)"},
-  {tag: [tags.comment, tags.meta], color: "var(--muted)"},
-  {tag: [tags.string, tags.number, tags.bool], color: "var(--literal)"}
-]);
-const theme = EditorView.theme({
-  "&": {height: "100%", color: "var(--ink)", backgroundColor: "var(--paper)"},
-  "&.cm-focused": {outline: "none"},
-  ".cm-scroller": {fontFamily:"ui-monospace, SFMono-Regular, monospace", fontSize:"11px", lineHeight:"24px"},
-  ".cm-content": {padding:"12px 0", caretColor:"var(--ink)"},
-  ".cm-line": {paddingLeft:"8px"},
-  ".cm-gutters": {backgroundColor:"var(--paper)", border:"none", color:"var(--muted)"},
-  ".cm-lineNumbers .cm-gutterElement": {minWidth:"52px",padding:"0 20px 0 8px"},
-  ".cm-stripes": {width:"2px"},
-  ".cm-stripes .cm-gutterElement": {padding:"0",width:"2px"},
-  ".cm-stripes .added": {backgroundColor:"var(--add)"},
-  ".cm-stripes .modified": {backgroundColor:"var(--modify)"},
-  ".cm-cursor": {borderLeftColor:"var(--ink)"}
+// The stream mode only recognizes Swift's built-in types and reports every
+// declaration as "def". Refine identifiers without touching strings or comments.
+const swiftMode = StreamLanguage.define({
+  ...swift,
+  token(stream, state) {
+    const token = swift.token(stream, state);
+    if (token === "variable" || token === "def" || token === "property") {
+      if (/^\.?[A-Z]/.test(stream.current())) return "typeName";
+      if (stream.match(/^\s*\(/, false)) return "variableName.function";
+    }
+    return token;
+  }
 });
+
+// Use the same offline parsers for files and fenced Markdown code blocks.
+const languages = new Map();
+function register(names, support) {
+  for (const name of names.split(" ")) languages.set(name, support);
+}
+register("swift", swiftMode);
+register("js javascript mjs cjs", javascript());
+register("ts typescript mts cts", javascript({typescript:true}));
+register("jsx", javascript({jsx:true}));
+register("tsx", javascript({typescript:true, jsx:true}));
+register("json jsonl ndjson geojson", json());
+register("py pyi pyw python", python());
+register("rs rust", rust());
+register("html htm", html());
+register("css", css());
+register("go golang", StreamLanguage.define(go));
+register("yaml yml", StreamLanguage.define({...yaml, tokenTable: {atom: t.propertyName}}));
+register("toml", StreamLanguage.define(toml));
+register("sh shell bash zsh command .bashrc .zshrc .zprofile .bash_profile .profile",
+  StreamLanguage.define(shell));
+register("sql", StreamLanguage.define(standardSQL));
+register("c h", StreamLanguage.define(c));
+register("cpp c++ cc cxx hpp hh hxx", StreamLanguage.define(cpp));
+register("m objc", StreamLanguage.define(objectiveC));
+register("mm", StreamLanguage.define(objectiveCpp));
+register("java", StreamLanguage.define(java));
+register("kt kts kotlin", StreamLanguage.define(kotlin));
+register("cs csharp", StreamLanguage.define(csharp));
+register("xml plist svg xhtml xsl xsd storyboard xib entitlements", StreamLanguage.define(xml));
+register("diff patch", StreamLanguage.define(diff));
+register("md markdown mdown", markdown({
+  base: markdownLanguage,
+  codeLanguages(name) {
+    const mode = languages.get(name.toLowerCase());
+    return mode?.language ?? mode;
+  }
+}));
+
+const palette = HighlightStyle.define([
+  {tag: [t.comment, t.meta, t.quote], color: "var(--comment)"},
+  {tag: [t.keyword, t.tagName, t.macroName], color: "var(--keyword)", fontWeight: "500"},
+  {tag: [t.typeName, t.className, t.namespace, t.standard(t.variableName)], color: "var(--type)"},
+  {tag: [t.definition(t.variableName), t.propertyName, t.attributeName], color: "var(--name)"},
+  {tag: [t.function(t.variableName), t.function(t.propertyName)], color: "var(--function)"},
+  {tag: [t.string, t.regexp, t.monospace, t.deleted], color: "var(--string)"},
+  {tag: [t.number, t.bool, t.null, t.atom, t.color, t.escape], color: "var(--number)"},
+  {tag: [t.heading, t.strong], color: "var(--keyword)", fontWeight: "600"},
+  {tag: t.emphasis, color: "var(--type)", fontStyle: "italic"},
+  {tag: [t.link, t.url], color: "var(--function)", textDecoration: "underline"},
+  {tag: t.inserted, color: "var(--inserted)"}
+]);
 class Stripe extends GutterMarker {
   constructor(status) { super(); this.elementClass = status === "A" ? "added" : "modified"; }
 }
@@ -61,12 +106,26 @@ function changedLines(markers) {
 let editor;
 let documentId;
 let baseline;
+const wrapping = new Compartment();
+let unwrappedLeft = 0;
 const notify = message => window.webkit.messageHandlers.forcas.postMessage(JSON.stringify({id:documentId, ...message}));
 window.setScheme = dark => document.documentElement.dataset.theme = dark ? "dark" : "light";
-window.setFile = ({id, text, suffix, markers, dark, writable}) => {
+window.setLineWrap = enabled => {
+  if (!editor || enabled === (wrapping.get(editor.state) === EditorView.lineWrapping)) return;
+  if (enabled) unwrappedLeft = editor.scrollDOM.scrollLeft;
+  // Anchor the same logical line as its height changes. Reconfiguring only
+  // this compartment keeps edits, selection, history and Git markers intact.
+  editor.dispatch({effects: [
+    wrapping.reconfigure(enabled ? EditorView.lineWrapping : []), editor.scrollSnapshot()
+  ]});
+  editor.coordsAtPos(editor.state.selection.main.head);
+  if (!enabled) editor.scrollDOM.scrollLeft = unwrappedLeft;
+};
+window.setFile = ({id, text, suffix, name, markers, dark, writable, wrapLines}) => {
   editor?.destroy();
   documentId = id;
   baseline = text;
+  unwrappedLeft = 0;
   window.setScheme(dark);
   const separator = text.includes("\r\n") ? "\r\n" : "\n";
   const save = view => {
@@ -79,8 +138,10 @@ window.setFile = ({id, text, suffix, markers, dark, writable}) => {
       EditorState.lineSeparator.of(separator), EditorState.readOnly.of(!writable),
       EditorView.editable.of(writable),
       EditorView.contentAttributes.of({spellcheck:"false",autocorrect:"off",autocapitalize:"off","aria-label":"File contents"}),
-      lineNumbers(), changedLines(markers), theme, history(), indentOnInput(), syntaxHighlighting(palette),
-      languages[suffix]?.() ?? [],
+      lineNumbers(), changedLines(markers), highlightActiveLine(), highlightActiveLineGutter(),
+      history(), indentOnInput(), syntaxHighlighting(palette),
+      languages.get((suffix || name || "").toLowerCase()) ?? [],
+      wrapping.of(wrapLines ? EditorView.lineWrapping : []),
       keymap.of([{key:"Mod-s",run:save}, indentWithTab, ...defaultKeymap, ...historyKeymap]),
       EditorView.updateListener.of(update => {
         if (!update.docChanged && !update.selectionSet) return;

@@ -8,10 +8,15 @@
       color-scheme: light;
       --paper: #f3f5f9;
       --ink: #242832;
-      --muted: #7b8599;
-      --keyword: #556399;
-      --type: #2e7484;
-      --literal: #975431;
+      --muted: #747e90;
+      --comment: #606f82;
+      --keyword: #883b82;
+      --type: #076970;
+      --name: #46577f;
+      --function: #235bab;
+      --string: #a13d32;
+      --number: #8b5117;
+      --inserted: #20694a;
       --modify: #d69848;
       --add: #58a18a;
       --active: rgb(15 23 42 / 4.5%);
@@ -23,37 +28,62 @@
       color-scheme: dark;
       --paper: #101216;
       --ink: #e2e6ef;
-      --muted: #818b9f;
-      --keyword: #a6b4e5;
-      --type: #7ac3cb;
-      --literal: #e1ad88;
+      --muted: #8590a3;
+      --comment: #93a0b4;
+      --keyword: #d59bd4;
+      --type: #79c9c3;
+      --name: #b7c9e7;
+      --function: #90bdff;
+      --string: #efa896;
+      --number: #e5bb82;
+      --inserted: #81c5a2;
       --modify: #d5a059;
       --add: #64ad91;
       --active: rgb(255 255 255 / 5.5%);
       --selection: rgb(126 163 223 / 25%);
     }
-    html, body { height:100%; margin:0; background:var(--paper); overflow:hidden }
+    html, body { height: 100%; margin: 0; background: var(--paper); overflow: hidden }
+    html, body, .cm-editor, .cm-scroller, * { scrollbar-width: none !important }
+    html::-webkit-scrollbar, body::-webkit-scrollbar, .cm-editor::-webkit-scrollbar,
+    .cm-scroller::-webkit-scrollbar, *::-webkit-scrollbar {
+      display: none !important;
+      width: 0 !important;
+      height: 0 !important;
+    }
+    .cm-editor { height: 100%; color: var(--ink); background: var(--paper) }
+    body .cm-editor.cm-focused { outline: none }
     body .cm-editor .cm-scroller {
-      font: 12px/1.6 ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+      overflow: auto;
+      font: 12px/20px ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
       font-variant-ligatures: none;
     }
-    body .cm-editor .cm-content { padding: var(--inset) 0 }
+    body .cm-editor .cm-content { padding: var(--inset) 0; caret-color: var(--ink) }
     body .cm-editor .cm-line {
       box-sizing: border-box;
       min-height: var(--row);
-      padding: 2px 14px 2px 9px;
+      padding: 2px 10px 2px 6px;
     }
-    /* The cursor and Git state are independent. Only the gutter owns change colors. */
-    body .cm-editor :is(.cm-content, .cm-gutters) {
+    /* The active row follows CodeMirror's actual line height, including soft wraps. */
+    body .cm-editor .cm-line.cm-activeLine {
+      background-color: transparent;
       background-image: linear-gradient(var(--active), var(--active));
-      background-size: 100% var(--row);
-      background-position: 0 calc(var(--inset) + var(--active-row, 0) * var(--row));
-      background-repeat: no-repeat;
+    }
+    body .cm-editor .cm-gutters.cm-gutters-before {
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: var(--paper);
+      color: var(--muted);
+    }
+    body .cm-editor .cm-gutters .cm-activeLineGutter {
+      color: var(--ink);
+      background: var(--active);
     }
     body .cm-editor .cm-lineNumbers .cm-gutterElement {
-      min-width: 52px;
-      padding: 0 8px;
+      min-width: 20px;
+      padding: 0 6px;
       font-size: 11px;
+      font-variant-numeric: tabular-nums;
       line-height: var(--row);
       text-align: right;
     }
@@ -61,6 +91,9 @@
       width: 2px;
       padding: 0;
     }
+    body .cm-editor .cm-stripes .added { background: var(--add) }
+    body .cm-editor .cm-stripes .modified { background: var(--modify) }
+    .cm-cursor { border-left-color: var(--ink) }
     .cm-content ::selection { background: var(--selection) }
   </style>
   <script src="editor.js" defer></script>

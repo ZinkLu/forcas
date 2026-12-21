@@ -108,6 +108,7 @@ final class ImageScrollView: NSScrollView {
 
   func configure(image: NSImage) {
     contentView = CenteredClip()
+    hideFileScrollers()
     drawsBackground = false
     contentView.drawsBackground = false
     allowsMagnification = true

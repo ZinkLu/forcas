@@ -28,8 +28,33 @@ private actor DrawerTransport: WorkspaceFileTransport, OrcaUnaryRpcTransport {
 
     final class NotchMorphController: ObservableObject {
         func expandToCompanion(from rect: NSRect) {
-            animateSpring(duration: 0.26, bounce: 0.14)
+            animateSpring(from: rect, to: .companion, duration: 0.26, bounce: 0.14, label: "Expand panel")
         }
+    }
+    """
+  static let typeScript = """
+    export type Change = "A" | "M"
+
+    export interface FileEntry {
+      path: string
+      isDirectory: boolean
+      change?: Change
+    }
+
+    // Keep folders first and sort numbered files naturally.
+    const names = new Intl.Collator("en", { numeric: true })
+
+    function compare(a: FileEntry, b: FileEntry): number {
+      if (a.isDirectory !== b.isDirectory) {
+        return a.isDirectory ? -1 : 1
+      }
+      return names.compare(a.path, b.path)
+    }
+
+    export function searchFiles(files: FileEntry[], query: string, limit = 100): FileEntry[] {
+      const needle = query.trim().toLowerCase()
+      const results = files.filter(entry => entry.path.toLowerCase().includes(needle))
+      return results.sort(compare).slice(0, limit)
     }
     """
   let pdf: Data
@@ -45,7 +70,8 @@ private actor DrawerTransport: WorkspaceFileTransport, OrcaUnaryRpcTransport {
       switch path {
       case []: ["README.md", "Sources/", "Package.swift", "Docs/", "build.zip"]
       case ["Sources"]: ["Transport/", "Companion/"]
-      case ["Sources", "Companion"]: ["NotchIsland.swift", "FilePreview.swift", "CompanionWin.swift"]
+      case ["Sources", "Companion"]:
+        ["NotchIsland.swift", "FilePreview.swift", "CompanionWin.swift", "FileSearch.ts"]
       case ["Sources", "Transport"]: ["RemoteCache.swift"]
       case ["Docs"]: ["morph-demo.mp4", "architecture.pdf"]
       default: []
@@ -62,6 +88,7 @@ private actor DrawerTransport: WorkspaceFileTransport, OrcaUnaryRpcTransport {
     switch path.last {
     case "architecture.pdf": pdf
     case "build.zip": Data(repeating: 0, count: 1536)
+    case "FileSearch.ts": Data(Self.typeScript.utf8)
     default: Data(Self.source.utf8)
     }
   }
@@ -76,6 +103,9 @@ private actor DrawerTransport: WorkspaceFileTransport, OrcaUnaryRpcTransport {
   }
 
   func original(_ path: [String]) -> String? {
+    if path.last == "FileSearch.ts" {
+      return Self.typeScript.replacingOccurrences(of: "limit = 100", with: "limit = 50")
+    }
     var lines = Self.source.components(separatedBy: "\n")
     lines.replaceSubrange(5...8, with: ["    var bot: Bot?", "    var project: Project?"])
     return lines.joined(separator: "\n")
@@ -84,7 +114,8 @@ private actor DrawerTransport: WorkspaceFileTransport, OrcaUnaryRpcTransport {
   func status() -> [String: String] {
     [
       "Sources/Companion/NotchIsland.swift": "M", "Sources/Transport/RemoteCache.swift": "A",
-      "Sources/Companion/FilePreview.swift": "A", "Package.swift": "M"
+      "Sources/Companion/FilePreview.swift": "A", "Sources/Companion/FileSearch.ts": "M",
+      "Package.swift": "M"
     ]
   }
 
@@ -162,6 +193,251 @@ private final class ArchitecturePage: NSView {
 }
 
 final class FileDrawerAndPreviewPolishTests: XCTestCase {
+  func testFilePreviewFrameworkLinks() throws {
+    // Inspect the app's link paths, since macOS can load unrelated frameworks in the XCTest process.
+    let products = Bundle(for: Self.self).bundleURL.deletingLastPathComponent()
+    let binary = try Data(contentsOf: products.appending(path: "Forcas"), options: .mappedIfSafe)
+    func links(_ framework: String) -> Bool {
+      binary.range(of: Data("/\(framework).framework/".utf8)) != nil
+    }
+    XCTAssertTrue(links("WebKit"))
+    XCTAssertTrue(links("PDFKit"))
+    XCTAssertFalse(links("QuickLook"))
+    XCTAssertFalse(links("QuickLookUI"))
+  }
+
+  @MainActor
+  private func waitForDocument(_ id: UUID, in bridge: EditorBridge) async throws {
+    for _ in 0..<160 where bridge.presented != id { try await Task.sleep(for: .milliseconds(25)) }
+    XCTAssertEqual(bridge.presented, id)
+  }
+
+  @MainActor
+  private func hostWindow(_ view: NSView, size: CGSize) -> NSWindow {
+    let window = NSWindow(
+      contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false
+    )
+    window.isReleasedWhenClosed = false
+    window.contentView = view
+    view.layoutSubtreeIfNeeded()
+    return window
+  }
+
+  @MainActor
+  func testOfflineSyntaxColorsInBothAppearances() async throws {
+    _ = NSApplication.shared
+    let explorer = WorkspaceExplorer()
+    let bridge = EditorBridge(explorer: explorer)
+    let web = bridge.makeView()
+    defer { CodeEditor.dismantleNSView(web, coordinator: bridge) }
+    web.frame = CGRect(x: 0, y: 0, width: 540, height: 280)
+    let samples = [
+      ("App.swift", "struct App { func label() -> String { return \"test\" } }\n// count\nlet count = 4"),
+      ("api.ts", "export const title: string = 'Local'\nconst count = 42"),
+      ("config.json", #"{"name":"Local","count":42,"enabled":true}"#),
+      ("main.py", "def label(count: int):\n    return 'Local' + str(count + 3)"),
+      ("README.md", "# Local editor\n*Text* and `code`\n```ts\nconst count = 42\n```"),
+      ("module.js", "export function label() { return 'Local' }"),
+      ("module.mjs", "export const count = 2"),
+      ("view.jsx", "const title = <h1 id='title'>Local</h1>"),
+      ("view.tsx", "const title: JSX.Element = <h1 id='title'>Local</h1>"),
+      ("lib.rs", "pub fn answer() -> i32 { 42 }"),
+      ("main.go", "package main\nfunc main() { println(42) }"),
+      ("index.html", #"<div id="main">Local</div>"#),
+      ("layout.css", ".box { width: 40px; color: red }"),
+      ("config.yml", "author: 'Local'\nversion: 1"),
+      ("Cargo.toml", "[app]\nname = 'Local'"),
+      ("run.bash", #"if true; then echo "Hello"; fi"#),
+      (".zshrc", #"export NAME="Local""#),
+      ("get.sql", "SELECT name FROM users WHERE id = 5"),
+      ("main.c", "int main(void) { return 0; }"),
+      ("file.cpp", "constexpr int value = 42;"),
+      ("data.xml", #"<data id="one"/>"#),
+      ("Info.plist", #"<plist version="1.0"><true/></plist>"#),
+      ("edit.diff", "@@ -1 +1 @@\n-old\n+new")
+    ]
+    let minimumColors = ["swift": 6, "ts": 4, "json": 3, "py": 4, "md": 4]
+    let probe = #"""
+      (() => {
+        const content = document.querySelector(".cm-content")
+        const base = getComputedStyle(content).color
+        const colors = [...content.querySelectorAll("span[class]")].map(s => getComputedStyle(s).color)
+        return JSON.stringify([...new Set(colors.filter(color => color !== base))].sort())
+      })()
+      """#
+    for (file, source) in samples {
+      let doc = WorkspaceDocument(
+        path: [file], content: .text(source, markers: [:]), url: nil, cached: false, bytes: source.utf8.count)
+      var light: [JSONValue] = []
+      for dark in [false, true] {
+        bridge.update(doc, dark: dark, saveRequest: 0)
+        try await waitForDocument(doc.id, in: bridge)
+        let result = try await OffscreenTests.inspect(web, probe)
+        let colors = try XCTUnwrap(JSONValue.decode(from: result).arrayValue)
+        XCTAssertGreaterThanOrEqual(
+          colors.count, minimumColors[doc.suffix] ?? 2, "\(file), dark=\(dark): \(result)")
+        if dark {
+          XCTAssertNotEqual(colors, light, file)
+        } else {
+          light = colors
+        }
+      }
+    }
+    XCTAssertTrue(web.url?.isFileURL == true)
+    let local = try await OffscreenTests.inspect(
+      web,
+      "String([...document.scripts, ...performance.getEntriesByType('resource')].every(x => (x.src || x.name).startsWith('file:')))"
+    )
+    XCTAssertEqual(local, "true")
+  }
+
+  @MainActor
+  func testLineWrapPreservesEditsSelectionAndScrollPosition() async throws {
+    _ = NSApplication.shared
+    let explorer = WorkspaceExplorer()
+    let bridge = EditorBridge(explorer: explorer)
+    let web = bridge.makeView()
+    defer { CodeEditor.dismantleNSView(web, coordinator: bridge) }
+    let container = NSScrollView(frame: CGRect(x: 0, y: 0, width: 340, height: 190))
+    container.hasHorizontalScroller = true
+    container.hasVerticalScroller = true
+    web.frame = container.bounds
+    container.documentView = web
+    let window = hostWindow(container, size: container.frame.size)
+    defer { window.close() }
+    let text = (1...18).map { line in
+      let value = line == 2 || line == 8 ? String(repeating: "word ", count: 20) : "short"
+      return "let row\(line) = \"\(value)\""
+    }.joined(separator: "\n")
+    let doc = WorkspaceDocument(
+      path: ["View.swift"], content: .text(text, markers: [8: "M"]), url: nil, cached: false,
+      bytes: text.utf8.count)
+    bridge.update(doc, dark: false, saveRequest: 0)
+    try await waitForDocument(doc.id, in: bridge)
+    XCTAssertFalse(container.hasVerticalScroller)
+    XCTAssertFalse(container.hasHorizontalScroller)
+
+    let edit = #"""
+      (() => {
+        const content = document.querySelector(".cm-content")
+        const scroller = document.querySelector(".cm-scroller")
+        content.querySelector(".cm-line").append(" // edited")
+        content.dispatchEvent(new InputEvent("input", {bubbles:true}))
+        return String(!content.classList.contains("cm-lineWrapping") &&
+          scroller.scrollWidth > scroller.clientWidth && scroller.scrollHeight > scroller.clientHeight)
+      })()
+      """#
+    let overflowing = try await OffscreenTests.inspect(web, edit)
+    XCTAssertEqual(overflowing, "true")
+    let scroll = #"""
+      (() => {
+        const content = document.querySelector(".cm-content")
+        const scroller = document.querySelector(".cm-scroller")
+        document.hasFocus = () => true
+        content.focus()
+        const token = content.querySelectorAll(".cm-line")[7].querySelector("span")
+        document.getSelection().collapse(token.firstChild, 2)
+        document.dispatchEvent(new Event("selectionchange"))
+        delete document.hasFocus
+        scroller.scrollTo(40, 108)
+        return String(scroller.scrollLeft === 40 && scroller.scrollTop === 108)
+      })()
+      """#
+    let didScroll = try await OffscreenTests.inspect(web, scroll)
+    XCTAssertEqual(didScroll, "true")
+    let inspect = #"""
+      (() => {
+        const content = document.querySelector(".cm-content")
+        const scroller = document.querySelector(".cm-scroller")
+        const lines = [...content.querySelectorAll(".cm-line")]
+        const active = content.querySelector(".cm-activeLine")
+        const selection = document.getSelection()
+        const bar = document.querySelector(".cm-stripes .modified")
+        const rect = e => e.getBoundingClientRect()
+        return JSON.stringify({
+          wrapped: content.classList.contains("cm-lineWrapping"),
+          code: lines.map(el => el.textContent).join("\n"),
+          cursor: active === lines[7] && active.contains(selection.anchorNode) && selection.anchorOffset === 2,
+          stripe: rect(bar).top === rect(active).top && rect(bar).height === rect(active).height,
+          tall: rect(active).height > 24,
+          anchor: rect(lines[4]).top,
+          left: scroller.scrollLeft,
+          fits: scroller.scrollWidth === scroller.clientWidth,
+          hidden: scroller.offsetWidth === scroller.clientWidth && scroller.offsetHeight === scroller.clientHeight &&
+            [...document.querySelectorAll("html,body,.cm-editor,.cm-scroller")].every(el =>
+              getComputedStyle(el).scrollbarWidth === "none" ||
+              getComputedStyle(el, "::-webkit-scrollbar").display === "none")
+        })
+      })()
+      """#
+    let edited = text.replacingOccurrences(of: "row1 = \"short\"", with: "row1 = \"short\" // edited")
+    for wrap in [false, true, false] {
+      bridge.update(doc, dark: wrap, saveRequest: 0, wrapLines: wrap)
+      let result = try await OffscreenTests.inspect(web, inspect)
+      let state = try JSONValue.decode(from: result)
+      XCTAssertEqual(state["wrapped"]?.boolValue, wrap)
+      XCTAssertEqual(state["tall"]?.boolValue, wrap)
+      XCTAssertEqual(state["fits"]?.boolValue, wrap)
+      XCTAssertEqual(state["code"]?.stringValue, edited)
+      XCTAssertEqual(state["cursor"], true)
+      XCTAssertEqual(state["stripe"], true)
+      XCTAssertEqual(state["hidden"], true)
+      XCTAssertEqual(state["anchor"]?.intValue, 0)
+      XCTAssertEqual(state["left"]?.intValue, wrap ? 0 : 40)
+    }
+  }
+
+  @MainActor
+  func testDocumentSurfaceKeepsWrappingAcrossFiles() async throws {
+    _ = NSApplication.shared
+    let explorer = WorkspaceExplorer()
+    func document(_ name: String) -> WorkspaceDocument {
+      let text = String(repeating: "word ", count: 20)
+      return WorkspaceDocument(
+        path: [name], content: .text(text, markers: [:]), url: nil, cached: false, bytes: text.utf8.count)
+    }
+    func surface(_ doc: WorkspaceDocument, wrap: Bool) -> some View {
+      DocumentSurface(document: doc, explorer: explorer, wrapLines: wrap)
+        .environment(\.allowsRuntimeRequests, false)
+    }
+    let first = document("App.swift")
+    let second = document("notes.txt")
+    let host = NSHostingView(rootView: surface(first, wrap: false))
+    host.sizingOptions = []
+    let window = hostWindow(host, size: CGSize(width: 340, height: 190))
+    defer { window.close() }
+    let web = try XCTUnwrap(find(WKWebView.self, in: host))
+    let bridge = try XCTUnwrap(web.navigationDelegate as? EditorBridge)
+    for (doc, wrap) in [(first, false), (first, true), (second, true), (second, false)] {
+      host.rootView = surface(doc, wrap: wrap)
+      host.layoutSubtreeIfNeeded()
+      try await waitForDocument(doc.id, in: bridge)
+      XCTAssertTrue(find(WKWebView.self, in: host) === web)
+      let wrapped = try await OffscreenTests.inspect(
+        web, "String(!!document.querySelector('.cm-lineWrapping'))")
+      XCTAssertEqual(wrapped, String(wrap))
+    }
+  }
+
+  @MainActor
+  func testFileTreeScrollsWithoutNativeScrollers() async throws {
+    let ui = try await RenderExamples.window(.projects)
+    let files = ui.store.files
+    await files.bind(.init(transport: DrawerTransport(pdf: Data()), host: "sample", root: "/work"))
+    let tree = FileTree(ui: ui, store: ui.store, explorer: files).environment(\.allowsRuntimeRequests, false)
+    let host = NSHostingView(rootView: tree)
+    host.sizingOptions = []
+    let window = hostWindow(host, size: CGSize(width: 208, height: 100))
+    defer { window.close() }
+    let scroll = try XCTUnwrap(find(NSScrollView.self, in: host))
+    XCTAssertFalse(scroll.hasVerticalScroller)
+    XCTAssertFalse(scroll.hasHorizontalScroller)
+    let clip = scroll.contentView
+    let before = clip.bounds.minY
+    clip.scroll(to: CGPoint(x: 0, y: before + 30))
+    XCTAssertNotEqual(clip.bounds.minY, before)
+  }
+
   @MainActor
   func testLocalPlaybackUsesNativeControls() async throws {
     _ = NSApplication.shared
@@ -244,6 +520,13 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
     reader.setZoom(1)
     XCTAssertEqual(reader.zoom, 1, accuracy: 0.001)
     XCTAssertFalse(reader.view.acceptsDraggedFiles)
+    let scroll = try XCTUnwrap(reader.view.documentView?.enclosingScrollView)
+    let before = scroll.contentView.bounds.minY
+    scroll.contentView.scroll(to: CGPoint(x: 0, y: before + 30))
+    scroll.reflectScrolledClipView(scroll.contentView)
+    XCTAssertNotEqual(scroll.contentView.bounds.minY, before)
+    XCTAssertFalse(scroll.hasVerticalScroller)
+    XCTAssertFalse(scroll.hasHorizontalScroller)
   }
 
   @MainActor
@@ -256,6 +539,8 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
     XCTAssertEqual(frame.size, CGSize(width: 480, height: 240))
     XCTAssertEqual(scroll.contentView.bounds.midY, frame.midY, accuracy: 0.5)
     scroll.magnification = 2
+    XCTAssertFalse(scroll.hasVerticalScroller)
+    XCTAssertFalse(scroll.hasHorizontalScroller)
     XCTAssertGreaterThan(frame.width, scroll.contentView.bounds.width)
     scroll.contentView.scroll(to: CGPoint(x: 48, y: 10))
     XCTAssertEqual(scroll.contentView.bounds.minX, 48, accuracy: 0.5)
@@ -270,7 +555,8 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
     _ = NSApplication.shared
     let pdf = try ArchitecturePage.sample()
     for (scene, name) in [
-      ("editor", "NotchIsland.swift"), ("media", "architecture.pdf"), ("binary", "build.zip")
+      ("editor", "NotchIsland.swift"), ("typescript", "FileSearch.ts"),
+      ("media", "architecture.pdf"), ("binary", "build.zip")
     ] {
       let folder = URL.temporaryDirectory.appending(path: "Forcas-drawer-" + UUID().uuidString)
       defer { try? FileManager.default.removeItem(at: folder) }
@@ -348,12 +634,26 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
     try await Task.sleep(for: .milliseconds(240))
     host.layoutSubtreeIfNeeded()
     XCTAssertEqual(ui.anchors["drawer"], CGRect(x: 864, y: 8, width: 208, height: 616))
-    if scene == "editor" {
+    if let doc = ui.store.files.document, doc.text != nil {
       let web = try XCTUnwrap(find(WKWebView.self, in: host))
-      try await OffscreenTests.checkEditor(web, scheme: scheme)
-      try await verifyEditor(web, files: ui.store.files)
+      let bridge = try XCTUnwrap(web.navigationDelegate as? EditorBridge)
+      try await waitForDocument(doc.id, in: bridge)
+      if scene == "editor" {
+        try await OffscreenTests.checkEditor(web, scheme: scheme)
+        try await verifyEditor(web, files: ui.store.files)
+      }
       // Allow the hidden web process to commit its painted cursor layer to the host.
       try await Task.sleep(for: .milliseconds(120))
+      try export(host, scene: scene, scheme: scheme)
+      bridge.update(doc, dark: scheme == .dark, saveRequest: ui.store.files.saveRequest, wrapLines: true)
+      let wrapped = try await OffscreenTests.inspect(
+        web,
+        "String([...document.querySelectorAll('.cm-lineWrapping .cm-line')].some(row => row.offsetHeight > 24))"
+      )
+      XCTAssertEqual(wrapped, "true")
+      try await Task.sleep(for: .milliseconds(120))
+      try export(host, scene: scene + "-wrapped", scheme: scheme)
+      return
     } else if scene == "media" {
       let viewer = try XCTUnwrap(find(PDFView.self, in: host))
       XCTAssertEqual(viewer.document?.pageCount, 4)
@@ -372,7 +672,13 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
       XCTAssertNil(find(WKWebView.self, in: host))
       XCTAssertNil(find(PDFView.self, in: host))
     }
+    try export(host, scene: scene, scheme: scheme)
+  }
+
+  @MainActor
+  private func export(_ host: NSView, scene: String, scheme: ColorScheme) throws {
     guard let path = ProcessInfo.processInfo.environment["FORCAS_FILE_DRAWER_RENDER_DIR"] else { return }
+    let bounds = host.bounds
     host.layoutSubtreeIfNeeded()
     let bitmap = try XCTUnwrap(
       NSBitmapImageRep(
@@ -411,7 +717,10 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
         delete document.hasFocus
         return String(
           getComputedStyle(content).fontSize === "12px" &&
-          getComputedStyle(content).backgroundImage !== "none" &&
+          gutter.getBoundingClientRect().left === 0 &&
+          gutter.getBoundingClientRect().width <= 28 &&
+          getComputedStyle(gutter.lastElementChild).paddingLeft === "6px" &&
+          getComputedStyle(gutter.lastElementChild).fontVariantNumeric === "tabular-nums" &&
           getComputedStyle(gutter.lastElementChild).textAlign === "right" &&
           gutter.getBoundingClientRect().right === stripe.getBoundingClientRect().left &&
           stripe.getBoundingClientRect().width === 2 &&
@@ -421,14 +730,10 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
       """#
     let valid = try await OffscreenTests.inspect(web, command)
     XCTAssertEqual(valid, "true")
-    var active = ""
-    for _ in 0..<40 {
-      try await Task.sleep(for: .milliseconds(20))
-      active = try await OffscreenTests.inspect(
-        web, "getComputedStyle(document.querySelector('.cm-content')).backgroundPositionY")
-      if active == "276px" { break }
-    }
+    for _ in 0..<40 where files.location != "Ln 12, Col 24" { try await Task.sleep(for: .milliseconds(20)) }
     XCTAssertEqual(files.location, "Ln 12, Col 24")
-    XCTAssertEqual(active, "276px")
+    let active = try await OffscreenTests.inspect(
+      web, "String(document.querySelector('.cm-activeLine').getBoundingClientRect().top)")
+    XCTAssertEqual(active, "276")
   }
 }

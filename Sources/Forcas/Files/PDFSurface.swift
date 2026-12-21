@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import ForcasChatUI
 import ForcasCore
 import PDFKit
@@ -90,6 +91,7 @@ final class PDFReader: NSObject, ObservableObject {
   let count: Int
   private let pageSize: CGSize
   private var fit: CGFloat = 1
+  private var scrollerObservation: AnyCancellable?
   @Published private(set) var index = 0
   @Published private(set) var zoom: CGFloat = 1
 
@@ -113,10 +115,14 @@ final class PDFReader: NSObject, ObservableObject {
     view.layer?.cornerRadius = 8
     view.layer?.masksToBounds = true
     view.document = document
-    // Legacy scrollers reserve a column even at fit, cropping a strip of the page on reset.
     if let scroll = view.documentView?.enclosingScrollView {
+      // The legacy style reserves space even before PDFKit lays out the first page.
       scroll.scrollerStyle = .overlay
-      scroll.autohidesScrollers = true
+      // PDFKit restores both scrollers on zoom, page changes and clip-view scrolling.
+      scrollerObservation = scroll.publisher(for: \.hasVerticalScroller)
+        .merge(with: scroll.publisher(for: \.hasHorizontalScroller))
+        .filter { $0 }
+        .sink { [weak scroll] _ in scroll?.hideFileScrollers() }
     }
     for notification in [Notification.Name.PDFViewPageChanged, .PDFViewScaleChanged] {
       NotificationCenter.default.addObserver(

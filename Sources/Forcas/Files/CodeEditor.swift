@@ -8,10 +8,17 @@ struct CodeEditor: NSViewRepresentable {
   let document: WorkspaceDocument
   let explorer: WorkspaceExplorer
   let saveRequest: Int
+  var wrapLines: Bool = false
   @Environment(\.colorScheme) private var scheme
 
   final class EditorView: WKWebView {
     override func menu(for event: NSEvent) -> NSMenu? { nil }
+
+    override func layout() {
+      super.layout()
+      enclosingScrollView?.hideFileScrollers()
+      for case let scroll as NSScrollView in subviews { scroll.hideFileScrollers() }
+    }
   }
   func makeCoordinator() -> EditorBridge { EditorBridge(explorer: explorer) }
   func makeNSView(context: Context) -> WKWebView {
@@ -19,7 +26,8 @@ struct CodeEditor: NSViewRepresentable {
   }
   func updateNSView(_ view: WKWebView, context: Context) {
     view.underPageBackgroundColor = NSColor(Glass(scheme).code)
-    context.coordinator.update(document, dark: scheme == .dark, saveRequest: saveRequest)
+    context.coordinator.update(
+      document, dark: scheme == .dark, saveRequest: saveRequest, wrapLines: wrapLines)
   }
   static func dismantleNSView(_ view: WKWebView, coordinator: EditorBridge) {
     view.stopLoading()
@@ -35,7 +43,7 @@ final class EditorBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   private var source: URL?
   private var document: WorkspaceDocument?
   private var loaded: UUID?
-  private var activeLine = 1
+  private var wrapLines = false
   private var dark = false
   private var requested: Int?
   private(set) var ready = false
@@ -62,9 +70,11 @@ final class EditorBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     return view
   }
 
-  func update(_ next: WorkspaceDocument, dark: Bool, saveRequest: Int) {
+  func update(_ next: WorkspaceDocument, dark: Bool, saveRequest: Int, wrapLines: Bool = false) {
     let switchScheme = dark != self.dark
+    let switchWrap = wrapLines != self.wrapLines
     self.dark = dark
+    self.wrapLines = wrapLines
     let save = requested != nil && requested != saveRequest && document?.id == next.id
     requested = saveRequest
     document = next
@@ -75,8 +85,9 @@ final class EditorBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     if ready {
       if loaded != next.id {
         install()
-      } else if switchScheme {
-        run(dark ? "window.setScheme(true)" : "window.setScheme(false)", for: next.id)
+      } else {
+        if switchScheme { run("window.setScheme(\(dark))", for: next.id) }
+        if switchWrap { run("window.setLineWrap(\(wrapLines))", for: next.id) }
       }
       if save && loaded == next.id { run("window.requestSave()", for: next.id) }
     }
@@ -108,14 +119,14 @@ final class EditorBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     guard let document, let text = document.text else { return }
     let payload: JSONValue = [
       "id": .string(document.id.uuidString), "text": .string(text), "markers": Self.markers(document),
-      "suffix": .string(document.suffix), "dark": .bool(dark), "writable": true
+      "name": .string(document.name), "suffix": .string(document.suffix),
+      "dark": .bool(dark), "wrapLines": .bool(wrapLines), "writable": true
     ]
     guard let value = try? payload.encodeToString() else {
       failure(document.id)
       return
     }
     loaded = document.id
-    activeLine = 1
     run("window.setFile(\(value))", for: document.id, installing: true)
   }
 
@@ -162,12 +173,6 @@ final class EditorBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       if let line = data["line"]?.intValue, let column = data["column"]?.intValue, line > 0, column > 0 {
         let next = "Ln \(line), Col \(column)"
         if next != explorer.location { explorer.location = next }
-        if line != activeLine {
-          activeLine = line
-          run(
-            "document.querySelector('.cm-editor').style.setProperty('--active-row', '\(line - 1)')",
-            for: id)
-        }
       }
       if let dirty = data["dirty"]?.boolValue { explorer.changed(dirty, in: id) }
     case "save":

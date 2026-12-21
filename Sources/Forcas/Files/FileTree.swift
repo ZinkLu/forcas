@@ -146,7 +146,7 @@ struct FileTree: View {
         }
       }.padding(8)
         .animation(query.isEmpty ? spring : nil, value: rows)
-    }.scrollIndicators(.hidden)
+    }.scrollIndicators(.never, axes: [.vertical, .horizontal])
   }
 
   private func closeSearch() {

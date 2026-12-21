@@ -1,3 +1,4 @@
+import AppKit
 import ForcasChatUI
 import ForcasCore
 import SwiftUI
@@ -5,6 +6,7 @@ import SwiftUI
 struct DocumentSurface: View {
   let document: WorkspaceDocument
   @ObservedObject var explorer: WorkspaceExplorer
+  var wrapLines: Bool = false
   @Environment(\.colorScheme) private var scheme
   @Environment(\.allowsRuntimeRequests) private var runtime
 
@@ -12,15 +14,27 @@ struct DocumentSurface: View {
     Group {
       if case .text = document.content {
         VStack(spacing: 0) {
-          CodeEditor(document: document, explorer: explorer, saveRequest: explorer.saveRequest)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Glass(scheme).code)
+          CodeEditor(
+            document: document, explorer: explorer, saveRequest: explorer.saveRequest, wrapLines: wrapLines
+          )
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .background(Glass(scheme).code)
           EditorStatus(document: document, explorer: explorer).id(document.id)
         }
       } else {
         MediaSurface(document: document) { await explorer.binaryURL(for: document.id) }
       }
-    }.task(id: document.id) { if runtime { await explorer.observeDocument() } }
+    }
+    .scrollIndicators(.never, axes: [.vertical, .horizontal])
+    .task(id: document.id) { if runtime { await explorer.observeDocument() } }
+  }
+}
+
+extension NSScrollView {
+  // PDFKit and WebKit own the clip views and keep handling wheel and trackpad events.
+  func hideFileScrollers() {
+    if hasVerticalScroller { hasVerticalScroller = false }
+    if hasHorizontalScroller { hasHorizontalScroller = false }
   }
 }
 
@@ -34,7 +48,9 @@ private struct EditorStatus: View {
     [
       "js": "JavaScript", "ts": "TypeScript", "tsx": "TSX", "jsx": "JSX", "swift": "Swift",
       "json": "JSON", "html": "HTML", "py": "Python", "rs": "Rust", "md": "Markdown",
-      "sh": "Shell", "css": "CSS", "go": "Go", "txt": "Text", "": "Text"
+      "sh": "Shell", "bash": "Bash", "zsh": "Zsh", "css": "CSS", "go": "Go",
+      "yml": "YAML", "cpp": "C++", "hpp": "C++", "h": "C", "diff": "Diff", "patch": "Diff",
+      "plist": "Property List", "m": "Objective-C", "mm": "Objective-C++", "txt": "Text", "": "Text"
     ][document.suffix] ?? document.suffix.uppercased()
   }
 
