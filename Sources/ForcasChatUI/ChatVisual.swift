@@ -246,10 +246,7 @@ struct VisualFrame: NSViewRepresentable {
     let scrollStyle = """
       <style>*{scrollbar-width:none!important}*::-webkit-scrollbar{display:none!important}</style>
       """
-    let content = (html + scrollStyle).replacingOccurrences(of: "&", with: "&amp;")
-      .replacingOccurrences(of: "\"", with: "&quot;")
-      .replacingOccurrences(of: "<", with: "&lt;")
-      .replacingOccurrences(of: ">", with: "&gt;")
+    let content = escapeAttribute(html + scrollStyle)
     return """
       <!doctype html><meta charset="utf-8">
       <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src about:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data: blob:; base-uri 'none'; form-action 'none'">
@@ -258,6 +255,33 @@ struct VisualFrame: NSViewRepresentable {
       <style>html,body,iframe{width:100%;height:100%;margin:0;border:0;display:block;color-scheme:light dark}</style>
       <iframe sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="\(content)"></iframe>
       """
+  }
+
+  /// Single-pass UTF-8 HTML attribute escaper avoiding 4× multi-megabyte NSString copies.
+  private static func escapeAttribute(_ source: String) -> String {
+    let utf8 = Array(source.utf8)
+    var out: [UInt8] = []
+    out.reserveCapacity(utf8.count + (utf8.count >> 4))
+    var runStart = 0
+    for i in 0..<utf8.count {
+      let replacement: [UInt8]?
+      switch utf8[i] {
+      case 0x26: replacement = [0x26, 0x61, 0x6D, 0x70, 0x3B]  // &amp;
+      case 0x22: replacement = [0x26, 0x71, 0x75, 0x6F, 0x74, 0x3B]  // &quot;
+      case 0x3C: replacement = [0x26, 0x6C, 0x74, 0x3B]  // &lt;
+      case 0x3E: replacement = [0x26, 0x67, 0x74, 0x3B]  // &gt;
+      default: replacement = nil
+      }
+      if let replacement {
+        if i > runStart { out.append(contentsOf: utf8[runStart..<i]) }
+        out.append(contentsOf: replacement)
+        runStart = i + 1
+      }
+    }
+    if runStart < utf8.count {
+      out.append(contentsOf: utf8[runStart..<utf8.count])
+    }
+    return String(decoding: out, as: UTF8.self)
   }
   static func dismantleNSView(_ view: WKWebView, coordinator: Policy) {
     coordinator.endRender()

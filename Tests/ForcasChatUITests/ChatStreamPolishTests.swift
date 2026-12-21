@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import OrcaProtocol
 import SwiftUI
 import WebKit
@@ -192,6 +193,114 @@ final class ChatStreamPolishTests: XCTestCase {
       }
       XCTAssertTrue(rendered, selector)
     }
+  }
+
+  func testBundledRenderScriptsMatchManifestDigests() throws {
+    let targetBundle: Bundle?
+    if let appPath = ProcessInfo.processInfo.environment["FORCAS_VERIFY_APP"] {
+      targetBundle = try XCTUnwrap(Bundle(url: URL(fileURLWithPath: appPath)))
+    } else {
+      targetBundle = nil
+    }
+    let checks: [(name: String, full: String, upstream: String)] = [
+      ("katex.min", ChatRenderScripts.katexBundledSHA256, ChatRenderScripts.katexUpstreamSHA256),
+      ("mermaid.min", ChatRenderScripts.mermaidBundledSHA256, ChatRenderScripts.mermaidUpstreamSHA256)
+    ]
+    let marker = Data("\n*/\n".utf8)
+    for item in checks {
+      let url = try XCTUnwrap(ChatRenderScripts.resourceURL(item.name, in: targetBundle), item.name)
+      let data = try Data(contentsOf: url)
+      let fullHash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+      XCTAssertEqual(fullHash, item.full, item.name)
+      let range = try XCTUnwrap(data.range(of: marker), "Missing license header in \(item.name)")
+      let body = data[range.upperBound...]
+      let upstreamHash = SHA256.hash(data: body).map { String(format: "%02x", $0) }.joined()
+      XCTAssertEqual(upstreamHash, item.upstream, item.name)
+    }
+  }
+
+  @MainActor
+  func testSharedVisualRendererSnapshotsLightDarkCacheAndRecovery() async throws {
+    let renderer = ChatVisualRenderer.shared
+    renderer.clearCache()
+    renderer.tearDownHost()
+    let initialCreations = renderer.hostCreationCount
+
+    func inspectPixels(_ image: CGImage) throws -> (cornerLuminance: Double, hasContrastingInk: Bool) {
+      let rep = NSBitmapImageRep(cgImage: image)
+      let corner = try XCTUnwrap(rep.colorAt(x: 1, y: 1)?.usingColorSpace(.sRGB))
+      let cornerLum =
+        0.2126 * Double(corner.redComponent) + 0.7152 * Double(corner.greenComponent)
+        + 0.0722 * Double(corner.blueComponent)
+      var contrasting = false
+      let stepX = max(1, rep.pixelsWide / 80)
+      let stepY = max(1, rep.pixelsHigh / 40)
+      outer: for y in stride(from: 0, to: rep.pixelsHigh, by: stepY) {
+        for x in stride(from: 0, to: rep.pixelsWide, by: stepX) {
+          guard let pixel = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+          let lum =
+            0.2126 * Double(pixel.redComponent) + 0.7152 * Double(pixel.greenComponent)
+            + 0.0722 * Double(pixel.blueComponent)
+          if abs(lum - cornerLum) > 0.12 {
+            contrasting = true
+            break outer
+          }
+        }
+      }
+      return (cornerLum, contrasting)
+    }
+
+    let mathLight = VisualSnapshotKey(
+      kind: .math(fragments: [.formula("\\frac{a^2 + b^2}{c}")], display: true), dark: false, width: 480)
+    let mathDark = VisualSnapshotKey(
+      kind: .math(fragments: [.formula("\\frac{a^2 + b^2}{c}")], display: true), dark: true, width: 480)
+    let chartLight = VisualSnapshotKey(
+      kind: .diagram("flowchart LR\nA[Read] --> B[Verify]"), dark: false, width: 480)
+    let chartDark = VisualSnapshotKey(
+      kind: .diagram("flowchart LR\nA[Read] --> B[Verify]"), dark: true, width: 480)
+
+    let mlRaw = await renderer.render(mathLight)
+    let mdRaw = await renderer.render(mathDark)
+    let clRaw = await renderer.render(chartLight)
+    let cdRaw = await renderer.render(chartDark)
+    let ml = try XCTUnwrap(mlRaw)
+    let md = try XCTUnwrap(mdRaw)
+    let cl = try XCTUnwrap(clRaw)
+    let cd = try XCTUnwrap(cdRaw)
+
+    // All four renders share a single headless WebView host.
+    XCTAssertEqual(renderer.hostCreationCount, initialCreations + 1)
+
+    // Verify real light vs dark appearance and non-blank ink/SVG pixels.
+    let mlStats = try inspectPixels(ml.image)
+    let mdStats = try inspectPixels(md.image)
+    let clStats = try inspectPixels(cl.image)
+    let cdStats = try inspectPixels(cd.image)
+    XCTAssertGreaterThan(mlStats.cornerLuminance, 0.85)
+    XCTAssertTrue(mlStats.hasContrastingInk, "Light math snapshot must contain visible ink")
+    XCTAssertLessThan(mdStats.cornerLuminance, 0.20)
+    XCTAssertTrue(mdStats.hasContrastingInk, "Dark math snapshot must contain visible ink")
+    XCTAssertGreaterThan(clStats.cornerLuminance, 0.85)
+    XCTAssertTrue(clStats.hasContrastingInk, "Light Mermaid snapshot must contain visible SVG")
+    XCTAssertLessThan(cdStats.cornerLuminance, 0.20)
+    XCTAssertTrue(cdStats.hasContrastingInk, "Dark Mermaid snapshot must contain visible SVG")
+
+    // Scroll reuse hits the cache synchronously without invoking the host again.
+    XCTAssertNotNil(renderer.cachedSnapshot(for: chartDark))
+    XCTAssertNotNil(renderer.cachedSnapshot(for: mathLight))
+
+    // Teardown (simulating idle reclaim or WebContent termination) recovers cleanly on next render.
+    renderer.tearDownHost()
+    XCTAssertFalse(renderer.hasActiveHost)
+    let afterRecovery = VisualSnapshotKey(
+      kind: .diagram("flowchart TD\nX[Recover] --> Y[OK]"), dark: true, width: 480)
+    let recoveredRaw = await renderer.render(afterRecovery)
+    let recovered = try XCTUnwrap(recoveredRaw)
+    XCTAssertTrue(renderer.hasActiveHost)
+    XCTAssertEqual(renderer.hostCreationCount, initialCreations + 2)
+    let recoveredStats = try inspectPixels(recovered.image)
+    XCTAssertLessThan(recoveredStats.cornerLuminance, 0.20)
+    XCTAssertTrue(recoveredStats.hasContrastingInk)
   }
 
   private func reasoning(live: Bool = false) throws -> OrcaChatItem {

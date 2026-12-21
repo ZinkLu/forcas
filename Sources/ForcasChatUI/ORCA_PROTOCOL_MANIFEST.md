@@ -85,13 +85,13 @@ Only the host can execute `rewind`, `openWorker` and `stopWorker`. Without those
 
 ## Offline rendering
 
-`ChatRenderScripts.swift` embeds two upstream distributions for WebKit. No runtime fetch or package dependency is required. Both run inside the opaque, network-denied visual frame. KaTeX emits MathML with trust disabled. Mermaid uses strict mode and renders to SVG. Author text enters each template as escaped text.
+`Resources/Render/` bundles two upstream distributions (`katex.min.js` and `mermaid.min.js`) as SwiftPM package resources copied into `Contents/Resources/Render` by `Scripts/build-app.sh`. `ChatRenderScripts` loads them once from `Bundle.main` (packaged app) or `Bundle.module` (dev/test) and caches them in memory. No runtime fetch or package dependency is required. `ChatVisualRenderer` executes both inside a single shared offscreen, opaque-origin, network-denied `WKWebView` (strict CSP, `trust: false` for KaTeX, `securityLevel: "strict"` and `htmlLabels: false` for Mermaid), snapshots the rendered output at 2× into a bounded LRU `CGImage` cache keyed by `(content, appearance, width)`, and falls back to the sandboxed `VisualFrame` if needed. Author text enters each renderer only as data/escaped text.
 
 | Distribution under the upstream checkout's node_modules | SHA-256 of the original minified file | License files in order |
 | --- | --- | --- |
 | `katex/dist/katex.min.js` (0.18.10) | `608ba65190845e9a9b6865ec75cd5d04fa9bc1ef86a6d23e6b01340d5f55eee3` | `katex/LICENSE` |
 | `mermaid/dist/mermaid.min.js` (11.17.2) | `581ed7d74bd9048d0e3a91363927d72ef22942d7722546b27f7cc29e35390eb8` | `mermaid/LICENSE`, `dompurify/LICENSE` |
 
-To regenerate each literal, verify the distribution, join its license files with LF and prepend `/*\n<licenses>\n*/\n` to the unmodified script. Encode those UTF-8 bytes using Foundation `NSData.compressed(using: .lzma)` followed by `base64EncodedString(options: [.lineLength76Characters, .endLineWithLineFeed])`. Replace the corresponding multiline literal and update the version and digest. Run `ChatStreamPolishTests.testOfflineMathAndMermaidGenerateMathMLAndSVG` to verify both documents in the sandbox.
+To regenerate each bundled script, verify the distribution, join its license files with LF and prepend `/*\n<licenses>\n*/\n` to the unmodified script, then save to `Sources/ForcasChatUI/Resources/Render/` and update the SHA-256 constants in `ChatRenderScripts.swift`. Run `ChatStreamPolishTests` to verify SHA-256 digests, offline MathML/SVG generation, and light/dark snapshot rendering.
 
 Set `FORCAS_CHAT_STREAM_RENDER_DIR` to an absolute temporary directory and run `ChatStreamPolishTests.testRenderTranscriptSurfaces` to export both appearances at 2×.

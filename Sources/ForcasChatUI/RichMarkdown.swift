@@ -62,7 +62,7 @@ struct LinkPeek: ViewModifier {
   }
 }
 
-enum MathFragments: Equatable {
+enum MathFragments: Equatable, Hashable, Sendable {
   case words(String)
   case formula(String)
 
@@ -156,19 +156,105 @@ enum ChatDocumentHTML {
   }
 }
 
-/// Compare the small inputs before building an offline WebKit document. A new
-/// token in a later message must not re-encode a settled diagram or equation.
+/// Renders settled equations and Mermaid diagrams via the shared headless WebKit snapshot cache
+/// so scroll recycling and multi-chart transcripts do not spawn a `WKWebView` per block.
+/// Falls back to `VisualFrame` if offscreen snapshotting fails.
 enum RenderedBlock: View, Equatable {
   case math([MathFragments], display: Bool, dark: Bool)
   case diagram(String, dark: Bool)
 
-  var body: some View {
+  private var fallbackHeight: CGFloat {
+    switch self {
+    case .math(_, let display, _): display ? 74 : 40
+    case .diagram: 250
+    }
+  }
+
+  private var snapshotKind: VisualSnapshotKey.Kind {
+    switch self {
+    case .math(let fragments, let display, _): .math(fragments: fragments, display: display)
+    case .diagram(let source, _): .diagram(source)
+    }
+  }
+
+  private var dark: Bool {
+    switch self {
+    case .math(_, _, let dark): dark
+    case .diagram(_, let dark): dark
+    }
+  }
+
+  private var fallbackHTML: String {
     switch self {
     case .math(let fragments, let display, let dark):
-      VisualFrame(html: ChatDocumentHTML.math(fragments, display: display, dark: dark))
-        .frame(height: display ? 74 : 40)
+      ChatDocumentHTML.math(fragments, display: display, dark: dark)
     case .diagram(let source, let dark):
-      VisualFrame(html: ChatDocumentHTML.diagram(source, dark: dark)).frame(height: 250)
+      ChatDocumentHTML.diagram(source, dark: dark)
+    }
+  }
+
+  var body: some View {
+    CachedVisualSnapshotView(
+      kind: snapshotKind,
+      dark: dark,
+      fallbackHeight: fallbackHeight,
+      fallbackHTML: { fallbackHTML }
+    )
+  }
+}
+
+private struct CachedVisualSnapshotView: View {
+  let kind: VisualSnapshotKey.Kind
+  let dark: Bool
+  let fallbackHeight: CGFloat
+  let fallbackHTML: () -> String
+
+  @State private var width: CGFloat = 512
+  @State private var snapshot: RenderedVisualSnapshot?
+  @State private var failed = false
+
+  private var key: VisualSnapshotKey {
+    VisualSnapshotKey(kind: kind, dark: dark, width: width)
+  }
+
+  var body: some View {
+    let resolved = snapshot ?? ChatVisualRenderer.shared.cachedSnapshot(for: key)
+    Group {
+      if let resolved {
+        Image(decorative: resolved.image, scale: resolved.scale)
+          .resizable()
+          .interpolation(.high)
+          .aspectRatio(contentMode: .fit)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .frame(height: resolved.size.height)
+      } else if failed {
+        VisualFrame(html: fallbackHTML()).frame(height: fallbackHeight)
+      } else {
+        Color.clear
+          .frame(maxWidth: .infinity)
+          .frame(height: fallbackHeight)
+      }
+    }
+    .onGeometryChange(for: CGFloat.self) { proxy in
+      proxy.size.width
+    } action: { measured in
+      guard measured > 40, abs(measured - width) >= 16 else { return }
+      width = measured
+    }
+    .task(id: key) {
+      if let hit = ChatVisualRenderer.shared.cachedSnapshot(for: key) {
+        snapshot = hit
+        failed = false
+        return
+      }
+      failed = false
+      let rendered = await ChatVisualRenderer.shared.render(key)
+      guard !Task.isCancelled else { return }
+      if let rendered {
+        snapshot = rendered
+      } else {
+        failed = true
+      }
     }
   }
 }
