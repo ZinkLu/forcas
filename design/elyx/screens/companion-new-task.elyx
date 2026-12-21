@@ -2,18 +2,17 @@ import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
-import "controls/action-button.elyx" as buttons
 import "blocks/sidebar.elyx" as sidebarBlock
-import "resources/assets/server.svg" as serverIcon
 import "resources/assets/pin.svg" as pinIcon
-import "controls/sidebar-subrow.elyx" as subrows
 import "blocks/sheet-header.elyx" as headerBlock
 import "blocks/message-cards.elyx" as messages
+import "controls/action-button.elyx" as buttons
 import "blocks/composer.elyx" as composerBlock
+import "controls/sidebar-subrow.elyx" as subrows
+import "resources/assets/server.svg" as serverIcon
 import "blocks/new-task-panel.elyx" as newTaskBlock
+import "controls/glass.elyx" as glass
 
-// Screen A: Click Project '+' -> Defaults to creating a Terminal, prompts associating a Worktree (left)
-// with the Create New Worktree form sitting right beside it (right).
 export projectNewFromProject = frame {
   doc: "点 Project 行右侧 +：默认选中新建 Terminal（可一键切 Agent），下方左侧关联已有 Worktree，右侧紧挨「新建 Worktree」表单。",
   left: 320px,
@@ -21,8 +20,11 @@ export projectNewFromProject = frame {
   width: lengthTokens.size.window-w,
   height: lengthTokens.size.window-h,
   layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-  fill: colorTokens.surface.shell,
-  border: colorTokens.border.shell-outer,
+  border: {
+    color: colorTokens.border.shell-outer,
+    width: 0.5px,
+    position: .outside
+  },
   shadow: [
     {
       drop-shadow: {
@@ -41,8 +43,9 @@ export projectNewFromProject = frame {
     }
   ],
   corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
   overflow: .clip,
-  children: [leftSidebar, sheetInsetWrapper],
+  children: [windowMaterial, leftSidebar, sheetInsetWrapper],
 
   leftSidebar = frame : sidebarBlock.sidebarProjects {
     navScroll {
@@ -57,8 +60,8 @@ export projectNewFromProject = frame {
         projRow {
           trailingSlot {
             newTaskBtn {
-              fill[0].color: colorTokens.accent.primary-soft,
               border[0].color: colorTokens.accent.primary-border,
+              fill[0].color: colorTokens.accent.primary-soft,
 
               plusGlyph {
                 fill[0].color: colorTokens.accent.primary
@@ -89,18 +92,27 @@ export projectNewFromProject = frame {
       height: 100%
     }
   }
+
+  windowMaterial = frame : glass.windowFrost {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
 }
 
-// Screen B: Hover an active worktree divider ('feat/notch ── rzbox') -> reveals inline '+' aligned on x=199px ->
-// quick popover creates Terminal (default) or Agent ChatUI directly in that worktree without interrupting right sheet.
 export projectNewFromWorktreeHover = frame {
   doc: "Hover 已有任务的 worktree 分割线：右侧露出 +，点开直接在该 worktree 上新建 Terminal（默认）或 Agent，不打断右侧主内容。",
   left: 1520px,
   top: 80px,
   width: lengthTokens.size.window-w,
   height: lengthTokens.size.window-h,
-  fill: colorTokens.surface.shell,
-  border: colorTokens.border.shell-outer,
+  border: {
+    color: colorTokens.border.shell-outer,
+    width: 0.5px,
+    position: .outside
+  },
   shadow: [
     {
       drop-shadow: {
@@ -119,8 +131,9 @@ export projectNewFromWorktreeHover = frame {
     }
   ],
   corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
   overflow: .clip,
-  children: [baseGrid, quickPopover],
+  children: [windowMaterial, baseGrid, quickPopover],
 
   baseGrid = frame {
     left: 0px,
@@ -160,7 +173,7 @@ export projectNewFromWorktreeHover = frame {
         height: 100%,
         layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
         fill: colorTokens.surface.sheet,
-        border: colorTokens.border.sheet-edge,
+        border: {color: colorTokens.border.sheet-edge, width: 0.5px},
         shadow: {
           drop-shadow: {
             color: colorTokens.chrome.shadow-sheet,
@@ -169,6 +182,7 @@ export projectNewFromWorktreeHover = frame {
           }
         },
         corner-radius: lengthTokens.radius.sheet,
+        corner-smoothing: 0.6,
         overflow: .clip,
         children: [sheetTopBar, conversationStream, composerDock],
 
@@ -221,16 +235,21 @@ export projectNewFromWorktreeHover = frame {
     }
   }
 
-  // Anchored directly beside feat/notch's hover '+' button (x=209, y≈240)
+  // Anchored directly beside feat/notch's hover '+' button (x=209, y≈235)
   quickPopover = frame : newTaskBlock.worktreeQuickCreatePopover {
     left: 224px,
     top: 236px
   }
+
+  windowMaterial = frame : glass.windowFrost {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
 }
 
-// Screen C: Group Pinning (Worktree / Host) + Deferred Empty-Group Reclamation
-// When the user closes the last tab in an unpinned group ('feat/notch'), do NOT immediately drop the group;
-// hold it gracefully in place until the user performs any other action on the left sidebar (or pins it).
 export projectGroupLifecycle = frame {
   doc: "分组置顶与延迟回收：main 已置顶（永久驻留）；feat/notch 刚关掉最后标签，暂留原位方便点 + 续开，对左侧栏做任意其他操作后再回收。",
   left: 2720px,
@@ -238,8 +257,11 @@ export projectGroupLifecycle = frame {
   width: lengthTokens.size.window-w,
   height: lengthTokens.size.window-h,
   layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-  fill: colorTokens.surface.shell,
-  border: colorTokens.border.shell-outer,
+  border: {
+    color: colorTokens.border.shell-outer,
+    width: 0.5px,
+    position: .outside
+  },
   shadow: [
     {
       drop-shadow: {
@@ -255,19 +277,12 @@ export projectGroupLifecycle = frame {
         offset: point(0px, 4px),
         blur-radius: 14px
       }
-    },
-    {
-      inner-shadow: {
-        color: colorTokens.border.shell-rim,
-        offset: point(0px, 1px),
-        blur-radius: 1px
-      }
     }
   ],
   corner-radius: lengthTokens.radius.window,
   corner-smoothing: 0.6,
   overflow: .clip,
-  children: [leftSidebar, sheetInsetWrapper],
+  children: [windowMaterial, leftSidebar, sheetInsetWrapper],
 
   leftSidebar = frame : sidebarBlock.sidebarProjects {
     navScroll {
@@ -318,23 +333,14 @@ export projectGroupLifecycle = frame {
       height: 100%,
       layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
       fill: colorTokens.surface.sheet,
-      border: colorTokens.border.sheet-edge,
-      shadow: [
-        {
-          drop-shadow: {
-            color: colorTokens.chrome.shadow-sheet,
-            offset: point(0px, 2px),
-            blur-radius: 10px
-          }
-        },
-        {
-          inner-shadow: {
-            color: colorTokens.border.shell-rim,
-            offset: point(0px, 1px),
-            blur-radius: 1px
-          }
+      border: {color: colorTokens.border.sheet-edge, width: 0.5px},
+      shadow: {
+        drop-shadow: {
+          color: colorTokens.chrome.shadow-sheet,
+          offset: point(0px, 2px),
+          blur-radius: 10px
         }
-      ],
+      },
       corner-radius: lengthTokens.radius.sheet,
       corner-smoothing: 0.6,
       overflow: .clip,
@@ -413,12 +419,6 @@ export projectGroupLifecycle = frame {
           layout: {stack: {align-items: .center, item-gap: 8px}},
           children: [reopenTermBtn, pinGroupBtn],
 
-          reopenTermBtn = frame : buttons.actionButton {
-            label {
-              contents: "+ Terminal"
-            }
-          }
-
           pinGroupBtn = frame {
             height: 32px,
             layout: {
@@ -428,11 +428,9 @@ export projectGroupLifecycle = frame {
                 item-gap: 4px
               }
             },
-            fill: colorTokens.surface.sheet,
-            border: {color: colorTokens.border.strong, width: 0.75px},
             corner-radius: lengthTokens.radius.pill,
             padding: [0px, 16px],
-            children: [pinIco, lbl],
+            children: [pinLens, pinIco, lbl],
 
             pinIco = asset {
               width: 11px,
@@ -451,6 +449,29 @@ export projectGroupLifecycle = frame {
           }
         }
       }
+    }
+  }
+
+  pinLens = frame : glass.controlLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    fill[0].color: colorTokens.surface.lens-raised
+  }
+
+  windowMaterial = frame : glass.windowFrost {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  reopenTermBtn = frame : buttons.actionButton {
+    label {
+      contents: "+ Terminal"
     }
   }
 }

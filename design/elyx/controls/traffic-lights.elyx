@@ -4,9 +4,8 @@ import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
 import "resources/assets/sidebar-toggle.svg" as sidebarToggleIcon
 import "resources/assets/plus.svg" as plusIcon
+import "controls/glass.elyx" as glass
 
-// 52px total height (8px top shell inset + 44px row) aligns center axis (y=30px)
-// pixel-for-pixel with the floating sheet's 44px header (starting at top: 8px)!
 export windowChromeTop = frame {
   left: 40px,
   top: 40px,
@@ -72,33 +71,16 @@ export windowChromeTop = frame {
     }
   }
 
-  // Pinned top-right Liquid Glass capsule ('+ Bot' / '+ Project' / '+ Host')
+  // Pinned top-right container creation pill ('+ Bot' / '+ 项目' / '+ 主机'):
+  // Always reachable above scroll area, 0px extra vertical height, visually distinct from row-level '+'!
   addTopPill = frame {
     height: 24px,
     layout: {
       stack: {justify-content: .center, align-items: .center, item-gap: 4px}
     },
-    fill: colorTokens.surface.shell-selected,
-    border: {color: colorTokens.border.subtle, width: 0.5px},
-    shadow: [
-      {
-        drop-shadow: {
-          color: colorTokens.chrome.shadow-sheet,
-          offset: point(0px, 1px),
-          blur-radius: 3px
-        }
-      },
-      {
-        inner-shadow: {
-          color: colorTokens.border.shell-rim,
-          offset: point(0px, 1px),
-          blur-radius: 0.5px
-        }
-      }
-    ],
     corner-radius: lengthTokens.radius.pill,
     padding: [0px, 8px],
-    children: [plusIco, lbl],
+    children: [lens, plusIco, lbl],
 
     plusIco = asset {
       width: 12px,
@@ -114,5 +96,14 @@ export windowChromeTop = frame {
       font-family: fontTokens.family.ui,
       font-style: "Medium"
     }
+  }
+
+  lens = frame : glass.controlLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    fill[0].color: colorTokens.surface.lens-raised
   }
 }

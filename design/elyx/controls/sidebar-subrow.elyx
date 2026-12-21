@@ -3,19 +3,16 @@ import "tokens/lengths.elyx" as lengthTokens
 import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
 import "controls/status-dot.elyx" as dots
-import "resources/assets/chat-bubble.svg" as chatIcon
-import "resources/assets/terminal.svg" as termIcon
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
-import "resources/assets/laptop.svg" as laptopIcon
-import "resources/assets/server.svg" as serverIcon
-import "resources/assets/pin.svg" as pinIcon
+import "controls/glass.elyx" as glass
 import "resources/assets/plus.svg" as plusIcon
+import "resources/assets/pin.svg" as pinIcon
+import "resources/assets/server.svg" as serverIcon
+import "resources/assets/terminal.svg" as termIcon
+import "resources/assets/chat-bubble.svg" as chatIcon
+import "resources/assets/laptop.svg" as laptopIcon
 
-// ============================================================================
-// 1. Indented single-level Bot sub-chat row (188px x 28px, 4px grid,
-//    20x20 statusWrap centered at exact same right rail x=198px as Level-1 '+')
-// ============================================================================
 @variants(
   botChatRowSelected,
   botChatRowRunning,
@@ -38,7 +35,7 @@ export botChatRow = frame {
   },
   corner-radius: lengthTokens.radius.row,
   padding: [0px, 8px],
-  children: [chatGlyph, chatTitle, statusWrap],
+  children: [selection, chatGlyph, chatTitle, statusWrap],
 
   chatGlyph = asset {
     width: 12px,
@@ -64,12 +61,20 @@ export botChatRow = frame {
       display: .none
     }
   }
+
+  selection = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    display: .none,
+    ignore-stack: .true
+  }
 }
 
 export botChatRowSelected = frame : botChatRow {
   left: 40px,
   top: 120px,
-  fill[0].color: colorTokens.surface.shell-selected,
 
   chatTitle {
     fill[0].color: colorTokens.ink.primary,
@@ -79,12 +84,15 @@ export botChatRowSelected = frame : botChatRow {
   chatGlyph {
     fill[0].color: colorTokens.accent.primary
   }
+
+  selection {
+    display: .visible
+  }
 }
 
 export botChatRowRunning = frame : botChatRow {
   left: 40px,
   top: 200px,
-  fill[0].color: colorTokens.surface.shell-selected,
 
   statusWrap {
     @with-variant(dots.statusDotRunning)
@@ -100,6 +108,10 @@ export botChatRowRunning = frame : botChatRow {
 
   chatGlyph {
     fill[0].color: colorTokens.accent.primary
+  }
+
+  selection {
+    display: .visible
   }
 }
 
@@ -123,7 +135,6 @@ export botChatRowNeedsYou = frame : botChatRow {
 export botChatRowSelectedNeedsYou = frame : botChatRow {
   left: 40px,
   top: 360px,
-  fill[0].color: colorTokens.surface.shell-selected,
 
   statusWrap {
     @with-variant(dots.statusDotNeedsYou)
@@ -140,9 +151,12 @@ export botChatRowSelectedNeedsYou = frame : botChatRow {
   chatGlyph {
     fill[0].color: colorTokens.accent.needs-you
   }
+
+  selection {
+    display: .visible
+  }
 }
 
-// Scheme A Unread: lifted Medium title + 4.5px monochrome ink micro-dot (no green, no blue)
 export botChatRowUnread = frame : botChatRow {
   left: 40px,
   top: 440px,
@@ -164,9 +178,6 @@ export botChatRowUnread = frame : botChatRow {
   }
 }
 
-// ============================================================================
-// 2. Project Task Session Row (188px x 28px, 100% isomorphic with botChatRow)
-// ============================================================================
 @variants(
   projectSessionRowSelected,
   projectSessionRowRunning,
@@ -191,7 +202,7 @@ export projectSessionRow = frame {
   },
   corner-radius: lengthTokens.radius.row,
   padding: [0px, 8px],
-  children: [sessionGlyph, sessionTitle, statusWrap],
+  children: [selection, sessionGlyph, sessionTitle, statusWrap],
 
   sessionGlyph = asset {
     width: 12px,
@@ -207,6 +218,7 @@ export projectSessionRow = frame {
     font-family: fontTokens.family.ui
   }
 
+  // Fixed 20x20 slot with 7px right padding -> dead-aligned with Project row's '+' and Bot sub-chats!
   statusWrap = frame {
     width: 20px,
     height: 20px,
@@ -217,20 +229,32 @@ export projectSessionRow = frame {
       display: .none
     }
   }
+
+  selection = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    display: .none,
+    ignore-stack: .true
+  }
 }
 
 export projectSessionRowSelected = frame : projectSessionRow {
   left: 320px,
   top: 120px,
-  fill[0].color: colorTokens.surface.shell-selected,
+
+  sessionTitle {
+    fill[0].color: colorTokens.ink.primary,
+    font-style: "Medium"
+  }
 
   sessionGlyph {
     fill[0].color: colorTokens.ink.primary
   }
 
-  sessionTitle {
-    fill[0].color: colorTokens.ink.primary,
-    font-style: "Medium"
+  selection {
+    display: .visible
   }
 }
 
@@ -259,7 +283,6 @@ export projectSessionRowRunning = frame : projectSessionRow {
 export projectSessionRowSelectedRunning = frame : projectSessionRow {
   left: 320px,
   top: 280px,
-  fill[0].color: colorTokens.surface.shell-selected,
 
   statusWrap {
     @with-variant(dots.statusDotRunning)
@@ -277,6 +300,10 @@ export projectSessionRowSelectedRunning = frame : projectSessionRow {
   sessionGlyph {
     fill[0].color: colorTokens.ink.agent-icon,
     contents: claudeIcon
+  }
+
+  selection {
+    display: .visible
   }
 }
 
@@ -303,7 +330,6 @@ export projectSessionRowNeedsYou = frame : projectSessionRow {
   }
 }
 
-// Scheme A Unread: lifted Medium title + 4.5px monochrome ink micro-dot (no green, no blue)
 export projectSessionRowUnread = frame : projectSessionRow {
   left: 320px,
   top: 400px,
@@ -337,7 +363,6 @@ export projectSessionRowTermActive = frame : projectSessionRow {
 
   sessionTitle {
     contents: "swift test",
-    font-size: numTokens.typeSize.caption,
     font-family: fontTokens.family.mono
   }
 }
@@ -345,12 +370,10 @@ export projectSessionRowTermActive = frame : projectSessionRow {
 export projectSessionRowSelectedTermActive = frame : projectSessionRow {
   left: 320px,
   top: 520px,
-  fill[0].color: colorTokens.surface.shell-selected,
 
   sessionTitle {
     fill[0].color: colorTokens.ink.primary,
     contents: "swift test",
-    font-size: numTokens.typeSize.caption,
     font-family: fontTokens.family.mono,
     font-style: "Bold"
   }
@@ -358,11 +381,12 @@ export projectSessionRowSelectedTermActive = frame : projectSessionRow {
   sessionGlyph {
     fill[0].color: colorTokens.ink.agent-icon
   }
+
+  selection {
+    display: .visible
+  }
 }
 
-// ============================================================================
-// 2b. Compact Worktree Rail Cap (188px x 20px single-line divider + branch + pin + host label)
-// ============================================================================
 @variants(
   worktreeRailCapPinned,
   worktreeRailCapRemote,
@@ -385,7 +409,7 @@ export worktreeRailCap = frame {
   children: [wtName, inlineRule, trailingCluster],
 
   wtName = text {
-    fill: colorTokens.ink.tertiary,
+    fill: colorTokens.ink.glass-caption,
     contents: "main",
     font-size: numTokens.typeSize.micro,
     font-family: fontTokens.family.mono
@@ -400,22 +424,6 @@ export worktreeRailCap = frame {
   trailingCluster = frame {
     layout: {stack: {align-items: .center, item-gap: 4px}},
     children: [pinBadge, hostTag, hoverAddBtn],
-
-    pinBadge = frame {
-      width: 16px,
-      height: 16px,
-      display: .none,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.xs,
-      children: pinGlyph,
-
-      pinGlyph = asset {
-        width: 10px,
-        height: 10px,
-        fill: colorTokens.ink.tertiary,
-        contents: pinIcon
-      }
-    }
 
     hostTag = frame {
       height: 16px,
@@ -433,14 +441,31 @@ export worktreeRailCap = frame {
       }
 
       hostName = text {
-        fill: colorTokens.ink.tertiary,
+        fill: colorTokens.ink.glass-caption,
         contents: "Local",
         font-size: numTokens.typeSize.micro,
         font-family: fontTokens.family.ui
       }
     }
 
-    // Hover '+' aligned 20x20 on the exact x=198px right rail!
+    // Shown when pinned (immune to deferred empty-group reclamation) or on hover to toggle pin
+    pinBadge = frame {
+      width: 16px,
+      height: 16px,
+      display: .none,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      corner-radius: lengthTokens.radius.xs,
+      children: pinGlyph,
+
+      pinGlyph = asset {
+        width: 10px,
+        height: 10px,
+        fill: colorTokens.ink.tertiary,
+        contents: pinIcon
+      }
+    }
+
+    // Appears on worktree divider hover — 20x18 centered on the exact x=199px right rail!
     hoverAddBtn = frame {
       width: 20px,
       height: 20px,
@@ -476,27 +501,24 @@ export worktreeRailCapRemote = frame : worktreeRailCap {
   left: 320px,
   top: 680px,
 
-  inlineRule {
-    fill[0].color: colorTokens.accent.wt-rail-2-line
-  }
-
   trailingCluster {
     hostTag {
       border[0].color: colorTokens.border.subtle,
+      border[0].width: 0.5px,
 
       hostIco {
-        fill[0].color: colorTokens.ink.tertiary,
         contents: serverIcon
       }
 
       hostName {
-        fill[0].color: colorTokens.ink.tertiary,
         contents: "rzbox",
         font-family: fontTokens.family.mono
       }
-
-      border[0].width: 0.5px
     }
+  }
+
+  inlineRule {
+    fill[0].color: colorTokens.accent.wt-rail-2-line
   }
 
   wtName {
@@ -508,31 +530,24 @@ export worktreeRailCapRemoteHover = frame : worktreeRailCap {
   left: 320px,
   top: 720px,
 
-  inlineRule {
-    fill[0].color: colorTokens.accent.wt-rail-2-line
-  }
-
   trailingCluster {
-    pinBadge {
-      fill[0].color: colorTokens.surface.shell-hover,
-      display: .visible
-    }
-
     hostTag {
       border[0].color: colorTokens.border.subtle,
+      border[0].width: 0.5px,
 
       hostIco {
-        fill[0].color: colorTokens.ink.tertiary,
         contents: serverIcon
       }
 
       hostName {
-        fill[0].color: colorTokens.ink.tertiary,
         contents: "rzbox",
         font-family: fontTokens.family.mono
       }
+    }
 
-      border[0].width: 0.5px
+    pinBadge {
+      fill[0].color: colorTokens.surface.shell-hover,
+      display: .visible
     }
 
     hoverAddBtn {
@@ -540,14 +555,15 @@ export worktreeRailCapRemoteHover = frame : worktreeRailCap {
     }
   }
 
+  inlineRule {
+    fill[0].color: colorTokens.accent.wt-rail-2-line
+  }
+
   wtName {
     contents: "feat/notch"
   }
 }
 
-// ============================================================================
-// 3. Standalone Terminal list row
-// ============================================================================
 @variants(wildTermRowSelected, wildTermRowIdle)
 export wildTermRow = frame {
   left: 600px,
@@ -564,7 +580,7 @@ export wildTermRow = frame {
   },
   corner-radius: lengthTokens.radius.row,
   padding: [0px, 8px],
-  children: [termGlyph, termLabel, rightMeta],
+  children: [selection, termGlyph, termLabel, rightMeta],
 
   termGlyph = asset {
     width: 16px,
@@ -593,15 +609,27 @@ export wildTermRow = frame {
 
     liveDot = frame : dots.statusDotTerminal {}
   }
+
+  selection = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    display: .none,
+    ignore-stack: .true
+  }
 }
 
 export wildTermRowSelected = frame : wildTermRow {
   left: 600px,
   top: 120px,
-  fill[0].color: colorTokens.surface.shell-selected,
 
   termLabel {
     font-style: "Medium"
+  }
+
+  selection {
+    display: .visible
   }
 }
 
@@ -611,11 +639,5 @@ export wildTermRowIdle = frame : wildTermRow {
 
   termGlyph {
     fill[0].color: colorTokens.ink.tertiary
-  }
-
-  rightMeta {
-    liveDot {
-      display: .none
-    }
   }
 }

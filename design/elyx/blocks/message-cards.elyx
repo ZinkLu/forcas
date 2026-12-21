@@ -2,27 +2,27 @@ import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
-import "controls/action-button.elyx" as buttons
-import "controls/badge.elyx" as badges
 import "controls/status-dot.elyx" as dots
+import "resources/assets/check.svg" as checkIcon
+import "resources/assets/bot.svg" as botIcon
 import "resources/assets/sparkles.svg" as sparkleIcon
-import "resources/assets/wrench.svg" as wrenchIcon
-import "resources/assets/diff-file.svg" as diffFileIcon
+import "controls/glass.elyx" as glass
+import "controls/badge.elyx" as badges
+import "resources/assets/search.svg" as searchIcon
+import "resources/assets/external-open.svg" as externalIcon
+import "resources/assets/terminal.svg" as termIcon
 import "resources/assets/chevron-down.svg" as chevronDownIcon
 import "resources/assets/chevron-right.svg" as chevronRightIcon
-import "resources/assets/check.svg" as checkIcon
+import "controls/action-button.elyx" as buttons
+import "resources/assets/wrench.svg" as wrenchIcon
+import "resources/assets/diff-file.svg" as diffFileIcon
 import "resources/assets/alert-circle.svg" as alertIcon
-import "resources/assets/external-open.svg" as externalIcon
-import "resources/assets/bot.svg" as botIcon
 import "resources/assets/git-pr.svg" as gitPrIcon
 import "resources/assets/mail.svg" as mailIcon
 import "resources/assets/chart.svg" as chartIcon
 import "resources/assets/target.svg" as targetIcon
-import "resources/assets/search.svg" as searchIcon
-import "resources/assets/terminal.svg" as termIcon
 import "resources/assets/layers-summary.svg" as layersIcon
 
-// 1. User Message Row (NativeChatUserBubble with inline @file pill & goal/meta support)
 export userMessageRow = frame {
   left: 40px,
   top: 40px,
@@ -38,6 +38,15 @@ export userMessageRow = frame {
     corner-radius: 12px,
     padding: [8px, 12px],
     children: [pillMeta, msgText],
+
+    msgText = text {
+      width: 100%,
+      fill: colorTokens.ink.primary,
+      contents: "把灵动岛精简成最新 Bot + 最新 Agent + 待确认/完成数，并把 Orca 全部 Chat UI 协议卡片补齐到原型里。",
+      font-size: numTokens.typeSize.body,
+      font-family: fontTokens.family.ui,
+      line-height: numTokens.lineHeight.normal
+    }
 
     pillMeta = frame {
       layout: {stack: {align-items: .center, item-gap: 4px}},
@@ -76,19 +85,9 @@ export userMessageRow = frame {
         }
       }
     }
-
-    msgText = text {
-      width: 100%,
-      fill: colorTokens.ink.primary,
-      contents: "把灵动岛精简成最新 Bot + 最新 Agent + 待确认/完成数，并把 Orca 全部 Chat UI 协议卡片补齐到原型里。",
-      font-size: numTokens.typeSize.body,
-      font-family: fontTokens.family.ui,
-      line-height: numTokens.lineHeight.normal
-    }
   }
 }
 
-// 2. Thinking / Reasoning Disclosure (NativeChatReasoningDisclosure)
 export reasoningCard = frame {
   left: 40px,
   top: 170px,
@@ -145,7 +144,6 @@ export reasoningCard = frame {
   }
 }
 
-// 3. Grouped Tool Call Run (NativeChatToolRun — folds consecutive calls with exit code, duration & category icons)
 export toolCallCard = frame {
   left: 40px,
   top: 300px,
@@ -282,7 +280,6 @@ export toolCallCard = frame {
   }
 }
 
-// 4. Unified Colored Diff Card (NativeChatDiffCard)
 export gitDiffCard = frame {
   left: 40px,
   top: 450px,
@@ -412,7 +409,6 @@ export gitDiffCard = frame {
   }
 }
 
-// 5. Turn Working Status + Floating Subagent / Worker Crew Dock Pill (NativeChatWorkingStatus + WorkerDockPill)
 export workingStatusWithWorkerDock = frame {
   left: 40px,
   top: 630px,
@@ -445,11 +441,9 @@ export workingStatusWithWorkerDock = frame {
   workerDockChip = frame {
     height: 26px,
     layout: {stack: {align-items: .center, item-gap: 8px}},
-    fill: colorTokens.surface.sheet-subtle,
-    border: {color: colorTokens.border.subtle, width: 0.75px},
     corner-radius: lengthTokens.radius.pill,
     padding: [0px, 8px],
-    children: [bIco, lbl, cnt],
+    children: [workerLens, bIco, lbl, cnt],
 
     bIco = asset {
       width: 12px,
@@ -467,15 +461,23 @@ export workingStatusWithWorkerDock = frame {
     }
 
     cnt = text {
-      fill: colorTokens.ink.tertiary,
+      fill: colorTokens.ink.glass-caption,
       contents: "14.2k tok",
       font-size: numTokens.typeSize.micro,
       font-family: fontTokens.family.mono
     }
   }
+
+  workerLens = frame : glass.controlLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    filter[0].light-intensity: numTokens.optics.glint
+  }
 }
 
-// 6. Orca `ask_question` Multi-Choice Stepper Card (NativeChatQuestionCard)
 export askQuestionCard = frame {
   left: 40px,
   top: 710px,
@@ -533,11 +535,9 @@ export askQuestionCard = frame {
         align-items: .center
       }
     },
-    fill: colorTokens.accent.primary-soft,
-    border: colorTokens.accent.primary-border,
     corner-radius: 8px,
     padding: [8px, 10px],
-    children: [numKey, optBody, chk],
+    children: [answerHighlight, numKey, optBody, chk],
 
     numKey = frame : badges.kbdChip {
       keyLabel {
@@ -607,7 +607,7 @@ export askQuestionCard = frame {
       }
 
       oDesc = text {
-        fill: colorTokens.ink.tertiary,
+        fill: colorTokens.ink.glass-caption,
         contents: "适合边盯终端输出边切回编辑器对照操作",
         font-size: numTokens.typeSize.micro,
         font-family: fontTokens.family.ui
@@ -625,11 +625,9 @@ export askQuestionCard = frame {
         align-items: .center
       }
     },
-    fill: colorTokens.surface.sheet,
-    border: {color: colorTokens.border.subtle, width: 0.75px},
     corner-radius: 8px,
     padding: [8px, 12px],
-    children: [numKey, otherHint],
+    children: [answerField, numKey, otherHint],
 
     numKey = frame : badges.kbdChip {
       keyLabel {
@@ -638,7 +636,7 @@ export askQuestionCard = frame {
     }
 
     otherHint = text {
-      fill: colorTokens.ink.tertiary,
+      fill: colorTokens.ink.glass-caption,
       contents: "Other…",
       font-size: numTokens.typeSize.caption,
       font-family: fontTokens.family.ui
@@ -668,18 +666,35 @@ export askQuestionCard = frame {
         contents: "Skip"
       }
     }
+  }
 
-    nextBtn = frame : buttons.actionButton {
-      height: 28px,
+  answerHighlight = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    border[0].color: colorTokens.accent.primary-border,
+    fill[0].color: colorTokens.surface.lens-active
+  }
 
-      label {
-        contents: "Next ↩"
-      }
+  nextBtn = frame : buttons.actionButton {
+    height: 28px,
+
+    label {
+      contents: "Next ↩"
     }
+  }
+
+  answerField = frame : glass.fieldLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
   }
 }
 
-// 7. Approval / Permission Gate (NativeChatApprovalCard with Allow once / Always allow / Deny + blockedPath + Open in Orca)
 export approvalCard = frame {
   left: 40px,
   top: 1040px,
@@ -773,14 +788,6 @@ export approvalCard = frame {
     },
     children: [allowOnceBtn, allowAlwaysBtn, denyBtn, gapSpacer, openInOrcaBtn],
 
-    allowOnceBtn = frame : buttons.actionButton {
-      height: 28px,
-
-      label {
-        contents: "Allow Once"
-      }
-    }
-
     allowAlwaysBtn = frame : buttons.secondaryButton {
       height: 28px,
 
@@ -790,11 +797,7 @@ export approvalCard = frame {
     }
 
     denyBtn = frame : buttons.secondaryButton {
-      height: 28px,
-
-      label {
-        contents: "Deny"
-      }
+      height: 28px
     }
 
     gapSpacer = frame {
@@ -804,11 +807,9 @@ export approvalCard = frame {
     openInOrcaBtn = frame {
       height: 28px,
       layout: {stack: {align-items: .center, item-gap: 4px}},
-      fill: colorTokens.surface.sheet-subtle,
-      border: {color: colorTokens.border.subtle, width: 0.5px},
       corner-radius: lengthTokens.radius.md,
       padding: [0px, 8px],
-      children: [orcaLabel, orcaGlyph],
+      children: [externalSurface, orcaLabel, orcaGlyph],
 
       orcaLabel = text {
         fill: colorTokens.ink.secondary,
@@ -826,9 +827,24 @@ export approvalCard = frame {
       }
     }
   }
+
+  allowOnceBtn = frame : buttons.actionButton {
+    height: 28px,
+
+    label {
+      contents: "Allow Once"
+    }
+  }
+
+  externalSurface = frame : glass.controlLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
 }
 
-// 8. Rich Assistant Markdown + Inline HTML Visual Card + Inter-Agent Mail & ItemChip
 export assistantProtocolReply = frame {
   left: 690px,
   top: 40px,
@@ -1117,7 +1133,6 @@ export assistantProtocolReply = frame {
   }
 }
 
-// 9. Thread Goal Banner & Usage Limit Dock (NativeChatThreadGoalBanner + NativeChatUsageLimitDock)
 export goalAndUsageCards = frame {
   left: 690px,
   top: 390px,
@@ -1213,9 +1228,7 @@ export goalAndUsageCards = frame {
 
       switchBtn = frame : buttons.secondaryButton {
         height: 24px,
-        padding-top: 0px,
         padding-left: 8px,
-        padding-bottom: 0px,
         padding-right: 8px,
 
         label {
@@ -1223,29 +1236,21 @@ export goalAndUsageCards = frame {
           font-size: numTokens.typeSize.micro
         }
       }
+    }
+  }
 
-      handoffBtn = frame : buttons.actionButton {
-        height: 24px,
-        padding-top: 0px,
-        padding-left: 8px,
-        padding-bottom: 0px,
-        padding-right: 8px,
+  handoffBtn = frame : buttons.actionButton {
+    height: 24px,
+    padding-left: 8px,
+    padding-right: 8px,
 
-        label {
-          contents: "Hand off",
-          font-size: numTokens.typeSize.micro
-        }
-      }
+    label {
+      contents: "Hand off",
+      font-size: numTokens.typeSize.micro
     }
   }
 }
 
-// ============================================================================
-// 10. Restrained Streaming Text — "Liquid Ink Reveal" (墨迹柔焦显影)
-//     Settled spans crisp at 100%; incoming spans enter via optical de-blur
-//     (blur 2px -> 0, opacity 0 -> 1, dy 1.5px -> 0 in 180ms easeOutExpo) led by
-//     a whisper-thin breathing capillary ink tip (zero harsh blinking cursor).
-// ============================================================================
 export streamingTextLiquidInk = frame {
   left: 690px,
   top: 620px,
@@ -1302,10 +1307,6 @@ export streamingTextLiquidInk = frame {
   }
 }
 
-// ============================================================================
-// 11. Collapsible Thinking Process — Streaming Rolling Preview & Collapsed Row
-//     Ultra-restrained hairline chrome, zero frantic spinner, click to unfold.
-// ============================================================================
 export reasoningStreamingStrip = frame {
   left: 690px,
   top: 710px,
@@ -1440,10 +1441,6 @@ export reasoningCollapsedStrip = frame {
   }
 }
 
-// ============================================================================
-// 12. Collapsible Execution Summary — Collapsed Quiet Strip & Expanded Trace
-//     Rolls up read/edit/test actions into one restrained collapsible block.
-// ============================================================================
 export executionSummaryCollapsed = frame {
   left: 690px,
   top: 880px,

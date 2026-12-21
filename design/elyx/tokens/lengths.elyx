@@ -36,3 +36,10 @@ export size = tokens {
   traffic-dot: 12,
   sheet-header-h: 44
 }
+
+export frost = tokens {
+  window: 28,
+  overlay: 22,
+  menu: 28,
+  control: 8
+}

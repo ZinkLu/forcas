@@ -2,26 +2,21 @@ import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
-import "controls/icon-button.elyx" as iconBtns
-import "resources/assets/external-open.svg" as externalIcon
 import "resources/assets/repo.svg" as folderIcon
-import "resources/assets/file-text.svg" as fileTextIcon
-import "resources/assets/file-media.svg" as fileMediaIcon
+import "resources/assets/search.svg" as searchIcon
+import "controls/icon-button.elyx" as iconBtns
 import "resources/assets/chevron-down.svg" as chevronDownIcon
+import "resources/assets/play.svg" as playIcon
+import "resources/assets/copy.svg" as copyIcon
 import "resources/assets/arrow-left.svg" as arrowLeftIcon
 import "resources/assets/server.svg" as serverIcon
 import "resources/assets/laptop.svg" as laptopIcon
 import "resources/assets/panel-right.svg" as panelRightIcon
-import "resources/assets/search.svg" as searchIcon
-import "resources/assets/copy.svg" as copyIcon
-import "resources/assets/play.svg" as playIcon
+import "resources/assets/file-text.svg" as fileTextIcon
+import "resources/assets/file-media.svg" as fileMediaIcon
+import "controls/glass.elyx" as glass
 
-// ============================================================================
-// 1. Collapsible Right File Tree Drawer (212px)
-//    Pure File List ONLY — NO Git staging/commit view!
-//    Reads Git status silently to show subtle 'A' (added) & 'M' (modified) markers.
-//    Works identically on Local worktrees and Remote hosts (list dir + local cache).
-// ============================================================================
+// The 208px drawer shares the window's frost pass. The preview remains an independent reading surface.
 @variants(fileTreeSidebarRemote)
 export fileTreeSidebar = frame {
   left: 40px,
@@ -29,8 +24,24 @@ export fileTreeSidebar = frame {
   width: 208px,
   height: 616px,
   layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
-  fill: colorTokens.surface.sheet-subtle,
-  border: {color: colorTokens.border.subtle, width: 0.5px, sides: .left},
+  fill: [
+    colorTokens.surface.drawer,
+    {
+      opacity: 0.22,
+      linear-gradient: {
+        from: point(0%, 0%),
+        to: point(20%, 100%),
+        stops: [
+          stop(0%, colorTokens.border.pill-edge),
+          stop(100%, colorTokens.border.hairline)
+        ]
+      }
+    }
+  ],
+  border: [
+    {color: colorTokens.border.subtle, width: 0.5px, sides: .left},
+    {color: colorTokens.border.pill-edge, width: 0.5px, sides: .top}
+  ],
   children: [treeHeader, treeBody],
 
   // 48px header seamlessly continuing the center sheet's bottom border
@@ -66,17 +77,6 @@ export fileTreeSidebar = frame {
         font-size: numTokens.typeSize.micro,
         font-family: fontTokens.family.mono,
         font-style: "Bold"
-      }
-    }
-
-    searchBtn = frame : iconBtns.iconButton {
-      width: 24px,
-      height: 24px,
-
-      glyph {
-        width: 12px,
-        height: 12px,
-        contents: searchIcon
       }
     }
   }
@@ -187,10 +187,9 @@ export fileTreeSidebar = frame {
           align-items: .center
         }
       },
-      fill: colorTokens.surface.shell-selected,
       corner-radius: 8px,
       padding: [0px, 8px, 0px, 28px],
-      children: [ico, name, gitFlag],
+      children: [islandLens, ico, name, gitFlag],
 
       ico = asset {
         width: 12px,
@@ -411,7 +410,7 @@ export fileTreeSidebar = frame {
       },
       corner-radius: 8px,
       padding: [0px, 7px, 0px, 18px],
-      children: [ico, name, cacheDot],
+      children: [pdfLens, ico, name, cacheDot],
 
       ico = asset {
         width: 12px,
@@ -542,12 +541,82 @@ export fileTreeSidebar = frame {
       }
     }
   }
+
+  searchBtn = frame : iconBtns.iconButton {
+    width: 24px,
+    height: 24px,
+
+    glyph {
+      width: 12px,
+      height: 12px,
+      contents: searchIcon
+    }
+  }
+
+  islandLens = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  pdfLens = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    display: .none,
+    ignore-stack: .true
+  }
 }
 
 // Remote Host variant (☁ rzbox): lists remote dirs over SSH/Orca + shows local-cache state on files
 export fileTreeSidebarRemote = frame : fileTreeSidebar {
   left: 300px,
   top: 40px,
+
+  treeBody {
+    filePdf {
+      name {
+        fill[0].color: colorTokens.ink.primary,
+        font-style: "Medium"
+      }
+
+      ico {
+        fill[0].color: colorTokens.accent.primary
+      }
+
+      cacheDot {
+        display: .visible
+      }
+
+      pdfLens {
+        display: .visible
+      }
+    }
+
+    fileIsland {
+      name {
+        fill[0].color: colorTokens.accent.needs-you,
+        font-style: "Regular"
+      }
+
+      ico {
+        fill[0].color: colorTokens.ink.tertiary
+      }
+
+      islandLens {
+        display: .none
+      }
+    }
+
+    fileVideo {
+      cloudDot {
+        display: .visible
+      }
+    }
+  }
 
   treeHeader {
     pathCluster {
@@ -561,49 +630,8 @@ export fileTreeSidebarRemote = frame : fileTreeSidebar {
       }
     }
   }
-
-  treeBody {
-    fileIsland {
-      fill[0]: .nil,
-
-      ico {
-        fill[0].color: colorTokens.ink.tertiary
-      }
-
-      name {
-        fill[0].color: colorTokens.accent.needs-you,
-        font-style: "Regular"
-      }
-    }
-
-    filePdf {
-      fill[0].color: colorTokens.surface.shell-selected,
-
-      ico {
-        fill[0].color: colorTokens.accent.primary
-      }
-
-      name {
-        fill[0].color: colorTokens.ink.primary,
-        font-style: "Medium"
-      }
-
-      cacheDot {
-        display: .visible
-      }
-    }
-
-    fileVideo {
-      cloudDot {
-        display: .visible
-      }
-    }
-  }
 }
 
-// ============================================================================
-// 2. Center File Preview — Text / Code (WKWebView + CodeMirror 6 / Monaco)
-// ============================================================================
 export centerCodePreview = frame {
   left: 560px,
   top: 40px,
@@ -632,17 +660,6 @@ export centerCodePreview = frame {
       layout: {stack: {align-items: .center, item-gap: 8px}},
       children: [backBtn, fileIco, fileName],
 
-      backBtn = frame : iconBtns.iconButton {
-        width: 24px,
-        height: 24px,
-
-        glyph {
-          width: 13px,
-          height: 13px,
-          contents: arrowLeftIcon
-        }
-      }
-
       fileIco = asset {
         width: 13px,
         height: 13px,
@@ -661,30 +678,7 @@ export centerCodePreview = frame {
 
     rightCluster = frame {
       layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [copyBtn, openExtBtn, filesActiveBtn],
-
-      copyBtn = frame : iconBtns.iconButton {
-        glyph {
-          contents: copyIcon
-        }
-      }
-
-      openExtBtn = frame : iconBtns.iconButton {
-        glyph {
-          contents: externalIcon
-        }
-      }
-
-      filesActiveBtn = frame : iconBtns.iconButton {
-        border[0].color: colorTokens.accent.primary-border,
-        border[0].width: 0.5px,
-        fill[0].color: colorTokens.accent.primary-soft,
-
-        glyph {
-          fill[0].color: colorTokens.accent.primary,
-          contents: panelRightIcon
-        }
-      }
+      children: [copyBtn, openExtBtn, filesActiveBtn]
     }
   }
 
@@ -1289,12 +1283,33 @@ export centerCodePreview = frame {
       font-family: fontTokens.family.mono
     }
   }
+
+  backBtn = frame : iconBtns.iconButton {
+    width: 24px,
+    height: 24px,
+
+    glyph {
+      width: 13px,
+      height: 13px,
+      contents: arrowLeftIcon
+    }
+  }
+
+  copyBtn = frame : iconBtns.iconButton {
+    glyph {
+      contents: copyIcon
+    }
+  }
+
+  openExtBtn = frame : iconBtns.iconButton {}
+
+  filesActiveBtn = frame : iconBtns.iconButtonActive {
+    glyph {
+      contents: panelRightIcon
+    }
+  }
 }
 
-// ============================================================================
-// 3. Center File Preview — Native macOS System Viewer (PDFKit / AVKit / QLPreviewView)
-//    Demonstrates Remote Host ('☁ rzbox') file fetched on demand into local disk cache.
-// ============================================================================
 export centerMediaPreview = frame {
   left: 1240px,
   top: 40px,
@@ -1322,17 +1337,6 @@ export centerMediaPreview = frame {
     leftCluster = frame {
       layout: {stack: {align-items: .center, item-gap: 8px}},
       children: [backBtn, fileIco, fileName, cachePill],
-
-      backBtn = frame : iconBtns.iconButton {
-        width: 24px,
-        height: 24px,
-
-        glyph {
-          width: 13px,
-          height: 13px,
-          contents: arrowLeftIcon
-        }
-      }
 
       fileIco = asset {
         width: 13px,
@@ -1377,24 +1381,7 @@ export centerMediaPreview = frame {
 
     rightCluster = frame {
       layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [openExtBtn, filesActiveBtn],
-
-      openExtBtn = frame : iconBtns.iconButton {
-        glyph {
-          contents: externalIcon
-        }
-      }
-
-      filesActiveBtn = frame : iconBtns.iconButton {
-        border[0].color: colorTokens.accent.primary-border,
-        border[0].width: 0.5px,
-        fill[0].color: colorTokens.accent.primary-soft,
-
-        glyph {
-          fill[0].color: colorTokens.accent.primary,
-          contents: panelRightIcon
-        }
-      }
+      children: [openExtBtn, filesActiveBtn]
     }
   }
 
@@ -1601,8 +1588,6 @@ export centerMediaPreview = frame {
       pill = frame {
         height: 28px,
         layout: {stack: {align-items: .center, item-gap: 12px}},
-        fill: colorTokens.surface.popover,
-        border: {color: colorTokens.border.strong, width: 0.5px},
         shadow: {
           drop-shadow: {
             color: colorTokens.chrome.shadow-sheet,
@@ -1612,7 +1597,7 @@ export centerMediaPreview = frame {
         },
         corner-radius: lengthTokens.radius.pill,
         padding: [0px, 16px],
-        children: [pageTxt, sep1, zoomTxt, sep2, sizeTxt],
+        children: [controlsMaterial, pageTxt, sep1, zoomTxt, sep2, sizeTxt],
 
         pageTxt = text {
           fill: colorTokens.ink.primary,
@@ -1648,5 +1633,32 @@ export centerMediaPreview = frame {
         }
       }
     }
+  }
+
+  backBtn = frame : iconBtns.iconButton {
+    width: 24px,
+    height: 24px,
+
+    glyph {
+      width: 13px,
+      height: 13px,
+      contents: arrowLeftIcon
+    }
+  }
+
+  openExtBtn = frame : iconBtns.iconButton {}
+
+  filesActiveBtn = frame : iconBtns.iconButtonActive {
+    glyph {
+      contents: panelRightIcon
+    }
+  }
+
+  controlsMaterial = frame : glass.floatingLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
   }
 }

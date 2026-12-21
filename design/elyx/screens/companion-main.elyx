@@ -4,6 +4,7 @@ import "blocks/sidebar.elyx" as sidebarBlock
 import "blocks/sheet-header.elyx" as headerBlock
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composerBlock
+import "controls/glass.elyx" as glass
 
 export companionMain = frame {
   doc: "Bots 主位视图（864×632）：左侧以 Bot 为主展开子会话，顶条无多余终端按钮；主纸片完整映射 Orca Chat 协议。",
@@ -12,8 +13,11 @@ export companionMain = frame {
   width: lengthTokens.size.window-w,
   height: lengthTokens.size.window-h,
   layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-  fill: colorTokens.surface.shell,
-  border: colorTokens.border.shell-outer,
+  border: {
+    color: colorTokens.border.shell-outer,
+    width: 0.5px,
+    position: .outside
+  },
   shadow: [
     {
       drop-shadow: {
@@ -32,8 +36,9 @@ export companionMain = frame {
     }
   ],
   corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
   overflow: .clip,
-  children: [leftSidebar, sheetInsetWrapper],
+  children: [windowMaterial, leftSidebar, sheetInsetWrapper],
 
   leftSidebar = frame : sidebarBlock.sidebarBots {}
 
@@ -54,7 +59,7 @@ export companionMain = frame {
       height: 100%,
       layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
       fill: colorTokens.surface.sheet,
-      border: colorTokens.border.sheet-edge,
+      border: {color: colorTokens.border.sheet-edge, width: 0.5px},
       shadow: {
         drop-shadow: {
           color: colorTokens.chrome.shadow-sheet,
@@ -63,6 +68,7 @@ export companionMain = frame {
         }
       },
       corner-radius: lengthTokens.radius.sheet,
+      corner-smoothing: 0.6,
       overflow: .clip,
       children: [sheetTopBar, conversationStream, composerDock],
 
@@ -80,6 +86,10 @@ export companionMain = frame {
         padding: [12px, 16px, 8px],
         children: [msgUser, msgReasoning, msgTool, msgDiff, workingBar],
 
+        workingBar = frame : messages.workingStatusWithWorkerDock {
+          width: 100%
+        }
+
         msgUser = frame : messages.userMessageRow {
           width: 100%
         }
@@ -95,10 +105,6 @@ export companionMain = frame {
         msgDiff = frame : messages.gitDiffCard {
           width: 100%
         }
-
-        workingBar = frame : messages.workingStatusWithWorkerDock {
-          width: 100%
-        }
       }
 
       composerDock = frame {
@@ -112,5 +118,13 @@ export companionMain = frame {
         }
       }
     }
+  }
+
+  windowMaterial = frame : glass.windowFrost {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
   }
 }

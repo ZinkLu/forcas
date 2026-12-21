@@ -2,27 +2,25 @@ import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
-import "controls/sidebar-subrow.elyx" as subrows
-import "resources/assets/terminal.svg" as termIcon
+import "resources/assets/bot.svg" as botIcon
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
-import "resources/assets/laptop.svg" as laptopIcon
-import "resources/assets/server.svg" as serverIcon
-import "resources/assets/pin.svg" as pinIcon
+import "controls/glass.elyx" as glass
+import "resources/assets/sidebar-toggle.svg" as sidebarToggleIcon
 import "resources/assets/plus.svg" as plusIcon
+import "resources/assets/repo.svg" as repoIcon
+import "resources/assets/pin.svg" as pinIcon
+import "resources/assets/branch.svg" as branchIcon
+import "resources/assets/server.svg" as serverIcon
+import "resources/assets/search.svg" as searchIcon
+import "resources/assets/terminal.svg" as termIcon
+import "controls/sidebar-subrow.elyx" as subrows
+import "resources/assets/laptop.svg" as laptopIcon
 import "resources/assets/swift.svg" as swiftIcon
 import "resources/assets/activity.svg" as activityIcon
-import "resources/assets/docker.svg" as dockerIcon
-import "resources/assets/bot.svg" as botIcon
-import "resources/assets/repo.svg" as repoIcon
-import "resources/assets/search.svg" as searchIcon
-import "resources/assets/sidebar-toggle.svg" as sidebarToggleIcon
-import "resources/assets/branch.svg" as branchIcon
 import "resources/assets/chevron-right.svg" as chevronRightIcon
+import "resources/assets/docker.svg" as dockerIcon
 
-// ============================================================================
-// 1. Minimal 56px Level-1 Icon Rail (strict 4px grid: 8px margins, 40px inner column)
-// ============================================================================
 export iconRailBots = frame {
   left: 40px,
   top: 40px,
@@ -39,6 +37,7 @@ export iconRailBots = frame {
   padding: [16px, 8px, 12px],
   children: [trafficMini, modeCapsule, divTop, level1Stack, bottomActions],
 
+  // Compact macOS traffic lights centered cleanly inside 56px rail
   trafficMini = frame {
     layout: {stack: {align-items: .center, item-gap: 4px}},
     children: [cRed, cYel, cGrn],
@@ -68,6 +67,7 @@ export iconRailBots = frame {
     }
   }
 
+  // Vertical 3-mode glass capsule (Bots / Projects / Term)
   modeCapsule = frame {
     width: 40px,
     layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
@@ -81,25 +81,8 @@ export iconRailBots = frame {
       width: 32px,
       height: 28px,
       layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: colorTokens.surface.segment-thumb,
-      shadow: [
-        {
-          drop-shadow: {
-            color: colorTokens.chrome.shadow-sheet,
-            offset: point(0px, 1px),
-            blur-radius: 4px
-          }
-        },
-        {
-          inner-shadow: {
-            color: colorTokens.border.shell-rim,
-            offset: point(0px, 1px),
-            blur-radius: 0.5px
-          }
-        }
-      ],
       corner-radius: lengthTokens.radius.pill,
-      children: ico,
+      children: [modeLens, ico],
 
       ico = asset {
         width: 14px,
@@ -146,6 +129,7 @@ export iconRailBots = frame {
     fill: colorTokens.border.subtle
   }
 
+  // Level-1 ONLY: Bots icons with subtle corner status pips + quiet '+'
   level1Stack = frame {
     width: 100%,
     layout: {stack: {direction: .column, align-items: .center, item-gap: 8px}},
@@ -154,26 +138,8 @@ export iconRailBots = frame {
     item1Active = frame {
       width: 40px,
       height: 40px,
-      fill: colorTokens.surface.shell-selected,
-      border: {color: colorTokens.border.subtle, width: 0.5px},
-      shadow: [
-        {
-          drop-shadow: {
-            color: colorTokens.chrome.shadow-sheet,
-            offset: point(0px, 2px),
-            blur-radius: 8px
-          }
-        },
-        {
-          inner-shadow: {
-            color: colorTokens.border.shell-rim,
-            offset: point(0px, 1px),
-            blur-radius: 0.5px
-          }
-        }
-      ],
       corner-radius: lengthTokens.radius.card,
-      children: [glyph, pip],
+      children: [activeLens, glyph, pip],
 
       glyph = asset {
         left: 12px,
@@ -290,6 +256,23 @@ export iconRailBots = frame {
       }
     }
   }
+
+  modeLens = frame : glass.thumb {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  activeLens = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    corner-radius: lengthTokens.radius.card
+  }
 }
 
 export iconRailProjects = frame {
@@ -365,25 +348,8 @@ export iconRailProjects = frame {
       width: 32px,
       height: 28px,
       layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: colorTokens.surface.segment-thumb,
-      shadow: [
-        {
-          drop-shadow: {
-            color: colorTokens.chrome.shadow-sheet,
-            offset: point(0px, 1px),
-            blur-radius: 4px
-          }
-        },
-        {
-          inner-shadow: {
-            color: colorTokens.border.shell-rim,
-            offset: point(0px, 1px),
-            blur-radius: 0.5px
-          }
-        }
-      ],
       corner-radius: lengthTokens.radius.pill,
-      children: ico,
+      children: [modeLens, ico],
 
       ico = asset {
         width: 14px,
@@ -415,6 +381,7 @@ export iconRailProjects = frame {
     fill: colorTokens.border.subtle
   }
 
+  // Level-1 ONLY: Project monogram/repo icons (Forcas hovered + orca-repo + Fireside)
   level1Stack = frame {
     width: 100%,
     layout: {stack: {direction: .column, align-items: .center, item-gap: 8px}},
@@ -423,26 +390,8 @@ export iconRailProjects = frame {
     projForcasHover = frame {
       width: 40px,
       height: 40px,
-      fill: colorTokens.surface.shell-selected,
-      border: {color: colorTokens.border.strong, width: 0.5px},
-      shadow: [
-        {
-          drop-shadow: {
-            color: colorTokens.chrome.shadow-sheet,
-            offset: point(0px, 2px),
-            blur-radius: 8px
-          }
-        },
-        {
-          inner-shadow: {
-            color: colorTokens.border.shell-rim,
-            offset: point(0px, 1px),
-            blur-radius: 0.5px
-          }
-        }
-      ],
       corner-radius: lengthTokens.radius.card,
-      children: [mono, pip],
+      children: [activeLens, mono, pip],
 
       mono = text {
         left: 0px,
@@ -567,6 +516,24 @@ export iconRailProjects = frame {
       }
     }
   }
+
+  modeLens = frame : glass.thumb {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  activeLens = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    corner-radius: lengthTokens.radius.card,
+    border[0].color: colorTokens.border.strong
+  }
 }
 
 export iconRailTerm = frame {
@@ -657,25 +624,8 @@ export iconRailTerm = frame {
       width: 32px,
       height: 28px,
       layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: colorTokens.surface.segment-thumb,
-      shadow: [
-        {
-          drop-shadow: {
-            color: colorTokens.chrome.shadow-sheet,
-            offset: point(0px, 1px),
-            blur-radius: 4px
-          }
-        },
-        {
-          inner-shadow: {
-            color: colorTokens.border.shell-rim,
-            offset: point(0px, 1px),
-            blur-radius: 0.5px
-          }
-        }
-      ],
       corner-radius: lengthTokens.radius.pill,
-      children: ico,
+      children: [modeLens, ico],
 
       ico = asset {
         width: 14px,
@@ -692,6 +642,7 @@ export iconRailTerm = frame {
     fill: colorTokens.border.subtle
   }
 
+  // Level-1 ONLY: Pinned/active Hosts (rzbox hovered + Local + jump)
   level1Stack = frame {
     width: 100%,
     layout: {stack: {direction: .column, align-items: .center, item-gap: 8px}},
@@ -700,26 +651,8 @@ export iconRailTerm = frame {
     hostRzboxHover = frame {
       width: 40px,
       height: 40px,
-      fill: colorTokens.surface.shell-selected,
-      border: {color: colorTokens.border.strong, width: 0.5px},
-      shadow: [
-        {
-          drop-shadow: {
-            color: colorTokens.chrome.shadow-sheet,
-            offset: point(0px, 2px),
-            blur-radius: 8px
-          }
-        },
-        {
-          inner-shadow: {
-            color: colorTokens.border.shell-rim,
-            offset: point(0px, 1px),
-            blur-radius: 0.5px
-          }
-        }
-      ],
       corner-radius: lengthTokens.radius.card,
-      children: ico,
+      children: [activeLens, ico],
 
       ico = asset {
         left: 12px,
@@ -816,40 +749,43 @@ export iconRailTerm = frame {
       }
     }
   }
+
+  modeLens = frame : glass.thumb {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  activeLens = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    corner-radius: lengthTokens.radius.card,
+    border[0].color: colorTokens.border.strong
+  }
 }
 
-// ============================================================================
-// 2. Floating Hover Pop-ups (4px grid + 100% English static labels)
-// ============================================================================
 export railPopupProjectForcas = frame {
   left: 360px,
   top: 40px,
   width: 248px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  fill: colorTokens.surface.popover,
-  border: colorTokens.border.strong,
-  shadow: [
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 16px),
-        blur-radius: 36px,
-        spread: -4px
-      }
-    },
-    {
-      inner-shadow: {
-        color: colorTokens.border.shell-rim,
-        offset: point(0px, 1px),
-        blur-radius: 1px
-      }
+  shadow: {
+    drop-shadow: {
+      color: colorTokens.chrome.shadow-window,
+      offset: point(0px, 12px),
+      blur-radius: 32px,
+      spread: -4px
     }
-  ],
-  filter: {type: .background-blur, radius: 22px, saturation: 1.15},
+  },
   corner-radius: lengthTokens.radius.sheet,
   corner-smoothing: 0.6,
   padding: 12px,
-  children: [popHeader, sep, wtMainBlock, wtNotchBlock],
+  children: [lens, popHeader, sep, wtMainBlock, wtNotchBlock],
 
   popHeader = frame {
     width: 100%,
@@ -888,7 +824,7 @@ export railPopupProjectForcas = frame {
       }
 
       bTxt = text {
-        fill: colorTokens.ink.tertiary,
+        fill: colorTokens.ink.glass-caption,
         contents: "3",
         font-size: numTokens.typeSize.micro,
         font-family: fontTokens.family.mono
@@ -943,7 +879,11 @@ export railPopupProjectForcas = frame {
       }
 
       rowAgent = frame : subrows.projectSessionRowSelectedRunning {
-        width: 100%
+        width: 100%,
+
+        selection {
+          filter[0].visible: .false
+        }
       }
 
       rowTerm = frame : subrows.projectSessionRowTermActive {
@@ -985,6 +925,18 @@ export railPopupProjectForcas = frame {
       }
     }
   }
+
+  lens = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+
+    frostPass {
+      filter[0].radius: lengthTokens.frost.menu
+    }
+  }
 }
 
 export railCascadeWorktreeActions = frame {
@@ -992,30 +944,27 @@ export railCascadeWorktreeActions = frame {
   top: 40px,
   width: 176px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-  fill: colorTokens.surface.popover,
-  border: colorTokens.border.strong,
-  shadow: [
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 12px),
-        blur-radius: 32px,
-        spread: -4px
-      }
-    },
-    {
-      inner-shadow: {
-        color: colorTokens.border.shell-rim,
-        offset: point(0px, 1px),
-        blur-radius: 1px
-      }
+  shadow: {
+    drop-shadow: {
+      color: colorTokens.chrome.shadow-window,
+      offset: point(0px, 12px),
+      blur-radius: 32px,
+      spread: -4px
     }
-  ],
-  filter: {type: .background-blur, radius: 22px, saturation: 1.15},
+  },
   corner-radius: lengthTokens.radius.card,
   corner-smoothing: 0.6,
   padding: 8px,
-  children: [capScope, optTerm, optClaude, optCodex, sep, optPin, optNewWt],
+  children: [
+    lens,
+    capScope,
+    optTerm,
+    optClaude,
+    optCodex,
+    sep,
+    optPin,
+    optNewWt
+  ],
 
   capScope = frame {
     width: 100%,
@@ -1024,7 +973,7 @@ export railCascadeWorktreeActions = frame {
     children: txt,
 
     txt = text {
-      fill: colorTokens.ink.tertiary,
+      fill: colorTokens.ink.glass-caption,
       contents: "feat/notch · rzbox",
       font-size: numTokens.typeSize.micro,
       font-family: fontTokens.family.mono
@@ -1042,10 +991,9 @@ export railCascadeWorktreeActions = frame {
         align-items: .center
       }
     },
-    fill: colorTokens.surface.shell-selected,
     corner-radius: lengthTokens.radius.sm,
     padding: [0px, 8px],
-    children: [ico, lbl, kbd],
+    children: [choiceLens, ico, lbl, kbd],
 
     ico = asset {
       width: 12px,
@@ -1063,7 +1011,7 @@ export railCascadeWorktreeActions = frame {
     }
 
     kbd = text {
-      fill: colorTokens.ink.tertiary,
+      fill: colorTokens.ink.glass-caption,
       contents: "Default",
       font-size: numTokens.typeSize.micro,
       font-family: fontTokens.family.ui
@@ -1202,6 +1150,27 @@ export railCascadeWorktreeActions = frame {
       contents: chevronRightIcon
     }
   }
+
+  lens = frame : glass.compactPanel {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+
+    frostPass {
+      filter[0].radius: lengthTokens.frost.menu
+    }
+  }
+
+  choiceLens = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    filter[0].visible: .false
+  }
 }
 
 export railPopupHostRzbox = frame {
@@ -1209,30 +1178,18 @@ export railPopupHostRzbox = frame {
   top: 340px,
   width: 224px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  fill: colorTokens.surface.popover,
-  border: colorTokens.border.strong,
-  shadow: [
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 16px),
-        blur-radius: 36px,
-        spread: -4px
-      }
-    },
-    {
-      inner-shadow: {
-        color: colorTokens.border.shell-rim,
-        offset: point(0px, 1px),
-        blur-radius: 1px
-      }
+  shadow: {
+    drop-shadow: {
+      color: colorTokens.chrome.shadow-window,
+      offset: point(0px, 12px),
+      blur-radius: 32px,
+      spread: -4px
     }
-  ],
-  filter: {type: .background-blur, radius: 22px, saturation: 1.15},
+  },
   corner-radius: lengthTokens.radius.sheet,
   corner-smoothing: 0.6,
   padding: 12px,
-  children: [popHeader, sep, termList],
+  children: [lens, popHeader, sep, termList],
 
   popHeader = frame {
     width: 100%,
@@ -1308,6 +1265,10 @@ export railPopupHostRzbox = frame {
     t1 = frame : subrows.projectSessionRowSelectedTermActive {
       width: 100%,
 
+      selection {
+        filter[0].visible: .false
+      }
+
       sessionGlyph {
         contents: activityIcon
       }
@@ -1329,6 +1290,18 @@ export railPopupHostRzbox = frame {
       }
     }
   }
+
+  lens = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+
+    frostPass {
+      filter[0].radius: lengthTokens.frost.menu
+    }
+  }
 }
 
 export railPopupBotForcass = frame {
@@ -1336,30 +1309,18 @@ export railPopupBotForcass = frame {
   top: 340px,
   width: 224px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  fill: colorTokens.surface.popover,
-  border: colorTokens.border.strong,
-  shadow: [
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 16px),
-        blur-radius: 36px,
-        spread: -4px
-      }
-    },
-    {
-      inner-shadow: {
-        color: colorTokens.border.shell-rim,
-        offset: point(0px, 1px),
-        blur-radius: 1px
-      }
+  shadow: {
+    drop-shadow: {
+      color: colorTokens.chrome.shadow-window,
+      offset: point(0px, 12px),
+      blur-radius: 32px,
+      spread: -4px
     }
-  ],
-  filter: {type: .background-blur, radius: 22px, saturation: 1.15},
+  },
   corner-radius: lengthTokens.radius.sheet,
   corner-smoothing: 0.6,
   padding: 12px,
-  children: [popHeader, sep, chatList],
+  children: [lens, popHeader, sep, chatList],
 
   popHeader = frame {
     width: 100%,
@@ -1420,17 +1381,17 @@ export railPopupBotForcass = frame {
     c1 = frame : subrows.botChatRowRunning {
       width: 100%,
 
+      selection {
+        filter[0].visible: .false
+      }
+
       chatTitle {
         contents: "Forcas v2 原型与协议"
       }
     }
 
     c2 = frame : subrows.botChatRow {
-      width: 100%,
-
-      chatTitle {
-        contents: "Home"
-      }
+      width: 100%
     }
 
     c3 = frame : subrows.botChatRow {
@@ -1439,6 +1400,18 @@ export railPopupBotForcass = frame {
       chatTitle {
         contents: "ACP 协议调研"
       }
+    }
+  }
+
+  lens = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+
+    frostPass {
+      filter[0].radius: lengthTokens.frost.menu
     }
   }
 }

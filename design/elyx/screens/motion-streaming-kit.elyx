@@ -2,45 +2,36 @@ import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
-import "blocks/message-cards.elyx" as messages
 import "resources/assets/check.svg" as checkIcon
+import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composerBlock
 import "resources/assets/send-up.svg" as sendUpIcon
 import "resources/assets/stop-square.svg" as stopSquareIcon
+import "controls/glass.elyx" as glass
 
-// ============================================================================
-// Motion & Streaming Kit — Restrained Liquid Ink Reveal, Collapsible Thinking &
-// Execution Summary, plus Tactile Composer / Interactive Zone Micro-Motion
-// ============================================================================
 export motionStreamingKit = frame {
   doc: "流式文本动画与克制交互区规范：左栏展示「墨迹柔焦显影」流式输出 + 思考过程（流式预览/单行折叠）+ 执行总结（折叠/展开）；右栏展示交互区静息/聚焦玻璃高光与发送↔停止平滑形变。",
   left: 320px,
   top: 80px,
   width: 1240px,
   layout: {grid: {columns: [1fr, 1fr], rows: .auto, column-gap: 20px}},
-  fill: colorTokens.surface.shell,
-  border: colorTokens.border.shell-outer,
-  shadow: [
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 20px),
-        blur-radius: 48px,
-        spread: -8px
-      }
-    },
-    {
-      inner-shadow: {
-        color: colorTokens.border.shell-rim,
-        offset: point(0px, 1px),
-        blur-radius: 1px
-      }
+  border: {
+    color: colorTokens.border.shell-outer,
+    width: 0.5px,
+    position: .outside
+  },
+  shadow: {
+    drop-shadow: {
+      color: colorTokens.chrome.shadow-window,
+      offset: point(0px, 20px),
+      blur-radius: 48px,
+      spread: -8px
     }
-  ],
+  },
   corner-radius: lengthTokens.radius.window,
   corner-smoothing: 0.6,
   padding: 20px,
-  children: [colStreaming, colInteraction],
+  children: [windowMaterial, colStreaming, colInteraction],
 
   // --------------------------------------------------------------------------
   // Column 1: Streaming Text Reveal + Collapsible Thinking + Collapsible Execution Summary
@@ -49,8 +40,9 @@ export motionStreamingKit = frame {
     width: 100%,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
     fill: colorTokens.surface.sheet,
-    border: colorTokens.border.sheet-edge,
+    border: {color: colorTokens.border.sheet-edge, width: 0.5px},
     corner-radius: lengthTokens.radius.sheet,
+    corner-smoothing: 0.6,
     padding: 16px,
     children: [
       sec1Head,
@@ -209,8 +201,9 @@ export motionStreamingKit = frame {
     width: 100%,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
     fill: colorTokens.surface.sheet,
-    border: colorTokens.border.sheet-edge,
+    border: {color: colorTokens.border.sheet-edge, width: 0.5px},
     corner-radius: lengthTokens.radius.sheet,
+    corner-smoothing: 0.6,
     padding: 16px,
     children: [
       sec4Head,
@@ -304,16 +297,8 @@ export motionStreamingKit = frame {
           width: 28px,
           height: 28px,
           layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: colorTokens.accent.primary,
-          shadow: {
-            drop-shadow: {
-              color: colorTokens.chrome.shadow-sheet,
-              offset: point(0px, 2px),
-              blur-radius: 6px
-            }
-          },
           corner-radius: lengthTokens.radius.pill,
-          children: ico,
+          children: [sendSurface, ico],
 
           ico = asset {
             width: 12px,
@@ -350,10 +335,8 @@ export motionStreamingKit = frame {
             width: 24px,
             height: 24px,
             layout: {stack: {justify-content: .center, align-items: .center}},
-            fill: colorTokens.surface.sheet,
-            border: {color: colorTokens.border.subtle, width: 0.5px},
             corner-radius: lengthTokens.radius.pill,
-            children: ico,
+            children: [stopSurface, ico],
 
             ico = asset {
               width: 9px,
@@ -495,18 +478,9 @@ export motionStreamingKit = frame {
               align-items: .center
             }
           },
-          fill: colorTokens.surface.sheet,
-          border: {color: colorTokens.border.subtle, width: 0.5px},
-          shadow: {
-            drop-shadow: {
-              color: colorTokens.chrome.shadow-sheet,
-              offset: point(0px, 1px),
-              blur-radius: 4px
-            }
-          },
           corner-radius: 8px,
           padding: [0px, 12px],
-          children: [k1, lbl, chk],
+          children: [optionLens, k1, lbl, chk],
 
           k1 = text {
             fill: colorTokens.ink.tertiary,
@@ -600,5 +574,38 @@ export motionStreamingKit = frame {
         }
       }
     }
+  }
+
+  windowMaterial = frame : glass.windowFrost {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  sendSurface = frame : glass.inkButton {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  stopSurface = frame : glass.controlLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    fill[0].color: colorTokens.surface.lens-raised
+  }
+
+  optionLens = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
   }
 }

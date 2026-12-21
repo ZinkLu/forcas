@@ -6,11 +6,11 @@ import "screens/companion-command-k.elyx" as cmdkScreen
 import "screens/companion-terminal.elyx" as termScreen
 import "screens/companion-projects.elyx" as projectsScreen
 import "screens/chat-protocol-kit.elyx" as protocolScreen
-import "screens/motion-streaming-kit.elyx" as motionScreen
 import "screens/companion-new-task.elyx" as newTaskScreen
+import "screens/companion-files.elyx" as filesScreen
+import "screens/motion-streaming-kit.elyx" as motionScreen
 import "screens/companion-minimal.elyx" as minimalScreen
 import "screens/companion-subscriptions.elyx" as subsScreen
-import "screens/companion-files.elyx" as filesScreen
 
 file {
   draw-connections: .true
@@ -46,17 +46,19 @@ projectAgentLight = frame : projectsScreen.projectWorktreeAgent {
   connections[0].target: projectTerminalLight
 }
 
-projectTerminalLight = frame : projectsScreen.projectWorktreeTerminal {
-  left: 3920px,
-  top: 120px
-}
-
 // Row 2 (Light): Floating Indicator Pill -> Needs You + Ports -> Term -> Drag Reorder
 floatingPillLight = frame : pillsScreen.ambientPillStates {
   left: 320px,
   top: 980px,
   connections[0].label: "点击「需要你」直达审批",
-  connections[0].target: companionNeedsYouLight
+  connections[0].target: companionNeedsYouLight,
+
+  statesCanvas {
+    left: 15px,
+    top: 84px,
+    width: 864px,
+    height: 332px
+  }
 }
 
 companionNeedsYouLight = frame : needsScreen.companionNeedsYou {
@@ -101,11 +103,6 @@ projectNewFromWorktreeHoverLight = frame : newTaskScreen.projectNewFromWorktreeH
   top: 3260px,
   connections[0].label: "点 Project +（关联或新建 Worktree）",
   connections[0].target: projectNewFromProjectLight
-}
-
-projectNewFromProjectLight = frame : newTaskScreen.projectNewFromProject {
-  left: 1520px,
-  top: 3260px
 }
 
 termConnectHostLight = frame : termScreen.companionTerminalConnectHost {
@@ -184,4 +181,14 @@ subscriptionsFullDark = frame : subsScreen.companionSubscriptionsFull {
 projectAgentDark = frame : projectsScreen.projectWorktreeAgent {
   left: 3700px,
   top: 5840px
+}
+
+projectTerminalLight = frame : projectsScreen.projectWorktreeTerminal {
+  left: 3920px,
+  top: 120px
+}
+
+projectNewFromProjectLight = frame : newTaskScreen.projectNewFromProject {
+  left: 1520px,
+  top: 3260px
 }

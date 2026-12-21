@@ -14,3 +14,16 @@ export lineHeight = tokens {
   relaxed: 1.55,
   code: 1.5
 }
+
+// Optical profiles: a thinner rim for panels, a rounder lens on compact controls.
+export optics = tokens {
+  panel-depth: 0.16,
+  panel-bend: 0.34,
+  panel-light: 0.32,
+  lens-depth: 0.25,
+  lens-bend: 0.48,
+  lens-light: 0.42,
+  glint: 0.2,
+  fringe: 0.025,
+  vibrancy: 1.15
+}

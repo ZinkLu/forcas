@@ -1,13 +1,13 @@
 import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "blocks/sidebar.elyx" as sidebarBlock
-import "controls/sidebar-subrow.elyx" as subrows
 import "blocks/sheet-header.elyx" as headerBlock
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composerBlock
 import "blocks/terminal-follow.elyx" as termBlock
+import "controls/sidebar-subrow.elyx" as subrows
+import "controls/glass.elyx" as glass
 
-// Screen A: Projects Tab -> Agent Session selected in 2-level sidebar (Project -> color-coded worktree rail -> Tasks)
 export projectWorktreeAgent = frame {
   doc: "Projects（Agent 任务）：2 层侧栏（Project 右侧显示 ⎇ worktree 数与 +，底下直铺任务），左侧分色垂线与细分割线解耦 worktree，右侧统一单层顶栏。",
   left: 320px,
@@ -15,8 +15,11 @@ export projectWorktreeAgent = frame {
   width: lengthTokens.size.window-w,
   height: lengthTokens.size.window-h,
   layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-  fill: colorTokens.surface.shell,
-  border: colorTokens.border.shell-outer,
+  border: {
+    color: colorTokens.border.shell-outer,
+    width: 0.5px,
+    position: .outside
+  },
   shadow: [
     {
       drop-shadow: {
@@ -35,8 +38,9 @@ export projectWorktreeAgent = frame {
     }
   ],
   corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
   overflow: .clip,
-  children: [leftSidebar, sheetInsetWrapper],
+  children: [windowMaterial, leftSidebar, sheetInsetWrapper],
 
   leftSidebar = frame : sidebarBlock.sidebarProjects {}
 
@@ -57,7 +61,7 @@ export projectWorktreeAgent = frame {
       height: 100%,
       layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
       fill: colorTokens.surface.sheet,
-      border: colorTokens.border.sheet-edge,
+      border: {color: colorTokens.border.sheet-edge, width: 0.5px},
       shadow: {
         drop-shadow: {
           color: colorTokens.chrome.shadow-sheet,
@@ -66,6 +70,7 @@ export projectWorktreeAgent = frame {
         }
       },
       corner-radius: lengthTokens.radius.sheet,
+      corner-smoothing: 0.6,
       overflow: .clip,
       children: [sheetTopBar, conversationStream, composerDock],
 
@@ -116,9 +121,16 @@ export projectWorktreeAgent = frame {
       }
     }
   }
+
+  windowMaterial = frame : glass.windowFrost {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
 }
 
-// Screen B: Projects Tab -> Terminal Session ('swift test') selected directly in sidebar, unified single-tier header + edge-to-edge interactive PTY
 export projectWorktreeTerminal = frame {
   doc: "Projects（Terminal 任务）：侧栏直接选中 swift test，右侧统一单层顶栏（带与左侧色段呼应的 worktree 色点），无横向 Tab 条，下方纯交互 PTY 终端全高展开。",
   left: 1520px,
@@ -126,8 +138,11 @@ export projectWorktreeTerminal = frame {
   width: lengthTokens.size.window-w,
   height: lengthTokens.size.window-h,
   layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-  fill: colorTokens.surface.shell,
-  border: colorTokens.border.shell-outer,
+  border: {
+    color: colorTokens.border.shell-outer,
+    width: 0.5px,
+    position: .outside
+  },
   shadow: [
     {
       drop-shadow: {
@@ -146,8 +161,9 @@ export projectWorktreeTerminal = frame {
     }
   ],
   corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
   overflow: .clip,
-  children: [leftSidebar, sheetInsetWrapper],
+  children: [windowMaterial, leftSidebar, sheetInsetWrapper],
 
   leftSidebar = frame : sidebarBlock.sidebarProjects {
     navScroll {
@@ -182,7 +198,7 @@ export projectWorktreeTerminal = frame {
       height: 100%,
       layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
       fill: colorTokens.surface.sheet,
-      border: colorTokens.border.sheet-edge,
+      border: {color: colorTokens.border.sheet-edge, width: 0.5px},
       shadow: {
         drop-shadow: {
           color: colorTokens.chrome.shadow-sheet,
@@ -191,6 +207,7 @@ export projectWorktreeTerminal = frame {
         }
       },
       corner-radius: lengthTokens.radius.sheet,
+      corner-smoothing: 0.6,
       overflow: .clip,
       children: [sheetTopBar, termBodyWrap],
 
@@ -211,5 +228,13 @@ export projectWorktreeTerminal = frame {
         }
       }
     }
+  }
+
+  windowMaterial = frame : glass.windowFrost {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
   }
 }

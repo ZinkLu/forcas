@@ -2,21 +2,18 @@ import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
-import "resources/assets/external-open.svg" as externalIcon
-import "resources/assets/copy.svg" as copyIcon
-import "resources/assets/power-off.svg" as powerOffIcon
-import "resources/assets/arrow-left.svg" as arrowLeftIcon
+import "controls/glass.elyx" as glass
 import "resources/assets/plus.svg" as plusIcon
+import "resources/assets/external-open.svg" as externalIcon
+import "resources/assets/power-off.svg" as powerOffIcon
+import "resources/assets/copy.svg" as copyIcon
+import "resources/assets/arrow-left.svg" as arrowLeftIcon
 
-// Minimal Ports Popover (344px wide, strict 4px grid):
-// Active :local <- target rows + single-line inline add forward
 export portsPopover = frame {
   left: 40px,
   top: 40px,
   width: 344px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  fill: colorTokens.surface.popover,
-  border: colorTokens.border.strong,
   shadow: [
     {
       drop-shadow: {
@@ -32,20 +29,12 @@ export portsPopover = frame {
         offset: point(0px, 4px),
         blur-radius: 12px
       }
-    },
-    {
-      inner-shadow: {
-        color: colorTokens.border.shell-rim,
-        offset: point(0px, 1px),
-        blur-radius: 1px
-      }
     }
   ],
-  filter: {type: .background-blur, radius: 22px, saturation: 1.15},
   corner-radius: lengthTokens.radius.sheet,
   corner-smoothing: 0.6,
   padding: 12px,
-  children: [activeList, divider, addRow],
+  children: [panel, activeList, divider, addRow],
 
   activeList = frame {
     width: 100%,
@@ -63,8 +52,8 @@ export portsPopover = frame {
           align-items: .center
         }
       },
-      fill: colorTokens.surface.sheet-subtle,
-      border: {color: colorTokens.border.subtle, width: 0.5px},
+      fill: colorTokens.surface.group-inset,
+      border: {color: colorTokens.border.hairline, width: 0.5px},
       corner-radius: lengthTokens.radius.sm,
       padding: [0px, 8px, 0px, 12px],
       children: [mappingCluster, actions],
@@ -104,7 +93,7 @@ export portsPopover = frame {
           width: 24px,
           height: 24px,
           layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: colorTokens.accent.primary-soft,
+          fill: colorTokens.surface.lens-active,
           border: {color: colorTokens.accent.primary-border, width: 0.5px},
           corner-radius: lengthTokens.radius.xs,
           children: ico,
@@ -121,7 +110,7 @@ export portsPopover = frame {
           width: 24px,
           height: 24px,
           layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: colorTokens.surface.sheet,
+          fill: colorTokens.surface.lens-raised,
           border: {color: colorTokens.border.subtle, width: 0.5px},
           corner-radius: lengthTokens.radius.xs,
           children: ico,
@@ -163,8 +152,8 @@ export portsPopover = frame {
           align-items: .center
         }
       },
-      fill: colorTokens.surface.sheet-subtle,
-      border: {color: colorTokens.border.subtle, width: 0.5px},
+      fill: colorTokens.surface.group-inset,
+      border: {color: colorTokens.border.hairline, width: 0.5px},
       corner-radius: lengthTokens.radius.sm,
       padding: [0px, 8px, 0px, 12px],
       children: [mappingCluster, actions],
@@ -204,7 +193,7 @@ export portsPopover = frame {
           width: 24px,
           height: 24px,
           layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: colorTokens.surface.sheet,
+          fill: colorTokens.surface.lens-raised,
           border: {color: colorTokens.border.subtle, width: 0.5px},
           corner-radius: lengthTokens.radius.xs,
           children: ico,
@@ -221,7 +210,7 @@ export portsPopover = frame {
           width: 24px,
           height: 24px,
           layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: colorTokens.surface.sheet,
+          fill: colorTokens.surface.lens-raised,
           border: {color: colorTokens.border.subtle, width: 0.5px},
           corner-radius: lengthTokens.radius.xs,
           children: ico,
@@ -259,7 +248,7 @@ export portsPopover = frame {
     fill: colorTokens.border.hairline
   }
 
-  // Single-line inline add forward: [host ▾] [remote] -> [local] [+]
+  // Compact single-line add forward: [host ▾] [remote] -> [local] [+]
   addRow = frame {
     width: 100%,
     layout: {
@@ -276,11 +265,9 @@ export portsPopover = frame {
       width: 100%,
       height: 28px,
       layout: {stack: {align-items: .center}},
-      fill: colorTokens.surface.sheet-subtle,
-      border: {color: colorTokens.border.subtle, width: 0.75px},
       corner-radius: lengthTokens.radius.sm,
       padding: [0px, 8px],
-      children: txt,
+      children: [selector, txt],
 
       txt = text {
         fill: colorTokens.ink.primary,
@@ -294,14 +281,12 @@ export portsPopover = frame {
       width: 100%,
       height: 28px,
       layout: {stack: {align-items: .center}},
-      fill: colorTokens.surface.sheet-subtle,
-      border: {color: colorTokens.border.subtle, width: 0.75px},
       corner-radius: lengthTokens.radius.sm,
       padding: [0px, 8px],
-      children: txt,
+      children: [remoteInset, txt],
 
       txt = text {
-        fill: colorTokens.ink.tertiary,
+        fill: colorTokens.ink.glass-caption,
         contents: ":5432",
         font-size: numTokens.typeSize.micro,
         font-family: fontTokens.family.mono
@@ -319,14 +304,12 @@ export portsPopover = frame {
       width: 100%,
       height: 28px,
       layout: {stack: {align-items: .center}},
-      fill: colorTokens.surface.sheet-subtle,
-      border: {color: colorTokens.border.subtle, width: 0.75px},
       corner-radius: lengthTokens.radius.sm,
       padding: [0px, 8px],
-      children: txt,
+      children: [localInset, txt],
 
       txt = text {
-        fill: colorTokens.ink.tertiary,
+        fill: colorTokens.ink.glass-caption,
         contents: ":5432",
         font-size: numTokens.typeSize.micro,
         font-family: fontTokens.family.mono
@@ -337,9 +320,8 @@ export portsPopover = frame {
       width: 28px,
       height: 28px,
       layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: colorTokens.accent.primary,
       corner-radius: lengthTokens.radius.sm,
-      children: ico,
+      children: [addLens, ico],
 
       ico = asset {
         width: 12px,
@@ -348,5 +330,56 @@ export portsPopover = frame {
         contents: plusIcon
       }
     }
+  }
+
+  panel = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  selector = frame : glass.controlLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    corner-radius: lengthTokens.radius.sm,
+    fill[0].color: colorTokens.surface.lens-raised,
+    filter[0].visible: .false
+  }
+
+  remoteInset = frame : glass.inputLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    corner-radius: lengthTokens.radius.sm,
+    fill[0].color: colorTokens.surface.lens-raised,
+    filter[0].visible: .false
+  }
+
+  localInset = frame : glass.inputLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    corner-radius: lengthTokens.radius.sm,
+    fill[0].color: colorTokens.surface.lens-raised,
+    filter[0].visible: .false
+  }
+
+  addLens = frame : glass.inkButton {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    corner-radius: lengthTokens.radius.sm,
+    filter[0].visible: .false
   }
 }

@@ -8,30 +8,37 @@ export darkPrimary = tokens : base.primary {
 }
 
 export darkSurface = tokens : base.surface {
-  // Smoked obsidian Liquid Glass shell
-  shell: rgb(10.5882%, 11.3725%, 13.7255%),
+  shell: rgb(12%, 14.5%, 19.5%, 86%),
   shell-elevated: rgb(14.1176%, 15.2941%, 18.0392%),
   shell-hover: rgb(100%, 100%, 100%, 5.5%),
-  shell-selected: rgb(100%, 100%, 100%, 12%),
+  shell-selected: rgb(95%, 97%, 100%, 11.5%),
   // Deep smoked obsidian glass sheet
   sheet: rgb(7.451%, 8.2353%, 10.1961%),
   sheet-subtle: rgb(10.9804%, 12.1569%, 14.902%),
   sheet-code: rgb(6.2745%, 7.0588%, 8.8235%),
   sheet-hover: rgb(13.7255%, 15.2941%, 18.8235%),
-  // Translucent dark glass pills & dragged high-contrast capsule
-  pill-bg: rgb(10.9804%, 11.7647%, 14.5098%, 84%),
-  pill-idle-bg: rgb(9.8039%, 10.5882%, 12.9412%, 74%),
-  pill-needs-you-bg: rgb(16.4706%, 12.9412%, 7.8431%, 90%),
+  pill-bg: rgb(11%, 12.5%, 17%, 76%),
+  pill-idle-bg: rgb(10%, 12%, 16%, 64%),
+  pill-needs-you-bg: rgb(17%, 13%, 9%, 80%),
   drag-capsule: rgb(96.0784%, 96.8627%, 98.4314%),
-  segment-track: rgb(100%, 100%, 100%, 6.5%),
-  segment-thumb: rgb(100%, 100%, 100%, 14%),
-  // Floating Liquid Glass overlays & popovers
-  popover: rgb(11.7647%, 12.9412%, 15.6863%, 96.5%),
+  segment-track: rgb(0%, 2%, 5%, 22%),
+  segment-thumb: rgb(95%, 97%, 100%, 15%),
+  popover: rgb(14%, 15.5%, 19%, 82%),
   scrim: rgb(0%, 0%, 0%, 52%),
   terminal-bg: rgb(6.2745%, 7.0588%, 8.8235%),
   backdrop-top: rgb(9.4118%, 11.3725%, 15.6863%),
   backdrop-bottom: rgb(6.6667%, 7.451%, 10.1961%),
-  menubar: rgb(8.6275%, 9.4118%, 11.7647%, 78%)
+  menubar: rgb(8.6275%, 9.4118%, 11.7647%, 78%),
+  shell-light: rgb(18%, 21%, 26.5%, 88%),
+  shell-base: rgb(13.5%, 13%, 18.5%, 87%),
+  drawer: rgb(16%, 18%, 23%, 60%),
+  lens: rgb(83%, 89%, 100%, 9%),
+  lens-active: rgb(84%, 90%, 100%, 18%),
+  lens-raised: rgb(94%, 96%, 100%, 11%),
+  lens-tint: rgb(96%, 97%, 99%, 94%),
+  composer: rgb(15%, 17%, 21%, 58%),
+  composer-focus: rgb(17%, 19%, 24%, 70%),
+  group-inset: rgb(0%, 1%, 3%, 16%)
 }
 
 export darkInk = tokens : base.ink {
@@ -42,18 +49,20 @@ export darkInk = tokens : base.ink {
   disabled: rgb(28.6275%, 30.9804%, 36.0784%),
   on-accent: rgb(6.6667%, 7.451%, 9.4118%),
   on-dark-capsule: rgb(6.6667%, 7.451%, 9.4118%),
-  on-dark-capsule-muted: rgb(6.6667%, 7.451%, 9.4118%, 62%)
+  on-dark-capsule-muted: rgb(6.6667%, 7.451%, 9.4118%, 62%),
+  glass-caption: rgb(58.8235%, 62.3529%, 69.0196%)
 }
 
 export darkBorder = tokens : base.border {
   shell-rim: rgb(100%, 100%, 100%, 18%),
-  shell-outer: rgb(100%, 100%, 100%, 11%),
-  sheet-edge: rgb(100%, 100%, 100%, 8%),
+  shell-outer: rgb(0%, 0%, 0%, 57%),
+  sheet-edge: rgb(100%, 100%, 100%, 9%),
   hairline: rgb(100%, 100%, 100%, 4.5%),
   subtle: rgb(100%, 100%, 100%, 6.5%),
   strong: rgb(100%, 100%, 100%, 12%),
   pill-edge: rgb(100%, 100%, 100%, 15%),
-  drop-slot: rgb(100%, 100%, 100%, 26%)
+  drop-slot: rgb(100%, 100%, 100%, 26%),
+  glass-edge: rgb(100%, 100%, 100%, 13%)
 }
 
 export darkAccent = tokens : base.accent {

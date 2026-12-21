@@ -4,10 +4,11 @@ import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
 import "controls/status-dot.elyx" as dots
 import "resources/assets/port-globe.svg" as portIcon
-import "resources/assets/quota-arc-68.svg" as quotaArc68
-import "resources/assets/quota-arc-84.svg" as quotaArc84
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
+import "resources/assets/quota-arc-68.svg" as quotaArc68
+import "resources/assets/quota-arc-84.svg" as quotaArc84
+import "controls/glass.elyx" as glass
 
 export metaChip = frame {
   left: 40px,
@@ -55,11 +56,9 @@ export portPill = frame {
   top: 160px,
   height: 28px,
   layout: {stack: {align-items: .center, item-gap: 4px}},
-  fill: colorTokens.surface.sheet-subtle,
-  border: {color: colorTokens.border.subtle, width: 0.75px},
   corner-radius: lengthTokens.radius.pill,
   padding: [0px, 8px],
-  children: [globe, portText],
+  children: [lens, globe, portText],
 
   globe = asset {
     width: 12px,
@@ -75,31 +74,39 @@ export portPill = frame {
     font-family: fontTokens.family.mono,
     font-style: "Regular"
   }
+
+  lens = frame : glass.controlLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
 }
 
 export portPillActive = frame : portPill {
   left: 180px,
   top: 160px,
-  border[0].color: colorTokens.accent.primary-border,
-  fill[0].color: colorTokens.accent.primary-soft,
 
   portText {
     fill[0].color: colorTokens.accent.primary
   }
+
+  lens {
+    border[0].color: colorTokens.accent.primary-border,
+    fill[0].color: colorTokens.surface.lens-active
+  }
 }
 
-// Restrained global multi-server subscription/quota trigger pill (16px Ring + Centered 8px Provider SVG + %)
 @variants(quotaPillWarn, quotaPillActive)
 export quotaPill = frame {
   left: 320px,
   top: 160px,
   height: 28px,
   layout: {stack: {align-items: .center, item-gap: 4px}},
-  fill: colorTokens.surface.sheet-subtle,
-  border: {color: colorTokens.border.subtle, width: 0.75px},
   corner-radius: lengthTokens.radius.pill,
   padding: [0px, 8px],
-  children: [ringBadge, pctTxt],
+  children: [lens, ringBadge, pctTxt],
 
   ringBadge = frame {
     width: 16px,
@@ -131,10 +138,18 @@ export quotaPill = frame {
     font-size: numTokens.typeSize.micro,
     font-family: fontTokens.family.mono
   }
+
+  lens = frame : glass.controlLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
 }
 
 export quotaPillWarn = frame : quotaPill {
-  left: 420px,
+  left: 428px,
   top: 160px,
 
   ringBadge {
@@ -144,38 +159,39 @@ export quotaPillWarn = frame : quotaPill {
     }
 
     providerIco {
-      fill[0].color: colorTokens.ink.agent-icon,
       contents: codexIcon
     }
   }
 
   pctTxt {
-    fill[0].color: colorTokens.ink.secondary,
     contents: "84%"
   }
 }
 
 export quotaPillActive = frame : quotaPill {
-  left: 520px,
+  left: 568px,
   top: 160px,
-  border[0].color: colorTokens.accent.primary-border,
-  fill[0].color: colorTokens.accent.primary-soft,
-
-  ringBadge {
-    arcIco {
-      fill[0].color: colorTokens.accent.quota-warn,
-      contents: quotaArc84
-    }
-
-    providerIco {
-      fill[0].color: colorTokens.accent.primary,
-      contents: codexIcon
-    }
-  }
 
   pctTxt {
     fill[0].color: colorTokens.accent.primary,
     contents: "84%"
+  }
+
+  ringBadge {
+    providerIco {
+      fill[0].color: colorTokens.accent.primary,
+      contents: codexIcon
+    }
+
+    arcIco {
+      fill[0].color: colorTokens.accent.quota-warn,
+      contents: quotaArc84
+    }
+  }
+
+  lens {
+    border[0].color: colorTokens.accent.primary-border,
+    fill[0].color: colorTokens.surface.lens-active
   }
 }
 

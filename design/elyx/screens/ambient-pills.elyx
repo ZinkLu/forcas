@@ -5,8 +5,8 @@ import "tokens/fonts.elyx" as fontTokens
 import "blocks/ambient-pill.elyx" as pills
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/quota-arc-68.svg" as quotaArc68
+import "controls/glass.elyx" as glass
 
-// Showcase 1: macOS Physical Notch Dynamic Island (Simplified: Latest Bot + Latest Agent + Count)
 export macosDynamicIsland = frame {
   doc: "形态 A1 · macOS 极简灵动岛：左翼最新 Bot，右翼最新 Agent + 唯一优先级角标；04 展示可选置顶的订阅微环（按需开关，点击直达全服聚合面板）。",
   left: 320px,
@@ -238,7 +238,6 @@ export macosDynamicIsland = frame {
   }
 }
 
-// Showcase 2: External Monitor / Non-Notch Floating Indicator Pill (1:1 isomorphic)
 export ambientPillStates = frame {
   doc: "形态 A2 · 外接屏极简悬浮胶囊：01-03 维持极简三要素，04 展示可选的已置顶全服订阅微环（按需 Pin，不打扰视线）。",
   left: 320px,
@@ -333,46 +332,6 @@ export ambientPillStates = frame {
       }
     }
 
-    rowDone = frame {
-      width: 100%,
-      layout: {
-        grid: {
-          columns: [240px, 1fr],
-          rows: .auto,
-          column-gap: 24px,
-          align-items: .center
-        }
-      },
-      children: [meta, pillWrap],
-
-      meta = frame {
-        layout: {stack: {direction: .column, item-gap: 2px}},
-        children: [nameTxt, descTxt],
-
-        nameTxt = text {
-          fill: colorTokens.ink.primary,
-          contents: "02 · 活跃 + 完成数",
-          font-size: numTokens.typeSize.label,
-          font-family: fontTokens.family.ui,
-          font-style: "Medium"
-        }
-
-        descTxt = text {
-          fill: colorTokens.ink.secondary,
-          contents: "最新 Bot 态 | 最新 Agent 态 + 完成计数",
-          font-size: numTokens.typeSize.micro,
-          font-family: fontTokens.family.ui
-        }
-      }
-
-      pillWrap = frame {
-        layout: {stack: {align-items: .center}},
-        children: pill,
-
-        pill = frame : pills.ambientPillDone {}
-      }
-    }
-
     rowNeedsYou = frame {
       width: 100%,
       layout: {
@@ -410,6 +369,46 @@ export ambientPillStates = frame {
         children: pill,
 
         pill = frame : pills.ambientPillNeedsYou {}
+      }
+    }
+
+    rowDone = frame {
+      width: 100%,
+      layout: {
+        grid: {
+          columns: [240px, 1fr],
+          rows: .auto,
+          column-gap: 24px,
+          align-items: .center
+        }
+      },
+      children: [meta, pillWrap],
+
+      meta = frame {
+        layout: {stack: {direction: .column, item-gap: 2px}},
+        children: [nameTxt, descTxt],
+
+        nameTxt = text {
+          fill: colorTokens.ink.primary,
+          contents: "02 · 活跃 + 完成数",
+          font-size: numTokens.typeSize.label,
+          font-family: fontTokens.family.ui,
+          font-style: "Medium"
+        }
+
+        descTxt = text {
+          fill: colorTokens.ink.secondary,
+          contents: "最新 Bot 态 | 最新 Agent 态 + 完成计数",
+          font-size: numTokens.typeSize.micro,
+          font-family: fontTokens.family.ui
+        }
+      }
+
+      pillWrap = frame {
+        layout: {stack: {align-items: .center}},
+        children: pill,
+
+        pill = frame : pills.ambientPillDone {}
       }
     }
 
@@ -462,8 +461,6 @@ export ambientPillStates = frame {
         pillNext = frame {
           height: 32px,
           layout: {stack: {align-items: .center, item-gap: 4px}},
-          fill: colorTokens.surface.pill-bg,
-          border: colorTokens.border.pill-edge,
           shadow: {
             drop-shadow: {
               color: colorTokens.chrome.shadow-pill,
@@ -474,7 +471,7 @@ export ambientPillStates = frame {
           },
           corner-radius: lengthTokens.radius.pill,
           padding: [0px, 10px, 0px, 8px],
-          children: [ringBadge, pct],
+          children: [nextMaterial, ringBadge, pct],
 
           ringBadge = frame {
             width: 18px,
@@ -510,9 +507,16 @@ export ambientPillStates = frame {
       }
     }
   }
+
+  nextMaterial = frame : glass.floatingLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
 }
 
-// Showcase 3: 3-Phase Morph Sequence (Window <-> Simplified Bot/Agent Indicator)
 export morphSequence = frame {
   doc: "60/120Hz 三段式窗口↔极简指示胶囊连续形变关键帧（由 NSView.displayLink 单宿主驱动）。",
   left: 320px,
@@ -569,8 +573,11 @@ export morphSequence = frame {
         width: 196px,
         height: 132px,
         layout: {grid: {columns: [54px, 1fr], rows: 1fr, column-gap: 4px}},
-        fill: colorTokens.surface.shell,
-        border: colorTokens.border.shell-outer,
+        border: {
+          color: colorTokens.border.shell-outer,
+          width: 0.5px,
+          position: .outside
+        },
         shadow: {
           drop-shadow: {
             color: colorTokens.chrome.shadow-window,
@@ -580,8 +587,9 @@ export morphSequence = frame {
           }
         },
         corner-radius: 16px,
+        corner-smoothing: 0.6,
         padding: 8px,
-        children: [blurSide, blurSheet],
+        children: [frost, blurSide, blurSheet],
 
         blurSide = frame {
           width: 100%,
@@ -719,8 +727,6 @@ export morphSequence = frame {
             item-gap: 12px
           }
         },
-        fill: colorTokens.surface.pill-bg,
-        border: colorTokens.border.pill-edge,
         shadow: {
           drop-shadow: {
             color: colorTokens.chrome.shadow-pill,
@@ -730,7 +736,7 @@ export morphSequence = frame {
           }
         },
         corner-radius: 26px,
-        children: [auraL, auraR],
+        children: [midMaterial, auraL, auraR],
 
         auraL = frame {
           width: 56px,
@@ -796,6 +802,28 @@ export morphSequence = frame {
       font-size: numTokens.typeSize.micro,
       font-family: fontTokens.family.ui,
       line-height: numTokens.lineHeight.normal
+    }
+  }
+
+  frost = frame : glass.windowFrost {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    corner-radius: 16px
+  }
+
+  midMaterial = frame : glass.floatingLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    corner-radius: 26px,
+
+    frostPass {
+      corner-radius: 25px
     }
   }
 }

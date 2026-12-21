@@ -2,7 +2,10 @@ import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
+import "controls/glass.elyx" as glass
 import "controls/badge.elyx" as badges
+import "resources/assets/chevron-down.svg" as chevronDownIcon
+import "resources/assets/chevron-right.svg" as chevronRightIcon
 import "resources/assets/paperclip.svg" as paperclipIcon
 import "resources/assets/send-up.svg" as sendUpIcon
 import "resources/assets/stop-square.svg" as stopSquareIcon
@@ -12,12 +15,7 @@ import "resources/assets/play.svg" as playIcon
 import "resources/assets/shield.svg" as shieldIcon
 import "resources/assets/mic.svg" as micIcon
 import "resources/assets/list-checks.svg" as listChecksIcon
-import "resources/assets/chevron-down.svg" as chevronDownIcon
-import "resources/assets/chevron-right.svg" as chevronRightIcon
 
-// ============================================================================
-// Orca Native Chat Composer — Idle / Rich Protocol State (584px wide, strict 4px grid)
-// ============================================================================
 export composerIdle = frame {
   left: 40px,
   top: 40px,
@@ -25,6 +23,7 @@ export composerIdle = frame {
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
   children: [tasksDockStrip, inputBox],
 
+  // NativeChatDockedTaskList: collapsible update_steps / TodoWrite progress bar above composer
   tasksDockStrip = frame {
     width: 100%,
     height: 32px,
@@ -36,8 +35,8 @@ export composerIdle = frame {
         align-items: .center
       }
     },
-    fill: colorTokens.surface.sheet-subtle,
-    border: {color: colorTokens.border.subtle, width: 0.75px},
+    fill: colorTokens.surface.group-inset,
+    border: {color: colorTokens.border.hairline, width: 0.5px},
     corner-radius: lengthTokens.radius.sm,
     padding: [0px, 12px],
     children: [tasksIco, tasksCount, currentStep, expandChev],
@@ -74,17 +73,16 @@ export composerIdle = frame {
   inputBox = frame {
     width: 100%,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-    fill: colorTokens.surface.sheet-subtle,
-    border: {color: colorTokens.border.subtle, width: 0.75px},
     corner-radius: lengthTokens.radius.card,
     padding: 12px,
-    children: [inputRow, toolbarRow],
+    children: [inputMaterial, inputRow, toolbarRow],
 
     inputRow = frame {
       width: 100%,
       layout: {stack: {align-items: .center, item-gap: 8px}},
       children: [filePill, caretLine, placeholderText],
 
+      // Atomic inline file reference pill (NativeChatFileReferencePill)
       filePill = frame {
         height: 20px,
         layout: {stack: {align-items: .center}},
@@ -110,13 +108,14 @@ export composerIdle = frame {
       }
 
       placeholderText = text {
-        fill: colorTokens.ink.tertiary,
+        fill: colorTokens.ink.glass-caption,
         contents: "Message, /command, or @file · Shift+↩ newline",
         font-size: numTokens.typeSize.caption,
         font-family: fontTokens.family.ui
       }
     }
 
+    // Complete Orca Native Chat Composer Toolbar
     toolbarRow = frame {
       width: 100%,
       layout: {
@@ -148,14 +147,13 @@ export composerIdle = frame {
           }
         }
 
+        // NativeChatPermissionModePicker (ask / accept-edits / auto / full-access)
         permPicker = frame {
           height: 24px,
           layout: {stack: {align-items: .center, item-gap: 4px}},
-          fill: colorTokens.surface.sheet,
-          border: {color: colorTokens.border.subtle, width: 0.75px},
           corner-radius: lengthTokens.radius.xs,
           padding: [0px, 8px],
-          children: [sIco, sTxt, chev],
+          children: [permissions, sIco, sTxt, chev],
 
           sIco = asset {
             width: 12px,
@@ -179,6 +177,7 @@ export composerIdle = frame {
           }
         }
 
+        // NativeChatComposerPlanChip (optional active mode chip)
         planChip = frame {
           height: 24px,
           layout: {stack: {align-items: .center, item-gap: 4px}},
@@ -211,14 +210,13 @@ export composerIdle = frame {
         layout: {stack: {align-items: .center, item-gap: 8px}},
         children: [modelEffortBtn, contextRing, micBtn, sendBtn],
 
+        // NativeChatSessionOptionPickers: Model + Reasoning Effort
         modelEffortBtn = frame {
           height: 24px,
           layout: {stack: {align-items: .center, item-gap: 4px}},
-          fill: colorTokens.surface.sheet,
-          border: {color: colorTokens.border.subtle, width: 0.75px},
           corner-radius: lengthTokens.radius.xs,
           padding: [0px, 8px],
-          children: [mTxt, chev],
+          children: [modelSurface, mTxt, chev],
 
           mTxt = text {
             fill: colorTokens.ink.secondary,
@@ -236,6 +234,7 @@ export composerIdle = frame {
           }
         }
 
+        // NativeChatContextUsageRing: compact context window meter
         contextRing = frame {
           height: 24px,
           layout: {stack: {align-items: .center, item-gap: 4px}},
@@ -251,13 +250,14 @@ export composerIdle = frame {
           }
 
           pctTxt = text {
-            fill: colorTokens.ink.tertiary,
+            fill: colorTokens.ink.glass-caption,
             contents: "42%",
             font-size: numTokens.typeSize.micro,
             font-family: fontTokens.family.mono
           }
         }
 
+        // NativeChatDictationButton
         micBtn = frame {
           width: 24px,
           height: 24px,
@@ -277,9 +277,8 @@ export composerIdle = frame {
           width: 28px,
           height: 28px,
           layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: colorTokens.accent.primary,
           corner-radius: lengthTokens.radius.pill,
-          children: sendGlyph,
+          children: [sendSurface, sendGlyph],
 
           sendGlyph = asset {
             width: 12px,
@@ -291,11 +290,41 @@ export composerIdle = frame {
       }
     }
   }
+
+  inputMaterial = frame : glass.inputLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    corner-radius: lengthTokens.radius.card
+  }
+
+  permissions = frame : glass.toolLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  modelSurface = frame : glass.toolLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  sendSurface = frame : glass.inkButton {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
 }
 
-// ============================================================================
-// Orca Native Chat Composer — Streaming + Host-Owned Editable Message Queue
-// ============================================================================
 export composerStreamingWithQueue = frame {
   left: 40px,
   top: 220px,
@@ -303,6 +332,7 @@ export composerStreamingWithQueue = frame {
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
   children: [queueCard, inputShell],
 
+  // Editable & withdrawable queue item (fixes v1 read-only queue bug)
   queueCard = frame {
     width: 100%,
     layout: {
@@ -313,8 +343,8 @@ export composerStreamingWithQueue = frame {
         align-items: .center
       }
     },
-    fill: colorTokens.surface.sheet-subtle,
-    border: {color: colorTokens.accent.primary-border, width: 0.75px},
+    fill: colorTokens.surface.group-inset,
+    border: {color: colorTokens.border.subtle, width: 0.75px},
     corner-radius: lengthTokens.radius.sm,
     padding: [8px, 12px],
     children: [queueBadge, queuePreview, queueActions],
@@ -350,10 +380,8 @@ export composerStreamingWithQueue = frame {
         width: 24px,
         height: 24px,
         layout: {stack: {justify-content: .center, align-items: .center}},
-        fill: colorTokens.surface.sheet,
-        border: {color: colorTokens.border.subtle, width: 0.5px},
         corner-radius: lengthTokens.radius.xs,
-        children: editGlyph,
+        children: [editSurface, editGlyph],
 
         editGlyph = asset {
           width: 12px,
@@ -368,11 +396,9 @@ export composerStreamingWithQueue = frame {
         layout: {
           stack: {justify-content: .center, align-items: .center, item-gap: 4px}
         },
-        fill: colorTokens.surface.sheet,
-        border: {color: colorTokens.border.subtle, width: 0.5px},
         corner-radius: lengthTokens.radius.xs,
         padding: [0px, 8px],
-        children: [playGlyph, playLabel],
+        children: [resumeSurface, playGlyph, playLabel],
 
         playGlyph = asset {
           width: 10px,
@@ -394,10 +420,8 @@ export composerStreamingWithQueue = frame {
         width: 24px,
         height: 24px,
         layout: {stack: {justify-content: .center, align-items: .center}},
-        fill: colorTokens.surface.sheet,
-        border: {color: colorTokens.border.subtle, width: 0.5px},
         corner-radius: lengthTokens.radius.xs,
-        children: removeGlyph,
+        children: [removeSurface, removeGlyph],
 
         removeGlyph = asset {
           width: 12px,
@@ -412,28 +436,9 @@ export composerStreamingWithQueue = frame {
   inputShell = frame {
     width: 100%,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-    fill: colorTokens.surface.sheet,
-    border: {color: colorTokens.border.strong, width: 0.75px},
-    shadow: [
-      {
-        drop-shadow: {
-          color: colorTokens.chrome.shadow-sheet,
-          offset: point(0px, 4px),
-          blur-radius: 16px,
-          spread: -4px
-        }
-      },
-      {
-        inner-shadow: {
-          color: colorTokens.border.shell-rim,
-          offset: point(0px, 1px),
-          blur-radius: 1px
-        }
-      }
-    ],
     corner-radius: lengthTokens.radius.card,
     padding: 12px,
-    children: [draftInput, controlsRow],
+    children: [inputMaterial, draftInput, controlsRow],
 
     draftInput = text {
       width: 100%,
@@ -454,6 +459,81 @@ export composerStreamingWithQueue = frame {
         }
       },
       children: [leftMeta, spacer, streamingButtons],
+
+      spacer = frame {
+        height: 1px
+      }
+
+      streamingButtons = frame {
+        layout: {stack: {align-items: .center, item-gap: 4px}},
+        children: [stopBtn, queueBtn, steerBtn],
+
+        stopBtn = frame {
+          width: 28px,
+          height: 28px,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          corner-radius: lengthTokens.radius.sm,
+          children: [stopSurface, stopGlyph],
+
+          stopGlyph = asset {
+            width: 10px,
+            height: 10px,
+            fill: colorTokens.ink.secondary,
+            contents: stopSquareIcon
+          }
+        }
+
+        queueBtn = frame {
+          height: 28px,
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          corner-radius: lengthTokens.radius.sm,
+          padding: [0px, 8px],
+          children: [queueSurface, queueLabel, queueKey],
+
+          queueLabel = text {
+            fill: colorTokens.ink.primary,
+            contents: "Queue",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.ui,
+            font-style: "Medium"
+          }
+
+          queueKey = frame : badges.kbdChip {
+            padding-top: 0px,
+            padding-left: 4px,
+            padding-bottom: 0px,
+            padding-right: 4px,
+
+            keyLabel {
+              contents: "⌘↩"
+            }
+          }
+        }
+
+        steerBtn = frame {
+          height: 28px,
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          corner-radius: lengthTokens.radius.sm,
+          padding: [0px, 8px],
+          children: [steerSurface, steerLabel, steerKey],
+
+          steerLabel = text {
+            fill: colorTokens.ink.on-accent,
+            contents: "Steer",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.ui,
+            font-style: "Medium"
+          }
+
+          steerKey = text {
+            opacity: 0.82,
+            fill: colorTokens.ink.on-accent,
+            contents: "↩",
+            font-size: numTokens.typeSize.micro,
+            font-family: fontTokens.family.ui
+          }
+        }
+      }
 
       leftMeta = frame {
         layout: {stack: {align-items: .center, item-gap: 4px}},
@@ -477,11 +557,9 @@ export composerStreamingWithQueue = frame {
         permChip = frame {
           height: 24px,
           layout: {stack: {align-items: .center, item-gap: 4px}},
-          fill: colorTokens.surface.sheet-subtle,
-          border: {color: colorTokens.border.subtle, width: 0.75px},
           corner-radius: lengthTokens.radius.xs,
           padding: [0px, 8px],
-          children: [sIco, sTxt],
+          children: [permSurface, sIco, sTxt],
 
           sIco = asset {
             width: 10px,
@@ -501,11 +579,9 @@ export composerStreamingWithQueue = frame {
         modelChip = frame {
           height: 24px,
           layout: {stack: {align-items: .center}},
-          fill: colorTokens.surface.sheet-subtle,
-          border: {color: colorTokens.border.subtle, width: 0.75px},
           corner-radius: lengthTokens.radius.xs,
           padding: [0px, 8px],
-          children: mTxt,
+          children: [modelSurface, mTxt],
 
           mTxt = text {
             fill: colorTokens.ink.secondary,
@@ -527,88 +603,89 @@ export composerStreamingWithQueue = frame {
           }
 
           pct = text {
-            fill: colorTokens.ink.tertiary,
+            fill: colorTokens.ink.glass-caption,
             contents: "48%",
             font-size: numTokens.typeSize.micro,
             font-family: fontTokens.family.mono
           }
         }
       }
-
-      spacer = frame {
-        height: 1px
-      }
-
-      streamingButtons = frame {
-        layout: {stack: {align-items: .center, item-gap: 4px}},
-        children: [stopBtn, queueBtn, steerBtn],
-
-        stopBtn = frame {
-          width: 28px,
-          height: 28px,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: colorTokens.surface.sheet-subtle,
-          border: {color: colorTokens.border.subtle, width: 0.75px},
-          corner-radius: lengthTokens.radius.sm,
-          children: stopGlyph,
-
-          stopGlyph = asset {
-            width: 10px,
-            height: 10px,
-            fill: colorTokens.ink.secondary,
-            contents: stopSquareIcon
-          }
-        }
-
-        queueBtn = frame {
-          height: 28px,
-          layout: {stack: {align-items: .center, item-gap: 4px}},
-          fill: colorTokens.surface.sheet-subtle,
-          border: {color: colorTokens.border.strong, width: 0.75px},
-          corner-radius: lengthTokens.radius.sm,
-          padding: [0px, 8px],
-          children: [queueLabel, queueKey],
-
-          queueLabel = text {
-            fill: colorTokens.ink.primary,
-            contents: "Queue",
-            font-size: numTokens.typeSize.micro,
-            font-family: fontTokens.family.ui,
-            font-style: "Medium"
-          }
-
-          queueKey = frame : badges.kbdChip {
-            keyLabel {
-              contents: "⌘↩"
-            }
-          }
-        }
-
-        steerBtn = frame {
-          height: 28px,
-          layout: {stack: {align-items: .center, item-gap: 4px}},
-          fill: colorTokens.accent.primary,
-          corner-radius: lengthTokens.radius.sm,
-          padding: [0px, 8px],
-          children: [steerLabel, steerKey],
-
-          steerLabel = text {
-            fill: colorTokens.ink.on-accent,
-            contents: "Steer",
-            font-size: numTokens.typeSize.micro,
-            font-family: fontTokens.family.ui,
-            font-style: "Medium"
-          }
-
-          steerKey = text {
-            opacity: 0.82,
-            fill: colorTokens.ink.on-accent,
-            contents: "↩",
-            font-size: numTokens.typeSize.micro,
-            font-family: fontTokens.family.ui
-          }
-        }
-      }
     }
+  }
+
+  inputMaterial = frame : glass.focusedLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    corner-radius: lengthTokens.radius.card
+  }
+
+  editSurface = frame : glass.toolLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  resumeSurface = frame : glass.toolLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  removeSurface = frame : glass.toolLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  permSurface = frame : glass.toolLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    fill[0].color: colorTokens.surface.lens
+  }
+
+  modelSurface = frame : glass.toolLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    fill[0].color: colorTokens.surface.lens
+  }
+
+  stopSurface = frame : glass.fieldLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  queueSurface = frame : glass.fieldLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  steerSurface = frame : glass.inkButton {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    corner-radius: lengthTokens.radius.sm
   }
 }

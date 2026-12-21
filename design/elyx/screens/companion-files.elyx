@@ -2,8 +2,8 @@ import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "blocks/sidebar.elyx" as sidebarBlock
 import "blocks/file-drawer.elyx" as fileBlock
+import "controls/glass.elyx" as glass
 
-// Screen A: Local Project with Collapsible Right File Tree Open (Git A/M only, NO Git view) + Center Code Preview (WKWebView)
 export companionFileCodePreview = frame {
   doc: "文件管理与代码预览（本机）：右侧按需展开纯文件列表（读取 Git 仅标 A/M，不做 Git 视图），中间走 WKWebView + 轻量代码编辑器。",
   left: 320px,
@@ -11,8 +11,11 @@ export companionFileCodePreview = frame {
   width: 1080px,
   height: lengthTokens.size.window-h,
   layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-  fill: colorTokens.surface.shell,
-  border: colorTokens.border.shell-outer,
+  border: {
+    color: colorTokens.border.shell-outer,
+    width: 0.5px,
+    position: .outside
+  },
   shadow: [
     {
       drop-shadow: {
@@ -31,8 +34,9 @@ export companionFileCodePreview = frame {
     }
   ],
   corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
   overflow: .clip,
-  children: [leftSidebar, sheetInsetWrapper],
+  children: [windowMaterial, leftSidebar, sheetInsetWrapper],
 
   leftSidebar = frame : sidebarBlock.sidebarProjects {}
 
@@ -52,8 +56,7 @@ export companionFileCodePreview = frame {
       width: 100%,
       height: 100%,
       layout: {grid: {columns: [1fr, 208px], rows: 1fr}},
-      fill: colorTokens.surface.sheet,
-      border: colorTokens.border.sheet-edge,
+      border: {color: colorTokens.border.sheet-edge, width: 0.5px},
       shadow: {
         drop-shadow: {
           color: colorTokens.chrome.shadow-sheet,
@@ -62,6 +65,7 @@ export companionFileCodePreview = frame {
         }
       },
       corner-radius: lengthTokens.radius.sheet,
+      corner-smoothing: 0.6,
       overflow: .clip,
       children: [centerPreview, rightFileTree],
 
@@ -76,9 +80,16 @@ export companionFileCodePreview = frame {
       }
     }
   }
+
+  windowMaterial = frame : glass.windowFrost {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
 }
 
-// Screen B: Remote Host ('☁ rzbox') File Tree + Native macOS System Viewer (PDFKit / AVKit / Quick Look) with Local Cache
 export companionFileMediaPreview = frame {
   doc: "远端 Host 文件浏览与系统预览（☁ rzbox）：右侧直接列出远端目录并标记本地缓存，PDF/音视频/图片缓存后直接交 macOS 原生 Viewer。",
   left: 1720px,
@@ -86,8 +97,11 @@ export companionFileMediaPreview = frame {
   width: 1080px,
   height: lengthTokens.size.window-h,
   layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-  fill: colorTokens.surface.shell,
-  border: colorTokens.border.shell-outer,
+  border: {
+    color: colorTokens.border.shell-outer,
+    width: 0.5px,
+    position: .outside
+  },
   shadow: [
     {
       drop-shadow: {
@@ -106,8 +120,9 @@ export companionFileMediaPreview = frame {
     }
   ],
   corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
   overflow: .clip,
-  children: [leftSidebar, sheetInsetWrapper],
+  children: [windowMaterial, leftSidebar, sheetInsetWrapper],
 
   leftSidebar = frame : sidebarBlock.sidebarTerminals {}
 
@@ -127,8 +142,7 @@ export companionFileMediaPreview = frame {
       width: 100%,
       height: 100%,
       layout: {grid: {columns: [1fr, 208px], rows: 1fr}},
-      fill: colorTokens.surface.sheet,
-      border: colorTokens.border.sheet-edge,
+      border: {color: colorTokens.border.sheet-edge, width: 0.5px},
       shadow: {
         drop-shadow: {
           color: colorTokens.chrome.shadow-sheet,
@@ -137,6 +151,7 @@ export companionFileMediaPreview = frame {
         }
       },
       corner-radius: lengthTokens.radius.sheet,
+      corner-smoothing: 0.6,
       overflow: .clip,
       children: [centerPreview, rightFileTree],
 
@@ -150,5 +165,13 @@ export companionFileMediaPreview = frame {
         height: 100%
       }
     }
+  }
+
+  windowMaterial = frame : glass.windowFrost {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
   }
 }

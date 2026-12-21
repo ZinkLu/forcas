@@ -9,6 +9,11 @@ export companionCommandK = frame {
   top: 80px,
   width: lengthTokens.size.window-w,
   height: lengthTokens.size.window-h,
+  border: {
+    color: colorTokens.border.shell-outer,
+    width: 0.5px,
+    position: .outside
+  },
   shadow: {
     drop-shadow: {
       color: colorTokens.chrome.shadow-window,
@@ -18,6 +23,7 @@ export companionCommandK = frame {
     }
   },
   corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
   overflow: .clip,
   children: [underlyingCompanion, dimScrim, centeredPalette],
 

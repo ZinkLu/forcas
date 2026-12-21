@@ -2,66 +2,44 @@ import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
-import "controls/action-button.elyx" as buttons
-import "controls/badge.elyx" as badges
+import "resources/assets/check.svg" as checkIcon
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
-import "controls/icon-button.elyx" as iconBtns
+import "controls/glass.elyx" as glass
+import "controls/badge.elyx" as badges
+import "resources/assets/plus.svg" as plusIcon
 import "resources/assets/repo.svg" as repoIcon
 import "resources/assets/branch.svg" as branchIcon
-import "resources/assets/terminal.svg" as termIcon
-import "resources/assets/antigravity.svg" as antigravityIcon
-import "resources/assets/plug.svg" as plugIcon
-import "resources/assets/laptop.svg" as laptopIcon
 import "resources/assets/server.svg" as serverIcon
-import "resources/assets/check.svg" as checkIcon
-import "resources/assets/plus.svg" as plusIcon
 import "resources/assets/search.svg" as searchIcon
+import "resources/assets/terminal.svg" as termIcon
+import "resources/assets/laptop.svg" as laptopIcon
+import "controls/icon-button.elyx" as iconBtns
 import "resources/assets/chevron-down.svg" as chevronDownIcon
 import "resources/assets/chevron-right.svg" as chevronRightIcon
+import "controls/action-button.elyx" as buttons
 import "resources/assets/x-close.svg" as closeIcon
+import "resources/assets/plug.svg" as plugIcon
+import "resources/assets/antigravity.svg" as antigravityIcon
 
-// ============================================================================
-// 1. Worktree Divider Hover Quick-Create Popover
-//    Triggered by clicking the hover '+' on an active worktree divider ('feat/notch ── rzbox +').
-//    Creates directly inside that worktree (skips worktree selection); Terminal is highlighted default.
-// ============================================================================
 export worktreeQuickCreatePopover = frame {
   left: 40px,
   top: 40px,
   width: 222px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-  fill: colorTokens.surface.popover,
-  border: colorTokens.border.strong,
-  shadow: [
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 16px),
-        blur-radius: 38px,
-        spread: -4px
-      }
-    },
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window-ambient,
-        offset: point(0px, 3px),
-        blur-radius: 10px
-      }
-    },
-    {
-      inner-shadow: {
-        color: colorTokens.border.shell-rim,
-        offset: point(0px, 1px),
-        blur-radius: 1px
-      }
+  shadow: {
+    drop-shadow: {
+      color: colorTokens.chrome.shadow-window,
+      offset: point(0px, 12px),
+      blur-radius: 32px,
+      spread: -4px
     }
-  ],
-  filter: {type: .background-blur, radius: 22px, saturation: 1.15},
+  },
   corner-radius: 16px,
   corner-smoothing: 0.6,
   padding: 7px,
   children: [
+    panel,
     lockedContextBar,
     termDefaultRow,
     dividerLine,
@@ -104,7 +82,7 @@ export worktreeQuickCreatePopover = frame {
     hostPill = frame {
       height: 16px,
       layout: {stack: {align-items: .center, item-gap: 4px}},
-      fill: colorTokens.surface.sheet-subtle,
+      fill: colorTokens.surface.group-inset,
       border: {color: colorTokens.border.subtle, width: 0.5px},
       corner-radius: 4px,
       padding: [0px, 5px],
@@ -118,7 +96,7 @@ export worktreeQuickCreatePopover = frame {
       }
 
       txt = text {
-        fill: colorTokens.ink.tertiary,
+        fill: colorTokens.ink.glass-caption,
         contents: "rzbox",
         font-size: numTokens.typeSize.micro,
         font-family: fontTokens.family.mono
@@ -138,11 +116,9 @@ export worktreeQuickCreatePopover = frame {
         align-items: .center
       }
     },
-    fill: colorTokens.accent.primary-soft,
-    border: {color: colorTokens.accent.primary-border, width: 0.5px},
     corner-radius: 8px,
     padding: [0px, 8px],
-    children: [ico, lbl, hint],
+    children: [highlight, ico, lbl, hint],
 
     ico = asset {
       width: 13px,
@@ -187,7 +163,7 @@ export worktreeQuickCreatePopover = frame {
     children: txt,
 
     txt = text {
-      fill: colorTokens.ink.tertiary,
+      fill: colorTokens.ink.glass-caption,
       contents: "New Agent Chat",
       font-size: 10,
       font-family: fontTokens.family.ui,
@@ -321,13 +297,25 @@ export worktreeQuickCreatePopover = frame {
       contents: chevronRightIcon
     }
   }
+
+  panel = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  highlight = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    filter[0].visible: .false
+  }
 }
 
-// ============================================================================
-// 2. Project '+' New Task Sheet (Right Inset Paper Sheet)
-//    Defaults to creating a Terminal -> prompts associating an existing Worktree on the LEFT
-//    and places the Create New Worktree panel directly BESIDE IT on the RIGHT.
-// ============================================================================
 export projectNewTaskSheet = frame {
   left: 340px,
   top: 40px,
@@ -335,7 +323,7 @@ export projectNewTaskSheet = frame {
   height: 616px,
   layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
   fill: colorTokens.surface.sheet,
-  border: colorTokens.border.sheet-edge,
+  border: {color: colorTokens.border.sheet-edge, width: 0.5px},
   shadow: {
     drop-shadow: {
       color: colorTokens.chrome.shadow-sheet,
@@ -344,6 +332,7 @@ export projectNewTaskSheet = frame {
     }
   },
   corner-radius: lengthTokens.radius.sheet,
+  corner-smoothing: 0.6,
   overflow: .clip,
   children: [sheetHeader, bodyWrap, footerBar],
 
@@ -409,12 +398,6 @@ export projectNewTaskSheet = frame {
           contents: "Esc"
         }
       }
-
-      closeBtn = frame : iconBtns.iconButton {
-        glyph {
-          contents: closeIcon
-        }
-      }
     }
   }
 
@@ -460,11 +443,9 @@ export projectNewTaskSheet = frame {
           layout: {
             stack: {direction: .column, align-items: .stretch, item-gap: 8px}
           },
-          fill: colorTokens.accent.primary-soft,
-          border: colorTokens.accent.primary-border,
           corner-radius: 12px,
           padding: [10px, 11px],
-          children: [topRow, titleTxt, subTxt],
+          children: [terminalChoice, topRow, titleTxt, subTxt],
 
           topRow = frame {
             width: 100%,
@@ -509,8 +490,8 @@ export projectNewTaskSheet = frame {
           layout: {
             stack: {direction: .column, align-items: .stretch, item-gap: 8px}
           },
-          fill: colorTokens.surface.sheet-subtle,
-          border: {color: colorTokens.border.subtle, width: 0.75px},
+          fill: colorTokens.surface.group-inset,
+          border: {color: colorTokens.border.hairline, width: 0.5px},
           corner-radius: 12px,
           padding: [10px, 11px],
           children: [ico, titleTxt, subTxt],
@@ -543,8 +524,8 @@ export projectNewTaskSheet = frame {
           layout: {
             stack: {direction: .column, align-items: .stretch, item-gap: 8px}
           },
-          fill: colorTokens.surface.sheet-subtle,
-          border: {color: colorTokens.border.subtle, width: 0.75px},
+          fill: colorTokens.surface.group-inset,
+          border: {color: colorTokens.border.hairline, width: 0.5px},
           corner-radius: 12px,
           padding: [10px, 11px],
           children: [ico, titleTxt, subTxt],
@@ -577,8 +558,8 @@ export projectNewTaskSheet = frame {
           layout: {
             stack: {direction: .column, align-items: .stretch, item-gap: 8px}
           },
-          fill: colorTokens.surface.sheet-subtle,
-          border: {color: colorTokens.border.subtle, width: 0.75px},
+          fill: colorTokens.surface.group-inset,
+          border: {color: colorTokens.border.hairline, width: 0.5px},
           corner-radius: 12px,
           padding: [10px, 11px],
           children: [ico, titleTxt, subTxt],
@@ -648,8 +629,8 @@ export projectNewTaskSheet = frame {
           layout: {
             stack: {direction: .column, align-items: .stretch, item-gap: 8px}
           },
-          fill: colorTokens.surface.sheet-subtle,
-          border: {color: colorTokens.border.subtle, width: 0.75px},
+          fill: colorTokens.surface.group-inset,
+          border: {color: colorTokens.border.hairline, width: 0.5px},
           corner-radius: 12px,
           padding: 12px,
           children: [cardHead, wtOpt1, wtOpt2, wtOpt3, wtOpt4],
@@ -688,11 +669,9 @@ export projectNewTaskSheet = frame {
                 align-items: .center
               }
             },
-            fill: colorTokens.surface.sheet,
-            border: colorTokens.accent.primary-border,
             corner-radius: 8px,
             padding: [8px, 9px],
-            children: [dot, infoCol, chk],
+            children: [branchChoice, dot, infoCol, chk],
 
             dot = shape {
               width: 7px,
@@ -720,7 +699,7 @@ export projectNewTaskSheet = frame {
               }
 
               metaLine = text {
-                fill: colorTokens.ink.tertiary,
+                fill: colorTokens.ink.glass-caption,
                 contents: "Local · 3 active",
                 font-size: 10,
                 font-family: fontTokens.family.ui
@@ -745,7 +724,7 @@ export projectNewTaskSheet = frame {
                 align-items: .center
               }
             },
-            fill: colorTokens.surface.sheet,
+            fill: colorTokens.surface.shell-hover,
             border: {color: colorTokens.border.subtle, width: 0.5px},
             corner-radius: 8px,
             padding: [8px, 9px],
@@ -776,7 +755,7 @@ export projectNewTaskSheet = frame {
               }
 
               metaLine = text {
-                fill: colorTokens.ink.tertiary,
+                fill: colorTokens.ink.glass-caption,
                 contents: "2 active",
                 font-size: 10,
                 font-family: fontTokens.family.ui
@@ -847,7 +826,7 @@ export projectNewTaskSheet = frame {
               }
 
               metaLine = text {
-                fill: colorTokens.ink.tertiary,
+                fill: colorTokens.ink.glass-caption,
                 contents: "Idle",
                 font-size: 10,
                 font-family: fontTokens.family.ui
@@ -918,7 +897,7 @@ export projectNewTaskSheet = frame {
               }
 
               metaLine = text {
-                fill: colorTokens.ink.tertiary,
+                fill: colorTokens.ink.glass-caption,
                 contents: "Idle",
                 font-size: 10,
                 font-family: fontTokens.family.ui
@@ -957,8 +936,8 @@ export projectNewTaskSheet = frame {
           layout: {
             grid: {columns: 1fr, rows: [.auto, 1fr, .auto], row-gap: 12px}
           },
-          fill: colorTokens.surface.sheet-subtle,
-          border: {color: colorTokens.border.subtle, width: 0.75px},
+          fill: colorTokens.surface.group-inset,
+          border: {color: colorTokens.border.hairline, width: 0.5px},
           corner-radius: 12px,
           padding: 12px,
           children: [cardHead, formFields, createWtBtn],
@@ -1004,7 +983,7 @@ export projectNewTaskSheet = frame {
               children: [lbl, pillsRow],
 
               lbl = text {
-                fill: colorTokens.ink.tertiary,
+                fill: colorTokens.ink.glass-caption,
                 contents: "Host",
                 font-size: numTokens.typeSize.micro,
                 font-family: fontTokens.family.ui
@@ -1027,10 +1006,8 @@ export projectNewTaskSheet = frame {
                       item-gap: 4px
                     }
                   },
-                  fill: colorTokens.surface.sheet,
-                  border: colorTokens.accent.primary-border,
                   corner-radius: 8px,
-                  children: [ico, txt],
+                  children: [hostChoice, ico, txt],
 
                   ico = asset {
                     width: 10px,
@@ -1058,7 +1035,7 @@ export projectNewTaskSheet = frame {
                       item-gap: 4px
                     }
                   },
-                  fill: colorTokens.surface.sheet,
+                  fill: colorTokens.surface.group-inset,
                   border: {color: colorTokens.border.subtle, width: 0.5px},
                   corner-radius: 8px,
                   children: [ico, txt],
@@ -1088,7 +1065,7 @@ export projectNewTaskSheet = frame {
                       item-gap: 4px
                     }
                   },
-                  fill: colorTokens.surface.sheet,
+                  fill: colorTokens.surface.group-inset,
                   border: {color: colorTokens.border.subtle, width: 0.5px},
                   corner-radius: 8px,
                   children: [ico, txt],
@@ -1122,7 +1099,7 @@ export projectNewTaskSheet = frame {
               children: [lbl, inputBox],
 
               lbl = text {
-                fill: colorTokens.ink.tertiary,
+                fill: colorTokens.ink.glass-caption,
                 contents: "Branch",
                 font-size: numTokens.typeSize.micro,
                 font-family: fontTokens.family.ui
@@ -1139,11 +1116,9 @@ export projectNewTaskSheet = frame {
                     align-items: .center
                   }
                 },
-                fill: colorTokens.surface.sheet,
-                border: {color: colorTokens.border.strong, width: 0.75px},
                 corner-radius: 8px,
                 padding: [0px, 8px],
-                children: [ico, val],
+                children: [fieldSurface, ico, val],
 
                 ico = asset {
                   width: 11px,
@@ -1173,7 +1148,7 @@ export projectNewTaskSheet = frame {
               children: [lbl, selectBox],
 
               lbl = text {
-                fill: colorTokens.ink.tertiary,
+                fill: colorTokens.ink.glass-caption,
                 contents: "Base",
                 font-size: numTokens.typeSize.micro,
                 font-family: fontTokens.family.ui
@@ -1185,11 +1160,9 @@ export projectNewTaskSheet = frame {
                 layout: {
                   grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}
                 },
-                fill: colorTokens.surface.sheet,
-                border: {color: colorTokens.border.subtle, width: 0.75px},
                 corner-radius: 8px,
                 padding: [0px, 8px],
-                children: [val, chev],
+                children: [selectSurface, val, chev],
 
                 val = text {
                   fill: colorTokens.ink.secondary,
@@ -1210,7 +1183,6 @@ export projectNewTaskSheet = frame {
 
           createWtBtn = frame : buttons.secondaryButton {
             width: 100%,
-            height: 32px,
 
             label {
               contents: "+ Create Worktree & Terminal"
@@ -1264,56 +1236,88 @@ export projectNewTaskSheet = frame {
           contents: "Cancel"
         }
       }
-
-      confirmBtn = frame : buttons.actionButton {
-        label {
-          contents: "Open Terminal ⏎"
-        }
-      }
     }
+  }
+
+  closeBtn = frame : iconBtns.iconButton {
+    glyph {
+      contents: closeIcon
+    }
+  }
+
+  confirmBtn = frame : buttons.actionButton {
+    label {
+      contents: "Open Terminal ⏎"
+    }
+  }
+
+  terminalChoice = frame : glass.inputLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    corner-radius: lengthTokens.radius.card,
+    border[0].color: colorTokens.accent.primary-border,
+    fill[0].color: colorTokens.surface.lens-active
+  }
+
+  branchChoice = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    border[0].color: colorTokens.accent.primary-border
+  }
+
+  hostChoice = frame : glass.fieldLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    border[0].color: colorTokens.accent.primary-border,
+    border[0].width: 0.75px,
+    fill[0].color: colorTokens.surface.segment-thumb
+  }
+
+  fieldSurface = frame : glass.fieldLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    border[0].width: 0.75px
+  }
+
+  selectSurface = frame : glass.fieldLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
   }
 }
 
-// ============================================================================
-// 3. Searchable SSH Host Picker Popover (Term Tab -> '+ 连接主机…' / ⌘T)
-//    Scales cleanly to 50+ hosts in ~/.ssh/config without dumping idle hosts into the sidebar.
-// ============================================================================
 export sshHostPickerPopover = frame {
   left: 40px,
   top: 400px,
   width: 256px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-  fill: colorTokens.surface.popover,
-  border: colorTokens.border.strong,
-  shadow: [
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 16px),
-        blur-radius: 38px,
-        spread: -4px
-      }
-    },
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window-ambient,
-        offset: point(0px, 3px),
-        blur-radius: 10px
-      }
-    },
-    {
-      inner-shadow: {
-        color: colorTokens.border.shell-rim,
-        offset: point(0px, 1px),
-        blur-radius: 1px
-      }
+  shadow: {
+    drop-shadow: {
+      color: colorTokens.chrome.shadow-window,
+      offset: point(0px, 12px),
+      blur-radius: 32px,
+      spread: -4px
     }
-  ],
-  filter: {type: .background-blur, radius: 22px, saturation: 1.15},
+  },
   corner-radius: 16px,
   corner-smoothing: 0.6,
   padding: 7px,
   children: [
+    panel,
     searchBar,
     divider1,
     hostMatch1,
@@ -1334,11 +1338,9 @@ export sshHostPickerPopover = frame {
         align-items: .center
       }
     },
-    fill: colorTokens.surface.sheet-subtle,
-    border: {color: colorTokens.border.subtle, width: 0.5px},
     corner-radius: 8px,
     padding: [0px, 8px],
-    children: [ico, queryCluster, escChip],
+    children: [searchSurface, ico, queryCluster, escChip],
 
     ico = asset {
       width: 12px,
@@ -1397,11 +1399,9 @@ export sshHostPickerPopover = frame {
         align-items: .center
       }
     },
-    fill: colorTokens.accent.primary-soft,
-    border: {color: colorTokens.accent.primary-border, width: 0.5px},
     corner-radius: 8px,
     padding: [0px, 8px],
-    children: [ico, nameTxt, rightHint],
+    children: [highlight, ico, nameTxt, rightHint],
 
     ico = asset {
       width: 13px,
@@ -1457,7 +1457,7 @@ export sshHostPickerPopover = frame {
     }
 
     ipTxt = text {
-      fill: colorTokens.ink.tertiary,
+      fill: colorTokens.ink.glass-caption,
       contents: "10.0.4.88",
       font-size: 10,
       font-family: fontTokens.family.mono
@@ -1494,7 +1494,7 @@ export sshHostPickerPopover = frame {
     }
 
     ipTxt = text {
-      fill: colorTokens.ink.tertiary,
+      fill: colorTokens.ink.glass-caption,
       contents: "10.0.4.91",
       font-size: 10,
       font-family: fontTokens.family.mono
@@ -1520,17 +1520,45 @@ export sshHostPickerPopover = frame {
     children: [leftTxt, rightTxt],
 
     leftTxt = text {
-      fill: colorTokens.ink.tertiary,
+      fill: colorTokens.ink.glass-caption,
       contents: "3 of 50 hosts",
       font-size: 10,
       font-family: fontTokens.family.ui
     }
 
     rightTxt = text {
-      fill: colorTokens.ink.tertiary,
+      fill: colorTokens.ink.glass-caption,
       contents: "user@host supported",
       font-size: 10,
       font-family: fontTokens.family.mono
     }
+  }
+
+  panel = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  searchSurface = frame : glass.fieldLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    border[0].color: colorTokens.accent.primary-border,
+    border[0].width: 0.75px,
+    filter[0].visible: .false
+  }
+
+  highlight = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    filter[0].visible: .false
   }
 }

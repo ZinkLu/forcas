@@ -1,11 +1,13 @@
 import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
-import "controls/sidebar-subrow.elyx" as subrows
+import "controls/badge.elyx" as badges
 import "blocks/sidebar.elyx" as sidebarBlock
 import "blocks/sheet-header.elyx" as headerBlock
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composerBlock
 import "blocks/ports-popover.elyx" as portsBlock
+import "controls/sidebar-subrow.elyx" as subrows
+import "controls/glass.elyx" as glass
 
 export companionNeedsYou = frame {
   doc: "待审批直达 + 精简 Ports 弹层：firebuddy 审批门禁；右上 Ports 去掉说明标签与自动探测，仅保留映射开关与单行新增。",
@@ -13,8 +15,11 @@ export companionNeedsYou = frame {
   top: 80px,
   width: lengthTokens.size.window-w,
   height: lengthTokens.size.window-h,
-  fill: colorTokens.surface.shell,
-  border: colorTokens.border.shell-outer,
+  border: {
+    color: colorTokens.border.shell-outer,
+    width: 0.5px,
+    position: .outside
+  },
   shadow: [
     {
       drop-shadow: {
@@ -33,8 +38,9 @@ export companionNeedsYou = frame {
     }
   ],
   corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
   overflow: .clip,
-  children: [mainGrid, anchoredPortsPopover],
+  children: [windowMaterial, mainGrid, anchoredPortsPopover],
 
   mainGrid = frame {
     width: 100%,
@@ -83,7 +89,7 @@ export companionNeedsYou = frame {
         height: 100%,
         layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
         fill: colorTokens.surface.sheet,
-        border: colorTokens.border.sheet-edge,
+        border: {color: colorTokens.border.sheet-edge, width: 0.5px},
         shadow: {
           drop-shadow: {
             color: colorTokens.chrome.shadow-sheet,
@@ -92,21 +98,27 @@ export companionNeedsYou = frame {
           }
         },
         corner-radius: lengthTokens.radius.sheet,
+        corner-smoothing: 0.6,
         overflow: .clip,
         children: [sheetTopBar, conversationStream, composerDock],
 
-        sheetTopBar = frame : headerBlock.sheetHeaderBotPortsOpen {
+        sheetTopBar = frame : headerBlock.sheetHeaderBot {
           width: 100%,
 
+          actionCluster {
+            @with-variant(badges.portPillActive)
+            portsTrigger {}
+          }
+
           titleCluster {
+            sessionTitle {
+              contents: "Story Table 合并审批"
+            }
+
             botBadge {
               bName {
                 contents: "firebuddy"
               }
-            }
-
-            sessionTitle {
-              contents: "Story Table 合并审批"
             }
           }
         }
@@ -140,10 +152,6 @@ export companionNeedsYou = frame {
           idleComposer = frame : composerBlock.composerIdle {
             width: 100%,
 
-            tasksDockStrip {
-              display: .none
-            }
-
             inputBox {
               inputRow {
                 filePill {
@@ -155,6 +163,10 @@ export companionNeedsYou = frame {
                 }
               }
             }
+
+            tasksDockStrip {
+              display: .none
+            }
           }
         }
       }
@@ -165,5 +177,13 @@ export companionNeedsYou = frame {
   anchoredPortsPopover = frame : portsBlock.portsPopover {
     left: 496px,
     top: 52px
+  }
+
+  windowMaterial = frame : glass.windowFrost {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
   }
 }

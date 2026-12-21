@@ -4,6 +4,7 @@ import "blocks/sidebar.elyx" as sidebarBlock
 import "blocks/sheet-header.elyx" as headerBlock
 import "blocks/terminal-follow.elyx" as termBlock
 import "blocks/new-task-panel.elyx" as newTaskBlock
+import "controls/glass.elyx" as glass
 
 export companionTerminal = frame {
   doc: "Term 分页：只展示有活跃终端的主机分组（不铺满全部 SSH 配置），顶部固定 [+ 主机] 按需检索全部配置，行右 + 直建终端。",
@@ -12,8 +13,11 @@ export companionTerminal = frame {
   width: lengthTokens.size.window-w,
   height: lengthTokens.size.window-h,
   layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-  fill: colorTokens.surface.shell,
-  border: colorTokens.border.shell-outer,
+  border: {
+    color: colorTokens.border.shell-outer,
+    width: 0.5px,
+    position: .outside
+  },
   shadow: [
     {
       drop-shadow: {
@@ -32,8 +36,9 @@ export companionTerminal = frame {
     }
   ],
   corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
   overflow: .clip,
-  children: [leftSidebar, sheetInsetWrapper],
+  children: [windowMaterial, leftSidebar, sheetInsetWrapper],
 
   leftSidebar = frame : sidebarBlock.sidebarTerminals {}
 
@@ -54,7 +59,7 @@ export companionTerminal = frame {
       height: 100%,
       layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
       fill: colorTokens.surface.sheet,
-      border: colorTokens.border.sheet-edge,
+      border: {color: colorTokens.border.sheet-edge, width: 0.5px},
       shadow: {
         drop-shadow: {
           color: colorTokens.chrome.shadow-sheet,
@@ -63,6 +68,7 @@ export companionTerminal = frame {
         }
       },
       corner-radius: lengthTokens.radius.sheet,
+      corner-smoothing: 0.6,
       overflow: .clip,
       children: [sheetTopBar, termBodyWrap],
 
@@ -84,17 +90,27 @@ export companionTerminal = frame {
       }
     }
   }
+
+  windowMaterial = frame : glass.windowFrost {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
 }
 
-// Screen B: Click top-right '[+ 主机]' (or ⌘T) -> Searchable SSH Host Picker popover (handles 50+ hosts cleanly!)
 export companionTerminalConnectHost = frame {
   doc: "Term 连接新主机（⌘T）：点顶部固定 [+ 主机] 弹出即时模糊搜索框，50+ 台 SSH 主机按需检索，回车直连后自动加入侧栏分组。",
   left: 1520px,
   top: 80px,
   width: lengthTokens.size.window-w,
   height: lengthTokens.size.window-h,
-  fill: colorTokens.surface.shell,
-  border: colorTokens.border.shell-outer,
+  border: {
+    color: colorTokens.border.shell-outer,
+    width: 0.5px,
+    position: .outside
+  },
   shadow: [
     {
       drop-shadow: {
@@ -113,8 +129,9 @@ export companionTerminalConnectHost = frame {
     }
   ],
   corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
   overflow: .clip,
-  children: [baseGrid, hostPicker],
+  children: [windowMaterial, baseGrid, hostPicker],
 
   baseGrid = frame {
     left: 0px,
@@ -128,7 +145,6 @@ export companionTerminalConnectHost = frame {
       topChrome {
         addTopPill {
           fill[0].color: colorTokens.accent.primary-soft,
-          border[0].color: colorTokens.accent.primary-border,
 
           lbl {
             fill[0].color: colorTokens.accent.primary
@@ -136,6 +152,11 @@ export companionTerminalConnectHost = frame {
 
           plusIco {
             fill[0].color: colorTokens.accent.primary
+          }
+
+          lens {
+            border[0].color: colorTokens.accent.primary-border,
+            fill[0].color: colorTokens.surface.lens-active
           }
         }
       }
@@ -158,7 +179,7 @@ export companionTerminalConnectHost = frame {
         height: 100%,
         layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
         fill: colorTokens.surface.sheet,
-        border: colorTokens.border.sheet-edge,
+        border: {color: colorTokens.border.sheet-edge, width: 0.5px},
         shadow: {
           drop-shadow: {
             color: colorTokens.chrome.shadow-sheet,
@@ -167,6 +188,7 @@ export companionTerminalConnectHost = frame {
           }
         },
         corner-radius: lengthTokens.radius.sheet,
+        corner-smoothing: 0.6,
         overflow: .clip,
         children: [sheetTopBar, termBodyWrap],
 
@@ -193,5 +215,13 @@ export companionTerminalConnectHost = frame {
   hostPicker = frame : newTaskBlock.sshHostPickerPopover {
     left: 228px,
     top: 12px
+  }
+
+  windowMaterial = frame : glass.windowFrost {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
   }
 }

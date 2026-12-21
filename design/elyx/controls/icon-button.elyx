@@ -1,6 +1,7 @@
 import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "resources/assets/external-open.svg" as defaultIcon
+import "controls/glass.elyx" as glass
 
 @variants(iconButtonHover, iconButtonActive, iconButtonDisabled)
 export iconButton = frame {
@@ -9,9 +10,9 @@ export iconButton = frame {
   width: 28px,
   height: 28px,
   layout: {stack: {justify-content: .center, align-items: .center}},
-  corner-radius: lengthTokens.radius.sm,
+  corner-radius: lengthTokens.radius.pill,
   corner-smoothing: 0.6,
-  children: glyph,
+  children: [iconLens, glyph],
 
   glyph = asset {
     width: 16px,
@@ -19,27 +20,42 @@ export iconButton = frame {
     fill: colorTokens.ink.secondary,
     contents: defaultIcon
   }
+
+  iconLens = frame : glass.controlLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    display: .none,
+    ignore-stack: .true
+  }
 }
 
 export iconButtonHover = frame : iconButton {
   left: 120px,
   top: 40px,
-  fill[0].color: colorTokens.surface.sheet-hover,
 
   glyph {
     fill[0].color: colorTokens.ink.primary
+  }
+
+  iconLens {
+    display: .visible
   }
 }
 
 export iconButtonActive = frame : iconButton {
   left: 200px,
   top: 40px,
-  border[0].color: colorTokens.accent.primary-border,
-  border[0].width: 0.75px,
-  fill[0].color: colorTokens.accent.primary-soft,
 
   glyph {
     fill[0].color: colorTokens.accent.primary
+  }
+
+  iconLens {
+    border[0].color: colorTokens.accent.primary-border,
+    fill[0].color: colorTokens.surface.lens-active,
+    display: .visible
   }
 }
 

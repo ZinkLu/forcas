@@ -1,10 +1,11 @@
 import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
-import "controls/sidebar-row.elyx" as rows
 import "blocks/sidebar.elyx" as sidebarBlock
+import "controls/sidebar-row.elyx" as rows
 import "blocks/sheet-header.elyx" as headerBlock
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composerBlock
+import "controls/glass.elyx" as glass
 
 export companionDragPin = frame {
   doc: "Bot 拖拽排序（无 Pin）+ 悬停菜单 + 富协议流：任意 Bot 拎起变深色胶囊调整顺序，行右侧直接点 + 开新会话。",
@@ -12,8 +13,11 @@ export companionDragPin = frame {
   top: 80px,
   width: lengthTokens.size.window-w,
   height: lengthTokens.size.window-h,
-  fill: colorTokens.surface.shell,
-  border: colorTokens.border.shell-outer,
+  border: {
+    color: colorTokens.border.shell-outer,
+    width: 0.5px,
+    position: .outside
+  },
   shadow: [
     {
       drop-shadow: {
@@ -32,8 +36,9 @@ export companionDragPin = frame {
     }
   ],
   corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
   overflow: .clip,
-  children: [mainGrid, liftedDragPill, floatingRowMenu],
+  children: [windowMaterial, mainGrid, liftedDragPill, floatingRowMenu],
 
   mainGrid = frame {
     width: 100%,
@@ -60,7 +65,7 @@ export companionDragPin = frame {
         height: 100%,
         layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
         fill: colorTokens.surface.sheet,
-        border: colorTokens.border.sheet-edge,
+        border: {color: colorTokens.border.sheet-edge, width: 0.5px},
         shadow: {
           drop-shadow: {
             color: colorTokens.chrome.shadow-sheet,
@@ -69,6 +74,7 @@ export companionDragPin = frame {
           }
         },
         corner-radius: lengthTokens.radius.sheet,
+        corner-smoothing: 0.6,
         overflow: .clip,
         children: [sheetTopBar, conversationStream, composerDock],
 
@@ -105,7 +111,7 @@ export companionDragPin = frame {
     }
   }
 
-  // Lifted high-contrast floating capsule riding smoothly above the unified Bot list to reorder
+  // Lifted high-contrast capsule in the Bot list.
   liftedDragPill = frame : rows.sidebarRowDragging {
     left: 16px,
     top: 158px,
@@ -115,9 +121,17 @@ export companionDragPin = frame {
     }
   }
 
-  // Floating hover action menu anchored cleanly to infra-watch's `...` trigger
+  // Floating hover action menu anchored cleanly to puzle-charts's `...` trigger (above sidebar & sheet edge)
   floatingRowMenu = frame : sidebarBlock.rowContextPopover {
     left: 196px,
     top: 252px
+  }
+
+  windowMaterial = frame : glass.windowFrost {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
   }
 }

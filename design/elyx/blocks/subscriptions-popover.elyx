@@ -4,22 +4,18 @@ import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
-import "resources/assets/antigravity.svg" as antigravityIcon
+import "controls/glass.elyx" as glass
 import "resources/assets/pin.svg" as pinIcon
-import "resources/assets/refresh.svg" as refreshIcon
 import "resources/assets/server.svg" as serverIcon
 import "resources/assets/laptop.svg" as laptopIcon
+import "resources/assets/antigravity.svg" as antigravityIcon
+import "resources/assets/refresh.svg" as refreshIcon
 
-// ============================================================================
-// Unified Multi-Server Subscriptions Popover (376px wide, strict 4px grid, 100% English)
-// ============================================================================
 export subscriptionsPopover = frame {
   left: 40px,
   top: 40px,
   width: 376px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  fill: colorTokens.surface.popover,
-  border: colorTokens.border.strong,
   shadow: [
     {
       drop-shadow: {
@@ -35,21 +31,14 @@ export subscriptionsPopover = frame {
         offset: point(0px, 4px),
         blur-radius: 12px
       }
-    },
-    {
-      inner-shadow: {
-        color: colorTokens.border.shell-rim,
-        offset: point(0px, 1px),
-        blur-radius: 1px
-      }
     }
   ],
-  filter: {type: .background-blur, radius: 22px, saturation: 1.15},
   corner-radius: lengthTokens.radius.sheet,
   corner-smoothing: 0.6,
   padding: 12px,
-  children: [topBar, div1, subList, div2, footerToggle],
+  children: [panel, topBar, div1, subList, div2, footerToggle],
 
+  // Top bar: Title + Node count pill + Filter + Refresh (zero explanatory clutter)
   topBar = frame {
     width: 100%,
     layout: {
@@ -91,7 +80,7 @@ export subscriptionsPopover = frame {
         }
 
         sTxt = text {
-          fill: colorTokens.ink.tertiary,
+          fill: colorTokens.ink.glass-caption,
           contents: "4 Hosts",
           font-size: numTokens.typeSize.micro,
           font-family: fontTokens.family.ui
@@ -107,6 +96,7 @@ export subscriptionsPopover = frame {
       height: 24px,
       layout: {stack: {align-items: .center, item-gap: 2px}},
       fill: colorTokens.surface.segment-track,
+      border: {color: colorTokens.border.subtle, width: 0.5px},
       corner-radius: lengthTokens.radius.pill,
       padding: 2px,
       children: [fAll, fPinned],
@@ -114,10 +104,9 @@ export subscriptionsPopover = frame {
       fAll = frame {
         height: 20px,
         layout: {stack: {justify-content: .center, align-items: .center}},
-        fill: colorTokens.surface.segment-thumb,
         corner-radius: lengthTokens.radius.pill,
         padding: [0px, 8px],
-        children: txt,
+        children: [thumbLens, txt],
 
         txt = text {
           fill: colorTokens.ink.primary,
@@ -136,7 +125,7 @@ export subscriptionsPopover = frame {
         children: txt,
 
         txt = text {
-          fill: colorTokens.ink.tertiary,
+          fill: colorTokens.ink.glass-caption,
           contents: "Pinned",
           font-size: numTokens.typeSize.micro,
           font-family: fontTokens.family.ui
@@ -166,19 +155,22 @@ export subscriptionsPopover = frame {
     fill: colorTokens.border.hairline
   }
 
+  // Unified multi-server list (shared accounts merged with node tags + remote-only accounts side-by-side)
   subList = frame {
     width: 100%,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
     children: [cardCodex, cardClaudeMax, cardAntigravity, cardClaudeRemote],
 
+    // 1. Codex Pro — Pinned, 84% (amber whisper warning) across rzbox & gpu-01
     cardCodex = frame {
       width: 100%,
       layout: {
         stack: {direction: .column, align-items: .stretch, item-gap: 8px}
       },
-      fill: colorTokens.surface.sheet-subtle,
+      fill: colorTokens.surface.group-inset,
       border: {color: colorTokens.border.hairline, width: 0.75px},
       corner-radius: lengthTokens.radius.card,
+      corner-smoothing: 0.6,
       padding: [8px, 12px],
       children: [headRow, barsRow],
 
@@ -214,7 +206,7 @@ export subscriptionsPopover = frame {
           }
 
           acct = text {
-            fill: colorTokens.ink.tertiary,
+            fill: colorTokens.ink.glass-caption,
             contents: "zink@",
             font-size: numTokens.typeSize.micro,
             font-family: fontTokens.family.mono
@@ -237,7 +229,7 @@ export subscriptionsPopover = frame {
           }
 
           hTxt = text {
-            fill: colorTokens.ink.tertiary,
+            fill: colorTokens.ink.glass-caption,
             contents: "rzbox · gpu-01",
             font-size: numTokens.typeSize.micro,
             font-family: fontTokens.family.mono
@@ -248,7 +240,7 @@ export subscriptionsPopover = frame {
           width: 20px,
           height: 20px,
           layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: colorTokens.accent.primary-soft,
+          fill: colorTokens.surface.lens-active,
           corner-radius: lengthTokens.radius.xs,
           children: pIco,
 
@@ -281,7 +273,7 @@ export subscriptionsPopover = frame {
             children: [k, v],
 
             k = text {
-              fill: colorTokens.ink.tertiary,
+              fill: colorTokens.ink.glass-caption,
               contents: "5h · resets 32m",
               font-size: numTokens.typeSize.micro,
               font-family: fontTokens.family.ui
@@ -329,7 +321,7 @@ export subscriptionsPopover = frame {
             children: [k, v],
 
             k = text {
-              fill: colorTokens.ink.tertiary,
+              fill: colorTokens.ink.glass-caption,
               contents: "7d weekly",
               font-size: numTokens.typeSize.micro,
               font-family: fontTokens.family.ui
@@ -363,14 +355,16 @@ export subscriptionsPopover = frame {
       }
     }
 
+    // 2. Claude Max — Pinned, 68% across 本机 & rzbox
     cardClaudeMax = frame {
       width: 100%,
       layout: {
         stack: {direction: .column, align-items: .stretch, item-gap: 8px}
       },
-      fill: colorTokens.surface.sheet-subtle,
+      fill: colorTokens.surface.group-inset,
       border: {color: colorTokens.border.hairline, width: 0.75px},
       corner-radius: lengthTokens.radius.card,
+      corner-smoothing: 0.6,
       padding: [8px, 12px],
       children: [headRow, barsRow],
 
@@ -406,7 +400,7 @@ export subscriptionsPopover = frame {
           }
 
           acct = text {
-            fill: colorTokens.ink.tertiary,
+            fill: colorTokens.ink.glass-caption,
             contents: "personal@",
             font-size: numTokens.typeSize.micro,
             font-family: fontTokens.family.mono
@@ -429,7 +423,7 @@ export subscriptionsPopover = frame {
           }
 
           hTxt = text {
-            fill: colorTokens.ink.tertiary,
+            fill: colorTokens.ink.glass-caption,
             contents: "Local · rzbox",
             font-size: numTokens.typeSize.micro,
             font-family: fontTokens.family.ui
@@ -440,7 +434,7 @@ export subscriptionsPopover = frame {
           width: 20px,
           height: 20px,
           layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: colorTokens.accent.primary-soft,
+          fill: colorTokens.surface.lens-active,
           corner-radius: lengthTokens.radius.xs,
           children: pIco,
 
@@ -473,7 +467,7 @@ export subscriptionsPopover = frame {
             children: [k, v],
 
             k = text {
-              fill: colorTokens.ink.tertiary,
+              fill: colorTokens.ink.glass-caption,
               contents: "5h · resets 1h42m",
               font-size: numTokens.typeSize.micro,
               font-family: fontTokens.family.ui
@@ -520,7 +514,7 @@ export subscriptionsPopover = frame {
             children: [k, v],
 
             k = text {
-              fill: colorTokens.ink.tertiary,
+              fill: colorTokens.ink.glass-caption,
               contents: "7d · resets Thu",
               font-size: numTokens.typeSize.micro,
               font-family: fontTokens.family.ui
@@ -554,14 +548,16 @@ export subscriptionsPopover = frame {
       }
     }
 
+    // 3. Antigravity — Unpinned, aggregated across 本机 · rzbox · jump
     cardAntigravity = frame {
       width: 100%,
       layout: {
         stack: {direction: .column, align-items: .stretch, item-gap: 8px}
       },
-      fill: colorTokens.surface.sheet-subtle,
+      fill: colorTokens.surface.group-inset,
       border: {color: colorTokens.border.hairline, width: 0.75px},
       corner-radius: lengthTokens.radius.card,
+      corner-smoothing: 0.6,
       padding: [8px, 12px],
       children: [headRow, barsRow],
 
@@ -597,7 +593,7 @@ export subscriptionsPopover = frame {
           }
 
           acct = text {
-            fill: colorTokens.ink.tertiary,
+            fill: colorTokens.ink.glass-caption,
             contents: "zinklu@",
             font-size: numTokens.typeSize.micro,
             font-family: fontTokens.family.mono
@@ -613,7 +609,7 @@ export subscriptionsPopover = frame {
           children: hTxt,
 
           hTxt = text {
-            fill: colorTokens.ink.tertiary,
+            fill: colorTokens.ink.glass-caption,
             contents: "Local · rzbox · jump",
             font-size: numTokens.typeSize.micro,
             font-family: fontTokens.family.ui
@@ -656,7 +652,7 @@ export subscriptionsPopover = frame {
             children: [k, v],
 
             k = text {
-              fill: colorTokens.ink.tertiary,
+              fill: colorTokens.ink.glass-caption,
               contents: "Pro quota",
               font-size: numTokens.typeSize.micro,
               font-family: fontTokens.family.ui
@@ -703,7 +699,7 @@ export subscriptionsPopover = frame {
             children: [k, v],
 
             k = text {
-              fill: colorTokens.ink.tertiary,
+              fill: colorTokens.ink.glass-caption,
               contents: "Flash quota",
               font-size: numTokens.typeSize.micro,
               font-family: fontTokens.family.ui
@@ -737,14 +733,16 @@ export subscriptionsPopover = frame {
       }
     }
 
+    // 4. Remote-only Subscription on gpu-01 (still aggregated right here!)
     cardClaudeRemote = frame {
       width: 100%,
       layout: {
         stack: {direction: .column, align-items: .stretch, item-gap: 8px}
       },
-      fill: colorTokens.surface.sheet-subtle,
+      fill: colorTokens.surface.group-inset,
       border: {color: colorTokens.border.hairline, width: 0.75px},
       corner-radius: lengthTokens.radius.card,
+      corner-smoothing: 0.6,
       padding: [8px, 12px],
       children: [headRow, barsRow],
 
@@ -780,7 +778,7 @@ export subscriptionsPopover = frame {
           }
 
           acct = text {
-            fill: colorTokens.ink.tertiary,
+            fill: colorTokens.ink.glass-caption,
             contents: "ops@",
             font-size: numTokens.typeSize.micro,
             font-family: fontTokens.family.mono
@@ -803,7 +801,7 @@ export subscriptionsPopover = frame {
           }
 
           hTxt = text {
-            fill: colorTokens.ink.tertiary,
+            fill: colorTokens.ink.glass-caption,
             contents: "gpu-01 only",
             font-size: numTokens.typeSize.micro,
             font-family: fontTokens.family.ui
@@ -846,7 +844,7 @@ export subscriptionsPopover = frame {
             children: [k, v],
 
             k = text {
-              fill: colorTokens.ink.tertiary,
+              fill: colorTokens.ink.glass-caption,
               contents: "5h · resets 4h15m",
               font-size: numTokens.typeSize.micro,
               font-family: fontTokens.family.ui
@@ -893,7 +891,7 @@ export subscriptionsPopover = frame {
             children: [k, v],
 
             k = text {
-              fill: colorTokens.ink.tertiary,
+              fill: colorTokens.ink.glass-caption,
               contents: "7d weekly",
               font-size: numTokens.typeSize.micro,
               font-family: fontTokens.family.ui
@@ -934,6 +932,7 @@ export subscriptionsPopover = frame {
     fill: colorTokens.border.hairline
   }
 
+  // Optional floating-pill pin switch row (compact, zero prose)
   footerToggle = frame {
     width: 100%,
     height: 24px,
@@ -964,10 +963,9 @@ export subscriptionsPopover = frame {
       width: 32px,
       height: 16px,
       layout: {stack: {justify-content: .end, align-items: .center}},
-      fill: colorTokens.accent.primary,
       corner-radius: lengthTokens.radius.pill,
       padding: [0px, 2px],
-      children: knob,
+      children: [toggleSurface, knob],
 
       knob = shape {
         width: 12px,
@@ -976,5 +974,31 @@ export subscriptionsPopover = frame {
         type: .ellipse
       }
     }
+  }
+
+  panel = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  thumbLens = frame : glass.thumb {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    filter[0].visible: .false
+  }
+
+  toggleSurface = frame : glass.inkButton {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    filter[0].visible: .false
   }
 }
