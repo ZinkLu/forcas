@@ -87,7 +87,8 @@ enum RenderExamples {
           updated: target == agent ? 10 : 2, agent: identity)
       }
       return .init(
-        id, title: label, host: remote ? "rzbox" : "Local", rail: remote ? 1 : 0,
+        id, title: label, baseBranch: OrcaBranch("refs/heads/" + label),
+        host: remote ? "rzbox" : "Local", rail: remote ? 1 : 0,
         pinned: !remote, rows: tasks)
     }
     func repo(_ name: String, _ count: Int, _ branches: [CompanionBranch] = []) -> CompanionGroup {
@@ -106,7 +107,7 @@ enum RenderExamples {
             "main",
             rows: [
               ("Phase 0 架构设计", "claude", .working), ("codex · auth fix", "codex", .needsYou),
-              ("swift test", "swift", .idle)
+              ("swift", "swift", .idle)
             ]),
           tree(
             "feat/notch", remote: true,
@@ -122,7 +123,7 @@ enum RenderExamples {
           tree(
             "feat/glass", remote: true,
             rows: [
-              ("玻璃材质渲染", "codex", .unread), ("vite dev", "vite", .idle)
+              ("玻璃材质渲染", "codex", .unread), ("vite", "vite", .idle)
             ])
         ]),
       repo("orca-repo", 2), repo("puzle-charts", 1)
@@ -147,8 +148,8 @@ enum RenderExamples {
         }, pinned: index < 2)
     }
     return [
-      host(0, [("a", "htop · gpu check", "activity"), ("b", "nvidia-smi -l 2", "activity")]),
-      host(1, [("c", "~/scratch", "terminal")]), host(2, [("d", "tail -f nginx.log", "file-text")])
+      host(0, [("a", "htop", "activity"), ("b", "nvidia-smi", "activity")]),
+      host(1, [("c", "scratch", "terminal")]), host(2, [("d", "tail", "file-text")])
     ]
   }
 

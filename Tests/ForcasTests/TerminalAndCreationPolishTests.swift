@@ -48,6 +48,25 @@ private actor CanvasTransport: OrcaTerminalTransport {
 
 @MainActor
 final class TerminalAndCreationPolishTests: XCTestCase {
+  func testNewSessionBaseUsesSelectedRefAndNeverTheWorktreeLabel() {
+    let tree = CompanionBranch(
+      RenderExamples.branch, title: "Named worktree (2)", baseBranch: OrcaBranch("refs/heads/main"),
+      host: "Local", rail: 0, rows: [])
+    var base = WorktreeBaseSelection(tree: tree)
+    XCTAssertEqual(base.text, "main")
+    XCTAssertEqual(base.ref, "refs/heads/main")
+    base.include([OrcaBranch("main"), OrcaBranch("refs/remotes/origin/feature/x")])
+    XCTAssertEqual(base.choices.map(\.label), ["main", "origin/feature/x"])
+    base.select("refs/remotes/origin/feature/x")
+    XCTAssertEqual(base.text, "origin/feature/x")
+    XCTAssertEqual(base.ref, "refs/remotes/origin/feature/x")
+    base.text = "manual/revision"
+    XCTAssertEqual(base.ref, "manual/revision")
+    let detached = CompanionBranch(
+      RenderExamples.branch, title: "Custom", host: "Local", rail: 0, rows: [])
+    XCTAssertEqual(WorktreeBaseSelection(tree: detached).ref, "")
+  }
+
   private func until(timeout: Duration = .seconds(4), _ condition: () async -> Bool) async throws {
     let end = ContinuousClock.now + timeout
     while !(await condition()) {

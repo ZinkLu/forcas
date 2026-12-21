@@ -40,6 +40,7 @@ public struct WorkspaceProjectGroup: Identifiable {
     public let project: OrcaProject
     public let workspace: OrcaWorkspace
     public let title: String
+    public var baseBranch: OrcaBranch? { workspace.branch.map(OrcaBranch.init) }
   }
 
   public let id: ID
@@ -88,6 +89,7 @@ extension WorkspaceDirectory {
       let title = Self.distinctTitle(label, index: siblings.firstIndex(of: id), count: siblings.count)
       var rows: [Group.Tree] = []
       for (source, project) in list {
+        // The protocol layer resolves displayName and shortens refs before numbering peers.
         let sameName = Dictionary(grouping: project.workspaces, by: \.name)
         for tree in project.workspaces {
           let peers = sameName[tree.name] ?? []

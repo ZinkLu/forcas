@@ -1817,6 +1817,64 @@ extension ForcasStoreTests {
     XCTAssertTrue(westRequests.isEmpty)
   }
 
+  func testCompanionNumbersShortBranchLabelsAndKeepsRawBases() async throws {
+    let ws = MockWebSocketTransport()
+    let store = await piStore(ws)
+    defer { store.stop() }
+    store.navigation.catalog = WorkspaceCatalog(
+      projects: ["projects": [["id": "p", "displayName": "Project"]]],
+      processes: [
+        "worktrees": [
+          ["worktreeId": "a", "projectId": "p", "hostId": "local", "branch": "refs/heads/main"],
+          ["worktreeId": "b", "projectId": "p", "hostId": "local", "branch": "main"],
+          [
+            "worktreeId": "c", "projectId": "p", "hostId": "local", "branch": "refs/heads/dev",
+            "displayName": "Workspace"
+          ]
+        ]
+      ])
+    let app = CompanionStore(primary: store, preferences: TestPreferences())
+    app.rebuild()
+    let group = try XCTUnwrap(app.snapshot.projects.first)
+    let branches = try XCTUnwrap(app.catalogBranches[group.id])
+    XCTAssertEqual(branches.map(\.title), ["main (1)", "main (2)", "Workspace"])
+    XCTAssertEqual(branches.compactMap(\.baseBranch?.ref), ["refs/heads/main", "main", "refs/heads/dev"])
+    XCTAssertTrue(app.quickJump("Workspace").contains { $0.title == "Project · Workspace" })
+    XCTAssertFalse(app.quickJump("refs/heads").contains { $0.title.contains("refs/heads/") })
+  }
+
+  func testTerminalReincarnationDiscardsOldProcessLabelAndAlias() async throws {
+    let unix = MockUnixTransport()
+    let store = peerRoot(
+      .init(unix: unix, first: MockWebSocketTransport(), second: MockWebSocketTransport()))
+    await unix.on("bots.list") { _ in ["bots": []] }
+    await store.connectBestAvailable()
+    defer { store.stop() }
+    let app = CompanionStore(primary: store, preferences: TestPreferences())
+    let source = try XCTUnwrap(app.source)
+    let original: JSONValue = [
+      "handle": "tty", "executionHostId": "local", "worktreeId": "global-floating-terminal",
+      "connected": true, "ptyId": "pty", "incarnationId": "first", "cwd": "/tmp/scratch"
+    ]
+    let terminal = try XCTUnwrap(OrcaTerminal(original))
+    let key = app.terminalKey(terminal, source: source.id)
+    app.inventories[source.id] = [terminal]
+    app.commandInfo[key] = TerminalForeground(
+      ["process": ["foregroundProcess": "ssh"]], terminal: terminal)
+    app.sshSessions[key] = "example"
+    app.directAliases = [.init(alias: "example")]
+    app.rebuild()
+    XCTAssertEqual(app.snapshot.terminals.flatMap(\.rows).first?.title, "ssh")
+    var values = try XCTUnwrap(original.objectValue)
+    values["incarnationId"] = "next"
+    let next = JSONValue.object(values)
+    await unix.on("terminal.list") { _ in ["terminals": [next]] }
+    await app.refreshTerminals(on: source)
+    XCTAssertNil(app.commandInfo[key])
+    XCTAssertNil(app.sshSessions[key])
+    XCTAssertEqual(app.snapshot.terminals.flatMap(\.rows).first?.title, "scratch")
+  }
+
   func testCompanionCreatedTerminalStaysOnSelectedServerAndRetainsLastHost() async throws {
     let factory = RoutedFactory(
       unix: MockUnixTransport(), first: MockWebSocketTransport(), second: MockWebSocketTransport())
@@ -1843,6 +1901,7 @@ extension ForcasStoreTests {
     XCTAssertTrue(app.session === west.session)
     XCTAssertEqual(app.terminalSelection?.incarnation, "live")
     XCTAssertEqual(app.selected?.activity, .idle)
+    XCTAssertEqual(app.selected?.title, "swift")
     XCTAssertTrue(app.quickJump("swift").contains { $0.id == .show(tab) })
     let closed = await app.close(tab)
     XCTAssertTrue(closed)
@@ -2859,6 +2918,148 @@ extension ForcasStoreTests {
     XCTAssertEqual(reads.first?.params?["id"], "orca_session_id:sid")
     let streams = await subscribeCount(ws)
     XCTAssertEqual(streams, 0)
+    XCTAssertTrue(store.canRetryHistory)
+    let draft = store.activeDraft
+    draft.text = "Keep my notes"
+    await restoreStructuredHistory(ws)
+    await store.retryHistory(for: draft)
+    XCTAssertTrue(store.chatGate.editable)
+    XCTAssertTrue(store.canSubmitDraft)
+    XCTAssertFalse(store.transcriptOnly)
+    XCTAssertFalse(store.canRetryHistory)
+    XCTAssertEqual(store.chatItems.map(\.id), ["one"])
+    XCTAssertEqual(store.activeDraft.text, "Keep my notes")
+    let retried = await subscribeCount(ws)
+    XCTAssertEqual(retried, 1)
+  }
+
+  func testMissingHistoryMethodDoesNotPoisonAnotherChatOnSameConnection() async throws {
+    let ws = MockWebSocketTransport()
+    let store = await piStore(ws)
+    defer { store.stop() }
+    await ws.on("agentSession.history") { params in
+      if params?["sessionId"] == "sid" {
+        throw OrcaRpcError.rpcError(code: "method_not_found", message: "Unknown method")
+      }
+      return ["page": ["sessionId": "other", "fence": 2, "items": [], "working": false]]
+    }
+    await store.openBotChat(try XCTUnwrap(store.bots.first), selecting: "sid")
+    XCTAssertTrue(store.transcriptOnly)
+    await store.switchChat(sessionId: "other")
+    XCTAssertTrue(store.chatReady)
+    XCTAssertTrue(store.chatGate.editable)
+    XCTAssertFalse(store.transcriptOnly)
+    XCTAssertNil(store.historyProblem)
+  }
+
+  func testBotStatusRetryRecoversWithoutBypassingPausedBot() async throws {
+    let ws = MockWebSocketTransport()
+    let store = await piStore(ws)
+    defer { store.stop() }
+    await store.openBotChat(try XCTUnwrap(store.bots.first), selecting: "sid")
+    let draft = store.activeDraft
+    draft.text = "Keep it"
+    await ws.on("bots.list") { _ in throw OrcaRpcError.timeout }
+    await store.refreshBots()
+    XCTAssertEqual(store.readOnlyReason, "Bot status unavailable · History only")
+    XCTAssertTrue(store.canRetryHistory)
+    XCTAssertFalse(store.chatGate.editable)
+    await preparePeer(ws, marker: "pi")
+    await store.retryHistory(for: draft)
+    XCTAssertTrue(store.canSubmitDraft)
+    XCTAssertFalse(store.canRetryHistory)
+    await ws.on("bots.list") { _ in throw OrcaRpcError.timeout }
+    await store.refreshBots()
+    await preparePeer(ws, marker: "pi", paused: true)
+    await store.retryHistory(for: draft)
+    XCTAssertEqual(store.readOnlyReason, "Paused bot · History only")
+    XCTAssertFalse(store.canRetryHistory)
+    XCTAssertFalse(store.chatGate.editable)
+    XCTAssertFalse(store.canSubmitDraft)
+    XCTAssertEqual(store.activeDraft.text, "Keep it")
+    let writes = await ws.calls.filter { $0.method == "agentSession.send" || $0.method == "bots.update" }
+    XCTAssertTrue(writes.isEmpty)
+  }
+
+  func testChatGateLogsOnlyScopedIdentityAndKnownRefusalFields() async throws {
+    let ws = MockWebSocketTransport()
+    let store = await piStore(ws)
+    defer { store.stop() }
+    let privateText = "/private/chat/never-log"
+    store.activeSessionId = privateText
+    store.activeDraft.text = privateText
+    store.historyProblem = privateText
+    store.logChatGate()
+    store.logChatFailure(
+      .history,
+      OrcaRpcError.rpcError(
+        code: "runtime_error", message: privateText,
+        refusal: .init(code: "structured_agent_session_unsupported", reason: "clientCapabilityMissing")))
+    for _ in 0..<2 {
+      store.logChatFailure(
+        .subscribe,
+        OrcaRpcError.rpcError(
+          code: "runtime_error", message: privateText,
+          refusal: .init(code: privateText, reason: privateText))
+      )
+    }
+    let logs = AppLogger.buffer.snapshot().filter {
+      $0.category == "chat" && $0.message.contains(store.connectionID.uuidString)
+    }.map(\.message)
+    XCTAssertEqual(logs.count, 3)
+    let record = logs.joined()
+    for item in [
+      "session=", "transport=pairedWS", "historyProblem=true", "readOnlyReason=none",
+      "transcriptOnly=false", "editable=true", "refusal=structured_agent_session_unsupported",
+      "reason=clientCapabilityMissing", "refusal=unknown reason=unknown"
+    ] { XCTAssertTrue(record.contains(item), item) }
+    XCTAssertFalse(record.contains(privateText))
+    XCTAssertFalse(record.contains("127.0.0.1"))
+  }
+
+  func testBotChildUsesHostScopedLiveTabWhenFirstStatusSnapshotIsEmpty() async throws {
+    let ws = MockWebSocketTransport()
+    let store = await piStore(ws)
+    defer { store.stop() }
+    await ws.on("bots.list") { _ in
+      ["bots": [["id": "same", "name": "Bot", "folderWorkspaceId": "shared", "agent": "codex"]]]
+    }
+    await store.refreshBots()
+    await ws.on("bots.chatTree") { _ in
+      ["chats": [["id": "root", "liveSessionId": "next"], ["id": "other"], ["id": "third"]]]
+    }
+    await ws.on("session.tabs.list") { params in
+      guard params?["worktree"] == "folder:shared" else { throw OrcaRpcError.invalidResponse }
+      return [
+        "worktree": "folder:shared", "hostId": "local",
+        "tabs": [
+          ["type": "agent-session", "sessionId": "root", "agent": "codex"],
+          ["type": "agent-session", "sessionId": "next", "agent": "ignored", "closed": true],
+          ["type": "agent-session", "sessionId": "next", "agent": "antigravity"],
+          ["type": "agent-session", "sessionId": "other", "agent": "opencode2"],
+          ["type": "agent-session", "sessionId": "third", "agent": "pi"]
+        ]
+      ]
+    }
+    let bot = try XCTUnwrap(store.bots.first)
+    await store.openBotChat(bot, selecting: "next")
+    for (session, agent) in [("next", "antigravity"), ("other", "opencode2"), ("third", "pi")] {
+      if store.activeSessionId != session { await store.switchChat(sessionId: session) }
+      store.sessionStatuses = [:]
+      XCTAssertNil(store.followUpAgent)
+      await store.prepareComposer(store.activeDraft)
+      XCTAssertEqual(store.followUpAgent, agent)
+      XCTAssertEqual(store.activeDraft.followUpAgent, agent)
+    }
+    await ws.on("session.tabs.list") { _ in
+      [
+        "worktree": "folder:shared", "hostId": "ssh:other",
+        "tabs": [["type": "agent-session", "sessionId": "next", "agent": "wrong"]]
+      ]
+    }
+    await store.switchChat(sessionId: "next")
+    await store.resolveBotTabAgent()
+    XCTAssertNil(store.followUpAgent)
   }
 
   func testDisabledChatHostRegainsWritabilityWhenStructuredHistoryReturns() async throws {

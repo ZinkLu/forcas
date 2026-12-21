@@ -1,6 +1,10 @@
 import Foundation
 import OrcaProtocol
 
+private extension String {
+  var nonEmptyAgent: String? { isEmpty ? nil : self }
+}
+
 enum ChatConfigurationError: LocalizedError {
   case unavailable, permission, readOnly, unsupported, stale, changed, busy, ambiguous, reused, failed,
     loading
@@ -213,9 +217,49 @@ extension ForcasStore {
   var chatModelContext: ModelContext {
     let rows = navigation.sidebar == .bots ? activeBotChats : navigation.projectChats
     let tab = rows.first { $0.sessionID == activeSessionId }
-    let status = activeSessionStatus?.agent
-    let agent = status?.isEmpty == false ? status : (tab?.agent ?? selectedBot?.agent)
+    let agent = activeSessionStatus?.agent.nonEmptyAgent ?? tab?.agent?.nonEmptyAgent ?? botAgent(for: tab)
     return ModelContext(session: activeSessionId, agent: agent, worktree: nil)
+  }
+
+  private func botAgent(for row: OrcaBotChatRow?) -> String? {
+    guard navigation.sidebar == .bots, let bot = selectedBot else { return nil }
+    guard let id = activeSessionId else { return bot.agent }
+    if let key = bot.folderKey,
+      let tab = outline.tabs[key]?.first(where: { $0.chat?.sessionID == id }),
+      let agent = tab.agent?.nonEmptyAgent
+    {
+      return agent
+    }
+    if let verifiedTabAgent, verifiedTabAgent.selection == selectionID,
+      verifiedTabAgent.folder == bot.folderKey, verifiedTabAgent.session == id
+    {
+      return verifiedTabAgent.agent
+    }
+    if let folder = navigation.catalog?.workspace(for: bot),
+      let agent = folder.sessions.first(where: { $0.sessionID == id })?.agent?.nonEmptyAgent
+    {
+      return agent
+    }
+    // A side chat can run a completely different provider than the bot's home chat.
+    if row?.home == true || bot.chatSessionId == id || bot.chatSessionId == (row?.id ?? id) {
+      return bot.agent
+    }
+    return nil
+  }
+
+  func resolveBotTabAgent() async {
+    guard navigation.sidebar == .bots, let bot = selectedBot, let key = bot.folderKey,
+      let id = activeSessionId,
+      activeBotChats.contains(where: { $0.sessionID == id && !$0.closed }),
+      chatModelContext.agent == nil, let client = transport
+    else { return }
+    let selection = selectionID
+    guard let tabs = try? await OrcaSidebarIndex.readBotTabs(bot, on: client),
+      let agent = tabs.first(where: { $0.sessionID == id })?.agent?.nonEmptyAgent,
+      !Task.isCancelled, selection == selectionID, activeSessionId == id,
+      selectedBot?.id == bot.id, selectedBot?.folderKey == bot.folderKey
+    else { return }
+    verifiedTabAgent = (selection, key, id, agent)
   }
 
   public func loadModels(for draft: ChatDraft, refresh: Bool = false) async {

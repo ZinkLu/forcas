@@ -32,17 +32,22 @@ struct SessionChat: View {
   private var key: SessionKey {
     .init(
       epoch: session.connectionID, id: session.activeSessionId, agent: session.followUpAgent,
-      ready: session.chatReady)
+      ready: session.chatReady && session.readOnlyReason == nil && session.historyProblem == nil)
   }
 
   var body: some View {
     Conversation(
       rows: rows, turn: turn, callbacks: callbacks, text: $draft.text, composer: composer, actions: actions,
-      queue: draft.queue.cards, queueActions: queueActions, feedback: feedback
+      queue: draft.queue.cards, queueActions: queueActions, feedback: feedback,
+      transcriptID: (ui.store.source?.id ?? "local") + "\u{1f}" + (session.activeSessionId ?? ""),
+      tailReady: session.chatReady || !session.presentedRows.isEmpty
     ) {
       if let editor = draft.editor { ActiveQueueEdit(editor: editor, draft: draft, session: session) }
     }
     .id(ObjectIdentifier(draft))
+    .onChange(of: session.chatGate, initial: true) { _, _ in
+      if runtime && draft === session.activeDraft { session.logChatGate() }
+    }
     .task(id: viewedSession) {
       if let id = viewedSession { await session.markViewedBotChat(session: id, focused: true) }
     }
@@ -54,7 +59,7 @@ struct SessionChat: View {
     .onChange(of: activation) { _, state in
       dictating = state == .key && Self.systemDictationActive
     }
-    .task(id: key) { if runtime && session.chatReady { await session.prepareComposer(draft) } }
+    .task(id: key) { if runtime && key.ready { await session.prepareComposer(draft) } }
     .task(id: draft.awaitingDispatch) {
       if runtime && draft.awaitingDispatch { await session.limitPendingDispatch(for: draft) }
     }
@@ -152,7 +157,7 @@ struct SessionChat: View {
     state.modelLabel = menu.modelLabel
     state.effortLabel = menu.effort == nil ? nil : menu.effortLabel
     state.customSelection = menu.choice != nil
-    state.editable = session.readOnlyReason == nil && !draft.submitting && draft.editor == nil
+    state.editable = draft === session.activeDraft && session.chatGate.editable
     state.changeOptions = session.canEditModel && !draft.changingOption
     state.changeModel = state.changeOptions && menu.canChoose
     state.working = session.isActiveSessionWorking

@@ -1,5 +1,7 @@
+import AppKit
 import Foundation
 import OrcaProtocol
+import SwiftUI
 import XCTest
 
 @testable import ForcasChatUI
@@ -57,6 +59,131 @@ final class ChatTranscriptAuditTests: XCTestCase {
     let saved = [DisclosureKey.reasoning(live.id): true]
     XCTAssertEqual(saved[DisclosureKey.reasoning(settled.id)], true)
     XCTAssertNil(saved[DisclosureKey.run(settled.id)])
+  }
+
+  func testDelayedFirstTailSnapsUntilMeasuredAtBottomWithoutPrefetch() {
+    var anchor = TranscriptAnchor()
+    func measure(_ offset: CGFloat, height: CGFloat) -> Bool {
+      anchor.observe(.init(x: 0, y: offset, width: 500, height: height), height: 400, interacting: false)
+    }
+    XCTAssertFalse(anchor.positioned)
+    XCTAssertTrue(measure(0, height: 2_000))
+    XCTAssertFalse(anchor.positioned)
+    XCTAssertFalse(anchor.nearTop)
+    XCTAssertTrue(measure(-1_600, height: 2_125))
+    XCTAssertFalse(anchor.positioned)
+    XCTAssertFalse(measure(-1_721, height: 2_125))
+    XCTAssertTrue(anchor.positioned)
+    XCTAssertFalse(anchor.nearTop)
+    XCTAssertNil(TranscriptAnchor.snap.animation)
+    XCTAssertTrue(TranscriptAnchor.snap.disablesAnimations)
+    for height: CGFloat in [0, 200, 400] {
+      var short = TranscriptAnchor()
+      XCTAssertFalse(
+        short.observe(CGRect(x: 0, y: 0, width: 500, height: height), height: 400, interacting: false))
+      XCTAssertTrue(short.positioned)
+    }
+  }
+
+  @MainActor
+  func testConversationInstallsDelayedTailAndSwitchesHostsAtBottomWithSameEditor() async throws {
+    _ = NSApplication.shared
+    let bounds = CGRect(x: 0, y: 0, width: 550, height: 440)
+    var prefetches = 0
+    func conversation(_ key: String, _ count: Int) -> some View {
+      let rows = (0..<count).map { index in
+        ChatRow(
+          item: .init(
+            itemId: String(index), sequence: index,
+            kind: .assistantMessage(text: "Message \(index)", isStreaming: false)))
+      }
+      var callbacks = ChatCallbacks()
+      callbacks.earlier = { prefetches += 1 }
+      return Conversation(
+        rows: rows, callbacks: callbacks, text: .constant("Draft"), composer: .init(),
+        transcriptID: key, tailReady: count > 0
+      ) { EmptyView() }.frame(width: bounds.width, height: bounds.height)
+    }
+    func scrollViews(_ node: NSView) -> [NSScrollView] {
+      if let scroll = node as? NSScrollView { return [scroll] }
+      return node.subviews.flatMap { scrollViews($0) }
+    }
+    let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    let host = NSHostingView(rootView: conversation("local/same", 0))
+    host.sizingOptions = []
+    window.contentView = host
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    host.frame = bounds
+    host.layoutSubtreeIfNeeded()
+    let editor = try XCTUnwrap(scrollViews(host).first { $0.documentView is ComposerTextView })
+    XCTAssertFalse(editor.hasVerticalScroller)
+    for (key, count) in [("local/same", 32), ("paired/same", 48)] {
+      host.rootView = conversation(key, count)
+      host.layoutSubtreeIfNeeded()
+      try await Task.sleep(for: .milliseconds(120))
+      host.layoutSubtreeIfNeeded()
+      let views = scrollViews(host)
+      XCTAssertTrue(views.contains { $0 === editor })
+      let transcript = try XCTUnwrap(views.first { $0 !== editor })
+      XCTAssertFalse(transcript.hasVerticalScroller)
+      let document = try XCTUnwrap(transcript.documentView)
+      XCTAssertGreaterThan(document.bounds.height, transcript.contentSize.height)
+      XCTAssertEqual(transcript.documentVisibleRect.maxY, document.bounds.maxY, accuracy: 4)
+      XCTAssertEqual(prefetches, 0)
+      XCTAssertFalse(window.isVisible)
+    }
+  }
+
+  @MainActor
+  func testStreamingAndComposerGrowthCoalesceIntoOneUnanimatedSnap() {
+    var anchor = TranscriptAnchor()
+    let reader = TranscriptReader()
+    var corrections: [Int] = []
+    func sample(_ height: CGFloat, _ viewport: CGFloat, _ index: Int) {
+      let rect = CGRect(x: 0, y: -600, width: 500, height: height)
+      if anchor.observe(rect, height: viewport, interacting: false) {
+        reader.scheduleSnap { corrections.append(index) }
+      }
+    }
+    sample(1_000, 400, 0)
+    sample(1_018, 400, 1)
+    sample(1_036, 400, 2)
+    sample(1_036, 382, 3)
+    XCTAssertTrue(anchor.needsSnap)
+    XCTAssertNil(TranscriptAnchor.snap.animation)
+    XCTAssertTrue(TranscriptAnchor.snap.disablesAnimations)
+    reader.applySnap()
+    XCTAssertEqual(corrections, [3])
+    sample(1_054, 382, 4)
+    reader.cancelSnap()
+    reader.applySnap()
+    XCTAssertEqual(corrections, [3])
+  }
+
+  func testUpwardIntentWinsDuringFirstPlacementAndSimultaneousResize() {
+    for (height, viewport): (CGFloat, CGFloat) in [(1_018, 400), (1_000, 382), (1_018, 382)] {
+      var anchor = TranscriptAnchor()
+      func measure(_ offset: CGFloat, _ total: CGFloat, _ visible: CGFloat, _ interacting: Bool) -> Bool {
+        anchor.observe(
+          .init(x: 0, y: offset, width: 500, height: total), height: visible, interacting: interacting)
+      }
+      XCTAssertFalse(measure(-600, 1_000, 400, false))
+      XCTAssertFalse(measure(-570, height, viewport, true))
+      XCTAssertFalse(anchor.following)
+      XCTAssertFalse(measure(-570, height + 18, viewport, false))
+      XCTAssertFalse(anchor.needsSnap)
+    }
+    var opening = TranscriptAnchor()
+    XCTAssertTrue(
+      opening.observe(.init(x: 0, y: 0, width: 500, height: 800), height: 400, interacting: false))
+    opening.beginReading()
+    XCTAssertTrue(opening.positioned)
+    XCTAssertFalse(opening.needsSnap)
+    XCTAssertFalse(opening.nearTop)
   }
 
   func testTopTriggerOnlyAfterReaderMotionAndStickyThresholds() {

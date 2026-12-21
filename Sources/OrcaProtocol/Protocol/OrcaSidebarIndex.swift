@@ -1,5 +1,13 @@
 import Foundation
 
+extension OrcaBot {
+  public var folderKey: OrcaWorkspace.Key? {
+    guard !folderWorkspaceId.isEmpty else { return nil }
+    let folder = folderWorkspaceId.hasPrefix("folder:") ? folderWorkspaceId : "folder:" + folderWorkspaceId
+    return .init(host: hostId, worktree: folder)
+  }
+}
+
 /// Membership comes from the host's open surfaces. A status alone cannot reopen a tab.
 public enum OrcaSidebarIndex {
   static func isOpen(_ row: JSONValue) -> Bool {
@@ -88,19 +96,21 @@ public enum OrcaSidebarIndex {
     let result = try await client.call(method: "bots.chats", params: params, timeoutSeconds: 6)
     let rows = try botChats(result, botID: bot.id)
     if rows.isEmpty { return [] }
-    guard !bot.folderWorkspaceId.isEmpty else { throw OrcaRpcError.invalidResponse }
-    let folder =
-      bot.folderWorkspaceId.hasPrefix("folder:") ? bot.folderWorkspaceId : "folder:" + bot.folderWorkspaceId
-    let snapshot = try await client.call(
-      method: "session.tabs.list", params: ["worktree": .string(folder)], timeoutSeconds: 5)
-    guard snapshot["worktree"]?.stringValue == folder,
-      (snapshot["hostId"]?.stringValue ?? "local") == bot.hostId,
-      snapshot["agentSessionsUnverifiable"] != true, let tabs = snapshot["tabs"]?.arrayValue
-    else { throw OrcaRpcError.invalidResponse }
-    let open = Set(
-      tabs.filter { isOpen($0) && $0["type"] == "agent-session" }
-        .compactMap { $0["sessionId"]?.stringValue })
+    let open = Set(try await readBotTabs(bot, on: client).map(\.sessionID))
     return rows.filter { open.contains($0.sessionID) }
+  }
+
+  public static func readBotTabs(_ bot: OrcaBot, on client: any OrcaUnaryRpcTransport) async throws
+    -> [OrcaBotChatRow]
+  {
+    guard let key = bot.folderKey, key.host == "local" else { throw OrcaRpcError.invalidResponse }
+    let snapshot = try await client.call(
+      method: "session.tabs.list", params: ["worktree": .string(key.worktree)], timeoutSeconds: 5)
+    guard snapshot["worktree"]?.stringValue == key.worktree,
+      (snapshot["hostId"]?.stringValue ?? "local") == key.host,
+      snapshot["agentSessionsUnverifiable"] != true, snapshot["tabs"]?.arrayValue != nil
+    else { throw OrcaRpcError.invalidResponse }
+    return OrcaWorkspace.structuredChats(in: snapshot, for: key)
   }
 }
 

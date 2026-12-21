@@ -51,6 +51,9 @@ extension ForcasStore {
 
   public func prepareComposer(_ draft: ChatDraft) async {
     guard chatReady, activeDraft === draft, allowsChatActions else { return }
+    let selection = selectionID
+    await resolveBotTabAgent()
+    guard selection == selectionID, !Task.isCancelled, allowsChatActions, chatReady else { return }
     async let models: Void = loadModels(for: draft)
     async let followups: Void = loadFollowUps(for: draft)
     async let commands: Void = loadCommands(for: draft)

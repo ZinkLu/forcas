@@ -34,6 +34,8 @@ public struct Conversation<Editor: View>: View {
   private let queueActions: QueueActions
   private let taskItem: OrcaChatItem?
   private let feedback: ChatFeedback?
+  private let transcriptID: String?
+  private let tailReady: Bool
   private let editor: Editor
   @Environment(\.colorScheme) private var scheme
 
@@ -41,6 +43,7 @@ public struct Conversation<Editor: View>: View {
     rows: [ChatRow], turn: ChatTurnIndicator = .init(), callbacks: ChatCallbacks = .init(),
     text: Binding<String>, composer: ChatComposerState, actions: ChatComposerActions = .init(),
     queue: [OrcaQueueCard] = [], queueActions: QueueActions = .init(), feedback: ChatFeedback? = nil,
+    transcriptID: String? = nil, tailReady: Bool = true,
     @ViewBuilder editor: () -> Editor
   ) {
     self.rows = rows
@@ -53,6 +56,8 @@ public struct Conversation<Editor: View>: View {
     self.queueActions = queueActions
     taskItem = ChatRow.dockedTaskItem(in: rows)
     self.feedback = feedback
+    self.transcriptID = transcriptID
+    self.tailReady = tailReady
     self.editor = editor()
   }
 
@@ -61,7 +66,14 @@ public struct Conversation<Editor: View>: View {
       if let goal = composer.currentOptions.goal {
         GoalBanner(text: goal).padding(.horizontal, 16).padding(.top, 12)
       }
-      ChatTranscript(rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: taskItem?.id)
+      // Mount the scroll view with its first tail. The editor stays alive while history loads.
+      if tailReady {
+        ChatTranscript(rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: taskItem?.id)
+          .id(transcriptID)
+          .transition(.identity)
+      } else {
+        Color.clear
+      }
       VStack(spacing: 8) {
         if let feedback { FeedbackStrip(note: feedback) }
         if let tasks = taskItem?.acceptedTasks { ChatTasks(list: tasks, docked: true) }

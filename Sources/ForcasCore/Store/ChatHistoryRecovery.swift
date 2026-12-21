@@ -28,7 +28,11 @@ enum ChatHistoryFailure: Equatable {
       self = .legacyMethod
     case "structured_agent_session_unsupported":
       let reason = rpc.refusal?.reason
-      self = reason == "clientCapabilityMissing" ? .unsupportedClient : .legacyHost(reason: reason)
+      switch reason {
+      case "clientCapabilityMissing": self = .unsupportedClient
+      case nil, "hostDisabled", "hostUnsupported": self = .legacyHost(reason: reason)
+      default: self = .transient
+      }
     case "agent_session_journal_unreadable":
       self = .journal(reason: rpc.refusal?.reason ?? "journalUnavailable")
     case "permission_denied", "forbidden", "unauthorized":

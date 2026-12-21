@@ -92,11 +92,38 @@ final class SSHAndIconsTests: XCTestCase {
         "handle": "one", "worktreeId": "main", "cwd": "/Users/alice/scratch", "title": "swift test",
         "foregroundCommand": "swift"
       ]))
-    XCTAssertEqual(CommandIcons.title(terminal), "swift test")
-    XCTAssertEqual(CommandIcons.title(terminal, process: "/bin/zsh"), "~/scratch")
-    XCTAssertEqual(CommandIcons.title(terminal, process: "bash", cwd: "/home/ops/sandbox"), "~/sandbox")
-    XCTAssertEqual(CommandIcons.title(terminal, process: "shell", cwd: "/var/tmp"), "/var/tmp")
+    XCTAssertEqual(CommandIcons.title(terminal), "swift")
+    XCTAssertEqual(CommandIcons.title(terminal, process: "/bin/zsh"), "scratch")
+    XCTAssertEqual(CommandIcons.title(terminal, process: "bash", cwd: "/home/ops/sandbox"), "sandbox")
+    XCTAssertEqual(CommandIcons.title(terminal, process: "shell", cwd: "/var/tmp"), "tmp")
     XCTAssertEqual(CommandIcons.title(terminal, process: "docker"), "docker")
+  }
+
+  func testTerminalLabelsPreferLiveCommandsAndOnlyTheCurrentFolder() throws {
+    let prompt = "dev@rzbox: ~/orca/workspaces/Fireside/tavern-card-design-v2"
+    let tty = try XCTUnwrap(
+      OrcaTerminal([
+        "handle": "t", "worktreeId": "w", "title": .string(prompt), "worktreePath": "/tmp/other"
+      ]))
+    XCTAssertEqual(CommandIcons.title(tty), "tavern-card-design-v2")
+    XCTAssertEqual(tty.title, prompt)
+    XCTAssertEqual(tty.workingDirectory, "/tmp/other")
+    for (cwd, title) in [
+      ("/home/dev/", "~"), ("/Users/dev", "~"), ("~", "~"), ("/", "/"),
+      ("~/repos/Forcas/", "Forcas"), ("/Users/dev/scratch", "scratch")
+    ] {
+      XCTAssertEqual(CommandIcons.title(tty, process: "-zsh", cwd: cwd), title)
+    }
+    XCTAssertEqual(CommandIcons.title(tty, process: "/usr/bin/ssh user@rzbox"), "ssh")
+    XCTAssertEqual(CommandIcons.title(tty, process: "/usr/bin/swift test --filter Foo"), "swift")
+    XCTAssertEqual(CommandIcons.title(tty, process: #""/Tool Chain/bin/node" /tmp/run.js"#), "node")
+    let local = try XCTUnwrap(
+      OrcaTerminal(["handle": "h", "worktreeId": "w", "title": "dev@mac: ~/src/Forcas"]))
+    XCTAssertEqual(CommandIcons.title(local), "Forcas")
+    let unknown = try XCTUnwrap(
+      OrcaTerminal(["handle": "h", "worktreeId": "w", "title": "unverified --argument /private/dir"]))
+    XCTAssertEqual(CommandIcons.title(unknown), "Terminal")
+    XCTAssertEqual(CommandIcons.title(unknown, worktree: "/src/repo"), "repo")
   }
 
   func testRegistryOnlyAcceptsOfficialSVGURLs() {

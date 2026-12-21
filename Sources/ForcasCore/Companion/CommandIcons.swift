@@ -48,22 +48,56 @@ public enum CommandIcons {
     return "terminal"
   }
 
-  public static func title(_ terminal: OrcaTerminal, process: String? = nil, cwd: String? = nil) -> String {
-    let shell = [
-      "zsh", "bash", "fish", "sh", "tcsh", "nu", "pwsh", "login", "terminal", "shell", "-zsh", "-bash"
-    ]
-    let command = process ?? terminal.command ?? terminal.title
-    let basename = (command as NSString).lastPathComponent.lowercased()
-    if shell.contains(basename) || command.isEmpty {
-      let path = cwd ?? terminal.workingDirectory ?? "~"
-      let parts = path.split(separator: "/")
-      if path.hasPrefix("/Users/") || path.hasPrefix("/home/"), parts.count >= 2 {
-        return (["~"] + parts.dropFirst(2).map(String.init)).joined(separator: "/")
-      }
-      return path
+  private static let shells: Set<String> = [
+    "zsh", "bash", "fish", "sh", "tcsh", "csh", "dash", "ksh", "nu", "pwsh", "login", "terminal", "shell"
+  ]
+
+  private static func executable(_ command: String) -> String? {
+    let input = command.drop(while: \.isWhitespace)
+    guard let first = input.first else { return nil }
+    let token: Substring
+    if first == "\"" || first == "'" {
+      guard let end = input.dropFirst().firstIndex(of: first) else { return nil }
+      token = input[input.index(after: input.startIndex)..<end]
+    } else {
+      token = input.prefix { !$0.isWhitespace }
     }
-    if terminal.title.hasPrefix(command + " ") { return terminal.title }
-    return command
+    let name = (String(token) as NSString).lastPathComponent
+    guard !name.isEmpty, !name.hasPrefix("-"), !name.contains("@"), !name.contains("="),
+      !shells.contains(name.lowercased())
+    else { return nil }
+    return name
+  }
+
+  private static func folder(_ path: String?) -> String? {
+    guard let path, !path.isEmpty else { return nil }
+    let parts = path.split(separator: "/")
+    guard let last = parts.last else { return "/" }
+    if path.hasPrefix("/"), parts.count == 2, parts[0] == "Users" || parts[0] == "home" { return "~" }
+    if path == "/root" || path == "/root/" { return "~" }
+    return String(last)
+  }
+
+  private static func promptDirectory(_ title: String) -> String? {
+    guard let separator = title.firstIndex(of: ":") else { return nil }
+    let address = title[..<separator].split(separator: "@", omittingEmptySubsequences: false)
+    guard address.count == 2,
+      address.allSatisfy({ part in
+        !part.isEmpty && part.allSatisfy { $0.isLetter || $0.isNumber || "._-".contains($0) }
+      })
+    else { return nil }
+    let path = title[title.index(after: separator)...].trimmingCharacters(in: .whitespaces)
+    guard !path.contains(where: \.isNewline), path == "~" || path.hasPrefix("~/") || path.hasPrefix("/")
+    else { return nil }
+    return path
+  }
+
+  public static func title(
+    _ terminal: OrcaTerminal, process: String? = nil, cwd: String? = nil, worktree: String? = nil
+  ) -> String {
+    if let command = process ?? terminal.command, let name = executable(command) { return name }
+    return folder(cwd) ?? folder(terminal.currentDirectory) ?? folder(promptDirectory(terminal.title))
+      ?? folder(terminal.worktreePath) ?? folder(worktree) ?? "Terminal"
   }
 }
 

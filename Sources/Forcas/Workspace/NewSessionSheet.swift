@@ -1,6 +1,39 @@
 import ForcasChatUI
 import ForcasCore
+import OrcaProtocol
 import SwiftUI
+
+struct WorktreeBaseSelection {
+  private(set) var choices: [OrcaBranch] = []
+  private var selected: OrcaBranch?
+  var text = "" {
+    didSet { if selected?.label != text { selected = nil } }
+  }
+
+  init(tree: CompanionBranch? = nil) {
+    if let branch = tree?.baseBranch {
+      select(branch.ref)
+      choices = [branch]
+    }
+  }
+
+  mutating func include(_ branches: [OrcaBranch]) {
+    func key(_ branch: OrcaBranch) -> String {
+      branch.ref.hasPrefix("refs/heads/") ? branch.label : branch.ref
+    }
+    var seen = Set(choices.map(key))
+    choices += branches.filter { !$0.label.isEmpty && seen.insert(key($0)).inserted }
+  }
+
+  mutating func select(_ ref: String) {
+    let branch = OrcaBranch(ref)
+    selected = branch
+    text = branch.label
+  }
+
+  // Free-form revisions are allowed. Never derive a Git argument from a worktree's title.
+  var ref: String { selected?.ref ?? text }
+}
 
 struct NewSessionSheet: View {
   let ui: CompanionUI
@@ -16,8 +49,7 @@ struct NewSessionSheet: View {
   @State private var launchAgent: String?
   @State private var agents: [String] = []
   @State private var branch = ""
-  @State private var base = ""
-  @State private var branches: [String] = []
+  @State private var base = WorktreeBaseSelection()
   @State private var menu: Menu?
   @State private var starting = false
   @FocusState private var branchFocused: Bool
@@ -96,16 +128,16 @@ struct NewSessionSheet: View {
       // The sheet unmounts when the island folds. A reopened sheet starts with its menus closed.
       .onDisappear { ui.onEscape = nil }
       .onChange(of: branchFocused) { _, focused in if focused { menu = nil } }
-      .onChange(of: baseFocused) { _, focused in if focused { menu = nil } }
+      .onChange(of: baseFocused) { _, focused in
+        if focused { menu = nil } else { base.select(base.ref) }
+      }
       .task(id: tree?.id) {
         guard let tree else { return }
-        base = tree.title
+        base = WorktreeBaseSelection(tree: tree)
         menu = nil
-        branches = [tree.title]
-        let available = runtime ? await store.baseBranches(for: tree.id) : list.map(\.title)
+        let available = runtime ? await store.baseBranches(for: tree.id) : list.compactMap(\.baseBranch)
         guard !Task.isCancelled else { return }
-        var seen = Set<String>()
-        branches = ([tree.title] + available).filter { !$0.isEmpty && seen.insert($0).inserted }
+        base.include(available)
       }
       .task(id: tree.flatMap(Origin.init)?.source) {
         guard let tree else { return }
@@ -291,16 +323,16 @@ struct NewSessionSheet: View {
       }
       labeled("Base") {
         HStack(spacing: 4) {
-          CreationField(label: "Base", text: $base, focused: $baseFocused) { launch(new: hasBranch) }
+          CreationField(label: "Base", text: $base.text, focused: $baseFocused) { launch(new: hasBranch) }
           IconAction("Branches", "chevron-down", side: 20, size: 10, svg: true) {
             menu = menu == .bases ? nil : .bases
-          }.foregroundStyle(glass.tertiary).disabled(branches.isEmpty)
+          }.foregroundStyle(glass.tertiary).disabled(base.choices.isEmpty)
         }.foregroundStyle(glass.secondary).padding(.horizontal, 8).frame(height: 28)
           .glassBox(glass.sheet, stroke: baseFocused || menu == .bases ? glass.focus : glass.subtle)
       }.overlay(alignment: .bottom) {
         if menu == .bases {
-          CreationMenu(entries: branches, selected: base, agents: false) { value in
-            base = value
+          CreationMenu(entries: base.choices.map(\.ref), selected: base.ref, agents: false) { value in
+            base.select(value)
             menu = nil
           }.offset(y: -32)
         }
@@ -378,9 +410,10 @@ struct NewSessionSheet: View {
     guard let tree, valid, !new || hasBranch else { return }
     menu = nil
     starting = true
+    let ref = base.ref
     Task {
       let success = await store.launch(
-        in: tree.id, agent: launchAgent, branch: new ? branch : nil, base: base)
+        in: tree.id, agent: launchAgent, branch: new ? branch : nil, base: ref)
       if success, case .newSession(let origin, _) = ui.overlay, origin == target {
         ui.show(nil)
         ui.requestComposerFocus()

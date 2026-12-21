@@ -216,7 +216,7 @@ public struct CompanionRPC: Sendable {
   }
 
   public func createWorktree(
-    from origin: OrcaWorkspace, name: String, base: String?, agent: String? = nil,
+    from origin: OrcaWorkspace, name: String, base gitRef: String?, agent: String? = nil,
     mutationID: String = UUID().uuidString
   ) async throws -> OrcaWorkspace.Key {
     guard let repo = origin.repoId?.nonEmpty, !origin.isFolder, !name.isEmpty else {
@@ -226,7 +226,7 @@ public struct CompanionRPC: Sendable {
       "repo": .string("id:" + repo), "repoHostId": .string(origin.id.host),
       "name": .string(name), "clientMutationId": .string(mutationID), "focus": false, "activate": false
     ]
-    if let base, !base.isEmpty { params["baseBranch"] = .string(base) }
+    if let gitRef, !gitRef.isEmpty { params["baseBranch"] = .string(gitRef) }
     // A background agent worktree gets its first surface from the caller's structured chat.
     // startupAgent would launch a separate TUI agent.
     if let agent, !agent.isEmpty { params["createdWithAgent"] = .string(agent) }

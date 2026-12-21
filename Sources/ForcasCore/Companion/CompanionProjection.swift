@@ -76,10 +76,12 @@ extension CompanionStore {
         $0.connected && hostFor($0, source: host.source) == host.id
       }
       guard retention.visible(key, count: instances.count) else { return nil }
+      let catalog = source(host.source)?.session.navigation.catalog
       let rows = instances.map { tty in
-        terminalRow(
-          .terminal(host: host.id, handle: tty.id), tty: tty, source: host.source, agent: nil,
-          title: tty.title)
+        let path = catalog?.workspaces.first { $0.id == tty.workspace }?.path
+        return terminalRow(
+          .terminal(host: host.id, handle: tty.id), tty: tty, source: host.source,
+          agent: nil, worktree: path)
       }
       let header = CompanionRow(.host(host.id), title: host.title, icon: .host(local: host.local))
       return .init(header: header, rows: rows, pinned: retention.pinned.contains(key))
@@ -141,15 +143,16 @@ extension CompanionStore {
       if let tty = tab.terminal, tty.connected {
         let current = inventories[source.id]?.first { $0.isSameProcess(as: tty) }
         if inventories[source.id] != nil && current == nil { return nil }
-        return terminalRow(route, tty: current ?? tty, source: source.id, agent: tab.agent, title: tab.title)
+        return terminalRow(
+          route, tty: current ?? tty, source: source.id, agent: tab.agent, worktree: tree.workspace.path)
       }
       return nil
     }
     let pinned = identity.groupKey.map { retention.pinned.contains($0) } ?? false
     let label = hostLabel(for: key.host, source: source)
     return .init(
-      identity, title: tree.workspace.branch ?? tree.title, host: label, rail: index % 3, pinned: pinned,
-      rows: rows)
+      identity, title: tree.title, baseBranch: tree.baseBranch,
+      host: label, rail: index % 3, pinned: pinned, rows: rows)
   }
 
   func inferredTabs(in tree: WorkspaceProjectGroup.Tree) -> [OrcaWorkspaceTab] {
@@ -190,14 +193,13 @@ extension CompanionStore {
   }
 
   private func terminalRow(
-    _ id: CompanionTarget, tty: OrcaTerminal, source: String, agent: String?, title: String
+    _ id: CompanionTarget, tty: OrcaTerminal, source: String, agent: String?, worktree: String? = nil
   ) -> CompanionRow {
     let reading = commandInfo[terminalKey(tty, source: source)]
     let process = reading?.idle == true ? "shell" : reading?.command
-    var title = CommandIcons.title(tty, process: process, cwd: reading?.directory)
-    if process == "ssh", let alias = sshSessions[terminalKey(tty, source: source)] { title = "ssh " + alias }
+    let title = CommandIcons.title(tty, process: process, cwd: reading?.directory, worktree: worktree)
     let icon = CommandIcons.name(
-      reading?.idle == true ? nil : process ?? tty.command ?? title,
+      reading?.idle == true ? nil : process ?? tty.command,
       detectedAgent: tty.agentIdentity ?? agent)
     return .init(id, title: title, icon: .asset(icon))
   }

@@ -24,15 +24,23 @@ public struct WorkspaceNavigation: Sendable, Equatable {
   // Each paired runtime reports its own worktrees as "local". A nested execution
   // host is a different namespace. Its bare worktree/session IDs are unsafe here.
   var routeIssue: String? {
+    routeRestriction?.message
+  }
+
+  var routeRestriction: ChatRestriction? {
     guard sidebar == .projects, let id = worktreeID else { return nil }
-    return routeIssue(for: id)
+    return routeRestriction(for: id)
   }
 
   func routeIssue(for id: OrcaWorkspace.Key) -> String? {
-    guard id.host == "local" else { return "Open this worktree on its own Orca host." }
+    routeRestriction(for: id)?.message
+  }
+
+  private func routeRestriction(for id: OrcaWorkspace.Key) -> ChatRestriction? {
+    guard id.host == "local" else { return .foreignWorktree }
     if catalog?.workspaces.contains(where: { $0.id.worktree == id.worktree && $0.id.host != id.host }) == true
     {
-      return "Orca returned this worktree ID on multiple hosts."
+      return .ambiguousWorktree
     }
     return nil
   }

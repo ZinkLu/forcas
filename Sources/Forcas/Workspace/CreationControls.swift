@@ -1,5 +1,6 @@
 import ForcasChatUI
 import ForcasCore
+import OrcaProtocol
 import SwiftUI
 
 struct CreationButton: View {
@@ -122,7 +123,7 @@ struct CreationMenu: View {
               HStack(spacing: 8) {
                 IdentityGlyph(icon: agents ? AgentLabel.icon(item) : .asset("branch"))
                   .foregroundStyle(glass.agent)
-                Text(verbatim: agents ? AgentLabel.name(item) : item)
+                Text(verbatim: agents ? AgentLabel.name(item) : OrcaBranch(item).label)
                   .font(.system(size: 11, design: agents ? .default : .monospaced))
                   .lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
                 if item == selected { Image(systemName: "checkmark").font(.system(size: 10)) }

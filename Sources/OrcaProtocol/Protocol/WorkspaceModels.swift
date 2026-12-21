@@ -1,5 +1,18 @@
 import Foundation
 
+/// Retain the host's exact Git spelling for operations. Only labels lose the ref namespace.
+public struct OrcaBranch: Hashable, Sendable {
+  public let ref: String
+  public init(_ ref: String) { self.ref = ref }
+
+  public var label: String {
+    for prefix in ["refs/heads/", "refs/remotes/"] where ref.hasPrefix(prefix) {
+      return String(ref.dropFirst(prefix.count))
+    }
+    return ref
+  }
+}
+
 public struct OrcaWorkspace: Identifiable, Equatable, Sendable {
   public struct Key: Hashable, Sendable {
     public let host: String
@@ -23,12 +36,17 @@ public struct OrcaWorkspace: Identifiable, Equatable, Sendable {
   /// Freshly created or sleeping native chats may have a tab without a worktree.ps agent row.
   /// Ignore terminal tabs and reject replies for another worktree or execution host.
   public func structuredChats(in snapshot: JSONValue) -> [OrcaBotChatRow] {
+    Self.structuredChats(in: snapshot, for: id)
+  }
+
+  static func structuredChats(in snapshot: JSONValue, for id: Key) -> [OrcaBotChatRow] {
     guard snapshot["worktree"]?.stringValue == id.worktree,
       snapshot["hostId"]?.stringValue ?? "local" == id.host
     else { return [] }
     var seen = Set<String>()
     return (snapshot["tabs"]?.arrayValue ?? []).compactMap { tab in
       guard OrcaSidebarIndex.isOpen(tab), tab["type"]?.stringValue == "agent-session",
+        (tab["hostId"]?.stringValue ?? id.host) == id.host,
         let session = tab["sessionId"]?.stringValue, !session.isEmpty, seen.insert(session).inserted
       else { return nil }
       return OrcaBotChatRow(
@@ -67,10 +85,12 @@ public struct OrcaWorkspace: Identifiable, Equatable, Sendable {
     projectId = row["projectId"]?.stringValue
     repoName = row["repo"]?.stringValue
     path = row["path"]?.stringValue
-    branch = row["branch"]?.stringValue
+    branch = row["branch"]?.stringValue?.nonEmpty
+    let display = row["displayName"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines)
     name =
-      row["displayName"]?.stringValue?.nonEmpty ?? branch?.nonEmpty
-      ?? path.map { URL(fileURLWithPath: $0).lastPathComponent } ?? key
+      display.flatMap { OrcaBranch($0).label.nonEmpty }
+      ?? branch.flatMap { OrcaBranch($0).label.nonEmpty }
+      ?? path?.nonEmpty.map { URL(fileURLWithPath: $0).lastPathComponent } ?? OrcaBranch(key).label
     isFolder = row["workspaceKind"]?.stringValue == "folder-workspace"
     var seen = Set<String>()
     sessions = (row["agents"]?.arrayValue ?? []).compactMap { agent in
@@ -210,7 +230,9 @@ public struct OrcaTerminal: Identifiable, Equatable, Sendable {
   public let workspace: OrcaWorkspace.Key
   public let title: String
   public let agentIdentity: String?
-  public let workingDirectory: String?
+  public let currentDirectory: String?
+  public let worktreePath: String?
+  public var workingDirectory: String? { currentDirectory ?? worktreePath }
   public let command: String?
   public let connected: Bool
   public let writable: Bool
@@ -227,7 +249,8 @@ public struct OrcaTerminal: Identifiable, Equatable, Sendable {
     incarnation = raw["incarnationId"]?.stringValue?.nonEmpty ?? ptyID
     title = raw["paneTitle"]?.stringValue?.nonEmpty ?? raw["title"]?.stringValue?.nonEmpty ?? "Terminal"
     agentIdentity = raw["agentIdentity"]?.stringValue ?? raw["agentIdentity"]?["agent"]?.stringValue
-    workingDirectory = raw["cwd"]?.stringValue?.nonEmpty ?? raw["worktreePath"]?.stringValue?.nonEmpty
+    currentDirectory = raw["cwd"]?.stringValue?.nonEmpty
+    worktreePath = raw["worktreePath"]?.stringValue?.nonEmpty
     command =
       raw["foregroundCommand"]?.stringValue?.nonEmpty ?? raw["foregroundProcess"]?.stringValue?.nonEmpty
     connected =

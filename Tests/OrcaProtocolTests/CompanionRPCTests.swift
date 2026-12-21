@@ -3,6 +3,33 @@ import OrcaProtocol
 import XCTest
 
 final class CompanionRPCTests: XCTestCase {
+  func testWorktreeLabelsRemoveOneLeadingNamespaceAndKeepWireRefs() throws {
+    for (raw, label) in [
+      ("refs/heads/main", "main"),
+      ("refs/heads/ZinkLu/fix-pi-and-frontend", "ZinkLu/fix-pi-and-frontend"),
+      ("refs/remotes/origin/feature/x", "origin/feature/x"),
+      ("topic/refs/heads/main", "topic/refs/heads/main"),
+      ("refs/heads/refs/heads/topic", "refs/heads/topic")
+    ] {
+      let tree = try XCTUnwrap(OrcaWorkspace(["worktreeId": "w", "branch": .string(raw)]))
+      XCTAssertEqual(tree.name, label)
+      XCTAssertEqual(tree.branch, raw)
+    }
+    let custom = OrcaWorkspace(["worktreeId": "w", "branch": "refs/heads/main", "displayName": "Release"])
+    XCTAssertEqual(custom?.name, "Release")
+    let path = OrcaWorkspace(["worktreeId": "w", "displayName": "  ", "path": "/tmp/Forcas"])
+    XCTAssertEqual(path?.name, "Forcas")
+  }
+
+  func testCreateWorktreePreservesSelectedRemoteRef() async throws {
+    let origin = try XCTUnwrap(OrcaWorkspace(["worktreeId": "w", "repoId": "r", "displayName": "QA (1)"]))
+    let transport = CompanionRPCFixture(["worktree.create": [["worktree": ["id": "new"]]]])
+    let branch = OrcaBranch("refs/remotes/origin/feature/x")
+    _ = try await CompanionRPC(transport).createWorktree(from: origin, name: "next", base: branch.ref)
+    let calls = await transport.calls
+    XCTAssertEqual(calls.first?.params["baseBranch"], "refs/remotes/origin/feature/x")
+  }
+
   private func terminal(_ incarnation: String = "first") -> JSONValue {
     [
       "handle": "task", "tabId": "t", "leafId": "leaf", "executionHostId": "local",

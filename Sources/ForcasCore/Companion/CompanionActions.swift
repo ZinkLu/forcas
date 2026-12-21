@@ -2,7 +2,7 @@ import Foundation
 import OrcaProtocol
 
 extension CompanionStore {
-  public func baseBranches(for target: CompanionTarget) async -> [String] {
+  public func baseBranches(for target: CompanionTarget) async -> [OrcaBranch] {
     guard case .worktree(let id, let key, _) = target,
       let item = tree(id, key), let client = item.source.session.transport
     else { return [] }
@@ -10,8 +10,7 @@ extension CompanionStore {
     let result = try? await client.call(
       method: "git.localBranches", params: ["worktree": .string(key.selector)], timeoutSeconds: 6)
     guard !Task.isCancelled, epoch == item.source.session.connectionID else { return [] }
-    var seen = Set<String>()
-    return (result?["branches"]?.stringArrayValue ?? []).filter { !$0.isEmpty && seen.insert($0).inserted }
+    return (result?["branches"]?.stringArrayValue ?? []).map(OrcaBranch.init)
   }
 
   public func launch(in target: CompanionTarget, agent: String?, branch: String? = nil, base: String = "")

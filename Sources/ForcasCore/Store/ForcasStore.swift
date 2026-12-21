@@ -100,25 +100,27 @@ public final class ForcasStore: ObservableObject {
   }
 
   func prepareWorkspaceSelection() { workspaceSuspended = false }
-  public var workspaceRestriction: String? {
-    if let issue = navigation.routeIssue { return issue }
+  var workspaceGate: ChatRestriction? {
+    if let issue = navigation.routeRestriction { return issue }
     if navigation.sidebar == .bots, let bot = selectedBot, bot.hostId != "local" {
-      return "Open this bot on its own Orca host."
+      return .foreignBot
     }
-    if selectedBot?.paused == true { return "Paused bot · History only" }
+    if selectedBot?.paused == true { return .pausedBot }
     if navigation.sidebar == .bots, selectedBotId != nil, botsError != nil {
-      return "Bot status unavailable · History only"
+      return .botStatusUnavailable
     }
     return nil
   }
+  public var workspaceRestriction: String? { workspaceGate?.message }
   /// The chat shows the host's read-only `agent.read` projection. Only hosts without structured
   /// history for it get here, and every refresh probes structured history again first.
   @Published public private(set) var transcriptOnly = false
   @Published public private(set) var transcriptLimited = false
   /// Background refreshes may re-read the chat. A definitive refusal stops them until Retry.
   private var historyRetries = true
-  /// The connection whose host predates structured history. A new connection probes again.
-  private var legacyHistory: UUID?
+  /// Cache a missing method only for this selection, until explicit Retry or reconnect.
+  private var legacyHistory = false
+  var lastChatFailure: String?
   var liveRetry = ChatLiveRetry()
   private var connectedOffer: OrcaPairingOffer?
   func portTunnel(onFailure: @escaping @Sendable () -> Void) -> PairedPortTunnel? {
@@ -126,10 +128,14 @@ public final class ForcasStore: ObservableObject {
     return PairedPortTunnel(offer: connectedOffer, onFailure: onFailure)
   }
 
-  public var readOnlyReason: String? {
-    if let workspaceRestriction { return workspaceRestriction }
-    if transcriptOnly { return "History only · Open in Orca to reply" }
-    return nil
+  var chatRestriction: ChatRestriction? { workspaceGate ?? (transcriptOnly ? .transcript : nil) }
+  public var readOnlyReason: String? { chatRestriction?.message }
+  public var canRetryHistory: Bool {
+    switch workspaceGate {
+    case .botStatusUnavailable: true
+    case nil: historyProblem != nil || transcriptOnly
+    default: false
+    }
   }
   var allowsWorkspaceActions: Bool {
     !workspaceSuspended && workspaceRestriction == nil && connectionStatus.isConnected
@@ -201,6 +207,8 @@ public final class ForcasStore: ObservableObject {
     }
   }
   @Published public var activeBotChats: [OrcaBotChatRow] = []
+  @Published var verifiedTabAgent:
+    (selection: UUID, folder: OrcaWorkspace.Key, session: String, agent: String)?
   @Published public var chatItems: [OrcaChatItem] = [] {
     didSet { updatePresentedRows() }
   }
@@ -877,6 +885,7 @@ public final class ForcasStore: ObservableObject {
     } catch {
       guard refreshID == id, !Task.isCancelled else { return }
       botsError = "Couldn’t load bots"
+      if selectedBotId != nil { logChatFailure(.bots, error) }
     }
   }
 
@@ -1114,14 +1123,20 @@ public final class ForcasStore: ObservableObject {
   }
 
   public func retryHistory(for draft: ChatDraft) async {
-    guard historyProblem != nil, draft === activeDraft, let session = activeSessionId,
+    guard canRetryHistory, draft === activeDraft, let session = activeSessionId,
       connectionStatus.isConnected, !workspaceSuspended, !isLoadingChat
     else { return }
     let selection = selectionID
-    historyRetries = true
-    liveRetry.succeeded()
     isLoadingChat = true
     defer { if selection == selectionID { isLoadingChat = false } }
+    if workspaceGate == .botStatusUnavailable {
+      await refreshBots()
+      guard selection == selectionID, draft === activeDraft, allowsWorkspaceActions, !Task.isCancelled
+      else { return }
+    }
+    legacyHistory = false
+    historyRetries = true
+    liveRetry.succeeded()
     await reloadActiveChatHistory(sessionId: session)
     guard selection == selectionID, !Task.isCancelled, historyProblem == nil, wsClient != nil,
       chatStreamId == nil
@@ -1148,7 +1163,7 @@ public final class ForcasStore: ObservableObject {
   }
 
   private func readActiveTail(sessionId: String, request: UUID) async {
-    if legacyHistory == connectionID {
+    if legacyHistory {
       await loadTranscript(sessionId: sessionId, request: request)
       return
     }
@@ -1168,6 +1183,7 @@ public final class ForcasStore: ObservableObject {
       let page = OrcaHistoryPage.parse(pageVal, fallbackFence: currentFence)
       currentFence = page.fence
       let items = BotStatusReducer.sortChatItems(page.items)
+      lastChatFailure = nil
       // Structured history is back. The chat leaves the read-only projection and can reply again.
       if transcriptOnly { transcriptOnly = false }
       if transcriptLimited { transcriptLimited = false }
@@ -1176,7 +1192,7 @@ public final class ForcasStore: ObservableObject {
         let status = BotStatusReducer.deriveStatusFromPage(
           sessionId: sessionId,
           workspaceId: selectedBot?.folderWorkspaceId ?? navigation.worktreeID?.worktree ?? "",
-          agent: selectedBot?.agent ?? "", page: pageVal, items: items
+          agent: chatModelContext.agent ?? "", page: pageVal, items: items
         )
         if sessionStatuses[sessionId] != status,
           status.updatedAt >= (sessionStatuses[sessionId]?.updatedAt ?? 0) || !drivesSidebar
@@ -1189,8 +1205,9 @@ public final class ForcasStore: ObservableObject {
       // Judge the typed refusal, never the generic code: a structured chat that is merely
       // unavailable must not pose as a read-only transcript. Never switch hosts or create a journal.
       let failure = ChatHistoryFailure(error)
-      if failure == .legacyMethod { legacyHistory = connectionID }
+      logChatFailure(.history, error)
       if failure.readsTranscript, chatStreamId == nil {
+        legacyHistory = failure == .legacyMethod
         await loadTranscript(sessionId: sessionId, request: request)
         return
       }
@@ -1202,6 +1219,8 @@ public final class ForcasStore: ObservableObject {
   }
 
   private func releaseTranscript() {
+    legacyHistory = false
+    lastChatFailure = nil
     if historyProblem != nil { historyProblem = nil }
     historyRetries = true
     liveRetry.succeeded()
@@ -1227,6 +1246,7 @@ public final class ForcasStore: ObservableObject {
     } catch {
       guard historyID == request, !Task.isCancelled else { return }
       // Orca gates a chat's text projection exactly like its structured history.
+      logChatFailure(.transcript, error)
       let failure = ChatHistoryFailure(error)
       let gone = ["agent_no_transcript", "agent_unknown"].contains((error as? OrcaRpcError)?.situation ?? "")
       if failure == .legacyMethod || !failure.retries || gone { historyRetries = false }
@@ -1285,6 +1305,12 @@ public final class ForcasStore: ObservableObject {
         var invalid = false
         for await frame in frames {
           guard let self, self.selectionID == selection, !Task.isCancelled else { return }
+          if !frame.ok {
+            self.logChatFailure(
+              .subscribe,
+              OrcaRpcError.rpcError(
+                code: frame.errorCode ?? "unknown", message: "", refusal: frame.refusal))
+          }
           guard frame.ok, let event = frame.result,
             event["sessionId"]?.stringValue.map({ $0 == sessionId }) != false,
             event["batch"]?["sessionId"]?.stringValue.map({ $0 == sessionId }) != false,
@@ -1319,6 +1345,7 @@ public final class ForcasStore: ObservableObject {
       }
     } catch {
       guard selection == selectionID, !Task.isCancelled else { return }
+      logChatFailure(.subscribe, error)
       if !wholeOnly, flags?.appends == true {
         pendingSubscription = nil
         await subscribeActiveChat(sessionId: sessionId, wholeOnly: true)
@@ -1339,6 +1366,7 @@ public final class ForcasStore: ObservableObject {
         let interval = self?.fallbackInterval ?? 1_500
         do { try await Task.sleep(for: .milliseconds(interval)) } catch { return }
         guard let self, self.selectionID == selection, self.historyRetries else { return }
+        if self.isLoadingChat { continue }
         await self.reloadActiveChatHistory(sessionId: sessionId)
         guard self.selectionID == selection, !Task.isCancelled else { return }
         if self.canResumeLiveChat(sessionId), self.liveRetry.due() {

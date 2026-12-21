@@ -46,10 +46,12 @@ extension CompanionStore {
     let live = Set(instances.map { terminalKey($0, source: item.id) })
     for tty in prior {
       let key = terminalKey(tty, source: item.id)
-      if !live.contains(key) {
+      if !live.contains(key) || inventoryEpochs[item.id] != epoch || source?.id != item.id
+        || terminalSelection?.isSameProcess(as: tty) != true
+      {
         commandInfo[key] = nil
-        sshSessions[key] = nil
       }
+      if !live.contains(key) { sshSessions[key] = nil }
     }
     inventories[item.id] = instances
     inventoryEpochs[item.id] = epoch

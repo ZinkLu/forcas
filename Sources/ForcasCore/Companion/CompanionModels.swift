@@ -97,15 +97,18 @@ public struct CompanionRow: Identifiable, Equatable, Sendable {
 public struct CompanionBranch: Identifiable, Equatable, Sendable {
   public let id: CompanionTarget
   public let title: String
+  public let baseBranch: OrcaBranch?
   public let host: String
   public let rail: Int
   public let pinned: Bool
   public let rows: [CompanionRow]
   public init(
-    _ id: CompanionTarget, title: String, host: String, rail: Int, pinned: Bool = false, rows: [CompanionRow]
+    _ id: CompanionTarget, title: String, baseBranch: OrcaBranch? = nil, host: String, rail: Int,
+    pinned: Bool = false, rows: [CompanionRow]
   ) {
     self.id = id
     self.title = title
+    self.baseBranch = baseBranch
     self.host = host
     self.rail = rail
     self.pinned = pinned

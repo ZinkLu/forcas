@@ -1,5 +1,6 @@
 import AppKit
 import OrcaProtocol
+import QuartzCore
 import SwiftUI
 
 // Resolved block fonts from Elyx. Keep the standalone target independent of the host chrome.
@@ -37,10 +38,27 @@ public struct ChatTurnIndicator: Equatable, Sendable {
 /// (including a just-decoded image) must not look like an upward user scroll.
 struct TranscriptAnchor {
   private(set) var following = true
+  private(set) var positioned = false
   private var last: CGRect?
   private var viewport: CGFloat = 0
   private(set) var nearTop = false
   private(set) var jump = false
+
+  static var snap: Transaction {
+    var transaction = Transaction(animation: nil)
+    transaction.disablesAnimations = true
+    return transaction
+  }
+
+  var needsSnap: Bool { following && (last?.maxY ?? 0) > viewport + 4 }
+
+  mutating func beginReading() {
+    if !positioned {
+      positioned = true
+      following = false
+      jump = (last?.maxY ?? 0) > viewport + 48
+    }
+  }
 
   mutating func resume() {
     following = true
@@ -48,15 +66,19 @@ struct TranscriptAnchor {
   }
 
   mutating func observe(_ frame: CGRect, height: CGFloat, interacting: Bool) -> Bool {
+    nearTop = false
+    guard height > 0 else { return false }
     defer {
       last = frame
       viewport = height
     }
-    nearTop = false
-    guard height > 0, let last else { return following && frame.maxY > height + 4 }
-    let resized = abs(height - viewport) > 0.5 || abs(frame.height - last.height) > 0.5
     let distance = frame.maxY - height
-    if interacting && !resized {
+    if interacting { beginReading() }
+    if distance <= 4 { positioned = true }
+    guard let last else { return following && !positioned && !interacting }
+    let resized = abs(height - viewport) > 0.5 || abs(frame.height - last.height) > 0.5
+    // The reader can move up on the very frame that the tail grows or the editor wraps.
+    if interacting {
       if frame.minY > last.minY + 0.5 && distance > 4 {
         following = false
         nearTop = frame.minY >= -600
@@ -65,18 +87,49 @@ struct TranscriptAnchor {
       }
     }
     jump = !following && distance > 48
-    return resized && following && !interacting && distance > 4
+    return (!positioned || resized) && following && !interacting && distance > 4
   }
 }
 
 /// The row's top may be partially clipped. Keep its pixel offset instead of
 /// snapping the oldest loaded row to the viewport when a prefix arrives.
 @MainActor
-final class TranscriptReader {
+final class TranscriptReader: NSObject {
   var frames: [String: CGRect] = [:]
   var prior: [(String, CGRect)] = []
   var requested: String?
   weak var scroll: NSScrollView?
+  private var clock: CADisplayLink?
+  private var pending: (() -> Void)?
+
+  /// Merge geometry updates into one correction on the next display frame.
+  func scheduleSnap(_ action: @escaping () -> Void) {
+    pending = action
+    guard clock == nil else { return }
+    guard let screen = scroll?.window?.screen ?? NSScreen.main else {
+      applySnap()
+      return
+    }
+    let link = screen.displayLink(target: self, selector: #selector(tick(_:)))
+    clock = link
+    link.add(to: .main, forMode: .common)
+  }
+
+  @objc private func tick(_ link: CADisplayLink) {
+    if clock === link { applySnap() }
+  }
+
+  func applySnap() {
+    let action = pending
+    cancelSnap()
+    if let action { withTransaction(TranscriptAnchor.snap, action) }
+  }
+
+  func cancelSnap() {
+    clock?.invalidate()
+    clock = nil
+    pending = nil
+  }
 
   func capture(height: CGFloat) {
     prior = frames.filter { $0.value.maxY > 0 && $0.value.minY < height }
@@ -122,6 +175,11 @@ private struct ScrollOwner: NSViewRepresentable {
 }
 
 public struct ChatTranscript: View {
+  private struct Measurement: Equatable {
+    let frame: CGRect
+    let height: CGFloat
+  }
+
   private let rows: [ChatRow]
   private var turn: ChatTurnIndicator
   private let callbacks: ChatCallbacks
@@ -192,20 +250,31 @@ public struct ChatTranscript: View {
           }.padding(.top, 12).padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
             .background(ScrollOwner(reader: reader).allowsHitTesting(false))
-            .onGeometryChange(for: CGRect.self) {
-              $0.frame(in: .named(space))
-            } action: { frame in
-              let follow = anchor.observe(frame, height: height, interacting: interacting)
+            .onGeometryChange(for: Measurement.self) {
+              Measurement(frame: $0.frame(in: .named(space)), height: height)
+            } action: { sample in
+              let follow = withTransaction(TranscriptAnchor.snap) {
+                anchor.observe(sample.frame, height: sample.height, interacting: interacting)
+              }
               if loadingEarlier && interacting { reader.capture(height: height) }
               if anchor.nearTop { earlier(height: height, automatic: true) }
               guard follow, !loadingEarlier else { return }
-              withAnimation(reduce ? nil : .easeOut(duration: 0.16)) {
+              reader.scheduleSnap {
+                guard anchor.needsSnap, !interacting, !loadingEarlier else { return }
                 proxy.scrollTo(viewport, anchor: .bottom)
               }
             }
+            .opacity(anchor.positioned || rows.isEmpty ? 1 : 0)
         }.environment(\.chatDisclosures, callbacks.disclosures ?? $disclosures)
-          .coordinateSpace(name: viewport).scrollIndicators(.hidden)
+          .coordinateSpace(name: viewport).scrollIndicators(.never, axes: .vertical)
           .modifier(TranscriptScroll(interacting: $interacting))
+          .onDisappear { reader.cancelSnap() }
+          .onChange(of: interacting) { _, active in
+            if active {
+              reader.cancelSnap()
+              withTransaction(TranscriptAnchor.snap) { anchor.beginReading() }
+            }
+          }
           .onReceive(NotificationCenter.default.publisher(for: NSScrollView.willStartLiveScrollNotification))
         { note in
           if let scroll = note.object as? NSScrollView, scroll === reader.scroll { interacting = true }
@@ -223,6 +292,7 @@ public struct ChatTranscript: View {
           .overlay(alignment: .bottom) {
             if anchor.jump, !rows.isEmpty {
               Button {
+                reader.cancelSnap()
                 anchor.resume()
                 withAnimation(reduce ? nil : .easeOut(duration: 0.2)) {
                   proxy.scrollTo(viewport, anchor: .bottom)

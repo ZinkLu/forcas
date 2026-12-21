@@ -22,6 +22,7 @@ final class ChatHistoryRecoveryTests: XCTestCase {
     }
     let structured: [any Error] = [
       refused("structured_agent_session_unsupported", reason: "clientCapabilityMissing"),
+      refused("structured_agent_session_unsupported", reason: "futureRefusal"),
       refused("agent_session_journal_unreadable", reason: "journalUnavailable"),
       OrcaRpcError.rpcError(code: "runtime_error", message: "Error: database is locked"),
       OrcaRpcError.rpcError(code: "permission_denied", message: "private"),

@@ -104,6 +104,11 @@ public struct CategoryLogger: Sendable {
     buffer.append(DiagnosticLogEntry(level: .info, category: category, message: message))
   }
 
+  public func notice(_ message: String) {
+    logger.notice("\(message, privacy: .public)")
+    buffer.append(DiagnosticLogEntry(level: .info, category: category, message: message))
+  }
+
   public func warning(_ message: String) {
     logger.warning("\(message, privacy: .public)")
     buffer.append(DiagnosticLogEntry(level: .warning, category: category, message: message))
@@ -121,6 +126,7 @@ public enum AppLogger {
 
   public static let app = CategoryLogger(subsystem: subsystem, category: "app", buffer: buffer)
   public static let store = CategoryLogger(subsystem: subsystem, category: "store", buffer: buffer)
+  public static let chat = CategoryLogger(subsystem: subsystem, category: "chat", buffer: buffer)
   public static let transport = CategoryLogger(
     subsystem: subsystem,
     category: "transport",

@@ -4,6 +4,7 @@ import SwiftUI
 extension SessionChat {
   var feedback: ChatFeedback? {
     let open = ChatFeedback.Action("Open in Orca", perform: ui.openOrca)
+    let retry = ChatFeedback.Action("Retry") { Task { await session.retryHistory(for: draft) } }
     if let issue = draft.attachments.issue {
       return .init(issue, error: true, actions: [.init("Dismiss", perform: draft.attachments.dismissIssue)])
     }
@@ -26,12 +27,12 @@ extension SessionChat {
         actions: [.init("Dismiss", perform: draft.dismissActionNotice)])
     }
     if let issue = session.historyProblem {
-      return .init(
-        issue, error: true,
-        actions: [.init("Retry") { Task { await session.retryHistory(for: draft) } }, open])
+      return .init(issue, error: true, actions: session.canRetryHistory ? [retry, open] : [open])
     }
     if session.missingRequest { return .init("Needs you", actions: [open]) }
-    if let reason = session.readOnlyReason { return .init(reason, actions: [open]) }
+    if let reason = session.readOnlyReason {
+      return .init(reason, actions: session.canRetryHistory ? [retry, open] : [open])
+    }
     if let error = session.lastErrorMessage {
       return .init(error, error: true, actions: [.init("Dismiss") { session.lastErrorMessage = nil }])
     }
