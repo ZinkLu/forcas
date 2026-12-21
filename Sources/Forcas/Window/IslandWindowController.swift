@@ -125,10 +125,17 @@ final class IslandWindowController: NSObject {
     ui.show(nil)
     rememberAnchor()
     expanded = false
-    panel.acceptsKeyboard = false
+    releaseKeyboard()
     ui.store.setVisible(false)
-    panel.resignKey()
     animate(to: indicatorPose())
+  }
+  /// The indicator never takes typing. `resignKey()` is only AppKit's notification hook and
+  /// leaves the panel key, so keystrokes would still reach a hidden composer, terminal or
+  /// editor. Drop the first responder and give activation back to the app the user came from.
+  private func releaseKeyboard() {
+    panel.acceptsKeyboard = false
+    panel.makeFirstResponder(nil)
+    if NSApp.isActive { NSApp.deactivate() }
   }
   func hide() {
     drag = nil
@@ -323,9 +330,8 @@ final class IslandWindowController: NSObject {
         }
         ui.show(nil)
         expanded = false
-        panel.acceptsKeyboard = false
+        releaseKeyboard()
         ui.store.setVisible(false)
-        panel.resignKey()
       }
       if sample.detached {
         position = capture.camera > 0 ? .automatic : .menu(capture.frame.midX)
