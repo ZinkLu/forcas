@@ -20,6 +20,7 @@ public struct ChatWorkerState: Equatable, Sendable {
   public var pending: Set<String> = []
   public var stoppingProvider = false
   public var commandGeneration = 0
+  public var questionGeneration = 0
 
   public init() {}
 

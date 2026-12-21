@@ -850,6 +850,7 @@ public final class ForcasStore: ObservableObject {
         scheduleBotRefresh(ids: [bot])
       }
     } else if type == "botsChanged" || type == "botItemsChanged" {
+      if let event = frame.result { chat.workerFeeds?.questions.changed(event) }
       if let counts = frame.result?["needsYou"] { applyCounts(counts) }
       scheduleBotRefresh(ids: frame.result?["botIds"]?.stringArrayValue)
     } else if drivesSidebar {

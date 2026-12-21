@@ -296,6 +296,9 @@ extension ForcasStore {
       chat.observeWorkers(
         backgroundTasks: raw["backgroundTasks"], roster: raw["subagentRoster"],
         newRow: items.last?.id != chatItems.last?.id)
+      if !polling || items.last?.id != chatItems.last?.id {
+        chat.workerFeeds?.questions.invalidate()
+      }
       let priorSubmissionHidden = activeDraft.submissions.hidden
       let priorSubmissionAliases = activeDraft.submissions.aliases
       var next = ChatLiveTurn()
@@ -341,6 +344,9 @@ extension ForcasStore {
     chat.observeWorkers(
       backgroundTasks: frame["backgroundTasks"], roster: frame["subagentRoster"],
       newRow: rows.last.map { $0.id != chatItems.last?.id } ?? false)
+    if rows.contains(where: { $0.card?.name == "bot-item-note" || $0.card?.name == "botItemNote" }) {
+      chat.workerFeeds?.questions.invalidate()
+    }
     observeRequests(frame, opening: false)
     let prior = activeDraft.history.floor?.sequence
     let trimmed = activeDraft.history.trim(rows, epoch: batch["cursor"]?["epoch"]?.stringValue)

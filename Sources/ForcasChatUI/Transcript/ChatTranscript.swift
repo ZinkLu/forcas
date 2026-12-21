@@ -394,6 +394,8 @@ private struct ChatRowSlice: Equatable {
   let workerVisit: UUID?
   let agentParts: [AgentMessagePart]
   let canReadResult: Bool
+  let botQuestions: BotItemNote?
+  let questionGeneration: Int?
 
   @MainActor
   init(row: ChatRow, turn: ChatTurnIndicator, callbacks: ChatCallbacks) {
@@ -438,6 +440,13 @@ private struct ChatRowSlice: Equatable {
       agentParts = []
     }
     canReadResult = !agentParts.isEmpty && callbacks.workerResult != nil
+    if let note = item.card.flatMap(BotItemNote.init), !note.questions.isEmpty {
+      botQuestions = note
+      questionGeneration = callbacks.botQuestion == nil ? nil : turn.workerState.questionGeneration
+    } else {
+      botQuestions = nil
+      questionGeneration = nil
+    }
     hasOpenWorker = callbacks.openWorker != nil
     hasStopWorker = callbacks.stopWorker != nil
     hasRewind =
@@ -541,6 +550,10 @@ public struct ChatMessage: View, Equatable {
         case .mail, .card:
           if !slice.agentParts.isEmpty {
             AgentMessageCard(parts: slice.agentParts, items: row.agentItems, callbacks: callbacks)
+          } else if let questions = slice.botQuestions {
+            BotQuestionCard(
+              note: questions, visit: slice.workerVisit, generation: slice.questionGeneration,
+              callbacks: callbacks)
           } else if let card = item.card {
             let content = ChatCardContent(card, fallback: note)
             if content.descriptor.name == "forkedFrom" {

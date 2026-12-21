@@ -15,6 +15,7 @@ public final class ChatWorkerFeeds {
   public let dock: WorkerDockFeed
   public let approvals = WorkerApprovalsFeed()
   public let sessionWorkers: SessionWorkersFeed
+  public let questions = BotItemQuestions()
   public internal(set) var pending: Set<String> = []
   public internal(set) var rewinding = false
   public internal(set) var stoppingProvider = false
@@ -36,6 +37,7 @@ public final class ChatWorkerFeeds {
   func stop() {
     dock.stop()
     sessionWorkers.stop()
+    questions.stop()
     approvals.stop()
   }
 }

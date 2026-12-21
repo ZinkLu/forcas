@@ -186,6 +186,7 @@ private struct SessionTranscriptPane: View {
       state.pending = feeds.pending
       state.stoppingProvider = feeds.stoppingProvider
       state.commandGeneration = feeds.commandGeneration
+      state.questionGeneration = feeds.questions.generation
     }
     return state
   }
@@ -232,6 +233,7 @@ private struct SessionTranscriptPane: View {
           ui.openWorker(link, source: source.id)
         }
       }
+      output.botQuestion = { await session.botQuestionState(for: $0, in: feeds) }
       output.workerResult = { await session.workerResult(dispatch: $0, for: feeds) }
       if session.canControlWorkerDock {
         output.stopWorker = { await session.stopWorker($0, for: feeds) }

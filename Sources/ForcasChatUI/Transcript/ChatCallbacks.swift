@@ -36,6 +36,7 @@ public struct ChatCallbacks {
   public var openWorker: ((WorkerLink) -> Void)?
   public var stopWorker: ((WorkerDockEntry) async -> Void)?
   public var clearWorker: ((WorkerDockEntry) async -> Void)?
+  public var botQuestion: ((String) async -> BotItemQuestionState?)?
   public var workerResult: ((String) async -> WorkerDockResult?)?
   public var answerWorker: ((WorkerApprovalEntry, WorkerApprovalDecision) async -> Void)?
   public var stopBackgroundTask: ((String) async -> Void)?
