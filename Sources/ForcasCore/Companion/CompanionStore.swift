@@ -114,6 +114,7 @@ public final class CompanionStore: ObservableObject {
     guard !running, !preview else { return }
     running = true
     for source in directory.sources { source.session.drivesSidebar = true }
+    directory.isVisible = { [weak self] in self?.visible ?? false }
     directory.objectWillChange.sink { [weak self] in self?.scheduleRebuild() }.store(in: &observers)
     installObservers()
     primary.start()
@@ -127,23 +128,36 @@ public final class CompanionStore: ObservableObject {
       },
       Task { [weak self] in
         while !Task.isCancelled {
-          do { try await Task.sleep(for: .seconds(12)) } catch { return }
-          await self?.refreshOutlines()
+          let visible = self?.visible == true
+          do {
+            try await Task.sleep(
+              for: .seconds(visible ? 12 : 45),
+              tolerance: .seconds(visible ? 2 : 6))
+          } catch { return }
+          if self?.visible == true { await self?.refreshOutlines() }
         }
       },
       Task { [weak self] in
         while !Task.isCancelled {
+          let visible = self?.visible == true
+          let fast = visible && (self?.mode == .term || self?.selection?.isTerminal == true)
           do {
             try await Task.sleep(
-              for: .seconds(self?.mode == .term || self?.selection?.isTerminal == true ? 4 : 12))
+              for: .seconds(fast ? 4 : (visible ? 12 : 30)),
+              tolerance: .milliseconds(fast ? 500 : (visible ? 1_500 : 5_000)))
           } catch { return }
           if self?.visible == true { await self?.refreshTerminals() }
         }
       },
       Task { [weak self] in
         while !Task.isCancelled {
-          do { try await Task.sleep(for: .seconds(180)) } catch { return }
-          if let self { await subscriptions.refresh(directory, summaryOnly: true) }
+          do {
+            try await Task.sleep(for: .seconds(180), tolerance: .seconds(20))
+          } catch { return }
+          guard let self else { return }
+          if self.visible || self.subscriptions.showInPill {
+            await subscriptions.refresh(directory, summaryOnly: true)
+          }
         }
       }
     ]

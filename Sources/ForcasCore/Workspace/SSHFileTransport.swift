@@ -66,10 +66,44 @@ public struct SSHFileTransport: WorkspaceFileTransport {
     let command = "python3 -c '" + Self.program.replacingOccurrences(of: "'", with: "'\\''") + "'"
     return try await Self.exchange(
       executable: "/usr/bin/ssh",
-      arguments: [
-        "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ClearAllForwardings=yes",
-        "-o", "PermitLocalCommand=no", "--", alias, command
-      ], input: input, limit: limit)
+      arguments: Self.sshArguments(alias: alias, command: command),
+      input: input, limit: limit)
+  }
+
+  /// OpenSSH `%C` expands to a 40-char hash plus a 17-char temporary suffix during master creation.
+  /// Keep the private `0700` control directory short enough to stay under macOS's 104-byte `sun_path` cap.
+  nonisolated static func controlSocketPath(
+    directory: String = "/tmp/forcas-ssh-\(Darwin.getuid())"
+  ) -> String? {
+    guard directory.utf8.count + 58 < 104 else { return nil }
+    var info = Darwin.stat()
+    if Darwin.lstat(directory, &info) != 0 {
+      guard Darwin.mkdir(directory, 0o700) == 0 || errno == EEXIST else { return nil }
+      guard Darwin.lstat(directory, &info) == 0 else { return nil }
+    }
+    guard (info.st_mode & S_IFMT) == S_IFDIR, info.st_uid == Darwin.getuid() else { return nil }
+    if (info.st_mode & 0o777) != 0o700 {
+      guard Darwin.chmod(directory, 0o700) == 0 else { return nil }
+    }
+    return directory + "/%C"
+  }
+
+  nonisolated static func sshArguments(
+    alias: String, command: String, controlPath: String? = controlSocketPath()
+  ) -> [String] {
+    var args = [
+      "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ClearAllForwardings=yes",
+      "-o", "PermitLocalCommand=no"
+    ]
+    if let controlPath {
+      args += [
+        "-o", "ControlMaster=auto",
+        "-o", "ControlPersist=60",
+        "-o", "ControlPath=\(controlPath)"
+      ]
+    }
+    args += ["--", alias, command]
+    return args
   }
 
   /// Unlinked temporary descriptors avoid both pipe deadlocks and retained copies of file contents.

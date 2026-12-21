@@ -271,4 +271,92 @@ final class UnixSocketRpcClientTests: XCTestCase {
       XCTAssertEqual(error, .timeout)
     }
   }
+
+  func testConcurrentCallsAndPersistentConnectionReuse() async throws {
+    let shortId = String(UUID().uuidString.prefix(8)).lowercased()
+    let dir = URL(fileURLWithPath: "/private/tmp/ForcasUnixReuse.\(shortId)", isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let socketPath = dir.appendingPathComponent("rpc.sock").path
+
+    let listenFD = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
+    XCTAssertGreaterThanOrEqual(listenFD, 0)
+    var addr = sockaddr_un()
+    addr.sun_family = sa_family_t(AF_UNIX)
+    let pathBytes = Array(socketPath.utf8)
+    withUnsafeMutablePointer(to: &addr.sun_path) { ptr in
+      ptr.withMemoryRebound(to: UInt8.self, capacity: pathBytes.count + 1) { dest in
+        for i in 0..<pathBytes.count { dest[i] = pathBytes[i] }
+        dest[pathBytes.count] = 0
+      }
+    }
+    let bindRes = withUnsafePointer(to: &addr) { ptr in
+      ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+        Darwin.bind(listenFD, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+      }
+    }
+    XCTAssertEqual(bindRes, 0)
+    XCTAssertEqual(Darwin.listen(listenFD, 16), 0)
+
+    let stopped = OSAllocatedUnfairLock(initialState: false)
+    let acceptCount = OSAllocatedUnfairLock(initialState: 0)
+    let acceptQueue = DispatchQueue(label: "ai.forcas.test.persistent-unix")
+    acceptQueue.async {
+      while !stopped.withLock({ $0 }) {
+        let clientFD = Darwin.accept(listenFD, nil, nil)
+        if clientFD < 0 { break }
+        acceptCount.withLock { $0 += 1 }
+        DispatchQueue.global(qos: .userInitiated).async {
+          defer { Darwin.close(clientFD) }
+          var noPipe: Int32 = 1
+          setsockopt(clientFD, SOL_SOCKET, SO_NOSIGPIPE, &noPipe, socklen_t(MemoryLayout<Int32>.size))
+          var buf = Data()
+          var chunk = [UInt8](repeating: 0, count: 4096)
+          while !stopped.withLock({ $0 }) {
+            while let nl = buf.firstIndex(of: 0x0a) {
+              let line = buf.subdata(in: 0..<nl)
+              buf.removeSubrange(...nl)
+              if let req = try? JSONValue.decode(from: line), let id = req["id"]?.stringValue {
+                let seq = req["params"]?["seq"] ?? .int(0)
+                LocalUnixMockServer.writeLine(
+                  ["id": .string(id), "ok": true, "result": ["seq": seq]], to: clientFD)
+              }
+            }
+            let n = Darwin.read(clientFD, &chunk, chunk.count)
+            if n <= 0 { break }
+            buf.append(contentsOf: chunk[0..<n])
+          }
+        }
+      }
+    }
+    defer {
+      stopped.withLock { $0 = true }
+      Darwin.shutdown(listenFD, SHUT_RDWR)
+      Darwin.close(listenFD)
+    }
+
+    let client = UnixSocketRpcClient(socketPath: socketPath, authToken: "tok")
+
+    // Sequential calls against a persistent server should reuse the warm AF_UNIX connection.
+    for i in 1...5 {
+      let res = try await client.call(method: "ping", params: ["seq": .int(Int64(i))])
+      XCTAssertEqual(res["seq"]?.intValue, i)
+    }
+    XCTAssertEqual(acceptCount.withLock { $0 }, 1, "Sequential calls should reuse one persistent connection")
+
+    // Concurrent burst must also complete cleanly on the single serial I/O queue.
+    try await withThrowingTaskGroup(of: Int?.self) { group in
+      for i in 10..<26 {
+        group.addTask {
+          let res = try await client.call(method: "burst", params: ["seq": .int(Int64(i))])
+          return res["seq"]?.intValue
+        }
+      }
+      var seen = Set<Int>()
+      for try await value in group {
+        if let value { seen.insert(value) }
+      }
+      XCTAssertEqual(seen, Set(10..<26))
+    }
+  }
 }

@@ -126,6 +126,7 @@ public final class WorkspaceDirectory: ObservableObject {
   private var installed: RegisteredRuntimeList?
   private var installedPrimary: Data?
   private var loaderIDs: [String: UUID] = [:]
+  var isVisible: () -> Bool = { true }
 
   init(primary: ForcasStore) {
     self.primary = primary
@@ -188,7 +189,12 @@ public final class WorkspaceDirectory: ObservableObject {
     while !Task.isCancelled {
       await discover()
       if primary == nil { return }
-      do { try await Task.sleep(for: .seconds(8)) } catch { return }
+      let visible = isVisible()
+      do {
+        try await Task.sleep(
+          for: .seconds(visible ? 8 : 30),
+          tolerance: .seconds(visible ? 1 : 5))
+      } catch { return }
     }
   }
 

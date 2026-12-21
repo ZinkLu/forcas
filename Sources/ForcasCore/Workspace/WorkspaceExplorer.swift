@@ -322,9 +322,10 @@ public final class WorkspaceExplorer: ObservableObject {
     guard let service, let document else { return }
     let ticket = generation
     let delay: Duration = service.transport is SSHFileTransport ? .seconds(10) : .seconds(4)
+    let tolerance: Duration = service.transport is SSHFileTransport ? .seconds(1) : .milliseconds(500)
     var revision = document.revision
     while !Task.isCancelled, ticket == generation, self.document?.id == document.id {
-      do { try await Task.sleep(for: delay) } catch { return }
+      do { try await Task.sleep(for: delay, tolerance: tolerance) } catch { return }
       guard !saving, !dirty else { continue }
       guard let next = try? await service.transport.stat(document.path), next.revision != revision else {
         continue

@@ -91,6 +91,12 @@ final class IslandWindowController: NSObject {
     NSWorkspace.shared.notificationCenter.addObserver(
       self, selector: #selector(topologyChanged),
       name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+    NSWorkspace.shared.notificationCenter.addObserver(
+      self, selector: #selector(systemWillSleep),
+      name: NSWorkspace.willSleepNotification, object: nil)
+    NSWorkspace.shared.notificationCenter.addObserver(
+      self, selector: #selector(systemDidWake),
+      name: NSWorkspace.didWakeNotification, object: nil)
   }
 
   func start() {
@@ -204,6 +210,14 @@ final class IslandWindowController: NSObject {
     let target = expanded ? expandedPose() : indicatorPose()
     guard animation?.destination != target, animation != nil || state.sample.pose != target else { return }
     animate(to: target)
+  }
+
+  @objc private func systemWillSleep(_ note: Notification) {
+    if expanded { ui.store.setVisible(false) }
+  }
+
+  @objc private func systemDidWake(_ note: Notification) {
+    if expanded && panel.isVisible { ui.store.setVisible(true) }
   }
 
   @objc private func topologyChanged(_ note: Notification) {

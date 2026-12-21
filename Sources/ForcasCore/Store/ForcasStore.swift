@@ -1422,7 +1422,11 @@ public final class ForcasStore: ObservableObject {
     subscriptionTask = Task { [weak self] in
       while !Task.isCancelled {
         let interval = self?.fallbackInterval ?? 1_500
-        do { try await Task.sleep(for: .milliseconds(interval)) } catch { return }
+        do {
+          try await Task.sleep(
+            for: .milliseconds(interval),
+            tolerance: .milliseconds(max(25, interval / 8)))
+        } catch { return }
         guard let self, self.selectionID == selection, self.historyRetries else { return }
         if self.isLoadingChat { continue }
         await self.reloadActiveChatHistory(sessionId: sessionId)
@@ -1543,17 +1547,25 @@ public final class ForcasStore: ObservableObject {
     pollingTask?.cancel()
     pollingTask = Task { [weak self] in
       var lastFullPoll = ContinuousClock.now
+      var unchangedPolls = 0
       while !Task.isCancelled {
         let intervalMs: UInt64 = {
           guard let self else { return 2500 }
           if !self.workspaceSuspended, self.activeSessionId != nil {
-            return self.isActiveSessionWorking || self.activeDraft.pendingResponse ? 220 : 900
+            if self.isActiveSessionWorking || self.activeDraft.pendingResponse {
+              // Stay responsive during active output, but ease off slightly when consecutive polls are identical.
+              return unchangedPolls >= 4 ? 500 : (unchangedPolls >= 2 ? 340 : 220)
+            }
+            return 900
           }
           if !self.activeRows.isEmpty { return 1400 }
           return 3000
         }()
-        try? await Task.sleep(for: .milliseconds(intervalMs))
+        try? await Task.sleep(
+          for: .milliseconds(intervalMs),
+          tolerance: .milliseconds(max(20, intervalMs / 8)))
         guard !Task.isCancelled, let self, self.wsClient == nil else { break }
+        let beforeRecomputes = self.presentationRecomputeCount
         if lastFullPoll.duration(to: .now) < .seconds(3),
           !self.workspaceSuspended, let session = self.activeSessionId, !self.isLoadingChat,
           !self.isSendingMessage
@@ -1562,6 +1574,11 @@ public final class ForcasStore: ObservableObject {
         } else {
           lastFullPoll = .now
           await self.pollUnixTick()
+        }
+        if self.presentationRecomputeCount == beforeRecomputes {
+          unchangedPolls = min(unchangedPolls + 1, 8)
+        } else {
+          unchangedPolls = 0
         }
       }
     }

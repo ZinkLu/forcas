@@ -84,4 +84,26 @@ final class SSHFileTransportTests: XCTestCase {
     let raw = try await invoke("git_status")
     XCTAssertEqual(try JSONValue.decode(from: raw)[fileName], "A")
   }
+
+  func testSSHMultiplexingControlPathAndArgumentsRespectPermissionsAndLength() throws {
+    let dir = "/tmp/fssh-\(String(UUID().uuidString.prefix(8)).lowercased())"
+    defer { try? manager.removeItem(atPath: dir) }
+
+    let controlPath = try XCTUnwrap(SSHFileTransport.controlSocketPath(directory: dir))
+    XCTAssertEqual(controlPath, "\(dir)/%C")
+    XCTAssertLessThan(dir.utf8.count + 58, 104)
+
+    let attrs = try manager.attributesOfItem(atPath: dir)
+    XCTAssertEqual(attrs[.posixPermissions] as? Int, 0o700)
+
+    let args = SSHFileTransport.sshArguments(alias: "devbox", command: "true", controlPath: controlPath)
+    XCTAssertTrue(args.contains("ControlMaster=auto"))
+    XCTAssertTrue(args.contains("ControlPersist=60"))
+    XCTAssertTrue(args.contains("ControlPath=\(controlPath)"))
+    XCTAssertEqual(args.suffix(3), ["--", "devbox", "true"])
+
+    // Overlong paths exceeding macOS sun_path safety budget must decline multiplexing cleanly.
+    let tooLong = "/tmp/" + String(repeating: "a", count: 60)
+    XCTAssertNil(SSHFileTransport.controlSocketPath(directory: tooLong))
+  }
 }

@@ -307,7 +307,11 @@ public final class PortOverview: ObservableObject {
     }
     while !Task.isCancelled, id == observer {
       await refresh()
-      do { try await Task.sleep(for: .seconds(summaryOnly ? 15 : 2)) } catch { return }
+      do {
+        try await Task.sleep(
+          for: .seconds(summaryOnly ? 15 : 2),
+          tolerance: summaryOnly ? .seconds(2) : .milliseconds(250))
+      } catch { return }
     }
   }
 }

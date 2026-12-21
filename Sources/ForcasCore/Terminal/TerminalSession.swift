@@ -61,7 +61,7 @@ public final class TerminalSession: ObservableObject {
       }
     }
     while !Task.isCancelled, id == binding {
-      do { try await Task.sleep(for: .seconds(8)) } catch { break }
+      do { try await Task.sleep(for: .seconds(8), tolerance: .seconds(1)) } catch { break }
       guard id == binding else { return }
       await refresh()
     }
