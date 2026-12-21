@@ -1,115 +1,210 @@
-import "tokens/colors.elyx" as colorTokens
-import "tokens/lengths.elyx" as lengthTokens
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "controls/glass.elyx" as glass
 import "blocks/sidebar.elyx" as sidebarBlock
+import "resources/assets/claude.svg" as claudeIcon
 import "blocks/sheet-header.elyx" as headerBlock
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composerBlock
-import "controls/glass.elyx" as glass
 
+// The compatibility wrappers have no insets, second radius or sheet shadow. The sidebar owns the only shell lens.
 export companionMain = frame {
-  doc: "Bots 主位视图（864×632）：左侧以 Bot 为主展开子会话，顶条无多余终端按钮；主纸片完整映射 Orca Chat 协议。",
+  doc: "Live conversation with a worker report, an HTML preview trigger and a queued follow-up.",
   left: 320px,
   top: 80px,
-  width: lengthTokens.size.window-w,
-  height: lengthTokens.size.window-h,
+  width: l.size.window-w,
+  height: l.size.window-h,
   layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
   border: {
-    color: colorTokens.border.shell-outer,
-    width: 0.5px,
+    color: c.border.shell-outer,
+    width: l.size.hairline,
     position: .outside
   },
   shadow: [
     {
       drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 22px),
+        color: c.chrome.shadow-window,
+        offset: point(0px, 20px),
         blur-radius: 56px,
         spread: -8px
       }
     },
     {
       drop-shadow: {
-        color: colorTokens.chrome.shadow-window-ambient,
+        color: c.chrome.shadow-window-ambient,
         offset: point(0px, 4px),
-        blur-radius: 14px
+        blur-radius: 16px
       }
     }
   ],
-  corner-radius: lengthTokens.radius.window,
+  corner-radius: l.radius.window,
   corner-smoothing: 0.6,
   overflow: .clip,
   children: [windowMaterial, leftSidebar, sheetInsetWrapper],
 
-  leftSidebar = frame : sidebarBlock.sidebarBots {}
+  windowMaterial = frame : glass.sidebarLens {
+    left: 0px,
+    top: 0px,
+    width: l.size.sidebar-w,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  leftSidebar = frame : sidebarBlock.sidebarBots {
+    navScroll {
+      botsList {
+        botForcass {
+          chatsRailWrap {
+            chatsRail {
+              chat1 {
+                chatTitle {
+                  contents: "Transcript performance"
+                }
+              }
+            }
+          }
+        }
+
+        botFirebuddy {
+          chatsRailWrap {
+            chatsRail {
+              chatNeeds {
+                chatTitle {
+                  contents: "Story Table merge"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 
   sheetInsetWrapper = frame {
     width: 100%,
     height: 100%,
-    layout: {grid: {columns: 1fr, rows: 1fr}},
-    padding: [
-      lengthTokens.space.inset,
-      lengthTokens.space.inset,
-      lengthTokens.space.inset,
-      0px
-    ],
+    layout: {stack: {direction: .column, align-items: .stretch}},
     children: insetPaperSheet,
 
     insetPaperSheet = frame {
       width: 100%,
       height: 100%,
       layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
-      fill: colorTokens.surface.sheet,
-      border: {color: colorTokens.border.sheet-edge, width: 0.5px},
-      shadow: {
-        drop-shadow: {
-          color: colorTokens.chrome.shadow-sheet,
-          offset: point(0px, 2px),
-          blur-radius: 10px
-        }
-      },
-      corner-radius: lengthTokens.radius.sheet,
-      corner-smoothing: 0.6,
-      overflow: .clip,
+      fill: c.surface.sheet,
+      border: {color: c.border.strong, width: l.size.hairline, sides: .left},
       children: [sheetTopBar, conversationStream, composerDock],
 
       sheetTopBar = frame : headerBlock.sheetHeaderBot {
-        width: 100%
+        width: 100%,
+
+        titleCluster {
+          sessionTitle {
+            contents: "Transcript performance",
+            line-height: 1.4286,
+            vertical-align: .center
+          }
+
+          botBadge {
+            bName {
+              contents: "forcass",
+              line-height: n.lineHeight.micro,
+              vertical-align: .center
+            }
+          }
+        }
       }
 
       conversationStream = frame {
+        meta: {earlierThreshold: 600, followThreshold: 4, latestThreshold: 48},
         width: 100%,
         height: 100%,
         layout: {
           stack: {direction: .column, align-items: .stretch, item-gap: 8px}
         },
         overflow: .clip,
-        padding: [12px, 16px, 8px],
-        children: [msgUser, msgReasoning, msgTool, msgDiff, workingBar],
-
-        workingBar = frame : messages.workingStatusWithWorkerDock {
-          width: 100%
-        }
+        padding: [12px, 16px, 0px],
+        children: [
+          msgUser,
+          msgReasoning,
+          msgTool,
+          msgDiff,
+          workerResult,
+          liquidStream,
+          inlineVisual,
+          workingBar
+        ],
 
         msgUser = frame : messages.userMessageRow {
+          width: 100%,
+
+          bubble {
+            width: 388px,
+
+            pillMeta {
+              display: .none
+            }
+
+            msgText {
+              contents: "Check scroll restoration and compare timings with main."
+            }
+          }
+        }
+
+        msgReasoning = frame : messages.reasoningCollapsedStrip {
           width: 100%
         }
 
-        msgReasoning = frame : messages.reasoningCard {
+        msgTool = frame : messages.executionSummaryCollapsed {
           width: 100%
         }
 
-        msgTool = frame : messages.toolCallCard {
+        msgDiff = frame : messages.gitDiffCollapsed {
           width: 100%
         }
 
-        msgDiff = frame : messages.gitDiffCard {
+        workerResult = frame : messages.workerCallbackRow {
           width: 100%
+        }
+
+        liquidStream = frame : messages.streamingTextLiquidInk {
+          width: 100%
+        }
+
+        inlineVisual = frame : messages.inlineVisualTrigger {
+          width: 100%
+        }
+
+        workingBar = frame : messages.workingStatusWithWorkerDock {
+          width: 100%,
+
+          workerDockChip {
+            bIco {
+              contents: claudeIcon
+            }
+
+            lbl {
+              contents: "1 worker · Mira"
+            }
+
+            cnt {
+              contents: "4k tokens"
+            }
+          }
+
+          workingBar {
+            statusTxt {
+              contents: "Working · Checking shortcuts"
+            }
+          }
         }
       }
 
       composerDock = frame {
         width: 100%,
-        layout: {stack: {direction: .column, align-items: .stretch}},
+        layout: {
+          stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+        },
         padding: [8px, 16px, 12px],
         children: activeComposer,
 
@@ -118,13 +213,5 @@ export companionMain = frame {
         }
       }
     }
-  }
-
-  windowMaterial = frame : glass.windowFrost {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
   }
 }
