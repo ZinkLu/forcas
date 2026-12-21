@@ -5,7 +5,7 @@ struct UserBubble: View {
   let text: String
   let row: ChatRow
   let callbacks: ChatCallbacks
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var localExpanded = false
   @State private var overflows = false
@@ -25,7 +25,6 @@ struct UserBubble: View {
   }
 
   var body: some View {
-    let glass = Glass(scheme)
     let references = ChatReferences(text, editing: false)
     let rest = references.body
     let key = DisclosureKey.user(row.id)

@@ -3,14 +3,6 @@ import OrcaProtocol
 import QuartzCore
 import SwiftUI
 
-// Resolved block fonts from Elyx. Keep the standalone target independent of the host chrome.
-extension Font {
-  static func chat(_ size: CGFloat, medium: Bool = false) -> Font {
-    .system(size: size, weight: medium ? .medium : .regular)
-  }
-  static func chatMono(_ size: CGFloat) -> Font { .system(size: size, design: .monospaced) }
-}
-
 public struct ChatTurnIndicator: Equatable, Sendable {
   public var working: Bool
   public var activity: String?
@@ -210,7 +202,7 @@ public struct ChatTranscript: View {
   @State private var loadingEarlier = false
   @State private var reader = TranscriptReader()
   @State private var callbackBox = ChatCallbackBox()
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @Namespace private var viewport
 
@@ -276,7 +268,6 @@ public struct ChatTranscript: View {
   }
 
   private func transcript(hasWorkers: Bool) -> some View {
-    let glass = Glass(scheme)
     return GeometryReader { size in
       let height = size.size.height
       let space = viewport

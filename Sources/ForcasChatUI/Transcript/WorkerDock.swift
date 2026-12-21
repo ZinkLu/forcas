@@ -5,10 +5,9 @@ struct WorkerDockChip: View {
   let roster: WorkerRoster
   let expanded: Bool
   let toggle: () -> Void
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     Button(action: toggle) {
       HStack(spacing: 6) {
         if roster.mark == .idle {
@@ -16,7 +15,7 @@ struct WorkerDockChip: View {
         } else {
           ActivityDot(roster.mark)
         }
-        Text(verbatim: roster.label).font(.chat(11, medium: true)).lineLimit(1)
+        Text(verbatim: roster.label).font(.chat(11, medium: true)).lineLimit(1).truncationMode(.tail)
         WorkerTokens(count: roster.tokens)
         ChatChevron(expanded: expanded)
       }.padding(.horizontal, 10).frame(height: 28).foregroundStyle(glass.primary)
@@ -31,11 +30,10 @@ struct WorkerDockRoster: View {
   let state: ChatWorkerState
   let callbacks: ChatCallbacks
   var limit: CGFloat = 204
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.showWorkerDetail) private var showDetail
 
   var body: some View {
-    let glass = Glass(scheme)
     WorkerScroll(limit: limit) {
       VStack(alignment: .leading, spacing: 0) {
         ForEach(roster.rows) { row in
@@ -45,6 +43,7 @@ struct WorkerDockRoster: View {
           HStack(spacing: 8) {
             Image(systemName: "bubble.left.and.bubble.right")
             Text(verbatim: other.title.map { "Elsewhere · " + $0 } ?? "Elsewhere").lineLimit(1)
+              .truncationMode(.tail)
             Spacer(minLength: 0)
             Text("\(other.running) running").foregroundStyle(glass.secondary)
             if let address = WorkerParty.address(session: other.sessionId),
@@ -81,12 +80,11 @@ private struct WorkerDockRow: View {
   let row: WorkerRosterRow
   let state: ChatWorkerState
   let callbacks: ChatCallbacks
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.showWorkerDetail) private var showDetail
   @State private var hovering = false
 
   var body: some View {
-    let glass = Glass(scheme)
     HStack(alignment: .top, spacing: 8) {
       WorkerAvatar(
         agent: row.agent, callbacks: callbacks, fallback: row.command ? "terminal" : "person.crop.circle"
@@ -94,13 +92,13 @@ private struct WorkerDockRow: View {
       .frame(height: 24)
       VStack(alignment: .leading, spacing: 2) {
         HStack(spacing: 6) {
-          Text(verbatim: row.title).font(.chat(11, medium: true)).lineLimit(1)
+          Text(verbatim: row.title).font(.chat(11, medium: true)).lineLimit(1).truncationMode(.tail)
             .help(row.title).layoutPriority(1)
           WorkerStatus(badge: row.badge, compact: true)
           Spacer(minLength: 0)
           WorkerTokens(count: row.tokens)
           WorkerDuration(start: row.start, end: row.end, live: !row.settled)
-            .font(.chatMono(10)).foregroundStyle(glass.secondary).lineLimit(1)
+            .font(.chat(10)).foregroundStyle(glass.secondary).lineLimit(1).truncationMode(.tail)
         }.frame(minHeight: 24)
         if let note = row.note, !note.isEmpty {
           Text(verbatim: note).font(.chat(11)).foregroundStyle(glass.secondary).lineLimit(2)
@@ -171,10 +169,9 @@ struct WorkerPanel<Content: View>: View {
   let title: String
   let close: () -> Void
   @ViewBuilder let content: () -> Content
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     ZStack {
       glass.scrim.contentShape(Rectangle()).onTapGesture(perform: close)
       VStack(alignment: .leading, spacing: 12) {

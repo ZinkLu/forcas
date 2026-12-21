@@ -24,7 +24,7 @@ public struct ChatTasks: View {
   let list: OrcaTaskList
   var docked = false
   @State private var expanded = false
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   public init(list: OrcaTaskList, docked: Bool = false) {
     self.list = list
@@ -36,7 +36,6 @@ public struct ChatTasks: View {
     return (current.state == .active ? "Running · " : "") + current.title
   }
   public var body: some View {
-    let glass = Glass(scheme)
     VStack(spacing: 0) {
       Button {
         withAnimation(reduce ? nil : disclosureSpring) { expanded.toggle() }
@@ -47,9 +46,9 @@ public struct ChatTasks: View {
           )
           .frame(width: 16)
           Text(verbatim: "Tasks \(list.completed)/\(list.entries.count)")
-            .font(.chatMono(10)).foregroundStyle(glass.primary).fixedSize()
+            .font(.chat(10)).foregroundStyle(glass.primary).fixedSize()
           Text(verbatim: subtitle).font(.chat(10)).foregroundStyle(glass.secondary)
-            .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
             .contentTransition(.interpolate)
           if !list.entries.isEmpty {
             ChatChevron(expanded: expanded)

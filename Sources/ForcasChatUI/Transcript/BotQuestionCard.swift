@@ -6,10 +6,9 @@ struct BotQuestionCard: View {
   let visit: UUID?
   let generation: Int?
   let callbacks: ChatCallbacks
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     let questions = note.questions
     VStack(alignment: .leading, spacing: 8) {
       ForEach(Array(questions.enumerated()), id: \.offset) { _, question in
@@ -50,11 +49,10 @@ private struct BotQuestionRow: View {
   let visit: UUID?
   let generation: Int?
   let callbacks: ChatCallbacks
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @State private var state: BotItemQuestionState?
 
   var body: some View {
-    let glass = Glass(scheme)
     let answered = state?.answered(question) == true
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
@@ -62,7 +60,9 @@ private struct BotQuestionRow: View {
           badge: answered ? WorkerBadge(label: "Answered", completed: true) : .needsYou,
           compact: true
         ).fixedSize()
-        if let owner { Text(verbatim: owner).foregroundStyle(glass.secondary).lineLimit(1) }
+        if let owner {
+          Text(verbatim: owner).foregroundStyle(glass.secondary).lineLimit(1).truncationMode(.tail)
+        }
         Spacer(minLength: 0)
         BotItemChip(entry: entry, open: callbacks.openOrca)
       }

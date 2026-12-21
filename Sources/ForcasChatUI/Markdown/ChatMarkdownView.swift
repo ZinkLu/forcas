@@ -9,7 +9,7 @@ struct ChatMarkdownView: View, Equatable {
   var append: InkAppend?
   var directiveLimit = 8
   private let callbackBox: ChatCallbackBox?
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   init(
     text: String, assistant: Bool, streaming: Bool, callbacks: ChatCallbacks,
@@ -45,7 +45,6 @@ struct ChatMarkdownView: View, Equatable {
   }
 
   var body: some View {
-    let glass = Glass(scheme)
     let parsed = ChatMarkdown.parse(
       text, assistant: assistant, streaming: streaming, directiveLimit: directiveLimit)
     let entries = Self.identify(parsed, streaming: streaming)
@@ -201,9 +200,8 @@ private struct ChatTable: View {
   let headers: [String]
   let alignment: [ChatMarkdown.Alignment]
   let rows: [[String]]
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   var body: some View {
-    let glass = Glass(scheme)
     ScrollView(.horizontal) {
       Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
         GridRow {
@@ -224,7 +222,7 @@ private struct ChatTable: View {
         }
       }.font(.chat(12)).textSelection(.enabled)
         .background(alignment: .top) { Rectangle().fill(glass.hover).frame(height: 32) }
-        .clipShape(.rect(cornerRadius: 8)).glassBox(glass.card, stroke: glass.subtle)
+        .clipShape(.rect(cornerRadius: 8, style: .continuous)).glassBox(glass.card, stroke: glass.subtle)
     }.scrollIndicators(.never, axes: [.vertical, .horizontal])
   }
 }
@@ -236,10 +234,9 @@ struct ChatCode: View {
   var live = false
   @State private var copied = false
   @State private var preview: Bool?
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     let syntax = language.lowercased()
     let diagram = syntax == "mermaid"
     let previewable =
@@ -248,7 +245,7 @@ struct ChatCode: View {
     let showing = previewable && (preview ?? diagram)
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 8) {
-        Text(verbatim: language).font(.chatMono(10)).lineLimit(1)
+        Text(verbatim: language).font(.chat(10)).lineLimit(1).truncationMode(.tail)
         Spacer(minLength: 0)
         if previewable {
           Button(showing ? "Code" : "Preview") { preview = !showing }
@@ -281,6 +278,6 @@ struct ChatCode: View {
             .textSelection(.enabled).fixedSize().padding(.vertical, 8).padding(.horizontal, 12)
         }.scrollIndicators(.never, axes: [.vertical, .horizontal])
       }
-    }.clipShape(.rect(cornerRadius: 8)).glassBox(glass.code, stroke: glass.subtle)
+    }.clipShape(.rect(cornerRadius: 8, style: .continuous)).glassBox(glass.code, stroke: glass.subtle)
   }
 }

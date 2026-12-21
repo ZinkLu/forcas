@@ -61,7 +61,7 @@ struct ComposerEditor: NSViewRepresentable {
   var onToken: (ComposerToken?) -> Void = { _ in }
   var onKey: (ComposerKey) -> Bool = { _ in false }
   var onPaste: ((NSPasteboard, NSRange) -> Bool)?
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   func makeNSView(context: Context) -> NSScrollView {
     let scroll = NSScrollView()
@@ -79,7 +79,7 @@ struct ComposerEditor: NSViewRepresentable {
 
   func updateNSView(_ scroll: NSScrollView, context: Context) {
     guard let view = scroll.documentView as? ComposerTextView else { return }
-    view.update(self, glass: Glass(scheme))
+    view.update(self, glass: glass)
   }
 
   func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {

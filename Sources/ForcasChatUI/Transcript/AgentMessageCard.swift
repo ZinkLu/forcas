@@ -9,11 +9,9 @@ struct AgentMessageCard: View {
   let callbacks: ChatCallbacks
   var waiting = false
   @State var expanded = false
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @Environment(\.showWorkerDetail) private var show
-
-  private var glass: Glass { Glass(scheme) }
 
   var body: some View {
     if let latest = parts.last {
@@ -35,7 +33,7 @@ struct AgentMessageCard: View {
             HStack(spacing: 6) {
               WorkerAvatar(agent: older.agent, callbacks: callbacks, size: 14)
               Text(verbatim: older.label).foregroundStyle(glass.secondary)
-              Text(verbatim: older.name).fontWeight(.medium).lineLimit(1)
+              Text(verbatim: older.name).fontWeight(.medium).lineLimit(1).truncationMode(.tail)
               Spacer(minLength: 0)
               if let badge = older.badge, !older.start { WorkerStatus(badge: badge, compact: true) }
             }
@@ -71,14 +69,14 @@ struct AgentMessageCard: View {
           Text(verbatim: part.label).foregroundStyle(glass.secondary).fixedSize()
           HStack(spacing: 5) {
             WorkerAvatar(agent: part.agent, callbacks: callbacks, size: 14)
-            Text(verbatim: part.name).fontWeight(.medium).lineLimit(1)
+            Text(verbatim: part.name).fontWeight(.medium).lineLimit(1).truncationMode(.tail)
           }
           .padding(.horizontal, 7).frame(height: 23).glassBox(
             glass.sheetSubtle, radius: 7, stroke: glass.strong
           )
           .layoutPriority(1)
           if !expanded {
-            Text(preview(part.body)).lineLimit(1).foregroundStyle(glass.secondary)
+            Text(preview(part.body)).lineLimit(1).truncationMode(.tail).foregroundStyle(glass.secondary)
           }
           Spacer(minLength: 0)
           if let badge = part.badge { WorkerStatus(badge: badge, compact: true).fixedSize() }
@@ -98,7 +96,7 @@ struct AgentMessageCard: View {
 
   private func tag(_ part: AgentMessagePart) -> some View {
     Text(verbatim: parts.count > 1 ? "\(parts.count) messages" : part.label)
-      .font(.chatMono(10)).foregroundStyle(glass.secondary).lineLimit(1)
+      .font(.chat(10)).foregroundStyle(glass.secondary).lineLimit(1).truncationMode(.tail)
       .padding(.horizontal, 5).frame(height: 17).glassBox(glass.hover, radius: 5)
   }
 
@@ -106,11 +104,13 @@ struct AgentMessageCard: View {
     Button(action: toggle) {
       HStack(spacing: 7) {
         WorkerAvatar(agent: part.agent, callbacks: callbacks, tile: true)
-        Text(verbatim: part.name).font(.chat(12, medium: true)).lineLimit(1).layoutPriority(1)
+        Text(verbatim: part.name).font(.chat(12, medium: true)).lineLimit(1).truncationMode(.tail)
+          .layoutPriority(1)
         ViewThatFits(in: .horizontal) {
           if let agent = part.agent, agent.lowercased() != part.name.lowercased() {
             HStack(spacing: 7) {
-              Text(verbatim: "· \(agent)").lineLimit(1).font(.chat(11)).foregroundStyle(glass.secondary)
+              Text(verbatim: "· \(agent)").lineLimit(1).truncationMode(.tail).font(.chat(11)).foregroundStyle(
+                glass.secondary)
               tag(part)
             }.fixedSize()
           }
@@ -160,8 +160,10 @@ struct AgentMessageCard: View {
               callbacks.openOrca()
             }
           } label: {
-            Label(part.reportName ?? "View result", systemImage: "doc.text").lineLimit(1)
-              .truncationMode(.middle)
+            Label(part.reportName ?? "View result", systemImage: "doc.text").lineLimit(1).truncationMode(
+              .tail
+            )
+            .truncationMode(.middle)
           }.glassControl()
         }
         if expanded {
@@ -196,14 +198,13 @@ struct AgentMessageCard: View {
 struct BotItemChip: View {
   let entry: BotItemNote.Entry
   let open: () -> Void
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     Button(action: open) {
       HStack(spacing: 5) {
-        Text(verbatim: "#\(entry.number)").font(.chatMono(10)).foregroundStyle(glass.secondary)
-        Text(verbatim: entry.title).font(.chat(11, medium: true)).lineLimit(1)
+        Text(verbatim: "#\(entry.number)").font(.chat(10)).foregroundStyle(glass.secondary)
+        Text(verbatim: entry.title).font(.chat(11, medium: true)).lineLimit(1).truncationMode(.tail)
         Image(systemName: "arrow.up.forward").font(.system(size: 9)).foregroundStyle(glass.tertiary)
       }
       .padding(.horizontal, 7).frame(height: 22).glassBox(glass.hover, radius: 6, stroke: glass.subtle)

@@ -78,8 +78,7 @@ struct ChatPromptView: View {
   let callbacks: ChatCallbacks
   @State private var submitting = false
   @State private var showReceipt = false
-  @Environment(\.colorScheme) private var scheme
-  private var glass: Glass { Glass(scheme) }
+  @Environment(\.glassPalette) private var glass
   private var enabled: Bool { row.actionable && row.item.annotation != .needsOrca && !submitting }
 
   var body: some View {
@@ -204,7 +203,7 @@ struct ChatPromptView: View {
       }
     }.padding(13)
       .glassBox(glass.amber.opacity(glass.dark ? 0.025 : 0.012), radius: 12, stroke: glass.needsYouBorder)
-      .background(glass.sheet, in: .rect(cornerRadius: 12))
+      .background(glass.sheet, in: .rect(cornerRadius: 12, style: .continuous))
   }
 
   @ViewBuilder
@@ -231,7 +230,7 @@ struct ChatPromptView: View {
 
 private extension View {
   func promptPill(_ fill: some ShapeStyle, stroke: Color, width: CGFloat = 0.5) -> some View {
-    let shape = Capsule(style: .circular)
+    let shape = Capsule(style: .continuous)
     return background(fill, in: shape).overlay {
       shape.strokeBorder(stroke, lineWidth: width).allowsHitTesting(false)
     }.clipShape(shape)
@@ -245,9 +244,8 @@ private struct GateButton: View {
   /// ⌘↩ submits while a multiline answer owns Return for line breaks.
   var command = false
   let action: () -> Void
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   var body: some View {
-    let glass = Glass(scheme)
     Button(action: action) {
       HStack(spacing: 4) {
         Text(verbatim: title).lineLimit(2)
@@ -267,14 +265,14 @@ private struct GateButton: View {
 struct PromptStrip: View {
   let text: String
   let open: () -> Void
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     Button(action: open) {
       HStack(spacing: 8) {
         ActivityDot(.needsYou)
-        Text(verbatim: text).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+        Text(verbatim: text).lineLimit(1).truncationMode(.tail).frame(
+          maxWidth: .infinity, alignment: .leading)
         ChatChevron(expanded: false)
       }.font(.chat(11)).padding(.horizontal, 12).frame(height: 32)
         .foregroundStyle(glass.primary).glassBox(glass.sheetSubtle, stroke: glass.subtle)
@@ -287,7 +285,7 @@ struct Questions: View {
   let callbacks: ChatCallbacks
   @Binding var submitting: Bool
   @State private var stepper: QuestionStepper
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @Environment(\.controlActiveState) private var activation
   @FocusState private var writing: Bool
@@ -295,7 +293,6 @@ struct Questions: View {
   @State private var folded = false
   @State private var typing = false
   @State private var forward = true
-  private var glass: Glass { Glass(scheme) }
   private var enabled: Bool { row.actionable && !submitting }
   private var animation: Animation? { reduce ? nil : disclosureSpring }
 
@@ -345,13 +342,13 @@ struct Questions: View {
     let count = min(9, current.options.count + (current.acceptsText ? 1 : 0))
     return HStack(spacing: 8) {
       Text(verbatim: "QUESTION \(stepper.index + 1) OF \(stepper.questions.count)")
-        .font(.chatMono(10)).foregroundStyle(glass.accent)
+        .font(.chat(10)).foregroundStyle(glass.accent)
       if let header = current.header { Text(header).font(.chat(11, medium: true)) }
       Spacer(minLength: 0)
       if current.multiple { Text("Select multiple").font(.chat(10)) }
       Button(action: toggleFold) {
         Text(count > 1 && enabled ? "Keys 1–\(count) · Esc to fold" : "Esc to fold")
-          .font(.chat(10)).lineLimit(1).foregroundStyle(glass.tertiary)
+          .font(.chat(10)).lineLimit(1).truncationMode(.tail).foregroundStyle(glass.tertiary)
       }.glassControl().accessibilityLabel("Fold question")
     }.foregroundStyle(glass.secondary)
   }
@@ -397,7 +394,7 @@ struct Questions: View {
           editor(current, prompt: prompt)
         } else {
           TextField("", text: answerText(current), prompt: Text(prompt).foregroundColor(glass.tertiary))
-            .glassInput(size: 11).lineLimit(1).focused($writing)
+            .glassInput(size: 11).lineLimit(1).truncationMode(.tail).focused($writing)
             .onSubmit { if canProceed { advance() } }
             .onExitCommand(perform: toggleFold)
             .onAppear { if typing { writing = true } }
@@ -500,7 +497,7 @@ struct Questions: View {
   }
 
   private func indexLabel(_ index: Int) -> some View {
-    Text(verbatim: String(index + 1)).font(.chatMono(10))
+    Text(verbatim: String(index + 1)).font(.chat(10))
       .foregroundStyle(glass.tertiary).frame(width: 20, height: 20)
       .glassBox(glass.sheetSubtle, radius: 4, stroke: glass.subtle)
   }

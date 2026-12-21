@@ -37,7 +37,7 @@ extension View {
 
 struct ComposerContextRing: View {
   let value: Int
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
 
   static func fraction(_ value: Int) -> CGFloat { CGFloat(min(100, max(0, value))) / 100 }
@@ -48,7 +48,6 @@ struct ComposerContextRing: View {
   }
 
   var body: some View {
-    let glass = Glass(scheme)
     let tint = Self.tint(value, glass)
     HStack(spacing: 4) {
       let ring = Circle().inset(by: 0.875)
@@ -74,9 +73,8 @@ struct ComposerDeliveryControls: View {
   let escapeShortcut: Bool
   let submit: (OrcaChatDelivery) -> Void
   let stop: () -> Void
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
-  private var glass: Glass { Glass(scheme) }
   private var running: Bool { state.working && !state.waiting }
   private var ready: Bool { hasContent && state.canSend && state.editable }
   private var highlightQueue: Bool { state.canQueue && (commandDown || !state.offersSteer) }

@@ -80,7 +80,7 @@ struct ChatDiff: View {
   let patch: String
   let callbacks: ChatCallbacks
   var item: OrcaChatItem?
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var expanded = true
   @State private var full = false
@@ -94,7 +94,6 @@ struct ChatDiff: View {
   }
 
   var body: some View {
-    let glass = Glass(scheme)
     let parsed = PatchLines(source)
     let shown = full ? parsed.lines.count : min(12, parsed.lines.count)
     VStack(alignment: .leading, spacing: 0) {
@@ -167,7 +166,9 @@ struct ChatDiff: View {
         }.padding(.vertical, 5).transition(.opacity)
       }
     }.font(.chatMono(10)).foregroundStyle(glass.primary)
-      .clipShape(.rect(cornerRadius: 12)).glassBox(glass.code, radius: 12, stroke: glass.subtle)
+      .clipShape(.rect(cornerRadius: 12, style: .continuous)).glassBox(
+        glass.code, radius: 12, stroke: glass.subtle
+      )
       .task(id: full && expanded ? item : nil) {
         failed = false
         guard full, expanded, hasDetail, let item else { return }

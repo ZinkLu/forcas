@@ -41,7 +41,7 @@ struct ComposerAttachments: View {
   let text: [ComposerTextAttachment]
   let remove: (UUID) -> Void
   let removeText: ((UUID) -> Void)?
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
 
   var body: some View {
@@ -49,7 +49,6 @@ struct ComposerAttachments: View {
     ScrollView(.horizontal) {
       HStack(spacing: 6) {
         ForEach(text) { file in
-          let glass = Glass(scheme)
           HStack(spacing: 4) {
             Image(systemName: "doc.text")
             Text(verbatim: file.title).lineLimit(1).truncationMode(.middle).frame(maxWidth: 160)
@@ -64,7 +63,7 @@ struct ComposerAttachments: View {
             .foregroundStyle(glass.secondary).glassBox(glass.sheet, radius: 5, stroke: glass.strong)
         }
         ForEach(Array(images.enumerated()), id: \.element.id) { number, image in
-          Thumbnail(image: image, number: number + 1, large: thumbnails, glass: Glass(scheme)) {
+          Thumbnail(image: image, number: number + 1, large: thumbnails, glass: glass) {
             remove(image.id)
           }.transition(.opacity.combined(with: .scale(scale: 0.95)))
         }
@@ -93,7 +92,8 @@ struct ComposerAttachments: View {
               Image(systemName: "photo").foregroundStyle(glass.secondary).frame(width: 80, height: 58)
             }
             badge.glassBox(glass.overlay, radius: 4, stroke: glass.subtle).padding(4)
-          }.glassBox(glass.card, radius: 8, stroke: glass.strong).clipShape(.rect(cornerRadius: 8))
+          }.glassBox(glass.card, radius: 8, stroke: glass.strong).clipShape(
+            .rect(cornerRadius: 8, style: .continuous))
         } else {
           HStack(spacing: 3) {
             Image(systemName: "photo")

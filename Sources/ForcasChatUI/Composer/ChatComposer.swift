@@ -5,7 +5,7 @@ public struct ChatComposer: View {
   @Binding private var text: String
   private let state: ChatComposerState
   private let actions: ChatComposerActions
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @Environment(\.controlActiveState) private var activation
   @State private var editor = ComposerEditorHandle()
@@ -23,7 +23,6 @@ public struct ChatComposer: View {
   @State private var dropping = false
   @State private var handledFocus: Int?
   private var promptOwnsFocus = false
-  private var glass: Glass { Glass(scheme) }
   private var running: Bool { state.working && !state.waiting }
   private var spring: Animation? { reduce ? nil : .spring(response: 0.22, dampingFraction: 0.88) }
   private var attached: Bool { !state.images.isEmpty || !state.textAttachments.isEmpty }
@@ -266,7 +265,7 @@ public struct ChatComposer: View {
     -> some View
   {
     Button(action: action) {
-      Image(systemName: symbol).font(.system(size: 13.5, weight: .regular))
+      Image(systemName: symbol).font(.system(size: 14, weight: .regular))
         .foregroundStyle(active ? glass.accent : glass.secondary)
         .frame(width: 28, height: 28).glassBox(active ? glass.track : .clear, radius: 7)
     }.composerControl().fixedSize().help(title).accessibilityLabel(title)
@@ -448,10 +447,9 @@ struct ComposerSuggestions: View {
   let items: [OrcaComposerCommand]
   @Binding var highlighted: Int
   let insert: (OrcaComposerCommand) -> Void
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     ScrollViewReader { proxy in
       ScrollView {
         VStack(spacing: 0) {
@@ -465,6 +463,7 @@ struct ComposerSuggestions: View {
                   .foregroundStyle(glass.primary).lineLimit(1).truncationMode(.middle).layoutPriority(1)
                 if let note = item.description {
                   Text(verbatim: note).font(.chat(11)).foregroundStyle(glass.secondary).lineLimit(1)
+                    .truncationMode(.tail)
                 }
                 Spacer(minLength: 0)
                 if index == highlighted { Image(systemName: "return").font(.system(size: 10)) }

@@ -83,7 +83,7 @@ struct InkText: View {
   @State private var ledger = InkLedger()
   @State private var settling = false
   @Environment(\.accessibilityReduceMotion) private var reduce
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
     let value = inline(text)
@@ -98,7 +98,7 @@ struct InkText: View {
           if #available(macOS 15.0, *) {
             marked(value, chunks: chunks)
               .textRenderer(
-                InkRenderer(now: now, caret: streaming ? Glass(scheme).primary.opacity(pulse) : nil))
+                InkRenderer(now: now, caret: streaming ? glass.primary.opacity(pulse) : nil))
           } else {
             legacy(value, chunks: chunks, now: now)
           }
@@ -144,7 +144,7 @@ struct InkText: View {
     for chunk in chunks {
       let start = painted.characters.index(painted.startIndex, offsetBy: chunk.range.lowerBound)
       let end = painted.characters.index(start, offsetBy: chunk.range.count)
-      painted[start..<end].foregroundColor = Glass(scheme).primary.opacity(chunk.progress(at: now))
+      painted[start..<end].foregroundColor = glass.primary.opacity(chunk.progress(at: now))
     }
     return Text(painted)
   }

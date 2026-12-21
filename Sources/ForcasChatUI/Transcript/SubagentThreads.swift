@@ -67,20 +67,20 @@ struct SubagentThreads {
 struct SubagentHeadRow: View {
   let head: SubagentHead
   let callbacks: ChatCallbacks
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.showWorkerDetail) private var show
 
   var body: some View {
-    let glass = Glass(scheme)
     Button {
       if let show { show(.subagent(head.id)) } else { callbacks.openOrca() }
     } label: {
       HStack(spacing: 8) {
         WorkerAvatar(agent: head.entry?.agentType, callbacks: callbacks)
-        Text(verbatim: head.title).font(.chat(11, medium: true)).lineLimit(1)
+        Text(verbatim: head.title).font(.chat(11, medium: true)).lineLimit(1).truncationMode(.tail)
         if let entry = head.entry {
           if entry.state == .working, let operation = entry.operation {
-            Text(verbatim: operation.toolName).foregroundStyle(glass.secondary).lineLimit(1)
+            Text(verbatim: operation.toolName).foregroundStyle(glass.secondary).lineLimit(1).truncationMode(
+              .tail)
           }
           Spacer(minLength: 0)
           WorkerTokens(count: entry.tokens)
@@ -102,10 +102,9 @@ struct SubagentSheet: View {
   let rows: [ChatRow]
   let callbacks: ChatCallbacks
   let close: () -> Void
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     WorkerPanel(title: head.title, close: close) {
       if let entry = head.entry {
         HStack(spacing: 6) {
@@ -113,11 +112,11 @@ struct SubagentSheet: View {
           Text(
             verbatim: [entry.agentType, entry.model, entry.effort].compactMap { $0 }.joined(separator: " · ")
           )
-          .foregroundStyle(glass.secondary).lineLimit(1)
+          .foregroundStyle(glass.secondary).lineLimit(1).truncationMode(.tail)
           Spacer(minLength: 0)
           WorkerTokens(count: entry.tokens)
           WorkerDuration(start: entry.startedAt, end: entry.settledAt, live: entry.state == .working)
-            .font(.chatMono(10)).foregroundStyle(glass.secondary)
+            .font(.chat(10)).foregroundStyle(glass.secondary)
         }
       }
       WorkerScroll(limit: 360) {

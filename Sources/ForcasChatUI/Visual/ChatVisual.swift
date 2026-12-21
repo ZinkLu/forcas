@@ -7,7 +7,7 @@ struct ChatGallery: View {
   let images: [OrcaChatImage]
   let callbacks: ChatCallbacks
   @State private var selection: Int?
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
     ScrollView(.horizontal) {
@@ -19,7 +19,8 @@ struct ChatGallery: View {
           } label: {
             ChatPicture(image: image, callbacks: callbacks, maxPixels: 512)
               .frame(width: images.count == 1 ? 224 : 116, height: images.count == 1 ? 140 : 92)
-              .clipShape(.rect(cornerRadius: 8)).glassBox(Glass(scheme).code, stroke: Glass(scheme).subtle)
+              .clipShape(.rect(cornerRadius: 8, style: .continuous)).glassBox(
+                glass.code, stroke: glass.subtle)
           }.glassControl().accessibilityLabel(image.alt ?? "Image \(index + 1)")
         }
       }.fixedSize(horizontal: false, vertical: true)
@@ -38,7 +39,7 @@ private struct ChatPicture: View {
   let maxPixels: Int
   @State private var bitmap: CGImage?
   @State private var loading = true
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
     Group {
@@ -47,11 +48,11 @@ private struct ChatPicture: View {
       } else {
         HStack(spacing: 8) {
           Image(systemName: "photo")
-          if let alt = image.alt { Text(alt).lineLimit(1) }
+          if let alt = image.alt { Text(alt).lineLimit(1).truncationMode(.tail) }
           if !loading && maxPixels > 512 {
             Button("Open in Orca", action: callbacks.openOrca).glassControl()
           }
-        }.font(.system(size: 11)).foregroundStyle(Glass(scheme).secondary).padding(8)
+        }.font(.system(size: 11)).foregroundStyle(glass.secondary).padding(8)
       }
     }.task(id: image) {
       bitmap = nil
@@ -88,11 +89,10 @@ private struct ImageLightbox: View {
   @GestureState private var drag = CGSize.zero
   @GestureState private var zoom: CGFloat = 1
   @Environment(\.dismiss) private var dismiss
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   private var factor: CGFloat { max(1, min(8, scale * zoom)) }
 
   var body: some View {
-    let glass = Glass(scheme)
     VStack(spacing: 12) {
       HStack(spacing: 12) {
         if images.count > 1 {
@@ -110,7 +110,7 @@ private struct ImageLightbox: View {
           }
           .disabled(index + 1 == images.count).keyboardShortcut(.rightArrow, modifiers: [])
         }
-        Text(images[index].alt ?? "").lineLimit(1)
+        Text(images[index].alt ?? "").lineLimit(1).truncationMode(.tail)
         Spacer()
         Button {
           adjust(scale / 1.5)
@@ -175,17 +175,16 @@ struct ChatVisual: View {
   @State private var html: String?
   @State private var expanded = true
   @State private var loading = true
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     VStack(spacing: 0) {
       Button {
         withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) { expanded.toggle() }
       } label: {
         HStack(spacing: 8) {
           Image(systemName: "chart.xyaxis.line")
-          Text(title ?? file).font(.system(size: 12, weight: .medium)).lineLimit(1)
+          Text(title ?? file).font(.system(size: 12, weight: .medium)).lineLimit(1).truncationMode(.tail)
           Spacer(minLength: 0)
           Image(systemName: expanded ? "chevron.down" : "chevron.right")
         }.font(.system(size: 11)).foregroundStyle(glass.secondary).padding(.horizontal, 12).frame(height: 32)
@@ -200,7 +199,7 @@ struct ChatVisual: View {
         }
       }
     }
-    .clipShape(.rect(cornerRadius: 12))
+    .clipShape(.rect(cornerRadius: 12, style: .continuous))
     .glassBox(glass.card, radius: 12, stroke: glass.subtle)
     .task(id: file) {
       html = nil

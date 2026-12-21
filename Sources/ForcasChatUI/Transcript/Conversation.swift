@@ -37,7 +37,7 @@ public struct Conversation<Editor: View>: View {
   private let transcriptID: String?
   private let tailReady: Bool
   private let editor: Editor
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   public init(
     rows: [ChatRow], turn: ChatTurnIndicator = .init(), callbacks: ChatCallbacks = .init(),
@@ -95,13 +95,12 @@ public struct Conversation<Editor: View>: View {
 
 public struct GoalBanner: View {
   let text: String
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @State private var expanded = false
   public init(text: String) {
     self.text = text
   }
   public var body: some View {
-    let glass = Glass(scheme)
     Button {
       withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) { expanded.toggle() }
     } label: {
@@ -119,12 +118,11 @@ public struct GoalBanner: View {
 
 public struct FeedbackStrip: View {
   let note: ChatFeedback
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   public init(note: ChatFeedback) {
     self.note = note
   }
   public var body: some View {
-    let glass = Glass(scheme)
     HStack(spacing: 8) {
       if note.error {
         Image(systemName: "exclamationmark.circle").font(.system(size: 12)).foregroundStyle(glass.error)

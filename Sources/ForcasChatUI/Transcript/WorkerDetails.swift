@@ -127,17 +127,17 @@ private struct WorkerTaskDetails: View {
   let close: () -> Void
   @State private var command: String?
   @State private var loaded = false
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
     WorkerPanel(title: row.title, close: close) {
       HStack(spacing: 8) {
         WorkerStatus(badge: row.badge)
-        if let model = row.model { Text(verbatim: model).lineLimit(1) }
+        if let model = row.model { Text(verbatim: model).lineLimit(1).truncationMode(.tail) }
         Spacer(minLength: 0)
         WorkerTokens(count: row.tokens)
         WorkerDuration(start: row.start, end: row.end, live: !row.settled)
-          .font(.chatMono(10)).foregroundStyle(Glass(scheme).secondary)
+          .font(.chat(10)).foregroundStyle(glass.secondary)
       }
       if let note = row.note, note != row.detail { Text(verbatim: note).textSelection(.enabled) }
       if current && command != nil || row.detail != nil {

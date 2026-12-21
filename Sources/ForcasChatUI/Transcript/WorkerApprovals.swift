@@ -93,7 +93,7 @@ struct WorkerApprovalCard: View {
   let state: ChatWorkerState
   let callbacks: ChatCallbacks
   @State private var expired = false
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   private var approval: WorkerApproval { entry.approval }
   private var active: Bool {
@@ -101,14 +101,13 @@ struct WorkerApprovalCard: View {
   }
 
   var body: some View {
-    let glass = Glass(scheme)
     VStack(alignment: .leading, spacing: 7) {
       HStack(spacing: 6) {
         WorkerAvatar(agent: entry.worker.agentKind, callbacks: callbacks, size: 14)
-        Text(verbatim: entry.worker.label).font(.chat(12, medium: true)).lineLimit(1)
+        Text(verbatim: entry.worker.label).font(.chat(12, medium: true)).lineLimit(1).truncationMode(.tail)
         if approval.fromHelper { Text("Helper").foregroundStyle(glass.secondary) }
         if let host = entry.worker.hostLabel {
-          Text(verbatim: host).foregroundStyle(glass.secondary).lineLimit(1)
+          Text(verbatim: host).foregroundStyle(glass.secondary).lineLimit(1).truncationMode(.tail)
         }
         Spacer(minLength: 0)
         if let confirmed = state.confirmed[entry.id] {
@@ -187,15 +186,14 @@ struct WorkerApprovalCard: View {
 struct WorkerApprovalReceipt: View {
   let entry: WorkerApprovalEntry
   let callbacks: ChatCallbacks
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     HStack(spacing: 7) {
       WorkerAvatar(agent: entry.worker.agentKind, callbacks: callbacks, size: 14)
-      Text(verbatim: entry.worker.label).fontWeight(.medium).lineLimit(1)
+      Text(verbatim: entry.worker.label).fontWeight(.medium).lineLimit(1).truncationMode(.tail)
       Text(verbatim: entry.approval.summary.tool ?? entry.approval.summary.title)
-        .foregroundStyle(glass.secondary).lineLimit(1)
+        .foregroundStyle(glass.secondary).lineLimit(1).truncationMode(.tail)
       Spacer(minLength: 0)
       Text(verbatim: entry.receiptText).foregroundStyle(glass.secondary).layoutPriority(1)
     }.font(.chat(11)).foregroundStyle(glass.primary)

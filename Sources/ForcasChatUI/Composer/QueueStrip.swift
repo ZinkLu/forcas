@@ -24,13 +24,12 @@ public struct QueueStrip: View {
   let cards: [OrcaQueueCard]
   let actions: QueueActions
   let working: Bool
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var expanded = false
   @State private var scope = UUID()
   @State private var destination: String?
   @State private var moving = false
-  private var glass: Glass { Glass(scheme) }
   private var spring: Animation? { reduce ? nil : .spring(duration: 0.24, bounce: 0.1) }
 
   public init(_ cards: [OrcaQueueCard], working: Bool, actions: QueueActions = .init()) {
@@ -58,7 +57,7 @@ public struct QueueStrip: View {
           card(first)
         }
       }.glassBox(glass.card, radius: 8, stroke: glass.strong, width: 0.75)
-        .clipShape(.rect(cornerRadius: 8))
+        .clipShape(.rect(cornerRadius: 8, style: .continuous))
         .onChange(of: cards) {
           scope = UUID()
           destination = nil
@@ -145,7 +144,7 @@ public struct QueueStrip: View {
     let mark = HStack(spacing: 4) {
       Text(verbatim: first ? "\(title) · \(cards.count)" : title)
       if expandable { Image(systemName: expanded ? "chevron.down" : "chevron.right").font(.system(size: 9)) }
-    }.font(.chatMono(10)).foregroundStyle(row.failed ? glass.error : glass.primary)
+    }.font(.chat(10)).foregroundStyle(row.failed ? glass.error : glass.primary)
       .padding(.horizontal, 8).frame(height: 20).glassBox(glass.track, radius: 4, stroke: glass.subtle)
       .fixedSize()
     if expandable {
@@ -196,7 +195,7 @@ public struct QueueEditor: View {
   let issue: String?
   let save: () async -> Void
   let cancel: () -> Void
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var editor = ComposerEditorHandle()
   @State private var saving = false
@@ -214,7 +213,6 @@ public struct QueueEditor: View {
   }
 
   public var body: some View {
-    let glass = Glass(scheme)
     let spring: Animation? = reduce ? nil : .spring(duration: 0.22)
     VStack(alignment: .leading, spacing: 6) {
       if let issue { Text(verbatim: issue).font(.system(size: 11)).foregroundStyle(glass.error) }

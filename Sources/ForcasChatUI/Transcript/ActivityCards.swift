@@ -5,12 +5,12 @@ let disclosureSpring = Animation.spring(response: 0.22, dampingFraction: 0.9)
 
 struct ChatChevron: View {
   let expanded: Bool
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   var body: some View {
     Image(systemName: "chevron.right").font(.system(size: 9))
       .frame(width: 13, height: 13)
       .rotationEffect(.degrees(expanded ? 90 : 0))
-      .foregroundStyle(Glass(scheme).tertiary).accessibilityHidden(true)
+      .foregroundStyle(glass.tertiary).accessibilityHidden(true)
   }
 }
 
@@ -29,7 +29,7 @@ struct ThinkingStrip: View {
   let working: Bool
   @State var expanded = false
   @Environment(\.chatDisclosures) private var disclosures
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   private var streaming: Bool {
     if case .reasoning(_, true) = actions.last?.kind { return working }
@@ -47,7 +47,6 @@ struct ThinkingStrip: View {
   }
 
   var body: some View {
-    let glass = Glass(scheme)
     let key = DisclosureKey.reasoning(actions.first?.id ?? "")
     let open = disclosures?.wrappedValue[key] ?? expanded
     VStack(alignment: .leading, spacing: 4) {
@@ -146,12 +145,11 @@ struct ExecutionCard: View {
   var images: [OrcaChatImage] = []
   @State var disclosure: Bool?
   @Environment(\.chatDisclosures) private var disclosures
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
 
   var body: some View {
     let summary = ToolRun(actions, working: working)
-    let glass = Glass(scheme)
     let key = DisclosureKey.run(actions.first?.id ?? "")
     let expanded = disclosures?.wrappedValue[key] ?? disclosure ?? false
     VStack(alignment: .leading, spacing: 0) {
@@ -168,7 +166,7 @@ struct ExecutionCard: View {
               .frame(width: 13).foregroundStyle(glass.secondary)
           }
           Text(summary.title).font(.chat(11, medium: expanded))
-            .lineLimit(1).foregroundStyle(expanded ? glass.primary : glass.secondary)
+            .lineLimit(1).truncationMode(.tail).foregroundStyle(expanded ? glass.primary : glass.secondary)
           Spacer(minLength: 0)
           HStack(spacing: 4) {
             if summary.succeeded { Image(systemName: "checkmark").foregroundStyle(glass.added) }
@@ -176,7 +174,7 @@ struct ExecutionCard: View {
             if !summary.status.isEmpty {
               Text(summary.status).foregroundStyle(summary.failed ? glass.error : glass.tertiary)
             }
-          }.font(.chatMono(10)).fixedSize()
+          }.font(.chat(11)).fixedSize()
           ChatChevron(expanded: expanded)
         }.padding(.horizontal, 12).frame(height: 30)
       }.glassControl().accessibilityValue(expanded ? "Expanded" : "Collapsed")
@@ -213,11 +211,10 @@ private struct ToolMember: View {
   @State private var expanded = false
   @State private var detailed: ToolDetail?
   @State private var failed = false
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
 
   var body: some View {
-    let glass = Glass(scheme)
     if case .toolCall(let name, let state, let input, let preview) = item.kind {
       let output = detailed?.item == item ? detailed?.output ?? preview : preview
       let error = item.toolStatus == .failed
@@ -241,9 +238,9 @@ private struct ToolMember: View {
             Text(verbatim: label).lineLimit(1).truncationMode(.middle).foregroundStyle(
               tool == "shell" ? glass.primary : glass.secondary)
             Spacer(minLength: 0)
-            Text(verbatim: metadataText(preview: preview, state: state, name: tool))
+            Text(verbatim: metadataText(preview: preview, state: state, name: tool)).font(.chat(11))
               .foregroundStyle(error ? glass.error : tool == "shell" ? glass.primary : glass.tertiary)
-              .lineLimit(1)
+              .lineLimit(1).truncationMode(.tail)
           }.frame(minHeight: 20)
         }.glassControl()
         if expanded {

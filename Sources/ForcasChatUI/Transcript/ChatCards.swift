@@ -141,10 +141,9 @@ public struct ChatCardContent: Equatable, Sendable {
 struct ProtocolCard: View {
   let card: ChatCardContent
   let callbacks: ChatCallbacks
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @State private var expanded = false
   var body: some View {
-    let glass = Glass(scheme)
     let summary = card.lines.joined(separator: "\n")
     let attention = ["usageLimit", "auth"].contains(card.descriptor.name)
     let task = ["subagent", "background-task"].contains(card.descriptor.name)
@@ -157,7 +156,7 @@ struct ProtocolCard: View {
         Spacer(minLength: 0)
         if let state = card.state {
           if ["running", "in_progress", "working"].contains(state) { ActivityDot(.working) }
-          Text(state.capitalized).font(.chat(10)).lineLimit(1).foregroundStyle(
+          Text(state.capitalized).font(.chat(10)).lineLimit(1).truncationMode(.tail).foregroundStyle(
             state == "failed" || (state.hasPrefix("exit ") && state != "exit 0")
               ? glass.error : glass.secondary)
         }
@@ -196,7 +195,7 @@ struct ChatNotice: View {
   let annotation: OrcaChatAnnotation
   var open: (() -> Void)?
   var showDivider = false
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   private var notice: OrcaChatNotice {
     if case .notice(let kind) = annotation { return kind }
     return .information
@@ -213,7 +212,6 @@ struct ChatNotice: View {
     }
   }
   var body: some View {
-    let glass = Glass(scheme)
     if !label.isEmpty {
       let divider = showDivider || [.cleared, .compacted, .skipped].contains(notice)
       HStack(spacing: 8) {
@@ -237,7 +235,7 @@ struct ChatNotice: View {
           Spacer(minLength: 0)
           Button("Open in Orca ↗", action: open).glassControl().fixedSize()
         }
-      }.font(divider ? .chatMono(10) : .chat(11))
+      }.font(divider ? .chat(10) : .chat(11))
         .foregroundStyle(divider ? glass.tertiary : glass.secondary)
         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
     }

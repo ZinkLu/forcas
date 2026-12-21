@@ -41,8 +41,7 @@ struct ComposerChoices: View {
   @State private var modelQuery = ""
   @State private var modelIndex = 0
   @FocusState private var searching: Bool
-  @Environment(\.colorScheme) private var scheme
-  private var glass: Glass { Glass(scheme) }
+  @Environment(\.glassPalette) private var glass
   private var options: OrcaComposerOptions { state.currentOptions }
   private var current: OrcaModel? { state.currentModel }
   private var matches: [OrcaModel] {
@@ -226,7 +225,7 @@ struct ComposerChoices: View {
           Task { await choose(id) }
         } label: {
           Text(verbatim: label).font(.chat(11, medium: active))
-            .lineLimit(1).foregroundStyle(active ? glass.primary : glass.secondary)
+            .lineLimit(1).truncationMode(.tail).foregroundStyle(active ? glass.primary : glass.secondary)
             .padding(.horizontal, 5).frame(maxWidth: .infinity, minHeight: 23)
             .glassBox(
               active ? glass.thumb : hover == id ? glass.hover : .clear, radius: 5,
@@ -259,7 +258,7 @@ struct ComposerChoices: View {
           }
           Spacer(minLength: 0)
           Text(verbatim: "\(max(0, percent))%").foregroundStyle(tint).fontWeight(.medium)
-        }.font(.system(size: 11.5)).monospacedDigit().foregroundStyle(glass.primary)
+        }.font(.system(size: 11)).monospacedDigit().foregroundStyle(glass.primary)
         Capsule().fill(glass.strong).frame(height: 5)
           .overlay(alignment: .leading) {
             GeometryReader { proxy in
@@ -308,7 +307,7 @@ struct ComposerChoices: View {
     } label: {
       HStack(spacing: 8) {
         Image(systemName: icon).frame(width: 14).foregroundStyle(glass.secondary)
-        Text(verbatim: title).lineLimit(1)
+        Text(verbatim: title).lineLimit(1).truncationMode(.tail)
         Spacer(minLength: 0)
         if selected { Image(systemName: "checkmark").font(.system(size: 10, weight: .medium)) }
       }.font(.chat(12, medium: selected)).foregroundStyle(glass.primary)

@@ -46,10 +46,9 @@ struct WorkerAvatar: View {
   var tile = false
   var fallback = "person.crop.circle"
   @State private var image: Image?
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     Group {
       if let image {
         image.resizable().renderingMode(.template).interpolation(.high).scaledToFit()
@@ -73,10 +72,9 @@ struct WorkerAvatar: View {
 struct WorkerStatus: View {
   let badge: WorkerBadge
   var compact = false
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     let color = badge.failure ? glass.error : badge.mark == .needsYou ? glass.amber : glass.secondary
     HStack(spacing: 3) {
       if badge.mark != .idle {
@@ -84,7 +82,7 @@ struct WorkerStatus: View {
       } else if badge.failure || badge.completed {
         Image(systemName: badge.failure ? "exclamationmark.circle" : "checkmark.circle")
       }
-      Text(verbatim: badge.label).lineLimit(1)
+      Text(verbatim: badge.label).lineLimit(1).truncationMode(.tail)
     }
     .font(.chat(10, medium: true)).foregroundStyle(color)
     .padding(.horizontal, compact ? 0 : 6).frame(height: 18)
@@ -120,11 +118,11 @@ struct WorkerDuration: View {
 
 struct WorkerTokens: View {
   let count: Int?
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   var body: some View {
     if let count, count >= 0 {
       Text(verbatim: count > 999 ? String(format: "%.1fk tok", Double(count) / 1000) : "\(count) tok")
-        .font(.chatMono(10)).foregroundStyle(Glass(scheme).secondary).lineLimit(1)
+        .font(.chat(10)).foregroundStyle(glass.secondary).lineLimit(1).truncationMode(.tail)
     }
   }
 }
@@ -134,11 +132,10 @@ struct WorkerAction: View {
   var prominent = false
   var destructive = false
   let action: () -> Void
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   var body: some View {
-    let glass = Glass(scheme)
     Button(action: action) {
-      Text(verbatim: title).font(.chat(11, medium: true)).lineLimit(1).fixedSize()
+      Text(verbatim: title).font(.chat(11, medium: true)).lineLimit(1).truncationMode(.tail).fixedSize()
         .foregroundStyle(prominent ? glass.inverted : destructive ? glass.error : glass.primary)
         .padding(.horizontal, 9).frame(height: 24)
         .glassBox(prominent ? glass.accent : glass.sheet, radius: 8, stroke: glass.strong)
@@ -170,20 +167,19 @@ struct LiveStrip: View {
   let turn: ChatTurnIndicator
   let callbacks: ChatCallbacks
   var maxRosterHeight: CGFloat = 204
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var expanded = false
 
   var body: some View {
-    let glass = Glass(scheme)
     let roster = WorkerRoster(turn)
     VStack(spacing: 6) {
       HStack(spacing: 8) {
         if turn.working {
           ActivityDot(.working)
           Text(verbatim: ["Working", turn.activity].compactMap { $0 }.joined(separator: " · "))
-            .font(.chat(11, medium: true)).lineLimit(1)
-          WorkerDuration(start: turn.start.map { $0.timeIntervalSince1970 * 1000 }).font(.chatMono(10))
+            .font(.chat(11, medium: true)).lineLimit(1).truncationMode(.tail)
+          WorkerDuration(start: turn.start.map { $0.timeIntervalSince1970 * 1000 }).font(.chat(10))
         }
         Spacer(minLength: 0)
         if roster.visible {
