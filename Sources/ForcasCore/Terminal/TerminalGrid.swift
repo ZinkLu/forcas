@@ -232,17 +232,30 @@ final class TerminalGrid {
     return text
   }
 
+  private func set(_ option: GhosttyTerminalOption, _ text: String) throws {
+    var value = text
+    let result = value.withUTF8 { bytes in
+      var input = GhosttyString(ptr: bytes.baseAddress, len: bytes.count)
+      return ghostty_terminal_set(terminal, option, &input)
+    }
+    guard result == GHOSTTY_SUCCESS else { throw OrcaRpcError.invalidResponse }
+  }
+
+  /// A snapshot can omit title or cwd. Seed those fields for the same incarnation before
+  /// replay so fresh OSC, snapshot metadata and explicit clears can supersede them in order.
+  func inheritMetadata(_ prior: TerminalLiveState) throws {
+    if let title = prior.title { try set(GHOSTTY_TERMINAL_OPT_TITLE, title) }
+    if let cwd = prior.workingDirectory { try set(GHOSTTY_TERMINAL_OPT_PWD, cwd) }
+    state.title = prior.title
+    state.titleSource = prior.titleSource
+    state.workingDirectory = prior.workingDirectory
+    state.directorySource = prior.directorySource
+    state.exitCode = prior.exitCode
+  }
+
   func apply(_ metadata: TerminalMetadata, from source: TerminalLiveState.Source) throws {
     if source == .snapshot {
       savedLinks = metadata.links.compactMap { TerminalSavedLink($0, grid: self) }
-    }
-    func set(_ option: GhosttyTerminalOption, _ text: String) throws {
-      var value = text
-      let result = value.withUTF8 { bytes in
-        var input = GhosttyString(ptr: bytes.baseAddress, len: bytes.count)
-        return ghostty_terminal_set(terminal, option, &input)
-      }
-      guard result == GHOSTTY_SUCCESS else { throw OrcaRpcError.invalidResponse }
     }
     if let title = metadata.lastTitle {
       try set(GHOSTTY_TERMINAL_OPT_TITLE, title)

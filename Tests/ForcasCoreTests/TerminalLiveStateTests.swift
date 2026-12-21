@@ -6,6 +6,34 @@ import XCTest
 
 @MainActor
 final class TerminalLiveStateTests: XCTestCase {
+  func testSparseRecoveryAndSplitMetadataPreserveOnlySameProcessDisplayContext() async throws {
+    let old = try TerminalGrid(.init(columns: 80, rows: 24))
+    old.write(Data("\u{1b}]2;before\u{7}\u{1b}]7;/prior\u{7}\u{1b}]133;C;cmdline_url=vim\u{7}".utf8))
+    let decoder = TerminalDecoder(stream: 6, previousState: old.state)
+    func packet(_ opcode: TerminalFrame.Opcode, _ value: JSONValue? = nil) async throws -> TerminalLiveState?
+    {
+      try await decoder.consume(.init(opcode: opcode, streamID: 6, payload: value?.encodeToData() ?? Data()))
+        .state
+    }
+    let size: JSONValue = ["cols": 88, "rows": 24]
+    _ = try await packet(.snapshotStart, size)
+    let first = try await packet(.snapshotEnd)
+    XCTAssertEqual(first?.workingDirectory, "/prior")
+    XCTAssertEqual(first?.title, "before")
+    XCTAssertEqual(first?.phase, .unknown)
+    XCTAssertNil(first?.command)
+    _ = try await packet(.snapshotStart, size)
+    _ = try await packet(.metadata, ["cwd": "/new"])
+    _ = try await packet(.metadata, ["lastTitle": "new title"])
+    let updated = try await packet(.snapshotEnd)
+    XCTAssertEqual(updated?.workingDirectory, "/new")
+    XCTAssertEqual(updated?.title, "new title")
+    _ = try await packet(.snapshotStart, ["cols": 64, "rows": 20, "cwd": nil])
+    let cleared = try await packet(.snapshotEnd)
+    XCTAssertNil(cleared?.workingDirectory)
+    XCTAssertEqual(cleared?.title, "new title")
+  }
+
   func testSnapshotMetadataIsCommittedAtomicallyAndLiveEventsSupersedeIt() async throws {
     let decoder = TerminalDecoder(stream: 9)
     func send(_ opcode: TerminalFrame.Opcode, _ text: String = "") async throws -> TerminalDecoder.Output {

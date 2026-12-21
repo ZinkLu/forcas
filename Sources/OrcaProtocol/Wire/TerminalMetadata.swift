@@ -25,9 +25,9 @@ public struct TerminalMetadata: Equatable, Sendable {
   public let lastTitle: String?
   public let links: [Link]
 
-  public init(_ value: JSONValue) {
-    workingDirectory = Self.field(value["cwd"])
-    lastTitle = Self.field(value["lastTitle"])
+  public init(_ value: JSONValue, retaining prior: Self? = nil) {
+    workingDirectory = Self.field(value["cwd"]) ?? prior?.workingDirectory
+    lastTitle = Self.field(value["lastTitle"]) ?? prior?.lastTitle
     links = value["oscLinks"]?.arrayValue?.compactMap(Link.init) ?? []
   }
 

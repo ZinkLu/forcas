@@ -15,6 +15,7 @@ actor TerminalDecoder {
   private var streamToken: String?
   private var appliedUnits: Int64 = 0
   private var restoreOffset: Int?
+  private var previousState: TerminalLiveState?
   private var grid: TerminalGrid?
   private var incoming: TerminalGrid?
   private var snapshotMetadata: TerminalMetadata?
@@ -30,10 +31,11 @@ actor TerminalDecoder {
 
   init(
     stream: UInt32, token: String? = nil, scrollOffset: Int? = nil,
-    cellSize: TerminalCellSize = .fallback
+    cellSize: TerminalCellSize = .fallback, previousState: TerminalLiveState? = nil
   ) {
     self.stream = stream
     self.cellSize = cellSize
+    self.previousState = previousState
     streamToken = token
     restoreOffset = scrollOffset
   }
@@ -85,6 +87,8 @@ actor TerminalDecoder {
       // A recovery snapshot replaces part of the output ledger and cannot be resumed.
       if grid != nil { streamToken = nil }
       incoming = try TerminalGrid(size, cellSize: cellSize)
+      if let prior = grid?.state ?? previousState { try incoming?.inheritMetadata(prior) }
+      previousState = nil
       snapshotMetadata = TerminalMetadata(meta)
       keyboardFlags = meta["kittyKeyboardFlags"]?.intValue
       tail = Data((meta["pendingEscapeTailAnsi"]?.stringValue ?? "").utf8)
@@ -116,7 +120,7 @@ actor TerminalDecoder {
       creditBytes = Data()
       return Output(changed: true, state: incoming.state)
     case .metadata:
-      let metadata = TerminalMetadata(try JSONValue.decode(from: packet.payload))
+      let metadata = TerminalMetadata(try JSONValue.decode(from: packet.payload), retaining: pendingMetadata)
       guard let grid, incoming == nil else {
         pendingMetadata = metadata
         return Output()

@@ -309,7 +309,7 @@ public final class TerminalSession: ObservableObject {
                 self.decoder = TerminalDecoder(
                   stream: stream, token: token,
                   scrollOffset: self.screen.flatMap { $0.atBottom ? nil : $0.scrollOffset },
-                  cellSize: self.cellSize)
+                  cellSize: self.cellSize, previousState: self.liveState)
               }
               self.streamID = stream
               self.inspectForeground()
