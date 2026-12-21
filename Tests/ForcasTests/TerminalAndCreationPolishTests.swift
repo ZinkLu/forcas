@@ -135,7 +135,7 @@ final class TerminalAndCreationPolishTests: XCTestCase {
   ) -> (NSWindow, NSView) {
     let host = NSHostingView(rootView: LiveTerminal(terminal: session, openLink: openLink) {})
     host.sizingOptions = []
-    let bounds = CGRect(x: 0, y: 0, width: 616, height: 572)
+    let bounds = CGRect(x: 0, y: 0, width: 624, height: 588)
     let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
     window.contentView = host
@@ -205,7 +205,8 @@ final class TerminalAndCreationPolishTests: XCTestCase {
       window.contentView = nil
       window.close()
     }
-    let viewport = TerminalViewport(columns: Int(552 / TerminalLayout.cellWidth), rows: 32)
+    // Standard to minimal sidebar. Only the grid's 16 pt content padding surrounds the PTY.
+    let viewport = TerminalViewport(columns: Int(592 / TerminalLayout.cellWidth), rows: 34)
     try await until(timeout: .seconds(12)) { session.controlling && session.screen?.viewport == viewport }
     guard session.selection?.isSameProcess(as: tty) == true else {
       return XCTFail("Private terminal changed.")
@@ -217,9 +218,9 @@ final class TerminalAndCreationPolishTests: XCTestCase {
       "printf 'CANVAS_%s_%s\\n' LIVE 中文", replacementRange: .init(location: NSNotFound, length: 0))
     view.keyDown(with: try keyEvent(window, 36, "\r", []))
     try await until(timeout: .seconds(8)) { session.screen?.visibleText.contains("CANVAS_LIVE_中文") == true }
-    window.setContentSize(.init(width: 652, height: 604))
+    window.setContentSize(.init(width: 676, height: 588))
     host.layoutSubtreeIfNeeded()
-    let resized = TerminalViewport(columns: Int(588 / TerminalLayout.cellWidth), rows: 34)
+    let resized = TerminalViewport(columns: Int(644 / TerminalLayout.cellWidth), rows: 34)
     try await until { session.screen?.viewport == resized }
     // A local optimistic paint alone must not satisfy the PTY resize check.
     let dimensions = "\(resized.rows) \(resized.columns)"
@@ -494,7 +495,7 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     XCTAssertTrue(window.makeFirstResponder(view))
     XCTAssertTrue(window.firstResponder === view)
     let layout = view.parent.layout
-    XCTAssertEqual(layout.size, CGSize(width: 584, height: 540))
+    XCTAssertEqual(layout.size, CGSize(width: 592, height: 556))
     let first = await client.frames
     XCTAssertEqual(first.map(\.opcode), [.claimViewport, .resize])
     XCTAssertEqual(try JSONValue.decode(from: first[1].payload), layout.viewport.json)
