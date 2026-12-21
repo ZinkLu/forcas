@@ -181,7 +181,7 @@ subscriptionAccount = frame {
         v {
           fill[0].color: c.accent.needs-you,
           contents: "84%",
-          font-style: "Bold"
+          font-style: "Semibold"
         }
 
         k {
@@ -578,7 +578,7 @@ export subscriptionsPopover = frame {
           v {
             fill[0].color: c.accent.needs-you,
             contents: "80%",
-            font-style: "Bold"
+            font-style: "Semibold"
           }
 
           k {
