@@ -954,9 +954,10 @@ export executionSummaryExpanded = frame {
       fill: c.ink.secondary,
       contents: "12s",
       font-size: n.typeSize.caption,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
@@ -1974,9 +1975,10 @@ export workingStatusWithWorkerDock = frame {
       fill: c.ink.secondary,
       contents: "0:42",
       font-size: n.typeSize.caption,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       align: .right,
       vertical-align: .center
     }
@@ -2767,9 +2769,10 @@ export compactionDivider = frame {
     fill: c.ink.secondary,
     contents: "Context compacted · 48k to 12k tokens",
     font-size: n.typeSize.micro,
-    font-family: f.family.mono,
+    font-family: f.family.ui,
     font-style: "Regular",
     line-height: n.lineHeight.micro,
+    font-features: .tabular-figures,
     vertical-align: .center
   }
 
@@ -2899,7 +2902,23 @@ export approvalCard = frame {
       vertical-align: .center
     }
 
-    badgeNeeds = frame : badges.statusPillNeedsYou {}
+    badgeNeeds = frame {
+      height: 24px,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [dot, statusText],
+
+      dot = frame : dots.statusDotNeedsYou {}
+
+      statusText = text {
+        fill: c.ink.primary,
+        contents: "Needs You",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
   }
 
   descText = text {
@@ -3599,9 +3618,10 @@ export questionReceipt = frame {
     fill: c.ink.secondary,
     contents: "14:32",
     font-size: n.typeSize.micro,
-    font-family: f.family.mono,
+    font-family: f.family.ui,
     font-style: "Regular",
     line-height: n.lineHeight.micro,
+    font-features: .tabular-figures,
     vertical-align: .center
   }
 }
@@ -4067,11 +4087,12 @@ export workerCallbackRow = frame {
 
       source = text {
         fill: c.ink.secondary,
-        contents: "worker_done",
+        contents: "Report · #3",
         font-size: n.typeSize.micro,
-        font-family: f.family.mono,
+        font-family: f.family.ui,
         font-style: "Regular",
         line-height: n.lineHeight.micro,
+        font-features: .tabular-figures,
         vertical-align: .center
       }
 
@@ -4080,13 +4101,13 @@ export workerCallbackRow = frame {
         layout: {
           stack: {justify-content: .center, align-items: .center, item-gap: 4px}
         },
-        fill: c.accent.done-soft,
+        fill: c.surface.group-inset,
         corner-radius: 8px,
         padding: [0px, 8px],
         children: txt,
 
         txt = text {
-          fill: c.accent.diff-add-ink,
+          fill: c.ink.secondary,
           contents: "Completed",
           font-size: n.typeSize.micro,
           font-family: f.family.ui,
@@ -4113,7 +4134,7 @@ export workerCallbackRow = frame {
 
       subject = text {
         fill: c.ink.primary,
-        contents: "Transcript performance",
+        contents: "Transcript speed",
         font-size: n.typeSize.label,
         font-family: f.family.ui,
         font-style: "Medium",
@@ -4221,6 +4242,10 @@ export workerCallbackBlocked = frame : workerCallbackRow {
 
       sender {
         contents: "Mira · Claude"
+      }
+
+      source {
+        contents: "Report · #2"
       }
     }
 
@@ -4330,7 +4355,7 @@ export inlineVisualTrigger = frame {
       fill: c.ink.secondary,
       contents: "HTML",
       font-size: n.typeSize.micro,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.micro,
       vertical-align: .center
@@ -4391,7 +4416,7 @@ export inlineVisualHover = frame {
       fill: c.ink.secondary,
       contents: "HTML",
       font-size: n.typeSize.micro,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.micro,
       vertical-align: .center
@@ -5366,24 +5391,16 @@ export inlineVisualPopup = frame {
       vertical-align: .center
     }
 
-    open = frame {
-      width: 112px,
+    open = frame : buttons.secondaryButton {
       height: 28px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary-soft,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
+      min-width: 24px,
+      padding-top: 0px,
+      padding-left: 12px,
+      padding-bottom: 0px,
+      padding-right: 12px,
 
-      label = text {
-        fill: c.ink.primary,
-        contents: "Open in Orca",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        align: .center,
-        vertical-align: .center
+      label {
+        contents: "Open in Orca"
       }
     }
   }
@@ -5413,7 +5430,12 @@ export inlineVisualError = frame : inlineVisualPopup {
     corner-radius: 12px,
     children: [anchor, title, description, retry],
 
-    anchor = frame : dots.statusDotError {}
+    anchor = asset {
+      width: 20px,
+      height: 20px,
+      fill: c.ink.secondary,
+      contents: alertCircleIcon
+    }
 
     title = text {
       fill: c.ink.primary,
@@ -6791,9 +6813,10 @@ export dispatchCard = frame {
       fill: c.ink.secondary,
       contents: "14:30",
       font-size: n.typeSize.caption,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
@@ -7337,9 +7360,10 @@ export dispatchMailExpanded = frame : dispatchMail {
           fill: c.ink.secondary,
           contents: "14:31",
           font-size: n.typeSize.caption,
-          font-family: f.family.mono,
+          font-family: f.family.ui,
           font-style: "Regular",
           line-height: n.lineHeight.caption,
+          font-features: .tabular-figures,
           vertical-align: .center
         }
       }
@@ -7413,9 +7437,10 @@ export dispatchMailExpanded = frame : dispatchMail {
           fill: c.ink.secondary,
           contents: "14:34",
           font-size: n.typeSize.caption,
-          font-family: f.family.mono,
+          font-family: f.family.ui,
           font-style: "Regular",
           line-height: n.lineHeight.caption,
+          font-features: .tabular-figures,
           vertical-align: .center
         }
       }
@@ -7457,7 +7482,7 @@ export dispatchMailExpanded = frame : dispatchMail {
           fill: c.ink.secondary,
           contents: "Report",
           font-size: n.typeSize.caption,
-          font-family: f.family.mono,
+          font-family: f.family.ui,
           font-style: "Regular",
           line-height: n.lineHeight.caption,
           vertical-align: .center
@@ -7477,9 +7502,10 @@ export dispatchMailExpanded = frame : dispatchMail {
           fill: c.ink.secondary,
           contents: "14:38",
           font-size: n.typeSize.caption,
-          font-family: f.family.mono,
+          font-family: f.family.ui,
           font-style: "Regular",
           line-height: n.lineHeight.caption,
+          font-features: .tabular-figures,
           vertical-align: .center
         }
       }
@@ -7912,7 +7938,7 @@ export itemQuestion = frame {
 
       title = text {
         fill: c.ink.primary,
-        contents: "#3 · Transcript performance",
+        contents: "#3 · Transcript speed",
         font-size: n.typeSize.label,
         font-family: f.family.ui,
         font-style: "Medium",
@@ -8604,9 +8630,10 @@ export providerTasks = frame {
       fill: c.ink.secondary,
       contents: "0:28",
       font-size: n.typeSize.caption,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
@@ -8663,9 +8690,10 @@ export providerTasks = frame {
       fill: c.ink.secondary,
       contents: "0:18",
       font-size: n.typeSize.caption,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 

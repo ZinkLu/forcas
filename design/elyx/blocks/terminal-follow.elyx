@@ -1567,8 +1567,9 @@ export terminalFind = frame : terminalTestResumed {
       fill: c.surface.notch-ink,
       contents: "2/8",
       font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      line-height: n.lineHeight.caption
+      font-family: f.family.ui,
+      line-height: n.lineHeight.caption,
+      font-features: .tabular-figures
     }
 
     previous = frame : buttons.iconButton {

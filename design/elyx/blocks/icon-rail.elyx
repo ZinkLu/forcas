@@ -303,9 +303,9 @@ export iconRailProjects = frame : iconRailBots {
       insert(projForcasHover, after = .nil),
       insert(projOrca, after = projForcasHover),
       insert(projFireside, after = projOrca),
-      remove(iconRailBots.level1Stack.itemUnread),
       remove(iconRailBots.level1Stack.item3Idle),
       remove(iconRailBots.level1Stack.item2NeedsYou),
+      remove(iconRailBots.level1Stack.itemUnread),
       remove(iconRailBots.level1Stack.item1Active)
     ]
   }
@@ -429,9 +429,9 @@ export iconRailTerm = frame : iconRailBots {
       insert(hostRemoteHover, after = .nil),
       insert(hostLocal, after = hostRemoteHover),
       insert(hostJump, after = hostLocal),
-      remove(iconRailBots.level1Stack.itemUnread),
       remove(iconRailBots.level1Stack.item3Idle),
       remove(iconRailBots.level1Stack.item2NeedsYou),
+      remove(iconRailBots.level1Stack.itemUnread),
       remove(iconRailBots.level1Stack.item1Active)
     ]
   }
@@ -573,9 +573,10 @@ export railPopupProjectForcas = frame {
         fill: colorTokens.ink.glass-caption,
         contents: "2",
         font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.mono,
+        font-family: fontTokens.family.ui,
         font-style: "Regular",
         line-height: numTokens.lineHeight.micro,
+        font-features: .tabular-figures,
         vertical-align: .center
       }
     }
@@ -1213,8 +1214,8 @@ longProjectList = frame : railPopupProjectForcas {
   top: 40px,
   overrides: [
     insert(viewport, after = railPopupProjectForcas.sep),
-    remove(railPopupProjectForcas.wtMainBlock),
-    remove(railPopupProjectForcas.wtNotchBlock)
+    remove(railPopupProjectForcas.wtNotchBlock),
+    remove(railPopupProjectForcas.wtMainBlock)
   ],
 
   viewport = frame {

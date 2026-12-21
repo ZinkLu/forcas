@@ -2318,9 +2318,10 @@ inlinePlayback = frame {
     fill: colorTokens.ink.secondary,
     contents: "0:38",
     font-size: numTokens.typeSize.micro,
-    font-family: f.family.mono,
+    font-family: f.family.ui,
     font-style: "Regular",
     line-height: numTokens.lineHeight.micro,
+    font-features: .tabular-figures,
     vertical-align: .center
   }
 }

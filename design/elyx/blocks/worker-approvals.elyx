@@ -648,9 +648,10 @@ export workerApprovalReceipt = frame {
     fill: c.ink.secondary,
     contents: "14:36",
     font-size: n.typeSize.caption,
-    font-family: f.family.mono,
+    font-family: f.family.ui,
     font-style: "Regular",
     line-height: n.lineHeight.caption,
+    font-features: .tabular-figures,
     vertical-align: .center
   }
 }
@@ -712,7 +713,7 @@ export pairedServerAsk = frame {
 
     scope = text {
       fill: c.ink.secondary,
-      contents: "Send one message to forcass / Transcript performance on this Mac.",
+      contents: "Send one message to forcass / Transcript speed on this Mac.",
       font-size: n.typeSize.label,
       font-family: f.family.ui,
       font-style: "Regular",

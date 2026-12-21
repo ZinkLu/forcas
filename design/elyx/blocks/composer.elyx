@@ -402,9 +402,10 @@ export contextRing = frame {
     fill: c.ink.secondary,
     contents: "68%",
     font-size: n.typeSize.caption,
-    font-family: f.family.mono,
+    font-family: f.family.ui,
     font-style: "Regular",
     line-height: n.lineHeight.caption,
+    font-features: .tabular-figures,
     vertical-align: .center
   }
 }
@@ -441,9 +442,10 @@ export contextRingWarning = frame {
     fill: c.accent.needs-you,
     contents: "80%",
     font-size: n.typeSize.caption,
-    font-family: f.family.mono,
+    font-family: f.family.ui,
     font-style: "Regular",
     line-height: n.lineHeight.caption,
+    font-features: .tabular-figures,
     vertical-align: .center
   }
 }
@@ -480,9 +482,10 @@ export contextRingCritical = frame {
     fill: c.accent.error,
     contents: "90%",
     font-size: n.typeSize.caption,
-    font-family: f.family.mono,
+    font-family: f.family.ui,
     font-style: "Regular",
     line-height: n.lineHeight.caption,
+    font-features: .tabular-figures,
     vertical-align: .center
   }
 }
@@ -689,9 +692,10 @@ export queueStrip = frame {
       fill: c.ink.primary,
       contents: "Queued · 2",
       font-size: n.typeSize.micro,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.micro,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
@@ -1849,6 +1853,7 @@ export composerAttachments = frame {
   composerDictating
 )
 export composerIdle = frame {
+  doc: "Return sends. Shift-Return inserts a new line.",
   meta: {code: "ChatComposer.swift", state: "idle"},
   width: 592px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
@@ -1913,7 +1918,7 @@ export composerIdle = frame {
 
       placeholderText = text {
         fill: c.ink.secondary,
-        contents: "Message, /command, or @file · Shift+↩ for a new line",
+        contents: "Message, /command, or @file…",
         font-size: n.typeSize.body,
         font-family: f.family.ui,
         font-style: "Regular",
@@ -3266,9 +3271,10 @@ export contextUsageMenu = frame {
       fill: c.ink.primary,
       contents: "72,000",
       font-size: n.typeSize.caption,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
   }
@@ -3304,9 +3310,10 @@ export contextUsageMenu = frame {
       fill: c.ink.primary,
       contents: "22,000",
       font-size: n.typeSize.caption,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
   }
@@ -3342,9 +3349,10 @@ export contextUsageMenu = frame {
       fill: c.ink.primary,
       contents: "8,400",
       font-size: n.typeSize.caption,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
   }
@@ -3390,9 +3398,10 @@ export contextUsageMenu = frame {
       fill: c.ink.primary,
       contents: "0",
       font-size: n.typeSize.caption,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
   }

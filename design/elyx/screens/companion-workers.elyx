@@ -75,7 +75,7 @@ export companionWorkers = frame : main.companionMain {
 
       titleCluster {
         sessionTitle {
-          contents: "Transcript performance"
+          contents: "Transcript speed"
         }
       }
     }

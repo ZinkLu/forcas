@@ -949,7 +949,7 @@ crossing = frame {
 
     titleCluster {
       sessionTitle {
-        contents: "Transcript performance"
+        contents: "Transcript speed"
       }
     }
   }

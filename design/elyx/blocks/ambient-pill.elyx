@@ -91,9 +91,10 @@ export notchIslandIdle = frame {
       fill: c.ink.primary,
       contents: "2",
       font-size: n.typeSize.caption,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Bold",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       align: .center,
       vertical-align: .center
     }

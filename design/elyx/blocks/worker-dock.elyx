@@ -156,7 +156,7 @@ export workerDockAttention = frame : workerDock {
   chip {
     count {
       fill[0].color: c.ink.primary,
-      contents: "2 needs you · 5 workers",
+      contents: "2 need you · 5 workers",
       font-size: n.typeSize.label,
       font-style: "Medium",
       line-height: n.lineHeight.label
@@ -313,9 +313,10 @@ export workerRow = frame {
     fill: c.ink.secondary,
     contents: "1:42",
     font-size: n.typeSize.caption,
-    font-family: f.family.mono,
+    font-family: f.family.ui,
     font-style: "Regular",
     line-height: n.lineHeight.caption,
+    font-features: .tabular-figures,
     align: .right,
     vertical-align: .center
   }
@@ -438,7 +439,7 @@ export workerRowWaiting = frame : workerRow {
 
   activity {
     mark {
-      display: .none
+      display: .hidden
     }
 
     state {
@@ -484,7 +485,7 @@ export workerRowCoordinator = frame : workerRow {
 
   activity {
     mark {
-      display: .none
+      display: .hidden
     }
 
     state {
@@ -530,7 +531,7 @@ export workerRowIdle = frame : workerRow {
 
   activity {
     mark {
-      display: .none
+      display: .hidden
     }
 
     state {
@@ -714,7 +715,7 @@ export workerRowFailed = frame : workerRow {
 
   activity {
     mark {
-      display: .none
+      display: .hidden
     }
 
     state {
@@ -768,7 +769,7 @@ export workerRowUnexpected = frame : workerRow {
 
   activity {
     mark {
-      display: .none
+      display: .hidden
     }
 
     state {
@@ -814,7 +815,7 @@ export workerRowUnavailable = frame : workerRow {
 
   activity {
     mark {
-      display: .none
+      display: .hidden
     }
 
     state {

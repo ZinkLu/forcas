@@ -78,6 +78,7 @@ export sidebarRow = frame {
   }
 
   titleText = text {
+    meta: {lineLimit: 1, truncation: "tail"},
     fill: colorTokens.ink.primary,
     contents: "forcass",
     font-size: numTokens.typeSize.label,
@@ -450,6 +451,7 @@ export projectRow = frame {
   }
 
   titleText = text {
+    meta: {lineLimit: 1, truncation: "tail"},
     fill: colorTokens.ink.primary,
     contents: "Forcas",
     font-size: numTokens.typeSize.label,
@@ -496,9 +498,10 @@ export projectRow = frame {
         fill: colorTokens.ink.secondary,
         contents: "2",
         font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.mono,
+        font-family: fontTokens.family.ui,
         font-style: "Regular",
         line-height: numTokens.lineHeight.micro,
+        font-features: .tabular-figures,
         align: .center,
         vertical-align: .center
       }

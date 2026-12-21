@@ -61,7 +61,7 @@ export companionMain = frame {
             chatsRail {
               chat1 {
                 chatTitle {
-                  contents: "Transcript performance"
+                  contents: "Transcript speed"
                 }
               }
             }
@@ -102,7 +102,7 @@ export companionMain = frame {
 
         titleCluster {
           sessionTitle {
-            contents: "Transcript performance",
+            contents: "Transcript speed",
             line-height: 1.4286,
             vertical-align: .center
           }

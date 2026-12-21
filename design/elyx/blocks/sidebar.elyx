@@ -814,7 +814,7 @@ export sidebarTerminals = frame {
         width: 100%,
 
         titleText {
-          contents: "myUbuntuAmdJump"
+          contents: "jump"
         }
       }
 

@@ -83,7 +83,7 @@ export companionNeedsYou = frame {
                   }
 
                   chatTitle {
-                    contents: "Transcript performance"
+                    contents: "Transcript speed"
                   }
                 }
               }
@@ -359,7 +359,7 @@ export companionWorkerApprovals = frame : workerScreens.companionWorkersAttentio
     }
 
     descText {
-      contents: "Both Always options apply to this command in Transcript performance."
+      contents: "Both Always options apply to this command in Transcript speed."
     }
 
     cmdPreview {
@@ -555,7 +555,7 @@ export companionWorkerOverflow = frame : companionWorkerApprovals {
 
         chip {
           count {
-            contents: "3 needs you · 5 workers"
+            contents: "3 need you · 5 workers"
           }
         }
       }

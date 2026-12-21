@@ -46,9 +46,10 @@ quotaWindow = frame {
       fill: c.ink.secondary,
       contents: "52%",
       font-size: n.typeSize.micro,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.micro,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
   }
