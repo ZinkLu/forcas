@@ -2,7 +2,16 @@
 
 ForcasChatUI imports OrcaProtocol, SwiftUI, ImageIO and WebKit. The embedding app supplies ChatCallbacks, ChatComposerActions and QueueActions. No session, runtime client, file reader, credential, panel or navigation controller crosses this boundary.
 
-Run `python3 Scripts/audit-chat-protocol.py /path/to/orca-repo` against a read-only Orca checkout on each update. It checks the three upstream unions against the public registry and this manifest. Extend the typed decoder, add a rendering rule and a fixture, then run `make check`. A new upstream type or an unreadable declaration fails the audit.
+Run `python3 Scripts/audit-chat-protocol.py /path/to/orca-repo` against a read-only Orca checkout on each update. It checks the three upstream unions, worker RPC registrations and background task fields against the local decoders, stream consumers, registry and this manifest. Local checks also run without a checkout. Extend the typed decoder, add a rendering rule and a fixture, then run `make check`. A new upstream type or an unreadable declaration fails the audit.
+
+## Worker state and actions
+
+`agentSession.history` supplies `backgroundTasks` and `subagentRoster`. Snapshot, reset and batch frames publish `backgroundTasks` at the top level. A missing field preserves state. Null clears it. The status summary carries a task array instead of the monitoring object.
+
+- A visible session owns `workerDock`, `tasks`, `settledTasks`, `children` and `incomplete` independently of the parent turn. `orchestration.workerDockRead` seeds a cold visit or reads a detail window. `orchestration.workerDockSubscribe` publishes identities and details. `orchestration.sessionWorkers` supplies dispatch activity.
+- `orchestration.workerApprovalsSubscribe` replaces the list at complete. `orchestration.workerApprovalsUnsubscribe` releases either subscription by request ID. `orchestration.approvalAnswer` uses the nested dispatch and approval IDs.
+- Owner actions use `orchestration.workerDockStop` and `orchestration.workerDockAcknowledge`. Reports use `orchestration.workerDockResult`. Navigation resolves `orchestration.partyLocation` before an explicit terminal reopen via `orchestration.partyOpen`.
+- `supportsTaskStop` and `supportsStopAll` gate separate background-scoped `agentSession.cancel` actions. Only current `commandDetailsAvailable` tuples authorize `agentSession.backgroundCommand`. Confirmed `agentSession.rewind` writes carry the original journal item ID, epoch and fence.
 
 ## Journal items
 

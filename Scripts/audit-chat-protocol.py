@@ -49,10 +49,99 @@ def check(label, upstream, local):
     return True
 
 
+worker_methods = {
+    "orchestration." + name for name in (
+        "workerDockRead", "workerDockSubscribe", "workerDockStop", "workerDockAcknowledge",
+        "workerDockResult", "workerApprovalsSubscribe", "workerApprovalsUnsubscribe",
+        "approvalAnswer", "sessionWorkers", "partyLocation", "partyOpen",
+    )
+}
+state_fields = {
+    "workerDock", "tasks", "settledTasks", "supportsTaskStop", "supportsStopAll",
+    "children", "incomplete", "commandDetailsAvailable",
+}
+page_fields = {"backgroundTasks", "subagentRoster"}
+snapshot_fields = {"backgroundTasks", "queuedMessages", "activity", "working", "currentRequests"}
+
+
+def require(label, expected, actual):
+    missing = expected - actual
+    if missing:
+        sys.exit(f"Chat audit: {label} missing {sorted(missing)}")
+
+
+def region(text, start, end):
+    match = re.search(start + r"(.*?)(?=" + end + r"|\Z)", text, re.S | re.M)
+    if not match:
+        sys.exit(f"Chat audit: cannot find {start}")
+    return match.group(1)
+
+
+def swift_fields(text):
+    return set(re.findall(r'"(\w+)"', re.sub(r"//[^\n]*", "", text)))
+
+
+def local_contract():
+    """Check each consumer separately. A model field alone does not prove stream propagation."""
+    core = sources / "ForcasCore"
+    wire = sources / "OrcaProtocol" / "Wire"
+    models = (wire / "OrcaModels.swift").read_text()
+    store = (core / "Store" / "ForcasStore.swift").read_text()
+    timeline = (core / "Chat" / "Session" / "ChatTimeline.swift").read_text()
+    state = (wire / "BackgroundTaskState.swift").read_text()
+    require("history decoder", page_fields, swift_fields(region(models, r"struct OrcaHistoryPage\b", r"^}")))
+    require("status decoder", {"backgroundTasks", "children"},
+            swift_fields(region(models, r"struct OrcaSessionStatus\b", r"^}")))
+    require("BackgroundTaskState", state_fields, swift_fields(region(state, r"struct BackgroundTaskState\b", r"^}")))
+    snapshot = region(store, r'case "snapshot", "reset":', r'case "batch":')
+    require("snapshot/reset forwarding", snapshot_fields, swift_fields(region(snapshot, r"for key in \[", r"\]")))
+    fingerprint = region(timeline, r"struct ChatPageFingerprint\b", r"^}")
+    require("history fingerprint", page_fields, swift_fields(fingerprint))
+    for method in ("stageBatch", "installChatPage"):
+        body = region(timeline, r"func " + method + r"\(", r"^  \}")
+        require(method, page_fields, swift_fields(region(body, r"chat\.observeWorkers\(", r"newRow:")))
+    chat = "\n".join(path.read_text() for path in (core / "Chat").rglob("*.swift"))
+    chat = re.sub(r"//[^\n]*", "", chat)
+    methods = set(re.findall(r'\b(?:method:|let method =)\s*"([\w.]+)"', chat))
+    require("RPC consumers", worker_methods | {"agentSession.rewind", "agentSession.backgroundCommand",
+                                               "agentSession.cancel"}, methods)
+    require("worker manifest", worker_methods | page_fields | state_fields,
+            set(re.findall(r"\x60([\w.]+)\x60", manifest)))
+    require("sent-session-request registry", {"sentSessionRequest"}, swift_fields(field("statusFields")))
+    print(f"Local chat fields and {len(worker_methods)} orchestration RPC consumers verified")
+
+
+def upstream_contract():
+    wire = content("agent-session/agent-session-wire.ts")
+    state = content("agent-session/background-tasks/agent-session-background-task-wire.ts")
+    fields = lambda text: set(re.findall(r"^\s*(\w+)\??:", text, re.M))
+    declaration = lambda text, name: region(text, r"export type " + name + r"\s*=", r"^export ")
+    require("upstream history", page_fields, fields(declaration(wire, "AgentSessionHistoryPage")))
+    require("upstream status", {"backgroundTasks", "children"}, fields(declaration(wire, "AgentSessionStatusSummary")))
+    require("upstream background state", state_fields, fields(declaration(state, "AgentSessionBackgroundTaskState")))
+    stream = declaration(wire, "AgentSessionSubscribeEvent")
+    for event in ("snapshot", "batch", "reset"):
+        branch = region(stream, r"type:\s*'" + event + "'", r"^\s*\}")
+        if not re.search(r"^\s*backgroundTasks\?:\s*AgentSessionBackgroundTaskState\s*\|\s*null\b", branch, re.M):
+            sys.exit(f"Chat audit: upstream {event}.backgroundTasks missing or changed")
+    methods = checkout / "src/main/runtime/rpc/methods/orchestration"
+    definitions = "\n".join(path.read_text() for path in methods.rglob("*.ts") if ".test." not in path.name)
+    registered = set(re.findall(r"\bname:\s*'(orchestration\.\w+)'", definitions))
+    if re.search(r"\bname:\s*ORCHESTRATION_SESSION_WORKERS_METHOD\b", definitions):
+        registered.update(re.findall(r"ORCHESTRATION_SESSION_WORKERS_METHOD\s*=\s*'([^']+)'",
+                                     content("orchestration-session-workers.ts")))
+    require("upstream RPC registration", worker_methods, registered)
+    family = {name for name in registered if name.startswith(("orchestration.workerDock", "orchestration.workerApprovals"))}
+    require("worker RPC audit coverage", family, worker_methods)
+    print("Upstream history, snapshot, batch, reset, status, background task and worker RPC declarations verified")
+
+
+local_contract()
 if not checkout.exists():
     print("Chat audit: no Orca checkout. Set ORCA_REPO to compare upstream declarations.")
     sys.exit(0)
 
+upstream_contract()
 journal = content("agent-session/journal/agent-session-journal-types.ts")
 direct = content("agent-journal-orca-card-items.ts")
 supporting = [
