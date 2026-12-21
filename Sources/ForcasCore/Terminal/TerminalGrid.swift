@@ -370,7 +370,7 @@ final class TerminalGrid {
       guard Int(row) < cachedRows.count,
         ghostty_render_state_row_get(iterator, GHOSTTY_RENDER_STATE_ROW_DATA_CELLS, &cells) == GHOSTTY_SUCCESS
       else { throw OrcaRpcError.invalidResponse }
-      cachedRows[Int(row)] = readRow(foreground: colors.foreground, background: colors.background)
+      cachedRows[Int(row)] = try readRow(foreground: colors.foreground, background: colors.background)
       var raw = GhosttyRow()
       var wraps = false
       ghostty_render_state_row_get(iterator, GHOSTTY_RENDER_STATE_ROW_DATA_RAW, &raw)
@@ -415,16 +415,41 @@ final class TerminalGrid {
     )
   }
 
-  private func readRow(foreground: GhosttyColorRgb, background: GhosttyColorRgb) -> [TerminalRun] {
+  /// Borrow an entire row for this render update. Never retain a native cell or assume its
+  /// bit layout. Most terminal rows end with many unstyled empty cells and begin with a few
+  /// long ASCII runs; only resolve colours and allocate a String once per run.
+  private func readRow(foreground: GhosttyColorRgb, background: GhosttyColorRgb) throws -> [TerminalRun] {
+    var view = GhosttyCellsView()
+    guard
+      ghostty_render_state_row_get(iterator, GHOSTTY_RENDER_STATE_ROW_DATA_CELLS_RAW, &view)
+        == GHOSTTY_SUCCESS, let base = view.ptr, view.len == viewport.columns
+    else { throw OrcaRpcError.invalidResponse }
+    let raw = UnsafeBufferPointer(start: base, count: view.len)
     var runs: [TerminalRun] = []
     var column = 0
-    while ghostty_render_state_row_cells_next(cells) {
-      defer { column += 1 }
-      var raw = GhosttyCell()
-      ghostty_render_state_row_cells_get(cells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_RAW, &raw)
+    while column < raw.count {
+      let cell = raw[column]
+      var tag = GHOSTTY_CELL_CONTENT_CODEPOINT
+      var point: UInt32 = 0
+      ghostty_cell_get(cell, GHOSTTY_CELL_DATA_CONTENT_TAG, &tag)
+      ghostty_cell_get(cell, GHOSTTY_CELL_DATA_CODEPOINT, &point)
+      if tag == GHOSTTY_CELL_CONTENT_CODEPOINT && point == 0 {
+        var styled = false
+        ghostty_cell_get(cell, GHOSTTY_CELL_DATA_HAS_STYLING, &styled)
+        if !styled {
+          column += 1
+          continue
+        }
+      }
       var width = GHOSTTY_CELL_WIDE_NARROW
-      ghostty_cell_get(raw, GHOSTTY_CELL_DATA_WIDE, &width)
-      guard width != GHOSTTY_CELL_WIDE_SPACER_TAIL, width != GHOSTTY_CELL_WIDE_SPACER_HEAD else { continue }
+      ghostty_cell_get(cell, GHOSTTY_CELL_DATA_WIDE, &width)
+      if width == GHOSTTY_CELL_WIDE_SPACER_TAIL || width == GHOSTTY_CELL_WIDE_SPACER_HEAD {
+        column += 1
+        continue
+      }
+      guard ghostty_render_state_row_cells_select(cells, UInt16(column)) == GHOSTTY_SUCCESS else {
+        throw OrcaRpcError.invalidResponse
+      }
       var style = GhosttyStyle()
       ghostty_render_state_row_cells_get(cells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_STYLE, &style)
       var fg = foreground
@@ -433,24 +458,65 @@ final class TerminalGrid {
       ghostty_render_state_row_cells_get(cells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_BG_COLOR, &bg)
       let flags = style.flags
       if flags & 0x10 != 0 { swap(&fg, &bg) }
-      let content = flags & 0x20 == 0 ? grapheme() : ""
+      let start = column
+      let content: String
+      if flags & 0x20 != 0 {
+        column += 1
+        content = ""
+      } else if tag == GHOSTTY_CELL_CONTENT_CODEPOINT, width == GHOSTTY_CELL_WIDE_NARROW,
+        (32...126).contains(point)
+      {
+        var styleID: UInt16 = 0
+        ghostty_cell_get(cell, GHOSTTY_CELL_DATA_STYLE_ID, &styleID)
+        content = asciiSpan(raw, column: &column, first: UInt8(point), styleID: styleID)
+      } else {
+        column += 1
+        content = grapheme()
+      }
       guard !content.isEmpty || TerminalColor(bg) != TerminalColor(background) else { continue }
       let text = content.isEmpty ? " " : content
+      let span = width == GHOSTTY_CELL_WIDE_WIDE ? 2 : column - start
       let run = TerminalRun(
-        column: column, width: width == GHOSTTY_CELL_WIDE_WIDE ? 2 : 1,
+        column: start, width: span,
         text: text, foreground: TerminalColor(fg), background: TerminalColor(bg),
         bold: flags & 1 != 0, italic: flags & 2 != 0, faint: flags & 4 != 0,
         underline: flags & 0x700 != 0, strike: flags & 0x40 != 0,
-        ascii: text.utf8.count == 1 && width == GHOSTTY_CELL_WIDE_NARROW
+        ascii: text.utf8.count == span && width == GHOSTTY_CELL_WIDE_NARROW
       )
       if runs.last?.canAppend(run) == true {
         runs[runs.count - 1].text += text
-        runs[runs.count - 1].width += 1
+        runs[runs.count - 1].width += span
       } else {
         runs.append(run)
       }
     }
     return runs
+  }
+
+  private func asciiSpan(
+    _ raw: UnsafeBufferPointer<GhosttyCell>, column: inout Int, first: UInt8, styleID: UInt16
+  ) -> String {
+    let start = column
+    graphemeBytes[0] = first
+    column += 1
+    while column < raw.count, column - start < graphemeBytes.count {
+      let cell = raw[column]
+      var point: UInt32 = 0
+      ghostty_cell_get(cell, GHOSTTY_CELL_DATA_CODEPOINT, &point)
+      guard (32...126).contains(point) else { break }
+      var id: UInt16 = 0
+      var tag = GHOSTTY_CELL_CONTENT_CODEPOINT
+      var width = GHOSTTY_CELL_WIDE_NARROW
+      ghostty_cell_get(cell, GHOSTTY_CELL_DATA_STYLE_ID, &id)
+      ghostty_cell_get(cell, GHOSTTY_CELL_DATA_CONTENT_TAG, &tag)
+      ghostty_cell_get(cell, GHOSTTY_CELL_DATA_WIDE, &width)
+      guard id == styleID, tag == GHOSTTY_CELL_CONTENT_CODEPOINT, width == GHOSTTY_CELL_WIDE_NARROW else {
+        break
+      }
+      graphemeBytes[column - start] = UInt8(point)
+      column += 1
+    }
+    return String(decoding: graphemeBytes.prefix(column - start), as: UTF8.self)
   }
 
   private func grapheme() -> String {

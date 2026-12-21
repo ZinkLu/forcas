@@ -35,6 +35,8 @@ private enum TerminalInk {
   static let boldItalic = NSFontManager.shared.convert(bold, toHaveTrait: .italicFontMask)
   private static var lineCache: [LineKey: CTLine] = [:]
   private static let maxCacheEntries = 2_048
+  private static var evictionOrder: [LineKey] = []
+  private static var oldest = 0
 
   private static func line(for run: TerminalRun, color: TerminalColor, faint: Bool) -> CTLine {
     let key = LineKey(
@@ -47,8 +49,13 @@ private enum TerminalInk {
       string: run.text,
       attributes: [.font: font, .foregroundColor: ink, .ligature: 0, .kern: 0])
     let created = CTLineCreateWithAttributedString(string)
-    if lineCache.count >= maxCacheEntries {
-      lineCache.removeAll(keepingCapacity: true)
+    // Evict incrementally so a stream of changing line numbers cannot flush every hot glyph.
+    if evictionOrder.count == maxCacheEntries {
+      lineCache.removeValue(forKey: evictionOrder[oldest])
+      evictionOrder[oldest] = key
+      oldest = (oldest + 1) % maxCacheEntries
+    } else {
+      evictionOrder.append(key)
     }
     lineCache[key] = created
     return created
@@ -62,14 +69,9 @@ private enum TerminalInk {
     let faint = run.faint && override == nil
     let line = line(for: run, color: color, faint: faint)
     let baseline = layout.pixel(rect.midY + (regular.ascender + regular.descender) * 0.5)
-    context.saveGState()
-    context.translateBy(x: rect.minX, y: baseline)
-    context.scaleBy(x: 1, y: -1)
-    context.textMatrix = .identity
-    context.textPosition = .zero
-    context.setShouldSmoothFonts(false)
+    context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+    context.textPosition = CGPoint(x: rect.minX, y: baseline)
     CTLineDraw(line, context)
-    context.restoreGState()
     if run.underline || run.strike {
       let ink = color.ink(alpha: faint ? 0.56 : 1)
       context.setFillColor(ink.cgColor)
@@ -92,6 +94,7 @@ private struct TerminalRow: View, Equatable {
   var body: some View {
     Canvas { context, size in
       context.withCGContext { cg in
+        cg.setShouldSmoothFonts(false)
         for run in runs where run.background != background {
           let rect = layout.frame(.init(column: run.column, row: 0), width: run.width)
           cg.setFillColor(run.background.ink().cgColor)
@@ -205,6 +208,7 @@ private struct TerminalCaret: View {
         if let run {
           context.withCGContext { cg in
             cg.clip(to: rect)
+            cg.setShouldSmoothFonts(false)
             let line = layout.frame(.init(column: run.column, row: cursor.row), width: run.width)
             TerminalInk.draw(run, in: cg, rect: line, layout: layout, override: background)
           }
