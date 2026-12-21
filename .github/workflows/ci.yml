@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  macos-build-and-test:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Swift toolchain
+        run: |
+          xcode-select -p
+          swift --version
+          swift format --version
+
+      - name: Lint, build and test (Swift 6, -warnings-as-errors)
+        run: make check
+
+      - name: Package and verify the signed app
+        run: make app

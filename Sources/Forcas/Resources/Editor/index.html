@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; base-uri 'none'">
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f3f5f9;
+      --ink: #242832;
+      --muted: #7b8599;
+      --keyword: #556399;
+      --type: #2e7484;
+      --literal: #975431;
+      --modify: #d69848;
+      --add: #58a18a;
+      --active: rgb(15 23 42 / 4.5%);
+      --selection: rgb(87 127 184 / 19%);
+      --row: 24px;
+      --inset: 12px;
+    }
+    :root[data-theme=dark] {
+      color-scheme: dark;
+      --paper: #101216;
+      --ink: #e2e6ef;
+      --muted: #818b9f;
+      --keyword: #a6b4e5;
+      --type: #7ac3cb;
+      --literal: #e1ad88;
+      --modify: #d5a059;
+      --add: #64ad91;
+      --active: rgb(255 255 255 / 5.5%);
+      --selection: rgb(126 163 223 / 25%);
+    }
+    html, body { height:100%; margin:0; background:var(--paper); overflow:hidden }
+    body .cm-editor .cm-scroller {
+      font: 12px/1.6 ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+      font-variant-ligatures: none;
+    }
+    body .cm-editor .cm-content { padding: var(--inset) 0 }
+    body .cm-editor .cm-line {
+      box-sizing: border-box;
+      min-height: var(--row);
+      padding: 2px 14px 2px 9px;
+    }
+    /* The cursor and Git state are independent. Only the gutter owns change colors. */
+    body .cm-editor :is(.cm-content, .cm-gutters) {
+      background-image: linear-gradient(var(--active), var(--active));
+      background-size: 100% var(--row);
+      background-position: 0 calc(var(--inset) + var(--active-row, 0) * var(--row));
+      background-repeat: no-repeat;
+    }
+    body .cm-editor .cm-lineNumbers .cm-gutterElement {
+      min-width: 52px;
+      padding: 0 8px;
+      font-size: 11px;
+      line-height: var(--row);
+      text-align: right;
+    }
+    body .cm-editor .cm-stripes, body .cm-editor .cm-stripes .cm-gutterElement {
+      width: 2px;
+      padding: 0;
+    }
+    .cm-content ::selection { background: var(--selection) }
+  </style>
+  <script src="editor.js" defer></script>
+</head>
+<body></body>
+</html>

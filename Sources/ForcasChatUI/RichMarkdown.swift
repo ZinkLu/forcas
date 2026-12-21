@@ -1,0 +1,222 @@
+import Foundation
+import SwiftUI
+
+struct Callout: View {
+  let kind: String
+  let text: String
+  let callbacks: ChatCallbacks
+  @Environment(\.colorScheme) private var scheme
+
+  private var style: (String, Color) {
+    let glass = Glass(scheme)
+    switch kind {
+    case "WARNING": return ("exclamationmark.triangle", glass.amber)
+    case "CAUTION": return ("exclamationmark.octagon", glass.error)
+    case "TIP": return ("lightbulb", glass.added)
+    case "IMPORTANT": return ("exclamationmark.bubble", glass.ink(0x7450B0, 0xBCACFF))
+    default: return ("info.circle", glass.ink(0x3762A7, 0x97B9F6))
+    }
+  }
+  var body: some View {
+    let (icon, color) = style
+    VStack(alignment: .leading, spacing: 4) {
+      Label(kind.capitalized, systemImage: icon)
+        .foregroundStyle(color).font(.chat(11, medium: true))
+      if !text.isEmpty {
+        Text(inline(text)).textSelection(.enabled).modifier(LinkPeek(text: text, callbacks: callbacks))
+          .font(.chat(12)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+      }
+    }.padding(.horizontal, 12).padding(.vertical, 8)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .overlay(alignment: .leading) { Capsule().fill(color.opacity(0.65)).frame(width: 2) }
+      .glassBox(color.opacity(0.045), radius: 6)
+  }
+}
+
+/// A local peek only. Hover and copy never make a request to a link's destination.
+struct LinkPeek: ViewModifier {
+  let text: String
+  let callbacks: ChatCallbacks
+  static func destinations(_ text: String) -> [String] {
+    guard text.contains("](") || text.contains("://") else { return [] }
+    var seen = Set<String>()
+    return inline(text).runs.compactMap { run in
+      guard let url = run.link, let scheme = url.scheme?.lowercased(),
+        ["https", "http", "mailto"].contains(scheme), seen.insert(url.absoluteString).inserted
+      else { return nil }
+      return url.absoluteString
+    }
+  }
+  func body(content: Content) -> some View {
+    let urls = Self.destinations(text)
+    if urls.isEmpty {
+      content
+    } else {
+      content.help(urls.prefix(4).joined(separator: "\n"))
+        .contextMenu {
+          ForEach(Array(urls.prefix(8)), id: \.self) { url in
+            Button("Copy \(url)") { callbacks.copy(url) }
+          }
+        }
+    }
+  }
+}
+
+enum MathFragments: Equatable {
+  case words(String)
+  case formula(String)
+
+  static func parse(_ text: String) -> [Self]? {
+    guard text.utf8.count <= 16_384, text.contains("$") || text.contains("\\(") else { return nil }
+    var fragments: [Self] = []
+    var start = text.startIndex
+    var cursor = start
+    while cursor < text.endIndex {
+      let tail = text[cursor...]
+      if tail.first == "\u{60}" {
+        let ticks = tail.prefix(while: { $0 == "\u{60}" })
+        guard let closing = text[ticks.endIndex...].range(of: ticks) else { break }
+        cursor = closing.upperBound
+        continue
+      }
+      let bracket = tail.hasPrefix("\\(")
+      if !bracket && tail.first == "\\" {
+        cursor = text.index(cursor, offsetBy: min(2, tail.prefix(2).count))
+        continue
+      }
+      guard bracket || tail.first == "$" else {
+        cursor = text.index(after: cursor)
+        continue
+      }
+      let from = text.index(cursor, offsetBy: bracket ? 2 : 1)
+      guard from < text.endIndex, !text[from].isWhitespace,
+        let end = text[from...].range(of: bracket ? "\\)" : "$"), from < end.lowerBound,
+        text[..<end.lowerBound].last?.isWhitespace == false,
+        text[end.upperBound...].first?.isNumber != true
+      else {
+        cursor = from
+        continue
+      }
+      if start < cursor { fragments.append(.words(String(text[start..<cursor]))) }
+      fragments.append(.formula(String(text[from..<end.lowerBound])))
+      cursor = end.upperBound
+      start = cursor
+    }
+    guard !fragments.isEmpty else { return nil }
+    if start < text.endIndex { fragments.append(.words(String(text[start...]))) }
+    return fragments
+  }
+}
+
+/// These documents share the opaque, network-denied visual frame. Treat all
+/// author text as HTML text nodes, never as script source or attributes.
+enum ChatDocumentHTML {
+  static func escaped(_ text: String) -> String {
+    text.replacingOccurrences(of: "&", with: "&amp;")
+      .replacingOccurrences(of: "<", with: "&lt;")
+      .replacingOccurrences(of: ">", with: "&gt;")
+  }
+  private static func style(_ dark: Bool) -> String {
+    """
+    <!doctype html><meta charset="utf-8">
+    <style>body {margin:0; color-scheme:\(dark ? "dark" : "light"); color:\(dark ? "#f5f7fb" : "#14161a");
+    font:13px/1.45 -apple-system; white-space:pre-wrap; overflow-wrap:anywhere}
+    math {font-size:1.16em} math[display=block]{margin:4px 0} pre{margin:0;white-space:pre-wrap}
+    svg {display:block; margin:auto; max-width:100%; height:auto; max-height:246px}</style>
+    """
+  }
+  static func math(_ fragments: [MathFragments], display: Bool, dark: Bool) -> String {
+    let content = fragments.map { fragment in
+      switch fragment {
+      case .words(let text): escaped(text)
+      case .formula(let source): "<span class=math>" + escaped(source) + "</span>"
+      }
+    }.joined()
+    return style(dark) + content + """
+      <script>\(ChatRenderScripts.katex)</script>
+      <script>
+      for(const element of document.querySelectorAll(".math")){
+        katex.render(element.textContent,element,{output:"mathml",trust:false,throwOnError:false,
+          maxExpand:500,maxSize:12,displayMode:\(display ? "true" : "false")});
+      }
+      </script>
+      """
+  }
+  static func diagram(_ source: String, dark: Bool) -> String {
+    style(dark) + "<pre id=chart>" + escaped(source) + "</pre>" + """
+      <script>\(ChatRenderScripts.mermaid)</script>
+      <script>
+      mermaid.initialize({startOnLoad:false, securityLevel:"strict",maxTextSize:49152,
+        suppressErrorRendering:true,theme:"\(dark ? "dark" : "neutral")",htmlLabels:false});
+      const el = document.querySelector("#chart");
+      mermaid.render("diagram",el.textContent).then(result=>{el.innerHTML=result.svg})
+        .catch(()=>{el.style.fontSize="11px"});
+      </script>
+      """
+  }
+}
+
+/// Compare the small inputs before building an offline WebKit document. A new
+/// token in a later message must not re-encode a settled diagram or equation.
+enum RenderedBlock: View, Equatable {
+  case math([MathFragments], display: Bool, dark: Bool)
+  case diagram(String, dark: Bool)
+
+  var body: some View {
+    switch self {
+    case .math(let fragments, let display, let dark):
+      VisualFrame(html: ChatDocumentHTML.math(fragments, display: display, dark: dark))
+        .frame(height: display ? 74 : 40)
+    case .diagram(let source, let dark):
+      VisualFrame(html: ChatDocumentHTML.diagram(source, dark: dark)).frame(height: 250)
+    }
+  }
+}
+
+enum CodeColors {
+  private static let tokens = try? NSRegularExpression(
+    pattern: #""(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|//[^\n]*|#[^\n]*|\b(?:\d+(?:\.\d+)?|[a-zA-Z_]\w*)\b"#)
+  private static let keywords: Set<String> = [
+    "let", "var", "const", "func", "function", "fn", "def", "struct", "class", "interface", "actor", "type",
+    "enum",
+    "extension", "protocol", "impl", "import", "from", "export", "public", "static", "private", "mut",
+    "return",
+    "true", "false", "nil", "null", "self", "throws", "new", "in", "as", "for", "do", "try", "throw", "catch",
+    "while",
+    "if", "guard", "else", "async", "await", "switch", "case", "default", "break", "continue", "match"
+  ]
+  static func highlighted(_ source: String, language: String, glass: Glass) -> AttributedString {
+    guard source.utf8.count <= 65_536, !["", "text", "txt", "plain"].contains(language), let tokens else {
+      return AttributedString(source)
+    }
+    let ns = source as NSString
+    var output = AttributedString()
+    var index = 0
+    for match in tokens.matches(in: source, range: NSRange(location: 0, length: ns.length)) {
+      let word = ns.substring(with: match.range)
+      guard let first = word.first else { continue }
+      let color: Color
+      if first == "#" || first == "/" {
+        color = glass.tertiary
+      } else if first == "\"" || first == "'" || first.isNumber
+        || ["true", "false", "null", "nil"].contains(word)
+      {
+        color = glass.ink(0x176652, 0x89DDB3)
+      } else if keywords.contains(word) {
+        color = glass.ink(0x8451A0, 0xC8AAFB)
+      } else if first.isUppercase {
+        color = glass.ink(0x2D5E9E, 0x94BAFF)
+      } else {
+        continue
+      }
+      output.append(
+        AttributedString(ns.substring(with: NSRange(location: index, length: match.range.location - index))))
+      var token = AttributedString(word)
+      token.foregroundColor = color
+      output.append(token)
+      index = NSMaxRange(match.range)
+    }
+    output.append(AttributedString(ns.substring(from: index)))
+    return output
+  }
+}

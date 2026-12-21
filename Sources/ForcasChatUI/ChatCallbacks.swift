@@ -1,0 +1,28 @@
+import Foundation
+import OrcaProtocol
+import SwiftUI
+
+/// Explicit embedding boundary. The renderer has no access to sessions, credentials, or a shell controller.
+@MainActor
+public struct ChatCallbacks {
+  public var cancelPrompt: ((OrcaChatItem) async -> Void)?
+  public var canCancelPrompt: (OrcaChatItem) -> Bool = { _ in false }
+  public var decide: (OrcaChatItem, OrcaPromptOption) async -> Void = { _, _ in }
+  public var answer: (OrcaChatItem, [OrcaQuestionAnswer]) async -> Void = { _, _ in }
+  public var loadImage: (OrcaChatImage) async -> Data? = { _ in nil }
+  public var readVisual: (String) async -> String? = { _ in nil }
+  public var openOrca: () -> Void = {}
+  public var copy: (String) -> Void = { _ in }
+  public var disclosures: Binding<[String: Bool]>?
+  public var submissionProblems: [String: String] = [:]
+  public var earlier: (() async -> Void)?
+  public var openFile: ((String) -> Void)?
+  public var viewDetails: ((OrcaChatItem) async -> OrcaChatItem?)?
+  public var openURL: ((URL) -> Void)?
+  /// Supplied only by hosts with the corresponding command. A child stop
+  /// must never fall through to cancellation of the parent turn.
+  public var openWorker: ((String) -> Void)?
+  public var stopWorker: ((String) async -> Void)?
+  public var rewind: ((OrcaChatItem) -> Void)?
+  public init() {}
+}

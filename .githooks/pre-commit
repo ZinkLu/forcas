@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(git rev-parse --show-toplevel)"
+cd "$ROOT_DIR"
+
+STAGED_SWIFT="$(git diff --cached --name-only --diff-filter=ACMR -- '*.swift' || true)"
+if [[ -z "$STAGED_SWIFT" ]]; then
+  exit 0
+fi
+
+echo "==> [pre-commit] Linting staged Swift files"
+./Scripts/lint.sh
+
+echo "==> [pre-commit] Verifying Swift 6 build (-warnings-as-errors)"
+# shellcheck source=Scripts/resolve-developer-dir.sh
+source "$ROOT_DIR/Scripts/resolve-developer-dir.sh"
+swift build -Xswiftc -warnings-as-errors

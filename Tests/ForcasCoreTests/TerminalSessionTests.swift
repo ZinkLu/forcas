@@ -1,0 +1,263 @@
+import Foundation
+import OrcaProtocol
+import XCTest
+
+@testable import ForcasCore
+
+private actor PTYTransport: OrcaTerminalTransport {
+  private var callback: (@Sendable (OrcaRpcStreamFrame) -> Void)?
+  private var listIncarnation = "first"
+  var writes: [TerminalFrame] = []
+  var subscriptions = 0
+  var detachments = 0
+  var denied = false
+  private var writable = true
+
+  func output(_ text: String) {
+    callback?(
+      .init(
+        id: "subscription-\(subscriptions)", ok: true,
+        terminal: .init(opcode: .output, streamID: 8, payload: Data(text.utf8))))
+  }
+
+  func withdrawControl() { writable = false }
+
+  func replaceProcess() { listIncarnation = "second" }
+  func refuseListing() { denied = true }
+  func setStateHandler(_ handler: @escaping @Sendable (OrcaRpcTransportState) -> Void) {}
+  func connect() {}
+  func disconnect(failureReason: String?) {}
+
+  func call(method: String, params: [String: JSONValue]?, timeoutSeconds: TimeInterval) throws -> JSONValue {
+    if method == "terminal.unsubscribe" {
+      detachments += 1
+      return ["ok": true]
+    }
+    if denied { throw OrcaRpcError.closed }
+    let active: JSONValue = [
+      "handle": "h", "worktreeId": "w", "executionHostId": "local", "ptyId": "p",
+      "incarnationId": .string(listIncarnation), "title": "shell", "connected": true,
+      "writable": .bool(writable)
+    ]
+    let unrelated: JSONValue = [
+      "handle": "other", "worktreeId": "w", "executionHostId": "ssh:other", "ptyId": "x", "connected": true
+    ]
+    return ["terminals": [unrelated, active, active]]
+  }
+
+  func subscribe(
+    method: String, params: [String: JSONValue]?,
+    onFrame: @escaping @Sendable (OrcaRpcStreamFrame) -> Void
+  ) throws -> String {
+    guard method == "terminal.subscribe", params?["terminal"]?.stringValue == "h",
+      params?["viewport"] == nil, params?["client"]?["type"]?.stringValue == "desktop"
+    else { throw OrcaRpcError.invalidResponse }
+    callback = onFrame
+    subscriptions += 1
+    let id = "subscription-\(subscriptions)"
+    onFrame(.init(id: id, ok: true, result: ["type": "subscribed", "streamId": 8]))
+    let size = try TerminalViewport(columns: 64, rows: 20).json.encodeToData()
+    for packet in [
+      TerminalFrame(opcode: .snapshotStart, streamID: 8, payload: size),
+      .init(opcode: .snapshotChunk, streamID: 8, payload: Data("shell".utf8)),
+      .init(opcode: .snapshotEnd, streamID: 8),
+      .init(opcode: .output, streamID: 99, payload: Data("UNRELATED".utf8))
+    ] {
+      onFrame(.init(id: id, ok: true, terminal: packet))
+    }
+    return id
+  }
+
+  func cancelLocalStream(requestId: String) {}
+  func sendTerminalFrame(_ frame: TerminalFrame, requestID: String) throws {
+    guard requestID == "subscription-\(subscriptions)", frame.streamID == 8 else {
+      throw OrcaRpcError.invalidResponse
+    }
+    writes.append(frame)
+  }
+}
+
+@MainActor
+final class TerminalSessionTests: XCTestCase {
+  private let key = OrcaWorkspace.Key(host: "local", worktree: "w")
+
+  private func until(_ condition: () async -> Bool) async throws {
+    let limit = ContinuousClock.now + .seconds(2)
+    while !(await condition()) {
+      guard ContinuousClock.now < limit else { throw OrcaRpcError.timeout }
+      try await Task.sleep(for: .milliseconds(15))
+    }
+  }
+
+  func testClearScrollbackAffectsOnlyLocalScreenAndFollowsLiveOutput() async throws {
+    let session = TerminalSession()
+    let client = PTYTransport()
+    let observing = Task { await session.bind(workspace: key, runtime: "A", client: client) }
+    defer {
+      observing.cancel()
+      session.unbind()
+    }
+    try await until { !session.terminals.isEmpty }
+    session.select(try XCTUnwrap(session.terminals.first))
+    try await until { session.screen != nil }
+    await client.output(String(repeating: "\r\nold", count: 50))
+    try await until { (session.screen?.totalRows ?? 0) > 20 }
+    session.scroll(to: 0)
+    try await until { session.screen?.atBottom == false }
+    await session.clearScrollback()
+    let cleared = try XCTUnwrap(session.screen)
+    XCTAssertTrue(cleared.visibleText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    XCTAssertEqual(cleared.totalRows, cleared.viewport.rows)
+    XCTAssertTrue(cleared.atBottom)
+    await client.output("new output")
+    try await until { session.screen?.visibleText.hasPrefix("new output") == true }
+    let sent = await client.writes
+    let attached = await client.subscriptions
+    let detached = await client.detachments
+    XCTAssertTrue(sent.isEmpty)
+    XCTAssertEqual(attached, 1)
+    XCTAssertEqual(detached, 0)
+  }
+
+  func testSelectionIsPassiveAndRebindingCannotLeakInputOrSize() async throws {
+    let session = TerminalSession()
+    let client = PTYTransport()
+    let observing = Task { await session.bind(workspace: key, runtime: "A", client: client) }
+    defer {
+      observing.cancel()
+      session.unbind()
+    }
+    try await until { session.terminals.count == 1 }
+    let terminal = try XCTUnwrap(session.terminals.first)
+    XCTAssertNil(session.selection)
+    session.setControl(true)
+    session.updateViewport(.init(columns: 72, rows: 19))
+    session.select(terminal)
+    session.select(terminal)
+    try await until { session.screen != nil }
+    session.type("ignore")
+    XCTAssertTrue(session.screen?.visibleText.hasPrefix("shell") == true)
+    XCTAssertFalse(session.screen?.visibleText.contains("UNRELATED") == true)
+    let before = await client.writes
+    XCTAssertTrue(before.isEmpty)
+    let subscriptions = await client.subscriptions
+    XCTAssertEqual(subscriptions, 1)
+    session.setControl(true)
+    session.type("x")
+    try await until { await client.writes.count == 3 }
+    let first = await client.writes
+    XCTAssertEqual(first.map(\.opcode), [.claimViewport, .resize, .input])
+    XCTAssertEqual(first.last?.payload, Data("x".utf8))
+    for width in 73...100 { session.updateViewport(.init(columns: width, rows: 22)) }
+    try await until { await client.writes.count >= 5 }
+    let resized = await client.writes
+    XCTAssertEqual(resized.count, 5)
+    let last = try XCTUnwrap(resized.last)
+    XCTAssertEqual(try JSONValue.decode(from: last.payload)["cols"]?.intValue, 100)
+    session.updateViewport(.init(columns: 112, rows: 25))
+    session.setControl(false)
+    try await until { session.screen != nil && !session.controlling }
+    session.type("blocked")
+    let rebinding = Task { await session.bind(workspace: key, runtime: "B", client: client) }
+    defer { rebinding.cancel() }
+    try await until { session.selection == nil && session.terminals.count == 1 }
+    try await Task.sleep(for: .milliseconds(160))
+    let final = await client.writes
+    XCTAssertEqual(final.count, 5)
+    XCTAssertNil(session.selection)
+    XCTAssertFalse(session.controlling)
+    rebinding.cancel()
+    await rebinding.value
+    XCTAssertTrue(session.terminals.isEmpty)
+    try await until { await client.detachments == 2 }
+  }
+
+  func testLostWritePermissionBetweenListAndSelectionNeverSendsInputOrResize() async throws {
+    let session = TerminalSession()
+    let client = PTYTransport()
+    let observing = Task { await session.bind(workspace: key, runtime: "A", client: client) }
+    defer {
+      observing.cancel()
+      session.unbind()
+    }
+    try await until { session.terminals.first?.writable == true }
+    let stale = try XCTUnwrap(session.terminals.first)
+    await client.withdrawControl()
+    session.updateViewport(.init(columns: 75, rows: 21))
+    session.select(stale)
+    try await until { session.screen != nil }
+    XCTAssertFalse(session.canControl)
+    session.setControl(true)
+    session.type("ignore")
+    try await Task.sleep(for: .milliseconds(50))
+    let writes = await client.writes
+    XCTAssertTrue(writes.isEmpty)
+    XCTAssertFalse(session.controlling)
+  }
+
+  func testProcessReuseRejectedBeforeSubscribeAndPermissionLossClearsListing() async throws {
+    let session = TerminalSession()
+    let client = PTYTransport()
+    let observing = Task { await session.bind(workspace: key, runtime: "A", client: client) }
+    defer {
+      observing.cancel()
+      session.unbind()
+    }
+    try await until { session.terminals.count == 1 }
+    let stale = try XCTUnwrap(session.terminals.first)
+    await client.replaceProcess()
+    session.select(stale)
+    try await until { session.issue != nil }
+    XCTAssertEqual(session.issue, .mismatch)
+    XCTAssertFalse(session.canControl)
+    let count = await client.subscriptions
+    XCTAssertEqual(count, 0)
+    await client.refuseListing()
+    await session.refresh()
+    XCTAssertNotNil(session.listError)
+    XCTAssertTrue(session.terminals.isEmpty)
+    XCTAssertNil(session.screen)
+  }
+
+  func testSnapshotCommitIsAtomicAndCreditsFollowUTF16AcrossByteSplits() async throws {
+    let decoder = TerminalDecoder(stream: 4)
+    let size = try JSONValue.object(["cols": 72, "rows": 18, "pendingEscapeTailAnsi": "\u{1b}[3"])
+      .encodeToData()
+    func put(_ opcode: TerminalFrame.Opcode, _ bytes: Data = Data()) async throws -> TerminalDecoder.Output {
+      try await decoder.consume(.init(opcode: opcode, streamID: 4, payload: bytes))
+    }
+    _ = try await put(.snapshotStart, size)
+    _ = try await put(.snapshotChunk, Data("old".utf8))
+    let notReady = try await decoder.screen()
+    XCTAssertNil(notReady)
+    _ = try await put(.snapshotEnd)
+    _ = try await put(.output, Data("2m".utf8))
+    var units = 0
+    for byte in "中文🦊".utf8 {
+      units += try await put(.output, Data([byte])).credit
+    }
+    XCTAssertEqual(units, 4)
+    let previous = try await decoder.screen()
+    XCTAssertTrue(previous?.visibleText.hasPrefix("old中文🦊") == true)
+    let fresh = try TerminalViewport(columns: 80, rows: 20).json.encodeToData()
+    _ = try await put(.snapshotStart, fresh)
+    _ = try await put(.snapshotChunk, Data("new".utf8))
+    let before = try await decoder.screen()
+    XCTAssertEqual(before, previous)
+    _ = try await put(.snapshotEnd)
+    let after = try await decoder.screen()
+    XCTAssertTrue(after?.visibleText.hasPrefix("new") == true)
+    XCTAssertFalse(after?.visibleText.contains("old") == true)
+    _ = try await put(.resized, size)
+    let resized = try await decoder.screen()
+    XCTAssertEqual(resized?.viewport, .init(columns: 72, rows: 18))
+    let ignored = try await decoder.consume(.init(opcode: .output, streamID: 19, payload: Data("other".utf8)))
+    XCTAssertFalse(ignored.changed)
+    do {
+      _ = try await put(.snapshotChunk, Data([1]))
+      XCTFail("A chunk outside a snapshot must not mutate the grid")
+    } catch let error as OrcaRpcError {
+      XCTAssertEqual(error, .invalidResponse)
+    }
+  }
+}

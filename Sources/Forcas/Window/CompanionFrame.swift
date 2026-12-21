@@ -1,0 +1,228 @@
+import ForcasChatUI
+import ForcasCore
+import SwiftUI
+
+/// The production panel and offscreen verifier share this exact hierarchy. Content is injected
+/// at the session boundary, so the chrome can also be exercised without pairing a runtime.
+struct CompanionFrame<Content: View>: View {
+  @ObservedObject var store: CompanionStore
+  @ObservedObject var ui: CompanionUI
+  @ObservedObject var files: WorkspaceExplorer
+  let content: Content
+  let viewport: CompanionViewport?
+  @Environment(\.colorScheme) private var scheme
+  private var glass: Glass { Glass(scheme) }
+
+  init(ui: CompanionUI, viewport: CompanionViewport? = nil, @ViewBuilder content: () -> Content) {
+    self.ui = ui
+    store = ui.store
+    files = ui.store.files
+    self.content = content()
+    self.viewport = viewport
+  }
+
+  var body: some View {
+    let layout = ui.companion
+    let columns = viewport ?? CompanionViewport(layout)
+    let paper = RoundedRectangle(cornerRadius: CompanionLayout.sheetRadius, style: .continuous)
+    HStack(spacing: 0) {
+      ZStack(alignment: .leading) {
+        if columns.railOpacity < 1 {
+          StandardSidebar(store: store, ui: ui).opacity(1 - columns.railOpacity)
+        }
+        if columns.railOpacity > 0 {
+          MinimalSidebar(store: store, ui: ui).opacity(columns.railOpacity)
+        }
+      }.frame(width: columns.leading, alignment: .leading).clipped()
+      inset(drawerWidth: columns.drawer)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(paper)
+        .background {
+          paper.fill(glass.sheet).shadow(color: glass.paperShadow, radius: 5, y: 2)
+        }
+        .overlay { SurfaceRim(radius: CompanionLayout.sheetRadius, edge: glass.sheetEdge) }
+        .padding([.vertical, .trailing], CompanionLayout.inset)
+    }.frame(width: columns.size.width, height: columns.size.height)
+      .font(CompanionType.body.regular).focusEffectDisabled().tint(glass.accent)
+      .background {
+        if viewport == nil {
+          IslandMaterial(companion: 1, notch: 0, profile: IndicatorProfile(store))
+        }
+      }
+      .overlay {
+        if ui.overlay == nil { RailPopovers(ui: ui, store: store, hover: ui.hover) }
+      }
+      .overlay { OverlayHost(ui: ui, store: store) }
+      .overlay(alignment: .bottom) { errors }
+      .overlay { SurfaceRim(radius: CompanionLayout.windowRadius, edge: glass.rim) }
+      .clipShape(RoundedRectangle(cornerRadius: CompanionLayout.windowRadius, style: .continuous))
+      .environment(\.inlineChoices, ui.choices)
+      .coordinateSpace(name: "Companion")
+      .onPreferenceChange(SidebarFrameKey.self) { ui.sidebarTargets = $0 }
+      .onContinuousHover(coordinateSpace: .named("Companion")) { phase in
+        switch phase {
+        case .active(let point): if ui.hover.group != nil || ui.hover.branch != nil { ui.hover.track(point) }
+        case .ended: ui.hover.track(.init(x: -100, y: -100))
+        }
+      }
+      .onChange(of: store.mode) { ui.hover.clear() }
+      .onChange(of: layout) { ui.onResize() }
+  }
+
+  @ViewBuilder private func inset(drawerWidth: CGFloat) -> some View {
+    HStack(spacing: 0) {
+      if case .newSession(let target, let newTree) = ui.overlay {
+        NewSessionSheet(ui: ui, store: store, target: target, creatingWorktree: newTree)
+      } else {
+        VStack(spacing: 0) {
+          SheetHeader(ui: ui, store: store, files: files)
+          Group {
+            if let document = files.document {
+              DocumentSurface(document: document, explorer: files)
+            } else {
+              content
+            }
+          }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        if drawerWidth > 0 {
+          FileTree(ui: ui, store: store, explorer: files)
+            .frame(width: drawerWidth, alignment: .leading).clipped()
+        }
+      }
+    }
+  }
+
+  @ViewBuilder private var errors: some View {
+    if let issue = store.error, ui.overlay == nil {
+      HStack(spacing: 8) {
+        Image(systemName: "exclamationmark.circle").foregroundStyle(glass.error)
+        Text(verbatim: issue).font(CompanionType.caption.regular).foregroundStyle(glass.primary).lineLimit(3)
+        IconAction("Dismiss", "x-close", side: 20, size: 12, svg: true) { store.error = nil }
+      }.padding(.horizontal, 12).frame(minHeight: 32).frame(maxWidth: 400)
+        .panelSurface().padding(.bottom, 12).padding(.leading, ui.companion.leading)
+    }
+  }
+}
+
+private struct OverlayHost: View {
+  @ObservedObject var ui: CompanionUI
+  @ObservedObject var store: CompanionStore
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    if let overlay = ui.overlay, !overlay.inSheet {
+      let size = ui.companion.size
+      ZStack(alignment: .topLeading) {
+        if overlay.dim {
+          Rectangle().fill(Glass(scheme).scrim).contentShape(Rectangle())
+            .onTapGesture { ui.show(nil) }
+        }
+        panel(overlay, size: size)
+          .frameInCompanion { frame in
+            if ui.overlay == overlay { ui.overlayFrame = frame }
+          }
+          .offset(offset(for: overlay, size: size))
+          .transition(
+            .asymmetric(
+              insertion: .scale(scale: 0.98, anchor: .top).combined(with: .opacity),
+              removal: .identity))
+      }.frame(width: size.width, height: size.height, alignment: .topLeading)
+        .tint(Glass(scheme).accent).focusEffectDisabled()
+    }
+  }
+
+  private func offset(for value: CompanionOverlay, size: CGSize) -> CGSize {
+    let right = size.width - (store.showingFiles ? CompanionLayout.drawer : 0) - 24
+    switch value {
+    case .subscriptions: return .init(width: right - 376, height: 54)
+    case .ports: return .init(width: right - 344, height: 52)
+    case .quickJump: return .init(width: (size.width - 528) / 2, height: 96)
+    case .hosts: return .init(width: store.minimal ? 60 : 228, height: store.minimal ? 140 : 12)
+    case .context(_, let point):
+      return .init(width: min(point.x, size.width - 184), height: min(point.y, size.height - 168))
+    case .sessionList: return .init(width: ui.companion.leading + 16, height: 52)
+    default: return .zero
+    }
+  }
+
+  @ViewBuilder private func panel(_ value: CompanionOverlay, size: CGSize) -> some View {
+    switch value {
+    case .subscriptions: SubscriptionsPanel(ui: ui, center: store.subscriptions)
+    case .ports: PortPopover(store: store, center: store.forwards)
+    case .quickJump: QuickJump(ui: ui, store: store, ports: store.forwards)
+    case .hosts: SSHHostPicker(ui: ui, store: store)
+    case .context(let target, _): ContextActions(ui: ui, target: target)
+    case .sessionList:
+      if let group = store.group { SessionList(ui: ui, group: group) }
+    case .newSession: EmptyView()
+    case .settings, .addBot, .addProject, .discard, .discardAndQuit:
+      Group {
+        switch value {
+        case .settings: PreferencesSheet(ui: ui, store: store, primary: store.primary)
+        case .addBot, .addProject: AddResource(ui: ui, store: store, bot: value == .addBot)
+        default: DiscardChanges(ui: ui)
+        }
+      }.frame(width: size.width, height: size.height)
+    }
+  }
+}
+
+struct CompanionScene: View {
+  @ObservedObject var ui: CompanionUI
+  @ObservedObject var store: CompanionStore
+  let viewport: CompanionViewport?
+  init(ui: CompanionUI, viewport: CompanionViewport? = nil) {
+    self.ui = ui
+    self.viewport = viewport
+    store = ui.store
+  }
+
+  var body: some View {
+    CompanionFrame(ui: ui, viewport: viewport) {
+      SessionSurface(ui: ui, store: store, session: store.session)
+    }
+  }
+}
+
+private struct SessionSurface: View {
+  let ui: CompanionUI
+  @ObservedObject var store: CompanionStore
+  @ObservedObject var session: ForcasStore
+  @State private var retry = UUID()
+  @Environment(\.colorScheme) private var scheme
+
+  private struct TerminalID: Hashable {
+    let identity: String?
+    let visible: Bool
+    let attempt: UUID
+  }
+  var body: some View {
+    if let selected = store.selection, selected.isTerminal {
+      LiveTerminal(terminal: session.terminal) {
+        retry = UUID()
+        Task { await store.select(selected, sidebar: false) }
+      }.id(selected)
+        .task(id: TerminalID(identity: store.terminalIdentity, visible: store.visible, attempt: retry)) {
+          await store.observeSelection()
+        }
+    } else if let id = store.selection?.session, id == session.activeSessionId {
+      SessionChat(ui: ui, session: session, draft: session.activeDraft)
+        .id(store.selection)
+    } else if let group = store.group, let target = store.selection, !target.isLeaf {
+      GroupContext(ui: ui, group: group, target: target)
+    } else if !session.connectionStatus.isConnected {
+      HStack(spacing: 8) {
+        Text(verbatim: session.connectionStatus.badgeText).font(.system(size: 12)).foregroundStyle(
+          Glass(scheme).secondary)
+        PillButton("Settings", symbol: "gearshape") { ui.show(.settings) }
+        if case .offline = session.connectionStatus {
+          PillButton("Reconnect", symbol: "arrow.clockwise") { Task { await session.connectBestAvailable() } }
+        }
+      }
+    } else if !store.busy, store.selection == nil {
+      PillButton(store.mode.creationLabel, symbol: "plus", primary: true, height: 32, action: ui.add)
+    } else if let problem = session.lastErrorMessage {
+      Text(verbatim: problem).foregroundStyle(Glass(scheme).error).font(.system(size: 11)).padding(16)
+    }
+  }
+}

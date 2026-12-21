@@ -1,0 +1,387 @@
+import Foundation
+import OrcaProtocol
+
+extension CompanionStore {
+  public var canNavigate: Bool {
+    if files.saving {
+      error = "Saving file"
+      return false
+    }
+    if files.dirty {
+      error = "Save or discard file changes"
+      return false
+    }
+    return true
+  }
+
+  public func changeMode(_ next: CompanionMode) async {
+    guard canNavigate else { return }
+    sidebarAction()
+    if mode == next { return }
+    routeID = UUID()
+    opening = nil
+    previewReturn = nil
+    session.cancelCreation()
+    session.suspendWorkspace()
+    mode = next
+    selection = nil
+    terminalSelection = nil
+    showingFiles = false
+    files.unbind()
+    if let last = previous[next], snapshot.row(last) != nil {
+      await select(last, sidebar: false)
+    } else if let first = snapshot.groups(next).first {
+      let target = first.leaves.first?.id ?? first.id
+      await select(target, sidebar: false)
+    }
+    if next == .term { await refreshTerminals(includeHosts: true) }
+  }
+
+  public func toggle(_ id: CompanionTarget) async {
+    sidebarAction()
+    if collapsed.remove(id) != nil {
+      await loadChildren(id)
+    } else {
+      collapsed.insert(id)
+    }
+  }
+
+  public func loadChildren(_ target: CompanionTarget) async {
+    switch target {
+    case .bot(let sourceID, let id, _):
+      guard let item = source(sourceID), let bot = item.session.bots.first(where: { $0.id == id }) else {
+        return
+      }
+      item.session.outline.reveal(.bot(id))
+      _ = await item.session.loadBotChats(bot)
+    case .project:
+      // Worktrees and their active sessions already came from worktree.ps.
+      break
+    case .worktree(let id, let key, _):
+      if let row = tree(id, key) {
+        row.source.session.outline.reveal(.worktree(key))
+        _ = await row.source.session.loadProjectTabs(row.workspace)
+      }
+    default: break
+    }
+    rebuild()
+  }
+
+  private func validate(_ read: @escaping @MainActor () async -> Bool) async -> Bool {
+    let task = Task { await read() }
+    validationTask = task
+    return await withTaskCancellationHandler {
+      await task.value
+    } onCancel: {
+      task.cancel()
+    }
+  }
+
+  public func select(_ target: CompanionTarget, sidebar: Bool = true) async {
+    guard canNavigate, !Task.isCancelled else { return }
+    switch target {
+    case .bot(let sourceID, let id, _):
+      guard let host = source(sourceID), host.available, host.session.connectionStatus.isConnected,
+        host.session.bots.contains(where: { $0.id == id && $0.hostId == "local" })
+      else { return }
+    case .worktree(let sourceID, let key, _):
+      guard let row = tree(sourceID, key), row.source.session.navigation.routeIssue(for: key) == nil else {
+        error = "Workspace unavailable"
+        return
+      }
+    case .terminal:
+      guard instance(target) != nil else {
+        error = "Terminal unavailable"
+        return
+      }
+    default: break
+    }
+    let parent = snapshot.parent(target)
+    if sidebar { sidebarAction() }
+    if target == selection, target.isLeaf, files.document != nil {
+      dismissPreview()
+      return
+    }
+    if target == selection, target.isLeaf, !session.workspaceSuspended, files.document == nil,
+      !target.isTerminal
+    {
+      return
+    }
+    let request = UUID()
+    routeID = request
+    opening = request
+    defer {
+      if opening == request {
+        opening = nil
+        validationTask = nil
+        reconcileRoute()
+      }
+    }
+    previewReturn = nil
+    session.suspendWorkspace()
+    if mode != target.mode || target.mode == .bots { showingFiles = false }
+    mode = target.mode
+    files.unbind()
+    error = nil
+    session.cancelCreation()
+    selection = target
+    previous[mode] = target
+    if let parent { collapsed.remove(parent.id) }
+    terminalSelection = nil
+    var actual = target
+    switch target {
+    case .bot(let sourceID, let id, let chat):
+      guard let item = source(sourceID), let bot = item.session.bots.first(where: { $0.id == id }) else {
+        return
+      }
+      let store = item.session
+      store.outline.reveal(.bot(id))
+      if let chat, store.outline.chats[id]?.contains(where: { $0.sessionID == chat }) != true {
+        _ = await validate { await store.loadBotChats(bot, replacing: true) != nil }
+      }
+      guard request == routeID, !Task.isCancelled else { return }
+      guard chat == nil || store.outline.chats[id]?.contains(where: { $0.sessionID == chat }) == true else {
+        selection = nil
+        previous[mode] = nil
+        error = "Chat no longer available"
+        return
+      }
+      await directory.open(bot, on: item, selecting: chat, preferActivity: chat == nil)
+      if let sessionID = store.activeSessionId, store.selectedBotId == id {
+        actual = .bot(source: sourceID, bot: id, chat: sessionID)
+      }
+    case .project:
+      guard request == routeID else { return }
+      if let row = snapshot.parent(target)?.leaves.first {
+        await select(row.id, sidebar: false)
+        return
+      }
+      if let first = worktrees(for: target).first {
+        await select(first.id, sidebar: false)
+        return
+      }
+      session.closeChatView()
+    case .worktree(let id, let key, let tabID):
+      guard let row = tree(id, key), directory.activate(row.source) else { return }
+      let store = row.source.session
+      store.outline.reveal(.worktree(key))
+      if let tabID {
+        if target.isTerminal, case .liveUnix = store.connectionStatus {
+          await store.upgradeLocalToLiveStream(persist: false)
+        }
+        guard request == routeID, !Task.isCancelled else { return }
+        if store.drivesSidebar || store.outline.tabs[key]?.contains(where: { $0.id == tabID }) != true {
+          let valid = await validate { await store.loadProjectTabs(row.workspace, replacing: true) }
+          guard request == routeID, !Task.isCancelled else { return }
+          if !valid {
+            error = "Session unavailable"
+            return
+          }
+        }
+        guard request == routeID, !Task.isCancelled else { return }
+        guard let tab = store.outline.tabs[key]?.first(where: { $0.id == tabID }) else {
+          error = "Session unavailable"
+          return
+        }
+        if tab.isTerminal, store.wsClient == nil {
+          error = "Live terminal connection unavailable"
+          return
+        }
+        await directory.open(tab, in: row)
+        if request == routeID { terminalSelection = tab.terminal }
+      } else {
+        await directory.showTabs(in: row)
+      }
+    case .terminal:
+      guard let (item, tty) = instance(target) else {
+        error = "Terminal unavailable"
+        return
+      }
+      let store = item.session
+      if case .liveUnix = store.connectionStatus {
+        await store.upgradeLocalToLiveStream(persist: false)
+      }
+      guard request == routeID, !Task.isCancelled, directory.activate(item) else { return }
+      guard store.wsClient != nil else {
+        error = "Live terminal connection unavailable"
+        return
+      }
+      store.prepareWorkspaceSelection()
+      store.closeChatView()
+      terminalSelection = tty
+    case .host:
+      session.suspendWorkspace()
+      session.closeChatView()
+    }
+    guard request == routeID, !Task.isCancelled else { return }
+    selection = actual
+    previous[mode] = actual
+    if let id = actual.session, let source {
+      if visible, files.document == nil, session.activeSessionId == id, session.chatReady {
+        let stamp = max(
+          source.session.sessionStatuses[id]?.updatedAt ?? 0, snapshot.row(actual)?.updated ?? 0)
+        reads.open(chatKey(source: source.id, chat: id), at: stamp)
+      }
+    }
+    rebuild()
+    observeProjectTabs()
+    if showingFiles, files.document == nil { await bindFiles() }
+  }
+
+  /// Only authoritative removal consumes a selection. An offline source, a partial
+  /// tab answer, or an index in flight leaves the draft and return target alone.
+  func reconcileRoute() {
+    guard !busy, opening == nil, let target = selection, !files.dirty, !files.saving else { return }
+    let retired: Bool
+    switch target {
+    case .bot(let id, let bot, let chat):
+      if let host = source(id) {
+        guard host.session.connectionStatus.isConnected else { return }
+        if let chat, let rows = host.session.outline.chats[bot] {
+          retired = !rows.contains { $0.sessionID == chat }
+        } else {
+          retired = !host.session.bots.contains { $0.id == bot }
+        }
+      } else {
+        retired = true
+      }
+    case .worktree(let id, let key, let tab):
+      if let host = source(id) {
+        guard host.session.connectionStatus.isConnected, let catalog = host.session.navigation.catalog,
+          !catalog.truncated
+        else { return }
+        if !catalog.workspaces.contains(where: { $0.id == key }) {
+          retired = true
+        } else if target.isTerminal, let chosen = terminalSelection,
+          inventoryEpochs[id] == host.session.connectionID, let list = inventories[id]
+        {
+          retired = !list.contains(where: { $0.isSameProcess(as: chosen) })
+        } else if let tab, let tabs = host.session.outline.tabs[key],
+          host.session.outline.issues[.worktree(key)] == nil
+        {
+          retired = !tabs.contains { $0.id == tab && (!$0.isTerminal || $0.terminal?.connected == true) }
+        } else {
+          retired = false
+        }
+      } else {
+        retired = true
+      }
+    case .terminal(let host, _):
+      guard let item = hosts.first(where: { $0.id == host }), let source = source(item.source),
+        inventoryEpochs[item.source] == source.session.connectionID, let chosen = terminalSelection
+      else { return }
+      retired = instance(target)?.1.isSameProcess(as: chosen) != true
+    case .project, .host: retired = false
+    }
+    guard retired else { return }
+    routeID = UUID()
+    previous[mode] = nil
+    previewReturn = nil
+    terminalSelection = nil
+    selection = nil
+    showingFiles = false
+    files.unbind()
+    session.closeChatView()
+  }
+
+  @discardableResult
+  public func close(_ target: CompanionTarget) async -> Bool {
+    guard !busy, canNavigate, target.isLeaf else { return false }
+    let captured = instance(target)
+    let original = snapshot.parent(target)
+    let before = selection
+    let retained: CompanionTarget?
+    switch target {
+    case .terminal(let host, _): retained = .host(host)
+    case .worktree(let id, let key, _): retained = .worktree(source: id, key: key, tab: nil)
+    default: retained = nil
+    }
+    let generation = retention.sidebarAction()
+    busy = true
+    defer { busy = false }
+    error = nil
+    do {
+      if let (item, terminal) = captured, let client = item.session.transport {
+        let epoch = item.session.connectionID
+        try await CompanionRPC(client).close(terminal)
+        guard item.session.connectionID == epoch else { return false }
+        inventoryTickets[item.id] = nil
+        sshLinks.forget(terminal, runtime: item.session.localRuntimeID)
+        inventories[item.id]?.removeAll { $0.isSameProcess(as: terminal) }
+        let key = terminalKey(terminal, source: item.id)
+        sshSessions[key] = nil
+        commandInfo[key] = nil
+        if let current = terminalSelection, current.isSameProcess(as: terminal), item.session === session {
+          item.session.terminal.unbind()
+          terminalSelection = nil
+        }
+        if let rows = item.session.outline.tabs[terminal.workspace] {
+          item.session.outline.install(
+            rows.filter { $0.terminal?.isSameProcess(as: terminal) != true }, tree: terminal.workspace)
+        }
+      } else if let chat = target.session {
+        switch target {
+        case .bot(let sourceID, let id, _):
+          guard let store = source(sourceID)?.session, let client = store.transport,
+            let rows = store.outline.chats[id], rows.contains(where: { $0.sessionID == chat })
+          else { return false }
+          let epoch = store.connectionID
+          try await CompanionRPC(client).closeChat(chat)
+          guard epoch == store.connectionID else { return false }
+          store.sessionStatuses.removeValue(forKey: chat)
+          store.outline.install((store.outline.chats[id] ?? []).filter { $0.sessionID != chat }, botID: id)
+          store.activeBotChats.removeAll { $0.sessionID == chat }
+        case .worktree(let id, let key, _):
+          guard let row = tree(id, key), let client = row.source.session.transport else { return false }
+          let store = row.source.session
+          let epoch = store.connectionID
+          try await CompanionRPC(client).closeChat(chat, in: row.workspace)
+          guard epoch == store.connectionID else { return false }
+          if store.sessionStatuses[chat]?.workspaceId == key.worktree {
+            store.sessionStatuses.removeValue(forKey: chat)
+          }
+          store.outline.install((store.outline.tabs[key] ?? []).filter { $0.id != target.tabKey }, tree: key)
+        default: return false
+        }
+      } else {
+        return false
+      }
+    } catch {
+      self.error = target.isTerminal ? "Couldn’t close this terminal" : "Couldn’t close this chat"
+      return false
+    }
+    if let key = target.groupKey {
+      let remaining = original?.leaves.filter { $0.id != target && $0.id.groupKey == key }.count ?? 0
+      retention.didClose(key, remaining: remaining, action: generation)
+    }
+    rebuild()
+    if before == target, selection == target {
+      routeID = UUID()
+      opening = nil
+      previewReturn = nil
+      session.closeChatView()
+      selection = nil
+      previous[mode] = nil
+      files.unbind()
+      showingFiles = false
+      if generation == retention.generation {
+        let siblings = original?.leaves.filter { $0.id != target && $0.id.groupKey == target.groupKey } ?? []
+        if let first = siblings.first {
+          await select(first.id, sidebar: false)
+        } else if let retained {
+          selection = retained
+        } else if let parent = original?.id {
+          selection = parent
+        }
+      }
+    }
+    return true
+  }
+}
+
+extension CompanionTarget {
+  var tabKey: OrcaWorkspaceTab.Key? {
+    if case .worktree(_, _, let tab) = self { return tab }
+    return nil
+  }
+}

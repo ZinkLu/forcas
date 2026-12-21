@@ -1,0 +1,160 @@
+import ForcasChatUI
+import ForcasCore
+import SwiftUI
+
+struct ContextActions: View {
+  let ui: CompanionUI
+  let target: CompanionTarget
+  @Environment(\.colorScheme) private var scheme
+  private var groupTarget: CompanionTarget {
+    switch target {
+    case .worktree(let source, let key, _): .worktree(source: source, key: key, tab: nil)
+    case .bot(let source, let bot, _): .bot(source: source, bot: bot, chat: nil)
+    case .terminal(let host, _): .host(host)
+    default: target
+    }
+  }
+  var body: some View {
+    let glass = Glass(scheme)
+    let parent = groupTarget
+    VStack(spacing: 4) {
+      ChoiceRow(
+        title: parent.mode == .bots ? "New Chat" : parent.mode == .projects ? "New Session" : "New Terminal",
+        icon: .asset("plus")
+      ) { ui.create(parent) }
+      if parent.mode == .projects {
+        ChoiceRow(title: "New Worktree", icon: .asset("branch")) {
+          ui.show(.newSession(parent, worktree: true))
+        }
+      }
+      if let key = parent.groupKey {
+        let pinned = ui.store.retention.pinned.contains(key)
+        ChoiceRow(title: pinned ? "Unpin Group" : "Pin Group", icon: .asset(pinned ? "pin-off" : "pin")) {
+          ui.show(nil)
+          ui.store.togglePin(parent)
+        }
+      }
+      if target.isLeaf {
+        Rectangle().fill(glass.hairline).frame(height: 1)
+        ChoiceRow(
+          title: target.isTerminal ? "Close Terminal" : "Close Chat", icon: .asset("x-close"),
+          destructive: true
+        ) {
+          ui.show(nil)
+          Task { await ui.store.close(target) }
+        }
+      }
+    }.padding(8).frame(width: 176).panelSurface()
+  }
+}
+
+struct SessionList: View {
+  let ui: CompanionUI
+  let group: CompanionGroup
+  @Environment(\.colorScheme) private var scheme
+  @State private var hovered: CompanionTarget?
+
+  var body: some View {
+    let glass = Glass(scheme)
+    let rows = group.leaves
+    VStack(spacing: 4) {
+      HStack(spacing: 8) {
+        IdentityGlyph(icon: group.header.icon, size: 14)
+        Text(verbatim: group.header.title).font(CompanionType.label.medium).lineLimit(1)
+        Spacer(minLength: 0)
+        GroupTools(ui: ui, group: group, compact: true)
+      }.foregroundStyle(glass.primary).padding(.horizontal, 8).frame(height: 28)
+      if !rows.isEmpty {
+        Rectangle().fill(glass.hairline).frame(height: CompanionLayout.hairline)
+        ScrollViewReader { proxy in
+          ScrollView {
+            LazyVStack(spacing: 2) {
+              ForEach(rows) { row in
+                session(row, selected: ui.store.selection == row.id).id(row.id)
+              }
+            }
+          }.scrollIndicators(.never).frame(height: min(350, CGFloat(rows.count) * 32 - 2))
+            .onAppear {
+              if let selected = ui.store.selection { proxy.scrollTo(selected) }
+            }
+        }
+      }
+    }.padding(8).frame(width: 268).panelSurface()
+  }
+
+  private func session(_ row: CompanionRow, selected: Bool) -> some View {
+    let glass = Glass(scheme)
+    let active = hovered == row.id
+    return HStack(spacing: 4) {
+      Button {
+        ui.select(row.id)
+      } label: {
+        HStack(spacing: 8) {
+          IdentityGlyph(icon: row.agent.map { AgentLabel.icon($0) } ?? row.icon)
+          Text(verbatim: row.title).lineLimit(1)
+            .font(
+              row.id.isTerminal
+                ? CompanionType.label.mono
+                : selected ? CompanionType.label.medium : CompanionType.label.regular
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
+          if selected { Image(systemName: "checkmark").font(CompanionType.micro.medium) }
+        }.frame(height: 30).foregroundStyle(selected ? glass.primary : glass.secondary)
+      }.glassControl().accessibilityAddTraits(selected ? .isSelected : [])
+      if active {
+        IconAction(row.id.isTerminal ? "Close Terminal" : "Close Chat", "x", side: 20, size: 12, svg: true) {
+          Task { await ui.store.close(row.id) }
+        }.foregroundStyle(glass.secondary).disabled(ui.store.busy)
+      } else {
+        ActivityDot(row.activity.mark).frame(width: 20)
+      }
+    }.padding(.leading, 8).padding(.trailing, 4)
+      .glassBox(selected ? glass.track : active ? glass.hover : .clear)
+      .contentShape(Rectangle())
+      .onHover { over in
+        if over { hovered = row.id } else if active { hovered = nil }
+      }
+  }
+}
+
+struct GroupContext: View {
+  let ui: CompanionUI
+  let group: CompanionGroup
+  let target: CompanionTarget
+  @Environment(\.colorScheme) private var scheme
+  var body: some View {
+    let branch = group.branches.first { $0.id == target }
+    let pinned = branch?.pinned ?? group.pinned
+    VStack(spacing: 12) {
+      if let branch {
+        let glass = Glass(scheme)
+        HStack(spacing: 4) {
+          Circle().fill(glass.rail(branch.rail)).frame(width: 6, height: 6)
+          Glyph(branch.host == "Local" ? "laptop" : "server", size: 10).foregroundStyle(glass.tertiary)
+          Text(verbatim: group.header.title + " / " + branch.title + " · " + branch.host)
+            .font(CompanionType.caption.mono).foregroundStyle(glass.secondary)
+            .lineLimit(1).truncationMode(.middle)
+        }.padding(.horizontal, 8).frame(height: 24)
+          .glassBox(glass.sheetSubtle, radius: 12, stroke: glass.subtle)
+      } else {
+        ContextChip(group: group)
+      }
+      HStack(spacing: 8) {
+        if target.groupKey != nil {
+          CreationButton(title: "Terminal", icon: "plus", primary: true) {
+            Task { await ui.store.createTerminal(in: target) }
+          }
+          CreationButton(title: pinned ? "Unpin" : "Pin", icon: pinned ? "pin-off" : "pin") {
+            ui.store.togglePin(target)
+          }
+        } else {
+          PillButton(
+            target.mode == .bots ? "New Chat" : "New Session", symbol: "plus", primary: true, height: 32
+          ) {
+            ui.create(target)
+          }
+        }
+      }
+    }.frame(maxWidth: .infinity, maxHeight: .infinity).padding(16)
+  }
+}

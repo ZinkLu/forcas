@@ -1,0 +1,171 @@
+import Foundation
+import OrcaProtocol
+import XCTest
+
+final class CompanionRPCTests: XCTestCase {
+  private func terminal(_ incarnation: String = "first") -> JSONValue {
+    [
+      "handle": "task", "tabId": "t", "leafId": "leaf", "executionHostId": "local",
+      "worktreeId": "global-floating-terminal",
+      "incarnationId": .string(incarnation), "ptyId": "p", "connected": true, "writable": true,
+      "agentIdentity": ["agent": "claude"], "foregroundCommand": "node", "cwd": "/Users/dev/src"
+    ]
+  }
+
+  func testStandaloneTerminalRequiresFreshConnectedProcessAndValidatesBeforeClose() async throws {
+    let transport = CompanionRPCFixture([
+      "terminal.create": [["terminal": terminal()]],
+      "terminal.list": [["terminals": [terminal()]], ["terminals": [terminal()]]],
+      "terminal.close": [["close": ["closed": true]]]
+    ])
+    let rpc = CompanionRPC(transport)
+    let value = try await rpc.createTerminal(sshAlias: "alice@gpu-01", mutationID: "event")
+    XCTAssertTrue(value.writable)
+    XCTAssertEqual(value.agentIdentity, "claude")
+    XCTAssertEqual(value.command, "node")
+    XCTAssertEqual(value.workingDirectory, "/Users/dev/src")
+    try await rpc.close(value)
+    let requests = await transport.calls
+    XCTAssertEqual(
+      requests.map(\.method), ["terminal.create", "terminal.list", "terminal.list", "terminal.close"])
+    let launch = try XCTUnwrap(requests.first?.params)
+    XCTAssertEqual(launch["command"], "exec /usr/bin/ssh -- alice@gpu-01")
+    XCTAssertEqual(launch["startupCommandDelivery"], "shell-ready")
+    XCTAssertEqual(launch["worktree"], "id:global-floating-terminal")
+    XCTAssertEqual(launch["keepOpen"], true)
+    XCTAssertEqual(launch["presentation"], "background")
+    XCTAssertEqual(launch["clientMutationId"], "event")
+    XCTAssertEqual(launch["focus"], false)
+    XCTAssertEqual(requests[1].params["requireFreshPtyLiveness"], true)
+    XCTAssertEqual(requests[1].params["handles"], ["task"])
+    XCTAssertEqual(requests.last?.params, ["terminal": "task", "expectedIncarnationId": "first"])
+  }
+
+  func testReusedHandleOrUntrustedAliasCannotMutate() async throws {
+    let transport = CompanionRPCFixture(["terminal.list": [["terminals": [terminal("second")]]]])
+    let rpc = CompanionRPC(transport)
+    do {
+      _ = try await rpc.createTerminal(sshAlias: "bad host")
+      XCTFail("Invalid host accepted")
+    } catch OrcaRpcError.invalidResponse {}
+    do {
+      try await rpc.close(XCTUnwrap(OrcaTerminal(terminal())))
+      XCTFail("Reused process was targeted")
+    } catch OrcaRpcError.invalidResponse {}
+    let calls = await transport.calls
+    XCTAssertEqual(calls.map(\.method), ["terminal.list"])
+  }
+
+  func testInspectionChecksIncarnationAndOnlyProvenIdle() throws {
+    let current = try XCTUnwrap(OrcaTerminal(terminal()))
+    XCTAssertNil(TerminalForeground(["process": ["ptyIncarnationId": "different"]], terminal: current))
+    XCTAssertNil(TerminalForeground(["process": ["verdict": "unverifiable"]], terminal: current))
+    let foreground = TerminalForeground(
+      [
+        "process": [
+          "foregroundProcess": "swift", "cwd": "/src",
+          "ptyIncarnationId": "first", "ptyId": "p", "runningWork": "running"
+        ]
+      ], terminal: current)
+    XCTAssertEqual(foreground?.command, "swift")
+    XCTAssertEqual(foreground?.directory, "/src")
+    XCTAssertEqual(foreground?.idle, false)
+    XCTAssertEqual(TerminalForeground(["process": ["idleShellProven": true]], terminal: current)?.idle, true)
+  }
+
+  func testProjectIconsKeepCanonicalMetadataAndFallbacks() {
+    let result = WorkspaceCatalog(
+      projects: [
+        "projects": [
+          [
+            "id": "one", "displayName": "My project", "sourceRepoIds": ["r"],
+            "repoIcon": ["type": "lucide", "name": "Code2"], "badgeColor": "#585F6E"
+          ],
+          ["id": "two", "avatar": ["type": "emoji", "emoji": "🧑‍💻"]],
+          ["id": "three", "icon": ["type": "letters", "text": "Foobar"], "color": "#ffffff"],
+          ["id": "four", "repoIcon": ["type": "image", "src": "data:image/png;base64,cw=="]],
+          ["id": "five"]
+        ]
+      ],
+      processes: ["worktrees": [["worktreeId": "main", "hostId": "local", "repoId": "r"]]])
+    XCTAssertEqual(
+      result.projects.map(\.icon),
+      [
+        .lucide("Code2"), .emoji("🧑‍💻"), .letters("Fo"), .image("data:image/png;base64,cw=="), nil
+      ])
+    XCTAssertEqual(result.projects.first?.badgeColor, "#585F6E")
+    XCTAssertEqual(result.projects.first?.workspaces.first?.id, .init(host: "local", worktree: "main"))
+    XCTAssertEqual(result.projects[2].badgeColor, "#ffffff")
+    XCTAssertNil(OrcaProjectIcon(["type": "image", "src": "file:///tmp/local.png"]))
+    XCTAssertNil(OrcaProjectIcon(["type": "lucide", "name": "../invalid"]))
+  }
+
+  func testBotProjectBranchAndChatOperationsKeepHostScope() async throws {
+    let origin = try XCTUnwrap(OrcaWorkspace(["worktreeId": "w", "repoId": "r", "hostId": "ssh:box"]))
+    let transport = CompanionRPCFixture([
+      "bots.create": [["bot": ["id": "bot1"]]], "repo.add": [["repo": ["id": "r"]]],
+      "worktree.create": [["worktree": ["id": "tree"]]],
+      "session.tabs.list": [
+        [
+          "worktree": "w", "hostId": "ssh:box",
+          "tabs": [
+            ["type": "agent-session", "sessionId": "chat", "id": "surface"]
+          ]
+        ]
+      ],
+      "session.tabs.close": [["closed": true]], "agentSession.close": [["ok": true]]
+    ])
+    let rpc = CompanionRPC(transport)
+    let bot = try await rpc.createBot(name: "Test", agent: "codex")
+    let project = try await rpc.addProject(path: "/tmp/example")
+    let tree = try await rpc.createWorktree(from: origin, name: "feature", base: "main", mutationID: "w1")
+    try await rpc.closeChat("chat", in: origin)
+    try await rpc.closeChat("bot-chat")
+    XCTAssertEqual(bot, "bot1")
+    XCTAssertEqual(project, "r")
+    XCTAssertEqual(tree, .init(host: "ssh:box", worktree: "tree"))
+    let calls = await transport.calls
+    XCTAssertEqual(calls.count, 6)
+    XCTAssertEqual(calls[2].params["repoHostId"], "ssh:box")
+    XCTAssertEqual(calls[2].params["baseBranch"], "main")
+    XCTAssertEqual(calls[2].params["repo"], "id:r")
+    XCTAssertNil(calls[2].params["createdWithAgent"])
+    XCTAssertEqual(calls[4].params, ["worktree": "w", "tabId": "surface", "reason": "user"])
+    XCTAssertEqual(calls[5].params, ["sessionId": "bot-chat"])
+  }
+
+  func testBackgroundStructuredChatWorktreeLeavesInitialSurfaceToCaller() async throws {
+    let origin = try XCTUnwrap(OrcaWorkspace(["worktreeId": "w", "repoId": "r", "hostId": "local"]))
+    let transport = CompanionRPCFixture(["worktree.create": [["worktree": ["id": "new"]]]])
+    _ = try await CompanionRPC(transport).createWorktree(
+      from: origin, name: "branch", base: "main", agent: "codex")
+    let calls = await transport.calls
+    let request = try XCTUnwrap(calls.first?.params)
+    XCTAssertEqual(request["createdWithAgent"], "codex")
+    XCTAssertEqual(request["activate"], false)
+    XCTAssertNil(request["startupAgent"])
+    XCTAssertNil(request["startupCommand"])
+    XCTAssertEqual(calls.count, 1)
+  }
+}
+
+extension CompanionRPCTests {
+  func testSSHConfigLinkIsExplicitAndUnique() async throws {
+    let target: JSONValue = [
+      "id": "box", "label": "Team", "configHost": "studio", "host": "studio.example",
+      "port": 22, "username": "worker"
+    ]
+    let transport = CompanionRPCFixture([
+      "ssh.listEditableTargets": [
+        ["targets": [target]], ["targets": [target, target]], ["targets": [target]]
+      ]
+    ])
+    let client = CompanionRPC(transport)
+    let found = try await client.sshConfiguration(for: "box")
+    let duplicate = try await client.sshConfiguration(for: "box")
+    let byLabel = try await client.sshConfiguration(for: "Team")
+    XCTAssertEqual(found?.alias, "studio")
+    XCTAssertNil(duplicate)
+    XCTAssertNil(byLabel)
+  }
+}

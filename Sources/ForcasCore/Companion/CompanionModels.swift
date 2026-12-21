@@ -1,0 +1,248 @@
+import Foundation
+import OrcaProtocol
+
+public enum CompanionActivity: Int, Comparable, Sendable {
+  case idle, unread, working, needsYou
+  public static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
+  public init(status: OrcaSessionActivityState?, unread: Bool) {
+    switch status {
+    case .attention: self = .needsYou
+    case .working: self = .working
+    default: self = unread ? .unread : .idle
+    }
+  }
+}
+
+public enum CompanionIcon: Sendable, Equatable {
+  case asset(String)
+  case symbol(String)
+  case bot(data: Data?, avatar: String?, color: String)
+  case project(icon: OrcaProjectIcon?, color: String?)
+  case host(local: Bool)
+}
+
+public enum CompanionTarget: Hashable, Sendable {
+  case bot(source: String, bot: String, chat: String?)
+  case project(source: String, id: String)
+  case worktree(source: String, key: OrcaWorkspace.Key, tab: OrcaWorkspaceTab.Key?)
+  case host(String)
+  case terminal(host: String, handle: String)
+
+  public var mode: CompanionMode {
+    switch self {
+    case .bot: .bots
+    case .project, .worktree: .projects
+    case .host, .terminal: .term
+    }
+  }
+
+  public var groupKey: GroupRetention.Key? {
+    switch self {
+    case .worktree(let source, let key, _): .worktree(source: source, host: key.host, id: key.worktree)
+    case .host(let id), .terminal(let id, _): .host(id)
+    default: nil
+    }
+  }
+
+  public var session: String? {
+    switch self {
+    case .bot(_, _, let chat): chat
+    case .worktree(_, _, .chat(let id)): id
+    default: nil
+    }
+  }
+
+  public var isLeaf: Bool {
+    switch self {
+    case .bot(_, _, .some), .worktree(_, _, .some), .terminal: true
+    default: false
+    }
+  }
+  public var isTerminal: Bool {
+    switch self {
+    case .terminal: true
+    case .worktree(_, _, let tab): if case .chat = tab { false } else { tab != nil }
+    default: false
+    }
+  }
+
+  var orderKey: String {
+    switch self {
+    case .bot(let source, let bot, _): return source + "\u{1f}" + bot
+    default: return ""
+    }
+  }
+}
+
+public struct CompanionRow: Identifiable, Equatable, Sendable {
+  public let id: CompanionTarget
+  public let title: String
+  public let icon: CompanionIcon
+  public let activity: CompanionActivity
+  public let updated: Double
+  public let agent: String?
+  public init(
+    _ id: CompanionTarget, title: String, icon: CompanionIcon, activity: CompanionActivity = .idle,
+    updated: Double = 0, agent: String? = nil
+  ) {
+    self.id = id
+    self.title = title
+    self.icon = icon
+    self.activity = id.isTerminal ? .idle : activity
+    self.updated = updated
+    self.agent = agent
+  }
+}
+
+public struct CompanionBranch: Identifiable, Equatable, Sendable {
+  public let id: CompanionTarget
+  public let title: String
+  public let host: String
+  public let rail: Int
+  public let pinned: Bool
+  public let rows: [CompanionRow]
+  public init(
+    _ id: CompanionTarget, title: String, host: String, rail: Int, pinned: Bool = false, rows: [CompanionRow]
+  ) {
+    self.id = id
+    self.title = title
+    self.host = host
+    self.rail = rail
+    self.pinned = pinned
+    self.rows = rows
+  }
+}
+
+public struct CompanionGroup: Identifiable, Equatable, Sendable {
+  public var id: CompanionTarget { header.id }
+  public let header: CompanionRow
+  public let rows: [CompanionRow]
+  public let branches: [CompanionBranch]
+  public let pinned: Bool
+  public let count: Int
+  public var leaves: [CompanionRow] { rows + branches.flatMap(\.rows) }
+  public init(
+    header: CompanionRow, rows: [CompanionRow] = [], branches: [CompanionBranch] = [], pinned: Bool = false,
+    count: Int? = nil
+  ) {
+    self.header = header
+    self.rows = rows
+    self.branches = branches
+    self.pinned = pinned
+    self.count = count ?? branches.count
+  }
+}
+
+public struct CompanionHost: Identifiable, Equatable, Sendable {
+  public let id: String
+  public let source: String
+  public let title: String
+  public let connected: Bool
+  public let sshAlias: String?
+  public let hostname: String?
+  public let executionHost: String
+  public var isSSH: Bool { sshAlias != nil || executionHost.hasPrefix("ssh:") }
+  public let local: Bool
+
+  public init(
+    id: String, source: String, title: String, connected: Bool, sshAlias: String? = nil,
+    executionHost: String = "local",
+    hostname: String? = nil, local: Bool = false
+  ) {
+    self.id = id
+    self.source = source
+    self.title = title
+    self.connected = connected
+    self.sshAlias = sshAlias
+    self.hostname = hostname
+    self.executionHost = executionHost
+    self.local = local && sshAlias == nil && executionHost == "local"
+  }
+}
+
+public struct IndicatorSnapshot: Equatable, Sendable {
+  public let bot: CompanionRow?
+  public let agent: CompanionRow?
+  public let needs: [CompanionTarget]
+  public let finished: [CompanionTarget]
+  public let waitingCount: Int
+  public let isIdle: Bool
+  public init(bots: [CompanionGroup], projects: [CompanionGroup], waiting: [CompanionTarget: Int] = [:]) {
+    var botEntries: [CompanionRow] = []
+    var targets: [CompanionTarget] = []
+    var extra = 0
+    var done: [CompanionTarget] = []
+    for group in bots {
+      let header = group.header
+      let latest = group.rows.max(by: { $0.updated < $1.updated })
+      let newest = latest.map { $0.updated >= header.updated ? $0 : header } ?? header
+      let key = newest.id
+      botEntries.append(
+        .init(
+          key, title: header.title, icon: header.icon, activity: header.activity,
+          updated: max(newest.updated, header.updated), agent: header.agent))
+      let needs = group.rows.filter { $0.activity == .needsYou }.map(\.id)
+      targets.append(contentsOf: needs)
+      if header.activity == .needsYou, needs.isEmpty { targets.append(header.id) }
+      extra += max(0, (waiting[header.id] ?? 0) - max(needs.count, header.activity == .needsYou ? 1 : 0))
+      done += group.rows.filter { $0.activity == .unread }.map(\.id)
+    }
+    let agents = projects.flatMap(\.leaves).filter { !$0.id.isTerminal && $0.id.session != nil }
+    targets += agents.filter { $0.activity == .needsYou }.map(\.id)
+    done += agents.filter { $0.activity == .unread }.map(\.id)
+    bot = botEntries.max(by: { $0.updated < $1.updated })
+    agent = agents.max(by: { $0.updated < $1.updated })
+    needs = targets
+    finished = done
+    waitingCount = targets.count + extra
+    isIdle =
+      waitingCount == 0 && finished.isEmpty && !botEntries.contains { $0.activity != .idle }
+      && !agents.contains { $0.activity != .idle }
+  }
+  public func next(after selection: CompanionTarget?) -> CompanionTarget? {
+    let items = needs.isEmpty ? finished : needs
+    if let selection, let current = items.firstIndex(of: selection) {
+      return items[(current + 1) % items.count]
+    }
+    return items.first
+  }
+}
+
+public struct CompanionSnapshot: Equatable, Sendable {
+  public let bots: [CompanionGroup]
+  public let projects: [CompanionGroup]
+  public let terminals: [CompanionGroup]
+  public let hosts: [CompanionHost]
+  public let indicator: IndicatorSnapshot
+
+  public init(
+    bots: [CompanionGroup] = [], projects: [CompanionGroup] = [], terminals: [CompanionGroup] = [],
+    hosts: [CompanionHost] = [], waiting: [CompanionTarget: Int] = [:]
+  ) {
+    self.bots = bots
+    self.projects = projects
+    self.terminals = terminals
+    self.hosts = hosts
+    indicator = .init(bots: bots, projects: projects, waiting: waiting)
+  }
+  public func groups(_ mode: CompanionMode) -> [CompanionGroup] {
+    switch mode {
+    case .bots: bots
+    case .projects: projects
+    case .term: terminals
+    }
+  }
+  public func parent(_ item: CompanionTarget) -> CompanionGroup? {
+    groups(item.mode).first { group in
+      group.id == item || group.leaves.contains(where: { $0.id == item })
+        || group.branches.contains(where: { $0.id == item })
+    }
+  }
+  public func row(_ id: CompanionTarget?) -> CompanionRow? {
+    guard let id, let group = parent(id) else { return nil }
+    if group.id == id { return group.header }
+    if let leaf = group.leaves.first(where: { $0.id == id }) { return leaf }
+    guard let branch = group.branches.first(where: { $0.id == id }) else { return nil }
+    return .init(id, title: branch.title, icon: .asset("branch"))
+  }
+}

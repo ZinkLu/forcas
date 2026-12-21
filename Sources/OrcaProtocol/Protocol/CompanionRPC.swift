@@ -1,0 +1,237 @@
+import Foundation
+
+public extension OrcaWorkspace.Key {
+  static let floating = Self(host: "local", worktree: "global-floating-terminal")
+  var selector: String { worktree.hasPrefix("folder:") ? worktree : "id:" + worktree }
+}
+
+public struct OrcaHostSummary: Equatable, Sendable, Identifiable {
+  public let id: String
+  public let title: String
+  public let connected: Bool
+  public init?(_ value: JSONValue) {
+    guard let id = value["id"]?.stringValue?.nonEmpty,
+      let title = value["label"]?.stringValue?.nonEmpty
+    else { return nil }
+    self.id = id
+    self.title = title
+    connected = value["connected"] == true
+  }
+}
+
+/// A local target can explicitly bind a configured OpenSSH alias. Ignore executable options,
+/// identity paths and display labels. Compare only these fields with local configuration.
+public struct OrcaSSHConfigLink: Sendable, Equatable {
+  public let alias: String
+  public let hostname: String
+  public let user: String
+  public let port: UInt16
+
+  public init?(_ row: JSONValue) {
+    guard let alias = row["configHost"]?.stringValue, CompanionRPC.validSSHDestination(alias),
+      let hostname = row["host"]?.stringValue?.nonEmpty,
+      let user = row["username"]?.stringValue?.nonEmpty,
+      let value = row["port"]?.intValue, let port = UInt16(exactly: value), port > 0
+    else { return nil }
+    self.alias = alias
+    self.hostname = hostname
+    self.user = user
+    self.port = port
+  }
+}
+
+public struct TerminalForeground: Equatable, Sendable {
+  public let command: String?
+  public let directory: String?
+  public let idle: Bool
+  public init?(_ raw: JSONValue, terminal: OrcaTerminal) {
+    guard let value = raw["process"], value.objectValue != nil,
+      value["verdict"] != "unverifiable",
+      (value["ptyId"]?.stringValue ?? terminal.ptyID) == terminal.ptyID,
+      (value["ptyIncarnationId"]?.stringValue ?? terminal.incarnation) == terminal.incarnation
+    else { return nil }
+    command = value["foregroundProcess"]?.stringValue?.nonEmpty
+    directory = value["cwd"]?.stringValue?.nonEmpty
+    idle = value["idleShellProven"] == true || value["runningWork"] == "idle"
+  }
+}
+
+/// The peer owns workspaces and PTYs. No local client may close an ID that changed underneath a stale row.
+public struct CompanionRPC: Sendable {
+  let client: any OrcaUnaryRpcTransport
+  public init(_ transport: any OrcaUnaryRpcTransport) { client = transport }
+
+  public func hosts() async throws -> [OrcaHostSummary] {
+    let value: JSONValue
+    do { value = try await client.call(method: "ssh.listTargetSummaries", timeoutSeconds: 5) } catch {
+      try Task.checkCancellation()
+      value = try await client.call(method: "ssh.listTargets", timeoutSeconds: 5)
+    }
+    return (value["targets"]?.arrayValue ?? []).compactMap(OrcaHostSummary.init)
+  }
+
+  public func sshConfiguration(for target: String) async throws -> OrcaSSHConfigLink? {
+    guard !target.isEmpty else { return nil }
+    let result = try await client.call(method: "ssh.listEditableTargets", timeoutSeconds: 5)
+    let matches = result["targets"]?.arrayValue?.filter { $0["id"]?.stringValue == target } ?? []
+    guard matches.count == 1 else { return nil }
+    return OrcaSSHConfigLink(matches[0])
+  }
+
+  public func terminals(workspace: OrcaWorkspace.Key? = nil, handle: String? = nil) async throws
+    -> [OrcaTerminal]
+  {
+    var params: [String: JSONValue] = [
+      "limit": 10_000, "includeVisualLayouts": false, "includePreview": false
+    ]
+    if let handle {
+      params["handles"] = [.string(handle)]
+      params["requireFreshPtyLiveness"] = true
+    } else if let workspace {
+      params["worktree"] = .string(workspace.selector)
+    }
+    let list = try await client.call(method: "terminal.list", params: params, timeoutSeconds: 6)
+    guard let raw = list["terminals"]?.arrayValue, list["truncated"] != true else {
+      throw OrcaRpcError.invalidResponse
+    }
+    var seen = Set<String>()
+    return raw.compactMap(OrcaTerminal.init).filter {
+      $0.connected && (workspace == nil || $0.workspace == workspace) && (handle == nil || $0.id == handle)
+        && seen.insert($0.id).inserted
+    }
+  }
+
+  public func inspect(_ terminal: OrcaTerminal) async throws -> TerminalForeground? {
+    guard let incarnation = terminal.incarnation, terminal.connected else { return nil }
+    let result = try await client.call(
+      method: "terminal.inspectProcess",
+      params: [
+        "terminal": .string(terminal.id), "expectedIncarnationId": .string(incarnation)
+      ], timeoutSeconds: 4)
+    return TerminalForeground(result, terminal: terminal)
+  }
+
+  public func createTerminal(
+    workspace: OrcaWorkspace.Key = .floating, sshAlias: String? = nil,
+    mutationID: String = UUID().uuidString
+  ) async throws -> OrcaTerminal {
+    var fields: [String: JSONValue] = [
+      "worktree": .string(workspace.selector), "focus": false, "activate": false,
+      "presentation": "background",
+      "keepOpen": true, "clientMutationId": .string(mutationID)
+    ]
+    if let alias = sshAlias {
+      guard workspace == .floating, Self.validSSHDestination(alias) else {
+        throw OrcaRpcError.invalidResponse
+      }
+      fields["command"] = .string("exec /usr/bin/ssh -- " + alias)
+      fields["startupCommandDelivery"] = "shell-ready"
+      fields["title"] = .string("ssh " + alias)
+    }
+    let value = try await client.call(method: "terminal.create", params: fields, timeoutSeconds: 30)
+    guard let created = value["terminal"], let handle = created["handle"]?.stringValue?.nonEmpty,
+      created["worktreeId"]?.stringValue == workspace.worktree,
+      (created["executionHostId"]?.stringValue ?? "local") == workspace.host
+    else { throw OrcaRpcError.invalidResponse }
+    // A create returns launch metadata, not proof that the process is connected and writable.
+    for retry in 0...5 {
+      try Task.checkCancellation()
+      if retry > 0 { try await Task.sleep(for: .milliseconds(100 * retry)) }
+      if let tty = try await terminals(workspace: workspace, handle: handle).first, tty.connected {
+        guard (created["incarnationId"]?.stringValue ?? tty.incarnation) == tty.incarnation,
+          (created["ptyId"]?.stringValue ?? tty.ptyID) == tty.ptyID
+        else { throw OrcaRpcError.invalidResponse }
+        return tty
+      }
+    }
+    throw OrcaRpcError.timeout
+  }
+
+  public static func validSSHDestination(_ value: String) -> Bool {
+    guard !value.isEmpty, value.utf8.count <= 255 else { return false }
+    let parts = value.split(separator: "@", omittingEmptySubsequences: false)
+    guard parts.count <= 2, parts.allSatisfy({ !$0.isEmpty && $0.first != "-" }) else { return false }
+    return parts.allSatisfy {
+      $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || ".-_:".contains($0)) }
+    }
+  }
+
+  public func close(_ terminal: OrcaTerminal) async throws {
+    let matches = try await terminals(workspace: terminal.workspace, handle: terminal.id)
+    guard matches.count == 1, let current = matches.first, current.connected,
+      current.isSameProcess(as: terminal),
+      let incarnation = current.incarnation
+    else { throw OrcaRpcError.invalidResponse }
+    try Task.checkCancellation()
+    let result = try await client.call(
+      method: "terminal.close",
+      params: [
+        "terminal": .string(current.id), "expectedIncarnationId": .string(incarnation)
+      ])
+    guard let closed = result["close"], closed != false, closed["refused"] != true,
+      closed["closed"] != false
+    else { throw OrcaRpcError.invalidResponse }
+  }
+
+  public func closeChat(_ id: String, in workspace: OrcaWorkspace? = nil) async throws {
+    guard !id.isEmpty else { throw OrcaRpcError.invalidResponse }
+    if let workspace {
+      let list = try await client.call(
+        method: "session.tabs.list", params: ["worktree": .string(workspace.id.worktree)])
+      guard workspace.acceptsTabSnapshot(list) else { throw OrcaRpcError.invalidResponse }
+      let rows =
+        list["tabs"]?.arrayValue?.filter {
+          $0["type"] == "agent-session" && $0["sessionId"]?.stringValue == id
+        } ?? []
+      if rows.count == 1, let tabID = rows[0]["id"]?.stringValue?.nonEmpty {
+        let result = try await client.call(
+          method: "session.tabs.close",
+          params: [
+            "worktree": .string(workspace.id.worktree), "tabId": .string(tabID), "reason": "user"
+          ])
+        guard result["refused"] != true, result["closed"] != false else { throw OrcaRpcError.invalidResponse }
+        return
+      }
+      guard rows.isEmpty, workspace.sessions.contains(where: { $0.id == id }) else {
+        throw OrcaRpcError.invalidResponse
+      }
+    }
+    let value = try await client.call(method: "agentSession.close", params: ["sessionId": .string(id)])
+    guard value["ok"] == true else { throw OrcaRpcError.invalidResponse }
+  }
+
+  public func createBot(name: String, agent: String? = nil) async throws -> String {
+    var params: [String: JSONValue] = ["name": .string(name)]
+    if let agent { params["agent"] = .string(agent) }
+    let result = try await client.call(method: "bots.create", params: params, timeoutSeconds: 30)
+    guard let id = result["bot"]?["id"]?.stringValue?.nonEmpty else { throw OrcaRpcError.invalidResponse }
+    return id
+  }
+
+  public func addProject(path: String) async throws -> String {
+    guard path.hasPrefix("/"), !path.contains("\0") else { throw OrcaRpcError.invalidResponse }
+    let value = try await client.call(method: "repo.add", params: ["path": .string(path)], timeoutSeconds: 30)
+    guard let repo = value["repo"]?["id"]?.stringValue?.nonEmpty else { throw OrcaRpcError.invalidResponse }
+    return repo
+  }
+
+  public func createWorktree(
+    from origin: OrcaWorkspace, name: String, base: String?, agent: String? = nil,
+    mutationID: String = UUID().uuidString
+  ) async throws -> OrcaWorkspace.Key {
+    guard let repo = origin.repoId?.nonEmpty, !origin.isFolder, !name.isEmpty else {
+      throw OrcaRpcError.invalidResponse
+    }
+    var params: [String: JSONValue] = [
+      "repo": .string("id:" + repo), "repoHostId": .string(origin.id.host),
+      "name": .string(name), "clientMutationId": .string(mutationID), "focus": false, "activate": false
+    ]
+    if let base, !base.isEmpty { params["baseBranch"] = .string(base) }
+    // A background agent worktree gets its first surface from the caller's structured chat.
+    // startupAgent would launch a separate TUI agent.
+    if let agent, !agent.isEmpty { params["createdWithAgent"] = .string(agent) }
+    let value = try await client.call(method: "worktree.create", params: params, timeoutSeconds: 90)
+    guard let id = value["worktree"]?["id"]?.stringValue?.nonEmpty else { throw OrcaRpcError.invalidResponse }
+    return .init(host: origin.id.host, worktree: id)
+  }
+}

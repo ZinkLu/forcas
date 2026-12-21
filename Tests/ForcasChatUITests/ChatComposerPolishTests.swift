@@ -1,0 +1,449 @@
+import AppKit
+import OrcaProtocol
+import SwiftUI
+import XCTest
+
+@testable import ForcasChatUI
+
+final class ChatComposerPolishTests: XCTestCase {
+  func testCaretReplacesOnlyCurrentTokenAndPreservesUnicodeAndEscapes() throws {
+    let draft = "🌊 看 @oriLater   then $review"
+    let token = try XCTUnwrap(ComposerToken(draft, caret: "🌊 看 @ori".utf16.count))
+    let file = OrcaComposerCommand(.file, name: #"Docs/A \"B\".md"#)
+    XCTAssertEqual(token.query, "ori")
+    XCTAssertEqual((draft as NSString).substring(with: token.replacementRange), "@oriLater")
+    XCTAssertEqual(token.inserting(file), #"🌊 看 @"Docs/A \\\"B\\\".md"   then $review"#)
+    XCTAssertNil(ComposerToken(draft, caret: 1))
+    XCTAssertNil(ComposerToken(draft, caret: draft.utf16.count + 1))
+    XCTAssertNil(ComposerToken("foo@example.org"))
+  }
+
+  func testPillsOnlyStyleCommittedTokens() {
+    let text = #"/plan check @src/File.swift $elyx @"Docs/Welcome \"Home\".md" "#
+    XCTAssertEqual(
+      ComposerPills.ranges(in: text).map { (text as NSString).substring(with: $0) },
+      ["/plan", "@src/File.swift", "$elyx", #"@"Docs/Welcome \"Home\".md""#])
+    for input in ["@partial", "$partial", "@\"partial path", "mail@site.com ", "hello /tmp ", "$(shell) "] {
+      XCTAssertTrue(ComposerPills.ranges(in: input).isEmpty)
+    }
+  }
+
+  @MainActor
+  func testRingBoundsAndWarningTints() {
+    let glass = Glass(.light)
+    XCTAssertEqual(ComposerContextRing.fraction(-1), 0)
+    XCTAssertEqual(ComposerContextRing.fraction(42), 0.42, accuracy: 0.001)
+    XCTAssertEqual(ComposerContextRing.fraction(124), 1)
+    XCTAssertEqual(ComposerContextRing.tint(48, glass), glass.accent)
+    XCTAssertEqual(ComposerContextRing.tint(84, glass), glass.amber)
+    XCTAssertNotEqual(ComposerContextRing.tint(90, glass), glass.amber)
+  }
+
+  @MainActor
+  func testContextRingKeepsAHollowCenterAndVisibleTrack() throws {
+    _ = NSApplication.shared
+    let renderer = ImageRenderer(
+      content: ComposerContextRing(value: 48)
+        .background(Color.white).environment(\.colorScheme, .light))
+    renderer.scale = 2
+    let image = NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage))
+    func ink(_ x: Int) throws -> CGFloat {
+      try XCTUnwrap(image.colorAt(x: x, y: image.pixelsHigh / 2)?.usingColorSpace(.deviceRGB)).greenComponent
+    }
+    // Centered at 11.5 pt, with the progress stroke on the right and track on the left.
+    XCTAssertGreaterThan(try ink(23), 0.98)
+    XCTAssertLessThan(try ink(36), 0.3)
+    XCTAssertGreaterThan(try ink(10), 0.7)
+    XCTAssertLessThan(try ink(10), 0.96)
+  }
+
+  @MainActor
+  func testPastingUsesOnlyExplicitClipboardObjects() throws {
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    var actions = ChatComposerActions()
+    var received: [Data] = []
+    var urls: [URL] = []
+    actions.pasteImages = { received = $0 }
+    actions.importImages = { urls = $0 }
+    board.setString("/tmp/screenshot.png", forType: .string)
+    XCTAssertFalse(actions.paste(board, selection: .init(location: 0, length: 0), images: true))
+    XCTAssertTrue(received.isEmpty)
+    XCTAssertTrue(urls.isEmpty)
+    board.clearContents()
+    let image = try XCTUnwrap(NSImage(systemSymbolName: "photo", accessibilityDescription: nil))
+    let data = try XCTUnwrap(image.tiffRepresentation)
+    board.setData(data, forType: .tiff)
+    XCTAssertTrue(actions.paste(board, selection: .init(location: 0, length: 0), images: true))
+    XCTAssertEqual(received.count, 1)
+    XCTAssertTrue(try XCTUnwrap(received.first).starts(with: [137, 80, 78, 71]))
+    board.clearContents()
+    let file = URL(fileURLWithPath: "/tmp/screenshot.png")
+    board.writeObjects([file as NSURL])
+    XCTAssertTrue(actions.paste(board, selection: .init(location: 0, length: 0), images: true))
+    XCTAssertEqual(urls, [file])
+    board.clearContents()
+    let large = String(repeating: "中", count: 12_000)
+    board.setString(large, forType: .string)
+    let selection = NSRange(location: 2, length: 4)
+    actions.pasteTextAttachment = { $0 == large && $1 == selection }
+    XCTAssertTrue(actions.paste(board, selection: selection, images: false))
+  }
+
+  func testQueueMoveRejectsOtherPublicationsAndProtectedCards() throws {
+    let a = try queuedCard(id: "a")
+    let b = try queuedCard(id: "b")
+    let mail = try queuedCard(id: "c", mail: true)
+    let scope = UUID()
+    let drag = QueueDrag(scope: scope, message: a.id)
+    let cards = [a, b, mail]
+    XCTAssertEqual(drag.source(in: cards, scope: scope, target: b), a)
+    XCTAssertNil(drag.source(in: cards, scope: UUID(), target: b))
+    XCTAssertNil(drag.source(in: cards, scope: scope, target: mail))
+    XCTAssertNil(drag.source(in: cards, scope: scope, target: a))
+    XCTAssertNil(drag.source(in: [b], scope: scope, target: b))
+    XCTAssertNil(QueueDrag(scope: scope, message: mail.id).source(in: cards, scope: scope, target: a))
+  }
+
+  private func queuedCard(id: String, mail: Bool = false) throws -> OrcaQueueCard {
+    var body: [String: JSONValue] = [
+      "kind": "message", "role": "user",
+      "blocks": [["type": "text", "text": "验证完灵动岛双翼形态后，顺手测一下 SSH 端口转发关闭逻辑。"]]
+    ]
+    if mail { body["from"] = "worker" }
+    return try XCTUnwrap(
+      OrcaQueueCard([
+        "messageId": .string(id), "position": 1, "state": "waiting", "body": .object(body)
+      ]))
+  }
+
+  @MainActor
+  func testEditorFontAndKeyboard() async throws {
+    _ = NSApplication.shared
+    let handle = ComposerEditorHandle()
+    var input = "把灵动岛需要你角标调成实心琥珀，收拢动画压到 260ms"
+    var keys: [ComposerKey] = []
+    let field = ComposerEditor(
+      text: Binding(get: { input }, set: { input = $0 }), handle: handle, editable: true,
+      placeholder: "",
+      onKey: {
+        keys.append($0)
+        return true
+      })
+    let window = NSWindow(
+      contentRect: .init(x: 0, y: 0, width: 500, height: 100), styleMask: .borderless, backing: .buffered,
+      defer: false)
+    window.isReleasedWhenClosed = false
+    defer { window.close() }
+    let host = NSHostingView(rootView: field.frame(width: 480, height: 80))
+    window.contentView = host
+    host.layoutSubtreeIfNeeded()
+    let view = try XCTUnwrap(handle.view)
+    let font = try XCTUnwrap(view.textStorage?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)
+    XCTAssertEqual(font.pointSize, 13)
+    XCTAssertFalse(font.fontDescriptor.symbolicTraits.contains(.bold))
+    let latin = try XCTUnwrap(
+      view.textStorage?.attribute(.font, at: input.utf16.count - 1, effectiveRange: nil) as? NSFont)
+    XCTAssertEqual(
+      latin, NSFont.systemFont(ofSize: 13, weight: .regular))
+    XCTAssertEqual(view.focusRingType, .none)
+    XCTAssertEqual(view.height(for: 480, lines: 6), 18)
+    XCTAssertGreaterThan(view.height(for: 120, lines: 6), 18)
+    handle.focus()
+    func key(_ code: UInt16, _ flags: NSEvent.ModifierFlags = []) throws {
+      let event = try XCTUnwrap(
+        NSEvent.keyEvent(
+          with: .keyDown, location: .zero, modifierFlags: flags,
+          timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "\r",
+          charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: code))
+      view.keyDown(with: event)
+    }
+    view.setSelectedRange(.init(location: view.string.utf16.count, length: 0))
+    try key(36, .shift)
+    XCTAssertTrue(input.hasSuffix("\n"))
+    XCTAssertTrue(keys.isEmpty)
+    try key(36)
+    try key(36, .command)
+    try key(36, [.command, .shift])
+    try key(76, [.control, .shift])
+    try key(126)
+    try key(125)
+    try key(48)
+    try key(53)
+    XCTAssertEqual(
+      keys,
+      [.submit(command: false), .submit(command: true), .steerHead, .steerHead, .up, .down, .tab, .escape])
+    view.insertText("@ov", replacementRange: view.selectedRange())
+    let token = try XCTUnwrap(view.token)
+    XCTAssertTrue(handle.insert(.init(.file, name: "overview.elyx"), for: token))
+    XCTAssertTrue(input.hasSuffix("\n@overview.elyx "))
+    XCTAssertFalse(handle.insert(.init(.file, name: "other"), for: token))
+    view.setMarkedText(
+      "zhong", selectedRange: .init(location: 5, length: 0), replacementRange: view.selectedRange())
+    XCTAssertTrue(view.hasMarkedText())
+    XCTAssertNil(view.token)
+    try key(36)
+    XCTAssertEqual(keys.count, 8)
+    view.unmarkText()
+  }
+
+  @MainActor
+  private func editor(in view: NSView) -> ComposerTextView? {
+    if let text = view as? ComposerTextView { return text }
+    for child in view.subviews {
+      if let field = editor(in: child) { return field }
+    }
+    return nil
+  }
+
+  @MainActor
+  func testComposerKeyboardSelectionAndDelivery() async throws {
+    _ = NSApplication.shared
+    var input = ""
+    var calls: [OrcaChatDelivery] = []
+    var stops = 0
+    var skills: [String] = []
+    var state = sample(working: true)
+    state.commands = [
+      .init(.skill, name: "elyx"), .init(.skill, name: "elyx-code"), .init(.command, name: "plan")
+    ]
+    var actions = ChatComposerActions()
+    actions.selectSkill = { skills.append($0.name) }
+    actions.send = { calls.append($0) }
+    actions.stop = { stops += 1 }
+    actions.files = { _ in [.init(.file, name: "Overview notes.md")] }
+    let root = ChatComposer(
+      text: Binding(get: { input }, set: { input = $0 }), state: state, actions: actions
+    )
+    .frame(width: 584, height: 400, alignment: .bottom)
+    let host = NSHostingView(rootView: root)
+    let window = NSWindow(
+      contentRect: .init(x: 0, y: 0, width: 584, height: 400), styleMask: .borderless,
+      backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    defer { window.close() }
+    window.contentView = host
+    host.layoutSubtreeIfNeeded()
+    let field = try XCTUnwrap(editor(in: host))
+    XCTAssertTrue(window.makeFirstResponder(field))
+    func key(_ key: ComposerKey) throws {
+      XCTAssertTrue(try XCTUnwrap(field.editor).onKey(key))
+    }
+    func replace(_ text: String) {
+      field.insertText(text, replacementRange: .init(location: 0, length: field.string.utf16.count))
+    }
+    replace("$el")
+    try await Task.sleep(for: .milliseconds(50))
+    try key(.down)
+    try key(.tab)
+    XCTAssertEqual(input, "$elyx-code ")
+    XCTAssertEqual(skills, ["elyx-code"])
+    replace("/pl")
+    try await Task.sleep(for: .milliseconds(50))
+    try key(.submit(command: false))
+    XCTAssertEqual(input, "/plan ")
+    XCTAssertTrue(calls.isEmpty)
+    replace("Use @ov for review")
+    field.setSelectedRange(.init(location: "Use @ov".utf16.count, length: 0))
+    try await Task.sleep(for: .milliseconds(200))
+    try key(.tab)
+    XCTAssertEqual(input, #"Use @"Overview notes.md" for review"#)
+    XCTAssertNil(field.token)
+    replace("$el")
+    try await Task.sleep(for: .milliseconds(50))
+    try key(.escape)
+    XCTAssertEqual(stops, 0)
+    try key(.submit(command: false))
+    try await Task.sleep(for: .milliseconds(20))
+    try key(.submit(command: true))
+    try await Task.sleep(for: .milliseconds(20))
+    try key(.escape)
+    try await Task.sleep(for: .milliseconds(20))
+    XCTAssertEqual(calls, [.steer, .queue])
+    XCTAssertEqual(stops, 1)
+  }
+
+  @MainActor
+  private func sample(working: Bool, planning: Bool = false) -> ChatComposerState {
+    var state = ChatComposerState()
+    state.agent = "claude"
+    state.modelLabel = "Neon"
+    state.effortLabel = "XHigh"
+    state.effort = "xhigh"
+    state.canAttach = true
+    state.changeModel = true
+    state.changeOptions = true
+    state.supportsCompact = true
+    state.working = working
+    state.canSend = !working
+    state.offersQueue = working
+    state.offersSteer = working
+    state.canQueue = working
+    state.canSteer = working
+    state.canStop = working
+    let efforts: [JSONValue] = ["Low", "Medium", "High", "XHigh"].map {
+      ["value": .string($0.lowercased()), "label": .string($0)]
+    }
+    let catalog: [JSONValue] = ["Neon", "Sonnet", "Opus"].map {
+      [
+        "id": .string($0.lowercased()), "label": .string($0), "efforts": .array(efforts),
+        "supportsFastMode": true
+      ]
+    }
+    state.catalog = .init([
+      "models": .array(catalog),
+      "current": [
+        "model": "neon", "effort": "xhigh", "permissionMode": working ? "auto" : "accept-edits",
+        "interactionMode": planning ? "plan" : "default", "fastMode": false
+      ],
+      "fastModeSupport": ["supported": true],
+      "contextUsage": [
+        "current": [
+          "used": [
+            "percentage": working ? 48 : 42, "usedTokens": working ? 96000 : 84000
+          ]
+        ]
+      ]
+    ])
+    state.contextWindow = 200000
+    state.contextCategories = [
+      .init(name: "Messages", tokens: working ? 64000 : 52000),
+      .init(name: "Tool results", tokens: 24000),
+      .init(name: "System instructions", tokens: 8000)
+    ]
+    return state
+  }
+
+  @MainActor
+  func testComposerRenders() async throws {
+    guard let path = ProcessInfo.processInfo.environment["FORCAS_COMPOSER_RENDER_DIR"], path.hasPrefix("/")
+    else { return }
+    let folder = URL(fileURLWithPath: path, isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    _ = NSApplication.shared
+    var actions = ChatComposerActions()
+    actions.dictate = {}
+    actions.clearGoal = {}
+    actions.removeTextAttachment = { _ in }
+    var queue = QueueActions()
+    queue.editable = { _ in true }
+    queue.removable = { _ in true }
+    queue.resume = {}
+    let card = try queuedCard(id: "queued")
+    let working = sample(working: true)
+    let idle = sample(working: false)
+    let prompt = "把灵动岛需要你角标调成实心琥珀，收拢动画压到 260ms"
+    for scheme in [ColorScheme.light, .dark] {
+      let empty = try await render("idle", height: 128, scheme: scheme, folder: folder) {
+        ChatComposer(text: .constant(""), state: idle, actions: actions)
+      }
+      try await render("typing", height: 128, scheme: scheme, folder: folder) {
+        ChatComposer(
+          text: .constant("@overview.elyx $elyx Check the composer layout."),
+          state: sample(working: false, planning: true), actions: actions)
+      }
+      try await render("working-empty", height: 128, scheme: scheme, folder: folder) {
+        ChatComposer(text: .constant(""), state: working, actions: actions)
+      }
+      let streaming = try await render("working", height: 174, scheme: scheme, folder: folder) {
+        QueueStrip([card], working: true, actions: queue)
+        ChatComposer(text: .constant(prompt), state: working, actions: actions)
+      }
+      var activeQueue = queue
+      activeQueue.resume = nil
+      activeQueue.pause = {}
+      activeQueue.sendable = { _ in true }
+      var active = sample(working: true, planning: true)
+      active.catalog = .init([
+        "current": ["model": "neon", "effort": "xhigh", "permissionMode": "auto", "interactionMode": "plan"],
+        "threadGoal": ["current": ["objective": "Review the layout"]],
+        "contextUsage": ["current": ["used": ["percentage": 92]]]
+      ])
+      try await render("modes", height: 174, scheme: scheme, folder: folder) {
+        QueueStrip([card], working: true, actions: activeQueue)
+        ChatComposer(text: .constant(prompt), state: active, actions: actions)
+      }
+      var editing = working
+      editing.editable = false
+      try await render("queue-edit", height: 222, scheme: scheme, folder: folder) {
+        QueueStrip([card], working: true)
+        QueueEditor(
+          text: .constant("Check the SSH port forwarding logic."), held: true,
+          canSave: true, issue: nil, save: {}, cancel: {})
+        ChatComposer(text: .constant(prompt), state: editing, actions: actions)
+      }
+      var images = idle
+      images.textAttachments = [.init(id: UUID(), title: "Pasted text")]
+      images.images = [
+        .init(id: UUID(), title: "Idle.png", data: empty),
+        .init(id: UUID(), title: "Working.png", data: streaming)
+      ]
+      try await render("attachments", height: 194, scheme: scheme, folder: folder) {
+        ChatComposer(text: .constant("Compare the two layouts."), state: images, actions: actions)
+      }
+      for (name, menu, height) in [
+        ("model", ComposerMenu.model, 432), ("permission", .permission, 340), ("context", .context, 342)
+      ] {
+        try await render(name, height: height, scheme: scheme, folder: folder) {
+          ChatComposer(
+            text: .constant("@overview.elyx "), state: sample(working: false, planning: true),
+            initialMenu: menu, actions: actions)
+        }
+      }
+      var typing = idle
+      typing.commands = [
+        .init(.skill, name: "elyx", description: "Inspect the design"),
+        .init(.skill, name: "elyx-code", description: "Implement the design"),
+        .init(.skill, name: "review")
+      ]
+      try await render("autocomplete", height: 242, scheme: scheme, folder: folder, focus: true) {
+        ChatComposer(text: .constant("Use $"), state: typing, actions: actions)
+      }
+    }
+  }
+
+  @MainActor
+  @discardableResult
+  private func render<Content: View>(
+    _ name: String, height: Int, scheme: ColorScheme, folder: URL, focus: Bool = false,
+    @ViewBuilder content: () -> Content
+  ) async throws -> Data {
+    let bounds = NSRect(x: 0, y: 0, width: 632, height: height)
+    let root = VStack(alignment: .leading, spacing: 8) { content() }
+      .frame(width: 584).padding(24).frame(width: bounds.width, height: bounds.height, alignment: .bottom)
+      .background(Glass(scheme).sheet).background(Glass(scheme).shell)
+      .environment(\.colorScheme, scheme).environment(\.locale, Locale(identifier: "en_US"))
+    let host = NSHostingView(rootView: root)
+    host.sizingOptions = []
+    let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+    window.contentView = host
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    host.frame = bounds
+    host.layoutSubtreeIfNeeded()
+    if focus {
+      let field = try XCTUnwrap(editor(in: host))
+      XCTAssertTrue(window.makeFirstResponder(field))
+      field.setSelectedRange(.init(location: field.string.utf16.count, length: 0))
+    }
+    try await Task.sleep(for: .milliseconds(focus ? 320 : 150))
+    host.layoutSubtreeIfNeeded()
+    let bitmap = try XCTUnwrap(
+      NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: 1264, pixelsHigh: height * 2,
+        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+        bytesPerRow: 0, bitsPerPixel: 0))
+    bitmap.size = bounds.size
+    host.cacheDisplay(in: bounds, to: bitmap)
+    XCTAssertEqual(bitmap.pixelsWide, 1264)
+    XCTAssertEqual(bitmap.pixelsHigh, height * 2)
+    let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+    try data.write(
+      to: folder.appendingPathComponent(name + (scheme == .dark ? "-dark" : "-light") + "@2x.png"))
+    return data
+  }
+}

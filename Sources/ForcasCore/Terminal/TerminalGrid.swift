@@ -1,0 +1,275 @@
+import Foundation
+import GhosttyVt
+import OrcaProtocol
+
+public struct TerminalColor: Equatable, Sendable {
+  public let red: UInt8
+  public let green: UInt8
+  public let blue: UInt8
+
+  fileprivate init(_ rgb: GhosttyColorRgb) {
+    red = rgb.r
+    green = rgb.g
+    blue = rgb.b
+  }
+}
+
+public struct TerminalRun: Equatable, Sendable {
+  public let column: Int
+  public fileprivate(set) var width: Int
+  public fileprivate(set) var text: String
+  public let foreground: TerminalColor
+  public let background: TerminalColor
+  public let bold: Bool
+  public let italic: Bool
+  public let faint: Bool
+  public let underline: Bool
+  public let strike: Bool
+  fileprivate let ascii: Bool
+
+  fileprivate func canAppend(_ next: Self) -> Bool {
+    ascii && next.ascii && column + width == next.column && foreground == next.foreground
+      && background == next.background && bold == next.bold && italic == next.italic
+      && faint == next.faint && underline == next.underline && strike == next.strike
+  }
+}
+
+public struct TerminalCursor: Equatable, Sendable {
+  public enum Shape: Equatable, Sendable { case block, bar, underline, hollow }
+  public let column: Int
+  public let row: Int
+  public let shape: Shape
+  public let color: TerminalColor
+  public let blinks: Bool
+}
+
+public struct TerminalScreen: Equatable, Sendable {
+  public let viewport: TerminalViewport
+  public let rows: [[TerminalRun]]
+  public let background: TerminalColor
+  public let cursor: TerminalCursor?
+  public let scrollOffset: Int
+  public let totalRows: Int
+  public let applicationCursor: Bool
+  public let bracketedPaste: Bool
+  public let alternate: Bool
+  public let mouseMode: Int
+  public let sgrMouse: Bool
+  public let focusEvents: Bool
+  public let title: String?
+  public let workingDirectory: String?
+
+  public static func decode(_ bytes: Data, viewport: TerminalViewport) throws -> Self {
+    let grid = try TerminalGrid(viewport)
+    grid.write(bytes)
+    return try grid.screen()
+  }
+  public var atBottom: Bool { scrollOffset + viewport.rows >= totalRows }
+
+  public var visibleText: String {
+    rows.map { runs in
+      var column = 0
+      var text = ""
+      for run in runs {
+        text += String(repeating: " ", count: max(0, run.column - column))
+        text += run.text
+        column = run.column + run.width
+      }
+      return text
+    }.joined(separator: "\n")
+  }
+}
+
+/// Non-Sendable native handles are confined to a TerminalDecoder actor.
+/// No PTY, clipboard, filesystem, image or window callbacks are installed.
+final class TerminalGrid {
+  private var terminal: GhosttyTerminal?
+  private var renderState: GhosttyRenderState?
+  private var iterator: GhosttyRenderStateRowIterator?
+  private var cells: GhosttyRenderStateRowCells?
+  private var cachedRows: [[TerminalRun]] = []
+  private var graphemeBytes = [UInt8](repeating: 0, count: 128)
+  private(set) var viewport: TerminalViewport
+
+  init(_ viewport: TerminalViewport) throws {
+    self.viewport = viewport
+    guard
+      ghostty_terminal_new(nil, &terminal, UInt16(viewport.columns), UInt16(viewport.rows))
+        == GHOSTTY_SUCCESS,
+      ghostty_render_state_new(nil, &renderState) == GHOSTTY_SUCCESS,
+      ghostty_render_state_row_iterator_new(nil, &iterator) == GHOSTTY_SUCCESS,
+      ghostty_render_state_row_cells_new(nil, &cells) == GHOSTTY_SUCCESS
+    else { throw OrcaRpcError.invalidResponse }
+    var foreground = GhosttyColorRgb(r: 245, g: 247, b: 250)
+    var background = GhosttyColorRgb(r: 7, g: 8, b: 11)
+    var bytes = 12 * 1024 * 1024
+    var lines = 5000
+    var noImages: UInt64 = 0
+    ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_COLOR_FOREGROUND, &foreground)
+    ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_COLOR_BACKGROUND, &background)
+    ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES, &bytes)
+    ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_LINES, &lines)
+    ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT, &noImages)
+  }
+
+  deinit {
+    ghostty_render_state_row_cells_free(cells)
+    ghostty_render_state_row_iterator_free(iterator)
+    ghostty_render_state_free(renderState)
+    ghostty_terminal_free(terminal)
+  }
+
+  func write(_ bytes: Data) {
+    bytes.withUnsafeBytes { buffer in
+      if let base = buffer.bindMemory(to: UInt8.self).baseAddress {
+        ghostty_terminal_vt_write(terminal, base, buffer.count)
+      }
+    }
+  }
+
+  func resize(_ size: TerminalViewport) throws {
+    guard viewport != size else { return }
+    guard ghostty_terminal_resize(terminal, UInt16(size.columns), UInt16(size.rows), 8, 17) == GHOSTTY_SUCCESS
+    else { throw OrcaRpcError.invalidResponse }
+    viewport = size
+    cachedRows = []
+  }
+
+  func scroll(to offset: Int) {
+    var behavior = GhosttyTerminalScrollViewport()
+    behavior.tag = GHOSTTY_TERMINAL_SCROLL_VIEWPORT_ROW
+    behavior.value.row = max(0, offset)
+    ghostty_terminal_scroll_viewport(terminal, behavior)
+  }
+
+  func mode(_ code: UInt16) -> Bool {
+    var config = GhosttyTerminalModeConfig(mode: ghostty_mode_new(code, false), value: false)
+    return ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_MODE, &config) == GHOSTTY_SUCCESS
+      && config.value
+  }
+
+  func screen() throws -> TerminalScreen {
+    var colors = GhosttyRenderStateColors()
+    colors.size = MemoryLayout<GhosttyRenderStateColors>.size
+    var cursor = GhosttyRenderStateCursor()
+    cursor.size = MemoryLayout<GhosttyRenderStateCursor>.size
+    var bar = GhosttyTerminalScrollbar()
+    guard ghostty_render_state_update(renderState, terminal) == GHOSTTY_SUCCESS,
+      ghostty_render_state_get(renderState, GHOSTTY_RENDER_STATE_DATA_COLORS, &colors) == GHOSTTY_SUCCESS,
+      ghostty_render_state_get(renderState, GHOSTTY_RENDER_STATE_DATA_CURSOR, &cursor) == GHOSTTY_SUCCESS,
+      ghostty_render_state_get(renderState, GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR, &iterator)
+        == GHOSTTY_SUCCESS,
+      ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_SCROLLBAR, &bar) == GHOSTTY_SUCCESS
+    else { throw OrcaRpcError.invalidResponse }
+
+    let rebuild = cachedRows.count != viewport.rows
+    if rebuild { cachedRows = Array(repeating: [], count: viewport.rows) }
+    var row: UInt16 = 0
+    while rebuild
+      ? ghostty_render_state_row_iterator_next(iterator)
+      : ghostty_render_state_row_iterator_next_dirty(iterator, &row)
+    {
+      guard Int(row) < cachedRows.count,
+        ghostty_render_state_row_get(iterator, GHOSTTY_RENDER_STATE_ROW_DATA_CELLS, &cells) == GHOSTTY_SUCCESS
+      else { throw OrcaRpcError.invalidResponse }
+      cachedRows[Int(row)] = readRow(foreground: colors.foreground, background: colors.background)
+      if rebuild { row += 1 }
+    }
+    ghostty_render_state_clean(renderState)
+
+    var caret: TerminalCursor?
+    if cursor.viewport_has_value && cursor.visible {
+      let shape: TerminalCursor.Shape
+      switch cursor.visual_style {
+      case GHOSTTY_CURSOR_STYLE_BAR: shape = .bar
+      case GHOSTTY_CURSOR_STYLE_UNDERLINE: shape = .underline
+      case GHOSTTY_CURSOR_STYLE_BLOCK_HOLLOW: shape = .hollow
+      default: shape = .block
+      }
+      caret = .init(
+        column: Int(cursor.viewport_x), row: Int(cursor.viewport_y), shape: shape,
+        color: TerminalColor(colors.cursor_has_value ? colors.cursor : colors.foreground),
+        blinks: cursor.blinking
+      )
+    }
+    var active = GHOSTTY_TERMINAL_SCREEN_PRIMARY
+    ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_ACTIVE_SCREEN, &active)
+    var title = GhosttyString()
+    var pwd = GhosttyString()
+    ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_TITLE, &title)
+    ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_PWD, &pwd)
+    func plain(_ field: GhosttyString) -> String? {
+      guard let bytes = field.ptr, (1...4096).contains(field.len),
+        let text = String(bytes: UnsafeBufferPointer(start: bytes, count: field.len), encoding: .utf8),
+        text.rangeOfCharacter(from: .controlCharacters) == nil
+      else { return nil }
+      return text
+    }
+    return TerminalScreen(
+      viewport: viewport, rows: cachedRows, background: TerminalColor(colors.background), cursor: caret,
+      scrollOffset: Int(clamping: bar.offset), totalRows: Int(clamping: bar.total),
+      applicationCursor: mode(1), bracketedPaste: mode(2004),
+      alternate: active == GHOSTTY_TERMINAL_SCREEN_ALTERNATE,
+      mouseMode: [1003, 1002, 1000, 9].first(where: { mode(UInt16($0)) }) ?? 0,
+      sgrMouse: mode(1006), focusEvents: mode(1004), title: plain(title), workingDirectory: plain(pwd)
+    )
+  }
+
+  private func readRow(foreground: GhosttyColorRgb, background: GhosttyColorRgb) -> [TerminalRun] {
+    var runs: [TerminalRun] = []
+    var column = 0
+    while ghostty_render_state_row_cells_next(cells) {
+      defer { column += 1 }
+      var raw = GhosttyCell()
+      ghostty_render_state_row_cells_get(cells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_RAW, &raw)
+      var width = GHOSTTY_CELL_WIDE_NARROW
+      ghostty_cell_get(raw, GHOSTTY_CELL_DATA_WIDE, &width)
+      guard width != GHOSTTY_CELL_WIDE_SPACER_TAIL, width != GHOSTTY_CELL_WIDE_SPACER_HEAD else { continue }
+      var style = GhosttyStyle()
+      ghostty_render_state_row_cells_get(cells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_STYLE, &style)
+      var fg = foreground
+      var bg = background
+      ghostty_render_state_row_cells_get(cells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_FG_COLOR, &fg)
+      ghostty_render_state_row_cells_get(cells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_BG_COLOR, &bg)
+      let flags = style.flags
+      if flags & 0x10 != 0 { swap(&fg, &bg) }
+      let content = flags & 0x20 == 0 ? grapheme() : ""
+      guard !content.isEmpty || TerminalColor(bg) != TerminalColor(background) else { continue }
+      let text = content.isEmpty ? " " : content
+      let run = TerminalRun(
+        column: column, width: width == GHOSTTY_CELL_WIDE_WIDE ? 2 : 1,
+        text: text, foreground: TerminalColor(fg), background: TerminalColor(bg),
+        bold: flags & 1 != 0, italic: flags & 2 != 0, faint: flags & 4 != 0,
+        underline: flags & 0x700 != 0, strike: flags & 0x40 != 0,
+        ascii: text.utf8.count == 1 && width == GHOSTTY_CELL_WIDE_NARROW
+      )
+      if runs.last?.canAppend(run) == true {
+        runs[runs.count - 1].text += text
+        runs[runs.count - 1].width += 1
+      } else {
+        runs.append(run)
+      }
+    }
+    return runs
+  }
+
+  private func grapheme() -> String {
+    let handle = cells
+    return graphemeBytes.withUnsafeMutableBufferPointer { scratch in
+      var buffer = GhosttyBuffer(ptr: scratch.baseAddress, cap: scratch.count, len: 0)
+      let result = ghostty_render_state_row_cells_get(
+        handle, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_UTF8, &buffer)
+      if result == GHOSTTY_SUCCESS { return String(decoding: scratch.prefix(buffer.len), as: UTF8.self) }
+      guard result == GHOSTTY_OUT_OF_SPACE, buffer.len <= 8192 else { return "�" }
+      var storage = [UInt8](repeating: 0, count: buffer.len)
+      return storage.withUnsafeMutableBufferPointer { extra in
+        var retry = GhosttyBuffer(ptr: extra.baseAddress, cap: extra.count, len: 0)
+        guard
+          ghostty_render_state_row_cells_get(
+            handle, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_UTF8, &retry) == GHOSTTY_SUCCESS
+        else { return "�" }
+        return String(decoding: extra.prefix(retry.len), as: UTF8.self)
+      }
+    }
+  }
+}

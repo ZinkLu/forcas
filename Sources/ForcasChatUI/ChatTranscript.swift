@@ -1,0 +1,353 @@
+import AppKit
+import OrcaProtocol
+import SwiftUI
+
+// Resolved block fonts from Elyx. Keep the standalone target independent of the host chrome.
+extension Font {
+  static func chat(_ size: CGFloat, medium: Bool = false) -> Font {
+    .system(size: size, weight: medium ? .medium : .regular)
+  }
+  static func chatMono(_ size: CGFloat) -> Font { .system(size: size, design: .monospaced) }
+}
+
+public struct ChatTurnIndicator: Equatable, Sendable {
+  public var working: Bool
+  public var activity: String?
+  public var start: Date?
+  public var streamingItem: String?
+  public var workers: String?
+  public var tokens: Int?
+  public var roster: [ChatWorker] = []
+  public var append: InkAppend?
+  public var suppressBotMarkers = true
+  public init(
+    working: Bool = false, activity: String? = nil, start: Date? = nil, streamingItem: String? = nil,
+    workers: String? = nil, tokens: Int? = nil
+  ) {
+    self.working = working
+    self.activity = activity
+    self.start = start
+    self.streamingItem = streamingItem
+    self.workers = workers
+    self.tokens = tokens
+  }
+}
+
+/// Only a change in reading position may suspend following. Content growth
+/// (including a just-decoded image) must not look like an upward user scroll.
+struct TranscriptAnchor {
+  private(set) var following = true
+  private var last: CGRect?
+  private var viewport: CGFloat = 0
+  private(set) var nearTop = false
+  private(set) var jump = false
+
+  mutating func resume() {
+    following = true
+    jump = false
+  }
+
+  mutating func observe(_ frame: CGRect, height: CGFloat, interacting: Bool) -> Bool {
+    defer {
+      last = frame
+      viewport = height
+    }
+    nearTop = false
+    guard height > 0, let last else { return following && frame.maxY > height + 4 }
+    let resized = abs(height - viewport) > 0.5 || abs(frame.height - last.height) > 0.5
+    let distance = frame.maxY - height
+    if interacting && !resized {
+      if frame.minY > last.minY + 0.5 && distance > 4 {
+        following = false
+        nearTop = frame.minY >= -600
+      } else if frame.minY < last.minY && distance <= 4 {
+        following = true
+      }
+    }
+    jump = !following && distance > 48
+    return resized && following && !interacting && distance > 4
+  }
+}
+
+/// The row's top may be partially clipped. Keep its pixel offset instead of
+/// snapping the oldest loaded row to the viewport when a prefix arrives.
+@MainActor
+final class TranscriptReader {
+  var frames: [String: CGRect] = [:]
+  var prior: [(String, CGRect)] = []
+  var requested: String?
+  weak var scroll: NSScrollView?
+
+  func capture(height: CGFloat) {
+    prior = frames.filter { $0.value.maxY > 0 && $0.value.minY < height }
+      .sorted { $0.value.minY < $1.value.minY }
+  }
+
+  func restore(rows: [ChatRow], height: CGFloat, proxy: ScrollViewProxy) {
+    let surviving = Set(rows.map(\.id))
+    guard let (id, frame) = prior.first(where: { surviving.contains($0.0) }) else { return }
+    let available = height - frame.height
+    if abs(available) > 0.5 {
+      // scrollTo aligns the same unit point on the child and viewport.
+      proxy.scrollTo(id, anchor: .init(x: 0, y: frame.minY / available))
+    } else {
+      proxy.scrollTo(id, anchor: .top)
+    }
+    Task { @MainActor in
+      await Task.yield()
+      guard let scroll, let actual = frames[id], !prior.isEmpty else { return }
+      let delta = actual.minY - frame.minY
+      let clip = scroll.contentView
+      if abs(delta) > 0.5, abs(delta) < max(height, frame.height) {
+        var point = clip.bounds.origin
+        point.y += clip.isFlipped ? delta : -delta
+        clip.scroll(to: point)
+        scroll.reflectScrolledClipView(clip)
+      }
+      prior.removeAll()
+    }
+  }
+}
+
+private struct ScrollOwner: NSViewRepresentable {
+  let reader: TranscriptReader
+  func makeNSView(context: Context) -> NSView {
+    let view = NSView()
+    DispatchQueue.main.async { reader.scroll = view.enclosingScrollView }
+    return view
+  }
+  func updateNSView(_ view: NSView, context: Context) {
+    if let scroll = view.enclosingScrollView { reader.scroll = scroll }
+  }
+}
+
+public struct ChatTranscript: View {
+  private let rows: [ChatRow]
+  private var turn: ChatTurnIndicator
+  private let callbacks: ChatCallbacks
+  @State private var disclosures: [String: Bool] = [:]
+  @State private var anchor = TranscriptAnchor()
+  @State private var interacting = false
+  @State private var loadingEarlier = false
+  @State private var reader = TranscriptReader()
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  @Namespace private var viewport
+
+  public init(
+    rows: [ChatRow], turn: ChatTurnIndicator = .init(), callbacks: ChatCallbacks = .init(),
+    dockedTaskID: String? = nil
+  ) {
+    let presented =
+      turn.suppressBotMarkers
+      ? rows.compactMap { BotAnswers.project($0, streamingItem: turn.streamingItem) } : rows
+    self.rows = ChatRow.sections(presented, dockedTaskID: dockedTaskID)
+    self.turn = turn
+    self.turn.suppressBotMarkers = false
+    self.callbacks = callbacks
+  }
+
+  private func earlier(height: CGFloat, automatic: Bool) {
+    guard !loadingEarlier, let earlier = callbacks.earlier, let first = rows.first?.id,
+      !automatic || reader.requested != first
+    else { return }
+    reader.requested = first
+    reader.capture(height: height)
+    loadingEarlier = true
+    Task {
+      await earlier()
+      loadingEarlier = false
+    }
+  }
+
+  public var body: some View {
+    let glass = Glass(scheme)
+    GeometryReader { size in
+      let height = size.size.height
+      let space = viewport
+      ScrollViewReader { proxy in
+        ScrollView {
+          LazyVStack(alignment: .leading, spacing: 8) {
+            if callbacks.earlier != nil {
+              Button {
+                earlier(height: height, automatic: false)
+              } label: {
+                Text(loadingEarlier ? "Loading…" : "Earlier messages")
+                  .font(.chat(11)).foregroundStyle(glass.secondary)
+                  .padding(.horizontal, 12).frame(height: 24).glassBox(glass.card, radius: 12)
+              }.glassControl().disabled(loadingEarlier).frame(maxWidth: .infinity)
+            }
+            ForEach(rows) { row in
+              ChatMessage(row: row, turn: turn, callbacks: callbacks)
+                .id(row.id)
+                .onGeometryChange(for: CGRect.self) {
+                  $0.frame(in: .named(space))
+                } action: {
+                  reader.frames[row.id] = $0
+                }
+                .onDisappear { reader.frames[row.id] = nil }
+            }
+            if turn.working { LiveStrip(turn: turn, callbacks: callbacks) }
+            Color.clear.frame(height: 1).id(viewport)
+          }.padding(.top, 12).padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
+            .background(ScrollOwner(reader: reader).allowsHitTesting(false))
+            .onGeometryChange(for: CGRect.self) {
+              $0.frame(in: .named(space))
+            } action: { frame in
+              let follow = anchor.observe(frame, height: height, interacting: interacting)
+              if loadingEarlier && interacting { reader.capture(height: height) }
+              if anchor.nearTop { earlier(height: height, automatic: true) }
+              guard follow, !loadingEarlier else { return }
+              withAnimation(reduce ? nil : .easeOut(duration: 0.16)) {
+                proxy.scrollTo(viewport, anchor: .bottom)
+              }
+            }
+        }.environment(\.chatDisclosures, callbacks.disclosures ?? $disclosures)
+          .coordinateSpace(name: viewport).scrollIndicators(.hidden)
+          .modifier(TranscriptScroll(interacting: $interacting))
+          .onReceive(NotificationCenter.default.publisher(for: NSScrollView.willStartLiveScrollNotification))
+        { note in
+          if let scroll = note.object as? NSScrollView, scroll === reader.scroll { interacting = true }
+        }
+          .onReceive(NotificationCenter.default.publisher(for: NSScrollView.didEndLiveScrollNotification)) {
+            note in
+            if let scroll = note.object as? NSScrollView, scroll === reader.scroll { interacting = false }
+          }
+          .onChange(of: rows.first?.id) { old, new in
+            if old == reader.requested, old != nil, new != nil {
+              reader.restore(rows: rows, height: height, proxy: proxy)
+              reader.requested = nil
+            }
+          }
+          .overlay(alignment: .bottom) {
+            if anchor.jump, !rows.isEmpty {
+              Button {
+                anchor.resume()
+                withAnimation(reduce ? nil : .easeOut(duration: 0.2)) {
+                  proxy.scrollTo(viewport, anchor: .bottom)
+                }
+              } label: {
+                Image(systemName: "arrow.down").font(.system(size: 12)).foregroundStyle(glass.secondary)
+                  .frame(width: 28, height: 28).glassBox(glass.overlay, radius: 14, stroke: glass.strong)
+              }.glassControl().accessibilityLabel("Latest message").padding(.bottom, 8)
+            }
+          }
+      }
+    }
+  }
+}
+
+private struct TranscriptScroll: ViewModifier {
+  @Binding var interacting: Bool
+  func body(content: Content) -> some View {
+    if #available(macOS 15, *) {
+      content.defaultScrollAnchor(.bottom, for: .initialOffset)
+        .onScrollPhaseChange { _, phase in
+          interacting = phase == .interacting || phase == .tracking || phase == .decelerating
+        }
+    } else {
+      content.defaultScrollAnchor(.bottom)
+    }
+  }
+}
+
+public struct ChatMessage: View {
+  public let row: ChatRow
+  public let turn: ChatTurnIndicator
+  public let callbacks: ChatCallbacks
+
+  public init(row: ChatRow, turn: ChatTurnIndicator = .init(), callbacks: ChatCallbacks = .init()) {
+    self.row = row
+    self.turn = turn
+    self.callbacks = callbacks
+  }
+  public var body: some View {
+    let item = row.item
+    VStack(alignment: .leading, spacing: 8) {
+      switch ChatBlockRegistry.resolve(item) {
+      case .user:
+        if case .userMessage(let text) = item.kind { UserBubble(text: text, row: row, callbacks: callbacks) }
+      case .assistant:
+        if case .assistantMessage(let source, let live) = item.kind {
+          let text =
+            turn.suppressBotMarkers
+            ? BotAnswers.words(source, streaming: live || turn.streamingItem == item.id) : source
+          if let event = Self.browserTitle(text) {
+            ChatNotice(text: event, annotation: .notice(.information))
+          } else if !text.isEmpty {
+            ChatMarkdownView(
+              text: text, assistant: true,
+              streaming: turn.working && (live || turn.streamingItem == item.id), callbacks: callbacks,
+              append: turn.streamingItem == item.id ? turn.append : nil, directiveLimit: row.directiveLimit
+            )
+            .contextMenu {
+              Button("Copy") {
+                let prose = item.detail.textBlocks.compactMap { $0["text"]?.stringValue }.joined(
+                  separator: "\n\n")
+                callbacks.copy(ChatMarkdown.copyText(prose.isEmpty ? source : prose))
+              }
+            }
+          }
+        }
+      case .thinking: ThinkingStrip(actions: actions, working: turn.working)
+      case .tool:
+        ExecutionCard(actions: actions, callbacks: callbacks, working: turn.working, images: row.images)
+      case .tasks:
+        if let plan = item.acceptedTasks { ChatTasks(list: plan) }
+      case .diff:
+        if case .toolCall(_, _, let file, let patch) = item.kind {
+          ChatDiff(path: file ?? "Changes", patch: patch ?? "", callbacks: callbacks, item: item)
+        } else if case .diff(let path) = item.kind {
+          ChatDiff(path: path, patch: "", callbacks: callbacks)
+        }
+      case .question, .approval:
+        ChatPromptView(row: row, callbacks: callbacks)
+          .animation(.spring(response: 0.26, dampingFraction: 0.86), value: item.isPendingPrompt)
+      case .mail:
+        AgentMail(messages: actions)
+      case .card:
+        if let card = item.card {
+          let content = ChatCardContent(card, fallback: note)
+          if content.descriptor.name == "forkedFrom" {
+            ChatNotice(text: content.forkLabel, annotation: .notice(.information), showDivider: true)
+          } else {
+            ProtocolCard(card: content, callbacks: callbacks)
+          }
+        }
+      case .notice: ChatNotice(text: note, annotation: item.annotation, open: callbacks.openOrca)
+      case .image:
+        if row.images.isEmpty, case .image(let image) = item.annotation {
+          ChatGallery(images: [image], callbacks: callbacks)
+        }
+      case .turn:
+        if case .turn(_, let state, let outcome) = item.annotation, state != "running" {
+          ChatNotice(text: (outcome ?? state).capitalized, annotation: item.annotation)
+        }
+      }
+      if let status = callbacks.submissionProblems[item.origin],
+        item.id == item.origin || ChatBlockRegistry.resolve(item) == .user
+      {
+        Text(verbatim: status).font(.chat(11)).foregroundStyle(.secondary).frame(
+          maxWidth: .infinity, alignment: .trailing)
+      }
+      if !row.images.isEmpty, ![.user, .tool].contains(ChatBlockRegistry.resolve(item)) {
+        ChatGallery(images: row.images, callbacks: callbacks)
+      }
+    }.frame(maxWidth: .infinity, alignment: .leading)
+  }
+  private var actions: [OrcaChatItem] { row.actions.isEmpty ? [row.item] : row.actions }
+  private var note: String {
+    guard case .systemNote(let text) = row.item.kind else { return "" }
+    return text
+  }
+  private static func browserTitle(_ text: String) -> String? {
+    let prefix = "::browser-complete{title=\""
+    guard text.utf8.count < 512, text.hasPrefix(prefix), text.hasSuffix("\"}"), !text.contains("\n") else {
+      return nil
+    }
+    let title = text.dropFirst(prefix.count).dropLast(2)
+    guard !title.isEmpty, !title.contains(where: { "\"{}".contains($0) }) else { return nil }
+    return String(title)
+  }
+}

@@ -1,0 +1,209 @@
+import Foundation
+
+/// A structured chat pick. Absence of a pick means the host owns the defaults.
+public struct OrcaChatSelection: Sendable, Equatable, Hashable {
+  public let model: String
+  public let effort: String?
+
+  public init(model: String, effort: String? = nil) {
+    self.model = model
+    self.effort = effort
+  }
+
+  public var options: [String: JSONValue] {
+    var fields: [String: JSONValue] = ["model": .string(model)]
+    if let effort { fields["effort"] = .string(effort) }
+    return fields
+  }
+}
+
+public struct OrcaModel: Identifiable, Sendable, Equatable {
+  public struct Effort: Identifiable, Sendable, Equatable {
+    public let id: String
+    public let label: String
+  }
+
+  public let id: String
+  public let label: String
+  public let isDefault: Bool
+  public let defaultEffort: String?
+  public let effortsKnown: Bool
+  public let efforts: [Effort]
+  public let supportsFastMode: Bool?
+  public let serviceTiers: [String]?
+
+  fileprivate init?(_ raw: JSONValue) {
+    guard let id = raw["id"]?.identifier else { return nil }
+    self.id = id
+    label = raw["label"]?.identifier ?? id
+    isDefault = raw["isDefault"]?.boolValue == true
+    defaultEffort = raw["declaredDefaultEffort"]?.identifier ?? raw["defaultEffort"]?.identifier
+    supportsFastMode = raw["supportsFastMode"]?.boolValue
+    serviceTiers = raw["serviceTiers"]?.arrayValue?.compactMap { $0["value"]?.identifier }
+    effortsKnown = raw["effortsKnown"]?.boolValue != false
+    var seen = Set<String>()
+    // chatEfforts can include structured-only values absent from the CLI.
+    let rows = (raw["efforts"]?.arrayValue ?? []) + (raw["chatEfforts"]?.arrayValue ?? [])
+    efforts = rows.compactMap {
+      guard let key = $0["value"]?.identifier, seen.insert(key).inserted else { return nil }
+      return Effort(id: key, label: $0["label"]?.identifier ?? key)
+    }
+  }
+
+  public func allows(_ pick: OrcaChatSelection) -> Bool {
+    guard pick.model == id else { return false }
+    guard let effort = pick.effort else { return true }
+    return effortsKnown && efforts.contains { $0.id == effort }
+  }
+}
+
+public struct OrcaModelCatalog: Sendable, Equatable {
+  public let options: OrcaComposerOptions
+  public let acceptsImages: Bool?
+  public let canClear: Bool
+  public let forkSupported: Bool
+  public let canCompact: Bool
+  public let compactInstructions: Bool
+  public let models: [OrcaModel]
+  public let loading: Bool
+  public let listed: Bool
+  public let currentModel: String?
+  public let currentEffort: String?
+  public let reportedModel: String?
+  public let reportedEffort: String?
+  public let confirmed: Set<String>
+  public let defaulted: Set<String>
+  public let savedSpeed: [String: String]
+
+  public init(_ payload: JSONValue) {
+    options = OrcaComposerOptions(payload)
+    acceptsImages = payload["acceptsImages"]?.boolValue
+    canClear = payload["conversationCommands"]?.stringArrayValue?.contains("clear") == true
+    forkSupported = payload["forkSupport"] == "supported"
+    canCompact = payload["conversationCommands"]?.stringArrayValue?.contains("compact") == true
+    compactInstructions = canCompact && payload["compactInstructions"]?.boolValue == true
+    let current = payload["current"]
+    currentModel = current?["model"]?.identifier
+    currentEffort = current?["effort"]?.identifier
+    reportedModel = current?["reportedModel"]?.identifier ?? current?["fallbackModel"]?.identifier
+    reportedEffort = current?["reportedEffort"]?.identifier
+    confirmed = Set(current?["confirmed"]?.stringArrayValue ?? [])
+    defaulted = Set(current?["defaulted"]?.stringArrayValue ?? [])
+    var speed: [String: String] = [:]
+    if let tier = current?["serviceTier"]?.identifier, current?["acceptedInputSources"]?["serviceTier"] != nil
+    {
+      speed["serviceTier"] = tier
+    } else if let fast = current?["fastMode"]?.boolValue, current?["acceptedInputSources"]?["fastMode"] != nil
+    {
+      speed["fastMode"] = String(fast)
+    }
+    savedSpeed = speed
+    let ids = payload["listedModelIds"]?.stringArrayValue.map(Set.init)
+    loading = payload["listingInProgress"]?.boolValue == true || payload["modelsKnown"]?.boolValue == false
+    listed = !loading && payload["unavailable"] == nil && payload["models"]?.arrayValue != nil
+    var seen = Set<String>()
+    models = (payload["models"]?.arrayValue ?? []).compactMap {
+      guard let model = OrcaModel($0), ids?.contains(model.id) != false, seen.insert(model.id).inserted
+      else { return nil }
+      return model
+    }
+  }
+
+  public func model(_ id: String?) -> OrcaModel? {
+    models.first { $0.id == id }
+  }
+
+  public func accepts(_ choice: OrcaChatSelection) -> Bool {
+    listed && model(choice.model)?.allows(choice) == true
+  }
+
+  public func sendOptions(_ choice: OrcaChatSelection) -> [String: JSONValue]? {
+    guard accepts(choice), let row = model(choice.model) else { return nil }
+    var options = choice.options
+    if let fast = savedSpeed["fastMode"], row.supportsFastMode != false {
+      options["fastMode"] = .string(fast)
+    }
+    if let tier = savedSpeed["serviceTier"], row.serviceTiers?.contains(tier) != false {
+      options["serviceTier"] = .string(tier)
+    }
+    return options
+  }
+}
+
+private extension JSONValue {
+  var identifier: String? {
+    guard let value = stringValue, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+      value.rangeOfCharacter(from: .controlCharacters) == nil
+    else { return nil }
+    return value
+  }
+}
+
+public struct OrcaModelCapabilities: Sendable, Equatable {
+  public enum SendField: String, Sendable { case selection, options }
+  public let sendField: SendField?
+  public let canCreateWithModel: Bool
+  public let canReplaceOnCreate: Bool
+  public let canRefresh: Bool
+  public let canListEfforts: Bool
+  public let coherentCatalog: Bool
+  public let appends: Bool
+  public let toolAppends: Bool
+  public let queuedMessages: Bool
+  public let fork: Bool
+  public let reorder: Bool
+  public let promptCancel: Bool
+  public let questionAnswers: Bool
+  public let editQueuedMessages: Bool
+  public let queuedCommands: Bool
+  public let itemDetail: Bool
+  public let attachments: Bool
+  public let attachmentChunks: Bool
+  public let registeredAgents: Bool
+
+  public init(status: JSONValue) {
+    let flags = Set(status["capabilities"]?.stringArrayValue ?? [])
+    appends = flags.contains("agent-session.text-append.v1")
+    toolAppends = appends && flags.contains("agent-session.tool-output-append.v1")
+    queuedMessages = flags.contains("agent-session.queued-messages.v2")
+    fork = flags.contains("agentSession.create.fork.v1")
+    reorder = flags.contains("agent-session.queued-message-reorder.v1")
+    promptCancel = flags.contains("agent-session.prompt-cancel.v1")
+    questionAnswers = flags.contains("agent-session.question-answers.v1")
+    editQueuedMessages = flags.contains("agent-session.queued-message-edit.v1")
+    queuedCommands = queuedMessages && flags.contains("agent-session.queued-commands.v1")
+    itemDetail = flags.contains("agent-session.item-detail.v1")
+    attachments = flags.contains("agent-session.attachments.v1")
+    attachmentChunks = flags.contains("native-chat.text-attachment-read.v1")
+    registeredAgents = flags.contains("agent-session.structured.registered-agents.v1")
+    if flags.contains("agent-session.send-selection.v1") {
+      sendField = .selection
+    } else if flags.contains("agent-session.send-options.v1") {
+      sendField = .options
+    } else {
+      sendField = nil
+    }
+    canCreateWithModel = flags.contains("agent-session.create-options.v1")
+    canReplaceOnCreate = flags.contains("agentSession.create.options-mode.v1")
+    canRefresh = flags.contains("agent-session.model-catalog.relist.v1")
+    canListEfforts = flags.contains("agent-session.model-catalog.model-efforts.v1")
+    coherentCatalog = flags.contains("agent-session.coherent-model-catalog.v1")
+  }
+}
+
+/// Hash exactly the admitted fields. The operation ID is also the journal's optimistic message key.
+public enum OrcaChatMutation {
+  public static func parameters(
+    method: String, session: String, fence: Int?, operation: String, fields: [String: JSONValue]
+  ) -> [String: JSONValue] {
+    var params = fields
+    let fingerprint = CanonicalFingerprint.payloadFingerprint(
+      method: method, sessionId: session, fields: fields)
+    params["envelope"] = .object([
+      "sessionId": .string(session), "clientOperationId": .string(operation),
+      "expectedRuntimeFence": fence.map { .int(Int64($0)) } ?? .null,
+      "payloadFingerprint": .string(fingerprint)
+    ])
+    return params
+  }
+}

@@ -1,0 +1,197 @@
+import AppKit
+import ForcasCore
+import SwiftUI
+import XCTest
+
+@testable import Forcas
+
+final class WindowInteractionTests: XCTestCase {
+  @MainActor
+  func testTerminalIMEComposesAndCommitsAttributedTextWithoutAWindow() throws {
+    _ = NSApplication.shared
+    let screen = try TerminalScreen.decode(Data("prompt".utf8), viewport: .init(columns: 80, rows: 24))
+    let view = TerminalResponder.InputView(
+      parent: TerminalResponder(
+        terminal: TerminalSession(),
+        screen: screen, layout: .init(column: 7, size: .init(width: 560, height: 384)),
+        selection: .constant(nil),
+        composition: .constant(""), focused: .constant(false)))
+    let none = NSRange(location: NSNotFound, length: 0)
+    XCTAssertFalse(view.hasMarkedText())
+    XCTAssertEqual(view.markedRange(), none)
+    view.setMarkedText(
+      NSAttributedString(string: "ni好"), selectedRange: .init(location: 2, length: 1),
+      replacementRange: none)
+    XCTAssertEqual(view.markedRange(), NSRange(location: 0, length: 3))
+    XCTAssertEqual(view.selectedRange(), NSRange(location: 2, length: 1))
+    var actual = none
+    XCTAssertEqual(
+      view.attributedSubstring(
+        forProposedRange: .init(location: 1, length: 12),
+        actualRange: &actual)?.string, "i好")
+    XCTAssertEqual(actual, NSRange(location: 1, length: 2))
+    XCTAssertNil(view.attributedSubstring(forProposedRange: none, actualRange: nil))
+    view.insertText("你好", replacementRange: none)
+    XCTAssertFalse(view.hasMarkedText())
+    XCTAssertEqual(view.markedRange(), none)
+    XCTAssertEqual(view.focusRingType, .none)
+    XCTAssertNil(view.window)
+  }
+
+  func testExpansionAndCollapseReserveEveryDisplayLinkFrame() throws {
+    let display = DisplayGeometry(
+      frame: .init(x: -1728, y: 0, width: 1728, height: 1117),
+      visible: .init(x: -1728, y: 52, width: 1728, height: 1033), scale: 2)
+    let companion = IslandPose.expanded(display.companion(minimal: false, files: true))
+    let camera = IslandPose.indicator(CGRect(x: -1096, y: 1081, width: 464, height: 36), camera: 112)
+    let pill = IslandPose.indicator(display.indicator(idle: true, quota: false), camera: 0)
+    XCTAssertEqual(companion.top, 24)
+    XCTAssertEqual(camera.top, 0)
+    XCTAssertEqual(camera.bottom, 16)
+    XCTAssertEqual(pill.top, 14)
+    for (from, to) in [
+      (companion, camera), (camera, companion), (companion, pill), (pill, companion), (pill, camera)
+    ] {
+      for velocity in [-100.0, 0.0, 100.0] {
+        let motion = IslandTransition(from: from, to: to, began: 2, velocity: velocity, display: display)
+        XCTAssertTrue(motion.canvas.contains(from.frame))
+        XCTAssertTrue(motion.canvas.contains(to.frame))
+        XCTAssertEqual(motion.includesCompanion, from == companion || to == companion)
+        for tick in 0...100 {
+          guard let pose = motion.pose(at: 2 + Double(tick) / 120) else { break }
+          XCTAssertTrue(motion.canvas.contains(pose.frame))
+          XCTAssertTrue((0...1).contains(pose.companion))
+          XCTAssertEqual(pose.frame.minX, display.pixel(pose.frame.minX))
+          XCTAssertEqual(pose.frame.maxY, display.pixel(pose.frame.maxY))
+          let position = pose.local(in: motion.canvas)
+          XCTAssertEqual(position.minY, motion.canvas.maxY - pose.frame.maxY)
+          XCTAssertEqual(position.minX, pose.frame.minX - motion.canvas.minX)
+        }
+        XCTAssertNil(motion.pose(at: 4))
+      }
+    }
+  }
+
+  func testTransparentPaddingAndClippedCornersOutsideContentShape() {
+    let frame = CGRect(x: 24, y: 32, width: 225, height: 36)
+    let path = DynamicIslandShape(top: 18, bottom: 18).path(in: frame)
+    XCTAssertFalse(path.contains(.zero))
+    XCTAssertFalse(path.contains(.init(x: 25, y: 33)))
+    XCTAssertTrue(path.contains(.init(x: frame.midX, y: frame.midY)))
+    XCTAssertTrue(path.contains(.init(x: frame.maxX - 4, y: frame.midY)))
+    let flush = DynamicIslandShape(top: 0, bottom: 16).path(in: frame)
+    XCTAssertTrue(flush.contains(.init(x: 25, y: 33)))
+    XCTAssertFalse(flush.contains(.init(x: 25, y: frame.maxY - 1)))
+  }
+
+  @MainActor
+  func testRailDebounceGraceAndChildCorridor() async throws {
+    let hover = RailHover()
+    let first = RenderExamples.project
+    let second = RenderExamples.branch
+    let frame = CGRect(x: 8, y: 161, width: 40, height: 40)
+    hover.enter(first, anchor: frame)
+    hover.leave(first)
+    try await Task.sleep(for: .milliseconds(120))
+    XCTAssertNil(hover.group)
+    hover.enter(first, anchor: frame)
+    XCTAssertNil(hover.group)
+    try await Task.sleep(for: .milliseconds(130))
+    XCTAssertEqual(hover.group?.id, first)
+    hover.groupPanel = .init(x: 60, y: 130, width: 248, height: 218)
+    hover.track(.init(x: 52, y: 192))
+    hover.leave(first)
+    try await Task.sleep(for: .milliseconds(180))
+    XCTAssertEqual(hover.group?.id, first)
+    hover.inside(true)
+    hover.enterBranch(second, anchor: .init(x: 270, y: 208, width: 20, height: 20))
+    try await Task.sleep(for: .milliseconds(130))
+    XCTAssertEqual(hover.branch?.id, second)
+    hover.branchPanel = .init(x: 316, y: 184, width: 176, height: 200)
+    hover.track(.init(x: 302, y: 283))
+    hover.leaveBranch(second)
+    hover.inside(false)
+    try await Task.sleep(for: .milliseconds(180))
+    XCTAssertEqual(hover.branch?.id, second)
+    hover.insideChild(true)
+    hover.track(.init(x: 500, y: 500))
+    hover.insideChild(false)
+    try await Task.sleep(for: .milliseconds(190))
+    XCTAssertNil(hover.branch)
+    XCTAssertNil(hover.group)
+  }
+
+  @MainActor
+  func testDefaultAppFallbackOnlyOpensAnExistingRegularFile() throws {
+    let folder = URL.temporaryDirectory.appending(path: "Forcas-open-" + UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appending(path: "sample.bin")
+    try Data([1, 0, 0xff]).write(to: url)
+    var opened: [URL] = []
+    func record(_ value: URL) -> Bool {
+      opened.append(value)
+      return true
+    }
+    XCTAssertTrue(DefaultAppCard.open(url, using: record))
+    XCTAssertFalse(DefaultAppCard.open(url) { _ in false })
+    XCTAssertFalse(DefaultAppCard.open(folder, using: record))
+    XCTAssertFalse(DefaultAppCard.open(try XCTUnwrap(URL(string: "https://example.invalid")), using: record))
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
+    XCTAssertFalse(DefaultAppCard.open(url, using: record))
+    try FileManager.default.removeItem(at: url)
+    XCTAssertFalse(DefaultAppCard.open(url, using: record))
+    let original = folder.appending(path: "original.bin")
+    try Data([1, 0, 0xff]).write(to: original)
+    try FileManager.default.createSymbolicLink(at: url, withDestinationURL: original)
+    XCTAssertFalse(DefaultAppCard.open(url, using: record))
+    XCTAssertEqual(opened, [url])
+  }
+
+  @MainActor
+  func testEveryBundledAgentBrandDecodesAndWarmCacheIsOffline() async throws {
+    let folder = URL.temporaryDirectory.appending(
+      path: "Forcas-registry-" + UUID().uuidString, directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let registry = AgentIconRegistry(directory: folder)
+    for (name, id) in CommandIcons.agents {
+      let source = try XCTUnwrap(AppResources.url(name, extension: "svg"))
+      let bytes = try Data(contentsOf: source)
+      XCTAssertTrue(AgentIconRegistry.isSVG(bytes), name)
+      try bytes.write(to: folder.appendingPathComponent(id + ".svg"))
+      let cached = await registry.icon(for: name)
+      XCTAssertEqual(cached, bytes, name)
+      for size: CGFloat in [8, 12] {
+        let remote = await GlyphCache.official(name, size: size, registry: registry)
+        let bundled = try XCTUnwrap(GlyphCache.image(named: name, size: size))
+        for glyph in [bundled, try XCTUnwrap(remote)] {
+          let bitmap = try XCTUnwrap(glyph.representations.first as? NSBitmapImageRep)
+          XCTAssertEqual(glyph.size, CGSize(width: size, height: size))
+          XCTAssertEqual(bitmap.pixelsWide, Int(size) * 4)
+          XCTAssertEqual(bitmap.pixelsHigh, Int(size) * 4)
+          let pixels = try XCTUnwrap(bitmap.bitmapData)
+          let alpha = (0..<bitmap.pixelsHigh).flatMap { y in
+            (0..<bitmap.pixelsWide).map { x in pixels[y * bitmap.bytesPerRow + 4 * x + 3] }
+          }
+          XCTAssertTrue(alpha.contains { $0 == 0 }, name)
+          XCTAssertTrue(alpha.contains { $0 > 200 }, name)
+        }
+        XCTAssertTrue(GlyphCache.image(named: name, size: size) === bundled)
+      }
+    }
+    let unknown = await registry.icon(for: "unknown-agent")
+    XCTAssertNil(unknown)
+    let directory = try XCTUnwrap(AppResources.url("terminal", extension: "svg")).deletingLastPathComponent()
+    let icons = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+      .filter { $0.pathExtension == "svg" }
+    XCTAssertGreaterThan(icons.count, 70)
+    for icon in icons {
+      let symbol = icon.deletingPathExtension().lastPathComponent
+      let glyph = try XCTUnwrap(GlyphCache.image(named: symbol), symbol)
+      XCTAssertTrue(glyph.isTemplate)
+      XCTAssertGreaterThan(glyph.size.width, 0)
+    }
+    XCTAssertNil(GlyphCache.image(named: "../missing"))
+  }
+}

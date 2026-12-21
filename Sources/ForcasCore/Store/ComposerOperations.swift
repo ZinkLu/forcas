@@ -1,0 +1,100 @@
+import Foundation
+import OrcaProtocol
+
+extension ForcasStore {
+  public func answer(_ item: OrcaChatItem, answers: [OrcaQuestionAnswer]) async {
+    guard case .question(_, let options, _, _) = item.kind, canAnswer(item),
+      let session = activeSessionId, presentedRows.contains(where: { $0.item == item }),
+      OrcaQuestionAnswer.valid(answers, for: item.detail.questions)
+    else { return }
+    if !item.detail.grouped, answers.count == 1, answers.first?.optionIDs.count == 1,
+      answers.first?.other == nil, let selected = answers.first?.optionIDs.first,
+      let option = options.first(where: { $0.id == selected })
+    {
+      await respondToPrompt(item: item, option: option, isApproval: false)
+      return
+    }
+    await writePrompt(item, session: session, action: .answers(answers))
+  }
+
+  public func setComposerOption(_ key: String, value: String, for draft: ChatDraft) async {
+    guard let id = activeSessionId, activeDraft === draft, canEditModel, let catalog = draft.models.catalog,
+      !draft.changingOption
+    else { return }
+    let options = catalog.options
+    switch key {
+    case "permissionMode":
+      guard options.permission != nil, OrcaComposerOptions.permissions(followUpAgent).contains(value) else {
+        return
+      }
+    case "fastMode":
+      guard options.fastMode != nil, draft.models.row?.supportsFastMode != false,
+        ["true", "false"].contains(value)
+      else { return }
+    case "serviceTier":
+      guard draft.models.row?.serviceTiers?.contains(value) == true else { return }
+    case "interactionMode":
+      guard options.interaction != nil, ["plan", "default"].contains(value) else { return }
+    default: return
+    }
+    let method = "agentSession.setOption"
+    let epoch = connectionID
+    draft.changingOption = true
+    defer { draft.changingOption = false }
+    let params = OrcaChatMutation.parameters(
+      method: method, session: id, fence: currentFence,
+      operation: CanonicalFingerprint.makeOperationId(),
+      fields: ["key": .string(key), "value": .string(value)])
+    do {
+      let response = try await callRPC(method: method, params: params)
+      guard response["ok"] == true, response["value"]?["key"]?.stringValue == key else {
+        throw OrcaRpcError.invalidResponse
+      }
+      if epoch == connectionID, draft === activeDraft { await loadModels(for: draft) }
+    } catch {
+      if epoch == connectionID, draft === activeDraft { draft.actionError = "Couldn’t change session option" }
+    }
+  }
+
+  public func loadCommands(for draft: ChatDraft) async {
+    guard let client = transport, let id = activeSessionId, activeDraft === draft, allowsChatActions else {
+      return
+    }
+    let epoch = connectionID
+    let result = try? await client.call(method: "agentSession.commands", params: ["sessionId": .string(id)])
+    guard !Task.isCancelled, activeDraft === draft, epoch == connectionID,
+      let result, result["commands"]?.arrayValue != nil
+    else { return }
+    draft.commands = OrcaComposerCommand.parse(result)
+  }
+
+  public func searchFiles(_ query: String) async -> [OrcaComposerCommand] {
+    guard let tree = focusedWorkspace, tree.id.host == "local", let client = transport else { return [] }
+    let selection = selectionID
+    let selector = tree.id.worktree.hasPrefix("folder:") ? tree.id.worktree : "id:" + tree.id.worktree
+    let result = try? await client.call(
+      method: "files.searchPaths",
+      params: [
+        "worktree": .string(selector), "query": .string(query), "limit": 16, "followSymlinks": false
+      ])
+    guard selectionID == selection, !Task.isCancelled else { return [] }
+    return (result?["files"]?.arrayValue ?? []).compactMap { row in
+      guard let path = row["relativePath"]?.stringValue else { return nil }
+      return OrcaComposerCommand(.file, name: path)
+    }
+  }
+
+  public func readVisual(_ name: String, session: String) async -> String? {
+    guard session == activeSessionId, let client = transport, !transcriptOnly, chatReady,
+      name.hasSuffix(".html"), !name.contains("/"), !name.contains("\\"), !name.contains("..")
+    else { return nil }
+    let ticket = selectionID
+    let response = try? await client.call(
+      method: "agentSession.readVisual",
+      params: ["sessionId": .string(session), "file": .string(name)])
+    guard selectionID == ticket, response?["ok"] == true,
+      let html = response?["html"]?.stringValue, html.utf8.count <= 524_288
+    else { return nil }
+    return html
+  }
+}

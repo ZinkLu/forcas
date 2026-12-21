@@ -1,0 +1,97 @@
+# Orca Native Chat rendering contract
+
+ForcasChatUI imports OrcaProtocol, SwiftUI, ImageIO and WebKit. The embedding app supplies ChatCallbacks, ChatComposerActions and QueueActions. No session, runtime client, file reader, credential, panel or navigation controller crosses this boundary.
+
+Run `python3 Scripts/audit-chat-protocol.py /path/to/orca-repo` against a read-only Orca checkout on each update. It checks the three upstream unions against the public registry and this manifest. Extend the typed decoder, add a rendering rule and a fixture, then run `make check`. A new upstream type or an unreadable declaration fails the audit.
+
+## Journal items
+
+The root contract is `src/shared/agent-session/journal/agent-session-journal-types.ts` (AgentJournalItemBody). AgentJournalOrcaCardItem is declared in `src/shared/agent-journal-orca-card-items.ts`. Identity, revision, sequence and scope stay on the original journal item. Presentation parts have separate SwiftUI identities. Only an original request ID and revision may resolve a prompt.
+
+| Journal kind | Swift presentation |
+| --- | --- |
+| `message` | Role and ordered NativeChatBlock fragments. User messages may carry skills, commands, goals, images or agent mail. |
+| `tool-call` | ExecutionCard, including duration, exit status, preview, images and item details. |
+| `diff` | ChatDiff. Counts exclude patch headers. File navigation is a host callback. |
+| `approval` | ChatPromptView. Known plan and URL subjects, policy detail and provider choices. |
+| `question` | QuestionStepper. Legacy choices and free text, grouped answers, optional steps and receipts. |
+| `status` | ChatNotice, embedded cards, goal, usage, compaction, context boundary, warnings and errors. Legacy turnLifecycle uses the turn path. |
+| `turn` | Live state, observed outcome and cancellation. An absent verdict never implies success. |
+| `agent-start` | Worker name and task, from agent-journal-creation-facts.ts. |
+| `agent-handoff` | Launched agent and task. |
+| `automation-saved` | Saved automation name and change. |
+| `tool-added` | Tool added, with setup delegated to Orca. |
+| `wait-ended` | Wait and automation facts. |
+| `automation-run-not-started` | Run, message and failure. Retry belongs to the original host. |
+| `bot-item-note` | Item numbers, titles, changes and status. |
+
+## Native blocks and roles
+
+See `src/shared/native-chat/native-chat-types.ts` (NativeChatRole and NativeChatBlock).
+
+| Native block | Renderer |
+| --- | --- |
+| `text` | UserBubble or ChatMarkdownView for user and assistant. ThinkingStrip for reasoning. System and tool roles use ChatNotice. Typed from.senders routes to Agent mail. |
+| `tool-call` | Calls and `tool-result` pair by producer, attempt, turn and call ID. The timeline can revise either side. |
+| `image-ref` | ChatPicture requests bounded, host-authorized bytes. It never opens a local path from prose. |
+| `subagent-group` | Roster entries become agent cards in host order. |
+| `subagent` | Name, state, role, model, effort, token total, live operation and latest message. The live strip keeps the latest state per child ID. |
+| `background-task` | Provider label, state, token total, summary and error. Background tasks never add to the child-agent count. |
+
+ChatMarkdown parses inline Markdown, code fences, lists, block quotes and GFM tables. Only assistant prose admits standalone visual and webhook directives from `src/shared/native-chat/visuals/native-chat-visual-directive.ts`. An incomplete streaming tail stays hidden. A visual must be a valid basename. At most eight 512 KiB visuals mount per message. `agentSession.readVisual` supplies the HTML to an isolated sandbox with no native bridge, local files, persistent storage or network loads. A webhook directive carries a hook reference only.
+
+## Bot cards
+
+The source of truth is `src/shared/native-chat/bot-cards/native-chat-bot-card-kind.ts` (NativeChatBotCardKind) and its sibling native-chat-bot-card-fields.ts. ChatCardRegistry resolves aliases. ChatCardContent extracts only display fields. ProtocolCard shows host-owned setup and account actions through Open in Orca.
+
+| Carrier | Registered kind | Presentation |
+| --- | --- | --- |
+| botMemoryUpdated | `memoryUpdated` | Counts only. Memory values stay private. |
+| connectorOffer | `connectorOffer` | Source, workspace and access type. |
+| botImportPlan | `importPlan` | Source, items, destinations and reasons. |
+| botImportDone | `importDone` | Created items and paused schedules. |
+| botRequest | `botRequest` | Subject, destination and refusal. |
+| googleSetup | `googleSetup` | Google setup on the source host. |
+| composioSetup | `composioSetup` | Composio setup on the source host. |
+| botCreateOffer | `createOffer` | Bot proposal, purpose and agent. |
+| toolAdded | `toolAdded` | Named tool and host setup. |
+| ::orca-webhook | `webhook` | Host webhook details. |
+
+Additional carriers include automationRun, automationResult, botContext, tidyUp, threadGoal, tookOver, forkedFrom, usageLimitTurnItemId and usage-limit failures. Opaque provider frames retain their ordinary text. Future unknown card names use a neutral card, display text and Open in Orca. They cannot trigger execution, file access, URL navigation, a fabricated approval or a guessed RPC.
+
+## Interactions and subscriptions
+
+| Surface | Orca contract and rule |
+| --- | --- |
+| History and activity | `agentSession.history`, `agentSession.subscribe`, `agentSession.item`, `agentSession.subscribeStatus`, `agentSession.subscribeTurnCompletions`, `agentSession.unsubscribe`. ChatTurnIndicator uses working, latestTurn, activity, reported time, worker count, tokens and incremental text. |
+| Approval | `agentSession.currentRequests` checks live prompt identity. `agentSession.respondToApproval` preserves original option IDs. allow_once, allow_always, reject_once and reject_always label the four intents. Unknown subjects and shortened requests stay host-only. |
+| Question | `agentSession.respondToQuestion` sends optionId for a single legacy choice or ordered questionId, optionIds and other values as answers. See `src/shared/agent-session/requests/prompts/agent-session-question-answer.ts`. Skipping requires skippable. The final submission needs at least one answer. Resolved and cancelled receipts are read-only. |
+| Composer | `agentSession.commands` supplies slash commands and skills. File suggestions use `files.searchPaths`. Skill references preserve host paths. Attachments use the host upload contract. Dictation crosses a host callback. |
+| Models and permissions | `agentSession.options`, `agentSession.modelCatalog`, `agentSession.setOption` control model, effort, permissionMode, fastMode, serviceTier, interactionMode, thread goal and context usage. Choices are scoped to one draft and fenced by the current connection. |
+| Delivery | `agentSession.send` carries a message or injects into a supported live turn. Queue adds queue-if-active. Stop uses `agentSession.cancel`. Compact uses `agentSession.conversationCommand`. |
+| Queue | OrcaQueueCard waiting, returned, dispatched and withdrawn states. Personal messages alone expose mutation actions. Edit requires `agentSession.queuedMessageEditHold`, then `agentSession.queuedMessageUpdate`. Send, remove and resume use `agentSession.queuedMessageSend`, `agentSession.queuedMessageDelete` and `agentSession.queuedMessagesResume`. The host publication supersedes unary receipts. |
+
+## Task lists
+
+`src/shared/native-chat/input/task-lists/native-chat-task-list.ts`, `native-chat-task-list-state.ts` and `native-chat-task-list-frames.ts` define the plan strip above the composer. `OrcaTaskList` normalizes `TodoWrite` and `update_plan` snapshots, including complete Codex `notification:turn/plan/updated` system frames. `ChatTasks` shows historical snapshots in the transcript and renders the current plan once, above the composer. `ChatRow.dockedTasks` uses the newest successful root plan and clears on an explicit empty list. Malformed, clipped or failed calls cannot replace it. Child agent plans remain in their own history.
+
+## Presentation and motion
+
+Standalone transcripts and individual messages hide the assistant's terminal `NO_REPLY` marker and its streaming prefixes, following `src/shared/bot-quiet-result.ts`. Presentation never changes the journal. An embedding client that already filters bot conversations can set `ChatTurnIndicator.suppressBotMarkers` to false to preserve literal project replies. Empty quiet answers add no placeholder.
+
+The host supplies `streamingItem` and an `InkAppend` with the newly arrived character count and a monotonic timestamp. Only a fresh, append-only suffix is animated. History, replacements, reduced motion and expired deltas draw at full opacity. The timeline follows content growth until the reader scrolls up. Explicit disclosure choices survive settling.
+
+Only the host can execute `rewind`, `openWorker` and `stopWorker`. Without those optional capabilities the interface links back to Orca. A missing child stop capability cannot cancel the parent. The roster uses the latest state per subagent ID and excludes background tasks.
+
+## Offline rendering
+
+`ChatRenderScripts.swift` embeds two upstream distributions for WebKit. No runtime fetch or package dependency is required. Both run inside the opaque, network-denied visual frame. KaTeX emits MathML with trust disabled. Mermaid uses strict mode and renders to SVG. Author text enters each template as escaped text.
+
+| Distribution under the upstream checkout's node_modules | SHA-256 of the original minified file | License files in order |
+| --- | --- | --- |
+| `katex/dist/katex.min.js` (0.18.10) | `608ba65190845e9a9b6865ec75cd5d04fa9bc1ef86a6d23e6b01340d5f55eee3` | `katex/LICENSE` |
+| `mermaid/dist/mermaid.min.js` (11.17.2) | `581ed7d74bd9048d0e3a91363927d72ef22942d7722546b27f7cc29e35390eb8` | `mermaid/LICENSE`, `dompurify/LICENSE` |
+
+To regenerate each literal, verify the distribution, join its license files with LF and prepend `/*\n<licenses>\n*/\n` to the unmodified script. Encode those UTF-8 bytes using Foundation `NSData.compressed(using: .lzma)` followed by `base64EncodedString(options: [.lineLength76Characters, .endLineWithLineFeed])`. Replace the corresponding multiline literal and update the version and digest. Run `ChatStreamPolishTests.testOfflineMathAndMermaidGenerateMathMLAndSVG` to verify both documents in the sandbox.
+
+Set `FORCAS_CHAT_STREAM_RENDER_DIR` to an absolute temporary directory and run `ChatStreamPolishTests.testRenderTranscriptSurfaces` to export both appearances at 2×.

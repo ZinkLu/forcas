@@ -1,0 +1,279 @@
+import AppKit
+import ForcasChatUI
+import ForcasCore
+import OrcaProtocol
+import SwiftUI
+
+extension EnvironmentValues {
+  @Entry var allowsRuntimeRequests = true
+  @Entry var agentChoices: [String] = []
+}
+
+extension CompanionActivity {
+  var mark: ActivityMark {
+    switch self {
+    case .idle: .idle
+    case .unread: .unread
+    case .working: .working
+    case .needsYou: .needsYou
+    }
+  }
+}
+
+extension CompanionMode {
+  var glyph: String {
+    switch self {
+    case .bots: "bot"
+    case .projects: "repo"
+    case .term: "terminal"
+    }
+  }
+  var creationLabel: String {
+    switch self {
+    case .bots: "Bot"
+    case .projects: "Project"
+    case .term: "Host"
+    }
+  }
+}
+
+extension Color {
+  init?(avatarHex: String?) {
+    guard let avatarHex else { return nil }
+    let hex = avatarHex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+    guard hex.count == 6, let value = Int(hex, radix: 16) else { return nil }
+    self.init(
+      .sRGB, red: Double(value >> 16) / 255, green: Double(value >> 8 & 255) / 255,
+      blue: Double(value & 255) / 255)
+  }
+}
+
+/// Render the vector representation directly, before AppKit can cache an intrinsic-size bitmap.
+/// Both ACP and bundled artwork retain the same four samples per point at every glyph size.
+@MainActor
+enum GlyphCache {
+  static let scale: CGFloat = 4
+  private static let images: NSCache<NSString, NSImage> = {
+    let cache = NSCache<NSString, NSImage>()
+    cache.countLimit = 256
+    cache.totalCostLimit = 8 * 1024 * 1024
+    return cache
+  }()
+
+  static func image(named name: String, size: CGFloat = 12) -> NSImage? {
+    let key = "asset.\(name).\(size)" as NSString
+    if let existing = images.object(forKey: key) { return existing }
+    guard !name.isEmpty, name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }),
+      let source = AppResources.url(name, extension: "svg"), let vector = NSImage(contentsOf: source)
+    else { return nil }
+    return rasterize(vector, size: size, key: key)
+  }
+
+  static func official(_ name: String, size: CGFloat, registry: AgentIconRegistry = .shared) async -> NSImage?
+  {
+    let key = "registry.\(name).\(size)" as NSString
+    if let cached = images.object(forKey: key) { return cached }
+    guard let data = await registry.icon(for: name), !Task.isCancelled, let vector = NSImage(data: data)
+    else { return nil }
+    if let cached = images.object(forKey: key) { return cached }
+    return rasterize(vector, size: size, key: key)
+  }
+
+  private static func rasterize(_ vector: NSImage, size: CGFloat, key: NSString) -> NSImage? {
+    guard size.isFinite, (1...128).contains(size), let source = vector.representations.first,
+      source.size.width > 0, source.size.height > 0
+    else { return nil }
+    let pixels = Int((size * scale).rounded(.up))
+    guard
+      let bitmap = NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8,
+        samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+        bytesPerRow: 0, bitsPerPixel: 0),
+      let context = NSGraphicsContext(bitmapImageRep: bitmap)
+    else { return nil }
+    let side = CGFloat(pixels)
+    let factor = side / max(source.size.width, source.size.height)
+    let width = source.size.width * factor
+    let height = source.size.height * factor
+    let target = CGRect(
+      x: ((side - width) / 2).rounded(), y: ((side - height) / 2).rounded(),
+      width: max(1, width.rounded()), height: max(1, height.rounded()))
+    NSGraphicsContext.saveGraphicsState()
+    defer { NSGraphicsContext.restoreGraphicsState() }
+    NSGraphicsContext.current = context
+    context.cgContext.clear(.init(x: 0, y: 0, width: side, height: side))
+    context.shouldAntialias = true
+    context.imageInterpolation = .high
+    guard source.draw(in: target) else { return nil }
+    bitmap.size = NSSize(width: size, height: size)
+    let image = NSImage(size: bitmap.size)
+    image.cacheMode = .never
+    image.addRepresentation(bitmap)
+    image.isTemplate = true
+    images.setObject(image, forKey: key, cost: bitmap.bytesPerRow * pixels)
+    return image
+  }
+
+  static func avatar(_ data: Data) -> NSImage? {
+    guard data.count <= 1_048_576 else { return nil }
+    let key = "avatar.\(data.hashValue).\(data.count)" as NSString
+    if let existing = images.object(forKey: key) { return existing }
+    guard let image = NSImage(data: data), image.size.width > 0, image.size.height > 0,
+      image.size.width <= 4096, image.size.height <= 4096
+    else { return nil }
+    images.setObject(image, forKey: key)
+    return image
+  }
+}
+
+struct Glyph: View {
+  private let name: String
+  private let size: CGFloat
+  private let fallback: String
+  @Environment(\.allowsRuntimeRequests) private var runtime
+  @Environment(\.displayScale) private var displayScale
+  private struct Request: Equatable {
+    let name: String
+    let size: CGFloat
+  }
+  @State private var upstream: (Request, NSImage)?
+
+  init(_ name: String, size: CGFloat = 12, fallback: String = "square.dashed") {
+    self.name = name
+    self.size = size
+    self.fallback = fallback
+  }
+  var body: some View {
+    let side = (size * displayScale).rounded(.up) / displayScale
+    let request = Request(name: name, size: side)
+    Group {
+      if let artwork = (upstream?.0 == request ? upstream?.1 : nil)
+        ?? GlyphCache.image(named: name, size: side),
+        let bitmap = artwork.representations.first as? NSBitmapImageRep, let pixels = bitmap.cgImage
+      {
+        // Avoid the AppKit template cache and a second resampling pass at the intrinsic SVG size.
+        Image(decorative: pixels, scale: CGFloat(pixels.width) / side)
+          .renderingMode(.template).interpolation(.high)
+      } else {
+        Image(systemName: fallback).font(.system(size: size))
+      }
+    }.frame(width: size, height: size).accessibilityHidden(true)
+      .task(id: request) {
+        guard runtime, CommandIcons.agents[name] != nil,
+          let image = await GlyphCache.official(name, size: side), !Task.isCancelled
+        else { return }
+        upstream = (request, image)
+      }
+  }
+}
+
+struct IdentityGlyph: View {
+  let icon: CompanionIcon
+  var size: CGFloat = 12
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.allowsRuntimeRequests) private var runtime
+  private var glass: Glass { Glass(scheme) }
+
+  var body: some View {
+    Group {
+      switch icon {
+      case .asset(let name):
+        if CommandIcons.agents[name] != nil {
+          Glyph(name, size: size, fallback: "bubble.left").foregroundStyle(glass.agent)
+        } else {
+          Glyph(name, size: size, fallback: "terminal")
+        }
+      case .symbol(let name):
+        Image(systemName: name).font(.system(size: max(8, size - 2)))
+      case .host(let local): Glyph(local ? "laptop" : "server", size: size)
+      case .bot(let data, let avatar, _):
+        if let data, let photo = GlyphCache.avatar(data) {
+          picture(photo)
+        } else if let avatar, avatar.count <= 2, !avatar.isEmpty,
+          avatar.unicodeScalars.contains(where: { $0.properties.isEmojiPresentation })
+        {
+          Text(verbatim: avatar).font(.system(size: size))
+        } else {
+          Glyph("bot", size: size)
+        }
+      case .project(let mark, _):
+        switch mark {
+        case .emoji(let value): Text(verbatim: value).font(.system(size: size))
+        case .letters(let value):
+          Text(verbatim: value).font(.system(size: size, weight: .medium)).minimumScaleFactor(0.7)
+        case .lucide(let name):
+          let resource =
+            ["Code2": "code-2", "Building2": "building-2", "SquareTerminal": "square-terminal"][name]
+            ?? name.lowercased()
+          Glyph(resource, size: size, fallback: "folder")
+        case .image(let source): projectPhoto(source)
+        case nil: Glyph("repo", size: size)
+        }
+      }
+    }.frame(width: size, height: size).lineLimit(1).accessibilityHidden(true)
+  }
+
+  private func picture(_ photo: NSImage) -> some View {
+    Image(nsImage: photo).resizable().scaledToFit().frame(width: size, height: size)
+  }
+
+  @ViewBuilder private func projectPhoto(_ source: String) -> some View {
+    if source.hasPrefix("data:image/"), let payload = source.split(separator: ",", maxSplits: 1).last,
+      let data = Data(base64Encoded: String(payload)), let image = GlyphCache.avatar(data)
+    {
+      picture(image)
+    } else if runtime, let url = URL(string: source), url.scheme == "https",
+      let host = url.host, ["github.com", "avatars.githubusercontent.com", "www.google.com"].contains(host)
+    {
+      AsyncImage(url: url) { phase in
+        if let image = phase.image { image.resizable().scaledToFit() } else { Glyph("repo", size: size) }
+      }
+    } else {
+      Glyph("repo", size: size)
+    }
+  }
+}
+
+struct Avatar: View {
+  let row: CompanionRow
+  var size: CGFloat = 24
+  var highlighted = false
+  var pip = true
+  @Environment(\.colorScheme) private var scheme
+  private var color: Color? {
+    switch row.icon {
+    case .bot(let data, let avatar, let color): (data != nil || avatar != nil) ? Color(avatarHex: color) : nil
+    case .project(_, let color): Color(avatarHex: color)
+    default: nil
+    }
+  }
+  private var painted: Bool {
+    switch row.icon {
+    case .bot(.some, _, _), .project(.image, _), .project(.emoji, _): true
+    default: false
+    }
+  }
+  var body: some View {
+    let glass = Glass(scheme)
+    let large = size > 24
+    let fill =
+      color?.opacity(glass.dark ? 0.23 : 0.2) ?? (large && row.activity == .idle ? .clear : glass.subtle)
+    let foreground = color ?? (highlighted ? glass.primary : glass.secondary)
+    IdentityGlyph(icon: row.icon, size: painted ? size : (large ? 16 : 12))
+      .foregroundStyle(foreground)
+      .frame(width: size, height: size)
+      .glassBox(
+        highlighted && large ? glass.selected : fill, radius: large ? 12 : 8,
+        stroke: large ? (highlighted ? glass.subtle : .clear) : color?.opacity(0.24) ?? glass.strong
+      )
+      .clipShape(RoundedRectangle(cornerRadius: large ? 12 : 8, style: .continuous))
+      .shadow(color: Color.black.opacity(highlighted && large ? 0.055 : 0), radius: 5, y: 2)
+      .overlay(alignment: .bottomTrailing) {
+        if pip, row.activity >= .working, row.id.mode != .term {
+          Circle().fill(glass.amber).frame(width: 8, height: 8)
+            .overlay { Circle().strokeBorder(glass.shell, lineWidth: 1.5) }
+            .offset(x: large ? -2 : 0, y: large ? -2 : 0)
+        }
+      }
+  }
+}

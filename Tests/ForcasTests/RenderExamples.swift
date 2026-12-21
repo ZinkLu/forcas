@@ -1,0 +1,217 @@
+import ForcasChatUI
+import OrcaProtocol
+import SwiftUI
+import XCTest
+
+@testable import Forcas
+@testable import ForcasCore
+
+@MainActor
+final class WindowPreferences: PreferencesStoring {
+  var flags: [String: Bool] = [:]
+  var arrays: [String: [String]] = [:]
+  func bool(forKey key: String) -> Bool { flags[key] ?? false }
+  func stringArray(forKey key: String) -> [String]? { arrays[key] }
+  func save(_ value: Bool, key: String) { flags[key] = value }
+  func save(_ values: [String], key: String) { arrays[key] = values }
+}
+
+struct SamplePorts: PortInventoryReading {
+  func read() async -> PortSnapshot {
+    PortSnapshot.merge(
+      [
+        .init(
+          id: "box", name: "rzbox", kind: .environment, connection: .online,
+          entries: [
+            ["localPort": 4187, "remoteHost": "127.0.0.1", "remotePort": 4187],
+            ["localPort": 8080, "remoteHost": "127.0.0.1", "remotePort": 8000]
+          ])
+      ], listeners: [4187, 8080], issues: [])
+  }
+}
+
+/// All sample content stays in the test target. It travels through the same typed DTO
+/// decoders and SwiftUI hierarchy as a live session without a host, credentials or network.
+@MainActor
+enum RenderExamples {
+  static let project = CompanionTarget.project(source: "desktop", id: "forcas")
+  static let chat = CompanionTarget.bot(source: "desktop", bot: "forcass", chat: "v2")
+  static let main = OrcaWorkspace.Key(host: "local", worktree: "main")
+  static let branch = CompanionTarget.worktree(source: "desktop", key: main, tab: nil)
+  static let agent = CompanionTarget.worktree(source: "desktop", key: main, tab: .chat("phase"))
+  static let terminal = CompanionTarget.terminal(host: "box", handle: "a")
+
+  static func bots() -> [CompanionGroup] {
+    func bot(_ name: String, _ activity: CompanionActivity = .idle, _ rows: [CompanionRow] = [])
+      -> CompanionGroup
+    {
+      let id = CompanionTarget.bot(source: "desktop", bot: name, chat: nil)
+      let icon = CompanionIcon.bot(data: nil, avatar: name == "firebuddy" ? "bot" : nil, color: "#E07B00")
+      return .init(
+        header: .init(id, title: name, icon: icon, activity: activity, agent: "claude"), rows: rows)
+    }
+    return [
+      bot(
+        "forcass", .working,
+        [
+          .init(chat, title: "Forcas v2 原型与协议", icon: .asset("chat-bubble"), activity: .working, updated: 8),
+          .init(
+            .bot(source: "desktop", bot: "forcass", chat: "critique"), title: "Critique of Forcas",
+            icon: .symbol("bubble.left"), activity: .unread, updated: 2)
+        ]),
+      bot(
+        "firebuddy", .needsYou,
+        [
+          .init(
+            .bot(source: "desktop", bot: "firebuddy", chat: "merge"), title: "Story Table 合并审批",
+            icon: .symbol("bubble.left"), activity: .needsYou, updated: 5)
+        ]),
+      bot("puzle-bot"), bot("infra-watch"), bot("pr-reviewer")
+    ]
+  }
+
+  static func projects(empty: Bool = false) -> [CompanionGroup] {
+    func tree(_ label: String, remote: Bool = false, rows: [(String, String, CompanionActivity)])
+      -> CompanionBranch
+    {
+      let key = OrcaWorkspace.Key(host: remote ? "ssh:box" : "local", worktree: label)
+      let id = CompanionTarget.worktree(source: "desktop", key: key, tab: nil)
+      let tasks = rows.enumerated().map { index, record in
+        let (title, icon, state) = record
+        let identity = CommandIcons.agent(icon)
+        let tag = title == "Phase 0 架构设计" ? "phase" : "\(label)-\(index)"
+        let tab = identity == nil ? OrcaWorkspaceTab.Key.pane(tag) : .chat(tag)
+        let target = CompanionTarget.worktree(source: "desktop", key: key, tab: tab)
+        return CompanionRow(
+          target, title: title, icon: .asset(icon), activity: state,
+          updated: target == agent ? 10 : 2, agent: identity)
+      }
+      return .init(
+        id, title: label, host: remote ? "rzbox" : "Local", rail: remote ? 1 : 0,
+        pinned: !remote, rows: tasks)
+    }
+    func repo(_ name: String, _ count: Int, _ branches: [CompanionBranch] = []) -> CompanionGroup {
+      .init(
+        header: .init(
+          .project(source: "desktop", id: name.lowercased()), title: name,
+          icon: .project(icon: nil, color: nil),
+          activity: branches.flatMap(\.rows).map(\.activity).max() ?? .idle),
+        branches: branches, count: count)
+    }
+    return [
+      repo(
+        "Forcas", 2,
+        [
+          tree(
+            "main",
+            rows: [
+              ("Phase 0 架构设计", "claude", .working), ("codex · auth fix", "codex", .needsYou),
+              ("swift test", "swift", .idle)
+            ]),
+          tree(
+            "feat/notch", remote: true,
+            rows: empty
+              ? []
+              : [
+                ("灵动岛动效联调", "claude", .needsYou), ("xcodebuild", "swift", .idle)
+              ])
+        ]),
+      repo(
+        "Fireside", 1,
+        [
+          tree(
+            "feat/glass", remote: true,
+            rows: [
+              ("玻璃材质渲染", "codex", .unread), ("vite dev", "vite", .idle)
+            ])
+        ]),
+      repo("orca-repo", 2), repo("puzle-charts", 1)
+    ]
+  }
+
+  static let hosts: [CompanionHost] = [
+    .init(id: "box", source: "box", title: "rzbox", connected: true),
+    .init(id: "desktop", source: "desktop", title: "Local", connected: true, local: true),
+    .init(
+      id: "dev", source: "desktop", title: "myUbuntuAmdJump", connected: true, sshAlias: "myUbuntuAmdJump"),
+    .init(id: "gpu", source: "gpu", title: "gpu-01", connected: false)
+  ]
+
+  static func terminals() -> [CompanionGroup] {
+    func host(_ index: Int, _ rows: [(String, String, String)]) -> CompanionGroup {
+      let item = hosts[index]
+      return .init(
+        header: .init(.host(item.id), title: item.title, icon: .host(local: item.local)),
+        rows: rows.map { handle, title, icon in
+          .init(.terminal(host: item.id, handle: handle), title: title, icon: .asset(icon))
+        }, pinned: index < 2)
+    }
+    return [
+      host(0, [("a", "htop · gpu check", "activity"), ("b", "nvidia-smi -l 2", "activity")]),
+      host(1, [("c", "~/scratch", "terminal")]), host(2, [("d", "tail -f nginx.log", "file-text")])
+    ]
+  }
+
+  static func quotas() throws -> [HostQuotas] {
+    func account(_ provider: String, _ plan: String, _ usage: Int64, _ weekly: Int64, _ cached: Bool = false)
+      throws -> OrcaAccountUsage
+    {
+      let value: JSONValue = [
+        "status": "ok", "account": ["email": "dev@example.test"],
+        "rateLimits": [
+          "provider": .string(provider), "status": cached ? "error" : "ok", "planType": .string(plan),
+          "session": ["usedPercent": .int(usage), "windowMinutes": 300, "resetDescription": "2h 18m"],
+          "weekly": ["usedPercent": .int(weekly), "windowMinutes": 10080, "resetDescription": "4d 8h"]
+        ]
+      ]
+      return try XCTUnwrap(OrcaAccountUsage.parse(value)?.first)
+    }
+    let claude = try account("claude", "Max", 84, 62)
+    let codex = try account("codex", "Pro", 48, 31)
+    return [
+      .init(id: "local", label: "Local", accounts: [claude, codex]),
+      .init(id: "box", label: "rzbox", accounts: [claude]),
+      .init(id: "gpu", label: "gpu-01", accounts: [try account("antigravity", "Pro", 32, 28, true)])
+    ]
+  }
+
+  static func window(_ mode: CompanionMode, minimal: Bool = false, empty: Bool = false) async throws
+    -> CompanionUI
+  {
+    let prefs = WindowPreferences()
+    prefs.save(minimal, key: "companion.minimal")
+    let snapshot = CompanionSnapshot(
+      bots: bots(), projects: projects(empty: empty), terminals: terminals(), hosts: hosts)
+    let selection: CompanionTarget =
+      switch mode {
+      case .bots: chat
+      case .projects: agent
+      case .term: terminal
+      }
+    let store = CompanionStore(
+      primary: ForcasStore(portInventory: SamplePorts()), preferences: prefs, preview: snapshot,
+      mode: mode, selected: selection, initialUsage: try quotas())
+    for entry in store.subscriptions.entries.prefix(2) { store.subscriptions.togglePin(entry.id) }
+    store.subscriptions.showInPill = true
+    await store.forwards.refresh()
+    return CompanionUI(store: store)
+  }
+}
+
+extension RenderExamples {
+  static func indicator(_ mark: CompanionActivity) -> CompanionUI {
+    let bot = CompanionGroup(
+      header: .init(
+        .bot(source: "local", bot: "one", chat: nil), title: "forcass",
+        icon: .asset("bot"), activity: mark),
+      rows: [.init(chat, title: "Verification", icon: .asset("chat-bubble"), activity: mark, updated: 1)])
+    let child = CompanionRow(
+      agent, title: "Review", icon: .asset("claude"), activity: mark, updated: 8, agent: "claude")
+    let group = CompanionGroup(
+      header: .init(project, title: "Forcas", icon: .asset("repo"), activity: mark),
+      branches: [.init(branch, title: "main", host: "Local", rail: 0, rows: [child])])
+    let store = CompanionStore(
+      preferences: WindowPreferences(), preview: .init(bots: [bot], projects: [group]))
+    return CompanionUI(store: store)
+  }
+}

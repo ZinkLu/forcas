@@ -1,0 +1,249 @@
+import Foundation
+
+public struct OrcaWorkspace: Identifiable, Equatable, Sendable {
+  public struct Key: Hashable, Sendable {
+    public let host: String
+    public let worktree: String
+    public init(host: String, worktree: String) {
+      self.host = host
+      self.worktree = worktree
+    }
+  }
+
+  public let id: Key
+  public let name: String
+  public let repoId: String?
+  public let projectId: String?
+  public let repoName: String?
+  public let path: String?
+  public let branch: String?
+  public let isFolder: Bool
+  public let sessions: [OrcaBotChatRow]
+
+  /// Freshly created or sleeping native chats may have a tab without a worktree.ps agent row.
+  /// Ignore terminal tabs and reject replies for another worktree or execution host.
+  public func structuredChats(in snapshot: JSONValue) -> [OrcaBotChatRow] {
+    guard snapshot["worktree"]?.stringValue == id.worktree,
+      snapshot["hostId"]?.stringValue ?? "local" == id.host
+    else { return [] }
+    var seen = Set<String>()
+    return (snapshot["tabs"]?.arrayValue ?? []).compactMap { tab in
+      guard OrcaSidebarIndex.isOpen(tab), tab["type"]?.stringValue == "agent-session",
+        let session = tab["sessionId"]?.stringValue, !session.isEmpty, seen.insert(session).inserted
+      else { return nil }
+      return OrcaBotChatRow(
+        id: session, title: tab["title"]?.stringValue?.nonEmpty ?? tab["agent"]?.stringValue,
+        lastActivityAt: tab["unreadAt"]?.doubleValue ?? tab["chatStatus"]?["updatedAt"]?.doubleValue ?? 0,
+        lastAsked: nil, lastSaid: nil, home: false, closed: false,
+        agent: tab["agent"]?.stringValue, unread: tab["unread"] == true,
+        activity: tab["chatStatus"]?["status"]?.stringValue.map(OrcaSidebarIndex.activity),
+        completedAt: tab["unreadAt"]?.doubleValue
+      )
+    }
+  }
+
+  /// The mail id is a lineage root. After /clear the pane's address carries the
+  /// live replacement. The selected workspace still verifies it against tabs.
+  private static func activeSession(_ row: JSONValue) -> String? {
+    let prefix = "orca_session_id:"
+    guard let root = row["orcaSessionId"]?.stringValue?.nonEmpty,
+      let address = row["address"]?.stringValue, address.hasPrefix(prefix)
+    else { return nil }
+    let session = String(address.dropFirst(prefix.count))
+    guard !session.hasPrefix("term_"), !session.hasPrefix("structworker_") else { return nil }
+    if session == root { return session }
+    guard (8...128).contains(session.utf8.count),
+      session.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") })
+    else { return nil }
+    return session
+  }
+
+  public init?(_ row: JSONValue) {
+    guard OrcaSidebarIndex.isOpen(row), let key = row["worktreeId"]?.stringValue, !key.isEmpty else {
+      return nil
+    }
+    id = Key(host: row["hostId"]?.stringValue ?? "unknown", worktree: key)
+    repoId = row["repoId"]?.stringValue
+    projectId = row["projectId"]?.stringValue
+    repoName = row["repo"]?.stringValue
+    path = row["path"]?.stringValue
+    branch = row["branch"]?.stringValue
+    name =
+      row["displayName"]?.stringValue?.nonEmpty ?? branch?.nonEmpty
+      ?? path.map { URL(fileURLWithPath: $0).lastPathComponent } ?? key
+    isFolder = row["workspaceKind"]?.stringValue == "folder-workspace"
+    var seen = Set<String>()
+    sessions = (row["agents"]?.arrayValue ?? []).compactMap { agent in
+      guard OrcaSidebarIndex.isOpen(agent), agent["activity"]?["listed"] != false,
+        let session = Self.activeSession(agent),
+        agent["hasLivePty"]?.boolValue != true, agent["kind"]?.stringValue != "terminal",
+        seen.insert(session).inserted
+      else { return nil }
+      return OrcaBotChatRow(
+        id: session,
+        title: agent["conversationName"]?.stringValue?.nonEmpty ?? agent["displayName"]?.stringValue
+          ?? agent["agentType"]?.stringValue,
+        lastActivityAt: agent["updatedAt"]?.doubleValue ?? 0, lastAsked: nil,
+        lastSaid: nil, home: false, closed: false, agent: agent["agentType"]?.stringValue,
+        unread: agent["activity"]?["unread"] == true, activity: OrcaSidebarIndex.agentActivity(agent),
+        completedAt: agent["state"] == "done" ? agent["stateStartedAt"]?.doubleValue : nil
+      )
+    }
+  }
+}
+
+public enum OrcaProjectIcon: Equatable, Sendable {
+  case lucide(String)
+  case emoji(String)
+  case letters(String)
+  case image(String)
+
+  public init?(_ raw: JSONValue?) {
+    guard let raw else { return nil }
+    switch raw["type"]?.stringValue {
+    case "lucide":
+      guard let name = raw["name"]?.stringValue?.nonEmpty,
+        name.count <= 80, name.allSatisfy({ $0.isLetter || $0.isNumber })
+      else { return nil }
+      self = .lucide(name)
+    case "emoji":
+      guard let emoji = raw["emoji"]?.stringValue?.first else { return nil }
+      self = .emoji(String(emoji))
+    case "letters":
+      guard let letters = raw["text"]?.stringValue?.nonEmpty else { return nil }
+      self = .letters(String(letters.prefix(2)))
+    default:
+      guard let src = raw["src"]?.stringValue ?? raw.stringValue, src.utf8.count <= 409_600,
+        src.hasPrefix("https://") || src.hasPrefix("data:image/")
+      else { return nil }
+      self = .image(src)
+    }
+  }
+}
+
+public struct OrcaProject: Identifiable, Equatable, Sendable {
+  public let id: String
+  public let name: String
+  public let workspaces: [OrcaWorkspace]
+  public let icon: OrcaProjectIcon?
+  public let badgeColor: String?
+  public let iconID: String?
+}
+
+public struct WorkspaceCatalog: Equatable, Sendable {
+  public let projects: [OrcaProject]
+  public let workspaces: [OrcaWorkspace]
+  public let truncated: Bool
+
+  public init(projects result: JSONValue?, processes: JSONValue, repositories: JSONValue? = nil) {
+    let repos = RepoIndex(repositories)
+    let entries = result?["projects"]?.arrayValue ?? []
+    let hiddenProjects = Set(
+      entries.filter { row in
+        let sources = row["sourceRepoIds"]?.stringArrayValue ?? []
+        return !OrcaSidebarIndex.isOpen(row) || (!sources.isEmpty && sources.allSatisfy(repos.hidden))
+      }.compactMap { $0["id"]?.stringValue })
+    let excludedSources = Set(
+      entries.filter { !OrcaSidebarIndex.isOpen($0) }
+        .flatMap { $0["sourceRepoIds"]?.stringArrayValue ?? [] })
+    var seen = Set<OrcaWorkspace.Key>()
+    let all = (processes["worktrees"]?.arrayValue ?? []).compactMap(OrcaWorkspace.init)
+      .filter { tree in
+        !repos.hidden(tree) && !hiddenProjects.contains(tree.projectId ?? "")
+          && (tree.projectId != nil || !excludedSources.contains(tree.repoId ?? ""))
+          && seen.insert(tree.id).inserted
+      }
+    workspaces = all
+    truncated = processes["truncated"]?.boolValue == true
+    var byRepo: [String: String] = [:]
+    var names: [String: String] = [:]
+    var metadata: [String: JSONValue] = [:]
+    var order: [String] = []
+    for row in entries {
+      guard let id = row["id"]?.stringValue, !hiddenProjects.contains(id), names[id] == nil else { continue }
+      names[id] = row["displayName"]?.stringValue?.nonEmpty ?? id
+      metadata[id] = row
+      order.append(id)
+      for repo in row["sourceRepoIds"]?.stringArrayValue ?? [] { byRepo[repo] = id }
+    }
+    var groups: [String: [OrcaWorkspace]] = [:]
+    for workspace in all where !workspace.isFolder {
+      let key =
+        workspace.projectId ?? workspace.repoId.flatMap { byRepo[$0] }
+        ?? "repo:\(workspace.repoId ?? workspace.id.worktree)"
+      if names[key] == nil {
+        names[key] = workspace.repoName ?? workspace.name
+        order.append(key)
+      }
+      groups[key, default: []].append(workspace)
+    }
+    projects = order.map { key in
+      let row = metadata[key]
+      let icon = repos.appearance(for: row, trees: groups[key] ?? [])
+      return OrcaProject(
+        id: key, name: names[key] ?? key, workspaces: groups[key] ?? [],
+        icon: icon.icon,
+        badgeColor: row?["badgeColor"]?.stringValue ?? row?["color"]?.stringValue ?? icon.color,
+        iconID: icon.id)
+    }
+  }
+
+  public func workspace(for bot: OrcaBot) -> OrcaWorkspace? {
+    let id = bot.folderWorkspaceId
+    guard !id.isEmpty else { return nil }
+    return workspaces.first {
+      $0.isFolder && $0.id.host == bot.hostId && ($0.id.worktree == id || $0.id.worktree == "folder:\(id)")
+    }
+  }
+}
+
+public struct OrcaTerminal: Identifiable, Equatable, Sendable {
+  public let id: String
+  public let incarnation: String?
+  public let ptyID: String?
+  public let tabID: String?
+  public let leafID: String?
+  public var paneKey: String? {
+    guard let tabID, let leafID else { return nil }
+    return tabID + ":" + leafID
+  }
+  public let workspace: OrcaWorkspace.Key
+  public let title: String
+  public let agentIdentity: String?
+  public let workingDirectory: String?
+  public let command: String?
+  public let connected: Bool
+  public let writable: Bool
+
+  public init?(_ raw: JSONValue) {
+    guard let handle = raw["handle"]?.stringValue, !handle.isEmpty,
+      let worktree = raw["worktreeId"]?.stringValue, raw["orphaned"]?.boolValue != true
+    else { return nil }
+    id = handle
+    workspace = .init(host: raw["executionHostId"]?.stringValue ?? "unknown", worktree: worktree)
+    tabID = raw["tabId"]?.stringValue?.nonEmpty
+    leafID = raw["leafId"]?.stringValue?.nonEmpty
+    ptyID = raw["ptyId"]?.stringValue?.nonEmpty
+    incarnation = raw["incarnationId"]?.stringValue?.nonEmpty ?? ptyID
+    title = raw["paneTitle"]?.stringValue?.nonEmpty ?? raw["title"]?.stringValue?.nonEmpty ?? "Terminal"
+    agentIdentity = raw["agentIdentity"]?.stringValue ?? raw["agentIdentity"]?["agent"]?.stringValue
+    workingDirectory = raw["cwd"]?.stringValue?.nonEmpty ?? raw["worktreePath"]?.stringValue?.nonEmpty
+    command =
+      raw["foregroundCommand"]?.stringValue?.nonEmpty ?? raw["foregroundProcess"]?.stringValue?.nonEmpty
+    connected =
+      raw["connected"]?.boolValue == true && ptyID != nil && OrcaSidebarIndex.isOpen(raw)
+      && raw["exited"] != true && raw["exitedAt"]?.doubleValue == nil && raw["exitCode"]?.intValue == nil
+      && raw["status"] != "exited" && raw["status"] != "closed" && raw["hasLivePty"] != false
+    writable = raw["writable"]?.boolValue == true && connected
+  }
+
+  public func isSameProcess(as other: Self) -> Bool {
+    id == other.id && workspace == other.workspace && ptyID != nil && ptyID == other.ptyID
+      && incarnation != nil && incarnation == other.incarnation
+      && tabID == other.tabID && leafID == other.leafID
+  }
+}
+
+extension String {
+  var nonEmpty: String? { isEmpty ? nil : self }
+}

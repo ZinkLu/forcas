@@ -1,0 +1,126 @@
+import Foundation
+import OrcaProtocol
+
+/// A stream has one owner. A replacement snapshot stays private until SnapshotEnd,
+/// so a slow connection never shows half the old screen mixed with half the new one.
+actor TerminalDecoder {
+  struct Output: Sendable {
+    var changed = false
+    var credit = 0
+  }
+
+  private let stream: UInt32
+  private var grid: TerminalGrid?
+  private var incoming: TerminalGrid?
+  private var tail = Data()
+  private var received = 0
+  private var creditBytes = Data()
+  private var heldSince: ContinuousClock.Instant?
+
+  init(stream: UInt32) { self.stream = stream }
+
+  func consume(_ packet: TerminalFrame) throws -> Output {
+    guard packet.streamID == stream else { return Output() }
+    switch packet.opcode {
+    case .snapshotStart:
+      let meta = try JSONValue.decode(from: packet.payload)
+      guard let size = TerminalViewport(meta), meta["unavailable"]?.boolValue != true else {
+        throw OrcaRpcError.invalidResponse
+      }
+      incoming = try TerminalGrid(size)
+      tail = Data((meta["pendingEscapeTailAnsi"]?.stringValue ?? "").utf8)
+      received = 0
+    case .snapshotChunk:
+      received += packet.payload.count
+      guard let incoming, received <= 8 * 1024 * 1024 else { throw OrcaRpcError.invalidResponse }
+      incoming.write(packet.payload)
+    case .snapshotEnd:
+      guard let incoming else { throw OrcaRpcError.invalidResponse }
+      incoming.write(tail)
+      tail = Data()
+      grid = incoming
+      self.incoming = nil
+      heldSince = nil
+      creditBytes = Data()
+      return Output(changed: true)
+    case .output:
+      guard let grid, incoming == nil else { throw OrcaRpcError.invalidResponse }
+      grid.write(packet.payload)
+      return Output(changed: true, credit: countUTF16(packet.payload))
+    case .resized:
+      guard let size = TerminalViewport(try JSONValue.decode(from: packet.payload)) else {
+        throw OrcaRpcError.invalidResponse
+      }
+      try grid?.resize(size)
+      return Output(changed: grid != nil)
+    case .error:
+      throw OrcaRpcError.closed
+    case .writeUnavailable:
+      throw TerminalIssue.readOnly
+    default:
+      break
+    }
+    return Output()
+  }
+
+  private func countUTF16(_ data: Data) -> Int {
+    // Orca credits decoded UTF-16 units. Keep incomplete UTF-8 tails out of the count.
+    if creditBytes.isEmpty, let valid = String(data: data, encoding: .utf8) { return valid.utf16.count }
+    creditBytes.append(data)
+    for n in 0...min(3, creditBytes.count) {
+      if let valid = String(data: creditBytes.dropLast(n), encoding: .utf8) {
+        creditBytes = Data(creditBytes.suffix(n))
+        return valid.utf16.count
+      }
+    }
+    defer { creditBytes = Data() }
+    return String(decoding: creditBytes, as: UTF8.self).utf16.count
+  }
+
+  func screen() throws -> TerminalScreen? {
+    guard let grid else { return nil }
+    if grid.mode(2026) {
+      if heldSince == nil { heldSince = .now }
+      if let heldSince, heldSince.duration(to: .now) < .milliseconds(150) { return nil }
+    } else {
+      heldSince = nil
+    }
+    return try grid.screen()
+  }
+
+  /// Apply ED + home only to the local emulator. Preserve PTY, dimensions,
+  /// input modes and the attached stream's output-credit accounting.
+  func clearScrollback() throws -> TerminalScreen? {
+    guard let grid else { return nil }
+    grid.write(Data("\u{1B}[2J\u{1B}[3J\u{1B}[H".utf8))
+    grid.scroll(to: 0)
+    return try grid.screen()
+  }
+
+  func scroll(to row: Int) throws -> TerminalScreen? {
+    grid?.scroll(to: row)
+    return try grid?.screen()
+  }
+}
+
+public enum TerminalIssue: Error, LocalizedError, Sendable {
+  case readOnly
+  case noStream
+  case mismatch
+  case ended
+  case overloaded
+  case timedOut
+  case unavailable
+
+  public var errorDescription: String? {
+    switch self {
+    case .readOnly: return "Orca refused terminal input."
+    case .noStream: return "Connect to the live stream to view this PTY."
+    case .mismatch: return "This terminal changed. Select it again."
+    case .ended: return "Terminal closed"
+    case .overloaded: return "Output interrupted. Reconnect for a fresh screen."
+    case .timedOut: return "Terminal connection timed out."
+    case .unavailable: return "Couldn’t connect to the terminal."
+    }
+  }
+}

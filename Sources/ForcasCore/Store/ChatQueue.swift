@@ -1,0 +1,203 @@
+import Foundation
+import OrcaProtocol
+
+/// Published cards belong to one draft. There is no process-wide outbox and
+/// nothing here re-sends after a reconnect.
+public struct ChatQueue: Equatable, Sendable {
+  public private(set) var cards: [OrcaQueueCard] = []
+  public private(set) var pause: String?
+  public private(set) var next: String?
+  private(set) var version: UInt64 = 0
+  private var handedOff = Set<String>()
+  private var suppressed = Set<String>()
+  private(set) var waitingForHandoff = Set<String>()
+  var hidden: Set<String> { suppressed.union(waitingForHandoff) }
+  private var published: [OrcaQueueCard] = []
+
+  mutating func publish(_ payload: JSONValue, submissions: JSONValue) {
+    if let update = OrcaQueuePublication(payload) {
+      version &+= 1
+      published = update.cards
+      pause = update.pause
+      next = update.next
+      handedOff.formIntersection(update.cards.map(\.id))
+    }
+    for row in submissions["submissions"]?.arrayValue ?? [] {
+      guard let id = row["clientMessageId"]?.stringValue else { continue }
+      let item = "orca:" + id
+      if row["handoverRecorded"]?.boolValue == true, row["dispatchState"]?.stringValue == "pending",
+        row["handedOverAt"] == nil, row["queuedMessageId"] == nil
+      {
+        waitingForHandoff.insert(item)
+      } else {
+        waitingForHandoff.remove(item)
+      }
+      if row["keptAsQueuedMessageId"]?.stringValue?.isEmpty == false {
+        suppressed.insert(item)
+      }
+      if let queueID = row["queuedMessageId"]?.stringValue {
+        switch row["dispatchState"]?.stringValue {
+        case "pending", "accepted", "unknown":
+          handedOff.insert(queueID)
+        case "rejected", "cancelled", "refused", "failed":
+          handedOff.remove(queueID)
+          suppressed.insert(item)
+        default: break
+        }
+      }
+    }
+    refresh()
+  }
+
+  mutating func acknowledge(_ card: OrcaQueueCard, versionAtSend: UInt64) {
+    // A publication that overtook the unary reply wins, even if it was empty.
+    guard versionAtSend == version, !handedOff.contains(card.id),
+      card.state == .waiting || card.state == .returned
+    else { return }
+    published.removeAll { $0.id == card.id }
+    published.append(card)
+    published.sort { ($0.position, $0.id) < ($1.position, $1.id) }
+    refresh()
+  }
+
+  private mutating func refresh() {
+    cards = published.filter { $0.state == .returned || !handedOff.contains($0.id) }
+  }
+}
+
+/// One resolver for the composer, Return, and callers without an explicit
+/// delivery. A disabled default never falls through to a different request.
+public struct ChatReplyActions: Equatable, Sendable {
+  public let steer: Bool
+  public let queue: Bool
+  public let primary: OrcaChatDelivery?
+
+  init(working: Bool, permissions: OrcaFollowUps?, compacting: Bool, blocked: Bool) {
+    steer = working && !blocked && !compacting && permissions?.steer == true
+    queue = working && !blocked && permissions?.queue == true
+    if blocked {
+      primary = nil
+    } else if !working {
+      primary = .message
+    } else {
+      primary = queue ? .queue : steer ? .steer : nil
+    }
+  }
+}
+
+extension ForcasStore {
+  public func loadFollowUps(for draft: ChatDraft) async {
+    guard draft === activeDraft, let client = transport, allowsChatActions, chatReady, !Task.isCancelled
+    else { return }
+    let binding = selectionID
+    let epoch = connectionID
+    let agent = chatModelContext.agent
+    let flags = try? await modelService.capabilities(client, epoch: epoch)
+    guard !Task.isCancelled, selectionID == binding, epoch == connectionID, draft === activeDraft else {
+      return
+    }
+    let inventory: JSONValue?
+    if flags?.registeredAgents == true, let agent, !agent.isEmpty {
+      inventory = try? await client.call(method: "agentSession.agents", params: [:], timeoutSeconds: 5)
+    } else {
+      inventory = nil
+    }
+    guard !Task.isCancelled, selectionID == binding, epoch == connectionID, draft === activeDraft,
+      chatModelContext.agent == agent, allowsChatActions
+    else { return }
+    draft.followUps = OrcaFollowUps(agent: agent, inventory: inventory, capabilities: flags)
+    draft.followUpAgent = agent
+    draft.followUpEpoch = epoch
+  }
+
+  public var followUpAgent: String? { chatModelContext.agent }
+
+  public var followUps: OrcaFollowUps? {
+    guard activeDraft.followUpEpoch == connectionID, activeDraft.followUpAgent == followUpAgent else {
+      return nil
+    }
+    return activeDraft.followUps
+  }
+
+  public var heldSubmissions: [OrcaChatItem] {
+    let ids = activeDraft.queue.waitingForHandoff
+    return ids.isEmpty ? [] : chatItems.filter { ids.contains($0.id) }
+  }
+
+  func onlyNewerPrompts(_ ids: Set<String>?) -> Bool {
+    let pending = presentedRows.map(\.item).filter { $0.isPendingPrompt && ids?.contains($0.id) != false }
+    guard !pending.isEmpty, ids == nil || ids == Set(pending.map(\.id)) else { return false }
+    return pending.allSatisfy {
+      guard case .approval = $0.kind else { return false }
+      return $0.detail.subject == .unknown
+    }
+  }
+
+  public var waitingForAction: Bool {
+    if onlyNewerPrompts(liveTurn.prompts) { return false }
+    return activeSessionStatus?.status == .attention || liveTurn.prompts?.isEmpty == false
+      || presentedRows.contains(where: {
+        $0.item.isPendingPrompt && liveTurn.prompts?.contains($0.id) != false
+      })
+  }
+
+  public var replyActions: ChatReplyActions {
+    ChatReplyActions(
+      working: isActiveSessionWorking, permissions: followUps, compacting: compacting,
+      blocked: waitingForAction || activeDraft.stopping || activeSessionStatus?.stopping == true
+        || activeDraft.queue.pause != nil || readOnlyReason != nil)
+  }
+
+  public func canSubmit(_ delivery: OrcaChatDelivery) -> Bool {
+    guard activeSessionId != nil, allowsChatActions, !isLoadingChat, !isSendingMessage,
+      !activeDraft.submitting, !activeDraft.changingOption, !activeDraft.awaitingDispatch,
+      activeDraft.deliveryWarning == nil,
+      activeDraft.action == nil, activeDraft.editor == nil, activeDraft.attachments.ready,
+      activeDraft.attachments.items.isEmpty || acceptsImages,
+      !activeDraft.stopping, activeSessionStatus?.stopping != true, !waitingForAction,
+      chatReady
+    else { return false }
+    if let compact = ChatCompactInput(activeDraft.text) {
+      return activeDraft.textAttachments.isEmpty && activeDraft.attachments.items.isEmpty
+        && canCompact(compact, delivery: delivery)
+    }
+    if delivery == .steer {
+      // Steering changes the current input, never a model or an effort setting.
+      return liveTurn.working && replyActions.steer
+    }
+    guard !activeDraft.models.invalid,
+      activeDraft.models.choice == nil || activeDraft.models.epoch == connectionID
+    else { return false }
+    if delivery == .queue { return liveTurn.working && replyActions.queue }
+    return canEditModel && !activeDraft.pendingResponse
+  }
+
+  func updateQueue(_ payload: JSONValue, submissions: JSONValue) {
+    let draft = activeDraft
+    var q = draft.queue
+    q.publish(payload, submissions: submissions)
+    if let operation = draft.lastOperation, let card = q.cards.first(where: { $0.id == operation }),
+      draft.observedOperation != operation || card.state == .returned || card.failed
+    {
+      let key = "orca:" + operation
+      draft.submissions.remove(key)
+      if chatItems.contains(where: { $0.id == key && $0.revision == -1 }) {
+        chatItems.removeAll { $0.id == key && $0.revision == -1 }
+        submissionProblems[key] = nil
+      }
+      draft.observedOperation = operation
+      draft.confirmed()
+      draft.pendingResponse = false
+      if card.state == .returned || card.failed {
+        draft.dispatchConfirmed = false
+        draft.deliveryWarning = "Message held in Orca’s queue."
+        draft.lastOperation = nil
+      }
+    }
+    if q != draft.queue {
+      let changed = q.hidden != draft.queue.hidden || q.waitingForHandoff != draft.queue.waitingForHandoff
+      draft.queue = q
+      if changed { updatePresentedRows() }
+    }
+  }
+}

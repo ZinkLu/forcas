@@ -1,0 +1,418 @@
+import Combine
+import Foundation
+import OrcaProtocol
+
+/// Routes window-independent intents to the owning runtime. A late async result may update its
+/// own source, but must never take over a newer selection or clear a newer pending group.
+@MainActor
+public final class CompanionStore: ObservableObject {
+  public let primary: ForcasStore
+  public let directory: WorkspaceDirectory
+  public let subscriptions: SubscriptionCenter
+  public let files = WorkspaceExplorer()
+  public let forwards: PortForwardCenter
+  let preferences: any PreferencesStoring
+  @Published public internal(set) var snapshot = CompanionSnapshot()
+  @Published public internal(set) var mode: CompanionMode = .bots
+  @Published public internal(set) var selection: CompanionTarget?
+  @Published public internal(set) var collapsed = Set<CompanionTarget>()
+  @Published public internal(set) var retention: GroupRetention
+  @Published public internal(set) var minimal: Bool
+  @Published public internal(set) var showingFiles = false
+  @Published public internal(set) var busy = false
+  @Published public var error: String?
+  @Published public internal(set) var onlineRevision = 0
+  @Published public private(set) var visible = true
+  public var session: ForcasStore { directory.active?.session ?? primary }
+  public var group: CompanionGroup? { selection.flatMap(snapshot.parent) }
+  public var selected: CompanionRow? { snapshot.row(selection) }
+  public var source: WorkspaceSource? { directory.active }
+  public var hosts: [CompanionHost] { snapshot.hosts }
+  public var groups: [CompanionGroup] { snapshot.groups(mode) }
+  public var ports: PortOverview { primary.ports }
+  public var retainedContext: CompanionTarget? {
+    guard let selection, !selection.isLeaf, let key = selection.groupKey,
+      retention.retained == key || retention.pinned.contains(key)
+    else { return nil }
+    return selection
+  }
+  var previous: [CompanionMode: CompanionTarget] = [:]
+  var catalogBranches: [CompanionTarget: [CompanionBranch]] = [:]
+  var botOrder: [String]
+  var reads = ReadMarkers()
+  var aliases: [SSHHost] = []
+  var directAliases: [SSHHost] = []
+  var targets: [String: [OrcaHostSummary]] = [:]
+  var inventories: [String: [OrcaTerminal]] = [:]
+  var commandInfo: [String: TerminalForeground] = [:]
+  var sshSessions: [String: String] = [:]
+  let sshLinks: SSHSessionLinks
+  var tabTask: Task<Void, Never>?
+  var validationTask: Task<Bool, Never>?
+  var routeID = UUID() {
+    didSet {
+      tabTask?.cancel()
+      tabTask = nil
+      validationTask?.cancel()
+      validationTask = nil
+    }
+  }
+  var inventoryEpochs: [String: UUID] = [:]
+  var inventoryTickets: [String: UUID] = [:]
+  @Published var terminalSelection: OrcaTerminal?
+  private var lifecycle: [Task<Void, Never>] = []
+  private var sourceObservers: [AnyCancellable] = []
+  private var observers: [AnyCancellable] = []
+  private var observedSources: [ObjectIdentifier] = []
+  private var observedEpochs: [String: UUID] = [:]
+  private var pending: Task<Void, Never>?
+  private var indexTasks: [String: Task<Void, Never>] = [:]
+  private var visibilityTask: Task<Void, Never>?
+  var opening: UUID?
+  var lastInventory: [String: ContinuousClock.Instant] = [:]
+  public var windowMode: CompanionWindowMode {
+    showingFiles ? .withFileDrawer : (minimal ? .minimal : .standard)
+  }
+  @Published public internal(set) var previewReturn: CompanionTarget?
+  public var detailTarget: CompanionTarget? { visible && files.document == nil ? selection : nil }
+  private var subscriptionTask: Task<Void, Never>?
+  private(set) var running = false
+  private let preview: Bool
+
+  public init(
+    primary: ForcasStore = .init(), preferences: any PreferencesStoring = UserDefaults.standard,
+    preview: CompanionSnapshot? = nil, mode: CompanionMode = .bots, selected: CompanionTarget? = nil,
+    initialUsage: [HostQuotas] = []
+  ) {
+    self.primary = primary
+    forwards = PortForwardCenter(primary.ports)
+    self.preferences = preferences
+    sshLinks = SSHSessionLinks(preferences)
+    directory = primary.directory
+    subscriptions = SubscriptionCenter(preferences: preferences, initial: initialUsage)
+    minimal = preferences.bool(forKey: "companion.minimal")
+    botOrder = preferences.stringArray(forKey: "companion.bots") ?? []
+    let pinned = (preferences.stringArray(forKey: "companion.pins") ?? []).compactMap { text in
+      try? JSONDecoder().decode(GroupRetention.Key.self, from: Data(text.utf8))
+    }
+    retention = GroupRetention(pinned: pinned)
+    directAliases = pinned.compactMap {
+      guard case .host(let key) = $0, key.hasPrefix("alias:") else { return nil }
+      let name = String(key.dropFirst(6))
+      return name.contains("@") && SSHHost.isSafeAlias(name) ? SSHHost(alias: name) : nil
+    }
+    self.preview = preview != nil
+    files.onPreviewChange = { [weak self] showing in self?.previewChanged(showing) }
+    if let preview {
+      snapshot = preview
+      self.mode = mode
+      selection = selected
+    }
+  }
+
+  public func start() {
+    guard !running, !preview else { return }
+    running = true
+    for source in directory.sources { source.session.drivesSidebar = true }
+    directory.objectWillChange.sink { [weak self] in self?.scheduleRebuild() }.store(in: &observers)
+    installObservers()
+    primary.start()
+    lifecycle = [
+      Task { [weak self, directory] in
+        let parsed = await Task.detached(priority: .utility) { SSHConfig().read() }.value
+        guard !Task.isCancelled else { return }
+        self?.aliases = parsed
+        self?.scheduleRebuild()
+        await directory.observe()
+      },
+      Task { [weak self] in
+        while !Task.isCancelled {
+          do { try await Task.sleep(for: .seconds(12)) } catch { return }
+          await self?.refreshOutlines()
+        }
+      },
+      Task { [weak self] in
+        while !Task.isCancelled {
+          do {
+            try await Task.sleep(
+              for: .seconds(self?.mode == .term || self?.selection?.isTerminal == true ? 4 : 12))
+          } catch { return }
+          if self?.visible == true { await self?.refreshTerminals() }
+        }
+      },
+      Task { [weak self] in
+        while !Task.isCancelled {
+          do { try await Task.sleep(for: .seconds(180)) } catch { return }
+          if let self { await subscriptions.refresh(directory, summaryOnly: true) }
+        }
+      }
+    ]
+  }
+
+  public func stop() {
+    running = false
+    lifecycle.forEach { $0.cancel() }
+    lifecycle = []
+    visibilityTask?.cancel()
+    indexTasks.values.forEach { $0.cancel() }
+    indexTasks = [:]
+    files.cancelLoading()
+    routeID = UUID()
+    opening = nil
+    subscriptionTask?.cancel()
+    pending?.cancel()
+    pending = nil
+    observers.removeAll()
+    sourceObservers.removeAll()
+    observedSources = []
+    observedEpochs = [:]
+    subscriptions.stop()
+    forwards.stop()
+    primary.stop()
+  }
+
+  public func setVisible(_ shown: Bool) {
+    guard visible != shown else { return }
+    visible = shown
+    visibilityTask?.cancel()
+    if !shown {
+      routeID = UUID()
+      opening = nil
+      directory.leave()
+      files.cancelLoading()
+    } else {
+      resumeDetail()
+    }
+    scheduleRebuild()
+  }
+
+  private func resumeDetail() {
+    let route = routeID
+    visibilityTask?.cancel()
+    visibilityTask = Task { [weak self] in
+      guard let self, visible, routeID == route, !Task.isCancelled else { return }
+      if files.document == nil, let selection, selection.isLeaf {
+        if selection.isTerminal {
+          session.prepareWorkspaceSelection()
+        } else if selection.session == session.activeSessionId {
+          await session.resumeWorkspace()
+        } else {
+          await select(selection, sidebar: false)
+        }
+      }
+      guard visible, routeID == route, !Task.isCancelled else { return }
+      observeProjectTabs()
+      if showingFiles, files.document == nil { await files.refresh() }
+      if running { await refreshTerminals() }
+      rebuild()
+    }
+  }
+
+  /// A file replaces the detail pane but leaves the selected row and its draft in place.
+  /// Moving between files keeps the same return target. Explicit navigation consumes it.
+  private func previewChanged(_ showing: Bool) {
+    if showing {
+      guard previewReturn == nil else { return }
+      previewReturn = selection
+      tabTask?.cancel()
+      tabTask = nil
+      visibilityTask?.cancel()
+      session.suspendWorkspace()
+    } else if let previous = previewReturn {
+      previewReturn = nil
+      if previous == selection, visible, opening == nil { resumeDetail() }
+    }
+    scheduleRebuild()
+  }
+
+  public func dismissPreview() {
+    guard canNavigate else { return }
+    files.close()
+  }
+
+  private func installObservers() {
+    let sources = directory.sources
+    let identities = sources.map { ObjectIdentifier($0.session) }
+    if identities != observedSources {
+      observedSources = identities
+      sourceObservers.removeAll()
+      for source in sources {
+        let store = source.session
+        store.chatRedirects.sink { [weak self, weak store] redirect in
+          guard let self, let store, store === self.session, self.opening == nil,
+            self.detailTarget?.session == redirect.from
+          else { return }
+          switch self.selection {
+          case .bot(let id, let bot, _) where store.selectedBotId == bot:
+            self.selection = .bot(source: id, bot: bot, chat: redirect.to)
+          case .worktree(let id, let key, _) where store.navigation.worktreeID == key:
+            self.selection = .worktree(source: id, key: key, tab: .chat(redirect.to))
+          default: return
+          }
+          self.previous[self.mode] = self.selection
+          self.scheduleRebuild()
+        }.store(in: &sourceObservers)
+        store.$chatReady.removeDuplicates().dropFirst().sink { [weak self] _ in self?.scheduleRebuild() }
+          .store(in: &sourceObservers)
+        store.$repoIcons.dropFirst().sink { [weak self] _ in self?.scheduleRebuild() }
+          .store(in: &sourceObservers)
+        store.$sessionStatuses.removeDuplicates().dropFirst().map { _ in () }
+          .merge(
+            with: store.$needsYouCounts.removeDuplicates().dropFirst().map { _ in () },
+            store.$botAvatarData.dropFirst().map { _ in () }, store.$connectionID.dropFirst().map { _ in () },
+            store.$activeSessionId.removeDuplicates().dropFirst().map { _ in () }
+          )
+          .sink { [weak self] in self?.scheduleRebuild() }.store(in: &sourceObservers)
+      }
+    }
+    let epochs = Dictionary(
+      uniqueKeysWithValues: sources.filter { $0.available && $0.session.connectionStatus.isConnected }
+        .map { ($0.id, $0.session.connectionID) })
+    if epochs != observedEpochs {
+      let changed = epochs.keys.filter { observedEpochs[$0] != epochs[$0] }
+      observedEpochs = epochs
+      onlineRevision &+= 1
+      for id in Array(inventoryEpochs.keys) where inventoryEpochs[id] != epochs[id] {
+        for tty in inventories[id] ?? [] {
+          let key = terminalKey(tty, source: id)
+          sshSessions[key] = nil
+          commandInfo[key] = nil
+        }
+        if source?.id == id {
+          tabTask?.cancel()
+          tabTask = nil
+        }
+        inventories[id] = nil
+        lastInventory[id] = nil
+        targets[id] = nil
+        inventoryEpochs[id] = nil
+        inventoryTickets[id] = nil
+      }
+      subscriptionTask?.cancel()
+      subscriptionTask = Task { [subscriptions, directory] in
+        await subscriptions.refresh(directory, summaryOnly: true)
+      }
+      for id in indexTasks.keys where epochs[id] == nil { indexTasks.removeValue(forKey: id)?.cancel() }
+      for item in sources where changed.contains(item.id) {
+        indexTasks[item.id]?.cancel()
+        indexTasks[item.id] = Task { [weak self] in
+          guard let self, !Task.isCancelled else { return }
+          async let inventory: Void = refreshTerminals(on: item, includeHosts: true)
+          await item.session.reloadWorkspaces()
+          await inventory
+          if self.source?.id == item.id, self.opening == nil, self.tabTask == nil {
+            self.observeProjectTabs()
+          }
+        }
+      }
+    }
+  }
+
+  func scheduleRebuild() {
+    guard pending == nil, running else { return }
+    pending = Task { [weak self] in
+      await Task.yield()
+      guard let self, !Task.isCancelled else { return }
+      pending = nil
+      installObservers()
+      rebuild()
+      reconcileRoute()
+    }
+  }
+
+  private func refreshOutlines() async {
+    await withTaskGroup(of: Void.self) { jobs in
+      for source in directory.sources where source.available && source.session.connectionStatus.isConnected {
+        let store = source.session
+        jobs.addTask { [weak self] in await self?.reconcileIndex(store) }
+      }
+    }
+  }
+
+  private func reconcileIndex(_ store: ForcasStore) async {
+    guard !Task.isCancelled else { return }
+    async let projects: Void = store.reloadWorkspaces()
+    if store.wsClient != nil { await store.refreshBots() }
+    await projects
+    if !store.workspaceSuspended, session === store, case .worktree(_, let key, _)? = detailTarget,
+      let tree = store.navigation.catalog?.workspaces.first(where: { $0.id == key })
+    {
+      _ = await store.loadProjectTabs(tree)
+    }
+  }
+
+  /// Quick Jump searches the same summary index as the sidebar. Never enumerate
+  /// every worktree's tabs just because the search palette opened.
+  public func prefetchAll() async {
+    for item in directory.sources where item.available && item.session.connectionStatus.isConnected {
+      guard !Task.isCancelled else { return }
+      let store = item.session
+      let missing = Set(store.bots.filter { store.outline.chats[$0.id] == nil }.map(\.id))
+      if !missing.isEmpty { await store.refreshBotIndex(ids: missing) }
+      if lastInventory[item.id].map({ $0.duration(to: .now) < .seconds(4) }) != true {
+        await refreshTerminals(on: item, includeHosts: true)
+      }
+    }
+  }
+
+  func source(_ id: String) -> WorkspaceSource? { directory.sources.first { $0.id == id } }
+  func tree(_ id: String, _ key: OrcaWorkspace.Key) -> WorkspaceProjectGroup.Tree? {
+    directory.projects.lazy.flatMap(\.trees).first { $0.source.id == id && $0.workspace.id == key }
+  }
+
+  public func worktrees(for target: CompanionTarget) -> [CompanionBranch] {
+    if let all = catalogBranches[target] { return all }
+    guard let group = snapshot.parent(target), case .project = group.id else { return [] }
+    return catalogBranches[group.id] ?? group.branches
+  }
+
+  public func setMinimal(_ value: Bool) {
+    sidebarAction()
+    minimal = value
+    preferences.save(value, key: "companion.minimal")
+  }
+
+  public func toggleFiles() async {
+    guard mode != .bots else { return }
+    showingFiles.toggle()
+    if showingFiles && files.document == nil { await bindFiles() }
+    if !showingFiles { files.cancelLoading() }
+  }
+
+  public func sidebarAction() {
+    let prior = retention.retained
+    retention.sidebarAction()
+    if let prior {
+      if selection?.groupKey == prior, selection?.isLeaf == false { selection = nil }
+      rebuild()
+    }
+  }
+
+  public func togglePin(_ target: CompanionTarget) {
+    guard let key = target.groupKey else { return }
+    let parent = snapshot.parent(target)
+    let count =
+      parent?.branches.first(where: { $0.id.groupKey == key })?.rows.count ?? parent?.rows.count ?? 0
+    let prior = retention.retained
+    retention.toggle(key, count: count)
+    if let prior, prior != key, selection?.groupKey == prior, selection?.isLeaf == false { selection = nil }
+    preferences.save(
+      retention.pinned.compactMap {
+        try? String(decoding: JSONEncoder().encode($0), as: UTF8.self)
+      }, key: "companion.pins")
+    rebuild()
+  }
+
+  public func reorderBot(_ source: CompanionTarget, before destination: CompanionTarget) {
+    guard source.mode == .bots, destination.mode == .bots, source != destination else { return }
+    var order = snapshot.bots.map { $0.id.orderKey }
+    guard let from = order.firstIndex(of: source.orderKey),
+      let to = order.firstIndex(of: destination.orderKey)
+    else { return }
+    sidebarAction()
+    order.insert(order.remove(at: from), at: to)
+    botOrder = order
+    preferences.save(order, key: "companion.bots")
+    rebuild()
+  }
+}

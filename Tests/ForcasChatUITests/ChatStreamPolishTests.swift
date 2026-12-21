@@ -1,0 +1,479 @@
+import AppKit
+import OrcaProtocol
+import SwiftUI
+import WebKit
+import XCTest
+
+@testable import ForcasChatUI
+
+final class ChatStreamPolishTests: XCTestCase {
+  private func item(_ body: JSONValue, id: String = "row", observed: Int64 = 1000) throws -> OrcaChatItem {
+    try XCTUnwrap(
+      OrcaChatItem.parse(["itemId": .string(id), "sequence": 1, "body": body, "observedAt": .int(observed)]))
+  }
+
+  func testForkNoticesAvoidDuplicatePrefixes() {
+    let source = OrcaChatCard("forkedFrom", ["sessionId": "chat-1"])
+    XCTAssertEqual(ChatCardContent(source, fallback: "Forked from Testing").forkLabel, "Forked from Testing")
+    XCTAssertEqual(ChatCardContent(source).forkLabel, "Forked from another chat")
+  }
+
+  func testBotControlsArePresentationOnly() {
+    for raw in ["NO_REPLY", " \nNO_REPLY\n", "**NO_REPLY.**", "\u{60}NO_REPLY\u{60}!"] {
+      let row = ChatRow(
+        item: .init(itemId: "a", sequence: 1, kind: .assistantMessage(text: raw, isStreaming: false)))
+      XCTAssertNil(BotAnswers.project(row, streamingItem: nil))
+      XCTAssertEqual(row.item.kind, .assistantMessage(text: raw, isStreaming: false))
+    }
+    for raw in ["XNO_REPLY", "NO_REPLY followed by prose", "NO_REPLYX", "~~~\nNO_REPLY\n~~~"] {
+      XCTAssertEqual(BotAnswers.words(raw, streaming: false), raw)
+    }
+    XCTAssertEqual(BotAnswers.words("NO_REPLY NO_REPLY", streaming: false), "NO_REPLY")
+    XCTAssertEqual(BotAnswers.words("Done.\n\nNO_REPLY", streaming: false), "Done.")
+    XCTAssertEqual(BotAnswers.words("Done. **NO_R", streaming: true), "Done.")
+    XCTAssertEqual(BotAnswers.words("NO_R", streaming: false), "NO_R")
+    let human = ChatRow(item: .init(itemId: "h", sequence: 1, kind: .userMessage(text: "NO_REPLY")))
+    XCTAssertEqual(BotAnswers.project(human, streamingItem: nil), human)
+  }
+
+  func testInkKeepsOverlappingAppendsAndSkipsCorrectionsAndCatchup() throws {
+    let time = ContinuousClock.now
+    let initial = InkLedger().projected("Old", append: nil, now: time)
+    XCTAssertTrue(initial.chunks.isEmpty)
+    let one = initial.projected("Old👩‍💻", append: .init(count: 1, arrived: time), now: time)
+    let later = time.advanced(by: .milliseconds(36))
+    let two = one.projected("Old👩‍💻好", append: .init(count: 1, arrived: later), now: later)
+    XCTAssertEqual(two.chunks.map(\.range), [3..<4, 4..<5])
+    XCTAssertGreaterThan(two.chunks[0].progress(at: later), two.chunks[1].progress(at: later))
+    XCTAssertEqual(two.chunks[0].progress(at: time.advanced(by: .milliseconds(180))), 1)
+    let replacement = two.projected("New", append: .init(count: 1, arrived: later), now: later)
+    XCTAssertTrue(replacement.chunks.isEmpty)
+    XCTAssertTrue(two.projected("Old👩‍💻好!", append: nil, now: later).chunks.isEmpty)
+    let old = initial.projected(
+      "Old!", append: .init(count: 1, arrived: time), now: time.advanced(by: .seconds(1)))
+    XCTAssertTrue(old.chunks.isEmpty)
+  }
+
+  func testScrollUpBeatsGrowthAndOnlyReturningToTheBottomResumes() {
+    var anchor = TranscriptAnchor()
+    func frame(_ y: CGFloat, _ h: CGFloat) -> CGRect { .init(x: 0, y: y, width: 584, height: h) }
+    XCTAssertFalse(anchor.observe(frame(-200, 600), height: 400, interacting: false))
+    XCTAssertTrue(anchor.observe(frame(-200, 710), height: 400, interacting: false))
+    XCTAssertFalse(anchor.observe(frame(-310, 710), height: 400, interacting: false))
+    XCTAssertFalse(anchor.observe(frame(-305, 710), height: 400, interacting: true))
+    XCTAssertFalse(anchor.observe(frame(-305, 900), height: 400, interacting: false))
+    XCTAssertFalse(anchor.following)
+    XCTAssertFalse(anchor.observe(frame(-500, 900), height: 400, interacting: true))
+    XCTAssertTrue(anchor.following)
+  }
+
+  func testToolsAndGuttersUseReportedMetadata() throws {
+    let calls = try tools()
+    let summary = ToolRun(calls, working: false)
+    XCTAssertEqual(summary.title, "Ran 3 tool calls · read, shell, search")
+    XCTAssertEqual(summary.status, "exit 0 · 0.9s")
+    let failed = try item(["kind": "tool-call", "name": "Bash", "exitCode": 7, "state": "completed"])
+    let failure = ToolRun([failed] + calls, working: false)
+    XCTAssertTrue(failure.failed)
+    XCTAssertFalse(failure.succeeded)
+    XCTAssertEqual(failure.status, "exit 7 · 0.9s")
+    XCTAssertNil(ToolDetail(calls[1], for: calls[0]))
+    let parsed = PatchLines("--- a/a\n+++ b/a\n@@ -10,2 +12,3 @@\n one\n-two\n+third\n++++new\n")
+    XCTAssertEqual(parsed.added, 2)
+    XCTAssertEqual(parsed.deleted, 1)
+    XCTAssertEqual(parsed.lines.compactMap(\.number), [12, 11, 13, 14])
+  }
+
+  func testGroupedImagesAndMailDontCrossRows() throws {
+    let thought = try reasoning()
+    let tool = try tools()[0]
+    let image = OrcaChatImage(path: "/viewed.png", origin: .viewed)
+    let sections = ChatRow.sections([.init(item: thought, actions: [thought, tool], images: [image])])
+    XCTAssertEqual(sections.map(\.images), [[], [image]])
+    let mail = try messages()
+    XCTAssertEqual(ChatRow.sections(mail.map { ChatRow(item: $0) }).first?.actions.count, 2)
+    let message = try item([
+      "kind": "message", "role": "user",
+      "blocks": [
+        ["type": "image-ref", "path": "one.png"], ["type": "image-ref", "path": "two.png"],
+        ["type": "text", "text": "Compare"]
+      ]
+    ])
+    let gallery = ChatRow.sections(message.fragments.map { ChatRow(item: $0) })
+    XCTAssertEqual(gallery.count, 1)
+    XCTAssertEqual(gallery.first?.images.count, 2)
+    XCTAssertEqual(gallery.first?.item.kind, .userMessage(text: "Compare"))
+  }
+
+  func testLiveWorkerRevisionsExcludeBackgroundAndSettledChildren() throws {
+    let roster = try item([
+      "kind": "message", "role": "assistant",
+      "blocks": [
+        [
+          "type": "subagent-group",
+          "agents": [
+            ["id": "a", "label": "A", "state": "working"], ["id": "b", "label": "B", "state": "working"]
+          ]
+        ], ["type": "background-task", "taskId": "c", "label": "C", "state": "running"]
+      ]
+    ])
+    let update = try item([
+      "kind": "message", "role": "assistant",
+      "blocks": [
+        ["type": "subagent", "id": "a", "label": "A", "state": "stopped"],
+        ["type": "subagent", "id": "b", "label": "B", "state": "working", "tokens": 214]
+      ]
+    ])
+    let workers = ChatWorker.active(in: [roster, update])
+    XCTAssertEqual(workers.map(\.name), ["B"])
+    XCTAssertEqual(workers.first?.tokens, 214)
+  }
+
+  @MainActor
+  func testCalloutsMathCodeAndLinkBoundaries() {
+    let markdown = "> [!TIP]\n> One\n> Two\n\n$$\nx^2\n$$\n\n~~~html\n<b>hello</b>\n~~~"
+    XCTAssertEqual(
+      ChatMarkdown.parse(markdown),
+      [.callout("TIP", "One\nTwo"), .math("x^2"), .code(language: "html", text: "<b>hello</b>")])
+    XCTAssertEqual(MathFragments.parse("Result $x^2$."), [.words("Result "), .formula("x^2"), .words(".")])
+    XCTAssertNil(MathFragments.parse("From $5 to $10"))
+    XCTAssertNil(MathFragments.parse("\u{60}$code$\u{60}"))
+    XCTAssertEqual(
+      LinkPeek.destinations("[Doc](https://example.org) [file](file:///x)"), ["https://example.org"])
+    let text = "let file = \"Tests.swift\" // 1"
+    let styled = CodeColors.highlighted(text, language: "swift", glass: Glass(.light))
+    XCTAssertEqual(String(styled.characters), text)
+    XCTAssertGreaterThan(styled.runs.count, 3)
+    XCTAssertEqual(ChatDocumentHTML.escaped("</script>&"), "&lt;/script&gt;&amp;")
+  }
+
+  @MainActor
+  func testOfflineMathAndMermaidGenerateMathMLAndSVG() async throws {
+    _ = NSApplication.shared
+    let configuration = WKWebViewConfiguration()
+    configuration.websiteDataStore = .nonPersistent()
+    let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 584, height: 280), configuration: configuration)
+    let policy = VisualFrame.Policy()
+    view.navigationDelegate = policy
+    defer { withExtendedLifetime(policy) {} }
+    let examples = [
+      (ChatDocumentHTML.math([.formula("\\frac{1}{2}")], display: true, dark: false), "math mfrac"),
+      (ChatDocumentHTML.diagram("flowchart LR\nA[Read] --> B[Run]", dark: true), "#chart svg .node")
+    ]
+    for (html, selector) in examples {
+      // Probe the rendered child from inside the same opaque frame as production.
+      let probe = """
+        <script>
+        const poll = setInterval(() => {
+          if (!document.querySelector('\(selector)')) return;
+          clearInterval(poll);
+          parent.postMessage('rendered','*');
+        }, 40);
+        </script>
+        """
+      let check = "<script>onmessage=e=>{if(e.origin==='null')document.title=e.data}</script>"
+      view.loadHTMLString(VisualFrame.sandbox(html + probe) + check, baseURL: nil)
+      var rendered = false
+      for _ in 0..<100 {
+        try await Task.sleep(for: .milliseconds(40))
+        let answer = try? await view.evaluateJavaScript(
+          "document.title === 'rendered' && document.readyState === 'complete'")
+        if answer as? Bool == true {
+          rendered = true
+          break
+        }
+      }
+      XCTAssertTrue(rendered, selector)
+    }
+  }
+
+  private func reasoning(live: Bool = false) throws -> OrcaChatItem {
+    try item(
+      [
+        "kind": "message", "role": "reasoning", "state": live ? "running" : "completed", "completedAt": 2400,
+        "blocks": [
+          [
+            "type": "text",
+            "text":
+              "先核对 AgentJournalItemBody 与 NativeChatBlock 协议联合类型，再把工具分组、审批门禁、ask_question 步进卡、队列与上下文环逐一映射到轻伴侣窗。"
+          ]
+        ]
+      ], id: "thinking")
+  }
+  private func tools() throws -> [OrcaChatItem] {
+    try [
+      item(
+        [
+          "kind": "tool-call", "name": "Read", "state": "completed",
+          "input": ["file_path": "src/shared/native-chat/native-chat-types.ts"], "output": "420 lines"
+        ], id: "r"),
+      item(
+        [
+          "kind": "tool-call", "name": "Bash", "state": "completed",
+          "input": ["command": "swift test --filter NotchMorphTests"], "exitCode": 0, "durationMs": 900,
+          "output": "8 passed"
+        ], id: "b"),
+      item(
+        [
+          "kind": "tool-call", "name": "Search", "state": "completed",
+          "input": ["pattern": "NativeChatBlock"], "output": "4 matches"
+        ], id: "s")
+    ]
+  }
+  private func messages() throws -> [OrcaChatItem] {
+    try ["Tests passed", "worker_done · madtom 完成 orca-repo Chat UI 协议盘点"].enumerated().map { i, message in
+      try item(
+        [
+          "kind": "message", "role": "user", "from": ["kind": "agent", "senders": [["name": "madtom"]]],
+          "blocks": [["type": "text", "text": .string(message)]]
+        ], id: "m\(i)")
+    }
+  }
+}
+
+extension ChatStreamPolishTests {
+  @MainActor
+  func testRenderTranscriptSurfaces() async throws {
+    guard let folder = ProcessInfo.processInfo.environment["FORCAS_CHAT_STREAM_RENDER_DIR"] else { return }
+    _ = NSApplication.shared
+    let directory = URL(fileURLWithPath: folder, isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+    for scheme in [ColorScheme.light, .dark] {
+      let callbacks = ChatCallbacks()
+      let prompt = ChatRow(
+        item: .init(
+          itemId: "user", sequence: 1,
+          kind: .userMessage(
+            text:
+              "@Forcas/CompanionWindow.swift $elyx\n把灵动岛精简成最新 Bot + 最新 Agent + 待确认/完成数，并把 Orca 全部 Chat UI 协议卡片补齐到原型里。"
+          )))
+      let thought = try reasoning()
+      let run = try tools()
+      let turn = ChatTurnIndicator(
+        working: true, activity: "Syncing Chat UI cards…",
+        start: Date().addingTimeInterval(-18), workers: "1 worker · madtom", tokens: 14_200)
+      let diff = """
+        - islandLayout = .singleBadge(agentSummary)
+        + islandLayout = .indicator(bot: latestBot, agent: latestAgent, badge: priorityCount)
+        + terminalView.attachAutomatically(mode: .interactivePTY)
+        + displayLink.add(to: .main, forMode: .common)
+        """
+      try await capture("chat-main", scheme: scheme, in: directory) {
+        ChatMessage(row: prompt)
+        ThinkingStrip(actions: [thought], working: true, expanded: true)
+        ExecutionCard(actions: run, callbacks: callbacks, working: true, disclosure: true)
+        ChatDiff(path: "Sources/Companion/NotchDynamicIsland.swift", patch: diff, callbacks: callbacks)
+        LiveStrip(turn: turn, callbacks: callbacks)
+      }
+
+      let question = try item([
+        "kind": "question",
+        "questions": [
+          [
+            "id": "blur", "question": "失焦（点击伴侣窗外部）时，Forcas 默认应该采用哪种收拢行为？",
+            "skippable": true, "freeTextQuestionId": "blur",
+            "options": [
+              ["id": "auto", "label": "自动缩回灵动岛（推荐）", "description": "点击窗外即丝滑缩回灵动岛/胶囊，可用 ⌘P 临时钉住窗口"],
+              ["id": "stay", "label": "保持展开，仅按 ⌥Space 手动收拢", "description": "适合边盯终端输出边切回编辑器对照操作"]
+            ]
+          ],
+          [
+            "id": "dock", "question": "Docking",
+            "options": [["id": "left", "label": "Left"], ["id": "right", "label": "Right"]]
+          ]
+        ], "resolution": ["state": "pending"]
+      ])
+      var stepper = QuestionStepper(question.detail.questions)
+      stepper.select("auto")
+      let tasks = try XCTUnwrap(
+        OrcaTaskList(
+          name: "update_plan",
+          input: [
+            "plan": [
+              ["step": "Read transcript", "status": "completed"],
+              ["step": "Check cards", "status": "completed"],
+              ["step": "Apply changes", "status": "completed"],
+              ["step": "Sync Orca Chat UI protocol cards", "status": "in_progress"],
+              ["step": "Run tests", "status": "pending"]
+            ]
+          ]))
+      try await capture("question-stepper", scheme: scheme, in: directory, spacing: 12) {
+        ChatMessage(
+          row: ChatRow(
+            item: .init(
+              itemId: "ask", sequence: 1,
+              kind: .userMessage(
+                text: "开始写 Phase 0 之前，把几个窗口默认行为参数让我用选项拍个板。"))))
+        Questions(
+          row: ChatRow(item: question, actionable: true), callbacks: callbacks, submitting: .constant(false),
+          initial: stepper)
+        ChatTasks(list: tasks, docked: true).padding(.top, 44)
+      }
+
+      let approval = try item([
+        "kind": "approval", "title": "Run shell command on rzbox",
+        "detail":
+          "git checkout main && git merge --ff-only feat/story-table-glass\npnpm run preview --host 127.0.0.1 --port 4187",
+        "options": [
+          ["id": "deny", "label": "No", "intent": "reject_once"],
+          ["id": "always", "label": "Always", "intent": "allow_always"],
+          ["id": "once", "label": "Once", "intent": "allow_once"]
+        ], "resolution": ["state": "pending"]
+      ])
+      try await capture("approval-gate", scheme: scheme, in: directory) {
+        ChatMessage(row: ChatRow(item: approval, actionable: true))
+      }
+      let sample = """
+        ## Run results
+
+        | Suite | Passed | Skipped |
+        | :--- | ---: | ---: |
+        | Protocol | 48 | 0 |
+        | Core | 104 | 2 |
+
+        > [!NOTE]
+        > Two tests require a paired host.
+
+        ~~~swift
+        let selection = model.next(after: last)
+        if selection != nil { return true }
+        ~~~
+        """
+      let mail = try messages()
+      try await capture("markdown-protocol", scheme: scheme, in: directory, spacing: 12) {
+        ChatMarkdownView(text: sample, assistant: true, streaming: false, callbacks: callbacks)
+        ChatNotice(text: "Context compacted · 38k tokens freed", annotation: .notice(.compacted))
+        AgentMail(messages: mail)
+        ProtocolCard(
+          card: .init(
+            .init(
+              "threadGoal",
+              ["goal": ["objective": "Phase 0 spring morph & protocol tests", "status": "active"]])),
+          callbacks: callbacks)
+        ProtocolCard(
+          card: .init(.init("usageLimit", ["text": "Auto-continue scheduled"])), callbacks: callbacks)
+      }
+
+      let active = try reasoning(live: true)
+      try await capture(
+        "streaming-motion", scheme: scheme, in: directory, spacing: 12, settle: .milliseconds(24)
+      ) {
+        ChatMarkdownView(
+          text: "已将所有分割线压低至低饱和半透明灰，并把左侧栏折叠为 56px 极简图标轨；\n全屏订阅用量聚合在统一入口，可按需 Pin 到浮窗顶部",
+          assistant: true, streaming: true, callbacks: callbacks, append: .init(count: 12))
+        ThinkingStrip(actions: [active], working: true)
+        ThinkingStrip(actions: [thought], working: false)
+        ExecutionCard(actions: run, callbacks: callbacks, working: false)
+        ExecutionCard(actions: run, callbacks: callbacks, working: true, disclosure: true)
+        LiveStrip(turn: turn, callbacks: callbacks)
+      }
+    }
+  }
+
+  @MainActor
+  private func capture<Content: View>(
+    _ name: String, scheme: ColorScheme, in directory: URL, spacing: CGFloat = 8,
+    settle: Duration = .milliseconds(80), @ViewBuilder _ content: () -> Content
+  ) async throws {
+    let root = VStack(alignment: .leading, spacing: spacing, content: content).frame(width: 584)
+      .padding(16).background(Glass(scheme).sheet).environment(\.colorScheme, scheme)
+      .environment(\.locale, Locale(identifier: "en_US"))
+    let host = NSHostingView(rootView: root)
+    let size = CGSize(width: 616, height: ceil(host.fittingSize.height))
+    host.sizingOptions = []
+    let bounds = CGRect(origin: .zero, size: size)
+    let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.backgroundColor = scheme == .dark ? .black : .white
+    window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+    window.contentView = host
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    host.frame = bounds
+    host.layoutSubtreeIfNeeded()
+    try await Task.sleep(for: settle)
+    host.layoutSubtreeIfNeeded()
+    let bitmap = try XCTUnwrap(
+      NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2,
+        pixelsHigh: Int(size.height) * 2, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+        isPlanar: false,
+        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+    bitmap.size = size
+    host.cacheDisplay(in: bounds, to: bitmap)
+    let encoded = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+    XCTAssertGreaterThan(encoded.count, 2048)
+    let file = name + (scheme == .dark ? "-dark.png" : "-light.png")
+    try encoded.write(to: directory.appendingPathComponent(file), options: .atomic)
+  }
+}
+
+extension ChatStreamPolishTests {
+  @MainActor
+  func testNumberAndReturnKeysSendOrderedAnswers() async throws {
+    try await checkKeys(folding: false)
+  }
+
+  @MainActor
+  func testEscapeFoldsWithoutSubmitting() async throws {
+    try await checkKeys(folding: true)
+  }
+
+  @MainActor
+  private func checkKeys(folding: Bool) async throws {
+    _ = NSApplication.shared
+    let request = try item([
+      "kind": "question",
+      "questions": [
+        [
+          "id": "first", "question": "First?",
+          "options": [["id": "a", "label": "A"], ["id": "b", "label": "B"]]
+        ],
+        [
+          "id": "second", "question": "Second?",
+          "options": [["id": "c", "label": "C"], ["id": "d", "label": "D"]]
+        ]
+      ]
+    ])
+    var received: [OrcaQuestionAnswer] = []
+    var callbacks = ChatCallbacks()
+    callbacks.answer = { _, answers in received = answers }
+    let view = ChatMessage(row: .init(item: request, actionable: true), callbacks: callbacks)
+      .environment(\.controlActiveState, .key)
+    let bounds = CGRect(x: 0, y: 0, width: 584, height: 310)
+    let host = NSHostingView(rootView: view)
+    let window = NSWindow(contentRect: bounds, styleMask: .titled, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = host
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    host.frame = bounds
+    host.layoutSubtreeIfNeeded()
+    try await Task.sleep(for: .milliseconds(50))
+    let openHeight = host.fittingSize.height
+    let keys = folding ? [("2", 19), ("\u{1B}", 53)] : [("2", 19), ("\r", 36), ("1", 18), ("\r", 36)]
+    for (key, code) in keys {
+      let event = try XCTUnwrap(
+        NSEvent.keyEvent(
+          with: .keyDown, location: .zero, modifierFlags: [],
+          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+          characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: UInt16(code)))
+      window.sendEvent(event)
+      try await Task.sleep(for: .milliseconds(60))
+    }
+    if folding {
+      try await Task.sleep(for: .milliseconds(320))
+      host.layoutSubtreeIfNeeded()
+      XCTAssertLessThan(host.fittingSize.height, openHeight / 2)
+      XCTAssertTrue(received.isEmpty)
+    } else {
+      XCTAssertEqual(received.map(\.optionIDs), [["b"], ["c"]])
+    }
+    XCTAssertFalse(window.isVisible)
+  }
+}

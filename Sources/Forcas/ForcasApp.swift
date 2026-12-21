@@ -1,0 +1,152 @@
+import AppKit
+import ForcasCore
+
+@main
+@MainActor
+enum ForcasApp {
+  static func main() {
+    let application = NSApplication.shared
+    let delegate = ApplicationDelegate()
+    application.setActivationPolicy(.regular)
+    application.delegate = delegate
+    withExtendedLifetime(delegate) { application.run() }
+  }
+}
+
+@MainActor
+final class ApplicationDelegate: NSObject, NSApplicationDelegate {
+  private let ui = CompanionUI(store: .init())
+  private var controller: IslandWindowController?
+  private lazy var hotKey = GlobalHotKey { [weak self] in self?.controller?.toggle() }
+
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    NSApp.mainMenu = menus()
+    ui.onQuit = { NSApp.terminate(nil) }
+    startController()
+    if !hotKey.install() { ui.store.error = "⌥Space is unavailable" }
+  }
+  private func startController() {
+    guard controller == nil else { return }
+    controller = IslandWindowController(ui: ui)
+    controller?.start()
+  }
+  func applicationDidChangeScreenParameters(_ notification: Notification) {
+    if controller == nil { startController() }
+  }
+  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+    startController()
+    controller?.expand()
+    return true
+  }
+  func application(_ application: NSApplication, open urls: [URL]) {
+    guard let input = urls.first(where: { $0.scheme == "forcas" && $0.host == "pair" }) else { return }
+    ui.pendingPairing = input.absoluteString
+    showSettings()
+  }
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    guard !ui.store.files.saving else {
+      ui.store.error = "Saving file"
+      return .terminateCancel
+    }
+    if ui.store.files.dirty {
+      controller?.expand()
+      ui.show(.discardAndQuit)
+      return .terminateCancel
+    }
+    return .terminateNow
+  }
+  func applicationWillTerminate(_ notification: Notification) {
+    hotKey.invalidate()
+    controller?.stop()
+  }
+
+  @objc private func toggle() { controller?.toggle() }
+  @objc private func showSettings() {
+    controller?.expand()
+    ui.show(.settings)
+  }
+  @objc private func jump() {
+    controller?.expand()
+    ui.quickJump()
+  }
+  @objc private func minimal() {
+    controller?.expand()
+    ui.toggleMinimal()
+  }
+  @objc private func terminal() {
+    controller?.expand()
+    ui.store.sidebarAction()
+    ui.show(.hosts)
+  }
+  @objc private func subscriptions() {
+    controller?.expand()
+    ui.toggle(.subscriptions)
+  }
+  @objc private func ports() {
+    controller?.expand()
+    ui.toggle(.ports)
+  }
+  @objc private func closeWindow() {
+    if ui.overlay != nil {
+      ui.show(nil)
+    } else if ui.store.files.document != nil {
+      ui.dismissFile()
+    } else {
+      controller?.hide()
+    }
+  }
+  @objc private func minimize() { controller?.collapse() }
+  @objc private func save() {
+    if ui.store.files.document?.text != nil { ui.store.files.saveRequest &+= 1 }
+  }
+  @objc private func openOrca() { ui.openOrca() }
+
+  /// The macOS application menu owns system shortcuts and responder-chain text commands.
+  /// In-window selectors and context actions are custom SwiftUI surfaces.
+  private func menus() -> NSMenu {
+    let bar = NSMenu()
+    func section(_ title: String) -> NSMenu {
+      let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+      let menu = NSMenu(title: title)
+      item.submenu = menu
+      bar.addItem(item)
+      return menu
+    }
+    func command(
+      _ menu: NSMenu, _ label: String, _ action: Selector, _ key: String = "",
+      _ modifiers: NSEvent.ModifierFlags = [.command], target: NSObject? = nil
+    ) {
+      let item = menu.addItem(withTitle: label, action: action, keyEquivalent: key)
+      item.keyEquivalentModifierMask = modifiers
+      item.target = target
+    }
+    let app = section("Forcas")
+    command(app, "Settings…", #selector(showSettings), ",", target: self)
+    app.addItem(.separator())
+    command(app, "Quick Jump…", #selector(jump), "k", target: self)
+    command(app, "Toggle Minimal Rail", #selector(minimal), "s", [.control, .command], target: self)
+    command(app, "Show/Hide Companion", #selector(toggle), " ", [.option], target: self)
+    command(app, "Open in Orca", #selector(openOrca), target: self)
+    app.addItem(.separator())
+    command(app, "Hide Forcas", #selector(NSApplication.hide(_:)), "h", target: NSApp)
+    command(app, "Quit Forcas", #selector(NSApplication.terminate(_:)), "q", target: NSApp)
+    let file = section("File")
+    command(file, "New Terminal…", #selector(terminal), "t", target: self)
+    command(file, "Save", #selector(save), "s", target: self)
+    command(file, "Close", #selector(closeWindow), "w", target: self)
+    let edit = section("Edit")
+    command(edit, "Undo", Selector(("undo:")), "z")
+    command(edit, "Redo", Selector(("redo:")), "z", [.command, .shift])
+    edit.addItem(.separator())
+    command(edit, "Cut", #selector(NSText.cut(_:)), "x")
+    command(edit, "Copy", #selector(NSText.copy(_:)), "c")
+    command(edit, "Paste", #selector(NSText.paste(_:)), "v")
+    command(edit, "Select All", #selector(NSText.selectAll(_:)), "a")
+    let view = section("View")
+    command(view, "Minimize to Indicator", #selector(minimize), "m", target: self)
+    command(view, "Subscriptions", #selector(subscriptions), target: self)
+    command(view, "Ports", #selector(ports), target: self)
+    return bar
+  }
+}

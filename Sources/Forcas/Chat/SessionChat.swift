@@ -1,0 +1,280 @@
+import AppKit
+import ForcasChatUI
+import ForcasCore
+import OrcaProtocol
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct SessionChat: View {
+  @ObservedObject var ui: CompanionUI
+  @ObservedObject var session: ForcasStore
+  @ObservedObject var draft: ChatDraft
+  @Environment(\.allowsRuntimeRequests) private var runtime
+
+  @Environment(\.controlActiveState) private var activation
+  @State private var dictating = false
+
+  private var viewedSession: String? {
+    guard runtime, activation == .key, ui.overlay == nil, session.chatReady,
+      ui.store.session === session, case .bot(_, let bot, let id?) = ui.store.detailTarget,
+      session.selectedBotId == bot, id == session.activeSessionId,
+      session.activeBotChats.contains(where: { $0.sessionID == id && $0.unseen })
+    else { return nil }
+    return id
+  }
+
+  private struct SessionKey: Hashable {
+    let epoch: UUID
+    let id: String?
+    let agent: String?
+    let ready: Bool
+  }
+  private var key: SessionKey {
+    .init(
+      epoch: session.connectionID, id: session.activeSessionId, agent: session.followUpAgent,
+      ready: session.chatReady)
+  }
+
+  var body: some View {
+    Conversation(
+      rows: rows, turn: turn, callbacks: callbacks, text: $draft.text, composer: composer, actions: actions,
+      queue: draft.queue.cards, queueActions: queueActions, feedback: feedback
+    ) {
+      if let editor = draft.editor { ActiveQueueEdit(editor: editor, draft: draft, session: session) }
+    }
+    .id(ObjectIdentifier(draft))
+    .task(id: viewedSession) {
+      if let id = viewedSession { await session.markViewedBotChat(session: id, focused: true) }
+    }
+    .onReceive(
+      NotificationCenter.default.publisher(for: NSTextInputContext.keyboardSelectionDidChangeNotification)
+    ) { _ in
+      dictating = Self.systemDictationActive
+    }
+    .onChange(of: activation) { _, state in
+      dictating = state == .key && Self.systemDictationActive
+    }
+    .task(id: key) { if runtime && session.chatReady { await session.prepareComposer(draft) } }
+    .task(id: draft.awaitingDispatch) {
+      if runtime && draft.awaitingDispatch { await session.limitPendingDispatch(for: draft) }
+    }
+    .dropDestination(for: URL.self) { items, _ in
+      guard session.acceptsImages, items.allSatisfy(\.isFileURL), !items.isEmpty else { return false }
+      Task { await draft.attachments.importImages(items) }
+      return true
+    }
+  }
+
+  private var rows: [ChatRow] {
+    session.presentedRows.map { row in
+      ChatRow(
+        item: row.item, actions: row.actions, approvalTool: row.approvalTool, images: row.images,
+        actionable: session.canAnswer(row.item))
+    }
+  }
+  private var turn: ChatTurnIndicator {
+    let status = session.activeSessionStatus
+    let live = session.liveTurn
+    let running = session.isActiveSessionWorking && !session.waitingForAction
+    let start = status?.statusStartedAt.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0 / 1000) : nil }
+    let workers = ChatWorkers(running ? session.chatItems : [])
+    var indicator = ChatTurnIndicator(
+      working: running, activity: live.activity, start: start, streamingItem: live.append?.item,
+      workers: workers.label, tokens: workers.tokens)
+    if workers.label != nil { indicator.roster = ChatWorker.active(in: session.chatItems) }
+    if let append = live.append {
+      indicator.append = InkAppend(count: append.count, arrived: append.arrived)
+    }
+    // The store projects bot answers before grouping tools and preserves project prose.
+    indicator.suppressBotMarkers = false
+    return indicator
+  }
+
+  private var callbacks: ChatCallbacks {
+    var output = ChatCallbacks()
+    output.disclosures = $draft.disclosures
+    output.submissionProblems = session.submissionProblems
+    let source = session.chatImageSource
+    let id = session.activeSessionId
+    output.canCancelPrompt = session.canCancelPrompt
+    output.cancelPrompt = { [session, draft] item in
+      guard session.activeDraft === draft else { return }
+      await session.cancelPrompt(item)
+    }
+    output.decide = { [session, draft] item, option in
+      guard session.activeDraft === draft else { return }
+      let approval: Bool
+      if case .approval = item.kind { approval = true } else { approval = false }
+      await session.respondToPrompt(
+        item: item, option: option, isApproval: approval, open: { NSWorkspace.shared.open($0) })
+    }
+    output.answer = { [session, draft] item, answers in
+      guard session.activeDraft === draft else { return }
+      await session.answer(item, answers: answers)
+    }
+    output.loadImage = { image in try? await source?.bytes(for: image) }
+    output.viewDetails = { item in await source?.details(for: item) }
+    output.readVisual = { [session] name in
+      guard let id else { return nil }
+      return await session.readVisual(name, session: id)
+    }
+    output.openOrca = ui.openOrca
+    output.copy = { value in
+      let board = NSPasteboard.general
+      board.clearContents()
+      board.setString(value, forType: .string)
+    }
+    if session.canLoadEarlier {
+      output.earlier = { [session, draft] in _ = await session.loadEarlier(for: draft) }
+    }
+    if ui.store.mode == .projects {
+      output.openFile = { [ui, session, draft] path in
+        guard session.activeDraft === draft else { return }
+        Task { await ui.store.openFile(path) }
+      }
+    }
+    output.openURL = { url in
+      if let scheme = url.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme) {
+        NSWorkspace.shared.open(url)
+      }
+    }
+    return output
+  }
+
+  private var composer: ChatComposerState {
+    var state = ChatComposerState()
+    let menu = draft.models
+    let actions = session.replyActions
+    state.agent = session.followUpAgent
+    state.catalog = menu.catalog
+    state.model = menu.displayedID
+    state.effort = menu.effort
+    state.modelLabel = menu.modelLabel
+    state.effortLabel = menu.effort == nil ? nil : menu.effortLabel
+    state.customSelection = menu.choice != nil
+    state.editable = session.readOnlyReason == nil && !draft.submitting && draft.editor == nil
+    state.changeOptions = session.canEditModel && !draft.changingOption
+    state.changeModel = state.changeOptions && menu.canChoose
+    state.working = session.isActiveSessionWorking
+    state.stopping = draft.stopping || session.activeSessionStatus?.stopping == true
+    state.waiting = session.waitingForAction
+    state.canStop = session.canStopTurn
+    state.canAttach = session.acceptsImages && !draft.attachments.busy
+    state.supportsCompact = session.supportsCompact
+    state.canSend = !state.working && session.canSubmit(.message)
+    state.canQueue = session.canSubmit(.queue)
+    state.canSteer = session.canSubmit(.steer)
+    state.offersQueue = actions.queue
+    state.offersSteer = actions.steer
+    state.commands = draft.commands
+    state.images = draft.attachments.items.map { ComposerImage(id: $0.id, title: $0.name, data: $0.data) }
+    state.textAttachments = draft.textAttachments.map {
+      .init(id: $0.id, title: "Pasted text · \($0.text.utf8.count / 1024) KB")
+    }
+    state.dictating = dictating
+    state.contextWindow = menu.catalog?.options.window
+    state.contextCategories =
+      menu.catalog?.options.categories.map { .init(name: $0.name, tokens: $0.tokens, deferred: $0.deferred) }
+      ?? []
+    return state
+  }
+
+  private var actions: ChatComposerActions {
+    var output = ChatComposerActions()
+    output.send = { [session, draft] in await session.submit(draft, delivery: $0) }
+    output.stop = { [session, draft] in
+      if session.activeDraft === draft && session.canStopTurn { await session.stopActiveTurn() }
+    }
+    output.attach = importImages
+    output.steerHead = { [session, draft] in await session.steerHead(in: draft) }
+    output.importImages = { [session, draft] urls in
+      guard session.activeDraft === draft, session.acceptsImages else { return }
+      Task { await draft.attachments.importImages(urls) }
+    }
+    output.pasteImages = { [session, draft] images in
+      guard session.activeDraft === draft, session.acceptsImages, draft.attachments.begin(count: images.count)
+      else { return }
+      draft.attachments.finish(
+        images.enumerated().map { .init(name: "Image \($0.offset+1)", data: $0.element) })
+    }
+    output.pasteTextAttachment = { [session, draft] text, range in
+      session.activeDraft === draft && draft.pasteText(text, selection: range)
+    }
+    output.removeTextAttachment = draft.removeText
+    output.clearGoal = { [session, draft] in await session.clearGoal(in: draft) }
+    output.removeImage = { [draft] in draft.attachments.remove(id: $0) }
+    output.dictate = {
+      let action = Selector((dictating ? "stopDictation:" : "startDictation:"))
+      if NSApp.sendAction(action, to: nil, from: nil) {
+        dictating = Self.systemDictationActive
+      } else {
+        dictating = false
+        ui.store.error = "Dictation unavailable"
+      }
+    }
+    output.chooseModel = { [session, draft] in await session.choose($0, for: draft) }
+    output.change = { [session, draft] in await session.setComposerOption($0, value: $1, for: draft) }
+    output.reload = { [session, draft] in await session.loadModels(for: draft, refresh: true) }
+    output.selectSkill = draft.selectSkill
+    output.files = { [session, draft] query in
+      guard session.activeDraft === draft else { return [] }
+      return await session.searchFiles(query)
+    }
+    output.compact = { [session, draft] in await session.compact(draft) }
+    return output
+  }
+
+  private var queueActions: QueueActions {
+    var output = QueueActions()
+    if session.followUps?.capabilities?.reorder == true {
+      output.move = { [session, draft] card, anchor, after in
+        await session.moveQueued(card, relativeTo: anchor, after: after, in: draft)
+      }
+    }
+    output.editable = { [session] in session.canChange($0, edit: true) }
+    output.removable = { [session] in session.canChange($0) }
+    output.sendable = session.canSendNow
+    output.remove = { [session, draft] in await session.removeQueued($0, in: draft) }
+    output.send = { [session, draft] in await session.sendQueued($0, in: draft) }
+    output.edit = { [session, draft] in session.editQueued($0, in: draft) }
+    if session.canResumeQueue { output.resume = { [session, draft] in await session.resumeQueue(draft) } }
+    output.openOrca = ui.openOrca
+    return output
+  }
+
+  private static var systemDictationActive: Bool {
+    guard let view = NSApp.keyWindow?.firstResponder as? NSTextView else { return false }
+    return view.inputContext?.selectedKeyboardInputSource?.lowercased().contains("dictation") == true
+      || NSApp.mainMenu?.items.contains(where: {
+        $0.submenu?.items.contains(where: { $0.action == Selector(("stopDictation:")) && $0.isEnabled })
+          == true
+      }) == true
+  }
+
+  private func importImages() {
+    let panel = NSOpenPanel()
+    panel.canChooseDirectories = false
+    panel.canChooseFiles = true
+    panel.allowsMultipleSelection = true
+    panel.allowedContentTypes = [.png, .jpeg]
+    panel.prompt = "Attach"
+    panel.begin { [draft] response in
+      guard response == .OK else { return }
+      let locations = panel.urls
+      Task { await draft.attachments.importImages(locations) }
+    }
+  }
+}
+
+private struct ActiveQueueEdit: View {
+  @ObservedObject var editor: ChatQueueEditor
+  let draft: ChatDraft
+  let session: ForcasStore
+  var body: some View {
+    QueueEditor(
+      text: $editor.text, held: editor.held, canSave: editor.canSave, issue: editor.issue,
+      save: { await session.saveQueued(editor, in: draft) }, cancel: { session.endEditing(editor, in: draft) }
+    )
+    .task(id: editor.id) { await session.hold(editor, in: draft) }
+  }
+}

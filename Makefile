@@ -1,0 +1,69 @@
+SHELL := /usr/bin/env bash
+VERSION ?= $(shell tr -d '[:space:]' < VERSION)
+
+.PHONY: help format lint build test check probe probe-paired probe-isolated hooks clean app dmg render editor audit-chat
+ORCA_REPO ?= ../orca-repo
+
+help:
+	@echo "Forcas (v$(VERSION)) — macOS companion for Orca"
+	@echo ""
+	@echo "Quality & Verification:"
+	@echo "  make format        Format all Swift sources with swift-format"
+	@echo "  make lint          Run swift-format lint (--strict)"
+	@echo "  make build         Build Forcas and its libraries (-warnings-as-errors)"
+	@echo "  make app           Package and verify dist/Forcas.app"
+	@echo "  make dmg           Create a disk image"
+	@echo "  make render        Render light and dark views offscreen under /tmp/forcas-v2-verify"
+	@echo "  make editor        Rebuild the offline CodeMirror bundle (npm)"
+	@echo "  make audit-chat    Compare the renderer registry with a read-only Orca checkout"
+	@echo "  make probe         Read the local runtime inventory over the Unix socket"
+	@echo "  make probe-isolated  Test PTY, port and workspace RPCs on a private loopback Orca runtime"
+	@echo "  make test          Run Swift 6 strict concurrency XCTest suites"
+	@echo "  make check         Full quality gate: lint + Swift 6 -warnings-as-errors + all tests"
+	@echo "  make probe-paired  Read existing paired host catalogs and histories (counts only)"
+	@echo "  make hooks         Install .githooks/pre-commit into local git config"
+	@echo "  make clean         Remove .build/ and dist/"
+
+format:
+	@./Scripts/format.sh
+
+lint:
+	@./Scripts/lint.sh
+
+build:
+	@source Scripts/resolve-developer-dir.sh && swift build -Xswiftc -warnings-as-errors
+
+test:
+	@./Scripts/run-tests.sh
+
+check: lint build test
+
+app:
+	@./Scripts/build-app.sh
+
+dmg: app
+	@./Scripts/build-dmg.sh
+
+render:
+	@FORCAS_RENDER_DIR=/tmp/forcas-v2-verify ./Scripts/run-tests.sh --filter OffscreenTests
+
+editor:
+	@./Scripts/build-editor.sh
+
+audit-chat:
+	@python3 Scripts/audit-chat-protocol.py "$(ORCA_REPO)"
+
+probe:
+	@source Scripts/resolve-developer-dir.sh && FORCAS_LOCAL_PROBE=read-only swift test -Xswiftc -warnings-as-errors --filter LocalRuntimeProbe
+
+probe-isolated:
+	@source Scripts/resolve-developer-dir.sh && python3 Scripts/probe-isolated.py
+
+probe-paired:
+	@source Scripts/resolve-developer-dir.sh && FORCAS_PAIRED_PROBE=read-only swift test -Xswiftc -warnings-as-errors --filter 'PairedWorkspaceProbe'
+
+hooks:
+	@./Scripts/install-hooks.sh
+
+clean:
+	@rm -rf .build dist

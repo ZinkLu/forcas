@@ -1,0 +1,124 @@
+import Combine
+import Foundation
+import OrcaProtocol
+
+/// Encoded pixels only. Names are local display labels, never paths or wire fields.
+public struct ChatDraftImage: Identifiable, Equatable, Sendable {
+  public let id = UUID()
+  public let name: String
+  public let data: Data
+  public init(name: String, data: Data) {
+    self.name = String(name.prefix(120))
+    self.data = data
+  }
+  public static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
+}
+
+/// Owned by precisely one draft, including while an importer finishes in another chat.
+/// An incomplete import blocks delivery until acknowledged. Never send a partial batch.
+@MainActor
+public final class ChatAttachments: ObservableObject {
+  @Published public private(set) var items: [ChatDraftImage] = []
+  @Published public private(set) var importing = false
+  @Published public private(set) var issue: String?
+  @Published public internal(set) var uploading: Int?
+  public var busy: Bool { importing || uploading != nil }
+  public var pending: Bool { !items.isEmpty || busy || issue != nil }
+  public var ready: Bool { !busy && issue == nil }
+  public var remaining: Int { OrcaChatUpload.maxCount - items.count }
+  public init() {}
+
+  public func begin(count: Int) -> Bool {
+    guard !busy, count > 0 else { return false }
+    guard count <= remaining else {
+      issue = "Up to 20 images per message."
+      return false
+    }
+    importing = true
+    issue = nil
+    return true
+  }
+  public func finish(_ batch: [ChatDraftImage]) {
+    guard importing else { return }
+    defer { importing = false }
+    guard !batch.isEmpty, batch.count <= remaining,
+      batch.allSatisfy({ !$0.data.isEmpty && $0.data.count <= OrcaChatImageRead.limit })
+    else {
+      issue = "Couldn’t add these images. Try smaller PNGs or JPEGs."
+      return
+    }
+    guard (items + batch).reduce(0, { $0 + $1.data.count }) <= OrcaChatUpload.maxBytes else {
+      issue = "The images exceed 64 MB."
+      return
+    }
+    items.append(contentsOf: batch)
+  }
+  public func reject(_ reason: String) {
+    importing = false
+    issue = reason
+  }
+  public func dismissIssue() { issue = nil }
+  public func remove(id: UUID) {
+    guard !busy else { return }
+    items.removeAll { $0.id == id }
+  }
+  func replace(_ batch: [ChatDraftImage]) { items = batch }
+}
+
+extension ForcasStore {
+  /// agentSession.options is authoritative. Agent-level support is a fallback for older peers.
+  public var acceptsImages: Bool {
+    guard let followUps, followUps.capabilities?.attachments == true,
+      allowsChatActions, chatReady, activeDraft.models.epoch == connectionID,
+      !activeDraft.models.loading
+    else { return false }
+    return activeDraft.models.catalog?.acceptsImages ?? followUps.images
+  }
+
+  func prepareImages(
+    _ images: [ChatDraftImage], for draft: ChatDraft, client: any OrcaUnaryRpcTransport,
+    session: String, text: String, delivery: OrcaChatDelivery
+  ) async throws -> [OrcaChatUpload.Reference] {
+    let epoch = connectionID
+    let selection = selectionID
+    let fence = currentFence
+    let turn = liveTurn.turnID
+    let model = draft.models.request
+    let valid: @MainActor @Sendable () -> Bool = { [weak self] in
+      guard let self else { return false }
+      return self.selectionID == selection && self.connectionID == epoch && self.currentFence == fence
+        && self.activeSessionId == session && self.activeDraft === draft && self.acceptsImages
+        && self.navigation.surface == .gui && !self.waitingForAction && !draft.stopping
+        && self.activeSessionStatus?.stopping != true && draft.attachments.items == images
+        && draft.messageText == text && draft.models.request == model && self.liveTurn.turnID == turn
+        && (delivery == .message
+          ? !self.isActiveSessionWorking
+          : (delivery == .steer ? self.replyActions.steer : self.replyActions.queue))
+    }
+    guard valid() else { throw OrcaChatUpload.Failure.changed }
+    draft.attachments.uploading = 1
+    defer { draft.attachments.uploading = nil }
+    var refs: [OrcaChatUpload.Reference] = []
+    do {
+      let options = try await client.call(
+        method: "agentSession.options", params: ["sessionId": .string(session)], timeoutSeconds: 7)
+      guard options["sessionId"]?.stringValue.map({ $0 == session }) != false,
+        options["ok"]?.boolValue != false,
+        options["acceptsImages"]?.boolValue ?? (followUps?.images == true), valid()
+      else { throw OrcaChatUpload.Failure.changed }
+      for image in images {
+        draft.attachments.uploading = refs.count + 1
+        let reference = try await OrcaChatUpload.commit(
+          image.data, to: client, session: session,
+          check: { await valid() })
+        refs.append(reference)
+      }
+      guard valid() else { throw OrcaChatUpload.Failure.changed }
+      return refs
+    } catch let error as OrcaChatUpload.Failure {
+      throw error
+    } catch {
+      throw OrcaChatUpload.Failure.upload
+    }
+  }
+}

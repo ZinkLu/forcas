@@ -1,0 +1,268 @@
+import AppKit
+import CoreText
+import ForcasChatUI
+import ForcasCore
+import OrcaProtocol
+import SwiftUI
+
+private extension TerminalColor {
+  var color: Color {
+    Color(.sRGB, red: Double(red) / 255, green: Double(green) / 255, blue: Double(blue) / 255)
+  }
+
+  func ink(alpha: CGFloat = 1) -> NSColor {
+    NSColor(srgbRed: CGFloat(red) / 255, green: CGFloat(green) / 255, blue: CGFloat(blue) / 255, alpha: alpha)
+  }
+}
+
+/// Use the same SF Mono metrics as the responder. Core Text handles fallback fonts for CJK and emoji.
+/// A VT run is already positioned, so never kern, wrap, or substitute ligatures across grid cells.
+@MainActor
+private enum TerminalInk {
+  static let regular = TerminalLayout.font
+  static let bold = NSFont.monospacedSystemFont(ofSize: TerminalLayout.fontSize, weight: .bold)
+  static let italic = NSFontManager.shared.convert(regular, toHaveTrait: .italicFontMask)
+  static let boldItalic = NSFontManager.shared.convert(bold, toHaveTrait: .italicFontMask)
+
+  static func draw(
+    _ run: TerminalRun, in context: CGContext, rect: CGRect, layout: TerminalLayout,
+    override: TerminalColor? = nil
+  ) {
+    let font = run.italic ? (run.bold ? boldItalic : italic) : (run.bold ? bold : regular)
+    let ink = (override ?? run.foreground).ink(alpha: run.faint && override == nil ? 0.56 : 1)
+    let string = NSAttributedString(
+      string: run.text,
+      attributes: [.font: font, .foregroundColor: ink, .ligature: 0, .kern: 0])
+    let line = CTLineCreateWithAttributedString(string)
+    let baseline = layout.pixel(rect.midY + (regular.ascender + regular.descender) * 0.5)
+    context.saveGState()
+    context.translateBy(x: rect.minX, y: baseline)
+    context.scaleBy(x: 1, y: -1)
+    context.textMatrix = .identity
+    context.textPosition = .zero
+    context.setShouldSmoothFonts(false)
+    CTLineDraw(line, context)
+    context.restoreGState()
+    if run.underline || run.strike {
+      context.setFillColor(ink.cgColor)
+      if run.underline {
+        context.fill(CGRect(x: rect.minX, y: baseline + 1, width: rect.width, height: 1))
+      }
+      if run.strike {
+        context.fill(CGRect(x: rect.minX, y: rect.midY, width: rect.width, height: 1))
+      }
+    }
+  }
+}
+
+/// Ghostty caches unchanged rows. Isolate each line so blinking or dragging never redraws the grid.
+private struct TerminalRow: View, Equatable {
+  let runs: [TerminalRun]
+  let background: TerminalColor
+  let layout: TerminalLayout
+
+  var body: some View {
+    Canvas { context, size in
+      context.withCGContext { cg in
+        for run in runs where run.background != background {
+          let rect = layout.frame(.init(column: run.column, row: 0), width: run.width)
+          cg.setFillColor(run.background.ink().cgColor)
+          cg.fill(rect)
+        }
+        for run in runs {
+          let rect = layout.frame(.init(column: run.column, row: 0), width: run.width)
+          if rect.minX >= size.width { break }
+          TerminalInk.draw(run, in: cg, rect: rect, layout: layout)
+        }
+      }
+    }.frame(height: TerminalLayout.row)
+  }
+}
+
+struct TerminalCanvas: View {
+  let screen: TerminalScreen
+  var selection: TerminalSelection?
+  var composition = ""
+  var markedSelection = NSRange(location: 0, length: 0)
+  var focused = true
+  @Environment(\.displayScale) private var scale
+
+  var body: some View {
+    GeometryReader { geometry in
+      let layout = TerminalLayout(column: TerminalLayout.cellWidth, size: geometry.size, scale: scale)
+      let count = min(screen.rows.count, layout.viewport.rows)
+      VStack(spacing: 0) {
+        ForEach(0..<count, id: \.self) { index in
+          TerminalRow(runs: screen.rows[index], background: screen.background, layout: layout).equatable()
+        }
+      }
+      if let selection {
+        Canvas { context, _ in
+          for row in 0..<count {
+            if let selected = selection.columns(in: row, width: screen.viewport.columns) {
+              let area = layout.frame(.init(column: selected.lowerBound, row: row), width: selected.count)
+              context.fill(
+                Path(area), with: .color(Color(.sRGB, red: 0.39, green: 0.65, blue: 1, opacity: 0.32)))
+            }
+          }
+        }
+      }
+      if !composition.isEmpty {
+        markedText(layout)
+      } else if let cursor = screen.cursor, screen.atBottom, cursor.row < count {
+        TerminalCaret(
+          cursor: cursor, focused: focused, layout: layout, background: screen.background,
+          run: screen.rows[cursor.row].first {
+            $0.column <= cursor.column && cursor.column < $0.column + $0.width
+          })
+      }
+    }.background(screen.background.color).clipped()
+      .accessibilityElement().accessibilityLabel("Terminal").accessibilityValue(screen.visibleText)
+  }
+
+  private func markedText(_ layout: TerminalLayout) -> some View {
+    let line = layout.markedLine(composition, at: screen.cursor, insertion: markedSelection.location)
+    let limit = composition.utf16.count
+    let start = layout.pixel(line.x(at: min(markedSelection.location, limit)))
+    let end = layout.pixel(line.x(at: min(NSMaxRange(markedSelection), limit)))
+    return ZStack(alignment: .topLeading) {
+      Rectangle().fill(screen.background.color)
+      Rectangle().fill(Color.white.opacity(0.2))
+        .frame(width: max(0, end - start)).offset(x: start - line.frame.minX)
+      Text(verbatim: composition).font(Font(TerminalLayout.font)).underline().foregroundStyle(.white)
+        .fixedSize().frame(height: TerminalLayout.row)
+      Rectangle().fill(.white).frame(width: 1).offset(x: end - line.frame.minX)
+    }.frame(width: line.frame.width, height: line.frame.height).offset(x: line.frame.minX, y: line.frame.minY)
+  }
+}
+
+private struct TerminalCaret: View {
+  let cursor: TerminalCursor
+  let focused: Bool
+  let layout: TerminalLayout
+  let background: TerminalColor
+  let run: TerminalRun?
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  @State private var dimmed = false
+
+  private var tint: Color {
+    let color = cursor.color
+    if color.red == 245 && color.green == 247 && color.blue == 250 {
+      return Glass(scheme).ink(0x0BA16A, 0x30D158)
+    }
+    return color.color
+  }
+
+  var body: some View {
+    let cell = TerminalCell(column: cursor.column, row: cursor.row)
+    let rect = layout.frame(cell, width: run?.width == 2 && run?.text.count == 1 ? 2 : 1)
+    let blink = focused && cursor.blinks && !reduce
+    Canvas { context, _ in
+      let ink = GraphicsContext.Shading.color(tint)
+      switch focused ? cursor.shape : .hollow {
+      case .hollow:
+        context.stroke(
+          Path(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 1), with: ink, lineWidth: 1)
+      case .block:
+        context.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: ink)
+        if let run {
+          context.withCGContext { cg in
+            cg.clip(to: rect)
+            let line = layout.frame(.init(column: run.column, row: cursor.row), width: run.width)
+            TerminalInk.draw(run, in: cg, rect: line, layout: layout, override: background)
+          }
+        }
+      case .bar:
+        context.fill(
+          Path(CGRect(x: rect.minX, y: rect.minY, width: layout.pixel(1.5), height: rect.height)), with: ink)
+      case .underline:
+        context.fill(Path(CGRect(x: rect.minX, y: rect.maxY - 2, width: rect.width, height: 2)), with: ink)
+      }
+    }.opacity(blink && dimmed ? 0.18 : 1)
+      .task(id: blink ? cursor : nil) {
+        dimmed = false
+        guard blink else { return }
+        while !Task.isCancelled {
+          do { try await Task.sleep(for: .milliseconds(560)) } catch { return }
+          withAnimation(.easeInOut(duration: 0.12)) { dimmed.toggle() }
+        }
+      }
+  }
+}
+
+struct TerminalBackdrop<Content: View>: View {
+  let screen: TerminalScreen?
+  @ViewBuilder var content: () -> Content
+  var body: some View {
+    content().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(
+      TerminalLayout.padding
+    )
+    .background(screen?.background.color ?? Color(.sRGB, red: 7 / 255, green: 8 / 255, blue: 11 / 255))
+    .clipShape(.rect(cornerRadius: 12))
+    .overlay {
+      RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.055), lineWidth: 0.5).allowsHitTesting(
+        false)
+    }
+    .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 16)
+  }
+}
+
+struct LiveTerminal: View {
+  @ObservedObject var terminal: TerminalSession
+  @State private var selection: TerminalSelection?
+  @State private var composition = ""
+  @State private var markedSelection = NSRange(location: 0, length: 0)
+  @State private var focused = false
+  @Environment(\.displayScale) private var scale
+  let retry: () -> Void
+
+  private struct Attachment: Equatable {
+    let viewport: TerminalViewport?
+    let ready: Bool
+  }
+
+  var body: some View {
+    TerminalBackdrop(screen: terminal.screen) {
+      GeometryReader { geometry in
+        let layout = TerminalLayout(column: TerminalLayout.cellWidth, size: geometry.size, scale: scale)
+        let attachment = Attachment(
+          viewport: layout.fitsMinimum ? layout.viewport : nil,
+          ready: terminal.canControl && !terminal.controlling)
+        ZStack {
+          if let screen = terminal.screen {
+            TerminalCanvas(
+              screen: screen, selection: selection, composition: composition,
+              markedSelection: markedSelection,
+              focused: focused
+            )
+            .allowsHitTesting(false)
+            TerminalResponder(
+              terminal: terminal, screen: screen, layout: layout, selection: $selection,
+              composition: $composition, focused: $focused, markedSelection: $markedSelection
+            )
+            .padding(-TerminalLayout.padding)
+          }
+          if let issue = terminal.issue?.errorDescription ?? terminal.listError {
+            HStack(spacing: 12) {
+              Text(verbatim: issue).font(.system(size: 11)).foregroundStyle(.white.opacity(0.72))
+              Button(action: retry) {
+                Text("Reconnect").font(.system(size: 11, weight: .medium)).padding(.horizontal, 12).frame(
+                  height: 28
+                )
+                .foregroundStyle(.white).glassBox(.white.opacity(0.14), stroke: .white.opacity(0.20))
+              }.glassControl()
+            }
+          }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+          .onChange(of: attachment, initial: true) { _, value in
+            guard let viewport = value.viewport else { return }
+            terminal.updateViewport(viewport)
+            if value.ready && !terminal.controlling { terminal.setControl(true) }
+          }
+          .onChange(of: terminal.screen?.scrollOffset) { selection = nil }
+          .onChange(of: terminal.screen?.viewport) { selection = nil }
+      }
+    }
+  }
+}

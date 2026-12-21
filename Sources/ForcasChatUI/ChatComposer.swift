@@ -1,0 +1,442 @@
+import OrcaProtocol
+import SwiftUI
+
+public struct ChatComposer: View {
+  @Binding private var text: String
+  private let state: ChatComposerState
+  private let actions: ChatComposerActions
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  @Environment(\.controlActiveState) private var activation
+  @State private var editor = ComposerEditorHandle()
+  @State private var focused = false
+  @State private var token: ComposerToken?
+  @State private var dismissed: ComposerToken?
+  @State private var files: [OrcaComposerCommand] = []
+  @State private var highlighted = 0
+  @State private var menu: ComposerMenu?
+  @State private var hover: ComposerMenu?
+  @State private var contextPreview = false
+  @State private var insideContext = false
+  @State private var commandDown = false
+  @State private var dictating = false
+  @State private var dropping = false
+  private var glass: Glass { Glass(scheme) }
+  private var running: Bool { state.working && !state.waiting }
+  private var spring: Animation? { reduce ? nil : .spring(response: 0.22, dampingFraction: 0.88) }
+  private var attached: Bool { !state.images.isEmpty || !state.textAttachments.isEmpty }
+  private var hasContent: Bool {
+    !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || attached
+  }
+  private var candidate: ComposerToken? {
+    guard focused, state.editable, menu == nil, dismissed != token else { return nil }
+    return token
+  }
+  private var suggestions: [OrcaComposerCommand] {
+    guard let candidate else { return [] }
+    return candidate.category == .file ? files : candidate.filter(state.availableCommands)
+  }
+
+  public init(text: Binding<String>, state: ChatComposerState, actions: ChatComposerActions = .init()) {
+    _text = text
+    self.state = state
+    self.actions = actions
+  }
+
+  init(
+    text: Binding<String>, state: ChatComposerState, initialMenu: ComposerMenu,
+    actions: ChatComposerActions = .init()
+  ) {
+    self.init(text: text, state: state, actions: actions)
+    _menu = State(initialValue: initialMenu)
+  }
+
+  private var draft: some View {
+    ComposerEditor(
+      text: $text, handle: editor, editable: state.editable,
+      placeholder: state.waiting ? "Add a note…" : "Message, /command, or @file · Shift+↩ newline",
+      onFocus: { active in
+        focused = active
+        if active { close() } else { dictating = false }
+      },
+      onToken: { next in
+        if token != next {
+          token = next
+          files = []
+          highlighted = 0
+          dismissed = nil
+        }
+      }, onKey: handleKey,
+      onPaste: { board, selection in
+        state.editable && actions.paste(board, selection: selection, images: state.canAttach)
+      }
+    )
+    .frame(maxWidth: .infinity, minHeight: running ? 18 : 20, alignment: .leading)
+    .animation(spring, value: text)
+  }
+
+  private var content: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      if attached {
+        ComposerAttachments(
+          images: state.images, text: state.textAttachments, remove: actions.removeImage,
+          removeText: actions.removeTextAttachment
+        )
+        .disabled(!state.editable).transition(.move(edge: .bottom).combined(with: .opacity))
+      }
+      draft
+      ViewThatFits(in: .horizontal) {
+        toolbar(compact: false)
+        toolbar(compact: true)
+      }.frame(height: 28)
+    }.padding(12)
+      .background { card }
+      .background {
+        if running && hasContent {
+          ComposerEventRegion(onCommand: { commandDown = $0 })
+            .onDisappear { commandDown = false }
+        }
+      }
+      .modifier(
+        ComposerDrop(
+          importImages: actions.importImages, enabled: state.canAttach && state.editable,
+          targeted: $dropping)
+      )
+      .overlay(alignment: .topLeading) { popovers }
+  }
+
+  public var body: some View {
+    content
+      .animation(spring, value: menu)
+      .animation(spring, value: suggestions.isEmpty)
+      .animation(spring, value: attached)
+      .animation(spring, value: state.currentOptions.interaction)
+      .animation(spring, value: state.currentOptions.goal)
+      .onChange(of: activation) {
+        if activation == .inactive {
+          commandDown = false
+          dismissAll()
+        }
+      }
+      .onChange(of: text) { close() }
+      .onChange(of: state.commands) { highlighted = 0 }
+      .task(id: candidate) { await findFiles() }
+      .task(id: hover == .context || insideContext) { await showContextPreview() }
+  }
+
+  private var card: some View {
+    let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+    let color = running || focused ? glass.sheet : glass.card
+    return shape.fill(color)
+      .overlay {
+        shape.strokeBorder(
+          focused || dropping ? glass.focus : running ? glass.strong : glass.subtle,
+          lineWidth: dropping ? 1.25 : 0.75)
+      }
+      .overlay {
+        shape.inset(by: 1).strokeBorder(
+          LinearGradient(
+            colors: [.white.opacity(glass.dark ? 0.09 : 0.9), .clear],
+            startPoint: .top, endPoint: .center), lineWidth: 0.5)
+      }
+      .shadow(color: running || focused ? glass.sheetShadow : .clear, radius: 8, y: 4)
+      .animation(reduce ? nil : .easeOut(duration: 0.14), value: focused)
+      .contentShape(shape).onTapGesture {
+        close()
+        editor.focus()
+      }
+  }
+
+  private func toolbar(compact: Bool) -> some View {
+    HStack(spacing: 4) {
+      tool("paperclip", "Attach image", action: actions.attach).disabled(!state.canAttach || !state.editable)
+      if let mode = state.currentOptions.permission {
+        pickerButton(.permission, permissionLabel(mode), symbol: permissionIcon(mode), compact: compact)
+      }
+      if state.currentOptions.interaction == "plan" {
+        modeChip(
+          "/plan", detail: "Exit plan mode",
+          remove: {
+            await actions.change("interactionMode", "default")
+          })
+      }
+      if let goal = state.currentOptions.goal {
+        modeChip("/goal", detail: goal, remove: actions.clearGoal)
+      }
+      if !running { Spacer(minLength: 4) }
+      if state.catalog != nil || state.modelLabel != nil {
+        pickerButton(
+          .model, modelTitle, symbol: state.currentOptions.fastMode == true ? "bolt.fill" : nil,
+          compact: compact)
+      }
+      if let usage = state.currentOptions.contextPercent {
+        Button {
+          present(.context)
+        } label: {
+          ComposerContextRing(value: usage).glassBox(menu == .context ? glass.hover : .clear, radius: 6)
+        }.composerControl().accessibilityLabel("Context usage").accessibilityValue("\(usage)%")
+          .onHover { track(.context, over: $0) }
+      }
+      if running { Spacer(minLength: 2) }
+      if let dictate = actions.dictate, !running {
+        let active = state.dictating ?? dictating
+        tool(active ? "waveform" : "mic", active ? "Stop dictation" : "Dictate", active: active) {
+          close()
+          editor.focus()
+          dictating = !active
+          dictate()
+        }.disabled(!state.editable)
+      }
+      ComposerDeliveryControls(
+        state: state, hasContent: hasContent, commandDown: commandDown,
+        escapeShortcut: !focused && menu == nil && state.editable, submit: submit, stop: stop)
+    }
+  }
+
+  private func modeChip(_ label: String, detail: String, remove: (() async -> Void)?) -> some View {
+    Button {
+      if let remove { Task { await remove() } }
+    } label: {
+      HStack(spacing: 5) {
+        Text(verbatim: label).font(.chatMono(10))
+        if remove != nil { Image(systemName: "xmark").font(.system(size: 9)) }
+      }.foregroundStyle(glass.primary).padding(.horizontal, 7).frame(height: 24)
+        .glassBox(glass.track, radius: 5, stroke: glass.subtle)
+    }.composerControl().fixedSize().disabled(!state.changeOptions || remove == nil)
+      .help(detail).accessibilityLabel(remove == nil ? label : "Remove " + label)
+      .transition(.opacity.combined(with: .scale(scale: 0.86, anchor: .leading)))
+  }
+
+  private var modelTitle: String {
+    let label = state.modelLabel ?? state.currentModel?.label ?? "Model"
+    if let effort = state.effortLabel ?? state.effort { return label + " · " + effort }
+    return label
+  }
+
+  private func pickerButton(_ item: ComposerMenu, _ title: String, symbol: String?, compact: Bool)
+    -> some View
+  {
+    Button {
+      present(item)
+    } label: {
+      HStack(spacing: 4) {
+        if let symbol { Image(systemName: symbol).font(.system(size: 11)) }
+        if !compact || item == .model {
+          Text(verbatim: title).font(.chat(10, medium: item == .model && !running))
+            .lineLimit(1).truncationMode(.middle)
+        }
+        if !running {
+          Image(systemName: "chevron.down").font(.system(size: 8, weight: .medium))
+            .foregroundStyle(glass.tertiary)
+        }
+      }.foregroundStyle(glass.secondary)
+        .padding(.horizontal, compact ? 6 : 8).frame(height: 24)
+        .glassBox(
+          running || focused ? glass.card : glass.sheet, radius: 5,
+          stroke: menu == item || hover == item ? glass.focus : glass.subtle, width: 0.75)
+    }.composerControl().help(title).accessibilityLabel(item.title).accessibilityValue(title)
+      .onHover { track(item, over: $0) }
+  }
+
+  private func tool(_ symbol: String, _ title: String, active: Bool = false, action: @escaping () -> Void)
+    -> some View
+  {
+    Button(action: action) {
+      Image(systemName: symbol).font(.system(size: 13.5, weight: .regular))
+        .foregroundStyle(active ? glass.accent : glass.secondary)
+        .frame(width: 28, height: 28).glassBox(active ? glass.track : .clear, radius: 7)
+    }.composerControl().fixedSize().help(title).accessibilityLabel(title)
+  }
+
+  private var popovers: some View {
+    HStack(spacing: 0) {
+      if let menu {
+        if menu != .permission { Spacer(minLength: 0) }
+        ComposerChoices(menu: menu, state: state, actions: actions, dismiss: dismissAll)
+          .frame(maxWidth: menu == .context ? 248 : menu == .permission ? 208 : 276)
+          .id(menu)
+          .onHover { insideContext = menu == .context && $0 }
+          .background { ComposerEventRegion(outside: { if hover != menu { dismissAll() } }) }
+          .transition(popupTransition)
+      } else if !suggestions.isEmpty {
+        ComposerSuggestions(items: suggestions, highlighted: $highlighted, insert: insert)
+          .frame(maxWidth: 340)
+          .background { ComposerEventRegion(outside: dismissAll) }
+          .transition(popupTransition)
+      }
+    }.frame(maxWidth: .infinity, alignment: .leading)
+      .fixedSize(horizontal: false, vertical: true)
+      .alignmentGuide(.top) { $0[.bottom] + 8 }
+  }
+
+  private var popupTransition: AnyTransition {
+    reduce ? .opacity : .opacity.combined(with: .offset(y: 6))
+  }
+
+  private func handleKey(_ key: ComposerKey) -> Bool {
+    let choices = suggestions
+    switch key {
+    case .steerHead:
+      if let steer = actions.steerHead { Task { await steer() } }
+      return true
+    case .escape:
+      if menu != nil || !choices.isEmpty {
+        dismissAll()
+      } else if dictating {
+        dictating = false
+        return false
+      } else if running && state.canStop {
+        stop()
+      } else {
+        return false
+      }
+      return true
+    case .up, .down:
+      guard !choices.isEmpty else { return false }
+      highlighted = (highlighted + (key == .up ? choices.count - 1 : 1)) % choices.count
+      return true
+    case .tab where !choices.isEmpty, .submit(command: false) where !choices.isEmpty:
+      guard choices.indices.contains(highlighted) else { return false }
+      insert(choices[highlighted])
+      return true
+    case .tab: return false
+    case .submit(let command):
+      if menu != nil {
+        dismissAll()
+      } else if let delivery = state.delivery(command: command) {
+        submit(delivery)
+      }
+      return true
+    }
+  }
+
+  private func submit(_ delivery: OrcaChatDelivery) {
+    guard hasContent, state.editable, editor.view?.hasMarkedText() != true else { return }
+    dismissAll()
+    Task { await actions.send(delivery) }
+  }
+
+  private func stop() {
+    guard running, state.canStop, !state.stopping else { return }
+    dismissAll()
+    Task { await actions.stop() }
+  }
+
+  private func present(_ item: ComposerMenu) {
+    dismissed = token
+    let pin = item == .context && contextPreview
+    contextPreview = false
+    menu = menu == item && !pin ? nil : item
+  }
+
+  private func track(_ item: ComposerMenu, over: Bool) {
+    if over { hover = item } else if hover == item { hover = nil }
+  }
+
+  private func showContextPreview() async {
+    let hovering = hover == .context || insideContext
+    do { try await Task.sleep(for: .milliseconds(hovering ? 180 : 230)) } catch { return }
+    if hovering, menu == nil, suggestions.isEmpty {
+      contextPreview = true
+      menu = .context
+    } else if !hovering, contextPreview {
+      close()
+    }
+  }
+
+  private func close() {
+    contextPreview = false
+    insideContext = false
+    menu = nil
+  }
+
+  private func dismissAll() {
+    dismissed = token
+    close()
+  }
+
+  private func insert(_ command: OrcaComposerCommand) {
+    guard let candidate, command.category == candidate.category, editor.insert(command, for: candidate) else {
+      return
+    }
+    if command.category == .skill { actions.selectSkill(command) }
+    files = []
+  }
+
+  private func findFiles() async {
+    guard let candidate, candidate.category == .file else { return }
+    do { try await Task.sleep(for: .milliseconds(90)) } catch { return }
+    let result = await actions.files(candidate.query)
+    if !Task.isCancelled, self.candidate == candidate {
+      files = Array(result.filter { $0.category == .file }.prefix(16))
+    }
+  }
+}
+
+private struct ComposerDrop: ViewModifier {
+  var importImages: (([URL]) -> Void)?
+  let enabled: Bool
+  @Binding var targeted: Bool
+  func body(content: Content) -> some View {
+    if let importImages {
+      content.dropDestination(for: URL.self) { urls, _ in
+        guard enabled, !urls.isEmpty, urls.allSatisfy(\.isFileURL) else { return false }
+        importImages(urls)
+        return true
+      } isTargeted: {
+        targeted = enabled && $0
+      }
+    } else {
+      content
+    }
+  }
+}
+
+struct ComposerSuggestions: View {
+  let items: [OrcaComposerCommand]
+  @Binding var highlighted: Int
+  let insert: (OrcaComposerCommand) -> Void
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    let glass = Glass(scheme)
+    ScrollViewReader { proxy in
+      ScrollView {
+        VStack(spacing: 0) {
+          ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+            Button {
+              insert(item)
+            } label: {
+              HStack(spacing: 8) {
+                Image(systemName: icon(for: item)).frame(width: 15).foregroundStyle(glass.secondary)
+                Text(verbatim: item.token).font(.chatMono(11))
+                  .foregroundStyle(glass.primary).lineLimit(1).truncationMode(.middle).layoutPriority(1)
+                if let note = item.description {
+                  Text(verbatim: note).font(.chat(11)).foregroundStyle(glass.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if index == highlighted { Image(systemName: "return").font(.system(size: 10)) }
+              }.padding(.horizontal, 8).frame(height: 30).font(.system(size: 12))
+                .foregroundStyle(glass.secondary).glassBox(
+                  index == highlighted ? glass.track : .clear, radius: 6)
+            }.composerControl().onHover { if $0 { highlighted = index } }.id(index)
+          }
+        }
+      }.scrollIndicators(.hidden).onChange(of: highlighted) { proxy.scrollTo(highlighted) }
+    }.frame(height: CGFloat(min(6, items.count) * 30)).composerPopup(glass)
+  }
+
+  private func icon(for command: OrcaComposerCommand) -> String {
+    switch command.category {
+    case .skill: "wand.and.stars"
+    case .file: command.name.hasSuffix("/") ? "folder" : "doc"
+    case .command:
+      switch command.name {
+      case "plan": "checklist"
+      case "goal": "target"
+      case "compact": "arrow.down.right.and.arrow.up.left"
+      default: "terminal"
+      }
+    }
+  }
+}
