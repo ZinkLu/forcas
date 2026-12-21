@@ -61,9 +61,12 @@ public struct TerminalLiveState: Equatable, Sendable {
     let name = CommandIcons.title(enriched, worktree: worktree)
     let known = CommandIcons.name(process, detectedAgent: command == nil ? detectedAgent : nil)
     let running = !idle && (phase == .running || inspection?.work == .running || known != "terminal")
-    let icon = running && known == "terminal" && process != nil ? Self.utilityIcon(name) : known
+    let icon = running && known == "terminal" ? Self.utilityIcon(process == nil ? "" : name) : known
+    // The session picker prefers row.agent over row.icon. Keep both projections in sync
+    // when a shell starts a new foreground command before Orca refreshes its agent identity.
     return CompanionRow(
-      id, title: name, icon: .asset(icon), activity: running ? .working : .idle, agent: detectedAgent)
+      id, title: name, icon: .asset(icon), activity: running ? .working : .idle,
+      agent: CommandIcons.agent(icon))
   }
 
   private static func utilityIcon(_ name: String) -> String {

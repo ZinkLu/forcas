@@ -107,11 +107,33 @@ final class TerminalLiveStateTests: XCTestCase {
       XCTAssertEqual(row(prompt).activity, .idle)
       XCTAssertEqual(row(running).title, "swift")
       XCTAssertEqual(row(running).icon, .asset("swift"))
+      XCTAssertNil(row(running).agent)
       XCTAssertEqual(row(running).activity, .working)
       XCTAssertEqual(row(grid.state).icon, .asset("codex"))
+      XCTAssertEqual(row(grid.state).agent, "codex")
       XCTAssertEqual(row(grid.state).activity, .working)
     }
     feed("\u{1b}c")
     XCTAssertEqual(grid.state, TerminalLiveState())
+  }
+
+  func testRunningBeforeInspectionDoesNotTreatTheFolderNameAsACommand() throws {
+    let terminal = try XCTUnwrap(
+      OrcaTerminal([
+        "handle": "live", "worktreeId": "w", "executionHostId": "local", "ptyId": "pty",
+        "connected": true, "worktreePath": "/home/dev/vim"
+      ]))
+    var state = TerminalLiveState()
+    func current() -> CompanionRow {
+      state.row(
+        .terminal(host: "local", handle: "live"), terminal: terminal, inspection: nil,
+        agent: nil, worktree: nil)
+    }
+    state.startCommand(nil)
+    XCTAssertEqual(current().activity, .working)
+    XCTAssertEqual(current().icon, .asset("code-2"))
+    state.finishCommand(0)
+    XCTAssertEqual(current().icon, .asset("terminal"))
+    XCTAssertEqual(current().title, "vim")
   }
 }
