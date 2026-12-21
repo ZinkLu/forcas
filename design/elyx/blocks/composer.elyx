@@ -3,10 +3,11 @@ import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "controls/status-dot.elyx" as dots
+import "controls/action-button.elyx" as buttons
+import "controls/glass.elyx" as glass
 import "controls/badge.elyx" as badges
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
-import "controls/glass.elyx" as glass
 import "controls/icon-button.elyx" as icons
 import "resources/assets/activity.svg" as activityIcon
 import "resources/assets/check.svg" as checkIcon
@@ -486,7 +487,7 @@ export contextRingCritical = frame {
   }
 }
 
-// Dock order is feedback, root tasks, queue, lease editor, then the composer. Empty or disabled sections take no space.
+// Worker approvals precede feedback, root tasks, the personal queue and the composer. Empty sections take no space.
 // Only the latest accepted root plan is docked. Empty plans clear it. Keep subagent plans in the transcript.
 export rootTaskDock = frame {
   meta: {scope: "root", source: "TodoWrite / update_plan"},
@@ -657,7 +658,7 @@ export rootTaskDockExpanded = frame {
   }
 }
 
-// Show only supported actions. Up to four 40 pt rows before scrolling. Only personal entries can be reordered, edited, steered or removed.
+// Filter fromAgent entries before counting. They stay in the transcript, including during delivery. Scroll after four personal rows.
 @variants(queuePaused, queueBusy)
 export queueStrip = frame {
   meta: {delivery: "queue", state: "waiting"},
@@ -806,11 +807,13 @@ export queueBusy = frame : queueStrip {
 }
 
 export queueExpanded = frame {
+  meta: {excludesAgentMail: .true, scope: "personal"},
   width: 592px,
   max-height: 160px,
   layout: {stack: {direction: .column, align-items: .stretch}},
   fill: c.surface.sheet-subtle,
   corner-radius: 8px,
+  overflow: .scroll,
   children: [queueCard, personal, returned, agent],
 
   queueCard = frame : queueStrip {
@@ -822,7 +825,7 @@ export queueExpanded = frame {
       }
 
       badgeText {
-        contents: "Queued · 4"
+        contents: "Queued · 3"
       }
     }
   }
@@ -1043,9 +1046,11 @@ export queueExpanded = frame {
     }
   }
 
+  // Compatibility path only. The visible waiting row is message-cards.agentMailWaiting.
   agent = frame {
     width: 100%,
     height: 40px,
+    display: .none,
     layout: {
       grid: {
         columns: [.auto, 1fr, .auto],
@@ -3583,5 +3588,123 @@ export composerSuggestions = frame {
         vertical-align: .center
       }
     }
+  }
+}
+
+// Next send answers the pending async question. Skip advances the skipped-through marker without sending the draft.
+asyncComposerLibrary = frame {
+  doc: "The draft remains editable before and after Skip.",
+  left: 320px,
+  top: 2256px,
+  width: 640px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 32px}},
+  fill: c.surface.sheet,
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: l.radius.window,
+  padding: [32px, 24px, 24px],
+  children: [asyncQuestion, editor, asyncQuestionSkipped, afterSkip],
+
+  editor = frame : composerFocused {
+    inputBox {
+      inputRow {
+        filePill {
+          display: .none
+        }
+
+        placeholderText {
+          contents: "Use the release build."
+        }
+      }
+    }
+  }
+
+  afterSkip = frame : composerFocused {
+    inputBox {
+      inputRow {
+        filePill {
+          display: .none
+        }
+
+        placeholderText {
+          contents: "Use the release build."
+        }
+      }
+    }
+  }
+}
+
+@variants(asyncQuestionSkipped)
+export asyncQuestion = frame {
+  meta: {blocking: .false, source: "asyncQuestion"},
+  width: 592px,
+  height: 32px,
+  layout: {
+    grid: {
+      columns: [12px, .auto, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  fill: c.surface.sheet-subtle,
+  corner-radius: 8px,
+  padding: [0px, 12px],
+  children: [mark, prompt, note, skip],
+
+  mark = frame : dots.statusDotNeedsYou {}
+
+  prompt = text {
+    fill: c.ink.primary,
+    contents: "Which build should I test?",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.label,
+    vertical-align: .center
+  }
+
+  note = text {
+    fill: c.ink.secondary,
+    contents: "Your next message answers this question.",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+
+  skip = frame : buttons.secondaryButton {
+    height: 24px,
+    min-width: 24px,
+    padding-top: 0px,
+    padding-left: 8px,
+    padding-bottom: 0px,
+    padding-right: 8px,
+
+    label {
+      contents: "Skip",
+      font-size: n.typeSize.caption,
+      line-height: n.lineHeight.caption
+    }
+  }
+}
+
+export asyncQuestionSkipped = frame : asyncQuestion {
+  meta: {blocking: .false, state: "skipped"},
+
+  prompt {
+    fill[0].color: c.ink.secondary
+  }
+
+  mark {
+    display: .hidden
+  }
+
+  skip {
+    display: .none
+  }
+
+  note {
+    contents: "Skipped"
   }
 }
