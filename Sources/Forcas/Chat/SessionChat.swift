@@ -182,6 +182,7 @@ private struct SessionTranscriptPane: View {
       state.dock = feeds.dock.rows
       state.dockAvailable = feeds.dock.available
       state.dockRefused = feeds.dock.refused
+      state.dockGeneration = feeds.dock.generation
       state.elsewhere = feeds.dock.elsewhere
       state.sessions = feeds.sessionWorkers.workers
       state.approvals = feeds.approvals.entries
@@ -241,8 +242,15 @@ private struct SessionTranscriptPane: View {
       output.botQuestion = { await session.botQuestionState(for: $0, in: feeds) }
       output.workerResult = { await session.workerResult(dispatch: $0, for: feeds) }
       if session.canControlWorkerDock {
-        output.stopWorker = { await session.stopWorker($0, for: feeds) }
-        output.clearWorker = { await session.clearWorker($0, for: feeds) }
+        let generation = feeds.dock.generation
+        output.stopWorker = {
+          guard generation == feeds.dock.generation else { return }
+          await session.stopWorker($0, for: feeds)
+        }
+        output.clearWorker = {
+          guard generation == feeds.dock.generation else { return }
+          await session.clearWorker($0, for: feeds)
+        }
       }
       if session.canAnswerWorkerApproval {
         output.answerWorker = { await session.answerWorkerApproval($0, decision: $1, for: feeds) }

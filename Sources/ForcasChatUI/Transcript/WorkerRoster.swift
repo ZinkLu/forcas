@@ -13,6 +13,7 @@ public struct ChatWorkerState: Equatable, Sendable {
   public var elsewhere: [WorkerDockElsewhere] = []
   public var dockAvailable = false
   public var dockRefused = false
+  public var dockGeneration = 0
   public var sessions: [SessionWorker] = []
   public var approvals: [WorkerApprovalEntry] = []
   public var submitting: Set<WorkerApprovalEntry.ID> = []

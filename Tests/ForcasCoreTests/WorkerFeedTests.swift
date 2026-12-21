@@ -172,6 +172,60 @@ final class WorkerFeedTests: XCTestCase {
     XCTAssertFalse(feeds.approvals.available)
   }
 
+  func testSuccessfulColdSeedIsSharedAcrossVisitsButNotConnections() async throws {
+    let client = MockWebSocketTransport()
+    let store = connected(client)
+    let read = "orchestration.workerDockRead"
+    let first = UUID()
+    store.beginWorkerObservation(visit: first, for: store.activeDraft)
+    try await waitFor { await client.calls.contains { $0.method == read } }
+    store.endWorkerObservation(visit: first)
+    XCTAssertTrue(store.chat.workerDockSeeds.completed.isEmpty)
+
+    let seeded: JSONValue = ["revision": 0, "expired": false, "identities": [], "rows": []]
+    await client.on(read) { _ in seeded }
+    let second = UUID()
+    store.beginWorkerObservation(visit: second, for: store.activeDraft)
+    try await waitFor { store.chat.workerDockSeeds.completed.contains(self.party) }
+    store.endWorkerObservation(visit: second)
+    let third = UUID()
+    store.beginWorkerObservation(visit: third, for: store.activeDraft)
+    try await waitFor { await client.subscribedMethods.count == 3 }
+    store.endWorkerObservation(visit: third)
+    let warmReads = await client.calls.filter { $0.method == read }
+    XCTAssertEqual(warmReads.count, 2)
+
+    store.connectionID = UUID()
+    let fourth = UUID()
+    store.beginWorkerObservation(visit: fourth, for: store.activeDraft)
+    try await waitFor { store.chat.workerDockSeeds.completed.contains(self.party) }
+    store.endWorkerObservation(visit: fourth)
+    let reads = await client.calls.filter { $0.method == read }
+    XCTAssertEqual(reads.count, 3)
+  }
+
+  func testDockEpochChangeInvalidatesOldConfirmationsAndAcceptsLowerRevision() async throws {
+    let client = MockWebSocketTransport()
+    let feed = WorkerDockFeed(party: party, client: client)
+    defer { feed.stop() }
+    feed.observe(WorkerDockPresence(["revision": "first:10", "open": true]))
+    try await waitFor { await client.subscribedMethods.count == 1 }
+    await client.emit(method: dock, result: snapshot(80))
+    try await waitFor { feed.revision == 80 }
+    let generation = feed.generation
+    feed.observe(WorkerDockPresence(["revision": "first:12", "open": true]))
+    XCTAssertEqual(feed.revision, 80)
+    XCTAssertEqual(feed.generation, generation)
+    feed.observe(WorkerDockPresence(["revision": "next:1", "open": true]))
+    XCTAssertFalse(feed.available)
+    XCTAssertNil(feed.revision)
+    XCTAssertNotEqual(feed.generation, generation)
+    try await waitFor { await client.subscribedMethods.count == 2 }
+    await client.emit(method: dock, result: snapshot(1, state: "needs-you"))
+    try await waitFor { feed.revision == 1 }
+    XCTAssertEqual(feed.rows.first?.state, .needsYou)
+  }
+
   func testSubscriptionRetriesTransportLossAndStopsAtRefusal() async throws {
     let client = MockWebSocketTransport()
     let feed = WorkerDockFeed(party: party, client: client, retry: .milliseconds(10))

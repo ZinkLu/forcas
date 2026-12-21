@@ -21,12 +21,15 @@ public final class ChatWorkerFeeds {
   public internal(set) var stoppingProvider = false
   public internal(set) var commandGeneration = 0
 
-  init(visit: UUID, session: String, party: String, connection: UUID, client: any OrcaUnaryRpcTransport) {
+  init(
+    visit: UUID, session: String, party: String, connection: UUID, client: any OrcaUnaryRpcTransport,
+    seeds: WorkerDockSeeds
+  ) {
     self.visit = visit
     self.session = session
     self.party = party
     self.connection = connection
-    dock = WorkerDockFeed(party: party, client: client)
+    dock = WorkerDockFeed(party: party, client: client, seeds: seeds)
     sessionWorkers = SessionWorkersFeed(session: session, client: client)
     sessionWorkers.refresh()
     if let stream = client as? any OrcaStreamingRpcTransport {
@@ -77,8 +80,12 @@ extension ForcasStore {
       if feeds.visit == visit, feeds.connection == connectionID, feeds.session == id { return }
       feeds.stop()
     }
+    if chat.workerDockSeeds.connection != connectionID {
+      chat.workerDockSeeds = WorkerDockSeeds(connection: connectionID)
+    }
     let feeds = ChatWorkerFeeds(
-      visit: visit, session: id, party: party, connection: connectionID, client: client)
+      visit: visit, session: id, party: party, connection: connectionID, client: client,
+      seeds: chat.workerDockSeeds)
     chat.workerFeeds = feeds
     feeds.dock.observe(chat.backgroundTasks?.workerDock)
   }

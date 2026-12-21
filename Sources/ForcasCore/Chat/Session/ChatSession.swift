@@ -36,6 +36,7 @@ public final class ChatSession {
   public internal(set) var backgroundTasksKnown = false
   public internal(set) var subagentRoster: [SubagentRosterEntry] = []
   public internal(set) var workerFeeds: ChatWorkerFeeds?
+  @ObservationIgnored var workerDockSeeds = WorkerDockSeeds()
   public internal(set) var journalEpoch: String?
   public internal(set) var submissionProblems: [String: String] = [:]
   internal var promptLocks: Set<PromptKey> = []

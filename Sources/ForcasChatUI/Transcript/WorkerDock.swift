@@ -136,7 +136,7 @@ private struct WorkerDockRow: View {
         }.disabled(pending)
       } else if worker.canStop, callbacks.stopWorker != nil {
         WorkerAction(title: pending ? "Stopping…" : "Stop") {
-          showDetail?(.stop(worker))
+          showDetail?(.stop(worker, state.dockGeneration))
         }.disabled(pending)
       }
     } else if let target = row.providerTarget, callbacks.stopBackgroundTask != nil {
@@ -149,7 +149,7 @@ private struct WorkerDockRow: View {
 enum WorkerDetail {
   case report(String)
   case task(String, Int)
-  case stop(WorkerDockEntry)
+  case stop(WorkerDockEntry, Int)
   case stopTask(String, String)
   case stopAll
   case subagent(String)

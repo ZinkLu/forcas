@@ -26,8 +26,8 @@ struct WorkerDetails: View {
       } else {
         unavailable
       }
-    case .stop(let selected):
-      if let stop = callbacks.stopWorker,
+    case .stop(let selected, let generation):
+      if generation == turn.workerState.dockGeneration, let stop = callbacks.stopWorker,
         let row = turn.workerState.dock.first(where: {
           $0.id == selected.id && $0.dispatchId == selected.dispatchId && $0.canStop
         })

@@ -2,6 +2,16 @@ import Foundation
 import Observation
 import OrcaProtocol
 
+/// A completed cold read belongs to a runtime connection. Never keep a client, a task or rows
+/// here. A cancelled or unsuccessful first visit may retry when the user opens the chat again.
+@MainActor
+final class WorkerDockSeeds {
+  let connection: UUID
+  fileprivate(set) var completed = Set<String>()
+
+  init(connection: UUID = UUID()) { self.connection = connection }
+}
+
 /// One visit to a structured chat. Presence belongs to the chat, not to a coordinator turn.
 @Observable
 @MainActor
@@ -13,24 +23,39 @@ public final class WorkerDockFeed {
   public private(set) var revision: Int?
   public private(set) var presence: WorkerDockPresence?
   public private(set) var refused = false
+  public private(set) var generation = 0
 
   let party: String
   @ObservationIgnored private let client: any OrcaUnaryRpcTransport
   @ObservationIgnored private let retry: Duration
+  @ObservationIgnored private let seeds: WorkerDockSeeds
   @ObservationIgnored private var seed: Task<Void, Never>?
   @ObservationIgnored private var stream: Task<Void, Never>?
   @ObservationIgnored private var window: Task<Void, Never>?
   @ObservationIgnored private var expiry: Task<Void, Never>?
   @ObservationIgnored private var latest: WorkerDockSnapshot?
 
-  init(party: String, client: any OrcaUnaryRpcTransport, retry: Duration = .seconds(5)) {
+  init(
+    party: String, client: any OrcaUnaryRpcTransport, seeds: WorkerDockSeeds = WorkerDockSeeds(),
+    retry: Duration = .seconds(5)
+  ) {
     self.party = party
     self.client = client
+    self.seeds = seeds
     self.retry = retry
   }
 
   func observe(_ next: WorkerDockPresence?) {
     let changed = next != presence
+    // A host may replace its dock store without dropping the transport. Its new revision
+    // counter starts over and confirmations from the previous store must be invalidated.
+    if let previous = presence, let next, previous.open, next.open,
+      previous.revision.prefix(while: { $0 != ":" }) != next.revision.prefix(while: { $0 != ":" })
+    {
+      stream?.cancel()
+      stream = nil
+      reset()
+    }
     if changed { presence = next }
     guard next?.open == true else {
       if stream != nil || available {
@@ -38,12 +63,16 @@ public final class WorkerDockFeed {
         stream = nil
         reset()
       }
-      if next == nil, seed == nil, !refused {
-        seed = Task { [client, party] in
+      if next == nil, seed == nil, !refused, !seeds.completed.contains(party) {
+        seed = Task { [client, party, seeds] in
           guard !Task.isCancelled else { return }
-          _ = try? await client.call(
+          let raw = try? await client.call(
             method: "orchestration.workerDockRead",
             params: ["party": .string(party), "seed": true, "includeRows": false, "currentOnly": true])
+          guard !Task.isCancelled, let raw, let result = WorkerDockSnapshot(raw),
+            !result.unavailable, !result.expired
+          else { return }
+          seeds.completed.insert(party)
         }
       }
       return
@@ -91,6 +120,7 @@ public final class WorkerDockFeed {
     expiry?.cancel()
     latest = snapshot
     revision = snapshot.revision
+    if available && (snapshot.unavailable || snapshot.expired) { generation &+= 1 }
     available = !snapshot.unavailable && !snapshot.expired
     let now = Date().timeIntervalSince1970 * 1000
     let membership = WorkerDockMembership(snapshot, now: now)
@@ -142,11 +172,13 @@ public final class WorkerDockFeed {
       // During reconnect the last known roster is useful, but no longer authorizes owner actions.
       window?.cancel()
       expiry?.cancel()
+      generation &+= 1
       available = false
     }
   }
 
   private func reset() {
+    generation &+= 1
     window?.cancel()
     window = nil
     expiry?.cancel()
