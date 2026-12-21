@@ -52,6 +52,7 @@ public final class TerminalSession: ObservableObject {
   private var render: Task<Void, Never>?
   private var watchdog: Task<Void, Never>?
   private var scrollTask: Task<Void, Never>?
+  private var clearTask: Task<Bool, Never>?
   private var needsPaint = false
   private enum Write: Sendable {
     case frame(TerminalFrame)
@@ -436,15 +437,30 @@ public final class TerminalSession: ObservableObject {
     }
   }
 
-  /// A local display action, available even when the viewer has no write access.
-  public func clearScrollback() async {
-    guard let decoder, screen != nil else { return }
+  public enum ClearResult: Equatable, Sendable { case local, synchronized, unavailable }
+
+  /// Always clear the local emulator immediately. Only a verified controller can also
+  /// clear the provider and headless buffers used for a later attachment.
+  @discardableResult
+  public func clearScrollback() async -> ClearResult {
+    guard let decoder, screen != nil else { return .unavailable }
     let id = generation
     scrollTask?.cancel()
     guard let cleared = try? await decoder.clearScrollback(), id == generation,
       self.decoder === decoder
-    else { return }
+    else { return .unavailable }
     screen = cleared
+    guard canControl, controlling, let selection, let transport else { return .local }
+    clearTask?.cancel()
+    let work = Task {
+      do {
+        try await CompanionRPC(transport).clearBuffer(selection)
+        return true
+      } catch { return false }
+    }
+    clearTask = work
+    let synchronized = await work.value
+    return synchronized && id == generation ? .synchronized : .unavailable
   }
 
   public func scroll(to offset: Int) {
@@ -482,6 +498,8 @@ public final class TerminalSession: ObservableObject {
   /// Stop delivery before inspecting the decoder cursor. Never replay input across a disconnect.
   private func stopStream() {
     generation = UUID()
+    clearTask?.cancel()
+    clearTask = nil
     controlling = false
     writes?.finish()
     writes = nil

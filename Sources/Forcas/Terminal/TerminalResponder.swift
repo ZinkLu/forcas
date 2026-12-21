@@ -14,6 +14,8 @@ struct TerminalResponder: NSViewRepresentable {
   @Binding var focused: Bool
   var markedSelection: Binding<NSRange> = .constant(.init(location: 0, length: 0))
 
+  var menu: Binding<TerminalMenu?> = .constant(nil)
+
   func makeNSView(context: Context) -> InputView { InputView(parent: self) }
   func updateNSView(_ view: InputView, context: Context) {
     view.update(self)
@@ -90,7 +92,10 @@ struct TerminalResponder: NSViewRepresentable {
     private func setActive(_ value: Bool) {
       guard value != active else { return }
       active = value
-      if !value { pressed.removeAll() }
+      if !value {
+        pressed.removeAll()
+        if parent.menu.wrappedValue != nil { parent.menu.wrappedValue = nil }
+      }
       if parent.screen.focusEvents { parent.terminal.input(.focus(value)) }
       Task { @MainActor [weak self] in
         guard let self, active == value else { return }
@@ -163,7 +168,7 @@ struct TerminalResponder: NSViewRepresentable {
     private func shortcut(_ event: NSEvent) -> Bool {
       let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
       let key = event.charactersIgnoringModifiers?.lowercased()
-      if flags == [.command, .option], key == "k" {
+      if flags == .command || flags == [.command, .option], key == "k" {
         clearScrollback(nil)
         return true
       }
@@ -190,6 +195,18 @@ struct TerminalResponder: NSViewRepresentable {
     }
 
     override func keyDown(with event: NSEvent) {
+      if var menu = parent.menu.wrappedValue {
+        switch event.keyCode {
+        case 125, 126:
+          menu.move(event.keyCode == 125 ? 1 : -1)
+          parent.menu.wrappedValue = menu
+        case 36, 76:
+          parent.menu.wrappedValue = nil
+          if let active = menu.active { menu.perform(active) }
+        default: parent.menu.wrappedValue = nil
+        }
+        return
+      }
       if event.modifierFlags.contains(.command) {
         if !shortcut(event) { super.keyDown(with: event) }
         return
@@ -420,24 +437,24 @@ struct TerminalResponder: NSViewRepresentable {
       if !report(event, .press, button: .right) { showMenu(event) }
     }
 
-    func terminalMenu() -> NSMenu {
-      let menu = NSMenu()
-      menu.autoenablesItems = false
-      func add(_ label: String, _ action: Selector, key: String, enabled: Bool = true) -> NSMenuItem {
-        let item = menu.addItem(withTitle: label, action: action, keyEquivalent: key)
-        item.target = self
-        item.isEnabled = enabled
-        return item
+    func terminalMenu(at origin: CGPoint = .zero) -> TerminalMenu {
+      TerminalMenu(
+        origin: origin, canCopy: parent.selection != nil,
+        canPaste: parent.terminal.canControl && parent.terminal.controlling
+      ) { [weak self] command in
+        switch command {
+        case .copy: self?.copy(nil)
+        case .paste: self?.paste(nil)
+        case .selectAll: self?.selectAll(nil)
+        case .clear: self?.clearScrollback(nil)
+        }
       }
-      _ = add("Copy", #selector(copy(_:)), key: "c", enabled: parent.selection != nil)
-      _ = add("Paste", #selector(paste(_:)), key: "v", enabled: parent.terminal.canControl)
-      _ = add("Select All", #selector(selectAll(_:)), key: "a")
-      menu.addItem(.separator())
-      add("Clear", #selector(clearScrollback(_:)), key: "k").keyEquivalentModifierMask = [.option, .command]
-      return menu
     }
     private func showMenu(_ event: NSEvent) {
-      NSMenu.popUpContextMenu(terminalMenu(), with: event, for: self)
+      let point = convert(event.locationInWindow, from: nil)
+      parent.menu.wrappedValue = terminalMenu(
+        at: .init(
+          x: point.x - gridOrigin.x, y: point.y - gridOrigin.y))
     }
     override func rightMouseDragged(with event: NSEvent) { _ = report(event, .motion, button: .right) }
     override func otherMouseDragged(with event: NSEvent) { _ = report(event, .motion, button: .middle) }

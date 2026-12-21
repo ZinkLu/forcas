@@ -156,11 +156,12 @@ actor TerminalDecoder {
     return try grid.screen()
   }
 
-  /// Apply ED + home only to the local emulator. Preserve PTY, dimensions,
-  /// input modes and the attached stream's output-credit accounting.
+  /// Cancel a pending escape, clear the display and saved lines, and home the local cursor.
+  /// A pre-clear cursor must never resurrect discarded output on a later resume.
   func clearScrollback() throws -> TerminalScreen? {
     guard let grid else { return nil }
-    grid.write(Data("\u{1B}[2J\u{1B}[3J\u{1B}[H".utf8))
+    streamToken = nil
+    grid.write(Data("\u{18}\u{1B}[2J\u{1B}[3J\u{1B}[H".utf8))
     grid.scroll(to: 0)
     return try grid.screen()
   }

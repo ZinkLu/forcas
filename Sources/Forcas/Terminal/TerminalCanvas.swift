@@ -240,6 +240,7 @@ struct TerminalBackdrop<Content: View>: View {
 struct LiveTerminal: View {
   @ObservedObject var terminal: TerminalSession
   @State private var selection: TerminalSelection?
+  @State private var menu: TerminalMenu?
   @State private var composition = ""
   @State private var markedSelection = NSRange(location: 0, length: 0)
   @State private var focused = false
@@ -268,9 +269,10 @@ struct LiveTerminal: View {
             .allowsHitTesting(false)
             TerminalResponder(
               terminal: terminal, screen: screen, layout: layout, selection: $selection,
-              composition: $composition, focused: $focused, markedSelection: $markedSelection
+              composition: $composition, focused: $focused, markedSelection: $markedSelection, menu: $menu
             )
             .padding(-TerminalLayout.padding)
+            TerminalMenuView(menu: $menu)
           }
           if let issue = terminal.issue?.errorDescription ?? terminal.listError {
             HStack(spacing: 12) {

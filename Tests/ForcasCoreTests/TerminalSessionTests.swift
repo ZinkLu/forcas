@@ -338,7 +338,8 @@ final class TerminalSessionTests: XCTestCase {
     try await until { (session.screen?.totalRows ?? 0) > 20 }
     session.scroll(to: 0)
     try await until { session.screen?.atBottom == false }
-    await session.clearScrollback()
+    let result = await session.clearScrollback()
+    XCTAssertEqual(result, .local)
     let cleared = try XCTUnwrap(session.screen)
     XCTAssertTrue(cleared.visibleText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     XCTAssertEqual(cleared.totalRows, cleared.viewport.rows)

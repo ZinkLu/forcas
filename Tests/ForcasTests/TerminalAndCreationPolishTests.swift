@@ -9,6 +9,7 @@ import XCTest
 /// Drives the production subscription, Ghostty decoder and NSView without affecting a user's PTY.
 private actor CanvasTransport: OrcaTerminalTransport {
   private(set) var frames: [TerminalFrame] = []
+  private(set) var clears = 0
   private var listener: (@Sendable (OrcaRpcStreamFrame) -> Void)?
 
   func output(_ text: String) {
@@ -25,6 +26,10 @@ private actor CanvasTransport: OrcaTerminalTransport {
 
   func call(method: String, params: [String: JSONValue]?, timeoutSeconds: TimeInterval) -> JSONValue {
     if method == "terminal.unsubscribe" { return ["ok": true] }
+    if method == "terminal.clearBuffer" {
+      clears += 1
+      return ["clear": ["handle": "terminal-test", "cleared": true]]
+    }
     return [
       "terminals": [
         [
@@ -300,8 +305,8 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     view.mouseUp(with: try mouse(.leftMouseUp, column: 4))
     XCTAssertEqual(view.parent.selection?.text(from: view.parent.screen), "hello")
     let menu = view.terminalMenu()
-    XCTAssertTrue(menu.item(withTitle: "Copy")?.isEnabled == true)
-    XCTAssertEqual(menu.item(withTitle: "Clear")?.keyEquivalentModifierMask, [.option, .command])
+    XCTAssertTrue(menu.enabled(.copy))
+    XCTAssertEqual(TerminalMenu.Command.clear.shortcut, "⌘K")
 
     view.keyDown(with: try keyEvent(window, 8, "c", .control))
     view.keyDown(with: try keyEvent(window, 2, "d", .control))
@@ -327,9 +332,22 @@ final class TerminalAndCreationPolishTests: XCTestCase {
         "\u{3}", "\u{4}", "\u{c}", "\u{1b}OA", "\u{1b}f", "你好🦊",
         "\u{1b}[200~a\nb\u{1b}[201~"
       ])
-    XCTAssertFalse(view.performKeyEquivalent(with: try keyEvent(window, 40, "k", .command)))
-    XCTAssertTrue(view.performKeyEquivalent(with: try keyEvent(window, 40, "k", [.command, .option])))
+    XCTAssertTrue(view.performKeyEquivalent(with: try keyEvent(window, 40, "k", .command)))
     try await until { session.screen?.visibleText.contains("hello") == false }
+    try await until { await client.clears == 1 }
+    await client.output(String(repeating: "discard\r\n", count: 60))
+    try await until { (session.screen?.totalRows ?? 0) > 50 }
+    view.rightMouseDown(with: try mouse(.rightMouseDown, column: 3))
+    try await until { view.parent.menu.wrappedValue != nil }
+    view.keyDown(with: try keyEvent(window, 126, "", []))
+    XCTAssertEqual(view.parent.menu.wrappedValue?.active, .clear)
+    view.keyDown(with: try keyEvent(window, 36, "\r", []))
+    try await until { await client.clears == 2 }
+    XCTAssertNil(view.parent.menu.wrappedValue)
+    XCTAssertEqual(session.screen?.totalRows, session.screen?.viewport.rows)
+    XCTAssertFalse(session.screen?.visibleText.contains("discard") == true)
+    XCTAssertTrue(session.screen?.bracketedPaste == true)
+    XCTAssertTrue(session.screen?.applicationCursor == true)
     let afterClear = await client.frames
     XCTAssertEqual(afterClear.count, 9)
     for width in [622, 640, 652] {

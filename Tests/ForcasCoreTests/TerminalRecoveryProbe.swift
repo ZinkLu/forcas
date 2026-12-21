@@ -18,6 +18,7 @@ extension IsolatedRuntimeProbe {
     }
     for _ in 0..<150 where !session.canControl { try await Task.sleep(for: .milliseconds(30)) }
     let prior = try XCTUnwrap(session.screen)
+    XCTAssertFalse(prior.visibleText.contains("DA1_OK"))
     try await fault.interrupt()
     for _ in 0..<100 where session.issue == nil { try await Task.sleep(for: .milliseconds(10)) }
     XCTAssertEqual(session.issue, .unavailable)

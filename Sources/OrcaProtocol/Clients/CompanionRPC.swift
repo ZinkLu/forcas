@@ -180,6 +180,20 @@ public struct CompanionRPC: Sendable {
     }
   }
 
+  public func clearBuffer(_ terminal: OrcaTerminal) async throws {
+    guard terminal.writable else { throw OrcaRpcError.invalidResponse }
+    let matches = try await terminals(workspace: terminal.workspace, handle: terminal.id)
+    guard let current = matches.first, current.writable, current.isSameProcess(as: terminal) else {
+      throw OrcaRpcError.invalidResponse
+    }
+    try Task.checkCancellation()
+    // Unlike terminal.close, this method accepts only TerminalHandle.
+    let result = try await client.call(
+      method: "terminal.clearBuffer", params: ["terminal": .string(current.id)], timeoutSeconds: 5)
+    guard result["clear"]?["cleared"] == true, result["clear"]?["handle"]?.stringValue == current.id
+    else { throw OrcaRpcError.invalidResponse }
+  }
+
   public func close(_ terminal: OrcaTerminal) async throws {
     let matches = try await terminals(workspace: terminal.workspace, handle: terminal.id)
     guard matches.count == 1, let current = matches.first, current.connected,

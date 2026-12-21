@@ -86,6 +86,23 @@ final class CompanionRPCTests: XCTestCase {
     XCTAssertEqual(calls.map(\.method), ["terminal.list"])
   }
 
+  func testClearBufferRevalidatesTheHandleBeforeMutatingHostHistory() async throws {
+    let transport = CompanionRPCFixture([
+      "terminal.list": [["terminals": [terminal()]], ["terminals": [terminal("replacement")]]],
+      "terminal.clearBuffer": [["clear": ["handle": "task", "cleared": true]]]
+    ])
+    let rpc = CompanionRPC(transport)
+    let value = try XCTUnwrap(OrcaTerminal(terminal()))
+    try await rpc.clearBuffer(value)
+    do {
+      try await rpc.clearBuffer(value)
+      XCTFail("Reused terminal must keep its history")
+    } catch OrcaRpcError.invalidResponse {}
+    let calls = await transport.calls
+    XCTAssertEqual(calls.map(\.method), ["terminal.list", "terminal.clearBuffer", "terminal.list"])
+    XCTAssertEqual(calls[1].params, ["terminal": "task"])
+  }
+
   func testInspectionChecksIncarnationAndOnlyProvenIdle() throws {
     let current = try XCTUnwrap(OrcaTerminal(terminal()))
     XCTAssertNil(TerminalForeground(["process": ["ptyIncarnationId": "different"]], terminal: current))

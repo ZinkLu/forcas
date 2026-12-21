@@ -148,6 +148,10 @@ final class IsolatedRuntimeProbe: XCTestCase {
     XCTAssertEqual(app.selected?.title, "Fixture")
     XCTAssertEqual(app.selected?.icon, .asset("terminal"))
     XCTAssertEqual(app.selected?.activity, .idle)
+    let cleared = await session.clearScrollback()
+    XCTAssertEqual(cleared, .synchronized)
+    XCTAssertEqual(session.screen?.totalRows, session.screen?.viewport.rows)
+    XCTAssertFalse(session.screen?.visibleText.contains("DA1_OK") == true)
     task.cancel()
     await task.value
     let transport = try XCTUnwrap(store.transport as? any OrcaTerminalTransport)
