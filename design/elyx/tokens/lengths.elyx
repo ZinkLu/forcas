@@ -45,6 +45,8 @@ export size = tokens {
   traffic-dot: 12,
   sheet-header-h: 44,
   // Optical marks are centered inside grid-sized slots.
+  working-ring: 8,
+  working-stroke: 2,
   activity-dot: 6,
   unread-dot: 4.5,
   hairline: 0.5,

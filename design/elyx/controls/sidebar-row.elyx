@@ -10,6 +10,7 @@ import "resources/assets/plus.svg" as plusIcon
 import "resources/assets/branch.svg" as branchIcon
 import "resources/assets/server.svg" as serverIcon
 import "controls/glass.elyx" as glass
+import "controls/badge.elyx" as badges
 
 @variants(
   sidebarRowSelected,
@@ -17,6 +18,7 @@ import "controls/glass.elyx" as glass
   sidebarRowSelectedRunning,
   sidebarRowNeedsYou,
   sidebarRowSelectedNeedsYou,
+  sidebarRowUnread,
   sidebarRowHover,
   sidebarRowDragging
 )
@@ -68,15 +70,10 @@ export sidebarRow = frame {
       }
     }
 
-    statusPip = shape {
+    statusPip = frame : badges.railBadge {
       left: 16px,
       top: 16px,
-      width: 8px,
-      height: 8px,
-      display: .none,
-      fill: colorTokens.accent.needs-you,
-      border: {color: colorTokens.surface.shell, width: lengthTokens.size.rule},
-      type: .ellipse
+      display: .none
     }
   }
 
@@ -94,7 +91,11 @@ export sidebarRow = frame {
     layout: {
       stack: {justify-content: .center, align-items: .center, item-gap: 4px}
     },
-    children: [hostHint, moreBtn, newChatBtn],
+    children: [hostHint, moreBtn, unread, newChatBtn],
+
+    unread = frame : badges.railBadgeUnread {
+      display: .none
+    }
 
     hostHint = text {
       display: .none,
@@ -185,11 +186,8 @@ export sidebarRowRunning = frame : sidebarRow {
   }
 
   avatarBox {
+    @with-variant(badges.railBadgeWorking)
     statusPip {
-      shadow[0].drop-shadow.color: colorTokens.accent.running-halo,
-      shadow[0].drop-shadow.offset: [0px, 0px],
-      shadow[0].drop-shadow.blur-radius: 0px,
-      shadow[0].drop-shadow.spread: 4px,
       display: .visible
     }
   }
@@ -207,18 +205,15 @@ export sidebarRowSelectedRunning = frame : sidebarRow {
     }
   }
 
-  avatarBox {
-    statusPip {
-      shadow[0].drop-shadow.color: colorTokens.accent.running-halo,
-      shadow[0].drop-shadow.offset: [0px, 0px],
-      shadow[0].drop-shadow.blur-radius: 0px,
-      shadow[0].drop-shadow.spread: 4px,
-      display: .visible
-    }
-  }
-
   titleText {
     font-style: "Medium"
+  }
+
+  avatarBox {
+    @with-variant(badges.railBadgeWorking)
+    statusPip {
+      display: .visible
+    }
   }
 
   selection {
@@ -239,6 +234,7 @@ export sidebarRowNeedsYou = frame : sidebarRow {
   }
 
   avatarBox {
+    @with-variant(badges.railBadgeNeedsYou)
     statusPip {
       display: .visible
     }
@@ -262,6 +258,7 @@ export sidebarRowSelectedNeedsYou = frame : sidebarRow {
   }
 
   avatarBox {
+    @with-variant(badges.railBadgeNeedsYou)
     statusPip {
       display: .visible
     }
@@ -269,6 +266,21 @@ export sidebarRowSelectedNeedsYou = frame : sidebarRow {
 
   selection {
     display: .visible
+  }
+}
+
+export sidebarRowUnread = frame : sidebarRow {
+  left: 40px,
+  top: 600px,
+
+  titleText {
+    font-style: "Medium"
+  }
+
+  trailingSlot {
+    unread {
+      display: .visible
+    }
   }
 }
 
@@ -376,7 +388,12 @@ export reorderDropSlot = frame {
   }
 }
 
-@variants(projectRowRunning, projectRowNeedsYou, projectRowTermActive)
+@variants(
+  projectRowRunning,
+  projectRowNeedsYou,
+  projectRowUnread,
+  projectRowTermActive
+)
 export projectRow = frame {
   meta: {code: "Sources/Forcas/Sidebar/SidebarRows.swift#GroupHeader"},
   left: 600px,
@@ -425,15 +442,10 @@ export projectRow = frame {
       }
     }
 
-    statusPip = shape {
+    statusPip = frame : badges.railBadge {
       left: 16px,
       top: 16px,
-      width: 8px,
-      height: 8px,
-      display: .none,
-      fill: colorTokens.accent.needs-you,
-      border: {color: colorTokens.surface.shell, width: lengthTokens.size.rule},
-      type: .ellipse
+      display: .none
     }
   }
 
@@ -451,7 +463,11 @@ export projectRow = frame {
     layout: {
       stack: {justify-content: .center, align-items: .center, item-gap: 4px}
     },
-    children: [wtCountPill, newTaskBtn],
+    children: [wtCountPill, unread, newTaskBtn],
+
+    unread = frame : badges.railBadgeUnread {
+      display: .none
+    }
 
     // Clickable worktree count badge (shows total worktrees across machines; opens worktree manager/creator)
     wtCountPill = frame {
@@ -509,22 +525,18 @@ export projectRowRunning = frame : projectRow {
   left: 600px,
   top: 120px,
 
-  avatarBox {
-    statusPip {
-      shadow[0].drop-shadow.color: colorTokens.accent.running-halo,
-      fill[0].color: colorTokens.accent.needs-you,
-      shadow[0].drop-shadow.offset: [0px, 0px],
-      shadow[0].drop-shadow.blur-radius: 0px,
-      shadow[0].drop-shadow.spread: 4px,
-      display: .visible
-    }
-  }
-
   trailingSlot {
     newTaskBtn {
       plusGlyph {
         fill[0].color: colorTokens.ink.secondary
       }
+    }
+  }
+
+  avatarBox {
+    @with-variant(badges.railBadgeWorking)
+    statusPip {
+      display: .visible
     }
   }
 }
@@ -533,18 +545,33 @@ export projectRowNeedsYou = frame : projectRow {
   left: 600px,
   top: 200px,
 
-  avatarBox {
-    statusPip {
-      fill[0].color: colorTokens.accent.needs-you,
-      display: .visible
-    }
-  }
-
   trailingSlot {
     newTaskBtn {
       plusGlyph {
         fill[0].color: colorTokens.ink.secondary
       }
+    }
+  }
+
+  avatarBox {
+    @with-variant(badges.railBadgeNeedsYou)
+    statusPip {
+      display: .visible
+    }
+  }
+}
+
+export projectRowUnread = frame : projectRow {
+  left: 600px,
+  top: 360px,
+
+  titleText {
+    font-style: "Medium"
+  }
+
+  trailingSlot {
+    unread {
+      display: .visible
     }
   }
 }
@@ -563,7 +590,6 @@ export projectRowTermActive = frame : projectRow {
     }
 
     statusPip {
-      fill[0].color: colorTokens.accent.needs-you,
       display: .none
     }
   }
@@ -617,15 +643,10 @@ export hostRow = frame {
       }
     }
 
-    statusPip = shape {
+    statusPip = frame : badges.railBadge {
       left: 16px,
       top: 16px,
-      width: 8px,
-      height: 8px,
-      display: .none,
-      fill: colorTokens.accent.needs-you,
-      border: {color: colorTokens.surface.shell, width: lengthTokens.size.rule},
-      type: .ellipse
+      display: .none
     }
   }
 

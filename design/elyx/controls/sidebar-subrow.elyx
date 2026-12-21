@@ -176,7 +176,7 @@ export botChatRowUnread = frame : botChatRow {
   top: 440px,
 
   statusWrap {
-    @with-variant(dots.statusDotDone)
+    @with-variant(dots.statusDotUnread)
     dot {
       display: .visible
     }
@@ -358,7 +358,7 @@ export projectSessionRowUnread = frame : projectSessionRow {
   top: 440px,
 
   statusWrap {
-    @with-variant(dots.statusDotDone)
+    @with-variant(dots.statusDotUnread)
     dot {
       display: .visible
     }
