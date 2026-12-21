@@ -323,6 +323,33 @@ final class TerminalSessionTests: XCTestCase {
     XCTAssertEqual(afterWithdrawal, sent)
   }
 
+  func testClearFromAlternateScreenDropsHistoryWithoutResettingTUIModes() async throws {
+    let decoder = TerminalDecoder(stream: 7, token: "original")
+    let size = try TerminalViewport(columns: 64, rows: 20).json.encodeToData()
+    _ = try await decoder.consume(.init(opcode: .snapshotStart, streamID: 7, payload: size))
+    _ = try await decoder.consume(.init(opcode: .snapshotEnd, streamID: 7))
+    func output(_ bytes: String) async throws {
+      _ = try await decoder.consume(.init(opcode: .output, streamID: 7, payload: Data(bytes.utf8)))
+    }
+    try await output(String(repeating: "old\r\n", count: 80) + "\u{1b}[?1049h\u{1b}[?1002h\u{1b}[>31uTUI")
+    let cleared = try await decoder.clearScrollback()
+    let alternate = try XCTUnwrap(cleared)
+    XCTAssertTrue(alternate.alternate)
+    XCTAssertEqual(alternate.mouseMode, 1002)
+    XCTAssertEqual(alternate.kittyKeyboardFlags, 31)
+    XCTAssertTrue(alternate.visibleText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    try await output("\u{1b}[?1049l")
+    let restored = try await decoder.screen()
+    let primary = try XCTUnwrap(restored)
+    XCTAssertFalse(primary.alternate)
+    XCTAssertEqual(primary.totalRows, primary.viewport.rows)
+    let resume = await decoder.takeResume()
+    XCTAssertNil(resume)
+    try await output(String(repeating: "new\r\n", count: 30))
+    let fresh = try await decoder.screen()
+    XCTAssertGreaterThan(fresh?.totalRows ?? 0, primary.viewport.rows)
+  }
+
   func testClearScrollbackAffectsOnlyLocalScreenAndFollowsLiveOutput() async throws {
     let session = TerminalSession()
     let client = PTYTransport()

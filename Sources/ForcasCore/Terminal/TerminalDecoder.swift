@@ -242,10 +242,7 @@ actor TerminalDecoder {
   func clearScrollback() throws -> TerminalScreen? {
     guard let grid else { return nil }
     streamToken = nil
-    grid.select(nil, unit: .cells)
-    grid.savedLinks = []
-    grid.write(Data("\u{18}\u{1B}[2J\u{1B}[3J\u{1B}[H".utf8))
-    grid.scroll(to: 0)
+    try grid.clearScrollback()
     return try grid.screen()
   }
 

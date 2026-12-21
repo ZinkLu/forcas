@@ -105,6 +105,7 @@ public struct TerminalScreen: Equatable, Sendable {
 /// Non-Sendable native handles are confined to a TerminalDecoder actor.
 /// Only live output and live geometry changes open a reply window. Replay is always silent.
 final class TerminalGrid {
+  private static let historyBytes = 12 * 1024 * 1024
   private(set) var terminal: GhosttyTerminal?
   var selectionID: UUID?
   private var renderState: GhosttyRenderState?
@@ -134,7 +135,7 @@ final class TerminalGrid {
     else { throw OrcaRpcError.invalidResponse }
     var foreground = GhosttyColorRgb(r: 245, g: 247, b: 250)
     var background = GhosttyColorRgb(r: 7, g: 8, b: 11)
-    var bytes = 12 * 1024 * 1024
+    var bytes = Self.historyBytes
     var lines = 5000
     var noImages: UInt64 = 0
     ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_COLOR_FOREGROUND, &foreground)
@@ -297,6 +298,24 @@ final class TerminalGrid {
     defer { replies = nil }
     write(bytes)
     return replies ?? Data()
+  }
+
+  func clearScrollback() throws {
+    select(nil, unit: .cells)
+    savedLinks = []
+    // ED 3 only targets the active screen. Ghostty's byte limit always applies to
+    // the primary buffer, so it can purge history without switching out of a TUI.
+    if activeScreen == GHOSTTY_TERMINAL_SCREEN_ALTERNATE {
+      var zero = 0
+      var restored = Self.historyBytes
+      guard
+        ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES, &zero) == GHOSTTY_SUCCESS,
+        ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES, &restored)
+          == GHOSTTY_SUCCESS
+      else { throw OrcaRpcError.invalidResponse }
+    }
+    write(Data("\u{18}\u{1B}[2J\u{1B}[3J\u{1B}[H".utf8))
+    scroll(to: 0)
   }
 
   func encode(_ input: TerminalInput) -> [Data] {
