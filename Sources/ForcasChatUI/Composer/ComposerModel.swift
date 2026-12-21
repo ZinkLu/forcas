@@ -213,6 +213,7 @@ public struct ChatComposerActions {
 
 @MainActor
 public struct QueueActions {
+  public var editingID: String?
   public var editable: (OrcaQueueCard) -> Bool = { _ in false }
   public var removable: (OrcaQueueCard) -> Bool = { _ in false }
   public var sendable: (OrcaQueueCard) -> Bool = { _ in false }

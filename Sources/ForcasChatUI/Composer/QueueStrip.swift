@@ -89,10 +89,10 @@ public struct QueueStrip: View {
       badge(row, first: first)
       preview(row)
       HStack(spacing: 4) {
-        if row.isPersonal, actions.editable(row) {
+        if row.isPersonal || row.waitingAgentMail, actions.editable(row) {
           chip("pencil", "Edit") { actions.edit(row) }
         }
-        if row.isPersonal, actions.sendable(row) {
+        if row.isPersonal || row.waitingAgentMail, actions.sendable(row) {
           chip(
             working ? "arrow.turn.up.right" : "arrow.up", working ? "Steer now" : "Send now",
             label: actions.resume == nil && actions.pause == nil ? (working ? "Steer" : "Send") : nil
@@ -105,9 +105,9 @@ public struct QueueStrip: View {
         } else if first, let pause = actions.pause, !row.paused {
           chip("pause", "Pause queue", label: "Pause") { Task { await pause() } }
         }
-        if row.isPersonal, actions.removable(row) {
+        if row.isPersonal || row.waitingAgentMail, actions.removable(row) {
           chip("xmark", "Remove") { Task { await actions.remove(row) } }
-        } else if !row.isPersonal {
+        } else if !row.isPersonal && row.id != actions.editingID {
           chip("arrow.up.forward.square", "Open in Orca", action: actions.openOrca)
         }
       }.fixedSize()
@@ -136,9 +136,11 @@ public struct QueueStrip: View {
   @ViewBuilder
   private func badge(_ row: OrcaQueueCard, first: Bool) -> some View {
     let title =
-      row.fromAgent
-      ? "Agent mail"
-      : row.failed ? "Failed" : row.state == .returned ? "Returned" : row.steering ? "Steer" : "Queued"
+      row.failed
+      ? "Failed"
+      : row.state == .returned
+        ? "Returned"
+        : row.fromAgent ? "Agent mail" : row.steering ? "Steer" : "Queued"
     let expandable = first && cards.count > 1
     let mark = HStack(spacing: 4) {
       Text(verbatim: first ? "\(title) · \(cards.count)" : title)

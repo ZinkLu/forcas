@@ -199,6 +199,8 @@ public struct ChatTranscript: View {
 
   private let rows: [ChatRow]
   private let threads: SubagentThreads
+  private let queue: QueuePresentation
+  private let queueActions: QueueActions
   @State private var workerPresenter = WorkerPanelPresenter()
   private var turn: ChatTurnIndicator
   private let callbacks: ChatCallbacks
@@ -214,8 +216,11 @@ public struct ChatTranscript: View {
 
   public init(
     rows: [ChatRow], turn: ChatTurnIndicator = .init(), callbacks: ChatCallbacks = .init(),
-    dockedTaskID: String? = nil
+    dockedTaskID: String? = nil, queue: QueuePresentation = .init([], transcript: false),
+    queueActions: QueueActions = .init()
   ) {
+    self.queue = queue
+    self.queueActions = queueActions
     let presented =
       turn.suppressBotMarkers
       ? rows.compactMap { BotAnswers.project($0, streamingItem: turn.streamingItem) } : rows
@@ -299,6 +304,11 @@ public struct ChatTranscript: View {
                 .onDisappear { reader.frames[row.id] = nil }
             }
             if !hasWorkers && turn.working { LiveStrip(turn: turn, callbacks: callbacks) }
+            ForEach(queue.mail) { card in
+              WaitingAgentMail(
+                card: card, turn: turn, actions: queueActions, callbacks: callbacks,
+                resume: queue.composer.isEmpty && queue.mail.first?.id == card.id)
+            }
             Color.clear.frame(height: 1).id(viewport)
           }.padding(.top, 12).padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
@@ -344,7 +354,7 @@ public struct ChatTranscript: View {
             }
           }
           .overlay(alignment: .bottom) {
-            if anchor.jump, !rows.isEmpty {
+            if anchor.jump, !rows.isEmpty || !queue.mail.isEmpty {
               Button {
                 reader.cancelSnap()
                 anchor.resume()

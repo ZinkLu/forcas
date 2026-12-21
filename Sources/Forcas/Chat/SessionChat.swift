@@ -138,9 +138,14 @@ private struct SessionTranscriptPane: View {
   var body: some View {
     // Mount the scroll view with its first tail. The editor stays alive while history loads.
     if tailReady {
-      ChatTranscript(rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: dockedTaskID)
-        .id(transcriptID)
-        .transition(.identity)
+      let presentation = QueuePresentation(
+        draft.queue.cards, editing: draft.editor?.card.id, transcript: true)
+      ChatTranscript(
+        rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: dockedTaskID,
+        queue: presentation, queueActions: .chat(session: session, draft: draft, ui: ui)
+      )
+      .id(transcriptID)
+      .transition(.identity)
     } else {
       Color.clear
     }
@@ -302,7 +307,13 @@ struct SessionComposerDock: View {
       if let feedback { FeedbackStrip(note: feedback) }
       if let tasks = taskItem?.acceptedTasks { ChatTasks(list: tasks, docked: true) }
       if !draft.queue.cards.isEmpty {
-        QueueStrip(draft.queue.cards, working: working, actions: queueActions)
+        let presentation = QueuePresentation(
+          draft.queue.cards, editing: draft.editor?.card.id,
+          transcript: session.chatReady || !session.presentedRows.isEmpty)
+        if !presentation.composer.isEmpty {
+          QueueStrip(
+            presentation.composer, working: working, actions: .chat(session: session, draft: draft, ui: ui))
+        }
       }
       if let editor = draft.editor { ActiveQueueEdit(editor: editor, draft: draft, session: session) }
       ChatComposer(
@@ -404,24 +415,6 @@ struct SessionComposerDock: View {
     return output
   }
 
-  private var queueActions: QueueActions {
-    var output = QueueActions()
-    if session.followUps?.capabilities?.reorder == true {
-      output.move = { [session, draft] card, anchor, after in
-        await session.moveQueued(card, relativeTo: anchor, after: after, in: draft)
-      }
-    }
-    output.editable = { [session] in session.canChange($0, edit: true) }
-    output.removable = { [session] in session.canChange($0) }
-    output.sendable = session.canSendNow
-    output.remove = { [session, draft] in await session.removeQueued($0, in: draft) }
-    output.send = { [session, draft] in await session.sendQueued($0, in: draft) }
-    output.edit = { [session, draft] in session.editQueued($0, in: draft) }
-    if session.canResumeQueue { output.resume = { [session, draft] in await session.resumeQueue(draft) } }
-    output.openOrca = ui.openOrca
-    return output
-  }
-
   private static var systemDictationActive: Bool {
     guard let view = NSApp.keyWindow?.firstResponder as? NSTextView else { return false }
     return view.inputContext?.selectedKeyboardInputSource?.lowercased().contains("dictation") == true
@@ -458,5 +451,26 @@ private struct ActiveQueueEdit: View {
       save: { await session.saveQueued(editor, in: draft) }, cancel: { session.endEditing(editor, in: draft) }
     )
     .task(id: editor.id) { await session.hold(editor, in: draft) }
+  }
+}
+
+private extension QueueActions {
+  static func chat(session: ForcasStore, draft: ChatDraft, ui: CompanionUI) -> QueueActions {
+    var output = QueueActions()
+    output.editingID = draft.editor?.card.id
+    if session.followUps?.capabilities?.reorder == true {
+      output.move = { [session, draft] card, anchor, after in
+        await session.moveQueued(card, relativeTo: anchor, after: after, in: draft)
+      }
+    }
+    output.editable = { [session] in session.canChange($0, edit: true) }
+    output.removable = { [session] in session.canChange($0) }
+    output.sendable = session.canSendNow
+    output.remove = { [session, draft] in await session.removeQueued($0, in: draft) }
+    output.send = { [session, draft] in await session.sendQueued($0, in: draft) }
+    output.edit = { [session, draft] in session.editQueued($0, in: draft) }
+    if session.canResumeQueue { output.resume = { [session, draft] in await session.resumeQueue(draft) } }
+    output.openOrca = ui.openOrca
+    return output
   }
 }

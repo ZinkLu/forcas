@@ -62,22 +62,28 @@ public struct Conversation<Editor: View>: View {
   }
 
   public var body: some View {
+    let presentation = QueuePresentation(queue, editing: queueActions.editingID, transcript: tailReady)
     VStack(spacing: 0) {
       if let goal = composer.currentOptions.goal {
         GoalBanner(text: goal).padding(.horizontal, 16).padding(.top, 12)
       }
       // Mount the scroll view with its first tail. The editor stays alive while history loads.
       if tailReady {
-        ChatTranscript(rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: taskItem?.id)
-          .id(transcriptID)
-          .transition(.identity)
+        ChatTranscript(
+          rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: taskItem?.id,
+          queue: presentation, queueActions: queueActions
+        )
+        .id(transcriptID)
+        .transition(.identity)
       } else {
         Color.clear
       }
       VStack(spacing: 8) {
         if let feedback { FeedbackStrip(note: feedback) }
         if let tasks = taskItem?.acceptedTasks { ChatTasks(list: tasks, docked: true) }
-        if !queue.isEmpty { QueueStrip(queue, working: turn.working, actions: queueActions) }
+        if !presentation.composer.isEmpty {
+          QueueStrip(presentation.composer, working: turn.working, actions: queueActions)
+        }
         editor
         ChatComposer(
           text: $text, state: composer, actions: actions,
