@@ -1,7 +1,10 @@
+import "resources/assets/terminal.svg" as terminalGlyph
+import "resources/assets/swift.svg" as swiftGlyph
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "blocks/sidebar.elyx" as sidebarBlock
+import "controls/sidebar-subrow.elyx" as leaves
 import "controls/glass.elyx" as glass
+import "blocks/sidebar.elyx" as sidebarBlock
 import "blocks/icon-rail.elyx" as rail
 import "blocks/sheet-header.elyx" as headerBlock
 import "blocks/terminal-follow.elyx" as termBlock
@@ -9,6 +12,7 @@ import "blocks/new-task-panel.elyx" as newTaskBlock
 
 // Only the window clips the outer silhouette. Sidebar glass stops at the divider.
 // Neither the header nor the terminal adds a second edge or a content inset.
+@variants(terminalProjectIdle, terminalHostIdle)
 export companionTerminal = frame {
   doc: "Single terminal on a remote host.",
   left: 320px,
@@ -175,5 +179,897 @@ export companionTerminalMinimalConnectHost = frame : companionTerminalConnectHos
     border[0].color: c.border.strong,
     border[0].sides: .right,
     border[0].width: l.size.hairline
+  }
+}
+
+@variants(
+  terminalProjectTyped,
+  terminalProjectRunning,
+  terminalProjectReturned,
+  terminalLinkPlain,
+  terminalLinkOSC8,
+  terminalLinkURL,
+  terminalLinkLocal,
+  terminalPromptJump,
+  terminalPromptPrevious,
+  terminalPromptMenu,
+  terminalPromptSelection,
+  terminalSoftWrap,
+  terminalScrollback,
+  terminalProjectFallbacks,
+  terminalMinimalProjectIdle
+)
+export terminalProjectIdle = frame : companionTerminal {
+  doc: "Local worktree. The selected terminal follows its current directory.",
+  left: 320px,
+  top: 1648px,
+  connections[0].label: "Type swift test",
+  connections[0].target: terminalProjectTyped,
+  overrides: [
+    insert(projectSidebar, after = companionTerminal.windowMaterial),
+    remove(companionTerminal.leftSidebar)
+  ],
+
+  terminalCanvas {
+    overrides: [
+      insert(projectTitle, after = .nil),
+      insert(pty, after = projectTitle),
+      remove(companionTerminal.terminalCanvas.wildTerm),
+      remove(companionTerminal.terminalCanvas.sheetTopBar)
+    ]
+  }
+
+  projectSidebar = frame : sidebarBlock.sidebarProjectIdle {}
+
+  projectTitle = frame : headerBlock.sheetHeaderWorktreeTerminal {
+    width: 100%,
+
+    titleCluster {
+      worktreeBadge {
+        wtDot {
+          display: .none
+        }
+      }
+
+      sessionCluster {
+        sessionIco {
+          contents: terminalGlyph
+        }
+
+        sessionTitle {
+          contents: "~/Forcas"
+        }
+      }
+    }
+  }
+
+  pty = frame : termBlock.terminalTestIdle {
+    width: 100%,
+    height: 100%
+  }
+}
+
+export terminalProjectTyped = frame : terminalProjectIdle {
+  doc: "The editable command leaves both directory labels unchanged.",
+  left: 1520px,
+  top: 1648px,
+  connections[0].label: "Run",
+  connections[0].target: terminalProjectRunning,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalTestTyped)
+    pty {}
+  }
+}
+
+export terminalProjectRunning = frame : terminalProjectIdle {
+  doc: "Confirmed foreground job on the same PTY. Update both labels and both glyphs together.",
+  left: 2720px,
+  top: 1648px,
+  connections[0].label: "Prompt returned",
+  connections[0].target: terminalProjectReturned,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalTest)
+    pty {}
+
+    projectTitle {
+      titleCluster {
+        sessionCluster {
+          sessionIco {
+            contents: swiftGlyph
+          }
+
+          sessionTitle {
+            contents: "swift test"
+          }
+        }
+      }
+    }
+  }
+
+  @with-variant(sidebarBlock.sidebarProjectRunning)
+  projectSidebar {}
+}
+
+export terminalProjectReturned = frame : terminalProjectIdle {
+  doc: "The prompt returns after the command completes. Restore the directory without moving selection.",
+  left: 3920px,
+  top: 1648px,
+  connections[0].label: "Type again",
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalTestFinished)
+    pty {}
+  }
+}
+
+@variants(
+  terminalHostTyped,
+  terminalHostRunning,
+  terminalHostReturned,
+  terminalHostExited,
+  terminalHostChanged,
+  terminalLinkRemote,
+  terminalLinkUnavailable,
+  terminalIME,
+  terminalIMECommitted,
+  terminalHostSSH,
+  terminalMinimalHostIdle
+)
+export terminalHostIdle = frame : companionTerminal {
+  doc: "Paired host with a verified remote working directory.",
+  left: 320px,
+  top: 2464px,
+  connections[0].label: "Type swift test",
+  connections[0].target: terminalHostTyped,
+
+  terminalCanvas {
+    overrides: [
+      insert(pty, after = companionTerminal.terminalCanvas.sheetTopBar),
+      remove(companionTerminal.terminalCanvas.wildTerm)
+    ],
+
+    sheetTopBar {
+      titleCluster {
+        sessionCluster {
+          termIco {
+            contents: terminalGlyph
+          }
+
+          termTitle {
+            contents: "~/Forcas"
+          }
+        }
+      }
+    }
+  }
+
+  @with-variant(sidebarBlock.sidebarHostIdle)
+  leftSidebar {}
+
+  pty = frame : termBlock.terminalTestIdle {
+    width: 100%,
+    height: 100%
+  }
+}
+
+export terminalHostTyped = frame : terminalHostIdle {
+  doc: "A draft command is still idle on the host.",
+  left: 1520px,
+  top: 2464px,
+  connections[0].label: "Run",
+  connections[0].target: terminalHostRunning,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalTestTyped)
+    pty {}
+  }
+}
+
+@variants(
+  terminalHostReconnecting,
+  terminalHostResumed,
+  terminalHostSnapshotSync,
+  terminalHostRetry,
+  terminalHostReadOnly,
+  terminalSearchEmpty,
+  terminalSearchMatches,
+  terminalSearchNone
+)
+export terminalHostRunning = frame : terminalHostIdle {
+  doc: "The remote foreground process confirms swift test. Keep host and terminal icons free of activity marks.",
+  left: 2720px,
+  top: 2464px,
+  connections[0].label: "Prompt returned",
+  connections[0].target: terminalHostReturned,
+  connections[1].label: "Connection lost",
+  connections[1].target: terminalHostReconnecting,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalTest)
+    pty {}
+
+    sheetTopBar {
+      titleCluster {
+        sessionCluster {
+          termIco {
+            contents: swiftGlyph
+          }
+
+          termTitle {
+            contents: "swift test"
+          }
+        }
+      }
+    }
+  }
+
+  @with-variant(sidebarBlock.sidebarHostRunning)
+  leftSidebar {}
+}
+
+export terminalHostReturned = frame : terminalHostIdle {
+  doc: "Confirmed shell idle on rzbox. Both labels return to the remote directory.",
+  left: 3920px,
+  top: 2464px,
+  connections[0].label: "Type again",
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalTestFinished)
+    pty {}
+  }
+}
+
+export terminalHostReconnecting = frame : terminalHostRunning {
+  doc: "Keep the last grid and suspend input during automatic retries.",
+  left: 320px,
+  top: 3280px,
+  connections[0].label: "Resume accepted",
+  connections[0].target: terminalHostResumed,
+  connections[1].label: "Resume rejected",
+  connections[1].target: terminalHostSnapshotSync,
+  connections[2].label: "Retries exhausted",
+  connections[2].target: terminalHostRetry,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalReconnecting)
+    pty {}
+  }
+}
+
+export terminalHostResumed = frame : terminalHostRunning {
+  doc: "Append missing bytes once. Resume typing only when the same PTY is writable.",
+  left: 1520px,
+  top: 3280px,
+  connections[0].label: "⌘F",
+  connections[0].target: terminalSearchEmpty,
+  connections[1].label: "Command complete",
+  connections[1].target: terminalHostReturned,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalTestResumed)
+    pty {}
+  }
+}
+
+export terminalHostSnapshotSync = frame : terminalHostRunning {
+  doc: "A rejected resume requests a fresh snapshot behind the retained grid.",
+  left: 2720px,
+  top: 3280px,
+  connections[0].label: "Writable snapshot",
+  connections[0].target: terminalHostResumed,
+  connections[1].label: "No write access",
+  connections[1].target: terminalHostReadOnly,
+  connections[2].label: "Process exited",
+  connections[2].target: terminalHostExited,
+  connections[3].label: "Session changed",
+  connections[3].target: terminalHostChanged,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalSnapshotSync)
+    pty {}
+  }
+}
+
+export terminalHostRetry = frame : terminalHostRunning {
+  doc: "Reconnect manually after automatic recovery stops.",
+  left: 3920px,
+  top: 3280px,
+  connections[0].label: "Reconnect",
+  connections[0].target: terminalHostReconnecting,
+  connections[1]: .nil,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalRetryRequired)
+    pty {}
+  }
+}
+
+export terminalHostReadOnly = frame : terminalHostRunning {
+  doc: "Live output remains readable. Keep typing and paste unavailable.",
+  left: 320px,
+  top: 4096px,
+  connections[0]: .nil,
+  connections[1]: .nil,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalReadOnly)
+    pty {}
+  }
+}
+
+export terminalHostExited = frame : terminalHostIdle {
+  doc: "The old process exited. Show its history without a reconnect action.",
+  left: 1520px,
+  top: 4096px,
+  connections[0]: .nil,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalProcessExited)
+    pty {}
+  }
+}
+
+export terminalHostChanged = frame : terminalHostIdle {
+  doc: "The PTY instance changed. Never append a new session to the previous grid.",
+  left: 2720px,
+  top: 4096px,
+  connections[0]: .nil,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalSessionChanged)
+    pty {}
+  }
+}
+
+export terminalSearchEmpty = frame : terminalHostRunning {
+  doc: "Open Find over the grid with the existing selection intact.",
+  left: 320px,
+  top: 4912px,
+  connections[0].label: "Search Passed",
+  connections[0].target: terminalSearchMatches,
+  connections[1].label: "Escape",
+  connections[1].target: terminalHostResumed,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalFind)
+    pty {}
+  }
+}
+
+export terminalSearchMatches = frame : terminalHostRunning {
+  doc: "The second of eight matches is active. Blue remains reserved for the text selection.",
+  left: 1520px,
+  top: 4912px,
+  connections[0].label: "Search Skipped",
+  connections[0].target: terminalSearchNone,
+  connections[1].label: "Escape",
+  connections[1].target: terminalHostResumed,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalFindMatches)
+    pty {}
+  }
+}
+
+export terminalSearchNone = frame : terminalHostRunning {
+  doc: "No matches. Keep the query editable and both arrows disabled.",
+  left: 2720px,
+  top: 4912px,
+  connections[0].label: "Clear",
+  connections[0].target: terminalSearchEmpty,
+  connections[1].label: "Escape",
+  connections[1].target: terminalHostResumed,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalFindNoMatches)
+    pty {}
+  }
+}
+
+export terminalLinkPlain = frame : terminalProjectIdle {
+  doc: "Ordinary hover keeps terminal text selectable.",
+  left: 320px,
+  top: 5728px,
+  connections[0].label: "Hold ⌘",
+  connections[0].target: terminalLinkOSC8,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalLinkText)
+    pty {}
+  }
+}
+
+export terminalLinkOSC8 = frame : terminalProjectIdle {
+  doc: "Look through the displayed text to the OSC 8 destination.",
+  left: 1520px,
+  top: 5728px,
+  connections[0].label: "Release ⌘",
+  connections[0].target: terminalLinkPlain,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalOSC8)
+    pty {}
+  }
+}
+
+export terminalLinkURL = frame : terminalProjectIdle {
+  doc: "Without OSC 8, detect a URL in the text under the pointer.",
+  left: 2720px,
+  top: 5728px,
+  connections[0]: .nil,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalURL)
+    pty {}
+  }
+}
+
+export terminalLinkLocal = frame : terminalProjectIdle {
+  doc: "Resolve the source against this local terminal’s working directory.",
+  left: 3920px,
+  top: 5728px,
+  connections[0]: .nil,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalLocalPath)
+    pty {}
+  }
+}
+
+export terminalLinkRemote = frame : terminalHostIdle {
+  doc: "Open this relative path on rzbox, using the remote workspace.",
+  left: 320px,
+  top: 6544px,
+  connections[0]: .nil,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalRemotePath)
+    pty {}
+  }
+}
+
+export terminalLinkUnavailable = frame : terminalHostIdle {
+  doc: "An unreachable remote path stays selectable without offering to open a local file.",
+  left: 1520px,
+  top: 6544px,
+  connections[0]: .nil,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalPathUnavailable)
+    pty {}
+  }
+}
+
+export terminalPromptJump = frame : terminalProjectIdle {
+  doc: "Jump to the last marked prompt with ⌘↑. Exit 1 comes from OSC 133 D.",
+  left: 320px,
+  top: 7360px,
+  connections[0].label: "⌘↑",
+  connections[0].target: terminalPromptPrevious,
+  connections[1].label: "Right-click",
+  connections[1].target: terminalPromptMenu,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalCommandJump)
+    pty {}
+  }
+}
+
+export terminalPromptPrevious = frame : terminalProjectIdle {
+  doc: "Locate the preceding prompt without selecting the output.",
+  left: 1520px,
+  top: 7360px,
+  connections[0].label: "⌘↓",
+  connections[0].target: terminalPromptJump,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalCommandPrevious)
+    pty {}
+  }
+}
+
+export terminalPromptMenu = frame : terminalProjectIdle {
+  doc: "A marked output range enables selection for this command.",
+  left: 2720px,
+  top: 7360px,
+  connections[0].label: "Select Command Output",
+  connections[0].target: terminalPromptSelection,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalCommandMenu)
+    pty {}
+  }
+}
+
+export terminalPromptSelection = frame : terminalProjectIdle {
+  doc: "Copy the selected output without either prompt.",
+  left: 3920px,
+  top: 7360px,
+  connections[0]: .nil,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalCommandOutput)
+    pty {}
+  }
+}
+
+export terminalSoftWrap = frame : terminalProjectIdle {
+  doc: "One logical line spans two rows. Copy preserves the original path.",
+  left: 320px,
+  top: 8176px,
+  connections[0].label: "Drag past the top",
+  connections[0].target: terminalScrollback,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalWrappedLine)
+    pty {}
+  }
+}
+
+export terminalScrollback = frame : terminalProjectIdle {
+  doc: "As the viewport scrolls, selection anchors remain in history. The live caret stays hidden.",
+  left: 1520px,
+  top: 8176px,
+  connections[0]: .nil,
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalScrollbackSelection)
+    pty {}
+  }
+}
+
+export terminalIME = frame : terminalHostIdle {
+  doc: "The marked range owns the insertion point.",
+  left: 2720px,
+  top: 8176px,
+  connections[0].label: "Commit",
+  connections[0].target: terminalIMECommitted,
+
+  terminalCanvas {
+    overrides: [
+      insert(composition, after = companionTerminal.terminalCanvas.sheetTopBar),
+      remove(terminalHostIdle.pty)
+    ]
+  }
+
+  composition = frame : termBlock.terminalComposition {
+    width: 100%,
+    height: 100%
+  }
+}
+
+export terminalIMECommitted = frame : terminalHostIdle {
+  doc: "Commit the composition once and restore the shell cursor at the same cell.",
+  left: 3920px,
+  top: 8176px,
+  connections[0]: .nil,
+
+  terminalCanvas {
+    overrides: [
+      insert(composition, after = companionTerminal.terminalCanvas.sheetTopBar),
+      remove(terminalHostIdle.pty)
+    ]
+  }
+
+  composition = frame : termBlock.terminalCompositionCommitted {
+    width: 100%,
+    height: 100%
+  }
+}
+
+export terminalProjectFallbacks = frame : terminalProjectIdle {
+  doc: "Keep the directory tail, truncate long commands and use the terminal glyph for an unrecognized process.",
+  left: 2720px,
+  top: 6544px,
+  connections[0]: .nil,
+
+  terminalCanvas {
+    pty {
+      ptyCanvas {
+        promptLine {
+          promptHost {
+            subrange[2].range: [20, 21],
+            subrange[1].range: [9, 19],
+            subrange[0].range: [0, 8],
+            contents: "Terminal git:(main) $"
+          }
+        }
+      }
+    }
+
+    projectTitle {
+      titleCluster {
+        sessionCluster {
+          sessionTitle {
+            contents: "~/…/Forcas/Terminal"
+          }
+        }
+      }
+    }
+  }
+
+  projectSidebar {
+    navScroll {
+      projForcas {
+        wtGroupMain {
+          rowsCol {
+            overrides: [
+              insert(
+                longJob,
+                after = sidebarBlock.sidebarProjectIdle.focusedTerminal
+              ),
+              insert(unknownJob, after = longJob)
+            ],
+
+            @with-variant(leaves.terminalRowDeepPath)
+            focusedTerminal {}
+          }
+        }
+      }
+    }
+  }
+
+  longJob = frame : leaves.terminalRowLongCommand {
+    width: 100%,
+
+    selection {
+      display: .none
+    }
+  }
+
+  unknownJob = frame : leaves.terminalRowUnknown {
+    width: 100%,
+
+    selection {
+      display: .none
+    }
+  }
+}
+
+export terminalHostSSH = frame : terminalHostIdle {
+  doc: "SSH has no remote process or cwd metadata. Use the trusted title or host, never a draft command or local path.",
+  left: 3920px,
+  top: 6544px,
+  connections[0]: .nil,
+
+  terminalCanvas {
+    pty {
+      ptyCanvas {
+        promptLine {
+          promptHost {
+            subrange[2].range: [10, 11],
+            subrange[1].range: [9, 10],
+            subrange[0].range: [0, 9],
+            contents: "dev@rzbox $"
+          }
+
+          promptCmd {
+            display: .visible
+          }
+        }
+      }
+    }
+
+    sheetTopBar {
+      titleCluster {
+        sessionCluster {
+          termTitle {
+            contents: "Release shell"
+          }
+        }
+      }
+    }
+  }
+
+  leftSidebar {
+    navScroll {
+      hostRzbox {
+        termsRailWrap {
+          termsRail {
+            @with-variant(leaves.terminalRowSSH)
+            sidebarBlock.sidebarHostIdle.focusedTerminal {
+              sessionTitle {
+                contents: "Release shell"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@variants(terminalMinimalHostRunning, terminalMinimalHostReturned)
+export terminalMinimalHostIdle = frame : terminalHostIdle {
+  doc: "The directory in the hover list follows the same PTY as the title bar.",
+  left: 320px,
+  top: 8992px,
+  width: l.size.window-minimal-w,
+  connections[0].label: "Run swift test",
+  connections[0].target: terminalMinimalHostRunning,
+  layout.grid.columns: [44px, 1fr],
+  overrides: [
+    insert(leftRail, after = companionTerminal.windowMaterial),
+    insert(popup, after = companionTerminal.terminalCanvas),
+    remove(companionTerminal.leftSidebar)
+  ],
+
+  windowMaterial {
+    width: l.size.rail-w
+  }
+
+  leftRail = frame : rail.iconRailTerm {}
+
+  popup = frame : rail.railPopupHostIdle {
+    left: 48px,
+    top: 184px,
+    ignore-stack: .true
+  }
+}
+
+@variants(terminalMinimalReconnecting, terminalMinimalFind)
+export terminalMinimalHostRunning = frame : terminalMinimalHostIdle {
+  doc: "A confirmed command updates the popup and the 44 pt header. Keep the terminal grid in place.",
+  left: 1520px,
+  top: 8992px,
+  connections[0].label: "Prompt returned",
+  connections[0].target: terminalMinimalHostReturned,
+
+  @with-variant(rail.railPopupHostRunning)
+  popup {}
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalTest)
+    pty {}
+
+    sheetTopBar {
+      titleCluster {
+        sessionCluster {
+          termIco {
+            contents: swiftGlyph
+          }
+
+          termTitle {
+            contents: "swift test"
+          }
+        }
+      }
+    }
+  }
+}
+
+export terminalMinimalHostReturned = frame : terminalMinimalHostIdle {
+  doc: "Return to the directory and generic terminal glyph without moving the selected row.",
+  left: 2720px,
+  top: 8992px,
+  connections[0].label: "Run again",
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalTestFinished)
+    pty {}
+  }
+}
+
+@variants(terminalMinimalProjectRunning, terminalMinimalProjectReturned)
+export terminalMinimalProjectIdle = frame : terminalProjectIdle {
+  doc: "The directory in the hover list follows the same PTY as the title bar.",
+  left: 320px,
+  top: 9808px,
+  width: l.size.window-minimal-w,
+  connections[0].label: "Run swift test",
+  connections[0].target: terminalMinimalProjectRunning,
+  layout.grid.columns: [44px, 1fr],
+  overrides: [
+    insert(leftRail, after = companionTerminal.windowMaterial),
+    insert(popup, after = companionTerminal.terminalCanvas),
+    remove(terminalProjectIdle.projectSidebar)
+  ],
+
+  windowMaterial {
+    width: l.size.rail-w
+  }
+
+  leftRail = frame : rail.iconRailProjects {
+    level1Stack {
+      projForcasHover {
+        pip {
+          display: .none
+        }
+      }
+
+      projOrca {
+        pip {
+          display: .none
+        }
+      }
+
+      projFireside {
+        pip {
+          display: .none
+        }
+      }
+    }
+  }
+
+  popup = frame : rail.railPopupProjectIdle {
+    left: 48px,
+    top: 184px,
+    ignore-stack: .true
+  }
+}
+
+export terminalMinimalProjectRunning = frame : terminalMinimalProjectIdle {
+  doc: "A confirmed command updates the popup and the 44 pt header. Keep the terminal grid in place.",
+  left: 1520px,
+  top: 9808px,
+  connections[0].label: "Prompt returned",
+  connections[0].target: terminalMinimalProjectReturned,
+
+  @with-variant(rail.railPopupProjectRunning)
+  popup {}
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalTest)
+    pty {}
+
+    projectTitle {
+      titleCluster {
+        sessionCluster {
+          sessionIco {
+            contents: swiftGlyph
+          }
+
+          sessionTitle {
+            contents: "swift test"
+          }
+        }
+      }
+    }
+  }
+}
+
+export terminalMinimalProjectReturned = frame : terminalMinimalProjectIdle {
+  doc: "Return to the directory and generic terminal glyph without moving the selected row.",
+  left: 2720px,
+  top: 9808px,
+  connections[0].label: "Run again",
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalTestFinished)
+    pty {}
+  }
+}
+
+export terminalMinimalReconnecting = frame : terminalMinimalHostRunning {
+  doc: "The 676 pt grid stays visible during recovery.",
+  left: 3920px,
+  top: 8992px,
+  connections[0]: .nil,
+
+  popup {
+    display: .none
+  }
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalReconnecting)
+    pty {}
+  }
+}
+
+export terminalMinimalFind = frame : terminalMinimalHostRunning {
+  doc: "Find floats above the 676 pt grid. The rail stays at 44 pt.",
+  left: 3920px,
+  top: 9808px,
+  connections[0]: .nil,
+
+  popup {
+    display: .none
+  }
+
+  terminalCanvas {
+    @with-variant(termBlock.terminalFindMatches)
+    pty {}
   }
 }
