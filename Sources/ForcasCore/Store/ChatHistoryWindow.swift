@@ -132,6 +132,7 @@ extension ForcasStore {
       draft.history.head = earlier ?? cursor
       draft.history.hasOlder = earlier != nil && parsed.hasOlder && !ChatHistoryWindow.containsBoundary(page)
       let combined = draft.history.trim(BotStatusReducer.sortChatItems(prefix) + chatItems)
+      lastInstalledPage = nil
       observeSubmissions(page, items: combined)
       chatItems = combined
       return !prefix.isEmpty

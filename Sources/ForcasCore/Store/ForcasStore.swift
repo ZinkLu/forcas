@@ -203,18 +203,52 @@ public final class ForcasStore: ObservableObject {
   let chatRedirects = PassthroughSubject<(from: String, to: String), Never>()
   @Published public var activeSessionId: String? {
     didSet {
-      if activeSessionId != oldValue { drafts.select(activeSessionId) }
+      if activeSessionId != oldValue {
+        lastInstalledPage = nil
+        drafts.select(activeSessionId)
+      }
     }
   }
   @Published public var activeBotChats: [OrcaBotChatRow] = []
   @Published var verifiedTabAgent:
     (selection: UUID, folder: OrcaWorkspace.Key, session: String, agent: String)?
   @Published public var chatItems: [OrcaChatItem] = [] {
-    didSet { updatePresentedRows() }
+    didSet {
+      if !installingChatPage { lastInstalledPage = nil }
+      schedulePresentedRowsUpdate()
+    }
   }
   public private(set) var presentedRows: [ChatPresentation.Row] = []
+  var lastInstalledPage: ChatPageFingerprint?
+  var installingChatPage = false
+  private var deferringPresentation = false
+  private var needsPresentation = false
+  var presentationRecomputeCount = 0
+
+  func withBatchedPresentation(_ body: () -> Void) {
+    let wasDeferring = deferringPresentation
+    deferringPresentation = true
+    defer {
+      deferringPresentation = wasDeferring
+      if !wasDeferring && needsPresentation {
+        needsPresentation = false
+        updatePresentedRows()
+      }
+    }
+    body()
+  }
+
+  func schedulePresentedRowsUpdate() {
+    if deferringPresentation {
+      needsPresentation = true
+    } else {
+      updatePresentedRows()
+    }
+  }
+
   func updatePresentedRows() {
     ForcasSignposts.measure("chat.present") {
+      presentationRecomputeCount &+= 1
       if !promptLocks.isEmpty, let session = activeSessionId {
         let stale = promptLocks.filter { key in
           guard key.session == session, let item = chatItems.last(where: { $0.id == key.id }) else {
@@ -235,7 +269,7 @@ public final class ForcasStore: ObservableObject {
   @Published public internal(set) var liveTurn = ChatLiveTurn() {
     didSet {
       if oldValue.working != liveTurn.working {
-        updatePresentedRows()
+        schedulePresentedRowsUpdate()
       }
     }
   }
@@ -246,7 +280,7 @@ public final class ForcasStore: ObservableObject {
   var seenInFlight: Set<String> = []
   var requestsTask: Task<Void, Never>?
   @Published var requests = ChatRequests() {
-    didSet { if oldValue.rows != requests.rows { updatePresentedRows() } }
+    didSet { if oldValue.rows != requests.rows { schedulePresentedRowsUpdate() } }
   }
   @Published public internal(set) var chatReady = false
   @Published public internal(set) var historyProblem: String?
@@ -365,6 +399,7 @@ public final class ForcasStore: ObservableObject {
     outline.invalidate()
     releaseTranscript()
     connectedOffer = nil
+    lastInstalledPage = nil
     batchWindow.reset()
     chatReady = false
     liveTurn = ChatLiveTurn()
@@ -1014,6 +1049,7 @@ public final class ForcasStore: ObservableObject {
   private func stopChatObservation() {
     releaseTranscript()
     creation = nil
+    lastInstalledPage = nil
     batchWindow.reset()
     chatReady = false
     liveTurn = ChatLiveTurn()
@@ -1184,10 +1220,14 @@ public final class ForcasStore: ObservableObject {
       guard let pageVal = res["page"],
         pageVal["sessionId"]?.stringValue == nil || pageVal["sessionId"]?.stringValue == sessionId
       else { throw OrcaRpcError.invalidResponse }
-      let (page, items) = ForcasSignposts.measure("history.parse") {
-        let parsed = OrcaHistoryPage.parse(pageVal, fallbackFence: currentFence)
-        return (parsed, BotStatusReducer.sortChatItems(parsed.items))
-      }
+      let fallbackFence = currentFence
+      let (page, items) = await Task.detached(priority: .userInitiated) {
+        ForcasSignposts.measure("history.parse") {
+          let parsed = OrcaHistoryPage.parse(pageVal, fallbackFence: fallbackFence)
+          return (parsed, BotStatusReducer.sortChatItems(parsed.items))
+        }
+      }.value
+      guard historyID == request, !Task.isCancelled else { return }
       currentFence = page.fence
       lastChatFailure = nil
       // Structured history is back. The chat leaves the read-only projection and can reply again.

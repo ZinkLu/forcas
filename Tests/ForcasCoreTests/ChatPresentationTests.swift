@@ -298,4 +298,61 @@ final class ChatPresentationTests: XCTestCase {
     _ = window.integrate(boundary, rows: [item(15)], existing: replacement, paused: true)
     XCTAssertFalse(window.hasOlder)
   }
+
+  func testInstallChatPageShortCircuitsUnchangedPollsAndBatchesProjection() {
+    let store = ForcasStore()
+    store.activeSessionId = "s-poll"
+    let first = OrcaChatItem(
+      itemId: "m1", sequence: 1, revision: 1, kind: .userMessage(text: "Hello"))
+    let second = OrcaChatItem(
+      itemId: "m2", sequence: 2, revision: 1,
+      kind: .assistantMessage(text: "Working on it", isStreaming: true))
+    let raw: JSONValue = [
+      "sessionId": "s-poll",
+      "epoch": "e1",
+      "working": true,
+      "hasOlder": false,
+      "hasNewer": false,
+      "liveCursor": ["epoch": "e1", "sequence": 2],
+      "actionablePromptIds": []
+    ]
+
+    store.installChatPage(raw, items: [first, second], polling: false)
+    XCTAssertEqual(store.presentationRecomputeCount, 1)
+    XCTAssertEqual(store.presentedRows.count, 2)
+
+    // Identical polling ticks must short-circuit with zero additional projections.
+    for _ in 0..<10 {
+      store.installChatPage(raw, items: [first, second], polling: true)
+    }
+    XCTAssertEqual(store.presentationRecomputeCount, 1)
+
+    // In-place live text append without a revision bump must still be detected.
+    let streamed = OrcaChatItem(
+      itemId: "m2", sequence: 2, revision: 1,
+      kind: .assistantMessage(text: "Working on it now!", isStreaming: true))
+    store.installChatPage(raw, items: [first, streamed], polling: true)
+    XCTAssertEqual(store.presentationRecomputeCount, 2)
+    XCTAssertEqual(store.liveTurn.append?.count, 5)
+
+    // Changing only working state must still update liveTurn and re-project once.
+    let finished: JSONValue = [
+      "sessionId": "s-poll",
+      "epoch": "e1",
+      "working": false,
+      "hasOlder": false,
+      "hasNewer": false,
+      "liveCursor": ["epoch": "e1", "sequence": 2],
+      "actionablePromptIds": []
+    ]
+    store.installChatPage(finished, items: [first, streamed], polling: true)
+    XCTAssertEqual(store.presentationRecomputeCount, 3)
+    XCTAssertFalse(store.liveTurn.working)
+
+    // Blank whitespace-only assistant/reasoning rows are still filtered identically.
+    let blank = OrcaChatItem(
+      itemId: "m3", sequence: 3, revision: 1,
+      kind: .assistantMessage(text: " \n\t\r\n ", isStreaming: false))
+    XCTAssertEqual(ChatPresentation.rows([first, blank]).count, 1)
+  }
 }

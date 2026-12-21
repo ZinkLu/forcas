@@ -132,18 +132,18 @@ public enum ChatPresentation {
         activity = true
         independent = ["askuserquestion", "request_user_input", "ask_user"].contains(name.lowercased())
       case .reasoning(let text, let streaming):
-        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { continue }
+        if text.isBlank { continue }
         if !(streaming && working != false) {
           if pendingNotes.isEmpty { run.append(item) } else { pendingNotes.append(item) }
           continue
         }
       case .systemNote(let text):
         if item.annotation == .notice(.progress), hasTool {
-          if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { pendingNotes.append(item) }
+          if !text.isBlank { pendingNotes.append(item) }
           continue
         }
       case .assistantMessage(let text, _):
-        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { continue }
+        if text.isBlank { continue }
       default: break
       }
       if independent { flush() }
@@ -177,5 +177,11 @@ public enum ChatPresentation {
     }
     flush()
     return result
+  }
+}
+
+private extension String {
+  var isBlank: Bool {
+    allSatisfy(\.isWhitespace)
   }
 }

@@ -197,7 +197,7 @@ extension ForcasStore {
     if q != draft.queue {
       let changed = q.hidden != draft.queue.hidden || q.waitingForHandoff != draft.queue.waitingForHandoff
       draft.queue = q
-      if changed { updatePresentedRows() }
+      if changed { schedulePresentedRowsUpdate() }
     }
   }
 }

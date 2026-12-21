@@ -81,6 +81,65 @@ public struct ChatLiveTurn: Sendable, Equatable {
   }
 }
 
+/// Fingerprint of the last installed chat page so unchanged polling ticks skip
+/// history integration, echo merging, and full presentation projection.
+struct ChatPageFingerprint: Equatable {
+  let sessionID: String?
+  let fence: Int
+  let epoch: String?
+  let hasOlder: Bool
+  let hasNewer: Bool
+  let liveCursor: JSONValue?
+  let working: Bool?
+  let actionablePromptIds: JSONValue?
+  let latestTurn: JSONValue?
+  let activity: JSONValue?
+  let currentRequests: JSONValue?
+  let queuedMessages: JSONValue?
+  let queuePause: JSONValue?
+  let nextQueuedMessageId: JSONValue?
+  let submissions: JSONValue?
+  let removedItemIds: JSONValue?
+  let oldestWindow: JSONValue?
+  let pausedReading: Bool
+  let hasLastOperation: Bool
+  let hasEchoes: Bool
+  let itemCount: Int
+  let lastItemID: String?
+  let lastItemRevision: Int?
+  let items: [OrcaChatItem]
+
+  init(
+    sessionID: String?, fence: Int, raw: JSONValue, items: [OrcaChatItem],
+    pausedReading: Bool, hasLastOperation: Bool, hasEchoes: Bool
+  ) {
+    self.sessionID = sessionID
+    self.fence = fence
+    epoch = raw["epoch"]?.stringValue
+    hasOlder = raw["hasOlder"]?.boolValue == true
+    hasNewer = raw["hasNewer"]?.boolValue == true
+    liveCursor = raw["liveCursor"]
+    working = raw["working"]?.boolValue
+    actionablePromptIds = raw["actionablePromptIds"]
+    latestTurn = raw["latestTurn"]
+    activity = raw["activity"]
+    currentRequests = raw["currentRequests"]
+    queuedMessages = raw["queuedMessages"]
+    queuePause = raw["queuePause"]
+    nextQueuedMessageId = raw["nextQueuedMessageId"]
+    submissions = raw["submissions"]
+    removedItemIds = raw["removedItemIds"]
+    oldestWindow = raw["window"]?["oldest"]
+    self.pausedReading = pausedReading
+    self.hasLastOperation = hasLastOperation
+    self.hasEchoes = hasEchoes
+    itemCount = items.count
+    lastItemID = items.last?.id
+    lastItemRevision = items.last?.revision
+    self.items = items
+  }
+}
+
 /// Coalesce only revisions and consecutive tools. The first visible row of a
 /// response, an approval and a completion always flush immediately.
 struct ChatBatchWindow {
@@ -206,6 +265,18 @@ extension ForcasStore {
 
   func installChatPage(_ raw: JSONValue, items: [OrcaChatItem], polling: Bool) {
     ForcasSignposts.measure("chat.install") {
+      let fingerprint = ChatPageFingerprint(
+        sessionID: activeSessionId, fence: currentFence, raw: raw, items: items,
+        pausedReading: activeDraft.readingOffset != nil,
+        hasLastOperation: activeDraft.lastOperation != nil,
+        hasEchoes: !activeDraft.submissions.echoes.isEmpty
+      )
+      if polling, batchWindow.ready, batchWindow.rows.isEmpty, batchWindow.removed.isEmpty,
+        historyProblem == nil, chatReady, !requests.unavailable,
+        lastInstalledPage == fingerprint
+      {
+        return
+      }
       let livePoll = polling && batchWindow.ready && raw["working"]?.boolValue == true
       batchWindow.reset()
       batchWindow.ready = true
@@ -217,23 +288,40 @@ extension ForcasStore {
       {
         batchWindow.cursor = (epoch, number)
       }
+      let priorSubmissionHidden = activeDraft.submissions.hidden
+      let priorSubmissionAliases = activeDraft.submissions.aliases
       var next = ChatLiveTurn()
       next.observe(raw, snapshot: true)
-      observeRequests(raw, opening: true)
-      updateQueue(raw, submissions: raw)
-      if raw["working"]?.boolValue == false || items.last?.isResponse == true {
-        activeDraft.pendingResponse = false
+      installingChatPage = true
+      defer { installingChatPage = false }
+      withBatchedPresentation {
+        observeRequests(raw, opening: true)
+        updateQueue(raw, submissions: raw)
+        if raw["working"]?.boolValue == false || items.last?.isResponse == true {
+          activeDraft.pendingResponse = false
+        }
+        let rows = activeDraft.history.integrate(
+          raw, rows: items, existing: chatItems,
+          paused: activeDraft.readingOffset != nil)
+        observeSubmissions(raw, items: rows)
+        if activeDraft.submissions.hidden != priorSubmissionHidden
+          || activeDraft.submissions.aliases != priorSubmissionAliases
+        {
+          schedulePresentedRowsUpdate()
+        }
+        presentChat(activeDraft.submissions.includingEchoes(rows), turn: next, reveal: livePoll)
       }
-      let rows = activeDraft.history.integrate(
-        raw, rows: items, existing: chatItems,
-        paused: activeDraft.readingOffset != nil)
-      observeSubmissions(raw, items: rows)
-      presentChat(activeDraft.submissions.includingEchoes(rows), turn: next, reveal: livePoll)
-      updatePresentedRows()
+      lastInstalledPage = ChatPageFingerprint(
+        sessionID: activeSessionId, fence: currentFence, raw: raw, items: items,
+        pausedReading: activeDraft.readingOffset != nil,
+        hasLastOperation: activeDraft.lastOperation != nil,
+        hasEchoes: !activeDraft.submissions.echoes.isEmpty
+      )
     }
   }
 
   func stageBatch(_ frame: JSONValue, batch: JSONValue) {
+    lastInstalledPage = nil
     if let cursor = batch["cursor"], let epoch = cursor["epoch"]?.stringValue,
       let sequence = cursor["sequence"]?.intValue
     {
@@ -287,6 +375,7 @@ extension ForcasStore {
   }
 
   func flushBatch(reveal: Bool) {
+    lastInstalledPage = nil
     let merged = batchWindow.drain(into: chatItems)
     presentChat(
       activeDraft.submissions.includingEchoes(activeDraft.history.trim(merged)), turn: liveTurn,
