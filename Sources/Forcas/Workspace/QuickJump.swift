@@ -194,17 +194,47 @@ struct QuickJump: View {
         }
         Text(verbatim: item.title).font(active ? CompanionType.label.medium : CompanionType.label.regular)
           .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(glass.primary)
-        Text(verbatim: identity.detail).font(CompanionType.micro.mono).lineLimit(1)
-          .foregroundStyle(item.primary ? glass.secondary : glass.tertiary)
-          .padding(.horizontal, item.primary ? 8 : 0).frame(height: 20)
-          .glassBox(
-            item.primary ? glass.sheetSubtle : .clear, radius: 4, stroke: item.primary ? glass.subtle : .clear
-          )
-          .frame(maxWidth: 132, alignment: .trailing).fixedSize(horizontal: true, vertical: false)
+        JumpTag(detail: identity.detail, primary: item.primary)
         if item.activity != .idle { ActivityDot(item.activity.mark) }
       }.padding(.horizontal, 8).frame(height: 36)
         .glassBox(active ? (glass.dark ? glass.selected : glass.subtle) : .clear)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: active)
     }.glassControl().accessibilityAddTraits(active ? .isSelected : [])
+  }
+}
+
+/// A result's host or kind. A short tag keeps its own width and a long one ends in an ellipsis
+/// within 132 pt, so the title keeps the rest of the row.
+struct JumpTag: View {
+  static let limit: CGFloat = 132
+  let detail: String
+  let primary: Bool
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    let glass = Glass(scheme)
+    TagWidth(limit: Self.limit) {
+      Text(verbatim: detail).font(CompanionType.micro.mono).lineLimit(1).truncationMode(.tail)
+        .foregroundStyle(primary ? glass.secondary : glass.tertiary)
+        .padding(.horizontal, primary ? 8 : 0).frame(height: 20)
+        .glassBox(primary ? glass.sheetSubtle : .clear, radius: 4, stroke: primary ? glass.subtle : .clear)
+    }.help(detail)
+  }
+}
+
+/// Offers its content at most `limit` points and keeps the content's own width. A max-width frame
+/// would stretch a short tag to the limit, and a fixed size would let a long one overflow.
+private struct TagWidth: Layout {
+  let limit: CGFloat
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard let content = subviews.first else { return .zero }
+    return content.sizeThatFits(.init(width: min(proposal.width ?? limit, limit), height: proposal.height))
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    subviews.first?.place(
+      at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
+      proposal: .init(width: bounds.width, height: bounds.height))
   }
 }

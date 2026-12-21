@@ -144,10 +144,11 @@ final class OffscreenTests: XCTestCase {
       ("settings", .bots, false, .settings),
       ("new-worktree", .projects, false, .newSession(RenderExamples.project, worktree: true)),
       ("sessions", .bots, false, .sessionList), ("minimal-usage", .term, true, .subscriptions),
-      ("context-group", .term, false, .context(RenderExamples.terminal, CGPoint(x: 148, y: 178)))
+      ("context-group", .term, false, .context(RenderExamples.terminal, CGPoint(x: 148, y: 178))),
+      ("jump-long", .bots, false, .quickJump)
     ]
     for (name, mode, minimal, overlay) in samples {
-      let ui = try await RenderExamples.window(mode, minimal: minimal)
+      let ui = try await RenderExamples.window(mode, minimal: minimal, snapshot: Self.snapshot(for: name))
       ui.overlay = overlay
       if name == "cascade" {
         ui.hover.enter(
@@ -172,6 +173,22 @@ final class OffscreenTests: XCTestCase {
         if name == "quick-create" { XCTAssertEqual(ui.anchors["worktreeAction"]?.midX, 210) }
       }
       ui.hover.clear()
+    }
+  }
+
+  /// The samples that need other content than the standard sample snapshot.
+  @MainActor
+  private static func snapshot(for name: String) -> CompanionSnapshot? {
+    switch name {
+    case "jump-long":
+      // A host title far wider than the tag slot. The tag must end in an ellipsis inside it.
+      let title = "Studio Mac · build-farm-eu-west-1.internal"
+      let hosts = RenderExamples.hosts.map { host in
+        guard host.id == "desktop" else { return host }
+        return CompanionHost(id: host.id, source: host.source, title: title, connected: true, local: true)
+      }
+      return RenderExamples.snapshot(hosts: hosts)
+    default: return nil
     }
   }
 

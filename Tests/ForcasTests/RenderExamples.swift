@@ -152,6 +152,13 @@ enum RenderExamples {
     ]
   }
 
+  /// The sample snapshot with other terminal groups or hosts.
+  static func snapshot(terminals groups: [CompanionGroup]? = nil, hosts list: [CompanionHost]? = nil)
+    -> CompanionSnapshot
+  {
+    .init(bots: bots(), projects: projects(), terminals: groups ?? terminals(), hosts: list ?? hosts)
+  }
+
   static func quotas() throws -> [HostQuotas] {
     func account(_ provider: String, _ plan: String, _ usage: Int64, _ weekly: Int64, _ cached: Bool = false)
       throws -> OrcaAccountUsage
@@ -175,13 +182,16 @@ enum RenderExamples {
     ]
   }
 
-  static func window(_ mode: CompanionMode, minimal: Bool = false, empty: Bool = false) async throws
-    -> CompanionUI
-  {
+  static func window(
+    _ mode: CompanionMode, minimal: Bool = false, empty: Bool = false,
+    snapshot custom: CompanionSnapshot? = nil
+  ) async throws -> CompanionUI {
     let prefs = WindowPreferences()
     prefs.save(minimal, key: "companion.minimal")
-    let snapshot = CompanionSnapshot(
-      bots: bots(), projects: projects(empty: empty), terminals: terminals(), hosts: hosts)
+    let snapshot =
+      custom
+      ?? CompanionSnapshot(
+        bots: bots(), projects: projects(empty: empty), terminals: terminals(), hosts: hosts)
     let selection: CompanionTarget =
       switch mode {
       case .bots: chat
