@@ -359,4 +359,32 @@ final class UnixSocketRpcClientTests: XCTestCase {
       XCTAssertEqual(seen, Set(10..<26))
     }
   }
+
+  func testRepeatedCancellationRacesNeverCrash() async throws {
+    let server = try LocalUnixMockServer { req, fd in
+      if let id = req["id"]?.stringValue {
+        // Alternate between fast responses and stalled responses to stress cancel vs readable races.
+        let delayUs = req["params"]?["delayUs"]?.intValue ?? 0
+        if delayUs > 0 { usleep(UInt32(delayUs)) }
+        LocalUnixMockServer.writeLine(["id": .string(id), "ok": true, "result": ["ok": true]], to: fd)
+      }
+    }
+    defer { server.stop() }
+    let client = UnixSocketRpcClient(socketPath: server.socketPath, authToken: "tok")
+
+    for i in 0..<40 {
+      let delayUs = (i % 4) * 5_000
+      let task = Task {
+        try await client.call(method: "race", params: ["delayUs": .int(Int64(delayUs))], timeoutSeconds: 2)
+      }
+      if i.isMultiple(of: 2) {
+        try? await Task.sleep(for: .milliseconds(2))
+      }
+      task.cancel()
+      _ = try? await task.value
+    }
+    // Client remains completely healthy after rapid cancellations.
+    let finalRes = try await client.call(method: "after", params: ["delayUs": .int(0)], timeoutSeconds: 2)
+    XCTAssertEqual(finalRes["ok"]?.boolValue, true)
+  }
 }

@@ -2,9 +2,9 @@ import Darwin
 import Foundation
 
 /// Event-driven NDJSON Unix domain socket client for local Orca runtime discovery and unary RPCs.
-/// Uses a single serial GCD I/O queue with non-blocking `DispatchSource` read/write/timer events
-/// (no blocking `poll()` loops or concurrent thread explosion) and reuses persistent connections
-/// when the local server keeps them open.
+/// Uses a single serial GCD I/O queue with one-shot non-blocking `DispatchSource` events
+/// (no blocking `poll()` loops, no `suspend()`/`resume()` races, and no concurrent thread explosion)
+/// and reuses persistent connections when the local server keeps them open.
 public final class UnixSocketRpcClient: OrcaUnaryRpcTransport {
   public let socketPath: String
   public let authToken: String
@@ -72,10 +72,9 @@ private actor UnixSocketEngine {
     var searchFrom: Int = 0
     var connecting: Bool
     let reused: Bool
+    let sourceGroup = DispatchGroup()
     var readSource: (any DispatchSourceRead)?
     var writeSource: (any DispatchSourceWrite)?
-    var writeSuspended: Bool = false
-    var readSuspended: Bool = false
     var timer: (any DispatchSourceTimer)?
     var continuation: CheckedContinuation<JSONValue, any Error>?
   }
@@ -86,23 +85,30 @@ private actor UnixSocketEngine {
   private var cancelledBeforeStart: Set<UUID> = []
   private var idleFD: Int32?
   private var idleMonitor: (any DispatchSourceRead)?
+  private var idleGroup = DispatchGroup()
 
   init(socketPath: String) {
     self.socketPath = socketPath
   }
 
   deinit {
-    idleMonitor?.cancel()
+    let queue = ioQueue
+    if let monitor = idleMonitor {
+      monitor.cancel()
+    }
     if let fd = idleFD {
-      Darwin.close(fd)
+      idleGroup.notify(queue: queue) {
+        Darwin.close(fd)
+      }
     }
     for op in operations.values {
-      if op.writeSuspended { op.writeSource?.resume() }
-      op.writeSource?.cancel()
-      if op.readSuspended { op.readSource?.resume() }
-      op.readSource?.cancel()
       op.timer?.cancel()
-      Darwin.close(op.fd)
+      op.readSource?.cancel()
+      op.writeSource?.cancel()
+      let fd = op.fd
+      op.sourceGroup.notify(queue: queue) {
+        Darwin.close(fd)
+      }
     }
   }
 
@@ -151,31 +157,15 @@ private actor UnixSocketEngine {
     let timer = DispatchSource.makeTimerSource(queue: ioQueue)
     timer.schedule(deadline: .now() + timeoutSeconds)
     timer.setEventHandler { [weak self] in
-      Task { await self?.fail(id: id, error: OrcaRpcError.timeout, reusable: false) }
+      timer.cancel()
+      Task { await self?.fail(id: id, error: OrcaRpcError.timeout) }
     }
     op.timer = timer
-
-    let writeSource = DispatchSource.makeWriteSource(fileDescriptor: fd, queue: ioQueue)
-    writeSource.setEventHandler { [weak self] in
-      writeSource.suspend()
-      Task { await self?.handleWritable(id: id) }
-    }
-    op.writeSource = writeSource
-    op.writeSuspended = true
-
-    let readSource = DispatchSource.makeReadSource(fileDescriptor: fd, queue: ioQueue)
-    readSource.setEventHandler { [weak self] in
-      readSource.suspend()
-      Task { await self?.handleReadable(id: id) }
-    }
-    op.readSource = readSource
-    op.readSuspended = true
-
     operations[id] = op
     timer.resume()
 
     if connecting {
-      resumeWrite(id: id)
+      armWriteWait(id: id)
     } else {
       flushWrite(id: id)
     }
@@ -183,7 +173,7 @@ private actor UnixSocketEngine {
 
   func cancel(id: UUID) {
     if operations[id] != nil {
-      fail(id: id, error: CancellationError(), reusable: false)
+      fail(id: id, error: CancellationError())
     } else {
       cancelledBeforeStart.insert(id)
     }
@@ -242,8 +232,11 @@ private actor UnixSocketEngine {
   private func takeHealthyIdleFD() -> Int32? {
     guard let fd = idleFD else { return nil }
     idleFD = nil
-    idleMonitor?.cancel()
+    let monitor = idleMonitor
     idleMonitor = nil
+    let group = idleGroup
+    idleGroup = DispatchGroup()
+    monitor?.cancel()
 
     // Non-blocking peek: EAGAIN/EWOULDBLOCK means alive with no stray buffered bytes;
     // 0 means peer closed (EOF); >0 means unexpected unread data. Discard unless clean.
@@ -252,71 +245,118 @@ private actor UnixSocketEngine {
     if peek < 0 && (errno == EAGAIN || errno == EWOULDBLOCK) {
       return fd
     }
-    Darwin.close(fd)
+    group.notify(queue: ioQueue) {
+      Darwin.close(fd)
+    }
     return nil
   }
 
-  private func returnToPool(_ fd: Int32) {
-    // Keep at most one warm connection; discard any previous idle fd.
+  private func returnToPool(_ fd: Int32, after opGroup: DispatchGroup) {
+    // Keep at most one warm connection; discard any previous idle fd safely.
     if let previous = idleFD {
-      idleMonitor?.cancel()
-      idleMonitor = nil
+      let prevMonitor = idleMonitor
+      let prevGroup = idleGroup
       idleFD = nil
-      Darwin.close(previous)
+      idleMonitor = nil
+      idleGroup = DispatchGroup()
+      prevMonitor?.cancel()
+      prevGroup.notify(queue: ioQueue) {
+        Darwin.close(previous)
+      }
     }
     var probe: UInt8 = 0
     let peek = Darwin.recv(fd, &probe, 1, MSG_PEEK | MSG_DONTWAIT)
     guard peek < 0 && (errno == EAGAIN || errno == EWOULDBLOCK) else {
-      Darwin.close(fd)
+      opGroup.notify(queue: ioQueue) {
+        Darwin.close(fd)
+      }
       return
     }
-    idleFD = fd
+    let group = DispatchGroup()
     let monitor = DispatchSource.makeReadSource(fileDescriptor: fd, queue: ioQueue)
+    group.enter()
+    monitor.setCancelHandler {
+      group.leave()
+    }
     monitor.setEventHandler { [weak self] in
       monitor.cancel()
       Task { await self?.discardIdleFDIfMatching(fd) }
     }
+    idleFD = fd
     idleMonitor = monitor
+    idleGroup = group
     monitor.resume()
   }
 
   private func discardIdleFDIfMatching(_ fd: Int32) {
     guard idleFD == fd else { return }
+    let monitor = idleMonitor
+    let group = idleGroup
     idleFD = nil
     idleMonitor = nil
-    Darwin.close(fd)
+    idleGroup = DispatchGroup()
+    monitor?.cancel()
+    group.notify(queue: ioQueue) {
+      Darwin.close(fd)
+    }
   }
 
-  // MARK: - Event Handlers
+  // MARK: - One-Shot Event Waits (Always Resumed Immediately, Never Suspended)
 
-  private func resumeWrite(id: UUID) {
-    guard var op = operations[id], op.writeSuspended else { return }
-    op.writeSuspended = false
+  private func armWriteWait(id: UUID) {
+    guard var op = operations[id] else { return }
+    op.writeSource?.cancel()
+    op.readSource?.cancel()
+    op.readSource = nil
+    let group = op.sourceGroup
+    let source = DispatchSource.makeWriteSource(fileDescriptor: op.fd, queue: ioQueue)
+    group.enter()
+    source.setCancelHandler {
+      group.leave()
+    }
+    source.setEventHandler { [weak self] in
+      source.cancel()
+      Task { await self?.handleWritable(id: id) }
+    }
+    op.writeSource = source
     operations[id] = op
-    op.writeSource?.resume()
+    source.resume()
   }
 
-  private func resumeRead(id: UUID) {
-    guard var op = operations[id], op.readSuspended else { return }
-    op.readSuspended = false
+  private func armReadWait(id: UUID) {
+    guard var op = operations[id] else { return }
+    op.readSource?.cancel()
+    op.writeSource?.cancel()
+    op.writeSource = nil
+    let group = op.sourceGroup
+    let source = DispatchSource.makeReadSource(fileDescriptor: op.fd, queue: ioQueue)
+    group.enter()
+    source.setCancelHandler {
+      group.leave()
+    }
+    source.setEventHandler { [weak self] in
+      source.cancel()
+      Task { await self?.handleReadable(id: id) }
+    }
+    op.readSource = source
     operations[id] = op
-    op.readSource?.resume()
+    source.resume()
   }
 
   private func handleWritable(id: UUID) {
     guard var op = operations[id] else { return }
-    op.writeSuspended = true
+    op.writeSource = nil
     operations[id] = op
 
     if op.connecting {
       var sockErr: Int32 = 0
       var length = socklen_t(MemoryLayout<Int32>.size)
       guard Darwin.getsockopt(op.fd, SOL_SOCKET, SO_ERROR, &sockErr, &length) == 0 else {
-        fail(id: id, error: OrcaRpcError.connectFailed(errno), reusable: false)
+        fail(id: id, error: OrcaRpcError.connectFailed(errno))
         return
       }
       guard sockErr == 0 else {
-        fail(id: id, error: OrcaRpcError.connectFailed(sockErr), reusable: false)
+        fail(id: id, error: OrcaRpcError.connectFailed(sockErr))
         return
       }
       op.connecting = false
@@ -341,7 +381,7 @@ private actor UnixSocketEngine {
         if errno == EINTR { continue }
         if errno == EAGAIN || errno == EWOULDBLOCK {
           operations[id] = op
-          resumeWrite(id: id)
+          armWriteWait(id: id)
           return
         }
         // If a reused idle socket broke before sending any bytes, reconnect once transparently.
@@ -349,27 +389,22 @@ private actor UnixSocketEngine {
           retryOnFreshSocket(id: id)
           return
         }
-        fail(id: id, error: OrcaRpcError.writeFailed(errno), reusable: false)
+        fail(id: id, error: OrcaRpcError.writeFailed(errno))
         return
       }
-      fail(id: id, error: OrcaRpcError.closed, reusable: false)
+      fail(id: id, error: OrcaRpcError.closed)
       return
     }
 
-    operations[id] = op
-    // Finished writing request; tear down write source and begin draining response.
-    if op.writeSuspended { op.writeSource?.resume() }
     op.writeSource?.cancel()
     op.writeSource = nil
-    op.writeSuspended = false
     operations[id] = op
-
     drainRead(id: id)
   }
 
   private func handleReadable(id: UUID) {
     guard var op = operations[id] else { return }
-    op.readSuspended = true
+    op.readSource = nil
     operations[id] = op
     drainRead(id: id)
   }
@@ -385,7 +420,7 @@ private actor UnixSocketEngine {
           let canReuse = op.readBuffer.isEmpty
           succeed(id: id, value: value, reusable: canReuse)
         case .failure(let error):
-          fail(id: id, error: error, reusable: false)
+          fail(id: id, error: error)
         }
         return
       }
@@ -395,7 +430,7 @@ private actor UnixSocketEngine {
       if bytesRead > 0 {
         guard op.readBuffer.count + bytesRead <= 16 * 1024 * 1024 else {
           operations[id] = op
-          fail(id: id, error: OrcaRpcError.invalidResponse, reusable: false)
+          fail(id: id, error: OrcaRpcError.invalidResponse)
           return
         }
         op.readBuffer.append(contentsOf: chunk[0..<bytesRead])
@@ -403,17 +438,17 @@ private actor UnixSocketEngine {
       }
       if bytesRead == 0 {
         operations[id] = op
-        fail(id: id, error: OrcaRpcError.closed, reusable: false)
+        fail(id: id, error: OrcaRpcError.closed)
         return
       }
       if errno == EINTR { continue }
       if errno == EAGAIN || errno == EWOULDBLOCK {
         operations[id] = op
-        resumeRead(id: id)
+        armReadWait(id: id)
         return
       }
       operations[id] = op
-      fail(id: id, error: OrcaRpcError.readFailed(errno), reusable: false)
+      fail(id: id, error: OrcaRpcError.readFailed(errno))
       return
     }
   }
@@ -447,7 +482,12 @@ private actor UnixSocketEngine {
 
   private func retryOnFreshSocket(id: UUID) {
     guard let old = operations.removeValue(forKey: id) else { return }
-    cleanupSources(for: old, closeFD: true)
+    old.readSource?.cancel()
+    old.writeSource?.cancel()
+    let oldFD = old.fd
+    old.sourceGroup.notify(queue: ioQueue) {
+      Darwin.close(oldFD)
+    }
     guard let continuation = old.continuation else { return }
     do {
       let opened = try openNonBlockingSocket()
@@ -460,26 +500,10 @@ private actor UnixSocketEngine {
         reused: false,
         continuation: continuation
       )
-      next.timer = old.timer  // Keep original deadline timer!
-      let writeSource = DispatchSource.makeWriteSource(fileDescriptor: opened.fd, queue: ioQueue)
-      writeSource.setEventHandler { [weak self] in
-        writeSource.suspend()
-        Task { await self?.handleWritable(id: id) }
-      }
-      next.writeSource = writeSource
-      next.writeSuspended = true
-
-      let readSource = DispatchSource.makeReadSource(fileDescriptor: opened.fd, queue: ioQueue)
-      readSource.setEventHandler { [weak self] in
-        readSource.suspend()
-        Task { await self?.handleReadable(id: id) }
-      }
-      next.readSource = readSource
-      next.readSuspended = true
-
+      next.timer = old.timer  // Keep original deadline timer.
       operations[id] = next
       if opened.connecting {
-        resumeWrite(id: id)
+        armWriteWait(id: id)
       } else {
         flushWrite(id: id)
       }
@@ -492,31 +516,28 @@ private actor UnixSocketEngine {
   private func succeed(id: UUID, value: JSONValue, reusable: Bool) {
     guard let op = operations.removeValue(forKey: id) else { return }
     op.timer?.cancel()
-    cleanupSources(for: op, closeFD: !reusable)
+    op.readSource?.cancel()
+    op.writeSource?.cancel()
     if reusable {
-      returnToPool(op.fd)
+      returnToPool(op.fd, after: op.sourceGroup)
+    } else {
+      let fd = op.fd
+      op.sourceGroup.notify(queue: ioQueue) {
+        Darwin.close(fd)
+      }
     }
     op.continuation?.resume(returning: value)
   }
 
-  private func fail(id: UUID, error: any Error, reusable: Bool) {
+  private func fail(id: UUID, error: any Error) {
     guard let op = operations.removeValue(forKey: id) else { return }
     op.timer?.cancel()
-    cleanupSources(for: op, closeFD: !reusable)
-    op.continuation?.resume(throwing: error)
-  }
-
-  private func cleanupSources(for op: Operation, closeFD: Bool) {
-    if op.writeSuspended { op.writeSource?.resume() }
-    op.writeSource?.cancel()
-    if op.readSuspended { op.readSource?.resume() }
     op.readSource?.cancel()
-    if closeFD {
-      let fd = op.fd
-      // Close on ioQueue after cancel handlers execute so kqueue never observes a reused fd.
-      ioQueue.async {
-        Darwin.close(fd)
-      }
+    op.writeSource?.cancel()
+    let fd = op.fd
+    op.sourceGroup.notify(queue: ioQueue) {
+      Darwin.close(fd)
     }
+    op.continuation?.resume(throwing: error)
   }
 }
