@@ -46,6 +46,9 @@ public struct TerminalCursor: Equatable, Sendable {
 public struct TerminalScreen: Equatable, Sendable {
   public let viewport: TerminalViewport
   public let rows: [[TerminalRun]]
+  public let wrappedRows: IndexSet
+  let selectionID: UUID?
+  let selectedRange: TerminalSelection?
   public let background: TerminalColor
   public let cursor: TerminalCursor?
   /// Composition remains anchored to the PTY even when a TUI hides the painted cursor.
@@ -88,11 +91,13 @@ public struct TerminalScreen: Equatable, Sendable {
 /// Non-Sendable native handles are confined to a TerminalDecoder actor.
 /// Only writeLive opens a reply window. Local commands and snapshot replay are always silent.
 final class TerminalGrid {
-  private var terminal: GhosttyTerminal?
+  private(set) var terminal: GhosttyTerminal?
+  var selectionID: UUID?
   private var renderState: GhosttyRenderState?
   private var iterator: GhosttyRenderStateRowIterator?
   private var cells: GhosttyRenderStateRowCells?
   private var cachedRows: [[TerminalRun]] = []
+  private var wrappedRows = IndexSet()
   private var graphemeBytes = [UInt8](repeating: 0, count: 128)
   private var replies: Data?
   private let encoder = TerminalEventEncoder()
@@ -295,7 +300,10 @@ final class TerminalGrid {
     else { throw OrcaRpcError.invalidResponse }
 
     let rebuild = cachedRows.count != viewport.rows
-    if rebuild { cachedRows = Array(repeating: [], count: viewport.rows) }
+    if rebuild {
+      cachedRows = Array(repeating: [], count: viewport.rows)
+      wrappedRows = []
+    }
     var row: UInt16 = 0
     while rebuild
       ? ghostty_render_state_row_iterator_next(iterator)
@@ -305,6 +313,11 @@ final class TerminalGrid {
         ghostty_render_state_row_get(iterator, GHOSTTY_RENDER_STATE_ROW_DATA_CELLS, &cells) == GHOSTTY_SUCCESS
       else { throw OrcaRpcError.invalidResponse }
       cachedRows[Int(row)] = readRow(foreground: colors.foreground, background: colors.background)
+      var raw = GhosttyRow()
+      var wraps = false
+      ghostty_render_state_row_get(iterator, GHOSTTY_RENDER_STATE_ROW_DATA_RAW, &raw)
+      ghostty_row_get(raw, GHOSTTY_ROW_DATA_WRAP, &wraps)
+      if wraps { wrappedRows.insert(Int(row)) } else { wrappedRows.remove(Int(row)) }
       if rebuild { row += 1 }
     }
     ghostty_render_state_clean(renderState)
@@ -333,7 +346,9 @@ final class TerminalGrid {
     var flags: GhosttyKittyKeyFlags = 0
     ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_KITTY_KEYBOARD_FLAGS, &flags)
     return TerminalScreen(
-      viewport: viewport, rows: cachedRows, background: TerminalColor(colors.background), cursor: caret,
+      viewport: viewport, rows: cachedRows, wrappedRows: wrappedRows,
+      selectionID: selectionID, selectedRange: selectionID == nil ? nil : selectedRange,
+      background: TerminalColor(colors.background), cursor: caret,
       inputCursor: .init(column: Int(inputX), row: Int(inputY)),
       scrollOffset: Int(clamping: bar.offset), totalRows: Int(clamping: bar.total),
       applicationCursor: mode(1), kittyKeyboardFlags: flags, bracketedPaste: mode(2004),

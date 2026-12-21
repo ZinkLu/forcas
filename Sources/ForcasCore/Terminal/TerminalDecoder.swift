@@ -131,6 +131,16 @@ actor TerminalDecoder {
     return grid.encode(input)
   }
 
+  func select(_ range: TerminalSelection?, unit: TerminalSelectionUnit, id: UUID) -> TerminalSelection? {
+    guard !Task.isCancelled else { return nil }
+    return grid?.select(range, unit: unit, id: id)
+  }
+
+  func copySelection(id: UUID) -> String? {
+    guard grid?.selectionID == id else { return nil }
+    return grid?.copySelection()
+  }
+
   private func countUTF16(_ data: Data) -> Int {
     // Orca credits decoded UTF-16 units. Keep incomplete UTF-8 tails out of the count.
     if creditBytes.isEmpty, let valid = String(data: data, encoding: .utf8) { return valid.utf16.count }
@@ -161,6 +171,7 @@ actor TerminalDecoder {
   func clearScrollback() throws -> TerminalScreen? {
     guard let grid else { return nil }
     streamToken = nil
+    grid.select(nil, unit: .cells)
     grid.write(Data("\u{18}\u{1B}[2J\u{1B}[3J\u{1B}[H".utf8))
     grid.scroll(to: 0)
     return try grid.screen()

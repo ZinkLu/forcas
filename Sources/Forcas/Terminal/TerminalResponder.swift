@@ -28,6 +28,9 @@ struct TerminalResponder: NSViewRepresentable {
     private var interpreting: NSEvent?
     private var pressed: [UInt16: TerminalKeystroke] = [:]
     private var anchor: TerminalCell?
+    private var unit: TerminalSelectionUnit = .cells
+    private var dragPoint: CGPoint?
+    private var dragScroll: Task<Void, Never>?
     private var wheel = TerminalWheel()
     private var scrollTarget: Int?
     private var active = false
@@ -57,6 +60,7 @@ struct TerminalResponder: NSViewRepresentable {
 
     override func viewWillMove(toWindow newWindow: NSWindow?) {
       if let window, window !== newWindow {
+        stopDrag()
         NotificationCenter.default.removeObserver(self, name: nil, object: window)
         setActive(false)
       }
@@ -93,6 +97,7 @@ struct TerminalResponder: NSViewRepresentable {
       guard value != active else { return }
       active = value
       if !value {
+        stopDrag()
         pressed.removeAll()
         if parent.menu.wrappedValue != nil { parent.menu.wrappedValue = nil }
       }
@@ -126,10 +131,17 @@ struct TerminalResponder: NSViewRepresentable {
     }
 
     @objc func copy(_ sender: Any?) {
-      guard let text = parent.selection?.text(from: parent.screen), !text.isEmpty else { return }
+      guard parent.selection != nil else { return }
+      let session = parent.terminal
       let board = NSPasteboard.general
-      board.clearContents()
-      board.setString(text, forType: .string)
+      let count = board.changeCount
+      Task { @MainActor in
+        guard let text = await session.selectedText(), !text.isEmpty, count == board.changeCount else {
+          return
+        }
+        board.clearContents()
+        board.setString(text, forType: .string)
+      }
     }
     @objc func paste(_ sender: Any?) {
       guard let text = NSPasteboard.general.string(forType: .string), text.utf8.count <= 1_048_576 else {
@@ -157,9 +169,8 @@ struct TerminalResponder: NSViewRepresentable {
       }
     }
     override func selectAll(_ sender: Any?) {
-      parent.selection = .init(
-        .init(column: 0, row: 0),
-        .init(column: parent.screen.viewport.columns - 1, row: parent.screen.viewport.rows - 1))
+      let start = TerminalCell(column: 0, row: 0)
+      parent.terminal.selectText(.init(start, start), unit: .all)
     }
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
       guard window?.firstResponder === self else { return super.performKeyEquivalent(with: event) }
@@ -398,19 +409,20 @@ struct TerminalResponder: NSViewRepresentable {
     }
     override func mouseDown(with event: NSEvent) {
       window?.makeFirstResponder(self)
-      anchor = nil
+      stopDrag()
       if event.modifierFlags.contains(.control), parent.screen.mouseMode == 0 {
         showMenu(event)
         return
       }
       guard !report(event, .press, button: .left) else { return }
-      let cell = cell(event)
+      let cell = cell(event).offset(rows: parent.screen.scrollOffset)
       anchor = cell
       if event.clickCount >= 3 {
-        parent.selection = .init(
-          .init(column: 0, row: cell.row), .init(column: parent.screen.viewport.columns - 1, row: cell.row))
+        unit = .lines
+        parent.terminal.selectText(.init(cell, cell), unit: .lines)
       } else if event.clickCount == 2 {
-        parent.selection = parent.screen.word(at: cell)
+        unit = .words
+        parent.terminal.selectText(.init(cell, cell), unit: .words)
       } else if event.modifierFlags.contains(.shift), let selection = parent.selection {
         anchor = cell < selection.start ? selection.end : selection.start
         if let anchor { parent.selection = parent.screen.selection(from: anchor, to: cell) }
@@ -418,9 +430,63 @@ struct TerminalResponder: NSViewRepresentable {
         parent.selection = nil
       }
     }
+
+    private func stopDrag() {
+      dragScroll?.cancel()
+      dragScroll = nil
+      dragPoint = nil
+      anchor = nil
+      unit = .cells
+    }
+
+    /// Use buffer coordinates throughout. The last pointer location remains valid while
+    /// AppKit is no longer delivering events because the mouse stopped beyond an edge.
+    private func extendDrag() {
+      guard let anchor, let dragPoint, let screen = parent.terminal.screen else { return }
+      let local = parent.layout.cell(dragPoint)
+      let end = TerminalCell(
+        column: min(local.column, screen.viewport.columns - 1),
+        row: screen.scrollOffset + min(local.row, screen.viewport.rows - 1))
+      let range = screen.selection(from: anchor, to: end)
+      if unit != .cells || range != parent.selection { parent.terminal.selectText(range, unit: unit) }
+    }
+
+    private var dragStep: Int {
+      guard let point = dragPoint else { return 0 }
+      let height = parent.layout.size.height
+      let edge: CGFloat = 5
+      if point.y < edge { return -min(8, 1 + Int((edge - point.y) / TerminalLayout.row)) }
+      if point.y > height - edge { return min(8, 1 + Int((point.y - height + edge) / TerminalLayout.row)) }
+      return 0
+    }
+
+    private func trackDragScroll() {
+      if dragStep == 0 {
+        dragScroll?.cancel()
+        dragScroll = nil
+        return
+      }
+      guard dragScroll == nil else { return }
+      dragScroll = Task { @MainActor [weak self] in
+        while !Task.isCancelled {
+          do { try await Task.sleep(for: .milliseconds(32)) } catch { return }
+          guard let self, self.window != nil, self.anchor != nil,
+            let screen = self.parent.terminal.screen, !screen.alternate
+          else { return }
+          self.extendDrag()
+          let bottom = max(0, screen.totalRows - screen.viewport.rows)
+          let next = min(bottom, max(0, screen.scrollOffset + self.dragStep))
+          if next != screen.scrollOffset { self.parent.terminal.scroll(to: next) }
+        }
+      }
+    }
+
     override func mouseDragged(with event: NSEvent) {
-      if let anchor {
-        parent.selection = parent.screen.selection(from: anchor, to: cell(event))
+      if anchor != nil {
+        let point = convert(event.locationInWindow, from: nil)
+        dragPoint = CGPoint(x: point.x - gridOrigin.x, y: point.y - gridOrigin.y)
+        extendDrag()
+        trackDragScroll()
       } else if parent.screen.mouseMode >= 1002 {
         _ = report(event, .motion, button: .left)
       }
@@ -430,7 +496,8 @@ struct TerminalResponder: NSViewRepresentable {
     }
     override func mouseUp(with event: NSEvent) {
       if anchor == nil { _ = report(event, .release, button: .left) }
-      anchor = nil
+      if dragPoint != nil { extendDrag() }
+      stopDrag()
     }
     override func rightMouseDown(with event: NSEvent) {
       window?.makeFirstResponder(self)

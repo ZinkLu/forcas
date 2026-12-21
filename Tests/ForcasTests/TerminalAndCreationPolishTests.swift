@@ -108,10 +108,11 @@ final class TerminalAndCreationPolishTests: XCTestCase {
       XCTAssertEqual(rect.minX * 2, (rect.minX * 2).rounded())
       XCTAssertEqual(rect.minX, CGFloat(i) * layout.column, accuracy: 0.25)
     }
-    let screen = try TerminalScreen.decode(
-      Data("aa 前\u{1b}[32m中\u{1b}[0mword\u{301}   z".utf8),
-      viewport: layout.viewport)
-    let word = try XCTUnwrap(screen.word(at: .init(column: 6, row: 0)))
+    let grid = try TerminalGrid(layout.viewport)
+    grid.write(Data("aa 前\u{1b}[32m中\u{1b}[0mword\u{301}   z".utf8))
+    let screen = try grid.screen()
+    let click = TerminalCell(column: 6, row: 0)
+    let word = try XCTUnwrap(grid.select(.init(click, click), unit: .words))
     XCTAssertEqual(word.text(from: screen), "前中word\u{301}")
     let wide = screen.selection(from: .init(column: 5, row: 0), to: .init(column: 4, row: 0))
     XCTAssertEqual(wide.start.column, 3)
@@ -261,6 +262,66 @@ final class TerminalAndCreationPolishTests: XCTestCase {
       String(decoding: $0.payload, as: UTF8.self)
     }
     XCTAssertEqual(bytes, ["\u{1b}[13u", "\u{1b}[13;1:3u", "🦊好"])
+  }
+
+  func testDraggingAtBothEdgesExtendsSelectionIntoHistoryAndStopsOnRelease() async throws {
+    _ = NSApplication.shared
+    let session = TerminalSession()
+    let client = CanvasTransport()
+    let binding = Task {
+      await session.bind(
+        workspace: .init(host: "local", worktree: "worktree"), runtime: "test", client: client)
+    }
+    defer {
+      binding.cancel()
+      session.unbind()
+    }
+    let (window, host) = canvasWindow(session)
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    try await until { !session.terminals.isEmpty }
+    session.select(try XCTUnwrap(session.terminals.first))
+    try await until { session.controlling }
+    let view = try XCTUnwrap(find(TerminalResponder.InputView.self, in: host).first)
+    XCTAssertTrue(window.makeFirstResponder(view))
+    await client.output((0..<90).map { "\r\nitem-\($0)   " }.joined())
+    try await until { view.parent.screen.scrollOffset >= 50 }
+    func mouse(_ type: NSEvent.EventType, x: CGFloat, y: CGFloat, count: Int = 1) throws -> NSEvent {
+      try XCTUnwrap(
+        NSEvent.mouseEvent(
+          with: type, location: view.convert(.init(x: x + 16, y: y + 16), to: nil), modifierFlags: [],
+          timestamp: 1, windowNumber: window.windowNumber, context: nil, eventNumber: 2,
+          clickCount: count, pressure: 1))
+    }
+    let bottom = view.parent.screen.scrollOffset
+    view.mouseDown(with: try mouse(.leftMouseDown, x: 71, y: 8))
+    view.mouseDragged(with: try mouse(.leftMouseDragged, x: 0, y: -110))
+    try await until { (view.parent.selection?.start.row ?? bottom) < bottom - 8 }
+    view.mouseUp(with: try mouse(.leftMouseUp, x: 0, y: -110))
+    let chosen = try XCTUnwrap(session.textSelection)
+    let text = await session.selectedText()
+    XCTAssertEqual(text, (chosen.start.row...bottom).map { "item-\($0 - 1)" }.joined(separator: "\n"))
+    try await Task.sleep(for: .milliseconds(75))
+    let held = session.screen?.scrollOffset
+    try await Task.sleep(for: .milliseconds(95))
+    XCTAssertEqual(session.screen?.scrollOffset, held)
+    XCTAssertEqual(session.textSelection, chosen)
+    view.mouseDown(with: try mouse(.leftMouseDown, x: 0, y: 8))
+    view.mouseDragged(with: try mouse(.leftMouseDragged, x: 68, y: 596))
+    try await until { view.parent.screen.scrollOffset == bottom }
+    view.mouseUp(with: try mouse(.leftMouseUp, x: 68, y: 596))
+    let forward = await session.selectedText()
+    XCTAssertTrue(forward?.hasSuffix("item-89") == true)
+    view.mouseDown(with: try mouse(.leftMouseDown, x: 12, y: 8, count: 3))
+    view.mouseUp(with: try mouse(.leftMouseUp, x: 12, y: 8, count: 3))
+    let line = await session.selectedText()
+    XCTAssertEqual(line, "item-\(bottom - 1)")
+    view.selectAll(nil)
+    let all = await session.selectedText()
+    XCTAssertTrue(all?.hasPrefix("hello 中文\nitem-0\n") == true)
+    XCTAssertTrue(all?.hasSuffix("item-89") == true)
   }
 
   func testLiveAttachmentMouseInputIMEAndLocalClear() async throws {

@@ -144,8 +144,11 @@ public struct TerminalCell: Equatable, Comparable, Sendable {
     self.row = row
   }
   public static func < (lhs: Self, rhs: Self) -> Bool { (lhs.row, lhs.column) < (rhs.row, rhs.column) }
+
+  public func offset(rows: Int) -> Self { .init(column: column, row: row + rows) }
 }
 
+/// Both endpoints are inclusive and measured from the start of the full scrollback buffer.
 public struct TerminalSelection: Equatable, Sendable {
   public let start: TerminalCell
   public let end: TerminalCell
@@ -163,7 +166,7 @@ public struct TerminalSelection: Equatable, Sendable {
   public func text(from screen: TerminalScreen) -> String {
     var lines: [String] = []
     for (i, runs) in screen.rows.enumerated() {
-      guard let range = columns(in: i, width: screen.viewport.columns) else { continue }
+      guard let range = columns(in: i + screen.scrollOffset, width: screen.viewport.columns) else { continue }
       var line = ""
       var column = range.lowerBound
       for run in runs {
@@ -179,8 +182,14 @@ public struct TerminalSelection: Equatable, Sendable {
         }
         column = upper
       }
-      while line.last == " " { line.removeLast() }
-      lines.append(line)
+      if !screen.wrappedRows.contains(i) || i + screen.scrollOffset == end.row {
+        while line.last == " " { line.removeLast() }
+      }
+      if i > 0, screen.wrappedRows.contains(i - 1), !lines.isEmpty {
+        lines[lines.count - 1] += line
+      } else {
+        lines.append(line)
+      }
     }
     return lines.joined(separator: "\n")
   }

@@ -69,38 +69,13 @@ struct TerminalLayout: Sendable, Equatable {
 }
 
 extension TerminalScreen {
-  /// Runs are split at ANSI style changes. A word can span many runs and wide graphemes.
-  func word(at cell: TerminalCell) -> TerminalSelection? {
-    guard rows.indices.contains(cell.row) else { return nil }
-    var segments: [(columns: Range<Int>, space: Bool)] = []
-    for run in rows[cell.row] {
-      if run.text.utf8.count == run.width && run.text.utf8.allSatisfy({ $0 < 128 }) {
-        for (i, character) in run.text.enumerated() {
-          let column = run.column + i
-          segments.append((column..<(column + 1), character.isWhitespace))
-        }
-      } else {
-        segments.append((run.column..<(run.column + run.width), run.text.allSatisfy(\.isWhitespace)))
-      }
-    }
-    guard let i = segments.firstIndex(where: { $0.columns.contains(cell.column) }) else { return nil }
-    var left = i
-    var right = i
-    while left > 0, segments[left - 1].space == segments[i].space,
-      segments[left - 1].columns.upperBound == segments[left].columns.lowerBound
-    { left -= 1 }
-    while right + 1 < segments.count, segments[right + 1].space == segments[i].space,
-      segments[right].columns.upperBound == segments[right + 1].columns.lowerBound
-    { right += 1 }
-    return .init(
-      .init(column: segments[left].columns.lowerBound, row: cell.row),
-      .init(column: segments[right].columns.upperBound - 1, row: cell.row))
-  }
-
+  /// Widen an immediate drag preview to whole graphemes. Ghostty then tracks the
+  /// same endpoints in history, including when the original anchor leaves the viewport.
   func selection(from anchor: TerminalCell, to end: TerminalCell) -> TerminalSelection {
     func edge(_ cell: TerminalCell, trailing: Bool) -> TerminalCell {
-      guard rows.indices.contains(cell.row),
-        let run = rows[cell.row].first(where: {
+      let row = cell.row - scrollOffset
+      guard rows.indices.contains(row),
+        let run = rows[row].first(where: {
           $0.column <= cell.column && cell.column < $0.column + $0.width
         }), run.width == 2, run.text.count == 1
       else { return cell }

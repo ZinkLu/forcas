@@ -127,7 +127,8 @@ struct TerminalCanvas: View {
       if let selection {
         Canvas { context, _ in
           for row in 0..<count {
-            if let selected = selection.columns(in: row, width: screen.viewport.columns) {
+            if let selected = selection.columns(in: row + screen.scrollOffset, width: screen.viewport.columns)
+            {
               let area = layout.frame(.init(column: selected.lowerBound, row: row), width: selected.count)
               context.fill(
                 Path(area), with: .color(Color(.sRGB, red: 0.39, green: 0.65, blue: 1, opacity: 0.32)))
@@ -239,7 +240,9 @@ struct TerminalBackdrop<Content: View>: View {
 
 struct LiveTerminal: View {
   @ObservedObject var terminal: TerminalSession
-  @State private var selection: TerminalSelection?
+  private var selection: Binding<TerminalSelection?> {
+    Binding(get: { terminal.textSelection }, set: { terminal.selectText($0) })
+  }
   @State private var menu: TerminalMenu?
   @State private var composition = ""
   @State private var markedSelection = NSRange(location: 0, length: 0)
@@ -262,13 +265,13 @@ struct LiveTerminal: View {
         ZStack {
           if let screen = terminal.screen {
             TerminalCanvas(
-              screen: screen, selection: selection, composition: composition,
+              screen: screen, selection: terminal.textSelection, composition: composition,
               markedSelection: markedSelection,
               focused: focused
             )
             .allowsHitTesting(false)
             TerminalResponder(
-              terminal: terminal, screen: screen, layout: layout, selection: $selection,
+              terminal: terminal, screen: screen, layout: layout, selection: selection,
               composition: $composition, focused: $focused, markedSelection: $markedSelection, menu: $menu
             )
             .padding(-TerminalLayout.padding)
@@ -291,8 +294,6 @@ struct LiveTerminal: View {
             terminal.updateViewport(viewport)
             if value.ready && !terminal.controlling { terminal.setControl(true) }
           }
-          .onChange(of: terminal.screen?.scrollOffset) { selection = nil }
-          .onChange(of: terminal.screen?.viewport) { selection = nil }
       }
     }
   }

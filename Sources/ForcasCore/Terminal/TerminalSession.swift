@@ -7,6 +7,7 @@ public final class TerminalSession: ObservableObject {
   @Published public private(set) var terminals: [OrcaTerminal] = []
   @Published public private(set) var selection: OrcaTerminal?
   @Published public private(set) var screen: TerminalScreen?
+  @Published public private(set) var textSelection: TerminalSelection?
   @Published public private(set) var isConnecting = false
   @Published public private(set) var controlling = false
   @Published public private(set) var issue: TerminalIssue?
@@ -52,6 +53,8 @@ public final class TerminalSession: ObservableObject {
   private var render: Task<Void, Never>?
   private var watchdog: Task<Void, Never>?
   private var scrollTask: Task<Void, Never>?
+  private var selectionTask: Task<Void, Never>?
+  private var selectionID: UUID?
   private var clearTask: Task<Bool, Never>?
   private var needsPaint = false
   private enum Write: Sendable {
@@ -238,6 +241,7 @@ public final class TerminalSession: ObservableObject {
             guard let decoder = self.decoder, self.streamID == packet.streamID else { continue }
             let result = try await decoder.consume(packet)
             guard self.generation == id, !Task.isCancelled else { return }
+            if packet.opcode == .snapshotEnd { self.resetSelection() }
             if !result.replies.isEmpty { self.answer(result.replies) }
             if let state = result.state { self.updateState(state, terminal: confirmed) }
             if result.changed { self.paint(decoder, generation: id) }
@@ -303,7 +307,7 @@ public final class TerminalSession: ObservableObject {
             self.isConnecting = false
             self.issue = nil
             self.backoff.reset()
-            self.screen = screen
+            self.present(screen)
             if self.reclaimControl {
               self.reclaimControl = false
               self.setControl(true)
@@ -437,6 +441,46 @@ public final class TerminalSession: ObservableObject {
     }
   }
 
+  private func present(_ next: TerminalScreen) {
+    if screen?.alternate != next.alternate {
+      resetSelection()
+    } else if let selectionID, selectionID == next.selectionID, textSelection != next.selectedRange {
+      textSelection = next.selectedRange
+    }
+    screen = next
+  }
+
+  private func resetSelection() {
+    selectionTask?.cancel()
+    selectionTask = nil
+    selectionID = nil
+    if textSelection != nil { textSelection = nil }
+  }
+
+  public func selectText(_ range: TerminalSelection?, unit: TerminalSelectionUnit = .cells) {
+    guard let decoder, screen != nil else { return }
+    if range == nil, textSelection == nil, selectionID == nil { return }
+    selectionTask?.cancel()
+    let id = UUID()
+    selectionID = id
+    if textSelection != range { textSelection = range }
+    selectionTask = Task { [weak self] in
+      let actual = await decoder.select(range, unit: unit, id: id)
+      guard let self, self.selectionID == id, self.decoder === decoder, !Task.isCancelled else { return }
+      if actual != self.textSelection { self.textSelection = actual }
+      self.selectionTask = nil
+      if actual == nil { self.selectionID = nil }
+    }
+  }
+
+  public func selectedText() async -> String? {
+    guard let id = selectionID, let decoder else { return nil }
+    await selectionTask?.value
+    let text = await decoder.copySelection(id: id)
+    guard selectionID == id, self.decoder === decoder else { return nil }
+    return text
+  }
+
   public enum ClearResult: Equatable, Sendable { case local, synchronized, unavailable }
 
   /// Always clear the local emulator immediately. Only a verified controller can also
@@ -446,6 +490,7 @@ public final class TerminalSession: ObservableObject {
     guard let decoder, screen != nil else { return .unavailable }
     let id = generation
     scrollTask?.cancel()
+    resetSelection()
     guard let cleared = try? await decoder.clearScrollback(), id == generation,
       self.decoder === decoder
     else { return .unavailable }
@@ -471,7 +516,7 @@ public final class TerminalSession: ObservableObject {
       guard !Task.isCancelled, let screen = try? await decoder.scroll(to: offset),
         self?.generation == id, !Task.isCancelled
       else { return }
-      self?.screen = screen
+      self?.present(screen)
     }
   }
 
@@ -524,6 +569,7 @@ public final class TerminalSession: ObservableObject {
 
   private func retire(remember: Bool = true) {
     stopStream()
+    resetSelection()
     backoff.reset()
     reclaimControl = false
     if let selection {
