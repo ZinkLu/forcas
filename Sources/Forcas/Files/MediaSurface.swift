@@ -7,7 +7,7 @@ import SwiftUI
 struct MediaSurface: View {
   let document: WorkspaceDocument
   let resolveBinary: @MainActor () async -> URL?
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
     Group {
@@ -22,7 +22,7 @@ struct MediaSurface: View {
         DefaultAppCard(document: document, resolve: resolveBinary)
       }
     }.id(document.id).frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(Glass(scheme).code)
+      .background(glass.code)
   }
 }
 
@@ -45,12 +45,8 @@ struct PreviewControls<Content: View>: View {
   @Binding var scale: CGFloat
   let bytes: Int
   @ViewBuilder var extra: () -> Content
-  @Environment(\.colorScheme) private var scheme
-  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-  @Environment(\.allowsRuntimeRequests) private var runtime
-
+  @Environment(\.glassPalette) private var glass
   var body: some View {
-    let glass = Glass(scheme)
     let limits = PreviewMetrics.zoomRange
     HStack(spacing: 8) {
       extra()
@@ -67,18 +63,11 @@ struct PreviewControls<Content: View>: View {
           .disabled(scale >= limits.upperBound)
       }
       Rectangle().fill(glass.strong).frame(width: 0.5, height: 12)
-      Text(verbatim: PreviewMetrics.size(bytes)).font(CompanionType.micro.mono)
+      Text(verbatim: PreviewMetrics.size(bytes)).font(CompanionType.micro.regular)
         .foregroundStyle(glass.tertiary).padding(.leading, 4)
-    }.foregroundStyle(glass.secondary).font(CompanionType.caption.mono)
+    }.foregroundStyle(glass.secondary).font(CompanionType.caption.regular)
       .padding(.leading, 10).padding(.trailing, 16).frame(height: 28)
-      .background {
-        if runtime && !reduceTransparency {
-          Frost().clipShape(Capsule()).allowsHitTesting(false)
-        }
-        Capsule().fill(glass.overlay)
-          .shadow(color: .black.opacity(glass.dark ? 0.24 : 0.06), radius: 6, y: 3)
-      }
-      .overlay { Capsule().strokeBorder(glass.strong, lineWidth: 0.5).allowsHitTesting(false) }
+      .glassSurface(.control, in: Capsule())
   }
 }
 
@@ -87,11 +76,10 @@ private struct PlayerSurface: View {
   let url: URL
   @State private var player = AVPlayer()
   @State private var failed = false
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
     let audio = document.content == .audio
-    let glass = Glass(scheme)
     let edge = RoundedRectangle(cornerRadius: 12, style: .continuous)
     Group {
       if failed {
@@ -167,17 +155,16 @@ struct DefaultAppCard: View {
   let resolve: @MainActor () async -> URL?
   @State private var failed = false
   @State private var opening = false
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     VStack(spacing: 16) {
       HStack(spacing: 10) {
         Glyph("file", size: 26).foregroundStyle(glass.secondary)
         VStack(alignment: .leading, spacing: 3) {
           Text(verbatim: document.name).font(.system(size: 12, weight: .medium))
             .foregroundStyle(glass.primary).lineLimit(1).truncationMode(.middle).help(document.name)
-          Text(verbatim: PreviewMetrics.size(document.bytes)).font(CompanionType.micro.mono)
+          Text(verbatim: PreviewMetrics.size(document.bytes)).font(CompanionType.micro.regular)
             .foregroundStyle(glass.tertiary)
         }
         Spacer(minLength: 0)

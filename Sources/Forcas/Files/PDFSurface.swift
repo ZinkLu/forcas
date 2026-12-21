@@ -34,10 +34,9 @@ struct PDFSurface: View {
 private struct PDFCanvas: View {
   @ObservedObject var reader: PDFReader
   let bytes: Int
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     VStack(spacing: 12) {
       GeometryReader { proxy in
         let page = reader.displaySize(in: proxy.size)

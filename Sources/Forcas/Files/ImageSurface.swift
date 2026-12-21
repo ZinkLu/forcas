@@ -10,7 +10,7 @@ struct ImageSurface: View {
   @State private var scale: CGFloat = 1
   @State private var image: NSImage?
   @State private var failed = false
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
     Group {
@@ -20,7 +20,7 @@ struct ImageSurface: View {
           PreviewControls(scale: $scale, bytes: document.bytes) {
             Text(verbatim: "\(Int(image.size.width)) × \(Int(image.size.height))")
               .padding(.horizontal, 6).font(CompanionType.micro.mono)
-            Rectangle().fill(Glass(scheme).strong).frame(width: 0.5, height: 12)
+            Rectangle().fill(glass.strong).frame(width: 0.5, height: 12)
           }
         }.padding(.top, 24).padding(.horizontal, 24).padding(.bottom, 16)
       } else if failed {

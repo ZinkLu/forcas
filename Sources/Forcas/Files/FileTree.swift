@@ -12,10 +12,9 @@ struct FileTree: View {
   @State private var pending: WorkspaceFile?
   @State private var terminalRoot: (target: CompanionTarget, name: String)?
   @FocusState private var focused: Bool
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.allowsRuntimeRequests) private var runtime
-  private var glass: Glass { Glass(scheme) }
   private var spring: Animation? { reduceMotion ? nil : .spring(duration: 0.26, bounce: 0.1) }
 
   private var remote: Bool {
@@ -190,9 +189,8 @@ private struct FileRow: View {
   let cached: Bool
   let mark: String?
   let choose: () -> Void
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  private var glass: Glass { Glass(scheme) }
   private var amber: Color { glass.ink(0xBA6D12, 0xE8A854) }
   private var nameColor: Color {
     if selected { return glass.primary }
@@ -252,7 +250,7 @@ private struct FileRow: View {
 
 /// Delay the indeterminate indicator so cache hits don't flash a progress bar.
 struct FileLoadingBar: View {
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var visible = false
   @State private var moving = false
@@ -260,7 +258,6 @@ struct FileLoadingBar: View {
   var body: some View {
     GeometryReader { proxy in
       let width = proxy.size.width
-      let glass = Glass(scheme)
       Capsule().fill(glass.track)
         .overlay(alignment: .leading) {
           Capsule().fill(glass.tertiary.opacity(0.75))
