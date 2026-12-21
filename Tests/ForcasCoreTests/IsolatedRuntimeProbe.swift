@@ -95,6 +95,31 @@ final class IsolatedRuntimeProbe: XCTestCase {
       try await Task.sleep(for: .milliseconds(50))
     }
     XCTAssertTrue(session.screen?.visibleText.contains("FORCAS_LIVE_PTY") == true)
+    // This command runs only on the newly created disposable PTY. Read in raw mode, and
+    // verify the actual VT220 answer rather than a substring that could be command echo.
+    let probe = #"""
+      /usr/bin/python3 -c 'import os,select,termios,time,tty
+      saved=termios.tcgetattr(0)
+      try:
+       tty.setraw(0)
+       start=time.monotonic()
+       os.write(1,b"\x1b[c")
+       data=os.read(0,256) if select.select([0],[],[],2)[0] else b""
+       ms=int((time.monotonic()-start)*1000)
+       if select.select([0],[],[],0.1)[0]: data+=os.read(0,256)
+      finally:
+       termios.tcsetattr(0,termios.TCSANOW,saved)
+      print("DA1_" + ("OK" if data==b"\x1b[?62;22c" else "FAIL"),ms)'
+      """#
+    session.type(probe.replacingOccurrences(of: "\n", with: "\r") + "\r")
+    for _ in 0..<150 where session.screen?.visibleText.contains("DA1_OK ") != true {
+      if session.screen?.visibleText.contains("DA1_FAIL ") == true { break }
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    let match = session.screen?.visibleText.firstMatch(of: /DA1_OK (\d+)/)
+    guard let match, let latency = Int(match.1) else { return XCTFail("Missing or duplicate DA1 reply") }
+    print("Private PTY DA1 round trip \(latency) ms")
+    XCTAssertLessThan(latency, 2000)
     task.cancel()
     await task.value
     let closed = await app.close(target)

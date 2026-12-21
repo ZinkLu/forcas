@@ -89,6 +89,60 @@ final class TerminalSessionTests: XCTestCase {
     }
   }
 
+  func testGhosttyOnlyAnswersLiveQueriesIncludingSplitWritesAndReplacementSnapshots() async throws {
+    let decoder = TerminalDecoder(stream: 7)
+    func feed(_ opcode: TerminalFrame.Opcode, _ bytes: String = "") async throws -> String {
+      let result = try await decoder.consume(.init(opcode: opcode, streamID: 7, payload: Data(bytes.utf8)))
+      return String(decoding: result.replies, as: UTF8.self)
+    }
+    let queries = "\u{1b}[c\u{1b}[>c\u{1b}[6n\u{1b}]10;?\u{7}\u{1b}]11;?\u{7}"
+    for _ in 0..<2 {
+      let meta: JSONValue = ["cols": 80, "rows": 24, "pendingEscapeTailAnsi": .string(queries)]
+      let start = try await feed(.snapshotStart, meta.encodeToString())
+      let chunk = try await feed(.snapshotChunk, "hello" + queries)
+      let end = try await feed(.snapshotEnd)
+      XCTAssertEqual(start + chunk + end, "")
+      let text = try await feed(.output, "!")
+      XCTAssertEqual(text, "")
+      let replies = try await feed(.output, queries)
+      XCTAssertTrue(replies.hasPrefix("\u{1b}[?62;22c\u{1b}[>1;0;0c\u{1b}[1;7R"))
+      XCTAssertTrue(replies.contains("\u{1b}]10;rgb:f5f5/f7f7/fafa"))
+      XCTAssertTrue(replies.contains("\u{1b}]11;rgb:0707/0808/0b0b"))
+      let prefix = try await feed(.output, "\u{1b}[")
+      let suffix = try await feed(.output, "6n")
+      XCTAssertEqual(prefix, "")
+      XCTAssertEqual(suffix, "\u{1b}[1;7R")
+      let size = try await feed(.output, "\u{1b}[18t")
+      XCTAssertEqual(size, "\u{1b}[8;24;80t")
+    }
+  }
+
+  func testQueryRepliesUseOrderedInputOnlyOnLiveWritableAttachment() async throws {
+    let session = TerminalSession()
+    let client = PTYTransport()
+    let task = Task { await session.bind(workspace: key, runtime: "test", client: client) }
+    defer {
+      task.cancel()
+      session.unbind()
+    }
+    try await until { session.terminals.count == 1 }
+    session.select(try XCTUnwrap(session.terminals.first))
+    try await until { session.canControl }
+    session.updateViewport(.init(columns: 64, rows: 20))
+    session.setControl(true)
+    await client.output("\u{1b}[c")
+    try await until { await client.writes.count >= 3 }
+    let sent = await client.writes
+    XCTAssertEqual(sent.map(\.opcode), [.claimViewport, .resize, .input])
+    XCTAssertEqual(sent.last?.payload, Data("\u{1b}[?62;22c".utf8))
+    await client.withdrawControl()
+    await session.refresh()
+    await client.output("\u{1b}[c")
+    try await Task.sleep(for: .milliseconds(30))
+    let afterWithdrawal = await client.writes
+    XCTAssertEqual(afterWithdrawal, sent)
+  }
+
   func testClearScrollbackAffectsOnlyLocalScreenAndFollowsLiveOutput() async throws {
     let session = TerminalSession()
     let client = PTYTransport()

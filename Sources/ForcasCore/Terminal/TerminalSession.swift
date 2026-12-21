@@ -33,6 +33,7 @@ public final class TerminalSession: ObservableObject {
   private var scrollTask: Task<Void, Never>?
   private var needsPaint = false
   private var writes: AsyncStream<TerminalFrame>.Continuation?
+  private var firstReplies: (time: ContinuousClock.Instant, bytes: Data)?
 
   public init() {}
 
@@ -163,6 +164,7 @@ public final class TerminalSession: ObservableObject {
             guard let decoder = self.decoder, self.streamID == packet.streamID else { continue }
             let result = try await decoder.consume(packet)
             guard self.generation == id, !Task.isCancelled else { break }
+            if !result.replies.isEmpty { self.answer(result.replies) }
             if result.changed { self.paint(decoder, generation: id) }
             units += result.credit
             if let token, units > 0, units >= 32_768 || lastCredit.duration(to: .now) > .milliseconds(180) {
@@ -259,6 +261,23 @@ public final class TerminalSession: ObservableObject {
     guard canControl, let viewport else { return }
     controlling = true
     sendDimensions(viewport)
+    defer { firstReplies = nil }
+    if let firstReplies, firstReplies.time.duration(to: .now) < .milliseconds(100) {
+      send(.input, bytes: firstReplies.bytes)
+    }
+  }
+
+  private func answer(_ bytes: Data) {
+    guard selection?.writable == true else { return }
+    if controlling {
+      send(.input, bytes: bytes)
+    } else if isConnecting || screen != nil {
+      // Live output can beat SwiftUI's first viewport claim. Never send a late reply to a cooked prompt.
+      if firstReplies == nil { firstReplies = (.now, Data()) }
+      if let used = firstReplies?.bytes.count, bytes.count <= 65_536 - used {
+        firstReplies?.bytes.append(bytes)
+      }
+    }
   }
 
   public func updateViewport(_ next: TerminalViewport) {
@@ -347,6 +366,7 @@ public final class TerminalSession: ObservableObject {
     controlling = false
     writes?.finish()
     writes = nil
+    firstReplies = nil
     for task in [input, output, render, resize, watchdog, scrollTask] { task?.cancel() }
     input = nil
     output = nil

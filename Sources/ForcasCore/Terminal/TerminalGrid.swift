@@ -81,7 +81,7 @@ public struct TerminalScreen: Equatable, Sendable {
 }
 
 /// Non-Sendable native handles are confined to a TerminalDecoder actor.
-/// No PTY, clipboard, filesystem, image or window callbacks are installed.
+/// Only writeLive opens a reply window. Local commands and snapshot replay are always silent.
 final class TerminalGrid {
   private var terminal: GhosttyTerminal?
   private var renderState: GhosttyRenderState?
@@ -89,6 +89,7 @@ final class TerminalGrid {
   private var cells: GhosttyRenderStateRowCells?
   private var cachedRows: [[TerminalRun]] = []
   private var graphemeBytes = [UInt8](repeating: 0, count: 128)
+  private var replies: Data?
   private(set) var viewport: TerminalViewport
 
   init(_ viewport: TerminalViewport) throws {
@@ -110,6 +111,42 @@ final class TerminalGrid {
     ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES, &bytes)
     ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_LINES, &lines)
     ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT, &noImages)
+    try installCallbacks()
+  }
+
+  // Ghostty invokes these synchronously. The grid owns the terminal and outlives every callback.
+  // Never re-enter the VT parser or retain Ghostty's borrowed byte pointer.
+  private func installCallbacks() throws {
+    let write: GhosttyTerminalWritePtyFn = { _, context, bytes, count in
+      guard let context, let bytes, count > 0 else { return }
+      let grid = Unmanaged<TerminalGrid>.fromOpaque(context).takeUnretainedValue()
+      guard let used = grid.replies?.count, count <= 65_536 - used else { return }
+      grid.replies?.append(bytes, count: count)
+    }
+    let color: GhosttyTerminalColorSchemeFn = { _, _, scheme in
+      scheme?.pointee = GHOSTTY_COLOR_SCHEME_DARK
+      return true
+    }
+    let size: GhosttyTerminalSizeFn = { _, context, result in
+      guard let context, let result else { return false }
+      let grid = Unmanaged<TerminalGrid>.fromOpaque(context).takeUnretainedValue()
+      result.pointee = .init(
+        rows: UInt16(grid.viewport.rows), columns: UInt16(grid.viewport.columns),
+        cell_width: 8, cell_height: 17)
+      return true
+    }
+    // The built-in VT220 DA1/DA2 defaults advertise ANSI colour without clipboard or image support.
+    let options: [(GhosttyTerminalOption, UnsafeRawPointer)] = [
+      (GHOSTTY_TERMINAL_OPT_USERDATA, UnsafeRawPointer(Unmanaged.passUnretained(self).toOpaque())),
+      (GHOSTTY_TERMINAL_OPT_WRITE_PTY, unsafeBitCast(write, to: UnsafeRawPointer.self)),
+      (GHOSTTY_TERMINAL_OPT_COLOR_SCHEME, unsafeBitCast(color, to: UnsafeRawPointer.self)),
+      (GHOSTTY_TERMINAL_OPT_SIZE, unsafeBitCast(size, to: UnsafeRawPointer.self))
+    ]
+    for (option, pointer) in options {
+      guard ghostty_terminal_set(terminal, option, pointer) == GHOSTTY_SUCCESS else {
+        throw OrcaRpcError.invalidResponse
+      }
+    }
   }
 
   deinit {
@@ -125,6 +162,13 @@ final class TerminalGrid {
         ghostty_terminal_vt_write(terminal, base, buffer.count)
       }
     }
+  }
+
+  func writeLive(_ bytes: Data) -> Data {
+    replies = Data()
+    defer { replies = nil }
+    write(bytes)
+    return replies ?? Data()
   }
 
   func resize(_ size: TerminalViewport) throws {

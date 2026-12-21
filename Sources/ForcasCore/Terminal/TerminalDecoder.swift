@@ -7,6 +7,7 @@ actor TerminalDecoder {
   struct Output: Sendable {
     var changed = false
     var credit = 0
+    var replies = Data()
   }
 
   private let stream: UInt32
@@ -45,8 +46,8 @@ actor TerminalDecoder {
       return Output(changed: true)
     case .output:
       guard let grid, incoming == nil else { throw OrcaRpcError.invalidResponse }
-      grid.write(packet.payload)
-      return Output(changed: true, credit: countUTF16(packet.payload))
+      return Output(
+        changed: true, credit: countUTF16(packet.payload), replies: grid.writeLive(packet.payload))
     case .resized:
       guard let size = TerminalViewport(try JSONValue.decode(from: packet.payload)) else {
         throw OrcaRpcError.invalidResponse
