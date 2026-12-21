@@ -21,14 +21,14 @@ enum ChatConfigurationError: LocalizedError {
   }
 
   static func denied(_ error: any Error) -> Bool {
-    guard case OrcaRpcError.rpcError(let code, _) = error else { return false }
+    guard case OrcaRpcError.rpcError(let code, _, _) = error else { return false }
     return code.contains("permission") || code.contains("forbidden") || code.contains("unauthorized")
   }
 
   static func display(_ error: any Error) -> String {
     if let local = error as? ChatConfigurationError { return local.localizedDescription }
     if denied(error) { return permission.localizedDescription }
-    if case OrcaRpcError.rpcError(let code, _) = error {
+    if case OrcaRpcError.rpcError(let code, _, _) = error {
       if code.contains("unsupported") || code.contains("not_found") || code.contains("terminal") {
         return readOnly.localizedDescription
       }

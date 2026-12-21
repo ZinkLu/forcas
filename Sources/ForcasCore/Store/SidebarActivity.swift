@@ -43,7 +43,7 @@ extension ForcasStore {
     do {
       _ = try await client.call(
         method: "bots.chats.seen", params: ["sessionIds": .array([.string(row.id)])], timeoutSeconds: 5)
-    } catch OrcaRpcError.rpcError(let code, _)
+    } catch OrcaRpcError.rpcError(let code, _, _)
       where code == "method_not_found" || code == "method_not_supported"
     {
       seenUnavailable = epoch

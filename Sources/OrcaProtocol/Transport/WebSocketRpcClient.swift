@@ -463,7 +463,8 @@ public actor WebSocketRpcClient: OrcaTerminalTransport {
         ok: ok,
         result: decoded["result"],
         errorCode: err?["code"]?.stringValue,
-        errorMessage: err?["message"]?.stringValue
+        errorMessage: err?["message"]?.stringValue,
+        refusal: OrcaRefusal(error: err)
       )
       let type = frame.result?["type"]?.stringValue
       if terminalRequests.contains(id), type == "subscribed",
@@ -486,7 +487,8 @@ public actor WebSocketRpcClient: OrcaTerminalTransport {
       } else if let err = decoded["error"] {
         let code = err["code"]?.stringValue ?? "unknown"
         let msg = err["message"]?.stringValue ?? "RPC error"
-        pending.continuation.resume(throwing: OrcaRpcError.rpcError(code: code, message: msg))
+        pending.continuation.resume(
+          throwing: OrcaRpcError.rpcError(code: code, message: msg, refusal: OrcaRefusal(error: err)))
       } else {
         pending.continuation.resume(throwing: OrcaRpcError.invalidResponse)
       }

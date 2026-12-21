@@ -75,7 +75,7 @@ final class LocalRuntimeProbe: XCTestCase {
       print(
         "Unix RPC read-only probe passed. \(workspace.projects.count) inferred projects, \(workspace.workspaces.count) worktrees, \(terminals.count) live terminals. Usage API available: \(supported). Structured activity API available: \(statusAvailable)."
       )
-    } catch OrcaRpcError.rpcError(let code, _) {
+    } catch OrcaRpcError.rpcError(let code, _, _) {
       XCTFail("Local inventory RPC failed (\(code))")
     } catch {
       XCTFail("Local discovery succeeded but a read-only inventory request failed")

@@ -1179,7 +1179,7 @@ public final class ForcasStore: ObservableObject {
       guard historyID == request, !Task.isCancelled else { return }
       // Older journals and Pi chats may be available only as the public text projection.
       // A refused permission must remain a refusal. Never switch hosts or create a journal.
-      if case OrcaRpcError.rpcError(let code, _) = error,
+      if case OrcaRpcError.rpcError(let code, _, _) = error,
         ["runtime_error", "structured_agent_session_unsupported", "method_not_found"].contains(code),
         chatStreamId == nil
       {
@@ -1235,7 +1235,7 @@ public final class ForcasStore: ObservableObject {
         await channel.disconnect()
       }
       guard historyID == request else { return }
-      if case OrcaRpcError.rpcError(let code, _) = error,
+      if case OrcaRpcError.rpcError(let code, _, _) = error,
         ["agent_no_transcript", "agent_unknown", "method_not_found", "permission_denied", "forbidden"]
           .contains(code)
       {
@@ -1426,9 +1426,12 @@ public final class ForcasStore: ObservableObject {
     guard let client = transport else { throw OrcaRpcError.closed }
     let result = try await client.call(method: method, params: params)
     if result["ok"]?.boolValue == false {
+      // Turn outcomes carry a typed refusal beside `ok: false`. Keep it with the error.
+      let error = result["error"]
       throw OrcaRpcError.rpcError(
-        code: result["error"]?["code"]?.stringValue ?? "not_accepted",
-        message: result["error"]?["message"]?.stringValue ?? "Orca rejected the operation."
+        code: error?["code"]?.stringValue ?? "not_accepted",
+        message: error?["message"]?.stringValue ?? "Orca rejected the operation.",
+        refusal: OrcaRefusal(error: error) ?? OrcaRefusal(result["refusal"])
       )
     }
     return result

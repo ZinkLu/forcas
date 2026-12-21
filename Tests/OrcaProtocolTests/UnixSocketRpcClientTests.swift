@@ -147,7 +147,63 @@ final class UnixSocketRpcClientTests: XCTestCase {
       XCTFail("Expected OrcaRpcError.rpcError")
     } catch let error as OrcaRpcError {
       XCTAssertEqual(error, .rpcError(code: "not_found", message: "Bot not found"))
+      XCTAssertNil(error.refusal)
+      XCTAssertEqual(error.situation, "not_found")
     }
+  }
+
+  func testUnaryCallKeepsTypedAgentSessionRefusal() async throws {
+    let server = try LocalUnixMockServer { req, fd in
+      let refusal: JSONValue = [
+        "code": "agent_session_journal_unreadable", "details": ["reason": "journalCorrupt"]
+      ]
+      LocalUnixMockServer.writeLine(
+        [
+          "id": .string(req["id"]?.stringValue ?? ""), "ok": false,
+          "error": [
+            "code": "runtime_error", "message": "agent_session_journal_unreadable",
+            "data": ["refusal": refusal]
+          ]
+        ],
+        to: fd
+      )
+    }
+    defer { server.stop() }
+
+    let client = UnixSocketRpcClient(socketPath: server.socketPath, authToken: "tok")
+    do {
+      _ = try await client.call(method: "agentSession.history", params: ["sessionId": "sid"])
+      XCTFail("Expected OrcaRpcError.rpcError")
+    } catch let error as OrcaRpcError {
+      let expected = OrcaRefusal(code: "agent_session_journal_unreadable", reason: "journalCorrupt")
+      XCTAssertEqual(error.refusal, expected)
+      XCTAssertEqual(error.situation, "agent_session_journal_unreadable")
+      XCTAssertEqual(error.errorDescription, "[runtime_error] agent_session_journal_unreadable")
+    }
+  }
+
+  func testRefusalReadsErrorDataTurnOutcomesAndOlderHosts() {
+    let error: JSONValue = [
+      "code": "runtime_error", "message": "structured_agent_session_unsupported",
+      "data": [
+        "refusal": [
+          "code": "structured_agent_session_unsupported", "details": ["reason": "clientCapabilityMissing"]
+        ]
+      ]
+    ]
+    XCTAssertEqual(
+      OrcaRefusal(error: error),
+      OrcaRefusal(code: "structured_agent_session_unsupported", reason: "clientCapabilityMissing"))
+    let outcome: JSONValue = ["code": "agent_session_operation_invalid", "details": ["reason": ""]]
+    XCTAssertEqual(OrcaRefusal(outcome), OrcaRefusal(code: "agent_session_operation_invalid"))
+    XCTAssertNil(OrcaRefusal(error: ["code": "runtime_error", "message": "boom"]))
+    XCTAssertNil(OrcaRefusal(["code": ""]))
+    XCTAssertNil(OrcaRefusal(nil))
+    let older = OrcaRpcError.rpcError(code: "runtime_error", message: "structured_agent_session_unsupported")
+    XCTAssertEqual(older.situation, "structured_agent_session_unsupported")
+    XCTAssertNil(older.refusal)
+    XCTAssertEqual(OrcaRpcError.rpcError(code: "runtime_error", message: "").situation, "runtime_error")
+    XCTAssertNil(OrcaRpcError.timeout.situation)
   }
 
   func testUnaryCallReportsClosedOnPrematureEOF() async throws {

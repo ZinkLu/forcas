@@ -79,7 +79,9 @@ public enum OrcaSidebarIndex {
     do {
       let value = try await client.call(method: "bots.chatTree", params: params, timeoutSeconds: 6)
       return try botChats(value, botID: bot.id)
-    } catch OrcaRpcError.rpcError(let code, _) where code == "method_not_found" || code == "unknown_method" {
+    } catch OrcaRpcError.rpcError(let code, _, _)
+      where code == "method_not_found" || code == "unknown_method"
+    {
       // Before chatTree a mail recipient could still be reachable after closing its tab.
     }
     try Task.checkCancellation()

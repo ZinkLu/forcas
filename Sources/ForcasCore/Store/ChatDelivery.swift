@@ -287,7 +287,7 @@ extension ForcasStore {
   func isDefinitiveRefusal(_ error: any Error) -> Bool {
     if error is ChatDispatchRefusal { return true }
     if let refusal = error as? OrcaSendRefusal { return !refusal.uncertain }
-    if case OrcaRpcError.rpcError(let code, _) = error {
+    if case OrcaRpcError.rpcError(let code, _, _) = error {
       return [
         "method_not_found", "method_not_supported", "invalid_argument", "unauthorized"
       ].contains(code)

@@ -160,7 +160,7 @@ public final class UnixSocketRpcClient: OrcaUnaryRpcTransport {
         if let err = decoded["error"] {
           let code = err["code"]?.stringValue ?? "unknown"
           let message = err["message"]?.stringValue ?? "RPC error"
-          throw OrcaRpcError.rpcError(code: code, message: message)
+          throw OrcaRpcError.rpcError(code: code, message: message, refusal: OrcaRefusal(error: err))
         }
         throw OrcaRpcError.invalidResponse
       }

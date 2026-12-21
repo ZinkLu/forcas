@@ -97,7 +97,7 @@ public enum OrcaChatImageRead: Equatable, Sendable {
       do {
         reply = try await client.call(
           method: "agentSessionAttachment.read", params: ["path": .string(path)], timeoutSeconds: 15)
-      } catch OrcaRpcError.rpcError(let code, let message)
+      } catch OrcaRpcError.rpcError(let code, let message, _)
         where message == "file_too_large" || code == "file_too_large"
       {
         guard paged else { throw Failure.tooLarge }

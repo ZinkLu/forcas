@@ -9,7 +9,8 @@ public enum OrcaRpcError: Error, LocalizedError, Equatable, Sendable {
   case closed
   case invalidResponse
   case timeout
-  case rpcError(code: String, message: String)
+  /// `refusal` keeps Orca's typed agent-session refusal from the error's `data`.
+  case rpcError(code: String, message: String, refusal: OrcaRefusal? = nil)
 
   public var errorDescription: String? {
     switch self {
@@ -29,7 +30,7 @@ public enum OrcaRpcError: Error, LocalizedError, Equatable, Sendable {
       return "Invalid JSON-RPC response from Orca"
     case .timeout:
       return "Orca RPC request timed out"
-    case .rpcError(let code, let message):
+    case .rpcError(let code, let message, _):
       return "[\(code)] \(message)"
     }
   }
@@ -41,6 +42,7 @@ public struct OrcaRpcStreamFrame: Equatable, Sendable {
   public let result: JSONValue?
   public let errorCode: String?
   public let errorMessage: String?
+  public let refusal: OrcaRefusal?
   public let terminal: TerminalFrame?
 
   public init(
@@ -49,6 +51,7 @@ public struct OrcaRpcStreamFrame: Equatable, Sendable {
     result: JSONValue? = nil,
     errorCode: String? = nil,
     errorMessage: String? = nil,
+    refusal: OrcaRefusal? = nil,
     terminal: TerminalFrame? = nil
   ) {
     self.id = id
@@ -56,6 +59,7 @@ public struct OrcaRpcStreamFrame: Equatable, Sendable {
     self.result = result
     self.errorCode = errorCode
     self.errorMessage = errorMessage
+    self.refusal = refusal
     self.terminal = terminal
   }
 }
