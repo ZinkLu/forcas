@@ -27,7 +27,17 @@ extension TerminalGrid {
   }
 
   func coordinates(_ selection: GhosttySelection) -> TerminalSelection? {
-    guard let start = coordinate(selection.start), let end = coordinate(selection.end) else { return nil }
+    guard let start = coordinate(selection.start), var end = coordinate(selection.end) else { return nil }
+    // Search reports the leading cell of the final wide glyph. Highlight its trailing cell too.
+    var ref = selection.end
+    var value = GhosttyCell()
+    var width = GHOSTTY_CELL_WIDE_NARROW
+    if ghostty_grid_ref_cell(&ref, &value) == GHOSTTY_SUCCESS,
+      ghostty_cell_get(value, GHOSTTY_CELL_DATA_WIDE, &width) == GHOSTTY_SUCCESS,
+      width == GHOSTTY_CELL_WIDE_WIDE, end.column + 1 < viewport.columns
+    {
+      end = .init(column: end.column + 1, row: end.row)
+    }
     return TerminalSelection(start, end)
   }
 

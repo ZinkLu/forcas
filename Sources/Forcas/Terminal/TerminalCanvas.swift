@@ -110,6 +110,7 @@ private struct TerminalRow: View, Equatable {
 struct TerminalCanvas: View {
   let screen: TerminalScreen
   var selection: TerminalSelection?
+  var matches: TerminalMatches?
   var composition = ""
   var markedSelection = NSRange(location: 0, length: 0)
   var focused = true
@@ -124,6 +125,7 @@ struct TerminalCanvas: View {
           TerminalRow(runs: screen.rows[index], background: screen.background, layout: layout).equatable()
         }
       }
+      if let matches { TerminalMatchHighlights(matches: matches, layout: layout, screen: screen) }
       if let selection {
         Canvas { context, _ in
           for row in 0..<count {
@@ -244,6 +246,10 @@ struct LiveTerminal: View {
     Binding(get: { terminal.textSelection }, set: { terminal.selectText($0) })
   }
   @State private var menu: TerminalMenu?
+  @State private var searching = false
+  @State private var query = ""
+  @State private var searchFocus = 0
+  @State private var terminalFocus = 0
   @State private var composition = ""
   @State private var markedSelection = NSRange(location: 0, length: 0)
   @State private var focused = false
@@ -255,6 +261,45 @@ struct LiveTerminal: View {
     let ready: Bool
   }
 
+  private func find() {
+    menu = nil
+    searching = true
+    searchFocus += 1
+    terminal.find(query)
+  }
+
+  private func closeFind() {
+    searching = false
+    terminal.find("")
+    terminalFocus += 1
+  }
+
+  @ViewBuilder private func surface(_ screen: TerminalScreen, layout: TerminalLayout) -> some View {
+    let cancel: (() -> Void)? = searching ? { closeFind() } : nil
+    let matches: TerminalMatches? = searching && screen.matches?.query == query ? screen.matches : nil
+    TerminalCanvas(
+      screen: screen, selection: terminal.textSelection, matches: matches, composition: composition,
+      markedSelection: markedSelection,
+      focused: focused
+    )
+    .allowsHitTesting(false)
+    TerminalResponder(
+      terminal: terminal, screen: screen, layout: layout, selection: selection,
+      composition: $composition, focused: $focused, markedSelection: $markedSelection, menu: $menu,
+      onFind: { find() }, closeFind: cancel, focusRequest: terminalFocus
+    )
+    .padding(-TerminalLayout.padding)
+    if searching {
+      TerminalFindBar(
+        query: $query, matches: matches, focus: searchFocus,
+        step: { terminal.find(query, step: $0) }, close: closeFind
+      )
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+      .onChange(of: query) { _, value in terminal.find(value) }
+    }
+    TerminalMenuView(menu: $menu)
+  }
+
   var body: some View {
     TerminalBackdrop(screen: terminal.screen) {
       GeometryReader { geometry in
@@ -264,18 +309,7 @@ struct LiveTerminal: View {
           ready: terminal.canControl && !terminal.controlling)
         ZStack {
           if let screen = terminal.screen {
-            TerminalCanvas(
-              screen: screen, selection: terminal.textSelection, composition: composition,
-              markedSelection: markedSelection,
-              focused: focused
-            )
-            .allowsHitTesting(false)
-            TerminalResponder(
-              terminal: terminal, screen: screen, layout: layout, selection: selection,
-              composition: $composition, focused: $focused, markedSelection: $markedSelection, menu: $menu
-            )
-            .padding(-TerminalLayout.padding)
-            TerminalMenuView(menu: $menu)
+            surface(screen, layout: layout)
           }
           if let issue = terminal.issue?.errorDescription ?? terminal.listError {
             HStack(spacing: 12) {

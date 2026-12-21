@@ -47,6 +47,7 @@ public struct TerminalScreen: Equatable, Sendable {
   public let viewport: TerminalViewport
   public let rows: [[TerminalRun]]
   public let wrappedRows: IndexSet
+  public let matches: TerminalMatches?
   let selectionID: UUID?
   let selectedRange: TerminalSelection?
   public let background: TerminalColor
@@ -101,6 +102,7 @@ final class TerminalGrid {
   private var graphemeBytes = [UInt8](repeating: 0, count: 128)
   private var replies: Data?
   private let encoder = TerminalEventEncoder()
+  let search = TerminalSearch()
   private(set) var state = TerminalLiveState()
   private(set) var viewport: TerminalViewport
 
@@ -228,6 +230,7 @@ final class TerminalGrid {
   }
 
   deinit {
+    search.clear()
     ghostty_render_state_row_cells_free(cells)
     ghostty_render_state_row_iterator_free(iterator)
     ghostty_render_state_free(renderState)
@@ -286,6 +289,7 @@ final class TerminalGrid {
   }
 
   func screen() throws -> TerminalScreen {
+    search.refresh()
     var colors = GhosttyRenderStateColors()
     colors.size = MemoryLayout<GhosttyRenderStateColors>.size
     var cursor = GhosttyRenderStateCursor()
@@ -347,6 +351,7 @@ final class TerminalGrid {
     ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_KITTY_KEYBOARD_FLAGS, &flags)
     return TerminalScreen(
       viewport: viewport, rows: cachedRows, wrappedRows: wrappedRows,
+      matches: search.snapshot(in: self, offset: Int(clamping: bar.offset)),
       selectionID: selectionID, selectedRange: selectionID == nil ? nil : selectedRange,
       background: TerminalColor(colors.background), cursor: caret,
       inputCursor: .init(column: Int(inputX), row: Int(inputY)),

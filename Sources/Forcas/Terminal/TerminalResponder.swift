@@ -15,6 +15,9 @@ struct TerminalResponder: NSViewRepresentable {
   var markedSelection: Binding<NSRange> = .constant(.init(location: 0, length: 0))
 
   var menu: Binding<TerminalMenu?> = .constant(nil)
+  var onFind: () -> Void = {}
+  var closeFind: (() -> Void)?
+  var focusRequest = 0
 
   func makeNSView(context: Context) -> InputView { InputView(parent: self) }
   func updateNSView(_ view: InputView, context: Context) {
@@ -46,6 +49,12 @@ struct TerminalResponder: NSViewRepresentable {
     required init?(coder: NSCoder) { nil }
 
     func update(_ next: TerminalResponder) {
+      if parent.focusRequest != next.focusRequest {
+        Task { @MainActor [weak self] in
+          guard let self, self.parent.focusRequest == next.focusRequest else { return }
+          self.window?.makeFirstResponder(self)
+        }
+      }
       let geometryChanged =
         parent.layout != next.layout || parent.screen.inputCursor != next.screen.inputCursor
         || parent.screen.scrollOffset != next.screen.scrollOffset
@@ -194,6 +203,9 @@ struct TerminalResponder: NSViewRepresentable {
         case "a":
           selectAll(nil)
           return true
+        case "f":
+          parent.onFind()
+          return true
         default: break
         }
       }
@@ -220,6 +232,10 @@ struct TerminalResponder: NSViewRepresentable {
       }
       if event.modifierFlags.contains(.command) {
         if !shortcut(event) { super.keyDown(with: event) }
+        return
+      }
+      if event.keyCode == 53, !hasMarkedText(), let close = parent.closeFind {
+        close()
         return
       }
       parent.selection = nil

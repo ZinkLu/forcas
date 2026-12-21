@@ -141,6 +141,22 @@ actor TerminalDecoder {
     return grid?.copySelection()
   }
 
+  func find(_ query: String, step: TerminalSearchStep = .initial) async throws -> TerminalScreen? {
+    try Task.checkCancellation()
+    guard let grid else { return nil }
+    try grid.search.start(query, in: grid)
+    while try !grid.search.advance() {
+      await Task.yield()
+      try Task.checkCancellation()
+      guard self.grid === grid, grid.search.query == query else { return nil }
+    }
+    try Task.checkCancellation()
+    grid.search.move(step)
+    return try grid.screen()
+  }
+
+  func clearSearch() { grid?.search.clear() }
+
   private func countUTF16(_ data: Data) -> Int {
     // Orca credits decoded UTF-16 units. Keep incomplete UTF-8 tails out of the count.
     if creditBytes.isEmpty, let valid = String(data: data, encoding: .utf8) { return valid.utf16.count }

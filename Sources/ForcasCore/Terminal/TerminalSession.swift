@@ -55,6 +55,9 @@ public final class TerminalSession: ObservableObject {
   private var scrollTask: Task<Void, Never>?
   private var selectionTask: Task<Void, Never>?
   private var selectionID: UUID?
+  private var searchTask: Task<Void, Never>?
+  private var searchRequest = UUID()
+  private var searchText = ""
   private var clearTask: Task<Bool, Never>?
   private var needsPaint = false
   private enum Write: Sendable {
@@ -241,7 +244,10 @@ public final class TerminalSession: ObservableObject {
             guard let decoder = self.decoder, self.streamID == packet.streamID else { continue }
             let result = try await decoder.consume(packet)
             guard self.generation == id, !Task.isCancelled else { return }
-            if packet.opcode == .snapshotEnd { self.resetSelection() }
+            if packet.opcode == .snapshotEnd {
+              self.resetSelection()
+              if !self.searchText.isEmpty { self.find(self.searchText) }
+            }
             if !result.replies.isEmpty { self.answer(result.replies) }
             if let state = result.state { self.updateState(state, terminal: confirmed) }
             if result.changed { self.paint(decoder, generation: id) }
@@ -481,6 +487,29 @@ public final class TerminalSession: ObservableObject {
     return text
   }
 
+  public func find(_ text: String, step: TerminalSearchStep = .initial) {
+    let previous = step != .initial && searchText == text ? searchTask : nil
+    if previous == nil { searchTask?.cancel() }
+    searchText = text
+    searchRequest = UUID()
+    guard let decoder else { return }
+    let request = searchRequest
+    let id = generation
+    searchTask = Task { [weak self] in
+      await previous?.value
+      if step == .initial && !text.isEmpty {
+        do { try await Task.sleep(for: .milliseconds(45)) } catch { return }
+      }
+      guard !Task.isCancelled, self?.generation == id, self?.searchText == text,
+        let next = try? await decoder.find(text, step: step),
+        let self, self.generation == id, self.decoder === decoder, self.searchRequest == request,
+        !Task.isCancelled
+      else { return }
+      self.searchTask = nil
+      self.present(next)
+    }
+  }
+
   public enum ClearResult: Equatable, Sendable { case local, synchronized, unavailable }
 
   /// Always clear the local emulator immediately. Only a verified controller can also
@@ -543,6 +572,8 @@ public final class TerminalSession: ObservableObject {
   /// Stop delivery before inspecting the decoder cursor. Never replay input across a disconnect.
   private func stopStream() {
     generation = UUID()
+    searchTask?.cancel()
+    searchTask = nil
     clearTask?.cancel()
     clearTask = nil
     controlling = false
@@ -570,6 +601,10 @@ public final class TerminalSession: ObservableObject {
   private func retire(remember: Bool = true) {
     stopStream()
     resetSelection()
+    if !searchText.isEmpty, let decoder {
+      Task { await decoder.clearSearch() }
+    }
+    searchText = ""
     backoff.reset()
     reclaimControl = false
     if let selection {

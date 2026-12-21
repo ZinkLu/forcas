@@ -142,6 +142,18 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     return (window, host)
   }
 
+  /// Opt-in visual regression captures share the suite's external render directory.
+  private func captureCanvas(_ host: NSView, name: String) throws {
+    guard let path = ProcessInfo.processInfo.environment["FORCAS_TERMINAL_RENDER_DIR"] else { return }
+    let folder = URL(fileURLWithPath: path, isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    host.layoutSubtreeIfNeeded()
+    let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+    host.cacheDisplay(in: host.bounds, to: bitmap)
+    let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+    try png.write(to: folder.appending(path: name + ".png"), options: .atomic)
+  }
+
   private func keyEvent(
     _ window: NSWindow, _ code: UInt16, _ text: String, _ modifiers: NSEvent.ModifierFlags
   ) throws -> NSEvent {
@@ -262,6 +274,50 @@ final class TerminalAndCreationPolishTests: XCTestCase {
       String(decoding: $0.payload, as: UTF8.self)
     }
     XCTAssertEqual(bytes, ["\u{1b}[13u", "\u{1b}[13;1:3u", "🦊好"])
+  }
+
+  func testFindBarEditsHistorySelectionAndReturnsKeyboardFocusOnEscape() async throws {
+    _ = NSApplication.shared
+    let session = TerminalSession()
+    let client = CanvasTransport()
+    let binding = Task {
+      await session.bind(
+        workspace: .init(host: "local", worktree: "worktree"), runtime: "test", client: client)
+    }
+    defer {
+      binding.cancel()
+      session.unbind()
+    }
+    let (window, host) = canvasWindow(session)
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    try await until { !session.terminals.isEmpty }
+    session.select(try XCTUnwrap(session.terminals.first))
+    try await until { session.controlling }
+    let view = try XCTUnwrap(find(TerminalResponder.InputView.self, in: host).first)
+    XCTAssertTrue(window.makeFirstResponder(view))
+    await client.output(String(repeating: "\r\nline", count: 48) + "\r\nHELLO hello")
+    try await until { view.parent.screen.scrollOffset > 12 }
+    XCTAssertTrue(view.performKeyEquivalent(with: try keyEvent(window, 3, "f", .command)))
+    try await until { self.find(NSTextField.self, in: host).contains(where: \.isEditable) }
+    let field = try XCTUnwrap(find(NSTextField.self, in: host).first(where: \.isEditable))
+    XCTAssertTrue(window.makeFirstResponder(field))
+    let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
+    editor.insertText("hello", replacementRange: editor.selectedRange())
+    try await until { view.parent.screen.matches?.count == 3 }
+    XCTAssertEqual(view.parent.screen.matches?.position, 1)
+    XCTAssertEqual(view.parent.screen.matches?.visible.count, 2)
+    try captureCanvas(host, name: "terminal-find")
+    session.find("hello", step: .older)
+    session.find("hello", step: .older)
+    try await until { view.parent.screen.matches?.position == 3 }
+    XCTAssertEqual(view.parent.screen.scrollOffset, 0)
+    editor.keyDown(with: try keyEvent(window, 53, "\u{1b}", []))
+    try await until { window.firstResponder === view && view.parent.screen.matches == nil }
+    let packets = await client.frames.filter { $0.opcode == .input }
+    XCTAssertTrue(packets.isEmpty)
   }
 
   func testDraggingAtBothEdgesExtendsSelectionIntoHistoryAndStopsOnRelease() async throws {
@@ -400,6 +456,7 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     try await until { (session.screen?.totalRows ?? 0) > 50 }
     view.rightMouseDown(with: try mouse(.rightMouseDown, column: 3))
     try await until { view.parent.menu.wrappedValue != nil }
+    try captureCanvas(host, name: "terminal-menu")
     view.keyDown(with: try keyEvent(window, 126, "", []))
     XCTAssertEqual(view.parent.menu.wrappedValue?.active, .clear)
     view.keyDown(with: try keyEvent(window, 36, "\r", []))
