@@ -25,7 +25,6 @@ func permissionLabel(_ mode: String) -> String {
 
 func permissionIcon(_ mode: String) -> String {
   switch mode {
-  case "ask": "questionmark.circle"
   case "accept-edits": "checkmark.shield"
   case "full-access": "lock.open"
   default: "shield"
@@ -132,7 +131,7 @@ struct ComposerChoices: View {
     }
     if let current, current.effortsKnown, !current.efforts.isEmpty {
       separator
-      Text("Reasoning effort").padding(.leading, 6).font(.system(size: 11)).foregroundStyle(glass.secondary)
+      Text("Reasoning effort").padding(.leading, 8).font(.system(size: 11)).foregroundStyle(glass.secondary)
         .frame(height: 20)
       segments(
         current.efforts.map { ($0.id, $0.label) }, selected: effort ?? current.defaultEffort,
@@ -217,7 +216,7 @@ struct ComposerChoices: View {
     _ items: [(String, String)], selected: String?, enabled: Bool,
     choose: @escaping @MainActor (String) async -> Void
   ) -> some View {
-    let row = HStack(spacing: 2) {
+    let row = HStack(spacing: 4) {
       ForEach(items.indices, id: \.self) { index in
         let (id, label) = items[index]
         let active = id == selected
@@ -226,7 +225,7 @@ struct ComposerChoices: View {
         } label: {
           Text(verbatim: label).font(.chat(11, medium: active))
             .lineLimit(1).truncationMode(.tail).foregroundStyle(active ? glass.primary : glass.secondary)
-            .padding(.horizontal, 5).frame(maxWidth: .infinity, minHeight: 24)
+            .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 24)
             .glassBox(
               active ? glass.thumb : hover == id ? glass.hover : .clear, radius: 5,
               stroke: active ? glass.subtle : .clear)
@@ -281,7 +280,7 @@ struct ComposerChoices: View {
           }.scrollIndicators(.never, axes: [.vertical, .horizontal])
             .frame(height: CGFloat(min(6, rows.count) * 24))
         }
-      }.padding(.horizontal, 8).padding(.vertical, 6)
+      }.padding(.horizontal, 8).padding(.vertical, 8)
     }
     if state.supportsCompact {
       separator
@@ -295,7 +294,7 @@ struct ComposerChoices: View {
   }
 
   private var separator: some View {
-    Rectangle().fill(glass.strong).frame(height: 0.5).padding(.horizontal, 6)
+    Rectangle().fill(glass.strong).frame(height: 0.5).padding(.horizontal, 8)
   }
 
   private func option(

@@ -91,7 +91,7 @@ struct SubagentHeadRow: View {
         Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(glass.tertiary)
       }
       .font(.chat(11)).foregroundStyle(glass.primary)
-      .padding(.horizontal, 10).frame(minHeight: 32)
+      .padding(.horizontal, 12).frame(minHeight: 32)
       .glassBox(glass.sheetSubtle, radius: 8, stroke: glass.subtle)
     }.glassControl()
   }
@@ -107,7 +107,7 @@ struct SubagentSheet: View {
   var body: some View {
     WorkerPanel(title: head.title, close: close) {
       if let entry = head.entry {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
           WorkerStatus(badge: .subagent(entry.state))
           Text(
             verbatim: [entry.agentType, entry.model, entry.effort].compactMap { $0 }.joined(separator: " · ")

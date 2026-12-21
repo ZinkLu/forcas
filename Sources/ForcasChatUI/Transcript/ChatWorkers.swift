@@ -91,7 +91,7 @@ struct WorkerStatus: View {
       Text(verbatim: badge.label).lineLimit(1).truncationMode(.tail)
     }
     .font(.chat(compact || attention ? 11 : 10, medium: attention || !compact)).foregroundStyle(
-      badge.foreground(in: glass)
+      compact && !attention ? glass.secondary : badge.foreground(in: glass)
     )
     .padding(.horizontal, compact || attention ? 0 : 8).frame(height: compact ? 16 : 20)
     .glassBox(badge.fill(in: glass, compact: compact), radius: 10)

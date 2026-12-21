@@ -58,6 +58,50 @@ final class InlineVisualTests: XCTestCase {
   }
 
   @MainActor
+  func testEscapeReturnsKeyboardToTheSameTrigger() async throws {
+    _ = NSApplication.shared
+    let presenter = VisualPresenter()
+    let callbacks = ChatCallbacks()
+    let rect = NSRect(x: 0, y: 0, width: 624, height: 588)
+    var id: UUID?
+    let content = ChatVisual(file: "plot.html", title: "Plot", callbacks: callbacks)
+      .padding(16).frame(width: rect.width, height: rect.height)
+      .modifier(VisualOverlays(presenter: presenter))
+      .environment(\.glassTier, .solid)
+      .overlayPreferenceValue(VisualAnchors.self) { anchors in
+        Color.clear.onChange(of: anchors.keys.first, initial: true) { _, next in id = next }
+          .allowsHitTesting(false)
+      }
+    let host = NSHostingView(rootView: content)
+    let window = NSWindow(contentRect: rect, styleMask: .titled, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = host
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    host.frame = rect
+    host.layoutSubtreeIfNeeded()
+    try await Task.sleep(for: .milliseconds(60))
+    let trigger = try XCTUnwrap(id)
+    presenter.open(VisualTarget(id: trigger, file: "plot.html", title: "Plot", callbacks: callbacks))
+    try await Task.sleep(for: .milliseconds(80))
+    XCTAssertEqual(presenter.popup?.id, trigger)
+    for (key, code) in [("\u{1B}", 53), ("\r", 36)] {
+      let event = try XCTUnwrap(
+        NSEvent.keyEvent(
+          with: .keyDown, location: .zero, modifierFlags: [],
+          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+          characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: UInt16(code)))
+      window.sendEvent(event)
+      try await Task.sleep(for: .milliseconds(90))
+      XCTAssertEqual(presenter.popup?.id, code == 53 ? nil : trigger)
+      XCTAssertNil(presenter.hover)
+    }
+    XCTAssertFalse(window.isVisible)
+  }
+
+  @MainActor
   func testPopupRestoresScrollAndCancelsQueuedAutoFollow() {
     _ = NSApplication.shared
     let reader = TranscriptReader()

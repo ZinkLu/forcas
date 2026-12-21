@@ -178,11 +178,14 @@ public struct QueueStrip: View {
   {
     Button(action: action) {
       HStack(spacing: 4) {
-        Image(systemName: icon).font(.system(size: label == nil ? 11 : 10))
-        if let label { Text(verbatim: label).font(.chat(10, medium: true)) }
+        if let label {
+          Text(verbatim: label).font(.chat(11, medium: true))
+        } else {
+          Image(systemName: icon).font(.system(size: 11))
+        }
       }.foregroundStyle(label == nil ? glass.secondary : glass.primary)
         .padding(.horizontal, label == nil ? 0 : 8).frame(minWidth: 24, minHeight: 24)
-        .glassBox(glass.sheet, radius: 5, stroke: glass.subtle)
+        .glassBox(label == nil ? .clear : glass.track, radius: 8)
     }.composerControl().accessibilityLabel(name).help(name)
   }
 }
@@ -214,7 +217,7 @@ public struct QueueEditor: View {
 
   public var body: some View {
     let spring: Animation? = reduce ? nil : .spring(duration: 0.22)
-    VStack(alignment: .leading, spacing: 6) {
+    VStack(alignment: .leading, spacing: 8) {
       if let issue { Text(verbatim: issue).font(.system(size: 11)).foregroundStyle(glass.error) }
       HStack(spacing: 8) {
         Image(systemName: "pencil").foregroundStyle(glass.secondary)
@@ -235,11 +238,11 @@ public struct QueueEditor: View {
         ).frame(maxWidth: .infinity, minHeight: 20)
           .animation(spring, value: text).accessibilityLabel("Queued message")
         Button(action: cancel) {
-          Text("Cancel").padding(.horizontal, 10).frame(height: 24).glassBox(
+          Text("Cancel").padding(.horizontal, 12).frame(height: 24).glassBox(
             glass.card, radius: 6, stroke: glass.strong)
         }.composerControl().disabled(saving).keyboardShortcut(.cancelAction)
         Button(action: commit) {
-          Text("Save").padding(.horizontal, 10).frame(height: 24).foregroundStyle(glass.inverted)
+          Text("Save").padding(.horizontal, 12).frame(height: 24).foregroundStyle(glass.inverted)
             .glassBox(glass.accent, radius: 6)
         }.composerControl().disabled(!held || !canSave || saving).keyboardShortcut(
           .return, modifiers: .command)

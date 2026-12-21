@@ -11,7 +11,7 @@ struct ChatGallery: View {
 
   var body: some View {
     ScrollView(.horizontal) {
-      LazyHStack(spacing: 6) {
+      LazyHStack(spacing: 8) {
         ForEach(images.indices, id: \.self) { index in
           let image = images[index]
           Button {

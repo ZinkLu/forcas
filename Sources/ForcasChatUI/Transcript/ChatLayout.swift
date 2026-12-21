@@ -71,6 +71,8 @@ struct ChatLayout<Composer: View>: View {
           })
       }
     }
+    .disabled(presenter.detail != nil)
+    .accessibilityHidden(presenter.detail != nil)
     .overlay {
       WorkerDetails(presenter: presenter, turn: turn, threads: history.threads, callbacks: history.callbacks)
     }
@@ -124,10 +126,9 @@ struct HistoryEdge: ViewModifier {
     content.mask {
       VStack(spacing: 0) {
         Rectangle()
-        if bottom > 0 {
+        if bottom > 0 && !following {
           LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
             .frame(height: 24)
-          Color.clear.frame(height: max(0, bottom - (following ? 24 : 0)))
         }
       }
     }

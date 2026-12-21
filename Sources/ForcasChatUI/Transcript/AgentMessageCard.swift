@@ -21,7 +21,9 @@ struct AgentMessageCard: View {
         } else {
           header(latest)
         }
-        if !items.isEmpty {
+        if !items.isEmpty
+          && (expanded || latest.start || items.count > 1 || latest.sourceLabel(items: items) == latest.label)
+        {
           ForEach(items, id: \.uid) { entry in
             BotItemChip(entry: entry, open: callbacks.openOrca)
           }
@@ -202,12 +204,12 @@ struct BotItemChip: View {
 
   var body: some View {
     Button(action: open) {
-      HStack(spacing: 5) {
+      HStack(spacing: 4) {
         Text(verbatim: "#\(entry.number)").font(.chat(10)).foregroundStyle(glass.secondary)
         Text(verbatim: entry.title).font(.chat(11, medium: true)).lineLimit(1).truncationMode(.tail)
         Image(systemName: "arrow.up.forward").font(.system(size: 9)).foregroundStyle(glass.tertiary)
       }
-      .padding(.horizontal, 7).frame(height: 22).glassBox(glass.hover, radius: 6, stroke: glass.subtle)
+      .padding(.horizontal, 8).frame(height: 24).glassBox(glass.hover, radius: 8, stroke: glass.subtle)
     }.glassControl().help("Open in Orca")
   }
 }

@@ -51,14 +51,14 @@ struct WaitingAgentMail: View {
 
   var body: some View {
     if let preview = Self.preview(card) {
-      VStack(alignment: .trailing, spacing: 6) {
+      VStack(alignment: .trailing, spacing: 8) {
         AgentMessageCard(
           parts: AgentMessagePart.parts(preview.item, workers: turn.workerState.sessions),
           items: [], callbacks: callbacks, waiting: true)
         if !preview.images.isEmpty {
           ChatGallery(images: preview.images, callbacks: callbacks).frame(maxWidth: 456)
         }
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
           if resume, let action = actions.resume {
             WorkerAction(title: "Resume") { perform { await action() } }
           }

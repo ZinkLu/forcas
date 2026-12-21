@@ -288,7 +288,9 @@ struct ChatHistory: View {
     let provider = WorkerRoster(turn, source: .provider)
     GeometryReader { size in
       let bottom = size.safeAreaInsets.bottom
-      let height = max(1, size.size.height - bottom)
+      // GeometryReader's proposal already excludes the safe-area bar. The scroll view
+      // can draw beneath it, but its named coordinate space ends at the visible edge.
+      let height = max(1, size.size.height)
       let space = viewport
       ScrollViewReader { proxy in
         ScrollView {
@@ -385,7 +387,7 @@ struct ChatHistory: View {
                   .font(.chat(11, medium: true)).foregroundStyle(glass.secondary)
                   .padding(.horizontal, 12).frame(height: 28)
                   .glassSurface(.control, in: Capsule(style: .continuous))
-              }.glassControl().accessibilityLabel("Latest message").padding(.bottom, bottom + 8)
+              }.glassControl().accessibilityLabel("Latest message").padding(.bottom, 8)
             }
           }
       }

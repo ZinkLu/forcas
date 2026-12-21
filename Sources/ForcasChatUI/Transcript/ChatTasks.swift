@@ -33,7 +33,7 @@ public struct ChatTasks: View {
   private var subtitle: String {
     if list.entries.isEmpty { return "Cleared" }
     guard let current = list.current else { return "Completed" }
-    return (current.state == .active ? "Running · " : "") + current.title
+    return current.title
   }
   public var body: some View {
     VStack(spacing: 0) {

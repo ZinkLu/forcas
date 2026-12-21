@@ -131,7 +131,7 @@ private struct WorkerDockRow: View {
       }.frame(maxWidth: .infinity, alignment: .leading)
       WorkerStatus(badge: row.badge, compact: true).frame(width: 100, alignment: .leading)
         .help(row.badge.label)
-      Group {
+      ZStack(alignment: .trailing) {
         if row.tokens != nil {
           WorkerTokens(count: row.tokens)
         } else {

@@ -313,8 +313,10 @@ struct SessionComposerDock: View {
     let presentation = QueuePresentation(
       draft.queue.cards, editing: draft.editor?.card.id,
       transcript: session.chatReady || !session.presentedRows.isEmpty)
+    let hasSummaries =
+      feedback != nil || taskItem != nil || !presentation.composer.isEmpty || draft.editor != nil
     VStack(spacing: 8) {
-      if feedback != nil || taskItem != nil || !presentation.composer.isEmpty || draft.editor != nil {
+      if hasSummaries {
         ChatDockSummaries {
           if let feedback { FeedbackStrip(note: feedback) }
           if let tasks = taskItem?.acceptedTasks { ChatTasks(list: tasks, docked: true) }
@@ -330,7 +332,7 @@ struct SessionComposerDock: View {
           text: $draft.text, state: composer, actions: actions, promptOwnsFocus: promptOwnsFocus)
       }
     }
-    .padding(.horizontal, 16).padding(.bottom, session.transcriptOnly ? 16 : 12)
+    .padding(.horizontal, 16).padding(.bottom, session.transcriptOnly ? (hasSummaries ? 16 : 0) : 12)
     .onReceive(
       NotificationCenter.default.publisher(for: NSTextInputContext.keyboardSelectionDidChangeNotification)
     ) { _ in

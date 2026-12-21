@@ -253,7 +253,9 @@ struct WorkerRoster: Equatable, Sendable {
           .init(
             id: "dock:" + identity.dispatchId, title: worker?.title ?? prompt?.worker.label ?? "Worker",
             badge: prompt == nil ? .dock(identity.state) : .needsYou, agent: worker?.agent,
-            note: prompt?.approval.summary.title ?? worker?.progressNote, start: worker?.startedAt,
+            note: prompt?.approval.summary.title ?? (identity.state == .needsYou ? worker?.summary : nil)
+              ?? worker?.progressNote,
+            start: worker?.startedAt,
             end: identity.state.failure ? identity.changedAt : nil,
             link: WorkerLink(dispatch: identity.dispatchId),
             background: ![.agent, .worker].contains(identity.kind ?? .worker),
@@ -274,7 +276,9 @@ struct WorkerRoster: Equatable, Sendable {
         roster.append(
           .init(
             id: "dock:" + worker.id, title: worker.title, badge: .session(worker), agent: worker.agent,
-            note: worker.progressNote ?? worker.summary, start: worker.startedAt,
+            note: WorkerBadge.session(worker).mark == .needsYou
+              ? worker.summary ?? worker.progressNote : worker.progressNote ?? worker.summary,
+            start: worker.startedAt,
             link: WorkerLink(dispatch: worker.id)))
       }
     }

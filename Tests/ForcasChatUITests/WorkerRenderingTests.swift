@@ -22,19 +22,23 @@ enum WorkerFixtures {
     return try XCTUnwrap(WorkerDockEntry(.object(raw)))
   }
 
-  static func approval(_ dispatch: String, closed: Bool = false) throws -> WorkerApprovalEntry {
+  static func approval(
+    _ dispatch: String, closed: Bool = false, name: String = "Mira",
+    agent: String = "codex", task: String = "Check protocols",
+    summary: JSONValue = [
+      "title": "Run the test suite?", "tool": "Shell", "detail": "swift test --filter ChatContractTests"
+    ]
+  ) throws -> WorkerApprovalEntry {
     var raw: [String: JSONValue] = [
       "v": 1, "state": closed ? "answered" : "open", "approvalId": "request",
       "worker": ["handle": "term_one", "taskId": "task", "dispatchId": .string(dispatch)],
-      "summary": [
-        "title": "Run the test suite?", "tool": "Shell", "detail": "swift test --filter ChatContractTests"
-      ],
+      "summary": summary,
       "allowForSession": true, "allowedActions": ["allow", "deny"]
     ]
     if closed { raw["outcome"] = ["by": "person", "decision": "allow", "forSession": true] }
     return try XCTUnwrap(
       WorkerApprovalEntry([
-        "worker": ["label": "Mira", "agentKind": "codex", "task": ["title": "Check protocols"]],
+        "worker": ["label": .string(name), "agentKind": .string(agent), "task": ["title": .string(task)]],
         "approval": .object(raw), "at": "2026-01-01T00:00:05Z", "askedAt": "2026-01-01T00:00:02Z"
       ]))
   }

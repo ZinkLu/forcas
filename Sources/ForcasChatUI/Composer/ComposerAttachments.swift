@@ -47,7 +47,7 @@ struct ComposerAttachments: View {
   var body: some View {
     let thumbnails = images.contains { $0.data != nil }
     ScrollView(.horizontal) {
-      HStack(spacing: 6) {
+      HStack(spacing: 8) {
         ForEach(text) { file in
           HStack(spacing: 4) {
             Image(systemName: "doc.text")
@@ -59,7 +59,7 @@ struct ComposerAttachments: View {
                 Image(systemName: "xmark").font(.system(size: 9)).frame(width: 16, height: 16)
               }.composerControl().accessibilityLabel("Remove " + file.title)
             }
-          }.padding(.horizontal, 6).frame(height: 24).font(.system(size: 11))
+          }.padding(.horizontal, 8).frame(height: 24).font(.system(size: 11))
             .foregroundStyle(glass.secondary).glassBox(glass.sheet, radius: 5, stroke: glass.strong)
         }
         ForEach(Array(images.enumerated()), id: \.element.id) { number, image in
@@ -95,12 +95,12 @@ struct ComposerAttachments: View {
           }.glassBox(glass.card, radius: 8, stroke: glass.strong).clipShape(
             .rect(cornerRadius: 8, style: .continuous))
         } else {
-          HStack(spacing: 3) {
+          HStack(spacing: 4) {
             Image(systemName: "photo")
             badge
             Text(verbatim: image.title).lineLimit(1).truncationMode(.middle).frame(maxWidth: 104)
           }.font(.system(size: 10)).foregroundStyle(glass.secondary)
-            .padding(.leading, 6).padding(.trailing, 24).frame(height: 24)
+            .padding(.leading, 8).padding(.trailing, 24).frame(height: 24)
             .glassBox(glass.sheet, radius: 5, stroke: glass.strong)
         }
         Button(action: remove) {

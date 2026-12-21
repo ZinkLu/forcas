@@ -77,7 +77,7 @@ public struct ChatComposer: View {
   private var draft: some View {
     ComposerEditor(
       text: $text, handle: editor, editable: state.editable,
-      placeholder: state.waiting ? "Add a note…" : Self.placeholder,
+      placeholder: Self.placeholder,
       onFocus: { active in
         focused = active
         if active { close() } else { dictating = false }
@@ -211,7 +211,7 @@ public struct ChatComposer: View {
       HStack(spacing: 4) {
         Text(verbatim: label).font(.chatMono(10))
         if remove != nil { Image(systemName: "xmark").font(.system(size: 9)) }
-      }.foregroundStyle(glass.primary).padding(.horizontal, 7).frame(height: 24)
+      }.foregroundStyle(glass.primary).padding(.horizontal, 8).frame(height: 24)
         .glassBox(glass.track, radius: 4, stroke: glass.subtle)
     }.composerControl().fixedSize().disabled(!state.changeOptions || remove == nil)
       .help(detail).accessibilityLabel(remove == nil ? label : "Remove " + label)
@@ -241,7 +241,7 @@ public struct ChatComposer: View {
             .foregroundStyle(glass.tertiary)
         }
       }.foregroundStyle(glass.secondary)
-        .padding(.horizontal, compact ? 6 : 8).frame(height: 24)
+        .padding(.horizontal, compact ? 4 : 8).frame(height: 24)
         .glassBox(
           item == .permission ? glass.track : .clear, radius: 8,
           stroke: menu == item || hover == item ? glass.focus : .clear)
