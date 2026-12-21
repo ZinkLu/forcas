@@ -6,7 +6,55 @@ import "resources/assets/sidebar-toggle.svg" as sidebarToggleIcon
 import "resources/assets/plus.svg" as plusIcon
 import "controls/glass.elyx" as glass
 
+// Each 12 pt circle is centered in a 20 pt button, matching the rail hit targets.
+export trafficLights = frame {
+  meta: {code: "Sources/Forcas/Sidebar/SidebarChrome.swift#TrafficLights"},
+  left: 368px,
+  top: 40px,
+  layout: {
+    stack: {direction: .column, justify-content: .center, align-items: .center}
+  },
+  children: [closeButton, minimizeButton],
+
+  closeButton = frame {
+    width: lengthTokens.size.slot,
+    height: lengthTokens.size.slot,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: closeDot,
+
+    closeDot = shape {
+      width: lengthTokens.size.traffic-dot,
+      height: lengthTokens.size.traffic-dot,
+      fill: colorTokens.chrome.traffic-red,
+      border: {
+        color: colorTokens.chrome.traffic-stroke,
+        width: lengthTokens.size.hairline
+      },
+      type: .ellipse
+    }
+  }
+
+  minimizeButton = frame {
+    width: lengthTokens.size.slot,
+    height: lengthTokens.size.slot,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: minimizeDot,
+
+    minimizeDot = shape {
+      width: lengthTokens.size.traffic-dot,
+      height: lengthTokens.size.traffic-dot,
+      fill: colorTokens.chrome.traffic-yellow,
+      border: {
+        color: colorTokens.chrome.traffic-stroke,
+        width: lengthTokens.size.hairline
+      },
+      type: .ellipse
+    }
+  }
+}
+
 export windowChromeTop = frame {
+  meta: {code: "Sources/Forcas/Sidebar/SidebarChrome.swift#SidebarChrome"},
   left: 40px,
   top: 40px,
   width: lengthTokens.size.sidebar-w,
@@ -19,41 +67,16 @@ export windowChromeTop = frame {
       align-items: .center
     }
   },
-  padding: [8px, 12px, 0px, 16px],
+  padding: [8px, 12px, 0px],
   children: [leftCluster, addTopPill],
 
   leftCluster = frame {
-    layout: {stack: {align-items: .center, item-gap: 16px}},
+    layout: {
+      stack: {justify-content: .center, align-items: .center, item-gap: 12px}
+    },
     children: [trafficLights, sidebarToggleBtn],
 
-    trafficLights = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [closeDot, minimizeDot, zoomDot],
-
-      closeDot = shape {
-        width: lengthTokens.size.traffic-dot,
-        height: lengthTokens.size.traffic-dot,
-        fill: colorTokens.chrome.traffic-red,
-        border: {color: colorTokens.chrome.traffic-stroke, width: 0.5px},
-        type: .ellipse
-      }
-
-      minimizeDot = shape {
-        width: lengthTokens.size.traffic-dot,
-        height: lengthTokens.size.traffic-dot,
-        fill: colorTokens.chrome.traffic-yellow,
-        border: {color: colorTokens.chrome.traffic-stroke, width: 0.5px},
-        type: .ellipse
-      }
-
-      zoomDot = shape {
-        width: lengthTokens.size.traffic-dot,
-        height: lengthTokens.size.traffic-dot,
-        fill: colorTokens.chrome.traffic-green,
-        border: {color: colorTokens.chrome.traffic-stroke, width: 0.5px},
-        type: .ellipse
-      }
-    }
+    trafficLights = frame : ::trafficLights {}
 
     sidebarToggleBtn = frame {
       width: 28px,
@@ -65,16 +88,15 @@ export windowChromeTop = frame {
       toggleGlyph = asset {
         width: 16px,
         height: 16px,
-        fill: colorTokens.ink.secondary,
+        fill: colorTokens.ink.on-glass,
         contents: sidebarToggleIcon
       }
     }
   }
 
-  // Pinned top-right container creation pill ('+ Bot' / '+ 项目' / '+ 主机'):
-  // Always reachable above scroll area, 0px extra vertical height, visually distinct from row-level '+'!
   addTopPill = frame {
     height: 24px,
+    min-width: 68px,
     layout: {
       stack: {justify-content: .center, align-items: .center, item-gap: 4px}
     },
@@ -85,16 +107,19 @@ export windowChromeTop = frame {
     plusIco = asset {
       width: 12px,
       height: 12px,
-      fill: colorTokens.ink.secondary,
+      fill: colorTokens.ink.on-glass,
       contents: plusIcon
     }
 
     lbl = text {
-      fill: colorTokens.ink.secondary,
+      fill: colorTokens.ink.on-glass,
       contents: "Bot",
       font-size: numTokens.typeSize.micro,
       font-family: fontTokens.family.ui,
-      font-style: "Medium"
+      font-style: "Medium",
+      line-height: numTokens.lineHeight.micro,
+      align: .center,
+      vertical-align: .center
     }
   }
 

@@ -1,4 +1,5 @@
 import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
 
 // Ultra-restrained single-hue status dot vocabulary:
 // - Working (statusDotRunning): Breathing warm Amber dot with soft translucent outer halo
@@ -13,6 +14,7 @@ import "tokens/colors.elyx" as colorTokens
   statusDotError
 )
 export statusDot = frame {
+  meta: {code: "Sources/ForcasChatUI/Theme/Glass.swift#ActivityDot"},
   left: 40px,
   top: 40px,
   width: 12px,
@@ -24,12 +26,13 @@ export statusDot = frame {
     width: 12px,
     height: 12px,
     layout: {stack: {justify-content: .center, align-items: .center}},
-    corner-radius: 999px,
+    corner-radius: lengthTokens.radius.pill,
     children: core,
 
     core = shape {
-      width: 6px,
-      height: 6px,
+      width: lengthTokens.size.activity-dot,
+      height: lengthTokens.size.activity-dot,
+      display: .none,
       fill: colorTokens.accent.idle-dot,
       type: .ellipse
     }
@@ -38,64 +41,64 @@ export statusDot = frame {
 
 // Working = Amber dot BREATHING (soft outer halo represents pulse)
 export statusDotRunning = frame : statusDot {
-  left: 110px,
+  left: 200px,
   top: 40px,
 
   halo {
-    fill[0].color: colorTokens.accent.needs-you-border,
+    fill[0].color: colorTokens.accent.running-halo,
 
     core {
       fill[0].color: colorTokens.accent.needs-you,
-      width: 5.5px,
-      height: 5.5px
+      display: .visible
     }
   }
 }
 
 // Unread / Settled = subtle monochrome micro-dot (no green, no blue)
 export statusDotDone = frame : statusDot {
-  left: 390px,
+  left: 880px,
   top: 40px,
 
   halo {
     core {
       fill[0].color: colorTokens.ink.secondary,
-      width: 4.5px,
-      height: 4.5px
+      width: lengthTokens.size.unread-dot,
+      height: lengthTokens.size.unread-dot,
+      display: .visible
     }
   }
 }
 
 // Terminal = no status dot (command or folder name conveys state directly)
 export statusDotTerminal = frame : statusDot {
-  left: 320px,
+  left: 720px,
   top: 40px,
   display: .none
 }
 
 // Needs You = Steady solid Amber dot (no breathing halo — rock steady attention signal)
 export statusDotNeedsYou = frame : statusDot {
-  left: 180px,
+  left: 368px,
   top: 40px,
 
   halo {
     core {
       fill[0].color: colorTokens.accent.needs-you,
-      width: 7px,
-      height: 7px
+      display: .visible
     }
   }
 }
 
 export statusDotError = frame : statusDot {
-  left: 250px,
+  left: 560px,
   top: 40px,
 
   halo {
     fill[0].color: colorTokens.accent.error-soft,
 
     core {
-      fill[0].color: colorTokens.accent.error
+      fill[0].color: colorTokens.accent.error,
+      display: .visible
     }
   }
 }

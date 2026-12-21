@@ -6,11 +6,13 @@ import "controls/glass.elyx" as glass
 
 @variants(secondaryButton, ghostButton, disabledButton)
 export actionButton = frame {
+  meta: {code: "Sources/ForcasChatUI/Transcript/ChatPrompt.swift#GateButton"},
   left: 40px,
   top: 40px,
-  height: 32px,
+  height: lengthTokens.size.action-h,
+  min-width: 64px,
   layout: {
-    stack: {justify-content: .center, align-items: .center, item-gap: 8px}
+    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
   },
   corner-radius: lengthTokens.radius.pill,
   corner-smoothing: 0.6,
@@ -22,7 +24,10 @@ export actionButton = frame {
     contents: "Allow",
     font-size: numTokens.typeSize.label,
     font-family: fontTokens.family.ui,
-    font-style: "Medium"
+    font-style: "Medium",
+    line-height: numTokens.lineHeight.label,
+    align: .center,
+    vertical-align: .center
   }
 
   actionSurface = frame : glass.inkButton {
@@ -35,7 +40,7 @@ export actionButton = frame {
 }
 
 export secondaryButton = frame : actionButton {
-  left: 160px,
+  left: 192px,
   top: 40px,
 
   label {
@@ -50,11 +55,12 @@ export secondaryButton = frame : actionButton {
 }
 
 export ghostButton = frame : actionButton {
-  left: 280px,
+  left: 360px,
   top: 40px,
+  min-width: 112px,
 
   label {
-    fill[0].color: colorTokens.ink.secondary,
+    fill[0].color: colorTokens.ink.on-glass,
     contents: "Open in Orca"
   }
 
@@ -65,11 +71,12 @@ export ghostButton = frame : actionButton {
 }
 
 export disabledButton = frame : actionButton {
-  left: 440px,
+  left: 536px,
   top: 40px,
-  opacity: 0.55,
+  min-width: 76px,
+  opacity: 0.92,
   border[0].color: colorTokens.border.subtle,
-  border[0].width: 0.5px,
+  border[0].width: lengthTokens.size.hairline,
   fill[0].color: colorTokens.surface.sheet-subtle,
 
   label {
