@@ -205,6 +205,9 @@ struct MinimalSidebar: View {
             .clipShape(Circle()).overlay {
               Circle().strokeBorder(glass.subtle, lineWidth: 0.5).allowsHitTesting(false)
             }
+            // The host picker opens from here in the minimal rail. A second click leaves it open
+            // instead of closing it as an outside click and reopening it.
+            .saveAnchor("sidebarAdd", in: ui)
         }
       }.scrollIndicators(.hidden)
         .reclaimEmptyGroupOnBlankClick(ui)
