@@ -89,9 +89,9 @@ final class SSHAndIconsTests: XCTestCase {
     XCTAssertEqual(CommandIcons.name(nil), "terminal")
     let terminal = try XCTUnwrap(
       OrcaTerminal([
-        "handle": "one", "worktreeId": "main", "cwd": "/Users/alice/scratch", "title": "swift test",
-        "foregroundCommand": "swift"
-      ]))
+        "handle": "one", "worktreeId": "main", "title": "swift test"
+      ])
+    ).withMetadata(title: nil, directory: "/Users/alice/scratch", command: "swift")
     XCTAssertEqual(CommandIcons.title(terminal), "swift")
     XCTAssertEqual(CommandIcons.title(terminal, process: "/bin/zsh"), "scratch")
     XCTAssertEqual(CommandIcons.title(terminal, process: "bash", cwd: "/home/ops/sandbox"), "sandbox")

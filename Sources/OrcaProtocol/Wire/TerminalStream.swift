@@ -10,18 +10,31 @@ public struct TerminalFrame: Equatable, Sendable {
     case error = 6
     case input = 7
     case resize = 8
+    case subscribe = 9
+    case unsubscribe = 10
+    case snapshotRequest = 11
     case metadata = 12
+    case ack = 13
     case claimViewport = 14
+    case outputSpan = 15
+    case setOutputPaused = 16
     case writeUnavailable = 17
+    case pausedOutputDropped = 19
   }
 
+  /// Offered via inputQueryReplyFlag on multiplex only. Never set on typed or pasted text.
+  public static let queryReply: UInt8 = 1
   public let opcode: Opcode
+  public let flags: UInt8
   public let streamID: UInt32
   public let sequence: UInt64
   public let payload: Data
 
-  public init(opcode: Opcode, streamID: UInt32, sequence: UInt64 = 0, payload: Data = Data()) {
+  public init(
+    opcode: Opcode, streamID: UInt32, sequence: UInt64 = 0, flags: UInt8 = 0, payload: Data = Data()
+  ) {
     self.opcode = opcode
+    self.flags = flags
     self.streamID = streamID
     self.sequence = sequence
     self.payload = payload
@@ -41,12 +54,12 @@ public struct TerminalFrame: Equatable, Sendable {
     }
     self.init(
       opcode: op, streamID: read(4), sequence: (UInt64(read(8)) << 32) | UInt64(read(12)),
-      payload: Data(data.dropFirst(16))
+      flags: bytes[first + 3], payload: Data(data.dropFirst(16))
     )
   }
 
   public var encoded: Data {
-    var bytes = Data([0x74, 1, opcode.rawValue, 0])
+    var bytes = Data([0x74, 1, opcode.rawValue, flags])
     // Orca puts the high word first, with little-endian bytes inside each word.
     for word in [streamID, UInt32(sequence >> 32), UInt32(truncatingIfNeeded: sequence)] {
       withUnsafeBytes(of: word.littleEndian) { bytes.append(contentsOf: $0) }
@@ -80,3 +93,6 @@ public protocol OrcaTerminalTransport: OrcaStreamingRpcTransport {
   /// Implementations must check ownership again immediately before writing to the socket.
   func sendTerminalFrame(_ frame: TerminalFrame, requestID: String) async throws
 }
+
+/// Transports must route control stream zero and enforce ownership of every child stream.
+public protocol OrcaTerminalMultiplexTransport: AnyObject, OrcaTerminalTransport {}

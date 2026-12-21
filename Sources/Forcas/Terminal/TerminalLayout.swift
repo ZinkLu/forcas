@@ -24,6 +24,10 @@ struct TerminalLayout: Sendable, Equatable {
   var viewport: TerminalViewport {
     TerminalViewport(columns: Int(size.width / column), rows: Int(size.height / Self.row))
   }
+  var cellSize: TerminalCellSize {
+    TerminalCellSize(
+      width: UInt32((column * scale).rounded()), height: UInt32((Self.row * scale).rounded()))
+  }
   var fitsMinimum: Bool { size.width >= column * 20 && size.height >= Self.row * 8 }
 
   func pixel(_ coordinate: CGFloat) -> CGFloat { (coordinate * scale).rounded() / scale }
@@ -45,13 +49,13 @@ struct TerminalLayout: Sendable, Equatable {
     return .init(x: start, y: CGFloat(cell.row) * Self.row, width: end - start, height: Self.row)
   }
 
-  @MainActor func markedLine(_ text: String, at cursor: TerminalCursor?, insertion: Int) -> MarkedLine {
+  @MainActor func markedLine(_ text: String, at cursor: TerminalCell, insertion: Int) -> MarkedLine {
     let line = CTLineCreateWithAttributedString(
       NSAttributedString(string: text, attributes: [.font: Self.font, .ligature: 0]))
     let count = text.utf16.count
     let advance = CTLineGetTypographicBounds(line, nil, nil, nil)
     let caret = CTLineGetOffsetForStringIndex(line, min(count, max(0, insertion)), nil)
-    let rect = frame(.init(column: cursor?.column ?? 0, row: cursor?.row ?? 0))
+    let rect = frame(cursor)
     // Fit preedit text to the trailing edge. Long preedits pan only as far as the insertion point.
     let x = min(max(0, min(rect.minX, size.width - advance - 1)), size.width - caret - 1)
     return MarkedLine(
@@ -69,38 +73,13 @@ struct TerminalLayout: Sendable, Equatable {
 }
 
 extension TerminalScreen {
-  /// Runs are split at ANSI style changes. A word can span many runs and wide graphemes.
-  func word(at cell: TerminalCell) -> TerminalSelection? {
-    guard rows.indices.contains(cell.row) else { return nil }
-    var segments: [(columns: Range<Int>, space: Bool)] = []
-    for run in rows[cell.row] {
-      if run.text.utf8.count == run.width && run.text.utf8.allSatisfy({ $0 < 128 }) {
-        for (i, character) in run.text.enumerated() {
-          let column = run.column + i
-          segments.append((column..<(column + 1), character.isWhitespace))
-        }
-      } else {
-        segments.append((run.column..<(run.column + run.width), run.text.allSatisfy(\.isWhitespace)))
-      }
-    }
-    guard let i = segments.firstIndex(where: { $0.columns.contains(cell.column) }) else { return nil }
-    var left = i
-    var right = i
-    while left > 0, segments[left - 1].space == segments[i].space,
-      segments[left - 1].columns.upperBound == segments[left].columns.lowerBound
-    { left -= 1 }
-    while right + 1 < segments.count, segments[right + 1].space == segments[i].space,
-      segments[right].columns.upperBound == segments[right + 1].columns.lowerBound
-    { right += 1 }
-    return .init(
-      .init(column: segments[left].columns.lowerBound, row: cell.row),
-      .init(column: segments[right].columns.upperBound - 1, row: cell.row))
-  }
-
+  /// Widen an immediate drag preview to whole graphemes. Ghostty then tracks the
+  /// same endpoints in history, including when the original anchor leaves the viewport.
   func selection(from anchor: TerminalCell, to end: TerminalCell) -> TerminalSelection {
     func edge(_ cell: TerminalCell, trailing: Bool) -> TerminalCell {
-      guard rows.indices.contains(cell.row),
-        let run = rows[cell.row].first(where: {
+      let row = cell.row - scrollOffset
+      guard rows.indices.contains(row),
+        let run = rows[row].first(where: {
           $0.column <= cell.column && cell.column < $0.column + $0.width
         }), run.width == 2, run.text.count == 1
       else { return cell }

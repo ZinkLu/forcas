@@ -155,8 +155,10 @@ struct SessionList: View {
         IconAction(row.id.isTerminal ? "Close Terminal" : "Close Chat", "x", side: 20, size: 12, svg: true) {
           Task { await ui.store.close(row.id) }
         }.foregroundStyle(glass.secondary).disabled(ui.store.busy)
-      } else {
+      } else if !row.id.isTerminal {
         ActivityDot(row.activity.mark).frame(width: 20)
+      } else {
+        Color.clear.frame(width: 20)
       }
     }.padding(.leading, 8).padding(.trailing, 4)
       .glassBox(selected ? glass.track : active ? glass.hover : .clear)

@@ -1859,7 +1859,7 @@ extension ForcasStoreTests {
     let source = try XCTUnwrap(app.source)
     let original: JSONValue = [
       "handle": "tty", "executionHostId": "local", "worktreeId": "global-floating-terminal",
-      "connected": true, "ptyId": "pty", "incarnationId": "first", "cwd": "/tmp/scratch"
+      "connected": true, "ptyId": "pty", "incarnationId": "first", "worktreePath": "/tmp/scratch"
     ]
     let terminal = try XCTUnwrap(OrcaTerminal(original))
     let key = app.terminalKey(terminal, source: source.id)
@@ -1888,10 +1888,13 @@ extension ForcasStoreTests {
     let terminal: JSONValue = [
       "handle": "same-tty", "tabId": "tab", "leafId": "l", "executionHostId": "local",
       "worktreeId": "global-floating-terminal", "incarnationId": "live", "ptyId": "pty",
-      "connected": true, "writable": true, "foregroundCommand": "swift test"
+      "connected": true, "writable": true, "worktreePath": "/tmp/Fixture"
     ]
     await factory.second.on("terminal.create") { _ in ["terminal": terminal] }
     await factory.second.on("terminal.list") { _ in ["terminals": [terminal]] }
+    await factory.second.on("terminal.inspectProcess") { _ in
+      ["process": ["foregroundProcess": "swift", "runningWork": "running"]]
+    }
     await factory.second.on("terminal.close") { _ in ["close": ["closed": true]] }
     let root = peerRoot(factory)
     defer { root.stop() }
@@ -1906,6 +1909,10 @@ extension ForcasStoreTests {
     XCTAssertTrue(app.session === west.session)
     XCTAssertEqual(app.terminalSelection?.incarnation, "live")
     XCTAssertEqual(app.selected?.activity, .idle)
+    XCTAssertEqual(app.selected?.title, "Fixture")
+    await app.refreshTerminals(on: west)
+    XCTAssertEqual(app.selected?.activity, .working)
+    XCTAssertEqual(app.selected?.icon, .asset("swift"))
     XCTAssertEqual(app.selected?.title, "swift")
     XCTAssertTrue(app.quickJump("swift").contains { $0.id == .show(tab) })
     let closed = await app.close(tab)
@@ -2069,7 +2076,7 @@ extension ForcasStoreTests {
         "terminals": [
           [
             "handle": "tty", "ptyId": "a", "worktreeId": "main", "executionHostId": "local",
-            "connected": true, "foregroundCommand": "swift"
+            "connected": true, "worktreePath": "/tmp/Fixture"
           ],
           [
             "handle": "retired", "ptyId": "b", "worktreeId": "main", "executionHostId": "local",
