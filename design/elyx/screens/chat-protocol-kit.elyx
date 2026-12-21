@@ -3,7 +3,13 @@ import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "blocks/message-cards.elyx" as messages
+import "resources/assets/chart.svg" as chartIcon
 import "blocks/composer.elyx" as composerBlock
+import "resources/assets/refresh.svg" as refreshIcon
+import "blocks/worker-approvals.elyx" as decisions
+import "screens/companion-workers.elyx" as workers
+import "screens/chat-agent-detail.elyx" as agentDetail
+import "resources/assets/plug.svg" as plugIcon
 
 export orcaChatProtocolKit = frame {
   doc: "The four interaction patterns share one transcript width. Ordinary messages and image attachments keep their own presentation.",
@@ -98,6 +104,8 @@ export protocolProcessCards = frame {
     diffCard,
     tasks,
     workingDock,
+    mainActivity,
+    providerHead,
     memory
   ],
 
@@ -155,8 +163,20 @@ export protocolProcessCards = frame {
     width: 100%
   }
 
+  // Legacy override path. The active turn and provider head have independent lifetimes.
   workingDock = frame : messages.workerRosterExpanded {
+    width: 100%,
+    display: .none
+  }
+
+  mainActivity = frame : messages.turnWorking {
     width: 100%
+  }
+
+  providerHead = frame : messages.subagentHead {
+    width: 100%,
+    connections[0].label: "Open subagent",
+    connections[0].target: agentDetail.chatAgentDetail
   }
 
   memory = frame : messages.processEventExpanded {
@@ -516,7 +536,7 @@ export orcaCardRegistry = frame {
         width: 100%
       }
 
-      workingStatusWithWorkerDockView = frame : messages.workingStatusWithWorkerDock {
+      workingStatusWithWorkerDockView = frame : messages.turnWorking {
         width: 100%
       }
 
@@ -1321,7 +1341,7 @@ export orcaTranscriptKit = frame {
         }
       }
 
-      workingStatusWithWorkerDockView = frame : messages.workingStatusWithWorkerDock {
+      workingStatusWithWorkerDockView = frame : messages.turnWorking {
         width: 100%
       }
 
@@ -1454,6 +1474,423 @@ export orcaTranscriptKit = frame {
 
       queueUndoView = frame : composerBlock.queueUndo {
         width: 100%
+      }
+    }
+  }
+}
+
+// Anchor both states to the same deliveryId. A successful delivery replaces the row in place.
+// The three personal drafts are independent. Both the scroll position and editor contents survive the acknowledgement.
+@variants(protocolMailDelivered)
+export protocolMailWaiting = frame : workers.companionWorkersCleared {
+  doc: "One worker report awaits delivery in history. The three personal drafts stay in the queue.",
+  meta: {delivery: "waiting", personalCount: 3, turnWorking: .true},
+  left: 320px,
+  top: 3424px,
+
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            avatarBox {
+              statusPip {
+                display: .visible
+              }
+            }
+          }
+
+          chatsRailWrap {
+            chatsRail {
+              chat1 {
+                statusWrap {
+                  dot {
+                    display: .visible
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  workerSheet {
+    conversationStream {
+      layout.stack.justify-content: .start,
+      overrides: [
+        insert(
+          mail,
+          after = workers.companionWorkers.workerSheet.conversationStream.atlas
+        ),
+        insert(
+          turn,
+          after = workers.companionWorkers.workerSheet.conversationStream.reply
+        )
+      ],
+
+      report {
+        display: .none
+      }
+
+      grant {
+        display: .none
+      }
+
+      denial {
+        display: .none
+      }
+
+      receipt {
+        display: .none
+      }
+
+      reply {
+        summary {
+          contents: "I’m reviewing the last two runs before updating the pull request."
+        }
+      }
+    }
+
+    composerDock {
+      overrides: [insert(active, after = .nil)],
+
+      editor {
+        display: .none
+      }
+    }
+  }
+
+  mail = frame : messages.agentMailWaiting {
+    width: 100%,
+
+    bubble {
+      delivery {
+        send {
+          connections[0].target: protocolMailDelivered,
+          connections[0].label: "Delivery acknowledged"
+        }
+      }
+    }
+  }
+
+  turn = frame : messages.turnWorking {
+    width: 100%,
+
+    workingBar {
+      statusTxt {
+        contents: "Working · Reviewing trace data"
+      }
+    }
+  }
+
+  active = frame : composerBlock.composerStreamingWithQueue {
+    width: 100%,
+
+    queueCard {
+      queueBadge {
+        badgeText {
+          contents: "Queued · 3"
+        }
+      }
+    }
+
+    inputShell {
+      draftInput {
+        contents: "Compare the slowest run with main."
+      }
+    }
+  }
+}
+
+export protocolMailDelivered = frame : protocolMailWaiting {
+  doc: "The acknowledged report keeps its history position. Focus returns to the draft.",
+  meta: {
+    delivery: "delivered",
+    focus: "composer",
+    personalCount: 3,
+    turnWorking: .true
+  },
+  left: 1520px,
+  top: 3424px,
+
+  workerSheet {
+    conversationStream {
+      @with-variant(messages.agentMailDelivered)
+      mail {}
+    }
+  }
+}
+
+export protocolDispatchKit = frame {
+  doc: "Worker launches use dispatch or launch identity. A folded report retains its sender, message order, owner and attachment.",
+  left: 320px,
+  top: 4224px,
+  layout: {stack: {item-gap: 32px}},
+  fill: c.surface.sheet,
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: l.radius.window,
+  padding: 24px,
+  children: [dispatches, reports],
+
+  dispatches = frame {
+    width: 592px,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
+    children: [
+      started,
+      reopened,
+      followUp,
+      handoff,
+      question,
+      waiting,
+      completed,
+      failed,
+      stopped,
+      folded,
+      expanded
+    ],
+
+    started = frame : messages.dispatchCard {}
+
+    reopened = frame : messages.dispatchReopened {}
+
+    followUp = frame : messages.dispatchFollowUp {}
+
+    handoff = frame : messages.dispatchHandoff {}
+
+    question = frame : messages.dispatchQuestion {}
+
+    waiting = frame : messages.dispatchWaiting {}
+
+    completed = frame : messages.dispatchCompleted {}
+
+    failed = frame : messages.dispatchFailed {}
+
+    stopped = frame : messages.dispatchStopped {}
+
+    folded = frame : messages.dispatchGroup {}
+
+    expanded = frame : messages.dispatchExpanded {}
+  }
+
+  reports = frame {
+    width: 592px,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
+    children: [
+      folded,
+      expanded,
+      owner,
+      plain,
+      waiting,
+      sending,
+      failed,
+      delivered
+    ],
+
+    folded = frame : messages.dispatchMail {}
+
+    expanded = frame : messages.dispatchMailExpanded {}
+
+    owner = frame : messages.itemOwnerMail {}
+
+    plain = frame : messages.unverifiedMail {}
+
+    waiting = frame : messages.agentMailWaiting {}
+
+    sending = frame : messages.agentMailSending {}
+
+    failed = frame : messages.agentMailFailure {}
+
+    delivered = frame : messages.agentMailDelivered {}
+  }
+}
+
+export protocolRecoveryKit = frame {
+  doc: "Worker receipts, provider detail, turn changes, questions and host-gated recovery actions.",
+  left: 1904px,
+  top: 4224px,
+  layout: {stack: {item-gap: 32px}},
+  fill: c.surface.sheet,
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: l.radius.window,
+  padding: 24px,
+  children: [timeline, decisionsAndRecovery],
+
+  timeline = frame {
+    width: 592px,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
+    children: [
+      allowed,
+      denied,
+      head,
+      background,
+      incomplete,
+      rollup,
+      files,
+      checkpoint,
+      confirm,
+      unavailable,
+      result,
+      question,
+      handoff
+    ],
+
+    allowed = frame : decisions.workerApprovalReceipt {}
+
+    denied = frame : decisions.workerDenialReceipt {}
+
+    head = frame : messages.subagentHead {
+      connections[0].label: "Open subagent",
+      connections[0].target: agentDetail.chatAgentDetail
+    }
+
+    background = frame : messages.providerTasks {}
+
+    incomplete = frame : messages.providerIncomplete {}
+
+    rollup = frame : messages.turnChanges {}
+
+    files = frame : messages.turnChangesExpanded {}
+
+    checkpoint = frame : messages.userMessageRow {
+      bubble {
+        pillMeta {
+          display: .none
+        }
+
+        longActions {
+          controls {
+            more {
+              display: .none
+            }
+          }
+
+          display: .visible
+        }
+
+        msgText {
+          contents: "Check scroll restoration and compare timings with main."
+        }
+      }
+    }
+
+    confirm = frame : messages.rewindConfirm {}
+
+    unavailable = frame : messages.rewindUnavailable {}
+
+    result = frame : messages.rewindResult {}
+
+    question = frame : messages.sentSessionRequest {}
+
+    handoff = frame : messages.sentHandoff {}
+  }
+
+  decisionsAndRecovery = frame {
+    width: 592px,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
+    children: [
+      asked,
+      answered,
+      pending,
+      editor,
+      skipped,
+      afterSkip,
+      waiting,
+      resume,
+      failed,
+      interrupted,
+      restart,
+      hostOnly,
+      webhook,
+      automation,
+      mcp,
+      artifact
+    ],
+
+    asked = frame : messages.itemQuestion {}
+
+    answered = frame : messages.itemAnswered {}
+
+    pending = frame : composerBlock.asyncQuestion {}
+
+    editor = frame : composerBlock.composerFocused {
+      inputBox {
+        inputRow {
+          filePill {
+            display: .none
+          }
+
+          placeholderText {
+            contents: "Use the release build."
+          }
+        }
+      }
+    }
+
+    skipped = frame : composerBlock.asyncQuestionSkipped {}
+
+    afterSkip = frame : composerBlock.composerFocused {
+      inputBox {
+        inputRow {
+          filePill {
+            display: .none
+          }
+
+          placeholderText {
+            contents: "Use the release build."
+          }
+        }
+      }
+    }
+
+    waiting = frame : messages.usageWaiting {}
+
+    resume = frame : messages.usageResume {}
+
+    failed = frame : messages.usageFailed {}
+
+    interrupted = frame : messages.interruptedResume {}
+
+    restart = frame : messages.restartResume {}
+
+    hostOnly = frame : messages.usageLimitCard {}
+
+    webhook = frame : messages.hostLink {
+      meta: {source: "webhook", state: "setup"},
+
+      glyph {
+        contents: plugIcon
+      }
+
+      detail {
+        contents: "Webhook · Pull request events"
+      }
+    }
+
+    automation = frame : messages.hostLink {
+      meta: {source: "automation", state: "waiting"},
+
+      glyph {
+        contents: refreshIcon
+      }
+
+      detail {
+        contents: "Automation · Waiting for CI"
+      }
+    }
+
+    mcp = frame : messages.hostLink {}
+
+    artifact = frame : messages.hostLink {
+      meta: {source: "visual", state: "unpublished"},
+
+      glyph {
+        contents: chartIcon
+      }
+
+      detail {
+        contents: "Publish the timing chart as an artifact"
       }
     }
   }
