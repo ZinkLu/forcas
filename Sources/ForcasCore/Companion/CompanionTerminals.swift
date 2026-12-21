@@ -104,6 +104,10 @@ extension CompanionStore {
     let store = session
     let epoch = store.connectionID
     let sourceID = source.id
+    let local =
+      source.isLocal && store.runtimeIsLocal && tty.workspace.host == "local"
+      && sshSessions[terminalKey(tty, source: sourceID)] == nil
+    store.terminal.localFileScope = local ? tty : nil
     store.terminal.onStateChange = { [weak self, weak store] current, state in
       guard let self, store?.connectionID == epoch else { return }
       if state.phase == .prompt || state.phase == .finished {

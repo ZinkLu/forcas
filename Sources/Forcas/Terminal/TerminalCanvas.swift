@@ -111,6 +111,7 @@ struct TerminalCanvas: View {
   let screen: TerminalScreen
   var selection: TerminalSelection?
   var matches: TerminalMatches?
+  var hoveredLink: TerminalLink?
   var composition = ""
   var markedSelection = NSRange(location: 0, length: 0)
   var focused = true
@@ -126,6 +127,9 @@ struct TerminalCanvas: View {
         }
       }
       if let matches { TerminalMatchHighlights(matches: matches, layout: layout, screen: screen) }
+      if let hoveredLink {
+        TerminalLinkUnderline(range: hoveredLink.range, offset: screen.scrollOffset, layout: layout)
+      }
       if let selection {
         Canvas { context, _ in
           for row in 0..<count {
@@ -242,10 +246,12 @@ struct TerminalBackdrop<Content: View>: View {
 
 struct LiveTerminal: View {
   @ObservedObject var terminal: TerminalSession
+  var openLink: @MainActor (TerminalLink) -> Void = TerminalLinkOpener.open
   private var selection: Binding<TerminalSelection?> {
     Binding(get: { terminal.textSelection }, set: { terminal.selectText($0) })
   }
   @State private var menu: TerminalMenu?
+  @State private var hoveredLink: TerminalLink?
   @State private var searching = false
   @State private var query = ""
   @State private var searchFocus = 0
@@ -278,7 +284,8 @@ struct LiveTerminal: View {
     let cancel: (() -> Void)? = searching ? { closeFind() } : nil
     let matches: TerminalMatches? = searching && screen.matches?.query == query ? screen.matches : nil
     TerminalCanvas(
-      screen: screen, selection: terminal.textSelection, matches: matches, composition: composition,
+      screen: screen, selection: terminal.textSelection, matches: matches, hoveredLink: hoveredLink,
+      composition: composition,
       markedSelection: markedSelection,
       focused: focused
     )
@@ -286,7 +293,8 @@ struct LiveTerminal: View {
     TerminalResponder(
       terminal: terminal, screen: screen, layout: layout, selection: selection,
       composition: $composition, focused: $focused, markedSelection: $markedSelection, menu: $menu,
-      onFind: { find() }, closeFind: cancel, focusRequest: terminalFocus
+      onFind: { find() }, closeFind: cancel, focusRequest: terminalFocus, hoveredLink: $hoveredLink,
+      openLink: openLink
     )
     .padding(-TerminalLayout.padding)
     if searching {

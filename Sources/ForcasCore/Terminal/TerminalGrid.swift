@@ -103,6 +103,8 @@ final class TerminalGrid {
   private var replies: Data?
   private let encoder = TerminalEventEncoder()
   let search = TerminalSearch()
+  var savedLinks: [TerminalSavedLink] = []
+  private var didReset = false
   private(set) var state = TerminalLiveState()
   private(set) var viewport: TerminalViewport
 
@@ -180,7 +182,9 @@ final class TerminalGrid {
     }
     let reset: GhosttyTerminalResetFn = { _, context in
       guard let context else { return }
-      Unmanaged<TerminalGrid>.fromOpaque(context).takeUnretainedValue().state = TerminalLiveState()
+      let grid = Unmanaged<TerminalGrid>.fromOpaque(context).takeUnretainedValue()
+      grid.state = TerminalLiveState()
+      grid.didReset = true
     }
     // The built-in VT220 DA1/DA2 defaults advertise ANSI colour without clipboard or image support.
     let options: [(GhosttyTerminalOption, UnsafeRawPointer)] = [
@@ -209,6 +213,9 @@ final class TerminalGrid {
   }
 
   func apply(_ metadata: TerminalMetadata, from source: TerminalLiveState.Source) throws {
+    if source == .snapshot {
+      savedLinks = metadata.links.compactMap { TerminalSavedLink($0, grid: self) }
+    }
     func set(_ option: GhosttyTerminalOption, _ text: String) throws {
       var value = text
       let result = value.withUTF8 { bytes in
@@ -230,6 +237,7 @@ final class TerminalGrid {
   }
 
   deinit {
+    savedLinks.removeAll()
     search.clear()
     ghostty_render_state_row_cells_free(cells)
     ghostty_render_state_row_iterator_free(iterator)
@@ -242,6 +250,12 @@ final class TerminalGrid {
       if let base = buffer.bindMemory(to: UInt8.self).baseAddress {
         ghostty_terminal_vt_write(terminal, base, buffer.count)
       }
+    }
+    if didReset {
+      // Tracked grid refs may only be released after the parser has returned.
+      savedLinks.removeAll()
+      selectionID = nil
+      didReset = false
     }
   }
 
@@ -279,6 +293,13 @@ final class TerminalGrid {
     var behavior = GhosttyTerminalScrollViewport()
     behavior.tag = GHOSTTY_TERMINAL_SCROLL_VIEWPORT_ROW
     behavior.value.row = max(0, offset)
+    ghostty_terminal_scroll_viewport(terminal, behavior)
+  }
+
+  func jumpToPrompt(_ delta: Int) {
+    var behavior = GhosttyTerminalScrollViewport()
+    behavior.tag = GHOSTTY_TERMINAL_SCROLL_VIEWPORT_DELTA_PROMPT
+    behavior.value.delta_prompt = delta
     ghostty_terminal_scroll_viewport(terminal, behavior)
   }
 
@@ -341,8 +362,6 @@ final class TerminalGrid {
         blinks: cursor.blinking
       )
     }
-    var active = GHOSTTY_TERMINAL_SCREEN_PRIMARY
-    ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_ACTIVE_SCREEN, &active)
     var inputX: UInt16 = 0
     var inputY: UInt16 = 0
     ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_CURSOR_X, &inputX)
@@ -357,7 +376,7 @@ final class TerminalGrid {
       inputCursor: .init(column: Int(inputX), row: Int(inputY)),
       scrollOffset: Int(clamping: bar.offset), totalRows: Int(clamping: bar.total),
       applicationCursor: mode(1), kittyKeyboardFlags: flags, bracketedPaste: mode(2004),
-      alternate: active == GHOSTTY_TERMINAL_SCREEN_ALTERNATE, alternateScroll: mode(1007),
+      alternate: activeScreen == GHOSTTY_TERMINAL_SCREEN_ALTERNATE, alternateScroll: mode(1007),
       mouseMode: [1003, 1002, 1000, 9].first(where: { mode(UInt16($0)) }) ?? 0,
       sgrMouse: mode(1006), focusEvents: mode(1004), state: state
     )

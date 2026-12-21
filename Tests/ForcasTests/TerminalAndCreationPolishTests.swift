@@ -130,8 +130,10 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     XCTAssertEqual(wheel.lines(delta: 0, precise: true, began: false), 0)
   }
 
-  private func canvasWindow(_ session: TerminalSession) -> (NSWindow, NSView) {
-    let host = NSHostingView(rootView: LiveTerminal(terminal: session) {})
+  private func canvasWindow(
+    _ session: TerminalSession, openLink: @escaping @MainActor (TerminalLink) -> Void = { _ in }
+  ) -> (NSWindow, NSView) {
+    let host = NSHostingView(rootView: LiveTerminal(terminal: session, openLink: openLink) {})
     host.sizingOptions = []
     let bounds = CGRect(x: 0, y: 0, width: 616, height: 572)
     let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
@@ -274,6 +276,63 @@ final class TerminalAndCreationPolishTests: XCTestCase {
       String(decoding: $0.payload, as: UTF8.self)
     }
     XCTAssertEqual(bytes, ["\u{1b}[13u", "\u{1b}[13;1:3u", "🦊好"])
+  }
+
+  func testCommandHoverAndClickResolveOnlyTheCurrentLinkAndJumpToPrompts() async throws {
+    _ = NSApplication.shared
+    let session = TerminalSession()
+    let client = CanvasTransport()
+    let binding = Task {
+      await session.bind(
+        workspace: .init(host: "local", worktree: "worktree"), runtime: "test", client: client)
+    }
+    defer {
+      binding.cancel()
+      session.unbind()
+    }
+    var opened: [URL] = []
+    let (window, host) = canvasWindow(session) { opened.append($0.url) }
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    try await until { !session.terminals.isEmpty }
+    session.select(try XCTUnwrap(session.terminals.first))
+    try await until { session.controlling }
+    let view = try XCTUnwrap(find(TerminalResponder.InputView.self, in: host).first)
+    XCTAssertTrue(window.makeFirstResponder(view))
+    await client.output("\r\n\u{1b}]8;;https://example.org/first\u{7}Docs\u{1b}]8;;\u{7}")
+    try await until { view.parent.screen.visibleText.contains("Docs") }
+    func mouse(_ type: NSEvent.EventType, flags: NSEvent.ModifierFlags) throws -> NSEvent {
+      try XCTUnwrap(
+        NSEvent.mouseEvent(
+          with: type, location: view.convert(.init(x: 24, y: 40), to: nil),
+          modifierFlags: flags, timestamp: 1, windowNumber: window.windowNumber, context: nil,
+          eventNumber: 1, clickCount: 1, pressure: 1))
+    }
+    view.mouseMoved(with: try mouse(.mouseMoved, flags: .command))
+    try await until { view.parent.hoveredLink.wrappedValue?.url.lastPathComponent == "first" }
+    try captureCanvas(host, name: "terminal-link")
+    await client.output("\r\u{1b}]8;;https://example.org/second\u{7}Docs\u{1b}]8;;\u{7}")
+    try await until { await session.link(at: .init(column: 0, row: 1))?.url.lastPathComponent == "second" }
+    view.mouseDown(with: try mouse(.leftMouseDown, flags: .command))
+    view.mouseUp(with: try mouse(.leftMouseUp, flags: .command))
+    try await until { !opened.isEmpty }
+    XCTAssertEqual(opened.map(\.absoluteString), ["https://example.org/second"])
+    view.mouseMoved(with: try mouse(.mouseMoved, flags: []))
+    XCTAssertNil(view.parent.hoveredLink.wrappedValue)
+    await client.output(
+      String(repeating: "\r\n\u{1b}]133;A\u{7}$ cmd\r\n\u{1b}]133;C\u{7}output\u{1b}]133;D;0\u{7}", count: 30)
+    )
+    try await until { view.parent.screen.scrollOffset > 10 }
+    let bottom = view.parent.screen.scrollOffset
+    XCTAssertTrue(view.performKeyEquivalent(with: try keyEvent(window, 126, "", .command)))
+    try await until { view.parent.screen.scrollOffset < bottom }
+    let older = view.parent.screen.scrollOffset
+    XCTAssertTrue(view.performKeyEquivalent(with: try keyEvent(window, 125, "", .command)))
+    try await until { view.parent.screen.scrollOffset > older }
+    let input = await client.frames.filter { $0.opcode == .input }
+    XCTAssertTrue(input.isEmpty)
   }
 
   func testFindBarEditsHistorySelectionAndReturnsKeyboardFocusOnEscape() async throws {

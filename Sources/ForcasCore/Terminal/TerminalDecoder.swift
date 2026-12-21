@@ -157,6 +157,17 @@ actor TerminalDecoder {
 
   func clearSearch() { grid?.search.clear() }
 
+  func link(at cell: TerminalCell) -> TerminalLinkCandidate? {
+    guard !Task.isCancelled else { return nil }
+    return grid?.link(at: cell)
+  }
+
+  func jumpToPrompt(_ delta: Int) throws -> TerminalScreen? {
+    try Task.checkCancellation()
+    grid?.jumpToPrompt(delta)
+    return try grid?.screen()
+  }
+
   private func countUTF16(_ data: Data) -> Int {
     // Orca credits decoded UTF-16 units. Keep incomplete UTF-8 tails out of the count.
     if creditBytes.isEmpty, let valid = String(data: data, encoding: .utf8) { return valid.utf16.count }
@@ -188,6 +199,7 @@ actor TerminalDecoder {
     guard let grid else { return nil }
     streamToken = nil
     grid.select(nil, unit: .cells)
+    grid.savedLinks = []
     grid.write(Data("\u{18}\u{1B}[2J\u{1B}[3J\u{1B}[H".utf8))
     grid.scroll(to: 0)
     return try grid.screen()

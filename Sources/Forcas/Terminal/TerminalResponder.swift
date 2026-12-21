@@ -18,6 +18,8 @@ struct TerminalResponder: NSViewRepresentable {
   var onFind: () -> Void = {}
   var closeFind: (() -> Void)?
   var focusRequest = 0
+  var hoveredLink: Binding<TerminalLink?> = .constant(nil)
+  var openLink: @MainActor (TerminalLink) -> Void = TerminalLinkOpener.open
 
   func makeNSView(context: Context) -> InputView { InputView(parent: self) }
   func updateNSView(_ view: InputView, context: Context) {
@@ -38,6 +40,9 @@ struct TerminalResponder: NSViewRepresentable {
     private var scrollTarget: Int?
     private var active = false
     private var tracking: NSTrackingArea?
+    var hoverTask: Task<Void, Never>?
+    var hoverCell: TerminalCell?
+    private var commandClick = false
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -58,6 +63,9 @@ struct TerminalResponder: NSViewRepresentable {
       let geometryChanged =
         parent.layout != next.layout || parent.screen.inputCursor != next.screen.inputCursor
         || parent.screen.scrollOffset != next.screen.scrollOffset
+      if hoverCell != nil && (geometryChanged || parent.screen.rows != next.screen.rows) {
+        Task { @MainActor [weak self] in self?.clearHover() }
+      }
       if next.screen.scrollOffset == scrollTarget || parent.screen.totalRows != next.screen.totalRows
         || parent.screen.viewport != next.screen.viewport || parent.screen.alternate != next.screen.alternate
       {
@@ -69,6 +77,7 @@ struct TerminalResponder: NSViewRepresentable {
 
     override func viewWillMove(toWindow newWindow: NSWindow?) {
       if let window, window !== newWindow {
+        clearHover()
         stopDrag()
         NotificationCenter.default.removeObserver(self, name: nil, object: window)
         setActive(false)
@@ -106,6 +115,7 @@ struct TerminalResponder: NSViewRepresentable {
       guard value != active else { return }
       active = value
       if !value {
+        clearHover()
         stopDrag()
         pressed.removeAll()
         if parent.menu.wrappedValue != nil { parent.menu.wrappedValue = nil }
@@ -134,7 +144,8 @@ struct TerminalResponder: NSViewRepresentable {
       super.updateTrackingAreas()
       if let tracking { removeTrackingArea(tracking) }
       let area = NSTrackingArea(
-        rect: .zero, options: [.activeInKeyWindow, .mouseMoved, .inVisibleRect], owner: self)
+        rect: .zero, options: [.activeInKeyWindow, .mouseMoved, .mouseEnteredAndExited, .inVisibleRect],
+        owner: self)
       addTrackingArea(area)
       tracking = area
     }
@@ -193,6 +204,11 @@ struct TerminalResponder: NSViewRepresentable {
         return true
       }
       if flags == .command {
+        if event.keyCode == 125 || event.keyCode == 126 {
+          scrollTarget = nil
+          parent.terminal.jumpToPrompt(event.keyCode == 126 ? -1 : 1)
+          return true
+        }
         switch key {
         case "c":
           copy(nil)
@@ -280,6 +296,11 @@ struct TerminalResponder: NSViewRepresentable {
     }
 
     override func flagsChanged(with event: NSEvent) {
+      if event.modifierFlags.contains(.command), let window {
+        updateHover(window.convertPoint(fromScreen: NSEvent.mouseLocation))
+      } else {
+        clearHover()
+      }
       guard let (modifier, right) = TerminalKeys.modifierKeys[event.keyCode],
         !hasMarkedText(), parent.screen.kittyKeyboardFlags != 0
       else { return }
@@ -355,7 +376,7 @@ struct TerminalResponder: NSViewRepresentable {
       actualRange?.pointee = visible
       return marked.attributedSubstring(from: visible)
     }
-    private var gridOrigin: CGPoint {
+    var gridOrigin: CGPoint {
       CGPoint(
         x: max(0, (bounds.width - parent.layout.size.width) / 2),
         y: max(0, (bounds.height - parent.layout.size.height) / 2))
@@ -426,6 +447,11 @@ struct TerminalResponder: NSViewRepresentable {
     override func mouseDown(with event: NSEvent) {
       window?.makeFirstResponder(self)
       stopDrag()
+      commandClick = event.modifierFlags.contains(.command)
+      if commandClick {
+        openLink(at: event.locationInWindow)
+        return
+      }
       if event.modifierFlags.contains(.control), parent.screen.mouseMode == 0 {
         showMenu(event)
         return
@@ -508,9 +534,19 @@ struct TerminalResponder: NSViewRepresentable {
       }
     }
     override func mouseMoved(with event: NSEvent) {
+      if event.modifierFlags.contains(.command) {
+        updateHover(event.locationInWindow)
+        return
+      }
+      clearHover()
       if parent.screen.mouseMode == 1003 { _ = report(event, .motion, button: nil) }
     }
+    override func mouseExited(with event: NSEvent) { clearHover() }
     override func mouseUp(with event: NSEvent) {
+      if commandClick {
+        commandClick = false
+        return
+      }
       if anchor == nil { _ = report(event, .release, button: .left) }
       if dragPoint != nil { extendDrag() }
       stopDrag()

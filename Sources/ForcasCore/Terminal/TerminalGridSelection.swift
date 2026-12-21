@@ -50,7 +50,7 @@ extension TerminalGrid {
 
   var selectedRange: TerminalSelection? { nativeSelection.flatMap(coordinates) }
 
-  private func span(at cell: TerminalCell, unit: TerminalSelectionUnit) -> GhosttySelection? {
+  func span(at cell: TerminalCell, unit: TerminalSelectionUnit) -> GhosttySelection? {
     guard var ref = reference(cell) else { return nil }
     var selection = GhosttySelection(start: ref, end: ref, rectangle: false)
     switch unit {
@@ -114,7 +114,11 @@ extension TerminalGrid {
   }
 
   func copySelection() -> String? {
-    guard var range = nativeSelection else { return nil }
+    nativeSelection.flatMap(format)
+  }
+
+  func format(_ selection: GhosttySelection) -> String? {
+    var range = selection
     var formatter: GhosttyFormatter?
     guard ghostty_formatter_terminal_new(nil, &formatter, terminal) == GHOSTTY_SUCCESS else { return nil }
     defer { ghostty_formatter_free(formatter) }

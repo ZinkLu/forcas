@@ -14,6 +14,7 @@ public final class TerminalSession: ObservableObject {
   @Published public private(set) var listError: String?
   @Published public private(set) var loading = false
   public private(set) var liveState = TerminalLiveState()
+  var localFileScope: OrcaTerminal?
   var onStateChange: ((OrcaTerminal, TerminalLiveState) -> Void)?
   var onInspection: ((OrcaTerminal, TerminalForeground?) -> Void)?
   private var inspection: Task<Void, Never>?
@@ -547,6 +548,44 @@ public final class TerminalSession: ObservableObject {
       else { return }
       self?.present(screen)
     }
+  }
+
+  public func jumpToPrompt(_ delta: Int) {
+    guard delta != 0, let decoder else { return }
+    let id = generation
+    let previous = scrollTask
+    scrollTask = Task { [weak self] in
+      await previous?.value
+      guard !Task.isCancelled, self?.generation == id, let screen = try? await decoder.jumpToPrompt(delta),
+        self?.generation == id, !Task.isCancelled
+      else { return }
+      self?.present(screen)
+    }
+  }
+
+  /// Resolve file attributes away from both the main actor and the VT parser. SSH aliases
+  /// can be represented as local floating shells and therefore need an explicit scope.
+  public func link(at cell: TerminalCell) async -> TerminalLink? {
+    guard let decoder, let selection, let screen else { return nil }
+    let id = generation
+    let cwd = screen.state.directoryPath ?? selection.worktreePath
+    let reported = screen.state.workingDirectory
+    let localCWD =
+      reported?.hasPrefix("file:") != true
+      || TerminalLinkCandidate.localHost(reported.flatMap { URLComponents(string: $0)?.host })
+    let local =
+      localCWD && selection.workspace.host == "local" && localFileScope?.isSameProcess(as: selection) == true
+    guard let candidate = await decoder.link(at: cell), !Task.isCancelled, id == generation else {
+      return nil
+    }
+    let link = await Task.detached(priority: .userInitiated) {
+      candidate.resolve(local: local, directory: cwd)
+    }.value
+    guard id == generation, !Task.isCancelled, self.decoder === decoder,
+      self.screen?.scrollOffset == screen.scrollOffset,
+      self.screen?.viewport == screen.viewport, self.screen?.rows == screen.rows
+    else { return nil }
+    return link
   }
 
   private func finish(_ problem: TerminalIssue) {
