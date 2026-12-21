@@ -1,19 +1,21 @@
 import "tokens/colors.elyx" as colorTokens
+import "tokens/numbers.elyx" as numTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "blocks/sheet-header.elyx" as headerBlock
+import "controls/status-dot.elyx" as dots
+import "controls/glass.elyx" as glass
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composerBlock
 import "blocks/terminal-follow.elyx" as terminalBlock
 import "blocks/icon-rail.elyx" as railBlock
-import "controls/glass.elyx" as glass
 
 export minimalCompanionZen = frame {
-  doc: "极简清凉模式（720×628）：收起左边栏仅保留 56px 第一层级图标轨，聚焦中间纸片；思考与执行总结默认单行折叠，正文呈墨迹柔焦显影。",
+  doc: "Toggle the sidebar with Control–Command–S. The rail narrows to 44 pt while the chat expands to 676 pt.",
   left: 320px,
   top: 80px,
   width: lengthTokens.size.window-minimal-w,
   height: lengthTokens.size.window-h,
-  layout: {grid: {columns: [56px, 1fr], rows: 1fr}},
+  layout: {grid: {columns: [44px, 1fr], rows: 1fr}},
   border: {
     color: colorTokens.border.shell-outer,
     width: 0.5px,
@@ -23,7 +25,7 @@ export minimalCompanionZen = frame {
     {
       drop-shadow: {
         color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 22px),
+        offset: point(0px, 20px),
         blur-radius: 56px,
         spread: -8px
       }
@@ -32,7 +34,7 @@ export minimalCompanionZen = frame {
       drop-shadow: {
         color: colorTokens.chrome.shadow-window-ambient,
         offset: point(0px, 4px),
-        blur-radius: 14px
+        blur-radius: 16px
       }
     }
   ],
@@ -47,12 +49,6 @@ export minimalCompanionZen = frame {
     width: 100%,
     height: 100%,
     layout: {grid: {columns: 1fr, rows: 1fr}},
-    padding: [
-      lengthTokens.space.inset,
-      lengthTokens.space.inset,
-      lengthTokens.space.inset,
-      0px
-    ],
     children: insetPaperSheet,
 
     insetPaperSheet = frame {
@@ -60,17 +56,6 @@ export minimalCompanionZen = frame {
       height: 100%,
       layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
       fill: colorTokens.surface.sheet,
-      border: {color: colorTokens.border.sheet-edge, width: 0.5px},
-      shadow: {
-        drop-shadow: {
-          color: colorTokens.chrome.shadow-sheet,
-          offset: point(0px, 2px),
-          blur-radius: 10px
-        }
-      },
-      corner-radius: lengthTokens.radius.sheet,
-      corner-smoothing: 0.6,
-      overflow: .clip,
       children: [sheetTopBar, conversationStream, composerDock],
 
       sheetTopBar = frame : headerBlock.sheetHeaderBot {
@@ -110,7 +95,11 @@ export minimalCompanionZen = frame {
         }
 
         liquidStream = frame : messages.streamingTextLiquidInk {
-          width: 100%
+          width: 100%,
+
+          settledLine {
+            contents: "左侧图标栏已收窄到 44px，未读会话在头像右下角显示灰点。"
+          }
         }
       }
 
@@ -143,17 +132,21 @@ export minimalCompanionZen = frame {
     }
   }
 
-  windowMaterial = frame : glass.windowFrost {
+  windowMaterial = frame : glass.sidebarLens {
     left: 0px,
     top: 0px,
-    width: 100%,
+    width: 44px,
     height: 100%,
-    ignore-stack: .true
+    ignore-stack: .true,
+    border[0].sides: [.top, .bottom, .left],
+    border[1].color: colorTokens.border.glass-edge,
+    border[1].sides: .right,
+    border[1].width: lengthTokens.size.hairline
   }
 }
 
 export minimalCompanionHoverProjects = frame {
-  doc: "极简模式 · Hover 级联弹窗（Projects）：图标轨只显示第一层级项目图标；悬停 Fc 浮出 Worktree 与任务列表，再悬停 feat/notch 的 + 级联浮出新建与置顶菜单，全程不挤压中间栏。",
+  doc: "Hover the project, then the plus beside feat/notch. Both menus float over the conversation without moving it.",
   left: 1380px,
   top: 80px,
   width: lengthTokens.size.window-minimal-w,
@@ -167,7 +160,7 @@ export minimalCompanionHoverProjects = frame {
     {
       drop-shadow: {
         color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 22px),
+        offset: point(0px, 20px),
         blur-radius: 56px,
         spread: -8px
       }
@@ -176,7 +169,7 @@ export minimalCompanionHoverProjects = frame {
       drop-shadow: {
         color: colorTokens.chrome.shadow-window-ambient,
         offset: point(0px, 4px),
-        blur-radius: 14px
+        blur-radius: 16px
       }
     }
   ],
@@ -188,7 +181,7 @@ export minimalCompanionHoverProjects = frame {
   baseGrid = frame {
     width: 100%,
     height: 100%,
-    layout: {grid: {columns: [56px, 1fr], rows: 1fr}},
+    layout: {grid: {columns: [44px, 1fr], rows: 1fr}},
     children: [leftRail, sheetInsetWrapper],
 
     leftRail = frame : railBlock.iconRailProjects {}
@@ -197,12 +190,6 @@ export minimalCompanionHoverProjects = frame {
       width: 100%,
       height: 100%,
       layout: {grid: {columns: 1fr, rows: 1fr}},
-      padding: [
-        lengthTokens.space.inset,
-        lengthTokens.space.inset,
-        lengthTokens.space.inset,
-        0px
-      ],
       children: insetPaperSheet,
 
       insetPaperSheet = frame {
@@ -210,17 +197,6 @@ export minimalCompanionHoverProjects = frame {
         height: 100%,
         layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
         fill: colorTokens.surface.sheet,
-        border: {color: colorTokens.border.sheet-edge, width: 0.5px},
-        shadow: {
-          drop-shadow: {
-            color: colorTokens.chrome.shadow-sheet,
-            offset: point(0px, 2px),
-            blur-radius: 10px
-          }
-        },
-        corner-radius: lengthTokens.radius.sheet,
-        corner-smoothing: 0.6,
-        overflow: .clip,
         children: [sheetTopBar, conversationStream, composerDock],
 
         sheetTopBar = frame : headerBlock.sheetHeaderWorktreeAgent {
@@ -238,7 +214,17 @@ export minimalCompanionHoverProjects = frame {
           children: [thinkingLive, summaryExpanded, liquidStream],
 
           thinkingLive = frame : messages.reasoningStreamingStrip {
-            width: 100%
+            width: 100%,
+
+            headRow {
+              overrides: [insert(working, after = .nil)],
+
+              breathDot {
+                display: .none
+              }
+            }
+
+            working = frame : dots.statusDotRunning {}
           }
 
           summaryExpanded = frame : messages.executionSummaryExpanded {
@@ -246,7 +232,11 @@ export minimalCompanionHoverProjects = frame {
           }
 
           liquidStream = frame : messages.streamingTextLiquidInk {
-            width: 100%
+            width: 100%,
+
+            settledLine {
+              contents: "左侧图标栏已收窄到 44px，未读会话在头像右下角显示灰点。"
+            }
           }
         }
 
@@ -270,27 +260,31 @@ export minimalCompanionHoverProjects = frame {
 
   // Floating Level-1 Project Pop-up anchored beside 'Fc' icon
   hoverPopupLevel1 = frame : railBlock.railPopupProjectForcas {
-    left: 60px,
-    top: 132px
+    left: 48px,
+    top: 184px
   }
 
   // Floating Level-2 Cascade Pop-up anchored beside hovered 'feat/notch +'
   hoverPopupLevel2 = frame : railBlock.railCascadeWorktreeActions {
-    left: 316px,
-    top: 256px
+    left: 304px,
+    top: 308px
   }
 
-  windowMaterial = frame : glass.windowFrost {
+  windowMaterial = frame : glass.sidebarLens {
     left: 0px,
     top: 0px,
-    width: 100%,
+    width: 44px,
     height: 100%,
-    ignore-stack: .true
+    ignore-stack: .true,
+    border[0].sides: [.top, .bottom, .left],
+    border[1].color: colorTokens.border.glass-edge,
+    border[1].sides: .right,
+    border[1].width: lengthTokens.size.hairline
   }
 }
 
 export minimalCompanionHoverTerm = frame {
-  doc: "极简模式 · Term 主机悬停弹窗：图标轨仅展示已 Pin / 活跃主机图标，悬停 rzbox 弹出终端列表与新建/置顶，中间栏全宽直连可交互 PTY。",
+  doc: "Open rzbox from the rail to switch terminals. Active terminals have no activity dot.",
   left: 2440px,
   top: 80px,
   width: lengthTokens.size.window-minimal-w,
@@ -304,7 +298,7 @@ export minimalCompanionHoverTerm = frame {
     {
       drop-shadow: {
         color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 22px),
+        offset: point(0px, 20px),
         blur-radius: 56px,
         spread: -8px
       }
@@ -313,7 +307,7 @@ export minimalCompanionHoverTerm = frame {
       drop-shadow: {
         color: colorTokens.chrome.shadow-window-ambient,
         offset: point(0px, 4px),
-        blur-radius: 14px
+        blur-radius: 16px
       }
     }
   ],
@@ -325,7 +319,7 @@ export minimalCompanionHoverTerm = frame {
   baseGrid = frame {
     width: 100%,
     height: 100%,
-    layout: {grid: {columns: [56px, 1fr], rows: 1fr}},
+    layout: {grid: {columns: [44px, 1fr], rows: 1fr}},
     children: [leftRail, sheetInsetWrapper],
 
     leftRail = frame : railBlock.iconRailTerm {}
@@ -334,46 +328,105 @@ export minimalCompanionHoverTerm = frame {
       width: 100%,
       height: 100%,
       layout: {grid: {columns: 1fr, rows: 1fr}},
-      padding: [
-        lengthTokens.space.inset,
-        lengthTokens.space.inset,
-        lengthTokens.space.inset,
-        0px
-      ],
       children: insetPaperSheet,
 
       insetPaperSheet = frame {
         width: 100%,
         height: 100%,
         layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
-        fill: colorTokens.surface.sheet,
-        border: {color: colorTokens.border.sheet-edge, width: 0.5px},
-        shadow: {
-          drop-shadow: {
-            color: colorTokens.chrome.shadow-sheet,
-            offset: point(0px, 2px),
-            blur-radius: 10px
-          }
-        },
-        corner-radius: lengthTokens.radius.sheet,
-        corner-smoothing: 0.6,
-        overflow: .clip,
+        fill: colorTokens.surface.notch-bg,
         children: [sheetTopBar, termCanvas],
 
         sheetTopBar = frame : headerBlock.sheetHeaderWildTerminal {
-          width: 100%
+          width: 100%,
+          border[0].color: colorTokens.surface.notch-border,
+
+          titleCluster {
+            hostBadge {
+              fill[0].color: colorTokens.surface.notch-border,
+
+              hIco {
+                fill[0].color: colorTokens.surface.notch-muted
+              }
+
+              hTxt {
+                fill[0].color: colorTokens.surface.notch-ink,
+                line-height: numTokens.lineHeight.micro,
+                vertical-align: .center
+              }
+            }
+
+            sessionCluster {
+              termIco {
+                fill[0].color: colorTokens.surface.notch-muted
+              }
+
+              termTitle {
+                fill[0].color: colorTokens.surface.notch-ink,
+                line-height: numTokens.lineHeight.normal,
+                vertical-align: .center
+              }
+            }
+          }
+
+          actionCluster {
+            quotaTrigger {
+              lens {
+                fill[0].color: colorTokens.surface.notch-border,
+                shadow[1].inner-shadow.visible: .false
+              }
+
+              ringBadge {
+                providerIco {
+                  fill[0].color: colorTokens.surface.notch-ink
+                }
+              }
+
+              pctTxt {
+                fill[0].color: colorTokens.surface.notch-ink
+              }
+            }
+
+            portsTrigger {
+              lens {
+                fill[0].color: colorTokens.surface.notch-border,
+                shadow[1].inner-shadow.visible: .false
+              }
+
+              globe {
+                fill[0].color: colorTokens.surface.notch-ink
+              }
+
+              portText {
+                fill[0].color: colorTokens.surface.notch-ink
+              }
+            }
+
+            filesToggleBtn {
+              glyph {
+                fill[0].color: colorTokens.surface.notch-ink
+              }
+            }
+
+            openExternalBtn {
+              glyph {
+                fill[0].color: colorTokens.surface.notch-ink
+              }
+            }
+          }
         }
 
         termCanvas = frame {
           width: 100%,
           height: 100%,
           layout: {grid: {columns: 1fr, rows: 1fr}},
-          padding: [12px, 16px, 16px],
           children: wildTerm,
 
           wildTerm = frame : terminalBlock.liveWildTerminalPanel {
             width: 100%,
-            height: 100%
+            height: 100%,
+            corner-radius: 0px,
+            border[0].visible: .false
           }
         }
       }
@@ -381,15 +434,19 @@ export minimalCompanionHoverTerm = frame {
   }
 
   hoverPopupHost = frame : railBlock.railPopupHostRzbox {
-    left: 60px,
-    top: 132px
+    left: 48px,
+    top: 184px
   }
 
-  windowMaterial = frame : glass.windowFrost {
+  windowMaterial = frame : glass.sidebarLens {
     left: 0px,
     top: 0px,
-    width: 100%,
+    width: 44px,
     height: 100%,
-    ignore-stack: .true
+    ignore-stack: .true,
+    border[0].sides: [.top, .bottom, .left],
+    border[1].color: colorTokens.border.glass-edge,
+    border[1].sides: .right,
+    border[1].width: lengthTokens.size.hairline
   }
 }

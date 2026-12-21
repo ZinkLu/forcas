@@ -1,14 +1,17 @@
 import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "blocks/sidebar.elyx" as sidebarBlock
+import "controls/glass.elyx" as glass
 import "controls/sidebar-row.elyx" as rows
+import "controls/sidebar-subrow.elyx" as subrows
 import "blocks/sheet-header.elyx" as headerBlock
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composerBlock
-import "controls/glass.elyx" as glass
+import "./companion-projects.elyx" as projects
 
-export companionDragPin = frame {
-  doc: "Bot 拖拽排序（无 Pin）+ 悬停菜单 + 富协议流：任意 Bot 拎起变深色胶囊调整顺序，行右侧直接点 + 开新会话。",
+@variants(companionDragPin, companionChatMenu)
+export companionPopOut = frame {
+  doc: "Drag down past the snap zone to open the full window with the active chat selected.",
   left: 320px,
   top: 80px,
   width: lengthTokens.size.window-w,
@@ -22,7 +25,7 @@ export companionDragPin = frame {
     {
       drop-shadow: {
         color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 22px),
+        offset: point(0px, 20px),
         blur-radius: 56px,
         spread: -8px
       }
@@ -31,33 +34,27 @@ export companionDragPin = frame {
       drop-shadow: {
         color: colorTokens.chrome.shadow-window-ambient,
         offset: point(0px, 4px),
-        blur-radius: 14px
+        blur-radius: 16px
       }
     }
   ],
   corner-radius: lengthTokens.radius.window,
   corner-smoothing: 0.6,
   overflow: .clip,
-  children: [windowMaterial, mainGrid, liftedDragPill, floatingRowMenu],
+  children: [windowMaterial, mainGrid],
 
   mainGrid = frame {
     width: 100%,
     height: 100%,
     layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-    children: [leftSidebarDrag, sheetInsetWrapper],
+    children: [leftSidebar, sheetInsetWrapper],
 
-    leftSidebarDrag = frame : sidebarBlock.companionSidebarDragPin {}
+    leftSidebar = frame : sidebarBlock.sidebarBots {}
 
     sheetInsetWrapper = frame {
       width: 100%,
       height: 100%,
       layout: {grid: {columns: 1fr, rows: 1fr}},
-      padding: [
-        lengthTokens.space.inset,
-        lengthTokens.space.inset,
-        lengthTokens.space.inset,
-        0px
-      ],
       children: insetPaperSheet,
 
       insetPaperSheet = frame {
@@ -65,17 +62,6 @@ export companionDragPin = frame {
         height: 100%,
         layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
         fill: colorTokens.surface.sheet,
-        border: {color: colorTokens.border.sheet-edge, width: 0.5px},
-        shadow: {
-          drop-shadow: {
-            color: colorTokens.chrome.shadow-sheet,
-            offset: point(0px, 2px),
-            blur-radius: 10px
-          }
-        },
-        corner-radius: lengthTokens.radius.sheet,
-        corner-smoothing: 0.6,
-        overflow: .clip,
         children: [sheetTopBar, conversationStream, composerDock],
 
         sheetTopBar = frame : headerBlock.sheetHeaderBot {
@@ -88,7 +74,7 @@ export companionDragPin = frame {
           layout: {
             stack: {direction: .column, align-items: .stretch, item-gap: 12px}
           },
-          overflow: .clip,
+          overflow: .scroll,
           padding: [12px, 16px, 8px],
           children: protocolStream,
 
@@ -111,27 +97,171 @@ export companionDragPin = frame {
     }
   }
 
-  // Lifted high-contrast capsule in the Bot list.
-  liftedDragPill = frame : rows.sidebarRowDragging {
-    left: 16px,
-    top: 158px,
+  windowMaterial = frame : glass.sidebarLens {
+    left: 0px,
+    top: 0px,
+    width: lengthTokens.size.sidebar-w,
+    height: 100%,
+    ignore-stack: .true,
+    border[0].sides: [.top, .bottom, .left],
+    border[1].color: colorTokens.border.glass-edge,
+    border[1].sides: .right,
+    border[1].width: lengthTokens.size.hairline
+  }
+}
 
-    titleText {
-      contents: "puzle-bot"
+export companionDragPin = frame : companionPopOut {
+  doc: "Drag a Bot header at least 5 pt to move its entire group. Only Bots can be reordered.",
+  left: 1520px,
+  top: 80px,
+  overrides: [insert(liftedDragPill, after = companionPopOut.mainGrid)],
+
+  mainGrid {
+    overrides: [
+      insert(leftSidebarDrag, after = .nil),
+      remove(companionPopOut.mainGrid.leftSidebar)
+    ]
+  }
+
+  leftSidebarDrag = frame : sidebarBlock.companionSidebarDragPin {}
+
+  liftedDragPill = frame {
+    doc: "Within 16 pt of a list edge, scroll one group every 160 ms. Displace neighbors with a 0.24 s spring and 0.08 bounce.",
+    left: 12px,
+    top: 300px,
+    width: lengthTokens.size.row-w,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    corner-radius: lengthTokens.radius.card,
+    children: [surface, header, chatsRailWrap],
+
+    surface = frame : glass.compactPanel {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true,
+      shadow[0].drop-shadow.blur-radius: 8px,
+      shadow[0].drop-shadow.offset: [0px, 4px],
+      shadow[0].drop-shadow.spread: 0px
+    }
+
+    header = frame : rows.sidebarRowUnread {
+      trailingSlot {
+        overrides: [remove(rows.sidebarRow.trailingSlot.hostHint)]
+      }
+
+      titleText {
+        contents: "puzle-bot"
+      }
+    }
+
+    chatsRailWrap = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, align-items: .stretch}},
+      padding: [0px, 0px, 4px, 20px],
+      children: chatsRail,
+
+      chatsRail = frame {
+        width: 100%,
+        layout: {
+          stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+        },
+        border: {color: colorTokens.border.strong, sides: .left},
+        padding: [0px, 0px, 0px, 8px],
+        children: [report, review],
+
+        report = frame : subrows.botChatRowUnread {
+          width: 100%,
+
+          chatTitle {
+            contents: "Chart snapshots"
+          }
+        }
+
+        review = frame : subrows.botChatRow {
+          width: 100%,
+
+          chatTitle {
+            contents: "Axis labels"
+          }
+        }
+      }
+    }
+  }
+}
+
+export companionChatMenu = frame : companionPopOut {
+  doc: "Right-click a chat to start another chat or close this one. The Bot header offers only New Chat.",
+  left: 2720px,
+  top: 80px,
+  overrides: [insert(floatingRowMenu, after = companionPopOut.mainGrid)],
+
+  floatingRowMenu = frame : sidebarBlock.botChatContext {
+    left: 180px,
+    top: 192px
+  }
+}
+
+export companionPinGroup = frame : projects.projectWorktreeAgent {
+  doc: "Right-click feat/notch to pin the group. A pinned worktree stays visible after its last session closes.",
+  left: 320px,
+  top: 912px,
+  connections[0].label: "Pin Group",
+  connections[0].target: companionUnpinGroup,
+  overrides: [
+    insert(
+      worktreeMenu,
+      after = projects.projectWorktreeAgent.sheetInsetWrapper
+    )
+  ],
+
+  worktreeMenu = frame : sidebarBlock.worktreeContext {
+    left: 160px,
+    top: 280px,
+    ignore-stack: .true
+  }
+}
+
+export companionUnpinGroup = frame : projects.projectWorktreeAgent {
+  doc: "An empty pinned worktree can start a session. After unpinning, the next unrelated sidebar action removes the empty group.",
+  left: 1520px,
+  top: 912px,
+  overrides: [
+    insert(
+      worktreeMenu,
+      after = projects.projectWorktreeAgent.sheetInsetWrapper
+    )
+  ],
+
+  leftSidebar {
+    navScroll {
+      projForcas {
+        wtGroupNotch {
+          rowsCol {
+            sessNotch {
+              display: .none
+            }
+
+            sessXcode {
+              display: .none
+            }
+
+            wtCap {
+              trailingCluster {
+                pinBadge {
+                  display: .visible
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 
-  // Floating hover action menu anchored cleanly to puzle-charts's `...` trigger (above sidebar & sheet edge)
-  floatingRowMenu = frame : sidebarBlock.rowContextPopover {
-    left: 196px,
-    top: 252px
-  }
-
-  windowMaterial = frame : glass.windowFrost {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
+  worktreeMenu = frame : sidebarBlock.pinnedWorktreeContext {
+    left: 160px,
+    top: 280px,
     ignore-stack: .true
   }
 }

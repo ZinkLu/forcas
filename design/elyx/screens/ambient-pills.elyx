@@ -1,829 +1,439 @@
-import "tokens/colors.elyx" as colorTokens
-import "tokens/lengths.elyx" as lengthTokens
-import "tokens/numbers.elyx" as numTokens
-import "tokens/fonts.elyx" as fontTokens
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
 import "blocks/ambient-pill.elyx" as pills
-import "resources/assets/claude.svg" as claudeIcon
-import "resources/assets/quota-arc-68.svg" as quotaArc68
+import "controls/status-dot.elyx" as dots
 import "controls/glass.elyx" as glass
+import "resources/assets/bot.svg" as botIcon
+import "resources/assets/terminal.svg" as terminalIcon
+import "controls/traffic-lights.elyx" as chrome
+import "resources/assets/search.svg" as searchIcon
+import "./companion-drag-pin.elyx" as windows
 
-export macosDynamicIsland = frame {
-  doc: "形态 A1 · macOS 极简灵动岛：左翼最新 Bot，右翼最新 Agent + 唯一优先级角标；04 展示可选置顶的订阅微环（按需开关，点击直达全服聚合面板）。",
-  left: 320px,
-  top: 80px,
-  width: 864px,
-  height: 380px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 16px}},
-  fill: {
-    linear-gradient: {
-      angle: 160deg,
-      stops: [
-        stop(0%, colorTokens.surface.backdrop-top),
-        stop(100%, colorTokens.surface.backdrop-bottom)
-      ]
-    }
-  },
-  border: colorTokens.border.subtle,
-  corner-radius: lengthTokens.radius.window,
-  overflow: .clip,
-  padding: [20px, 28px],
-  children: [stripIdle, stripDone, stripNeedsYou, stripPinnedQuota],
-
-  stripIdle = frame {
-    width: 100%,
-    height: 72px,
-    fill: colorTokens.surface.shell-elevated,
-    border: {color: colorTokens.border.subtle, width: 0.75px},
-    corner-radius: 12px,
-    overflow: .clip,
-    children: [menuStrip, island, captionLeft],
-
-    menuStrip = frame {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 32px,
-      layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
-      fill: colorTokens.surface.menubar,
-      border: {color: colorTokens.border.subtle, width: 0.5px, sides: .bottom},
-      padding: [0px, 16px],
-      children: [mLeft, mRight],
-
-      mLeft = text {
-        fill: colorTokens.ink.secondary,
-        contents: "Forcas   File   Edit   View",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
-      }
-
-      mRight = text {
-        fill: colorTokens.ink.secondary,
-        contents: "Sun 20:58",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
-      }
-    }
-
-    island = frame : pills.notchIslandIdle {
-      left: 308px,
-      top: 0px
-    }
-
-    captionLeft = text {
-      left: 16px,
-      top: 44px,
-      fill: colorTokens.ink.secondary,
-      contents: "01 · 静默态 (Idle) — 仅贴合刘海显示极简 Bot / Agent 徽标，零文字打扰",
-      font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.ui
-    }
-  }
-
-  stripDone = frame {
-    width: 100%,
-    height: 72px,
-    fill: colorTokens.surface.shell-elevated,
-    border: {color: colorTokens.border.subtle, width: 0.75px},
-    corner-radius: 12px,
-    overflow: .clip,
-    children: [menuStrip, island, captionLeft],
-
-    menuStrip = frame {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 32px,
-      layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
-      fill: colorTokens.surface.menubar,
-      border: {color: colorTokens.border.subtle, width: 0.5px, sides: .bottom},
-      padding: [0px, 16px],
-      children: [mLeft, mRight],
-
-      mLeft = text {
-        fill: colorTokens.ink.secondary,
-        contents: "Forcas   File   Edit",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
-      }
-
-      mRight = text {
-        fill: colorTokens.ink.secondary,
-        contents: "Sun 20:58",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
-      }
-    }
-
-    island = frame : pills.notchIslandDone {
-      left: 196px,
-      top: 0px
-    }
-
-    captionLeft = text {
-      left: 16px,
-      top: 44px,
-      fill: colorTokens.ink.secondary,
-      contents: "02 · 活跃 + 完成数 — 左最新 Bot (forcass 运行中) · 右最新 Agent (Forcas 已完成) + 完成数 ✓ 3",
-      font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.ui
-    }
-  }
-
-  stripNeedsYou = frame {
-    width: 100%,
-    height: 72px,
-    fill: colorTokens.surface.shell-elevated,
-    border: {color: colorTokens.border.subtle, width: 0.75px},
-    corner-radius: 12px,
-    overflow: .clip,
-    children: [menuStrip, island, captionLeft],
-
-    menuStrip = frame {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 32px,
-      layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
-      fill: colorTokens.surface.menubar,
-      border: {color: colorTokens.border.subtle, width: 0.5px, sides: .bottom},
-      padding: [0px, 16px],
-      children: [mLeft, mRight],
-
-      mLeft = text {
-        fill: colorTokens.ink.secondary,
-        contents: "Forcas   File   Edit",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
-      }
-
-      mRight = text {
-        fill: colorTokens.ink.secondary,
-        contents: "Sun 20:58",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
-      }
-    }
-
-    island = frame : pills.notchIslandNeedsYou {
-      left: 196px,
-      top: 0px
-    }
-
-    captionLeft = text {
-      left: 16px,
-      top: 44px,
-      fill: colorTokens.ink.secondary,
-      contents: "03 · 需要你优先态 — 左最新 Bot (firebuddy 待确认) · 右最新 Agent (Forcas 运行中) + 琥珀数量 2",
-      font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.ui
-    }
-  }
-
-  stripPinnedQuota = frame {
-    width: 100%,
-    height: 72px,
-    fill: colorTokens.surface.shell-elevated,
-    border: {color: colorTokens.border.subtle, width: 0.75px},
-    corner-radius: 12px,
-    overflow: .clip,
-    children: [menuStrip, island, captionLeft],
-
-    menuStrip = frame {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 32px,
-      layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
-      fill: colorTokens.surface.menubar,
-      border: {color: colorTokens.border.subtle, width: 0.5px, sides: .bottom},
-      padding: [0px, 16px],
-      children: [mLeft, mRight],
-
-      mLeft = text {
-        fill: colorTokens.ink.secondary,
-        contents: "Forcas   File",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
-      }
-
-      mRight = text {
-        fill: colorTokens.ink.secondary,
-        contents: "Sun 20:58",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium"
-      }
-    }
-
-    island = frame : pills.notchIslandPinnedQuota {
-      left: 172px,
-      top: 0px
-    }
-
-    captionLeft = text {
-      left: 16px,
-      top: 44px,
-      fill: colorTokens.ink.secondary,
-      contents: "04 · 单槽位轮播 Pin 订阅 — 进度圈内嵌 Provider 图标 + 外置百分比，多条已 Pin 柔和纵滚（悬停暂停）",
-      font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.ui
-    }
-  }
+file {
+  draw-connections: .true
 }
 
-export ambientPillStates = frame {
-  doc: "形态 A2 · 外接屏极简悬浮胶囊：01-03 维持极简三要素，04 展示可选的已置顶全服订阅微环（按需 Pin，不打扰视线）。",
+// The wallpaper and menu bar are the desktop behind the transparent panel.
+// Only the visible notch or window participates in hit testing.
+@variants(macosDynamicIsland, notchStickyChat, notchPoppedOut)
+menuPreview = frame {
   left: 320px,
-  top: 520px,
+  top: 1720px,
   width: 864px,
-  height: 360px,
-  layout: {grid: {columns: 1fr, rows: [28px, 1fr]}},
-  fill: {
-    linear-gradient: {
-      angle: 160deg,
-      stops: [
-        stop(0%, colorTokens.surface.backdrop-top),
-        stop(100%, colorTokens.surface.backdrop-bottom)
-      ]
+  height: 96px,
+  fill: [
+    {
+      linear-gradient: {
+        angle: 156deg,
+        stops: [
+          stop(0%, c.surface.backdrop-top),
+          stop(100%, c.surface.backdrop-bottom)
+        ]
+      }
+    },
+    {
+      linear-gradient: {
+        angle: 120deg,
+        stops: [
+          stop(0%, opacity(c.accent.wt-rail-2, 8%)),
+          stop(39%, opacity(c.accent.wt-rail-2, 44%)),
+          stop(45%, opacity(c.surface.shell-light, 56%)),
+          stop(48%, opacity(c.accent.wt-rail-1, 52%)),
+          stop(72%, opacity(c.accent.wt-rail-3, 12%)),
+          stop(100%, opacity(c.accent.wt-rail-3, 4%))
+        ]
+      }
+    },
+    {
+      radial-gradient: {
+        at: point(16%, 104%),
+        angle: 0deg,
+        radius: [64%, 144%],
+        stops: [
+          stop(0%, opacity(c.accent.wt-rail-2, 16%)),
+          stop(64%, opacity(c.accent.wt-rail-2, 54%)),
+          stop(66%, opacity(c.surface.shell-light, 40%)),
+          stop(80%, opacity(c.accent.wt-rail-2, 20%)),
+          stop(100%, opacity(c.accent.wt-rail-2, 0%))
+        ]
+      }
+    },
+    {
+      radial-gradient: {
+        at: point(92%, 112%),
+        angle: 0deg,
+        radius: [60%, 160%],
+        stops: [
+          stop(0%, opacity(c.accent.wt-rail-3, 8%)),
+          stop(72%, opacity(c.accent.wt-rail-1, 48%)),
+          stop(76%, opacity(c.surface.shell-light, 36%)),
+          stop(100%, opacity(c.accent.wt-rail-1, 0%))
+        ]
+      }
     }
-  },
-  border: colorTokens.border.subtle,
-  corner-radius: lengthTokens.radius.window,
+  ],
   overflow: .clip,
-  children: [macMenuBar, statesCanvas],
+  children: [menuStrip, notchAnchor],
 
-  macMenuBar = frame {
+  menuStrip = frame {
+    left: 0px,
+    top: 0px,
     width: 100%,
     height: 28px,
     layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
-    fill: colorTokens.surface.menubar,
-    border: {color: colorTokens.border.subtle, width: 0.5px, sides: .bottom},
-    padding: [0px, 18px],
-    children: [leftMenus, rightClock],
+    fill: {color: c.surface.menubar, opacity: 0.52},
+    border: {color: c.border.subtle, width: l.size.hairline, sides: .bottom},
+    padding: [0px, 16px],
+    children: [menus, menuExtras],
 
-    leftMenus = text {
-      fill: colorTokens.ink.secondary,
-      contents: "Forcas   File   Edit   View   Window",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
+    menus = frame {
+      layout: {stack: {align-items: .center, item-gap: 16px}},
+      children: [appMenu, menuItems],
+
+      appMenu = text {
+        fill: c.ink.primary,
+        contents: "Forcas",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Semibold",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+
+      menuItems = text {
+        fill: c.ink.primary,
+        contents: "File    Edit    View    Window    Help",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
     }
 
-    rightClock = text {
-      fill: colorTokens.ink.secondary,
-      contents: "周日 20:58",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
+    menuExtras = frame {
+      layout: {stack: {align-items: .center, item-gap: 12px}},
+      children: [search, time],
+
+      search = asset {
+        width: 12px,
+        height: 12px,
+        fill: c.ink.primary,
+        contents: searchIcon
+      }
+
+      time = text {
+        fill: c.ink.primary,
+        contents: "Mon  20:58",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
     }
   }
+
+  notchAnchor = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 28px,
+    layout: {stack: {justify-content: .center}},
+    children: island,
+
+    island = frame : pills.notchIslandWorking {}
+  }
+}
+
+export macosDynamicIsland = frame : menuPreview {
+  doc: "Click for a temporary chat. Press and drag down to open the full companion.",
+  left: 320px,
+  top: 80px,
+  height: 160px,
+  connections[0].label: "Click",
+  connections[0].target: notchStickyChat,
+  connections[1].label: "Drag down",
+  connections[1].target: morphSequence
+}
+
+export notchStickyChat = frame : menuPreview {
+  doc: "Unfold from the top center. Click outside to retract the chat and leave the agent running.",
+  left: 1648px,
+  top: 80px,
+  height: 424px,
+  connections[0].label: "Click outside",
+  connections[0].route: [
+    {x: 664px, near: -260px},
+    {y: -260px, near: 0px},
+    {x: -664px, near: -260px}
+  ],
+  connections[0].target: macosDynamicIsland,
+  overrides: [insert(chat, after = menuPreview.notchAnchor)],
+
+  chat = frame : pills.stickyMinimumChat {
+    left: 240px,
+    top: 32px
+  }
+}
+
+// Keep statesCanvas addressable for the existing overview instance.
+export ambientPillStates = frame {
+  doc: "Idle, Working, Needs You, Done & Unread, and Pinned Quota. Hide zero counts. Cap unread counts at 99+.",
+  left: 320px,
+  top: 1240px,
+  width: 864px,
+  height: 332px,
+  layout: {stack: {direction: .column}},
+  children: statesCanvas,
 
   statesCanvas = frame {
     width: 100%,
     height: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 20px}},
-    padding: [22px, 36px],
-    children: [rowIdle, rowDone, rowNeedsYou, rowPinnedQuota],
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+    children: [rowIdle, rowWorking, rowNeedsYou, rowDone, rowPinnedQuota],
 
-    rowIdle = frame {
+    rowIdle = frame : menuPreview {
       width: 100%,
-      layout: {
-        grid: {
-          columns: [240px, 1fr],
-          rows: .auto,
-          column-gap: 24px,
-          align-items: .center
-        }
-      },
-      children: [meta, pillWrap],
+      height: 60px,
 
-      meta = frame {
-        layout: {stack: {direction: .column, item-gap: 2px}},
-        children: [nameTxt, descTxt],
-
-        nameTxt = text {
-          fill: colorTokens.ink.primary,
-          contents: "01 · 静默胶囊 (Idle)",
-          font-size: numTokens.typeSize.label,
-          font-family: fontTokens.family.ui,
-          font-style: "Medium"
-        }
-
-        descTxt = text {
-          fill: colorTokens.ink.secondary,
-          contents: "极简 Bot / Agent 双图标，无活动时缩到最小",
-          font-size: numTokens.typeSize.micro,
-          font-family: fontTokens.family.ui
-        }
-      }
-
-      pillWrap = frame {
-        layout: {stack: {align-items: .center}},
-        children: pill,
-
-        pill = frame : pills.ambientPillIdle {}
+      notchAnchor {
+        @with-variant(pills.notchIslandIdle)
+        island {}
       }
     }
 
-    rowNeedsYou = frame {
+    rowWorking = frame : menuPreview {
       width: 100%,
-      layout: {
-        grid: {
-          columns: [240px, 1fr],
-          rows: .auto,
-          column-gap: 24px,
-          align-items: .center
-        }
-      },
-      children: [meta, pillWrap],
+      height: 60px
+    }
 
-      meta = frame {
-        layout: {stack: {direction: .column, item-gap: 2px}},
-        children: [nameTxt, descTxt],
+    rowNeedsYou = frame : menuPreview {
+      width: 100%,
+      height: 60px,
 
-        nameTxt = text {
-          fill: colorTokens.ink.primary,
-          contents: "03 · 需要你优先态",
-          font-size: numTokens.typeSize.label,
-          font-family: fontTokens.family.ui,
-          font-style: "Medium"
-        }
-
-        descTxt = text {
-          fill: colorTokens.ink.secondary,
-          contents: "存在待确认项时，实心琥珀数字优先替代完成数",
-          font-size: numTokens.typeSize.micro,
-          font-family: fontTokens.family.ui
-        }
-      }
-
-      pillWrap = frame {
-        layout: {stack: {align-items: .center}},
-        children: pill,
-
-        pill = frame : pills.ambientPillNeedsYou {}
+      notchAnchor {
+        @with-variant(pills.notchIslandNeedsYou)
+        island {}
       }
     }
 
-    rowDone = frame {
+    rowDone = frame : menuPreview {
       width: 100%,
-      layout: {
-        grid: {
-          columns: [240px, 1fr],
-          rows: .auto,
-          column-gap: 24px,
-          align-items: .center
-        }
-      },
-      children: [meta, pillWrap],
+      height: 60px,
 
-      meta = frame {
-        layout: {stack: {direction: .column, item-gap: 2px}},
-        children: [nameTxt, descTxt],
+      notchAnchor {
+        @with-variant(pills.notchIslandDone)
+        island {
+          width: 128px,
 
-        nameTxt = text {
-          fill: colorTokens.ink.primary,
-          contents: "02 · 活跃 + 完成数",
-          font-size: numTokens.typeSize.label,
-          font-family: fontTokens.family.ui,
-          font-style: "Medium"
-        }
-
-        descTxt = text {
-          fill: colorTokens.ink.secondary,
-          contents: "最新 Bot 态 | 最新 Agent 态 + 完成计数",
-          font-size: numTokens.typeSize.micro,
-          font-family: fontTokens.family.ui
-        }
-      }
-
-      pillWrap = frame {
-        layout: {stack: {align-items: .center}},
-        children: pill,
-
-        pill = frame : pills.ambientPillDone {}
-      }
-    }
-
-    rowPinnedQuota = frame {
-      width: 100%,
-      layout: {
-        grid: {
-          columns: [240px, 1fr],
-          rows: .auto,
-          column-gap: 24px,
-          align-items: .center
-        }
-      },
-      children: [meta, pillWrap],
-
-      meta = frame {
-        layout: {stack: {direction: .column, item-gap: 2px}},
-        children: [nameTxt, descTxt],
-
-        nameTxt = text {
-          fill: colorTokens.ink.primary,
-          contents: "04 · 单槽位滚动 Pin 订阅",
-          font-size: numTokens.typeSize.label,
-          font-family: fontTokens.family.ui,
-          font-style: "Medium"
-        }
-
-        descTxt = text {
-          fill: colorTokens.ink.secondary,
-          contents: "进度环内嵌图标 + 百分比，固定宽柔和纵滚轮播",
-          font-size: numTokens.typeSize.micro,
-          font-family: fontTokens.family.ui
-        }
-      }
-
-      pillWrap = frame {
-        layout: {stack: {align-items: .center, item-gap: 12px}},
-        children: [pill, arrowSep, pillNext],
-
-        pill = frame : pills.ambientPillPinnedQuota {}
-
-        arrowSep = text {
-          fill: colorTokens.ink.tertiary,
-          contents: "↕",
-          font-size: 11,
-          font-family: fontTokens.family.mono
-        }
-
-        // Next ticker slot preview (Claude 68% after vertical roll)
-        pillNext = frame {
-          height: 32px,
-          layout: {stack: {align-items: .center, item-gap: 4px}},
-          shadow: {
-            drop-shadow: {
-              color: colorTokens.chrome.shadow-pill,
-              offset: point(0px, 6px),
-              blur-radius: 14px,
-              spread: -3px
-            }
-          },
-          corner-radius: lengthTokens.radius.pill,
-          padding: [0px, 10px, 0px, 8px],
-          children: [nextMaterial, ringBadge, pct],
-
-          ringBadge = frame {
-            width: 18px,
-            height: 18px,
-            children: [arcIco, providerIco],
-
-            arcIco = asset {
-              left: 0px,
-              top: 0px,
-              width: 18px,
-              height: 18px,
-              fill: colorTokens.ink.tertiary,
-              contents: quotaArc68
-            }
-
-            providerIco = asset {
-              left: 4.5px,
-              top: 4.5px,
-              width: 9px,
-              height: 9px,
-              fill: colorTokens.ink.agent-icon,
-              contents: claudeIcon
+          counter {
+            count {
+              contents: "99+"
             }
           }
-
-          pct = text {
-            fill: colorTokens.ink.secondary,
-            contents: "68%",
-            font-size: numTokens.typeSize.micro,
-            font-family: fontTokens.family.mono
-          }
         }
       }
     }
-  }
 
-  nextMaterial = frame : glass.floatingLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
+    rowPinnedQuota = frame : menuPreview {
+      width: 100%,
+      height: 60px,
+
+      notchAnchor {
+        @with-variant(pills.notchIslandPinnedQuota)
+        island {}
+      }
+    }
   }
 }
 
 export morphSequence = frame {
-  doc: "60/120Hz 三段式窗口↔极简指示胶囊连续形变关键帧（由 NSView.displayLink 单宿主驱动）。",
+  doc: "Hold at the top, then pull down. From 32 to 84 pt the notch releases and grows into the companion.",
   left: 320px,
-  top: 960px,
+  top: 616px,
   width: 864px,
-  height: 300px,
-  layout: {
-    grid: {
-      columns: [1fr, 1fr, 1fr],
-      rows: 1fr,
-      column-gap: 20px,
-      align-items: .stretch
-    }
-  },
-  fill: {
-    linear-gradient: {
-      angle: 160deg,
-      stops: [
-        stop(0%, colorTokens.surface.backdrop-top),
-        stop(100%, colorTokens.surface.backdrop-bottom)
-      ]
-    }
-  },
-  border: colorTokens.border.subtle,
-  corner-radius: lengthTokens.radius.window,
-  padding: [22px, 26px],
-  children: [phase1Card, phase2Card, phase3Card],
+  height: 272px,
+  layout: {grid: {columns: [1fr, 1fr], rows: 1fr, column-gap: 16px}},
+  connections: {target: notchPoppedOut, label: "Release", label-position: 0.6},
+  children: [held, detaching],
 
-  phase1Card = frame {
+  held = frame : menuPreview {
+    doc: "Track the pointer in global screen coordinates. Releasing inside the snap zone restores the attached notch.",
     width: 100%,
     height: 100%,
-    layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto], row-gap: 12px}},
-    fill: colorTokens.surface.shell-elevated,
-    border: {color: colorTokens.border.subtle, width: 0.75px},
-    corner-radius: 13px,
-    padding: 15px,
-    children: [p1Head, p1Visual, p1Foot],
 
-    p1Head = text {
-      fill: colorTokens.ink.primary,
-      contents: "Phase 1 · 收束起手 (~120ms)",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
-    }
-
-    p1Visual = frame {
-      width: 100%,
-      height: 100%,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      children: blurredWin,
-
-      blurredWin = frame {
-        width: 196px,
-        height: 132px,
-        layout: {grid: {columns: [54px, 1fr], rows: 1fr, column-gap: 4px}},
-        border: {
-          color: colorTokens.border.shell-outer,
-          width: 0.5px,
-          position: .outside
-        },
-        shadow: {
-          drop-shadow: {
-            color: colorTokens.chrome.shadow-window,
-            offset: point(0px, 8px),
-            blur-radius: 18px,
-            spread: -3px
-          }
-        },
-        corner-radius: 16px,
-        corner-smoothing: 0.6,
-        padding: 8px,
-        children: [frost, blurSide, blurSheet],
-
-        blurSide = frame {
-          width: 100%,
-          height: 100%,
-          opacity: 0.35,
-          layout: {stack: {direction: .column, item-gap: 8px}},
-          filter: {type: .gaussian-blur, radius: 4px},
-          padding: [6px, 4px],
-          children: [dotsRow, bar1, bar2, bar3],
-
-          dotsRow = frame {
-            layout: {stack: {item-gap: 4px}},
-            children: [d1, d2, d3],
-
-            d1 = shape {
-              width: 6px,
-              height: 6px,
-              fill: colorTokens.chrome.traffic-red,
-              type: .ellipse
-            }
-
-            d2 = shape {
-              width: 6px,
-              height: 6px,
-              fill: colorTokens.chrome.traffic-yellow,
-              type: .ellipse
-            }
-
-            d3 = shape {
-              width: 6px,
-              height: 6px,
-              fill: colorTokens.chrome.traffic-green,
-              type: .ellipse
-            }
-          }
-
-          bar1 = frame {
-            width: 42px,
-            height: 8px,
-            fill: colorTokens.ink.tertiary,
-            corner-radius: 4px
-          }
-
-          bar2 = frame {
-            width: 34px,
-            height: 8px,
-            fill: colorTokens.ink.tertiary,
-            corner-radius: 4px
-          }
-
-          bar3 = frame {
-            width: 38px,
-            height: 8px,
-            fill: colorTokens.ink.tertiary,
-            corner-radius: 4px
-          }
+    notchAnchor {
+      island {
+        lens {
+          border[0].width: 2px,
+          corner-radius: [0px, 0px, 16px, 16px]
         }
 
-        blurSheet = frame {
-          width: 100%,
-          height: 100%,
-          opacity: 0.55,
-          layout: {stack: {direction: .column, item-gap: 8px}},
-          fill: colorTokens.surface.sheet,
-          filter: {type: .gaussian-blur, radius: 5px},
-          corner-radius: 12px,
-          padding: 12px,
-          children: [s1, s2, s3],
+        width: 128px,
+        height: 48px,
+        corner-radius: [0px, 0px, 16px, 16px]
+      }
 
-          s1 = frame {
-            width: 84px,
-            height: 8px,
-            fill: colorTokens.ink.tertiary,
-            corner-radius: 4px
-          }
+      height: 48px
+    }
 
-          s2 = frame {
-            width: 108px,
-            height: 22px,
-            fill: colorTokens.surface.shell-selected,
-            corner-radius: 8px
-          }
+    menuStrip {
+      menus {
+        menuItems {
+          display: .none
+        }
+      }
+    }
+  }
 
-          s3 = frame {
-            width: 96px,
-            height: 14px,
-            fill: colorTokens.surface.shell-hover,
-            corner-radius: 4px
-          }
+  detaching = frame : menuPreview {
+    doc: "Fade out the indicator by 40% progress, then reveal the window at 0.96× and settle at 1×. Reduce Motion uses opacity only.",
+    width: 100%,
+    height: 100%,
+    overrides: [insert(expandingWindow, after = menuPreview.notchAnchor)],
+
+    menuStrip {
+      menus {
+        menuItems {
+          display: .none
         }
       }
     }
 
-    p1Foot = text {
-      width: 100%,
-      fill: colorTokens.ink.secondary,
-      contents: "红绿灯与正文先 blur + opacity 融入干净底板",
-      font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.ui,
-      line-height: numTokens.lineHeight.normal
-    }
-  }
-
-  phase2Card = frame {
-    width: 100%,
-    height: 100%,
-    layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto], row-gap: 12px}},
-    fill: colorTokens.surface.shell-elevated,
-    border: {color: colorTokens.border.subtle, width: 0.75px},
-    corner-radius: 13px,
-    padding: 15px,
-    children: [p2Head, p2Visual, p2Foot],
-
-    p2Head = text {
-      fill: colorTokens.ink.primary,
-      contents: "Phase 2 · 容器形变 (~280ms)",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
+    notchAnchor {
+      display: .none
     }
 
-    p2Visual = frame {
-      width: 100%,
-      height: 100%,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      children: morphingShell,
+    expandingWindow = frame {
+      left: 44px,
+      top: 68px,
+      width: 336px,
+      height: 156px,
+      layout: {grid: {columns: [44px, 1fr], rows: 1fr}},
+      shadow: {
+        drop-shadow: {
+          color: c.chrome.shadow-window,
+          offset: point(0px, 12px),
+          blur-radius: 24px,
+          spread: -4px
+        }
+      },
+      corner-radius: l.radius.sheet,
+      overflow: .clip,
+      children: [material, rail, content],
 
-      morphingShell = frame {
-        width: 196px,
-        height: 56px,
+      material = frame : glass.sidebarLens {
+        left: 0px,
+        top: 0px,
+        width: 44px,
+        height: 100%,
+        ignore-stack: .true,
+        corner-radius: [16px, 0px, 0px, 16px]
+      }
+
+      rail = frame {
+        width: 100%,
+        height: 100%,
         layout: {
-          stack: {
-            justify-content: .center,
-            align-items: .center,
-            item-gap: 12px
-          }
+          stack: {direction: .column, align-items: .center, item-gap: 16px}
         },
-        shadow: {
-          drop-shadow: {
-            color: colorTokens.chrome.shadow-pill,
-            offset: point(0px, 10px),
-            blur-radius: 24px,
-            spread: -3px
-          }
-        },
-        corner-radius: 26px,
-        children: [midMaterial, auraL, auraR],
+        padding: [12px, 4px],
+        children: [lights, bot],
 
-        auraL = frame {
-          width: 56px,
-          height: 14px,
-          opacity: 0.6,
-          fill: colorTokens.accent.running-halo,
-          filter: {type: .gaussian-blur, radius: 5px},
-          corner-radius: 999px
+        lights = frame : chrome.trafficLights {}
+
+        bot = asset {
+          width: 16px,
+          height: 16px,
+          fill: c.ink.secondary,
+          contents: botIcon
+        }
+      }
+
+      content = frame {
+        width: 100%,
+        height: 100%,
+        layout: {stack: {direction: .column, align-items: .stretch}},
+        fill: c.surface.sheet,
+        border: {
+          color: c.border.glass-edge,
+          width: l.size.hairline,
+          sides: .left
+        },
+        children: [heading, activity],
+
+        heading = frame {
+          width: 100%,
+          height: 44px,
+          layout: {stack: {align-items: .center, item-gap: 8px}},
+          border: {
+            color: c.border.subtle,
+            width: l.size.hairline,
+            sides: .bottom
+          },
+          padding: [0px, 12px],
+          children: [title, mark],
+
+          title = text {
+            fill: c.ink.primary,
+            contents: "forcass",
+            font-size: n.typeSize.label,
+            font-family: f.family.ui,
+            font-style: "Medium",
+            line-height: n.lineHeight.label,
+            vertical-align: .center
+          }
+
+          mark = frame : dots.statusDotRunning {}
         }
 
-        auraR = frame {
-          width: 56px,
-          height: 14px,
-          opacity: 0.6,
-          fill: colorTokens.accent.done-halo,
-          filter: {type: .gaussian-blur, radius: 5px},
-          corner-radius: 999px
+        activity = frame {
+          width: 100%,
+          height: 44px,
+          layout: {stack: {align-items: .center, item-gap: 8px}},
+          padding: [0px, 12px],
+          children: [glyph, command],
+
+          glyph = asset {
+            width: 16px,
+            height: 16px,
+            fill: c.ink.secondary,
+            contents: terminalIcon
+          }
+
+          command = text {
+            fill: c.ink.secondary,
+            contents: "swift test --filter testReconnect",
+            font-size: n.typeSize.caption,
+            font-family: f.family.mono,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
         }
       }
     }
+  }
+}
 
-    p2Foot = text {
-      width: 100%,
-      fill: colorTokens.ink.secondary,
-      contents: "单宿主弹簧同步插值宽高与圆角至极简胶囊/刘海",
-      font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.ui,
-      line-height: numTokens.lineHeight.normal
-    }
+export notchPoppedOut = frame : menuPreview {
+  doc: "Open at the release position. Minimize to return to the notch. The red button hides the window.",
+  left: 1648px,
+  top: 840px,
+  width: 960px,
+  height: 752px,
+  overrides: [insert(companion, after = menuPreview.notchAnchor)],
+
+  notchAnchor {
+    display: .none
   }
 
-  phase3Card = frame {
-    width: 100%,
-    height: 100%,
-    layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto], row-gap: 12px}},
-    fill: colorTokens.surface.shell-elevated,
-    border: {color: colorTokens.border.subtle, width: 0.75px},
-    corner-radius: 13px,
-    padding: 15px,
-    children: [p3Head, p3Visual, p3Foot],
-
-    p3Head = text {
-      fill: colorTokens.ink.primary,
-      contents: "Phase 3 · 指示显影 (~180ms)",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium"
-    }
-
-    p3Visual = frame {
-      width: 100%,
-      height: 100%,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      children: settledPill,
-
-      settledPill = frame : pills.ambientPillDone {}
-    }
-
-    p3Foot = text {
-      width: 100%,
-      fill: colorTokens.ink.secondary,
-      contents: "最新 Bot、最新 Agent 与数量角标浮现，展开时反向执行",
-      font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.ui,
-      line-height: numTokens.lineHeight.normal
-    }
-  }
-
-  frost = frame : glass.windowFrost {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    corner-radius: 16px
-  }
-
-  midMaterial = frame : glass.floatingLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    corner-radius: 26px,
-
-    frostPass {
-      corner-radius: 25px
-    }
+  companion = frame : windows.companionPopOut {
+    doc: "Expand the panel canvas before the spring and trim it after settling. Use response 0.34 s and damping 0.86. Transparent margins pass clicks through.",
+    left: 48px,
+    top: 68px
   }
 }
