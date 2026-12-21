@@ -1938,15 +1938,10 @@ export taskListExpanded = frame : taskListCollapsed {
   }
 }
 
-// Compatibility source for older screens. Bind new turn indicators to turnWorking.
+// Keep the legacy paths for overrides. Presence is rendered by worker-dock outside the transcript.
 @variants(turnWorking)
 export workingStatusWithWorkerDock = frame {
-  meta: {
-    card: "subagent-group",
-    code: "ChatWorkers.swift#LiveStrip",
-    renderer: "turn",
-    state: "working"
-  },
+  meta: {card: "activity", renderer: "turn", source: "turn.working"},
   width: 592px,
   height: 28px,
   layout: {
@@ -1989,6 +1984,7 @@ export workingStatusWithWorkerDock = frame {
 
   workerDockChip = frame {
     height: 28px,
+    display: .none,
     layout: {stack: {align-items: .center, item-gap: 8px}},
     fill: c.accent.primary-soft,
     corner-radius: 8px,
@@ -2040,18 +2036,9 @@ export workerRosterExpanded = frame {
   corner-radius: 8px,
   children: [strip, review, test],
 
-  strip = frame : workingStatusWithWorkerDock {
+  strip = frame : turnWorking {
     width: 100%,
-    padding-top: 0px,
-    padding-left: 8px,
-    padding-bottom: 0px,
-    padding-right: 8px,
-
-    workerDockChip {
-      chev {
-        contents: chevronDownIcon
-      }
-    }
+    display: .none
   }
 
   review = frame {

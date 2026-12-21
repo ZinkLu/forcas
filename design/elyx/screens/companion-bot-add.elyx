@@ -186,12 +186,8 @@ export companionOverlayBase = frame {
         }
       }
 
-      working = frame : messages.workingStatusWithWorkerDock {
+      working = frame : messages.turnWorking {
         width: 100%,
-
-        workerDockChip {
-          height: 28px
-        }
 
         workingBar {
           statusTxt {

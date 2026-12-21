@@ -748,9 +748,9 @@ export sidebarTerminals = frame {
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
     overflow: .scroll,
     padding: [0px, 12px, 8px],
-    children: [hostRzbox, hostLocal, hostJump],
+    children: [hostRemote, hostLocal, hostJump],
 
-    hostRzbox = frame {
+    hostRemote = frame {
       width: 100%,
       layout: {
         stack: {direction: .column, align-items: .stretch, item-gap: 4px}
@@ -1552,7 +1552,7 @@ export sidebarHostIdle = frame : sidebarTerminals {
   top: 2832px,
 
   navScroll {
-    hostRzbox {
+    hostRemote {
       termsRailWrap {
         termsRail {
           overrides: [insert(focusedTerminal, after = .nil)],
@@ -1591,7 +1591,7 @@ export sidebarHostRunning = frame : sidebarHostIdle {
   top: 2832px,
 
   navScroll {
-    hostRzbox {
+    hostRemote {
       termsRailWrap {
         termsRail {
           @with-variant(subrows.terminalRowRunning)

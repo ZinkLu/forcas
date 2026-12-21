@@ -46,7 +46,7 @@ export terminalPrompt = frame {
       {range: [10, 18], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
       {range: [19, 20], fill: c.surface.notch-muted}
     ],
-    contents: "dev@rzbox ~/Forcas $",
+    contents: "dev@lab-1 ~/Forcas $",
     font-size: n.typeSize.caption,
     font-family: f.family.mono,
     font-style: "Regular",
@@ -277,7 +277,7 @@ export liveWildTerminalPanel = frame {
         {range: [19, 20], fill: c.surface.notch-muted},
         {range: [21, 31], fill: rgb(52.1569%, 85.098%, 86.6667%)}
       ],
-      contents: "dev@rzbox ~/Forcas $ nvidia-smi",
+      contents: "dev@lab-1 ~/Forcas $ nvidia-smi",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
       font-style: "Regular",
@@ -426,7 +426,7 @@ export liveWildTerminalPanel = frame {
         {range: [71, 72], fill: rgb(84.3137%, 65.098%, 93.7255%)},
         {range: [73, 77], fill: rgb(52.1569%, 85.098%, 86.6667%)}
       ],
-      contents: "dev@rzbox ~/Forcas $ ps -eo pid,user,%cpu,%mem,etime,comm --sort=-%cpu | head -6",
+      contents: "dev@lab-1 ~/Forcas $ ps -eo pid,user,%cpu,%mem,etime,comm --sort=-%cpu | head -6",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
       font-style: "Regular",
@@ -510,7 +510,7 @@ export liveWildTerminalPanel = frame {
         {range: [32, 36], fill: rgb(52.1569%, 85.098%, 86.6667%)},
         {range: [40, 51], fill: rgb(98.0392%, 78.0392%, 47.451%)}
       ],
-      contents: "dev@rzbox ~/Forcas $ ss -tlpn | grep -E \"4187|8080\"",
+      contents: "dev@lab-1 ~/Forcas $ ss -tlpn | grep -E \"4187|8080\"",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
       font-style: "Regular",
@@ -569,7 +569,7 @@ export liveWildTerminalPanel = frame {
         {range: [19, 20], fill: c.surface.notch-muted},
         {range: [21, 25], fill: rgb(52.1569%, 85.098%, 86.6667%)}
       ],
-      contents: "dev@rzbox ~/Forcas $ tail -n 2 preview.log",
+      contents: "dev@lab-1 ~/Forcas $ tail -n 2 preview.log",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
       font-style: "Regular",
@@ -1966,7 +1966,7 @@ export terminalLocalPath = frame : terminalOSC8 {
 }
 
 export terminalRemotePath = frame : terminalLocalPath {
-  doc: "Resolve against the remote cwd and open the file through the rzbox workspace.",
+  doc: "Resolve against the remote cwd and open the file through the lab-1 workspace.",
   left: 4096px,
   top: 3640px,
 
@@ -1979,13 +1979,13 @@ export terminalRemotePath = frame : terminalLocalPath {
     }
 
     address {
-      contents: "rzbox:~/Forcas/Sources/Forcas/Terminal/TerminalCanvas.swift:139"
+      contents: "lab-1:~/Forcas/Sources/Forcas/Terminal/TerminalCanvas.swift:139"
     }
   }
 }
 
 export terminalPathUnavailable = frame : terminalLocalPath {
-  doc: "The path cannot be resolved on rzbox. Keep it selectable without a link cursor, underline or local fallback.",
+  doc: "The path cannot be resolved on lab-1. Keep it selectable without a link cursor, underline or local fallback.",
   left: 5040px,
   top: 3640px,
 
@@ -2011,7 +2011,7 @@ export terminalPathUnavailable = frame : terminalLocalPath {
     }
 
     address {
-      contents: "Path unavailable on rzbox",
+      contents: "Path unavailable on lab-1",
       font-family: f.family.ui
     }
   }
@@ -2276,7 +2276,7 @@ export terminalWrappedLine = frame : liveWorktreeTerminalPanel {
 
       line = text {
         fill: c.surface.notch-ink,
-        contents: "Results: /Users/dev/Forcas/.build/arm64-apple-macosx/debug/ForcasPackageTests.xctest/Cont",
+        contents: "Results: ~/Projects/Forcas/.build/arm64-apple-macosx/debug/ForcasPackageTests.xctest/Cont",
         font-size: n.typeSize.caption,
         font-family: f.family.mono,
         line-height: n.lineHeight.caption

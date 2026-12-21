@@ -505,7 +505,7 @@ export sheetHeaderWildTerminal = frame {
 
       hTxt = text {
         fill: c.surface.notch-ink,
-        contents: "rzbox",
+        contents: "lab-1",
         font-size: n.typeSize.micro,
         font-family: f.family.mono,
         font-style: "Regular",

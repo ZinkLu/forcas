@@ -142,7 +142,7 @@ subscriptionAccount = frame {
 
       hTxt = text {
         fill: c.ink.secondary,
-        contents: "rzbox · gpu-01",
+        contents: "lab-1 · gpu-01",
         font-size: n.typeSize.micro,
         font-family: f.family.ui,
         font-style: "Regular",
@@ -451,7 +451,7 @@ export subscriptionsPopover = frame {
           }
 
           hTxt {
-            contents: "Local · rzbox"
+            contents: "Local · lab-1"
           }
         }
 
@@ -597,7 +597,7 @@ export subscriptionsPopover = frame {
 
       headRow {
         hostsTag {
-          meta: {help: "Local · rzbox · gpu-01 · jump"},
+          meta: {help: "Local · lab-1 · gpu-01 · jump"},
 
           hIco {
             contents: laptopIcon

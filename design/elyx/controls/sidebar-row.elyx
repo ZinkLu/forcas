@@ -100,7 +100,7 @@ export sidebarRow = frame {
     hostHint = text {
       display: .none,
       fill: colorTokens.ink.glass-caption,
-      contents: "rzbox",
+      contents: "lab-1",
       font-size: numTokens.typeSize.micro,
       font-family: fontTokens.family.mono,
       font-style: "Regular",
@@ -652,7 +652,7 @@ export hostRow = frame {
 
   titleText = text {
     fill: colorTokens.ink.primary,
-    contents: "rzbox",
+    contents: "lab-1",
     font-size: numTokens.typeSize.label,
     font-family: fontTokens.family.ui,
     font-style: "Regular",

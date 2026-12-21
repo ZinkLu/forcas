@@ -271,7 +271,7 @@ export minimalCompanionHoverProjects = frame {
 }
 
 export minimalCompanionHoverTerm = frame {
-  doc: "Open rzbox from the rail to switch terminals. Active terminals have no activity dot.",
+  doc: "Open lab-1 from the rail to switch terminals. Active terminals have no activity dot.",
   left: 2440px,
   top: 80px,
   width: lengthTokens.size.window-minimal-w,
@@ -345,7 +345,7 @@ export minimalCompanionHoverTerm = frame {
     }
   }
 
-  hoverPopupHost = frame : railBlock.railPopupHostRzbox {
+  hoverPopupHost = frame : railBlock.railPopupHostRemote {
     left: 48px,
     top: 184px
   }

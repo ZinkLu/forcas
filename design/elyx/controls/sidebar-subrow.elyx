@@ -554,7 +554,7 @@ export worktreeRailCapRemote = frame : worktreeRailCap {
       }
 
       hostName {
-        contents: "rzbox",
+        contents: "lab-1",
         font-family: fontTokens.family.mono
       }
     }
@@ -584,7 +584,7 @@ export worktreeRailCapRemoteHover = frame : worktreeRailCap {
       }
 
       hostName {
-        contents: "rzbox",
+        contents: "lab-1",
         font-family: fontTokens.family.mono
       }
     }
@@ -656,7 +656,7 @@ export wildTermRow = frame {
 
     hostChip = text {
       fill: colorTokens.ink.glass-caption,
-      contents: "rzbox",
+      contents: "lab-1",
       font-size: numTokens.typeSize.micro,
       font-family: fontTokens.family.mono,
       font-style: "Regular",
@@ -1256,7 +1256,7 @@ export terminalRowSSH = frame : terminalRowIdle {
   top: 936px,
 
   sessionTitle {
-    contents: "rzbox"
+    contents: "lab-1"
   }
 }
 

@@ -426,8 +426,8 @@ export iconRailTerm = frame : iconRailBots {
 
   level1Stack {
     overrides: [
-      insert(hostRzboxHover, after = .nil),
-      insert(hostLocal, after = hostRzboxHover),
+      insert(hostRemoteHover, after = .nil),
+      insert(hostLocal, after = hostRemoteHover),
       insert(hostJump, after = hostLocal),
       remove(iconRailBots.level1Stack.itemUnread),
       remove(iconRailBots.level1Stack.item3Idle),
@@ -458,7 +458,7 @@ export iconRailTerm = frame : iconRailBots {
     }
   }
 
-  hostRzboxHover = frame {
+  hostRemoteHover = frame {
     meta: {source: "row.icon.host"},
     width: 36px,
     height: 36px,
@@ -723,7 +723,7 @@ export railCascadeWorktreeActions = frame {
 
     txt = text {
       fill: colorTokens.ink.glass-caption,
-      contents: "feat/notch · rzbox",
+      contents: "feat/notch · lab-1",
       font-size: numTokens.typeSize.micro,
       font-family: fontTokens.family.mono,
       font-style: "Regular",
@@ -946,7 +946,7 @@ export railCascadeWorktreeActions = frame {
 }
 
 @variants(emptyHost, railPopupHostIdle)
-export railPopupHostRzbox = frame {
+export railPopupHostRemote = frame {
   left: 1440px,
   top: 360px,
   width: 224px,
@@ -978,7 +978,7 @@ export railPopupHostRzbox = frame {
 
     hTitle = text {
       fill: colorTokens.ink.primary,
-      contents: "rzbox",
+      contents: "lab-1",
       font-size: numTokens.typeSize.label,
       font-family: fontTokens.family.mono,
       font-style: "Bold",
@@ -1184,7 +1184,7 @@ export railPopupBotForcass = frame {
   }
 }
 
-emptyHost = frame : railPopupHostRzbox {
+emptyHost = frame : railPopupHostRemote {
   left: 1440px,
   top: 576px,
 
@@ -1553,7 +1553,7 @@ export railPopupProjectIdle = frame : railPopupProjectForcas {
 }
 
 @variants(railPopupHostRunning)
-export railPopupHostIdle = frame : railPopupHostRzbox {
+export railPopupHostIdle = frame : railPopupHostRemote {
   left: 1440px,
   top: 1664px,
 

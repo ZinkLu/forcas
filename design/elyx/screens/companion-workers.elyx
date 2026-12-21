@@ -10,10 +10,10 @@ import "screens/companion-main.elyx" as main
 import "blocks/sheet-header.elyx" as headers
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composer
-import "blocks/ambient-pill.elyx" as ambient
 import "blocks/worker-dock.elyx" as workers
-import "screens/companion-needs-you.elyx" as needs
 import "blocks/worker-approvals.elyx" as decisions
+import "blocks/ambient-pill.elyx" as ambient
+import "screens/companion-needs-you.elyx" as needs
 import "screens/chat-agent-detail.elyx" as agentDetail
 
 // Reuse the standard shell and sidebar. Keep the dock outside both the transcript and the editor.

@@ -166,7 +166,7 @@ export commandPalette = frame {
         max-width: 132px,
 
         label {
-          contents: "rzbox"
+          contents: "lab-1"
         }
       }
 
@@ -210,7 +210,7 @@ export commandPalette = frame {
         max-width: 132px,
 
         label {
-          contents: "rzbox"
+          contents: "lab-1"
         }
       }
 
@@ -255,7 +255,7 @@ export commandPalette = frame {
         max-width: 132px,
 
         label {
-          contents: "rzbox"
+          contents: "lab-1"
         }
       }
 
@@ -316,7 +316,7 @@ export commandPalette = frame {
         height: 20px,
         max-width: 132px,
         fill: c.ink.secondary,
-        contents: "rzbox",
+        contents: "lab-1",
         font-size: n.typeSize.micro,
         font-family: f.family.mono,
         font-style: "Regular",
@@ -349,7 +349,7 @@ export commandPalette = frame {
 
       titleTxt = text {
         fill: c.ink.primary,
-        contents: "Open 127.0.0.1:4187 ← rzbox:4187",
+        contents: "Open 127.0.0.1:4187 ← lab-1:4187",
         font-size: n.typeSize.label,
         font-family: f.family.ui,
         font-style: "Regular",
@@ -436,7 +436,7 @@ export commandPalette = frame {
 
     hostsConnected = text {
       fill: c.ink.secondary,
-      contents: "Hosts: Local · rzbox · gpu-01",
+      contents: "Hosts: Local · lab-1 · gpu-01",
       font-size: n.typeSize.micro,
       font-family: f.family.ui,
       font-style: "Regular",

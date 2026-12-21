@@ -1,8 +1,11 @@
 import "screens/ambient-pills.elyx" as pillsScreen
 import "screens/companion-drag-pin.elyx" as dragScreen
+import "blocks/sheet-header.elyx" as headers
 import "screens/companion-projects.elyx" as projectsScreen
-import "screens/companion-main.elyx" as mainScreen
 import "screens/companion-needs-you.elyx" as needsScreen
+import "screens/companion-workers.elyx" as workerScreens
+import "screens/companion-main.elyx" as mainScreen
+import "screens/chat-agent-detail.elyx" as agentDetail
 import "screens/companion-command-k.elyx" as cmdkScreen
 import "screens/companion-bot-add.elyx" as botScreen
 import "screens/companion-terminal.elyx" as termScreen
@@ -12,6 +15,7 @@ import "screens/companion-files.elyx" as filesScreen
 import "screens/motion-streaming-kit.elyx" as motionScreen
 import "screens/companion-minimal.elyx" as minimalScreen
 import "screens/companion-subscriptions.elyx" as subsScreen
+import "screens/glass-states.elyx" as glassScreen
 
 file {
   draw-connections: .true
@@ -21,31 +25,39 @@ file {
 // Notch, sticky chat and detached window
 stickyChatLight = frame : pillsScreen.notchStickyChat {
   left: 428px,
-  top: 412px,
+  top: 3772px,
   connections[0].label: "Click outside",
   connections[0].route: [{x: -780px}, {y: -388px}, {x: 780px}],
-  connections[0].target: dynamicIslandLight
+  connections[0].target: dynamicIslandLight,
+  connections[1].label: "Compare notch states",
+  connections[1].target: floatingPillLight
 }
 
 dynamicIslandLight = frame : pillsScreen.macosDynamicIsland {
   left: 1988px,
-  top: 544px,
+  top: 3904px,
   connections[0].label: "Click",
   connections[0].target: stickyChatLight,
   connections[1].label: "Press & Drag",
-  connections[1].target: morphKeyframesLight
+  connections[1].target: morphKeyframesLight,
+  connections[2].label: "Click and dismiss",
+  connections[2].route: [{x: -400px}],
+  connections[2].target: notchClickSequenceLight,
+  connections[3].label: "Drag or cancel",
+  connections[3].route: [{x: 320px}],
+  connections[3].target: notchDragSequenceLight
 }
 
 morphKeyframesLight = frame : pillsScreen.morphSequence {
   left: 3548px,
-  top: 488px,
+  top: 3848px,
   connections[0].label: "Release",
   connections[0].target: notchPoppedOutLight
 }
 
 notchPoppedOutLight = frame : pillsScreen.notchPoppedOut {
   left: 5060px,
-  top: 248px,
+  top: 3608px,
   connections[0].label: "Open active chat",
   connections[0].target: companionBotsMainLight,
   connections[1].label: "Detached window",
@@ -54,28 +66,28 @@ notchPoppedOutLight = frame : pillsScreen.notchPoppedOut {
 
 companionPopOutLight = frame : dragScreen.companionPopOut {
   left: 6668px,
-  top: 308px,
+  top: 3668px,
   connections[0].label: "Drag a bot",
   connections[0].target: companionDragPinLight
 }
 
 companionDragPinLight = frame : dragScreen.companionDragPin {
   left: 8228px,
-  top: 308px,
+  top: 3668px,
   connections[0].label: "Right-click chat",
   connections[0].target: companionChatMenuLight
 }
 
 companionChatMenuLight = frame : dragScreen.companionChatMenu {
   left: 9788px,
-  top: 308px,
+  top: 3668px,
   connections[0].label: "⌘K",
   connections[0].target: companionCommandKLight
 }
 
 companionCommandKLight = frame : cmdkScreen.companionCommandK {
   left: 11348px,
-  top: 308px,
+  top: 3668px,
 
   leftSidebar {
     topChrome {
@@ -103,7 +115,7 @@ companionCommandKLight = frame : cmdkScreen.companionCommandK {
 // Notifications, conversations and bot creation
 floatingPillLight = frame : pillsScreen.ambientPillStates {
   left: 428px,
-  top: 1444px,
+  top: 4804px,
   connections[0].label: "Needs You",
   connections[0].route: [{x: -1560px}, {y: -505px}, {x: 1560px}],
   connections[0].target: companionNeedsYouLight,
@@ -113,19 +125,19 @@ floatingPillLight = frame : pillsScreen.ambientPillStates {
 
 companionNeedsYouPortsLight = frame : needsScreen.companionNeedsYouPorts {
   left: 1988px,
-  top: 1292px
+  top: 4652px
 }
 
 companionNeedsYouLight = frame : needsScreen.companionNeedsYou {
   left: 3548px,
-  top: 1292px,
+  top: 4652px,
   connections[0].label: "Ports",
   connections[0].target: companionNeedsYouPortsLight
 }
 
 companionBotsMainLight = frame : mainScreen.companionMain {
   left: 5108px,
-  top: 1292px,
+  top: 4652px,
   connections[0].label: "Needs You",
   connections[0].target: companionNeedsYouLight,
   connections[1].label: "Switch chat",
@@ -137,12 +149,15 @@ companionBotsMainLight = frame : mainScreen.companionMain {
   connections[3].target: minimalZenLight,
   connections[4].label: "Projects",
   connections[4].route: [{x: -540px}, {y: 0px}, {x: 780px}],
-  connections[4].target: projectAgentLight
+  connections[4].target: projectAgentLight,
+  connections[5].label: "Main turn finished",
+  connections[5].route: [{x: 780px}],
+  connections[5].target: companionWorkersLight
 }
 
 companionOverlayBaseLight = frame : botScreen.companionOverlayBase {
   left: 6668px,
-  top: 1292px,
+  top: 4652px,
   connections[0].label: "Bot row +",
   connections[0].target: companionBotAddLight,
   connections[1].label: "Toolbar + Bot",
@@ -174,7 +189,7 @@ companionOverlayBaseLight = frame : botScreen.companionOverlayBase {
 
 companionBotAddLight = frame : botScreen.companionBotAdd {
   left: 8228px,
-  top: 1292px,
+  top: 4652px,
   connections[0].label: "New Agent Chat",
   connections[0].target: companionBotAddAgentLight,
 
@@ -209,7 +224,7 @@ companionBotAddLight = frame : botScreen.companionBotAdd {
 
 companionBotAddAgentLight = frame : botScreen.companionBotAddAgent {
   left: 9788px,
-  top: 1292px,
+  top: 4652px,
 
   leftSidebar {
     topChrome {
@@ -242,7 +257,7 @@ companionBotAddAgentLight = frame : botScreen.companionBotAddAgent {
 
 companionCreateBotLight = frame : botScreen.companionCreateBot {
   left: 11348px,
-  top: 1292px,
+  top: 4652px,
 
   leftSidebar {
     topChrome {
@@ -284,7 +299,7 @@ companionCreateBotLight = frame : botScreen.companionCreateBot {
 // Subscriptions, HTML preview, minimal rail and project targets
 subscriptionsFullLight = frame : subsScreen.companionSubscriptionsFull {
   left: 428px,
-  top: 2276px,
+  top: 5636px,
   connections[0].label: "Pinned on rail",
   connections[0].target: subscriptionsMinimalLight,
 
@@ -313,19 +328,19 @@ subscriptionsFullLight = frame : subsScreen.companionSubscriptionsFull {
 
 companionVisualPopupLight = frame : motionScreen.companionVisualPopup {
   left: 1988px,
-  top: 2276px
+  top: 5636px
 }
 
 companionVisualHoverLight = frame : motionScreen.companionVisualHover {
   left: 3548px,
-  top: 2276px,
+  top: 5636px,
   connections[0].label: "Click or Return",
   connections[0].target: companionVisualPopupLight
 }
 
 minimalZenLight = frame : minimalScreen.minimalCompanionZen {
   left: 5180px,
-  top: 2276px,
+  top: 5636px,
   connections[0].label: "Hover project",
   connections[0].route: [{x: 0px}],
   connections[0].target: minimalHoverProjectsLight
@@ -333,7 +348,7 @@ minimalZenLight = frame : minimalScreen.minimalCompanionZen {
 
 projectAgentLight = frame : projectsScreen.projectWorktreeAgent {
   left: 6668px,
-  top: 2276px,
+  top: 5636px,
   connections[0].label: "swift test",
   connections[0].route: [{x: 540px}, {y: 0px}, {x: -780px}],
   connections[0].target: projectTerminalLight,
@@ -345,7 +360,7 @@ projectAgentLight = frame : projectsScreen.projectWorktreeAgent {
 
 projectNewFromProjectLight = frame : newTaskScreen.projectNewFromProject {
   left: 8228px,
-  top: 2276px,
+  top: 5636px,
   connections[0].label: "Worktree",
   connections[0].target: projectChooseWorktreeLight,
   connections[1].label: "Agent",
@@ -373,7 +388,7 @@ projectNewFromProjectLight = frame : newTaskScreen.projectNewFromProject {
 
 projectChooseWorktreeLight = frame : newTaskScreen.projectChooseWorktree {
   left: 9788px,
-  top: 2276px,
+  top: 5636px,
   connections[0].label: "feat/notch",
   connections[0].target: projectRemoteTargetLight,
 
@@ -394,8 +409,8 @@ projectChooseWorktreeLight = frame : newTaskScreen.projectChooseWorktree {
 
 projectRemoteTargetLight = frame : newTaskScreen.projectRemoteTarget {
   left: 11348px,
-  top: 2276px,
-  connections[0].label: "Agent on rzbox",
+  top: 5636px,
+  connections[0].label: "Agent on lab-1",
   connections[0].target: projectChooseRemoteAgentLight,
 
   addPopover {
@@ -418,12 +433,12 @@ projectRemoteTargetLight = frame : newTaskScreen.projectRemoteTarget {
 // Host and worktree menus
 subscriptionsMinimalLight = frame : subsScreen.companionSubscriptionsMinimal {
   left: 500px,
-  top: 3260px
+  top: 6620px
 }
 
 minimalHoverTermLight = frame : minimalScreen.minimalCompanionHoverTerm {
   left: 2060px,
-  top: 3260px,
+  top: 6620px,
   connections[0].label: "Host +",
   connections[0].route: [{x: 0px}],
   connections[0].target: termConnectHostMinimalLight,
@@ -434,28 +449,31 @@ minimalHoverTermLight = frame : minimalScreen.minimalCompanionHoverTerm {
 
 minimalHoverProjectsLight = frame : minimalScreen.minimalCompanionHoverProjects {
   left: 3620px,
-  top: 3260px,
+  top: 6620px,
   connections[0].label: "Hover host",
   connections[0].target: minimalHoverTermLight
 }
 
 projectTerminalLight = frame : projectsScreen.projectWorktreeTerminal {
   left: 5108px,
-  top: 3260px,
+  top: 6620px,
   connections[0].label: "Open files",
-  connections[0].target: companionFileTerminalDrawerLight
+  connections[0].target: companionFileTerminalDrawerLight,
+  connections[1].label: "Project shell",
+  connections[1].route: [{x: 0px}, {y: -26px}, {x: 780px}],
+  connections[1].target: terminalProjectIdleLight
 }
 
 projectNewFromWorktreeHoverLight = frame : newTaskScreen.projectNewFromWorktreeHover {
   left: 6668px,
-  top: 3260px,
+  top: 6620px,
   connections[0].label: "Close last session",
   connections[0].target: projectGroupLifecycleLight
 }
 
 projectChooseAgentLight = frame : newTaskScreen.projectChooseAgent {
   left: 8228px,
-  top: 3260px,
+  top: 6620px,
 
   agentPicker {
     header {
@@ -466,7 +484,7 @@ projectChooseAgentLight = frame : newTaskScreen.projectChooseAgent {
 
 projectCreateWorktreeLight = frame : newTaskScreen.projectCreateWorktree {
   left: 9788px,
-  top: 3260px,
+  top: 6620px,
 
   worktreeForm {
     header {
@@ -477,7 +495,7 @@ projectCreateWorktreeLight = frame : newTaskScreen.projectCreateWorktree {
 
 projectChooseRemoteAgentLight = frame : newTaskScreen.projectChooseRemoteAgent {
   left: 11348px,
-  top: 3260px,
+  top: 6620px,
 
   agentPicker {
     header {
@@ -489,17 +507,17 @@ projectChooseRemoteAgentLight = frame : newTaskScreen.projectChooseRemoteAgent {
 // Terminal, file drawer and group lifecycle
 termConnectHostMinimalLight = frame : termScreen.companionTerminalMinimalConnectHost {
   left: 500px,
-  top: 4244px
+  top: 7604px
 }
 
 termConnectHostLight = frame : termScreen.companionTerminalConnectHost {
   left: 1988px,
-  top: 4244px
+  top: 7604px
 }
 
 companionWildTermLight = frame : termScreen.companionTerminal {
   left: 3548px,
-  top: 4244px,
+  top: 7604px,
   connections[0].label: "Host +",
   connections[0].target: termConnectHostLight,
   connections[1].label: "Show file tree",
@@ -510,14 +528,14 @@ companionWildTermLight = frame : termScreen.companionTerminal {
 
 companionFileTerminalDrawerLight = frame : filesScreen.companionFileTerminalDrawer {
   left: 5000px,
-  top: 4244px,
+  top: 7604px,
   connections[0].label: "Remote PDF",
   connections[0].target: fileMediaPreviewLight
 }
 
 projectGroupLifecycleLight = frame : newTaskScreen.projectGroupLifecycle {
   left: 6668px,
-  top: 4244px,
+  top: 7604px,
   connections[0].label: "Right-click group",
   connections[0].target: companionPinGroupLight,
 
@@ -542,39 +560,39 @@ projectGroupLifecycleLight = frame : newTaskScreen.projectGroupLifecycle {
 
 companionPinGroupLight = frame : dragScreen.companionPinGroup {
   left: 8228px,
-  top: 4244px,
+  top: 7604px,
   connections[0].label: "Pin Group",
   connections[0].target: companionUnpinGroupLight
 }
 
 companionUnpinGroupLight = frame : dragScreen.companionUnpinGroup {
   left: 9788px,
-  top: 4244px,
+  top: 7604px,
   connections[0].label: "Unpin last group",
   connections[0].target: projectNoSelectionLight
 }
 
 projectChatUnavailableLight = frame : projectsScreen.projectChatUnavailable {
   left: 11348px,
-  top: 4244px
+  top: 7604px
 }
 
 // CodeMirror 6, native previews and connection states
 companionFileMinimalSearchLight = frame : filesScreen.companionFileMinimalSearch {
   left: 392px,
-  top: 5228px
+  top: 8588px
 }
 
 companionFileDrawerClosedLight = frame : filesScreen.companionFileDrawerClosed {
   left: 1988px,
-  top: 5228px,
+  top: 8588px,
   connections[0].label: "Search in rail mode",
   connections[0].target: companionFileMinimalSearchLight
 }
 
 fileCodePreviewLight = frame : filesScreen.companionFileCodePreview {
   left: 3440px,
-  top: 5228px,
+  top: 8588px,
   connections[0].label: "Hide file tree",
   connections[0].target: companionFileDrawerClosedLight,
   connections[1].label: "Open PDF",
@@ -583,33 +601,33 @@ fileCodePreviewLight = frame : filesScreen.companionFileCodePreview {
 
 fileMediaPreviewLight = frame : filesScreen.companionFileMediaPreview {
   left: 5000px,
-  top: 5228px,
+  top: 8588px,
   connections[0].label: "Play video",
   connections[0].target: companionFileVideoPreviewLight
 }
 
 companionFileVideoPreviewLight = frame : filesScreen.companionFileVideoPreview {
   left: 6560px,
-  top: 5228px,
+  top: 8588px,
   connections[0].label: "Open binary",
   connections[0].target: companionFileBinaryPreviewLight
 }
 
 companionFileBinaryPreviewLight = frame : filesScreen.companionFileBinaryPreview {
   left: 8120px,
-  top: 5228px
+  top: 8588px
 }
 
 projectNoSelectionLight = frame : projectsScreen.projectNoSelection {
   left: 9788px,
-  top: 5228px,
+  top: 8588px,
   connections[0].label: "Disconnect",
   connections[0].target: projectOfflineLight
 }
 
 projectOfflineLight = frame : projectsScreen.projectOffline {
   left: 11348px,
-  top: 5228px,
+  top: 8588px,
   connections[0].label: "Reconnect",
   connections[0].target: projectChatUnavailableLight
 }
@@ -617,42 +635,56 @@ projectOfflineLight = frame : projectsScreen.projectOffline {
 // Transcript patterns and motion
 orcaProtocolKitLight = frame : protocolScreen.orcaChatProtocolKit {
   left: 360px,
-  top: 6348px,
+  top: 9708px,
   connections[0].label: "Process cards",
-  connections[0].target: orcaCardRegistryLight
+  connections[0].target: orcaCardRegistryLight,
+
+  leftCol {
+    protocolScreen.protocolProcessCards {
+      providerHead {
+        connections[0].target: companionProviderOnlyLight,
+        connections[0].label: "Provider session"
+      }
+    }
+  }
 }
 
 orcaCardRegistryLight = frame : protocolScreen.orcaCardRegistry {
   left: 2120px,
-  top: 6336px,
+  top: 9696px,
   connections[0].label: "Pending actions",
   connections[0].target: orcaDecisionKitLight
 }
 
 orcaDecisionKitLight = frame : protocolScreen.orcaDecisionKit {
   left: 3880px,
-  top: 6470px,
+  top: 9830px,
   connections[0].label: "Receipts",
   connections[0].target: orcaTranscriptKitLight
 }
 
 orcaTranscriptKitLight = frame : protocolScreen.orcaTranscriptKit {
   left: 5640px,
-  top: 6366px,
+  top: 9726px,
   connections[0].label: "Streaming",
-  connections[0].target: motionStreamingKitLight
+  connections[0].target: motionStreamingKitLight,
+  connections[1].label: "Waiting report",
+  connections[1].route: [{y: 360px}],
+  connections[1].target: protocolMailWaitingLight
 }
 
 motionStreamingKitLight = frame : motionScreen.motionStreamingKit {
   left: 7400px,
-  top: 6368px
+  top: 9728px,
+  connections[0].label: "Dark appearance",
+  connections[0].target: minimalZenDark
 }
 
 // Dark appearance
 @with-context(appearance="dark")
 minimalZenDark = frame : minimalScreen.minimalCompanionZen {
   left: 9520px,
-  top: 6284px,
+  top: 9644px,
   connections[0].label: "Hover project",
   connections[0].target: minimalHoverProjectsDark
 }
@@ -660,7 +692,7 @@ minimalZenDark = frame : minimalScreen.minimalCompanionZen {
 @with-context(appearance="dark")
 minimalHoverProjectsDark = frame : minimalScreen.minimalCompanionHoverProjects {
   left: 10904px,
-  top: 6284px,
+  top: 9644px,
   connections[0].label: "Expand sidebar",
   connections[0].route: [{y: 0px}],
   connections[0].target: projectAgentDark
@@ -669,7 +701,7 @@ minimalHoverProjectsDark = frame : minimalScreen.minimalCompanionHoverProjects {
 @with-context(appearance="dark")
 projectAgentDark = frame : projectsScreen.projectWorktreeAgent {
   left: 9448px,
-  top: 7260px,
+  top: 10620px,
   connections[0].label: "Subscriptions",
   connections[0].target: subscriptionsFullDark
 }
@@ -677,7 +709,7 @@ projectAgentDark = frame : projectsScreen.projectWorktreeAgent {
 @with-context(appearance="dark")
 subscriptionsFullDark = frame : subsScreen.companionSubscriptionsFull {
   left: 10832px,
-  top: 7260px,
+  top: 10620px,
 
   leftSidebar {
     topChrome {
@@ -700,4 +732,909 @@ subscriptionsFullDark = frame : subsScreen.companionSubscriptionsFull {
       }
     }
   }
+}
+
+// Worker presence survives the main turn. Select a requester, authorize one action and keep both receipts.
+companionWorkersLight = frame : workerScreens.companionWorkers {
+  left: 5108px,
+  top: 1228px,
+  connections[0].label: "Worker rows in another chat",
+  connections[0].target: companionBotWorkersLight,
+
+  workerSheet {
+    workerRegion {
+      dock {
+        connections[0].target: companionWorkersAttentionLight
+      }
+    }
+  }
+}
+
+companionWorkersAttentionLight = frame : workerScreens.companionWorkersAttention {
+  left: 6668px,
+  top: 1228px,
+  connections[0].label: "Compare an unfocused approval",
+  connections[0].target: glassUnfocusedLight,
+
+  workerSheet {
+    workerRegion {
+      dock {
+        connections[0].target: companionWorkerRosterLight
+      }
+    }
+  }
+}
+
+companionWorkerRosterLight = frame : workerScreens.companionWorkerRoster {
+  left: 8228px,
+  top: 1228px,
+
+  workerSheet {
+    workerRegion {
+      roster {
+        roster {
+          mira {
+            identity {
+              connections[0].target: companionWorkerApprovalsLight
+            }
+          }
+
+          atlas {
+            identity {
+              connections[0].target: companionWorkerSwitchLight,
+              connections[0].label: "Review Atlas",
+              connections[0].route: [{y: 504px}]
+            }
+          }
+        }
+
+        summary {
+          connections[0].target: companionWorkersAttentionLight,
+          connections[0].label: "Collapse",
+          connections[0].route: [{y: -420px}]
+        }
+      }
+    }
+  }
+}
+
+companionWorkerApprovalsLight = frame : needsScreen.companionWorkerApprovals {
+  left: 9788px,
+  top: 1228px,
+
+  workerSheet {
+    workerRegion {
+      dock {
+        connections[0]: .nil
+      }
+    }
+
+    composerDock {
+      approvals {
+        queued {
+          connections[0].target: companionWorkerSwitchLight
+        }
+
+        current {
+          actions {
+            session {
+              connections[0].target: companionWorkerSubmittingLight
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+companionWorkerSwitchLight = frame : needsScreen.companionWorkerSwitch {
+  left: 11348px,
+  top: 1228px,
+  connections[0].label: "Compare sticky summary",
+  connections[0].route: [{x: 872px}, {y: 616px}],
+  connections[0].target: stickyWorkerSummaryLight,
+
+  workerSheet {
+    workerRegion {
+      dock {
+        connections[0]: .nil
+      }
+    }
+
+    composerDock {
+      approvals {
+        queued {
+          connections[0].target: companionWorkerApprovalsLight,
+          connections[0].label: "Review Mira",
+          connections[0].route: [{y: 500px}]
+        }
+
+        current {
+          actions {
+            session {
+              connections[0]: .nil
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+companionWorkerSubmittingLight = frame : needsScreen.companionWorkerSubmitting {
+  left: 9788px,
+  top: 244px,
+  connections[0].label: "Review scroll edge",
+  connections[0].target: composerRaisedEdgeDark,
+
+  workerSheet {
+    workerRegion {
+      dock {
+        connections[0]: .nil
+      }
+    }
+
+    composerDock {
+      approvals {
+        queued {
+          connections[0]: .nil
+        }
+
+        current {
+          connections[0].target: companionWorkerReceiptLight,
+
+          actions {
+            session {
+              connections[0]: .nil
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+companionWorkerReceiptLight = frame : needsScreen.companionWorkerReceipt {
+  left: 8228px,
+  top: 244px,
+
+  workerSheet {
+    composerDock {
+      approvals {
+        queued {
+          connections[0]: .nil
+        }
+
+        current {
+          actions {
+            session {
+              connections[0]: .nil
+            }
+
+            deny {
+              connections[0].target: companionWorkersSettledLight
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+companionWorkersSettledLight = frame : workerScreens.companionWorkersSettled {
+  left: 6668px,
+  top: 244px,
+
+  workerSheet {
+    workerRegion {
+      roster {
+        roster {
+          finn {
+            actions {
+              clear {
+                connections[0].target: companionWorkersClearedLight
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+companionWorkersClearedLight = frame : workerScreens.companionWorkersCleared {
+  left: 5108px,
+  top: 244px
+}
+
+stickyWorkerSummaryLight = frame : workerScreens.stickyWorkerSummary {
+  left: 10028px,
+  top: 2608px,
+
+  conversation {
+    approvals {
+      connections[0].target: companionWorkerApprovalsLight
+    }
+  }
+}
+
+// The chat tree, rail popup and title menu resolve the same pending requests. Suppress repeated links on their destinations.
+companionBotWorkersLight = frame : minimalScreen.companionBotWorkers {
+  left: 3548px,
+  top: 1228px,
+  connections[0].label: "Hover Bot in rail",
+  connections[0].target: minimalCompanionHoverBotLight,
+
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          chatsRailWrap {
+            chatsRail {
+              workers {
+                expand {
+                  connections[0]: .nil
+                }
+
+                disclosure {
+                  connections[0]: .nil
+                }
+
+                viewport {
+                  mira {
+                    detail {
+                      identity {
+                        open {
+                          connections[0].target: companionMiraApprovalLight
+                        }
+                      }
+                    }
+                  }
+
+                  iris {
+                    detail {
+                      identity {
+                        open {
+                          connections[0].target: companionIrisQuestionLight,
+                          connections[0].label: "Open Iris",
+                          connections[0].route: [{x: 1020px}, {y: -472px}]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      sheetTopBar {
+        titleCluster {
+          connections[0].target: companionBotSessionsLight
+        }
+      }
+    }
+  }
+}
+
+minimalCompanionHoverBotLight = frame : minimalScreen.minimalCompanionHoverBot {
+  left: 4040px,
+  top: 2460px,
+
+  hoverPopupBot {
+    chatList {
+      workers {
+        expand {
+          connections[0].target: minimalCompanionHoverBotAllLight
+        }
+
+        viewport {
+          mira {
+            detail {
+              identity {
+                open {
+                  connections[0].target: companionMiraApprovalLight,
+                  connections[0].label: "Open Mira",
+                  connections[0].route: [{x: 520px}, {y: -140px}]
+                }
+              }
+            }
+          }
+
+          iris {
+            detail {
+              identity {
+                open {
+                  connections[0].target: companionIrisQuestionLight,
+                  connections[0].label: "Open Iris",
+                  connections[0].route: [{x: 1140px}, {y: -76px}]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+minimalCompanionHoverBotAllLight = frame : minimalScreen.minimalCompanionHoverBotAll {
+  left: 5180px,
+  top: 2460px,
+
+  hoverPopupBot {
+    chatList {
+      workers {
+        expand {
+          connections[0].target: minimalCompanionHoverBotLight,
+          connections[0].label: "Show fewer",
+          connections[0].route: [{y: 340px}]
+        }
+
+        viewport {
+          mira {
+            detail {
+              identity {
+                open {
+                  connections[0]: .nil
+                }
+              }
+            }
+          }
+
+          iris {
+            detail {
+              identity {
+                open {
+                  connections[0]: .nil
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+companionBotSessionsLight = frame : minimalScreen.companionBotSessions {
+  left: 3548px,
+  top: 244px,
+
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          chatsRailWrap {
+            chatsRail {
+              workers {
+                expand {
+                  connections[0]: .nil
+                }
+
+                disclosure {
+                  connections[0]: .nil
+                }
+
+                viewport {
+                  mira {
+                    detail {
+                      identity {
+                        open {
+                          connections[0]: .nil
+                        }
+                      }
+                    }
+                  }
+
+                  iris {
+                    detail {
+                      identity {
+                        open {
+                          connections[0]: .nil
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      sheetTopBar {
+        titleCluster {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+
+  menu {
+    pending {
+      connections[0].target: companionBotNeedsYouListLight,
+      connections[0].label: "Needs You"
+    }
+  }
+}
+
+companionBotNeedsYouListLight = frame : minimalScreen.companionBotNeedsYouList {
+  left: 1988px,
+  top: 244px,
+
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          chatsRailWrap {
+            chatsRail {
+              workers {
+                expand {
+                  connections[0]: .nil
+                }
+
+                disclosure {
+                  connections[0]: .nil
+                }
+
+                viewport {
+                  mira {
+                    detail {
+                      identity {
+                        open {
+                          connections[0]: .nil
+                        }
+                      }
+                    }
+                  }
+
+                  iris {
+                    detail {
+                      identity {
+                        open {
+                          connections[0]: .nil
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      sheetTopBar {
+        titleCluster {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+
+  menu {
+    pending {
+      connections[0]: .nil
+    }
+
+    headers.sessionListNeedsYou.requests {
+      mira {
+        connections[0].target: companionMiraApprovalLight
+      }
+
+      iris {
+        connections[0].target: companionIrisQuestionLight,
+        connections[0].label: "Answer Iris",
+        connections[0].route: [{x: -48px}]
+      }
+
+      release {
+        connections[0].target: companionItemQuestionLight
+      }
+    }
+  }
+}
+
+companionMiraApprovalLight = frame : minimalScreen.companionMiraApproval {
+  left: 1988px,
+  top: 1228px,
+
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          chatsRailWrap {
+            chatsRail {
+              workers {
+                expand {
+                  connections[0]: .nil
+                }
+
+                disclosure {
+                  connections[0]: .nil
+                }
+
+                viewport {
+                  mira {
+                    detail {
+                      identity {
+                        open {
+                          connections[0]: .nil
+                        }
+                      }
+                    }
+                  }
+
+                  iris {
+                    detail {
+                      identity {
+                        open {
+                          connections[0]: .nil
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      sheetTopBar {
+        titleCluster {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+companionIrisQuestionLight = frame : minimalScreen.companionIrisQuestion {
+  left: 428px,
+  top: 1228px,
+
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          chatsRailWrap {
+            chatsRail {
+              workers {
+                expand {
+                  connections[0]: .nil
+                }
+
+                disclosure {
+                  connections[0]: .nil
+                }
+
+                viewport {
+                  mira {
+                    detail {
+                      identity {
+                        open {
+                          connections[0]: .nil
+                        }
+                      }
+                    }
+                  }
+
+                  iris {
+                    detail {
+                      identity {
+                        open {
+                          connections[0]: .nil
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      sheetTopBar {
+        titleCluster {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+companionItemQuestionLight = frame : minimalScreen.companionItemQuestion {
+  left: 428px,
+  top: 244px,
+
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          chatsRailWrap {
+            chatsRail {
+              workers {
+                expand {
+                  connections[0]: .nil
+                }
+
+                disclosure {
+                  connections[0]: .nil
+                }
+
+                viewport {
+                  mira {
+                    detail {
+                      identity {
+                        open {
+                          connections[0]: .nil
+                        }
+                      }
+                    }
+                  }
+
+                  iris {
+                    detail {
+                      identity {
+                        open {
+                          connections[0]: .nil
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      sheetTopBar {
+        titleCluster {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+// Notch gestures and selected focus, accessibility and scroll-edge comparisons
+notchClickSequenceLight = frame : pillsScreen.notchClickSequence {
+  left: 380px,
+  top: 2368px
+}
+
+notchDragSequenceLight = frame : pillsScreen.notchDragSequence {
+  left: 2276px,
+  top: 2192px
+}
+
+glassUnfocusedLight = frame : glassScreen.glassUnfocused {
+  left: 6620px,
+  top: 2400px,
+  connections[0].label: "Contrast and reduced transparency",
+  connections[0].target: glassHighContrastSolidDark
+}
+
+@with-context(appearance="dark")
+glassHighContrastSolidDark = frame : glassScreen.glassHighContrastSolid {
+  left: 8180px,
+  top: 2400px
+}
+
+@with-context(appearance="dark")
+composerRaisedEdgeDark = frame : motionScreen.composerRaisedEdge {
+  left: 11468px,
+  top: 244px
+}
+
+// Provider activity and worker mail have separate identities. Delivery replaces the waiting row in place.
+companionProviderOnlyLight = frame : workerScreens.companionProviderOnly {
+  left: 428px,
+  top: 11624px,
+
+  workerSheet {
+    conversationStream {
+      provider {
+        connections[0].target: chatAgentDetailLight
+      }
+    }
+  }
+}
+
+chatAgentDetailLight = frame : agentDetail.chatAgentDetail {
+  left: 1988px,
+  top: 11624px,
+
+  conversation {
+    workerSheet {
+      conversationStream {
+        provider {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+
+  modal {
+    agentDetail.subagentSheet {
+      header {
+        close {
+          connections[0].target: companionProviderOnlyLight,
+          connections[0].label: "Close or Esc",
+          connections[0].route: [{y: 552px}]
+        }
+      }
+    }
+  }
+}
+
+protocolMailWaitingLight = frame : protocolScreen.protocolMailWaiting {
+  left: 3548px,
+  top: 11624px,
+
+  workerSheet {
+    conversationStream {
+      mail {
+        bubble {
+          delivery {
+            send {
+              connections[0].target: protocolMailDeliveredLight
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+protocolMailDeliveredLight = frame : protocolScreen.protocolMailDelivered {
+  left: 5108px,
+  top: 11624px,
+
+  workerSheet {
+    conversationStream {
+      mail {
+        bubble {
+          delivery {
+            send {
+              connections[0]: .nil
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// Project and remote terminals use the confirmed foreground process. Keep the same grid through search and recovery.
+terminalProjectIdleLight = frame : termScreen.terminalProjectIdle {
+  left: 6668px,
+  top: 11624px,
+  connections[0].label: "Run swift test",
+  connections[0].target: terminalProjectRunningLight
+}
+
+terminalProjectRunningLight = frame : termScreen.terminalProjectRunning {
+  left: 8228px,
+  top: 11624px,
+  connections[0].target: terminalProjectReturnedLight
+}
+
+terminalProjectReturnedLight = frame : termScreen.terminalProjectReturned {
+  left: 9788px,
+  top: 11624px,
+  connections[0].label: "Idle directory",
+  connections[0].route: [{y: -444px}],
+  connections[0].target: terminalProjectIdleLight,
+  connections[1].label: "Inspect link",
+  connections[1].target: terminalLinkPlainLight,
+  connections[2].label: "Switch to host",
+  connections[2].target: terminalHostIdleLight
+}
+
+terminalLinkPlainLight = frame : termScreen.terminalLinkPlain {
+  left: 11348px,
+  top: 12608px,
+  connections[0].target: terminalLinkOSC8Light,
+  connections[1].label: "Switch to host",
+  connections[1].target: terminalHostIdleLight
+}
+
+terminalLinkOSC8Light = frame : termScreen.terminalLinkOSC8 {
+  left: 11348px,
+  top: 11624px,
+  connections[0].label: "Release ⌘",
+  connections[0].route: [{x: 568px}],
+  connections[0].target: terminalLinkPlainLight
+}
+
+terminalHostIdleLight = frame : termScreen.terminalHostIdle {
+  left: 9788px,
+  top: 12608px,
+  connections[0].label: "Run swift test",
+  connections[0].target: terminalHostRunningLight
+}
+
+terminalHostRunningLight = frame : termScreen.terminalHostRunning {
+  left: 8228px,
+  top: 12608px,
+  connections[0].label: "⌘F · Passed",
+  connections[0].target: terminalSearchMatchesDark,
+  connections[1].label: "Connection lost",
+  connections[1].route: [{y: -580px}],
+  connections[1].target: terminalHostReconnectingLight
+}
+
+@with-context(appearance="dark")
+terminalSearchMatchesDark = frame : termScreen.terminalSearchMatches {
+  left: 6668px,
+  top: 12608px,
+  connections[0].label: "Connection lost",
+  connections[0].target: terminalHostReconnectingLight,
+  connections[1].label: "Esc",
+  connections[1].route: [{y: 444px}],
+  connections[1].target: terminalHostRunningLight
+}
+
+terminalHostReconnectingLight = frame : termScreen.terminalHostReconnecting {
+  left: 5108px,
+  top: 12608px,
+  connections[0].label: "Resume accepted",
+  connections[0].route: [{y: -460px}],
+  connections[0].target: terminalHostResumedLight,
+  connections[1].label: "Resume rejected",
+  connections[1].target: terminalHostSnapshotSyncLight,
+  connections[2]: .nil
+}
+
+terminalHostSnapshotSyncLight = frame : termScreen.terminalHostSnapshotSync {
+  left: 3548px,
+  top: 12608px,
+  connections[0].target: terminalHostResumedLight,
+  connections[1]: .nil,
+  connections[2]: .nil,
+  connections[3]: .nil
+}
+
+terminalHostResumedLight = frame : termScreen.terminalHostResumed {
+  left: 1988px,
+  top: 12608px,
+  connections[0].label: "Prompt returned",
+  connections[0].target: terminalHostReturnedLight,
+  connections[1]: .nil
+}
+
+terminalHostReturnedLight = frame : termScreen.terminalHostReturned {
+  left: 428px,
+  top: 12608px,
+  connections[0]: .nil
 }

@@ -57,7 +57,7 @@ export companionTerminal = frame {
     border[0].width: l.size.hairline,
 
     navScroll {
-      hostRzbox {
+      hostRemote {
         termsRailWrap {
           termsRail {
             termGpu {
@@ -410,7 +410,7 @@ export terminalHostRunning = frame : terminalHostIdle {
 }
 
 export terminalHostReturned = frame : terminalHostIdle {
-  doc: "Confirmed shell idle on rzbox. Both labels return to the remote directory.",
+  doc: "Confirmed shell idle on lab-1. Both labels return to the remote directory.",
   left: 3920px,
   top: 2464px,
   connections[0].label: "Type again",
@@ -619,7 +619,7 @@ export terminalLinkLocal = frame : terminalProjectIdle {
 }
 
 export terminalLinkRemote = frame : terminalHostIdle {
-  doc: "Open this relative path on rzbox, using the remote workspace.",
+  doc: "Open this relative path on lab-1, using the remote workspace.",
   left: 320px,
   top: 6544px,
   connections[0]: .nil,
@@ -842,7 +842,7 @@ export terminalHostSSH = frame : terminalHostIdle {
             subrange[2].range: [10, 11],
             subrange[1].range: [9, 10],
             subrange[0].range: [0, 9],
-            contents: "dev@rzbox $"
+            contents: "dev@lab-1 $"
           }
 
           promptCmd {
@@ -865,7 +865,7 @@ export terminalHostSSH = frame : terminalHostIdle {
 
   leftSidebar {
     navScroll {
-      hostRzbox {
+      hostRemote {
         termsRailWrap {
           termsRail {
             @with-variant(leaves.terminalRowSSH)
