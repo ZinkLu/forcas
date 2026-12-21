@@ -5,12 +5,31 @@ import XCTest
 @testable import ForcasCore
 
 extension IsolatedRuntimeProbe {
+  /// A separate connection to the verified disposable host lets the test close a real
+  /// socket without interrupting the profile used to create and clean up this PTY.
   @MainActor
-  func verifyRecovery(_ terminal: OrcaTerminal, over transport: any OrcaTerminalTransport) async throws {
-    let fault = InterruptedTerminalStream(transport)
+  func verifyRecovery(_ terminal: OrcaTerminal, over offer: OrcaPairingOffer) async throws {
+    let socket = WebSocketRpcClient(offer: offer)
+    do {
+      try await socket.connect()
+      try await checkReconnect(terminal, socket: socket, legacy: nil)
+      try await checkReconnect(terminal, socket: socket, legacy: ObservedLegacyStream(socket))
+      await socket.disconnect()
+    } catch {
+      await socket.disconnect()
+      throw error
+    }
+  }
+
+  @MainActor
+  private func checkReconnect(
+    _ terminal: OrcaTerminal, socket: WebSocketRpcClient, legacy: ObservedLegacyStream?
+  ) async throws {
+    let client: any OrcaTerminalTransport
+    if let legacy { client = legacy } else { client = socket }
     let session = TerminalSession()
     let job = Task {
-      await session.bind(workspace: terminal.workspace, runtime: "probe", client: fault, target: terminal)
+      await session.bind(workspace: terminal.workspace, runtime: "probe", client: client, target: terminal)
     }
     defer {
       job.cancel()
@@ -19,39 +38,68 @@ extension IsolatedRuntimeProbe {
     for _ in 0..<150 where !session.canControl { try await Task.sleep(for: .milliseconds(30)) }
     let prior = try XCTUnwrap(session.screen)
     XCTAssertFalse(prior.visibleText.contains("DA1_OK"))
-    try await fault.interrupt()
+    let slot = session.activeMultiplexSlot
+    XCTAssertEqual(slot == nil, legacy != nil)
+    let size = TerminalViewport(columns: 84, rows: 24)
+    session.updateViewport(size)
+    session.setControl(true)
+    XCTAssertTrue(session.controlling)
+    await socket.disconnect(failureReason: "Private terminal reconnect test")
     for _ in 0..<100 where session.issue == nil { try await Task.sleep(for: .milliseconds(10)) }
     XCTAssertEqual(session.issue, .unavailable)
+    XCTAssertFalse(session.controlling)
     XCTAssertTrue(prior == session.screen)
-    for _ in 0..<150 where !session.canControl { try await Task.sleep(for: .milliseconds(30)) }
-    XCTAssertTrue(session.canControl)
-    let observation = await fault.observation
+    try await socket.connect()
+    for _ in 0..<150 where !session.controlling { try await Task.sleep(for: .milliseconds(30)) }
+    guard session.canControl, session.controlling else {
+      return XCTFail("A fresh socket did not reclaim the previous live PTY")
+    }
+    guard let legacy else {
+      XCTAssertNotNil(session.activeMultiplexSlot)
+      XCTAssertNotEqual(session.activeMultiplexSlot, slot)
+      print("Private PTY mux socket reconnected and control restored")
+      try await verifyTerminalQueries(session, path: "reconnected mux")
+      let cleared = await session.clearScrollback()
+      XCTAssertEqual(cleared, .synchronized)
+      return
+    }
+    // The claim and resize precede any automatic responses in the ordered writer.
+    try await Task.sleep(for: .milliseconds(100))
+    let observation = await legacy.observation
     XCTAssertEqual(observation.subscriptions, 2)
     XCTAssertTrue(observation.offered)
     XCTAssertEqual(observation.snapshots, observation.resumed ? 1 : 2)
+    XCTAssertEqual(observation.input, 0)
     print(
-      "Private PTY resume offered, accepted \(observation.resumed), snapshots \(observation.snapshots), cwd fields \(observation.directories)"
+      "Private PTY resume offered, accepted \(observation.resumed), snapshots \(observation.snapshots), cwd fields \(observation.directories), replay inputs \(observation.input)"
     )
+    try await verifyTerminalQueries(session, path: "subscribe")
+    let live = await legacy.observation
+    XCTAssertGreaterThanOrEqual(live.input, 3)
+    XCTAssertEqual(live.flagged, 0)
   }
 }
 
-/// Interrupt just this read-only subscription while preserving the real private socket,
-/// host, snapshot serialization, token negotiation, and authorization checks.
-private actor InterruptedTerminalStream: OrcaTerminalTransport {
+/// Hide the optional mux capability to exercise the real terminal.subscribe fallback.
+/// Deliberately add device queries to each historical snapshot without changing live traffic.
+private actor ObservedLegacyStream: OrcaTerminalTransport {
   struct Observation: Sendable {
     var subscriptions = 0
     var offered = false
     var resumed = false
     var snapshots = 0
     var directories = 0
+    var input = 0
+    var flagged = 0
   }
-  private let transport: any OrcaTerminalTransport
-  private var disconnectReader: (@Sendable () -> Void)?
+  private let transport: WebSocketRpcClient
   private(set) var observation = Observation()
-  init(_ transport: any OrcaTerminalTransport) { self.transport = transport }
-  func setStateHandler(_ handler: @escaping @Sendable (OrcaRpcTransportState) -> Void) {}
-  func connect() {}
-  func disconnect(failureReason: String?) {}
+  init(_ transport: WebSocketRpcClient) { self.transport = transport }
+  func setStateHandler(_ handler: @escaping @Sendable (OrcaRpcTransportState) -> Void) async {
+    await transport.setStateHandler(handler)
+  }
+  func connect() async throws { try await transport.connect() }
+  func disconnect(failureReason: String?) async { await transport.disconnect(failureReason: failureReason) }
   func call(method: String, params: [String: JSONValue]?, timeoutSeconds: TimeInterval) async throws
     -> JSONValue
   {
@@ -63,16 +111,22 @@ private actor InterruptedTerminalStream: OrcaTerminalTransport {
     guard method == "terminal.subscribe" else { throw OrcaRpcError.invalidResponse }
     observation.subscriptions += 1
     if params?["resume"]?["streamToken"]?.stringValue != nil { observation.offered = true }
-    let id = try await transport.subscribe(method: method, params: params) { [weak self] frame in
+    return try await transport.subscribe(method: method, params: params) { [weak self] frame in
       if frame.terminal?.opcode == .snapshotStart || frame.terminal?.opcode == .metadata
         || frame.result?["resumed"] == true
       {
         Task { await self?.record(frame) }
       }
+      if let packet = frame.terminal, packet.opcode == .snapshotEnd {
+        let replay = Data("\u{1b}[c\u{1b}[6n\u{1b}]11;?\u{7}".utf8)
+        onFrame(
+          .init(
+            id: frame.id, ok: true,
+            terminal: .init(
+              opcode: .snapshotChunk, streamID: packet.streamID, payload: replay)))
+      }
       onFrame(frame)
     }
-    disconnectReader = { onFrame(.init(id: id, ok: false, errorCode: "connection_closed")) }
-    return id
   }
   private func record(_ frame: OrcaRpcStreamFrame) {
     if frame.result?["resumed"] == true { observation.resumed = true }
@@ -83,14 +137,14 @@ private actor InterruptedTerminalStream: OrcaTerminalTransport {
       observation.directories += 1
     }
   }
-  func interrupt() throws {
-    guard let disconnectReader else { throw OrcaRpcError.closed }
-    disconnectReader()
-  }
   func cancelLocalStream(requestId: String) async {
     await transport.cancelLocalStream(requestId: requestId)
   }
-  func sendTerminalFrame(_ frame: TerminalFrame, requestID: String) throws {
-    throw OrcaRpcError.invalidResponse
+  func sendTerminalFrame(_ frame: TerminalFrame, requestID: String) async throws {
+    if frame.opcode == .input {
+      observation.input += 1
+      if frame.flags != 0 { observation.flagged += 1 }
+    }
+    try await transport.sendTerminalFrame(frame, requestID: requestID)
   }
 }

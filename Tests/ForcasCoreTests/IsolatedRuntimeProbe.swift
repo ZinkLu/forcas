@@ -7,6 +7,8 @@ import XCTest
 /// Only the dedicated harness creates a fresh, empty test runtime. Never mutate a discovered
 /// desktop runtime, print credentials, use the system keychain or type into a preexisting PTY.
 final class IsolatedRuntimeProbe: XCTestCase {
+  @MainActor private var scratch: URL?
+
   @MainActor
   func testTerminalAndWorkspaceRoundTrip() async throws {
     let environment = ProcessInfo.processInfo.environment
@@ -26,6 +28,7 @@ final class IsolatedRuntimeProbe: XCTestCase {
     guard let address = server.metadata.websocketEndpoint,
       URL(string: address)?.host == "127.0.0.1", URL(string: address)?.port == Int(port)
     else { return XCTFail("Private WebSocket address did not match the loopback port") }
+    scratch = root.deletingLastPathComponent().appending(path: "tmp")
     let credentials = SessionCredentials()
     let store = ForcasStore(credentialStore: credentials)
     defer { store.stop() }
@@ -40,7 +43,8 @@ final class IsolatedRuntimeProbe: XCTestCase {
     guard case .liveUnix = store.connectionStatus, store.terminal.selection == nil else {
       return XCTFail("The paired terminal must not attach through the primary connection")
     }
-    try await checkTerminal(app: app, host: "primary", store: store)
+    try await checkTerminal(
+      app: app, host: "primary", store: store, recovery: desktopOffer(over: client, port: port))
     XCTAssertTrue(store.runtimeIsLocal)
     XCTAssertTrue(credentials.loadPairingOffer() == nil)
     let home = root.deletingLastPathComponent().appending(path: "home")
@@ -65,7 +69,113 @@ final class IsolatedRuntimeProbe: XCTestCase {
   }
 
   @MainActor
-  private func checkTerminal(app: CompanionStore, host: String, store: ForcasStore) async throws {
+  func verifyTerminalQueries(_ session: TerminalSession, path: String) async throws {
+    // This command runs only on the newly created disposable PTY. Read in raw mode, and
+    // verify the actual VT220 answer rather than a substring that could be command echo.
+    let probe = #"""
+      import os, re, select, termios, time, tty
+
+      def read(timeout):
+          return os.read(0, 32768) if select.select([0], [], [], timeout)[0] else b""
+
+      def ask(request, timeout):
+          start = time.monotonic()
+          os.write(1, request)
+          result = read(timeout)
+          elapsed = int((time.monotonic() - start) * 1000)
+          return result + read(0.1), elapsed
+
+      saved = termios.tcgetattr(0)
+      try:
+          tty.setraw(0)
+          data, ms = ask(b"\x1b[c", 2)
+          batch = time.monotonic()
+          os.write(1, b"\x1b[>c\x1b[6n\x1b]10;?\x07\x1b]11;?\x07")
+          extra = b""
+          counts = [0] * 4
+          last = -1
+          while len(extra) < 1024:
+              block = read(0.1 if min(counts) else 1)
+              if not block:
+                  break
+              extra += block
+              last = int((time.monotonic() - batch) * 1000)
+              counts = [
+                  extra.count(b"\x1b[>1;0;0c"),
+                  len(re.findall(rb"\x1b\[\d+;\d+R", extra)),
+                  extra.count(b"\x1b]10;rgb:"),
+                  extra.count(b"\x1b]11;rgb:")
+              ]
+          single, solo = ask(b"\x1b]11;?\x07", 1)
+          expected = b"\x1b[200~" + "好🌙q".encode() * 12000 + b"\x1b[201~"
+          os.write(1, b"\x1b[?2004h\r\nPASTE_READY\r\n")
+          body = bytearray()
+          while len(body) < len(expected):
+              block = read(3)
+              if not block:
+                  break
+              body.extend(block)
+          body.extend(read(0.1))
+      finally:
+          os.write(1, b"\x1b[?2004l")
+          termios.tcsetattr(0, termios.TCSANOW, saved)
+      print("PASTE_OK" if body == expected else "PASTE_FAIL", len(body))
+      print("DA1_OK" if data == b"\x1b[?62;22c" else "DA1_FAIL", ms,
+            "QUERIES", *counts, "BATCH", last, "SOLO", single.count(b"\x1b]11;rgb:"), solo)
+      """#
+    // Keep the diagnostic itself out of the terminal input queue and its echo.
+    let script = try XCTUnwrap(scratch).appending(path: UUID().uuidString + ".py")
+    try probe.write(to: script, atomically: true, encoding: .utf8)
+    defer { try? FileManager.default.removeItem(at: script) }
+    let pathArgument = script.path.replacingOccurrences(of: "'", with: "'\\''")
+    session.type("/usr/bin/python3 '\(pathArgument)'\r")
+    for _ in 0..<160 where session.screen?.visibleText.contains("PASTE_READY") != true {
+      try await Task.sleep(for: .milliseconds(40))
+    }
+    guard let screen = session.screen, screen.visibleText.contains("PASTE_READY"), screen.bracketedPaste,
+      !screen.visibleText.contains("PASTE_FAIL")
+    else { throw OrcaRpcError.timeout }
+    session.input(.paste(String(repeating: "好🌙q", count: 12_000)))
+    for _ in 0..<100 where session.screen?.visibleText.contains("DA1_OK ") != true {
+      if session.screen?.visibleText.contains("DA1_FAIL ") == true { break }
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    let match = session.screen?.visibleText.firstMatch(of: /DA1_OK (\d+)/)
+    guard let match, let latency = Int(match.1) else {
+      return XCTFail("Missing or duplicate DA1 reply")
+    }
+    print("Private PTY \(path) DA1 round trip \(latency) ms")
+    XCTAssertLessThan(latency, 2000)
+    guard session.screen?.visibleText.contains("PASTE_OK 96012") == true else {
+      return XCTFail("The PTY did not receive the complete bracketed UTF-8 paste")
+    }
+    print("Private PTY \(path) verified 96012 paste bytes")
+    let counts = session.screen?.visibleText.firstMatch(of: /QUERIES (\d+ \d+ \d+ \d+)/)
+    XCTAssertEqual(counts.map { String($0.1) }, "1 1 1 1")
+    if let counts { print("Private PTY \(path) DA2 CPR OSC10 OSC11 counts \(counts.1)") }
+    let timings = try XCTUnwrap(session.screen?.visibleText.firstMatch(of: /BATCH (\d+) SOLO (\d+) (\d+)/))
+    XCTAssertEqual(timings.2, "1")
+    print("Private PTY \(path) batch \(timings.1) ms, standalone OSC 11 \(timings.3) ms")
+  }
+
+  @MainActor
+  private func desktopOffer(
+    over client: any OrcaUnaryRpcTransport, port: UInt16
+  ) async throws -> OrcaPairingOffer {
+    let response = try await client.call(
+      method: "pairing.createOffer", params: ["scope": "runtime", "address": "127.0.0.1"])
+    guard let raw = response["pairingUrl"]?.stringValue,
+      let offer = try? OrcaPairingParser.parse(raw), let url = URL(string: offer.endpoint),
+      url.scheme == "ws", url.host == "127.0.0.1", url.port == Int(port)
+    else { throw OrcaRpcError.invalidResponse }
+    return offer
+  }
+
+  @MainActor
+  private func checkTerminal(
+    app: CompanionStore, host: String, store: ForcasStore,
+    recovery: OrcaPairingOffer
+  ) async throws {
     app.rebuild()
     await app.createTerminal(in: .host(host))
     guard store.wsClient != nil else { return XCTFail("Loopback stream upgrade failed") }
@@ -95,39 +205,7 @@ final class IsolatedRuntimeProbe: XCTestCase {
       try await Task.sleep(for: .milliseconds(50))
     }
     XCTAssertTrue(session.screen?.visibleText.contains("FORCAS_LIVE_PTY") == true)
-    // This command runs only on the newly created disposable PTY. Read in raw mode, and
-    // verify the actual VT220 answer rather than a substring that could be command echo.
-    let probe = #"""
-      /usr/bin/python3 -c 'import os,re,select,termios,time,tty
-      saved=termios.tcgetattr(0)
-      try:
-       tty.setraw(0)
-       start=time.monotonic()
-       os.write(1,b"\x1b[c")
-       data=os.read(0,256) if select.select([0],[],[],2)[0] else b""
-       ms=int((time.monotonic()-start)*1000)
-       if select.select([0],[],[],0.1)[0]: data+=os.read(0,256)
-       os.write(1,b"\x1b[>c\x1b[6n\x1b]10;?\x07\x1b]11;?\x07")
-       extra=b""
-       while len(extra)<1024 and select.select([0],[],[],0.2 if extra else 1)[0]:
-        extra+=os.read(0,256)
-       counts=[extra.count(b"\x1b[>1;0;0c"),len(re.findall(rb"\x1b\[\d+;\d+R",extra)),extra.count(b"\x1b]10;rgb:"),extra.count(b"\x1b]11;rgb:")]
-      finally:
-       termios.tcsetattr(0,termios.TCSANOW,saved)
-      print("DA1_" + ("OK" if data==b"\x1b[?62;22c" else "FAIL"),ms,"QUERIES",*counts)'
-      """#
-    session.type(probe.replacingOccurrences(of: "\n", with: "\r") + "\r")
-    for _ in 0..<150 where session.screen?.visibleText.contains("DA1_OK ") != true {
-      if session.screen?.visibleText.contains("DA1_FAIL ") == true { break }
-      try await Task.sleep(for: .milliseconds(50))
-    }
-    let match = session.screen?.visibleText.firstMatch(of: /DA1_OK (\d+)/)
-    guard let match, let latency = Int(match.1) else { return XCTFail("Missing or duplicate DA1 reply") }
-    print("Private PTY DA1 round trip \(latency) ms")
-    XCTAssertLessThan(latency, 2000)
-    let counts = session.screen?.visibleText.firstMatch(of: /QUERIES (\d+ \d+ \d+ \d+)/)
-    XCTAssertEqual(counts.map { String($0.1) }, "1 1 1 1")
-    if let counts { print("Private PTY DA2 CPR OSC10 OSC11 counts \(counts.1)") }
+    try await verifyTerminalQueries(session, path: "mux")
     let transport = try XCTUnwrap(store.transport as? any OrcaTerminalTransport)
     try await verifyTerminalInteraction(session, terminal: tty, transport: transport)
     // Login shells can reset HOME and the private profile may lack startup hooks.
@@ -183,7 +261,7 @@ final class IsolatedRuntimeProbe: XCTestCase {
     XCTAssertFalse(session.screen?.visibleText.contains("DA1_OK") == true)
     task.cancel()
     await task.value
-    try await verifyRecovery(tty, over: transport)
+    try await verifyRecovery(tty, over: recovery)
     let closed = await app.close(target)
     XCTAssertTrue(closed)
     XCTAssertNil(app.terminalSelection)
@@ -240,12 +318,7 @@ final class IsolatedRuntimeProbe: XCTestCase {
     over client: any OrcaUnaryRpcTransport, port: UInt16, app: CompanionStore
   ) async throws {
     // Exercise the paired desktop protocol on this disposable server only.
-    let response = try await client.call(
-      method: "pairing.createOffer", params: ["scope": "runtime", "address": "127.0.0.1"])
-    guard let raw = response["pairingUrl"]?.stringValue,
-      let offer = try? OrcaPairingParser.parse(raw), let url = URL(string: offer.endpoint),
-      url.scheme == "ws", url.host == "127.0.0.1", url.port == Int(port)
-    else { return XCTFail("Forwarding requires the private loopback runtime") }
+    let offer = try await desktopOffer(over: client, port: port)
     let host = RegisteredRuntime(id: "private", name: "Fixture", offer: offer)
     app.directory.install(.init(records: [host], partial: false))
     defer { app.directory.install(.init(records: [], partial: false)) }
@@ -257,7 +330,8 @@ final class IsolatedRuntimeProbe: XCTestCase {
       let paired = store.portTunnel(onFailure: { XCTFail("Private forward disconnected") })
     else { return XCTFail("The private paired route did not become available") }
     try await checkForward(paired)
-    try await checkTerminal(app: app, host: host.id, store: store)
+    try await checkTerminal(
+      app: app, host: host.id, store: store, recovery: desktopOffer(over: client, port: port))
   }
 
   @MainActor
