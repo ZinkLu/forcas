@@ -8,10 +8,13 @@ import OrcaProtocol
 @Observable
 public final class BotItemQuestions {
   public private(set) var generation = 0
-  @ObservationIgnored private var cache: [String: BotItemQuestionState] = [:]
+  private var cache: [String: BotItemQuestionState] = [:]
   @ObservationIgnored private var requests: [String: Task<BotItemQuestionState?, Never>] = [:]
   @ObservationIgnored private var stopped = false
   @ObservationIgnored private var observed = Set<String>()
+
+  /// Menus reuse the transcript's validated state without issuing an RPC for every historical ask.
+  public func knownState(for uid: String) -> BotItemQuestionState? { cache[uid] }
 
   func read(_ uid: String, client: any OrcaUnaryRpcTransport) async -> BotItemQuestionState? {
     guard !stopped, !uid.isEmpty, uid.utf8.count <= 512, uid.rangeOfCharacter(from: .controlCharacters) == nil

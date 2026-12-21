@@ -86,6 +86,7 @@ struct WorkerApprovalStack: View {
   let callbacks: ChatCallbacks
   var limit: CGFloat = 196
   @State private var selection = ApprovalSelection()
+  @Environment(\.chatReveal) private var reveal
   @Environment(\.glassPalette) private var glass
 
   var body: some View {
@@ -109,6 +110,12 @@ struct WorkerApprovalStack: View {
             }
           }
         }
+      }.onChange(of: reveal) { _, request in
+        guard case .approval(let id) = request?.destination, entries.contains(where: { $0.id == id }) else {
+          return
+        }
+        selection.selected = id
+        proxy.scrollTo(id, anchor: .top)
       }.onChange(of: current) { _, id in
         if let id { proxy.scrollTo(id, anchor: .top) }
       }

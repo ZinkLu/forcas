@@ -3,6 +3,21 @@ import OrcaProtocol
 import QuartzCore
 import SwiftUI
 
+/// A fresh request also scrolls when the same item is chosen a second time.
+public struct ChatReveal: Equatable, Sendable {
+  public enum Destination: Hashable, Sendable {
+    case message(String)
+    case approval(WorkerApprovalEntry.ID)
+  }
+  public let destination: Destination
+  private let request = UUID()
+  public init(_ destination: Destination) { self.destination = destination }
+}
+
+public extension EnvironmentValues {
+  @Entry var chatReveal: ChatReveal?
+}
+
 public struct ChatTurnIndicator: Equatable, Sendable {
   public var working: Bool
   public var activity: String?
@@ -237,6 +252,7 @@ struct ChatHistory: View {
   let callbacks: ChatCallbacks
   @State private var disclosures: [String: Bool] = [:]
   @State private var anchor = TranscriptAnchor()
+  @Environment(\.chatReveal) private var reveal
   @State private var interacting = false
   @State private var loadingEarlier = false
   @Environment(\.visualPresenter) private var visuals
@@ -354,6 +370,16 @@ struct ChatHistory: View {
           .onChange(of: visuals?.popup != nil) { _, shown in reader.presentingVisual(shown) }
           .onAppear { ChatRenderScripts.warmUp() }
           .onDisappear { reader.cancelSnap() }
+          .onChange(of: reveal) { _, request in
+            guard case .message(let id) = request?.destination, rows.contains(where: { $0.id == id }) else {
+              return
+            }
+            reader.cancelSnap()
+            withTransaction(TranscriptAnchor.snap) {
+              anchor.beginReading()
+              proxy.scrollTo(id, anchor: .center)
+            }
+          }
           .onChange(of: interacting) { _, active in
             if active {
               reader.cancelSnap()
