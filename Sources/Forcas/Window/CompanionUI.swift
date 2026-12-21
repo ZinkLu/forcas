@@ -26,11 +26,6 @@ enum CompanionOverlay: Equatable {
   case discardAndQuit
   case sessionList
 
-  var inSheet: Bool {
-    if case .newSession = self { return true }
-    return false
-  }
-
   var trigger: String? {
     switch self {
     case .subscriptions: "subscriptions"
@@ -123,7 +118,12 @@ final class CompanionUI: ObservableObject {
   func dismissOutside(_ point: CGPoint, secondary: Bool = false) {
     if choices.active != nil && !choices.frame.contains(point) { choices.active = nil }
     if let overlay {
-      guard !overlay.dim, !overlay.inSheet, !overlayFrame.contains(point) else { return }
+      guard !overlay.dim, !overlayFrame.contains(point) else { return }
+      if !secondary, case .newSession(let target, _) = overlay, let row = sidebarTargets[target],
+        row.contains(point), point.x >= row.maxX - 32
+      {
+        return
+      }
       if !secondary, let key = overlay.trigger, anchors[key]?.contains(point) == true { return }
       show(nil)
       return
@@ -138,7 +138,7 @@ final class CompanionUI: ObservableObject {
   func resignKey() {
     choices.active = nil
     hover.clear()
-    if let overlay, overlay == .quickJump || (!overlay.inSheet && !overlay.dim) { show(nil) }
+    if let overlay, overlay == .quickJump || !overlay.dim { show(nil) }
   }
 
   func routeKey(_ key: UInt16, composing: Bool) -> Bool {
@@ -218,13 +218,13 @@ final class CompanionUI: ObservableObject {
   }
 
   func create(_ target: CompanionTarget) {
-    show(nil)
     switch target {
-    case .bot: startChat(in: target)
-    case .project, .worktree:
+    case .bot, .project, .worktree:
       store.sidebarAction()
-      show(.newSession(target, worktree: false))
-    case .host, .terminal: Task { await store.createTerminal(in: target) }
+      toggle(.newSession(target, worktree: false))
+    case .host, .terminal:
+      show(nil)
+      Task { await store.createTerminal(in: target) }
     }
   }
 

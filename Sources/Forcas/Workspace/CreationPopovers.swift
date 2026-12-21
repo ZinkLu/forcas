@@ -4,13 +4,12 @@ import SwiftUI
 
 struct CreationHostTag: View {
   let host: String
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     HStack(spacing: 4) {
       Glyph(host == "Local" ? "laptop" : "server", size: 9)
-      Text(verbatim: host).font(CompanionType.micro.mono).lineLimit(1).truncationMode(.middle)
+      Text(verbatim: host).font(CompanionType.micro.mono).lineLimit(1).truncationMode(.tail)
     }.foregroundStyle(glass.tertiary).padding(.horizontal, 5).frame(height: 16)
       .glassBox(glass.card, radius: 4, stroke: glass.subtle)
   }
@@ -18,10 +17,9 @@ struct CreationHostTag: View {
 
 struct CreationEscape: View {
   let close: () -> Void
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     Button(action: close) {
       Text("Esc").font(CompanionType.micro.regular).foregroundStyle(glass.tertiary)
         .padding(.horizontal, 4).frame(minWidth: 26).frame(height: 20)
@@ -32,10 +30,9 @@ struct CreationEscape: View {
 
 struct CreationHighlight: View {
   let namespace: Namespace.ID
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     Color.clear.glassBox(glass.ink(0x15171D, 0xFFFFFF, 0.055, 0.10), stroke: glass.focus)
       .matchedGeometryEffect(id: "selection", in: namespace)
       .allowsHitTesting(false)
@@ -46,7 +43,7 @@ struct WorktreeQuickCreate: View {
   let ui: CompanionUI
   let branch: CompanionBranch
   let compact: Bool
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.allowsRuntimeRequests) private var runtime
   @Environment(\.agentChoices) private var choicesForPreview
   @Environment(\.accessibilityReduceMotion) private var reduce
@@ -61,7 +58,6 @@ struct WorktreeQuickCreate: View {
     case registry, back, pin, worktree
   }
 
-  private var glass: Glass { Glass(scheme) }
   private var actions: [Action] {
     if registry { return [.back] + agents.map(Action.agent) }
     let choices: [String] = ["claude", "codex", "antigravity"].prefix(compact ? 2 : 3).map { (name: String) in
@@ -88,7 +84,7 @@ struct WorktreeQuickCreate: View {
         Text(verbatim: compact ? branch.title + " · " + branch.host : branch.title)
           .font(.system(size: 10, weight: compact ? .regular : .medium, design: .monospaced))
           .foregroundStyle(compact ? glass.tertiary : glass.primary)
-          .lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
+          .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
         if !compact { CreationHostTag(host: branch.host).frame(maxWidth: 96, alignment: .trailing) }
       }.padding(.horizontal, 8).frame(height: compact ? 20 : 24)
       if registry {
@@ -132,7 +128,7 @@ struct WorktreeQuickCreate: View {
             icon(item).frame(width: 15).foregroundStyle(glass.agent)
             Text(verbatim: title(item)).font(CompanionType.caption.regular)
               .foregroundStyle(active == item ? glass.primary : glass.secondary)
-              .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+              .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
             if item == .terminal {
               Text(compact ? "Default" : "Default ↩").font(CompanionType.micro.regular)
                 .foregroundStyle(active == item ? glass.primary : glass.tertiary)
@@ -205,14 +201,13 @@ struct WorktreeQuickCreate: View {
 struct SSHHostPicker: View {
   let ui: CompanionUI
   @ObservedObject var store: CompanionStore
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.allowsRuntimeRequests) private var runtime
   @Environment(\.accessibilityReduceMotion) private var reduce
   @Namespace private var highlight
   @FocusState private var focused: Bool
   @State private var query = ""
   @State private var selection: QuickDestination.ID?
-  private var glass: Glass { Glass(scheme) }
   private var matches: [QuickDestination] {
     store.quickJump(query.trimmingCharacters(in: .whitespacesAndNewlines), hostsOnly: true)
   }
@@ -250,7 +245,7 @@ struct SSHHostPicker: View {
       HStack(spacing: 8) {
         Text(verbatim: "\(listed) of \(store.hosts.count) hosts").fixedSize()
         Spacer(minLength: 0)
-        Text(verbatim: Self.preview(active, host: host)).monospaced().lineLimit(1).truncationMode(.middle)
+        Text(verbatim: Self.preview(active, host: host)).monospaced().lineLimit(1).truncationMode(.tail)
       }.font(CompanionType.micro.regular).foregroundStyle(glass.tertiary)
         .padding(.horizontal, 8).frame(height: 18)
     }.padding(7).frame(width: 256).panelSurface(radius: 16)
@@ -309,7 +304,7 @@ struct SSHHostPicker: View {
         IdentityGlyph(icon: item.icon, size: 14).foregroundStyle(active ? glass.primary : glass.tertiary)
         Text(verbatim: item.title)
           .font(.system(size: 11, weight: active ? .medium : .regular, design: .monospaced))
-          .lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
+          .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
           .foregroundStyle(active ? glass.primary : glass.secondary)
         Text(host?.local == true ? "Local" : host?.isSSH == false ? "Orca" : "SSH")
           .font(CompanionType.micro.mono).foregroundStyle(glass.tertiary)

@@ -206,30 +206,32 @@ struct IconAction: View {
 }
 
 struct PillButton: View {
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   var label: String
   var symbol: String?
   var primary: Bool
   var height: CGFloat
+  var width: CGFloat?
   var action: () -> Void
 
   init(
     _ label: String, symbol: String? = nil, primary: Bool = false, height: CGFloat = 28,
+    width: CGFloat? = nil,
     action: @escaping () -> Void
   ) {
     self.label = label
     self.symbol = symbol
     self.primary = primary
     self.height = height
+    self.width = width
     self.action = action
   }
   var body: some View {
-    let glass = Glass(scheme)
     Button(action: action) {
       HStack(spacing: 4) {
         if let symbol { Image(systemName: symbol).font(.system(size: 11)) }
-        Text(verbatim: label).font(CompanionType.caption.medium).lineLimit(1)
-      }.padding(.horizontal, 12).frame(height: height)
+        Text(verbatim: label).font(CompanionType.caption.medium).lineLimit(1).truncationMode(.tail)
+      }.padding(.horizontal, 12).frame(width: width, height: height)
         .foregroundStyle(primary ? glass.inverted : glass.secondary)
         .glassBox(primary ? glass.accent : glass.pill, radius: height / 2, stroke: glass.subtle)
         .highlightOnHover(radius: height / 2)
