@@ -66,6 +66,80 @@ final class KeyboardAndFocusPolishTests: XCTestCase {
     XCTAssertNil(ui.composerFocus)
   }
 
+  @MainActor
+  func testSessionListTakesArrowsAndReturnOnlyWhileOpen() async throws {
+    let ui = try await RenderExamples.window(.bots)
+    var steps: [Int] = []
+    var confirmed = 0
+    // Without the list, Return and the arrows stay with the composer.
+    XCTAssertFalse(ui.routeKey(36, composing: false))
+    XCTAssertFalse(ui.routeKey(125, composing: false))
+    ui.show(.sessionList)
+    ui.onNavigate = { steps.append($0) }
+    ui.onConfirm = { confirmed += 1 }
+    XCTAssertTrue(ui.routeKey(125, composing: false))
+    XCTAssertTrue(ui.routeKey(126, composing: false))
+    XCTAssertTrue(ui.routeKey(36, composing: false))
+    XCTAssertTrue(ui.routeKey(76, composing: false))
+    // An input method keeps Return and the arrows while it composes.
+    XCTAssertFalse(ui.routeKey(36, composing: true))
+    XCTAssertFalse(ui.routeKey(125, composing: true))
+    XCTAssertEqual(steps, [1, -1])
+    XCTAssertEqual(confirmed, 2)
+    // Escape closes the list and drops its keys.
+    XCTAssertTrue(ui.routeKey(53, composing: false))
+    XCTAssertNil(ui.overlay)
+    XCTAssertNil(ui.onNavigate)
+    XCTAssertNil(ui.onConfirm)
+    XCTAssertFalse(ui.routeKey(36, composing: false))
+    // Quick Jump's search field submits Return itself.
+    ui.show(.quickJump)
+    ui.onConfirm = { confirmed += 1 }
+    XCTAssertFalse(ui.routeKey(36, composing: false))
+    XCTAssertEqual(confirmed, 2)
+  }
+
+  @MainActor
+  func testSessionCursorStartsOnTheOpenSessionAndWraps() {
+    let rows = [RenderExamples.chat, RenderExamples.agent, RenderExamples.terminal]
+    var cursor = SessionCursor()
+    XCTAssertEqual(cursor.current(in: rows, selected: RenderExamples.agent), RenderExamples.agent)
+    XCTAssertEqual(cursor.current(in: rows, selected: nil), RenderExamples.chat)
+    XCTAssertEqual(cursor.current(in: rows, selected: RenderExamples.project), RenderExamples.chat)
+    cursor.move(1, in: rows, selected: RenderExamples.agent)
+    XCTAssertEqual(cursor.id, RenderExamples.terminal)
+    cursor.move(1, in: rows, selected: RenderExamples.agent)
+    XCTAssertEqual(cursor.id, RenderExamples.chat)
+    cursor.move(-1, in: rows, selected: RenderExamples.agent)
+    XCTAssertEqual(cursor.id, RenderExamples.terminal)
+    // When the session under the cursor closes, the cursor returns to the open session.
+    XCTAssertEqual(
+      cursor.current(in: Array(rows.prefix(2)), selected: RenderExamples.agent), RenderExamples.agent)
+    cursor.move(1, in: [], selected: nil)
+    XCTAssertNil(cursor.id)
+    XCTAssertNil(cursor.current(in: [], selected: nil))
+  }
+
+  @MainActor
+  func testSessionListOpensTheHighlightedSessionFromTheKeyboard() async throws {
+    let ui = try await RenderExamples.window(.bots)
+    ui.overlay = .sessionList
+    let window = try mount(ui)
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    try await settle { ui.onConfirm != nil }
+    XCTAssertNotNil(ui.onNavigate)
+    XCTAssertNotNil(ui.onConfirm)
+    XCTAssertTrue(ui.routeKey(125, composing: false))
+    XCTAssertTrue(ui.routeKey(36, composing: false))
+    XCTAssertNil(ui.overlay)
+    // Opening a chat from the list puts the keyboard in its composer.
+    try await settle { ui.composerFocus != nil }
+    XCTAssertNotNil(ui.composerFocus)
+  }
+
   func testRailPopoversStayOnTheGridInsideTheCompanion() {
     XCTAssertEqual(CompanionLayout.railPopoverTop(200, height: 188), 200)
     XCTAssertEqual(CompanionLayout.railPopoverTop(203, height: 188), 200)
@@ -118,6 +192,24 @@ final class KeyboardAndFocusPolishTests: XCTestCase {
       XCTAssertGreaterThan(short.width, 20)
       XCTAssertLessThan(short.width, 60)
     }
+  }
+
+  @MainActor
+  private func mount(_ ui: CompanionUI) throws -> NSWindow {
+    _ = NSApplication.shared
+    let size = ui.companion.size
+    let content = try RenderExamples.chatContent(ui.store.mode)
+    let host = NSHostingView(
+      rootView: CompanionFrame(ui: ui) { content }.frame(width: size.width, height: size.height)
+        .environment(\.allowsRuntimeRequests, false).environment(\.locale, Locale(identifier: "en_US")))
+    host.sizingOptions = []
+    let window = NSWindow(
+      contentRect: .init(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = host
+    host.frame = .init(origin: .zero, size: size)
+    host.layoutSubtreeIfNeeded()
+    return window
   }
 
   @MainActor

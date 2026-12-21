@@ -1,3 +1,4 @@
+import AppKit
 import ForcasChatUI
 import ForcasCore
 import SwiftUI
@@ -48,15 +49,41 @@ struct ContextActions: View {
   }
 }
 
+/// The session that ↑, ↓ and Return act on in the session list. It starts on the open session.
+struct SessionCursor: Equatable {
+  var id: CompanionTarget?
+
+  func current(in rows: [CompanionTarget], selected: CompanionTarget?) -> CompanionTarget? {
+    if let id, rows.contains(id) { return id }
+    if let selected, rows.contains(selected) { return selected }
+    return rows.first
+  }
+
+  mutating func move(_ step: Int, in rows: [CompanionTarget], selected: CompanionTarget?) {
+    guard !rows.isEmpty else {
+      id = nil
+      return
+    }
+    let index = current(in: rows, selected: selected).flatMap { rows.firstIndex(of: $0) } ?? 0
+    id = rows[(index + step % rows.count + rows.count) % rows.count]
+  }
+}
+
 struct SessionList: View {
   let ui: CompanionUI
   let group: CompanionGroup
   @Environment(\.colorScheme) private var scheme
   @State private var hovered: CompanionTarget?
+  @State private var cursor = SessionCursor()
+  @State private var keyboardPointer: CGPoint?
+
+  /// Read through the store, so the keys follow sessions that open or close while the list is up.
+  private var targets: [CompanionTarget] { (ui.store.group?.leaves ?? group.leaves).map(\.id) }
 
   var body: some View {
     let glass = Glass(scheme)
     let rows = group.leaves
+    let active = cursor.current(in: rows.map(\.id), selected: ui.store.selection)
     VStack(spacing: 4) {
       HStack(spacing: 8) {
         IdentityGlyph(icon: group.header.icon, size: 14)
@@ -70,21 +97,43 @@ struct SessionList: View {
           ScrollView {
             LazyVStack(spacing: 2) {
               ForEach(rows) { row in
-                session(row, selected: ui.store.selection == row.id).id(row.id)
+                session(row, selected: ui.store.selection == row.id, active: active == row.id).id(row.id)
               }
             }
           }.scrollIndicators(.never).frame(height: min(350, CGFloat(rows.count) * 32 - 2))
             .onAppear {
               if let selected = ui.store.selection { proxy.scrollTo(selected) }
             }
+            .onChange(of: cursor) { _, next in
+              if keyboardPointer != nil, let id = next.id { proxy.scrollTo(id) }
+            }
         }
       }
     }.padding(8).frame(width: 268).panelSurface()
+      .onAppear { installKeys() }
+      .onDisappear {
+        guard ui.overlay == .sessionList else { return }
+        ui.onNavigate = nil
+        ui.onConfirm = nil
+      }
   }
 
-  private func session(_ row: CompanionRow, selected: Bool) -> some View {
+  /// ↑ and ↓ move through the sessions and Return opens one. The window routes these keys here
+  /// first, so they never reach a composer that still holds the keyboard behind the list.
+  private func installKeys() {
+    ui.onNavigate = { step in
+      // Scrolling a keyboard selection under a stationary pointer must not reselect that row.
+      keyboardPointer = NSEvent.mouseLocation
+      cursor.move(step, in: targets, selected: ui.store.selection)
+    }
+    ui.onConfirm = {
+      if let target = cursor.current(in: targets, selected: ui.store.selection) { ui.select(target) }
+    }
+  }
+
+  private func session(_ row: CompanionRow, selected: Bool, active: Bool) -> some View {
     let glass = Glass(scheme)
-    let active = hovered == row.id
+    let pointer = hovered == row.id
     return HStack(spacing: 4) {
       Button {
         ui.select(row.id)
@@ -101,7 +150,7 @@ struct SessionList: View {
           if selected { Image(systemName: "checkmark").font(CompanionType.micro.medium) }
         }.frame(height: 30).foregroundStyle(selected ? glass.primary : glass.secondary)
       }.glassControl().accessibilityAddTraits(selected ? .isSelected : [])
-      if active {
+      if pointer {
         IconAction(row.id.isTerminal ? "Close Terminal" : "Close Chat", "x", side: 20, size: 12, svg: true) {
           Task { await ui.store.close(row.id) }
         }.foregroundStyle(glass.secondary).disabled(ui.store.busy)
@@ -112,7 +161,14 @@ struct SessionList: View {
       .glassBox(selected ? glass.track : active ? glass.hover : .clear)
       .contentShape(Rectangle())
       .onHover { over in
-        if over { hovered = row.id } else if active { hovered = nil }
+        if over { hovered = row.id } else if pointer { hovered = nil }
+      }
+      .onContinuousHover(coordinateSpace: .global) { phase in
+        guard case .active = phase, keyboardPointer != NSEvent.mouseLocation, cursor.id != row.id else {
+          return
+        }
+        keyboardPointer = nil
+        cursor.id = row.id
       }
   }
 }

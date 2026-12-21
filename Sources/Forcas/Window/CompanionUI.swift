@@ -52,6 +52,7 @@ final class CompanionUI: ObservableObject {
       choices.active = nil
       overlayFrame = .zero
       onNavigate = nil
+      onConfirm = nil
       onEscape = nil
       if overlay != nil { cancelComposerFocus() }
       onOverlayChange(oldValue, overlay)
@@ -72,6 +73,8 @@ final class CompanionUI: ObservableObject {
   var onRelease: () -> Void = {}
   var onResize: () -> Void = {}
   var onNavigate: ((Int) -> Void)?
+  /// Return in a list without a field of its own, such as the session list.
+  var onConfirm: (() -> Void)?
   /// A focused field or open menu that owns Escape closes before anything around it. Return true
   /// when it closed something. False passes Escape on, so it never folds the island by itself.
   var onEscape: (@MainActor () -> Bool)?
@@ -131,9 +134,13 @@ final class CompanionUI: ObservableObject {
       return true
     }
     if key == 125 || key == 126, let onNavigate,
-      overlay == .quickJump || overlay == .hosts || hover.branch != nil
+      overlay == .quickJump || overlay == .hosts || overlay == .sessionList || hover.branch != nil
     {
       onNavigate(key == 125 ? 1 : -1)
+      return true
+    }
+    if key == 36 || key == 76, overlay == .sessionList, let onConfirm {
+      onConfirm()
       return true
     }
     return false
