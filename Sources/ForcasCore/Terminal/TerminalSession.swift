@@ -44,7 +44,9 @@ public final class TerminalSession: ObservableObject {
   private var choice: OrcaTerminal?
   private var binding = UUID()
   private var generation = UUID()
+  private var multiplex: TerminalMultiplexer?
   private var subscription: TerminalSubscription?
+  var activeMultiplexSlot: UInt32? { subscription?.slot }
   private var streamID: UInt32?
   private var decoder: TerminalDecoder?
   private var viewport: TerminalViewport?
@@ -120,6 +122,12 @@ public final class TerminalSession: ObservableObject {
     guard !Task.isCancelled else { return }
     let sameContext = workspace == self.workspace && runtime == self.runtime
     unbind()
+    if let multiplex,
+      runtime != self.runtime || multiplex.client !== (client as? any OrcaTerminalMultiplexTransport)
+    {
+      multiplex.shutdown()
+      self.multiplex = nil
+    }
     if runtime != self.runtime {
       recentDirectories = []
       retained = []
@@ -199,6 +207,17 @@ public final class TerminalSession: ObservableObject {
     attach(terminal)
   }
 
+  private func open(
+    _ terminal: OrcaTerminal, on client: any OrcaTerminalTransport
+  ) async throws -> TerminalSubscription {
+    let prior = decoder
+    if let socket = client as? any OrcaTerminalMultiplexTransport {
+      if multiplex?.retired != false { multiplex = TerminalMultiplexer(socket) }
+      if let lease = try await multiplex?.open(terminal, prior: prior) { return lease }
+    }
+    return try await TerminalSubscription.open(client, terminal: terminal.id, prior: prior)
+  }
+
   private func attach(_ terminal: OrcaTerminal) {
     guard let client = transport as? any OrcaTerminalTransport else {
       finish(.noStream)
@@ -229,13 +248,18 @@ public final class TerminalSession: ObservableObject {
         } else {
           self?.terminals.append(confirmed)
         }
-        let connection = try await TerminalSubscription.open(
-          client, terminal: terminal.id, prior: self?.decoder)
+        guard let connection = try await self?.open(confirmed, on: client) else { return }
         guard self?.generation == id, !Task.isCancelled else {
           connection.close()
           return
         }
         self?.subscription = connection
+        if connection.reused, let slot = connection.slot, let prior = self?.decoder {
+          self?.streamID = slot
+          self?.inspectForeground()
+          self?.startWriter(connection, stream: slot, generation: id)
+          self?.paint(prior, generation: id)
+        }
         var token: String?
         for try await frame in connection.frames {
           guard let self, self.generation == id, !Task.isCancelled else { return }
@@ -252,12 +276,13 @@ public final class TerminalSession: ObservableObject {
             if !result.replies.isEmpty { self.answer(result.replies) }
             if let state = result.state { self.updateState(state, terminal: confirmed) }
             if result.changed { self.paint(decoder, generation: id) }
-            connection.acknowledge(result.credit, token: token)
+            connection.acknowledge(packet, units: result.credit, token: token)
           } else if let result = frame.result {
             switch result["type"]?.stringValue {
             case "subscribed":
               guard self.streamID == nil, let value = result["streamId"]?.intValue,
-                let stream = UInt32(exactly: value), stream > 0
+                let stream = UInt32(exactly: value), stream > 0,
+                connection.slot == nil || connection.slot == stream
               else { throw OrcaRpcError.invalidResponse }
               if result["outputAck"] == true { token = result["streamToken"]?.stringValue }
               if result["resumed"] == true {
@@ -375,14 +400,14 @@ public final class TerminalSession: ObservableObject {
     sendDimensions(viewport)
     defer { firstReplies = nil }
     if let firstReplies, firstReplies.time.duration(to: .now) < .milliseconds(100) {
-      send(.input, bytes: firstReplies.bytes)
+      send(.input, bytes: firstReplies.bytes, reply: true)
     }
   }
 
   private func answer(_ bytes: Data) {
     guard selection?.writable == true else { return }
     if controlling {
-      send(.input, bytes: bytes)
+      send(.input, bytes: bytes, reply: true)
     } else if isConnecting || screen != nil {
       // Live output can beat SwiftUI's first viewport claim. Never send a late reply to a cooked prompt.
       if firstReplies == nil { firstReplies = (.now, Data()) }
@@ -441,9 +466,11 @@ public final class TerminalSession: ObservableObject {
     }
   }
 
-  private func send(_ opcode: TerminalFrame.Opcode, bytes: Data) {
+  private func send(_ opcode: TerminalFrame.Opcode, bytes: Data, reply: Bool = false) {
     guard controlling, let streamID, let writes else { return }
-    if case .dropped = writes.yield(.frame(.init(opcode: opcode, streamID: streamID, payload: bytes))) {
+    let flags: UInt8 = reply && subscription?.slot != nil ? TerminalFrame.queryReply : 0
+    let packet = TerminalFrame(opcode: opcode, streamID: streamID, flags: flags, payload: bytes)
+    if case .dropped = writes.yield(.frame(packet)) {
       finish(.overloaded)
     }
   }
@@ -609,7 +636,7 @@ public final class TerminalSession: ObservableObject {
   }
 
   /// Stop delivery before inspecting the decoder cursor. Never replay input across a disconnect.
-  private func stopStream() {
+  private func stopStream(keepWarm: Bool = false) {
     generation = UUID()
     searchTask?.cancel()
     searchTask = nil
@@ -630,7 +657,7 @@ public final class TerminalSession: ObservableObject {
     scrollTask = nil
     inspection = nil
     reconnect = nil
-    subscription?.close()
+    subscription?.close(keeping: keepWarm ? decoder : nil)
     subscription = nil
     streamID = nil
     isConnecting = false
@@ -638,7 +665,7 @@ public final class TerminalSession: ObservableObject {
   }
 
   private func retire(remember: Bool = true) {
-    stopStream()
+    stopStream(keepWarm: remember && controlling && canControl)
     resetSelection()
     if !searchText.isEmpty, let decoder {
       Task { await decoder.clearSearch() }

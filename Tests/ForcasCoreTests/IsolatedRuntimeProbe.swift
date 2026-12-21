@@ -74,7 +74,7 @@ final class IsolatedRuntimeProbe: XCTestCase {
     else { return XCTFail("Could not create and select a live floating terminal") }
     XCTAssertTrue(app.session === store)
     let session = store.terminal
-    let task = Task { await app.observeSelection() }
+    var task = Task { await app.observeSelection() }
     defer { task.cancel() }
     for _ in 0..<200 where !session.canControl && session.issue == nil {
       try await Task.sleep(for: .milliseconds(50))
@@ -148,6 +148,33 @@ final class IsolatedRuntimeProbe: XCTestCase {
     XCTAssertEqual(app.selected?.title, "Fixture")
     XCTAssertEqual(app.selected?.icon, .asset("terminal"))
     XCTAssertEqual(app.selected?.activity, .idle)
+    // Let prompt and command-end frames drain before suspending a quiet viewer.
+    try await Task.sleep(for: .milliseconds(150))
+    let slot = try XCTUnwrap(session.activeMultiplexSlot)
+    task.cancel()
+    await task.value
+    let switchStart = ContinuousClock.now
+    task = Task { await app.observeSelection() }
+    for _ in 0..<500 where !session.canControl { try await Task.sleep(for: .milliseconds(5)) }
+    XCTAssertTrue(session.canControl)
+    XCTAssertEqual(session.activeMultiplexSlot, slot)
+    let elapsed = switchStart.duration(to: .now)
+    print("Private PTY warm switch after liveness check \(elapsed)")
+    session.setControl(true)
+    session.type("printf 'WARM_%s\\n' READY; sleep 0.6; printf 'HIDDEN_%s\\n' OUTPUT\r")
+    for _ in 0..<120 where session.screen?.visibleText.contains("WARM_READY") != true {
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    XCTAssertTrue(session.screen?.visibleText.contains("WARM_READY") == true)
+    task.cancel()
+    await task.value
+    try await Task.sleep(for: .milliseconds(850))
+    task = Task { await app.observeSelection() }
+    for _ in 0..<200 where !session.canControl { try await Task.sleep(for: .milliseconds(15)) }
+    XCTAssertTrue(session.canControl)
+    XCTAssertNotEqual(try XCTUnwrap(session.activeMultiplexSlot), slot)
+    XCTAssertTrue(session.screen?.visibleText.contains("HIDDEN_OUTPUT") == true)
+    session.setControl(true)
     let cleared = await session.clearScrollback()
     XCTAssertEqual(cleared, .synchronized)
     XCTAssertEqual(session.screen?.totalRows, session.screen?.viewport.rows)

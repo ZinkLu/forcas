@@ -101,14 +101,25 @@ actor TerminalDecoder {
       let prior = grid.state
       try grid.apply(metadata, from: .metadata)
       if grid.state != prior { return Output(changed: true, state: grid.state) }
-    case .output:
+    case .output, .outputSpan:
       guard let grid, incoming == nil else { throw OrcaRpcError.invalidResponse }
+      let bytes: Data
+      if packet.opcode == .outputSpan {
+        // Multiplex wraps transformed display text, including fully stripped spans, in JSON.
+        // Only display bytes enter Ghostty. The mux credits the entire encoded payload separately.
+        let span = try JSONValue.decode(from: packet.payload)
+        guard let data = span["data"]?.stringValue, let length = span["rawLength"]?.intValue, length >= 0
+        else { throw OrcaRpcError.invalidResponse }
+        bytes = Data(data.utf8)
+      } else {
+        bytes = packet.payload
+      }
       let prior = grid.state
-      let replies = grid.writeLive(packet.payload)
-      let units = countUTF16(packet.payload)
+      let replies = grid.writeLive(bytes)
+      let units = countUTF16(bytes)
       appliedUnits += Int64(units)
       return Output(
-        changed: true, credit: units, replies: replies,
+        changed: !bytes.isEmpty, credit: units, replies: replies,
         state: grid.state == prior ? nil : grid.state)
     case .resized:
       guard let size = TerminalViewport(try JSONValue.decode(from: packet.payload)) else {
@@ -238,8 +249,8 @@ public enum TerminalIssue: Error, LocalizedError, Sendable {
   static func failure(code: String?) -> Self {
     switch code?.lowercased() {
     case "unauthorized", "forbidden", "permission_denied", "terminal_write_unavailable": .readOnly
-    case "terminal_not_found", "pty_not_found", "terminal_exited": .ended
-    case "terminal_incarnation_mismatch": .mismatch
+    case "terminal_not_found", "pty_not_found", "terminal_exited", "no_connected_pty": .ended
+    case "terminal_incarnation_mismatch", "terminal_handle_stale": .mismatch
     default: .unavailable
     }
   }

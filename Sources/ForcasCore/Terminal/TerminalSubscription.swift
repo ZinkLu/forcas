@@ -9,25 +9,48 @@ final class TerminalSubscription {
   let frames: Frames
   let request: String
   let offeredResume: Bool
+  let slot: UInt32?
+  let reused: Bool
+  private weak var multiplex: TerminalMultiplexer?
   private let client: any OrcaTerminalTransport
   private let sink: Frames.Continuation
-  private let viewer: String
-  private let terminal: String
+  private let legacy: (terminal: String, viewer: String)?
   private var credit: Task<Void, Never>?
   private var pendingUnits = 0
   private var closed = false
 
   private init(
-    client: any OrcaTerminalTransport, terminal: String, viewer: String, request: String,
-    frames: Frames, sink: Frames.Continuation, offeredResume: Bool
+    client: any OrcaTerminalTransport, request: String,
+    frames: Frames, sink: Frames.Continuation, offeredResume: Bool,
+    legacy: (terminal: String, viewer: String)? = nil, slot: UInt32? = nil, reused: Bool = false
   ) {
     self.client = client
-    self.terminal = terminal
-    self.viewer = viewer
+    self.legacy = legacy
     self.request = request
     self.frames = frames
     self.sink = sink
     self.offeredResume = offeredResume
+    self.slot = slot
+    self.reused = reused
+  }
+
+  convenience init(
+    multiplex: TerminalMultiplexer, request: String, slot: UInt32, reused: Bool
+  ) {
+    let (frames, sink) = Frames.makeStream(bufferingPolicy: .bufferingOldest(192))
+    self.init(
+      client: multiplex.client, request: request, frames: frames, sink: sink,
+      offeredResume: false, slot: slot, reused: reused)
+    self.multiplex = multiplex
+  }
+
+  func receive(_ frame: OrcaRpcStreamFrame) {
+    if case .dropped = sink.yield(frame) { sink.finish(throwing: TerminalIssue.overloaded) }
+  }
+
+  func fail(_ error: any Error) {
+    closed = true
+    sink.finish(throwing: error)
   }
 
   static func open(
@@ -51,17 +74,21 @@ final class TerminalSubscription {
       if !frame.ok || frame.result?["type"]?.stringValue == "end" { sink.finish() }
     }
     return TerminalSubscription(
-      client: client, terminal: terminal, viewer: viewer, request: request,
-      frames: frames, sink: sink, offeredResume: resume != nil)
+      client: client, request: request, frames: frames, sink: sink, offeredResume: resume != nil,
+      legacy: (terminal, viewer))
   }
 
   func send(_ packet: TerminalFrame) async throws {
-    guard !closed else { throw OrcaRpcError.closed }
+    guard !closed, slot == nil || packet.streamID == slot else { throw OrcaRpcError.closed }
     try await client.sendTerminalFrame(packet, requestID: request)
   }
 
   /// Batch small writes, flush even if output goes quiet, and never block the VT reader on an RPC.
-  func acknowledge(_ units: Int, token: String?) {
+  func acknowledge(_ packet: TerminalFrame, units: Int, token: String?) {
+    if let slot {
+      multiplex?.applied(packet, slot: slot)
+      return
+    }
     guard let token, units > 0, !closed else { return }
     pendingUnits += units
     guard credit == nil else { return }
@@ -84,12 +111,17 @@ final class TerminalSubscription {
     }
   }
 
-  func close() {
+  func close(keeping decoder: TerminalDecoder? = nil) {
     guard !closed else { return }
     closed = true
     credit?.cancel()
     sink.finish()
-    Task { [client, request, terminal, viewer] in
+    if let slot {
+      multiplex?.retire(slot, keeping: decoder)
+      return
+    }
+    guard let (terminal, viewer) = legacy else { return }
+    Task { [client, request] in
       await client.cancelLocalStream(requestId: request)
       _ = try? await client.call(
         method: "terminal.unsubscribe",
