@@ -194,4 +194,34 @@ final class ChatInvalidationTests: XCTestCase {
     XCTAssertNotEqual(light, dark)
     XCTAssertEqual(CodeColors.highlighted(sample, language: "swift", glass: Glass(.dark)), dark)
   }
+
+  @MainActor
+  func testBotStatusAndStreamingMutationsDoNotTriggerForcasStoreObjectWillChange() {
+    let store = ForcasStore()
+    var storePublications = 0
+    let cancellable = store.objectWillChange.sink {
+      storePublications += 1
+    }
+    defer { cancellable.cancel() }
+
+    store.connectionStatus = .liveUnix(runtimeId: "rt-local")
+    store.bots = [
+      OrcaBot(
+        id: "bot-1", name: "Helper", agent: "claude", folderWorkspaceId: "ws-1", hostId: "local",
+        paused: false, chatSessionId: "s-1")
+    ]
+    store.sessionStatuses["s-other"] = OrcaSessionStatus(
+      sessionId: "s-other", workspaceId: "ws-other", agent: "claude", status: .working, updatedAt: 100)
+    store.needsYouCounts = ["bot-1": 1]
+    store.activeSessionId = "s-1"
+    store.chatItems = [
+      OrcaChatItem(
+        itemId: "m1", sequence: 1, revision: 1, kind: .assistantMessage(text: "Hi", isStreaming: true))
+    ]
+
+    XCTAssertEqual(
+      storePublications, 0,
+      "Connection, roster, and chat session updates live on @Observable sub-models and must not broadcast ForcasStore.objectWillChange"
+    )
+  }
 }

@@ -12,7 +12,10 @@ public final class WorkspaceOutline: ObservableObject {
   }
 
   @Published public private(set) var expanded = Set<Node>()
-  @Published public private(set) var chats: [String: [OrcaBotChatRow]] = [:]
+  @Published public private(set) var chats: [String: [OrcaBotChatRow]] = [:] {
+    didSet { chatsRevision &+= 1 }
+  }
+  private(set) var chatsRevision: UInt64 = 0
   @Published public private(set) var tabs: [OrcaWorkspace.Key: [OrcaWorkspaceTab]] = [:]
   @Published public private(set) var issues: [Node: String] = [:]
   private var tickets: [Node: UUID] = [:]

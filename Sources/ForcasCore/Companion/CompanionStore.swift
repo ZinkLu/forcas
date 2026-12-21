@@ -60,7 +60,7 @@ public final class CompanionStore: ObservableObject {
   var inventoryEpochs: [String: UUID] = [:]
   var inventoryTickets: [String: UUID] = [:]
   @Published var terminalSelection: OrcaTerminal?
-  private var lifecycle: [Task<Void, Never>] = []
+  let scheduler = CompanionScheduler()
   private var sourceObservers: [AnyCancellable] = []
   private var observers: [AnyCancellable] = []
   private var observedSources: [ObjectIdentifier] = []
@@ -118,55 +118,34 @@ public final class CompanionStore: ObservableObject {
     directory.objectWillChange.sink { [weak self] in self?.scheduleRebuild() }.store(in: &observers)
     installObservers()
     primary.start()
-    lifecycle = [
-      Task { [weak self, directory] in
+    scheduler.start(
+      isVisible: { [weak self] in self?.visible == true },
+      isFastTerminalMode: { [weak self] in
+        self?.mode == .term || self?.selection?.isTerminal == true
+      },
+      shouldRefreshSubscriptions: { [weak self] in
+        guard let self else { return false }
+        return self.visible || self.subscriptions.showInPill
+      },
+      loadInitialDirectory: { [weak self, directory] in
         let parsed = await Task.detached(priority: .utility) { SSHConfig().read() }.value
         guard !Task.isCancelled else { return }
         self?.aliases = parsed
         self?.scheduleRebuild()
         await directory.observe()
       },
-      Task { [weak self] in
-        while !Task.isCancelled {
-          let visible = self?.visible == true
-          do {
-            try await Task.sleep(
-              for: .seconds(visible ? 12 : 45),
-              tolerance: .seconds(visible ? 2 : 6))
-          } catch { return }
-          if self?.visible == true { await self?.refreshOutlines() }
-        }
-      },
-      Task { [weak self] in
-        while !Task.isCancelled {
-          let visible = self?.visible == true
-          let fast = visible && (self?.mode == .term || self?.selection?.isTerminal == true)
-          do {
-            try await Task.sleep(
-              for: .seconds(fast ? 4 : (visible ? 12 : 30)),
-              tolerance: .milliseconds(fast ? 500 : (visible ? 1_500 : 5_000)))
-          } catch { return }
-          if self?.visible == true { await self?.refreshTerminals() }
-        }
-      },
-      Task { [weak self] in
-        while !Task.isCancelled {
-          do {
-            try await Task.sleep(for: .seconds(180), tolerance: .seconds(20))
-          } catch { return }
-          guard let self else { return }
-          if self.visible || self.subscriptions.showInPill {
-            await subscriptions.refresh(directory, summaryOnly: true)
-          }
-        }
+      refreshOutlines: { [weak self] in await self?.refreshOutlines() },
+      refreshTerminals: { [weak self] in await self?.refreshTerminals() },
+      refreshSubscriptions: { [weak self] in
+        guard let self else { return }
+        await self.subscriptions.refresh(self.directory, summaryOnly: true)
       }
-    ]
+    )
   }
 
   public func stop() {
     running = false
-    lifecycle.forEach { $0.cancel() }
-    lifecycle = []
+    scheduler.stop()
     visibilityTask?.cancel()
     indexTasks.values.forEach { $0.cancel() }
     indexTasks = [:]
@@ -266,15 +245,12 @@ public final class CompanionStore: ObservableObject {
           self.previous[self.mode] = self.selection
           self.scheduleRebuild()
         }.store(in: &sourceObservers)
-        store.$chatReady.removeDuplicates().dropFirst().sink { [weak self] _ in self?.scheduleRebuild() }
-          .store(in: &sourceObservers)
-        store.$repoIcons.dropFirst().sink { [weak self] _ in self?.scheduleRebuild() }
-          .store(in: &sourceObservers)
-        store.$sessionStatuses.removeDuplicates().dropFirst().map { _ in () }
+        store.chat.chatReadyChanged.map { _ in () }
           .merge(
-            with: store.$needsYouCounts.removeDuplicates().dropFirst().map { _ in () },
-            store.$botAvatarData.dropFirst().map { _ in () }, store.$connectionID.dropFirst().map { _ in () },
-            store.$activeSessionId.removeDuplicates().dropFirst().map { _ in () }
+            with: store.chat.activeSessionChanged.map { _ in () },
+            store.roster.sidebarChanged,
+            store.connection.connectionIDChanged.map { _ in () },
+            store.$repoIcons.dropFirst().map { _ in () }
           )
           .sink { [weak self] in self?.scheduleRebuild() }.store(in: &sourceObservers)
       }

@@ -143,11 +143,11 @@ public final class WorkspaceDirectory: ObservableObject {
       session.outline.$chats.dropFirst().map { _ in () }
         .merge(with: session.outline.$tabs.dropFirst().map { _ in () })
         .sink { [weak self] in self?.objectWillChange.send() }.store(in: &observers)
-      session.$connectionStatus.removeDuplicates().dropFirst()
+      session.connection.statusChanged
         .sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &observers)
       session.$navigation.map(\.catalog).removeDuplicates().dropFirst()
         .sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &observers)
-      session.$bots.removeDuplicates().dropFirst()
+      session.roster.botsChanged
         .sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &observers)
     }
   }

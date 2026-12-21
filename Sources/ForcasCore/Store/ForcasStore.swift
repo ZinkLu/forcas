@@ -36,34 +36,62 @@ public enum OrcaConnectionStatus: Equatable, Sendable {
   }
 }
 
-/// Manages Orca runtime discovery, Keychain credentials, Unix Socket + E2EE v2 WebSocket
-/// transports, live bot activity statuses, and streaming bot conversations.
+/// Composition root coordinating `HostConnection`, `BotRoster`, `ChatSession`,
+/// workspace navigation/outlines, port discovery, and terminal sessions.
 @MainActor
 public final class ForcasStore: ObservableObject {
-  @Published public var connectionStatus: OrcaConnectionStatus = .connecting("Discovering Orca…")
+  public let connection: HostConnection
+  public let roster = BotRoster()
+  public let chat = ChatSession()
   public let outline = WorkspaceOutline()
-  @Published public var bots: [OrcaBot] = []
-  @Published public var botAvatarData: [String: Data] = [:]
-  @Published public var needsYouCounts: [String: Int] = [:]
-  @Published public var sessionStatuses: [String: OrcaSessionStatus] = [:] {
-    didSet {
-      var next = completions
-      next.observe(bots: bots, statuses: sessionStatuses, infer: !usesCompletionFeed)
-      if next != completions { completions = next }
-    }
-  }
-  @Published public private(set) var completions = BotCompletionOrder()
-  @Published public var navigation = WorkspaceNavigation()
-  @Published public private(set) var hasSavedPairingCredential = false
-  @Published public private(set) var connectionID = UUID()
   public let ports: PortOverview
   public let terminal = TerminalSession()
   public let avatarScope = UUID().uuidString
-  @Published public private(set) var botsError: String?
+
+  public var connectionStatus: OrcaConnectionStatus {
+    get { connection.status }
+    set { connection.status = newValue }
+  }
+  public var bots: [OrcaBot] {
+    get { roster.bots }
+    set { roster.bots = newValue }
+  }
+  public var botAvatarData: [String: Data] {
+    get { roster.botAvatarData }
+    set { roster.botAvatarData = newValue }
+  }
+  public var needsYouCounts: [String: Int] {
+    get { roster.needsYouCounts }
+    set { roster.needsYouCounts = newValue }
+  }
+  public var sessionStatuses: [String: OrcaSessionStatus] {
+    get { roster.sessionStatuses }
+    set { roster.sessionStatuses = newValue }
+  }
+  public var completions: BotCompletionOrder {
+    get { roster.completions }
+    set { roster.completions = newValue }
+  }
+  @Published public var navigation = WorkspaceNavigation()
+  public var hasSavedPairingCredential: Bool {
+    get { connection.hasSavedPairingCredential }
+    set { connection.hasSavedPairingCredential = newValue }
+  }
+  public var connectionID: UUID {
+    get { connection.connectionID }
+    set { connection.connectionID = newValue }
+  }
+  public var botsError: String? {
+    get { roster.botsError }
+    set { roster.botsError = newValue }
+  }
   private var ownedDirectory: WorkspaceDirectory?
   private var registration: RegisteredRuntime?
   private var isAdditional = false
-  private(set) var remoteIdentity: Data?
+  var remoteIdentity: Data? {
+    get { connection.remoteIdentity }
+    set { connection.remoteIdentity = newValue }
+  }
   public var directory: WorkspaceDirectory {
     if let ownedDirectory { return ownedDirectory }
     let directory = WorkspaceDirectory(primary: self)
@@ -114,18 +142,36 @@ public final class ForcasStore: ObservableObject {
   public var workspaceRestriction: String? { workspaceGate?.message }
   /// The chat shows the host's read-only `agent.read` projection. Only hosts without structured
   /// history for it get here, and every refresh probes structured history again first.
-  @Published public private(set) var transcriptOnly = false
-  @Published public private(set) var transcriptLimited = false
-  /// Background refreshes may re-read the chat. A definitive refusal stops them until Retry.
-  private var historyRetries = true
-  /// Cache a missing method only for this selection, until explicit Retry or reconnect.
-  private var legacyHistory = false
-  var lastChatFailure: String?
-  var liveRetry = ChatLiveRetry()
-  private var connectedOffer: OrcaPairingOffer?
+  public var transcriptOnly: Bool {
+    get { chat.transcriptOnly }
+    set { chat.transcriptOnly = newValue }
+  }
+  public var transcriptLimited: Bool {
+    get { chat.transcriptLimited }
+    set { chat.transcriptLimited = newValue }
+  }
+  private var historyRetries: Bool {
+    get { chat.historyRetries }
+    set { chat.historyRetries = newValue }
+  }
+  private var legacyHistory: Bool {
+    get { chat.legacyHistory }
+    set { chat.legacyHistory = newValue }
+  }
+  var lastChatFailure: String? {
+    get { chat.lastChatFailure }
+    set { chat.lastChatFailure = newValue }
+  }
+  var liveRetry: ChatLiveRetry {
+    get { chat.liveRetry }
+    set { chat.liveRetry = newValue }
+  }
+  private var connectedOffer: OrcaPairingOffer? {
+    get { connection.connectedOffer }
+    set { connection.connectedOffer = newValue }
+  }
   func portTunnel(onFailure: @escaping @Sendable () -> Void) -> PairedPortTunnel? {
-    guard !runtimeIsLocal, let connectedOffer, wsClient != nil else { return nil }
-    return PairedPortTunnel(offer: connectedOffer, onFailure: onFailure)
+    connection.portTunnel(onFailure: onFailure)
   }
 
   var chatRestriction: ChatRestriction? { workspaceGate ?? (transcriptOnly ? .transcript : nil) }
@@ -141,8 +187,11 @@ public final class ForcasStore: ObservableObject {
     !workspaceSuspended && workspaceRestriction == nil && connectionStatus.isConnected
   }
   var allowsChatActions: Bool { allowsWorkspaceActions && readOnlyReason == nil && historyProblem == nil }
-  public private(set) var runtimeIsLocal = false
-  var localRuntimeID: String? { runtimeIsLocal ? currentRuntimeId : nil }
+  public var runtimeIsLocal: Bool {
+    get { connection.runtimeIsLocal }
+    set { connection.runtimeIsLocal = newValue }
+  }
+  var localRuntimeID: String? { connection.localRuntimeID }
   var catalogRequest = UUID()
   var catalogIndex = WorktreeIndex()
   var projectMetadata: JSONValue?
@@ -152,23 +201,45 @@ public final class ForcasStore: ObservableObject {
   var artworkTask: Task<Void, Never>?
   var repoArtworkTask: Task<Void, Never>?
   @Published var repoIcons: [String: OrcaProjectIcon] = [:]
-  private var historyTask: Task<Void, Never>?
-  var olderTask: Task<JSONValue, any Error>?
-  private var pendingBots: Set<String> = []
-  private var allBotsChanged = false
-  private var countsAt: Double = 0
-  private var expiryTask: Task<Void, Never>?
-  private var attemptID = UUID()
+  private var historyTask: Task<Void, Never>? {
+    get { chat.historyTask }
+    set { chat.historyTask = newValue }
+  }
+  var olderTask: Task<JSONValue, any Error>? {
+    get { chat.olderTask }
+    set { chat.olderTask = newValue }
+  }
+  private var attemptID: UUID {
+    get { connection.attemptID }
+    set { connection.attemptID = newValue }
+  }
   private(set) var selectionID = UUID()
   @Published private(set) var workspaceSuspended = false
-  private var pendingSubscription: UUID?
-  private var historyID = UUID()
+  private var pendingSubscription: UUID? {
+    get { chat.pendingSubscription }
+    set { chat.pendingSubscription = newValue }
+  }
+  private var historyID: UUID {
+    get { chat.historyID }
+    set { chat.historyID = newValue }
+  }
   private var refreshID = UUID()
-  private var candidate: (any OrcaStreamingRpcTransport)?
-  private var startupTask: Task<Void, Never>?
-  private var botRefreshTask: Task<Void, Never>?
-  private(set) var currentIdentity: String?
-  private var subscriptionTask: Task<Void, Never>?
+  private var candidate: (any OrcaStreamingRpcTransport)? {
+    get { connection.candidate }
+    set { connection.candidate = newValue }
+  }
+  private var startupTask: Task<Void, Never>? {
+    get { connection.startupTask }
+    set { connection.startupTask = newValue }
+  }
+  var currentIdentity: String? {
+    get { connection.currentIdentity }
+    set { connection.currentIdentity = newValue }
+  }
+  private var subscriptionTask: Task<Void, Never>? {
+    get { chat.subscriptionTask }
+    set { chat.subscriptionTask = newValue }
+  }
   public var avatarRows: [BotIslandRow] { completions.avatars(botRows) }
 
   @Published public var selectedBotId: String?
@@ -187,8 +258,11 @@ public final class ForcasStore: ObservableObject {
     }
   }
   let modelService = ChatModelService()
-  var drafts = ChatDraftCache()
-  public var activeDraft: ChatDraft { drafts.active }
+  var drafts: ChatDraftCache {
+    get { chat.drafts }
+    set { chat.drafts = newValue }
+  }
+  public var activeDraft: ChatDraft { chat.activeDraft }
   public var canEditModel: Bool {
     activeSessionId != nil && allowsChatActions && !isLoadingChat && !isSendingMessage
       && activeDraft.action == nil && !isActiveSessionWorking && !activeDraft.submitting
@@ -201,108 +275,119 @@ public final class ForcasStore: ObservableObject {
   }
   /// Only explicit forks and host-confirmed successors may redirect the companion selection.
   let chatRedirects = PassthroughSubject<(from: String, to: String), Never>()
-  @Published public var activeSessionId: String? {
-    didSet {
-      if activeSessionId != oldValue {
-        lastInstalledPage = nil
-        drafts.select(activeSessionId)
-      }
-    }
+  public var activeSessionId: String? {
+    get { chat.activeSessionId }
+    set { chat.activeSessionId = newValue }
   }
   @Published public var activeBotChats: [OrcaBotChatRow] = []
   @Published var verifiedTabAgent:
     (selection: UUID, folder: OrcaWorkspace.Key, session: String, agent: String)?
-  @Published public var chatItems: [OrcaChatItem] = [] {
-    didSet {
-      if !installingChatPage { lastInstalledPage = nil }
-      schedulePresentedRowsUpdate()
-    }
+  public var chatItems: [OrcaChatItem] {
+    get { chat.chatItems }
+    set { chat.chatItems = newValue }
   }
-  public private(set) var presentedRows: [ChatPresentation.Row] = []
-  var lastInstalledPage: ChatPageFingerprint?
-  var installingChatPage = false
-  private var deferringPresentation = false
-  private var needsPresentation = false
-  var presentationRecomputeCount = 0
+  public var presentedRows: [ChatPresentation.Row] { chat.presentedRows }
+  var lastInstalledPage: ChatPageFingerprint? {
+    get { chat.lastInstalledPage }
+    set { chat.lastInstalledPage = newValue }
+  }
+  var installingChatPage: Bool {
+    get { chat.installingChatPage }
+    set { chat.installingChatPage = newValue }
+  }
+  var presentationRecomputeCount: Int { chat.presentationRecomputeCount }
 
   func withBatchedPresentation(_ body: () -> Void) {
-    let wasDeferring = deferringPresentation
-    deferringPresentation = true
-    defer {
-      deferringPresentation = wasDeferring
-      if !wasDeferring && needsPresentation {
-        needsPresentation = false
-        updatePresentedRows()
-      }
-    }
-    body()
+    chat.withBatchedPresentation(body)
   }
 
   func schedulePresentedRowsUpdate() {
-    if deferringPresentation {
-      needsPresentation = true
-    } else {
-      updatePresentedRows()
-    }
+    chat.schedulePresentedRowsUpdate()
   }
 
   func updatePresentedRows() {
-    ForcasSignposts.measure("chat.present") {
-      presentationRecomputeCount &+= 1
-      if !promptLocks.isEmpty, let session = activeSessionId {
-        let stale = promptLocks.filter { key in
-          guard key.session == session, let item = chatItems.last(where: { $0.id == key.id }) else {
-            return false
-          }
-          return key.fence != currentFence || item.revision > key.revision
-            || (item.revision == key.revision && !item.isPendingPrompt)
-        }
-        if !stale.isEmpty { promptLocks.subtract(stale) }
-      }
-      let hidden = activeDraft.queue.hidden.union(activeDraft.submissions.hidden)
-      let visible = hidden.isEmpty ? chatItems : chatItems.filter { !hidden.contains($0.id) }
-      presentedRows = ChatPresentation.rows(
-        requests.overlay(visible), working: liveTurn.working, bot: selectedBotId != nil,
-        aliases: activeDraft.submissions.aliases)
-    }
+    chat.updatePresentedRows()
   }
-  @Published public internal(set) var liveTurn = ChatLiveTurn() {
-    didSet {
-      if oldValue.working != liveTurn.working {
-        schedulePresentedRowsUpdate()
-      }
-    }
+
+  public var liveTurn: ChatLiveTurn {
+    get { chat.liveTurn }
+    set { chat.liveTurn = newValue }
   }
-  @Published public internal(set) var submissionProblems: [String: String] = [:]
-  var batchWindow = ChatBatchWindow()
-  @Published var promptLocks: Set<PromptKey> = []
-  var seenUnavailable: UUID?
-  var seenInFlight: Set<String> = []
-  var requestsTask: Task<Void, Never>?
-  @Published var requests = ChatRequests() {
-    didSet { if oldValue.rows != requests.rows { schedulePresentedRowsUpdate() } }
+  public var submissionProblems: [String: String] {
+    get { chat.submissionProblems }
+    set { chat.submissionProblems = newValue }
   }
-  @Published public internal(set) var chatReady = false
-  @Published public internal(set) var historyProblem: String?
-  @Published public var isLoadingChat: Bool = false
-  @Published public var isSendingMessage: Bool = false
-  @Published public var lastErrorMessage: String?
-  @Published public var isStartingServe: Bool = false
+  var batchWindow: ChatBatchWindow {
+    get { chat.batchWindow }
+    set { chat.batchWindow = newValue }
+  }
+  var promptLocks: Set<PromptKey> {
+    get { chat.promptLocks }
+    set { chat.promptLocks = newValue }
+  }
+  var seenUnavailable: UUID? {
+    get { chat.seenUnavailable }
+    set { chat.seenUnavailable = newValue }
+  }
+  var seenInFlight: Set<String> {
+    get { chat.seenInFlight }
+    set { chat.seenInFlight = newValue }
+  }
+  var requestsTask: Task<Void, Never>? {
+    get { chat.requestsTask }
+    set { chat.requestsTask = newValue }
+  }
+  var requests: ChatRequests {
+    get { chat.requests }
+    set { chat.requests = newValue }
+  }
+  public var chatReady: Bool {
+    get { chat.chatReady }
+    set { chat.chatReady = newValue }
+  }
+  public var historyProblem: String? {
+    get { chat.historyProblem }
+    set { chat.historyProblem = newValue }
+  }
+  public var isLoadingChat: Bool {
+    get { chat.isLoadingChat }
+    set { chat.isLoadingChat = newValue }
+  }
+  public var isSendingMessage: Bool {
+    get { chat.isSendingMessage }
+    set { chat.isSendingMessage = newValue }
+  }
+  public var lastErrorMessage: String? {
+    get { connection.lastErrorMessage }
+    set { connection.lastErrorMessage = newValue }
+  }
+  public var isStartingServe: Bool {
+    get { connection.isStartingServe }
+    set { connection.isStartingServe = newValue }
+  }
 
   private let credentialStore: any CredentialStoring
   private let runtimeDiscoverer: any LocalRuntimeDiscovering
   private let transportFactory: any OrcaTransportCreating
   private let serveManager: any ServeProcessManaging
-  private var reconnectBackoff: ReconnectBackoff
 
-  private var unixClient: (any OrcaUnaryRpcTransport)?
-  private(set) var wsClient: (any OrcaStreamingRpcTransport)?
-  var transport: (any OrcaUnaryRpcTransport)? {
-    if let wsClient { return wsClient }
-    return unixClient
+  private var unixClient: (any OrcaUnaryRpcTransport)? {
+    get { connection.unixClient }
+    set { connection.unixClient = newValue }
   }
-  private var currentRuntimeId: String?
-  private(set) var currentFence: Int = 1
+  var wsClient: (any OrcaStreamingRpcTransport)? {
+    get { connection.wsClient }
+    set { connection.wsClient = newValue }
+  }
+  var transport: (any OrcaUnaryRpcTransport)? { connection.transport }
+  private var currentRuntimeId: String? {
+    get { connection.currentRuntimeId }
+    set { connection.currentRuntimeId = newValue }
+  }
+  var currentFence: Int {
+    get { connection.currentFence }
+    set { connection.currentFence = newValue }
+  }
 
   private enum LiveFeed: String, Sendable, CaseIterable {
     case completions = "agentSession.subscribeTurnCompletions"
@@ -310,14 +395,22 @@ public final class ForcasStore: ObservableObject {
     case events = "runtime.clientEvents.subscribe"
   }
 
-  private(set) var usesCompletionFeed = false
-  private var pendingCompletions: [OrcaTurnCompletion] = []
-  private var liveFeedTask: Task<Void, Never>?
-  private var completionTask: Task<Void, Never>?
-  private var chatStreamId: String?
-
-  private var pollingTask: Task<Void, Never>?
-  private var reconnectTask: Task<Void, Never>?
+  var usesCompletionFeed: Bool {
+    get { roster.usesCompletionFeed }
+    set { roster.usesCompletionFeed = newValue }
+  }
+  private var liveFeedTask: Task<Void, Never>? {
+    get { connection.liveFeedTask }
+    set { connection.liveFeedTask = newValue }
+  }
+  private var chatStreamId: String? {
+    get { chat.chatStreamId }
+    set { chat.chatStreamId = newValue }
+  }
+  private var pollingTask: Task<Void, Never>? {
+    get { connection.pollingTask }
+    set { connection.pollingTask = newValue }
+  }
 
   public init(
     credentialStore: any CredentialStoring = KeychainCredentialStore(),
@@ -327,13 +420,17 @@ public final class ForcasStore: ObservableObject {
     portInventory: (any PortInventoryReading)? = nil,
     reconnectBackoff: ReconnectBackoff = ReconnectBackoff()
   ) {
+    self.connection = HostConnection(reconnectBackoff: reconnectBackoff)
     self.credentialStore = credentialStore
     self.runtimeDiscoverer = runtimeDiscoverer
     self.transportFactory = transportFactory
     self.serveManager = serveManager
-    self.reconnectBackoff = reconnectBackoff
     self.ports = PortOverview(
       reader: portInventory ?? LocalPortInventory(discoverer: runtimeDiscoverer, factory: transportFactory))
+    self.chat.presentationContext = { [weak self] in
+      guard let self else { return (1, false) }
+      return (self.connection.currentFence, self.selectedBotId != nil)
+    }
   }
 
   // MARK: - Computed Views
@@ -344,17 +441,16 @@ public final class ForcasStore: ObservableObject {
   }
 
   public var botRows: [BotIslandRow] {
-    let owners = BotStatusOwners(bots)
-    var statuses = sessionStatuses.filter { _, status in
-      guard let id = owners.id(for: status) else { return false }
-      return !drivesSidebar && outline.chats[id] == nil
-    }
-    for bot in bots where bot.hostId == "local" {
-      for row in outline.chats[bot.id] ?? [] where !row.closed {
-        statuses[row.sessionID] = sidebarStatus(row, workspace: bot.folderWorkspaceId)
+    roster.rankedRows(
+      outline: outline,
+      drivesSidebar: drivesSidebar,
+      sidebarStatus: { [weak self] row, workspace in
+        self?.sidebarStatus(row, workspace: workspace)
+          ?? OrcaSessionStatus(
+            sessionId: row.sessionID, workspaceId: workspace, agent: "", status: .idle,
+            updatedAt: row.lastActivityAt)
       }
-    }
-    return BotStatusReducer.rankBotRows(bots: bots, sessionStatuses: statuses, needsYouCounts: needsYouCounts)
+    )
   }
 
   public var activeRows: [BotIslandRow] { botRows.filter(\.isActive) }
@@ -397,22 +493,12 @@ public final class ForcasStore: ObservableObject {
   private func invalidateTransport() {
     creation = nil
     outline.invalidate()
-    releaseTranscript()
-    connectedOffer = nil
-    lastInstalledPage = nil
-    batchWindow.reset()
-    chatReady = false
-    liveTurn = ChatLiveTurn()
-    if !activeDraft.submitting { activeDraft.releaseDispatch() }
-    activeDraft.followUps = nil
-    activeDraft.followUpEpoch = nil
-    activeDraft.pendingResponse = false
+    chat.clearTransientForDisconnect()
     ports.setLocalSession(nil)
     terminal.unbind()
-    connectionID = UUID()
+    connection.invalidateTransports()
     selectionID = UUID()
     resetRequests()
-    historyID = UUID()
     refreshID = UUID()
     catalogRequest = UUID()
     catalogIndex = WorktreeIndex()
@@ -424,76 +510,32 @@ public final class ForcasStore: ObservableObject {
     repoArtworkTask?.cancel()
     artworkTask = nil
     repoArtworkTask = nil
-    expiryTask?.cancel()
-    historyTask?.cancel()
-    olderTask?.cancel()
-    countsAt = 0
-    pendingBots = []
-    allBotsChanged = false
-    sessionStatuses = [:]
-    pollingTask?.cancel()
-    botRefreshTask?.cancel()
-    subscriptionTask?.cancel()
-    pollingTask = nil
-    botRefreshTask = nil
-    subscriptionTask = nil
-    isSendingMessage = false
-    isLoadingChat = false
+    roster.invalidateTransient()
     navigation.loading = false
-    runtimeIsLocal = false
-    liveFeedTask?.cancel()
-    liveFeedTask = nil
-    completionTask?.cancel()
-    completionTask = nil
-    pendingCompletions = []
-    usesCompletionFeed = false
-    completions.resetBaseline()
-    chatStreamId = nil
-    pendingSubscription = nil
-    currentRuntimeId = nil
-    unixClient = nil
-    if let old = wsClient {
-      wsClient = nil
-      Task { await old.disconnect() }
-    }
   }
 
   private func beginConnection() -> UUID {
-    attemptID = UUID()
-    if let old = candidate {
-      candidate = nil
-      Task { await old.disconnect() }
-    }
-    reconnectTask?.cancel()
-    reconnectTask = nil
-    lastErrorMessage = nil
-    return attemptID
+    connection.beginAttempt()
   }
 
   private func adopt(identity: String) {
     if currentIdentity != identity {
       closeChatView()
-      drafts = ChatDraftCache()
+      chat.resetDrafts()
       outline.invalidate(reset: true)
       navigation = WorkspaceNavigation()
-      bots = []
-      botAvatarData = [:]
       repoIcons = [:]
-      needsYouCounts = [:]
-      sessionStatuses = [:]
-      completions = BotCompletionOrder()
+      roster.resetForIdentityChange()
     }
     currentIdentity = identity
   }
 
   public func stop() {
     ownedDirectory?.stop()
-    startupTask?.cancel()
-    startupTask = nil
-    _ = beginConnection()
+    connection.stopAll()
     invalidateTransport()
     closeChatView()
-    drafts = ChatDraftCache()
+    chat.resetDrafts()
     // A runtime launched from Settings may now own other clients and jobs.
     // Closing this client must never terminate the shared Orca process.
     AppLogger.store.info("ForcasStore stopped")
@@ -551,7 +593,7 @@ public final class ForcasStore: ObservableObject {
         runtimeIsLocal = true
         remoteIdentity = nil
         connectionStatus = .liveUnix(runtimeId: local.metadata.runtimeId)
-        reconnectBackoff.reset()
+        connection.resetBackoff()
         await refreshBots()
         guard attempt == attemptID, wsClient == nil, unixClient != nil else { return }
         startAdaptiveUnixPolling()
@@ -716,7 +758,7 @@ public final class ForcasStore: ObservableObject {
       ports.setLocalSession(.init(runtimeID: currentRuntimeId, client: client))
     }
     connectionStatus = .liveWebSocket(endpoint: offer.endpoint)
-    reconnectBackoff.reset()
+    connection.resetBackoff()
 
     if persist {
       do {
@@ -781,80 +823,14 @@ public final class ForcasStore: ObservableObject {
   }
 
   private func handleCompletionFrame(_ frame: OrcaRpcStreamFrame) {
-    guard frame.ok, frame.result?["type"]?.stringValue != "end" else {
-      usesCompletionFeed = false
-      return
-    }
-    guard frame.result?["type"]?.stringValue == "completion", let raw = frame.result?["completion"],
-      let edge = OrcaTurnCompletion(raw)
-    else { return }
-    pendingCompletions.append(edge)
-    if pendingCompletions.count >= 128 {
-      completionTask?.cancel()
-      publishCompletions()
-    } else if completionTask == nil {
-      completionTask = Task { [weak self] in
-        do { try await Task.sleep(for: .milliseconds(40)) } catch { return }
-        self?.publishCompletions()
-      }
-    }
-  }
-
-  private func publishCompletions() {
-    completionTask = nil
-    var next = completions
-    next.record(bots: bots, edges: pendingCompletions)
-    pendingCompletions.removeAll(keepingCapacity: true)
-    if completions != next { completions = next }
+    roster.handleCompletionFrame(frame)
   }
 
   private func handleStatusStreamFrame(_ frame: OrcaRpcStreamFrame) {
-    guard frame.ok, let result = frame.result, let type = result["type"]?.stringValue else {
-      if !frame.ok {
-        AppLogger.transport.warning(
-          "Status stream unavailable"
-        )
-      }
-      return
-    }
-
-    switch type {
-    case "snapshot":
-      guard let sessions = result["sessions"]?.arrayValue else { return }
-      var next: [String: OrcaSessionStatus] = [:]
-      for raw in sessions {
-        if let parsed = OrcaSessionStatus.parse(raw) {
-          next[parsed.sessionId] = parsed
-        }
-      }
-      for (id, existing) in sessionStatuses {
-        if let incoming = next[id], existing.updatedAt > incoming.updatedAt { next[id] = existing }
-      }
-      if sessionStatuses != next { sessionStatuses = next }
-
-    case "status":
-      if let raw = result["session"], let parsed = OrcaSessionStatus.parse(raw),
-        parsed != sessionStatuses[parsed.sessionId],
-        sessionStatuses[parsed.sessionId].map({ $0.updatedAt <= parsed.updatedAt }) ?? true
-      {
-        sessionStatuses[parsed.sessionId] = parsed
-      }
-
-    case "removed":
-      let ids = Set(result["sessionIds"]?.stringArrayValue ?? [])
-      if !ids.isEmpty {
-        sessionStatuses = sessionStatuses.filter { !ids.contains($0.key) }
-        if drivesSidebar {
-          let affected = outline.chats.compactMap { key, rows in
-            rows.contains { ids.contains($0.sessionID) } ? key : nil
-          }
-          if !affected.isEmpty { scheduleBotRefresh(ids: affected) }
-          scheduleCatalogRefresh(metadata: false)
-        }
-      }
-
-    default:
-      break
+    let outcome = roster.applyStatusFrame(frame, outline: outline, drivesSidebar: drivesSidebar)
+    if outcome.removedSessions {
+      if !outcome.affectedBotIDs.isEmpty { scheduleBotRefresh(ids: outcome.affectedBotIDs) }
+      if drivesSidebar { scheduleCatalogRefresh(metadata: false) }
     }
   }
 
@@ -883,32 +859,14 @@ public final class ForcasStore: ObservableObject {
   }
 
   private func scheduleBotRefresh(ids: [String]?) {
-    if let ids { pendingBots.formUnion(ids) } else { allBotsChanged = true }
-    guard botRefreshTask == nil else { return }
-    botRefreshTask = Task { [weak self] in
-      do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
-      guard let self else { return }
-      let changed = allBotsChanged ? nil : pendingBots
-      pendingBots = []
-      allBotsChanged = false
-      botRefreshTask = nil
-      await refreshBots(changed: changed)
+    roster.scheduleRefresh(ids: ids) { [weak self] changed in
+      await self?.refreshBots(changed: changed)
     }
   }
 
   private func applyCounts(_ value: JSONValue) {
-    guard let data = value["counts"]?.objectValue else { return }
-    let stamp = value["at"]?.doubleValue ?? 0
-    guard stamp >= countsAt else { return }
-    countsAt = stamp
-    let next = data.compactMapValues { $0.intValue }.filter { $0.value > 0 }
-    if needsYouCounts != next { needsYouCounts = next }
-    expiryTask?.cancel()
-    if let delay = value["staleInMs"]?.intValue, delay > 0 {
-      expiryTask = Task { [weak self] in
-        do { try await Task.sleep(for: .milliseconds(max(250, delay))) } catch { return }
-        await self?.refreshBots(changed: [])
-      }
+    roster.applyCounts(value) { [weak self] in
+      await self?.refreshBots(changed: [])
     }
   }
 
@@ -939,25 +897,9 @@ public final class ForcasStore: ObservableObject {
   }
 
   private func applyBots(_ raw: JSONValue) {
-    let snap = OrcaBotListSnapshot.parse(raw)
-    applyCounts([
-      "counts": raw["needsYou"] ?? .null, "at": raw["needsYouAt"] ?? .null,
-      "staleInMs": raw["needsYouStaleInMs"] ?? .null
-    ])
-    if botsError != nil { botsError = nil }
     let previous = selectedBot
-    if bots != snap.bots {
-      let previousBots = Dictionary(bots.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-      for bot in snap.bots
-      where previousBots[bot.id]?.avatar != bot.avatar
-        || previousBots[bot.id]?.avatarRevision != bot.avatarRevision
-      {
-        botAvatarData[bot.id] = nil
-      }
-      bots = snap.bots
-      let live = Set(bots.map(\.id))
-      for id in botAvatarData.keys where !live.contains(id) { botAvatarData[id] = nil }
-      outline.reconcile(bots: bots)
+    roster.applyBotListSnapshot(raw, outline: outline) { [weak self] in
+      await self?.refreshBots(changed: [])
     }
     if let previous, let current = selectedBot, previous.hostId != current.hostId {
       closeChatView()
@@ -966,7 +908,6 @@ public final class ForcasStore: ObservableObject {
       if creation != nil { creation = nil }
       if navigation.surface == .terminal { terminal.unbind() }
     }
-    if bots.isEmpty, !needsYouCounts.isEmpty { needsYouCounts = [:] }
     resolveBotArtwork()
     if selectedBotId != nil, selectedBot == nil { closeChatView() }
   }
@@ -1059,48 +1000,19 @@ public final class ForcasStore: ObservableObject {
   }
 
   private func stopChatObservation() {
-    releaseTranscript()
     creation = nil
-    lastInstalledPage = nil
-    batchWindow.reset()
-    chatReady = false
-    liveTurn = ChatLiveTurn()
-    if !activeDraft.submitting { activeDraft.releaseDispatch() }
-    activeDraft.followUps = nil
-    activeDraft.followUpEpoch = nil
-    activeDraft.pendingResponse = false
-    pendingSubscription = nil
     selectionID = UUID()
     resetRequests()
-    historyID = UUID()
-    historyTask?.cancel()
-    historyTask = nil
-    olderTask?.cancel()
-    olderTask = nil
-    subscriptionTask?.cancel()
-    subscriptionTask = nil
-    if let stream = chatStreamId, let session = activeSessionId, let ws = wsClient {
+    let ws = wsClient
+    chat.stopObservation { session, stream in
+      guard let ws else { return }
       Task { await Self.unsubscribe(ws, session: session, stream: stream) }
     }
-    chatStreamId = nil
-    isLoadingChat = false
-    isSendingMessage = false
   }
 
   private func retireChat() {
     stopChatObservation()
-    if activeDraft.readingOffset != nil, activeDraft.history.head != nil {
-      // Bound inactive chat memory. A page beyond this limit is available again on demand.
-      activeDraft.history.saved = Array(chatItems.suffix(240))
-      if chatItems.count > 240 {
-        activeDraft.history = ChatHistoryWindow()
-        activeDraft.readingOffset = nil
-      }
-    }
-    activeSessionId = nil
-    if !submissionProblems.isEmpty { submissionProblems.removeAll() }
-    currentFence = 1
-    chatItems = []
+    chat.retire { [weak self] in self?.currentFence = 1 }
     lastErrorMessage = nil
   }
 
@@ -1168,8 +1080,7 @@ public final class ForcasStore: ObservableObject {
   }
 
   private func blockStaleChat(_ issue: String) {
-    if chatReady { chatReady = false }
-    if historyProblem != issue { historyProblem = issue }
+    chat.blockStale(issue)
   }
 
   public func retryHistory(for draft: ChatDraft) async {
@@ -1277,13 +1188,7 @@ public final class ForcasStore: ObservableObject {
   }
 
   private func releaseTranscript() {
-    legacyHistory = false
-    lastChatFailure = nil
-    if historyProblem != nil { historyProblem = nil }
-    historyRetries = true
-    liveRetry.succeeded()
-    if transcriptOnly { transcriptOnly = false }
-    if transcriptLimited { transcriptLimited = false }
+    chat.releaseTranscript()
   }
 
   /// Reads the host's text projection over the interactive channel, which advertises the same
@@ -1529,18 +1434,7 @@ public final class ForcasStore: ObservableObject {
     method: String,
     params: [String: JSONValue]? = nil
   ) async throws -> JSONValue {
-    guard let client = transport else { throw OrcaRpcError.closed }
-    let result = try await client.call(method: method, params: params)
-    if result["ok"]?.boolValue == false {
-      // Turn outcomes carry a typed refusal beside `ok: false`. Keep it with the error.
-      let error = result["error"]
-      throw OrcaRpcError.rpcError(
-        code: error?["code"]?.stringValue ?? "not_accepted",
-        message: error?["message"]?.stringValue ?? "Orca rejected the operation.",
-        refusal: OrcaRefusal(error: error) ?? OrcaRefusal(result["refusal"])
-      )
-    }
-    return result
+    try await connection.callRPC(method: method, params: params)
   }
 
   private func startAdaptiveUnixPolling() {
@@ -1621,28 +1515,13 @@ public final class ForcasStore: ObservableObject {
     else { return }
     // agent.list is the complete set of open agent summaries. Missing rows are never
     // an invitation to fetch an unselected journal.
-    var next = snapshot
-    if !workspaceSuspended, let sid = activeSessionId, let detail = sessionStatuses[sid],
-      detail.updatedAt >= (next[sid]?.updatedAt ?? 0)
-    {
-      next[sid] = detail
-    }
-    if sessionStatuses != next { sessionStatuses = next }
+    roster.applyUnixAgentStatuses(
+      snapshot, activeSessionId: activeSessionId, suspended: workspaceSuspended)
   }
 
   private func scheduleDiscoveryRetry() {
-    reconnectTask?.cancel()
-    let delay = reconnectBackoff.nextDelaySeconds()
-    AppLogger.transport.info(
-      "Scheduling reconnect attempt #\(reconnectBackoff.attempt) in \(String(format: "%.1f", delay))s"
-    )
-    reconnectTask = Task { [weak self] in
-      try? await Task.sleep(for: .seconds(delay))
-      guard !Task.isCancelled, let self else { return }
-      if case .offline = self.connectionStatus {
-        self.reconnectTask = nil
-        await self.connectBestAvailable()
-      }
+    connection.scheduleReconnect { [weak self] in
+      await self?.connectBestAvailable()
     }
   }
 }
