@@ -204,7 +204,7 @@ authorization of the copyright holder.
 
 Lucide and Feather
 https://lucide.dev/
-The application glyphs, including the terminal glyph in the app icon, are
+The in-app glyphs, including the terminal glyph, are
 distributed with their ISC and MIT terms in Assets/LUCIDE-LICENSE.txt.
 
 Simple Icons
