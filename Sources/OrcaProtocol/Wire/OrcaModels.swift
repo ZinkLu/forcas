@@ -211,6 +211,9 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
   public let turnOutcome: OrcaTurnOutcome?
   public let updatedAt: Double
   public let statusStartedAt: Double?
+  public let backgroundTasks: [BackgroundTask]
+  public let children: [AgentChildWorkView]
+  public let rewindBlockedReason: String?
 
   public init(
     sessionId: String,
@@ -228,7 +231,8 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
     stopping: Bool = false,
     turnOutcome: OrcaTurnOutcome? = nil,
     updatedAt: Double = Date().timeIntervalSince1970 * 1000,
-    statusStartedAt: Double? = nil
+    statusStartedAt: Double? = nil, backgroundTasks: [BackgroundTask] = [],
+    children: [AgentChildWorkView] = [], rewindBlockedReason: String? = nil
   ) {
     self.sessionId = sessionId
     self.workspaceId = workspaceId
@@ -246,6 +250,9 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
     self.turnOutcome = turnOutcome
     self.updatedAt = updatedAt
     self.statusStartedAt = statusStartedAt
+    self.backgroundTasks = backgroundTasks
+    self.children = children
+    self.rewindBlockedReason = rewindBlockedReason
   }
 
   public var activitySubtitle: String {
@@ -307,7 +314,10 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
       stopping: value["stopping"]?.boolValue ?? false,
       turnOutcome: value["turnOutcome"]?.stringValue.map(OrcaTurnOutcome.init(wireValue:)),
       updatedAt: value["updatedAt"]?.doubleValue ?? 0,
-      statusStartedAt: value["statusStartedAt"]?.doubleValue
+      statusStartedAt: value["statusStartedAt"]?.doubleValue,
+      backgroundTasks: value.entries("backgroundTasks", BackgroundTask.init),
+      children: value.entries("children", AgentChildWorkView.init),
+      rewindBlockedReason: value.nonemptyString("rewindBlockedReason")
     )
   }
 }
@@ -495,7 +505,7 @@ public struct OrcaChatItem: Identifiable, Equatable, Sendable {
     }
 
     guard let parsedKind else { return nil }
-    let detail = OrcaChatDetail(body)
+    let detail = OrcaChatDetail(body, shortened: value["shortened"] == true)
     if bodyKind == "approval" || bodyKind == "question" {
       let options = (body["options"]?.arrayValue ?? []).compactMap(OrcaPromptOption.parse)
       let invalidApproval =
@@ -526,19 +536,23 @@ public struct OrcaHistoryPage: Equatable, Sendable {
   public let items: [OrcaChatItem]
   public let removedItemIds: [String]
   public let hasOlder: Bool
+  public let backgroundTasks: BackgroundTaskState?
+  public let subagentRoster: [SubagentRosterEntry]
 
   public init(
     sessionId: String,
     fence: Int,
     items: [OrcaChatItem],
     removedItemIds: [String],
-    hasOlder: Bool
+    hasOlder: Bool, backgroundTasks: BackgroundTaskState? = nil, subagentRoster: [SubagentRosterEntry] = []
   ) {
     self.sessionId = sessionId
     self.fence = fence
     self.items = items
     self.removedItemIds = removedItemIds
     self.hasOlder = hasOlder
+    self.backgroundTasks = backgroundTasks
+    self.subagentRoster = subagentRoster
   }
 
   public static func parse(_ pageValue: JSONValue, fallbackFence: Int = 1) -> OrcaHistoryPage {
@@ -553,7 +567,9 @@ public struct OrcaHistoryPage: Equatable, Sendable {
       fence: fence,
       items: items,
       removedItemIds: removed,
-      hasOlder: hasOlder
+      hasOlder: hasOlder,
+      backgroundTasks: pageValue["backgroundTasks"].flatMap(BackgroundTaskState.init),
+      subagentRoster: pageValue.entries("subagentRoster", SubagentRosterEntry.init)
     )
   }
 }

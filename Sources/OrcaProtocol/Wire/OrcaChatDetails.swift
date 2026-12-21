@@ -141,6 +141,8 @@ public struct OrcaChatDetail: Equatable, Sendable {
   public let origin: String?
   public let role: String?
   public let from: JSONValue?
+  public let agentSource: AgentMessageSource?
+  public let shortened: Bool
   public let typedBy: JSONValue?
   public let sentAs: String?
   public let lifecycle: JSONValue?
@@ -162,14 +164,16 @@ public struct OrcaChatDetail: Equatable, Sendable {
   public let subject: OrcaApprovalSubject
   public let approvalSubject: String?
   public let restricted: Bool
-  public init(_ raw: JSONValue = .null) {
+  public init(_ raw: JSONValue = .null, shortened: Bool = false) {
     questions = OrcaQuestion.parse(raw)
+    self.shortened = shortened
     answers = OrcaQuestionAnswer.receipts(raw)
     grouped = raw["questions"]?.arrayValue != nil
     completedAt = raw["completedAt"]?.doubleValue
     origin = raw["origin"]?.stringValue ?? raw["orcaNotice"]?.stringValue
     role = raw["role"]?.stringValue
     from = raw["from"]
+    agentSource = from.flatMap(AgentMessageSource.init)
     typedBy = raw["typedBy"]
     sentAs = raw["sentAs"]?.stringValue
     lifecycle = raw["kind"] == "turn" ? raw : raw["turnLifecycle"]
