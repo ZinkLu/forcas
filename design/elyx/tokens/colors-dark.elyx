@@ -19,6 +19,7 @@ export darkSurface = tokens : base.surface {
   sheet-code: rgb(6.2745%, 7.0588%, 8.8235%),
   sheet-hover: rgb(13.7255%, 15.2941%, 18.8235%),
   pill-bg: rgb(10.9804%, 11.7647%, 14.5098%, 84%),
+  notch-glass: pill-bg,
   pill-idle-bg: rgb(9.8039%, 10.5882%, 12.9412%, 74%),
   pill-needs-you-bg: rgb(17%, 13%, 9%, 80%),
   drag-capsule: rgb(96.0784%, 96.8627%, 98.4314%),

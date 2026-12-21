@@ -184,7 +184,7 @@ export protocolAttentionCards = frame {
 
     title = text {
       fill: c.ink.primary,
-      contents: "B   ·   Needs you",
+      contents: "B   ·   Needs You",
       font-size: n.typeSize.heading,
       font-family: f.family.ui,
       font-style: "Medium",
@@ -828,7 +828,7 @@ export orcaCardRegistry = frame {
 export orcaDecisionKit = frame {
   doc: "Only a submitted question becomes a receipt. Request expiry and transport errors keep a recovery action available.",
   left: 320px,
-  top: 1728px,
+  top: 1736px,
   layout: {stack: {item-gap: 32px}},
   fill: c.surface.sheet,
   border: {color: c.border.strong, width: l.size.hairline},
@@ -1102,7 +1102,7 @@ export orcaDecisionKit = frame {
 export orcaTranscriptKit = frame {
   doc: "Prepending history preserves the reading anchor. Show the latest-message control beyond 48 pt and resume following within 4 pt.",
   left: 1904px,
-  top: 1728px,
+  top: 1736px,
   layout: {stack: {item-gap: 32px}},
   fill: c.surface.sheet,
   border: {color: c.border.strong, width: l.size.hairline},

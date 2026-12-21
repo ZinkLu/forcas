@@ -297,7 +297,7 @@ export projectSessionRowRunning = frame : projectSessionRow {
 
   sessionTitle {
     fill[0].color: colorTokens.ink.primary,
-    contents: "Phase 0 架构设计"
+    contents: "Phase 0 architecture"
   }
 
   sessionGlyph {
@@ -318,7 +318,7 @@ export projectSessionRowSelectedRunning = frame : projectSessionRow {
 
   sessionTitle {
     fill[0].color: colorTokens.ink.primary,
-    contents: "Phase 0 架构设计",
+    contents: "Phase 0 architecture",
     font-style: "Medium"
   }
 
@@ -366,7 +366,7 @@ export projectSessionRowUnread = frame : projectSessionRow {
 
   sessionTitle {
     fill[0].color: colorTokens.ink.primary,
-    contents: "玻璃材质渲染",
+    contents: "Glass rendering",
     font-style: "Medium"
   }
 

@@ -1,8 +1,6 @@
 import "tokens/colors.elyx" as colorTokens
-import "tokens/numbers.elyx" as numTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "blocks/sheet-header.elyx" as headerBlock
-import "controls/status-dot.elyx" as dots
 import "controls/glass.elyx" as glass
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composerBlock
@@ -69,7 +67,7 @@ export minimalCompanionZen = frame {
           stack: {direction: .column, align-items: .stretch, item-gap: 12px}
         },
         overflow: .clip,
-        padding: [16px, 24px, 12px],
+        padding: [12px, 16px, 8px],
         children: [msgUser, thinkingFolded, summaryFolded, liquidStream],
 
         msgUser = frame : messages.userMessageRow {
@@ -81,7 +79,7 @@ export minimalCompanionZen = frame {
             }
 
             msgText {
-              contents: "收起左边栏成极简图标轨，把思考和执行过程折叠成克制的单行，文字用柔和一点的流式显影。"
+              contents: "Collapse the sidebar to icons. Fold thoughts and commands into single rows and fade in new text."
             }
           }
         }
@@ -98,7 +96,7 @@ export minimalCompanionZen = frame {
           width: 100%,
 
           settledLine {
-            contents: "左侧图标栏已收窄到 44px，未读会话在头像右下角显示灰点。"
+            contents: "The rail is now 44 px wide. A gray dot marks unread chats on each avatar."
           }
         }
       }
@@ -121,10 +119,6 @@ export minimalCompanionZen = frame {
               filePill {
                 display: .none
               }
-
-              placeholderText {
-                contents: "Message, /command, or @file…"
-              }
             }
           }
         }
@@ -135,7 +129,7 @@ export minimalCompanionZen = frame {
   windowMaterial = frame : glass.sidebarLens {
     left: 0px,
     top: 0px,
-    width: 44px,
+    width: lengthTokens.size.rail-w,
     height: 100%,
     ignore-stack: .true,
     border[0].sides: [.top, .bottom, .left],
@@ -210,21 +204,11 @@ export minimalCompanionHoverProjects = frame {
             stack: {direction: .column, align-items: .stretch, item-gap: 12px}
           },
           overflow: .clip,
-          padding: [16px, 24px, 12px],
+          padding: [12px, 16px, 8px],
           children: [thinkingLive, summaryExpanded, liquidStream],
 
           thinkingLive = frame : messages.reasoningStreamingStrip {
-            width: 100%,
-
-            headRow {
-              overrides: [insert(working, after = .nil)],
-
-              breathDot {
-                display: .none
-              }
-            }
-
-            working = frame : dots.statusDotRunning {}
+            width: 100%
           }
 
           summaryExpanded = frame : messages.executionSummaryExpanded {
@@ -235,7 +219,7 @@ export minimalCompanionHoverProjects = frame {
             width: 100%,
 
             settledLine {
-              contents: "左侧图标栏已收窄到 44px，未读会话在头像右下角显示灰点。"
+              contents: "The rail is now 44 px wide. A gray dot marks unread chats on each avatar."
             }
           }
         }
@@ -273,7 +257,7 @@ export minimalCompanionHoverProjects = frame {
   windowMaterial = frame : glass.sidebarLens {
     left: 0px,
     top: 0px,
-    width: 44px,
+    width: lengthTokens.size.rail-w,
     height: 100%,
     ignore-stack: .true,
     border[0].sides: [.top, .bottom, .left],
@@ -338,82 +322,7 @@ export minimalCompanionHoverTerm = frame {
         children: [sheetTopBar, termCanvas],
 
         sheetTopBar = frame : headerBlock.sheetHeaderWildTerminal {
-          width: 100%,
-          border[0].color: colorTokens.surface.notch-border,
-
-          titleCluster {
-            hostBadge {
-              fill[0].color: colorTokens.surface.notch-border,
-
-              hIco {
-                fill[0].color: colorTokens.surface.notch-muted
-              }
-
-              hTxt {
-                fill[0].color: colorTokens.surface.notch-ink,
-                line-height: numTokens.lineHeight.micro,
-                vertical-align: .center
-              }
-            }
-
-            sessionCluster {
-              termIco {
-                fill[0].color: colorTokens.surface.notch-muted
-              }
-
-              termTitle {
-                fill[0].color: colorTokens.surface.notch-ink,
-                line-height: numTokens.lineHeight.normal,
-                vertical-align: .center
-              }
-            }
-          }
-
-          actionCluster {
-            quotaTrigger {
-              lens {
-                fill[0].color: colorTokens.surface.notch-border,
-                shadow[1].inner-shadow.visible: .false
-              }
-
-              ringBadge {
-                providerIco {
-                  fill[0].color: colorTokens.surface.notch-ink
-                }
-              }
-
-              pctTxt {
-                fill[0].color: colorTokens.surface.notch-ink
-              }
-            }
-
-            portsTrigger {
-              lens {
-                fill[0].color: colorTokens.surface.notch-border,
-                shadow[1].inner-shadow.visible: .false
-              }
-
-              globe {
-                fill[0].color: colorTokens.surface.notch-ink
-              }
-
-              portText {
-                fill[0].color: colorTokens.surface.notch-ink
-              }
-            }
-
-            filesToggleBtn {
-              glyph {
-                fill[0].color: colorTokens.surface.notch-ink
-              }
-            }
-
-            openExternalBtn {
-              glyph {
-                fill[0].color: colorTokens.surface.notch-ink
-              }
-            }
-          }
+          width: 100%
         }
 
         termCanvas = frame {
@@ -441,7 +350,7 @@ export minimalCompanionHoverTerm = frame {
   windowMaterial = frame : glass.sidebarLens {
     left: 0px,
     top: 0px,
-    width: 44px,
+    width: lengthTokens.size.rail-w,
     height: 100%,
     ignore-stack: .true,
     border[0].sides: [.top, .bottom, .left],

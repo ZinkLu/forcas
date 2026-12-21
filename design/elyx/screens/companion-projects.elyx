@@ -65,7 +65,7 @@ export projectWorktreeAgent = frame {
               }
 
               sessionTitle {
-                contents: "Phase 0 架构设计"
+                contents: "Phase 0 architecture"
               }
 
               selection {
@@ -119,7 +119,7 @@ export projectWorktreeAgent = frame {
             }
 
             msgText {
-              contents: "开始写 Phase 0 之前，把几个窗口默认行为参数让我用选项拍个板。"
+              contents: "Before starting Phase 0, let me choose the default window behavior."
             }
           }
         }
@@ -161,13 +161,39 @@ export projectNoSelection = frame : projectWorktreeAgent {
   left: 320px,
   top: 912px,
 
-  leftSidebar {
-    navScroll {
-      projForcas {
+  sheetInsetWrapper {
+    insetPaperSheet {
+      composerDock {
         display: .none
       }
 
-      projFireside {
+      conversationStream {
+        overrides: [insert(createProject, after = .nil)],
+
+        questionGate {
+          display: .none
+        }
+
+        msgUser {
+          display: .none
+        }
+
+        layout.stack.justify-content: .center,
+        layout.stack.align-items: .center,
+        padding-top: 0px,
+        padding-left: 0px,
+        padding-bottom: 0px,
+        padding-right: 0px
+      }
+
+      @with-variant(headerBlock.sheetHeaderNoSelection)
+      sheetTopBar {}
+    }
+  }
+
+  leftSidebar {
+    navScroll {
+      projPuzle {
         display: .none
       }
 
@@ -175,57 +201,11 @@ export projectNoSelection = frame : projectWorktreeAgent {
         display: .none
       }
 
-      projPuzle {
+      projFireside {
         display: .none
       }
-    }
-  }
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      sheetTopBar {
-        titleCluster {
-          worktreeBadge {
-            display: .none
-          }
-
-          sessionCluster {
-            sessionIco {
-              display: .none
-            }
-
-            sessionTitle {
-              contents: "Projects"
-            }
-          }
-        }
-
-        actionCluster {
-          openOrcaBtn {
-            display: .none
-          }
-        }
-      }
-
-      conversationStream {
-        layout.stack.justify-content: .center,
-        layout.stack.align-items: .center,
-        padding-top: 0px,
-        padding-left: 0px,
-        padding-bottom: 0px,
-        padding-right: 0px,
-        overrides: [insert(createProject, after = .nil)],
-
-        msgUser {
-          display: .none
-        }
-
-        questionGate {
-          display: .none
-        }
-      }
-
-      composerDock {
+      projForcas {
         display: .none
       }
     }
@@ -258,10 +238,6 @@ export projectOffline = frame : projectNoSelection {
       sheetTopBar {
         actionCluster {
           portsTrigger {
-            display: .none
-          }
-
-          quotaTrigger {
             display: .none
           }
         }
@@ -512,88 +488,7 @@ export projectWorktreeTerminal = frame {
       children: [sheetTopBar, termBodyWrap],
 
       sheetTopBar = frame : headerBlock.sheetHeaderWorktreeTerminal {
-        width: 100%,
-        border[0].color: colorTokens.surface.notch-border,
-
-        titleCluster {
-          worktreeBadge {
-            fill[0].color: colorTokens.surface.notch-border,
-
-            wtPath {
-              fill[0].color: colorTokens.surface.notch-ink,
-              line-height: numTokens.lineHeight.micro,
-              vertical-align: .center
-            }
-
-            wtHost {
-              fill[0].color: colorTokens.surface.notch-muted,
-              line-height: numTokens.lineHeight.micro,
-              vertical-align: .center
-            }
-
-            wtDot {
-              display: .none
-            }
-          }
-
-          sessionCluster {
-            sessionIco {
-              fill[0].color: colorTokens.surface.notch-muted
-            }
-
-            sessionTitle {
-              fill[0].color: colorTokens.surface.notch-ink,
-              line-height: numTokens.lineHeight.normal,
-              vertical-align: .center
-            }
-          }
-        }
-
-        actionCluster {
-          quotaTrigger {
-            lens {
-              fill[0].color: colorTokens.surface.notch-border,
-              shadow[1].inner-shadow.visible: .false
-            }
-
-            ringBadge {
-              providerIco {
-                fill[0].color: colorTokens.surface.notch-ink
-              }
-            }
-
-            pctTxt {
-              fill[0].color: colorTokens.surface.notch-ink
-            }
-          }
-
-          portsTrigger {
-            lens {
-              fill[0].color: colorTokens.surface.notch-border,
-              shadow[1].inner-shadow.visible: .false
-            }
-
-            globe {
-              fill[0].color: colorTokens.surface.notch-ink
-            }
-
-            portText {
-              fill[0].color: colorTokens.surface.notch-ink
-            }
-          }
-
-          filesToggleBtn {
-            glyph {
-              fill[0].color: colorTokens.surface.notch-ink
-            }
-          }
-
-          openOrcaBtn {
-            glyph {
-              fill[0].color: colorTokens.surface.notch-ink
-            }
-          }
-        }
+        width: 100%
       }
 
       termBodyWrap = frame {

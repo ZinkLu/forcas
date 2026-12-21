@@ -9,8 +9,8 @@ import "screens/companion-files.elyx" as fileScreens
 import "resources/assets/plus.svg" as plus
 import "resources/assets/server.svg" as serverIcon
 import "resources/assets/search.svg" as searchIcon
-import "resources/assets/laptop.svg" as laptopIcon
 import "resources/assets/x-close.svg" as closeIcon
+import "resources/assets/laptop.svg" as laptopIcon
 import "resources/assets/file-text.svg" as fileTextIcon
 import "resources/assets/activity.svg" as pulse
 import "resources/assets/panel-right.svg" as panelRight

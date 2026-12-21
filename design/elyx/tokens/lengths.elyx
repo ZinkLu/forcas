@@ -29,7 +29,7 @@ export size = tokens {
   window-h: 632,
   sidebar-w: 240,
   drawer-w: 208,
-  rail-w: 56,
+  rail-w: 44,
   row-w: 216,
   subrow-w: 188,
   row-h: 32,
@@ -59,7 +59,7 @@ export frost = tokens {
   sidebar: 24,
   overlay: 24,
   menu: 28,
-  notch: 8,
+  notch: 16,
   floating: 12,
   input: 16,
   control: 8

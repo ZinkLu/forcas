@@ -2,7 +2,6 @@ import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "blocks/sidebar.elyx" as sidebarBlock
 import "controls/glass.elyx" as glass
-import "controls/traffic-lights.elyx" as chrome
 import "blocks/file-drawer.elyx" as fileBlock
 import "controls/icon-button.elyx" as buttons
 import "blocks/terminal-follow.elyx" as terminal
@@ -390,7 +389,7 @@ export companionFileMinimalSearch = frame {
   windowMaterial = frame : glass.sidebarLens {
     left: 0px,
     top: 0px,
-    width: 44px,
+    width: l.size.rail-w,
     height: 100%,
     ignore-stack: .true,
     border[0].sides: [.top, .bottom, .left]
@@ -398,21 +397,10 @@ export companionFileMinimalSearch = frame {
 
   leftSidebar = frame : rail.iconRailProjects {
     width: 100%,
-    padding-top: 12px,
-    padding-left: 4px,
-    padding-bottom: 12px,
-    padding-right: 4px,
     border[0].color: c.border.strong,
     border[0].sides: .right,
-    border[0].width: l.size.hairline,
-    overrides: [insert(windowButtons, after = .nil)],
-
-    trafficMini {
-      display: .none
-    }
+    border[0].width: l.size.hairline
   }
-
-  windowButtons = frame : chrome.trafficLights {}
 
   centerPreview = frame : fileBlock.centerCodePreview {
     width: 100%,
@@ -433,6 +421,60 @@ export companionFileMinimalSearch = frame {
   }
 
   rightFileTree = frame : fileBlock.fileTreeSidebarSearch {
+    width: 100%,
+    height: 100%
+  }
+}
+
+// The same drawer also hosts native playback in the document area.
+export companionFileVideoPreview = frame : companionFileMediaPreview {
+  doc: "Select a video in the remote file tree to show the native player.",
+  left: 320px,
+  top: 2408px,
+  overrides: [
+    insert(centerPreview, after = companionFileMediaPreview.leftSidebar),
+    remove(companionFileMediaPreview.centerPreview)
+  ],
+
+  rightFileTree {
+    treeBody {
+      fileVideo {
+        fill[0].color: c.surface.shell-selected,
+        border[0].color: c.border.subtle,
+
+        name {
+          fill[0].color: c.ink.primary,
+          font-style: "Medium"
+        }
+
+        ico {
+          fill[0].color: c.ink.primary
+        }
+
+        border[0].width: l.size.hairline,
+
+        cloudDot {
+          meta: {label: "Cached"}
+        }
+      }
+
+      filePdf {
+        border[0]: .nil,
+        fill[0]: .nil,
+
+        name {
+          fill[0].color: c.ink.secondary,
+          font-style: "Regular"
+        }
+
+        ico {
+          fill[0].color: c.ink.tertiary
+        }
+      }
+    }
+  }
+
+  centerPreview = frame : fileBlock.centerVideoPreview {
     width: 100%,
     height: 100%
   }

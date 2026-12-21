@@ -67,11 +67,7 @@ export companionNeedsYou = frame {
             chatsRailWrap {
               chatsRail {
                 @with-variant(subrows.botChatRowSelectedNeedsYou)
-                chatNeeds {
-                  chatTitle {
-                    contents: "Story Table merge"
-                  }
-                }
+                chatNeeds {}
               }
             }
           }
@@ -251,7 +247,7 @@ export companionNeedsYou = frame {
 
   anchoredPortsPopover = frame : portsBlock.portsPopover {
     top: 52px,
-    right: 16px,
+    right: 24px,
     display: .none
   }
 }

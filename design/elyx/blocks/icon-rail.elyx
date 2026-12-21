@@ -29,7 +29,7 @@ import "resources/assets/plug.svg" as opsIcon
 export iconRailBots = frame {
   left: 320px,
   top: 40px,
-  width: 44px,
+  width: lengthTokens.size.rail-w,
   height: lengthTokens.size.window-h,
   layout: {
     grid: {
@@ -138,7 +138,6 @@ export iconRailBots = frame {
     }
   }
 
-  // The hit target stays on the grid. Only the fitted source artwork is 22 pt.
   level1Stack = frame {
     width: 100%,
     height: 100%,
@@ -164,8 +163,8 @@ export iconRailBots = frame {
       }
 
       glyph = asset {
-        width: 22px,
-        height: 22px,
+        width: lengthTokens.size.avatar,
+        height: lengthTokens.size.avatar,
         fill: colorTokens.ink.primary,
         contents: botIcon,
         sizing: .fit
@@ -187,8 +186,8 @@ export iconRailBots = frame {
       children: [glyph, pip],
 
       glyph = asset {
-        width: 22px,
-        height: 22px,
+        width: lengthTokens.size.avatar,
+        height: lengthTokens.size.avatar,
         fill: colorTokens.ink.secondary,
         contents: botIcon,
         sizing: .fit
@@ -1158,7 +1157,7 @@ export railPopupBotForcass = frame {
       }
 
       chatTitle {
-        contents: "Forcas v2 原型与协议"
+        contents: "Forcas v2 protocol"
       }
     }
 
@@ -1170,7 +1169,7 @@ export railPopupBotForcass = frame {
       width: 100%,
 
       chatTitle {
-        contents: "ACP 协议调研"
+        contents: "ACP research"
       }
     }
   }

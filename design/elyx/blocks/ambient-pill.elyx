@@ -39,45 +39,12 @@ export notchIslandIdle = frame {
     pinnedQuotaGroup
   ],
 
-  lens = frame {
+  lens = frame : glass.notchLens {
     left: 0px,
     top: 0px,
     width: 100%,
     height: 100%,
-    ignore-stack: .true,
-    fill: {color: c.surface.pill-bg, opacity: 0.48},
-    border: {
-      color: c.border.pill-edge,
-      width: l.size.hairline,
-      sides: [.bottom, .left, .right]
-    },
-    shadow: [
-      {
-        inner-shadow: {
-          color: c.border.pill-edge,
-          offset: point(0px, -1px),
-          blur-radius: 4px
-        }
-      },
-      {
-        drop-shadow: {
-          color: c.chrome.shadow-pill,
-          offset: point(0px, 4px),
-          blur-radius: 8px
-        }
-      }
-    ],
-    filter: {
-      type: .glass,
-      radius: l.frost.input,
-      depth: n.optics.depth,
-      refraction: n.optics.input-bend,
-      dispersion: n.optics.fringe,
-      light-angle: 325deg,
-      light-intensity: n.optics.input-light
-    },
-    corner-radius: [0px, 0px, 12px, 12px],
-    corner-smoothing: 0.6
+    ignore-stack: .true
   }
 
   botGlyph = asset {

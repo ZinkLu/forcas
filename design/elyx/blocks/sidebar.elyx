@@ -354,7 +354,7 @@ export sidebarBots = frame {
               width: 100%,
 
               chatTitle {
-                contents: "Forcas v2 原型与协议"
+                contents: "Forcas v2 protocol"
               }
             }
 
@@ -407,7 +407,7 @@ export sidebarBots = frame {
               width: 100%,
 
               chatTitle {
-                contents: "Story Table 合并审批"
+                contents: "Story Table merge"
               }
             }
           }
@@ -581,7 +581,7 @@ export sidebarProjects = frame {
             }
 
             sessionTitle {
-              contents: "灵动岛动效联调"
+              contents: "Island motion"
             }
           }
 

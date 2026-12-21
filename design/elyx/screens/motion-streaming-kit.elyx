@@ -237,7 +237,7 @@ export motionStreamingKit = frame {
 
           description = text {
             fill: c.ink.secondary,
-            contents: "Needs you",
+            contents: "Needs You",
             font-size: n.typeSize.caption,
             font-family: f.family.ui,
             font-style: "Regular",

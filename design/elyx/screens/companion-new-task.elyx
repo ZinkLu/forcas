@@ -70,8 +70,7 @@ export projectNewFromProject = frame : companion.companionOverlayBase {
           padding-top: 0px,
           padding-left: 20px,
           padding-bottom: 4px,
-          padding-right: 0px,
-          layout.grid.column-gap: 0
+          padding-right: 0px
         }
 
         wtGroupNotch {
@@ -86,8 +85,6 @@ export projectNewFromProject = frame : companion.companionOverlayBase {
               }
             }
           }
-
-          layout.grid.column-gap: 0
         }
 
         layout.stack.item-gap: 4px
@@ -110,8 +107,7 @@ export projectNewFromProject = frame : companion.companionOverlayBase {
           padding-top: 0px,
           padding-left: 20px,
           padding-bottom: 4px,
-          padding-right: 0px,
-          layout.grid.column-gap: 0
+          padding-right: 0px
         }
 
         layout.stack.item-gap: 4px
@@ -328,8 +324,8 @@ export projectGroupLifecycle = frame : projectNewFromWorktreeHover {
   contentCanvas {
     overrides: [
       insert(graceCenterCanvas, after = projectNewFromProject.projectHeader),
-      remove(companion.companionOverlayBase.contentCanvas.conversationStream),
-      remove(companion.companionOverlayBase.contentCanvas.composerDock)
+      remove(companion.companionOverlayBase.contentCanvas.composerDock),
+      remove(companion.companionOverlayBase.contentCanvas.conversationStream)
     ],
 
     projectHeader {

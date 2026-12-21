@@ -328,7 +328,7 @@ export morphSequence = frame {
       material = frame : glass.sidebarLens {
         left: 0px,
         top: 0px,
-        width: 44px,
+        width: l.size.rail-w,
         height: 100%,
         ignore-stack: .true,
         corner-radius: [16px, 0px, 0px, 16px]

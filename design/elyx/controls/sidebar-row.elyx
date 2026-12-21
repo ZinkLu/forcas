@@ -271,7 +271,7 @@ export sidebarRowSelectedNeedsYou = frame : sidebarRow {
 
 export sidebarRowUnread = frame : sidebarRow {
   left: 40px,
-  top: 600px,
+  top: 604px,
 
   titleText {
     font-style: "Medium"

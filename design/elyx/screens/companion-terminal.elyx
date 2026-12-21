@@ -2,7 +2,6 @@ import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "blocks/sidebar.elyx" as sidebarBlock
 import "controls/glass.elyx" as glass
-import "controls/traffic-lights.elyx" as chrome
 import "blocks/icon-rail.elyx" as rail
 import "blocks/sheet-header.elyx" as headerBlock
 import "blocks/terminal-follow.elyx" as termBlock
@@ -165,7 +164,7 @@ export companionTerminalMinimalConnectHost = frame : companionTerminalConnectHos
     ],
 
     windowMaterial {
-      width: 44px
+      width: l.size.rail-w
     }
 
     layout.grid.columns: [44px, 1fr]
@@ -173,19 +172,8 @@ export companionTerminalMinimalConnectHost = frame : companionTerminalConnectHos
 
   leftRail = frame : rail.iconRailTerm {
     width: 100%,
-    padding-top: 12px,
-    padding-left: 4px,
-    padding-bottom: 12px,
-    padding-right: 4px,
     border[0].color: c.border.strong,
     border[0].sides: .right,
-    border[0].width: l.size.hairline,
-    overrides: [insert(windowButtons, after = .nil)],
-
-    trafficMini {
-      display: .none
-    }
+    border[0].width: l.size.hairline
   }
-
-  windowButtons = frame : chrome.trafficLights {}
 }

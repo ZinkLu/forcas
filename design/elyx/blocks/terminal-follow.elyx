@@ -118,7 +118,7 @@ export terminalPromptWide = frame : terminalPrompt {
     font-size: n.typeSize.caption,
     font-family: f.family.mono,
     font-style: "Regular",
-    line-height: n.lineHeight.caption,
+    line-height: 1.3636,
     align: .center,
     vertical-align: .center
   }

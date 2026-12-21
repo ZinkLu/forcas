@@ -1,8 +1,5 @@
-import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "screens/companion-bot-add.elyx" as companion
-import "controls/badge.elyx" as badges
-import "controls/traffic-lights.elyx" as chrome
 import "blocks/sheet-header.elyx" as headers
 import "blocks/icon-rail.elyx" as rail
 import "blocks/subscriptions-popover.elyx" as subs
@@ -45,124 +42,17 @@ export companionSubscriptionsMinimal = frame : companionSubscriptionsFull {
   }
 
   contentCanvas {
-    left: 44px,
+    left: l.size.rail-w,
     width: 676px
   }
 
   sidebarMaterial {
-    width: 44px
+    width: l.size.rail-w
   }
 
   leftRail = frame : rail.iconRailBots {
     left: 0px,
     top: 0px,
-    width: 44px,
-    height: 100%,
-    padding-top: 12px,
-    padding-left: 4px,
-    padding-right: 4px,
-    overrides: [
-      insert(lights, after = .nil),
-      insert(divider, after = rail.iconRailBots.modeCapsule),
-      remove(rail.iconRailBots.divTop),
-      remove(rail.iconRailBots.trafficMini)
-    ],
-
-    level1Stack {
-      item3Idle {
-        width: 36px,
-        height: 36px,
-        layout.stack.justify-content: .center,
-        layout.stack.align-items: .center
-      }
-
-      height: 100%,
-
-      item2NeedsYou {
-        overrides: [
-          insert(
-            needed,
-            after = rail.iconRailBots.level1Stack.item2NeedsYou.glyph
-          ),
-          remove(rail.iconRailBots.level1Stack.item2NeedsYou.pip)
-        ],
-        width: 36px,
-        height: 36px,
-        layout.stack.justify-content: .center,
-        layout.stack.align-items: .center
-      }
-
-      item1Active {
-        overrides: [
-          insert(
-            working,
-            after = rail.iconRailBots.level1Stack.item1Active.glyph
-          ),
-          remove(rail.iconRailBots.level1Stack.item1Active.pip)
-        ],
-        width: 36px,
-        height: 36px,
-        layout.stack.justify-content: .center,
-        layout.stack.align-items: .center
-      }
-    }
-
-    modeCapsule {
-      width: 36px,
-
-      mTerm {
-        width: 28px,
-
-        ico {
-          width: 16px,
-          height: 16px
-        }
-      }
-
-      mProjects {
-        width: 28px,
-
-        ico {
-          width: 16px,
-          height: 16px
-        }
-      }
-
-      mBots {
-        width: 28px,
-
-        ico {
-          width: 16px,
-          height: 16px
-        }
-      }
-    }
-
-    lights = frame : chrome.trafficLights {}
-
-    divider = frame {
-      width: 24px,
-      height: 4px,
-      layout: {stack: {align-items: .center}},
-      children: line,
-
-      line = frame {
-        width: 100%,
-        height: 1px,
-        fill: c.border.strong
-      }
-    }
-
-    working = frame : badges.railBadgeWorking {
-      left: 24px,
-      top: 24px,
-      ignore-stack: .true
-    }
-
-    needed = frame : badges.railBadgeNeedsYou {
-      left: 24px,
-      top: 24px,
-      ignore-stack: .true
-    }
+    height: 100%
   }
 }

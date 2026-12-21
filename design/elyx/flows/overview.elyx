@@ -1,10 +1,11 @@
 import "screens/ambient-pills.elyx" as pillsScreen
-import "screens/companion-main.elyx" as mainScreen
 import "screens/companion-drag-pin.elyx" as dragScreen
+import "screens/companion-projects.elyx" as projectsScreen
+import "screens/companion-main.elyx" as mainScreen
 import "screens/companion-needs-you.elyx" as needsScreen
 import "screens/companion-command-k.elyx" as cmdkScreen
+import "screens/companion-bot-add.elyx" as botScreen
 import "screens/companion-terminal.elyx" as termScreen
-import "screens/companion-projects.elyx" as projectsScreen
 import "screens/chat-protocol-kit.elyx" as protocolScreen
 import "screens/companion-new-task.elyx" as newTaskScreen
 import "screens/companion-files.elyx" as filesScreen
@@ -16,179 +17,687 @@ file {
   draw-connections: .true
 }
 
-// Row 1 (Light): macOS Notch Dynamic Island (with Optional Pinned Quota) -> Bots Main -> Projects
+// Route between windows here. Keep control-level links in the individual screen files.
+// Notch, sticky chat and detached window
+stickyChatLight = frame : pillsScreen.notchStickyChat {
+  left: 428px,
+  top: 412px,
+  connections[0].label: "Click outside",
+  connections[0].route: [{x: -780px}, {y: -388px}, {x: 780px}],
+  connections[0].target: dynamicIslandLight
+}
+
 dynamicIslandLight = frame : pillsScreen.macosDynamicIsland {
-  left: 320px,
-  top: 120px,
-  connections[0].label: "左翼点击 → 最新 Bot",
+  left: 1988px,
+  top: 544px,
+  connections[0].label: "Click",
+  connections[0].target: stickyChatLight,
+  connections[1].label: "Press & Drag",
+  connections[1].target: morphKeyframesLight
+}
+
+morphKeyframesLight = frame : pillsScreen.morphSequence {
+  left: 3548px,
+  top: 488px,
+  connections[0].label: "Release",
+  connections[0].target: notchPoppedOutLight
+}
+
+notchPoppedOutLight = frame : pillsScreen.notchPoppedOut {
+  left: 5060px,
+  top: 248px,
+  connections[0].label: "Open active chat",
   connections[0].target: companionBotsMainLight,
-  connections[1].label: "右翼点击 → 最新 Agent",
-  connections[1].route: [{y: -300px}],
-  connections[1].target: projectAgentLight
+  connections[1].label: "Detached window",
+  connections[1].target: companionPopOutLight
 }
 
-companionBotsMainLight = frame : mainScreen.companionMain {
-  left: 1520px,
-  top: 120px,
-  connections[0].label: "切 Projects 标签",
-  connections[0].target: projectAgentLight,
-  connections[1].label: "点 Needs you / Ports 管理",
-  connections[1].target: companionNeedsYouLight,
-  connections[2].label: "收起侧栏 → 极简 56px 图标轨",
-  connections[2].route: [{y: 0px}],
-  connections[2].target: minimalZenLight
-}
-
-projectAgentLight = frame : projectsScreen.projectWorktreeAgent {
-  left: 2720px,
-  top: 120px,
-  connections[0].label: "侧栏直切 >_ swift test",
-  connections[0].target: projectTerminalLight
-}
-
-// Row 2 (Light): Floating Indicator Pill -> Needs You + Ports -> Term -> Drag Reorder
-floatingPillLight = frame : pillsScreen.ambientPillStates {
-  left: 320px,
-  top: 980px,
-  connections[0].label: "点击「需要你」直达审批",
-  connections[0].target: companionNeedsYouLight,
-
-  statesCanvas {
-    left: 15px,
-    top: 84px,
-    width: 864px,
-    height: 332px
-  }
-}
-
-companionNeedsYouLight = frame : needsScreen.companionNeedsYou {
-  left: 1520px,
-  top: 980px
-}
-
-companionWildTermLight = frame : termScreen.companionTerminal {
-  left: 2720px,
-  top: 980px
+companionPopOutLight = frame : dragScreen.companionPopOut {
+  left: 6668px,
+  top: 308px,
+  connections[0].label: "Drag a bot",
+  connections[0].target: companionDragPinLight
 }
 
 companionDragPinLight = frame : dragScreen.companionDragPin {
-  left: 3920px,
-  top: 980px
+  left: 8228px,
+  top: 308px,
+  connections[0].label: "Right-click chat",
+  connections[0].target: companionChatMenuLight
 }
 
-// Row 3 (Light): 3-Phase Morph + ⌘K + Full Orca Chat Protocol Kit + Motion & Streaming Kit
-morphKeyframesLight = frame : pillsScreen.morphSequence {
-  left: 320px,
-  top: 1840px
+companionChatMenuLight = frame : dragScreen.companionChatMenu {
+  left: 9788px,
+  top: 308px,
+  connections[0].label: "⌘K",
+  connections[0].target: companionCommandKLight
 }
 
 companionCommandKLight = frame : cmdkScreen.companionCommandK {
-  left: 1520px,
-  top: 1840px
+  left: 11348px,
+  top: 308px,
+
+  leftSidebar {
+    topChrome {
+      addTopPill {
+        connections[0]: .nil
+      }
+    }
+
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            trailingSlot {
+              newChatBtn {
+                connections[0]: .nil
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }
 
-orcaProtocolKitLight = frame : protocolScreen.orcaChatProtocolKit {
-  left: 2720px,
-  top: 1840px
+// Notifications, conversations and bot creation
+floatingPillLight = frame : pillsScreen.ambientPillStates {
+  left: 428px,
+  top: 1444px,
+  connections[0].label: "Needs You",
+  connections[0].route: [{x: -1560px}, {y: -505px}, {x: 1560px}],
+  connections[0].target: companionNeedsYouLight,
+  connections[1].label: "Pinned quota",
+  connections[1].target: subscriptionsFullLight
 }
 
-motionStreamingKitLight = frame : motionScreen.motionStreamingKit {
-  left: 4320px,
-  top: 1840px
+companionNeedsYouPortsLight = frame : needsScreen.companionNeedsYouPorts {
+  left: 1988px,
+  top: 1292px
 }
 
-// Row 4 (Light): Creation & Group Lifecycle Flows
-projectNewFromWorktreeHoverLight = frame : newTaskScreen.projectNewFromWorktreeHover {
-  left: 320px,
-  top: 3260px,
-  connections[0].label: "点 Project +（关联或新建 Worktree）",
-  connections[0].target: projectNewFromProjectLight
+companionNeedsYouLight = frame : needsScreen.companionNeedsYou {
+  left: 3548px,
+  top: 1292px,
+  connections[0].label: "Ports",
+  connections[0].target: companionNeedsYouPortsLight
 }
 
-termConnectHostLight = frame : termScreen.companionTerminalConnectHost {
-  left: 2720px,
-  top: 3260px
+companionBotsMainLight = frame : mainScreen.companionMain {
+  left: 5108px,
+  top: 1292px,
+  connections[0].label: "Needs You",
+  connections[0].target: companionNeedsYouLight,
+  connections[1].label: "Switch chat",
+  connections[1].target: companionOverlayBaseLight,
+  connections[2].label: "Hover or focus",
+  connections[2].route: [{x: 540px}, {y: 0px}, {x: -780px}],
+  connections[2].target: companionVisualHoverLight,
+  connections[3].label: "44 px rail",
+  connections[3].target: minimalZenLight,
+  connections[4].label: "Projects",
+  connections[4].route: [{x: -540px}, {y: 0px}, {x: 780px}],
+  connections[4].target: projectAgentLight
 }
 
-projectGroupLifecycleLight = frame : newTaskScreen.projectGroupLifecycle {
-  left: 3920px,
-  top: 3260px
+companionOverlayBaseLight = frame : botScreen.companionOverlayBase {
+  left: 6668px,
+  top: 1292px,
+  connections[0].label: "Bot row +",
+  connections[0].target: companionBotAddLight,
+  connections[1].label: "Toolbar + Bot",
+  connections[1].route: [{x: -2340px}, {y: -488px}, {x: 2340px}],
+  connections[1].target: companionCreateBotLight,
+
+  leftSidebar {
+    topChrome {
+      addTopPill {
+        connections[0]: .nil
+      }
+    }
+
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            trailingSlot {
+              newChatBtn {
+                connections[0]: .nil
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }
 
-// Row 5 (Light): Ultra-Minimal "清凉" 56px Rail Mode (Zen + Hover Cascade Pop-ups) & Global Multi-Server Subscriptions
+companionBotAddLight = frame : botScreen.companionBotAdd {
+  left: 8228px,
+  top: 1292px,
+  connections[0].label: "New Agent Chat",
+  connections[0].target: companionBotAddAgentLight,
+
+  leftSidebar {
+    topChrome {
+      addTopPill {
+        connections[0]: .nil
+      }
+    }
+
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            trailingSlot {
+              newChatBtn {
+                connections[0]: .nil
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  addPopover {
+    newAgentChat {
+      connections[0]: .nil
+    }
+  }
+}
+
+companionBotAddAgentLight = frame : botScreen.companionBotAddAgent {
+  left: 9788px,
+  top: 1292px,
+
+  leftSidebar {
+    topChrome {
+      addTopPill {
+        connections[0]: .nil
+      }
+    }
+
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            trailingSlot {
+              newChatBtn {
+                connections[0]: .nil
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  agentPicker {
+    header {
+      connections[0]: .nil
+    }
+  }
+}
+
+companionCreateBotLight = frame : botScreen.companionCreateBot {
+  left: 11348px,
+  top: 1292px,
+
+  leftSidebar {
+    topChrome {
+      addTopPill {
+        connections[0]: .nil
+      }
+    }
+
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            trailingSlot {
+              newChatBtn {
+                connections[0]: .nil
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  modal {
+    actions {
+      cancelBtn {
+        connections[0]: .nil
+      }
+    }
+
+    heading {
+      closeBtn {
+        connections[0]: .nil
+      }
+    }
+  }
+}
+
+// Subscriptions, HTML preview, minimal rail and project targets
+subscriptionsFullLight = frame : subsScreen.companionSubscriptionsFull {
+  left: 428px,
+  top: 2276px,
+  connections[0].label: "Pinned on rail",
+  connections[0].target: subscriptionsMinimalLight,
+
+  leftSidebar {
+    topChrome {
+      addTopPill {
+        connections[0]: .nil
+      }
+    }
+
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            trailingSlot {
+              newChatBtn {
+                connections[0]: .nil
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+companionVisualPopupLight = frame : motionScreen.companionVisualPopup {
+  left: 1988px,
+  top: 2276px
+}
+
+companionVisualHoverLight = frame : motionScreen.companionVisualHover {
+  left: 3548px,
+  top: 2276px,
+  connections[0].label: "Click or Return",
+  connections[0].target: companionVisualPopupLight
+}
+
 minimalZenLight = frame : minimalScreen.minimalCompanionZen {
-  left: 320px,
-  top: 4120px,
-  connections[0].label: "悬停第一层级图标 → 级联弹窗",
+  left: 5180px,
+  top: 2276px,
+  connections[0].label: "Hover project",
+  connections[0].route: [{x: 0px}],
   connections[0].target: minimalHoverProjectsLight
 }
 
-minimalHoverProjectsLight = frame : minimalScreen.minimalCompanionHoverProjects {
-  left: 1400px,
-  top: 4120px,
-  connections[0].label: "Term 图标轨悬停主机",
-  connections[0].target: minimalHoverTermLight
+projectAgentLight = frame : projectsScreen.projectWorktreeAgent {
+  left: 6668px,
+  top: 2276px,
+  connections[0].label: "swift test",
+  connections[0].route: [{x: 540px}, {y: 0px}, {x: -780px}],
+  connections[0].target: projectTerminalLight,
+  connections[1].label: "Project +",
+  connections[1].target: projectNewFromProjectLight,
+  connections[2].label: "Worktree +",
+  connections[2].target: projectNewFromWorktreeHoverLight
+}
+
+projectNewFromProjectLight = frame : newTaskScreen.projectNewFromProject {
+  left: 8228px,
+  top: 2276px,
+  connections[0].label: "Worktree",
+  connections[0].target: projectChooseWorktreeLight,
+  connections[1].label: "Agent",
+  connections[1].target: projectChooseAgentLight,
+  connections[2].label: "New Worktree",
+  connections[2].route: [{x: -540px}, {y: 0px}, {x: 780px}],
+  connections[2].target: projectCreateWorktreeLight,
+
+  addPopover {
+    newAgentChat {
+      agentPicker {
+        connections[0]: .nil
+      }
+    }
+
+    newWorktree {
+      connections[0]: .nil
+    }
+
+    target {
+      connections[0]: .nil
+    }
+  }
+}
+
+projectChooseWorktreeLight = frame : newTaskScreen.projectChooseWorktree {
+  left: 9788px,
+  top: 2276px,
+  connections[0].label: "feat/notch",
+  connections[0].target: projectRemoteTargetLight,
+
+  worktreePicker {
+    notchRemote {
+      connections[0]: .nil
+    }
+
+    mainLocal {
+      connections[0]: .nil
+    }
+
+    header {
+      connections[0]: .nil
+    }
+  }
+}
+
+projectRemoteTargetLight = frame : newTaskScreen.projectRemoteTarget {
+  left: 11348px,
+  top: 2276px,
+  connections[0].label: "Agent on rzbox",
+  connections[0].target: projectChooseRemoteAgentLight,
+
+  addPopover {
+    newAgentChat {
+      agentPicker {
+        connections[0]: .nil
+      }
+    }
+
+    newWorktree {
+      connections[0]: .nil
+    }
+
+    target {
+      connections[0]: .nil
+    }
+  }
+}
+
+// Host and worktree menus
+subscriptionsMinimalLight = frame : subsScreen.companionSubscriptionsMinimal {
+  left: 500px,
+  top: 3260px
 }
 
 minimalHoverTermLight = frame : minimalScreen.minimalCompanionHoverTerm {
-  left: 2480px,
-  top: 4120px
+  left: 2060px,
+  top: 3260px,
+  connections[0].label: "Host +",
+  connections[0].route: [{x: 0px}],
+  connections[0].target: termConnectHostMinimalLight,
+  connections[1].label: "Expand sidebar",
+  connections[1].route: [{x: -780px}, {y: 0px}, {x: 780px}],
+  connections[1].target: companionWildTermLight
 }
 
-subscriptionsFullLight = frame : subsScreen.companionSubscriptionsFull {
-  left: 3560px,
-  top: 4120px
+minimalHoverProjectsLight = frame : minimalScreen.minimalCompanionHoverProjects {
+  left: 3620px,
+  top: 3260px,
+  connections[0].label: "Hover host",
+  connections[0].target: minimalHoverTermLight
 }
 
-// Row 6 (Light): Collapsible Right File Tree + Remote System Viewer + Minimal Mode Subscriptions
-fileCodePreviewLight = frame : filesScreen.companionFileCodePreview {
-  left: 320px,
-  top: 4980px,
-  connections[0].label: "远端 Host 富媒体 / PDF 系统预览",
+projectTerminalLight = frame : projectsScreen.projectWorktreeTerminal {
+  left: 5108px,
+  top: 3260px,
+  connections[0].label: "Open files",
+  connections[0].target: companionFileTerminalDrawerLight
+}
+
+projectNewFromWorktreeHoverLight = frame : newTaskScreen.projectNewFromWorktreeHover {
+  left: 6668px,
+  top: 3260px,
+  connections[0].label: "Close last session",
+  connections[0].target: projectGroupLifecycleLight
+}
+
+projectChooseAgentLight = frame : newTaskScreen.projectChooseAgent {
+  left: 8228px,
+  top: 3260px,
+
+  agentPicker {
+    header {
+      connections[0]: .nil
+    }
+  }
+}
+
+projectCreateWorktreeLight = frame : newTaskScreen.projectCreateWorktree {
+  left: 9788px,
+  top: 3260px,
+
+  worktreeForm {
+    header {
+      connections[0]: .nil
+    }
+  }
+}
+
+projectChooseRemoteAgentLight = frame : newTaskScreen.projectChooseRemoteAgent {
+  left: 11348px,
+  top: 3260px,
+
+  agentPicker {
+    header {
+      connections[0]: .nil
+    }
+  }
+}
+
+// Terminal, file drawer and group lifecycle
+termConnectHostMinimalLight = frame : termScreen.companionTerminalMinimalConnectHost {
+  left: 500px,
+  top: 4244px
+}
+
+termConnectHostLight = frame : termScreen.companionTerminalConnectHost {
+  left: 1988px,
+  top: 4244px
+}
+
+companionWildTermLight = frame : termScreen.companionTerminal {
+  left: 3548px,
+  top: 4244px,
+  connections[0].label: "Host +",
+  connections[0].target: termConnectHostLight,
+  connections[1].label: "Show file tree",
+  connections[1].target: companionFileTerminalDrawerLight,
+  connections[2].label: "Open code",
+  connections[2].target: fileCodePreviewLight
+}
+
+companionFileTerminalDrawerLight = frame : filesScreen.companionFileTerminalDrawer {
+  left: 5000px,
+  top: 4244px,
+  connections[0].label: "Remote PDF",
   connections[0].target: fileMediaPreviewLight
 }
 
+projectGroupLifecycleLight = frame : newTaskScreen.projectGroupLifecycle {
+  left: 6668px,
+  top: 4244px,
+  connections[0].label: "Right-click group",
+  connections[0].target: companionPinGroupLight,
+
+  leftSidebar {
+    navScroll {
+      projForcas {
+        wtGroupNotch {
+          rowsCol {
+            wtCap {
+              trailingCluster {
+                hoverAddBtn {
+                  connections[0]: .nil
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+companionPinGroupLight = frame : dragScreen.companionPinGroup {
+  left: 8228px,
+  top: 4244px,
+  connections[0].label: "Pin Group",
+  connections[0].target: companionUnpinGroupLight
+}
+
+companionUnpinGroupLight = frame : dragScreen.companionUnpinGroup {
+  left: 9788px,
+  top: 4244px,
+  connections[0].label: "Unpin last group",
+  connections[0].target: projectNoSelectionLight
+}
+
+projectChatUnavailableLight = frame : projectsScreen.projectChatUnavailable {
+  left: 11348px,
+  top: 4244px
+}
+
+// CodeMirror 6, native previews and connection states
+companionFileMinimalSearchLight = frame : filesScreen.companionFileMinimalSearch {
+  left: 392px,
+  top: 5228px
+}
+
+companionFileDrawerClosedLight = frame : filesScreen.companionFileDrawerClosed {
+  left: 1988px,
+  top: 5228px,
+  connections[0].label: "Search in rail mode",
+  connections[0].target: companionFileMinimalSearchLight
+}
+
+fileCodePreviewLight = frame : filesScreen.companionFileCodePreview {
+  left: 3440px,
+  top: 5228px,
+  connections[0].label: "Hide file tree",
+  connections[0].target: companionFileDrawerClosedLight,
+  connections[1].label: "Open PDF",
+  connections[1].target: fileMediaPreviewLight
+}
+
 fileMediaPreviewLight = frame : filesScreen.companionFileMediaPreview {
-  left: 1740px,
-  top: 4980px
+  left: 5000px,
+  top: 5228px,
+  connections[0].label: "Play video",
+  connections[0].target: companionFileVideoPreviewLight
 }
 
-subscriptionsMinimalLight = frame : subsScreen.companionSubscriptionsMinimal {
-  left: 3160px,
-  top: 4980px
+companionFileVideoPreviewLight = frame : filesScreen.companionFileVideoPreview {
+  left: 6560px,
+  top: 5228px,
+  connections[0].label: "Open binary",
+  connections[0].target: companionFileBinaryPreviewLight
 }
 
-// Row 7 (Dark Mode via @with-context): Minimal Zen Dark + Minimal Hover Cascade Dark + Global Subscriptions Dark + Projects Dark
+companionFileBinaryPreviewLight = frame : filesScreen.companionFileBinaryPreview {
+  left: 8120px,
+  top: 5228px
+}
+
+projectNoSelectionLight = frame : projectsScreen.projectNoSelection {
+  left: 9788px,
+  top: 5228px,
+  connections[0].label: "Disconnect",
+  connections[0].target: projectOfflineLight
+}
+
+projectOfflineLight = frame : projectsScreen.projectOffline {
+  left: 11348px,
+  top: 5228px,
+  connections[0].label: "Reconnect",
+  connections[0].target: projectChatUnavailableLight
+}
+
+// Transcript patterns and motion
+orcaProtocolKitLight = frame : protocolScreen.orcaChatProtocolKit {
+  left: 360px,
+  top: 6348px,
+  connections[0].label: "Process cards",
+  connections[0].target: orcaCardRegistryLight
+}
+
+orcaCardRegistryLight = frame : protocolScreen.orcaCardRegistry {
+  left: 2120px,
+  top: 6336px,
+  connections[0].label: "Pending actions",
+  connections[0].target: orcaDecisionKitLight
+}
+
+orcaDecisionKitLight = frame : protocolScreen.orcaDecisionKit {
+  left: 3880px,
+  top: 6470px,
+  connections[0].label: "Receipts",
+  connections[0].target: orcaTranscriptKitLight
+}
+
+orcaTranscriptKitLight = frame : protocolScreen.orcaTranscriptKit {
+  left: 5640px,
+  top: 6366px,
+  connections[0].label: "Streaming",
+  connections[0].target: motionStreamingKitLight
+}
+
+motionStreamingKitLight = frame : motionScreen.motionStreamingKit {
+  left: 7400px,
+  top: 6368px
+}
+
+// Dark appearance
 @with-context(appearance="dark")
 minimalZenDark = frame : minimalScreen.minimalCompanionZen {
-  left: 320px,
-  top: 5840px
+  left: 9520px,
+  top: 6284px,
+  connections[0].label: "Hover project",
+  connections[0].target: minimalHoverProjectsDark
 }
 
 @with-context(appearance="dark")
 minimalHoverProjectsDark = frame : minimalScreen.minimalCompanionHoverProjects {
-  left: 1400px,
-  top: 5840px
-}
-
-@with-context(appearance="dark")
-subscriptionsFullDark = frame : subsScreen.companionSubscriptionsFull {
-  left: 2480px,
-  top: 5840px
+  left: 10904px,
+  top: 6284px,
+  connections[0].label: "Expand sidebar",
+  connections[0].route: [{y: 0px}],
+  connections[0].target: projectAgentDark
 }
 
 @with-context(appearance="dark")
 projectAgentDark = frame : projectsScreen.projectWorktreeAgent {
-  left: 3700px,
-  top: 5840px
+  left: 9448px,
+  top: 7260px,
+  connections[0].label: "Subscriptions",
+  connections[0].target: subscriptionsFullDark
 }
 
-projectTerminalLight = frame : projectsScreen.projectWorktreeTerminal {
-  left: 3920px,
-  top: 120px
-}
+@with-context(appearance="dark")
+subscriptionsFullDark = frame : subsScreen.companionSubscriptionsFull {
+  left: 10832px,
+  top: 7260px,
 
-projectNewFromProjectLight = frame : newTaskScreen.projectNewFromProject {
-  left: 1520px,
-  top: 3260px
+  leftSidebar {
+    topChrome {
+      addTopPill {
+        connections[0]: .nil
+      }
+    }
+
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            trailingSlot {
+              newChatBtn {
+                connections[0]: .nil
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }

@@ -11,7 +11,6 @@ export primary = tokens {
 export surface = tokens {
   shell: rgb(92.549%, 94.1176%, 96.4706%, 78%),
   sidebar: rgb(92%, 95%, 99%, 76%),
-  notch-glass: rgb(2.7451%, 3.1373%, 4.3137%, 96%),
   shell-elevated: rgb(96.4706%, 97.2549%, 98.8235%),
   shell-hover: rgb(5.8824%, 9.0196%, 16.4706%, 4.5%),
   shell-selected: rgb(100%, 100%, 100%, 69%),
@@ -21,12 +20,13 @@ export surface = tokens {
   sheet-code: rgb(95.2941%, 96.2745%, 97.8431%),
   sheet-hover: rgb(93.7255%, 94.902%, 97.2549%),
   pill-bg: rgb(98.4314%, 98.8235%, 100%, 82%),
+  notch-glass: pill-bg,
   pill-idle-bg: rgb(96.8627%, 97.6471%, 99.2157%, 72%),
   pill-needs-you-bg: rgb(100%, 97.6%, 93.7%, 76%),
   drag-capsule: rgb(8.2353%, 9.0196%, 11.3725%),
   segment-track: rgb(6%, 11%, 23%, 7%),
   segment-thumb: rgb(100%, 100%, 100%, 76%),
-  // macOS physical Notch Dynamic Island (always obsidian black seamlessly extending hardware notch)
+  // The terminal uses a fixed dark surface in both appearances.
   notch-bg: rgb(2.7451%, 3.1373%, 4.3137%),
   notch-card: rgb(8.2353%, 9.0196%, 11.3725%),
   notch-border: rgb(100%, 100%, 100%, 14%),

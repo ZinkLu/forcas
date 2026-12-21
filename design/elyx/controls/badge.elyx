@@ -270,7 +270,7 @@ export statusPillNeedsYou = frame {
 
   statusText = text {
     fill: colorTokens.ink.primary,
-    contents: "Needs you",
+    contents: "Needs You",
     font-size: numTokens.typeSize.caption,
     font-family: fontTokens.family.ui,
     font-style: "Medium",
