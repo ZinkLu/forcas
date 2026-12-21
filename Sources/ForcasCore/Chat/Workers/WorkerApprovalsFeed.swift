@@ -13,6 +13,7 @@ public final class WorkerApprovalsFeed {
   public private(set) var failed = Set<WorkerApprovalEntry.ID>()
   @ObservationIgnored private var pending: [WorkerApprovalEntry]?
   @ObservationIgnored private var stream: Task<Void, Never>?
+  @ObservationIgnored private var lapse: Task<Void, Never>?
   @ObservationIgnored private var client: (any OrcaStreamingRpcTransport)?
 
   public var pinned: [WorkerApprovalEntry] { entries.filter(\.pinned) }
@@ -25,13 +26,24 @@ public final class WorkerApprovalsFeed {
       client: client, method: "orchestration.workerApprovalsSubscribe", params: ["party": .string(party)],
       retry: retry,
       receive: { [weak self] raw in
+        // A newer entry can share the same publication as prompts this client understands.
+        // Never use its display identity to authorize a response.
+        if raw["type"] == "approval", let version = raw["entry"]?["approval"]?["v"]?.intValue,
+          version != 1
+        {
+          return true
+        }
         guard let frame = WorkerApprovalsFrame(raw) else { return false }
         self?.accept(frame)
         return true
       },
-      lost: { [weak self] _ in
-        self?.available = false
-        self?.pending = nil
+      lost: { [weak self] refusal in
+        if refusal {
+          self?.stop()
+        } else {
+          self?.available = false
+          self?.pending = nil
+        }
       })
   }
 
@@ -49,14 +61,40 @@ public final class WorkerApprovalsFeed {
     case .complete:
       guard let pending else { return }
       self.pending = nil
-      let open = Set(pending.filter { $0.approval.state == .open }.map(\.id))
-      confirmed = confirmed.filter { open.contains($0.key) }
-      failed.formIntersection(open)
-      if entries != pending { entries = pending }
+      publish(pending)
       available = true
     case .end:
       available = false
       pending = nil
+    }
+  }
+
+  /// Orca leaves a 15 second grace period for the closing receipt. The actual expiry
+  /// still disables answers immediately. One wake per list suffices if no receipt arrives.
+  private func publish(_ update: [WorkerApprovalEntry]) {
+    lapse?.cancel()
+    lapse = nil
+    let now = Date()
+    var next: Date?
+    let visible = update.filter { entry in
+      guard entry.approval.state == .open, let expiration = entry.approval.expiration else { return true }
+      let deadline = expiration.addingTimeInterval(15)
+      guard deadline > now else { return false }
+      next = min(next ?? deadline, deadline)
+      return true
+    }
+    let open = Set(visible.filter { $0.approval.state == .open }.map(\.id))
+    confirmed = confirmed.filter { open.contains($0.key) }
+    failed.formIntersection(open)
+    if entries != visible { entries = visible }
+    if let next {
+      lapse = Task { [weak self] in
+        do { try await Task.sleep(for: .seconds(min(31_557_600, next.timeIntervalSince(now)))) } catch {
+          return
+        }
+        guard !Task.isCancelled, let self else { return }
+        self.publish(self.entries)
+      }
     }
   }
 
@@ -88,6 +126,8 @@ public final class WorkerApprovalsFeed {
 
   func stop() {
     stream?.cancel()
+    lapse?.cancel()
+    lapse = nil
     stream = nil
     client = nil
     available = false
@@ -98,5 +138,8 @@ public final class WorkerApprovalsFeed {
     submitting = []
   }
 
-  deinit { stream?.cancel() }
+  deinit {
+    stream?.cancel()
+    lapse?.cancel()
+  }
 }

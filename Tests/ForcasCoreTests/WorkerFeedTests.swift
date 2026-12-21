@@ -45,12 +45,15 @@ final class WorkerFeedTests: XCTestCase {
     ]
   }
 
-  func approvalFrame(state: JSONValue = "open", decision: JSONValue = .null) -> JSONValue {
+  func approvalFrame(
+    state: JSONValue = "open", decision: JSONValue = .null, version: JSONValue = 1, expires: Date? = nil
+  ) -> JSONValue {
     var value: [String: JSONValue] = [
-      "v": 1, "approvalId": "prompt", "state": state, "allowedActions": ["allow", "deny"],
+      "v": version, "approvalId": "prompt", "state": state, "allowedActions": ["allow", "deny"],
       "allowForSession": true, "worker": ["handle": "term_a", "dispatchId": "d1", "taskId": "t1"],
       "summary": ["title": "Run command", "tool": "Shell"]
     ]
+    if let expires { value["expiresAt"] = .string(expires.ISO8601Format()) }
     if decision != .null { value["outcome"] = ["by": "person", "decision": decision] }
     return [
       "type": "approval",
@@ -281,6 +284,48 @@ final class WorkerFeedTests: XCTestCase {
     let finalCount = await client.calls.count
     XCTAssertEqual(stopped, finalCount)
     XCTAssertTrue(feed.workers.isEmpty)
+  }
+
+  func testApprovalRefusalClearsOldEntryAndUnsupportedVersionCannotPoisonPublication() async throws {
+    let client = MockWebSocketTransport()
+    let feed = WorkerApprovalsFeed()
+    feed.start(client: client, party: party)
+    try await waitFor { await client.subscribedMethods.contains(approval) }
+    await client.emit(method: approval, result: ["type": "begin"])
+    await client.emit(method: approval, result: approvalFrame(version: 2))
+    await client.emit(method: approval, result: approvalFrame())
+    await client.emit(method: approval, result: ["type": "complete"])
+    try await waitFor { feed.available && feed.pinned.count == 1 }
+    let prompt = try XCTUnwrap(feed.pinned.first)
+    await client.refuse(method: approval, code: "forbidden")
+    try await waitFor { !feed.available && feed.entries.isEmpty }
+    await feed.answer(prompt, decision: .allow)
+    let writes = await client.calls.filter { $0.method == "orchestration.approvalAnswer" }
+    XCTAssertTrue(writes.isEmpty)
+    feed.stop()
+  }
+
+  func testExpiredApprovalsCannotBeAnsweredAndLapseWithoutHidingReceipts() async throws {
+    let client = MockWebSocketTransport()
+    let feed = WorkerApprovalsFeed()
+    feed.start(client: client, party: party)
+    defer { feed.stop() }
+    let expired = Date().addingTimeInterval(-2)
+    func publish(_ raw: JSONValue) throws {
+      feed.accept(.begin)
+      feed.accept(try XCTUnwrap(WorkerApprovalsFrame(raw)))
+      feed.accept(.complete)
+    }
+    try publish(approvalFrame(expires: expired))
+    let prompt = try XCTUnwrap(feed.pinned.first)
+    await feed.answer(prompt, decision: .allow)
+    let writes = await client.calls.filter { $0.method == "orchestration.approvalAnswer" }
+    XCTAssertTrue(writes.isEmpty)
+    let older = expired.addingTimeInterval(-20)
+    try publish(approvalFrame(expires: older))
+    XCTAssertTrue(feed.entries.isEmpty)
+    try publish(approvalFrame(state: "expired", expires: older))
+    XCTAssertEqual(feed.receipts.first?.approval.state, .expired)
   }
 
   func testApprovalAtomicReplacementAndOnlyExplicitDecisions() async throws {
