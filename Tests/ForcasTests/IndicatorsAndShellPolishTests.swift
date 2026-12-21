@@ -19,8 +19,8 @@ final class IndicatorsAndShellPolishTests: XCTestCase {
   func testPointSizesAndNativeFontCascade() {
     XCTAssertEqual(CompanionType.allCases.map(\.rawValue), [10, 11, 12, 13, 14, 16])
     for token in CompanionType.allCases {
-      XCTAssertEqual(token.regular, .system(size: token.rawValue, weight: .regular))
-      XCTAssertEqual(token.medium, .system(size: token.rawValue, weight: .medium))
+      XCTAssertEqual(token.regular, .system(size: token.rawValue, weight: .regular).monospacedDigit())
+      XCTAssertEqual(token.medium, .system(size: token.rawValue, weight: .medium).monospacedDigit())
       XCTAssertEqual(token.mono, .system(size: token.rawValue, weight: .regular, design: .monospaced))
     }
   }

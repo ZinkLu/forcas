@@ -8,10 +8,10 @@ struct CompanionFrame<Content: View>: View {
   @ObservedObject var store: CompanionStore
   @ObservedObject var ui: CompanionUI
   @ObservedObject var files: WorkspaceExplorer
+  @Environment(\.effectiveGlassTier) private var tier
   let content: Content
   let viewport: CompanionViewport?
-  @Environment(\.colorScheme) private var scheme
-  private var glass: Glass { Glass(scheme) }
+  @Environment(\.glassPalette) private var glass
 
   init(ui: CompanionUI, viewport: CompanionViewport? = nil, @ViewBuilder content: () -> Content) {
     self.ui = ui
@@ -24,7 +24,7 @@ struct CompanionFrame<Content: View>: View {
   var body: some View {
     let layout = ui.companion
     let columns = viewport ?? CompanionViewport(layout)
-    let paper = RoundedRectangle(cornerRadius: CompanionLayout.sheetRadius, style: .continuous)
+    let window = RoundedRectangle(cornerRadius: CompanionLayout.windowRadius, style: .continuous)
     HStack(spacing: 0) {
       ZStack(alignment: .leading) {
         if columns.railOpacity < 1 {
@@ -34,28 +34,27 @@ struct CompanionFrame<Content: View>: View {
           MinimalSidebar(store: store, ui: ui).opacity(columns.railOpacity)
         }
       }.frame(width: columns.leading, alignment: .leading).clipped()
+        .glassSurface(.sidebar)
       sheet(drawerWidth: columns.drawer)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(paper)
-        .background {
-          paper.fill(glass.sheet).shadow(color: glass.paperShadow, radius: 5, y: 2)
+        .background(tier == .solid ? glass.ink(0xFFFFFF, 0x13151A) : glass.sheet)
+        .overlay(alignment: .leading) {
+          Rectangle().fill(glass.sheetEdge).frame(width: glass.increased ? 1 : CompanionLayout.hairline)
+            .allowsHitTesting(false)
         }
-        .overlay { SurfaceRim(radius: CompanionLayout.sheetRadius, edge: glass.sheetEdge) }
-        .padding([.vertical, .trailing], CompanionLayout.inset)
     }.frame(width: columns.size.width, height: columns.size.height)
       .font(CompanionType.body.regular).focusEffectDisabled().tint(glass.accent)
-      .background {
-        if viewport == nil {
-          IslandMaterial(companion: 1, notch: 0, profile: IndicatorProfile(store))
-        }
-      }
       .overlay {
         if ui.overlay == nil { RailPopovers(ui: ui, store: store, hover: ui.hover) }
       }
       .overlay { OverlayHost(ui: ui, store: store) }
       .overlay(alignment: .bottom) { errors }
-      .overlay { SurfaceRim(radius: CompanionLayout.windowRadius, edge: glass.rim) }
-      .clipShape(RoundedRectangle(cornerRadius: CompanionLayout.windowRadius, style: .continuous))
+      .clipShape(window)
+      .overlay {
+        window.strokeBorder(glass.glassEdge, lineWidth: glass.increased ? 1 : CompanionLayout.hairline)
+          .mask { Rectangle().padding(.leading, columns.leading) }
+          .allowsHitTesting(false)
+      }
       .environment(\.inlineChoices, ui.choices)
       .coordinateSpace(name: "Companion")
       .onPreferenceChange(SidebarFrameKey.self) { ui.sidebarTargets = $0 }

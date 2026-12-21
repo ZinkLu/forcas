@@ -14,12 +14,12 @@ enum CompanionType: CGFloat, CaseIterable {
   case title = 14
   case heading = 16
 
-  var regular: Font { .system(size: rawValue, weight: .regular) }
-  var medium: Font { .system(size: rawValue, weight: .medium) }
+  var regular: Font { .chat(rawValue) }
+  var medium: Font { .chat(rawValue, medium: true) }
   var mono: Font { .system(size: rawValue, weight: .regular, design: .monospaced) }
 }
 
-extension Glass {
+extension ForcasChatUI.Glass {
   var shellHighlight: Color { .white.opacity(dark ? 0.18 : 0.92) }
   var paperShadow: Color { ink(0x0F172A, 0, 0.05, 0.30) }
   var floatingShadow: Color { ink(0x0F172A, 0, 0.14, 0.45) }
@@ -32,26 +32,25 @@ extension Glass {
 struct CompanionLayout: Equatable {
   static let height: CGFloat = 632
   static let header: CGFloat = 44
-  static let inset: CGFloat = 8
-  static let rail: CGFloat = 56
+  static let drawerExpansion: CGFloat = 216
+  static let rail: CGFloat = 44
   static let sidebar: CGFloat = 240
   static let drawer: CGFloat = 208
   static let hairline: CGFloat = 0.5
   static let windowRadius: CGFloat = 24
-  static let sheetRadius: CGFloat = 16
   var minimal: Bool
   var files: Bool
 
   var size: CGSize {
-    .init(width: (minimal ? 720 : 864) + (files ? Self.drawer + Self.inset : 0), height: Self.height)
+    .init(width: (minimal ? 720 : 864) + (files ? Self.drawerExpansion : 0), height: Self.height)
   }
   var leading: CGFloat { minimal ? Self.rail : Self.sidebar }
-  var center: CGFloat { size.width - leading - Self.inset - (files ? Self.drawer : 0) }
+  var center: CGFloat { size.width - leading - (files ? Self.drawer : 0) }
 
   /// The top of a popover beside the rail: on the 4 pt grid and at least 12 pt inside the
   /// companion's top and bottom edges, whatever its height.
   static func railPopoverTop(_ proposed: CGFloat, height: CGFloat) -> CGFloat {
-    let lowest = floor((Self.height - height - 12) / 4) * 4
+    let lowest = floor((Self.height - height - (height >= 464 ? 20 : 12)) / 4) * 4
     return max(12, min(lowest, floor(proposed / 4) * 4))
   }
 }
@@ -100,55 +99,14 @@ struct Frost: NSViewRepresentable {
   }
 }
 
-/// The specular rim belongs to the surface, so the text never enters a shadow or blur layer.
-struct SurfaceRim: View {
-  let radius: CGFloat
-  let edge: Color
-  @Environment(\.colorScheme) private var scheme
-
-  var body: some View {
+extension View {
+  func panelSurface(radius: CGFloat = 12) -> some View {
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-    let line = CompanionLayout.hairline
-    shape.strokeBorder(edge, lineWidth: line)
-      .overlay {
-        shape.inset(by: line).strokeBorder(
-          LinearGradient(
-            colors: [Glass(scheme).shellHighlight, .clear], startPoint: .top, endPoint: .center),
-          lineWidth: line)
-      }
-      .allowsHitTesting(false)
-  }
-}
-
-struct PanelSurface: ViewModifier {
-  @Environment(\.colorScheme) private var scheme
-  @Environment(\.allowsRuntimeRequests) private var runtime
-  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-  let radius: CGFloat
-  func body(content: Content) -> some View {
-    let colors = Glass(scheme)
-    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-    content.clipShape(shape).contentShape(shape)
-      .background {
-        ZStack {
-          if runtime && !reduceTransparency {
-            Frost()
-          } else {
-            // Hidden windows have no composited backdrop to blur.
-            colors.sheetSubtle
-          }
-          colors.overlay
-        }.clipShape(shape)
-          .shadow(color: colors.floatingShadow, radius: 12, y: 6)
-          .contentShape(shape).onTapGesture {}
-      }
-      .overlay { SurfaceRim(radius: radius, edge: colors.subtle) }
+    return clipShape(shape).contentShape(shape)
+      .background { Color.clear.contentShape(shape).onTapGesture {} }
+      .glassSurface(radius == 12 ? .compactPanel : .panel, in: shape)
       .focusEffectDisabled()
   }
-}
-
-extension View {
-  func panelSurface(radius: CGFloat = 12) -> some View { modifier(PanelSurface(radius: radius)) }
 
   func highlightOnHover(radius: CGFloat = 8) -> some View {
     modifier(HoverFill(radius: radius))
@@ -163,11 +121,11 @@ extension View {
 }
 
 private struct HoverFill: ViewModifier {
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @State private var hover = false
   let radius: CGFloat
   func body(content: Content) -> some View {
-    content.contentShape(Rectangle()).glassBox(hover ? Glass(scheme).hover : .clear, radius: radius)
+    content.contentShape(Rectangle()).glassBox(hover ? glass.hover : .clear, radius: radius)
       .onHover { hover = $0 }
   }
 }
@@ -240,11 +198,10 @@ struct PillButton: View {
 }
 
 struct GlassSwitch: View {
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   let name: String
   @Binding var value: Bool
   var body: some View {
-    let glass = Glass(scheme)
     Button {
       withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) { value.toggle() }
     } label: {
@@ -258,18 +215,18 @@ struct GlassSwitch: View {
 }
 
 struct SlidingChoice<Value: Hashable, Label: View>: View {
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @Namespace private var track
   var values: [Value]
   var selection: Value
   var vertical = false
   var height: CGFloat = 28
+  var segmentWidth: ((Value) -> CGFloat)?
   let choose: (Value) -> Void
   @ViewBuilder var label: (Value) -> Label
 
   var body: some View {
-    let glass = Glass(scheme)
     let layout = vertical ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
     layout {
       ForEach(values, id: \.self) { value in
@@ -278,7 +235,7 @@ struct SlidingChoice<Value: Hashable, Label: View>: View {
           choose(value)
         } label: {
           label(value).foregroundStyle(active ? glass.primary : glass.secondary)
-            .frame(maxWidth: .infinity).frame(height: height)
+            .frame(maxWidth: .infinity).frame(width: segmentWidth?(value), height: height)
             .background {
               if active {
                 Capsule().fill(glass.thumb)
@@ -294,7 +251,7 @@ struct SlidingChoice<Value: Hashable, Label: View>: View {
             }.highlightOnHover(radius: height / 2)
         }.glassControl().accessibilityAddTraits(active ? .isSelected : [])
       }
-    }.padding(vertical ? 4 : 2).glassBox(
+    }.padding(vertical || height == 24 ? 4 : 2).glassBox(
       glass.track, radius: vertical ? 20 : (height + 4) / 2, stroke: glass.subtle
     )
     .animation(reduce ? nil : .spring(response: 0.26, dampingFraction: 0.86), value: selection)
@@ -308,15 +265,14 @@ struct ChoiceRow: View {
   var selected = false
   var destructive = false
   var action: () -> Void
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     Button(action: action) {
       HStack(spacing: 8) {
         if let icon { IdentityGlyph(icon: icon).foregroundStyle(glass.agent) }
         Text(verbatim: title).font(selected ? CompanionType.caption.medium : CompanionType.caption.regular)
-          .lineLimit(1)
+          .lineLimit(1).truncationMode(.tail)
         Spacer(minLength: 0)
         if let suffix {
           Text(verbatim: suffix).font(CompanionType.micro.regular).foregroundStyle(glass.tertiary).lineLimit(
@@ -346,10 +302,9 @@ struct CustomSelection<Value: Hashable>: View {
   let title: (Value) -> String
   @State private var local = InlineChoices()
   @Environment(\.inlineChoices) private var group
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   var body: some View {
-    let glass = Glass(scheme)
     let choices = group ?? local
     let expanded = choices.active == label
     VStack(spacing: 4) {
@@ -357,7 +312,8 @@ struct CustomSelection<Value: Hashable>: View {
         choices.active = expanded ? nil : label
       } label: {
         HStack(spacing: 4) {
-          Text(verbatim: title(selection)).lineLimit(1).font(CompanionType.label.regular)
+          Text(verbatim: title(selection)).lineLimit(1).truncationMode(.tail).font(
+            CompanionType.label.regular)
           Spacer(minLength: 4)
           Glyph("chevron-down", size: 12).rotationEffect(.degrees(expanded ? 180 : 0))
         }.foregroundStyle(glass.secondary).padding(.horizontal, 8).frame(height: 28)

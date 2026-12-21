@@ -157,7 +157,9 @@ private struct GlassBackplate<S: InsettableShape>: View {
             endPoint: .bottomTrailing))
       }
       rim.opacity(activation == .inactive && !glass.increased ? 0.56 : 1)
-        .mask { Rectangle().padding(.top, role == .notch ? 1 : 0) }
+        .mask {
+          Rectangle().padding(.top, role == .notch ? 1 : 0).padding(.trailing, role == .sidebar ? 1 : 0)
+        }
     }
   }
 
@@ -170,9 +172,8 @@ private struct GlassBackplate<S: InsettableShape>: View {
           WindowFrost(behind: true).clipShape(shape)
         }
         Color.clear.glassEffect(role == .notch ? .clear : .regular, in: shape)
-          .glassGroup(spacing: 4)
           .overlay {
-            shape.fill(role.fill(glass, solid: true).opacity(glass.increased ? 0.34 : external ? 0.26 : 0.10))
+            shape.fill(liquidTint)
           }
       } else {
         fallback
@@ -180,6 +181,13 @@ private struct GlassBackplate<S: InsettableShape>: View {
     #else
       fallback
     #endif
+  }
+
+  private var liquidTint: Color {
+    if role == .sidebar {
+      return glass.ink(0xD2DDEC, 0x10131B, glass.increased ? 0.46 : 0.32, glass.increased ? 0.52 : 0.72)
+    }
+    return role.fill(glass, solid: true).opacity(glass.increased ? 0.34 : external ? 0.26 : 0.1)
   }
 
   @ViewBuilder private var fallback: some View {
