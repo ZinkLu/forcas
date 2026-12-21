@@ -164,6 +164,8 @@ public actor WebSocketRpcClient: OrcaTerminalTransport {
     guard state == .connected, let wsTask = task, e2ee != nil else {
       throw OrcaRpcError.closed
     }
+    let interval = ForcasSignposts.beginRPC(method: method)
+    defer { ForcasSignposts.end(interval) }
     let requestId = UUID().uuidString
     var req: [String: JSONValue] = [
       "id": .string(requestId),

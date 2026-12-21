@@ -8,4 +8,8 @@ cd "$ROOT_DIR"
 source "$ROOT_DIR/Scripts/resolve-developer-dir.sh"
 
 echo "==> Testing OrcaProtocol, ForcasCore, ForcasChatUI and Forcas (Swift 6)"
-swift test -Xswiftc -warnings-as-errors "$@"
+if [[ "$#" -eq 0 ]]; then
+  swift test -Xswiftc -warnings-as-errors --skip ForcasPerformanceTests
+else
+  swift test -Xswiftc -warnings-as-errors "$@"
+fi

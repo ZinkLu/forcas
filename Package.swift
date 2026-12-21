@@ -59,6 +59,11 @@ let package = Package(
       name: "ForcasCoreTests",
       dependencies: ["OrcaProtocol", "ForcasCore"],
       path: "Tests/ForcasCoreTests"
+    ),
+    .testTarget(
+      name: "ForcasPerformanceTests",
+      dependencies: ["OrcaProtocol", "ForcasCore", "ForcasChatUI", "Forcas"],
+      path: "Tests/ForcasPerformanceTests"
     )
   ]
 )

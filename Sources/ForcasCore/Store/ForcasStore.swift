@@ -214,21 +214,23 @@ public final class ForcasStore: ObservableObject {
   }
   public private(set) var presentedRows: [ChatPresentation.Row] = []
   func updatePresentedRows() {
-    if !promptLocks.isEmpty, let session = activeSessionId {
-      let stale = promptLocks.filter { key in
-        guard key.session == session, let item = chatItems.last(where: { $0.id == key.id }) else {
-          return false
+    ForcasSignposts.measure("chat.present") {
+      if !promptLocks.isEmpty, let session = activeSessionId {
+        let stale = promptLocks.filter { key in
+          guard key.session == session, let item = chatItems.last(where: { $0.id == key.id }) else {
+            return false
+          }
+          return key.fence != currentFence || item.revision > key.revision
+            || (item.revision == key.revision && !item.isPendingPrompt)
         }
-        return key.fence != currentFence || item.revision > key.revision
-          || (item.revision == key.revision && !item.isPendingPrompt)
+        if !stale.isEmpty { promptLocks.subtract(stale) }
       }
-      if !stale.isEmpty { promptLocks.subtract(stale) }
+      let hidden = activeDraft.queue.hidden.union(activeDraft.submissions.hidden)
+      let visible = hidden.isEmpty ? chatItems : chatItems.filter { !hidden.contains($0.id) }
+      presentedRows = ChatPresentation.rows(
+        requests.overlay(visible), working: liveTurn.working, bot: selectedBotId != nil,
+        aliases: activeDraft.submissions.aliases)
     }
-    let hidden = activeDraft.queue.hidden.union(activeDraft.submissions.hidden)
-    let visible = hidden.isEmpty ? chatItems : chatItems.filter { !hidden.contains($0.id) }
-    presentedRows = ChatPresentation.rows(
-      requests.overlay(visible), working: liveTurn.working, bot: selectedBotId != nil,
-      aliases: activeDraft.submissions.aliases)
   }
   @Published public internal(set) var liveTurn = ChatLiveTurn() {
     didSet {
@@ -1168,21 +1170,25 @@ public final class ForcasStore: ObservableObject {
       return
     }
     do {
-      let res = try await callRPC(
-        method: "agentSession.history",
-        params: [
-          "sessionId": .string(sessionId),
-          "direction": .string("tail"),
-          "limit": .int(60)
-        ]
-      )
+      let res = try await ForcasSignposts.measureAsync("history.read") {
+        try await callRPC(
+          method: "agentSession.history",
+          params: [
+            "sessionId": .string(sessionId),
+            "direction": .string("tail"),
+            "limit": .int(60)
+          ]
+        )
+      }
       guard historyID == request, !Task.isCancelled else { return }
       guard let pageVal = res["page"],
         pageVal["sessionId"]?.stringValue == nil || pageVal["sessionId"]?.stringValue == sessionId
       else { throw OrcaRpcError.invalidResponse }
-      let page = OrcaHistoryPage.parse(pageVal, fallbackFence: currentFence)
+      let (page, items) = ForcasSignposts.measure("history.parse") {
+        let parsed = OrcaHistoryPage.parse(pageVal, fallbackFence: currentFence)
+        return (parsed, BotStatusReducer.sortChatItems(parsed.items))
+      }
       currentFence = page.fence
-      let items = BotStatusReducer.sortChatItems(page.items)
       lastChatFailure = nil
       // Structured history is back. The chat leaves the read-only projection and can reply again.
       if transcriptOnly { transcriptOnly = false }

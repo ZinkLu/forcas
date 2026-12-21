@@ -1,4 +1,5 @@
 import Foundation
+import OrcaProtocol
 
 public enum ChatMarkdown: Equatable, Sendable {
   public enum Alignment: Sendable { case leading, center, trailing }
@@ -119,6 +120,14 @@ public enum ChatMarkdown: Equatable, Sendable {
 
   public static func parse(
     _ markdown: String, assistant: Bool = true, streaming: Bool = false, directiveLimit: Int = 8
+  ) -> [Self] {
+    ForcasSignposts.measure("markdown.parse") {
+      parseUncached(markdown, assistant: assistant, streaming: streaming, directiveLimit: directiveLimit)
+    }
+  }
+
+  private static func parseUncached(
+    _ markdown: String, assistant: Bool, streaming: Bool, directiveLimit: Int
   ) -> [Self] {
     var blocks: [Self] = []
     var prose: [String] = []

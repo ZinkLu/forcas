@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import ForcasCore
+import OrcaProtocol
 import QuartzCore
 import SwiftUI
 
@@ -41,6 +42,7 @@ final class IslandWindowController: NSObject {
   private var anchor: CGPoint?
   private var link: CADisplayLink?
   private var animation: IslandTransition?
+  private var transitionSignpost: ForcasSignposts.Interval?
   private var drag: Drag?
   private var press: (point: CGPoint, time: CFTimeInterval)?
   private weak var previousResponder: NSView?
@@ -98,6 +100,10 @@ final class IslandWindowController: NSObject {
   func stop() {
     link?.invalidate()
     link = nil
+    if let interval = transitionSignpost {
+      ForcasSignposts.end(interval)
+      transitionSignpost = nil
+    }
     observers.removeAll()
     reflow?.cancel()
     NotificationCenter.default.removeObserver(self)
@@ -225,6 +231,8 @@ final class IslandWindowController: NSObject {
     let transition = IslandTransition(
       from: origin, to: target, began: CACurrentMediaTime(), velocity: velocity, display: active)
     animation = transition
+    if let previous = transitionSignpost { ForcasSignposts.end(previous) }
+    transitionSignpost = ForcasSignposts.begin("panel.transition")
     present(
       .init(
         pose: origin, canvas: transition.canvas, transition: true,
@@ -258,6 +266,10 @@ final class IslandWindowController: NSObject {
     link?.invalidate()
     link = nil
     animation = nil
+    if let interval = transitionSignpost {
+      ForcasSignposts.end(interval)
+      transitionSignpost = nil
+    }
     if destination.companion == 1 {
       panel.level = .floating
     } else {

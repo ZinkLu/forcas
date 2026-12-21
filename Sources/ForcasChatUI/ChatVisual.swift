@@ -233,6 +233,7 @@ struct VisualFrame: NSViewRepresentable {
   func updateNSView(_ web: WKWebView, context: Context) {
     guard context.coordinator.document != html else { return }
     context.coordinator.document = html
+    context.coordinator.beginRender()
     web.loadHTMLString(Self.sandbox(html), baseURL: nil)
   }
 
@@ -255,11 +256,40 @@ struct VisualFrame: NSViewRepresentable {
       """
   }
   static func dismantleNSView(_ view: WKWebView, coordinator: Policy) {
+    coordinator.endRender()
     view.stopLoading()
     view.navigationDelegate = nil
   }
   final class Policy: NSObject, WKNavigationDelegate {
     var document: String?
+    private var renderInterval: ForcasSignposts.Interval?
+
+    func beginRender() {
+      endRender()
+      renderInterval = ForcasSignposts.begin("visual.render")
+    }
+
+    func endRender() {
+      if let interval = renderInterval {
+        ForcasSignposts.end(interval)
+        renderInterval = nil
+      }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+      endRender()
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
+      endRender()
+    }
+
+    func webView(
+      _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error
+    ) {
+      endRender()
+    }
+
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async
       -> WKNavigationActionPolicy
     {

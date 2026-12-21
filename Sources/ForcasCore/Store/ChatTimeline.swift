@@ -205,30 +205,32 @@ extension ForcasStore {
   }
 
   func installChatPage(_ raw: JSONValue, items: [OrcaChatItem], polling: Bool) {
-    let livePoll = polling && batchWindow.ready && raw["working"]?.boolValue == true
-    batchWindow.reset()
-    batchWindow.ready = true
-    if historyProblem != nil { historyProblem = nil }
-    if !chatReady { chatReady = true }
-    batchWindow.catchingUp = raw["hasNewer"]?.boolValue == true
-    if let cursor = raw["liveCursor"], let epoch = cursor["epoch"]?.stringValue,
-      let number = cursor["sequence"]?.intValue
-    {
-      batchWindow.cursor = (epoch, number)
+    ForcasSignposts.measure("chat.install") {
+      let livePoll = polling && batchWindow.ready && raw["working"]?.boolValue == true
+      batchWindow.reset()
+      batchWindow.ready = true
+      if historyProblem != nil { historyProblem = nil }
+      if !chatReady { chatReady = true }
+      batchWindow.catchingUp = raw["hasNewer"]?.boolValue == true
+      if let cursor = raw["liveCursor"], let epoch = cursor["epoch"]?.stringValue,
+        let number = cursor["sequence"]?.intValue
+      {
+        batchWindow.cursor = (epoch, number)
+      }
+      var next = ChatLiveTurn()
+      next.observe(raw, snapshot: true)
+      observeRequests(raw, opening: true)
+      updateQueue(raw, submissions: raw)
+      if raw["working"]?.boolValue == false || items.last?.isResponse == true {
+        activeDraft.pendingResponse = false
+      }
+      let rows = activeDraft.history.integrate(
+        raw, rows: items, existing: chatItems,
+        paused: activeDraft.readingOffset != nil)
+      observeSubmissions(raw, items: rows)
+      presentChat(activeDraft.submissions.includingEchoes(rows), turn: next, reveal: livePoll)
+      updatePresentedRows()
     }
-    var next = ChatLiveTurn()
-    next.observe(raw, snapshot: true)
-    observeRequests(raw, opening: true)
-    updateQueue(raw, submissions: raw)
-    if raw["working"]?.boolValue == false || items.last?.isResponse == true {
-      activeDraft.pendingResponse = false
-    }
-    let rows = activeDraft.history.integrate(
-      raw, rows: items, existing: chatItems,
-      paused: activeDraft.readingOffset != nil)
-    observeSubmissions(raw, items: rows)
-    presentChat(activeDraft.submissions.includingEchoes(rows), turn: next, reveal: livePoll)
-    updatePresentedRows()
   }
 
   func stageBatch(_ frame: JSONValue, batch: JSONValue) {

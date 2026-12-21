@@ -1,7 +1,7 @@
 SHELL := /usr/bin/env bash
 VERSION ?= $(shell tr -d '[:space:]' < VERSION)
 
-.PHONY: help format lint build test check probe probe-paired probe-isolated hooks clean app dmg render editor audit-chat
+.PHONY: help format lint build test perf check probe probe-paired probe-isolated hooks clean app dmg render editor audit-chat
 ORCA_REPO ?= ../orca-repo
 
 help:
@@ -19,6 +19,7 @@ help:
 	@echo "  make probe         Read the local runtime inventory over the Unix socket"
 	@echo "  make probe-isolated  Test PTY, port and workspace RPCs on a private loopback Orca runtime"
 	@echo "  make test          Run Swift 6 strict concurrency XCTest suites"
+	@echo "  make perf          Run release XCTest performance benchmarks (ForcasPerformanceTests)"
 	@echo "  make check         Full quality gate: lint + Swift 6 -warnings-as-errors + all tests"
 	@echo "  make probe-paired  Read existing paired host catalogs and histories (counts only)"
 	@echo "  make hooks         Install .githooks/pre-commit into local git config"
@@ -35,6 +36,9 @@ build:
 
 test:
 	@./Scripts/run-tests.sh
+
+perf:
+	@source Scripts/resolve-developer-dir.sh && swift test -c release -Xswiftc -warnings-as-errors --filter ForcasPerformanceTests
 
 check: lint build test
 

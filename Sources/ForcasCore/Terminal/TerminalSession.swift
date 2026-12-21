@@ -207,8 +207,12 @@ public final class TerminalSession: ObservableObject {
         }
         self.needsPaint = false
         do {
+          let paintInterval = ForcasSignposts.begin("terminal.paint")
           let screen = try await decoder.screen()
-          guard self.generation == id, !Task.isCancelled else { return }
+          guard self.generation == id, !Task.isCancelled else {
+            ForcasSignposts.end(paintInterval)
+            return
+          }
           if let screen {
             self.watchdog?.cancel()
             self.isConnecting = false
@@ -216,6 +220,7 @@ public final class TerminalSession: ObservableObject {
           } else {
             self.needsPaint = true
           }
+          ForcasSignposts.end(paintInterval)
           try await Task.sleep(for: .milliseconds(16))
         } catch {
           if self.generation == id, !Task.isCancelled { self.finish(.unavailable) }

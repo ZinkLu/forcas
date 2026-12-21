@@ -23,6 +23,8 @@ public final class UnixSocketRpcClient: OrcaUnaryRpcTransport {
     timeoutSeconds: TimeInterval = 12
   ) async throws -> JSONValue {
     try Task.checkCancellation()
+    let interval = ForcasSignposts.beginRPC(method: method)
+    defer { ForcasSignposts.end(interval) }
     let requestId = UUID().uuidString
     var payload: [String: JSONValue] = [
       "id": .string(requestId),
