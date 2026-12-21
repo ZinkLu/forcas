@@ -224,6 +224,7 @@ struct PortForwardRow: View {
       IconAction("Open", "external-open", size: 12, svg: true) {
         if let url = item.url { NSWorkspace.shared.open(url) }
       }.foregroundStyle(glass.secondary).glassBox(glass.sheet, radius: 4, stroke: glass.subtle)
+        .disabled(item.url == nil)
       IconAction("Copy", "copy", size: 12, svg: true) {
         let board = NSPasteboard.general
         board.clearContents()

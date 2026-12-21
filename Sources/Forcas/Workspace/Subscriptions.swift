@@ -209,7 +209,7 @@ struct SubscriptionRow: View {
       GeometryReader { bounds in
         Capsule().fill(glass.quota).overlay(alignment: .leading) {
           Capsule().fill(high ? glass.warning : glass.secondary.opacity(0.8))
-            .frame(width: bounds.size.width * quota.percent / 100)
+            .frame(width: bounds.size.width * CGFloat(min(100, max(0, quota.percent))) / 100)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.32), value: quota.percent)
         }
       }.frame(height: 4)
