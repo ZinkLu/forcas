@@ -188,8 +188,12 @@ extension CompanionStore {
     let mark = CompanionActivity(
       status: status.status,
       unread: !viewing && reads.unread(key, at: readStamp, hostUnseen: chat.unread || chat.unseen))
+    let workers =
+      id.mode == .bots && !chat.workers.isEmpty
+      ? SidebarWorkers(tree: chat.workers, key: key, reads: &reads, viewing: viewing) : nil
     return .init(
-      id, title: title, icon: icon, activity: mark, updated: updated, agent: chat.agent ?? status.agent)
+      id, title: title, icon: icon, activity: max(mark, workers?.activity ?? .idle),
+      updated: updated, agent: chat.agent ?? status.agent, workers: workers)
   }
 
   private func terminalRow(

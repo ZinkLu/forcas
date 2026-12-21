@@ -846,9 +846,14 @@ public final class ForcasStore: ObservableObject {
     }
     if type == "orchestrationSessionWorkersChanged", let session = frame.result?["sessionId"]?.stringValue {
       if session == activeSessionId { chat.workerFeeds?.sessionWorkers.refresh() }
+      var affected = Set(
+        outline.chats.compactMap { bot, rows in
+          rows.contains(where: { $0.sessionID == session }) ? bot : nil
+        })
       if let bot = selectedBotId, activeBotChats.contains(where: { $0.sessionID == session }) {
-        scheduleBotRefresh(ids: [bot])
+        affected.insert(bot)
       }
+      if !affected.isEmpty { scheduleBotRefresh(ids: Array(affected)) }
     } else if type == "botsChanged" || type == "botItemsChanged" {
       if let event = frame.result { chat.workerFeeds?.questions.changed(event) }
       if let counts = frame.result?["needsYou"] { applyCounts(counts) }

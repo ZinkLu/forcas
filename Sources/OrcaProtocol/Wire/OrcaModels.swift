@@ -115,6 +115,7 @@ public struct OrcaBotChatRow: Identifiable, Equatable, Sendable {
   public let activity: OrcaSessionActivityState?
   public let completedAt: Double?
   public let workerAttention: Bool
+  public let workers: BotChatWorkers
   public let agent: String?
 
   public init(
@@ -127,7 +128,7 @@ public struct OrcaBotChatRow: Identifiable, Equatable, Sendable {
     closed: Bool,
     agent: String? = nil, unread: Bool = false, unseen: Bool = false, liveSessionID: String? = nil,
     activity: OrcaSessionActivityState? = nil, completedAt: Double? = nil,
-    workerAttention: Bool = false
+    workerAttention: Bool = false, workers: BotChatWorkers? = nil
   ) {
     self.id = id
     self.title = title
@@ -141,7 +142,8 @@ public struct OrcaBotChatRow: Identifiable, Equatable, Sendable {
     self.liveSessionID = liveSessionID
     self.activity = activity
     self.completedAt = completedAt
-    self.workerAttention = workerAttention
+    self.workers = workers ?? BotChatWorkers(chatId: id)
+    self.workerAttention = workerAttention || self.workers.needsYou
     self.agent = agent
   }
 
@@ -157,10 +159,10 @@ public struct OrcaBotChatRow: Identifiable, Equatable, Sendable {
   }
 
   public static func parse(_ value: JSONValue) -> OrcaBotChatRow? {
-    parse(value, roomAttention: false)
+    parse(value, rooms: [])
   }
 
-  static func parse(_ value: JSONValue, roomAttention: Bool) -> OrcaBotChatRow? {
+  static func parse(_ value: JSONValue, rooms: [JSONValue]) -> OrcaBotChatRow? {
     guard let id = (value["chatId"] ?? value["id"])?.stringValue?.nonEmpty else { return nil }
     let live = value["live"]?.stringValue
     return OrcaBotChatRow(
@@ -174,8 +176,9 @@ public struct OrcaBotChatRow: Identifiable, Equatable, Sendable {
       liveSessionID: value["liveSessionId"]?.stringValue?.nonEmpty,
       activity: live.map { OrcaSidebarIndex.activity($0) },
       completedAt: value["turnDone"]?["at"]?.doubleValue,
-      workerAttention: roomAttention
-        || value["running"]?.arrayValue?.contains { $0["state"] == "needs-you" } == true)
+      workerAttention: ([value] + rooms).contains { row in
+        row["running"]?.arrayValue?.contains { $0["state"] == "needs-you" } == true
+      }, workers: BotChatWorkers(chatId: id, raw: value, rooms: rooms))
   }
 }
 

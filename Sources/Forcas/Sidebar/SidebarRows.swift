@@ -32,7 +32,12 @@ struct SidebarAvatar: View {
 
   var body: some View {
     let glass = Glass(scheme)
-    Avatar(row: row, size: artworkSize, highlighted: selected)
+    Avatar(row: row, size: artworkSize, highlighted: selected, pip: false)
+      .overlay(alignment: .bottomTrailing) {
+        if row.id.mode != .term && row.activity != .idle {
+          ActivityDot(row.activity.mark).background(glass.shell, in: Circle()).offset(x: 3, y: 3)
+        }
+      }
       .frame(width: tileSize, height: tileSize)
       .glassBox(
         rail && selected ? glass.selected : .clear, radius: 10,
@@ -170,11 +175,26 @@ struct SidebarLeaf: View {
   let selected: Bool
   @Environment(\.colorScheme) private var scheme
   @State private var hover = false
+  @State private var disclosure: Bool?
+  @Environment(\.accessibilityReduceMotion) private var reduce
+
+  private var expanded: Bool {
+    disclosure ?? ((row.workers?.tree.runningTotal ?? 0) > 0 || row.workers?.activity == .unread)
+  }
 
   var body: some View {
+    VStack(spacing: 1) {
+      leaf
+      if expanded, let workers = row.workers, case .bot(let source, _, _) = row.id {
+        SidebarWorkersView(ui: ui, row: row, workers: workers, source: source)
+      }
+    }
+  }
+
+  private var leaf: some View {
     let glass = Glass(scheme)
     let strong = selected || row.activity == .unread
-    HStack(spacing: 8) {
+    return HStack(spacing: 8) {
       Button {
         ui.select(row.id)
       } label: {
@@ -194,6 +214,11 @@ struct SidebarLeaf: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }.frame(height: 28).foregroundStyle(strong ? glass.primary : glass.secondary)
       }.glassControl().accessibilityAddTraits(selected ? .isSelected : [])
+      if let workers = row.workers {
+        SidebarWorkerDisclosure(workers: workers, expanded: expanded) {
+          withAnimation(reduce ? nil : .easeInOut(duration: 0.18)) { disclosure = !expanded }
+        }
+      }
       ZStack {
         if hover {
           IconAction(
@@ -201,8 +226,8 @@ struct SidebarLeaf: View {
           ) {
             Task { await ui.store.close(row.id) }
           }.foregroundStyle(glass.secondary).disabled(ui.store.busy)
-        } else if !row.id.isTerminal && row.activity >= .working {
-          Circle().fill(glass.amber).frame(width: 6, height: 6).saveAnchor("status", in: ui)
+        } else if !row.id.isTerminal && row.activity != .idle {
+          ActivityDot(row.activity.mark).saveAnchor("status", in: ui)
         }
       }.frame(width: 20, height: 20)
     }.padding(.horizontal, 8).frame(height: 28)

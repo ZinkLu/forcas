@@ -53,18 +53,17 @@ public enum OrcaSidebarIndex {
       ($0["origin"] == "home" || $0["home"] == true) && $0["closed"] != true
         && ($0["botId"]?.stringValue ?? botID) == botID
     }
-    let roomAttention =
+    let rooms =
       hasHome
-      && entries.contains {
+      ? entries.filter {
         ($0["botId"]?.stringValue ?? botID) == botID
           && $0["chatId"]?.stringValue?.hasPrefix("bot-group-member-") == true
-          && $0["running"]?.arrayValue?.contains { $0["state"] == "needs-you" } == true
-      }
+      } : []
     let rows = entries.filter {
       ($0["botId"]?.stringValue ?? botID) == botID && $0["run"]?.objectValue == nil
         && $0["ephemeral"] != true && $0["isWorker"] != true
     }.compactMap { row in
-      OrcaBotChatRow.parse(row, roomAttention: roomAttention && row["origin"] == "home")
+      OrcaBotChatRow.parse(row, rooms: row["origin"] == "home" || row["home"] == true ? rooms : [])
     }.filter {
       !$0.closed && seen.insert($0.id).inserted && sessions.insert($0.sessionID).inserted
     }

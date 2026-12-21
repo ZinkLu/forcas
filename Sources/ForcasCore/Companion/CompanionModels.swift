@@ -81,9 +81,10 @@ public struct CompanionRow: Identifiable, Equatable, Sendable {
   public let activity: CompanionActivity
   public let updated: Double
   public let agent: String?
+  public let workers: SidebarWorkers?
   public init(
     _ id: CompanionTarget, title: String, icon: CompanionIcon, activity: CompanionActivity = .idle,
-    updated: Double = 0, agent: String? = nil
+    updated: Double = 0, agent: String? = nil, workers: SidebarWorkers? = nil
   ) {
     self.id = id
     self.title = title
@@ -91,6 +92,7 @@ public struct CompanionRow: Identifiable, Equatable, Sendable {
     self.activity = id.isTerminal ? .idle : activity
     self.updated = updated
     self.agent = agent
+    self.workers = id.mode == .bots ? workers : nil
   }
 }
 
