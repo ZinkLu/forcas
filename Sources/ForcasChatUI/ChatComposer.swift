@@ -21,6 +21,8 @@ public struct ChatComposer: View {
   @State private var commandDown = false
   @State private var dictating = false
   @State private var dropping = false
+  @State private var handledFocus: Int?
+  private var promptOwnsFocus = false
   private var glass: Glass { Glass(scheme) }
   private var running: Bool { state.working && !state.waiting }
   private var spring: Animation? { reduce ? nil : .spring(response: 0.22, dampingFraction: 0.88) }
@@ -49,6 +51,26 @@ public struct ChatComposer: View {
   ) {
     self.init(text: text, state: state, actions: actions)
     _menu = State(initialValue: initialMenu)
+  }
+
+  /// `promptOwnsFocus` is true while a question in this chat waits for an answer and holds the keyboard.
+  init(
+    text: Binding<String>, state: ChatComposerState, actions: ChatComposerActions, promptOwnsFocus: Bool
+  ) {
+    self.init(text: text, state: state, actions: actions)
+    self.promptOwnsFocus = promptOwnsFocus
+  }
+
+  /// The user could type and deliver a message here right now.
+  private var writable: Bool { state.editable && (state.canSend || state.canQueue || state.canSteer) }
+
+  private struct FocusKey: Equatable {
+    let request: Int?
+    let writable: Bool
+    let prompt: Bool
+  }
+  private var focusKey: FocusKey {
+    FocusKey(request: state.focusRequest?.id, writable: writable, prompt: promptOwnsFocus)
   }
 
   private var draft: some View {
@@ -122,6 +144,7 @@ public struct ChatComposer: View {
       .onChange(of: state.commands) { highlighted = 0 }
       .task(id: candidate) { await findFiles() }
       .task(id: hover == .context || insideContext) { await showContextPreview() }
+      .task(id: focusKey) { await claimFocus() }
   }
 
   private var card: some View {
@@ -361,6 +384,34 @@ public struct ChatComposer: View {
     }
     if command.category == .skill { actions.selectSkill(command) }
     files = []
+  }
+
+  /// Act on the host's focus request once. Take the keyboard while this chat is writable, wait while
+  /// it may still become writable, and retire the request when it lapses or a question owns the keyboard.
+  private func claimFocus() async {
+    guard let request = state.focusRequest else { return }
+    var tries = 0
+    while true {
+      let decision = ComposerFocus.decide(
+        request, handled: handledFocus, writable: writable, promptOwnsFocus: promptOwnsFocus)
+      if decision == .idle { return }
+      if decision == .wait {
+        // A chat that becomes writable after the request lapses leaves the keyboard alone.
+        do {
+          try await Task.sleep(until: request.issued + ChatFocusRequest.lifetime, clock: .continuous)
+        } catch { return }
+        continue
+      }
+      if decision == .claim, editor.claimFocus() == .unavailable, tries < 6 {
+        // The editor can join the window a frame after the chat appears.
+        tries += 1
+        do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
+        continue
+      }
+      handledFocus = request.id
+      actions.focusHandled(request)
+      return
+    }
   }
 
   private func findFiles() async {

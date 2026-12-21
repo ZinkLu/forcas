@@ -25,6 +25,15 @@ public enum ChatPrompt {
     plan && !option.label.isEmpty ? option.label : approvalLabel(option)
   }
 
+  /// A question the user can answer holds the keyboard for its options or its text field (see
+  /// `Questions`), so the composer leaves the keyboard alone while one is on screen.
+  static func ownsFocus(_ row: ChatRow) -> Bool {
+    guard row.actionable, row.item.annotation != .needsOrca, case .question = row.item.kind else {
+      return false
+    }
+    return receipt(row.item) == nil && !row.item.detail.questions.isEmpty
+  }
+
   public static func receipt(_ item: OrcaChatItem) -> String? {
     switch item.kind {
     case .approval(_, _, let options, let state, let selected):

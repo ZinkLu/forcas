@@ -99,6 +99,48 @@ public struct ComposerContextCategory: Equatable, Sendable {
   }
 }
 
+/// A host's one-shot request for the composer to take the keyboard.
+///
+/// The host issues one when the user arrives at a chat, for example by expanding the companion onto
+/// it or choosing it in the sidebar. The composer acts on a request once and only while it is fresh.
+/// It never takes the keyboard from a prompt that asks for an answer, from another text field, or
+/// in a chat that can't be written to (see `ComposerFocus`).
+public struct ChatFocusRequest: Equatable, Sendable {
+  /// A composer that becomes ready later than this leaves the keyboard where the user put it.
+  public static let lifetime: Duration = .seconds(2)
+  public let id: Int
+  let issued: ContinuousClock.Instant
+
+  public init(id: Int, issued: ContinuousClock.Instant = .now) {
+    self.id = id
+    self.issued = issued
+  }
+
+  func live(at now: ContinuousClock.Instant) -> Bool { now - issued < Self.lifetime }
+}
+
+/// What the composer does with a focus request.
+enum ComposerFocus: Equatable {
+  /// No request, or this composer already handled it.
+  case idle
+  /// The chat may still become writable. Keep the request until then, or until it lapses.
+  case wait
+  /// Take the keyboard now.
+  case claim
+  /// Retire the request and leave the keyboard alone.
+  case decline
+
+  static func decide(
+    _ request: ChatFocusRequest?, handled: Int?, writable: Bool, promptOwnsFocus: Bool,
+    now: ContinuousClock.Instant = .now
+  ) -> Self {
+    guard let request, request.id != handled else { return .idle }
+    // A question waiting for an answer here keeps the keyboard for its options or text field.
+    guard request.live(at: now), !promptOwnsFocus else { return .decline }
+    return writable ? .claim : .wait
+  }
+}
+
 public struct ChatComposerState: Equatable, Sendable {
   public var catalog: OrcaModelCatalog?
   public var agent: String?
@@ -127,6 +169,7 @@ public struct ChatComposerState: Equatable, Sendable {
   public var commands: [OrcaComposerCommand] = []
   public var images: [ComposerImage] = []
   public var textAttachments: [ComposerTextAttachment] = []
+  public var focusRequest: ChatFocusRequest?
   public init() {}
   public var currentModel: OrcaModel? { catalog?.model(model ?? catalog?.currentModel) }
   public var currentOptions: OrcaComposerOptions { catalog?.options ?? .init() }
@@ -163,6 +206,8 @@ public struct ChatComposerActions {
   public var selectSkill: (OrcaComposerCommand) -> Void = { _ in }
   public var files: (String) async -> [OrcaComposerCommand] = { _ in [] }
   public var compact: () async -> Void = {}
+  /// The composer took or declined a focus request. Clear it so it never applies twice.
+  public var focusHandled: (ChatFocusRequest) -> Void = { _ in }
   public init() {}
 }
 

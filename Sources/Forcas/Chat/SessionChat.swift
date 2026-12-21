@@ -172,6 +172,7 @@ struct SessionChat: View {
       .init(id: $0.id, title: "Pasted text · \($0.text.utf8.count / 1024) KB")
     }
     state.dictating = dictating
+    state.focusRequest = ui.composerFocus
     state.contextWindow = menu.catalog?.options.window
     state.contextCategories =
       menu.catalog?.options.categories.map { .init(name: $0.name, tokens: $0.tokens, deferred: $0.deferred) }
@@ -221,6 +222,7 @@ struct SessionChat: View {
       return await session.searchFiles(query)
     }
     output.compact = { [session, draft] in await session.compact(draft) }
+    output.focusHandled = { [ui] in ui.composerFocusHandled($0) }
     return output
   }
 

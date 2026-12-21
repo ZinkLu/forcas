@@ -17,6 +17,17 @@ final class ComposerEditorHandle {
     view.window?.makeFirstResponder(view)
   }
 
+  enum FocusAttempt: Equatable { case taken, declined, unavailable }
+
+  /// Take the keyboard for the host's focus request, but never from another text field, such as a
+  /// question's answer or a search field. A composer that's leaving the window doesn't count.
+  func claimFocus() -> FocusAttempt {
+    guard let view, view.isEditable, let window = view.window else { return .unavailable }
+    if window.firstResponder === view { return .taken }
+    if let other = window.firstResponder as? NSTextView, !(other is ComposerTextView) { return .declined }
+    return window.makeFirstResponder(view) ? .taken : .declined
+  }
+
   func insert(_ command: OrcaComposerCommand, for token: ComposerToken) -> Bool {
     guard let view, view.isEditable, !view.hasMarkedText(), view.token == token else { return false }
     focus()

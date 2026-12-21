@@ -7,6 +7,65 @@ import XCTest
 @testable import ForcasCore
 
 final class KeyboardAndFocusPolishTests: XCTestCase {
+  @MainActor
+  func testComposerFocusRequestsYieldToPresentationsAndTerminals() async throws {
+    let ui = try await RenderExamples.window(.bots)
+    XCTAssertNil(ui.composerFocus)
+    ui.requestComposerFocus()
+    let first = try XCTUnwrap(ui.composerFocus)
+    ui.requestComposerFocus()
+    let second = try XCTUnwrap(ui.composerFocus)
+    XCTAssertGreaterThan(second.id, first.id)
+    // A composer that handled an older request can't clear a newer one.
+    ui.composerFocusHandled(first)
+    XCTAssertEqual(ui.composerFocus, second)
+    ui.composerFocusHandled(second)
+    XCTAssertNil(ui.composerFocus)
+    // A popover or sheet cancels the request and refuses new ones while it's open.
+    ui.requestComposerFocus()
+    ui.show(.quickJump)
+    XCTAssertNil(ui.composerFocus)
+    ui.requestComposerFocus()
+    XCTAssertNil(ui.composerFocus)
+    ui.show(nil)
+    ui.hover.enter(
+      RenderExamples.project, anchor: .init(x: 8, y: 161, width: 40, height: 40), immediate: true)
+    XCTAssertNotNil(ui.hover.group)
+    ui.requestComposerFocus()
+    XCTAssertNil(ui.composerFocus)
+    ui.hover.clear()
+    // A terminal has no composer, so it never gets a request.
+    ui.store.selection = RenderExamples.terminal
+    ui.requestComposerFocus()
+    XCTAssertNil(ui.composerFocus)
+    ui.store.selection = RenderExamples.chat
+    ui.requestComposerFocus()
+    XCTAssertNotNil(ui.composerFocus)
+    ui.cancelComposerFocus()
+    XCTAssertNil(ui.composerFocus)
+  }
+
+  @MainActor
+  func testChoosingAChatAsksForTheKeyboardAfterItOpens() async throws {
+    let ui = try await RenderExamples.window(.bots)
+    ui.requestComposerFocus()
+    ui.select(RenderExamples.chat)
+    // The previous chat's composer can't take the keyboard on the way out.
+    XCTAssertNil(ui.composerFocus)
+    try await settle { ui.composerFocus != nil }
+    XCTAssertNotNil(ui.composerFocus)
+    // A click or Tab while the chat opens leaves the keyboard where the user put it.
+    ui.select(RenderExamples.chat)
+    ui.cancelComposerFocus()
+    try await Task.sleep(for: .milliseconds(80))
+    XCTAssertNil(ui.composerFocus)
+    // Opening a popover while the chat opens does the same.
+    ui.select(RenderExamples.chat)
+    ui.show(.subscriptions)
+    try await Task.sleep(for: .milliseconds(80))
+    XCTAssertNil(ui.composerFocus)
+  }
+
   func testRailPopoversStayOnTheGridInsideTheCompanion() {
     XCTAssertEqual(CompanionLayout.railPopoverTop(200, height: 188), 200)
     XCTAssertEqual(CompanionLayout.railPopoverTop(203, height: 188), 200)
@@ -58,6 +117,14 @@ final class KeyboardAndFocusPolishTests: XCTestCase {
       let short = fitted("Local", primary: primary)
       XCTAssertGreaterThan(short.width, 20)
       XCTAssertLessThan(short.width, 60)
+    }
+  }
+
+  @MainActor
+  private func settle(_ done: () -> Bool) async throws {
+    for _ in 0..<100 {
+      if done() { return }
+      try await Task.sleep(for: .milliseconds(10))
     }
   }
 }

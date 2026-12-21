@@ -187,9 +187,7 @@ struct WorktreeQuickCreate: View {
     case .terminal:
       ui.show(nil)
       Task { await ui.store.createTerminal(in: branch.id) }
-    case .agent(let id):
-      ui.show(nil)
-      Task { await ui.store.newChat(in: branch.id, agent: id) }
+    case .agent(let id): ui.startChat(in: branch.id, agent: id)
     case .registry:
       registry = true
       active = agents.first.map(Action.agent) ?? .back

@@ -118,11 +118,14 @@ final class IslandWindowController: NSObject {
     if changed { animate(to: expandedPose()) }
     panel.makeKeyAndOrderFront(nil)
     NSApp.activate()
+    // Arriving at a writable chat puts the keyboard in its composer, unless something else holds it.
+    if changed { ui.requestComposerFocus() }
   }
   func collapse() {
     guard expanded else { return }
     drag = nil
     ui.show(nil)
+    ui.cancelComposerFocus()
     rememberAnchor()
     expanded = false
     releaseKeyboard()
@@ -140,6 +143,7 @@ final class IslandWindowController: NSObject {
   func hide() {
     drag = nil
     ui.show(nil)
+    ui.cancelComposerFocus()
     if expanded { rememberAnchor() }
     panel.orderOut(nil)
     ui.store.setVisible(false)
@@ -376,6 +380,12 @@ final class IslandWindowController: NSObject {
   }
 
   private func handle(_ event: NSEvent) -> Bool {
+    // A click or Tab says where the user wants the keyboard. Typing doesn't, so it keeps a request.
+    if event.type == .leftMouseDown || event.type == .rightMouseDown
+      || (event.type == .keyDown && event.keyCode == 48)
+    {
+      ui.cancelComposerFocus()
+    }
     if event.type == .leftMouseDown {
       press = (NSEvent.mouseLocation, CACurrentMediaTime())
     } else if event.type == .leftMouseUp {

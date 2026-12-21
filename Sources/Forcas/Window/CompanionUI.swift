@@ -1,4 +1,5 @@
 import AppKit
+import ForcasChatUI
 import ForcasCore
 import SwiftUI
 
@@ -52,10 +53,15 @@ final class CompanionUI: ObservableObject {
       overlayFrame = .zero
       onNavigate = nil
       onEscape = nil
+      if overlay != nil { cancelComposerFocus() }
       onOverlayChange(oldValue, overlay)
     }
   }
   @Published var pendingPairing: String?
+  /// The keyboard goes to the composer when the user arrives at a chat. See `requestComposerFocus()`.
+  @Published private(set) var composerFocus: ChatFocusRequest?
+  private var focusRequests = 0
+  private var arrival = 0
   var onClose: () -> Void = {}
   var onMinimize: () -> Void = {}
   var onZoom: () -> Void = {}
@@ -182,7 +188,7 @@ final class CompanionUI: ObservableObject {
   func create(_ target: CompanionTarget) {
     show(nil)
     switch target {
-    case .bot: Task { await store.newChat(in: target) }
+    case .bot: startChat(in: target)
     case .project, .worktree:
       store.sidebarAction()
       show(.newSession(target, worktree: false))
@@ -190,9 +196,57 @@ final class CompanionUI: ObservableObject {
     }
   }
 
+  /// Start a chat, then hand its composer the keyboard.
+  func startChat(in target: CompanionTarget, agent: String? = nil) {
+    show(nil)
+    let epoch = beginArrival()
+    Task {
+      await store.newChat(in: target, agent: agent)
+      finishArrival(epoch)
+    }
+  }
+
   func select(_ target: CompanionTarget) {
     show(nil)
-    Task { await store.select(target) }
+    let epoch = beginArrival()
+    Task {
+      await store.select(target)
+      finishArrival(epoch)
+    }
+  }
+
+  /// Ask the composer to take the keyboard after the user expands the companion onto a chat or
+  /// chooses one. The composer takes it only from no one and only while the chat is writable (see
+  /// `ChatFocusRequest`). Popovers, sheets, an open document and terminals never get a request.
+  func requestComposerFocus() {
+    guard !hasPresentation, store.files.document == nil, store.selection?.session != nil else {
+      cancelComposerFocus()
+      return
+    }
+    focusRequests += 1
+    composerFocus = ChatFocusRequest(id: focusRequests)
+  }
+
+  /// The user acted first, for example by clicking, pressing Tab, opening a popover or leaving.
+  /// A chat that is still loading for an earlier choice doesn't ask for the keyboard either.
+  func cancelComposerFocus() {
+    arrival &+= 1
+    if composerFocus != nil { composerFocus = nil }
+  }
+
+  func composerFocusHandled(_ request: ChatFocusRequest) {
+    if composerFocus?.id == request.id { composerFocus = nil }
+  }
+
+  /// Ask for the keyboard once the chat the user chose has loaded. Anything the user does in the
+  /// meantime cancels the request, including choosing another chat.
+  private func beginArrival() -> Int {
+    cancelComposerFocus()
+    return arrival
+  }
+
+  private func finishArrival(_ epoch: Int) {
+    if arrival == epoch { requestComposerFocus() }
   }
 
   func quickJump() {

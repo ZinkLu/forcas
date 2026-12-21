@@ -67,7 +67,9 @@ public struct Conversation<Editor: View>: View {
         if let tasks = taskItem?.acceptedTasks { ChatTasks(list: tasks, docked: true) }
         if !queue.isEmpty { QueueStrip(queue, working: turn.working, actions: queueActions) }
         editor
-        ChatComposer(text: $text, state: composer, actions: actions)
+        ChatComposer(
+          text: $text, state: composer, actions: actions,
+          promptOwnsFocus: rows.contains { ChatPrompt.ownsFocus($0) })
       }.padding(.horizontal, 16).padding(.bottom, 12)
     }
   }

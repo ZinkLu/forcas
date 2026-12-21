@@ -381,7 +381,10 @@ struct NewSessionSheet: View {
     Task {
       let success = await store.launch(
         in: tree.id, agent: launchAgent, branch: new ? branch : nil, base: base)
-      if success, case .newSession(let origin, _) = ui.overlay, origin == target { ui.show(nil) }
+      if success, case .newSession(let origin, _) = ui.overlay, origin == target {
+        ui.show(nil)
+        ui.requestComposerFocus()
+      }
       starting = false
     }
   }
