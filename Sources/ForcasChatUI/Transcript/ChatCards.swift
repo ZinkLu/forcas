@@ -143,16 +143,17 @@ struct ProtocolCard: View {
   let callbacks: ChatCallbacks
   @Environment(\.glassPalette) private var glass
   @State private var expanded = false
+  @Environment(\.accessibilityReduceMotion) private var reduce
   var body: some View {
     let summary = card.lines.joined(separator: "\n")
     let attention = ["usageLimit", "auth"].contains(card.descriptor.name)
     let task = ["subagent", "background-task"].contains(card.descriptor.name)
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
-        Image(systemName: card.descriptor.symbol).font(.chat(12))
+        Image(systemName: card.descriptor.symbol).font(.chat(13)).frame(width: 16)
           .foregroundStyle(attention ? glass.amber : glass.secondary)
-        Text(card.title).font(.chat(11, medium: true)).foregroundStyle(glass.primary)
-          .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+        Text(card.title).font(.chat(12, medium: true)).foregroundStyle(glass.primary)
+          .lineLimit(1).truncationMode(.tail).help(card.title)
         Spacer(minLength: 0)
         if let state = card.state {
           if ["running", "in_progress", "working"].contains(state) { ActivityDot(.working) }
@@ -161,31 +162,24 @@ struct ProtocolCard: View {
               ? glass.error : glass.secondary)
         }
         if card.descriptor.opensHost || task {
-          Button(action: callbacks.openOrca) {
-            HStack(spacing: 4) {
-              Text(task ? "Open" : "Open in Orca")
-              Image(systemName: "arrow.up.forward.square")
-            }
-            .font(.chat(10)).foregroundStyle(glass.secondary).fixedSize()
-            .padding(.horizontal, 8).frame(height: 24).glassBox(glass.sheet, radius: 12, stroke: glass.strong)
-          }.glassControl()
+          OpenInOrca(action: callbacks.openOrca)
         }
         if !summary.isEmpty {
           Button {
-            withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) { expanded.toggle() }
+            withAnimation(reduce ? nil : disclosureSpring) { expanded.toggle() }
           } label: {
             ChatChevron(expanded: expanded).frame(width: 16, height: 16)
           }.glassControl().foregroundStyle(glass.tertiary).accessibilityLabel(
             expanded ? "Collapse" : "Expand")
         }
-      }
-      if !summary.isEmpty {
+      }.frame(minHeight: 24)
+      if !summary.isEmpty, expanded || attention || !card.descriptor.known {
         Text(summary).font(.chat(11)).foregroundStyle(glass.secondary).lineSpacing(3)
           .lineLimit(expanded ? nil : 2).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
       }
-    }.padding(.horizontal, 12).padding(.vertical, 8)
+    }.padding(.horizontal, 12).padding(.vertical, expanded || attention ? 8 : 4)
       .glassBox(
-        attention ? glass.sheet : glass.sheetSubtle, radius: 12,
+        attention ? glass.sheet : glass.sheetSubtle, radius: expanded || attention ? 12 : 8,
         stroke: attention ? glass.needsYouBorder : glass.subtle)
   }
 }
@@ -233,9 +227,9 @@ struct ChatNotice: View {
         }
         if let open, notice == .failure {
           Spacer(minLength: 0)
-          Button("Open in Orca ↗", action: open).glassControl().fixedSize()
+          OpenInOrca(action: open)
         }
-      }.font(divider ? .chat(10) : .chat(11))
+      }.font(.chat(11))
         .foregroundStyle(divider ? glass.tertiary : glass.secondary)
         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
     }

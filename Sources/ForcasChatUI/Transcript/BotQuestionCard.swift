@@ -54,27 +54,29 @@ private struct BotQuestionRow: View {
 
   var body: some View {
     let answered = state?.answered(question) == true
-    VStack(alignment: .leading, spacing: 8) {
-      HStack(spacing: 8) {
-        WorkerStatus(
-          badge: answered ? WorkerBadge(label: "Answered", completed: true) : .needsYou,
-          compact: true
-        ).fixedSize()
-        if let owner {
-          Text(verbatim: owner).foregroundStyle(glass.secondary).lineLimit(1).truncationMode(.tail)
-        }
-        Spacer(minLength: 0)
-        BotItemChip(entry: entry, open: callbacks.openOrca)
+    HStack(spacing: 8) {
+      VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 8) {
+          WorkerStatus(
+            badge: answered ? WorkerBadge(label: "Answered", completed: true) : .needsYou, compact: true
+          )
+          .fixedSize()
+          if let owner { Text(verbatim: owner).foregroundStyle(glass.secondary) }
+          Text(verbatim: "#\(entry.number) · \(entry.title)").foregroundStyle(glass.secondary).help(
+            entry.title)
+        }.lineLimit(1).truncationMode(.tail).frame(height: 16)
+        Text(verbatim: question.text).textSelection(.enabled)
+          .font(.chat(13)).foregroundStyle(answered ? glass.secondary : glass.primary)
+          .fixedSize(horizontal: false, vertical: true).frame(minHeight: 20)
       }
-      Text(verbatim: question.text).textSelection(.enabled)
-        .font(.chat(13)).foregroundStyle(answered ? glass.secondary : glass.primary)
-        .fixedSize(horizontal: false, vertical: true)
+      Spacer(minLength: 0)
+      OpenInOrca(size: .regular, action: callbacks.openOrca)
     }
     .font(.chat(11)).foregroundStyle(glass.primary)
-    .padding(.horizontal, 12).padding(.vertical, 10)
+    .padding(12)
     .glassBox(
       answered ? glass.sheetSubtle : glass.sheet, radius: 12,
-      stroke: answered ? glass.subtle : glass.needsYouBorder
+      stroke: answered ? glass.subtle : glass.needsYouBorder, width: answered ? 0.5 : 1
     )
     .task(id: Key(visit: visit, generation: generation, question: question)) {
       guard let read = callbacks.botQuestion else {

@@ -8,7 +8,7 @@ struct ChatChevron: View {
   @Environment(\.glassPalette) private var glass
   var body: some View {
     Image(systemName: "chevron.right").font(.system(size: 9))
-      .frame(width: 13, height: 13)
+      .frame(width: 12, height: 12)
       .rotationEffect(.degrees(expanded ? 90 : 0))
       .foregroundStyle(glass.tertiary).accessibilityHidden(true)
   }
@@ -42,7 +42,6 @@ struct ThinkingStrip: View {
     {
       result += String(format: " for %.1fs", (end - start) / 1000)
     }
-    if actions.count > 1 { result += " · \(actions.count) steps" }
     return result
   }
 
@@ -59,16 +58,22 @@ struct ThinkingStrip: View {
           if streaming {
             ActivityDot(.working)
           } else {
-            Image(systemName: "sparkles").font(.system(size: 12, weight: .light)).frame(width: 13)
+            Image(systemName: "sparkles").font(.system(size: 12, weight: .light)).frame(width: 16)
               .foregroundStyle(open ? glass.accent : glass.tertiary)
           }
-          Text(label).font(.chat(11, medium: open))
+          Text(label).font(.chat(12, medium: true)).lineLimit(1).truncationMode(.tail)
             .foregroundStyle(glass.secondary)
           Spacer(minLength: 0)
-          if !open { Text("Show").font(.chat(10)).foregroundStyle(glass.tertiary) }
+          if actions.count > 1 {
+            Text(verbatim: "\(actions.count) steps").font(.chat(11)).foregroundStyle(glass.secondary)
+          }
           ChatChevron(expanded: open)
         }.frame(height: 16)
       }.glassControl().accessibilityValue(open ? "Expanded" : "Collapsed")
+      if streaming, !open, case .reasoning(let text, _) = actions.last?.kind, !text.isEmpty {
+        Text(verbatim: text).font(.chat(12)).foregroundStyle(glass.secondary)
+          .lineLimit(2).truncationMode(.tail).padding(.leading, 24)
+      }
       if open {
         VStack(alignment: .leading, spacing: 4) {
           ForEach(actions) { item in
@@ -80,7 +85,7 @@ struct ThinkingStrip: View {
       }
     }.font(.chat(11)).lineSpacing(1).foregroundStyle(glass.tertiary)
       .padding(.vertical, open ? 8 : 6).padding(.horizontal, 12)
-      .glassBox(open ? glass.sheetSubtle : .clear, radius: open ? 12 : 8, stroke: glass.subtle)
+      .glassBox(glass.sheetSubtle, radius: open ? 12 : 8)
       .animation(reduce ? nil : disclosureSpring, value: open)
   }
 }
@@ -96,6 +101,7 @@ struct ToolRun {
   init(_ actions: [OrcaChatItem], working: Bool) {
     let summary = ExecutionSummary(actions)
     var labels: [String] = []
+    var counts: [String: Int] = [:]
     var exits: [Int] = []
     var hasFailure = false
     var interrupted = false
@@ -103,6 +109,7 @@ struct ToolRun {
     for item in actions {
       guard case .toolCall(let name, _, _, _) = item.kind else { continue }
       let label = Self.displayName(name)
+      counts[label, default: 0] += 1
       if !labels.contains(label), labels.count < 4 { labels.append(label) }
       if item.toolStatus == .stopped {
         interrupted = true
@@ -123,15 +130,27 @@ struct ToolRun {
     if failed && (code ?? 0) == 0 { meta.append("Failed") }
     if summary.duration > 0 { meta.append(String(format: "%.1fs", Double(summary.duration) / 1000)) }
     status = meta.joined(separator: " · ")
-    let prefix = running ? "Running " : allFinished || failed ? "Ran " : ""
-    let count = actions.count
-    title = prefix + "\(count) tool call" + (count == 1 ? "" : "s") + " · " + labels.joined(separator: ", ")
+    title = labels.map { [running, failed] label in
+      let count = counts[label] ?? 0
+      let multiple = count != 1
+      switch label {
+      case "read": return "Read \(count) file" + (multiple ? "s" : "")
+      case "edit": return "Edited \(count)"
+      case "search": return "\(count) search" + (multiple ? "es" : "")
+      case "shell":
+        return (running ? "Running" : allFinished || failed ? "Ran" : "Shell") + " \(count) command"
+          + (multiple ? "s" : "")
+      default: return multiple ? "\(label) × \(count)" : label
+      }
+    }.joined(separator: " · ")
+
   }
 
   static func displayName(_ name: String) -> String {
     switch name.lowercased() {
     case "read_file", "readfile": "read"
     case "bash", "exec_command", "terminal": "shell"
+    case "write", "edit_file", "write_file", "apply_patch", "multiedit": "edit"
     case "grep", "glob": "search"
     default: name.lowercased()
     }
@@ -162,10 +181,10 @@ struct ExecutionCard: View {
           if summary.running {
             ActivityDot(.working)
           } else {
-            Image(systemName: "wrench").font(.system(size: 12, weight: .light))
-              .frame(width: 13).foregroundStyle(glass.secondary)
+            Image(systemName: "square.3.layers.3d").font(.system(size: 14))
+              .frame(width: 16).foregroundStyle(glass.secondary)
           }
-          Text(summary.title).font(.chat(11, medium: expanded))
+          Text(summary.title).font(.chat(12, medium: true))
             .lineLimit(1).truncationMode(.tail).foregroundStyle(expanded ? glass.primary : glass.secondary)
           Spacer(minLength: 0)
           HStack(spacing: 4) {
@@ -176,7 +195,7 @@ struct ExecutionCard: View {
             }
           }.font(.chat(11)).fixedSize()
           ChatChevron(expanded: expanded)
-        }.padding(.horizontal, 12).frame(height: 30)
+        }.padding(.horizontal, 12).frame(height: 32)
       }.glassControl().accessibilityValue(expanded ? "Expanded" : "Collapsed")
       if expanded {
         VStack(alignment: .leading, spacing: 4) {
@@ -186,7 +205,7 @@ struct ExecutionCard: View {
           if !images.isEmpty { ChatGallery(images: images, callbacks: callbacks).padding(.horizontal, 12) }
         }.padding(.bottom, 8).transition(.opacity)
       }
-    }.glassBox(glass.sheetSubtle, radius: expanded ? 12 : 8, stroke: glass.subtle)
+    }.glassBox(glass.sheetSubtle, radius: expanded ? 12 : 8)
       .animation(reduce ? nil : disclosureSpring, value: expanded)
   }
 }
@@ -228,7 +247,7 @@ private struct ToolMember: View {
         } label: {
           HStack(spacing: 8) {
             if !error && tool == "shell" {
-              Text(verbatim: ">_").font(.chatMono(9)).fixedSize().frame(width: 12).foregroundStyle(
+              Image(systemName: "terminal").font(.chat(10)).fixedSize().frame(width: 12).foregroundStyle(
                 glass.tertiary)
             } else {
               Image(systemName: error ? "exclamationmark.triangle" : symbol(tool))
@@ -252,7 +271,7 @@ private struct ToolMember: View {
               .frame(height: CGFloat(min(192, output.prefix(8192).filter(\.isNewline).count * 16 + 20)))
               .padding(8).glassBox(glass.code)
           }
-          if failed { Button("Open in Orca", action: callbacks.openOrca).glassControl() }
+          if failed { OpenInOrca(action: callbacks.openOrca) }
         }
       }.font(.chatMono(10)).foregroundStyle(glass.secondary)
         .padding(.leading, 32).padding(.trailing, 16)

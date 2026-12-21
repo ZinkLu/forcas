@@ -69,6 +69,16 @@ struct WorkerAvatar: View {
   }
 }
 
+extension WorkerBadge {
+  func foreground(in glass: Glass) -> Color {
+    failure ? glass.error : mark == .needsYou ? glass.primary : glass.secondary
+  }
+
+  func fill(in glass: Glass, compact: Bool = false) -> Color {
+    compact || mark == .needsYou ? .clear : failure ? glass.errorSoft : glass.groupInset
+  }
+}
+
 struct WorkerStatus: View {
   let badge: WorkerBadge
   var compact = false
@@ -76,14 +86,15 @@ struct WorkerStatus: View {
 
   var body: some View {
     let attention = badge.mark == .needsYou
-    let color = badge.failure ? glass.error : attention ? glass.primary : glass.secondary
     HStack(spacing: 4) {
       if compact || badge.mark != .idle { ActivityDot(badge.mark) }
       Text(verbatim: badge.label).lineLimit(1).truncationMode(.tail)
     }
-    .font(.chat(compact || attention ? 11 : 10, medium: attention || !compact)).foregroundStyle(color)
+    .font(.chat(compact || attention ? 11 : 10, medium: attention || !compact)).foregroundStyle(
+      badge.foreground(in: glass)
+    )
     .padding(.horizontal, compact || attention ? 0 : 8).frame(height: compact ? 16 : 20)
-    .glassBox(compact || attention ? .clear : badge.failure ? glass.errorSoft : glass.groupInset, radius: 8)
+    .glassBox(badge.fill(in: glass, compact: compact), radius: 10)
     .accessibilityElement(children: .combine)
   }
 }

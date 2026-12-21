@@ -18,6 +18,14 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
   let reportName: String?
   let shortened: Bool
 
+  /// Use only a linked Bot item number. Dispatch and message identifiers are opaque.
+  func sourceLabel(items: [BotItemNote.Entry]) -> String {
+    guard label == "Report", let report,
+      let item = items.first(where: { $0.refs.contains("dispatch:" + report) })
+    else { return label }
+    return "Report · #\(item.number)"
+  }
+
   static func parts(_ item: OrcaChatItem, workers: [SessionWorker]) -> [Self] {
     if let start = item.card.flatMap(AgentStart.init) {
       let worker = start.dispatchId.flatMap { dispatch in workers.first { $0.id == dispatch } }
@@ -72,12 +80,13 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
         let badge: WorkerBadge?
         if validResult, let outcome = fields.outcome {
           badge = .outcome(outcome)
+        } else if fields.messageType == "escalation" {
+          badge = .blocked
         } else if let worker {
           badge = .session(worker)
         } else if fields.messageType == "question" || fields.messageType == "decision_gate" {
           badge = .needsYou
-        } else if fields.messageType == "escalation" {
-          badge = WorkerBadge(label: "Blocked", mark: .needsYou)
+
         } else {
           badge = nil
         }
@@ -86,7 +95,7 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
         parts.append(
           Self(
             id: "\(item.id):\(index)", name: name, agent: sender?.agent ?? worker?.agent,
-            label: done ? "worker_done" : "Agent mail", start: false,
+            label: done ? "Report" : "Agent mail", start: false,
             subject: fields.subject, body: fields.body ?? "", payload: fields.payload, badge: badge,
             link: sender?.party.flatMap { WorkerLink(address: $0.address, messageIds: [member.messageId]) },
             report: validResult ? dispatch : nil, reportName: reportName, shortened: shortened))

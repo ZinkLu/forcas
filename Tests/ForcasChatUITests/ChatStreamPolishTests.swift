@@ -71,7 +71,7 @@ final class ChatStreamPolishTests: XCTestCase {
   func testToolsAndGuttersUseReportedMetadata() throws {
     let calls = try tools()
     let summary = ToolRun(calls, working: false)
-    XCTAssertEqual(summary.title, "Ran 3 tool calls · read, shell, search")
+    XCTAssertEqual(summary.title, "Read 1 file · Ran 1 command · 1 search")
     XCTAssertEqual(summary.status, "exit 0 · 0.9s")
     let failed = try item(["kind": "tool-call", "name": "Bash", "exitCode": 7, "state": "completed"])
     let failure = ToolRun([failed] + calls, working: false)
@@ -530,16 +530,16 @@ extension ChatStreamPolishTests {
 extension ChatStreamPolishTests {
   @MainActor
   func testNumberAndReturnKeysSendOrderedAnswers() async throws {
-    try await checkKeys(folding: false)
+    try await checkKeys(escaping: false)
   }
 
   @MainActor
-  func testEscapeFoldsWithoutSubmitting() async throws {
-    try await checkKeys(folding: true)
+  func testEscapeLeavesDecisionVisibleWithoutSubmitting() async throws {
+    try await checkKeys(escaping: true)
   }
 
   @MainActor
-  private func checkKeys(folding: Bool) async throws {
+  private func checkKeys(escaping: Bool) async throws {
     _ = NSApplication.shared
     let request = try item([
       "kind": "question",
@@ -572,7 +572,7 @@ extension ChatStreamPolishTests {
     host.layoutSubtreeIfNeeded()
     try await Task.sleep(for: .milliseconds(50))
     let openHeight = host.fittingSize.height
-    let keys = folding ? [("2", 19), ("\u{1B}", 53)] : [("2", 19), ("\r", 36), ("1", 18), ("\r", 36)]
+    let keys = escaping ? [("2", 19), ("\u{1B}", 53)] : [("2", 19), ("\r", 36), ("1", 18), ("\r", 36)]
     for (key, code) in keys {
       let event = try XCTUnwrap(
         NSEvent.keyEvent(
@@ -582,10 +582,10 @@ extension ChatStreamPolishTests {
       window.sendEvent(event)
       try await Task.sleep(for: .milliseconds(60))
     }
-    if folding {
+    if escaping {
       try await Task.sleep(for: .milliseconds(320))
       host.layoutSubtreeIfNeeded()
-      XCTAssertLessThan(host.fittingSize.height, openHeight / 2)
+      XCTAssertEqual(host.fittingSize.height, openHeight, accuracy: 1)
       XCTAssertTrue(received.isEmpty)
     } else {
       XCTAssertEqual(received.map(\.optionIDs), [["b"], ["c"]])

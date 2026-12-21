@@ -37,7 +37,7 @@ struct UserBubble: View {
             ForEach(Array(references.parts.enumerated()), id: \.offset) { _, token in
               Text(verbatim: token.title).font(.chatMono(10))
                 .foregroundStyle(token.skill ? glass.secondary : glass.primary)
-                .padding(.horizontal, 8).frame(height: 18)
+                .padding(.horizontal, 8).frame(height: 20)
                 .glassBox(
                   token.skill ? glass.sheet : glass.accent.opacity(0.055), radius: 4,
                   stroke: token.skill ? glass.subtle : .clear
@@ -68,8 +68,8 @@ struct UserBubble: View {
       if !row.images.isEmpty { ChatGallery(images: row.images, callbacks: callbacks) }
     }.font(.chat(13)).foregroundStyle(glass.primary)
       .padding(.vertical, 8).padding(.horizontal, 12)
-      .frame(maxWidth: references.parts.isEmpty && !long ? 390 : 456, alignment: .leading)
-      .glassBox(glass.sheetSubtle, radius: 12, stroke: glass.subtle)
+      .frame(maxWidth: references.parts.isEmpty && !long ? 388 : 456, alignment: .leading)
+      .glassBox(glass.sheetHover, radius: 12)
       .overlay(alignment: .bottomTrailing) {
         if hovering {
           HStack(spacing: 8) {
@@ -81,11 +81,11 @@ struct UserBubble: View {
               callbacks.copy(text)
               copied = true
             } label: {
-              Image(systemName: copied ? "checkmark" : "doc.on.doc").frame(width: 18, height: 20)
+              Image(systemName: copied ? "checkmark" : "doc.on.doc").frame(width: 20, height: 20)
             }.glassControl().accessibilityLabel("Copy").help("Copy")
             if rewindable {
               Button(action: rewind) {
-                Image(systemName: "arrow.uturn.backward").frame(width: 18, height: 20)
+                Image(systemName: "arrow.uturn.backward").frame(width: 20, height: 20)
               }.glassControl().accessibilityLabel(rewindTitle).help(rewindTitle)
             }
           }.font(.chat(10)).foregroundStyle(glass.secondary)

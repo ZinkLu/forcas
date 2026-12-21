@@ -55,26 +55,6 @@ struct PatchLines {
   }
 }
 
-private struct DiffDocument: Shape {
-  func path(in rect: CGRect) -> Path {
-    var shape = Path()
-    shape.move(to: CGPoint(x: 3, y: 1))
-    for pt in [
-      CGPoint(x: 8, y: 1), CGPoint(x: 11, y: 4), CGPoint(x: 11, y: 12),
-      CGPoint(x: 2, y: 12), CGPoint(x: 2, y: 1), CGPoint(x: 3, y: 1)
-    ] {
-      shape.addLine(to: pt)
-    }
-    for y in [5.0, 9.0] {
-      shape.move(to: CGPoint(x: 4.5, y: y))
-      shape.addLine(to: CGPoint(x: 8.5, y: y))
-    }
-    shape.move(to: CGPoint(x: 6.5, y: 3))
-    shape.addLine(to: CGPoint(x: 6.5, y: 7))
-    return shape
-  }
-}
-
 struct ChatDiff: View {
   let path: String
   let patch: String
@@ -82,7 +62,7 @@ struct ChatDiff: View {
   var item: OrcaChatItem?
   @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
-  @State private var expanded = true
+  @State private var expanded = false
   @State private var full = false
   @State private var details: ToolDetail?
   @State private var failed = false
@@ -95,6 +75,7 @@ struct ChatDiff: View {
 
   var body: some View {
     let parsed = PatchLines(source)
+    let files = path.split(whereSeparator: \.isNewline).map(String.init)
     let shown = full ? parsed.lines.count : min(12, parsed.lines.count)
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 8) {
@@ -102,25 +83,29 @@ struct ChatDiff: View {
           withAnimation(reduce ? nil : disclosureSpring) { expanded.toggle() }
         } label: {
           HStack(spacing: 8) {
-            DiffDocument().stroke(style: .init(lineWidth: 0.9, lineCap: .round, lineJoin: .round))
-              .foregroundStyle(glass.secondary).frame(width: 13, height: 13)
-            Text(verbatim: path).lineLimit(1).truncationMode(.middle)
+            Image(systemName: "doc.badge.plus").font(.chat(13))
+              .foregroundStyle(glass.secondary).frame(width: 16, height: 16)
+            if files.count > 1 {
+              Text(verbatim: "Changes · \(files.count) files").font(.chat(12, medium: true))
+            } else {
+              Text(verbatim: path).lineLimit(1).truncationMode(.middle).font(.chatMono(11)).help(path)
+            }
             Spacer(minLength: 0)
             if !parsed.lines.isEmpty {
-              Text(verbatim: "+\(parsed.added)").foregroundStyle(glass.added)
-              Text(verbatim: "−\(parsed.deleted)").foregroundStyle(glass.deleted)
+              Text(verbatim: "+\(parsed.added)").font(.chat(11)).foregroundStyle(glass.added)
+              Text(verbatim: "−\(parsed.deleted)").font(.chat(11)).foregroundStyle(glass.deleted)
             }
             ChatChevron(expanded: expanded)
-          }.frame(height: 29)
+          }.frame(height: 32)
         }.glassControl().accessibilityValue(expanded ? "Expanded" : "Collapsed")
-        if let open = callbacks.openFile, !path.contains(where: \.isNewline) {
+        if expanded, let open = callbacks.openFile, !path.contains(where: \.isNewline) {
           Button {
             open(path)
           } label: {
             Image(systemName: "arrow.up.forward.square").frame(width: 16, height: 24)
           }.glassControl().help("Open file").accessibilityLabel("Open file")
         }
-        if !source.isEmpty {
+        if expanded, !source.isEmpty {
           Button {
             callbacks.copy(source)
             copied = true
@@ -134,6 +119,17 @@ struct ChatDiff: View {
             }
         }
       }.padding(.horizontal, 12).background { Rectangle().fill(glass.sheetSubtle) }
+      if expanded, files.count > 1 {
+        ForEach(files.indices, id: \.self) { index in
+          let file = files[index]
+          Button {
+            callbacks.openFile?(file)
+          } label: {
+            Text(verbatim: file).font(.chatMono(11)).lineLimit(1).truncationMode(.middle)
+              .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading).padding(.horizontal, 12)
+          }.glassControl().disabled(callbacks.openFile == nil).help(file)
+        }
+      }
       if expanded, shown > 0 || hasDetail {
         Rectangle().fill(glass.subtle).frame(height: 0.5)
         LazyVStack(alignment: .leading, spacing: 0) {
@@ -157,17 +153,17 @@ struct ChatDiff: View {
               }
           }
           if failed {
-            Button("Open in Orca", action: callbacks.openOrca).glassControl().padding(8)
+            OpenInOrca(action: callbacks.openOrca).padding(8)
           } else if parsed.lines.count > 12 || hasDetail {
             Button(full ? "Show less" : "Show full diff") {
               withAnimation(reduce ? nil : disclosureSpring) { full.toggle() }
-            }.glassControl().padding(8)
+            }.glassControl().font(.chat(11)).padding(8)
           }
-        }.padding(.vertical, 5).transition(.opacity)
+        }.padding(.vertical, 4).transition(.opacity)
       }
     }.font(.chatMono(10)).foregroundStyle(glass.primary)
-      .clipShape(.rect(cornerRadius: 12, style: .continuous)).glassBox(
-        glass.code, radius: 12, stroke: glass.subtle
+      .clipShape(.rect(cornerRadius: expanded ? 12 : 8, style: .continuous)).glassBox(
+        glass.code, radius: expanded ? 12 : 8
       )
       .task(id: full && expanded ? item : nil) {
         failed = false

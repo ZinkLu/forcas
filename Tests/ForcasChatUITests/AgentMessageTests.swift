@@ -88,6 +88,41 @@ enum AgentFixtures {
 }
 
 final class AgentMessageTests: XCTestCase {
+  func testCallbackSourceUsesOnlyLinkedItemNumberAndNeutralSuccess() throws {
+    let mail = try AgentFixtures.row(AgentFixtures.mail(), "mail")
+    let part = try XCTUnwrap(AgentMessagePart.parts(mail.item, workers: []).first)
+    let entries = try XCTUnwrap(
+      ChatRow.sections([try AgentFixtures.start(), try AgentFixtures.link(), mail]).first?.agentItems)
+    XCTAssertEqual(part.sourceLabel(items: entries), "Report · #17")
+    XCTAssertEqual(part.sourceLabel(items: []), "Report")
+    XCTAssertEqual(part.badge?.label, "Completed")
+    for scheme in [ColorScheme.light, .dark] {
+      let glass = Glass(scheme)
+      XCTAssertEqual(part.badge?.foreground(in: glass), glass.secondary)
+      XCTAssertEqual(part.badge?.fill(in: glass), glass.groupInset)
+      for badge in [WorkerBadge.failed, .blocked] {
+        XCTAssertEqual(badge.foreground(in: glass), glass.error)
+        XCTAssertEqual(badge.fill(in: glass), glass.errorSoft)
+      }
+    }
+  }
+
+  func testDecisionAttentionAndSubmittingUseOneSurface() {
+    let badge = WorkerBadge.needsYou
+    for scheme in [ColorScheme.light, .dark] {
+      let glass = Glass(scheme)
+      XCTAssertEqual(badge.mark, .needsYou)
+      XCTAssertEqual(badge.label, "Needs You")
+      XCTAssertEqual(badge.fill(in: glass), .clear)
+      XCTAssertEqual(badge.foreground(in: glass), glass.primary)
+    }
+    XCTAssertTrue(DecisionAppearance(submitting: false).showsStatus)
+    XCTAssertFalse(DecisionAppearance(submitting: true).showsStatus)
+    XCTAssertEqual(DecisionAppearance(submitting: true).opacity, 0.45)
+    XCTAssertEqual(ChatActionStyle.Size.regular.height, 28)
+    XCTAssertEqual(ChatActionStyle.Size.compact.height, 24)
+  }
+
   func testFourCreationLeadsAndDispatchSpecificLiveStatus() throws {
     for (row, label) in [
       (try AgentFixtures.start(), "Started"), (try AgentFixtures.start(follow: true), "Reopened"),
@@ -124,8 +159,8 @@ final class AgentMessageTests: XCTestCase {
     let row = try AgentFixtures.row(AgentFixtures.mail(folded: true), "mail")
     let parts = AgentMessagePart.parts(row.item, workers: [])
     XCTAssertEqual(parts.map(\.name), ["Atlas", "Rune"])
-    XCTAssertEqual(parts.map(\.label), ["worker_done", "Agent mail"])
-    XCTAssertEqual(parts.map(\.badge), [.done, WorkerBadge(label: "Blocked", mark: .needsYou)])
+    XCTAssertEqual(parts.map(\.label), ["Report", "Agent mail"])
+    XCTAssertEqual(parts.map(\.badge), [.done, .blocked])
     XCTAssertEqual(parts.first?.link?.messageIds, ["m"])
     XCTAssertEqual(parts.last?.link?.messageIds, ["m2"])
     XCTAssertEqual(parts.first?.report, "d")

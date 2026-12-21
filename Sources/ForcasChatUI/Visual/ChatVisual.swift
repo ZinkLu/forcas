@@ -50,7 +50,7 @@ private struct ChatPicture: View {
           Image(systemName: "photo")
           if let alt = image.alt { Text(alt).lineLimit(1).truncationMode(.tail) }
           if !loading && maxPixels > 512 {
-            Button("Open in Orca", action: callbacks.openOrca).glassControl()
+            OpenInOrca(action: callbacks.openOrca)
           }
         }.font(.system(size: 11)).foregroundStyle(glass.secondary).padding(8)
       }
@@ -193,7 +193,7 @@ struct ChatVisual: View {
         if let html {
           VisualFrame(html: html).frame(height: 304).id(file)
         } else if !loading {
-          Button("Open in Orca", action: callbacks.openOrca).glassControl()
+          OpenInOrca(action: callbacks.openOrca)
             .font(.system(size: 11)).foregroundStyle(glass.primary).padding(8).glassBox(glass.pill).padding(
               .bottom, 8)
         }

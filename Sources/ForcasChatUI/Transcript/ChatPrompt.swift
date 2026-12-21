@@ -78,13 +78,14 @@ struct ChatPromptView: View {
   let callbacks: ChatCallbacks
   @State private var submitting = false
   @State private var showReceipt = false
+  @Environment(\.accessibilityReduceMotion) private var reduce
   @Environment(\.glassPalette) private var glass
   private var enabled: Bool { row.actionable && row.item.annotation != .needsOrca && !submitting }
 
   var body: some View {
     if let receipt = ChatPrompt.receipt(row.item) {
       Button {
-        withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) { showReceipt.toggle() }
+        withAnimation(reduce ? nil : disclosureSpring) { showReceipt.toggle() }
       } label: {
         HStack(spacing: 8) {
           Image(systemName: receipt == "Cancelled" ? "minus.circle" : "checkmark.circle")
@@ -102,11 +103,12 @@ struct ChatPromptView: View {
         approval(title, details, ChatPrompt.orderedApprovalOptions(options))
       case .question(let text, _, _, _):
         if row.item.annotation == .needsOrca || row.item.detail.questions.isEmpty {
-          VStack(alignment: .leading, spacing: 12) {
+          VStack(alignment: .leading, spacing: 8) {
+            if !submitting { WorkerStatus(badge: .needsYou, compact: true) }
             Text(text).font(.chat(13, medium: true)).textSelection(.enabled)
             openInOrca
-          }.frame(maxWidth: .infinity, alignment: .leading).padding(16).glassBox(
-            glass.card, radius: 12, stroke: glass.strong)
+          }.frame(maxWidth: .infinity, alignment: .leading).padding(16).decisionSurface(
+            glass, submitting: submitting)
         } else {
           Questions(row: row, callbacks: callbacks, submitting: $submitting)
             .id(row.item.revision)
@@ -127,23 +129,17 @@ struct ChatPromptView: View {
   }
 
   private var openInOrca: some View {
-    Button(action: callbacks.openOrca) {
-      HStack(spacing: 4) {
-        Text("Open in Orca")
-        Image(systemName: "arrow.up.forward.square")
-      }.font(.chat(10, medium: true)).foregroundStyle(glass.secondary)
-        .padding(.horizontal, 8).frame(height: 28)
-        .glassBox(glass.sheetSubtle, radius: 12, stroke: glass.subtle)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }.glassControl()
+    OpenInOrca(size: .regular, action: callbacks.openOrca)
   }
 
   private func approvalCode(_ source: String) -> some View {
-    Text(verbatim: source).font(.chatMono(10)).lineSpacing(2).foregroundStyle(glass.primary)
-      .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.vertical, 8).padding(.horizontal, 12)
-      .glassBox(glass.sheetSubtle, radius: 8, stroke: glass.subtle, width: 0.5)
+    Text(verbatim: source).font(plan ? .chat(12) : .chatMono(11)).lineSpacing(4).foregroundStyle(
+      glass.primary
+    )
+    .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.vertical, 8).padding(.horizontal, 12)
+    .glassBox(glass.sheetSubtle, radius: 8, stroke: glass.subtle, width: 0.5)
   }
 
   private var approvalKind: String {
@@ -159,21 +155,17 @@ struct ChatPromptView: View {
   private func approval(_ title: String, _ details: String?, _ options: [OrcaPromptOption]) -> some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
-        Image(systemName: "exclamationmark.circle").foregroundStyle(glass.amber).font(.chat(15))
+        Image(systemName: "shield").foregroundStyle(glass.primary).font(.chat(14))
           .frame(width: 16, height: 16)
-        Text(verbatim: "\(approvalKind) · \(title)").font(.chat(13, medium: true)).foregroundStyle(
-          glass.primary
-        )
-        .fixedSize(horizontal: false, vertical: true)
+        Text(verbatim: title.isEmpty ? approvalKind : title).font(.chat(14, medium: true))
+          .foregroundStyle(glass.primary).lineLimit(1).truncationMode(.tail).help(title)
         Spacer(minLength: 0)
-        HStack(spacing: 4) {
-          ActivityDot(.needsYou)
-          Text("Needs you").font(.chat(11, medium: true))
-        }.foregroundStyle(glass.amber).padding(.horizontal, 8).frame(height: 24)
-          .promptPill(glass.needsYouSoft, stroke: glass.needsYouBorder).fixedSize()
-      }
+        if DecisionAppearance(submitting: submitting).showsStatus {
+          WorkerStatus(badge: .needsYou, compact: true).fixedSize()
+        }
+      }.frame(height: 24)
       if case .url(let url, _) = row.item.detail.subject {
-        Text(verbatim: url?.host ?? "Invalid URL").font(.chat(12, medium: true)).textSelection(.enabled)
+        Text(verbatim: url?.host ?? "Invalid URL").font(.chatMono(12)).textSelection(.enabled)
       }
       if let details, !details.isEmpty { approvalCode(details) }
       if let prior = row.approvalTool, case .toolCall(_, _, let input?, _) = prior.kind,
@@ -191,7 +183,7 @@ struct ChatPromptView: View {
         }
       }
       ViewThatFits(in: .horizontal) {
-        HStack(spacing: 8) {
+        HStack(spacing: 4) {
           approvalButtons(options)
           Spacer(minLength: 0)
           openInOrca
@@ -201,9 +193,7 @@ struct ChatPromptView: View {
           openInOrca.frame(maxWidth: .infinity, alignment: .trailing)
         }
       }
-    }.padding(13)
-      .glassBox(glass.amber.opacity(glass.dark ? 0.025 : 0.012), radius: 12, stroke: glass.needsYouBorder)
-      .background(glass.sheet, in: .rect(cornerRadius: 12, style: .continuous))
+    }.padding(16).decisionSurface(glass, submitting: submitting)
   }
 
   @ViewBuilder
@@ -228,15 +218,6 @@ struct ChatPromptView: View {
   }
 }
 
-private extension View {
-  func promptPill(_ fill: some ShapeStyle, stroke: Color, width: CGFloat = 0.5) -> some View {
-    let shape = Capsule(style: .continuous)
-    return background(fill, in: shape).overlay {
-      shape.strokeBorder(stroke, lineWidth: width).allowsHitTesting(false)
-    }.clipShape(shape)
-  }
-}
-
 private struct GateButton: View {
   let title: String
   var primary = false
@@ -244,39 +225,17 @@ private struct GateButton: View {
   /// ⌘↩ submits while a multiline answer owns Return for line breaks.
   var command = false
   let action: () -> Void
-  @Environment(\.glassPalette) private var glass
   var body: some View {
     Button(action: action) {
       HStack(spacing: 4) {
-        Text(verbatim: title).lineLimit(2)
+        Text(verbatim: title)
         if returnKey {
-          HStack(spacing: 1) {
-            if command { Image(systemName: "command") }
-            Image(systemName: "return")
-          }.font(.system(size: 10))
+          if command { Image(systemName: "command").font(.chat(10)) }
+          Image(systemName: "return").font(.chat(10))
         }
-      }.font(.chat(12, medium: primary)).padding(.horizontal, 16).frame(minHeight: 28)
-        .foregroundStyle(primary ? glass.inverted : glass.primary)
-        .promptPill(primary ? glass.accent : glass.sheet, stroke: primary ? .clear : glass.focus)
-    }.glassControl().keyboardShortcut(command ? KeyboardShortcut(.return, modifiers: .command) : nil)
-  }
-}
-
-struct PromptStrip: View {
-  let text: String
-  let open: () -> Void
-  @Environment(\.glassPalette) private var glass
-
-  var body: some View {
-    Button(action: open) {
-      HStack(spacing: 8) {
-        ActivityDot(.needsYou)
-        Text(verbatim: text).lineLimit(1).truncationMode(.tail).frame(
-          maxWidth: .infinity, alignment: .leading)
-        ChatChevron(expanded: false)
-      }.font(.chat(11)).padding(.horizontal, 12).frame(height: 32)
-        .foregroundStyle(glass.primary).glassBox(glass.sheetSubtle, stroke: glass.subtle)
-    }.glassControl()
+      }
+    }.buttonStyle(ChatActionStyle(prominent: primary))
+      .keyboardShortcut(command ? KeyboardShortcut(.return, modifiers: .command) : nil)
   }
 }
 
@@ -290,7 +249,6 @@ struct Questions: View {
   @Environment(\.controlActiveState) private var activation
   @FocusState private var writing: Bool
   @FocusState private var keyboard: Bool
-  @State private var folded = false
   @State private var typing = false
   @State private var forward = true
   private var enabled: Bool { row.actionable && !submitting }
@@ -305,57 +263,52 @@ struct Questions: View {
 
   var body: some View {
     if let current = stepper.current {
-      if folded {
-        PromptStrip(text: current.title, open: toggleFold)
-      } else {
-        VStack(alignment: .leading, spacing: 12) {
-          header(current)
-          VStack(alignment: .leading, spacing: 12) {
-            Text(verbatim: current.title).font(.chat(14, medium: true))
-              .foregroundStyle(glass.primary).textSelection(.enabled).fixedSize(
-                horizontal: false, vertical: true)
-            ForEach(Array(current.options.enumerated()), id: \.element.id) { index, option in
-              optionRow(option, index: index)
-            }
-            if current.acceptsText { other(current) }
-          }.id(current.id).disabled(!enabled)
-            .transition(
-              .asymmetric(
-                insertion: .offset(x: forward ? 14 : -14).combined(with: .opacity),
-                removal: .offset(x: forward ? -14 : 14).combined(with: .opacity)))
-          footer(current)
-        }.padding(16)
-          .glassBox(glass.sheet, radius: 12, stroke: glass.focus)
-          .focusable().focusEffectDisabled().focused($keyboard)
-          .onChange(of: activation, initial: true) { _, state in
-            if row.actionable && state == .key && !writing { takeFocus() }
+      VStack(alignment: .leading, spacing: 8) {
+        header(current)
+        VStack(alignment: .leading, spacing: 8) {
+          Text(verbatim: current.title).font(.chat(14, medium: true))
+            .foregroundStyle(glass.primary).textSelection(.enabled).fixedSize(
+              horizontal: false, vertical: true)
+          ForEach(Array(current.options.enumerated()), id: \.element.id) { index, option in
+            optionRow(option, index: index)
           }
-          .onChange(of: row.actionable) { _, ready in
-            if ready, activation == .key, !writing { takeFocus() }
-          }
-          .onKeyPress(phases: .down, action: handleKey)
-      }
+          if current.acceptsText { other(current) }
+        }.id(current.id).disabled(!enabled)
+          .transition(
+            .asymmetric(
+              insertion: .offset(x: forward ? 14 : -14).combined(with: .opacity),
+              removal: .offset(x: forward ? -14 : 14).combined(with: .opacity)))
+        footer(current)
+      }.padding(16)
+        .decisionSurface(glass, submitting: submitting)
+        .focusable().focusEffectDisabled().focused($keyboard)
+        .onChange(of: activation, initial: true) { _, state in
+          if row.actionable && state == .key && !writing { takeFocus() }
+        }
+        .onChange(of: row.actionable) { _, ready in
+          if ready, activation == .key, !writing { takeFocus() }
+        }
+        .onKeyPress(phases: .down, action: handleKey)
     }
   }
 
   private func header(_ current: OrcaQuestion) -> some View {
-    let count = min(9, current.options.count + (current.acceptsText ? 1 : 0))
-    return HStack(spacing: 8) {
-      Text(verbatim: "QUESTION \(stepper.index + 1) OF \(stepper.questions.count)")
-        .font(.chat(10)).foregroundStyle(glass.accent)
+    HStack(spacing: 8) {
+      if DecisionAppearance(submitting: submitting).showsStatus {
+        WorkerStatus(badge: .needsYou, compact: true).fixedSize()
+      }
       if let header = current.header { Text(header).font(.chat(11, medium: true)) }
       Spacer(minLength: 0)
-      if current.multiple { Text("Select multiple").font(.chat(10)) }
-      Button(action: toggleFold) {
-        Text(count > 1 && enabled ? "Keys 1–\(count) · Esc to fold" : "Esc to fold")
-          .font(.chat(10)).lineLimit(1).truncationMode(.tail).foregroundStyle(glass.tertiary)
-      }.glassControl().accessibilityLabel("Fold question")
-    }.foregroundStyle(glass.secondary)
+      if current.multiple { Text("Select multiple") }
+      if stepper.questions.count > 1 {
+        Text(verbatim: "Question \(stepper.index + 1) of \(stepper.questions.count)")
+      }
+    }.lineLimit(1).truncationMode(.tail).font(.chat(11)).foregroundStyle(glass.secondary).frame(height: 20)
   }
 
   private func footer(_ current: OrcaQuestion) -> some View {
     HStack(spacing: 8) {
-      if stepper.index > 0 {
+      if row.actionable && stepper.index > 0 {
         GateButton(title: "Back") {
           forward = false
           typing = false
@@ -365,7 +318,8 @@ struct Questions: View {
         }
       }
       Spacer(minLength: 0)
-      if current.skippable {
+      if !row.actionable { OpenInOrca(size: .regular, action: callbacks.openOrca) }
+      if row.actionable && current.skippable {
         GateButton(title: "Skip") { advance(skipping: true) }
           .disabled(
             stepper.last && !stepper.answers.dropLast().contains { !$0.optionIDs.isEmpty || $0.other != nil })
@@ -375,11 +329,11 @@ struct Questions: View {
         command: current.multiline && writing
       ) { advance() }
       .disabled(!canProceed)
-    }.disabled(!enabled)
+    }.disabled(submitting)
   }
 
   private var canProceed: Bool {
-    guard let answer = stepper.answer, stepper.canAdvance else { return false }
+    guard enabled, let answer = stepper.answer, stepper.canAdvance else { return false }
     return !answer.optionIDs.isEmpty || answer.other != nil
   }
 
@@ -396,7 +350,7 @@ struct Questions: View {
           TextField("", text: answerText(current), prompt: Text(prompt).foregroundColor(glass.tertiary))
             .glassInput(size: 11).lineLimit(1).truncationMode(.tail).focused($writing)
             .onSubmit { if canProceed { advance() } }
-            .onExitCommand(perform: toggleFold)
+            .onExitCommand(perform: releaseFocus)
             .onAppear { if typing { writing = true } }
             .transition(.opacity.combined(with: .offset(y: 2)))
         }
@@ -407,7 +361,7 @@ struct Questions: View {
       if stepper.answer?.other != nil {
         Image(systemName: "checkmark").font(.system(size: 12)).foregroundStyle(glass.accent)
       }
-    }.padding(.horizontal, 10).padding(.vertical, visible ? 10 : 8)
+    }.padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 48)
       .glassBox(glass.sheet, stroke: writing ? glass.focus : glass.subtle)
       .contentShape(Rectangle()).onTapGesture { if enabled { startTyping() } }
       .accessibilityAction { if enabled { startTyping() } }
@@ -437,7 +391,7 @@ struct Questions: View {
       }
       .focused($writing)
       .onKeyPress(.escape) {
-        toggleFold()
+        releaseFocus()
         return .handled
       }
       .onAppear { if typing { writing = true } }
@@ -449,7 +403,7 @@ struct Questions: View {
     guard !submitting, input.modifiers.intersection([.control, .command, .option, .shift]).isEmpty
     else { return .ignored }
     if input.key == .escape {
-      toggleFold()
+      releaseFocus()
       return .handled
     }
     guard row.actionable, !writing else { return .ignored }
@@ -482,9 +436,9 @@ struct Questions: View {
     }
   }
 
-  private func toggleFold() {
+  private func releaseFocus() {
     writing = false
-    withAnimation(animation) { folded.toggle() }
+    keyboard = false
   }
 
   private func select(_ id: String) {
@@ -510,10 +464,10 @@ struct Questions: View {
       HStack(spacing: 8) {
         indexLabel(index)
         VStack(alignment: .leading, spacing: 1) {
-          Text(verbatim: option.label).font(.chat(11, medium: selected))
+          Text(verbatim: option.label).font(.chat(12, medium: selected))
             .foregroundStyle(selected ? glass.primary : glass.secondary)
           if let detail = option.description {
-            Text(verbatim: detail).font(.chat(10))
+            Text(verbatim: detail).font(.chat(11))
               .foregroundStyle(selected ? glass.secondary : glass.tertiary)
           }
           if let preview = option.preview {
@@ -524,7 +478,7 @@ struct Questions: View {
         Spacer(minLength: 0)
         Image(systemName: "checkmark").font(.system(size: 12))
           .foregroundStyle(glass.primary).opacity(selected ? 1 : 0)
-      }.padding(.horizontal, 10).padding(.vertical, 8).frame(minHeight: 46)
+      }.padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 48)
         .glassBox(
           selected ? glass.accent.opacity(glass.dark ? 0.10 : 0.055) : glass.sheetSubtle,
           radius: 8, stroke: selected ? glass.focus : glass.subtle)

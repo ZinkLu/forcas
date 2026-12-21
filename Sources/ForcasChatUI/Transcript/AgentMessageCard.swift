@@ -26,13 +26,17 @@ struct AgentMessageCard: View {
             BotItemChip(entry: entry, open: callbacks.openOrca)
           }
         }
-        if expanded || !latest.start { content(latest, expanded: expanded) }
+        if expanded || !latest.start {
+          content(latest, expanded: expanded)
+        } else if !latest.body.isEmpty {
+          Text(preview(latest.body)).lineLimit(1).truncationMode(.tail)
+        }
         if expanded {
           ForEach(parts.dropLast().reversed()) { older in
             Rectangle().fill(glass.strong).frame(height: 0.5)
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
               WorkerAvatar(agent: older.agent, callbacks: callbacks, size: 14)
-              Text(verbatim: older.label).foregroundStyle(glass.secondary)
+              Text(verbatim: older.sourceLabel(items: items)).foregroundStyle(glass.secondary)
               Text(verbatim: older.name).fontWeight(.medium).lineLimit(1).truncationMode(.tail)
               Spacer(minLength: 0)
               if let badge = older.badge, !older.start { WorkerStatus(badge: badge, compact: true) }
@@ -42,10 +46,10 @@ struct AgentMessageCard: View {
         }
       }
       .font(.chat(12)).foregroundStyle(glass.primary)
-      .padding(latest.start ? 0 : 12)
+      .padding(.horizontal, 12).padding(.vertical, latest.start ? 8 : 12)
       .frame(maxWidth: latest.start ? .infinity : 456, alignment: .leading)
       .glassBox(
-        latest.start ? .clear : glass.sheetSubtle, radius: 12, stroke: latest.start ? .clear : glass.subtle
+        latest.start ? glass.sheetSubtle : glass.lens, radius: 12, stroke: latest.start ? .clear : glass.focus
       )
       .padding(.leading, latest.start ? 0 : 16)
       .frame(maxWidth: .infinity, alignment: latest.start ? .leading : .trailing)
@@ -63,31 +67,22 @@ struct AgentMessageCard: View {
   }
 
   private func started(_ part: AgentMessagePart) -> some View {
-    HStack(spacing: 6) {
+    HStack(spacing: 8) {
       Button(action: toggle) {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
+          WorkerAvatar(agent: part.agent, callbacks: callbacks, tile: true)
           Text(verbatim: part.label).foregroundStyle(glass.secondary).fixedSize()
-          HStack(spacing: 5) {
-            WorkerAvatar(agent: part.agent, callbacks: callbacks, size: 14)
-            Text(verbatim: part.name).fontWeight(.medium).lineLimit(1).truncationMode(.tail)
-          }
-          .padding(.horizontal, 7).frame(height: 23).glassBox(
-            glass.sheetSubtle, radius: 7, stroke: glass.strong
-          )
-          .layoutPriority(1)
-          if !expanded {
-            Text(preview(part.body)).lineLimit(1).truncationMode(.tail).foregroundStyle(glass.secondary)
-          }
+          Text(verbatim: part.name).fontWeight(.medium).lineLimit(1).truncationMode(.tail)
           Spacer(minLength: 0)
           if let badge = part.badge { WorkerStatus(badge: badge, compact: true).fixedSize() }
           ChatChevron(expanded: expanded)
-        }.frame(minHeight: 28)
+        }.frame(minHeight: 24)
       }.glassControl()
       if let link = part.link, let open = callbacks.openWorker {
         Button {
           open(link)
         } label: {
-          Image(systemName: "arrow.up.forward").frame(width: 22, height: 24)
+          Image(systemName: "arrow.up.forward").frame(width: 24, height: 24)
             .foregroundStyle(glass.secondary)
         }.glassControl().accessibilityLabel("Open worker").help("Open worker")
       }
@@ -95,22 +90,24 @@ struct AgentMessageCard: View {
   }
 
   private func tag(_ part: AgentMessagePart) -> some View {
-    Text(verbatim: parts.count > 1 ? "\(parts.count) messages" : part.label)
+    let source = part.sourceLabel(items: items)
+    let count = parts.filter { !$0.start }.count
+    return Text(verbatim: count > 1 ? "\(source) · \(count) messages" : source)
       .font(.chat(10)).foregroundStyle(glass.secondary).lineLimit(1).truncationMode(.tail)
-      .padding(.horizontal, 5).frame(height: 17).glassBox(glass.hover, radius: 5)
   }
 
   private func header(_ part: AgentMessagePart) -> some View {
     Button(action: toggle) {
-      HStack(spacing: 7) {
+      HStack(spacing: 8) {
         WorkerAvatar(agent: part.agent, callbacks: callbacks, tile: true)
         Text(verbatim: part.name).font(.chat(12, medium: true)).lineLimit(1).truncationMode(.tail)
           .layoutPriority(1)
         ViewThatFits(in: .horizontal) {
           if let agent = part.agent, agent.lowercased() != part.name.lowercased() {
-            HStack(spacing: 7) {
-              Text(verbatim: "· \(agent)").lineLimit(1).truncationMode(.tail).font(.chat(11)).foregroundStyle(
-                glass.secondary)
+            HStack(spacing: 8) {
+              Text(verbatim: "· \(agent.capitalized)").lineLimit(1).truncationMode(.tail).font(.chat(11))
+                .foregroundStyle(
+                  glass.secondary)
               tag(part)
             }.fixedSize()
           }
@@ -130,28 +127,32 @@ struct AgentMessageCard: View {
 
   @ViewBuilder
   private func content(_ part: AgentMessagePart, expanded: Bool) -> some View {
-    if let subject = part.subject, !subject.isEmpty {
-      Text(verbatim: subject).font(.chat(13, medium: true))
-        .lineLimit(expanded ? nil : 2).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-    }
-    if !part.body.isEmpty {
-      if expanded {
-        ChatMarkdownView(text: part.body, assistant: false, streaming: false, callbacks: callbacks)
-      } else {
-        Text(preview(part.body)).foregroundStyle(glass.secondary)
-          .lineLimit(3).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+    VStack(alignment: .leading, spacing: 4) {
+      if let subject = part.subject, !subject.isEmpty {
+        Text(verbatim: subject).font(.chat(12, medium: true))
+          .lineLimit(expanded ? nil : 1).truncationMode(.tail).fixedSize(horizontal: false, vertical: true)
+          .textSelection(.enabled)
+      }
+      if !part.body.isEmpty {
+        if expanded {
+          ChatMarkdownView(text: part.body, assistant: false, streaming: false, callbacks: callbacks)
+        } else {
+          Text(preview(part.body)).foregroundStyle(glass.secondary)
+            .lineLimit(1).truncationMode(.tail).fixedSize(horizontal: false, vertical: true).textSelection(
+              .enabled)
+        }
       }
     }
     if expanded, let payload = part.payload, !payload.isEmpty {
       Text(verbatim: payload).font(.chatMono(11)).textSelection(.enabled)
         .fixedSize(horizontal: false, vertical: true).padding(8)
-        .frame(maxWidth: .infinity, alignment: .leading).glassBox(glass.code, radius: 7)
+        .frame(maxWidth: .infinity, alignment: .leading).glassBox(glass.code, radius: 8)
     }
     if part.shortened {
-      Button("Open in Orca", action: callbacks.openOrca).glassControl().foregroundStyle(glass.secondary)
+      OpenInOrca(action: callbacks.openOrca)
     }
     if expanded || part.report != nil || part.reportName != nil {
-      HStack(spacing: 10) {
+      HStack(spacing: 8) {
         if part.report != nil || part.reportName != nil {
           Button {
             if let id = part.report, callbacks.workerResult != nil, let show {
@@ -160,10 +161,9 @@ struct AgentMessageCard: View {
               callbacks.openOrca()
             }
           } label: {
-            Label(part.reportName ?? "View result", systemImage: "doc.text").lineLimit(1).truncationMode(
-              .tail
-            )
-            .truncationMode(.middle)
+            Label(part.reportName ?? "View result", systemImage: "doc.text")
+              .font(part.reportName == nil ? .chat(11) : .chatMono(11)).lineLimit(1).truncationMode(.middle)
+              .frame(height: 24)
           }.glassControl()
         }
         if expanded {

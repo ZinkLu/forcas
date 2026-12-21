@@ -123,16 +123,13 @@ struct ChatMarkdownView: View, Equatable {
     case .visual(let file, let title):
       ChatVisual(file: file, title: title, callbacks: callbacks)
     case .webhook:
-      Button(action: callbacks.openOrca) {
-        HStack(spacing: 8) {
-          Image(systemName: "link")
-          Text("Webhook").fontWeight(.medium)
-          Spacer()
-          Text("Open in Orca")
-          Image(systemName: "arrow.up.forward.square")
-        }.font(.chat(11)).foregroundStyle(glass.secondary).padding(12).glassBox(
-          glass.card, radius: 12, stroke: glass.subtle)
-      }.glassControl()
+      HStack(spacing: 8) {
+        Image(systemName: "link")
+        Text("Webhook").fontWeight(.medium)
+        Spacer()
+        OpenInOrca(action: callbacks.openOrca)
+      }.font(.chat(12)).foregroundStyle(glass.secondary).padding(.horizontal, 12).frame(height: 32)
+        .glassBox(glass.card)
     }
   }
 }
