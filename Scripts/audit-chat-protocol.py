@@ -56,6 +56,16 @@ worker_methods = {
         "approvalAnswer", "sessionWorkers", "partyLocation", "partyOpen",
     )
 }
+worker_capabilities = {
+    "agent-session.background-task-stop.v1",
+    "agent-session.background-task-row-stop.v1",
+    "agent-session.background-task-child-views.v1",
+    "orchestration.person-approvals.v1",
+}
+owner_capabilities = {
+    "orchestration.paired-worker-approvals.v1",
+    "orchestration.paired-worker-dock-owner.v1",
+}
 state_fields = {
     "workerDock", "tasks", "settledTasks", "supportsTaskStop", "supportsStopAll",
     "children", "incomplete", "commandDetailsAvailable",
@@ -89,6 +99,16 @@ def local_contract():
     store = (core / "Store" / "ForcasStore.swift").read_text()
     timeline = (core / "Chat" / "Session" / "ChatTimeline.swift").read_text()
     state = (wire / "BackgroundTaskState.swift").read_text()
+    client = (wire / "OrcaClientCapabilities.swift").read_text()
+    interactive = region(client, r"static let interactive:\s*\[String\]\s*=\s*\[", r"^\s*\]")
+    require("interactive worker capabilities", worker_capabilities,
+            set(re.findall(r'"([\w.-]+)"', re.sub(r"//[^\n]*", "", interactive))))
+    factory = (core / "Connection" / "TransportFactory.swift").read_text()
+    if not re.search(r"\bcapabilities:\s*OrcaClientCapabilities\.interactive\b", re.sub(r"//[^\n]*", "", factory)):
+        sys.exit("Chat audit: interactive capabilities missing from the WebSocket handshake")
+    host = (wire / "ChatModels.swift").read_text()
+    require("paired worker gates", owner_capabilities,
+            set(re.findall(r'flags\.contains\("([\w.-]+)"\)', re.sub(r"//[^\n]*", "", host))))
     require("history decoder", page_fields, swift_fields(region(models, r"struct OrcaHistoryPage\b", r"^}")))
     require("status decoder", {"backgroundTasks", "children"},
             swift_fields(region(models, r"struct OrcaSessionStatus\b", r"^}")))
@@ -105,15 +125,23 @@ def local_contract():
     methods = set(re.findall(r'\b(?:method:|let method =)\s*"([\w.]+)"', chat))
     require("RPC consumers", worker_methods | {"agentSession.rewind", "agentSession.backgroundCommand",
                                                "agentSession.cancel"}, methods)
-    require("worker manifest", worker_methods | page_fields | state_fields,
-            set(re.findall(r"\x60([\w.]+)\x60", manifest)))
+    require("worker manifest", worker_methods | page_fields | state_fields | worker_capabilities | owner_capabilities,
+            set(re.findall(r"\x60([\w.-]+)\x60", manifest)))
     require("sent-session-request registry", {"sentSessionRequest"}, swift_fields(field("statusFields")))
-    print(f"Local chat fields and {len(worker_methods)} orchestration RPC consumers verified")
+    print(f"Local chat fields, {len(worker_methods)} orchestration RPC consumers, "
+          f"{len(worker_capabilities)} client capabilities and {len(owner_capabilities)} owner gates verified")
 
 
 def upstream_contract():
     wire = content("agent-session/agent-session-wire.ts")
     state = content("agent-session/background-tasks/agent-session-background-task-wire.ts")
+    capabilities = "\n".join(content(name) for name in (
+        "agent-session/capabilities/agent-session-runtime-capabilities.ts",
+        "agent-session/background-tasks/agent-session-background-task-child-views-capability.ts",
+        "orchestration/orchestration-runtime-capabilities.ts",
+    ))
+    require("upstream worker capabilities", worker_capabilities | owner_capabilities,
+            set(re.findall(r"'([\w.-]+)'", re.sub(r"//[^\n]*", "", capabilities))))
     fields = lambda text: set(re.findall(r"^\s*(\w+)\??:", text, re.M))
     declaration = lambda text, name: region(text, r"export type " + name + r"\s*=", r"^export ")
     require("upstream history", page_fields, fields(declaration(wire, "AgentSessionHistoryPage")))

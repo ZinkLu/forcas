@@ -2827,7 +2827,9 @@ extension ForcasStoreTests {
     for required in [
       "agent-session.structured.v1", "agent-session.structured.pi-dialogs.v1",
       "agent-session.structured.registered-agents.v1", "agent-session.structured.claude.v1",
-      "agent-session.structured.client-launch-mode.v1", OrcaRequestMarker.capability
+      "agent-session.structured.client-launch-mode.v1", OrcaRequestMarker.capability,
+      "agent-session.background-task-stop.v1", "agent-session.background-task-row-stop.v1",
+      "agent-session.background-task-child-views.v1", "orchestration.person-approvals.v1"
     ] {
       XCTAssertTrue(advertised.contains(required), required)
     }
