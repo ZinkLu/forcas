@@ -212,3 +212,89 @@ extension ChatContractTests {
     XCTAssertTrue(stopped.lines.isEmpty)
   }
 }
+
+extension ChatContractTests {
+  /// Bodies exactly as Orca projects Pi `confirm`, `select`, `input` and `editor` dialogs.
+  func testPiDialogsParseAsAnswerablePromptsWithTheirOwnRules() throws {
+    let pending: JSONValue = ["state": "pending", "selectedOptionId": .null, "resolvedBy": .null]
+    let confirm = try row([
+      "kind": "approval", "title": "Deploy?", "detail": "Pushes main",
+      "options": [
+        ["id": "yes", "label": "Yes", "intent": "allow_once"],
+        ["id": "no", "label": "No", "intent": "reject_once"]
+      ],
+      "resolution": pending
+    ])
+    XCTAssertNotEqual(confirm.annotation, .needsOrca)
+    XCTAssertTrue(confirm.detail.subject.allows("yes"))
+    XCTAssertNil(ChatPrompt.receipt(confirm))
+
+    let select = try row(
+      [
+        "kind": "question", "question": "Model\n\nFor the next turn",
+        "options": [["id": "option-0", "label": "fast"], ["id": "option-1", "label": "Empty value"]],
+        "resolution": pending
+      ], sequence: 2)
+    XCTAssertNotEqual(select.annotation, .needsOrca)
+    var choice = QuestionStepper(select.detail.questions)
+    XCTAssertEqual(choice.current?.id, "q1")
+    XCTAssertFalse(choice.current?.acceptsText ?? true)
+    XCTAssertNil(choice.advance())
+    choice.select("option-1")
+    XCTAssertEqual(choice.advance(), [OrcaQuestionAnswer(questionID: "q1", optionIDs: ["option-1"])])
+
+    let input = try row(
+      [
+        "kind": "question", "question": "Branch", "options": [], "freeTextQuestionId": "7",
+        "freeTextInput": ["allowEmpty": true, "placeholder": "main"], "resolution": pending
+      ], sequence: 3)
+    var text = QuestionStepper(input.detail.questions)
+    XCTAssertEqual(text.current?.placeholder, "main")
+    XCTAssertEqual(text.answer, OrcaQuestionAnswer(questionID: "7", other: ""))
+    XCTAssertTrue(text.canSubmit)
+    text.type("feature/pi")
+    XCTAssertEqual(text.advance(), [OrcaQuestionAnswer(questionID: "7", other: "feature/pi")])
+
+    let editor = try row(
+      [
+        "kind": "question", "question": "Commit message", "options": [], "freeTextQuestionId": "8",
+        "freeTextInput": ["allowEmpty": true, "multiline": true, "initialValue": "Fix\n\nBody"],
+        "resolution": pending
+      ], sequence: 4)
+    var edit = QuestionStepper(editor.detail.questions)
+    XCTAssertEqual(edit.current?.multiline, true)
+    XCTAssertEqual(edit.answer?.other, "Fix\n\nBody")
+    edit.type("")
+    XCTAssertEqual(edit.advance(), [OrcaQuestionAnswer(questionID: "8", other: "")])
+
+    // Orca withdraws a dialog when its turn ends. The card settles as cancelled.
+    let withdrawn = try row(
+      [
+        "kind": "question", "question": "Branch", "options": [], "freeTextQuestionId": "9",
+        "freeTextInput": ["allowEmpty": true], "resolution": ["state": "cancelled"]
+      ], sequence: 5)
+    XCTAssertEqual(ChatPrompt.receipt(withdrawn), "Cancelled")
+  }
+
+  func testApprovalLabelsNeverOverstateScopeAndPlansKeepHostAnswers() throws {
+    let session = OrcaPromptOption(
+      id: "allowForSession", label: "Allow for this session", intent: "allow_always")
+    XCTAssertEqual(ChatPrompt.approvalLabel(session), "Allow for Session")
+    let always = OrcaPromptOption(id: "always", label: "Always allow", intent: "allow_always")
+    XCTAssertEqual(ChatPrompt.approvalLabel(always), "Always Allow")
+    let plan = try row([
+      "kind": "approval", "title": "Ready to code?", "subject": ["kind": "plan", "text": "1. Build"],
+      "options": [
+        ["id": "allow", "label": "Approve plan", "intent": "allow_once"],
+        ["id": "deny", "label": "Keep planning", "intent": "reject_once"]
+      ],
+      "resolution": ["state": "resolved", "selectedOptionId": "deny"]
+    ])
+    XCTAssertEqual(ChatPrompt.receipt(plan), "Selected · Keep planning")
+    let approve = OrcaPromptOption(id: "allow", label: "Approve plan", intent: "allow_once")
+    XCTAssertEqual(ChatPrompt.approvalLabel(approve, plan: true), "Approve plan")
+    XCTAssertEqual(ChatPrompt.approvalLabel(approve, plan: false), "Allow Once")
+    let unnamed = OrcaPromptOption(id: "x", label: "", intent: "allow_once")
+    XCTAssertEqual(ChatPrompt.approvalLabel(unnamed, plan: true), "Allow Once")
+  }
+}

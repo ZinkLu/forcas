@@ -11,11 +11,18 @@ public enum ChatPrompt {
   public static func approvalLabel(_ option: OrcaPromptOption) -> String {
     switch option.intent {
     case "allow_once": "Allow Once"
-    case "allow_always": "Always Allow"
+    // Claude and Codex scope this grant to the session. It must never read as permanent.
+    case "allow_always":
+      option.label.localizedCaseInsensitiveContains("session") ? "Allow for Session" : "Always Allow"
     case "reject_once": "Deny"
     case "reject_always": "Always Deny"
     default: option.label
     }
+  }
+
+  /// A plan review keeps the host's own answers, such as "Approve plan" and "Keep planning".
+  public static func approvalLabel(_ option: OrcaPromptOption, plan: Bool) -> String {
+    plan && !option.label.isEmpty ? option.label : approvalLabel(option)
   }
 
   public static func receipt(_ item: OrcaChatItem) -> String? {
@@ -27,7 +34,7 @@ public enum ChatPrompt {
         return completed ? "Completed" : "Page opened"
       }
       if let option = options.first(where: { $0.id == selected }) {
-        return "Selected · " + approvalLabel(option)
+        return "Selected · " + approvalLabel(option, plan: item.detail.approvalSubject == "plan")
       }
     case .question(_, let options, let state, let selected):
       guard state != "pending" else { return nil }
@@ -139,6 +146,8 @@ struct ChatPromptView: View {
     }
   }
 
+  private var plan: Bool { row.item.detail.approvalSubject == "plan" }
+
   private func approval(_ title: String, _ details: String?, _ options: [OrcaPromptOption]) -> some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
@@ -168,7 +177,7 @@ struct ChatPromptView: View {
         ForEach(options) { option in
           if let preview = option.preview, !preview.isEmpty { approvalCode(preview) }
           if let description = option.description, !description.isEmpty {
-            Text("\(ChatPrompt.approvalLabel(option)) · \(description)").font(.chat(11))
+            Text(verbatim: "\(ChatPrompt.approvalLabel(option, plan: plan)) · \(description)").font(.chat(11))
               .foregroundStyle(glass.secondary)
           }
         }
@@ -196,7 +205,7 @@ struct ChatPromptView: View {
         let permitted = enabled && row.item.detail.subject.allows(option.id)
         GateButton(
           title: row.item.detail.approvalSubject == "url"
-            ? (option.id == "open" ? "Open" : "Decline") : ChatPrompt.approvalLabel(option),
+            ? (option.id == "open" ? "Open" : "Decline") : ChatPrompt.approvalLabel(option, plan: plan),
           primary: option.intent == "allow_once"
         ) {
           guard permitted else { return }
@@ -224,6 +233,8 @@ private struct GateButton: View {
   let title: String
   var primary = false
   var returnKey = false
+  /// ⌘↩ submits while a multiline answer owns Return for line breaks.
+  var command = false
   let action: () -> Void
   @Environment(\.colorScheme) private var scheme
   var body: some View {
@@ -231,11 +242,16 @@ private struct GateButton: View {
     Button(action: action) {
       HStack(spacing: 4) {
         Text(verbatim: title).lineLimit(2)
-        if returnKey { Image(systemName: "return").font(.system(size: 10)) }
+        if returnKey {
+          HStack(spacing: 1) {
+            if command { Image(systemName: "command") }
+            Image(systemName: "return")
+          }.font(.system(size: 10))
+        }
       }.font(.chat(12, medium: primary)).padding(.horizontal, 16).frame(minHeight: 28)
         .foregroundStyle(primary ? glass.inverted : glass.primary)
         .promptPill(primary ? glass.accent : glass.sheet, stroke: primary ? .clear : glass.focus)
-    }.glassControl()
+    }.glassControl().keyboardShortcut(command ? KeyboardShortcut(.return, modifiers: .command) : nil)
   }
 }
 
@@ -306,10 +322,10 @@ struct Questions: View {
           .glassBox(glass.sheet, radius: 12, stroke: glass.focus)
           .focusable().focusEffectDisabled().focused($keyboard)
           .onChange(of: activation, initial: true) { _, state in
-            if row.actionable && state == .key && !writing { keyboard = true }
+            if row.actionable && state == .key && !writing { takeFocus() }
           }
           .onChange(of: row.actionable) { _, ready in
-            if ready, activation == .key, !writing { keyboard = true }
+            if ready, activation == .key, !writing { takeFocus() }
           }
           .onKeyPress(phases: .down, action: handleKey)
       }
@@ -348,8 +364,11 @@ struct Questions: View {
           .disabled(
             stepper.last && !stepper.answers.dropLast().contains { !$0.optionIDs.isEmpty || $0.other != nil })
       }
-      GateButton(title: stepper.last ? "Submit" : "Next", primary: true, returnKey: true) { advance() }
-        .disabled(!canProceed)
+      GateButton(
+        title: stepper.last ? "Submit" : "Next", primary: true, returnKey: true,
+        command: current.multiline && writing
+      ) { advance() }
+      .disabled(!canProceed)
     }.disabled(!enabled)
   }
 
@@ -362,23 +381,19 @@ struct Questions: View {
   private func other(_ current: OrcaQuestion) -> some View {
     let prompt = current.placeholder ?? "Other…"
     let visible = typing || stepper.answer?.other != nil || current.options.isEmpty
-    HStack(spacing: 8) {
+    HStack(alignment: current.multiline && visible ? .top : .center, spacing: 8) {
       indexLabel(current.options.count)
       if visible {
-        TextField(
-          "",
-          text: Binding(
-            get: { stepper.answer?.other ?? "" },
-            set: { text in
-              if current.id == stepper.current?.id { stepper.type(text) }
-            }), prompt: Text(prompt).foregroundColor(glass.tertiary),
-          axis: current.multiline ? .vertical : .horizontal
-        )
-        .glassInput(size: 11).lineLimit(1...6).focused($writing)
-        .onSubmit { if canProceed { advance() } }
-        .onExitCommand(perform: toggleFold)
-        .onAppear { if typing { writing = true } }
-        .transition(.opacity.combined(with: .offset(y: 2)))
+        if current.multiline {
+          editor(current, prompt: prompt)
+        } else {
+          TextField("", text: answerText(current), prompt: Text(prompt).foregroundColor(glass.tertiary))
+            .glassInput(size: 11).lineLimit(1).focused($writing)
+            .onSubmit { if canProceed { advance() } }
+            .onExitCommand(perform: toggleFold)
+            .onAppear { if typing { writing = true } }
+            .transition(.opacity.combined(with: .offset(y: 2)))
+        }
       } else {
         Text(prompt).font(.chat(11)).foregroundStyle(glass.tertiary)
           .frame(maxWidth: .infinity, alignment: .leading)
@@ -390,6 +405,37 @@ struct Questions: View {
       .glassBox(glass.sheet, stroke: writing ? glass.focus : glass.subtle)
       .contentShape(Rectangle()).onTapGesture { if enabled { startTyping() } }
       .accessibilityAction { if enabled { startTyping() } }
+  }
+
+  private func answerText(_ current: OrcaQuestion) -> Binding<String> {
+    Binding(
+      get: { stepper.answer?.other ?? "" },
+      set: { text in
+        if current.id == stepper.current?.id { stepper.type(text) }
+      })
+  }
+
+  /// Multiline answers (Pi `editor` dialogs) keep Return for line breaks. ⌘↩ submits, as in Orca.
+  private func editor(_ current: OrcaQuestion, prompt: String) -> some View {
+    let text = stepper.answer?.other ?? ""
+    let lines = min(8, max(3, text.reduce(1) { $1.isNewline ? $0 + 1 : $0 }))
+    return TextEditor(text: answerText(current))
+      .font(.system(size: 11)).scrollContentBackground(.hidden).focusEffectDisabled().tint(.primary)
+      .frame(height: CGFloat(lines) * 14 + 4)
+      .overlay(alignment: .topLeading) {
+        if text.isEmpty {
+          Text(verbatim: prompt).font(.system(size: 11)).foregroundStyle(glass.tertiary)
+            .padding(.leading, 5).allowsHitTesting(false)
+        }
+      }
+      .focused($writing)
+      .onKeyPress(.escape) {
+        toggleFold()
+        return .handled
+      }
+      .onAppear { if typing { writing = true } }
+      .accessibilityLabel(current.title)
+      .transition(.opacity.combined(with: .offset(y: 2)))
   }
 
   private func handleKey(_ input: KeyPress) -> KeyPress.Result {
@@ -418,6 +464,15 @@ struct Questions: View {
       typing = true
     }
     writing = true
+  }
+
+  /// A question that only takes text (Pi `input` and `editor` dialogs) focuses its field.
+  private func takeFocus() {
+    if let current = stepper.current, current.options.isEmpty, current.acceptsText {
+      startTyping()
+    } else {
+      keyboard = true
+    }
   }
 
   private func toggleFold() {
