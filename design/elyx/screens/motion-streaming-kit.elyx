@@ -1,9 +1,11 @@
-import "screens/companion-main.elyx" as mainScreen
+import "blocks/sheet-header.elyx" as sheetHeaders
+import "resources/assets/shield.svg" as shieldIcon
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "controls/status-dot.elyx" as dots
+import "screens/companion-main.elyx" as mainScreen
 import "blocks/message-cards.elyx" as messages
 import "resources/assets/stop-square.svg" as stopSquareIcon
 import "blocks/composer.elyx" as composerBlock
@@ -264,7 +266,7 @@ export motionStreamingKit = frame {
         }
       }
 
-      liveStrip = frame : messages.workingStatusWithWorkerDock {
+      liveStrip = frame : messages.turnWorking {
         width: 100%
       }
     }
@@ -867,7 +869,7 @@ export companionVisualHover = frame {
 
   preview = frame : messages.inlineVisualHover {
     left: 528px,
-    top: 168px,
+    top: 184px,
     ignore-stack: .true
   }
 }
@@ -908,5 +910,407 @@ export companionVisualPopup = frame {
     children: visual,
 
     visual = frame : messages.inlineVisualPopup {}
+  }
+}
+
+// The sheet stays at 624 × 632. Only the middle grid track may shrink.
+export composerScrollEdges = frame {
+  doc: "Soft scroll edge on the full-bleed sheet. Compare a line crossing the input, the same line at rest, history and the taller fixed area. The header and bottom inset stay put.",
+  left: 320px,
+  top: 1968px,
+  width: 1272px,
+  height: 1280px,
+  layout: {
+    grid: {
+      columns: [1fr, 1fr],
+      rows: [1fr, 1fr],
+      column-gap: 24px,
+      row-gap: 16px
+    }
+  },
+  children: [crossing, atBottom, readingHistory, composerRaisedEdge]
+}
+
+@variants(atBottom, readingHistory, composerRaisedEdge)
+crossing = frame {
+  doc: "The last line moves through the 24 pt band in either direction. On macOS 26+ use safeAreaBar with scrollEdgeEffectStyle(.soft, for: .bottom).",
+  meta: {distanceToBottom: 24, following: .false},
+  width: 624px,
+  height: 632px,
+  layout: {grid: {columns: 1fr, rows: [44px, 1fr, .auto]}},
+  fill: opacity(c.surface.sheet, 100%),
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: [0px, 24px, 24px, 0px],
+  overflow: .clip,
+  children: [header, viewport, fixedArea],
+
+  header = frame : sheetHeaders.sheetHeaderBot {
+    width: 100%,
+
+    titleCluster {
+      sessionTitle {
+        contents: "Transcript speed"
+      }
+    }
+  }
+
+  viewport = frame {
+    meta: {earlierThreshold: 600, followThreshold: 4, latestThreshold: 48},
+    width: 100%,
+    height: 100%,
+    overflow: .clip,
+    children: [transcript, softEdge, latestButton],
+
+    transcript = frame {
+      left: 16px,
+      bottom: 0px,
+      width: 592px,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 12px}
+      },
+      children: [
+        earlier,
+        receipt,
+        request,
+        tests,
+        timings,
+        visual,
+        results,
+        latest
+      ],
+
+      earlier = frame : messages.assistantMessageRow {
+        display: .none,
+
+        summary {
+          contents: "I saved a baseline from main."
+        }
+
+        detail {
+          contents: "The history view takes 340 ms to load."
+        }
+      }
+
+      receipt = frame : messages.turnReceipt {}
+
+      request = frame : messages.userMessageRow {
+        bubble {
+          width: 388px,
+
+          pillMeta {
+            display: .none
+          }
+
+          msgText {
+            contents: "Check scroll restoration and compare timings with main."
+          }
+        }
+      }
+
+      tests = frame : messages.executionSummaryCollapsed {
+        sumTitle {
+          contents: "Read 3 files · Ran 5 benchmarks"
+        }
+      }
+
+      timings = frame : messages.markdownReply {
+        math {
+          display: .none
+        }
+
+        testList {
+          display: .none
+        }
+
+        code {
+          display: .none
+        }
+
+        divider {
+          display: .none
+        }
+
+        callout {
+          display: .none
+        }
+      }
+
+      visual = frame : messages.inlineVisualTrigger {}
+
+      results = frame : messages.assistantMessageRow {
+        summary {
+          contents: "All 48 tests passed."
+        }
+
+        detail {
+          contents: "No scroll jumps in five runs."
+        }
+      }
+
+      latest = frame : messages.assistantMessageRow {
+        summary {
+          contents: "Earlier messages now load without moving the first visible line."
+        }
+
+        detail {
+          contents: "The timing report includes both cold and warm starts."
+        }
+      }
+    }
+
+    softEdge = frame {
+      doc: "On macOS 14–15 use safeAreaInset and a transcript-only mask. End the fade exactly at the first fixed surface. This paper gradient represents the mask and never intercepts clicks.",
+      meta: {hitTesting: .false, style: "soft"},
+      left: 0px,
+      bottom: 0px,
+      width: 100%,
+      height: 24px,
+      fill: {
+        linear-gradient: {
+          angle: 180deg,
+          stops: [
+            stop(0%, opacity(c.surface.sheet, 0%)),
+            stop(28%, opacity(c.surface.sheet, 12%)),
+            stop(72%, opacity(c.surface.sheet, 76%)),
+            stop(100%, opacity(c.surface.sheet, 100%))
+          ]
+        }
+      }
+    }
+
+    latestButton = frame : messages.jumpToLatest {
+      left: 16px,
+      bottom: 8px,
+      display: .none,
+
+      jump {
+        shadow[0].drop-shadow.color: c.chrome.shadow-pill,
+        border[0].color: c.accent.primary-border,
+        fill[0].color: opacity(c.surface.sheet, 100%),
+        shadow[0].drop-shadow.offset: [0px, 2px],
+        shadow[0].drop-shadow.blur-radius: 8px
+      }
+    }
+  }
+
+  fixedArea = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+    padding: [0px, 16px, 12px],
+    children: [input, approvalStack, queuedDraft],
+
+    input = frame : composerBlock.composerFocused {
+      inputBox {
+        inputRow {
+          filePill {
+            display: .none
+          }
+
+          placeholderText {
+            contents: "Push the patch and attach the report."
+          }
+        }
+      }
+    }
+
+    approvalStack = frame {
+      width: 100%,
+      display: .none,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      children: [command, pending],
+
+      command = frame : messages.approvalCard {
+        actionsRow {
+          allowOnceBtn {
+            actionSurface {
+              filter[0].visible: .false
+            }
+          }
+
+          allowAlwaysBtn {
+            actionSurface {
+              filter[0].visible: .false
+            }
+          }
+
+          denyBtn {
+            actionSurface {
+              filter[0].visible: .false
+            }
+          }
+
+          denyAlwaysBtn {
+            actionSurface {
+              filter[0].visible: .false
+            }
+          }
+
+          openInOrcaBtn {
+            actionSurface {
+              filter[0].visible: .false
+            }
+          }
+        }
+
+        descText {
+          contents: "Both Always options apply to this exact command in Forcas."
+        }
+
+        cmdPreview {
+          cmdLine1 {
+            contents: "git push origin fix/scroll"
+          }
+
+          cmdLine2 {
+            contents: "Forcas · fix/scroll"
+          }
+        }
+      }
+
+      pending = frame : messages.processEvent {
+        meta: {card: "approval", expanded: .false, state: "pending"},
+
+        summary {
+          eventIcon {
+            fill[0].color: c.ink.primary,
+            contents: shieldIcon
+          }
+
+          title {
+            fill[0].color: c.ink.primary,
+            contents: "Read timings.md"
+          }
+
+          result {
+            contents: "1 more request"
+          }
+        }
+
+        detail {
+          body {
+            contents: "Read the timing report before attaching it."
+          }
+        }
+      }
+    }
+
+    queuedDraft = frame : composerBlock.composerStreamingWithQueue {
+      display: .none,
+
+      inputShell {
+        draftInput {
+          contents: "Keep the original timings in the report.\nInclude the cold and warm runs separately.\nFlag any regression over 10%."
+        }
+      }
+    }
+  }
+}
+
+atBottom = frame : crossing {
+  doc: "At the bottom the last line clears the fade. Hide Latest and resume following within 4 pt of the end, including after a change in input height.",
+  meta: {distanceToBottom: 0, following: .true},
+
+  viewport {
+    transcript {
+      bottom: 24px,
+
+      receipt {
+        display: .none
+      }
+    }
+  }
+}
+
+readingHistory = frame : crossing {
+  doc: "Show Latest only beyond 48 pt. Keep the first visible message and its offset when prepending history. The button floats above the mask and jumps to the tail.",
+  meta: {distanceToBottom: 80, following: .false},
+
+  viewport {
+    transcript {
+      bottom: -56px,
+
+      earlier {
+        display: .visible
+      }
+    }
+
+    latestButton {
+      display: .visible
+    }
+  }
+}
+
+export composerRaisedEdge = frame : crossing {
+  doc: "Two approvals, a queue and a three-line draft raise the edge from y540 to y232. Recompute the inset from the whole fixed stack. Preserve the reading anchor or follow the tail when already pinned.",
+  meta: {distanceToBottom: 80, following: .false},
+
+  viewport {
+    transcript {
+      bottom: -56px,
+
+      request {
+        bubble {
+          width: 272px,
+
+          msgText {
+            contents: "Push the patch and attach the report."
+          }
+        }
+      }
+
+      receipt {
+        display: .none
+      }
+
+      timings {
+        display: .none
+      }
+
+      tests {
+        sumTitle {
+          contents: "Checked branch · Verified test results"
+        }
+      }
+
+      results {
+        summary {
+          contents: "The patch is ready to push."
+        }
+
+        detail {
+          contents: "Two requests need approval."
+        }
+      }
+
+      latest {
+        summary {
+          contents: "The push is waiting for permission."
+        }
+
+        detail {
+          contents: "The report is queued separately."
+        }
+      }
+    }
+
+    latestButton {
+      display: .visible
+    }
+  }
+
+  fixedArea {
+    input {
+      display: .none
+    }
+
+    approvalStack {
+      display: .visible
+    }
+
+    queuedDraft {
+      display: .visible
+    }
   }
 }

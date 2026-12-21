@@ -17,9 +17,9 @@ import "resources/assets/x-close.svg" as closeIcon
 import "resources/assets/pin-off.svg" as pinOffIcon
 import "resources/assets/terminal.svg" as termIcon
 import "controls/sidebar-subrow.elyx" as subrows
+import "resources/assets/swift.svg" as swiftIcon
 import "resources/assets/laptop.svg" as laptopIcon
 import "resources/assets/file-text.svg" as fileTextIcon
-import "resources/assets/swift.svg" as swiftIcon
 import "resources/assets/vite.svg" as viteIcon
 import "resources/assets/activity.svg" as activityIcon
 
@@ -281,7 +281,7 @@ quickJump = frame {
   }
 }
 
-@variants(locateBotChat)
+@variants(locateBotChat, sidebarBotWorkers)
 export sidebarBots = frame {
   left: 320px,
   top: 416px,
@@ -455,6 +455,7 @@ export sidebarBots = frame {
   quickJumpFooter = frame : quickJump {}
 }
 
+@variants(sidebarProjectIdle)
 export sidebarProjects = frame {
   left: 880px,
   top: 416px,
@@ -713,7 +714,7 @@ export sidebarProjects = frame {
   quickJumpFooter = frame : quickJump {}
 }
 
-@variants(emptyPinnedHost)
+@variants(emptyPinnedHost, sidebarHostIdle)
 export sidebarTerminals = frame {
   left: 1440px,
   top: 416px,
@@ -747,9 +748,9 @@ export sidebarTerminals = frame {
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
     overflow: .scroll,
     padding: [0px, 12px, 8px],
-    children: [hostRzbox, hostLocal, hostJump],
+    children: [hostRemote, hostLocal, hostJump],
 
-    hostRzbox = frame {
+    hostRemote = frame {
       width: 100%,
       layout: {
         stack: {direction: .column, align-items: .stretch, item-gap: 4px}
@@ -813,7 +814,7 @@ export sidebarTerminals = frame {
         width: 100%,
 
         titleText {
-          contents: "myUbuntuAmdJump"
+          contents: "jump"
         }
       }
 
@@ -1386,5 +1387,217 @@ terminalContext = frame : hostContext {
 
   separator {
     display: .visible
+  }
+}
+
+// The disclosure is scoped to chat1. Other chats remain direct children of the Bot.
+@variants(sidebarBotWorkersCollapsed, sidebarBotWorkersAll)
+export sidebarBotWorkers = frame : sidebarBots {
+  doc: "Show details under the selected chat. Keep other chats and the Quick Jump footer reachable.",
+  left: 320px,
+  top: 2016px,
+
+  navScroll {
+    botsList {
+      botReviewer {
+        display: .none
+      }
+
+      botOps {
+        display: .none
+      }
+
+      botPuzle {
+        display: .none
+      }
+
+      botFirebuddy {
+        chatsRailWrap {
+          display: .none
+        }
+      }
+
+      botForcass {
+        chatsRailWrap {
+          chatsRail {
+            overrides: [
+              insert(
+                workers,
+                after = sidebarBots.navScroll.botsList.botForcass.chatsRailWrap.chatsRail.chat1
+              )
+            ],
+
+            @with-variant(subrows.botChatRowSelectedNeedsYou)
+            chat1 {}
+          }
+        }
+
+        @with-variant(rows.sidebarRowNeedsYou)
+        botRow {}
+      }
+    }
+  }
+
+  workers = frame : subrows.chatWorkers {
+    width: 100%
+  }
+}
+
+export sidebarBotWorkersCollapsed = frame : sidebarBotWorkers {
+  doc: "Click the totals to reopen worker details.",
+  left: 880px,
+  top: 2016px,
+
+  navScroll {
+    botsList {
+      botForcass {
+        chatsRailWrap {
+          chatsRail {
+            @with-variant(subrows.chatWorkersCollapsed)
+            workers {}
+          }
+        }
+      }
+    }
+  }
+}
+
+export sidebarBotWorkersAll = frame : sidebarBotWorkers {
+  doc: "Show the full roster inside this chat.",
+  left: 1440px,
+  top: 2016px,
+
+  navScroll {
+    botsList {
+      botForcass {
+        chatsRailWrap {
+          chatsRail {
+            @with-variant(subrows.chatWorkersAll)
+            workers {}
+          }
+        }
+      }
+    }
+  }
+}
+
+// Bind the focused PTY directly to the shared terminal leaf. Keep the
+// original sample rows available to older screens without their sample text
+// or command icons overriding the active terminal after normalization.
+@variants(sidebarProjectRunning)
+export sidebarProjectIdle = frame : sidebarProjects {
+  left: 320px,
+  top: 2832px,
+
+  navScroll {
+    projFireside {
+      display: .none
+    }
+
+    projForcas {
+      wtGroupNotch {
+        rowsCol {
+          sessNotch {
+            statusWrap {
+              display: .none
+            }
+          }
+        }
+      }
+
+      wtGroupMain {
+        rowsCol {
+          overrides: [
+            insert(
+              focusedTerminal,
+              after = sidebarProjects.navScroll.projForcas.wtGroupMain.rowsCol.sessCodex
+            )
+          ],
+
+          sessSwiftTest {
+            display: .none
+          }
+
+          sessCodex {
+            statusWrap {
+              display: .none
+            }
+          }
+
+          sessClaude {
+            statusWrap {
+              display: .none
+            }
+
+            selection {
+              display: .none
+            }
+          }
+        }
+      }
+
+      @with-variant(rows.projectRowTermActive)
+      projRow {}
+    }
+  }
+
+  focusedTerminal = frame : subrows.terminalRowIdle {
+    width: 100%
+  }
+}
+
+@variants(sidebarHostRunning)
+export sidebarHostIdle = frame : sidebarTerminals {
+  left: 1440px,
+  top: 2832px,
+
+  navScroll {
+    hostRemote {
+      termsRailWrap {
+        termsRail {
+          overrides: [insert(focusedTerminal, after = .nil)],
+
+          termHtop {
+            display: .none
+          }
+        }
+      }
+    }
+  }
+
+  focusedTerminal = frame : subrows.terminalRowIdle {
+    width: 100%
+  }
+}
+
+export sidebarProjectRunning = frame : sidebarProjectIdle {
+  left: 880px,
+  top: 2832px,
+
+  navScroll {
+    projForcas {
+      wtGroupMain {
+        rowsCol {
+          @with-variant(subrows.terminalRowRunning)
+          focusedTerminal {}
+        }
+      }
+    }
+  }
+}
+
+export sidebarHostRunning = frame : sidebarHostIdle {
+  left: 2000px,
+  top: 2832px,
+
+  navScroll {
+    hostRemote {
+      termsRailWrap {
+        termsRail {
+          @with-variant(subrows.terminalRowRunning)
+          focusedTerminal {}
+        }
+      }
+    }
   }
 }

@@ -1,0 +1,260 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/status-dot.elyx" as dots
+import "controls/glass.elyx" as glass
+import "controls/icon-button.elyx" as icons
+import "blocks/message-cards.elyx" as messages
+import "resources/assets/codex.svg" as codexIcon
+import "resources/assets/x-close.svg" as xCloseIcon
+import "screens/companion-workers.elyx" as workers
+
+export chatAgentDetail = frame {
+  doc: "Only rows from the selected agentId appear in the sheet. Close or Esc restores the parent head, scroll anchor and draft.",
+  left: 320px,
+  top: 80px,
+  width: l.size.window-w,
+  height: l.size.window-h,
+  children: [conversation, modal],
+
+  conversation = frame : workers.companionProviderOnly {
+    left: 0px,
+    top: 0px
+  }
+
+  modal = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: c.surface.scrim,
+    corner-radius: l.radius.window,
+    children: subagentSheet
+  }
+}
+
+export subagentSheet = frame {
+  meta: {
+    agentId: "focus-review",
+    countAsWorker: .false,
+    source: "subagentRoster"
+  },
+  width: 560px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 16px}},
+  padding: [16px, 20px, 20px],
+  children: [material, header, activity],
+
+  material = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  header = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [24px, 1fr, .auto, 28px],
+        rows: 1fr,
+        column-gap: 12px,
+        align-items: .center
+      }
+    },
+    children: [avatar, identity, state, close],
+
+    avatar = frame {
+      width: 24px,
+      height: 24px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: c.surface.group-inset,
+      corner-radius: 8px,
+      children: glyph,
+
+      glyph = asset {
+        width: 16px,
+        height: 16px,
+        fill: c.ink.agent-icon,
+        contents: codexIcon
+      }
+    }
+
+    identity = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+      },
+      children: [title, model],
+
+      title = text {
+        fill: c.ink.primary,
+        contents: "Focus review",
+        font-size: n.typeSize.title,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: 1.4286,
+        vertical-align: .center
+      }
+
+      model = text {
+        fill: c.ink.secondary,
+        contents: "Codex · GPT-5 · High effort",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    state = frame {
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [mark, title],
+
+      mark = frame : dots.statusDotRunning {}
+
+      title = text {
+        fill: c.ink.primary,
+        contents: "Working",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    close = frame : icons.iconButton {
+      meta: {label: "Close"},
+      connections[0].label: "Close or Esc",
+      connections[0].target: workers.companionProviderOnly,
+
+      glyph {
+        contents: xCloseIcon
+      }
+    }
+  }
+
+  activity = frame {
+    width: 100%,
+    max-height: 360px,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
+    overflow: .scroll,
+    children: [summary, tools, last],
+
+    summary = frame {
+      width: 100%,
+      height: 32px,
+      layout: {
+        grid: {
+          columns: [1fr, .auto],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      border: {color: c.border.strong, width: l.size.hairline, sides: .top},
+      children: [operation, usage],
+
+      operation = text {
+        fill: c.ink.primary,
+        contents: "Check keyboard focus after loading earlier messages.",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+
+      usage = text {
+        fill: c.ink.secondary,
+        contents: "1:24 · 4.2k tokens",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    tools = frame : messages.executionSummaryExpanded {
+      meta: {agentId: "focus-review"},
+      width: 100%,
+
+      row2 {
+        display: .none
+      }
+
+      sumHead {
+        sumTitle {
+          contents: "Read 2 files · Searched for focus changes · Ran 2 commands"
+        }
+
+        sumDur {
+          contents: "1:18"
+        }
+      }
+
+      row1 {
+        pathTxt {
+          contents: "ChatTranscript.swift and UserBubble.swift"
+        }
+      }
+
+      search {
+        pathTxt {
+          contents: "Find focus changes after loadEarlier()"
+        }
+      }
+
+      shell {
+        pathTxt {
+          contents: "swift build --target ForcasChatUI"
+        }
+      }
+
+      row3 {
+        cmdTxt {
+          contents: "swift test --filter KeyboardFocusTests"
+        }
+
+        resTxt {
+          contents: "7 tests passed"
+        }
+      }
+    }
+
+    last = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+      },
+      children: [title, message],
+
+      title = text {
+        fill: c.ink.secondary,
+        contents: "Last message · 14:32",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+
+      message = frame : messages.assistantMessageRow {
+        width: 100%,
+
+        summary {
+          contents: "Focus stayed in the composer after all seven history loads."
+        }
+
+        detail {
+          contents: "I’m checking the same path with a selection in the transcript."
+        }
+      }
+    }
+  }
+}

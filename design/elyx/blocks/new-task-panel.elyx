@@ -501,7 +501,7 @@ export projectAddWorktreePicker = frame {
       }
 
       txt {
-        contents: "rzbox"
+        contents: "lab-1"
       }
     }
 
@@ -529,7 +529,7 @@ export projectAddWorktreePicker = frame {
       }
 
       txt {
-        contents: "rzbox"
+        contents: "lab-1"
       }
     }
 
@@ -821,7 +821,7 @@ export projectAddAgentPicker = frame {
 
 // The old export now represents the same menu after changing targets.
 export projectNewTaskSheet = frame : projectAddPopover {
-  doc: "After switching to feat/notch on rzbox. Terminal and agent actions use this target.",
+  doc: "After switching to feat/notch on lab-1. Terminal and agent actions use this target.",
   left: 304px,
   top: 404px,
 
@@ -838,7 +838,7 @@ export projectNewTaskSheet = frame : projectAddPopover {
       }
 
       txt {
-        contents: "rzbox"
+        contents: "lab-1"
       }
     }
 
@@ -1212,7 +1212,7 @@ export worktreeQuickCreatePopover = frame {
       }
 
       txt {
-        contents: "rzbox"
+        contents: "lab-1"
       }
     }
 
@@ -1389,7 +1389,7 @@ export worktreeQuickCreateCompact = frame {
 
     wtLabel = text {
       fill: c.ink.secondary,
-      contents: "feat/notch · rzbox",
+      contents: "feat/notch · lab-1",
       font-size: n.typeSize.micro,
       font-family: f.family.mono,
       font-style: "Regular",
@@ -1547,7 +1547,7 @@ export worktreeAgentRegistry = frame {
     width: 100%,
 
     context {
-      contents: "feat/notch · rzbox",
+      contents: "feat/notch · lab-1",
       font-family: f.family.mono,
       font-style: "Regular"
     }
@@ -1764,7 +1764,7 @@ export sshHostPickerPopover = frame {
 
     nameTxt = text {
       fill: c.ink.primary,
-      contents: "rzbox",
+      contents: "lab-1",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
       font-style: "Bold",
@@ -1913,7 +1913,7 @@ export sshHostPickerPopover = frame {
 
     rightTxt = text {
       fill: c.ink.secondary,
-      contents: "dev@rzbox",
+      contents: "dev@lab-1",
       font-size: n.typeSize.micro,
       font-family: f.family.mono,
       font-style: "Regular",

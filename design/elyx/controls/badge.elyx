@@ -85,9 +85,10 @@ export portPill = frame {
     fill: colorTokens.ink.on-glass,
     contents: "2 ports",
     font-size: numTokens.typeSize.micro,
-    font-family: fontTokens.family.mono,
+    font-family: fontTokens.family.ui,
     font-style: "Regular",
     line-height: numTokens.lineHeight.micro,
+    font-features: .tabular-figures,
     align: .center,
     vertical-align: .center
   }
@@ -159,9 +160,10 @@ export quotaPill = frame {
     fill: colorTokens.ink.on-glass,
     contents: "68%",
     font-size: numTokens.typeSize.micro,
-    font-family: fontTokens.family.mono,
+    font-family: fontTokens.family.ui,
     font-style: "Regular",
     line-height: numTokens.lineHeight.micro,
+    font-features: .tabular-figures,
     align: .center,
     vertical-align: .center
   }

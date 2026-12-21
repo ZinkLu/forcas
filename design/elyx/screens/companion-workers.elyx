@@ -1,0 +1,832 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/status-dot.elyx" as dots
+import "controls/action-button.elyx" as buttons
+import "controls/badge.elyx" as badges
+import "resources/assets/claude.svg" as claudeIcon
+import "screens/companion-main.elyx" as main
+import "blocks/sheet-header.elyx" as headers
+import "blocks/message-cards.elyx" as messages
+import "blocks/composer.elyx" as composer
+import "blocks/worker-dock.elyx" as workers
+import "blocks/worker-approvals.elyx" as decisions
+import "blocks/ambient-pill.elyx" as ambient
+import "screens/companion-needs-you.elyx" as needs
+import "screens/chat-agent-detail.elyx" as agentDetail
+
+// Reuse the standard shell and sidebar. Keep the dock outside both the transcript and the editor.
+// A separate sheet isolates this example from the live turn content of companionMain.
+@variants(
+  companionWorkersAttention,
+  companionWorkersCleared,
+  companionProviderOnly,
+  companionWorkerSession
+)
+export companionWorkers = frame : main.companionMain {
+  doc: "The main turn is idle. Three background workers continue while the next draft is editable.",
+  meta: {turnWorking: .false, workerDockOpen: .true, workers: 3},
+  left: 320px,
+  top: 80px,
+  overrides: [
+    insert(workerSheet, after = main.companionMain.leftSidebar),
+    remove(main.companionMain.sheetInsetWrapper)
+  ],
+
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          chatsRailWrap {
+            chatsRail {
+              chat1 {
+                statusWrap {
+                  dot {
+                    display: .none
+                  }
+                }
+              }
+            }
+          }
+
+          botRow {
+            avatarBox {
+              statusPip {
+                display: .none
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  workerSheet = frame {
+    width: 100%,
+    height: 100%,
+    layout: {grid: {columns: 1fr, rows: [44px, .auto, 1fr, .auto]}},
+    fill: c.surface.sheet,
+    border: {color: c.border.strong, width: l.size.hairline, sides: .left},
+    children: [sheetTopBar, workerRegion, conversationStream, composerDock],
+
+    sheetTopBar = frame : headers.sheetHeaderBot {
+      width: 100%,
+
+      titleCluster {
+        sessionTitle {
+          contents: "Transcript speed"
+        }
+      }
+    }
+
+    workerRegion = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, align-items: .stretch}},
+      padding: [0px, 16px],
+      children: [dock, roster, timer],
+
+      dock = frame : workers.workerDock {
+        width: 100%,
+        connections[0].label: "Two requests",
+        connections[0].target: companionWorkersAttention
+      }
+
+      roster = frame : workers.workerDockExpanded {
+        width: 100%,
+        display: .none
+      }
+
+      timer = frame : workers.workerAutoClose {
+        width: 100%,
+        display: .none
+      }
+    }
+
+    conversationStream = frame {
+      meta: {earlierThreshold: 600, followThreshold: 4, latestThreshold: 48},
+      width: 100%,
+      height: 100%,
+      layout: {
+        stack: {
+          direction: .column,
+          justify-content: .end,
+          align-items: .stretch,
+          item-gap: 12px
+        }
+      },
+      overflow: .scroll,
+      padding: [12px, 16px, 0px],
+      children: [
+        request,
+        steps,
+        mira,
+        atlas,
+        reed,
+        provider,
+        report,
+        reply,
+        receipt
+      ],
+
+      request = frame : messages.userMessageRow {
+        width: 100%,
+
+        bubble {
+          width: 388px,
+
+          pillMeta {
+            display: .none
+          }
+
+          msgText {
+            contents: "Check scroll restoration, load times and keyboard focus."
+          }
+        }
+      }
+
+      steps = frame : messages.executionSummaryCollapsed {
+        width: 100%,
+
+        sumTitle {
+          contents: "Read 4 files · Prepared the test plan"
+        }
+
+        sumStats {
+          addDel {
+            contents: "3 checks"
+          }
+        }
+      }
+
+      mira = frame : messages.dispatchCard {
+        meta: {
+          card: "agent-start",
+          dispatchId: "restore",
+          source: "sessionWorkers",
+          state: "working"
+        },
+        width: 100%,
+
+        header {
+          avatar {
+            glyph {
+              contents: claudeIcon
+            }
+          }
+
+          name {
+            contents: "Mira"
+          }
+
+          time {
+            contents: "14:29"
+          }
+        }
+
+        task {
+          contents: "Test scroll restoration on macOS."
+        }
+
+        progress {
+          contents: "Preparing the UI test suite."
+        }
+      }
+
+      atlas = frame : messages.dispatchCard {
+        width: 100%
+      }
+
+      reed = frame : messages.dispatchCard {
+        meta: {
+          card: "agent-start",
+          dispatchId: "navigation",
+          source: "sessionWorkers",
+          state: "working"
+        },
+        width: 100%,
+
+        header {
+          avatar {
+            glyph {
+              contents: claudeIcon
+            }
+          }
+
+          name {
+            contents: "Reed"
+          }
+
+          time {
+            contents: "14:31"
+          }
+        }
+
+        task {
+          contents: "Test keyboard navigation."
+        }
+
+        progress {
+          contents: "Checking keyboard focus."
+        }
+      }
+
+      provider = frame : messages.subagentHead {
+        width: 100%,
+        display: .none
+      }
+
+      report = frame : messages.dispatchMail {
+        width: 100%,
+        display: .none
+      }
+
+      reply = frame : messages.assistantMessageRow {
+        width: 100%,
+
+        detail {
+          display: .none
+        }
+
+        summary {
+          contents: "Mira is testing scroll restoration. Atlas and Reed are checking timing and focus."
+        }
+      }
+
+      receipt = frame : messages.turnReceipt {
+        width: 100%,
+
+        result {
+          contents: "Completed in 18s · 14:31"
+        }
+      }
+    }
+
+    composerDock = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      padding: [8px, 16px, 12px],
+      children: editor,
+
+      editor = frame : composer.composerFocused {
+        width: 100%,
+
+        inputBox {
+          inputRow {
+            filePill {
+              display: .none
+            }
+
+            placeholderText {
+              contents: "Compare the slowest run with main."
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@variants(companionWorkerRoster)
+export companionWorkersAttention = frame : companionWorkers {
+  doc: "Two workers have pending questions. Count a matching approval only once.",
+  meta: {needsYou: 2, turnWorking: .false, workerDockOpen: .true, workers: 5},
+  left: 1520px,
+  top: 80px,
+
+  workerSheet {
+    conversationStream {
+      reply {
+        summary {
+          contents: "The test plan is ready. Mira and Atlas need permission to proceed."
+        }
+      }
+
+      @with-variant(messages.dispatchQuestion)
+      atlas {}
+
+      mira {
+        progress {
+          fill[0].color: c.ink.primary,
+          contents: "Can I run the UI tests on this Mac?"
+        }
+
+        meta: {dispatchId: "restore", pendingQuestion: .true, state: "working"},
+
+        header {
+          live {
+            label {
+              contents: "Needs You"
+            }
+
+            @with-variant(dots.statusDotNeedsYou)
+            mark {}
+          }
+        }
+      }
+    }
+
+    workerRegion {
+      @with-variant(workers.workerDockAttention)
+      dock {
+        connections[0].target: companionWorkerRoster,
+        connections[0].label: "Show workers"
+      }
+    }
+  }
+
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          chatsRailWrap {
+            chatsRail {
+              chat1 {
+                statusWrap {
+                  @with-variant(dots.statusDotNeedsYou)
+                  dot {
+                    display: .visible
+                  }
+                }
+              }
+            }
+          }
+
+          botRow {
+            avatarBox {
+              @with-variant(badges.railBadgeNeedsYou)
+              statusPip {
+                display: .visible
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+export companionWorkerRoster = frame : companionWorkersAttention {
+  doc: "Pending requests lead. Scroll the roster separately from history. Elsewhere is available from a separate read.",
+  left: 2720px,
+  top: 80px,
+
+  workerSheet {
+    workerRegion {
+      roster {
+        roster {
+          atlas {
+            identity {
+              connections[0].target: needs.companionWorkerSwitch,
+              connections[0].label: "Review Atlas"
+            }
+          }
+
+          mira {
+            identity {
+              connections[0].target: needs.companionWorkerApprovals,
+              connections[0].label: "Review Mira"
+            }
+          }
+        }
+
+        summary {
+          connections[0].target: companionWorkersAttention,
+          connections[0].label: "Collapse"
+        }
+
+        display: .visible
+      }
+
+      dock {
+        display: .none
+      }
+    }
+
+    conversationStream {
+      reed {
+        display: .none
+      }
+
+      mira {
+        display: .none
+      }
+
+      steps {
+        display: .none
+      }
+
+      request {
+        display: .none
+      }
+    }
+  }
+}
+
+// When presence is explicitly cleared, the middle auto track collapses without a divider, padding or an empty chip.
+@variants(companionWorkersSettled)
+export companionWorkersCleared = frame : companionWorkers {
+  doc: "All settled rows were acknowledged. History keeps the dispatch and report after the dock disappears.",
+  meta: {turnWorking: .false, workerDockOpen: .false, workers: 0},
+  left: 320px,
+  top: 880px,
+
+  workerSheet {
+    conversationStream {
+      overrides: [
+        insert(
+          grant,
+          after = companionWorkers.workerSheet.conversationStream.atlas
+        ),
+        insert(denial, after = grant)
+      ],
+
+      reed {
+        display: .none
+      }
+
+      receipt {
+        result {
+          contents: "Completed in 12s · 14:39"
+        }
+      }
+
+      reply {
+        summary {
+          contents: "History loads in 172 ms. All five runs kept the same line in view."
+        }
+      }
+
+      report {
+        display: .visible
+      }
+
+      @with-variant(messages.dispatchCompleted)
+      atlas {}
+
+      mira {
+        display: .none
+      }
+    }
+
+    workerRegion {
+      dock {
+        display: .none
+      }
+    }
+  }
+
+  grant = frame : decisions.workerApprovalReceipt {
+    width: 100%
+  }
+
+  denial = frame : decisions.workerDenialReceipt {
+    width: 100%
+  }
+}
+
+export companionWorkersSettled = frame : companionWorkersCleared {
+  doc: "The final failed result can be inspected or cleared. History keeps both permission decisions.",
+  meta: {turnWorking: .false, workerDockOpen: .true, workers: 1},
+  left: 1520px,
+  top: 1680px,
+
+  workerSheet {
+    workerRegion {
+      roster {
+        roster {
+          finn {
+            actions {
+              clear {
+                connections[0].target: companionWorkersCleared,
+                connections[0].label: "Clear"
+              }
+            }
+
+            border[0].visible: .false
+          }
+
+          elsewhere {
+            display: .none
+          }
+
+          leo {
+            display: .none
+          }
+
+          reed {
+            display: .none
+          }
+
+          atlas {
+            display: .none
+          }
+
+          mira {
+            display: .none
+          }
+        }
+
+        summary {
+          meta: {needsYou: 0, state: "failed", workers: 1},
+
+          chip {
+            mark {
+              display: .none
+            }
+
+            count {
+              contents: "1 failed · 1 worker"
+            }
+          }
+        }
+
+        display: .visible
+      }
+    }
+
+    conversationStream {
+      steps {
+        display: .none
+      }
+
+      request {
+        display: .none
+      }
+    }
+  }
+}
+
+export companionProviderOnly = frame : companionWorkers {
+  doc: "A provider subagent has its own history. No orchestration workers are present.",
+  meta: {turnWorking: .false, workerDockOpen: .false, workers: 0, children: 1},
+  left: 1520px,
+  top: 880px,
+
+  workerSheet {
+    conversationStream {
+      provider {
+        connections[0].target: agentDetail.chatAgentDetail,
+        connections[0].label: "Open subagent",
+        display: .visible
+      }
+
+      reed {
+        display: .none
+      }
+
+      atlas {
+        display: .none
+      }
+
+      mira {
+        display: .none
+      }
+
+      reply {
+        summary {
+          contents: "The scroll handler preserves the anchor. Focus review is still running."
+        }
+      }
+
+      steps {
+        sumStats {
+          addDel {
+            contents: "1 review"
+          }
+        }
+
+        sumTitle {
+          contents: "Read 2 files · Checked the scroll handler"
+        }
+      }
+
+      request {
+        bubble {
+          msgText {
+            contents: "Check keyboard focus after loading earlier messages."
+          }
+        }
+      }
+    }
+
+    workerRegion {
+      dock {
+        display: .none
+      }
+    }
+  }
+}
+
+export companionWorkerSession = frame : companionWorkers {
+  doc: "Only a worker’s own chat can be kept open. The timer follows the host deadline.",
+  meta: {
+    scope: "worker-session",
+    turnWorking: .false,
+    workerDockOpen: .false,
+    workers: 0
+  },
+  left: 2720px,
+  top: 880px,
+
+  workerSheet {
+    conversationStream {
+      request {
+        bubble {
+          width: 296px,
+
+          msgText {
+            contents: "Test scroll restoration on macOS."
+          }
+        }
+      }
+
+      mira {
+        display: .none
+      }
+
+      atlas {
+        display: .none
+      }
+
+      reed {
+        display: .none
+      }
+
+      steps {
+        sumTitle {
+          contents: "Read 2 files · Ran the UI tests"
+        }
+
+        sumStats {
+          addDel {
+            contents: "48 tests passed"
+          }
+        }
+      }
+
+      reply {
+        summary {
+          contents: "All five runs kept the same message in view."
+        }
+      }
+
+      receipt {
+        result {
+          contents: "Completed in 2m 14s · 14:38"
+        }
+      }
+    }
+
+    workerRegion {
+      dock {
+        display: .none
+      }
+
+      timer {
+        display: .visible
+      }
+    }
+
+    sheetTopBar {
+      titleCluster {
+        sessionTitle {
+          contents: "Mira · Scroll tests"
+        }
+      }
+    }
+
+    composerDock {
+      editor {
+        inputBox {
+          inputRow {
+            placeholderText {
+              contents: "Send the results to forcass."
+            }
+          }
+        }
+      }
+    }
+  }
+
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          chatsRailWrap {
+            chatsRail {
+              chat1 {
+                chatTitle {
+                  contents: "Mira · Scroll tests"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+export stickyWorkerSummary = frame : ambient.stickyMinimumChat {
+  doc: "Review decisions in the full window. Keep the sticky draft and selected chat when opening it.",
+  left: 320px,
+  top: 1680px,
+
+  composerDock {
+    input {
+      draft {
+        contents: "Compare the slowest run with main."
+      }
+    }
+  }
+
+  conversation {
+    overrides: [
+      insert(approvals, after = ambient.stickyMinimumChat.conversation.reply)
+    ],
+
+    command {
+      display: .none
+    }
+
+    followUp {
+      display: .none
+    }
+
+    reply {
+      message {
+        contents: "Mira needs to run the UI tests. Atlas needs to save a trace."
+      }
+    }
+
+    request {
+      bubble {
+        message {
+          contents: "Check scroll restoration and load times."
+        }
+      }
+    }
+  }
+
+  header {
+    activity {
+      label {
+        contents: "2 need you"
+      }
+
+      @with-variant(dots.statusDotNeedsYou)
+      status {}
+    }
+  }
+
+  approvals = frame {
+    width: 100%,
+    height: 44px,
+    layout: {
+      grid: {
+        columns: [16px, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    fill: c.surface.group-inset,
+    corner-radius: 8px,
+    padding: [0px, 8px],
+    connections: {
+      target: needs.companionWorkerApprovals,
+      label: "Open Full Window"
+    },
+    children: [mark, title, open],
+
+    mark = frame : dots.statusDotNeedsYou {}
+
+    title = text {
+      fill: c.ink.primary,
+      contents: "Mira and Atlas · 2 approvals",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+
+    open = frame : buttons.secondaryButton {
+      height: 28px,
+      min-width: 24px,
+      padding-top: 0px,
+      padding-left: 12px,
+      padding-bottom: 0px,
+      padding-right: 12px,
+
+      label {
+        contents: "Open Full Window",
+        font-size: n.typeSize.label,
+        line-height: n.lineHeight.label
+      }
+    }
+  }
+}
