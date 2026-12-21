@@ -88,7 +88,7 @@ public struct CompanionRow: Identifiable, Equatable, Sendable {
     self.id = id
     self.title = title
     self.icon = icon
-    self.activity = id.isTerminal ? .idle : activity
+    self.activity = activity
     self.updated = updated
     self.agent = agent
   }

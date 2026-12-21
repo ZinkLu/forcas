@@ -120,6 +120,26 @@ final class IsolatedRuntimeProbe: XCTestCase {
     guard let match, let latency = Int(match.1) else { return XCTFail("Missing or duplicate DA1 reply") }
     print("Private PTY DA1 round trip \(latency) ms")
     XCTAssertLessThan(latency, 2000)
+    // Login shells can reset HOME and the private profile may lack startup hooks.
+    session.type("cd Fixture && printf '\\033]7;file://localhost%s\\007' \"$PWD\"\r")
+    for _ in 0..<100 where session.liveState.directoryPath?.hasSuffix("/Fixture") != true {
+      try await Task.sleep(for: .milliseconds(40))
+    }
+    XCTAssertTrue(session.liveState.directoryPath?.hasSuffix("/Fixture") == true)
+    print("Private PTY directory update from \(String(describing: session.liveState.directorySource))")
+    session.type(
+      "printf '\\033]133;C;cmdline_url=swift%%20test\\007'; sleep 1; printf '\\033]133;D;42\\007'\r")
+    for _ in 0..<70 where app.selected?.icon != .asset("swift") {
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    XCTAssertEqual(app.selected?.title, "swift")
+    XCTAssertEqual(app.selected?.activity, .working)
+    for _ in 0..<100 where app.selected?.title != "Fixture" {
+      try await Task.sleep(for: .milliseconds(30))
+    }
+    XCTAssertEqual(app.selected?.title, "Fixture")
+    XCTAssertEqual(app.selected?.icon, .asset("terminal"))
+    XCTAssertEqual(app.selected?.activity, .idle)
     task.cancel()
     await task.value
     let closed = await app.close(target)

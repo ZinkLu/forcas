@@ -56,8 +56,9 @@ public struct TerminalScreen: Equatable, Sendable {
   public let mouseMode: Int
   public let sgrMouse: Bool
   public let focusEvents: Bool
-  public let title: String?
-  public let workingDirectory: String?
+  public let state: TerminalLiveState
+  public var title: String? { state.title }
+  public var workingDirectory: String? { state.workingDirectory }
 
   public static func decode(_ bytes: Data, viewport: TerminalViewport) throws -> Self {
     let grid = try TerminalGrid(viewport)
@@ -90,6 +91,7 @@ final class TerminalGrid {
   private var cachedRows: [[TerminalRun]] = []
   private var graphemeBytes = [UInt8](repeating: 0, count: 128)
   private var replies: Data?
+  private(set) var state = TerminalLiveState()
   private(set) var viewport: TerminalViewport
 
   init(_ viewport: TerminalViewport) throws {
@@ -135,17 +137,83 @@ final class TerminalGrid {
         cell_width: 8, cell_height: 17)
       return true
     }
+    let title: GhosttyTerminalTitleChangedFn = { terminal, context in
+      guard let context else { return }
+      let grid = Unmanaged<TerminalGrid>.fromOpaque(context).takeUnretainedValue()
+      var value = GhosttyString()
+      ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_TITLE, &value)
+      grid.state.title = TerminalGrid.plain(value)
+      grid.state.titleSource = .osc
+    }
+    let pwd: GhosttyTerminalPwdChangedFn = { terminal, context in
+      guard let context else { return }
+      let grid = Unmanaged<TerminalGrid>.fromOpaque(context).takeUnretainedValue()
+      var value = GhosttyString()
+      ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_PWD, &value)
+      grid.state.workingDirectory = TerminalGrid.plain(value)
+      grid.state.directorySource = .osc
+    }
+    let semantic: GhosttyTerminalSemanticPromptFn = { _, context, event in
+      guard let context, let event = event?.pointee else { return }
+      let grid = Unmanaged<TerminalGrid>.fromOpaque(context).takeUnretainedValue()
+      switch event.kind {
+      case GHOSTTY_SEMANTIC_PROMPT_PROMPT_START:
+        if event.prompt_kind == GHOSTTY_SEMANTIC_PROMPT_PROMPT_PRIMARY { grid.state.prompt() }
+      case GHOSTTY_SEMANTIC_PROMPT_INPUT_START: grid.state.prompt()
+      case GHOSTTY_SEMANTIC_PROMPT_OUTPUT_START: grid.state.startCommand(TerminalGrid.plain(event.command))
+      case GHOSTTY_SEMANTIC_PROMPT_COMMAND_END:
+        grid.state.finishCommand(event.has_exit_code ? Int(event.exit_code) : nil)
+      default: break
+      }
+    }
+    let reset: GhosttyTerminalResetFn = { _, context in
+      guard let context else { return }
+      Unmanaged<TerminalGrid>.fromOpaque(context).takeUnretainedValue().state = TerminalLiveState()
+    }
     // The built-in VT220 DA1/DA2 defaults advertise ANSI colour without clipboard or image support.
     let options: [(GhosttyTerminalOption, UnsafeRawPointer)] = [
       (GHOSTTY_TERMINAL_OPT_USERDATA, UnsafeRawPointer(Unmanaged.passUnretained(self).toOpaque())),
       (GHOSTTY_TERMINAL_OPT_WRITE_PTY, unsafeBitCast(write, to: UnsafeRawPointer.self)),
       (GHOSTTY_TERMINAL_OPT_COLOR_SCHEME, unsafeBitCast(color, to: UnsafeRawPointer.self)),
-      (GHOSTTY_TERMINAL_OPT_SIZE, unsafeBitCast(size, to: UnsafeRawPointer.self))
+      (GHOSTTY_TERMINAL_OPT_SIZE, unsafeBitCast(size, to: UnsafeRawPointer.self)),
+      (GHOSTTY_TERMINAL_OPT_TITLE_CHANGED, unsafeBitCast(title, to: UnsafeRawPointer.self)),
+      (GHOSTTY_TERMINAL_OPT_PWD_CHANGED, unsafeBitCast(pwd, to: UnsafeRawPointer.self)),
+      (GHOSTTY_TERMINAL_OPT_SEMANTIC_PROMPT, unsafeBitCast(semantic, to: UnsafeRawPointer.self)),
+      (GHOSTTY_TERMINAL_OPT_RESET, unsafeBitCast(reset, to: UnsafeRawPointer.self))
     ]
     for (option, pointer) in options {
       guard ghostty_terminal_set(terminal, option, pointer) == GHOSTTY_SUCCESS else {
         throw OrcaRpcError.invalidResponse
       }
+    }
+  }
+
+  private static func plain(_ field: GhosttyString) -> String? {
+    guard let bytes = field.ptr, (1...4096).contains(field.len),
+      let text = String(bytes: UnsafeBufferPointer(start: bytes, count: field.len), encoding: .utf8),
+      text.rangeOfCharacter(from: .controlCharacters) == nil
+    else { return nil }
+    return text
+  }
+
+  func apply(_ metadata: TerminalMetadata, from source: TerminalLiveState.Source) throws {
+    func set(_ option: GhosttyTerminalOption, _ text: String) throws {
+      var value = text
+      let result = value.withUTF8 { bytes in
+        var input = GhosttyString(ptr: bytes.baseAddress, len: bytes.count)
+        return ghostty_terminal_set(terminal, option, &input)
+      }
+      guard result == GHOSTTY_SUCCESS else { throw OrcaRpcError.invalidResponse }
+    }
+    if let title = metadata.lastTitle {
+      try set(GHOSTTY_TERMINAL_OPT_TITLE, title)
+      state.title = title.isEmpty ? nil : title
+      state.titleSource = source
+    }
+    if let directory = metadata.workingDirectory {
+      try set(GHOSTTY_TERMINAL_OPT_PWD, directory)
+      state.workingDirectory = directory.isEmpty ? nil : directory
+      state.directorySource = source
     }
   }
 
@@ -238,24 +306,13 @@ final class TerminalGrid {
     }
     var active = GHOSTTY_TERMINAL_SCREEN_PRIMARY
     ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_ACTIVE_SCREEN, &active)
-    var title = GhosttyString()
-    var pwd = GhosttyString()
-    ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_TITLE, &title)
-    ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_PWD, &pwd)
-    func plain(_ field: GhosttyString) -> String? {
-      guard let bytes = field.ptr, (1...4096).contains(field.len),
-        let text = String(bytes: UnsafeBufferPointer(start: bytes, count: field.len), encoding: .utf8),
-        text.rangeOfCharacter(from: .controlCharacters) == nil
-      else { return nil }
-      return text
-    }
     return TerminalScreen(
       viewport: viewport, rows: cachedRows, background: TerminalColor(colors.background), cursor: caret,
       scrollOffset: Int(clamping: bar.offset), totalRows: Int(clamping: bar.total),
       applicationCursor: mode(1), bracketedPaste: mode(2004),
       alternate: active == GHOSTTY_TERMINAL_SCREEN_ALTERNATE,
       mouseMode: [1003, 1002, 1000, 9].first(where: { mode(UInt16($0)) }) ?? 0,
-      sgrMouse: mode(1006), focusEvents: mode(1004), title: plain(title), workingDirectory: plain(pwd)
+      sgrMouse: mode(1006), focusEvents: mode(1004), state: state
     )
   }
 

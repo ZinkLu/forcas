@@ -12,6 +12,12 @@ public final class TerminalSession: ObservableObject {
   @Published public private(set) var issue: TerminalIssue?
   @Published public private(set) var listError: String?
   @Published public private(set) var loading = false
+  public private(set) var liveState = TerminalLiveState()
+  var onStateChange: ((OrcaTerminal, TerminalLiveState) -> Void)?
+  var onInspection: ((OrcaTerminal, TerminalForeground?) -> Void)?
+  private var inspection: Task<Void, Never>?
+  private var recentDirectories: [(OrcaTerminal, TerminalLiveState)] = []
+  private var inspectOffset = 0
   public var canControl: Bool { screen != nil && issue == nil && selection?.writable == true }
 
   private var transport: (any OrcaUnaryRpcTransport)?
@@ -37,6 +43,48 @@ public final class TerminalSession: ObservableObject {
 
   public init() {}
 
+  func state(for terminal: OrcaTerminal) -> TerminalLiveState {
+    if let selection, terminal.isSameProcess(as: selection) { return liveState }
+    return recentDirectories.first(where: { $0.0.isSameProcess(as: terminal) })?.1 ?? TerminalLiveState()
+  }
+
+  /// Rotate through visible rows in bounded batches so a large host cannot monopolize inspection.
+  func inspectionBatch(_ rows: [OrcaTerminal], priority: OrcaTerminal?) -> [OrcaTerminal] {
+    let limit = 6
+    var batch = Array(rows.filter { priority?.isSameProcess(as: $0) == true }.prefix(1))
+    let remaining = rows.filter { priority?.isSameProcess(as: $0) != true }
+    guard !remaining.isEmpty else { return batch }
+    let count = min(limit - batch.count, remaining.count)
+    for index in 0..<count { batch.append(remaining[(inspectOffset + index) % remaining.count]) }
+    inspectOffset = (inspectOffset + count) % remaining.count
+    return batch
+  }
+
+  private func updateState(_ next: TerminalLiveState, terminal: OrcaTerminal) {
+    guard next != liveState else { return }
+    let previous = liveState
+    liveState = next
+    onStateChange?(terminal, next)
+    if previous.phase != next.phase {
+      inspection?.cancel()
+      if next.phase == .running, next.command == nil { inspectForeground() }
+    }
+  }
+
+  private func inspectForeground() {
+    guard let transport, let selection, onInspection != nil else { return }
+    let id = generation
+    inspection?.cancel()
+    inspection = Task { [weak self] in
+      do {
+        try await Task.sleep(for: .milliseconds(100))
+        let reading = try await CompanionRPC(transport).inspect(selection)
+        guard !Task.isCancelled, self?.generation == id else { return }
+        self?.onInspection?(selection, reading)
+      } catch {}
+    }
+  }
+
   func bind(
     workspace: OrcaWorkspace.Key, runtime: String, client: any OrcaUnaryRpcTransport,
     target: OrcaTerminal? = nil
@@ -44,6 +92,7 @@ public final class TerminalSession: ObservableObject {
     guard !Task.isCancelled else { return }
     let sameContext = workspace == self.workspace && runtime == self.runtime
     unbind()
+    if runtime != self.runtime { recentDirectories = [] }
     if !sameContext { choice = nil }
     if let target { choice = target }
     self.workspace = workspace
@@ -165,6 +214,7 @@ public final class TerminalSession: ObservableObject {
             let result = try await decoder.consume(packet)
             guard self.generation == id, !Task.isCancelled else { break }
             if !result.replies.isEmpty { self.answer(result.replies) }
+            if let state = result.state { self.updateState(state, terminal: confirmed) }
             if result.changed { self.paint(decoder, generation: id) }
             units += result.credit
             if let token, units > 0, units >= 32_768 || lastCredit.duration(to: .now) > .milliseconds(180) {
@@ -184,6 +234,7 @@ public final class TerminalSession: ObservableObject {
               }
               self.streamID = stream
               self.decoder = TerminalDecoder(stream: stream)
+              self.inspectForeground()
               if result["outputAck"]?.boolValue == true { token = result["streamToken"]?.stringValue }
               self.startWriter(client: client, request: subscription, stream: stream, generation: id)
             case "end": throw TerminalIssue.ended
@@ -307,6 +358,9 @@ public final class TerminalSession: ObservableObject {
     }
     if let screen, !screen.atBottom { scroll(to: screen.totalRows) }
     send(.input, bytes: Data(text.utf8))
+    if liveState.phase == .unknown && (text == "\r" || text == "\n" || text == "\u{3}") {
+      inspectForeground()
+    }
   }
 
   private func send(_ opcode: TerminalFrame.Opcode, bytes: Data) {
@@ -362,6 +416,17 @@ public final class TerminalSession: ObservableObject {
   }
 
   private func retire() {
+    inspection?.cancel()
+    inspection = nil
+    if let selection, screen != nil {
+      recentDirectories.removeAll { $0.0.id == selection.id }
+      var last = liveState
+      last.phase = .unknown
+      last.command = nil
+      recentDirectories.insert((selection, last), at: 0)
+      if recentDirectories.count > 8 { recentDirectories.removeLast() }
+    }
+    liveState = TerminalLiveState()
     generation = UUID()
     controlling = false
     writes?.finish()

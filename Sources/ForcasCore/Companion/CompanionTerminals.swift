@@ -46,9 +46,7 @@ extension CompanionStore {
     let live = Set(instances.map { terminalKey($0, source: item.id) })
     for tty in prior {
       let key = terminalKey(tty, source: item.id)
-      if !live.contains(key) || inventoryEpochs[item.id] != epoch || source?.id != item.id
-        || terminalSelection?.isSameProcess(as: tty) != true
-      {
+      if !live.contains(key) || inventoryEpochs[item.id] != epoch {
         commandInfo[key] = nil
       }
       if !live.contains(key) { sshSessions[key] = nil }
@@ -58,21 +56,40 @@ extension CompanionStore {
     lastInventory[item.id] = .now
     rebuild()
     reconcileRoute()
-    guard visible else { return }
-    // terminal.list already carries titles. Inspection is a process lookup, so it is
-    // reserved for the selected, still-live incarnation on its owning host.
-    guard source?.id == item.id, let selected = terminalSelection,
-      let tty = instances.first(where: { $0.isSameProcess(as: selected) })
-    else { return }
-    let result = try? await rpc.inspect(tty)
-    guard inventoryTickets[item.id] == ticket, epoch == item.session.connectionID, !Task.isCancelled,
-      terminalSelection?.isSameProcess(as: tty) == true
-    else { return }
-    let key = terminalKey(tty, source: item.id)
-    if commandInfo[key] != result {
-      commandInfo[key] = result
-      rebuild()
+    guard visible, mode == .term || mode == .projects else { return }
+    let selected = source?.id == item.id ? terminalSelection : nil
+    let visibleRows = instances.filter { tty in
+      if selected?.isSameProcess(as: tty) == true { return true }
+      if minimal { return false }
+      if mode == .term { return !collapsed.contains(.host(hostFor(tty, source: item.id))) }
+      return snapshot.projects.contains { group in
+        !collapsed.contains(group.id)
+          && group.branches.contains { branch in
+            branch.id == .worktree(source: item.id, key: tty.workspace, tab: nil)
+              && !collapsed.contains(branch.id)
+          }
+      }
     }
+    let batch = item.session.terminal.inspectionBatch(visibleRows, priority: selected)
+    var changed = false
+    await withTaskGroup(of: (OrcaTerminal, TerminalForeground?).self) { tasks in
+      for tty in batch {
+        tasks.addTask { (tty, try? await rpc.inspect(tty)) }
+      }
+      for await (tty, observation) in tasks {
+        guard inventoryTickets[item.id] == ticket, epoch == item.session.connectionID, !Task.isCancelled
+        else {
+          tasks.cancelAll()
+          return
+        }
+        let key = terminalKey(tty, source: item.id)
+        if commandInfo[key] != observation {
+          commandInfo[key] = observation
+          changed = true
+        }
+      }
+    }
+    if changed { rebuild() }
   }
 
   public var terminalIdentity: String? {
@@ -81,9 +98,27 @@ extension CompanionStore {
   }
 
   public func observeSelection() async {
-    guard let tty = terminalSelection, detailTarget?.isTerminal == true, !Task.isCancelled else { return }
+    guard let tty = terminalSelection, let source, detailTarget?.isTerminal == true, !Task.isCancelled
+    else { return }
     session.prepareWorkspaceSelection()
     let store = session
+    let epoch = store.connectionID
+    let sourceID = source.id
+    store.terminal.onStateChange = { [weak self, weak store] current, state in
+      guard let self, store?.connectionID == epoch else { return }
+      if state.phase == .prompt || state.phase == .finished {
+        self.commandInfo[self.terminalKey(current, source: sourceID)] = nil
+      }
+      self.rebuild()
+    }
+    store.terminal.onInspection = { [weak self, weak store] current, reading in
+      guard let self, store?.connectionID == epoch else { return }
+      let key = self.terminalKey(current, source: sourceID)
+      if self.commandInfo[key] != reading {
+        self.commandInfo[key] = reading
+        self.rebuild()
+      }
+    }
     await store.observeStandalone(tty)
   }
 

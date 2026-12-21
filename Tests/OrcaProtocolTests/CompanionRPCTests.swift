@@ -35,7 +35,7 @@ final class CompanionRPCTests: XCTestCase {
       "handle": "task", "tabId": "t", "leafId": "leaf", "executionHostId": "local",
       "worktreeId": "global-floating-terminal",
       "incarnationId": .string(incarnation), "ptyId": "p", "connected": true, "writable": true,
-      "agentIdentity": ["agent": "claude"], "foregroundCommand": "node", "cwd": "/Users/dev/src"
+      "agentIdentity": "claude", "worktreePath": "/Users/dev/src"
     ]
   }
 
@@ -49,7 +49,8 @@ final class CompanionRPCTests: XCTestCase {
     let value = try await rpc.createTerminal(sshAlias: "alice@gpu-01", mutationID: "event")
     XCTAssertTrue(value.writable)
     XCTAssertEqual(value.agentIdentity, "claude")
-    XCTAssertEqual(value.command, "node")
+    XCTAssertNil(value.command)
+    XCTAssertNil(value.currentDirectory)
     XCTAssertEqual(value.workingDirectory, "/Users/dev/src")
     try await rpc.close(value)
     let requests = await transport.calls
@@ -95,9 +96,34 @@ final class CompanionRPCTests: XCTestCase {
         ]
       ], terminal: current)
     XCTAssertEqual(foreground?.command, "swift")
-    XCTAssertEqual(foreground?.directory, "/src")
+    XCTAssertEqual(foreground?.work, .running)
     XCTAssertEqual(foreground?.idle, false)
     XCTAssertEqual(TerminalForeground(["process": ["idleShellProven": true]], terminal: current)?.idle, true)
+  }
+
+  func testTerminalMetadataBelongsToStreamAndFencedProcessInspection() throws {
+    var raw = try XCTUnwrap(terminal().objectValue)
+    raw["cwd"] = "/stale"
+    raw["foregroundCommand"] = "stale"
+    raw["foregroundProcess"] = "stale"
+    let tty = try XCTUnwrap(OrcaTerminal(.object(raw)))
+    XCTAssertNil(tty.currentDirectory)
+    XCTAssertNil(tty.command)
+    let display = tty.withMetadata(title: "build", directory: "/tmp", command: "swift")
+    XCTAssertTrue(tty.isSameProcess(as: display))
+    XCTAssertEqual(display.workingDirectory, "/tmp")
+    let evidence: JSONValue = [
+      "ptyId": "task", "ptyIncarnationId": "first", "verdict": "live", "processName": "python3"
+    ]
+    let result = TerminalForeground(["process": ["foregroundProcessEvidence": evidence]], terminal: tty)
+    XCTAssertEqual(result?.command, "python3")
+    XCTAssertEqual(result?.work, .unverifiable)
+    let wrong: JSONValue = ["ptyId": "task", "ptyIncarnationId": "second", "verdict": "observed"]
+    XCTAssertNil(TerminalForeground(["process": ["foregroundObservation": wrong]], terminal: tty))
+    raw["verdict"] = "unverifiable"
+    XCTAssertFalse(try XCTUnwrap(OrcaTerminal(.object(raw))).writable)
+    raw["verdict"] = "exited"
+    XCTAssertFalse(try XCTUnwrap(OrcaTerminal(.object(raw))).connected)
   }
 
   func testProjectIconsKeepCanonicalMetadataAndFallbacks() {

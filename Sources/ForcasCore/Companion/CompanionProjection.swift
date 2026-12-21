@@ -65,7 +65,8 @@ extension CompanionStore {
       let header = CompanionRow(
         id, title: project.title,
         icon: .project(icon: first.source.session.icon(for: first.project), color: first.project.badgeColor),
-        activity: rows.map(\.activity).max() ?? .idle, updated: rows.map(\.updated).max() ?? 0)
+        activity: rows.lazy.filter { !$0.id.isTerminal }.map(\.activity).max() ?? .idle,
+        updated: rows.map(\.updated).max() ?? 0)
       return .init(header: header, branches: branches, count: all.count)
     }
     catalogBranches = allBranches
@@ -196,12 +197,8 @@ extension CompanionStore {
     _ id: CompanionTarget, tty: OrcaTerminal, source: String, agent: String?, worktree: String? = nil
   ) -> CompanionRow {
     let reading = commandInfo[terminalKey(tty, source: source)]
-    let process = reading?.idle == true ? "shell" : reading?.command
-    let title = CommandIcons.title(tty, process: process, cwd: reading?.directory, worktree: worktree)
-    let icon = CommandIcons.name(
-      reading?.idle == true ? nil : process ?? tty.command,
-      detectedAgent: tty.agentIdentity ?? agent)
-    return .init(id, title: title, icon: .asset(icon))
+    let state = self.source(source)?.session.terminal.state(for: tty) ?? TerminalLiveState()
+    return state.row(id, terminal: tty, inspection: reading, agent: agent, worktree: worktree)
   }
 
   func chatKey(source: String, chat: String) -> String {

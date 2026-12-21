@@ -8,11 +8,14 @@ actor TerminalDecoder {
     var changed = false
     var credit = 0
     var replies = Data()
+    var state: TerminalLiveState?
   }
 
   private let stream: UInt32
   private var grid: TerminalGrid?
   private var incoming: TerminalGrid?
+  private var snapshotMetadata: TerminalMetadata?
+  private var pendingMetadata: TerminalMetadata?
   private var tail = Data()
   private var received = 0
   private var creditBytes = Data()
@@ -25,10 +28,13 @@ actor TerminalDecoder {
     switch packet.opcode {
     case .snapshotStart:
       let meta = try JSONValue.decode(from: packet.payload)
-      guard let size = TerminalViewport(meta), meta["unavailable"]?.boolValue != true else {
+      guard incoming == nil, let size = TerminalViewport(meta),
+        meta["unavailable"]?.boolValue != true, meta["unavailable"]?.stringValue == nil
+      else {
         throw OrcaRpcError.invalidResponse
       }
       incoming = try TerminalGrid(size)
+      snapshotMetadata = TerminalMetadata(meta)
       tail = Data((meta["pendingEscapeTailAnsi"]?.stringValue ?? "").utf8)
       received = 0
     case .snapshotChunk:
@@ -37,17 +43,33 @@ actor TerminalDecoder {
       incoming.write(packet.payload)
     case .snapshotEnd:
       guard let incoming else { throw OrcaRpcError.invalidResponse }
+      if let snapshotMetadata { try incoming.apply(snapshotMetadata, from: .snapshot) }
+      if let pendingMetadata { try incoming.apply(pendingMetadata, from: .metadata) }
+      snapshotMetadata = nil
+      pendingMetadata = nil
       incoming.write(tail)
       tail = Data()
       grid = incoming
       self.incoming = nil
       heldSince = nil
       creditBytes = Data()
-      return Output(changed: true)
+      return Output(changed: true, state: incoming.state)
+    case .metadata:
+      let metadata = TerminalMetadata(try JSONValue.decode(from: packet.payload))
+      guard let grid, incoming == nil else {
+        pendingMetadata = metadata
+        return Output()
+      }
+      let prior = grid.state
+      try grid.apply(metadata, from: .metadata)
+      if grid.state != prior { return Output(changed: true, state: grid.state) }
     case .output:
       guard let grid, incoming == nil else { throw OrcaRpcError.invalidResponse }
+      let prior = grid.state
+      let replies = grid.writeLive(packet.payload)
       return Output(
-        changed: true, credit: countUTF16(packet.payload), replies: grid.writeLive(packet.payload))
+        changed: true, credit: countUTF16(packet.payload), replies: replies,
+        state: grid.state == prior ? nil : grid.state)
     case .resized:
       guard let size = TerminalViewport(try JSONValue.decode(from: packet.payload)) else {
         throw OrcaRpcError.invalidResponse

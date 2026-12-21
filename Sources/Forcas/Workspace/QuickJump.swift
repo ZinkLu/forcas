@@ -27,11 +27,13 @@ struct JumpIdentity {
   var avatar: CompanionRow?
   var icon: CompanionIcon
   var detail: String
+  var isTerminal = false
 
   @MainActor init(_ item: QuickDestination, store: CompanionStore) {
     icon = item.icon
     detail = item.detail
     guard case .show(let target) = item.id else { return }
+    isTerminal = target.isTerminal
     switch target {
     case .bot(let source, let bot, let chat):
       let group = store.snapshot.bots.first { $0.id == .bot(source: source, bot: bot, chat: nil) }
@@ -195,7 +197,7 @@ struct QuickJump: View {
         Text(verbatim: item.title).font(active ? CompanionType.label.medium : CompanionType.label.regular)
           .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(glass.primary)
         JumpTag(detail: identity.detail, primary: item.primary)
-        if item.activity != .idle { ActivityDot(item.activity.mark) }
+        if !identity.isTerminal && item.activity != .idle { ActivityDot(item.activity.mark) }
       }.padding(.horizontal, 8).frame(height: 36)
         .glassBox(active ? (glass.dark ? glass.selected : glass.subtle) : .clear)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: active)

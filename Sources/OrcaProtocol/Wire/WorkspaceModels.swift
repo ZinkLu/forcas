@@ -228,12 +228,13 @@ public struct OrcaTerminal: Identifiable, Equatable, Sendable {
     return tabID + ":" + leafID
   }
   public let workspace: OrcaWorkspace.Key
-  public let title: String
+  public private(set) var title: String
   public let agentIdentity: String?
-  public let currentDirectory: String?
+  public private(set) var currentDirectory: String?
   public let worktreePath: String?
   public var workingDirectory: String? { currentDirectory ?? worktreePath }
-  public let command: String?
+  public private(set) var command: String?
+  public let unverifiable: Bool
   public let connected: Bool
   public let writable: Bool
 
@@ -249,15 +250,23 @@ public struct OrcaTerminal: Identifiable, Equatable, Sendable {
     incarnation = raw["incarnationId"]?.stringValue?.nonEmpty ?? ptyID
     title = raw["paneTitle"]?.stringValue?.nonEmpty ?? raw["title"]?.stringValue?.nonEmpty ?? "Terminal"
     agentIdentity = raw["agentIdentity"]?.stringValue ?? raw["agentIdentity"]?["agent"]?.stringValue
-    currentDirectory = raw["cwd"]?.stringValue?.nonEmpty
     worktreePath = raw["worktreePath"]?.stringValue?.nonEmpty
-    command =
-      raw["foregroundCommand"]?.stringValue?.nonEmpty ?? raw["foregroundProcess"]?.stringValue?.nonEmpty
+    unverifiable = raw["verdict"] == "unverifiable"
     connected =
       raw["connected"]?.boolValue == true && ptyID != nil && OrcaSidebarIndex.isOpen(raw)
+      && raw["verdict"] != "exited"
       && raw["exited"] != true && raw["exitedAt"]?.doubleValue == nil && raw["exitCode"]?.intValue == nil
       && raw["status"] != "exited" && raw["status"] != "closed" && raw["hasLivePty"] != false
-    writable = raw["writable"]?.boolValue == true && connected
+    writable = raw["writable"]?.boolValue == true && connected && !unverifiable
+  }
+
+  /// terminal.list only carries the worktree root. Enrich a copy for display, preserving PTY identity.
+  public func withMetadata(title: String?, directory: String?, command: String?) -> Self {
+    var copy = self
+    copy.title = title ?? self.title
+    copy.currentDirectory = directory
+    copy.command = command
+    return copy
   }
 
   public func isSameProcess(as other: Self) -> Bool {
