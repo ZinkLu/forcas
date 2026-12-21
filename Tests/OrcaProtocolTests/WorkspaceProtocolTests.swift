@@ -39,14 +39,17 @@ final class WorkspaceProtocolTests: XCTestCase {
     let remote: JSONValue = [
       "worktreeId": "tree", "repoId": "repo", "hostId": "ssh:1", "path": "/Users/unused"
     ]
-    let folder: JSONValue = ["worktreeId": "folder:w", "workspaceKind": "folder-workspace", "hostId": "local"]
+    let folder: JSONValue = [
+      "worktreeId": "folder:w", "workspaceKind": "folder-workspace", "hostId": "local"
+    ]
     let otherFolder: JSONValue = [
       "worktreeId": "folder:w", "workspaceKind": "folder-workspace", "hostId": "ssh:1"
     ]
     let data = WorkspaceCatalog(
       projects: [
         "projects": [
-          ["id": "d", "displayName": "Design", "sourceRepoIds": ["repo"]], ["id": "e", "displayName": "Empty"]
+          ["id": "d", "displayName": "Design", "sourceRepoIds": ["repo"]],
+          ["id": "e", "displayName": "Empty"]
         ]
       ],
       processes: ["worktrees": [local, remote, local, folder, otherFolder], "truncated": true]

@@ -465,7 +465,9 @@ final class ForcasStoreTests: XCTestCase {
       }
       return [
         "ok": true,
-        "value": ["clientMessageId": id, "submission": ["clientMessageId": id, "dispatchState": "accepted"]]
+        "value": [
+          "clientMessageId": id, "submission": ["clientMessageId": id, "dispatchState": "accepted"]
+        ]
       ]
     }
     await store.connectBestAvailable()
@@ -591,7 +593,9 @@ final class ForcasStoreTests: XCTestCase {
       let id = params?["envelope"]?["clientOperationId"] ?? .null
       return [
         "ok": true,
-        "value": ["clientMessageId": id, "submission": ["clientMessageId": id, "dispatchState": "accepted"]]
+        "value": [
+          "clientMessageId": id, "submission": ["clientMessageId": id, "dispatchState": "accepted"]
+        ]
       ]
     }
     // Send "hello" and verify canonical SHA-256 fingerprint & expectedRuntimeFence == 4.
@@ -928,7 +932,8 @@ final class ForcasStoreTests: XCTestCase {
       [
         "terminals": [
           [
-            "handle": "h", "executionHostId": "local", "worktreeId": "tree", "ptyId": "pty", "connected": true
+            "handle": "h", "executionHostId": "local", "worktreeId": "tree", "ptyId": "pty",
+            "connected": true
           ]
         ]
       ]
@@ -2602,7 +2607,9 @@ extension ForcasStoreTests {
     let store = try await auditSession(ws)
     defer { store.stop() }
     let draft = store.activeDraft
-    let body: JSONValue = ["kind": "message", "role": "user", "blocks": [["type": "text", "text": "queued"]]]
+    let body: JSONValue = [
+      "kind": "message", "role": "user", "blocks": [["type": "text", "text": "queued"]]
+    ]
     let publication: JSONValue = [
       "queuedMessages": [
         ["messageId": "a", "position": 0, "state": "waiting", "body": body],
@@ -2669,7 +2676,9 @@ extension ForcasStoreTests {
       let id = params?["envelope"]?["clientOperationId"] ?? .null
       return [
         "ok": true,
-        "value": ["clientMessageId": id, "submission": ["clientMessageId": id, "dispatchState": "accepted"]]
+        "value": [
+          "clientMessageId": id, "submission": ["clientMessageId": id, "dispatchState": "accepted"]
+        ]
       ]
     }
     let draft = store.activeDraft

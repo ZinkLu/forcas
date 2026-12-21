@@ -69,7 +69,8 @@ final class SidebarIndexTests: XCTestCase {
     try index.apply(["unchanged": true, "snapshotId": "1"])
     let base = index.result
     XCTAssertThrowsError(try index.apply(["baseSnapshotId": "0", "snapshotId": "2", "rowsFromBase": [0]]))
-    XCTAssertThrowsError(try index.apply(["baseSnapshotId": "1", "snapshotId": "2", "rowsFromBase": [1, 9]]))
+    XCTAssertThrowsError(
+      try index.apply(["baseSnapshotId": "1", "snapshotId": "2", "rowsFromBase": [1, 9]]))
     XCTAssertEqual(index.result, base)
     try index.apply([
       "baseSnapshotId": "1", "snapshotId": "2",

@@ -24,7 +24,8 @@ public enum OrcaChatText {
     "agent-message", "bash-input", "bash-stderr", "bash-stdout", "command-args", "command-message",
     "command-name", "cross-session-message", "fork-boilerplate", "local-command-caveat",
     "local-command-stderr", "local-command-stdout", "mcp-polling-update", "mcp-resource-update",
-    "system-reminder", "task-notification", "teammate-message", "user-memory-input", "user-prompt-submit-hook"
+    "system-reminder", "task-notification", "teammate-message", "user-memory-input",
+    "user-prompt-submit-hook"
   ]
 
   static func noise(_ body: JSONValue, blocks: [JSONValue]) -> (hidden: Bool, interrupt: Bool) {

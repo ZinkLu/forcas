@@ -39,7 +39,8 @@ final class ChatProtocolTests: XCTestCase {
     let listing = OrcaModelCatalog(["models": models, "listingInProgress": true])
     XCTAssertTrue(listing.loading)
     XCTAssertNil(listing.sendOptions(.init(model: "a")))
-    XCTAssertNil(OrcaModelCatalog(["unavailable": "denied", "models": models]).sendOptions(.init(model: "a")))
+    XCTAssertNil(
+      OrcaModelCatalog(["unavailable": "denied", "models": models]).sendOptions(.init(model: "a")))
     XCTAssertNil(OrcaModelCatalog(["models": models, "listedModelIds": []]).model("a"))
   }
 

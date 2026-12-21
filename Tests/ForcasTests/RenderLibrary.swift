@@ -110,7 +110,8 @@ extension OffscreenTests {
             string: label,
             attributes: [
               NSAttributedString.Key(kCTFontAttributeName as String): font,
-              NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 0.14, alpha: 1)
+              NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(
+                gray: 0.14, alpha: 1)
             ]))
         drawing.textPosition = CGPoint(x: 28, y: 424 - index * 40)
         CTLineDraw(line, drawing)

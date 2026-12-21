@@ -93,7 +93,8 @@ final class ChatJournalTests: XCTestCase {
       try item("b", 5, message([call("Read", "same")])),
       try item("t", 6, message([result("last")], role: "tool"))
     ]
-    let revision = try item("r", 3, message([result("updated"), result("second")], role: "tool"), revision: 4)
+    let revision = try item(
+      "r", 3, message([result("updated"), result("second")], role: "tool"), revision: 4)
     let current = BotStatusReducer.mergeChatBatch(
       existing: journal, addedOrUpdated: [revision, journal[2]], removedItemIds: [])
     let actions = ChatPresentation.rows(current).flatMap(\.actions)
@@ -130,7 +131,8 @@ final class ChatJournalTests: XCTestCase {
       try item("view", 2, message([view, source])),
       try item("new", 3, message([generated, saved])),
       try item(
-        "answer", 4, message([["type": "text", "text": "Result"], saved, ["type": "text", "text": "After"]])),
+        "answer", 4,
+        message([["type": "text", "text": "Result"], saved, ["type": "text", "text": "After"]])),
       try item("user", 5, message([view], role: "user")),
       try item("next", 6, message([view, source]), turn: "next"),
       try item("prose", 7, message([["type": "text", "text": "Generated image"]])),

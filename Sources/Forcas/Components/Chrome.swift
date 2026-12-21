@@ -105,7 +105,8 @@ struct SurfaceRim: View {
     shape.strokeBorder(edge, lineWidth: line)
       .overlay {
         shape.inset(by: line).strokeBorder(
-          LinearGradient(colors: [Glass(scheme).shellHighlight, .clear], startPoint: .top, endPoint: .center),
+          LinearGradient(
+            colors: [Glass(scheme).shellHighlight, .clear], startPoint: .top, endPoint: .center),
           lineWidth: line)
       }
       .allowsHitTesting(false)

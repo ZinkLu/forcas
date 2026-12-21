@@ -38,8 +38,9 @@ final class TaskListTests: XCTestCase {
     let failed = try parse([
       "kind": "tool-call", "name": "TodoWrite", "input": ["todos": []], "state": "failed"
     ])
-    let invalid = try parse(["kind": "tool-call", "name": "TodoWrite", "input": ["todos": [["content": " "]]]]
-    )
+    let invalid = try parse([
+      "kind": "tool-call", "name": "TodoWrite", "input": ["todos": [["content": " "]]]
+    ])
     XCTAssertEqual(ChatBlockRegistry.resolve(invalid), .tool)
     XCTAssertNil(failed.acceptedTasks)
     let history = [ChatRow(item: todo, actions: [todo, child, failed, invalid])]

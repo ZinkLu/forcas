@@ -77,7 +77,8 @@ final class ChatContractTests: XCTestCase {
     XCTAssertEqual(approval.annotation, .needsOrca)
     XCTAssertNil(ChatPrompt.receipt(approval))
     let resolved = try row([
-      "kind": "approval", "title": "Tool", "options": [["id": "once", "label": "OK", "intent": "allow_once"]],
+      "kind": "approval", "title": "Tool",
+      "options": [["id": "once", "label": "OK", "intent": "allow_once"]],
       "resolution": ["state": "resolved", "selectedOptionId": "once"]
     ])
     XCTAssertEqual(ChatPrompt.receipt(resolved), "Selected · Allow Once")
@@ -90,7 +91,10 @@ final class ChatContractTests: XCTestCase {
           "id": "many", "question": "Choose", "multiSelect": true,
           "options": [["id": "a", "label": "A"], ["id": "b", "label": "B"]]
         ],
-        ["id": "optional", "question": "Optional", "skippable": true, "options": [["id": "c", "label": "C"]]],
+        [
+          "id": "optional", "question": "Optional", "skippable": true,
+          "options": [["id": "c", "label": "C"]]
+        ],
         [
           "id": "text", "question": "Why?", "freeTextQuestionId": "text",
           "freeTextInput": ["multiline": true], "options": []
@@ -168,7 +172,8 @@ final class ChatContractTests: XCTestCase {
     XCTAssertEqual(ExecutionSummary([failure]).title, "Summary · 1 failed")
   }
   func testMemoryAndAgentCardsOnlyShowDisplayFields() throws {
-    let memory = ChatCardContent(.init("botMemoryUpdated", ["added": ["private"], "topics": ["one", "two"]]))
+    let memory = ChatCardContent(
+      .init("botMemoryUpdated", ["added": ["private"], "topics": ["one", "two"]]))
     XCTAssertEqual(memory.lines, ["1 added · 2 topics"])
     let mail = try row([
       "kind": "message", "role": "user", "from": ["kind": "agent", "senders": [["name": "Review"]]],

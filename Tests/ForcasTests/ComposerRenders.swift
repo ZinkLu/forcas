@@ -61,8 +61,9 @@ extension OffscreenTests {
     composer.supportsCompact = true
     composer.images = [.init(id: UUID(), title: "Light.png"), .init(id: UUID(), title: "Dark.png")]
     let draft = "Review these changes.\n1. Window sizes\n2. Typography\n3. Toolbar\n4. Dialogs\n5. Files"
-    for (label, menu) in [("models", ComposerMenu.model), ("permissions", .permission), ("context", .context)]
-    {
+    for (label, menu) in [
+      ("models", ComposerMenu.model), ("permissions", .permission), ("context", .context)
+    ] {
       for scheme in [ColorScheme.light, .dark] {
         let view = CompanionFrame(ui: ui) {
           VStack(spacing: 0) {
