@@ -49,7 +49,7 @@ public struct Glass: Sendable {
   public var sheetHover: Color { ink(0xEFF2F8, 0x232730) }
   public var glassEdge: Color { increased ? strong : ink(0x1C2B4A, 0xFFFFFF, 0.11, 0.13) }
   var panelShadow: Color { ink(0x0F172A, 0, 0.14, 0.48) }
-  public var overlay: Color { ink(0xFCFDFE, 0x1E2128, 0.965) }
+  public var overlay: Color { ink(0xFCFDFE, 0x1E2128, 0.84, 0.88) }
   public var scrim: Color { ink(0x0F172A, 0, 0.2, 0.52) }
   public var pill: Color { ink(0xFBFCFF, 0x1C1E25, 0.82, 0.84) }
   public var track: Color { ink(0x0F172E, 0xFFFFFF, 0.065) }

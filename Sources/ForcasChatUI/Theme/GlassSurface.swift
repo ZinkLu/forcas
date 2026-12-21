@@ -117,19 +117,23 @@ private struct GlassGroup: ViewModifier {
 }
 
 private struct WindowFrost: NSViewRepresentable {
+  let behind: Bool
   func makeNSView(context: Context) -> NSVisualEffectView {
     let view = NSVisualEffectView()
-    view.blendingMode = .withinWindow
-    view.material = .popover
+    view.blendingMode = behind ? .behindWindow : .withinWindow
+    view.material = behind ? .underWindowBackground : .popover
     view.state = .active
     return view
   }
-  func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+  func updateNSView(_ view: NSVisualEffectView, context: Context) {
+    view.appearance = NSAppearance(named: context.environment.colorScheme == .dark ? .darkAqua : .aqua)
+  }
 }
 
 private struct GlassBackplate<S: InsettableShape>: View {
   @Environment(\.effectiveGlassTier) private var tier
   @Environment(\.glassPalette) private var glass
+  @Environment(\.controlActiveState) private var activation
   let role: GlassSurface
   let shape: S
 
@@ -146,15 +150,30 @@ private struct GlassBackplate<S: InsettableShape>: View {
           .compositingGroup()
       }
       surface
-      rim
+      if role == .sidebar, tier != .solid, !glass.increased {
+        shape.fill(
+          LinearGradient(
+            colors: [glass.rim.opacity(0.18), .clear, glass.lens.opacity(0.14)], startPoint: .topLeading,
+            endPoint: .bottomTrailing))
+      }
+      rim.opacity(activation == .inactive && !glass.increased ? 0.56 : 1)
+        .mask { Rectangle().padding(.top, role == .notch ? 1 : 0) }
     }
   }
+
+  private var external: Bool { role == .sidebar || role == .notch }
 
   @ViewBuilder private var surface: some View {
     #if compiler(>=6.2)
       if #available(macOS 26, *), tier == .liquid {
-        Color.clear.glassEffect(.regular, in: shape)
-          .overlay { shape.fill(role.fill(glass, solid: true).opacity(glass.increased ? 0.34 : 0.10)) }
+        if external {
+          WindowFrost(behind: true).clipShape(shape)
+        }
+        Color.clear.glassEffect(role == .notch ? .clear : .regular, in: shape)
+          .glassGroup(spacing: 4)
+          .overlay {
+            shape.fill(role.fill(glass, solid: true).opacity(glass.increased ? 0.34 : external ? 0.26 : 0.10))
+          }
       } else {
         fallback
       }
@@ -167,7 +186,7 @@ private struct GlassBackplate<S: InsettableShape>: View {
     if tier == .solid {
       shape.fill(role.fill(glass, solid: true))
     } else {
-      WindowFrost().clipShape(shape)
+      WindowFrost(behind: external).clipShape(shape)
       shape.fill(role.fill(glass, solid: false))
     }
   }

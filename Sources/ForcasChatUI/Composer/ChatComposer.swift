@@ -122,7 +122,6 @@ public struct ChatComposer: View {
       .glassSurface(
         .composer(focused: focused || dropping), in: RoundedRectangle(cornerRadius: 16, style: .continuous)
       )
-      .glassGroup()
       .animation(reduce ? nil : .easeOut(duration: 0.14), value: focused)
       .background {
         if running && hasContent {
