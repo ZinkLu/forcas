@@ -128,6 +128,8 @@ final class IsolatedRuntimeProbe: XCTestCase {
     let counts = session.screen?.visibleText.firstMatch(of: /QUERIES (\d+ \d+ \d+ \d+)/)
     XCTAssertEqual(counts.map { String($0.1) }, "1 1 1 1")
     if let counts { print("Private PTY DA2 CPR OSC10 OSC11 counts \(counts.1)") }
+    let transport = try XCTUnwrap(store.transport as? any OrcaTerminalTransport)
+    try await verifyTerminalInteraction(session, terminal: tty, transport: transport)
     // Login shells can reset HOME and the private profile may lack startup hooks.
     session.type("cd Fixture && printf '\\033]7;file://localhost%s\\007' \"$PWD\"\r")
     for _ in 0..<100 where session.liveState.directoryPath?.hasSuffix("/Fixture") != true {
@@ -181,7 +183,6 @@ final class IsolatedRuntimeProbe: XCTestCase {
     XCTAssertFalse(session.screen?.visibleText.contains("DA1_OK") == true)
     task.cancel()
     await task.value
-    let transport = try XCTUnwrap(store.transport as? any OrcaTerminalTransport)
     try await verifyRecovery(tty, over: transport)
     let closed = await app.close(target)
     XCTAssertTrue(closed)

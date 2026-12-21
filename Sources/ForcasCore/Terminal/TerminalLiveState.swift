@@ -59,9 +59,22 @@ public struct TerminalLiveState: Equatable, Sendable {
     let process = idle ? nil : command ?? foreground ?? detectedAgent
     let enriched = terminal.withMetadata(title: title, directory: directoryPath, command: process)
     let name = CommandIcons.title(enriched, worktree: worktree)
-    let icon = CommandIcons.name(process, detectedAgent: command == nil ? detectedAgent : nil)
-    let running = !idle && (phase == .running || inspection?.work == .running || icon != "terminal")
+    let known = CommandIcons.name(process, detectedAgent: command == nil ? detectedAgent : nil)
+    let running = !idle && (phase == .running || inspection?.work == .running || known != "terminal")
+    let icon = running && known == "terminal" && process != nil ? Self.utilityIcon(name) : known
     return CompanionRow(
       id, title: name, icon: .asset(icon), activity: running ? .working : .idle, agent: detectedAgent)
+  }
+
+  private static func utilityIcon(_ name: String) -> String {
+    switch name.lowercased() {
+    case "vi", "vim", "nvim", "nano", "emacs", "hx", "micro": "pencil"
+    case "fzf", "fd", "find", "ag": "search"
+    case "ssh", "mosh", "sftp", "scp": "server"
+    case "curl", "wget", "http": "globe"
+    case "psql", "sqlite3", "mysql", "redis-cli": "database"
+    case "make", "cmake", "ninja", "just": "wrench"
+    default: "code-2"
+    }
   }
 }

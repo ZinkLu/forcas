@@ -69,6 +69,9 @@ public struct TerminalForeground: Equatable, Sendable {
       work = state
     } else if observed && observation?["foregroundKind"] == "non-shell"
       || value["childProcessEvidence"] == "children"
+      // Serve and older SSH providers can return only the compatibility pair. A positive
+      // child observation is useful for display, false alone never proves an idle shell.
+      || (value["childProcessEvidence"] == nil && value["hasChildProcesses"] == true)
     {
       work = .running
     } else {

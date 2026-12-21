@@ -120,6 +120,28 @@ final class CompanionRPCTests: XCTestCase {
     XCTAssertEqual(TerminalForeground(["process": ["idleShellProven": true]], terminal: current)?.idle, true)
   }
 
+  func testServeForegroundCompatibilityPairUsesPositiveChildrenOnly() throws {
+    let current = try XCTUnwrap(OrcaTerminal(terminal()))
+    var process: [String: JSONValue] = [
+      "foregroundProcess": "vim", "hasChildProcesses": true,
+      "foregroundProcessEvidence": [
+        "verdict": "live", "processName": "vim", "ptyId": "task", "ptyIncarnationId": "first"
+      ]
+    ]
+    func reading() -> TerminalForeground? {
+      TerminalForeground(["process": .object(process)], terminal: current)
+    }
+    XCTAssertEqual(reading()?.command, "vim")
+    XCTAssertEqual(reading()?.work, .running)
+    process["hasChildProcesses"] = false
+    XCTAssertEqual(reading()?.work, .unverifiable)
+    process["hasChildProcesses"] = true
+    process["childProcessEvidence"] = "unverifiable"
+    XCTAssertEqual(reading()?.work, .unverifiable)
+    process["runningWork"] = "idle"
+    XCTAssertEqual(reading()?.work, .idle)
+  }
+
   func testTerminalMetadataBelongsToStreamAndFencedProcessInspection() throws {
     var raw = try XCTUnwrap(terminal().objectValue)
     raw["cwd"] = "/stale"
