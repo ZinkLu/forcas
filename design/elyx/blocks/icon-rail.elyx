@@ -20,11 +20,16 @@ import "resources/assets/swift.svg" as swiftIcon
 import "resources/assets/activity.svg" as activityIcon
 import "resources/assets/chevron-right.svg" as chevronRightIcon
 import "resources/assets/docker.svg" as dockerIcon
+import "controls/traffic-lights.elyx" as chrome
+import "controls/badge.elyx" as badges
+import "resources/assets/list-checks.svg" as reviewIcon
+import "resources/assets/plug.svg" as opsIcon
 
+@variants(iconRailProjects, iconRailTerm)
 export iconRailBots = frame {
-  left: 40px,
+  left: 320px,
   top: 40px,
-  width: lengthTokens.size.rail-w,
+  width: 44px,
   height: lengthTokens.size.window-h,
   layout: {
     grid: {
@@ -34,90 +39,87 @@ export iconRailBots = frame {
       justify-items: .center
     }
   },
-  padding: [16px, 8px, 12px],
+  padding: [12px, 4px],
   children: [trafficMini, modeCapsule, divTop, level1Stack, bottomActions],
 
-  // Compact macOS traffic lights centered cleanly inside 56px rail
-  trafficMini = frame {
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [cRed, cYel, cGrn],
+  trafficMini = frame : chrome.trafficLights {}
 
-    cRed = shape {
-      width: 8px,
-      height: 8px,
-      fill: colorTokens.chrome.traffic-red,
-      border: {color: colorTokens.chrome.traffic-stroke, width: 0.5px},
-      type: .ellipse
-    }
-
-    cYel = shape {
-      width: 8px,
-      height: 8px,
-      fill: colorTokens.chrome.traffic-yellow,
-      border: {color: colorTokens.chrome.traffic-stroke, width: 0.5px},
-      type: .ellipse
-    }
-
-    cGrn = shape {
-      width: 8px,
-      height: 8px,
-      fill: colorTokens.chrome.traffic-green,
-      border: {color: colorTokens.chrome.traffic-stroke, width: 0.5px},
-      type: .ellipse
-    }
-  }
-
-  // Vertical 3-mode glass capsule (Bots / Projects / Term)
   modeCapsule = frame {
-    width: 40px,
+    width: 36px,
     layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
     fill: colorTokens.surface.segment-track,
-    border: {color: colorTokens.border.hairline, width: 0.5px},
+    border: {
+      color: colorTokens.border.hairline,
+      width: lengthTokens.size.hairline
+    },
     corner-radius: lengthTokens.radius.pill,
     padding: 4px,
     children: [mBots, mProjects, mTerm],
 
     mBots = frame {
-      width: 32px,
+      width: 28px,
       height: 28px,
       layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.pill,
       children: [modeLens, ico],
 
+      modeLens = frame : glass.thumb {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        ignore-stack: .true
+      }
+
       ico = asset {
-        width: 14px,
-        height: 14px,
+        width: 16px,
+        height: 16px,
         fill: colorTokens.ink.primary,
         contents: botIcon
       }
     }
 
     mProjects = frame {
-      width: 32px,
+      width: 28px,
       height: 28px,
       layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.pill,
-      children: ico,
+      children: [modeLens, ico],
+
+      modeLens = frame : glass.thumb {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        display: .none,
+        ignore-stack: .true
+      }
 
       ico = asset {
-        width: 14px,
-        height: 14px,
-        fill: colorTokens.ink.tertiary,
+        width: 16px,
+        height: 16px,
+        fill: colorTokens.ink.secondary,
         contents: repoIcon
       }
     }
 
     mTerm = frame {
-      width: 32px,
+      width: 28px,
       height: 28px,
       layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.pill,
-      children: ico,
+      children: [modeLens, ico],
+
+      modeLens = frame : glass.thumb {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        display: .none,
+        ignore-stack: .true
+      }
 
       ico = asset {
-        width: 14px,
-        height: 14px,
-        fill: colorTokens.ink.tertiary,
+        width: 16px,
+        height: 16px,
+        fill: colorTokens.ink.secondary,
         contents: termIcon
       }
     }
@@ -125,82 +127,117 @@ export iconRailBots = frame {
 
   divTop = frame {
     width: 24px,
-    height: 1px,
-    fill: colorTokens.border.subtle
+    height: 4px,
+    layout: {stack: {align-items: .center}},
+    children: divider,
+
+    divider = frame {
+      width: 100%,
+      height: 1px,
+      fill: colorTokens.border.strong
+    }
   }
 
-  // Level-1 ONLY: Bots icons with subtle corner status pips + quiet '+'
+  // The hit target stays on the grid. Only the fitted source artwork is 22 pt.
   level1Stack = frame {
     width: 100%,
+    height: 100%,
     layout: {stack: {direction: .column, align-items: .center, item-gap: 8px}},
-    children: [item1Active, item2NeedsYou, item3Idle, addBtn],
+    overflow: .scroll,
+    children: [item1Active, item2NeedsYou, itemUnread, item3Idle, addBtn],
 
     item1Active = frame {
-      width: 40px,
-      height: 40px,
+      meta: {source: "row.icon.bot"},
+      width: 36px,
+      height: 36px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
       corner-radius: lengthTokens.radius.card,
       children: [activeLens, glyph, pip],
 
-      glyph = asset {
-        left: 12px,
-        top: 12px,
-        width: 16px,
-        height: 16px,
-        fill: colorTokens.ink.primary,
-        contents: botIcon
+      activeLens = frame : glass.rowSelection {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        ignore-stack: .true,
+        corner-radius: lengthTokens.radius.card
       }
 
-      pip = shape {
-        left: 30px,
-        top: 30px,
-        width: 8px,
-        height: 8px,
-        fill: colorTokens.accent.needs-you,
-        border: {color: colorTokens.surface.shell, width: 1.5px},
-        type: .ellipse
+      glyph = asset {
+        width: 22px,
+        height: 22px,
+        fill: colorTokens.ink.primary,
+        contents: botIcon,
+        sizing: .fit
+      }
+
+      pip = frame : badges.railBadgeWorking {
+        left: 24px,
+        top: 24px,
+        ignore-stack: .true
       }
     }
 
     item2NeedsYou = frame {
-      width: 40px,
-      height: 40px,
-      fill: colorTokens.surface.shell-hover,
+      meta: {source: "row.icon.bot"},
+      width: 36px,
+      height: 36px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
       corner-radius: lengthTokens.radius.card,
       children: [glyph, pip],
 
       glyph = asset {
-        left: 12px,
-        top: 12px,
+        width: 22px,
+        height: 22px,
+        fill: colorTokens.ink.secondary,
+        contents: botIcon,
+        sizing: .fit
+      }
+
+      pip = frame : badges.railBadgeNeedsYou {
+        left: 24px,
+        top: 24px,
+        ignore-stack: .true
+      }
+    }
+
+    itemUnread = frame {
+      meta: {source: "row.icon.bot"},
+      width: 36px,
+      height: 36px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      corner-radius: lengthTokens.radius.card,
+      children: [glyph, pip],
+
+      glyph = asset {
         width: 16px,
         height: 16px,
         fill: colorTokens.ink.secondary,
-        contents: botIcon
+        contents: reviewIcon,
+        sizing: .fit
       }
 
-      pip = shape {
-        left: 30px,
-        top: 30px,
-        width: 8px,
-        height: 8px,
-        fill: colorTokens.accent.needs-you,
-        border: {color: colorTokens.surface.shell, width: 1.5px},
-        type: .ellipse
+      pip = frame : badges.railBadgeUnread {
+        left: 24px,
+        top: 24px,
+        ignore-stack: .true
       }
     }
 
     item3Idle = frame {
-      width: 40px,
-      height: 40px,
+      meta: {source: "row.icon.bot"},
+      width: 36px,
+      height: 36px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
       corner-radius: lengthTokens.radius.card,
       children: glyph,
 
       glyph = asset {
-        left: 12px,
-        top: 12px,
         width: 16px,
         height: 16px,
-        fill: colorTokens.ink.tertiary,
-        contents: botIcon
+        fill: colorTokens.ink.secondary,
+        contents: opsIcon,
+        sizing: .fit
       }
     }
 
@@ -256,532 +293,240 @@ export iconRailBots = frame {
       }
     }
   }
-
-  modeLens = frame : glass.thumb {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
-
-  activeLens = frame : glass.rowSelection {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    corner-radius: lengthTokens.radius.card
-  }
 }
 
-export iconRailProjects = frame {
-  left: 140px,
+export iconRailProjects = frame : iconRailBots {
+  left: 672px,
   top: 40px,
-  width: lengthTokens.size.rail-w,
-  height: lengthTokens.size.window-h,
-  layout: {
-    grid: {
-      columns: 1fr,
-      rows: [.auto, .auto, .auto, 1fr, .auto],
-      row-gap: 12px,
-      justify-items: .center
-    }
-  },
-  padding: [16px, 8px, 12px],
-  children: [trafficMini, modeCapsule, divTop, level1Stack, bottomActions],
 
-  trafficMini = frame {
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [cRed, cYel, cGrn],
-
-    cRed = shape {
-      width: 8px,
-      height: 8px,
-      fill: colorTokens.chrome.traffic-red,
-      border: {color: colorTokens.chrome.traffic-stroke, width: 0.5px},
-      type: .ellipse
-    }
-
-    cYel = shape {
-      width: 8px,
-      height: 8px,
-      fill: colorTokens.chrome.traffic-yellow,
-      border: {color: colorTokens.chrome.traffic-stroke, width: 0.5px},
-      type: .ellipse
-    }
-
-    cGrn = shape {
-      width: 8px,
-      height: 8px,
-      fill: colorTokens.chrome.traffic-green,
-      border: {color: colorTokens.chrome.traffic-stroke, width: 0.5px},
-      type: .ellipse
-    }
+  level1Stack {
+    overrides: [
+      insert(projForcasHover, after = .nil),
+      insert(projOrca, after = projForcasHover),
+      insert(projFireside, after = projOrca),
+      remove(iconRailBots.level1Stack.item3Idle),
+      remove(iconRailBots.level1Stack.item2NeedsYou),
+      remove(iconRailBots.level1Stack.itemUnread),
+      remove(iconRailBots.level1Stack.item1Active)
+    ]
   }
 
-  modeCapsule = frame {
-    width: 40px,
-    layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
-    fill: colorTokens.surface.segment-track,
-    border: {color: colorTokens.border.hairline, width: 0.5px},
-    corner-radius: lengthTokens.radius.pill,
-    padding: 4px,
-    children: [mBots, mProjects, mTerm],
+  modeCapsule {
+    mProjects {
+      ico {
+        fill[0].color: colorTokens.ink.primary
+      }
 
-    mBots = frame {
-      width: 32px,
-      height: 28px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.pill,
-      children: ico,
-
-      ico = asset {
-        width: 14px,
-        height: 14px,
-        fill: colorTokens.ink.tertiary,
-        contents: botIcon
+      modeLens {
+        display: .visible
       }
     }
 
-    mProjects = frame {
-      width: 32px,
-      height: 28px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.pill,
-      children: [modeLens, ico],
-
-      ico = asset {
-        width: 14px,
-        height: 14px,
-        fill: colorTokens.ink.primary,
-        contents: repoIcon
+    mBots {
+      ico {
+        fill[0].color: colorTokens.ink.secondary
       }
-    }
 
-    mTerm = frame {
-      width: 32px,
-      height: 28px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.pill,
-      children: ico,
-
-      ico = asset {
-        width: 14px,
-        height: 14px,
-        fill: colorTokens.ink.tertiary,
-        contents: termIcon
+      modeLens {
+        display: .none
       }
     }
   }
 
-  divTop = frame {
-    width: 24px,
-    height: 1px,
-    fill: colorTokens.border.subtle
-  }
-
-  // Level-1 ONLY: Project monogram/repo icons (Forcas hovered + orca-repo + Fireside)
-  level1Stack = frame {
-    width: 100%,
-    layout: {stack: {direction: .column, align-items: .center, item-gap: 8px}},
-    children: [projForcasHover, projOrca, projFireside, addBtn],
-
-    projForcasHover = frame {
-      width: 40px,
-      height: 40px,
-      corner-radius: lengthTokens.radius.card,
-      children: [activeLens, mono, pip],
-
-      mono = text {
-        left: 0px,
-        top: 12px,
-        width: 40px,
-        fill: colorTokens.ink.primary,
-        contents: "Fc",
-        font-size: numTokens.typeSize.label,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium",
-        align: .center
-      }
-
-      pip = shape {
-        left: 30px,
-        top: 30px,
-        width: 8px,
-        height: 8px,
-        fill: colorTokens.accent.needs-you,
-        border: {color: colorTokens.surface.shell, width: 1.5px},
-        type: .ellipse
-      }
-    }
-
-    projOrca = frame {
-      width: 40px,
-      height: 40px,
-      fill: colorTokens.surface.shell-hover,
-      corner-radius: lengthTokens.radius.card,
-      children: [mono, pip],
-
-      mono = text {
-        left: 0px,
-        top: 12px,
-        width: 40px,
-        fill: colorTokens.ink.secondary,
-        contents: "Or",
-        font-size: numTokens.typeSize.label,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium",
-        align: .center
-      }
-
-      pip = shape {
-        left: 30px,
-        top: 30px,
-        width: 8px,
-        height: 8px,
-        fill: colorTokens.accent.needs-you,
-        border: {color: colorTokens.surface.shell, width: 1.5px},
-        type: .ellipse
-      }
-    }
-
-    projFireside = frame {
-      width: 40px,
-      height: 40px,
-      corner-radius: lengthTokens.radius.card,
-      children: mono,
-
-      mono = text {
-        left: 0px,
-        top: 12px,
-        width: 40px,
-        fill: colorTokens.ink.tertiary,
-        contents: "Fs",
-        font-size: numTokens.typeSize.label,
-        font-family: fontTokens.family.ui,
-        align: .center
-      }
-    }
-
-    addBtn = frame {
-      width: 32px,
-      height: 32px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      border: {color: colorTokens.border.subtle, width: 0.5px},
-      corner-radius: lengthTokens.radius.pill,
-      children: ico,
-
-      ico = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.tertiary,
-        contents: plusIcon
-      }
-    }
-  }
-
-  bottomActions = frame {
-    width: 100%,
-    layout: {stack: {direction: .column, align-items: .center, item-gap: 8px}},
-    children: [searchBtn, expandBtn],
-
-    searchBtn = frame {
-      width: 32px,
-      height: 32px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
-      children: ico,
-
-      ico = asset {
-        width: 16px,
-        height: 16px,
-        fill: colorTokens.ink.tertiary,
-        contents: searchIcon
-      }
-    }
-
-    expandBtn = frame {
-      width: 32px,
-      height: 32px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
-      children: ico,
-
-      ico = asset {
-        width: 16px,
-        height: 16px,
-        fill: colorTokens.ink.secondary,
-        contents: sidebarToggleIcon
-      }
-    }
-  }
-
-  modeLens = frame : glass.thumb {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
-
-  activeLens = frame : glass.rowSelection {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
+  projForcasHover = frame {
+    meta: {source: "row.icon.project"},
+    width: 36px,
+    height: 36px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
     corner-radius: lengthTokens.radius.card,
-    border[0].color: colorTokens.border.strong
+    children: [activeLens, letters, pip],
+
+    activeLens = frame : glass.rowSelection {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true,
+      corner-radius: lengthTokens.radius.card
+    }
+
+    letters = text {
+      fill: colorTokens.ink.primary,
+      contents: "Fc",
+      font-size: numTokens.typeSize.label,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium",
+      line-height: numTokens.lineHeight.label,
+      align: .center,
+      vertical-align: .center
+    }
+
+    pip = frame : badges.railBadgeWorking {
+      left: 24px,
+      top: 24px,
+      ignore-stack: .true
+    }
+  }
+
+  projOrca = frame {
+    meta: {source: "row.icon.project"},
+    width: 36px,
+    height: 36px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    corner-radius: lengthTokens.radius.card,
+    children: [letters, pip],
+
+    letters = text {
+      fill: colorTokens.ink.secondary,
+      contents: "Or",
+      font-size: numTokens.typeSize.label,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium",
+      line-height: numTokens.lineHeight.label,
+      align: .center,
+      vertical-align: .center
+    }
+
+    pip = frame : badges.railBadgeNeedsYou {
+      left: 24px,
+      top: 24px,
+      ignore-stack: .true
+    }
+  }
+
+  projFireside = frame {
+    meta: {source: "row.icon.project"},
+    width: 36px,
+    height: 36px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    corner-radius: lengthTokens.radius.card,
+    children: [letters, pip],
+
+    letters = text {
+      fill: colorTokens.ink.secondary,
+      contents: "Fs",
+      font-size: numTokens.typeSize.label,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium",
+      line-height: numTokens.lineHeight.label,
+      align: .center,
+      vertical-align: .center
+    }
+
+    pip = frame : badges.railBadgeUnread {
+      left: 24px,
+      top: 24px,
+      ignore-stack: .true
+    }
   }
 }
 
-export iconRailTerm = frame {
-  left: 240px,
+export iconRailTerm = frame : iconRailBots {
+  left: 1024px,
   top: 40px,
-  width: lengthTokens.size.rail-w,
-  height: lengthTokens.size.window-h,
-  layout: {
-    grid: {
-      columns: 1fr,
-      rows: [.auto, .auto, .auto, 1fr, .auto],
-      row-gap: 12px,
-      justify-items: .center
-    }
-  },
-  padding: [16px, 8px, 12px],
-  children: [trafficMini, modeCapsule, divTop, level1Stack, bottomActions],
 
-  trafficMini = frame {
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [cRed, cYel, cGrn],
-
-    cRed = shape {
-      width: 8px,
-      height: 8px,
-      fill: colorTokens.chrome.traffic-red,
-      border: {color: colorTokens.chrome.traffic-stroke, width: 0.5px},
-      type: .ellipse
-    }
-
-    cYel = shape {
-      width: 8px,
-      height: 8px,
-      fill: colorTokens.chrome.traffic-yellow,
-      border: {color: colorTokens.chrome.traffic-stroke, width: 0.5px},
-      type: .ellipse
-    }
-
-    cGrn = shape {
-      width: 8px,
-      height: 8px,
-      fill: colorTokens.chrome.traffic-green,
-      border: {color: colorTokens.chrome.traffic-stroke, width: 0.5px},
-      type: .ellipse
-    }
+  level1Stack {
+    overrides: [
+      insert(hostRzboxHover, after = .nil),
+      insert(hostLocal, after = hostRzboxHover),
+      insert(hostJump, after = hostLocal),
+      remove(iconRailBots.level1Stack.item3Idle),
+      remove(iconRailBots.level1Stack.item2NeedsYou),
+      remove(iconRailBots.level1Stack.itemUnread),
+      remove(iconRailBots.level1Stack.item1Active)
+    ]
   }
 
-  modeCapsule = frame {
-    width: 40px,
-    layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
-    fill: colorTokens.surface.segment-track,
-    border: {color: colorTokens.border.hairline, width: 0.5px},
-    corner-radius: lengthTokens.radius.pill,
-    padding: 4px,
-    children: [mBots, mProjects, mTerm],
+  modeCapsule {
+    mTerm {
+      ico {
+        fill[0].color: colorTokens.ink.primary
+      }
 
-    mBots = frame {
-      width: 32px,
-      height: 28px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.pill,
-      children: ico,
-
-      ico = asset {
-        width: 14px,
-        height: 14px,
-        fill: colorTokens.ink.tertiary,
-        contents: botIcon
+      modeLens {
+        display: .visible
       }
     }
 
-    mProjects = frame {
-      width: 32px,
-      height: 28px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.pill,
-      children: ico,
-
-      ico = asset {
-        width: 14px,
-        height: 14px,
-        fill: colorTokens.ink.tertiary,
-        contents: repoIcon
+    mBots {
+      ico {
+        fill[0].color: colorTokens.ink.secondary
       }
-    }
 
-    mTerm = frame {
-      width: 32px,
-      height: 28px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.pill,
-      children: [modeLens, ico],
-
-      ico = asset {
-        width: 14px,
-        height: 14px,
-        fill: colorTokens.ink.primary,
-        contents: termIcon
+      modeLens {
+        display: .none
       }
     }
   }
 
-  divTop = frame {
-    width: 24px,
-    height: 1px,
-    fill: colorTokens.border.subtle
-  }
-
-  // Level-1 ONLY: Pinned/active Hosts (rzbox hovered + Local + jump)
-  level1Stack = frame {
-    width: 100%,
-    layout: {stack: {direction: .column, align-items: .center, item-gap: 8px}},
-    children: [hostRzboxHover, hostLocal, hostJump, addBtn],
-
-    hostRzboxHover = frame {
-      width: 40px,
-      height: 40px,
-      corner-radius: lengthTokens.radius.card,
-      children: [activeLens, ico],
-
-      ico = asset {
-        left: 12px,
-        top: 12px,
-        width: 16px,
-        height: 16px,
-        fill: colorTokens.ink.primary,
-        contents: serverIcon
-      }
-    }
-
-    hostLocal = frame {
-      width: 40px,
-      height: 40px,
-      fill: colorTokens.surface.shell-hover,
-      corner-radius: lengthTokens.radius.card,
-      children: ico,
-
-      ico = asset {
-        left: 12px,
-        top: 12px,
-        width: 16px,
-        height: 16px,
-        fill: colorTokens.ink.secondary,
-        contents: laptopIcon
-      }
-    }
-
-    hostJump = frame {
-      width: 40px,
-      height: 40px,
-      corner-radius: lengthTokens.radius.card,
-      children: ico,
-
-      ico = asset {
-        left: 12px,
-        top: 12px,
-        width: 16px,
-        height: 16px,
-        fill: colorTokens.ink.tertiary,
-        contents: serverIcon
-      }
-    }
-
-    addBtn = frame {
-      width: 32px,
-      height: 32px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      border: {color: colorTokens.border.subtle, width: 0.5px},
-      corner-radius: lengthTokens.radius.pill,
-      children: ico,
-
-      ico = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.tertiary,
-        contents: plusIcon
-      }
-    }
-  }
-
-  bottomActions = frame {
-    width: 100%,
-    layout: {stack: {direction: .column, align-items: .center, item-gap: 8px}},
-    children: [searchBtn, expandBtn],
-
-    searchBtn = frame {
-      width: 32px,
-      height: 32px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
-      children: ico,
-
-      ico = asset {
-        width: 16px,
-        height: 16px,
-        fill: colorTokens.ink.tertiary,
-        contents: searchIcon
-      }
-    }
-
-    expandBtn = frame {
-      width: 32px,
-      height: 32px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
-      children: ico,
-
-      ico = asset {
-        width: 16px,
-        height: 16px,
-        fill: colorTokens.ink.secondary,
-        contents: sidebarToggleIcon
-      }
-    }
-  }
-
-  modeLens = frame : glass.thumb {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
-
-  activeLens = frame : glass.rowSelection {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
+  hostRzboxHover = frame {
+    meta: {source: "row.icon.host"},
+    width: 36px,
+    height: 36px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
     corner-radius: lengthTokens.radius.card,
-    border[0].color: colorTokens.border.strong
+    children: [activeLens, ico],
+
+    activeLens = frame : glass.rowSelection {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true,
+      corner-radius: lengthTokens.radius.card
+    }
+
+    ico = asset {
+      width: 16px,
+      height: 16px,
+      fill: colorTokens.ink.primary,
+      contents: serverIcon,
+      sizing: .fit
+    }
+  }
+
+  hostLocal = frame {
+    meta: {source: "row.icon.host"},
+    width: 36px,
+    height: 36px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    corner-radius: lengthTokens.radius.card,
+    children: ico,
+
+    ico = asset {
+      width: 16px,
+      height: 16px,
+      fill: colorTokens.ink.secondary,
+      contents: laptopIcon,
+      sizing: .fit
+    }
+  }
+
+  hostJump = frame {
+    meta: {source: "row.icon.host"},
+    width: 36px,
+    height: 36px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    corner-radius: lengthTokens.radius.card,
+    children: ico,
+
+    ico = asset {
+      width: 16px,
+      height: 16px,
+      fill: colorTokens.ink.secondary,
+      contents: serverIcon,
+      sizing: .fit
+    }
   }
 }
 
+@variants(longProjectList)
 export railPopupProjectForcas = frame {
-  left: 360px,
+  doc: "Hover for 90 ms or click to open immediately. Wait 140 ms on exit and keep the menu open along the diagonal path to its submenu.",
+  left: 1440px,
   top: 40px,
   width: 248px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  shadow: {
-    drop-shadow: {
-      color: colorTokens.chrome.shadow-window,
-      offset: point(0px, 12px),
-      blur-radius: 32px,
-      spread: -4px
-    }
-  },
   corner-radius: lengthTokens.radius.sheet,
   corner-smoothing: 0.6,
   padding: 12px,
@@ -805,7 +550,9 @@ export railPopupProjectForcas = frame {
       contents: "Forcas",
       font-size: numTokens.typeSize.label,
       font-family: fontTokens.family.ui,
-      font-style: "Medium"
+      font-style: "Medium",
+      line-height: numTokens.lineHeight.label,
+      vertical-align: .center
     }
 
     wtCount = frame {
@@ -817,17 +564,20 @@ export railPopupProjectForcas = frame {
       children: [bIco, bTxt],
 
       bIco = asset {
-        width: 10px,
-        height: 10px,
+        width: 12px,
+        height: 12px,
         fill: colorTokens.ink.tertiary,
         contents: branchIcon
       }
 
       bTxt = text {
         fill: colorTokens.ink.glass-caption,
-        contents: "3",
+        contents: "2",
         font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.mono
+        font-family: fontTokens.family.mono,
+        font-style: "Regular",
+        line-height: numTokens.lineHeight.micro,
+        vertical-align: .center
       }
     }
 
@@ -850,27 +600,36 @@ export railPopupProjectForcas = frame {
 
   sep = frame {
     width: 100%,
-    height: 1px,
-    fill: colorTokens.border.hairline
+    height: 4px,
+    layout: {stack: {align-items: .center}},
+    children: rule,
+
+    rule = frame {
+      width: 100%,
+      height: 1px,
+      fill: colorTokens.border.strong
+    }
   }
 
   wtMainBlock = frame {
     width: 100%,
-    layout: {grid: {columns: [1px, 1fr], rows: .auto, column-gap: 8px}},
-    padding: [2px, 0px, 2px, 4px],
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    padding: [0px, 0px, 0px, 12px],
     children: [railLine, col],
 
     railLine = frame {
+      left: 4px,
+      top: 0px,
       width: 1px,
       height: 100%,
-      fill: colorTokens.accent.wt-rail-1,
-      corner-radius: 1px
+      ignore-stack: .true,
+      fill: colorTokens.accent.wt-rail-1
     }
 
     col = frame {
       width: 100%,
       layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 2px}
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
       },
       children: [cap, rowAgent, rowTerm],
 
@@ -898,21 +657,23 @@ export railPopupProjectForcas = frame {
 
   wtNotchBlock = frame {
     width: 100%,
-    layout: {grid: {columns: [1px, 1fr], rows: .auto, column-gap: 8px}},
-    padding: [2px, 0px, 2px, 4px],
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    padding: [0px, 0px, 0px, 12px],
     children: [railLine, col],
 
     railLine = frame {
+      left: 4px,
+      top: 0px,
       width: 1px,
       height: 100%,
-      fill: colorTokens.accent.wt-rail-2,
-      corner-radius: 1px
+      ignore-stack: .true,
+      fill: colorTokens.accent.wt-rail-2
     }
 
     col = frame {
       width: 100%,
       layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 2px}
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
       },
       children: [capHover, rowCodex],
 
@@ -926,32 +687,20 @@ export railPopupProjectForcas = frame {
     }
   }
 
-  lens = frame : glass.panelLens {
+  lens = frame : glass.hoverLens {
     left: 0px,
     top: 0px,
     width: 100%,
     height: 100%,
-    ignore-stack: .true,
-
-    frostPass {
-      filter[0].radius: lengthTokens.frost.menu
-    }
+    ignore-stack: .true
   }
 }
 
 export railCascadeWorktreeActions = frame {
-  left: 656px,
+  left: 2016px,
   top: 40px,
   width: 176px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-  shadow: {
-    drop-shadow: {
-      color: colorTokens.chrome.shadow-window,
-      offset: point(0px, 12px),
-      blur-radius: 32px,
-      spread: -4px
-    }
-  },
   corner-radius: lengthTokens.radius.card,
   corner-smoothing: 0.6,
   padding: 8px,
@@ -968,15 +717,19 @@ export railCascadeWorktreeActions = frame {
 
   capScope = frame {
     width: 100%,
+    height: 20px,
     layout: {stack: {align-items: .center}},
-    padding: [4px, 8px],
+    padding: [0px, 8px],
     children: txt,
 
     txt = text {
       fill: colorTokens.ink.glass-caption,
       contents: "feat/notch · rzbox",
       font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.mono
+      font-family: fontTokens.family.mono,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.micro,
+      vertical-align: .center
     }
   }
 
@@ -1007,14 +760,19 @@ export railCascadeWorktreeActions = frame {
       contents: "Terminal",
       font-size: numTokens.typeSize.caption,
       font-family: fontTokens.family.ui,
-      font-style: "Medium"
+      font-style: "Medium",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
     }
 
     kbd = text {
       fill: colorTokens.ink.glass-caption,
       contents: "Default",
       font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.ui
+      font-family: fontTokens.family.ui,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.micro,
+      vertical-align: .center
     }
   }
 
@@ -1044,7 +802,10 @@ export railCascadeWorktreeActions = frame {
       fill: colorTokens.ink.secondary,
       contents: "Claude",
       font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui
+      font-family: fontTokens.family.ui,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
     }
   }
 
@@ -1074,14 +835,24 @@ export railCascadeWorktreeActions = frame {
       fill: colorTokens.ink.secondary,
       contents: "Codex",
       font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui
+      font-family: fontTokens.family.ui,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
     }
   }
 
   sep = frame {
     width: 100%,
-    height: 1px,
-    fill: colorTokens.border.hairline
+    height: 4px,
+    layout: {stack: {align-items: .center}},
+    children: rule,
+
+    rule = frame {
+      width: 100%,
+      height: 1px,
+      fill: colorTokens.border.strong
+    }
   }
 
   optPin = frame {
@@ -1110,7 +881,10 @@ export railCascadeWorktreeActions = frame {
       fill: colorTokens.ink.secondary,
       contents: "Pin Group",
       font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui
+      font-family: fontTokens.family.ui,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
     }
   }
 
@@ -1140,7 +914,10 @@ export railCascadeWorktreeActions = frame {
       fill: colorTokens.ink.secondary,
       contents: "New Worktree",
       font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui
+      font-family: fontTokens.family.ui,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
     }
 
     chev = asset {
@@ -1156,11 +933,7 @@ export railCascadeWorktreeActions = frame {
     top: 0px,
     width: 100%,
     height: 100%,
-    ignore-stack: .true,
-
-    frostPass {
-      filter[0].radius: lengthTokens.frost.menu
-    }
+    ignore-stack: .true
   }
 
   choiceLens = frame : glass.rowSelection {
@@ -1173,19 +946,12 @@ export railCascadeWorktreeActions = frame {
   }
 }
 
+@variants(emptyHost)
 export railPopupHostRzbox = frame {
-  left: 360px,
-  top: 340px,
+  left: 1440px,
+  top: 360px,
   width: 224px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  shadow: {
-    drop-shadow: {
-      color: colorTokens.chrome.shadow-window,
-      offset: point(0px, 12px),
-      blur-radius: 32px,
-      spread: -4px
-    }
-  },
   corner-radius: lengthTokens.radius.sheet,
   corner-smoothing: 0.6,
   padding: 12px,
@@ -1216,7 +982,9 @@ export railPopupHostRzbox = frame {
       contents: "rzbox",
       font-size: numTokens.typeSize.label,
       font-family: fontTokens.family.mono,
-      font-style: "Bold"
+      font-style: "Bold",
+      line-height: numTokens.lineHeight.label,
+      vertical-align: .center
     }
 
     pinBtn = frame {
@@ -1227,8 +995,8 @@ export railPopupHostRzbox = frame {
       children: ico,
 
       ico = asset {
-        width: 10px,
-        height: 10px,
+        width: 12px,
+        height: 12px,
         fill: colorTokens.ink.secondary,
         contents: pinIcon
       }
@@ -1253,13 +1021,20 @@ export railPopupHostRzbox = frame {
 
   sep = frame {
     width: 100%,
-    height: 1px,
-    fill: colorTokens.border.hairline
+    height: 4px,
+    layout: {stack: {align-items: .center}},
+    children: rule,
+
+    rule = frame {
+      width: 100%,
+      height: 1px,
+      fill: colorTokens.border.strong
+    }
   }
 
   termList = frame {
     width: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 2px}},
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
     children: [t1, t2],
 
     t1 = frame : subrows.projectSessionRowSelectedTermActive {
@@ -1291,32 +1066,20 @@ export railPopupHostRzbox = frame {
     }
   }
 
-  lens = frame : glass.panelLens {
+  lens = frame : glass.hoverLens {
     left: 0px,
     top: 0px,
     width: 100%,
     height: 100%,
-    ignore-stack: .true,
-
-    frostPass {
-      filter[0].radius: lengthTokens.frost.menu
-    }
+    ignore-stack: .true
   }
 }
 
 export railPopupBotForcass = frame {
-  left: 624px,
-  top: 340px,
+  left: 2016px,
+  top: 360px,
   width: 224px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  shadow: {
-    drop-shadow: {
-      color: colorTokens.chrome.shadow-window,
-      offset: point(0px, 12px),
-      blur-radius: 32px,
-      spread: -4px
-    }
-  },
   corner-radius: lengthTokens.radius.sheet,
   corner-smoothing: 0.6,
   padding: 12px,
@@ -1347,7 +1110,9 @@ export railPopupBotForcass = frame {
       contents: "forcass",
       font-size: numTokens.typeSize.label,
       font-family: fontTokens.family.ui,
-      font-style: "Medium"
+      font-style: "Medium",
+      line-height: numTokens.lineHeight.label,
+      vertical-align: .center
     }
 
     addBtn = frame {
@@ -1369,13 +1134,20 @@ export railPopupBotForcass = frame {
 
   sep = frame {
     width: 100%,
-    height: 1px,
-    fill: colorTokens.border.hairline
+    height: 4px,
+    layout: {stack: {align-items: .center}},
+    children: rule,
+
+    rule = frame {
+      width: 100%,
+      height: 1px,
+      fill: colorTokens.border.strong
+    }
   }
 
   chatList = frame {
     width: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 2px}},
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
     children: [c1, c2, c3],
 
     c1 = frame : subrows.botChatRowRunning {
@@ -1390,11 +1162,11 @@ export railPopupBotForcass = frame {
       }
     }
 
-    c2 = frame : subrows.botChatRow {
+    c2 = frame : subrows.botChatRowUnread {
       width: 100%
     }
 
-    c3 = frame : subrows.botChatRow {
+    c3 = frame : subrows.botChatRowHover {
       width: 100%,
 
       chatTitle {
@@ -1403,15 +1175,274 @@ export railPopupBotForcass = frame {
     }
   }
 
-  lens = frame : glass.panelLens {
+  lens = frame : glass.hoverLens {
     left: 0px,
     top: 0px,
     width: 100%,
     height: 100%,
-    ignore-stack: .true,
+    ignore-stack: .true
+  }
+}
 
-    frostPass {
-      filter[0].radius: lengthTokens.frost.menu
+emptyHost = frame : railPopupHostRzbox {
+  left: 1440px,
+  top: 576px,
+
+  sep {
+    display: .none
+  }
+
+  termList {
+    display: .none
+  }
+
+  popHeader {
+    hIco {
+      contents: laptopIcon
+    }
+
+    hTitle {
+      contents: "Local"
+    }
+  }
+}
+
+longProjectList = frame : railPopupProjectForcas {
+  doc: "When the list exceeds 480 pt, scroll within a 460 pt viewport. Keep the header and add button fixed.",
+  left: 2560px,
+  top: 40px,
+  overrides: [
+    insert(viewport, after = railPopupProjectForcas.sep),
+    remove(railPopupProjectForcas.wtNotchBlock),
+    remove(railPopupProjectForcas.wtMainBlock)
+  ],
+
+  viewport = frame {
+    width: 100%,
+    height: 460px,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    overflow: .scroll,
+    children: [main, notch],
+
+    main = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+      },
+      padding: [0px, 0px, 0px, 12px],
+      children: [
+        line,
+        cap,
+        architecture,
+        tests,
+        auth,
+        build,
+        review,
+        snapshots,
+        trace
+      ],
+
+      line = frame {
+        left: 4px,
+        top: 0px,
+        width: 1px,
+        height: 100%,
+        ignore-stack: .true,
+        fill: colorTokens.accent.wt-rail-1
+      }
+
+      cap = frame : subrows.worktreeRailCapPinned {
+        width: 100%
+      }
+
+      architecture = frame : subrows.projectSessionRowSelectedRunning {
+        width: 100%
+      }
+
+      tests = frame : subrows.projectSessionRowTermActive {
+        width: 100%,
+
+        sessionGlyph {
+          contents: swiftIcon
+        }
+
+        sessionTitle {
+          contents: "swift test"
+        }
+      }
+
+      auth = frame : subrows.projectSessionRowNeedsYou {
+        width: 100%
+      }
+
+      build = frame : subrows.projectSessionRowTermActive {
+        width: 100%,
+
+        sessionGlyph {
+          contents: swiftIcon
+        }
+
+        sessionTitle {
+          contents: "swift build"
+        }
+      }
+
+      review = frame : subrows.projectSessionRowUnread {
+        width: 100%,
+
+        sessionGlyph {
+          contents: codexIcon
+        }
+
+        sessionTitle {
+          contents: "Review PR #98"
+        }
+      }
+
+      snapshots = frame : subrows.projectSessionRow {
+        width: 100%,
+
+        sessionGlyph {
+          contents: claudeIcon
+        }
+
+        sessionTitle {
+          contents: "UI snapshots"
+        }
+      }
+
+      trace = frame : subrows.projectSessionRowTermActive {
+        width: 100%,
+
+        sessionTitle {
+          contents: "tail -f build.log"
+        }
+      }
+    }
+
+    notch = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+      },
+      padding: [0px, 0px, 0px, 12px],
+      children: [
+        line,
+        cap,
+        gesture,
+        latency,
+        tint,
+        rail,
+        shell,
+        release,
+        fixtures,
+        motion
+      ],
+
+      line = frame {
+        left: 4px,
+        top: 0px,
+        width: 1px,
+        height: 100%,
+        ignore-stack: .true,
+        fill: colorTokens.accent.wt-rail-2
+      }
+
+      cap = frame : subrows.worktreeRailCapRemote {
+        width: 100%
+      }
+
+      gesture = frame : subrows.projectSessionRowRunning {
+        width: 100%,
+
+        sessionGlyph {
+          contents: claudeIcon
+        }
+
+        sessionTitle {
+          contents: "Snap behavior"
+        }
+      }
+
+      latency = frame : subrows.projectSessionRow {
+        width: 100%,
+
+        sessionGlyph {
+          contents: codexIcon
+        }
+
+        sessionTitle {
+          contents: "Input latency"
+        }
+      }
+
+      tint = frame : subrows.projectSessionRowUnread {
+        width: 100%,
+
+        sessionGlyph {
+          contents: codexIcon
+        }
+
+        sessionTitle {
+          contents: "Dark appearance"
+        }
+      }
+
+      rail = frame : subrows.projectSessionRow {
+        width: 100%,
+
+        sessionGlyph {
+          contents: claudeIcon
+        }
+
+        sessionTitle {
+          contents: "Rail alignment"
+        }
+      }
+
+      shell = frame : subrows.projectSessionRowTermActive {
+        width: 100%,
+
+        sessionTitle {
+          contents: "zsh"
+        }
+      }
+
+      release = frame : subrows.projectSessionRowTermActive {
+        width: 100%,
+
+        sessionGlyph {
+          contents: swiftIcon
+        }
+
+        sessionTitle {
+          contents: "swift test -c release"
+        }
+      }
+
+      fixtures = frame : subrows.projectSessionRow {
+        width: 100%,
+
+        sessionGlyph {
+          contents: claudeIcon
+        }
+
+        sessionTitle {
+          contents: "Menu fixtures"
+        }
+      }
+
+      motion = frame : subrows.projectSessionRow {
+        width: 100%,
+
+        sessionGlyph {
+          contents: codexIcon
+        }
+
+        sessionTitle {
+          contents: "Reduce Motion"
+        }
+      }
     }
   }
 }
