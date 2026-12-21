@@ -36,14 +36,30 @@ extension IsolatedRuntimeProbe {
       session.unbind()
     }
     for _ in 0..<150 where !session.canControl { try await Task.sleep(for: .milliseconds(30)) }
-    let prior = try XCTUnwrap(session.screen)
-    XCTAssertFalse(prior.visibleText.contains("DA1_OK"))
+    XCTAssertFalse(try XCTUnwrap(session.screen).visibleText.contains("DA1_OK"))
     let slot = session.activeMultiplexSlot
     XCTAssertEqual(slot == nil, legacy != nil)
     let size = TerminalViewport(columns: 84, rows: 24)
     session.updateViewport(size)
     session.setControl(true)
     XCTAssertTrue(session.controlling)
+    if let legacy {
+      try await Task.sleep(for: .milliseconds(100))
+      let initial = await legacy.observation
+      XCTAssertEqual(initial.input, 0)
+    }
+    // Leave an unsaved edit in insert mode. A fresh shell or an empty alt screen cannot
+    // pass the continuation check, even if the reconnected transport accepts input.
+    session.type("/usr/bin/vim -Nu NONE -i NONE -n -N\r")
+    for _ in 0..<200 where session.screen?.alternate != true { try await Task.sleep(for: .milliseconds(20)) }
+    guard session.screen?.alternate == true else { throw OrcaRpcError.timeout }
+    session.type("iFORCAS_DRAFT")
+    for _ in 0..<200 where session.screen?.visibleText.contains("FORCAS_DRAFT") != true {
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    let prior = try XCTUnwrap(session.screen)
+    XCTAssertTrue(prior.visibleText.contains("FORCAS_DRAFT"))
+    let inputs = await legacy?.observation.input ?? 0
     await socket.disconnect(failureReason: "Private terminal reconnect test")
     for _ in 0..<100 where session.issue == nil { try await Task.sleep(for: .milliseconds(10)) }
     XCTAssertEqual(session.issue, .unavailable)
@@ -54,28 +70,44 @@ extension IsolatedRuntimeProbe {
     guard session.canControl, session.controlling else {
       return XCTFail("A fresh socket did not reclaim the previous live PTY")
     }
-    guard let legacy else {
+    // The viewport claim and resize precede any automatic responses in the ordered writer.
+    try await Task.sleep(for: .milliseconds(100))
+    if let legacy {
+      let observation = await legacy.observation
+      XCTAssertEqual(observation.subscriptions, 2)
+      XCTAssertTrue(observation.offered)
+      XCTAssertEqual(observation.snapshots, observation.resumed ? 1 : 2)
+      XCTAssertEqual(observation.input, inputs)
+      print(
+        "Private PTY resume offered, accepted \(observation.resumed), snapshots \(observation.snapshots), cwd fields \(observation.directories), replay inputs \(observation.input - inputs)"
+      )
+    } else {
       XCTAssertNotNil(session.activeMultiplexSlot)
       XCTAssertNotEqual(session.activeMultiplexSlot, slot)
-      print("Private PTY mux socket reconnected and control restored")
-      try await verifyTerminalQueries(session, path: "reconnected mux")
+    }
+    XCTAssertTrue(session.screen?.alternate == true)
+    XCTAssertTrue(session.screen?.visibleText.contains("FORCAS_DRAFT") == true)
+    session.type("_RESTORED")
+    for _ in 0..<200 where session.screen?.visibleText.contains("FORCAS_DRAFT_RESTORED") != true {
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    guard session.screen?.visibleText.contains("FORCAS_DRAFT_RESTORED") == true else {
+      throw OrcaRpcError.timeout
+    }
+    session.input(.key(.init(.escape)))
+    session.type(":q!\r")
+    for _ in 0..<200 where session.screen?.alternate == true { try await Task.sleep(for: .milliseconds(10)) }
+    guard session.screen?.alternate == false else { throw OrcaRpcError.timeout }
+    let path = legacy == nil ? "reconnected mux" : "subscribe"
+    print("Private PTY \(path) restored control and continued an unsaved Vim edit")
+    try await verifyTerminalQueries(session, path: path)
+    guard let legacy else {
       let cleared = await session.clearScrollback()
       XCTAssertEqual(cleared, .synchronized)
       return
     }
-    // The claim and resize precede any automatic responses in the ordered writer.
-    try await Task.sleep(for: .milliseconds(100))
-    let observation = await legacy.observation
-    XCTAssertEqual(observation.subscriptions, 2)
-    XCTAssertTrue(observation.offered)
-    XCTAssertEqual(observation.snapshots, observation.resumed ? 1 : 2)
-    XCTAssertEqual(observation.input, 0)
-    print(
-      "Private PTY resume offered, accepted \(observation.resumed), snapshots \(observation.snapshots), cwd fields \(observation.directories), replay inputs \(observation.input)"
-    )
-    try await verifyTerminalQueries(session, path: "subscribe")
     let live = await legacy.observation
-    XCTAssertGreaterThanOrEqual(live.input, 3)
+    XCTAssertGreaterThanOrEqual(live.input - inputs, 3)
     XCTAssertEqual(live.flagged, 0)
   }
 }
