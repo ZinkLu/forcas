@@ -106,16 +106,19 @@ public struct ActivityDot: View {
       switch mark {
       case .idle: Color.clear
       case .unread: Circle().fill(colors.secondary).frame(width: 4.5, height: 4.5)
-      case .needsYou: Circle().fill(colors.amber).frame(width: 7, height: 7)
+      case .needsYou: Circle().fill(colors.amber).frame(width: 6, height: 6)
       case .working:
-        Circle().fill(colors.amber.opacity(pulse ? 0.11 : 0.24)).scaleEffect(pulse ? 0.78 : 1)
-          .onAppear {
-            if !reduce {
-              withAnimation(.easeInOut(duration: 1.25).repeatForever(autoreverses: true)) { pulse = true }
+        Circle().strokeBorder(colors.amber, lineWidth: 2)
+          .frame(width: 8, height: 8)
+          .scaleEffect(pulse && !reduce ? 0.88 : 1)
+          .opacity(pulse && !reduce ? 0.35 : 1)
+          .onChange(of: reduce, initial: true) { _, reduced in
+            pulse = false
+            if !reduced {
+              withAnimation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true)) { pulse = true }
             }
           }
           .onDisappear { pulse = false }
-        Circle().fill(colors.amber).frame(width: 5.5, height: 5.5)
       }
     }.frame(width: 12, height: 12).accessibilityHidden(true)
   }

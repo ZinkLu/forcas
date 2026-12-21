@@ -113,6 +113,8 @@ public struct ChatRow: Identifiable, Sendable, Equatable {
   public let images: [OrcaChatImage]
   public let actionable: Bool
   var directiveLimit = 8
+  var workerReceipt: WorkerApprovalEntry?
+  var subagentHead: SubagentHead?
   public init(
     item: OrcaChatItem, actions: [OrcaChatItem] = [], approvalTool: OrcaChatItem? = nil,
     images: [OrcaChatImage] = [], actionable: Bool = false

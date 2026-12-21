@@ -6,126 +6,198 @@ public struct ChatWorker: Identifiable, Equatable, Sendable {
   public let name: String
   let tokens: Int?
   let operation: String?
+  let agent: String?
+  let model: String?
+  let message: String?
+  let startedAt: Double?
 
-  public static func active(in items: [OrcaChatItem]) -> [Self] {
-    var seen: Set<String> = []
-    var active: [Self] = []
-    for item in items.reversed() {
-      for block in item.blocks.reversed() {
+  public static func active(in items: [OrcaChatItem], roster: [SubagentRosterEntry] = []) -> [Self] {
+    var latest: [String: SubagentEntry] = [:]
+    var order: [String] = []
+    var positions: [String: (Int, Int, Int)] = [:]
+    func update(_ entry: SubagentEntry, _ position: (Int, Int, Int)) {
+      if let prior = positions[entry.id], prior > position { return }
+      if latest[entry.id] == nil { order.append(entry.id) }
+      latest[entry.id] = entry
+      positions[entry.id] = position
+    }
+    for row in roster { update(row.entry, (row.sequence, row.sequenceIndex ?? 0, row.revision)) }
+    for item in items {
+      for block in item.blocks {
         guard let card = block.card, card.name == "subagent",
-          let id = card.body["id"]?.stringValue, !id.isEmpty,
-          seen.insert(id).inserted, card.state == "working", let name = card.title
+          let entry = SubagentEntry(card.body)
         else { continue }
-        active.append(
-          Self(
-            id: id, name: name, tokens: card.body["tokens"]?.intValue,
-            operation: card.body["operation"]?["toolName"]?.stringValue ?? card.body["agentType"]?.stringValue
-          ))
+        update(entry, (item.sequence, item.sequenceIndex, item.revision))
       }
     }
-    return active.reversed()
+    return order.compactMap { id in
+      guard let entry = latest[id], entry.state == .working else { return nil }
+      return Self(
+        id: id, name: entry.label, tokens: entry.tokens, operation: entry.operation?.toolName,
+        agent: entry.agentType, model: entry.model, message: entry.lastMessage, startedAt: entry.startedAt)
+    }
   }
 }
 
-/// Small outlined bot matching the transcript dock, independent of the host's asset bundle.
-private struct WorkerGlyph: Shape {
-  func path(in rect: CGRect) -> Path {
-    var path = Path()
-    path.addRoundedRect(
-      in: CGRect(x: 2, y: 4, width: 8, height: 6), cornerSize: CGSize(width: 1.6, height: 1.6))
-    for x in [4.5, 7.5] {
-      path.move(to: CGPoint(x: x, y: 6.5))
-      path.addLine(to: CGPoint(x: x, y: 7.8))
+struct WorkerAvatar: View {
+  let agent: String?
+  let callbacks: ChatCallbacks
+  var size: CGFloat = 16
+  var tile = false
+  var fallback = "person.crop.circle"
+  @State private var image: Image?
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    let glass = Glass(scheme)
+    Group {
+      if let image {
+        image.resizable().renderingMode(.template).interpolation(.high).scaledToFit()
+      } else {
+        Image(systemName: fallback).font(.system(size: size - 1))
+      }
     }
-    for x in [0.6, 11.4] {
-      path.move(to: CGPoint(x: x, y: 6))
-      path.addLine(to: CGPoint(x: x, y: 8))
+    .frame(width: size, height: size).foregroundStyle(glass.agent)
+    .padding(tile ? 4 : 0).glassBox(
+      tile ? glass.sheet : .clear, radius: 7, stroke: tile ? glass.subtle : .clear
+    )
+    .accessibilityHidden(true)
+    .task(id: agent) {
+      image = nil
+      guard let agent, let icon = await callbacks.workerIcon?(agent, size), !Task.isCancelled else { return }
+      image = icon
     }
-    path.move(to: CGPoint(x: 4.5, y: 2))
-    path.addLine(to: CGPoint(x: 6, y: 2))
-    path.addLine(to: CGPoint(x: 6, y: 4))
-    return path
+  }
+}
+
+struct WorkerStatus: View {
+  let badge: WorkerBadge
+  var compact = false
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    let glass = Glass(scheme)
+    let color = badge.failure ? glass.error : badge.mark == .needsYou ? glass.amber : glass.secondary
+    HStack(spacing: 3) {
+      if badge.mark != .idle {
+        ActivityDot(badge.mark)
+      } else if badge.failure || badge.completed {
+        Image(systemName: badge.failure ? "exclamationmark.circle" : "checkmark.circle")
+      }
+      Text(verbatim: badge.label).lineLimit(1)
+    }
+    .font(.chat(10, medium: true)).foregroundStyle(color)
+    .padding(.horizontal, compact ? 0 : 6).frame(height: 18)
+    .glassBox(compact ? .clear : color.opacity(0.075), radius: 9)
+    .accessibilityElement(children: .combine)
+  }
+}
+
+struct WorkerDuration: View {
+  let start: Double?
+  var end: Double?
+  var live = true
+
+  static func time(_ seconds: Double) -> String {
+    let elapsed = seconds.isFinite ? Int(max(0, min(seconds, 315_576_000))) : 0
+    return elapsed >= 3600
+      ? String(format: "%d:%02d:%02d", elapsed / 3600, elapsed / 60 % 60, elapsed % 60)
+      : String(format: "%d:%02d", elapsed / 60, elapsed % 60)
+  }
+
+  var body: some View {
+    if let start, start > 0 {
+      if let end {
+        Text(verbatim: Self.time((end - start) / 1000))
+      } else if live {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+          Text(verbatim: Self.time(context.date.timeIntervalSince1970 - start / 1000))
+        }
+      }
+    }
+  }
+}
+
+struct WorkerTokens: View {
+  let count: Int?
+  @Environment(\.colorScheme) private var scheme
+  var body: some View {
+    if let count, count >= 0 {
+      Text(verbatim: count > 999 ? String(format: "%.1fk tok", Double(count) / 1000) : "\(count) tok")
+        .font(.chatMono(10)).foregroundStyle(Glass(scheme).secondary).lineLimit(1)
+    }
+  }
+}
+
+struct WorkerAction: View {
+  let title: String
+  var prominent = false
+  var destructive = false
+  let action: () -> Void
+  @Environment(\.colorScheme) private var scheme
+  var body: some View {
+    let glass = Glass(scheme)
+    Button(action: action) {
+      Text(verbatim: title).font(.chat(11, medium: true)).lineLimit(1).fixedSize()
+        .foregroundStyle(prominent ? glass.inverted : destructive ? glass.error : glass.primary)
+        .padding(.horizontal, 9).frame(height: 24)
+        .glassBox(prominent ? glass.accent : glass.sheet, radius: 8, stroke: glass.strong)
+    }.glassControl()
+  }
+}
+
+/// A bound keeps an expanded list from pushing the composer or all history out of the panel.
+struct WorkerScroll<Content: View>: View {
+  let limit: CGFloat
+  @ViewBuilder let content: () -> Content
+  @State private var height: CGFloat = 0
+
+  var body: some View {
+    ScrollView {
+      content().frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) {
+          $0.size.height
+        } action: {
+          height = $0
+        }
+    }
+    .frame(height: height == 0 ? limit : min(limit, height))
+    .scrollDisabled(height > 0 && height <= limit)
   }
 }
 
 struct LiveStrip: View {
   let turn: ChatTurnIndicator
   let callbacks: ChatCallbacks
+  var maxRosterHeight: CGFloat = 204
   @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var expanded = false
-  @State private var stopping = Set<String>()
 
   var body: some View {
     let glass = Glass(scheme)
-    VStack(spacing: 4) {
+    let roster = WorkerRoster(turn)
+    VStack(spacing: 6) {
       HStack(spacing: 8) {
-        ActivityDot(.working)
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-          let seconds = turn.start.map { min(86_400, max(0, context.date.timeIntervalSince($0))) }
-          let time = seconds.map { "Working for \(Int($0))s" } ?? "Working"
-          Text(verbatim: [time, turn.activity].compactMap { $0 }.joined(separator: " · "))
-            .font(.chat(11)).lineLimit(1).foregroundStyle(glass.secondary)
+        if turn.working {
+          ActivityDot(.working)
+          Text(verbatim: ["Working", turn.activity].compactMap { $0 }.joined(separator: " · "))
+            .font(.chat(11, medium: true)).lineLimit(1)
+          WorkerDuration(start: turn.start.map { $0.timeIntervalSince1970 * 1000 }).font(.chatMono(10))
         }
         Spacer(minLength: 0)
-        if let workers = turn.workers {
-          Button {
-            if turn.roster.isEmpty {
-              callbacks.openOrca()
-            } else {
-              withAnimation(reduce ? nil : disclosureSpring) { expanded.toggle() }
-            }
-          } label: {
-            HStack(spacing: 8) {
-              WorkerGlyph().stroke(style: .init(lineWidth: 1, lineCap: .round, lineJoin: .round))
-                .frame(width: 12, height: 12)
-              Text(verbatim: workers).lineLimit(1).truncationMode(.middle)
-              tokens(turn.tokens)
-            }.font(.chat(10, medium: true)).foregroundStyle(glass.primary)
-              .padding(.horizontal, 8).frame(height: 26).glassBox(
-                glass.sheetSubtle, radius: 13, stroke: glass.subtle)
-          }.glassControl()
+        if roster.visible {
+          WorkerDockChip(roster: roster, expanded: expanded) {
+            withAnimation(reduce ? nil : disclosureSpring) { expanded.toggle() }
+          }.layoutPriority(1)
         }
-      }.frame(height: 26)
-      if expanded, !turn.roster.isEmpty {
-        VStack(spacing: 0) {
-          ForEach(turn.roster) { worker in
-            HStack(spacing: 8) {
-              ActivityDot(.working)
-              Text(worker.name).lineLimit(1)
-              if let operation = worker.operation {
-                Text(operation).lineLimit(1).foregroundStyle(glass.secondary)
-              }
-              Spacer(minLength: 0)
-              tokens(worker.tokens)
-              if let stop = callbacks.stopWorker {
-                Button("Stop") {
-                  let id = worker.id
-                  guard stopping.insert(id).inserted else { return }
-                  Task {
-                    await stop(id)
-                    stopping.remove(id)
-                  }
-                }.glassControl().disabled(stopping.contains(worker.id))
-              } else {
-                Button("Stop in Orca ↗", action: callbacks.openOrca).glassControl()
-              }
-              Button("Open") {
-                if let open = callbacks.openWorker { open(worker.id) } else { callbacks.openOrca() }
-              }.glassControl()
-            }.padding(.horizontal, 12).frame(height: 30)
-          }
-        }.font(.chat(11)).foregroundStyle(glass.primary)
-          .glassBox(glass.sheetSubtle, stroke: glass.subtle).transition(.opacity)
+      }.frame(height: 28).foregroundStyle(glass.secondary)
+      if expanded, roster.visible {
+        WorkerDockRoster(
+          roster: roster, state: turn.workerState, callbacks: callbacks, limit: maxRosterHeight
+        )
+        .transition(.opacity)
       }
-    }
-  }
-
-  @ViewBuilder
-  private func tokens(_ count: Int?) -> some View {
-    if let count, count >= 0 {
-      Text(verbatim: count > 999 ? String(format: "%.1fk tok", Double(count) / 1000) : "\(count) tok")
-        .font(.chatMono(10)).foregroundStyle(Glass(scheme).tertiary)
     }
   }
 }

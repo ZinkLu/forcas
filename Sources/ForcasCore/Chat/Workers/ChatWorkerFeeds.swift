@@ -7,6 +7,7 @@ import OrcaProtocol
 @MainActor
 @Observable
 public final class ChatWorkerFeeds {
+  public let id = UUID()
   let visit: UUID
   let session: String
   let connection: UUID

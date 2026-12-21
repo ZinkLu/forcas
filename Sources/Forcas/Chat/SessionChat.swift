@@ -13,6 +13,7 @@ struct SessionChat: View {
   @Environment(\.controlActiveState) private var activation
 
   @State private var workerVisit = UUID()
+  @State private var rewindRequest: ChatRewindRequest?
 
   private struct WorkerVisitKey: Equatable {
     let epoch: UUID
@@ -69,18 +70,27 @@ struct SessionChat: View {
       SessionGoalBanner(draft: draft)
       SessionTranscriptPane(
         ui: ui, session: session, draft: draft, rows: rows, dockedTaskID: taskItem?.id,
-        transcriptID: transcriptID, tailReady: tailReady
+        transcriptID: transcriptID, tailReady: tailReady, requestRewind: { rewindRequest = $0 }
       )
       SessionComposerDock(
         ui: ui, session: session, draft: draft, taskItem: taskItem,
         promptOwnsFocus: promptOwnsFocus
       )
     }
+    .overlay {
+      if let request = rewindRequest {
+        ChatRewindConfirmation(cancel: { rewindRequest = nil }) {
+          rewindRequest = nil
+          Task { await session.rewind(request, in: draft) }
+        }
+      }
+    }
     .id(ObjectIdentifier(draft))
     .onChange(of: session.chatGate, initial: true) { _, _ in
       if runtime && draft === session.activeDraft { session.logChatGate() }
     }
     .onChange(of: visitKey, initial: true) { _, visit in
+      rewindRequest = nil
       if visit.visible {
         session.beginWorkerObservation(visit: workerVisit, for: draft)
       } else {
@@ -122,6 +132,8 @@ private struct SessionTranscriptPane: View {
   let dockedTaskID: String?
   let transcriptID: String
   let tailReady: Bool
+  let requestRewind: (ChatRewindRequest) -> Void
+  @Environment(\.allowsRuntimeRequests) private var runtime
 
   var body: some View {
     // Mount the scroll view with its first tail. The editor stays alive while history loads.
@@ -139,17 +151,43 @@ private struct SessionTranscriptPane: View {
     let live = session.liveTurn
     let running = session.isActiveSessionWorking && !session.waitingForAction
     let start = status?.statusStartedAt.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0 / 1000) : nil }
-    let workers = ChatWorkers(running ? session.chatItems : [])
     var indicator = ChatTurnIndicator(
-      working: running, activity: live.activity, start: start, streamingItem: live.append?.item,
-      workers: workers.label, tokens: workers.tokens)
-    if workers.label != nil { indicator.roster = ChatWorker.active(in: session.chatItems) }
+      working: running, activity: live.activity, start: start, streamingItem: live.append?.item)
+    indicator.workerState = workerState
+    indicator.roster = ChatWorker.active(in: session.chatItems, roster: session.chat.subagentRoster)
     if let append = live.append {
       indicator.append = InkAppend(count: append.count, arrived: append.arrived)
     }
     // The store projects bot answers before grouping tools and preserves project prose.
     indicator.suppressBotMarkers = false
     return indicator
+  }
+
+  private var workerState: ChatWorkerState {
+    let chat = session.chat
+    var state = ChatWorkerState()
+    state.background = chat.backgroundTasks
+    state.subagents = chat.subagentRoster
+    if !chat.backgroundTasksKnown, let status = session.activeSessionStatus {
+      state.statusTasks = status.backgroundTasks
+      state.statusChildren = status.children
+    }
+    if let feeds = chat.workerFeeds {
+      state.visit = feeds.id
+      state.dock = feeds.dock.rows
+      state.dockAvailable = feeds.dock.available
+      state.dockRefused = feeds.dock.refused
+      state.elsewhere = feeds.dock.elsewhere
+      state.sessions = feeds.sessionWorkers.workers
+      state.approvals = feeds.approvals.entries
+      state.submitting = feeds.approvals.submitting
+      state.confirmed = feeds.approvals.confirmed
+      state.failed = feeds.approvals.failed
+      state.pending = feeds.pending
+      state.stoppingProvider = feeds.stoppingProvider
+      state.commandGeneration = feeds.commandGeneration
+    }
+    return state
   }
 
   private var callbacks: ChatCallbacks {
@@ -181,6 +219,44 @@ private struct SessionTranscriptPane: View {
       return await session.readVisual(name, session: id)
     }
     output.openOrca = ui.openOrca
+    output.workerIcon = { [runtime] agent, size in
+      guard let name = CommandIcons.agent(agent) else { return nil }
+      let bundled = GlyphCache.image(named: name, size: size)
+      let artwork = runtime ? await GlyphCache.official(name, size: size) ?? bundled : bundled
+      return artwork.map { Image(nsImage: $0) }
+    }
+    if let feeds = session.chat.workerFeeds {
+      if let source = ui.store.source, source.session === session {
+        output.openWorker = { [ui, session] link in
+          guard session.chat.workerFeeds === feeds else { return }
+          ui.openWorker(link, source: source.id)
+        }
+      }
+      output.workerResult = { await session.workerResult(dispatch: $0, for: feeds) }
+      if session.canControlWorkerDock {
+        output.stopWorker = { await session.stopWorker($0, for: feeds) }
+        output.clearWorker = { await session.clearWorker($0, for: feeds) }
+      }
+      if session.canAnswerWorkerApproval {
+        output.answerWorker = { await session.answerWorkerApproval($0, decision: $1, for: feeds) }
+      }
+      if session.canStopBackgroundRow {
+        output.stopBackgroundTask = { await session.stopBackgroundTask($0, for: feeds) }
+      }
+      if session.canStopAllBackgroundTasks {
+        output.stopAllBackgroundTasks = { await session.stopAllBackgroundTasks(for: feeds) }
+      }
+      if session.followUps?.capabilities?.backgroundTaskChildViews == true {
+        output.backgroundCommand = { await session.backgroundCommand($0, for: feeds) }
+      }
+      output.rewindableItems = session.rewindableItems
+      output.rewind = { [session, requestRewind] row in
+        guard session.chat.workerFeeds === feeds, let request = session.rewindRequest(for: row) else {
+          return
+        }
+        requestRewind(request)
+      }
+    }
     output.copy = { value in
       let board = NSPasteboard.general
       board.clearContents()

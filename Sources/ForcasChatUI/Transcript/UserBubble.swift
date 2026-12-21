@@ -105,8 +105,11 @@ struct UserBubble: View {
       }
       .frame(maxWidth: .infinity, alignment: .trailing)
   }
-  private var rewindTitle: String { callbacks.rewind == nil ? "Rewind in Orca ↗" : "Rewind…" }
+  private var hasRewind: Bool {
+    callbacks.rewind != nil && callbacks.rewindableItems?.contains(row.item.origin) != false
+  }
+  private var rewindTitle: String { hasRewind ? "Rewind…" : "Rewind in Orca ↗" }
   private func rewind() {
-    if let action = callbacks.rewind { action(row.item) } else { callbacks.openOrca() }
+    if hasRewind, let action = callbacks.rewind { action(row.item) } else { callbacks.openOrca() }
   }
 }

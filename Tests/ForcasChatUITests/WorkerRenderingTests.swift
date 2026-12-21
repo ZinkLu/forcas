@@ -1,0 +1,219 @@
+import AppKit
+import OrcaProtocol
+import SwiftUI
+import XCTest
+
+@testable import ForcasChatUI
+
+enum WorkerFixtures {
+  static func entry(_ dispatch: String, state: String, name: String, task: String) throws -> WorkerDockEntry {
+    var raw: [String: JSONValue] = [
+      "id": .string("row-" + dispatch), "dispatchId": .string(dispatch), "source": "source",
+      "state": .string(state), "title": .string(task), "name": .string(name),
+      "agent": "codex", "stoppable": true
+    ]
+    if state == "failed" {
+      raw["settlement"] = "settled"
+      raw["reason"] = "Build failed"
+      raw["resultId"] = "report"
+    } else {
+      raw["progressNote"] = "Reviewing the test plan"
+    }
+    return try XCTUnwrap(WorkerDockEntry(.object(raw)))
+  }
+
+  static func approval(_ dispatch: String, closed: Bool = false) throws -> WorkerApprovalEntry {
+    var raw: [String: JSONValue] = [
+      "v": 1, "state": closed ? "answered" : "open", "approvalId": "request",
+      "worker": ["handle": "term_one", "taskId": "task", "dispatchId": .string(dispatch)],
+      "summary": [
+        "title": "Run the test suite?", "tool": "Shell", "detail": "swift test --filter ChatContractTests"
+      ],
+      "allowForSession": true, "allowedActions": ["allow", "deny"]
+    ]
+    if closed { raw["outcome"] = ["by": "person", "decision": "allow", "forSession": true] }
+    return try XCTUnwrap(
+      WorkerApprovalEntry([
+        "worker": ["label": "Mira", "agentKind": "codex", "task": ["title": "Check protocols"]],
+        "approval": .object(raw), "at": "2026-01-01T00:00:05Z", "askedAt": "2026-01-01T00:00:02Z"
+      ]))
+  }
+
+  static func turn() throws -> ChatTurnIndicator {
+    var turn = ChatTurnIndicator(working: false)
+    turn.workerState.dock = [
+      try entry("a", state: "running", name: "Mira", task: "Check protocols"),
+      try entry("b", state: "running", name: "Atlas", task: "Test changes"),
+      try entry("c", state: "failed", name: "Noah", task: "Build")
+    ]
+    turn.workerState.dockAvailable = true
+    turn.workerState.approvals = [try approval("a")]
+    turn.workerState.elsewhere = [
+      try XCTUnwrap(
+        WorkerDockElsewhere(["sessionId": "session_a", "source": "s", "running": 2, "title": "Sidebar"]))
+    ]
+    return turn
+  }
+
+  @MainActor static func callbacks() -> ChatCallbacks {
+    var callbacks = ChatCallbacks()
+    callbacks.answerWorker = { _, _ in }
+    callbacks.openWorker = { _ in }
+    callbacks.stopWorker = { _ in }
+    callbacks.clearWorker = { _ in }
+    callbacks.workerResult = { _ in nil }
+    return callbacks
+  }
+}
+
+final class WorkerRenderingTests: XCTestCase {
+  func testIdleDockCountsApprovalOnceAndKeepsUnacknowledgedFailures() throws {
+    var turn = try WorkerFixtures.turn()
+    let roster = WorkerRoster(turn)
+    XCTAssertFalse(turn.working)
+    XCTAssertTrue(roster.visible)
+    XCTAssertEqual(roster.rows.count, 3)
+    XCTAssertEqual(roster.running, 1)
+    XCTAssertEqual(roster.needsYou, 1)
+    XCTAssertEqual(roster.failed, 1)
+    XCTAssertEqual(roster.rows[0].note, "Run the test suite?")
+    XCTAssertEqual(roster.rows[1].note, "Reviewing the test plan")
+    XCTAssertEqual(roster.rows[0].badge.mark, .needsYou)
+    XCTAssertEqual(roster.elsewhere.first?.running, 2)
+    turn.workerState.dock.removeFirst(2)
+    turn.workerState.approvals = []
+    turn.workerState.elsewhere = []
+    XCTAssertTrue(WorkerRoster(turn).visible)
+    XCTAssertEqual(WorkerRoster(turn).mark, .needsYou)
+    turn.workerState.dock = []
+    XCTAssertFalse(WorkerRoster(turn).visible)
+    turn.workerState.approvals = [try WorkerFixtures.approval("a")]
+    XCTAssertTrue(WorkerRoster(turn).visible)
+    XCTAssertEqual(WorkerRoster(turn).needsYou, 1)
+  }
+
+  func testAuthoritativeChildViewsSuppressTaskDuplicatesAndStopsForSettledRows() throws {
+    var turn = ChatTurnIndicator()
+    turn.workerState.background = try XCTUnwrap(
+      BackgroundTaskState([
+        "state": "monitoring", "supportsTaskStop": true, "incomplete": true,
+        "tasks": [["kind": "agent", "id": "agent"], ["kind": "command", "id": "cmd"]],
+        "settledTasks": [["kind": "agent", "id": "prior"]],
+        "children": [
+          [
+            "id": "child", "providerId": "agent", "kind": "agent", "state": "working", "membership": "live",
+            "stoppable": true, "totalTokens": 1500
+          ],
+          [
+            "id": "command", "providerId": "cmd", "kind": "command", "state": "done", "membership": "settled",
+            "stoppable": true, "outcome": "failed"
+          ]
+        ]
+      ]))
+    let roster = WorkerRoster(turn)
+    XCTAssertTrue(roster.visible)
+    XCTAssertTrue(roster.incomplete)
+    XCTAssertEqual(roster.rows.count, 3)
+    XCTAssertEqual(roster.rows.first?.providerTarget, "agent")
+    XCTAssertNil(roster.rows[1].providerTarget)
+    XCTAssertNil(roster.rows[2].providerTarget)
+    XCTAssertEqual(roster.tokens, 1500)
+    XCTAssertEqual(roster.backgroundCount, 1)
+    XCTAssertEqual(roster.running, 1)
+  }
+
+  func testWorkerApprovalReceiptReturnsToAskedTime() throws {
+    let receipt = try WorkerFixtures.approval("d", closed: true)
+    let before = ChatRow(
+      item: .init(
+        itemId: "before", sequence: 1, observedAt: receipt.orderTime - 1000,
+        kind: .userMessage(text: "Test")))
+    let after = ChatRow(
+      item: .init(
+        itemId: "after", sequence: 2, observedAt: receipt.orderTime + 1000,
+        kind: .assistantMessage(text: "Done", isStreaming: false)))
+    let result = WorkerApprovalTimeline.applying([receipt], to: [before, after])
+    XCTAssertEqual(result.map(\.workerReceipt), [nil, receipt, nil])
+    XCTAssertEqual(result[1].workerReceipt?.receiptText, "Allowed for Session")
+    XCTAssertEqual(receipt.orderTime, 1_767_225_602_000)
+  }
+
+  func testSubagentSheetSeparatesChildOutputAndRetainsActionableGates() throws {
+    let child = OrcaChatScope(["agentId": "agent"])
+    let root = ChatRow(
+      item: .init(
+        itemId: "root", sequence: 1,
+        kind: .assistantMessage(text: "Main", isStreaming: false)))
+    let detail = ChatRow(
+      item: .init(
+        itemId: "detail", sequence: 3,
+        kind: .assistantMessage(text: "Child answer", isStreaming: false), scope: child))
+    let prompt = ChatRow(
+      item: .init(
+        itemId: "question", sequence: 4,
+        kind: .question(question: "Choose", options: [], resolutionState: "pending", selectedOptionId: nil),
+        scope: child), actionable: true)
+    let roster = try XCTUnwrap(
+      SubagentRosterEntry([
+        "itemId": "head", "sequence": 2, "revision": 1,
+        "entry": ["id": "agent", "label": "Review", "state": "working"]
+      ]))
+    let projection = SubagentThreads([root, detail, prompt], roster: [roster])
+    XCTAssertEqual(projection.conversation.count, 3)
+    XCTAssertEqual(projection.conversation[1].subagentHead?.title, "Review")
+    XCTAssertTrue(projection.conversation[2].actionable)
+    XCTAssertEqual(projection.children["agent"], [detail])
+    XCTAssertEqual(ChatWorker.active(in: [], roster: [roster]).first?.name, "Review")
+    let owner = OrcaChatScope([
+      "agentId": "task", "parentAgentId": "agent", "producerKind": "background",
+      "body": ["kind": "message", "blocks": [["type": "background-task", "taskId": "task"]]]
+    ])
+    XCTAssertEqual(owner.transcriptAgent, "agent")
+    XCTAssertEqual(owner.agent, "task")
+  }
+
+  func testCommandExitLabelUsesOnlySingleLineHostSummary() {
+    let command: [String: JSONValue] = [
+      "kind": "command", "taskId": "t", "state": "failed", "summary": "Process failed with exit code: 1"
+    ]
+    func status(_ changes: [String: JSONValue]) -> String? {
+      ChatCardContent(.init("background-task", .object(command.merging(changes) { _, next in next }))).state
+    }
+    XCTAssertEqual(status([:]), "exit 1")
+    XCTAssertEqual(status(["kind": "agent"]), "failed")
+    XCTAssertEqual(status(["parentToolUseId": "t"]), "failed")
+    XCTAssertEqual(status(["summary": "The log:\nexit code: 1"]), "failed")
+  }
+}
+
+extension ChatStreamPolishTests {
+  @MainActor
+  func testRenderWorkerDockAndApprovals() async throws {
+    guard let folder = ProcessInfo.processInfo.environment["FORCAS_CHAT_STREAM_RENDER_DIR"] else { return }
+    _ = NSApplication.shared
+    let directory = URL(fileURLWithPath: folder, isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let turn = try WorkerFixtures.turn()
+    let callbacks = WorkerFixtures.callbacks()
+    let entry = try XCTUnwrap(turn.workerState.approvals.first)
+    let receipt = try WorkerFixtures.approval("a", closed: true)
+    for scheme in [ColorScheme.light, .dark] {
+      try await capture("worker-dock", scheme: scheme, in: directory, spacing: 10) {
+        LiveStrip(turn: turn, callbacks: callbacks)
+        WorkerDockRoster(roster: WorkerRoster(turn), state: turn.workerState, callbacks: callbacks)
+        WorkerApprovalReceipt(entry: receipt, callbacks: callbacks)
+        WorkerApprovalCard(entry: entry, state: turn.workerState, callbacks: callbacks)
+      }
+      try await capture("worker-idle", scheme: scheme, in: directory) {
+        ChatTranscript(
+          rows: [
+            ChatRow(
+              item: .init(
+                itemId: "answer", sequence: 1,
+                kind: .assistantMessage(text: "Tests completed.", isStreaming: false)))
+          ], turn: turn, callbacks: callbacks
+        ).frame(height: 380)
+      }
+    }
+  }
+}

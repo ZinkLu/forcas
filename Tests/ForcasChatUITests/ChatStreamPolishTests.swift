@@ -488,7 +488,7 @@ extension ChatStreamPolishTests {
   }
 
   @MainActor
-  private func capture<Content: View>(
+  func capture<Content: View>(
     _ name: String, scheme: ColorScheme, in directory: URL, spacing: CGFloat = 8,
     settle: Duration = .milliseconds(80), @ViewBuilder _ content: () -> Content
   ) async throws {
