@@ -430,6 +430,41 @@ final class TerminalSessionTests: XCTestCase {
     XCTAssertFalse(session.controlling)
   }
 
+  func testContinuousResizePreviewsWithoutHostEchoAndLimitsNetworkTraffic() async throws {
+    let session = TerminalSession()
+    let client = PTYTransport()
+    let observing = Task { await session.bind(workspace: key, runtime: "local", client: client) }
+    defer {
+      observing.cancel()
+      session.unbind()
+    }
+    try await until { !session.terminals.isEmpty }
+    session.select(try XCTUnwrap(session.terminals.first))
+    try await until { session.canControl }
+    session.updateViewport(.init(columns: 64, rows: 20))
+    session.setControl(true)
+    for width in 65...83 {
+      session.updateViewport(.init(columns: width, rows: 21), cellSize: .init(width: 13, height: 32))
+      try await Task.sleep(for: .milliseconds(7))
+    }
+    let during = await client.writes.filter { $0.opcode == .resize }
+    XCTAssertGreaterThan(during.count, 1)
+    XCTAssertLessThan(during.count, 19)
+    let final = TerminalViewport(columns: 83, rows: 21)
+    try await until { session.screen?.viewport == final }
+    try await until {
+      guard let last = await client.writes.last, last.opcode == .resize else { return false }
+      return (try? JSONValue.decode(from: last.payload)) == final.json
+    }
+    let beforeScale = await client.writes.count
+    session.updateViewport(final, cellSize: .init(width: 7, height: 16))
+    try await Task.sleep(for: .milliseconds(55))
+    let afterScale = await client.writes.count
+    XCTAssertEqual(beforeScale, afterScale)
+    await client.output("\u{1b}[16t")
+    try await until { await client.writes.last?.payload == Data("\u{1b}[6;16;7t".utf8) }
+  }
+
   func testProcessReuseRejectedBeforeSubscribeAndPermissionLossClearsListing() async throws {
     let session = TerminalSession()
     let client = PTYTransport()

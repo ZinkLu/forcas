@@ -24,6 +24,10 @@ struct TerminalLayout: Sendable, Equatable {
   var viewport: TerminalViewport {
     TerminalViewport(columns: Int(size.width / column), rows: Int(size.height / Self.row))
   }
+  var cellSize: TerminalCellSize {
+    TerminalCellSize(
+      width: UInt32((column * scale).rounded()), height: UInt32((Self.row * scale).rounded()))
+  }
   var fitsMinimum: Bool { size.width >= column * 20 && size.height >= Self.row * 8 }
 
   func pixel(_ coordinate: CGFloat) -> CGFloat { (coordinate * scale).rounded() / scale }

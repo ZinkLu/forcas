@@ -50,6 +50,8 @@ public final class TerminalSession: ObservableObject {
   private var streamID: UInt32?
   private var decoder: TerminalDecoder?
   private var viewport: TerminalViewport?
+  private var cellSize = TerminalCellSize.fallback
+  private var reflow: Task<Void, Never>?
   private var output: Task<Void, Never>?
   private var input: Task<Void, Never>?
   private var resize: Task<Void, Never>?
@@ -298,7 +300,8 @@ public final class TerminalSession: ObservableObject {
                 // Keep the old image while a distinct decoder assembles the replacement.
                 self.decoder = TerminalDecoder(
                   stream: stream, token: token,
-                  scrollOffset: self.screen.flatMap { $0.atBottom ? nil : $0.scrollOffset })
+                  scrollOffset: self.screen.flatMap { $0.atBottom ? nil : $0.scrollOffset },
+                  cellSize: self.cellSize)
               }
               self.streamID = stream
               self.inspectForeground()
@@ -398,6 +401,7 @@ public final class TerminalSession: ObservableObject {
     guard canControl, let viewport else { return }
     controlling = true
     sendDimensions(viewport)
+    previewViewport()
     defer { firstReplies = nil }
     if let firstReplies, firstReplies.time.duration(to: .now) < .milliseconds(100) {
       send(.input, bytes: firstReplies.bytes, reply: true)
@@ -417,16 +421,42 @@ public final class TerminalSession: ObservableObject {
     }
   }
 
-  public func updateViewport(_ next: TerminalViewport) {
-    guard next != viewport else { return }
+  public func updateViewport(_ next: TerminalViewport, cellSize metrics: TerminalCellSize? = nil) {
+    let changed = next != viewport
+    let measured = metrics ?? cellSize
+    guard changed || cellSize != measured else { return }
     viewport = next
+    cellSize = measured
     guard controlling else { return }
+    previewViewport()
+    // Sample the most recent size while dragging, including the final size. Restarting a
+    // debounce timer for every mouse event would leave a continuous drag stale indefinitely.
+    guard changed, resize == nil else { return }
     let id = generation
-    resize?.cancel()
     resize = Task { [weak self] in
-      do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
-      guard let self, self.generation == id, self.controlling else { return }
-      self.sendDimensions(next)
+      do { try await Task.sleep(for: .milliseconds(32)) } catch { return }
+      guard let self, self.generation == id, self.controlling, let viewport = self.viewport else { return }
+      self.resize = nil
+      self.sendDimensions(viewport)
+    }
+  }
+
+  private func previewViewport() {
+    guard reflow == nil, let decoder else { return }
+    let id = generation
+    reflow = Task { [weak self] in
+      // Coalesce layout passes in the same event turn without waiting for the network.
+      await Task.yield()
+      guard let self, self.generation == id, self.controlling, let size = self.viewport else { return }
+      self.reflow = nil
+      do {
+        let result = try await decoder.preview(size, cellSize: self.cellSize)
+        guard self.generation == id, self.controlling else { return }
+        if !result.replies.isEmpty { self.answer(result.replies) }
+        if result.changed { self.paint(decoder, generation: id) }
+      } catch {
+        if self.generation == id, !Task.isCancelled { self.finish(.failure(error)) }
+      }
     }
   }
 
@@ -646,12 +676,13 @@ public final class TerminalSession: ObservableObject {
     writes?.finish()
     writes = nil
     firstReplies = nil
-    for task in [input, output, render, resize, watchdog, scrollTask, inspection, reconnect] {
+    for task in [input, output, render, reflow, resize, watchdog, scrollTask, inspection, reconnect] {
       task?.cancel()
     }
     input = nil
     output = nil
     render = nil
+    reflow = nil
     resize = nil
     watchdog = nil
     scrollTask = nil

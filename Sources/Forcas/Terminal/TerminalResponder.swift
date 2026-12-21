@@ -439,8 +439,7 @@ struct TerminalResponder: NSViewRepresentable {
       let pointer = TerminalPointer(
         action, button: button, modifiers: TerminalKeys.modifiers(event), cell: cell(event),
         pixelX: Float((point.x - gridOrigin.x) * scale), pixelY: Float((point.y - gridOrigin.y) * scale),
-        cellWidth: UInt32((layout.column * scale).rounded()),
-        cellHeight: UInt32((TerminalLayout.row * scale).rounded()))
+        cellWidth: layout.cellSize.width, cellHeight: layout.cellSize.height)
       parent.terminal.input(.pointer(pointer))
       return true
     }

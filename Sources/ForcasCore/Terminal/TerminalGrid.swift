@@ -2,6 +2,19 @@ import Foundation
 import GhosttyVt
 import OrcaProtocol
 
+/// Native backing pixels, independent of the row/column-only Orca viewport contract.
+public struct TerminalCellSize: Equatable, Sendable {
+  public let width: UInt32
+  public let height: UInt32
+
+  public init(width: UInt32, height: UInt32) {
+    self.width = min(4096, max(1, width))
+    self.height = min(4096, max(1, height))
+  }
+
+  static let fallback = TerminalCellSize(width: 8, height: 16)
+}
+
 public struct TerminalColor: Equatable, Sendable {
   public let red: UInt8
   public let green: UInt8
@@ -90,7 +103,7 @@ public struct TerminalScreen: Equatable, Sendable {
 }
 
 /// Non-Sendable native handles are confined to a TerminalDecoder actor.
-/// Only writeLive opens a reply window. Local commands and snapshot replay are always silent.
+/// Only live output and live geometry changes open a reply window. Replay is always silent.
 final class TerminalGrid {
   private(set) var terminal: GhosttyTerminal?
   var selectionID: UUID?
@@ -107,9 +120,11 @@ final class TerminalGrid {
   private var didReset = false
   private(set) var state = TerminalLiveState()
   private(set) var viewport: TerminalViewport
+  private(set) var cellSize: TerminalCellSize
 
-  init(_ viewport: TerminalViewport) throws {
+  init(_ viewport: TerminalViewport, cellSize: TerminalCellSize = .fallback) throws {
     self.viewport = viewport
+    self.cellSize = cellSize
     guard
       ghostty_terminal_new(nil, &terminal, UInt16(viewport.columns), UInt16(viewport.rows))
         == GHOSTTY_SUCCESS,
@@ -127,6 +142,11 @@ final class TerminalGrid {
     ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES, &bytes)
     ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_LINES, &lines)
     ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT, &noImages)
+    guard
+      ghostty_terminal_resize(
+        terminal, UInt16(viewport.columns), UInt16(viewport.rows), cellSize.width, cellSize.height
+      ) == GHOSTTY_SUCCESS
+    else { throw OrcaRpcError.invalidResponse }
     try installCallbacks()
   }
 
@@ -148,7 +168,7 @@ final class TerminalGrid {
       let grid = Unmanaged<TerminalGrid>.fromOpaque(context).takeUnretainedValue()
       result.pointee = .init(
         rows: UInt16(grid.viewport.rows), columns: UInt16(grid.viewport.columns),
-        cell_width: 8, cell_height: 17)
+        cell_width: grid.cellSize.width, cell_height: grid.cellSize.height)
       return true
     }
     let title: GhosttyTerminalTitleChangedFn = { terminal, context in
@@ -281,12 +301,25 @@ final class TerminalGrid {
     return packet.isEmpty ? [] : [packet]
   }
 
-  func resize(_ size: TerminalViewport) throws {
-    guard viewport != size else { return }
-    guard ghostty_terminal_resize(terminal, UInt16(size.columns), UInt16(size.rows), 8, 17) == GHOSTTY_SUCCESS
+  func resizeLive(_ size: TerminalViewport, cellSize: TerminalCellSize) throws -> Data {
+    // DEC mode 2048 asks for an in-band size report when the native grid changes.
+    replies = Data()
+    defer { replies = nil }
+    try resize(size, cellSize: cellSize)
+    return replies ?? Data()
+  }
+
+  func resize(_ size: TerminalViewport, cellSize next: TerminalCellSize? = nil) throws {
+    let metrics = next ?? cellSize
+    guard viewport != size || metrics != cellSize else { return }
+    guard
+      ghostty_terminal_resize(
+        terminal, UInt16(size.columns), UInt16(size.rows), metrics.width, metrics.height
+      ) == GHOSTTY_SUCCESS
     else { throw OrcaRpcError.invalidResponse }
+    if viewport != size { cachedRows = [] }
     viewport = size
-    cachedRows = []
+    cellSize = metrics
   }
 
   func scroll(to offset: Int) {

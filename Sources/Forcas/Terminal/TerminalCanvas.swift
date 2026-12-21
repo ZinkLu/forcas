@@ -264,6 +264,7 @@ struct LiveTerminal: View {
 
   private struct Attachment: Equatable {
     let viewport: TerminalViewport?
+    let cellSize: TerminalCellSize
     let ready: Bool
   }
 
@@ -314,6 +315,7 @@ struct LiveTerminal: View {
         let layout = TerminalLayout(column: TerminalLayout.cellWidth, size: geometry.size, scale: scale)
         let attachment = Attachment(
           viewport: layout.fitsMinimum ? layout.viewport : nil,
+          cellSize: layout.cellSize,
           ready: terminal.canControl && !terminal.controlling)
         ZStack {
           if let screen = terminal.screen {
@@ -333,7 +335,7 @@ struct LiveTerminal: View {
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
           .onChange(of: attachment, initial: true) { _, value in
             guard let viewport = value.viewport else { return }
-            terminal.updateViewport(viewport)
+            terminal.updateViewport(viewport, cellSize: value.cellSize)
             if value.ready && !terminal.controlling { terminal.setControl(true) }
           }
       }

@@ -220,6 +220,15 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     host.layoutSubtreeIfNeeded()
     let resized = TerminalViewport(columns: Int(588 / TerminalLayout.cellWidth), rows: 34)
     try await until { session.screen?.viewport == resized }
+    // A local optimistic paint alone must not satisfy the PTY resize check.
+    let dimensions = "\(resized.rows) \(resized.columns)"
+    let check = """
+      for i in {1..40}; do [ "$(stty size)" = "\(dimensions)" ] && break; sleep 0.05; done
+      printf 'GRID_%s\\n' "$(stty size)"
+      """
+    session.type(check.replacingOccurrences(of: "\n", with: "\r") + "\r")
+    try await until { session.screen?.visibleText.contains("GRID_\(dimensions)") == true }
+    print("Private canvas host rows and columns \(dimensions)")
     observation.cancel()
     await observation.value
     let closed = await app.close(target)

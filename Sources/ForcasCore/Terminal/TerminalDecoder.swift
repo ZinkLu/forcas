@@ -24,9 +24,16 @@ actor TerminalDecoder {
   private var received = 0
   private var creditBytes = Data()
   private var heldSince: ContinuousClock.Instant?
+  private var cellSize: TerminalCellSize
+  private var geometry = TerminalGeometry()
+  private var deferredSize: TerminalViewport?
 
-  init(stream: UInt32, token: String? = nil, scrollOffset: Int? = nil) {
+  init(
+    stream: UInt32, token: String? = nil, scrollOffset: Int? = nil,
+    cellSize: TerminalCellSize = .fallback
+  ) {
     self.stream = stream
+    self.cellSize = cellSize
     streamToken = token
     restoreOffset = scrollOffset
   }
@@ -47,7 +54,21 @@ actor TerminalDecoder {
     self.stream = stream
     streamToken = token
     appliedUnits = 0
+    geometry = TerminalGeometry()
     return grid.state
+  }
+
+  func preview(_ size: TerminalViewport, cellSize: TerminalCellSize) throws -> Output {
+    try Task.checkCancellation()
+    self.cellSize = cellSize
+    if incoming != nil { deferredSize = size }
+    guard let grid, grid.viewport != size || grid.cellSize != cellSize else { return Output() }
+    geometry.preview(from: grid.viewport, to: size)
+    if incoming != nil {
+      try grid.resize(size, cellSize: cellSize)
+      return Output(changed: true)
+    }
+    return try Output(changed: true, replies: grid.resizeLive(size, cellSize: cellSize))
   }
 
   func consume(_ packet: TerminalFrame) throws -> Output {
@@ -63,7 +84,7 @@ actor TerminalDecoder {
       }
       // A recovery snapshot replaces part of the output ledger and cannot be resumed.
       if grid != nil { streamToken = nil }
-      incoming = try TerminalGrid(size)
+      incoming = try TerminalGrid(size, cellSize: cellSize)
       snapshotMetadata = TerminalMetadata(meta)
       keyboardFlags = meta["kittyKeyboardFlags"]?.intValue
       tail = Data((meta["pendingEscapeTailAnsi"]?.stringValue ?? "").utf8)
@@ -84,6 +105,8 @@ actor TerminalDecoder {
       }
       keyboardFlags = nil
       incoming.write(tail)
+      if let deferredSize { try incoming.resize(deferredSize, cellSize: cellSize) }
+      deferredSize = nil
       if let restoreOffset { incoming.scroll(to: restoreOffset) }
       restoreOffset = nil
       tail = Data()
@@ -122,11 +145,17 @@ actor TerminalDecoder {
         changed: !bytes.isEmpty, credit: units, replies: replies,
         state: grid.state == prior ? nil : grid.state)
     case .resized:
-      guard let size = TerminalViewport(try JSONValue.decode(from: packet.payload)) else {
+      let value = try JSONValue.decode(from: packet.payload)
+      guard let size = TerminalViewport(value) else {
         throw OrcaRpcError.invalidResponse
       }
-      try grid?.resize(size)
-      return Output(changed: grid != nil)
+      guard geometry.accept(size, layout: value) else { return Output() }
+      if incoming != nil {
+        deferredSize = size
+        return Output()
+      }
+      guard let grid, grid.viewport != size else { return Output() }
+      return try Output(changed: true, replies: grid.resizeLive(size, cellSize: cellSize))
     case .error:
       throw OrcaRpcError.closed
     case .writeUnavailable:
