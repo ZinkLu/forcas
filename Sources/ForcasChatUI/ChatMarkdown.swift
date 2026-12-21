@@ -121,12 +121,22 @@ public enum ChatMarkdown: Equatable, Sendable {
   public static func parse(
     _ markdown: String, assistant: Bool = true, streaming: Bool = false, directiveLimit: Int = 8
   ) -> [Self] {
-    ForcasSignposts.measure("markdown.parse") {
+    let key = ChatRenderCache.MarkdownKey(
+      text: markdown, assistant: assistant, streaming: streaming, directiveLimit: directiveLimit)
+    if let cached = ChatRenderCache.markdown.get(key) {
+      return cached
+    }
+    let blocks = ForcasSignposts.measure("markdown.parse") {
       parseUncached(markdown, assistant: assistant, streaming: streaming, directiveLimit: directiveLimit)
     }
+    // Cache settled messages and bounded streaming snapshots to avoid repeat work on scroll/redraw.
+    if !streaming || markdown.utf8.count <= 16_384 {
+      ChatRenderCache.markdown.set(blocks, for: key, cost: max(64, markdown.utf8.count))
+    }
+    return blocks
   }
 
-  private static func parseUncached(
+  static func parseUncached(
     _ markdown: String, assistant: Bool, streaming: Bool, directiveLimit: Int
   ) -> [Self] {
     var blocks: [Self] = []

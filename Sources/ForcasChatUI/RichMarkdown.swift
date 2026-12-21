@@ -189,6 +189,18 @@ enum CodeColors {
     guard source.utf8.count <= 65_536, !["", "text", "txt", "plain"].contains(language), let tokens else {
       return AttributedString(source)
     }
+    let key = ChatRenderCache.CodeKey(source: source, language: language, dark: glass.dark)
+    if let cached = ChatRenderCache.code.get(key) {
+      return cached
+    }
+    let result = highlightUncached(source, tokens: tokens, glass: glass)
+    ChatRenderCache.code.set(result, for: key, cost: max(64, source.utf8.count))
+    return result
+  }
+
+  static func highlightUncached(
+    _ source: String, tokens: NSRegularExpression, glass: Glass
+  ) -> AttributedString {
     let ns = source as NSString
     var output = AttributedString()
     var index = 0

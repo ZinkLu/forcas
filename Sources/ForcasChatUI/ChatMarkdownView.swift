@@ -1,24 +1,60 @@
 import Foundation
 import SwiftUI
 
-struct ChatMarkdownView: View {
+struct ChatMarkdownView: View, Equatable {
   let text: String
   let assistant: Bool
   let streaming: Bool
   let callbacks: ChatCallbacks
   var append: InkAppend?
   var directiveLimit = 8
+  private let callbackBox: ChatCallbackBox?
   @Environment(\.colorScheme) private var scheme
+
+  init(
+    text: String, assistant: Bool, streaming: Bool, callbacks: ChatCallbacks,
+    append: InkAppend? = nil, directiveLimit: Int = 8, callbackBox: ChatCallbackBox? = nil
+  ) {
+    self.text = text
+    self.assistant = assistant
+    self.streaming = streaming
+    self.callbacks = callbacks
+    self.append = append
+    self.directiveLimit = directiveLimit
+    self.callbackBox = callbackBox
+  }
+
+  nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+    guard lhs.text == rhs.text, lhs.assistant == rhs.assistant, lhs.streaming == rhs.streaming,
+      lhs.append == rhs.append, lhs.directiveLimit == rhs.directiveLimit
+    else { return false }
+    if let leftBox = lhs.callbackBox, let rightBox = rhs.callbackBox {
+      return leftBox === rightBox
+    }
+    return lhs.callbackBox == nil && rhs.callbackBox == nil
+  }
+
+  private struct BlockEntry: Identifiable {
+    let id: String
+    let node: ChatMarkdown
+    let live: Bool
+  }
+
+  private var activeCallbacks: ChatCallbacks {
+    callbackBox?.current ?? callbacks
+  }
 
   var body: some View {
     let glass = Glass(scheme)
-    let blocks = ChatMarkdown.parse(
+    let parsed = ChatMarkdown.parse(
       text, assistant: assistant, streaming: streaming, directiveLimit: directiveLimit)
+    let entries = Self.identify(parsed, streaming: streaming)
+    let resolvedCallbacks = activeCallbacks
     VStack(alignment: .leading, spacing: 8) {
-      ForEach(blocks.indices, id: \.self) { i in
-        block(blocks[i], live: streaming && i == blocks.count - 1, glass: glass)
+      ForEach(entries) { entry in
+        block(entry.node, live: entry.live, glass: glass, callbacks: resolvedCallbacks)
       }
-      if streaming && blocks.isEmpty { InkText(text: "", streaming: true) }
+      if streaming && parsed.isEmpty { InkText(text: "", streaming: true) }
     }.font(.chat(13)).foregroundStyle(glass.primary).tint(glass.secondary)
       .environment(
         \.openURL,
@@ -26,14 +62,36 @@ struct ChatMarkdownView: View {
           guard let scheme = url.scheme?.lowercased(), ["https", "http", "mailto"].contains(scheme) else {
             return .discarded
           }
-          guard let open = callbacks.openURL else { return .systemAction }
+          guard let open = activeCallbacks.openURL else { return .systemAction }
           open(url)
           return .handled
         })
   }
 
+  /// Stable block identifiers: settled blocks combine kind, content hash, and occurrence count;
+  /// the live streaming tail preserves index identity so `InkText` keeps its reveal ledger.
+  private static func identify(_ blocks: [ChatMarkdown], streaming: Bool) -> [BlockEntry] {
+    var counts: [Int: Int] = [:]
+    return blocks.enumerated().map { index, node in
+      let live = streaming && index == blocks.count - 1
+      let id: String
+      if live {
+        id = "live:\(node.kindTag):\(index)"
+      } else {
+        var hasher = Hasher()
+        hasher.combine(node.kindTag)
+        node.hashContent(into: &hasher)
+        let signature = hasher.finalize()
+        let occurrence = counts[signature, default: 0]
+        counts[signature] = occurrence + 1
+        id = "settled:\(node.kindTag):\(signature):\(occurrence)"
+      }
+      return BlockEntry(id: id, node: node, live: live)
+    }
+  }
+
   @ViewBuilder
-  private func block(_ node: ChatMarkdown, live: Bool, glass: Glass) -> some View {
+  private func block(_ node: ChatMarkdown, live: Bool, glass: Glass, callbacks: ChatCallbacks) -> some View {
     switch node {
     case .prose(let text):
       if !live, let math = MathFragments.parse(text) {
@@ -81,8 +139,62 @@ struct ChatMarkdownView: View {
 }
 
 func inline(_ text: String) -> AttributedString {
-  (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+  if let cached = ChatRenderCache.inline.get(text) {
+    return cached
+  }
+  let parsed =
+    (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
     ?? AttributedString(text)
+  if text.utf8.count <= 16_384 {
+    ChatRenderCache.inline.set(parsed, for: text, cost: max(32, text.utf8.count))
+  }
+  return parsed
+}
+
+private extension ChatMarkdown {
+  var kindTag: Int {
+    switch self {
+    case .prose: 0
+    case .heading: 1
+    case .quote: 2
+    case .callout: 3
+    case .math: 4
+    case .list: 5
+    case .divider: 6
+    case .code: 7
+    case .table: 8
+    case .visual: 9
+    case .webhook: 10
+    }
+  }
+
+  func hashContent(into hasher: inout Hasher) {
+    switch self {
+    case .prose(let text): hasher.combine(text)
+    case .heading(let level, let text):
+      hasher.combine(level)
+      hasher.combine(text)
+    case .quote(let text): hasher.combine(text)
+    case .callout(let kind, let text):
+      hasher.combine(kind)
+      hasher.combine(text)
+    case .math(let formula): hasher.combine(formula)
+    case .list(let mark, let text):
+      hasher.combine(mark)
+      hasher.combine(text)
+    case .divider: break
+    case .code(let language, let text):
+      hasher.combine(language)
+      hasher.combine(text)
+    case .table(let headers, _, let rows):
+      hasher.combine(headers)
+      hasher.combine(rows)
+    case .visual(let file, let title):
+      hasher.combine(file)
+      hasher.combine(title)
+    case .webhook(let hook): hasher.combine(hook)
+    }
+  }
 }
 
 private struct ChatTable: View {

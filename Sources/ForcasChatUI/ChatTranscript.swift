@@ -179,10 +179,14 @@ private struct ScrollOwner: NSViewRepresentable {
 enum ChatTranscriptMetrics {
   static var transcriptBodies = 0
   static var messageBodies = 0
+  static var recordRowIDs = false
+  static var evaluatedRowIDs: [String] = []
 
-  static func reset() {
+  static func reset(recordRowIDs: Bool = false) {
     transcriptBodies = 0
     messageBodies = 0
+    self.recordRowIDs = recordRowIDs
+    evaluatedRowIDs = []
   }
 }
 
@@ -200,6 +204,7 @@ public struct ChatTranscript: View {
   @State private var interacting = false
   @State private var loadingEarlier = false
   @State private var reader = TranscriptReader()
+  @State private var callbackBox = ChatCallbackBox()
   @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceMotion) private var reduce
   @Namespace private var viewport
@@ -231,7 +236,10 @@ public struct ChatTranscript: View {
   }
 
   public var body: some View {
-    let _ = { ChatTranscriptMetrics.transcriptBodies &+= 1 }()
+    let _ = {
+      ChatTranscriptMetrics.transcriptBodies &+= 1
+      callbackBox.current = callbacks
+    }()
     let glass = Glass(scheme)
     GeometryReader { size in
       let height = size.size.height
@@ -249,7 +257,8 @@ public struct ChatTranscript: View {
               }.glassControl().disabled(loadingEarlier).frame(maxWidth: .infinity)
             }
             ForEach(rows) { row in
-              ChatMessage(row: row, turn: turn, callbacks: callbacks)
+              ChatMessage(row: row, turn: turn, callbacks: callbacks, callbackBox: callbackBox)
+                .equatable()
                 .id(row.id)
                 .onGeometryChange(for: CGRect.self) {
                   $0.frame(in: .named(space))
@@ -336,19 +345,108 @@ private struct TranscriptScroll: ViewModifier {
   }
 }
 
-public struct ChatMessage: View {
+/// Per-row projection of turn and host capabilities so settled rows skip body evaluation
+/// when a streaming token arrives on the final message or unrelated worker stats change.
+private struct ChatRowSlice: Equatable {
+  let working: Bool
+  let isStreamingItem: Bool
+  let append: InkAppend?
+  let suppressBotMarkers: Bool
+  let submissionProblem: String?
+  let canCancelPrompt: Bool
+  let hasCancelPrompt: Bool
+  let hasOpenFile: Bool
+  let hasViewDetails: Bool
+  let hasOpenWorker: Bool
+  let hasStopWorker: Bool
+  let hasRewind: Bool
+
+  @MainActor
+  init(row: ChatRow, turn: ChatTurnIndicator, callbacks: ChatCallbacks) {
+    let item = row.item
+    let actions = row.actions.isEmpty ? [item] : row.actions
+    let renderer = ChatBlockRegistry.resolve(item)
+    let streaming = turn.streamingItem == item.id
+    let needsWorking: Bool
+    switch renderer {
+    case .assistant:
+      if case .assistantMessage(_, let live) = item.kind {
+        needsWorking = live || streaming
+      } else {
+        needsWorking = false
+      }
+    case .thinking:
+      if case .reasoning(_, true) = actions.last?.kind {
+        needsWorking = true
+      } else {
+        needsWorking = false
+      }
+    case .tool:
+      needsWorking = actions.contains { $0.toolStatus == .running }
+    default:
+      needsWorking = false
+    }
+    working = needsWorking && turn.working
+    isStreamingItem = streaming
+    append = streaming ? turn.append : nil
+    suppressBotMarkers = renderer == .assistant ? turn.suppressBotMarkers : false
+    submissionProblem =
+      (item.id == item.origin || renderer == .user) ? callbacks.submissionProblems[item.origin] : nil
+    canCancelPrompt =
+      (renderer == .question || renderer == .approval) ? callbacks.canCancelPrompt(item) : false
+    hasCancelPrompt = callbacks.cancelPrompt != nil
+    hasOpenFile = callbacks.openFile != nil
+    hasViewDetails = callbacks.viewDetails != nil
+    hasOpenWorker = callbacks.openWorker != nil
+    hasStopWorker = callbacks.stopWorker != nil
+    hasRewind = callbacks.rewind != nil
+  }
+}
+
+public struct ChatMessage: View, Equatable {
   public let row: ChatRow
   public let turn: ChatTurnIndicator
   public let callbacks: ChatCallbacks
+  private let slice: ChatRowSlice
+  private let callbackBox: ChatCallbackBox?
 
   public init(row: ChatRow, turn: ChatTurnIndicator = .init(), callbacks: ChatCallbacks = .init()) {
     self.row = row
     self.turn = turn
     self.callbacks = callbacks
+    self.slice = ChatRowSlice(row: row, turn: turn, callbacks: callbacks)
+    self.callbackBox = nil
   }
+
+  init(
+    row: ChatRow, turn: ChatTurnIndicator, callbacks: ChatCallbacks, callbackBox: ChatCallbackBox
+  ) {
+    self.row = row
+    self.turn = turn
+    self.callbacks = callbacks
+    self.slice = ChatRowSlice(row: row, turn: turn, callbacks: callbacks)
+    self.callbackBox = callbackBox
+  }
+
+  public nonisolated static func == (lhs: ChatMessage, rhs: ChatMessage) -> Bool {
+    guard lhs.row == rhs.row, lhs.slice == rhs.slice else { return false }
+    if let leftBox = lhs.callbackBox, let rightBox = rhs.callbackBox {
+      return leftBox === rightBox
+    }
+    return lhs.callbackBox == nil && rhs.callbackBox == nil
+  }
+
+  private var activeCallbacks: ChatCallbacks {
+    callbackBox?.current ?? callbacks
+  }
+
   public var body: some View {
-    let _ = { ChatTranscriptMetrics.messageBodies &+= 1 }()
+    let _ = {
+      ChatTranscriptMetrics.messageBodies &+= 1
+      if ChatTranscriptMetrics.recordRowIDs { ChatTranscriptMetrics.evaluatedRowIDs.append(row.id) }
+    }()
     let item = row.item
+    let callbacks = activeCallbacks
     VStack(alignment: .leading, spacing: 8) {
       switch ChatBlockRegistry.resolve(item) {
       case .user:
@@ -356,28 +454,29 @@ public struct ChatMessage: View {
       case .assistant:
         if case .assistantMessage(let source, let live) = item.kind {
           let text =
-            turn.suppressBotMarkers
-            ? BotAnswers.words(source, streaming: live || turn.streamingItem == item.id) : source
+            slice.suppressBotMarkers
+            ? BotAnswers.words(source, streaming: live || slice.isStreamingItem) : source
           if let event = Self.browserTitle(text) {
             ChatNotice(text: event, annotation: .notice(.information))
           } else if !text.isEmpty {
             ChatMarkdownView(
               text: text, assistant: true,
-              streaming: turn.working && (live || turn.streamingItem == item.id), callbacks: callbacks,
-              append: turn.streamingItem == item.id ? turn.append : nil, directiveLimit: row.directiveLimit
+              streaming: slice.working && (live || slice.isStreamingItem), callbacks: callbacks,
+              append: slice.append, directiveLimit: row.directiveLimit, callbackBox: callbackBox
             )
+            .equatable()
             .contextMenu {
               Button("Copy") {
                 let prose = item.detail.textBlocks.compactMap { $0["text"]?.stringValue }.joined(
                   separator: "\n\n")
-                callbacks.copy(ChatMarkdown.copyText(prose.isEmpty ? source : prose))
+                activeCallbacks.copy(ChatMarkdown.copyText(prose.isEmpty ? source : prose))
               }
             }
           }
         }
-      case .thinking: ThinkingStrip(actions: actions, working: turn.working)
+      case .thinking: ThinkingStrip(actions: actions, working: slice.working)
       case .tool:
-        ExecutionCard(actions: actions, callbacks: callbacks, working: turn.working, images: row.images)
+        ExecutionCard(actions: actions, callbacks: callbacks, working: slice.working, images: row.images)
       case .tasks:
         if let plan = item.acceptedTasks { ChatTasks(list: plan) }
       case .diff:
@@ -410,9 +509,7 @@ public struct ChatMessage: View {
           ChatNotice(text: (outcome ?? state).capitalized, annotation: item.annotation)
         }
       }
-      if let status = callbacks.submissionProblems[item.origin],
-        item.id == item.origin || ChatBlockRegistry.resolve(item) == .user
-      {
+      if let status = slice.submissionProblem {
         Text(verbatim: status).font(.chat(11)).foregroundStyle(.secondary).frame(
           maxWidth: .infinity, alignment: .trailing)
       }

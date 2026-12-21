@@ -2,6 +2,17 @@ import Foundation
 import OrcaProtocol
 import SwiftUI
 
+/// Identity-stable reference wrapper so row views can conform to `Equatable` without comparing closures,
+/// while always invoking the host's latest callback snapshot.
+@MainActor
+final class ChatCallbackBox {
+  var current: ChatCallbacks
+
+  init(_ callbacks: ChatCallbacks = .init()) {
+    self.current = callbacks
+  }
+}
+
 /// Explicit embedding boundary. The renderer has no access to sessions, credentials, or a shell controller.
 @MainActor
 public struct ChatCallbacks {

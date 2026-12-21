@@ -90,4 +90,108 @@ final class ChatInvalidationTests: XCTestCase {
       explorerPublications, 0,
       "Updating explorer.location must not trigger WorkspaceExplorer.objectWillChange")
   }
+
+  @MainActor
+  func testStreamingFlushOnlyReEvaluatesTheStreamingRow() async throws {
+    _ = NSApplication.shared
+    let store = CompanionStore(preferences: WindowPreferences(), preview: .init())
+    let ui = CompanionUI(store: store)
+    let session = store.primary
+    session.activeSessionId = "s-stream"
+
+    var items = (0..<12).map { index in
+      OrcaChatItem(
+        itemId: "m-\(index)",
+        sequence: index + 1,
+        revision: 1,
+        kind: index.isMultiple(of: 2)
+          ? .userMessage(text: "Prompt #\(index)")
+          : .assistantMessage(text: "Settled reply #\(index) with **bold** and `code`.", isStreaming: false)
+      )
+    }
+    items.append(
+      OrcaChatItem(
+        itemId: "m-live",
+        sequence: 13,
+        revision: 1,
+        kind: .assistantMessage(text: "Streaming", isStreaming: true)
+      ))
+
+    let page: JSONValue = [
+      "sessionId": "s-stream",
+      "epoch": "e1",
+      "working": true,
+      "actionablePromptIds": []
+    ]
+    session.installChatPage(page, items: items, polling: false)
+    let draft = session.activeDraft
+
+    let bounds = CGRect(x: 0, y: 0, width: 640, height: 640)
+    let root = SessionChat(ui: ui, session: session, draft: draft)
+      .frame(width: bounds.width, height: bounds.height)
+      .environment(\.allowsRuntimeRequests, false)
+      .environment(\.colorScheme, .dark)
+    let host = NSHostingView(rootView: root)
+    host.sizingOptions = []
+    let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = host
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    host.frame = bounds
+    host.layoutSubtreeIfNeeded()
+    try await Task.sleep(for: .milliseconds(80))
+    host.layoutSubtreeIfNeeded()
+
+    ChatTranscriptMetrics.reset(recordRowIDs: true)
+    defer { ChatTranscriptMetrics.reset() }
+
+    // Stream 5 consecutive token appends to the final message.
+    var text = "Streaming"
+    for step in 1...5 {
+      text += " token\(step)"
+      items[items.count - 1] = OrcaChatItem(
+        itemId: "m-live",
+        sequence: 13,
+        revision: step + 1,
+        kind: .assistantMessage(text: text, isStreaming: true)
+      )
+      session.installChatPage(page, items: items, polling: true)
+      host.layoutSubtreeIfNeeded()
+      await Task.yield()
+    }
+    try await Task.sleep(for: .milliseconds(40))
+    host.layoutSubtreeIfNeeded()
+
+    let evaluatedSettled = ChatTranscriptMetrics.evaluatedRowIDs.filter { $0 != "m-live" }
+    XCTAssertTrue(
+      ChatTranscriptMetrics.evaluatedRowIDs.contains("m-live"),
+      "The streaming tail row must update")
+    XCTAssertTrue(
+      evaluatedSettled.isEmpty,
+      "Settled rows must be skipped during streaming flushes, got: \(evaluatedSettled)")
+  }
+
+  @MainActor
+  func testBoundedRenderCacheEvictsLRUAndSeparatesThemes() {
+    let lru = BoundedLRUCache<String, Int>(maxCount: 2, maxCost: 100)
+    lru.set(1, for: "a", cost: 10)
+    lru.set(2, for: "b", cost: 10)
+    XCTAssertEqual(lru.get("a"), 1)  // promotes "a" over "b"
+    lru.set(3, for: "c", cost: 10)
+    XCTAssertNil(lru.get("b"))
+    XCTAssertEqual(lru.get("a"), 1)
+    XCTAssertEqual(lru.get("c"), 3)
+
+    ChatRenderCache.clearAll()
+    let sample = "let x = 42 // comment"
+    let light = CodeColors.highlighted(sample, language: "swift", glass: Glass(.light))
+    let dark = CodeColors.highlighted(sample, language: "swift", glass: Glass(.dark))
+    XCTAssertEqual(String(light.characters), sample)
+    XCTAssertEqual(String(dark.characters), sample)
+    XCTAssertNotEqual(light, dark)
+    XCTAssertEqual(CodeColors.highlighted(sample, language: "swift", glass: Glass(.dark)), dark)
+  }
 }
