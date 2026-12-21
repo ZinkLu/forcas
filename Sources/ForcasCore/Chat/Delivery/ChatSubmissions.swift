@@ -122,6 +122,14 @@ struct ChatSubmissions {
     }
   }
 
+  func permitsRewind(_ id: String) -> Bool {
+    guard problems[id] == nil, echoes[id] == nil, !hidden.contains(id) else { return false }
+    guard let record = records[id] else { return true }
+    guard record["dispatchState"] == "accepted", let key = record["providerItemId"]?.stringValue
+    else { return false }
+    return key.hasPrefix("codex:") || key.hasPrefix("claude:")
+  }
+
   func includingEchoes(_ rows: [OrcaChatItem]) -> [OrcaChatItem] {
     let journal = rows.filter { $0.revision >= 0 }
     let superseded = Set(journal.compactMap { aliases[$0.id] })

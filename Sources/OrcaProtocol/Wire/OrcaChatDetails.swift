@@ -151,6 +151,8 @@ public struct OrcaChatDetail: Equatable, Sendable {
   public let interrupt: Bool
   public let contextClear: Bool
   public let automatic: Bool
+  public let personalPrompt: Bool
+  public let forkBoundary: Bool
   public var workedSeconds: Double? {
     if let seconds = lifecycle?["workedSeconds"]?.doubleValue { return seconds }
     if let duration = lifecycle?["durationMs"]?.doubleValue { return max(0, floor(duration / 1000)) }
@@ -184,6 +186,14 @@ public struct OrcaChatDetail: Equatable, Sendable {
     automatic =
       from?.objectValue != nil || raw["automationRun"]?.objectValue != nil
       || origin == "card-answer" || origin == "bot-created"
+    personalPrompt =
+      role == "user" && raw["kind"] == "message"
+      && from == nil && !automatic && origin == nil && sentAs == nil && raw["asker"] == nil
+      && raw["command"] == nil && !shortened && !blocks.isEmpty
+      && blocks.allSatisfy { $0["type"] == "text" || $0["type"] == "image-ref" }
+    forkBoundary =
+      raw["kind"] == "status"
+      && (raw["forkedFrom"] != nil || raw["presentation"] == "forked-from")
     sender =
       raw["from"]?["senders"]?.arrayValue?.compactMap { $0["name"]?.stringValue ?? $0["agent"]?.stringValue }
       .joined(separator: ", ") ?? raw["from"]?["name"]?.stringValue

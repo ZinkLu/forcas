@@ -16,6 +16,8 @@ public final class ChatWorkerFeeds {
   public let sessionWorkers: SessionWorkersFeed
   public internal(set) var pending: Set<String> = []
   public internal(set) var rewinding = false
+  public internal(set) var stoppingProvider = false
+  public internal(set) var commandGeneration = 0
 
   init(visit: UUID, session: String, party: String, connection: UUID, client: any OrcaUnaryRpcTransport) {
     self.visit = visit
@@ -43,6 +45,9 @@ extension ChatSession {
     // A missing key retains the previous publication. An explicit null revokes it.
     if let raw {
       let next = raw == .null ? nil : BackgroundTaskState(raw)
+      if backgroundTasks?.commandDetailsAvailable != next?.commandDetailsAvailable {
+        workerFeeds?.commandGeneration &+= 1
+      }
       if backgroundTasks != next { backgroundTasks = next }
       if !backgroundTasksKnown { backgroundTasksKnown = true }
       workerFeeds?.dock.observe(next?.workerDock)
