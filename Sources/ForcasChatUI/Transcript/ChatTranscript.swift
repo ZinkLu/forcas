@@ -220,7 +220,8 @@ public struct ChatTranscript: View {
       turn.suppressBotMarkers
       ? rows.compactMap { BotAnswers.project($0, streamingItem: turn.streamingItem) } : rows
     let threads = SubagentThreads(
-      ChatRow.sections(presented, dockedTaskID: dockedTaskID), roster: turn.workerState.subagents)
+      ChatRow.sections(presented, dockedTaskID: dockedTaskID, workers: turn.workerState.sessions),
+      roster: turn.workerState.subagents)
     self.threads = threads
     self.rows = WorkerApprovalTimeline.applying(turn.workerState.receipts, to: threads.conversation)
     self.turn = turn
@@ -391,6 +392,8 @@ private struct ChatRowSlice: Equatable {
   let hasStopWorker: Bool
   let hasRewind: Bool
   let workerVisit: UUID?
+  let agentParts: [AgentMessagePart]
+  let canReadResult: Bool
 
   @MainActor
   init(row: ChatRow, turn: ChatTurnIndicator, callbacks: ChatCallbacks) {
@@ -429,6 +432,12 @@ private struct ChatRowSlice: Equatable {
     hasOpenFile = callbacks.openFile != nil
     hasViewDetails = callbacks.viewDetails != nil
     workerVisit = renderer == .user || renderer == .card || renderer == .mail ? turn.workerState.visit : nil
+    if renderer == .card || renderer == .mail {
+      agentParts = actions.flatMap { AgentMessagePart.parts($0, workers: turn.workerState.sessions) }
+    } else {
+      agentParts = []
+    }
+    canReadResult = !agentParts.isEmpty && callbacks.workerResult != nil
     hasOpenWorker = callbacks.openWorker != nil
     hasStopWorker = callbacks.stopWorker != nil
     hasRewind =
@@ -529,10 +538,10 @@ public struct ChatMessage: View, Equatable {
         case .question, .approval:
           ChatPromptView(row: row, callbacks: callbacks)
             .animation(.spring(response: 0.26, dampingFraction: 0.86), value: item.isPendingPrompt)
-        case .mail:
-          AgentMail(messages: actions)
-        case .card:
-          if let card = item.card {
+        case .mail, .card:
+          if !slice.agentParts.isEmpty {
+            AgentMessageCard(parts: slice.agentParts, items: row.agentItems, callbacks: callbacks)
+          } else if let card = item.card {
             let content = ChatCardContent(card, fallback: note)
             if content.descriptor.name == "forkedFrom" {
               ChatNotice(text: content.forkLabel, annotation: .notice(.information), showDivider: true)
