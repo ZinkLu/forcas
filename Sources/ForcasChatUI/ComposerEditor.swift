@@ -265,6 +265,10 @@ final class ComposerTextView: NSTextView, NSTextViewDelegate {
     if editor?.onPaste?(.general, selectedRange()) != true { super.pasteAsPlainText(sender) }
   }
 
+  /// NSTextView answers an unhandled Escape (and F5) with its word-completion window. Escape
+  /// belongs to the composer's own menus, so that native popup never appears in a chat.
+  override func complete(_ sender: Any?) {}
+
   static func steersHead(_ event: NSEvent) -> Bool {
     let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
     return (event.keyCode == 36 || event.keyCode == 76)
