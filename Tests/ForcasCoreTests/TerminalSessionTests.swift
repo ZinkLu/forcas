@@ -332,6 +332,38 @@ final class TerminalSessionTests: XCTestCase {
     XCTAssertTrue(finished.hasPrefix("\u{1b}]11;rgb:"))
   }
 
+  func testStandaloneColorPairDoesNotSpillItsReplyIntoTheNextBracketedPaste() async throws {
+    let decoder = TerminalDecoder(stream: 4)
+    let size = try TerminalViewport(columns: 84, rows: 24).json.encodeToData()
+    _ = try await decoder.consume(.init(opcode: .snapshotStart, streamID: 4, payload: size))
+    _ = try await decoder.consume(.init(opcode: .snapshotEnd, streamID: 4))
+    func output(_ text: String, _ seq: UInt64) async throws -> String {
+      let frame = TerminalFrame(opcode: .output, streamID: 4, sequence: seq, payload: Data(text.utf8))
+      return try await String(decoding: decoder.consume(frame).replies, as: UTF8.self)
+    }
+    // The private PTY consumed both a standalone OSC 11 and the first of a pair.
+    // No CPR precedes this pair. The next ESC must not elicit a late reply.
+    _ = try await output("ready", 15260)
+    _ = try await output("\u{7}", 15275)
+    let reply = try await output("\u{1b}]11;?", 15281)
+    XCTAssertTrue(reply.hasPrefix("\u{1b}]11;rgb:"))
+    let late = try await output("\u{1b}[?2004h\r\nPASTE_READY\r\n", 15304)
+    XCTAssertTrue(late.isEmpty)
+    let screen = try await decoder.screen()
+    XCTAssertTrue(screen?.bracketedPaste == true)
+    XCTAssertTrue(screen?.visibleText.contains("PASTE_READY") == true)
+
+    // A single explicitly stripped mux span is sufficient, even before any text arrives.
+    _ = try await decoder.consume(.init(opcode: .snapshotStart, streamID: 4, payload: size))
+    _ = try await decoder.consume(.init(opcode: .snapshotEnd, streamID: 4))
+    let stripped: JSONValue = ["data": "", "rawLength": 7, "transformed": true]
+    _ = try await decoder.consume(
+      .init(opcode: .outputSpan, streamID: 4, sequence: 200, payload: stripped.encodeToData()))
+    _ = try await output("\u{7}", 201)
+    let foreground = try await output("\u{1b}]10;?", 207)
+    XCTAssertTrue(foreground.hasPrefix("\u{1b}]10;rgb:"))
+  }
+
   func testPendingQueryByteNeverCrossesASnapshotOrAResumeBoundary() async throws {
     let decoder = TerminalDecoder(stream: 8, token: "old")
     let size = try TerminalViewport(columns: 84, rows: 24).json.encodeToData()

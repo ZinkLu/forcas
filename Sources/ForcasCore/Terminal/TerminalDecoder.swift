@@ -90,7 +90,7 @@ actor TerminalDecoder {
       }
       // A recovery snapshot replaces part of the output ledger and cannot be resumed.
       if grid != nil { streamToken = nil }
-      queryOrder = TerminalQueryOrder()
+      queryOrder = TerminalQueryOrder(through: meta["seq"]?.intValue.flatMap(UInt64.init(exactly:)))
       incoming = try TerminalGrid(size, cellSize: cellSize)
       if let prior = grid?.state ?? previousState { try incoming?.inheritMetadata(prior) }
       previousState = nil
@@ -136,6 +136,7 @@ actor TerminalDecoder {
     case .output, .outputSpan:
       guard let grid, incoming == nil else { throw OrcaRpcError.invalidResponse }
       let bytes: Data
+      let rawLength: Int?
       if packet.opcode == .outputSpan {
         // Multiplex wraps transformed display text, including fully stripped spans, in JSON.
         // Only display bytes enter Ghostty. The mux credits the entire encoded payload separately.
@@ -143,11 +144,13 @@ actor TerminalDecoder {
         guard let data = span["data"]?.stringValue, let length = span["rawLength"]?.intValue, length >= 0
         else { throw OrcaRpcError.invalidResponse }
         bytes = Data(data.utf8)
+        rawLength = length
       } else {
         bytes = packet.payload
+        rawLength = nil
       }
       let prior = grid.state
-      let replies = queryOrder.write(bytes, sequence: packet.sequence, grid: grid)
+      let replies = queryOrder.write(bytes, sequence: packet.sequence, rawLength: rawLength, grid: grid)
       let units = countUTF16(bytes)
       appliedUnits += Int64(units)
       return Output(
@@ -258,19 +261,25 @@ actor TerminalDecoder {
   }
 }
 
-/// Orca's PTY ingress can release a held echo before a torn colour query. In a batch
-/// ending CPR, OSC 10, OSC 11 the owner strips seven units, then emits a standalone
-/// BEL followed by the six-byte OSC prefix. Preserve the actual byte for one frame.
-/// Plain split OSCs, unsequenced data and snapshots must never trigger this repair.
+/// Orca's PTY ingress can release a held echo before a torn colour query. The owner
+/// consumes one or more seven-unit queries, then emits the final BEL before the
+/// six-byte OSC prefix. The gap is implicit in subscribe and explicit in mux.
+/// Hold that byte for one frame only. Never infer a response from a prefix alone.
 private struct TerminalQueryOrder {
-  private typealias Boundary = (sequence: UInt64, time: ContinuousClock.Instant)
-  private var cursorReport: Boundary?
-  private var bell: Boundary?
+  private var previous: UInt64?
+  private var bell: (sequence: UInt64, time: ContinuousClock.Instant)?
   var holdingBell: Bool { bell != nil }
 
-  mutating func write(_ bytes: Data, sequence: UInt64, grid: TerminalGrid) -> Data {
-    let report = cursorReport
-    cursorReport = nil
+  init(through sequence: UInt64? = nil) { previous = sequence }
+
+  mutating func write(_ bytes: Data, sequence: UInt64, rawLength: Int?, grid: TerminalGrid) -> Data {
+    let prior = previous
+    if bytes.isEmpty, rawLength == 7, sequence >= 7 {
+      // Reuse the same check for a fully stripped OutputSpan, even right after attach.
+      previous = sequence - 7
+    } else {
+      previous = sequence > 0 ? sequence : nil
+    }
     var ordered = bytes
     if let bell {
       self.bell = nil
@@ -282,20 +291,13 @@ private struct TerminalQueryOrder {
       } else {
         ordered.insert(7, at: ordered.startIndex)
       }
-    } else if let report, sequence > report.sequence, report.time.duration(to: .now) < .seconds(1) {
-      if sequence - report.sequence == 7, bytes.isEmpty {
-        // Multiplex can explicitly report the stripped span between the two queries.
-        cursorReport = report
-      } else if sequence - report.sequence == 8, bytes.count == 1, bytes.first == 7 {
-        bell = (sequence, .now)
-        return Data()
-      }
+    } else if bytes.count == 1, bytes.first == 7, let prior, sequence > prior,
+      sequence - prior >= 8, (sequence - prior - 1).isMultiple(of: 7)
+    {
+      bell = (sequence, .now)
+      return Data()
     }
-    let replies = grid.writeLive(ordered)
-    if !replies.isEmpty, sequence > 0, bytes.suffix(4).elementsEqual("\u{1b}[6n".utf8) {
-      cursorReport = (sequence, .now)
-    }
-    return replies
+    return grid.writeLive(ordered)
   }
 }
 

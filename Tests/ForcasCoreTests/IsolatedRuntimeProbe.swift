@@ -107,6 +107,11 @@ final class IsolatedRuntimeProbe: XCTestCase {
                   extra.count(b"\x1b]11;rgb:")
               ]
           single, solo = ask(b"\x1b]11;?\x07", 1)
+          os.write(1, b"\x1b]10;?\x07\x1b]11;?\x07")
+          pair = read(1)
+          if pair.count(b";rgb:") < 2:
+              pair += read(1)
+          pair += read(0.1)
           expected = b"\x1b[200~" + "好🌙q".encode() * 12000 + b"\x1b[201~"
           os.write(1, b"\x1b[?2004h\r\nPASTE_READY\r\n")
           body = bytearray()
@@ -120,6 +125,7 @@ final class IsolatedRuntimeProbe: XCTestCase {
           os.write(1, b"\x1b[?2004l")
           termios.tcsetattr(0, termios.TCSANOW, saved)
       print("PASTE_OK" if body == expected else "PASTE_FAIL", len(body))
+      print("COLORS", pair.count(b"\x1b]10;rgb:"), pair.count(b"\x1b]11;rgb:"))
       print("DA1_OK" if data == b"\x1b[?62;22c" else "DA1_FAIL", ms,
             "QUERIES", *counts, "BATCH", last, "SOLO", single.count(b"\x1b]11;rgb:"), solo)
       """#
@@ -150,6 +156,7 @@ final class IsolatedRuntimeProbe: XCTestCase {
       return XCTFail("The PTY did not receive the complete bracketed UTF-8 paste")
     }
     print("Private PTY \(path) verified 96012 paste bytes")
+    XCTAssertTrue(session.screen?.visibleText.contains("COLORS 1 1") == true)
     let counts = session.screen?.visibleText.firstMatch(of: /QUERIES (\d+ \d+ \d+ \d+)/)
     XCTAssertEqual(counts.map { String($0.1) }, "1 1 1 1")
     if let counts { print("Private PTY \(path) DA2 CPR OSC10 OSC11 counts \(counts.1)") }
