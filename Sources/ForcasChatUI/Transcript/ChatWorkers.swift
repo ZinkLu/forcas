@@ -99,25 +99,38 @@ struct WorkerStatus: View {
   }
 }
 
-struct WorkerDuration: View {
+public struct WorkerDuration: View {
+  public enum Style: Sendable { case clock, units }
+  private let style: Style
+  public init(start: Double?, end: Double? = nil, live: Bool = true, style: Style = .clock) {
+    self.style = style
+    self.start = start
+    self.end = end
+    self.live = live
+  }
   let start: Double?
   var end: Double?
   var live = true
 
-  static func time(_ seconds: Double) -> String {
+  func time(_ seconds: Double) -> String {
     let elapsed = seconds.isFinite ? Int(max(0, min(seconds, 315_576_000))) : 0
+    if style == .units {
+      if elapsed >= 3600 { return "\(elapsed / 3600)h \(elapsed / 60 % 60)m" }
+      if elapsed >= 60 { return String(format: "%dm %02ds", elapsed / 60, elapsed % 60) }
+      return "\(elapsed)s"
+    }
     return elapsed >= 3600
       ? String(format: "%d:%02d:%02d", elapsed / 3600, elapsed / 60 % 60, elapsed % 60)
       : String(format: "%d:%02d", elapsed / 60, elapsed % 60)
   }
 
-  var body: some View {
+  public var body: some View {
     if let start, start > 0 {
       if let end {
-        Text(verbatim: Self.time((end - start) / 1000))
+        Text(verbatim: time((end - start) / 1000))
       } else if live {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-          Text(verbatim: Self.time(context.date.timeIntervalSince1970 - start / 1000))
+          Text(verbatim: time(context.date.timeIntervalSince1970 - start / 1000))
         }
       }
     }

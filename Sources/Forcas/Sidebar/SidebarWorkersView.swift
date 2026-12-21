@@ -13,53 +13,42 @@ struct SidebarWorkerParent: View {
   @State private var disclosure: Bool?
   @Environment(\.accessibilityReduceMotion) private var reduce
 
-  private var expanded: Bool {
-    disclosure ?? (workers.tree.runningTotal > 0 || workers.activity == .unread)
-  }
+  private var expanded: Bool { disclosure ?? (selected && !workers.tree.isEmpty) }
 
   var body: some View {
-    VStack(spacing: 1) {
-      SidebarLeaf(
-        ui: ui, row: row, selected: selected,
-        disclosure: SidebarWorkerDisclosure(workers: workers, expanded: expanded) {
-          withAnimation(reduce ? nil : .easeInOut(duration: 0.18)) { disclosure = !expanded }
-        }
-      ).id(row.id)
+    VStack(spacing: 0) {
+      SidebarLeaf(ui: ui, row: row, selected: selected).id(row.id).padding(.bottom, 4)
+      SidebarWorkerDisclosure(tree: workers.tree, expanded: expanded) {
+        withAnimation(reduce ? nil : .easeInOut(duration: 0.18)) { disclosure = !expanded }
+      }
       if expanded {
         SidebarWorkersView(ui: ui, row: row, workers: workers, source: source)
       }
-    }
+    }.onChange(of: selected) { disclosure = nil }
   }
 }
 
 struct SidebarWorkerDisclosure: View {
-  let workers: SidebarWorkers
+  let tree: BotChatWorkers
   let expanded: Bool
   let toggle: () -> Void
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
-  var body: some View {
-    let tree = workers.tree
-    Button(action: toggle) {
-      HStack(spacing: 3) {
-        Text(verbatim: String(tree.runningTotal > 0 ? tree.runningTotal : tree.finishedTotal))
-          .font(CompanionType.micro.mono)
-        Image(systemName: expanded ? "chevron.down" : "chevron.right").font(.system(size: 8, weight: .medium))
-      }
-      .foregroundStyle(Glass(scheme).secondary).padding(.horizontal, 4).frame(minWidth: 24, minHeight: 22)
-    }
-    .glassControl().fixedSize()
-    .accessibilityLabel(expanded ? "Collapse workers" : "Expand workers")
-    .accessibilityValue(summary).help(summary)
+  static func summary(_ tree: BotChatWorkers) -> String {
+    let done = tree.finishedTotal - tree.failedTotal
+    return [(tree.runningTotal, "running"), (done, "done"), (tree.failedTotal, "failed")]
+      .filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: " · ")
   }
 
-  private var summary: String {
-    let tree = workers.tree
-    var labels: [String] = []
-    if tree.runningTotal > 0 { labels.append("\(tree.runningTotal) active") }
-    if tree.finishedTotal > 0 { labels.append("\(tree.finishedTotal) finished") }
-    if tree.failedTotal > 0 { labels.append("\(tree.failedTotal) failed") }
-    return labels.joined(separator: " · ")
+  var body: some View {
+    Button(action: toggle) {
+      HStack(spacing: 4) {
+        Glyph(expanded ? "chevron-down" : "chevron-right", size: 12)
+        Text(verbatim: Self.summary(tree)).font(.chat(10)).lineLimit(1).truncationMode(.tail)
+      }.padding(.horizontal, 8).frame(maxWidth: .infinity, alignment: .leading).frame(height: 24)
+        .foregroundStyle(glass.secondary).highlightOnHover()
+    }.glassControl().accessibilityLabel(expanded ? "Collapse workers" : "Expand workers")
+      .accessibilityValue(Self.summary(tree))
   }
 }
 
@@ -68,45 +57,34 @@ struct SidebarWorkersView: View {
   let row: CompanionRow
   let workers: SidebarWorkers
   let source: String
-  @State private var runningLimit = 5
+  @State private var all = false
   @State private var pages = SidebarWorkerPages()
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
     let tree = workers.tree
-    let active = tree.running.prefix(max(runningLimit, tree.running.prefix { $0.state == .needsYou }.count))
-    let finished = pages.finished(for: row)
-    VStack(alignment: .leading, spacing: 1) {
+    let active = tree.running.prefix(all ? tree.running.count : 5)
+    let history = pages.finished(for: row)
+    let finished = history.prefix(all ? history.count : 2)
+    let total = tree.finishedTotal + min(Int.max - tree.finishedTotal, tree.runningTotal)
+    VStack(spacing: 0) {
       ForEach(active) { worker in workerRow(worker) }
-      if active.count < tree.runningTotal {
-        more("\(tree.runningTotal - active.count) more active") {
-          if active.count < tree.running.count {
-            runningLimit += 8
-          } else {
-            ui.openOrca()
-          }
-        }
-      }
       ForEach(finished) { worker in workerRow(worker) }
-      if finished.count < tree.finishedTotal {
-        if pages.exhausted {
-          more("Open in Orca", action: ui.openOrca)
-        } else {
-          more(
-            pages.reading
-              ? "Loading…" : pages.failed ? "Retry" : "\(tree.finishedTotal - finished.count) earlier"
-          ) {
-            Task { await pages.more(for: row, in: ui.store) }
-          }.disabled(pages.reading)
+      if !all, active.count + finished.count < total {
+        more("Show all \(total) workers") {
+          all = true
+          if history.count < tree.finishedTotal { load() }
         }
+      } else if history.count < tree.finishedTotal && !pages.exhausted {
+        more(pages.reading ? "Loading…" : pages.failed ? "Retry" : "Earlier workers", action: load)
+          .disabled(pages.reading)
+      } else if active.count < tree.runningTotal || pages.exhausted {
+        more("Open in Orca", action: ui.openOrca)
       }
     }
-    .padding(.leading, 4)
-    .overlay(alignment: .leading) {
-      Capsule().fill(Glass(scheme).subtle).frame(width: 1).allowsHitTesting(false)
-    }
-    .padding(.leading, 14)
   }
+
+  private func load() { Task { await pages.more(for: row, in: ui.store) } }
 
   private func workerRow(_ worker: BotChatTreeWorker) -> some View {
     SidebarWorkerRow(worker: worker, activity: workers.activity(of: worker)) {
@@ -120,12 +98,11 @@ struct SidebarWorkersView: View {
 
   private func more(_ title: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
-      HStack(spacing: 7) {
-        Image(systemName: "ellipsis").frame(width: 12)
-        Text(verbatim: title).lineLimit(1)
-      }
-      .font(CompanionType.micro.regular).foregroundStyle(Glass(scheme).secondary)
-      .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 23, alignment: .leading)
+      HStack(spacing: 4) {
+        Text(verbatim: title).font(.chat(11)).lineLimit(1).truncationMode(.tail)
+        Glyph("chevron-right")
+      }.foregroundStyle(glass.secondary).padding(.leading, 28).frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: 28).highlightOnHover()
     }.glassControl()
   }
 }
@@ -135,11 +112,14 @@ struct SidebarWorkerRow: View {
   let activity: CompanionActivity
   let open: () -> Void
   @State private var hover = false
-  @Environment(\.colorScheme) private var scheme
+  @FocusState private var focused: Bool
+
+  static func showsOpen(hover: Bool, focused: Bool) -> Bool { hover || focused }
+  @Environment(\.glassPalette) private var glass
 
   private var description: String {
     switch worker.state {
-    case .needsYou: "Needs you"
+    case .needsYou: "Needs You"
     case .askingBot: "Waiting on bot"
     case .unreachable: "Status unavailable"
     case .done: "Completed"
@@ -158,34 +138,41 @@ struct SidebarWorkerRow: View {
   }
 
   var body: some View {
-    let glass = Glass(scheme)
-    let icon = CommandIcons.agent(worker.agent).map(CompanionIcon.asset) ?? .symbol("person.crop.circle")
+    let showOpen = Self.showsOpen(hover: hover, focused: focused)
     Button(action: open) {
-      HStack(spacing: 7) {
-        IdentityGlyph(icon: icon, size: 12).foregroundStyle(glass.agent)
-        Text(verbatim: worker.title.isEmpty ? worker.agent ?? "Worker" : worker.title)
-          .font(activity == .unread ? CompanionType.caption.medium : CompanionType.caption.regular)
-          .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
-          .foregroundStyle(activity == .unread || hover ? glass.primary : glass.secondary)
+      HStack(alignment: .top, spacing: 8) {
         Group {
-          if activity != .idle {
-            ActivityDot(activity.mark)
-          } else if worker.state == .failed {
-            Image(systemName: "exclamationmark.circle").foregroundStyle(glass.error)
-          } else if worker.state == .unreachable {
-            Image(systemName: "questionmark.circle")
-          } else if worker.state == .askingBot {
-            Image(systemName: "bubble.left")
-          } else if hover && !worker.neverStarted {
-            Image(systemName: "arrow.up.forward")
+          if worker.state == .failed || (worker.state == .done && activity != .unread) {
+            Image(systemName: worker.state == .failed ? "exclamationmark.circle" : "checkmark.circle")
+              .font(.system(size: 11)).foregroundStyle(
+                worker.state == .failed ? glass.error : glass.secondary)
           } else {
-            Color.clear
+            ActivityDot(activity.mark)
           }
-        }.font(.system(size: 10)).foregroundStyle(glass.tertiary).frame(width: 20, height: 20)
-      }
-      .padding(.horizontal, 8).frame(height: 25).glassBox(hover ? glass.hover : .clear, radius: 6)
-    }
-    .glassControl().disabled(worker.neverStarted).help(hint)
-    .accessibilityValue(description).onHover { hover = $0 }
+        }.frame(width: 12, height: 16)
+        VStack(alignment: .leading, spacing: 0) {
+          HStack(spacing: 4) {
+            Text(verbatim: worker.title.isEmpty ? worker.agent ?? "Worker" : worker.title)
+              .font(.chat(11, medium: activity.emphasized)).foregroundStyle(glass.primary)
+              .frame(maxWidth: .infinity, alignment: .leading)
+            if showOpen {
+              Text("Open").font(.chat(10, medium: true)).padding(.horizontal, 6).frame(height: 18)
+                .glassBox(glass.raised, radius: 9)
+            } else {
+              WorkerDuration(
+                start: worker.startedAt, end: worker.settledAt,
+                live: worker.state != .done && worker.state != .failed, style: .units
+              )
+              .font(.chat(10)).foregroundStyle(glass.tertiary).fixedSize()
+            }
+          }.frame(height: 16)
+          Text(verbatim: worker.summary ?? description).font(.chat(10))
+            .foregroundStyle(activity == .needsYou ? glass.amber : glass.secondary).frame(height: 16)
+        }
+      }.lineLimit(1).truncationMode(.tail)
+        .padding(.horizontal, 8).frame(height: 40)
+        .glassBox(showOpen ? glass.hover : .clear).contentShape(Rectangle())
+    }.glassControl().focused($focused).help(hint)
+      .accessibilityValue(description).onHover { hover = $0 }
   }
 }

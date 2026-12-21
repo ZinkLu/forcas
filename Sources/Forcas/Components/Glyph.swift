@@ -9,7 +9,16 @@ extension EnvironmentValues {
   @Entry var agentChoices: [String] = []
 }
 
+extension CompanionRow {
+  /// PTY activity still drives command labels. It never participates in chat status artwork.
+  func visibleActivity(selected: Bool = false) -> CompanionActivity {
+    if id.mode == .term || id.isTerminal || (selected && activity == .unread) { return .idle }
+    return activity
+  }
+}
+
 extension CompanionActivity {
+  var emphasized: Bool { self == .unread || self == .needsYou }
   var mark: ActivityMark {
     switch self {
     case .idle: .idle
@@ -167,16 +176,15 @@ struct Glyph: View {
   }
 }
 
-private extension Glass {
+private extension ForcasChatUI.Glass {
   var border: Color { ink(0x0F172A, 0xFFFFFF, 0.14, 0.16) }
 }
 
 struct IdentityGlyph: View {
   let icon: CompanionIcon
   var size: CGFloat = 12
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.allowsRuntimeRequests) private var runtime
-  private var glass: Glass { Glass(scheme) }
 
   var body: some View {
     Group {
@@ -214,7 +222,7 @@ struct IdentityGlyph: View {
         case nil: Glyph("repo", size: size)
         }
       }
-    }.frame(width: size, height: size).lineLimit(1).accessibilityHidden(true)
+    }.frame(width: size, height: size).lineLimit(1).truncationMode(.tail).accessibilityHidden(true)
   }
 
   private func picture(_ image: Image) -> some View {
@@ -246,7 +254,7 @@ struct Avatar: View {
   var size: CGFloat = 24
   var highlighted = false
   var pip = true
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   private var color: Color? {
     switch row.icon {
     case .bot(let data, let avatar, let color):
@@ -262,7 +270,6 @@ struct Avatar: View {
     }
   }
   var body: some View {
-    let glass = Glass(scheme)
     let fill = color?.opacity(glass.dark ? 0.23 : 0.2) ?? glass.hover
     let foreground = color ?? (highlighted ? glass.primary : glass.secondary)
     IdentityGlyph(icon: row.icon, size: photo ? size : min(14, size - 6))
@@ -270,10 +277,8 @@ struct Avatar: View {
       .frame(width: size, height: size)
       .glassBox(fill, radius: 6, stroke: photo ? .clear : color?.opacity(0.24) ?? glass.strong)
       .overlay(alignment: .bottomTrailing) {
-        if pip, row.activity >= .working, row.id.mode != .term {
-          Circle().fill(glass.amber).frame(width: 5.5, height: 5.5)
-            .padding(1.25).background(glass.shell, in: Circle())
-            .offset(x: 1, y: 1)
+        if pip, row.visibleActivity() != .idle {
+          ActivityDot(row.visibleActivity().mark).background(glass.shell, in: Circle()).offset(x: 2, y: 2)
         }
       }
   }

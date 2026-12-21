@@ -25,17 +25,17 @@ struct SidebarAvatar: View {
   let row: CompanionRow
   var rail = false
   var selected = false
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
-  var artworkSize: CGFloat { rail ? 22 : 24 }
-  var tileSize: CGFloat { rail ? 34 : artworkSize }
+  var artworkSize: CGFloat { 24 }
+  var tileSize: CGFloat { rail ? 36 : artworkSize }
 
   var body: some View {
-    let glass = Glass(scheme)
     Avatar(row: row, size: artworkSize, highlighted: selected, pip: false)
       .overlay(alignment: .bottomTrailing) {
-        if row.id.mode != .term && row.activity != .idle {
-          ActivityDot(row.activity.mark).background(glass.shell, in: Circle()).offset(x: 3, y: 3)
+        if row.visibleActivity() != .idle {
+          ActivityDot(row.visibleActivity().mark).background(glass.shell.opacity(0.72), in: Circle()).offset(
+            x: 3, y: 3)
         }
       }
       .frame(width: tileSize, height: tileSize)
@@ -50,16 +50,15 @@ struct GroupTools: View {
   let group: CompanionGroup
   var hovered = false
   var compact = false
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
 
   var body: some View {
-    let glass = Glass(scheme)
     HStack(spacing: compact ? 8 : 4) {
       if group.id.mode == .projects {
         HStack(spacing: 4) {
           Glyph("branch", size: 10).foregroundStyle(glass.tertiary)
-          Text(verbatim: String(group.count)).font(CompanionType.micro.mono)
+          Text(verbatim: String(group.count)).font(CompanionType.micro.regular)
             .foregroundStyle(compact ? glass.tertiary : glass.secondary)
         }
         .padding(.horizontal, compact ? 8 : 4).frame(height: 20)
@@ -88,11 +87,10 @@ struct PinAction: View {
   let target: CompanionTarget
   let pinned: Bool
   var side: CGFloat = 16
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
 
   var body: some View {
-    let glass = Glass(scheme)
     IconAction(pinned ? "Unpin Group" : "Pin Group", "pin", side: side, size: 10, svg: true) {
       ui.show(nil)
       withAnimation(reduce ? nil : .spring(duration: 0.24, bounce: 0.08)) {
@@ -110,10 +108,9 @@ struct GroupHeader: View {
   let collapsed: Bool
   var reorder: AnyGesture<DragGesture.Value>?
   @State private var hovered = false
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     let selected = ui.store.selection == group.id
     let emptyHost = group.id.mode == .term && group.rows.isEmpty && !group.pinned
     HStack(spacing: 8) {
@@ -149,7 +146,8 @@ struct GroupHeader: View {
           .saveAnchor("avatar", in: ui)
         Text(verbatim: group.header.title)
           .font(strong ? CompanionType.label.medium : CompanionType.label.regular).lineLimit(1)
-          .foregroundStyle(Glass(scheme).primary)
+          .truncationMode(.tail)
+          .foregroundStyle(glass.primary)
           .frame(maxWidth: .infinity, alignment: .leading)
       }.frame(height: 32)
     }.glassControl()
@@ -173,13 +171,12 @@ struct SidebarLeaf: View {
   let ui: CompanionUI
   let row: CompanionRow
   let selected: Bool
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @State private var hover = false
-  var disclosure: SidebarWorkerDisclosure?
 
   var body: some View {
-    let glass = Glass(scheme)
-    let strong = selected || row.activity == .unread
+    let activity = row.visibleActivity(selected: selected)
+    let strong = activity.emphasized
     HStack(spacing: 8) {
       Button {
         ui.select(row.id)
@@ -196,11 +193,10 @@ struct SidebarLeaf: View {
                 ? CompanionType.caption.mono
                 : strong ? CompanionType.caption.medium : CompanionType.caption.regular
             )
-            .truncationMode(.tail).lineLimit(1)
+            .lineLimit(1).truncationMode(.tail)
             .frame(maxWidth: .infinity, alignment: .leading)
-        }.frame(height: 28).foregroundStyle(strong ? glass.primary : glass.secondary)
+        }.frame(height: 28).foregroundStyle(selected || strong ? glass.primary : glass.secondary)
       }.glassControl().accessibilityAddTraits(selected ? .isSelected : [])
-      disclosure
       ZStack {
         if hover {
           IconAction(
@@ -208,8 +204,8 @@ struct SidebarLeaf: View {
           ) {
             Task { await ui.store.close(row.id) }
           }.foregroundStyle(glass.secondary).disabled(ui.store.busy)
-        } else if !row.id.isTerminal && row.activity != .idle {
-          ActivityDot(row.activity.mark).saveAnchor("status", in: ui)
+        } else if activity != .idle {
+          ActivityDot(activity.mark).saveAnchor("status", in: ui)
         }
       }.frame(width: 20, height: 20)
     }.padding(.horizontal, 8).frame(height: 28)
@@ -223,10 +219,9 @@ struct GroupChildren: View {
   let group: CompanionGroup
   let selected: CompanionTarget?
   var compact = false
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     VStack(spacing: compact ? 12 : 8) {
       if !group.rows.isEmpty {
         if compact {
@@ -247,12 +242,11 @@ struct GroupChildren: View {
         .padding(.leading, compact ? 4 : 20)
       }
     }
-    .padding(.top, compact && group.branches.isEmpty ? 0 : 2)
     .padding(.bottom, compact ? (group.branches.isEmpty ? 0 : 2) : 4)
   }
 
   private func rows(_ items: [CompanionRow]) -> some View {
-    VStack(spacing: 2) {
+    VStack(spacing: 4) {
       if group.id.mode == .bots {
         ForEach(items) { row in
           if let workers = row.workers, case .bot(let source, _, _) = row.id {

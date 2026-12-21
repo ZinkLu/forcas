@@ -6,11 +6,12 @@ struct RailPopovers: View {
   let ui: CompanionUI
   @ObservedObject var store: CompanionStore
   @ObservedObject var hover: RailHover
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.allowsRuntimeRequests) private var runtime
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var parentHeight: CGFloat = 212
   @State private var childHeight: CGFloat = 200
+  @State private var listHeight: CGFloat = 0
 
   private var entrance: AnyTransition {
     reduce
@@ -85,7 +86,6 @@ struct RailPopovers: View {
   }
 
   private func parent(_ group: CompanionGroup) -> some View {
-    let glass = Glass(scheme)
     let project = group.id.mode == .projects
     return VStack(spacing: 8) {
       HStack(spacing: 8) {
@@ -99,23 +99,28 @@ struct RailPopovers: View {
             Text(verbatim: group.header.title)
               .font(group.id.mode == .term ? CompanionType.label.mono : CompanionType.label.medium)
               .foregroundStyle(glass.primary)
-              .frame(maxWidth: .infinity, alignment: .leading).lineLimit(1)
+              .frame(maxWidth: .infinity, alignment: .leading).lineLimit(1).truncationMode(.tail)
           }.frame(height: 24)
         }.glassControl()
         GroupTools(ui: ui, group: group, compact: true)
       }.frame(height: 24).padding(.horizontal, 4)
       if !group.branches.isEmpty || !group.rows.isEmpty {
-        Rectangle().fill(glass.hairline).frame(height: 1)
-        let contents = GroupChildren(ui: ui, group: group, selected: store.selection, compact: true)
-        ViewThatFits(in: .vertical) {
-          contents.fixedSize(horizontal: false, vertical: true)
-          ScrollView { contents }
-            .scrollIndicators(.never, axes: [.vertical, .horizontal]).frame(height: 460)
-        }.frame(maxHeight: 480)
+        Rectangle().fill(glass.hairline).frame(height: 1).frame(height: 4)
+        // Keep one live tree when expanding workers past the scroll threshold.
+        ScrollView {
+          GroupChildren(ui: ui, group: group, selected: store.selection, compact: true)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) {
+              $0.size.height
+            } action: {
+              listHeight = $0
+            }
+        }.scrollIndicators(.never, axes: [.vertical, .horizontal])
+          .frame(height: min(460, max(1, listHeight)))
       }
     }.fixedSize(horizontal: false, vertical: true)
-      .padding(12).frame(width: project ? 248 : 224)
-      .panelSurface(radius: 16)
+      .padding(12).frame(width: group.id.mode == .term ? 224 : 248)
+      .glassSurface(.hover)
   }
 }
 

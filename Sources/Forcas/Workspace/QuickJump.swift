@@ -33,7 +33,7 @@ struct JumpIdentity {
     icon = item.icon
     detail = item.detail
     guard case .show(let target) = item.id else { return }
-    isTerminal = target.isTerminal
+    isTerminal = target.isTerminal || target.mode == .term
     switch target {
     case .bot(let source, let bot, let chat):
       let group = store.snapshot.bots.first { $0.id == .bot(source: source, bot: bot, chat: nil) }
@@ -69,9 +69,8 @@ struct QuickJump: View {
   @State private var presented = false
   @FocusState private var focused: Bool
   @Environment(\.allowsRuntimeRequests) private var runtime
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  private var glass: Glass { Glass(scheme) }
   private var matches: [QuickDestination] {
     let items = store.quickJump(query)
     return items.filter(\.primary) + items.filter { !$0.primary }
@@ -173,7 +172,7 @@ struct QuickJump: View {
       }
       Spacer(minLength: 0)
       Text("↑↓ Navigate · ↩ Open").fixedSize()
-    }.font(CompanionType.micro.regular).foregroundStyle(glass.tertiary).lineLimit(1)
+    }.font(CompanionType.micro.regular).foregroundStyle(glass.tertiary).lineLimit(1).truncationMode(.tail)
       .padding(.horizontal, 16).frame(height: 32).background(glass.sheetSubtle)
       .overlay(alignment: .top) { divider }
   }
@@ -194,8 +193,12 @@ struct QuickJump: View {
           IdentityGlyph(icon: identity.icon, size: 16).foregroundStyle(
             active ? glass.primary : glass.secondary)
         }
-        Text(verbatim: item.title).font(active ? CompanionType.label.medium : CompanionType.label.regular)
-          .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(glass.primary)
+        Text(verbatim: item.title).font(
+          !identity.isTerminal && item.activity.emphasized
+            ? CompanionType.label.medium : CompanionType.label.regular
+        )
+        .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(
+          glass.primary)
         JumpTag(detail: identity.detail, primary: item.primary)
         if !identity.isTerminal && item.activity != .idle { ActivityDot(item.activity.mark) }
       }.padding(.horizontal, 8).frame(height: 36)
@@ -211,10 +214,9 @@ struct JumpTag: View {
   static let limit: CGFloat = 132
   let detail: String
   let primary: Bool
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let glass = Glass(scheme)
     TagWidth(limit: Self.limit) {
       Text(verbatim: detail).font(CompanionType.micro.mono).lineLimit(1).truncationMode(.tail)
         .foregroundStyle(primary ? glass.secondary : glass.tertiary)

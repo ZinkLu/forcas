@@ -64,8 +64,8 @@ final class SidebarArtworkTests: XCTestCase {
       let rail = SidebarAvatar(row: row, rail: true)
       XCTAssertLessThanOrEqual(rail.artworkSize, full.artworkSize)
       XCTAssertEqual(full.artworkSize, 24)
-      XCTAssertEqual(rail.artworkSize, 22)
-      XCTAssertEqual(rail.tileSize, 34)
+      XCTAssertEqual(rail.artworkSize, 24)
+      XCTAssertEqual(rail.tileSize, 36)
       for avatar in [full, rail] {
         let renderer = ImageRenderer(content: avatar)
         renderer.scale = 2
