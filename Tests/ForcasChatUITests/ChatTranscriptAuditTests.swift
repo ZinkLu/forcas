@@ -159,7 +159,10 @@ final class ChatTranscriptAuditTests: XCTestCase {
       XCTAssertFalse(transcript.hasHorizontalScroller)
       let document = try XCTUnwrap(transcript.documentView)
       XCTAssertGreaterThan(document.bounds.height, transcript.contentSize.height)
-      XCTAssertEqual(transcript.documentVisibleRect.maxY, document.bounds.maxY, accuracy: 4)
+      // The bar overlays the NSScrollView. Measure its unobscured tail.
+      XCTAssertEqual(
+        transcript.documentVisibleRect.maxY - transcript.contentInsets.bottom,
+        document.bounds.maxY, accuracy: 4)
       XCTAssertEqual(prefetches, 0)
       XCTAssertFalse(window.isVisible)
     }

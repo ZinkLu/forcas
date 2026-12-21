@@ -56,7 +56,7 @@ public struct QueueStrip: View {
         } else {
           card(first)
         }
-      }.glassBox(glass.card, radius: 8, stroke: glass.strong, width: 0.75)
+      }.glassBox(glass.card, radius: 8)
         .clipShape(.rect(cornerRadius: 8, style: .continuous))
         .onChange(of: cards) {
           scope = UUID()
@@ -107,7 +107,7 @@ public struct QueueStrip: View {
         if row.isPersonal || row.waitingAgentMail, actions.removable(row) {
           chip("xmark", "Remove") { Task { await actions.remove(row) } }
         } else if !row.isPersonal && row.id != actions.editingID {
-          chip("arrow.up.forward.square", "Open in Orca", action: actions.openOrca)
+          OpenInOrca(action: actions.openOrca)
         }
       }.fixedSize()
     }.padding(.horizontal, 12).frame(height: 40)
@@ -128,7 +128,7 @@ public struct QueueStrip: View {
 
   private func preview(_ row: OrcaQueueCard) -> some View {
     Text(verbatim: row.text.replacingOccurrences(of: "\n", with: " "))
-      .lineLimit(1).truncationMode(.tail).font(.chat(11))
+      .lineLimit(1).truncationMode(.tail).font(.chat(12))
       .foregroundStyle(glass.secondary).frame(maxWidth: .infinity, alignment: .leading).help(row.text)
   }
 
@@ -145,7 +145,7 @@ public struct QueueStrip: View {
       Text(verbatim: first ? "\(title) · \(cards.count)" : title)
       if expandable { Image(systemName: expanded ? "chevron.down" : "chevron.right").font(.system(size: 9)) }
     }.font(.chat(10)).foregroundStyle(row.failed ? glass.error : glass.primary)
-      .padding(.horizontal, 8).frame(height: 20).glassBox(glass.track, radius: 4, stroke: glass.subtle)
+      .padding(.horizontal, 8).frame(height: 20).glassBox(glass.track, radius: 8)
       .fixedSize()
     if expandable {
       Button {

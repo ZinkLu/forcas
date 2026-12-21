@@ -2,6 +2,7 @@ import OrcaProtocol
 import SwiftUI
 
 public struct ChatComposer: View {
+  public static let placeholder = "Message, /command, or @file…"
   @Binding private var text: String
   private let state: ChatComposerState
   private let actions: ChatComposerActions
@@ -76,7 +77,7 @@ public struct ChatComposer: View {
   private var draft: some View {
     ComposerEditor(
       text: $text, handle: editor, editable: state.editable,
-      placeholder: state.waiting ? "Add a note…" : "Message, /command, or @file · Shift+↩ newline",
+      placeholder: state.waiting ? "Add a note…" : Self.placeholder,
       onFocus: { active in
         focused = active
         if active { close() } else { dictating = false }
@@ -93,7 +94,7 @@ public struct ChatComposer: View {
         state.editable && actions.paste(board, selection: selection, images: state.canAttach)
       }
     )
-    .frame(maxWidth: .infinity, minHeight: running ? 18 : 20, alignment: .leading)
+    .frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
     .animation(spring, value: text)
   }
 
@@ -112,7 +113,17 @@ public struct ChatComposer: View {
         toolbar(compact: true)
       }.frame(height: 28)
     }.padding(12)
-      .background { card }
+      .background {
+        Color.clear.contentShape(.rect(cornerRadius: 16, style: .continuous)).onTapGesture {
+          close()
+          editor.focus()
+        }
+      }
+      .glassSurface(
+        .composer(focused: focused || dropping), in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+      )
+      .glassGroup()
+      .animation(reduce ? nil : .easeOut(duration: 0.14), value: focused)
       .background {
         if running && hasContent {
           ComposerEventRegion(onCommand: { commandDown = $0 })
@@ -145,29 +156,6 @@ public struct ChatComposer: View {
       .task(id: candidate) { await findFiles() }
       .task(id: hover == .context || insideContext) { await showContextPreview() }
       .task(id: focusKey) { await claimFocus() }
-  }
-
-  private var card: some View {
-    let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-    let color = running || focused ? glass.sheet : glass.card
-    return shape.fill(color)
-      .overlay {
-        shape.strokeBorder(
-          focused || dropping ? glass.focus : running ? glass.strong : glass.subtle,
-          lineWidth: dropping ? 1.25 : 0.75)
-      }
-      .overlay {
-        shape.inset(by: 1).strokeBorder(
-          LinearGradient(
-            colors: [.white.opacity(glass.dark ? 0.09 : 0.9), .clear],
-            startPoint: .top, endPoint: .center), lineWidth: 0.5)
-      }
-      .shadow(color: running || focused ? glass.sheetShadow : .clear, radius: 8, y: 4)
-      .animation(reduce ? nil : .easeOut(duration: 0.14), value: focused)
-      .contentShape(shape).onTapGesture {
-        close()
-        editor.focus()
-      }
   }
 
   private func toolbar(compact: Bool) -> some View {
@@ -220,11 +208,11 @@ public struct ChatComposer: View {
     Button {
       if let remove { Task { await remove() } }
     } label: {
-      HStack(spacing: 5) {
+      HStack(spacing: 4) {
         Text(verbatim: label).font(.chatMono(10))
         if remove != nil { Image(systemName: "xmark").font(.system(size: 9)) }
       }.foregroundStyle(glass.primary).padding(.horizontal, 7).frame(height: 24)
-        .glassBox(glass.track, radius: 5, stroke: glass.subtle)
+        .glassBox(glass.track, radius: 4, stroke: glass.subtle)
     }.composerControl().fixedSize().disabled(!state.changeOptions || remove == nil)
       .help(detail).accessibilityLabel(remove == nil ? label : "Remove " + label)
       .transition(.opacity.combined(with: .scale(scale: 0.86, anchor: .leading)))
@@ -245,8 +233,8 @@ public struct ChatComposer: View {
       HStack(spacing: 4) {
         if let symbol { Image(systemName: symbol).font(.system(size: 11)) }
         if !compact || item == .model {
-          Text(verbatim: title).font(.chat(10, medium: item == .model && !running))
-            .lineLimit(1).truncationMode(.middle)
+          Text(verbatim: title).font(.chat(11, medium: true))
+            .lineLimit(1).truncationMode(.tail)
         }
         if !running {
           Image(systemName: "chevron.down").font(.system(size: 8, weight: .medium))
@@ -255,8 +243,8 @@ public struct ChatComposer: View {
       }.foregroundStyle(glass.secondary)
         .padding(.horizontal, compact ? 6 : 8).frame(height: 24)
         .glassBox(
-          running || focused ? glass.card : glass.sheet, radius: 5,
-          stroke: menu == item || hover == item ? glass.focus : glass.subtle, width: 0.75)
+          item == .permission ? glass.track : .clear, radius: 8,
+          stroke: menu == item || hover == item ? glass.focus : .clear)
     }.composerControl().help(title).accessibilityLabel(item.title).accessibilityValue(title)
       .onHover { track(item, over: $0) }
   }
@@ -267,7 +255,7 @@ public struct ChatComposer: View {
     Button(action: action) {
       Image(systemName: symbol).font(.system(size: 14, weight: .regular))
         .foregroundStyle(active ? glass.accent : glass.secondary)
-        .frame(width: 28, height: 28).glassBox(active ? glass.track : .clear, radius: 7)
+        .frame(width: 28, height: 28).glassBox(active ? glass.track : .clear, radius: 8)
     }.composerControl().fixedSize().help(title).accessibilityLabel(title)
   }
 
@@ -458,7 +446,7 @@ struct ComposerSuggestions: View {
               insert(item)
             } label: {
               HStack(spacing: 8) {
-                Image(systemName: icon(for: item)).frame(width: 15).foregroundStyle(glass.secondary)
+                Image(systemName: icon(for: item)).frame(width: 16).foregroundStyle(glass.secondary)
                 Text(verbatim: item.token).font(.chatMono(11))
                   .foregroundStyle(glass.primary).lineLimit(1).truncationMode(.middle).layoutPriority(1)
                 if let note = item.description {
@@ -467,7 +455,7 @@ struct ComposerSuggestions: View {
                 }
                 Spacer(minLength: 0)
                 if index == highlighted { Image(systemName: "return").font(.system(size: 10)) }
-              }.padding(.horizontal, 8).frame(height: 30).font(.system(size: 12))
+              }.padding(.horizontal, 8).frame(height: 28).font(.system(size: 12))
                 .foregroundStyle(glass.secondary).glassBox(
                   index == highlighted ? glass.track : .clear, radius: 6)
             }.composerControl().onHover { if $0 { highlighted = index } }.id(index)
@@ -475,7 +463,7 @@ struct ComposerSuggestions: View {
         }
       }.scrollIndicators(.never, axes: [.vertical, .horizontal])
         .onChange(of: highlighted) { proxy.scrollTo(highlighted) }
-    }.frame(height: CGFloat(min(6, items.count) * 30)).composerPopup(glass)
+    }.frame(height: CGFloat(min(6, items.count) * 28)).composerPopup()
   }
 
   private func icon(for command: OrcaComposerCommand) -> String {

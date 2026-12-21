@@ -184,18 +184,43 @@ enum ChatTranscriptMetrics {
 }
 
 public struct ChatTranscript: View {
+  private let history: ChatHistory
+
+  public init(
+    rows: [ChatRow], turn: ChatTurnIndicator = .init(), callbacks: ChatCallbacks = .init(),
+    dockedTaskID: String? = nil, queue: QueuePresentation = .init([], transcript: false),
+    queueActions: QueueActions = .init()
+  ) {
+    history = ChatHistory(
+      rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: dockedTaskID,
+      queue: queue, queueActions: queueActions)
+  }
+
+  public var body: some View {
+    ChatLayout(history: history, transcriptID: nil, tailReady: true, composer: EmptyView())
+  }
+
+  /// Only the scroll view changes identity as history loads or the host switches session.
+  /// The editor retains its first responder, selection and undo state.
+  public func composerDock<Content: View>(
+    transcriptID: String? = nil, tailReady: Bool = true, @ViewBuilder content: () -> Content
+  ) -> some View {
+    ChatLayout(history: history, transcriptID: transcriptID, tailReady: tailReady, composer: content())
+  }
+}
+
+struct ChatHistory: View {
   private struct Measurement: Equatable {
     let frame: CGRect
     let height: CGFloat
   }
 
   private let rows: [ChatRow]
-  private let threads: SubagentThreads
+  let threads: SubagentThreads
   private let queue: QueuePresentation
   private let queueActions: QueueActions
-  @State private var workerPresenter = WorkerPanelPresenter()
-  private var turn: ChatTurnIndicator
-  private let callbacks: ChatCallbacks
+  var turn: ChatTurnIndicator
+  let callbacks: ChatCallbacks
   @State private var disclosures: [String: Bool] = [:]
   @State private var anchor = TranscriptAnchor()
   @State private var interacting = false
@@ -204,6 +229,7 @@ public struct ChatTranscript: View {
   @State private var callbackBox = ChatCallbackBox()
   @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
+  @Environment(\.pauseActivityAnimation) private var paused
   @Namespace private var viewport
 
   public init(
@@ -244,36 +270,14 @@ public struct ChatTranscript: View {
       ChatTranscriptMetrics.transcriptBodies &+= 1
       callbackBox.current = callbacks
     }()
-    let hasWorkers = WorkerRoster(turn).visible
-    let hasApprovals = !turn.workerState.pinned.isEmpty
-    GeometryReader { viewport in
-      let available = viewport.size.height
-      let approvalLimit = min(196, max(96, available * 0.55))
-      let dockLimit = min(204, max(48, available - (hasApprovals ? approvalLimit : 0) - 96))
-      VStack(spacing: 0) {
-        if hasWorkers {
-          LiveStrip(turn: turn, callbacks: callbacks, maxRosterHeight: dockLimit).padding(.horizontal, 16)
-            .padding(.top, 8)
-        }
-        transcript(hasWorkers: hasWorkers)
-        if hasApprovals {
-          WorkerApprovalStack(state: turn.workerState, callbacks: callbacks, limit: approvalLimit)
-            .padding(.horizontal, 16).padding(.bottom, 8).layoutPriority(1)
-        }
-      }
-    }.overlay {
-      WorkerDetails(presenter: workerPresenter, turn: turn, threads: threads, callbacks: callbacks)
-    }.environment(\.showWorkerDetail, workerPresenter)
-      .onChange(of: turn.workerState.visit) { _, _ in workerPresenter.close() }
-  }
-
-  private func transcript(hasWorkers: Bool) -> some View {
-    return GeometryReader { size in
-      let height = size.size.height
+    let provider = WorkerRoster(turn, source: .provider)
+    GeometryReader { size in
+      let bottom = size.safeAreaInsets.bottom
+      let height = max(1, size.size.height - bottom)
       let space = viewport
       ScrollViewReader { proxy in
         ScrollView {
-          LazyVStack(alignment: .leading, spacing: 8) {
+          LazyVStack(alignment: .leading, spacing: 4) {
             if callbacks.earlier != nil {
               Button {
                 earlier(height: height, automatic: false)
@@ -294,15 +298,18 @@ public struct ChatTranscript: View {
                 }
                 .onDisappear { reader.frames[row.id] = nil }
             }
-            if !hasWorkers && turn.working { LiveStrip(turn: turn, callbacks: callbacks) }
+            if provider.visible {
+              ProviderTasks(roster: provider, state: turn.workerState, callbacks: callbacks)
+            }
+            if turn.working { LiveStrip(turn: turn) }
             ForEach(queue.mail) { card in
               WaitingAgentMail(
                 card: card, turn: turn, actions: queueActions, callbacks: callbacks,
                 resume: queue.composer.isEmpty && queue.mail.first?.id == card.id)
             }
-            Color.clear.frame(height: 1).id(viewport)
+            Color.clear.frame(height: bottom > 0 ? 4 : 12).id(viewport)
           }.padding(.top, 12).padding(.horizontal, 16)
-            .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: height, alignment: .bottomLeading)
             .background(ScrollOwner(reader: reader).allowsHitTesting(false))
             .onGeometryChange(for: Measurement.self) {
               Measurement(frame: $0.frame(in: .named(space)), height: height)
@@ -320,8 +327,12 @@ public struct ChatTranscript: View {
             }
             .opacity(anchor.positioned || rows.isEmpty ? 1 : 0)
         }.environment(\.chatDisclosures, callbacks.disclosures ?? $disclosures)
+          .environment(
+            \.pauseActivityAnimation, interacting || !anchor.positioned || loadingEarlier || paused
+          )
           .coordinateSpace(name: viewport).scrollIndicators(.never, axes: [.vertical, .horizontal])
           .modifier(TranscriptScroll(interacting: $interacting))
+          .modifier(HistoryEdge(bottom: bottom, following: anchor.following))
           .onAppear { ChatRenderScripts.warmUp() }
           .onDisappear { reader.cancelSnap() }
           .onChange(of: interacting) { _, active in
@@ -353,9 +364,11 @@ public struct ChatTranscript: View {
                   proxy.scrollTo(viewport, anchor: .bottom)
                 }
               } label: {
-                Image(systemName: "arrow.down").font(.system(size: 12)).foregroundStyle(glass.secondary)
-                  .frame(width: 28, height: 28).glassBox(glass.overlay, radius: 14, stroke: glass.strong)
-              }.glassControl().accessibilityLabel("Latest message").padding(.bottom, 8)
+                Label("Latest message", systemImage: "arrow.down")
+                  .font(.chat(11, medium: true)).foregroundStyle(glass.secondary)
+                  .padding(.horizontal, 12).frame(height: 28)
+                  .glassSurface(.control, in: Capsule(style: .continuous))
+              }.glassControl().accessibilityLabel("Latest message").padding(.bottom, bottom + 8)
             }
           }
       }
@@ -368,6 +381,7 @@ private struct TranscriptScroll: ViewModifier {
   func body(content: Content) -> some View {
     if #available(macOS 15, *) {
       content.defaultScrollAnchor(.bottom, for: .initialOffset)
+        .defaultScrollAnchor(.bottom, for: .alignment)
         .onScrollPhaseChange { _, phase in
           interacting = phase == .interacting || phase == .tracking || phase == .decelerating
         }

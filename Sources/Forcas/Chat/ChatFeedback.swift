@@ -29,7 +29,7 @@ extension SessionComposerDock {
     if let issue = session.historyProblem {
       return .init(issue, error: true, actions: session.canRetryHistory ? [retry, open] : [open])
     }
-    if session.missingRequest { return .init("Needs you", actions: [open]) }
+    if session.missingRequest { return .init("Needs You", actions: [open]) }
     if let reason = session.readOnlyReason {
       return .init(reason, actions: session.canRetryHistory ? [retry, open] : [open])
     }

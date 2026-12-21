@@ -58,7 +58,7 @@ struct WorkerAvatar: View {
     }
     .frame(width: size, height: size).foregroundStyle(glass.agent)
     .padding(tile ? 4 : 0).glassBox(
-      tile ? glass.sheet : .clear, radius: 7, stroke: tile ? glass.subtle : .clear
+      tile ? glass.sheet : .clear, radius: 8, stroke: tile ? glass.subtle : .clear
     )
     .accessibilityHidden(true)
     .task(id: agent) {
@@ -75,18 +75,15 @@ struct WorkerStatus: View {
   @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let color = badge.failure ? glass.error : badge.mark == .needsYou ? glass.amber : glass.secondary
-    HStack(spacing: 3) {
-      if badge.mark != .idle {
-        ActivityDot(badge.mark)
-      } else if badge.failure || badge.completed {
-        Image(systemName: badge.failure ? "exclamationmark.circle" : "checkmark.circle")
-      }
+    let attention = badge.mark == .needsYou
+    let color = badge.failure ? glass.error : attention ? glass.primary : glass.secondary
+    HStack(spacing: 4) {
+      if compact || badge.mark != .idle { ActivityDot(badge.mark) }
       Text(verbatim: badge.label).lineLimit(1).truncationMode(.tail)
     }
-    .font(.chat(10, medium: true)).foregroundStyle(color)
-    .padding(.horizontal, compact ? 0 : 6).frame(height: 18)
-    .glassBox(compact ? .clear : color.opacity(0.075), radius: 9)
+    .font(.chat(compact || attention ? 11 : 10, medium: attention || !compact)).foregroundStyle(color)
+    .padding(.horizontal, compact || attention ? 0 : 8).frame(height: compact ? 16 : 20)
+    .glassBox(compact || attention ? .clear : badge.failure ? glass.errorSoft : glass.groupInset, radius: 8)
     .accessibilityElement(children: .combine)
   }
 }
@@ -131,15 +128,11 @@ struct WorkerAction: View {
   let title: String
   var prominent = false
   var destructive = false
+  var size: ChatActionStyle.Size = .compact
   let action: () -> Void
-  @Environment(\.glassPalette) private var glass
   var body: some View {
-    Button(action: action) {
-      Text(verbatim: title).font(.chat(11, medium: true)).lineLimit(1).truncationMode(.tail).fixedSize()
-        .foregroundStyle(prominent ? glass.inverted : destructive ? glass.error : glass.primary)
-        .padding(.horizontal, 9).frame(height: 24)
-        .glassBox(prominent ? glass.accent : glass.sheet, radius: 8, stroke: glass.strong)
-    }.glassControl()
+    Button(action: action) { Text(verbatim: title) }
+      .buttonStyle(ChatActionStyle(size, prominent: prominent, destructive: destructive)).fixedSize()
   }
 }
 
@@ -159,41 +152,53 @@ struct WorkerScroll<Content: View>: View {
         }
     }
     .frame(height: height == 0 ? limit : min(limit, height))
-    .scrollDisabled(height > 0 && height <= limit)
+    .scrollIndicators(.never, axes: [.vertical, .horizontal])
+    .scrollBounceBehavior(.basedOnSize)
   }
 }
 
 struct LiveStrip: View {
   let turn: ChatTurnIndicator
+  @Environment(\.glassPalette) private var glass
+
+  var body: some View {
+    if turn.working {
+      HStack(spacing: 4) {
+        ActivityDot(.working)
+        Text(verbatim: ["Working", turn.activity].compactMap { $0 }.joined(separator: " · "))
+          .font(.chat(12, medium: true)).lineLimit(1).truncationMode(.tail)
+        WorkerDuration(start: turn.start.map { $0.timeIntervalSince1970 * 1000 })
+          .font(.chat(11)).padding(.leading, 16)
+        WorkerTokens(count: turn.tokens)
+        Spacer(minLength: 0)
+      }.frame(height: 28).foregroundStyle(glass.secondary)
+    }
+  }
+}
+
+struct ProviderTasks: View {
+  let roster: WorkerRoster
+  let state: ChatWorkerState
   let callbacks: ChatCallbacks
-  var maxRosterHeight: CGFloat = 204
   @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var expanded = false
 
   var body: some View {
-    let roster = WorkerRoster(turn)
-    VStack(spacing: 6) {
-      HStack(spacing: 8) {
-        if turn.working {
-          ActivityDot(.working)
-          Text(verbatim: ["Working", turn.activity].compactMap { $0 }.joined(separator: " · "))
-            .font(.chat(11, medium: true)).lineLimit(1).truncationMode(.tail)
-          WorkerDuration(start: turn.start.map { $0.timeIntervalSince1970 * 1000 }).font(.chat(10))
-        }
-        Spacer(minLength: 0)
-        if roster.visible {
-          WorkerDockChip(roster: roster, expanded: expanded) {
-            withAnimation(reduce ? nil : disclosureSpring) { expanded.toggle() }
-          }.layoutPriority(1)
-        }
-      }.frame(height: 28).foregroundStyle(glass.secondary)
-      if expanded, roster.visible {
-        WorkerDockRoster(
-          roster: roster, state: turn.workerState, callbacks: callbacks, limit: maxRosterHeight
-        )
-        .transition(.opacity)
-      }
-    }
+    VStack(spacing: 0) {
+      Button {
+        withAnimation(reduce ? nil : disclosureSpring) { expanded.toggle() }
+      } label: {
+        HStack(spacing: 8) {
+          Image(systemName: "square.stack.3d.up").frame(width: 16)
+          Text(verbatim: roster.label).lineLimit(1).truncationMode(.tail)
+          Spacer(minLength: 0)
+          if roster.incomplete { Text("Incomplete") }
+          WorkerTokens(count: roster.tokens)
+          ChatChevron(expanded: expanded)
+        }.font(.chat(12)).foregroundStyle(glass.secondary).padding(.horizontal, 12).frame(height: 32)
+      }.glassControl()
+      if expanded { WorkerDockRoster(roster: roster, state: state, callbacks: callbacks) }
+    }.glassBox(glass.sheetSubtle, radius: 8)
   }
 }

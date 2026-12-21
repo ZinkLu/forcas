@@ -84,7 +84,7 @@ final class WorkerRenderingTests: XCTestCase {
     turn.workerState.approvals = []
     turn.workerState.elsewhere = []
     XCTAssertTrue(WorkerRoster(turn).visible)
-    XCTAssertEqual(WorkerRoster(turn).mark, .needsYou)
+    XCTAssertEqual(WorkerRoster(turn).mark, .idle)
     turn.workerState.dock = []
     XCTAssertFalse(WorkerRoster(turn).visible)
     turn.workerState.approvals = [try WorkerFixtures.approval("a")]
@@ -146,7 +146,8 @@ final class WorkerRenderingTests: XCTestCase {
           ]
         ]
       ]))
-    let roster = WorkerRoster(turn)
+    XCTAssertFalse(WorkerRoster(turn).visible)
+    let roster = WorkerRoster(turn, source: .provider)
     XCTAssertTrue(roster.visible)
     XCTAssertTrue(roster.incomplete)
     XCTAssertEqual(roster.rows.count, 3)
@@ -235,7 +236,7 @@ extension ChatStreamPolishTests {
     let receipt = try WorkerFixtures.approval("a", closed: true)
     for scheme in [ColorScheme.light, .dark] {
       try await capture("worker-dock", scheme: scheme, in: directory, spacing: 10) {
-        LiveStrip(turn: turn, callbacks: callbacks)
+        LiveStrip(turn: turn)
         WorkerDockRoster(roster: WorkerRoster(turn), state: turn.workerState, callbacks: callbacks)
         WorkerApprovalReceipt(entry: receipt, callbacks: callbacks)
         WorkerApprovalCard(entry: entry, state: turn.workerState, callbacks: callbacks)
@@ -251,5 +252,72 @@ extension ChatStreamPolishTests {
         ).frame(height: 380)
       }
     }
+  }
+}
+
+extension WorkerRenderingTests {
+  func testPriorityPluralizationAndClosedDockIgnoreLaggingSessions() throws {
+    var turn = try WorkerFixtures.turn()
+    let mira = try WorkerFixtures.approval("a")
+    let atlas = try WorkerFixtures.approval("b")
+    turn.workerState.elsewhere = []
+    turn.workerState.dock = Array(turn.workerState.dock.prefix(1))
+    XCTAssertEqual(WorkerRoster(turn).label, "1 needs you")
+    for i in ["b", "c", "d", "e"] {
+      turn.workerState.dock.insert(
+        try WorkerFixtures.entry(i, state: "running", name: "Agent", task: "Task"), at: 0)
+    }
+    turn.workerState.approvals = [mira, atlas, mira]
+    XCTAssertEqual(WorkerRoster(turn).label, "2 need you · 5 workers")
+    XCTAssertEqual(WorkerRoster(turn).rows.prefix(2).map(\.badge), [.needsYou, .needsYou])
+    XCTAssertEqual(turn.workerState.pinned.count, 2)
+    turn.workerState.approvals = []
+    XCTAssertEqual(WorkerRoster(turn).label, "Workers · 5 running")
+    turn.workerState.sessions = [try AgentFixtures.worker("d")]
+    turn.workerState.dockClosed = true
+    XCTAssertFalse(WorkerRoster(turn).visible)
+    turn.workerState.dockClosed = false
+    turn.workerState.background = try XCTUnwrap(
+      BackgroundTaskState(["state": "monitoring", "workerDock": ["open": false, "revision": "1"]]))
+    XCTAssertFalse(WorkerRoster(turn).visible)
+  }
+
+  func testSelectionFollowsDispatchAndApprovalAcrossReordersAndReceipts() throws {
+    let first = try WorkerFixtures.approval("a")
+    let second = try WorkerFixtures.approval("b")
+    XCTAssertEqual(first.id.approvalId, second.id.approvalId)
+    var selection = ApprovalSelection()
+    XCTAssertEqual(selection.current(in: [first, second]), first.id)
+    selection.selected = second.id
+    XCTAssertEqual(selection.current(in: [first, second]), second.id)
+    XCTAssertEqual(selection.current(in: [second, first]), second.id)
+    XCTAssertEqual(selection.current(in: [first]), first.id)
+    XCTAssertNil(selection.current(in: []))
+    var state = ChatWorkerState()
+    state.approvals = [first, second, try WorkerFixtures.approval("b", closed: true)]
+    XCTAssertEqual(state.pinned.map(\.id), [first.id])
+    XCTAssertEqual(state.receipts.map(\.id), [second.id])
+  }
+
+  func testRosterAndApprovalsShareAvailableHeight() {
+    let roster = ChatDockMetrics(height: 588, composer: 92, workers: true, expanded: true, requests: 0)
+    XCTAssertEqual(roster.roster, 280)
+    XCTAssertEqual(roster.approvals, 0)
+    let both = ChatDockMetrics(height: 588, composer: 180, workers: true, expanded: true, requests: 6)
+    XCTAssertLessThanOrEqual(both.roster + both.approvals, 588 - 180 - 40 - 80)
+    XCTAssertLessThan(both.approvals, 196)
+  }
+
+  func testSubagentsCannotInflateWorkerDock() throws {
+    let entry = try XCTUnwrap(
+      SubagentRosterEntry([
+        "itemId": "a", "sequence": 1, "revision": 1,
+        "entry": ["id": "child", "label": "Review", "state": "working"]
+      ]))
+    var turn = ChatTurnIndicator(working: true)
+    turn.roster = ChatWorker.active(in: [], roster: [entry])
+    XCTAssertEqual(turn.roster.count, 1)
+    XCTAssertFalse(WorkerRoster(turn).visible)
+    XCTAssertEqual(WorkerRoster(turn).running, 0)
   }
 }

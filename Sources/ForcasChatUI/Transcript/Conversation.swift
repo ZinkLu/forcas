@@ -37,8 +37,6 @@ public struct Conversation<Editor: View>: View {
   private let transcriptID: String?
   private let tailReady: Bool
   private let editor: Editor
-  @Environment(\.glassPalette) private var glass
-
   public init(
     rows: [ChatRow], turn: ChatTurnIndicator = .init(), callbacks: ChatCallbacks = .init(),
     text: Binding<String>, composer: ChatComposerState, actions: ChatComposerActions = .init(),
@@ -67,28 +65,28 @@ public struct Conversation<Editor: View>: View {
       if let goal = composer.currentOptions.goal {
         GoalBanner(text: goal).padding(.horizontal, 16).padding(.top, 12)
       }
-      // Mount the scroll view with its first tail. The editor stays alive while history loads.
-      if tailReady {
-        ChatTranscript(
-          rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: taskItem?.id,
-          queue: presentation, queueActions: queueActions
-        )
-        .id(transcriptID)
-        .transition(.identity)
-      } else {
-        Color.clear
+      ChatTranscript(
+        rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: taskItem?.id,
+        queue: presentation, queueActions: queueActions
+      ).composerDock(transcriptID: transcriptID, tailReady: tailReady) {
+        VStack(spacing: 8) {
+          if feedback != nil || taskItem != nil || !presentation.composer.isEmpty
+            || Editor.self != EmptyView.self
+          {
+            ChatDockSummaries {
+              if let feedback { FeedbackStrip(note: feedback) }
+              if let tasks = taskItem?.acceptedTasks { ChatTasks(list: tasks, docked: true) }
+              if !presentation.composer.isEmpty {
+                QueueStrip(presentation.composer, working: turn.working, actions: queueActions)
+              }
+              editor
+            }
+          }
+          ChatComposer(
+            text: $text, state: composer, actions: actions,
+            promptOwnsFocus: rows.contains { ChatPrompt.ownsFocus($0) })
+        }.padding(.horizontal, 16).padding(.bottom, 12)
       }
-      VStack(spacing: 8) {
-        if let feedback { FeedbackStrip(note: feedback) }
-        if let tasks = taskItem?.acceptedTasks { ChatTasks(list: tasks, docked: true) }
-        if !presentation.composer.isEmpty {
-          QueueStrip(presentation.composer, working: turn.working, actions: queueActions)
-        }
-        editor
-        ChatComposer(
-          text: $text, state: composer, actions: actions,
-          promptOwnsFocus: rows.contains { ChatPrompt.ownsFocus($0) })
-      }.padding(.horizontal, 16).padding(.bottom, 12)
     }
   }
 }
@@ -132,10 +130,8 @@ public struct FeedbackStrip: View {
       )
       .lineLimit(3).frame(maxWidth: .infinity, alignment: .leading).help(note.text)
       ForEach(Array(note.actions.enumerated()), id: \.offset) { _, item in
-        Button(action: item.perform) {
-          Text(verbatim: item.label).font(.chat(10, medium: true)).foregroundStyle(glass.primary)
-            .padding(.horizontal, 8).frame(height: 24).glassBox(glass.sheet, radius: 12, stroke: glass.strong)
-        }.glassControl()
+        Button(action: item.perform) { Text(verbatim: item.label) }
+          .buttonStyle(ChatActionStyle(.compact)).fixedSize()
       }
     }.padding(.vertical, 4).padding(.horizontal, 8)
       .glassBox(

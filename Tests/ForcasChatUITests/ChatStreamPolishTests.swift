@@ -380,7 +380,7 @@ extension ChatStreamPolishTests {
         ThinkingStrip(actions: [thought], working: true, expanded: true)
         ExecutionCard(actions: run, callbacks: callbacks, working: true, disclosure: true)
         ChatDiff(path: "Sources/Companion/NotchDynamicIsland.swift", patch: diff, callbacks: callbacks)
-        LiveStrip(turn: turn, callbacks: callbacks)
+        LiveStrip(turn: turn)
       }
 
       let question = try item([
@@ -482,7 +482,7 @@ extension ChatStreamPolishTests {
         ThinkingStrip(actions: [thought], working: false)
         ExecutionCard(actions: run, callbacks: callbacks, working: false)
         ExecutionCard(actions: run, callbacks: callbacks, working: true, disclosure: true)
-        LiveStrip(turn: turn, callbacks: callbacks)
+        LiveStrip(turn: turn)
       }
     }
   }

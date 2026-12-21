@@ -7,7 +7,7 @@ struct WorkerDetails: View {
   let threads: SubagentThreads
   let callbacks: ChatCallbacks
 
-  private var roster: WorkerRoster { WorkerRoster(turn) }
+  private var roster: WorkerRoster { WorkerRoster(turn, source: .provider) }
 
   @ViewBuilder
   var body: some View {

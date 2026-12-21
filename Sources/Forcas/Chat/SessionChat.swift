@@ -12,6 +12,7 @@ struct SessionChat: View {
   @Environment(\.allowsRuntimeRequests) private var runtime
   @Environment(\.controlActiveState) private var activation
 
+  @Environment(\.effectiveGlassTier) private var tier
   @State private var workerVisit = UUID()
   @State private var rewindRequest: ChatRewindRequest?
 
@@ -68,14 +69,12 @@ struct SessionChat: View {
     VStack(spacing: 0) {
       SessionGoalBanner(draft: draft)
       SessionTranscriptPane(
-        ui: ui, session: session, draft: draft, rows: rows, dockedTaskID: taskItem?.id,
+        ui: ui, session: session, draft: draft, rows: rows, taskItem: taskItem,
+        promptOwnsFocus: promptOwnsFocus,
         transcriptID: transcriptID, tailReady: tailReady, requestRewind: { rewindRequest = $0 }
       )
-      SessionComposerDock(
-        ui: ui, session: session, draft: draft, taskItem: taskItem,
-        promptOwnsFocus: promptOwnsFocus
-      )
     }
+    .environment(\.glassTier, runtime ? tier : .solid)
     .overlay {
       if let request = rewindRequest {
         ChatRewindConfirmation(cancel: { rewindRequest = nil }) {
@@ -128,25 +127,23 @@ private struct SessionTranscriptPane: View {
   @ObservedObject var session: ForcasStore
   @Bindable var draft: ChatDraft
   let rows: [ChatRow]
-  let dockedTaskID: String?
+  let taskItem: OrcaChatItem?
+  let promptOwnsFocus: Bool
   let transcriptID: String
   let tailReady: Bool
   let requestRewind: (ChatRewindRequest) -> Void
   @Environment(\.allowsRuntimeRequests) private var runtime
 
   var body: some View {
-    // Mount the scroll view with its first tail. The editor stays alive while history loads.
-    if tailReady {
-      let presentation = QueuePresentation(
-        draft.queue.cards, editing: draft.editor?.card.id, transcript: true)
-      ChatTranscript(
-        rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: dockedTaskID,
-        queue: presentation, queueActions: .chat(session: session, draft: draft, ui: ui)
-      )
-      .id(transcriptID)
-      .transition(.identity)
-    } else {
-      Color.clear
+    let presentation = QueuePresentation(
+      draft.queue.cards, editing: draft.editor?.card.id, transcript: tailReady)
+    ChatTranscript(
+      rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: taskItem?.id,
+      queue: presentation, queueActions: .chat(session: session, draft: draft, ui: ui)
+    ).composerDock(transcriptID: transcriptID, tailReady: tailReady) {
+      SessionComposerDock(
+        ui: ui, session: session, draft: draft, taskItem: taskItem,
+        promptOwnsFocus: promptOwnsFocus)
     }
   }
 
@@ -171,6 +168,7 @@ private struct SessionTranscriptPane: View {
     let chat = session.chat
     var state = ChatWorkerState()
     state.background = chat.backgroundTasks
+    state.dockClosed = chat.backgroundTasksKnown && chat.backgroundTasks?.workerDock == nil
     state.subagents = chat.subagentRoster
     if !chat.backgroundTasksKnown, let status = session.activeSessionStatus {
       state.statusTasks = status.backgroundTasks
@@ -311,23 +309,27 @@ struct SessionComposerDock: View {
   }
 
   var body: some View {
+    let presentation = QueuePresentation(
+      draft.queue.cards, editing: draft.editor?.card.id,
+      transcript: session.chatReady || !session.presentedRows.isEmpty)
     VStack(spacing: 8) {
-      if let feedback { FeedbackStrip(note: feedback) }
-      if let tasks = taskItem?.acceptedTasks { ChatTasks(list: tasks, docked: true) }
-      if !draft.queue.cards.isEmpty {
-        let presentation = QueuePresentation(
-          draft.queue.cards, editing: draft.editor?.card.id,
-          transcript: session.chatReady || !session.presentedRows.isEmpty)
-        if !presentation.composer.isEmpty {
-          QueueStrip(
-            presentation.composer, working: working, actions: .chat(session: session, draft: draft, ui: ui))
+      if feedback != nil || taskItem != nil || !presentation.composer.isEmpty || draft.editor != nil {
+        ChatDockSummaries {
+          if let feedback { FeedbackStrip(note: feedback) }
+          if let tasks = taskItem?.acceptedTasks { ChatTasks(list: tasks, docked: true) }
+          if !presentation.composer.isEmpty {
+            QueueStrip(
+              presentation.composer, working: working, actions: .chat(session: session, draft: draft, ui: ui))
+          }
+          if let editor = draft.editor { ActiveQueueEdit(editor: editor, draft: draft, session: session) }
         }
       }
-      if let editor = draft.editor { ActiveQueueEdit(editor: editor, draft: draft, session: session) }
-      ChatComposer(
-        text: $draft.text, state: composer, actions: actions, promptOwnsFocus: promptOwnsFocus)
+      if !session.transcriptOnly {
+        ChatComposer(
+          text: $draft.text, state: composer, actions: actions, promptOwnsFocus: promptOwnsFocus)
+      }
     }
-    .padding(.horizontal, 16).padding(.bottom, 12)
+    .padding(.horizontal, 16).padding(.bottom, session.transcriptOnly ? 16 : 12)
     .onReceive(
       NotificationCenter.default.publisher(for: NSTextInputContext.keyboardSelectionDidChangeNotification)
     ) { _ in

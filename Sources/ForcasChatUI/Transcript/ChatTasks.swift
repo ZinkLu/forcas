@@ -45,9 +45,9 @@ public struct ChatTasks: View {
             glass.primary
           )
           .frame(width: 16)
-          Text(verbatim: "Tasks \(list.completed)/\(list.entries.count)")
-            .font(.chat(10)).foregroundStyle(glass.primary).fixedSize()
-          Text(verbatim: subtitle).font(.chat(10)).foregroundStyle(glass.secondary)
+          Text(verbatim: "Tasks · \(list.completed)/\(list.entries.count)")
+            .font(.chat(11, medium: true)).foregroundStyle(glass.primary).fixedSize()
+          Text(verbatim: subtitle).font(.chat(12)).foregroundStyle(glass.secondary)
             .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
             .contentTransition(.interpolate)
           if !list.entries.isEmpty {
@@ -71,7 +71,8 @@ public struct ChatTasks: View {
                 Text(verbatim: task.title).font(.chat(11))
                   .foregroundStyle(task.state == .active ? glass.primary : glass.secondary)
                   .strikethrough(task.state == .completed, color: glass.tertiary)
-                  .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).help(task.text)
+                  .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading).help(
+                    task.text)
               }.frame(minHeight: 28).padding(.horizontal, 12)
             }
           }

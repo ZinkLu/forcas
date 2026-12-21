@@ -11,7 +11,7 @@ struct ComposerPressStyle: ButtonStyle {
     configuration.label
       .contentShape(Rectangle())
       .overlay {
-        RoundedRectangle(cornerRadius: 7, style: .continuous)
+        RoundedRectangle(cornerRadius: 8, style: .continuous)
           .fill(hover && enabled ? Color.primary.opacity(0.045) : Color.clear).allowsHitTesting(false)
       }
       .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.48)
@@ -24,14 +24,8 @@ struct ComposerPressStyle: ButtonStyle {
 extension View {
   func composerControl() -> some View { buttonStyle(ComposerPressStyle()).focusEffectDisabled() }
 
-  func composerPopup(_ glass: Glass) -> some View {
-    let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-    return padding(8)
-      .background(glass.overlay, in: shape)
-      .background(.ultraThinMaterial, in: shape)
-      .overlay { shape.strokeBorder(glass.strong, lineWidth: 0.75).allowsHitTesting(false) }
-      .compositingGroup()
-      .shadow(color: .black.opacity(glass.dark ? 0.28 : 0.09), radius: 12, y: 5)
+  func composerPopup() -> some View {
+    padding(8).glassSurface(.compactPanel)
   }
 }
 
@@ -50,15 +44,15 @@ struct ComposerContextRing: View {
   var body: some View {
     let tint = Self.tint(value, glass)
     HStack(spacing: 4) {
-      let ring = Circle().inset(by: 0.875)
+      let ring = Circle().inset(by: 1)
       ZStack {
-        ring.stroke(glass.subtle, lineWidth: 1.75)
+        ring.stroke(glass.subtle, lineWidth: 2)
         if value > 0 {
           ring.trim(from: 0, to: Self.fraction(value))
-            .stroke(tint, style: .init(lineWidth: 1.75, lineCap: .round))
+            .stroke(tint, style: .init(lineWidth: 2, lineCap: .round))
             .rotationEffect(.degrees(-90))
         }
-      }.frame(width: 15, height: 15)
+      }.frame(width: 16, height: 16)
         .animation(reduce ? nil : .easeOut(duration: 0.18), value: value)
       Text(verbatim: "\(max(value, 0))%").font(.system(size: 11)).monospacedDigit()
         .foregroundStyle(value >= 80 ? tint : glass.secondary)
@@ -83,9 +77,11 @@ struct ComposerDeliveryControls: View {
     HStack(spacing: 4) {
       if running {
         Button(action: stop) {
-          RoundedRectangle(cornerRadius: 1.8).fill(glass.secondary).frame(width: 9, height: 9)
-            .frame(width: 28, height: 28).glassBox(glass.card, radius: 8, stroke: glass.subtle, width: 0.75)
-            .scaleEffect(state.stopping ? 0.94 : 1)
+          RoundedRectangle(cornerRadius: 2, style: .continuous).fill(glass.secondary).frame(
+            width: 9, height: 9
+          )
+          .frame(width: 28, height: 28).glassBox(glass.card, radius: 8, stroke: glass.subtle, width: 0.5)
+          .scaleEffect(state.stopping ? 0.94 : 1)
         }.composerControl().disabled(!state.canStop || state.stopping).help("Stop (Esc)")
           .keyboardShortcut(escapeShortcut ? .cancelAction : nil).accessibilityLabel("Stop")
         if hasContent, state.offersQueue { deliveryButton(.queue, primary: highlightQueue) }
@@ -97,12 +93,12 @@ struct ComposerDeliveryControls: View {
           Image(systemName: "arrow.up").font(.system(size: 13, weight: .semibold))
             .foregroundStyle(ready ? glass.inverted : glass.tertiary)
             .frame(width: 28, height: 28)
-            .background(ready ? glass.accent : glass.strong, in: Circle())
-            .overlay { Circle().strokeBorder(ready ? .clear : glass.subtle, lineWidth: 0.75) }
+            .background(ready ? glass.inkButton : glass.strong, in: Circle())
+            .overlay { Circle().strokeBorder(ready ? .clear : glass.subtle, lineWidth: 0.5) }
         }.composerControl().disabled(!ready).accessibilityLabel("Send").help("Send (Return)")
       }
     }.fixedSize()
-      .animation(reduce ? nil : .spring(duration: 0.2, bounce: 0.1), value: running)
+      .animation(reduce ? nil : .easeInOut(duration: 0.18), value: running)
       .animation(reduce ? nil : .spring(duration: 0.18, bounce: 0.12), value: hasContent)
       .animation(reduce ? nil : .easeOut(duration: 0.09), value: highlightQueue)
   }
@@ -113,8 +109,8 @@ struct ComposerDeliveryControls: View {
     return Button {
       submit(delivery)
     } label: {
-      HStack(spacing: 5) {
-        Text(verbatim: title).font(.chat(10, medium: true))
+      HStack(spacing: 4) {
+        Text(verbatim: title).font(.chat(11, medium: true))
         if queue {
           HStack(spacing: 1.5) {
             if state.offersSteer { Image(systemName: "command") }
@@ -123,7 +119,7 @@ struct ComposerDeliveryControls: View {
           .font(.system(size: 10, weight: .medium)).foregroundStyle(
             primary ? glass.inverted : glass.secondary
           )
-          .padding(.horizontal, 4).frame(height: 19)
+          .padding(.horizontal, 4).frame(height: 20)
           .glassBox(
             primary ? glass.inverted.opacity(0.12) : glass.sheet, radius: 4,
             stroke: primary ? glass.inverted.opacity(0.2) : glass.strong)
@@ -133,8 +129,8 @@ struct ComposerDeliveryControls: View {
       }.foregroundStyle(primary ? glass.inverted : glass.primary)
         .padding(.leading, 8).padding(.trailing, queue ? 6 : 8)
         .frame(height: 28).glassBox(
-          primary ? glass.accent : glass.card, radius: queue ? 9 : 14,
-          stroke: primary ? .clear : glass.strong, width: 0.75)
+          primary ? glass.accent : glass.card, radius: primary ? 14 : 8,
+          stroke: primary ? .clear : glass.strong, width: 0.5)
     }.composerControl().disabled(!state.editable || !(queue ? state.canQueue : state.canSteer))
       .accessibilityLabel(title).help(queue && state.offersSteer ? "Queue (⌘Return)" : title + " (Return)")
   }

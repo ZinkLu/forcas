@@ -11,6 +11,7 @@ public struct ChatWorkerState: Equatable, Sendable {
   public var dockIdentities: [WorkerDockIdentity] = []
   public var dock: [WorkerDockEntry] = []
   public var elsewhere: [WorkerDockElsewhere] = []
+  public var dockClosed = false
   public var dockAvailable = false
   public var dockRefused = false
   public var dockGeneration = 0
@@ -26,12 +27,16 @@ public struct ChatWorkerState: Equatable, Sendable {
 
   public init() {}
 
-  var pinned: [WorkerApprovalEntry] { approvals.filter(\.pinned) }
-  var receipts: [WorkerApprovalEntry] { approvals.filter { !$0.pinned } }
+  private var uniqueApprovals: [WorkerApprovalEntry] {
+    var seen = Set<WorkerApprovalEntry.ID>()
+    return approvals.reversed().filter { seen.insert($0.id).inserted }.reversed()
+  }
+  var pinned: [WorkerApprovalEntry] { uniqueApprovals.filter(\.pinned) }
+  var receipts: [WorkerApprovalEntry] { uniqueApprovals.filter { !$0.pinned } }
 
   func worker(_ id: String) -> SessionWorker? { sessions.first { $0.dispatchId == id } }
   func approval(_ id: String) -> WorkerApprovalEntry? {
-    approvals.first { $0.id.dispatchId == id && $0.pinned }
+    pinned.first { $0.id.dispatchId == id }
   }
 }
 
@@ -41,25 +46,26 @@ struct WorkerBadge: Equatable, Sendable {
   var failure = false
   var completed = false
 
-  static let needsYou = Self(label: "Needs you", mark: .needsYou)
+  static let needsYou = Self(label: "Needs You", mark: .needsYou)
   static let running = Self(label: "Running", mark: .working)
   static let failed = Self(label: "Failed", failure: true)
   static let done = Self(label: "Completed", completed: true)
-  static let unknown = Self(label: "Status unavailable")
+  static let unknown = Self(label: "Unavailable")
+  static let blocked = Self(label: "Blocked", failure: true)
 
   static func dock(_ state: WorkerDockState) -> Self {
     switch state {
     case .starting: Self(label: "Starting", mark: .working)
     case .running: .running
-    case .waiting: Self(label: "Waiting on coordinator")
-    case .saving: Self(label: "Saving result…", mark: .working)
+    case .waiting: Self(label: "Waiting")
+    case .saving: Self(label: "Saving", mark: .working)
     case .failed: .failed
-    case .unexpected: Self(label: "Stopped unexpectedly", failure: true)
+    case .unexpected: Self(label: "Unexpected", failure: true)
     case .stopping: Self(label: "Stopping…", mark: .working)
     case .unavailable: .unknown
     case .needsYou: .needsYou
     case .idle: Self(label: "Idle")
-    case .coordinator: Self(label: "Waiting on coordinator")
+    case .coordinator: Self(label: "Coordinator")
     }
   }
 
@@ -86,7 +92,7 @@ struct WorkerBadge: Equatable, Sendable {
     case .succeeded: .done
     case .failed: .failed
     case .stopped: Self(label: "Stopped")
-    case .unexpected: Self(label: "Stopped unexpectedly", failure: true)
+    case .unexpected: Self(label: "Unexpected", failure: true)
     }
   }
 
@@ -128,6 +134,7 @@ struct WorkerRosterRow: Identifiable, Equatable, Sendable {
   let id: String
   let title: String
   let badge: WorkerBadge
+  var name: String?
   var agent: String?
   var model: String?
   var note: String?
@@ -158,22 +165,73 @@ struct WorkerRoster: Equatable, Sendable {
   let running: Int
   let backgroundCount: Int
 
-  init(_ turn: ChatTurnIndicator) {
+  enum Source { case dock, provider }
+  let source: Source
+
+  init(_ turn: ChatTurnIndicator, source: Source = .dock) {
+    self.source = source
     let state = turn.workerState
+    let isDock = source == .dock
+    let closed = isDock && (state.dockClosed || state.background?.workerDock?.open == false)
+    let roster = isDock ? (closed ? [] : Self.dispatchRows(state)) : Self.providerRows(turn)
+    rows = roster.sorted { lhs, rhs in
+      func priority(_ row: WorkerRosterRow) -> Int {
+        row.badge.mark == .needsYou ? 0 : row.settled ? 2 : 1
+      }
+      return priority(lhs) < priority(rhs)
+    }
+    elsewhere = isDock && !closed ? state.elsewhere : []
+    incomplete = !isDock && state.background?.incomplete == true
+    needsYou = rows.filter { $0.badge.mark == .needsYou }.count
+    failed = rows.filter(\.badge.failure).count
+    backgroundCount = rows.filter(\.background).count
+    running = rows.filter { $0.badge.mark == .working && !$0.settled }.count
+    mark = needsYou > 0 ? .needsYou : running > 0 || !elsewhere.isEmpty ? .working : .idle
+    visible =
+      !closed
+      && (!rows.isEmpty || !elsewhere.isEmpty || incomplete
+        || (isDock
+          && (turn.workers != nil || (state.background?.workerDock?.open == true && !state.dockAvailable))))
+    let sum = rows.compactMap(\.tokens).reduce(0) { $0 + min(Int.max - $0, max(0, $1)) }
+    tokens = sum > 0 ? sum : isDock ? turn.tokens : nil
+    let total = "\(rows.count) worker" + (rows.count == 1 ? "" : "s")
+    if !isDock {
+      label = "Background tasks · \(rows.count)"
+    } else if needsYou > 0 {
+      let pending = needsYou == 1 ? "1 needs you" : "\(needsYou) need you"
+      label = rows.count > 1 ? pending + " · " + total : pending
+    } else if running > 0 {
+      label = "Workers · \(running) running" + (failed > 0 ? " · \(failed) failed" : "")
+    } else if failed > 0 {
+      label = "Workers · \(failed) failed"
+    } else if !rows.isEmpty {
+      label = total
+    } else if !elsewhere.isEmpty {
+      let other = elsewhere.reduce(0) { $0 + min(Int.max - $0, $1.running) }
+      label = "\(other) elsewhere"
+    } else {
+      label = turn.workers ?? (state.dockRefused ? "Workers unavailable" : "Workers")
+    }
+  }
+
+  private static func dispatchRows(_ state: ChatWorkerState) -> [WorkerRosterRow] {
+    let prompts = Dictionary(
+      state.pinned.map { ($0.id.dispatchId, $0) }, uniquingKeysWith: { first, _ in first })
     var roster: [WorkerRosterRow] = []
     var dispatches = Set<String>()
     func appendEntry(_ entry: WorkerDockEntry) {
       guard dispatches.insert(entry.dispatchId).inserted else { return }
-      let prompt = state.approval(entry.dispatchId)
+      let prompt = prompts[entry.dispatchId]
       let worker = state.worker(entry.dispatchId)
       let badge = prompt != nil ? WorkerBadge.needsYou : .dock(entry.state)
-      let title = [entry.name, entry.name == entry.title ? "" : entry.title].filter { !$0.isEmpty }.joined(
-        separator: " · ")
+      let question = badge.mark == .needsYou ? (entry.reason ?? worker?.summary) : nil
+      let progress = entry.progressNote ?? worker?.progressNote ?? entry.reason
+      let note = prompt?.approval.summary.title ?? question ?? progress
       roster.append(
         .init(
-          id: "dock:" + entry.dispatchId, title: title,
-          badge: badge, agent: entry.agent ?? worker?.agent, model: entry.model,
-          note: prompt?.approval.summary.title ?? entry.progressNote ?? worker?.progressNote ?? entry.reason,
+          id: "dock:" + entry.dispatchId, title: entry.title,
+          badge: badge, name: entry.name, agent: entry.agent ?? worker?.agent, model: entry.model,
+          note: note,
           detail: entry.reason, start: entry.startedAt ?? worker?.startedAt,
           end: entry.state.failure ? entry.changedAt : nil, link: WorkerLink(dispatch: entry.dispatchId),
           dock: entry, background: ![.agent, .worker].contains(entry.kind), settled: entry.settlement != nil))
@@ -189,7 +247,7 @@ struct WorkerRoster: Equatable, Sendable {
         }
         // Large docks page details. Count every identity now without inventing owner actions.
         guard dispatches.insert(identity.dispatchId).inserted else { continue }
-        let prompt = state.approval(identity.dispatchId)
+        let prompt = prompts[identity.dispatchId]
         let worker = state.worker(identity.dispatchId)
         roster.append(
           .init(
@@ -206,7 +264,8 @@ struct WorkerRoster: Equatable, Sendable {
       roster.append(
         .init(
           id: "dock:" + entry.id.dispatchId, title: entry.worker.taskTitle ?? entry.worker.label,
-          badge: .needsYou, agent: entry.worker.agentKind, note: entry.approval.summary.title,
+          badge: .needsYou, name: entry.worker.label, agent: entry.worker.agentKind,
+          note: entry.approval.summary.title,
           link: WorkerLink(dispatch: entry.id.dispatchId)))
     }
     // A session list can lag a settlement. A current dock owns its own membership.
@@ -219,6 +278,12 @@ struct WorkerRoster: Equatable, Sendable {
             link: WorkerLink(dispatch: worker.id)))
       }
     }
+    return roster
+  }
+
+  private static func providerRows(_ turn: ChatTurnIndicator) -> [WorkerRosterRow] {
+    let state = turn.workerState
+    var roster: [WorkerRosterRow] = []
     var providerIds = Set<String>()
     var childIds = Set<String>()
     for child in state.background?.children ?? state.statusChildren where childIds.insert(child.id).inserted {
@@ -254,48 +319,6 @@ struct WorkerRoster: Equatable, Sendable {
     }
     appendTasks(state.background?.tasks ?? state.statusTasks, settled: false)
     appendTasks(state.background?.settledTasks ?? [], settled: true)
-    for worker in turn.roster where !childIds.contains(worker.id) && providerIds.insert(worker.id).inserted {
-      roster.append(
-        .init(
-          id: "agent:" + worker.id, title: worker.name, badge: .running, agent: worker.agent,
-          model: worker.model, note: worker.operation, detail: worker.message, start: worker.startedAt,
-          tokens: worker.tokens, subagent: worker.id))
-    }
-    rows = roster.filter { !$0.settled } + roster.filter(\.settled)
-    elsewhere = state.elsewhere
-    incomplete = state.background?.incomplete == true
-    needsYou = rows.filter { $0.badge.mark == .needsYou }.count
-    failed = rows.filter(\.badge.failure).count
-    backgroundCount = rows.filter(\.background).count
-    running = rows.filter { $0.badge.mark == .working && !$0.background && !$0.settled }.count
-    mark =
-      needsYou > 0 || failed > 0
-      ? .needsYou : rows.contains { $0.badge.mark == .working } || !elsewhere.isEmpty ? .working : .idle
-    visible =
-      !rows.isEmpty || !elsewhere.isEmpty || incomplete || turn.workers != nil
-      || (state.background?.workerDock?.open == true && !state.dockAvailable)
-    let sum = rows.compactMap(\.tokens).reduce(0) { $0 + min(Int.max - $0, max(0, $1)) }
-    tokens = sum > 0 ? sum : turn.tokens
-    let count = rows.count - backgroundCount
-    let backgroundLabel = "\(backgroundCount) task" + (backgroundCount == 1 ? "" : "s")
-    let total = count > 0 ? "\(count) worker" + (count == 1 ? "" : "s") : backgroundLabel
-    if needsYou > 0 {
-      label = "\(needsYou) needs you · " + (running > 0 ? "\(running) running" : total)
-    } else if failed > 0 {
-      label = "\(failed) failed · " + (running > 0 ? "\(running) running" : total)
-    } else if running > 0 {
-      label =
-        "\(running) running"
-        + (backgroundCount > 0 ? " · " + backgroundLabel : running < count ? " · " + total : "")
-    } else if count > 0 || backgroundCount > 0 {
-      label = total
-    } else if !elsewhere.isEmpty {
-      let other = elsewhere.reduce(0) { $0 + min(Int.max - $0, $1.running) }
-      label = "\(other) elsewhere"
-    } else if incomplete {
-      label = "Some tasks unavailable"
-    } else {
-      label = turn.workers ?? (state.dockRefused ? "Workers unavailable" : "Workers")
-    }
+    return roster
   }
 }
