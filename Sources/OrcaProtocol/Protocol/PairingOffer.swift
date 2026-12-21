@@ -195,11 +195,3 @@ public struct DiscoveredLocalRuntime: Equatable, Sendable {
 public protocol LocalRuntimeDiscovering: Sendable {
   func discoverLocal() -> DiscoveredLocalRuntime?
 }
-
-public struct SystemLocalRuntimeDiscoverer: LocalRuntimeDiscovering {
-  public init() {}
-
-  public func discoverLocal() -> DiscoveredLocalRuntime? {
-    OrcaRuntimeMetadata.discoverLocal()
-  }
-}
