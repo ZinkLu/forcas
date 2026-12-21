@@ -111,10 +111,15 @@ public final class ForcasStore: ObservableObject {
     }
     return nil
   }
+  /// The chat shows the host's read-only `agent.read` projection. Only hosts without structured
+  /// history for it get here, and every refresh probes structured history again first.
   @Published public private(set) var transcriptOnly = false
   @Published public private(set) var transcriptLimited = false
-  private var retryTranscript = true
-  private var transcriptChannel: (any OrcaStreamingRpcTransport)?
+  /// Background refreshes may re-read the chat. A definitive refusal stops them until Retry.
+  private var historyRetries = true
+  /// The connection whose host predates structured history. A new connection probes again.
+  private var legacyHistory: UUID?
+  var liveRetry = ChatLiveRetry()
   private var connectedOffer: OrcaPairingOffer?
   func portTunnel(onFailure: @escaping @Sendable () -> Void) -> PairedPortTunnel? {
     guard !runtimeIsLocal, let connectedOffer, wsClient != nil else { return nil }
@@ -1113,7 +1118,8 @@ public final class ForcasStore: ObservableObject {
       connectionStatus.isConnected, !workspaceSuspended, !isLoadingChat
     else { return }
     let selection = selectionID
-    retryTranscript = true
+    historyRetries = true
+    liveRetry.succeeded()
     isLoadingChat = true
     defer { if selection == selectionID { isLoadingChat = false } }
     await reloadActiveChatHistory(sessionId: session)
@@ -1142,7 +1148,7 @@ public final class ForcasStore: ObservableObject {
   }
 
   private func readActiveTail(sessionId: String, request: UUID) async {
-    if transcriptOnly {
+    if legacyHistory == connectionID {
       await loadTranscript(sessionId: sessionId, request: request)
       return
     }
@@ -1162,6 +1168,9 @@ public final class ForcasStore: ObservableObject {
       let page = OrcaHistoryPage.parse(pageVal, fallbackFence: currentFence)
       currentFence = page.fence
       let items = BotStatusReducer.sortChatItems(page.items)
+      // Structured history is back. The chat leaves the read-only projection and can reply again.
+      if transcriptOnly { transcriptOnly = false }
+      if transcriptLimited { transcriptLimited = false }
       installChatPage(pageVal, items: items, polling: !isLoadingChat)
       if wsClient == nil {
         let status = BotStatusReducer.deriveStatusFromPage(
@@ -1177,71 +1186,55 @@ public final class ForcasStore: ObservableObject {
       }
     } catch {
       guard historyID == request, !Task.isCancelled else { return }
-      // Older journals and Pi chats may be available only as the public text projection.
-      // A refused permission must remain a refusal. Never switch hosts or create a journal.
-      if case OrcaRpcError.rpcError(let code, _, _) = error,
-        ["runtime_error", "structured_agent_session_unsupported", "method_not_found"].contains(code),
-        chatStreamId == nil
-      {
+      // Judge the typed refusal, never the generic code: a structured chat that is merely
+      // unavailable must not pose as a read-only transcript. Never switch hosts or create a journal.
+      let failure = ChatHistoryFailure(error)
+      if failure == .legacyMethod { legacyHistory = connectionID }
+      if failure.readsTranscript, chatStreamId == nil {
         await loadTranscript(sessionId: sessionId, request: request)
-      } else {
-        blockStaleChat("Couldn’t load this chat. Check access in Orca.")
+        return
       }
+      // A healthy live stream stays authoritative through one failed read. It ends if the link does.
+      if failure == .transient, chatStreamId != nil, chatReady { return }
+      if !failure.retries { historyRetries = false }
+      blockStaleChat(failure.problem)
     }
   }
 
   private func releaseTranscript() {
     if historyProblem != nil { historyProblem = nil }
-    retryTranscript = true
-    if let channel = transcriptChannel {
-      transcriptChannel = nil
-      Task { await channel.disconnect() }
-    }
+    historyRetries = true
+    liveRetry.succeeded()
     if transcriptOnly { transcriptOnly = false }
     if transcriptLimited { transcriptLimited = false }
   }
 
+  /// Reads the host's text projection over the interactive channel, which advertises the same
+  /// audience Orca checks for `agent.read`.
   private func loadTranscript(sessionId: String, request: UUID) async {
-    guard retryTranscript, let client = transport else { return }
-    if !transcriptOnly { transcriptOnly = true }
+    guard historyRetries, let client = transport else { return }
     do {
-      let reader: any OrcaUnaryRpcTransport
-      if let offer = connectedOffer {
-        if let channel = transcriptChannel {
-          reader = channel
-        } else {
-          let channel = transportFactory.makeTranscriptClient(offer: offer)
-          transcriptChannel = channel
-          try await channel.connect()
-          guard historyID == request, !Task.isCancelled else { return }
-          reader = channel
-        }
-      } else {
-        reader = client
-      }
-      let raw = try await reader.call(
+      let raw = try await client.call(
         method: "agent.read",
         params: [
           "id": .string("orca_session_id:" + sessionId), "limit": 60
         ], timeoutSeconds: 7)
       let page = try OrcaTranscript(raw, session: sessionId, expectingTerminal: false)
       guard historyID == request, !Task.isCancelled, activeSessionId == sessionId else { return }
+      if !transcriptOnly { transcriptOnly = true }
       if transcriptLimited != page.limited { transcriptLimited = page.limited }
       installChatPage(["working": false, "actionablePromptIds": []], items: page.items, polling: false)
     } catch {
       guard historyID == request, !Task.isCancelled else { return }
-      if let channel = transcriptChannel {
-        transcriptChannel = nil
-        await channel.disconnect()
+      // Orca gates a chat's text projection exactly like its structured history.
+      let failure = ChatHistoryFailure(error)
+      let gone = ["agent_no_transcript", "agent_unknown"].contains((error as? OrcaRpcError)?.situation ?? "")
+      if failure == .legacyMethod || !failure.retries || gone { historyRetries = false }
+      if case .legacyHost = failure {
+        blockStaleChat(failure.problem)
+      } else {
+        blockStaleChat("History unavailable. Check access in Orca.")
       }
-      guard historyID == request else { return }
-      if case OrcaRpcError.rpcError(let code, _, _) = error,
-        ["agent_no_transcript", "agent_unknown", "method_not_found", "permission_denied", "forbidden"]
-          .contains(code)
-      {
-        retryTranscript = false
-      }
-      blockStaleChat("History unavailable. Check access in Orca.")
     }
   }
 
@@ -1250,6 +1243,7 @@ public final class ForcasStore: ObservableObject {
       pendingSubscription == nil
     else { return }
     if transcriptOnly {
+      // The host has no live structured stream for this chat. Refreshes probe for one.
       pollChatFallback(sessionId: sessionId)
       return
     }
@@ -1282,7 +1276,10 @@ public final class ForcasStore: ObservableObject {
         return
       }
       chatStreamId = stream
+      // A live stream replaces any refresh loop that was waiting for it.
+      subscriptionTask?.cancel()
       subscriptionTask = Task { [weak self] in
+        let opened = ContinuousClock.now
         var reader = OrcaLiveAppend(tools: flags?.toolAppends == true)
         var received = false
         var invalid = false
@@ -1313,6 +1310,9 @@ public final class ForcasStore: ObservableObject {
           self.batchWindow.reset()
           await self.subscribeActiveChat(sessionId: sessionId, wholeOnly: true)
         } else {
+          // A stream that stayed up retries promptly. One that keeps ending backs off.
+          if opened.duration(to: .now) > .seconds(30) { self.liveRetry.succeeded() }
+          self.liveRetry.failed()
           await self.reloadActiveChatHistory(sessionId: sessionId)
           if self.selectionID == selection { self.pollChatFallback(sessionId: sessionId) }
         }
@@ -1323,25 +1323,41 @@ public final class ForcasStore: ObservableObject {
         pendingSubscription = nil
         await subscribeActiveChat(sessionId: sessionId, wholeOnly: true)
       } else {
+        liveRetry.failed()
         pollChatFallback(sessionId: sessionId)
       }
     }
   }
 
+  /// Refreshes the chat while it has no live stream, and resumes the stream once structured
+  /// history reads again. Nothing here is sticky: each tick probes structured history first.
   private func pollChatFallback(sessionId: String) {
     let selection = selectionID
     subscriptionTask?.cancel()
     subscriptionTask = Task { [weak self] in
       while !Task.isCancelled {
-        let busy = self?.isActiveSessionWorking == true || self?.activeDraft.pendingResponse == true
-        let interval =
-          self?.transcriptOnly == true
-          ? (self?.selectedBot?.paused == true ? 12_000 : 2_000) : (busy ? 220 : 1_500)
+        let interval = self?.fallbackInterval ?? 1_500
         do { try await Task.sleep(for: .milliseconds(interval)) } catch { return }
-        guard let self, self.selectionID == selection, self.retryTranscript else { return }
+        guard let self, self.selectionID == selection, self.historyRetries else { return }
         await self.reloadActiveChatHistory(sessionId: sessionId)
+        guard self.selectionID == selection, !Task.isCancelled else { return }
+        if self.canResumeLiveChat(sessionId), self.liveRetry.due() {
+          await self.subscribeActiveChat(sessionId: sessionId)
+          return
+        }
       }
     }
+  }
+
+  private var fallbackInterval: Int {
+    if transcriptOnly { return selectedBot?.paused == true ? 12_000 : 2_000 }
+    if historyProblem != nil { return 5_000 }
+    return isActiveSessionWorking || activeDraft.pendingResponse ? 220 : 1_500
+  }
+
+  private func canResumeLiveChat(_ sessionId: String) -> Bool {
+    wsClient != nil && activeSessionId == sessionId && chatStreamId == nil && pendingSubscription == nil
+      && !workspaceSuspended && !transcriptOnly && historyProblem == nil && chatReady
   }
 
   private func handleChatStreamFrame(_ result: JSONValue, expectedSessionId: String) {

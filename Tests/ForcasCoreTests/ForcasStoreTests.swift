@@ -157,6 +157,12 @@ private actor MockWebSocketTransport: OrcaStreamingRpcTransport {
     guard let entry = streamHandlersByMethod[method] else { return }
     entry.handler(OrcaRpcStreamFrame(id: entry.id, ok: true, result: result))
   }
+
+  /// Ends a live stream the way Orca does, with a final `end` frame.
+  func finish(method: String) {
+    guard let entry = streamHandlersByMethod[method] else { return }
+    entry.handler(OrcaRpcStreamFrame(id: entry.id, ok: true, result: ["type": "end"]))
+  }
 }
 
 private final class MockTransportFactory: OrcaTransportCreating {
@@ -2689,5 +2695,257 @@ extension ForcasStoreTests {
     XCTAssertNil(store.submissionProblems["orca:" + id])
     let sends = await ws.calls.filter { $0.method == "agentSession.send" }
     XCTAssertEqual(sends.count, 1)
+  }
+}
+
+// MARK: - Pi sessions and structured history recovery
+
+extension ForcasStoreTests {
+  private func piStore(_ ws: MockWebSocketTransport) async -> ForcasStore {
+    await preparePeer(ws, marker: "pi")
+    await ws.on("bots.list") { _ in
+      [
+        "bots": [
+          ["id": "same", "name": "Pi", "agent": "pi", "folderWorkspaceId": "shared", "chatSessionId": "sid"]
+        ]
+      ]
+    }
+    await ws.on("agent.read") { _ in
+      [
+        "orcaSessionId": "sid", "kind": "chat", "agent": "pi", "source": "chat",
+        "entries": [["kind": "message", "role": "assistant", "text": "From the transcript"]]
+      ]
+    }
+    let store = ForcasStore(
+      credentialStore: InMemoryCredentialStore(initial: sampleOffer),
+      runtimeDiscoverer: StubRuntimeDiscoverer(runtime: nil),
+      transportFactory: MockTransportFactory(unix: MockUnixTransport(), ws: ws),
+      serveManager: MockServeProcessManager())
+    store.liveRetry = ChatLiveRetry(base: .zero)
+    await store.connectBestAvailable()
+    return store
+  }
+
+  private func restoreStructuredHistory(_ ws: MockWebSocketTransport) async {
+    await ws.on("agentSession.history") { _ in
+      [
+        "page": [
+          "sessionId": "sid", "working": false, "fence": 3,
+          "items": [
+            [
+              "itemId": "one", "sequence": 1, "revision": 1,
+              "body": [
+                "kind": "message", "role": "assistant", "blocks": [["type": "text", "text": "Back"]]
+              ]
+            ]
+          ]
+        ]
+      ]
+    }
+  }
+
+  private func subscribeCount(_ ws: MockWebSocketTransport) async -> Int {
+    await ws.subscribedMethods.filter { $0 == "agentSession.subscribe" }.count
+  }
+
+  func testInteractiveChannelAdvertisesPiDialogsAndEveryRenderedAudience() {
+    let advertised = OrcaClientCapabilities.interactive
+    XCTAssertEqual(Set(advertised).count, advertised.count)
+    for required in [
+      "agent-session.structured.v1", "agent-session.structured.pi-dialogs.v1",
+      "agent-session.structured.registered-agents.v1", "agent-session.structured.claude.v1",
+      "agent-session.structured.client-launch-mode.v1", OrcaRequestMarker.capability
+    ] {
+      XCTAssertTrue(advertised.contains(required), required)
+    }
+    XCTAssertTrue(LiveOrcaTransportFactory().makeWebSocketClient(offer: sampleOffer) is WebSocketRpcClient)
+  }
+
+  func testPiChatReadsStructuredHistoryAndStaysWritable() async throws {
+    let ws = MockWebSocketTransport()
+    let store = await piStore(ws)
+    defer { store.stop() }
+    await store.openBotChat(try XCTUnwrap(store.bots.first), selecting: "sid")
+    XCTAssertEqual(store.activeSessionId, "sid")
+    XCTAssertTrue(store.chatReady)
+    XCTAssertFalse(store.transcriptOnly)
+    XCTAssertNil(store.readOnlyReason)
+    XCTAssertNil(store.historyProblem)
+    XCTAssertTrue(store.allowsChatActions)
+    let methods = await ws.calls.map(\.method)
+    XCTAssertFalse(methods.contains("agent.read"))
+    let streams = await subscribeCount(ws)
+    XCTAssertEqual(streams, 1)
+  }
+
+  func testMissingClientCapabilityIsAVisibleProblemNeverHistoryOnly() async throws {
+    let ws = MockWebSocketTransport()
+    let store = await piStore(ws)
+    defer { store.stop() }
+    let refused = OrcaRpcError.rpcError(
+      code: "runtime_error", message: "structured_agent_session_unsupported",
+      refusal: OrcaRefusal(code: "structured_agent_session_unsupported", reason: "clientCapabilityMissing"))
+    await ws.on("agentSession.history") { _ in throw refused }
+    await store.openBotChat(try XCTUnwrap(store.bots.first), selecting: "sid")
+    XCTAssertEqual(store.historyProblem, "This chat needs a newer Forcas.")
+    XCTAssertFalse(store.transcriptOnly)
+    XCTAssertFalse(store.chatReady)
+    XCTAssertFalse(store.allowsChatActions)
+    let methods = await ws.calls.map(\.method)
+    XCTAssertFalse(methods.contains("agent.read"))
+  }
+
+  func testRuntimeErrorNeverPinsHistoryOnlyAndRecoversWritableLiveChat() async throws {
+    let ws = MockWebSocketTransport()
+    let store = await piStore(ws)
+    defer { store.stop() }
+    let flaky = OrcaRpcError.rpcError(code: "runtime_error", message: "Error: database is locked")
+    await ws.on("agentSession.history") { _ in throw flaky }
+    await store.openBotChat(try XCTUnwrap(store.bots.first), selecting: "sid")
+    XCTAssertEqual(store.historyProblem, "Couldn’t load this chat.")
+    XCTAssertFalse(store.transcriptOnly)
+    XCTAssertNil(store.readOnlyReason)
+    let opened = await subscribeCount(ws)
+    XCTAssertEqual(opened, 1)
+
+    // The stream ends while the host recovers. Structured history and the live stream return.
+    await restoreStructuredHistory(ws)
+    await ws.finish(method: "agentSession.subscribe")
+    try await eventually { store.historyProblem == nil && store.chatReady }
+    XCTAssertFalse(store.transcriptOnly)
+    XCTAssertTrue(store.allowsChatActions)
+    try await eventually { await self.subscribeCount(ws) == 2 }
+    try await Task.sleep(for: .milliseconds(50))
+
+    // With the live stream healthy, one failed read no longer locks the composer.
+    await ws.on("agentSession.history") { _ in throw flaky }
+    await store.reloadActiveChatHistory(sessionId: "sid")
+    XCTAssertNil(store.historyProblem)
+    XCTAssertTrue(store.chatReady)
+    let methods = await ws.calls.map(\.method)
+    XCTAssertFalse(methods.contains("agent.read"))
+  }
+
+  func testHostWithoutStructuredHistoryUsesReadOnlyTranscriptOnly() async throws {
+    let ws = MockWebSocketTransport()
+    let store = await piStore(ws)
+    defer { store.stop() }
+    await ws.on("agentSession.history") { _ in
+      throw OrcaRpcError.rpcError(code: "method_not_found", message: "Unknown method")
+    }
+    await store.openBotChat(try XCTUnwrap(store.bots.first), selecting: "sid")
+    XCTAssertTrue(store.transcriptOnly)
+    XCTAssertEqual(store.readOnlyReason, "History only · Open in Orca to reply")
+    XCTAssertNil(store.historyProblem)
+    XCTAssertTrue(store.chatReady)
+    XCTAssertFalse(store.allowsChatActions)
+    XCTAssertEqual(
+      store.chatItems.map(\.kind), [.assistantMessage(text: "From the transcript", isStreaming: false)])
+    // The same connection never probes a method its host lacks again.
+    await store.reloadActiveChatHistory(sessionId: "sid")
+    let probes = await ws.calls.filter { $0.method == "agentSession.history" }
+    XCTAssertEqual(probes.count, 1)
+    let reads = await ws.calls.filter { $0.method == "agent.read" }
+    XCTAssertGreaterThanOrEqual(reads.count, 2)
+    XCTAssertEqual(reads.first?.params?["id"], "orca_session_id:sid")
+    let streams = await subscribeCount(ws)
+    XCTAssertEqual(streams, 0)
+  }
+
+  func testDisabledChatHostRegainsWritabilityWhenStructuredHistoryReturns() async throws {
+    let ws = MockWebSocketTransport()
+    let store = await piStore(ws)
+    defer { store.stop() }
+    let disabled = OrcaRpcError.rpcError(
+      code: "runtime_error", message: "structured_agent_session_unsupported",
+      refusal: OrcaRefusal(code: "structured_agent_session_unsupported", reason: "hostDisabled"))
+    await ws.on("agentSession.history") { _ in throw disabled }
+    await store.openBotChat(try XCTUnwrap(store.bots.first), selecting: "sid")
+    XCTAssertTrue(store.transcriptOnly)
+    XCTAssertEqual(store.readOnlyReason, "History only · Open in Orca to reply")
+    XCTAssertFalse(store.allowsChatActions)
+    await restoreStructuredHistory(ws)
+    try await eventually { !store.transcriptOnly && store.chatReady }
+    XCTAssertNil(store.readOnlyReason)
+    XCTAssertNil(store.historyProblem)
+    XCTAssertTrue(store.allowsChatActions)
+    XCTAssertEqual(store.chatItems.map(\.id), ["one"])
+    try await eventually { await self.subscribeCount(ws) == 1 }
+  }
+
+  func testDisabledHostRefusingItsTranscriptNamesTheHostNotAccess() async throws {
+    let ws = MockWebSocketTransport()
+    let store = await piStore(ws)
+    defer { store.stop() }
+    let disabled = OrcaRpcError.rpcError(
+      code: "runtime_error", message: "structured_agent_session_unsupported",
+      refusal: OrcaRefusal(code: "structured_agent_session_unsupported", reason: "hostDisabled"))
+    await ws.on("agentSession.history") { _ in throw disabled }
+    await ws.on("agent.read") { _ in throw disabled }
+    await store.openBotChat(try XCTUnwrap(store.bots.first), selecting: "sid")
+    XCTAssertEqual(store.historyProblem, "Chat isn’t available on this host right now.")
+    XCTAssertFalse(store.transcriptOnly)
+    XCTAssertFalse(store.chatReady)
+  }
+
+  func testPiDialogAnswersReachTheHostAsItExpects() async throws {
+    let ws = MockWebSocketTransport()
+    for method in ["agentSession.respondToQuestion", "agentSession.respondToApproval"] {
+      await ws.on(method) { p in
+        [
+          "ok": true,
+          "value": ["itemId": p?["itemId"] ?? .null, "revision": 1, "resolution": ["state": "resolved"]]
+        ]
+      }
+    }
+    let store = try await auditSession(ws)
+    defer { store.stop() }
+    func prompt(_ id: String, _ body: JSONValue) throws -> OrcaChatItem {
+      let item = try XCTUnwrap(OrcaChatItem.parse(["itemId": .string(id), "revision": 1, "body": body]))
+      XCTAssertNotEqual(item.annotation, .needsOrca, id)
+      store.chatItems = [item]
+      store.liveTurn.prompts = [id]
+      XCTAssertTrue(store.canAnswer(item), id)
+      return item
+    }
+    let pending: JSONValue = ["state": "pending", "selectedOptionId": .null]
+    let input = try prompt(
+      "input",
+      [
+        "kind": "question", "question": "Branch name", "options": [], "freeTextQuestionId": "7",
+        "freeTextInput": ["allowEmpty": true, "placeholder": "main"], "resolution": pending
+      ])
+    await store.answer(input, answers: [.init(questionID: "7", other: "feature/pi dialogs")])
+    let select = try prompt(
+      "select",
+      [
+        "kind": "question", "question": "Model\n\nFor the next turn",
+        "options": [["id": "option-0", "label": "fast"], ["id": "option-1", "label": "Empty value"]],
+        "resolution": pending
+      ])
+    XCTAssertEqual(select.detail.questions.map(\.id), ["q1"])
+    await store.answer(select, answers: [.init(questionID: "q1", optionIDs: ["option-1"])])
+    let confirm = try prompt(
+      "confirm",
+      [
+        "kind": "approval", "title": "Deploy?", "detail": "Pushes main",
+        "options": [
+          ["id": "yes", "label": "Yes", "intent": "allow_once"],
+          ["id": "no", "label": "No", "intent": "reject_once"]
+        ],
+        "resolution": pending
+      ])
+    let yes = OrcaPromptOption(id: "yes", label: "Yes", intent: "allow_once")
+    await store.respondToPrompt(item: confirm, option: yes, isApproval: true)
+
+    let calls = await ws.calls
+    let answers = calls.filter { $0.method == "agentSession.respondToQuestion" }.compactMap(\.params)
+    XCTAssertEqual(answers.map { $0["itemId"] }, ["input", "select"])
+    // Older hosts take a packed answer: the free-text question id, then the percent-encoded text.
+    XCTAssertEqual(answers.first?["optionId"], "7:feature%2Fpi%20dialogs")
+    XCTAssertEqual(answers.last?["optionId"], "option-1")
+    let approvals = calls.filter { $0.method == "agentSession.respondToApproval" }.compactMap(\.params)
+    XCTAssertEqual(approvals.map { $0["optionId"] }, ["yes"])
+    XCTAssertEqual(ForcasStore.legacyAnswer([.init(questionID: "8", other: "")], grouped: false), "8:")
   }
 }
