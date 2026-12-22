@@ -1,0 +1,2238 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/glass.elyx" as glass
+import "blocks/notch-dock.elyx" as notch
+import "resources/assets/terminal.svg" as terminalIcon
+import "resources/assets/chart.svg" as chartIcon
+import "resources/assets/folder.svg" as folderIcon
+import "resources/assets/mail.svg" as mailIcon
+import "resources/assets/pointer.svg" as pointerIcon
+import "resources/assets/search.svg" as searchIcon
+import "resources/assets/settings.svg" as settingsIcon
+
+// Notch dock scenes. The wallpaper, menu bar, Dock and camera lens are the sample desktop.
+// Forcas draws only the notch and the panel that unfolds from it.
+// ---------------------------------------------------------------------------------------------
+// Sample desktop
+// ---------------------------------------------------------------------------------------------
+@variants(wallpaperPlain)
+wallpaper = frame {
+  left: 4320px,
+  top: 80px,
+  width: 320px,
+  height: 200px,
+  fill: [
+    {
+      linear-gradient: {
+        angle: 156deg,
+        stops: [
+          stop(0%, c.surface.backdrop-top),
+          stop(100%, c.surface.backdrop-bottom)
+        ]
+      }
+    },
+    {
+      linear-gradient: {
+        angle: 120deg,
+        stops: [
+          stop(0%, opacity(c.accent.wt-rail-2, 8%)),
+          stop(40%, opacity(c.accent.wt-rail-2, 40%)),
+          stop(60%, opacity(c.accent.wt-rail-1, 44%)),
+          stop(80%, opacity(c.accent.wt-rail-3, 16%)),
+          stop(100%, opacity(c.accent.wt-rail-3, 4%))
+        ]
+      }
+    },
+    {
+      radial-gradient: {
+        at: point(16%, 104%),
+        angle: 0deg,
+        radius: [64%, 96%],
+        stops: [
+          stop(0%, opacity(c.accent.wt-rail-2, 16%)),
+          stop(64%, opacity(c.accent.wt-rail-2, 48%)),
+          stop(66%, opacity(c.surface.shell-light, 32%)),
+          stop(80%, opacity(c.accent.wt-rail-2, 16%)),
+          stop(100%, opacity(c.accent.wt-rail-2, 0%))
+        ]
+      }
+    },
+    {
+      radial-gradient: {
+        at: point(92%, 112%),
+        angle: 0deg,
+        radius: [60%, 104%],
+        stops: [
+          stop(0%, opacity(c.accent.wt-rail-3, 8%)),
+          stop(72%, opacity(c.accent.wt-rail-1, 44%)),
+          stop(76%, opacity(c.surface.shell-light, 28%)),
+          stop(100%, opacity(c.accent.wt-rail-1, 0%))
+        ]
+      }
+    }
+  ]
+}
+
+// Short crops show only the sky.
+wallpaperPlain = frame : wallpaper {
+  left: 4720px,
+  top: 80px,
+  fill[2]: .nil,
+  fill[3]: .nil
+}
+
+menuText = text {
+  left: 4320px,
+  top: 320px,
+  fill: c.ink.primary,
+  contents: "File",
+  font-size: n.typeSize.label,
+  font-family: f.family.ui,
+  font-style: "Regular",
+  line-height: n.lineHeight.label,
+  vertical-align: .center
+}
+
+@variants(menuStripTall, menuStripClear, menuStripBlank)
+menuStrip = frame {
+  meta: {sample: "system menu bar, 24 pt on displays without a camera housing"},
+  left: 4320px,
+  top: 368px,
+  width: 640px,
+  height: 24px,
+  layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
+  padding: [0px, 16px],
+  children: [material, menus, extras],
+
+  material = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    fill: {color: c.surface.menubar, opacity: 0.52},
+    filter: {type: .background-blur, radius: l.frost.notch}
+  }
+
+  menus = frame {
+    layout: {stack: {align-items: .center, item-gap: 16px}},
+    children: [app, file, edit, view, go, window, help],
+
+    app = text : menuText {
+      contents: "Finder",
+      font-style: "Semibold"
+    }
+
+    file = text : menuText {}
+
+    edit = text : menuText {
+      contents: "Edit"
+    }
+
+    view = text : menuText {
+      contents: "View"
+    }
+
+    go = text : menuText {
+      contents: "Go"
+    }
+
+    window = text : menuText {
+      contents: "Window"
+    }
+
+    help = text : menuText {
+      contents: "Help"
+    }
+  }
+
+  extras = frame {
+    layout: {stack: {align-items: .center, item-gap: 12px}},
+    children: [search, time],
+
+    search = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.primary,
+      contents: searchIcon
+    }
+
+    time = text : menuText {
+      contents: "Mon 20:58",
+      font-style: "Medium",
+      font-features: .tabular-figures
+    }
+  }
+}
+
+// A MacBook bar is as tall as its camera housing.
+menuStripTall = frame : menuStrip {
+  meta: {sample: "MacBook menu bar beside the camera housing"},
+  left: 4320px,
+  top: 432px,
+  height: 32px,
+
+  menus {
+    go {
+      display: .none
+    }
+
+    help {
+      display: .none
+    }
+
+    window {
+      display: .none
+    }
+  }
+}
+
+// macOS 26 draws no bar background by default.
+menuStripClear = frame : menuStrip {
+  left: 4320px,
+  top: 504px,
+
+  material {
+    display: .none
+  }
+}
+
+menuStripBlank = frame : menuStrip {
+  left: 4320px,
+  top: 568px,
+
+  extras {
+    display: .none
+  }
+
+  menus {
+    display: .none
+  }
+}
+
+housingLens = shape {
+  meta: {sample: "physical camera"},
+  left: 4320px,
+  top: 632px,
+  width: 6px,
+  height: 6px,
+  fill: c.surface.notch-camera,
+  type: .ellipse
+}
+
+dockTile = frame {
+  left: 4480px,
+  top: 632px,
+  width: 36px,
+  height: 36px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  fill: c.surface.lens-raised,
+  border: {color: c.border.subtle, width: l.size.hairline},
+  corner-radius: 10px,
+  corner-smoothing: 0.6,
+  children: glyph,
+
+  glyph = asset {
+    width: 16px,
+    height: 16px,
+    fill: c.ink.on-glass,
+    contents: folderIcon
+  }
+}
+
+systemDock = frame {
+  meta: {sample: "system Dock"},
+  left: 4320px,
+  top: 696px,
+  width: 228px,
+  height: 52px,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 8px}
+  },
+  children: [lens, one, two, three, four, five],
+
+  lens = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    fill[0].opacity: 0.02,
+
+    frostPass {
+      fill[0].opacity: 0.36
+    }
+  }
+
+  one = frame : dockTile {}
+
+  two = frame : dockTile {
+    glyph {
+      contents: mailIcon
+    }
+  }
+
+  three = frame : dockTile {
+    glyph {
+      contents: terminalIcon
+    }
+  }
+
+  four = frame : dockTile {
+    glyph {
+      contents: chartIcon
+    }
+  }
+
+  five = frame : dockTile {
+    glyph {
+      contents: settingsIcon
+    }
+  }
+}
+
+pointer = asset {
+  left: 4320px,
+  top: 784px,
+  width: 16px,
+  height: 16px,
+  fill: c.ink.primary,
+  contents: pointerIcon
+}
+
+caption = text {
+  left: 4480px,
+  top: 784px,
+  fill: c.ink.secondary,
+  contents: "Rest",
+  font-size: n.typeSize.caption,
+  font-family: f.family.ui,
+  font-style: "Medium",
+  line-height: n.lineHeight.caption,
+  font-features: .tabular-figures,
+  vertical-align: .center
+}
+
+// ---------------------------------------------------------------------------------------------
+// Camera housing
+// ---------------------------------------------------------------------------------------------
+@variants(housingUsage)
+export housingWorkers = frame {
+  doc: "MacBook camera housing. Pure black in Light and Dark, exactly as tall as the housing. Bots on the left wing, the slot on the right. No Bot name, here or on any host.",
+  left: 320px,
+  top: 80px,
+  width: 864px,
+  height: 120px,
+  corner-radius: l.radius.md,
+  overflow: .clip,
+  children: [desktop, bar, island, lens],
+
+  desktop = frame : wallpaperPlain {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%
+  }
+
+  bar = frame : menuStripTall {
+    left: 0px,
+    top: 0px,
+    width: 100%
+  }
+
+  island = frame : notch.hardwareIsland {
+    left: 276px,
+    top: 0px
+  }
+
+  lens = shape : housingLens {
+    left: 429px,
+    top: 13px
+  }
+}
+
+export housingUsage = frame : housingWorkers {
+  doc: "Scroll once to turn the slot to Usage. Four rings fit in a 96 pt wing. Neutral below 80%, amber from 80%, red from 90%. The number is in the tooltip only.",
+  left: 320px,
+  top: 296px,
+
+  @with-variant(notch.hardwareIslandUsage)
+  island {
+    left: 244px
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Menu bar
+// ---------------------------------------------------------------------------------------------
+export menuBarAnywhere = frame {
+  doc: "The notch borrows the menu bar's own material. Only a 4 pt chin shows below the bar. Drag along the bar to rest at any x. Content stays on the bar's text line.",
+  left: 320px,
+  top: 512px,
+  width: 1120px,
+  height: 232px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 20px}},
+  children: [leading, middle, trailing],
+
+  leading = frame {
+    width: 100%,
+    height: 64px,
+    corner-radius: l.radius.md,
+    overflow: .clip,
+    children: [desktop, bar, item],
+
+    desktop = frame : wallpaperPlain {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 232px
+    }
+
+    bar = frame : menuStrip {
+      left: 0px,
+      top: 0px,
+      width: 100%
+    }
+
+    item = frame : notch.menuBarNotch {
+      left: 336px,
+      top: 0px
+    }
+  }
+
+  middle = frame {
+    width: 100%,
+    height: 64px,
+    corner-radius: l.radius.md,
+    overflow: .clip,
+    children: [desktop, bar, item],
+
+    desktop = frame : wallpaperPlain {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 232px
+    }
+
+    bar = frame : menuStrip {
+      left: 0px,
+      top: 0px,
+      width: 100%
+    }
+
+    item = frame : notch.menuBarNotchUsage {
+      left: 468px,
+      top: 0px
+    }
+  }
+
+  trailing = frame {
+    width: 100%,
+    height: 64px,
+    corner-radius: l.radius.md,
+    overflow: .clip,
+    children: [desktop, bar, item],
+
+    desktop = frame : wallpaperPlain {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 232px
+    }
+
+    bar = frame : menuStrip {
+      left: 0px,
+      top: 0px,
+      width: 100%
+    }
+
+    item = frame : notch.menuBarNotch {
+      left: 856px,
+      top: 0px
+    }
+  }
+}
+
+@variants(menuBarHidden)
+export menuBarClear = frame {
+  doc: "macOS 26 draws no menu bar background by default, so the notch brings its own glass at the same size and on the same text line.",
+  left: 320px,
+  top: 840px,
+  width: 864px,
+  height: 120px,
+  corner-radius: l.radius.md,
+  overflow: .clip,
+  children: [desktop, bar, item],
+
+  desktop = frame : wallpaperPlain {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%
+  }
+
+  bar = frame : menuStripClear {
+    left: 0px,
+    top: 0px,
+    width: 100%
+  }
+
+  item = frame : notch.topEdgeNotchClear {
+    left: 380px,
+    top: 0px
+  }
+}
+
+export menuBarHidden = frame : menuBarClear {
+  doc: "Automatically hide the menu bar. The notch rests on the top edge itself: flat top, 16 pt lower corners, Liquid Glass. Full-screen spaces look the same.",
+  left: 320px,
+  top: 1056px,
+
+  @with-variant(notch.topEdgeNotchUsage)
+  item {
+    left: 352px
+  }
+
+  bar {
+    display: .none
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Screen edges
+// ---------------------------------------------------------------------------------------------
+@variants(edgeLeft, edgeBottom)
+export edgeRight = frame {
+  doc: "Right edge. The row turns into a 28 pt column: Bots above, slot below. The bezel side is flat and square, the inner corners are 16 pt continuous.",
+  left: 320px,
+  top: 1272px,
+  width: 640px,
+  height: 400px,
+  corner-radius: l.radius.md,
+  overflow: .clip,
+  children: [desktop, bar, dock, item],
+
+  desktop = frame : wallpaper {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%
+  }
+
+  bar = frame : menuStrip {
+    left: 0px,
+    top: 0px,
+    width: 100%
+  }
+
+  dock = frame : systemDock {
+    left: 206px,
+    top: .auto,
+    bottom: 6px
+  }
+
+  item = frame : notch.rightEdgeNotch {
+    left: .auto,
+    top: 148px,
+    right: 0px
+  }
+}
+
+export edgeLeft = frame : edgeRight {
+  doc: "Left edge, turned to Usage. The rings stack in the same order. The Bots' end stays put while the slot end grows from 104 to 160 pt.",
+  left: 320px,
+  top: 1768px,
+
+  @with-variant(notch.leftEdgeNotchUsage)
+  item {
+    left: 0px,
+    right: .auto
+  }
+}
+
+export edgeBottom = frame : edgeRight {
+  doc: "Bottom edge. Horizontal again, flat on the bezel. While the Dock is visible, only the outer quarters attract the notch, so it never covers the Dock.",
+  left: 320px,
+  top: 2264px,
+
+  @with-variant(notch.bottomEdgeNotch)
+  item {
+    left: 488px,
+    top: .auto,
+    right: .auto,
+    bottom: 0px
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Click to unfold
+// ---------------------------------------------------------------------------------------------
+export stickyFromHousing = frame {
+  doc: "Click the island. The black band widens into the top of the panel: chat title on the left wing, Expand on the right. Click outside or press Escape to fold it.",
+  left: 320px,
+  top: 2760px,
+  width: 864px,
+  height: 464px,
+  corner-radius: l.radius.md,
+  overflow: .clip,
+  children: [desktop, bar, panel, lens],
+
+  desktop = frame : wallpaper {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%
+  }
+
+  bar = frame : menuStripTall {
+    left: 0px,
+    top: 0px,
+    width: 100%
+  }
+
+  panel = frame : notch.stickyHardware {
+    left: 222px,
+    top: 0px
+  }
+
+  lens = shape : housingLens {
+    left: 429px,
+    top: 13px
+  }
+}
+
+export stickyFromMenuBar = frame {
+  doc: "Click a menu bar notch. The panel drops from the bar, centered on the notch and 8 pt inside the screen. Expand is its only top button.",
+  left: 320px,
+  top: 3320px,
+  width: 864px,
+  height: 464px,
+  corner-radius: l.radius.md,
+  overflow: .clip,
+  children: [desktop, bar, panel, item],
+
+  desktop = frame : wallpaper {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%
+  }
+
+  bar = frame : menuStrip {
+    left: 0px,
+    top: 0px,
+    width: 100%
+  }
+
+  item = frame : notch.menuBarNotchOpen {
+    left: 560px,
+    top: 0px
+  }
+
+  panel = frame : notch.stickyPanel {
+    left: 414px,
+    top: 24px
+  }
+}
+
+export stickyFromRightEdge = frame {
+  doc: "Click an edge notch. The panel grows inward, centered on the notch. When a Bot Needs You it opens on that chat, ready to answer in place.",
+  left: 320px,
+  top: 3880px,
+  width: 864px,
+  height: 464px,
+  corner-radius: l.radius.md,
+  overflow: .clip,
+  children: [desktop, bar, panel],
+
+  desktop = frame : wallpaper {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%
+  }
+
+  bar = frame : menuStrip {
+    left: 0px,
+    top: 0px,
+    width: 100%
+  }
+
+  panel = frame : notch.stickyPanelRight {
+    left: .auto,
+    top: 44px,
+    right: 0px
+  }
+}
+
+export stickyFromBottomEdge = frame {
+  doc: "From the bottom edge the panel grows upward and keeps its flat side on the bezel. The rail stays on the left on every host, so avatars never change sides.",
+  left: 320px,
+  top: 4440px,
+  width: 864px,
+  height: 464px,
+  corner-radius: l.radius.md,
+  overflow: .clip,
+  children: [desktop, bar, panel],
+
+  desktop = frame : wallpaper {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%
+  }
+
+  bar = frame : menuStrip {
+    left: 0px,
+    top: 0px,
+    width: 100%
+  }
+
+  panel = frame : notch.stickyPanelBottom {
+    left: 408px,
+    top: .auto,
+    bottom: 0px
+  }
+}
+
+// Each crop is the 864 × 464 desktop at 50%.
+unfoldTile = frame {
+  meta: {sample: "desktop at 50%"},
+  left: 5440px,
+  top: 832px,
+  width: 432px,
+  height: 232px,
+  corner-radius: l.radius.md,
+  overflow: .clip,
+  children: view,
+
+  view = frame {
+    left: 0px,
+    top: 0px,
+    width: 864px,
+    height: 464px,
+    transform: [0.5, 0, 0, 0, 0.5, 0],
+    children: [desktop, bar, item, hand],
+
+    desktop = frame : wallpaper {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%
+    }
+
+    bar = frame : menuStrip {
+      left: 0px,
+      top: 0px,
+      width: 100%
+    }
+
+    item = frame : notch.rightEdgeNotch {
+      left: .auto,
+      top: 192px,
+      right: 0px
+    }
+
+    hand = asset : pointer {
+      left: 826px,
+      top: 282px,
+      width: 32px,
+      height: 32px
+    }
+  }
+}
+
+export unfold = frame {
+  doc: "One spring on the outline opens and folds it: response 0.34, damping 0.86. The flat side never leaves the edge. Folding runs the same path back.",
+  left: 320px,
+  top: 5000px,
+  width: 1360px,
+  layout: {stack: {item-gap: 16px}},
+  fill: c.surface.sheet,
+  border: {color: c.border.subtle, width: l.size.hairline},
+  corner-radius: l.radius.sheet,
+  padding: 16px,
+  children: [click, middle, open],
+
+  click = frame {
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    children: [words, tile],
+
+    words = text : caption {
+      contents: "Click"
+    }
+
+    tile = frame : unfoldTile {}
+  }
+
+  middle = frame {
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    children: [words, tile],
+
+    words = text : caption {
+      contents: "40%"
+    }
+
+    tile = frame : unfoldTile {
+      view {
+        overrides: [insert(shell, after = unfoldTile.view.bar)],
+
+        hand {
+          display: .none
+        }
+
+        item {
+          display: .none
+        }
+      }
+
+      // The outline alone. Content is laid out at full size behind it and still at 0 opacity.
+      shell = frame : notch.stickyPanelRight {
+        left: .auto,
+        top: 133px,
+        right: 0px,
+        width: 185px,
+        height: 222px,
+
+        rail {
+          avatars {
+            display: .none
+          }
+
+          divider {
+            display: .none
+          }
+
+          modes {
+            display: .none
+          }
+        }
+
+        sheet {
+          composerDock {
+            display: .none
+          }
+
+          conversation {
+            display: .none
+          }
+
+          header {
+            display: .none
+          }
+        }
+      }
+    }
+  }
+
+  open = frame {
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    children: [words, tile],
+
+    words = text : caption {
+      contents: "Open"
+    }
+
+    tile = frame : unfoldTile {
+      view {
+        overrides: [insert(panel, after = unfoldTile.view.bar)],
+
+        hand {
+          display: .none
+        }
+
+        item {
+          display: .none
+        }
+      }
+
+      panel = frame : notch.stickyPanelRight {
+        left: .auto,
+        top: 44px,
+        right: 0px
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// States
+// ---------------------------------------------------------------------------------------------
+export dockStates = frame {
+  doc: "Every state on every form. The latest Bot is in front, and one that Needs You always keeps a place. Workers counts terminal and chat Workers and caps at 99+.",
+  left: 320px,
+  top: 5384px,
+  width: 1120px,
+  height: 336px,
+  corner-radius: l.radius.md,
+  overflow: .clip,
+  children: [desktop, labels, housing, horizontal, vertical],
+
+  desktop = frame : wallpaperPlain {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%
+  }
+
+  labels = frame {
+    left: 24px,
+    top: 40px,
+    width: 80px,
+    layout: {stack: {direction: .column, item-gap: 32px}},
+    children: [working, needsYou, many, usage, critical, idle],
+
+    working = text : caption {
+      contents: "Working"
+    }
+
+    needsYou = text : caption {
+      contents: "Needs You"
+    }
+
+    many = text : caption {
+      contents: "99+ Workers"
+    }
+
+    usage = text : caption {
+      contents: "Usage"
+    }
+
+    critical = text : caption {
+      contents: "90% used"
+    }
+
+    idle = text : caption {
+      contents: "Idle"
+    }
+  }
+
+  // Aligned on the camera, which never moves.
+  housing = frame {
+    left: 128px,
+    top: 32px,
+    width: 376px,
+    layout: {stack: {direction: .column, align-items: .center, item-gap: 16px}},
+    children: [working, needsYou, many, usage, critical, idle],
+
+    working = frame : notch.hardwareIsland {
+      fillets {
+        display: .none
+      }
+    }
+
+    needsYou = frame : notch.hardwareIslandNeedsYou {
+      fillets {
+        display: .none
+      }
+    }
+
+    many = frame : notch.hardwareIslandMax {
+      fillets {
+        display: .none
+      }
+    }
+
+    usage = frame : notch.hardwareIslandUsage {
+      fillets {
+        display: .none
+      }
+    }
+
+    critical = frame : notch.hardwareIslandCritical {
+      fillets {
+        display: .none
+      }
+    }
+
+    idle = frame : notch.hardwareIslandIdle {
+      fillets {
+        display: .none
+      }
+    }
+  }
+
+  horizontal = frame {
+    left: 552px,
+    top: 34px,
+    width: 160px,
+    layout: {stack: {direction: .column, item-gap: 20px}},
+    children: [working, needsYou, many, usage, critical, idle],
+
+    working = frame : notch.topEdgeNotch {}
+
+    needsYou = frame : notch.topEdgeNotchNeedsYou {}
+
+    many = frame : notch.topEdgeNotchMax {}
+
+    usage = frame : notch.topEdgeNotchUsage {}
+
+    critical = frame : notch.topEdgeNotchCritical {}
+
+    idle = frame : notch.topEdgeNotchIdle {}
+  }
+
+  vertical = frame {
+    left: 760px,
+    top: 40px,
+    layout: {stack: {item-gap: 8px}},
+    children: [working, needsYou, usage, idle, mirrored],
+
+    working = frame {
+      width: 60px,
+      layout: {
+        stack: {direction: .column, align-items: .center, item-gap: 12px}
+      },
+      children: [words, item],
+
+      words = text : caption {
+        contents: "Working"
+      }
+
+      item = frame : notch.rightEdgeNotch {}
+    }
+
+    needsYou = frame {
+      width: 60px,
+      layout: {
+        stack: {direction: .column, align-items: .center, item-gap: 12px}
+      },
+      children: [words, item],
+
+      words = text : caption {
+        contents: "Needs You"
+      }
+
+      item = frame : notch.rightEdgeNotchNeedsYou {}
+    }
+
+    usage = frame {
+      width: 60px,
+      layout: {
+        stack: {direction: .column, align-items: .center, item-gap: 12px}
+      },
+      children: [words, item],
+
+      words = text : caption {
+        contents: "Usage"
+      }
+
+      item = frame : notch.rightEdgeNotchUsage {}
+    }
+
+    idle = frame {
+      width: 60px,
+      layout: {
+        stack: {direction: .column, align-items: .center, item-gap: 12px}
+      },
+      children: [words, item],
+
+      words = text : caption {
+        contents: "Idle"
+      }
+
+      item = frame : notch.rightEdgeNotchIdle {}
+    }
+
+    mirrored = frame {
+      width: 60px,
+      layout: {
+        stack: {direction: .column, align-items: .center, item-gap: 12px}
+      },
+      children: [words, item],
+
+      words = text : caption {
+        contents: "Left edge"
+      }
+
+      item = frame : notch.leftEdgeNotchUsage {}
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Slot paging
+// ---------------------------------------------------------------------------------------------
+export slotPaging = frame {
+  doc: "Scroll over the notch to turn the slot between Workers and Usage. The Bots never move. Two 3 pt dots show on hover only. One page per gesture.",
+  left: 320px,
+  top: 5816px,
+  width: 864px,
+  height: 256px,
+  corner-radius: l.radius.md,
+  overflow: .clip,
+  children: [desktop, labels, housing, lenses, edgeLabels, edges],
+
+  desktop = frame : wallpaperPlain {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%
+  }
+
+  labels = frame {
+    left: 24px,
+    top: 40px,
+    width: 56px,
+    layout: {stack: {direction: .column, item-gap: 40px}},
+    children: [rest, hover, scroll, usage],
+
+    rest = text : caption {}
+
+    hover = text : caption {
+      contents: "Hover"
+    }
+
+    scroll = text : caption {
+      contents: "Scroll"
+    }
+
+    usage = text : caption {
+      contents: "Usage"
+    }
+  }
+
+  housing = frame {
+    left: 88px,
+    top: 32px,
+    width: 376px,
+    layout: {stack: {direction: .column, align-items: .center, item-gap: 24px}},
+    children: [rest, hover, scroll, usage],
+
+    rest = frame : notch.hardwareIsland {
+      fillets {
+        display: .none
+      }
+    }
+
+    hover = frame : notch.hardwareIslandHover {
+      fillets {
+        display: .none
+      }
+    }
+
+    scroll = frame : notch.hardwareIslandPaging {
+      fillets {
+        display: .none
+      }
+    }
+
+    usage = frame : notch.hardwareIslandUsage {
+      fillets {
+        display: .none
+      }
+
+      rightWing {
+        pages {
+          display: .visible
+        }
+      }
+    }
+  }
+
+  lenses = frame {
+    left: 273px,
+    top: 45px,
+    width: 6px,
+    layout: {stack: {direction: .column, item-gap: 50px}},
+    children: [one, two, three, four],
+
+    one = shape : housingLens {}
+
+    two = shape : housingLens {}
+
+    three = shape : housingLens {}
+
+    four = shape : housingLens {}
+  }
+
+  edgeLabels = frame {
+    left: 520px,
+    top: 32px,
+    layout: {stack: {align-items: .center, item-gap: 24px}},
+    children: [rest, hover, scroll, usage],
+
+    rest = frame {
+      width: 56px,
+      layout: {stack: {justify-content: .center}},
+      children: words,
+
+      words = text : caption {}
+    }
+
+    hover = frame {
+      width: 56px,
+      layout: {stack: {justify-content: .center}},
+      children: words,
+
+      words = text : caption {
+        contents: "Hover"
+      }
+    }
+
+    scroll = frame {
+      width: 56px,
+      layout: {stack: {justify-content: .center}},
+      children: words,
+
+      words = text : caption {
+        contents: "Scroll"
+      }
+    }
+
+    usage = frame {
+      width: 56px,
+      layout: {stack: {justify-content: .center}},
+      children: words,
+
+      words = text : caption {
+        contents: "Usage"
+      }
+    }
+  }
+
+  edges = frame {
+    left: 534px,
+    top: 60px,
+    height: 160px,
+    layout: {stack: {item-gap: 52px}},
+    children: [rest, hover, scroll, usage],
+
+    rest = frame : notch.rightEdgeNotch {}
+
+    hover = frame : notch.rightEdgeNotchHover {}
+
+    scroll = frame : notch.rightEdgeNotchPaging {}
+
+    usage = frame : notch.rightEdgeNotchUsage {
+      pages {
+        display: .visible
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Dragging. Lift is how far the notch is from its docked position, measured straight off the edge.
+// ---------------------------------------------------------------------------------------------
+@variants(sideTile)
+dragTile = frame {
+  meta: {sample: "crop of a display"},
+  left: 4320px,
+  top: 832px,
+  width: 184px,
+  height: 272px,
+  corner-radius: l.radius.md,
+  overflow: .clip,
+  children: [desktop, bar, hand],
+
+  desktop = frame : wallpaperPlain {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%
+  }
+
+  bar = frame : menuStripBlank {
+    left: 0px,
+    top: 0px,
+    width: 100%
+  }
+
+  hand = asset : pointer {
+    left: 134px,
+    top: 18px
+  }
+}
+
+// The right side of this crop is the edge of the screen.
+sideTile = frame : dragTile {
+  left: 4560px,
+  top: 832px,
+  width: 264px,
+  height: 200px,
+
+  bar {
+    display: .none
+  }
+}
+
+windowSketch = frame {
+  meta: {sample: "864 × 632 window at 34%"},
+  left: 4880px,
+  top: 832px,
+  width: 296px,
+  height: 216px,
+  layout: {grid: {columns: [82px, 1fr], rows: 1fr}},
+  border: {
+    color: c.border.shell-outer,
+    width: l.size.hairline,
+    position: .outside
+  },
+  shadow: {
+    drop-shadow: {
+      color: c.chrome.shadow-window,
+      offset: point(0px, 12px),
+      blur-radius: 32px,
+      spread: -8px
+    }
+  },
+  corner-radius: l.radius.sm,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [side, sheet],
+
+  side = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    fill: c.surface.shell-light,
+    border: {color: c.border.glass-edge, width: l.size.hairline, sides: .right},
+    padding: 8px,
+    children: [lights, tabs, one, two, three],
+
+    lights = frame {
+      height: 4px,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [first, second, third],
+
+      first = shape {
+        width: 4px,
+        height: 4px,
+        fill: c.border.drop-slot,
+        type: .ellipse
+      }
+
+      second = shape {
+        width: 4px,
+        height: 4px,
+        fill: c.border.drop-slot,
+        type: .ellipse
+      }
+
+      third = shape {
+        width: 4px,
+        height: 4px,
+        fill: c.border.drop-slot,
+        type: .ellipse
+      }
+    }
+
+    tabs = frame {
+      width: 100%,
+      height: 12px,
+      fill: c.surface.segment-track,
+      corner-radius: l.radius.pill
+    }
+
+    one = frame {
+      width: 100%,
+      height: 8px,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [mark, line],
+
+      mark = frame {
+        width: 8px,
+        height: 8px,
+        fill: opacity(c.avatar.indigo, 40%),
+        corner-radius: 2px
+      }
+
+      line = frame {
+        width: 36px,
+        height: 4px,
+        fill: c.border.strong,
+        corner-radius: l.radius.pill
+      }
+    }
+
+    two = frame {
+      width: 100%,
+      height: 8px,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [mark, line],
+
+      mark = frame {
+        width: 8px,
+        height: 8px,
+        fill: opacity(c.avatar.plum, 40%),
+        corner-radius: 2px
+      }
+
+      line = frame {
+        width: 44px,
+        height: 4px,
+        fill: c.border.strong,
+        corner-radius: l.radius.pill
+      }
+    }
+
+    three = frame {
+      width: 100%,
+      height: 8px,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [mark, line],
+
+      mark = frame {
+        width: 8px,
+        height: 8px,
+        fill: opacity(c.avatar.teal, 40%),
+        corner-radius: 2px
+      }
+
+      line = frame {
+        width: 28px,
+        height: 4px,
+        fill: c.border.strong,
+        corner-radius: l.radius.pill
+      }
+    }
+  }
+
+  sheet = frame {
+    width: 100%,
+    height: 100%,
+    layout: {grid: {columns: 1fr, rows: [16px, 1fr, 28px]}},
+    fill: c.surface.sheet,
+    children: [top, talk, input],
+
+    top = frame {
+      width: 100%,
+      height: 100%,
+      layout: {stack: {align-items: .center}},
+      border: {color: c.border.subtle, width: l.size.hairline, sides: .bottom},
+      padding: [0px, 8px],
+      children: line,
+
+      line = frame {
+        width: 56px,
+        height: 4px,
+        fill: c.border.drop-slot,
+        corner-radius: l.radius.pill
+      }
+    }
+
+    talk = frame {
+      width: 100%,
+      height: 100%,
+      layout: {
+        stack: {direction: .column, justify-content: .end, item-gap: 8px}
+      },
+      padding: 8px,
+      children: [asked, first, second, again],
+
+      asked = frame {
+        width: 100%,
+        layout: {stack: {justify-content: .end}},
+        children: bubble,
+
+        bubble = frame {
+          width: 72px,
+          height: 12px,
+          fill: c.surface.sheet-hover,
+          corner-radius: l.radius.xs
+        }
+      }
+
+      first = frame {
+        width: 160px,
+        height: 4px,
+        fill: c.border.strong,
+        corner-radius: l.radius.pill
+      }
+
+      second = frame {
+        width: 96px,
+        height: 4px,
+        fill: c.border.strong,
+        corner-radius: l.radius.pill
+      }
+
+      again = frame {
+        width: 100%,
+        layout: {stack: {justify-content: .end}},
+        children: bubble,
+
+        bubble = frame {
+          width: 56px,
+          height: 12px,
+          fill: c.surface.sheet-hover,
+          corner-radius: l.radius.xs
+        }
+      }
+    }
+
+    input = frame {
+      width: 100%,
+      height: 100%,
+      layout: {stack: {align-items: .stretch}},
+      padding: [0px, 8px, 8px],
+      children: field,
+
+      field = frame {
+        width: 100%,
+        height: 20px,
+        border: {color: c.border.strong, width: l.size.hairline},
+        corner-radius: l.radius.xs
+      }
+    }
+  }
+}
+
+export dragOut = frame {
+  doc: "Lift is the distance from the docked position. Under 32 pt the notch springs back. Under 84 pt it docks on the nearest edge. Past 84 pt it opens the window.",
+  left: 320px,
+  top: 6168px,
+  width: 1548px,
+  layout: {stack: {item-gap: 12px}},
+  fill: c.surface.sheet,
+  border: {color: c.border.subtle, width: l.size.hairline},
+  corner-radius: l.radius.sheet,
+  padding: 16px,
+  children: [press, stretch, lifted, grown, preview, opened],
+
+  press = frame {
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    children: [words, tile],
+
+    words = text : caption {
+      contents: "Press"
+    }
+
+    tile = frame : dragTile {
+      doc: "Under 4 pt in any direction it is still a click. Past that, a menu bar notch switches to its own glass and the drag begins.",
+      overrides: [insert(item, after = dragTile.bar)],
+
+      item = frame : notch.menuBarNotch {
+        left: 28px,
+        top: 0px
+      }
+    }
+  }
+
+  stretch = frame {
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    children: [words, tile],
+
+    words = text : caption {
+      contents: "24 pt"
+    }
+
+    tile = frame : dragTile {
+      doc: "Attached and stretching: thickness = 28 + 20 × (lift ÷ 32)². Release springs back with response 0.28 and damping 0.86.",
+      overrides: [insert(item, after = dragTile.bar)],
+
+      hand {
+        top: 42px
+      }
+
+      item = frame : notch.topEdgeNotchPull {
+        left: 38px,
+        top: 0px
+      }
+    }
+  }
+
+  lifted = frame {
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    children: [words, tile],
+
+    words = text : caption {
+      contents: "48 pt"
+    }
+
+    tile = frame : dragTile {
+      doc: "At 32 pt it lets go with one haptic tick and follows the pointer 1:1 as a 112 × 36 capsule. The dashed slot is where release will put it.",
+      overrides: [
+        insert(slot, after = dragTile.bar),
+        insert(item, after = slot)
+      ],
+
+      hand {
+        top: 66px
+      }
+
+      slot = frame : notch.landingSlot {
+        left: 40px,
+        top: 0px
+      }
+
+      item = frame : notch.dockCapsule {
+        left: 36px,
+        top: 44px
+      }
+    }
+  }
+
+  grown = frame {
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    children: [words, tile],
+
+    words = text : caption {
+      contents: "80 pt"
+    }
+
+    tile = frame : dragTile {
+      doc: "From 64 to 80 pt the capsule grows to 144 × 48, the sign that the window is next.",
+      overrides: [
+        insert(slot, after = dragTile.bar),
+        insert(item, after = slot)
+      ],
+
+      hand {
+        top: 98px
+      }
+
+      slot = frame : notch.landingSlot {
+        left: 40px,
+        top: 0px
+      }
+
+      item = frame : notch.dockCapsuleStretch {
+        left: 20px,
+        top: 70px
+      }
+    }
+  }
+
+  preview = frame {
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    children: [words, tile],
+
+    words = text : caption {
+      contents: "Past 84 pt"
+    }
+
+    tile = frame : dragTile {
+      doc: "The capsule springs open into a 336 × 156 preview: response 0.34, damping 0.86, glyphs gone by 40%. Back under 76 pt it is a capsule again.",
+      width: 360px,
+      overrides: [insert(item, after = dragTile.bar)],
+
+      hand {
+        left: 222px,
+        top: 102px
+      }
+
+      item = frame : notch.windowPreview {
+        left: 12px,
+        top: 96px
+      }
+    }
+  }
+
+  opened = frame {
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    children: [words, tile],
+
+    words = text : caption {
+      contents: "Release"
+    }
+
+    tile = frame : dragTile {
+      doc: "The 864 × 632 window opens where the preview was. Grow the canvas before the spring and trim it after. Reduce Motion cross-fades in 0.16 s. Reduced to 34% here.",
+      width: 360px,
+      overrides: [insert(item, after = dragTile.bar)],
+
+      hand {
+        display: .none
+      }
+
+      item = frame : windowSketch {
+        left: 32px,
+        top: 40px
+      }
+    }
+  }
+}
+
+export edgeDocking = frame {
+  doc: "The dashed slot shows where release will put it. The edge takes the notch at 24 pt and lets go at 32, so the shape never flickers. Along the edge it slides 1:1.",
+  left: 320px,
+  top: 6592px,
+  width: 1136px,
+  layout: {stack: {item-gap: 16px}},
+  fill: c.surface.sheet,
+  border: {color: c.border.subtle, width: l.size.hairline},
+  corner-radius: l.radius.sheet,
+  padding: 16px,
+  children: [near, taken, docked, slid],
+
+  near = frame {
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    children: [words, tile],
+
+    words = text : caption {
+      contents: "64 pt"
+    }
+
+    tile = frame : sideTile {
+      doc: "From 64 pt the capsule leans toward the edge, up to 8 pt ahead of the pointer. It always stays 8 pt inside the screen.",
+      overrides: [
+        insert(slot, after = dragTile.bar),
+        insert(item, after = slot)
+      ],
+
+      hand {
+        left: 220px,
+        top: 104px
+      }
+
+      slot = frame : notch.landingSlotRight {
+        left: .auto,
+        top: 48px,
+        right: 0px
+      }
+
+      item = frame : notch.dockCapsule {
+        left: 122px,
+        top: 82px
+      }
+    }
+  }
+
+  taken = frame {
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    children: [words, tile],
+
+    words = text : caption {
+      contents: "24 pt"
+    }
+
+    tile = frame : sideTile {
+      doc: "One haptic tick, then the row becomes a column on the spring. Rows cross-fade into columns over the first 40%.",
+      overrides: [insert(item, after = dragTile.bar)],
+
+      hand {
+        left: 220px,
+        top: 104px
+      }
+
+      item = frame : notch.rightEdgeNotchPull {
+        left: .auto,
+        top: 46px,
+        right: 0px
+      }
+    }
+  }
+
+  docked = frame {
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    children: [words, tile],
+
+    words = text : caption {
+      contents: "Release"
+    }
+
+    tile = frame : sideTile {
+      doc: "Settles at 28 pt with response 0.28 and damping 0.86. The edge, the position along it and the display are remembered.",
+      overrides: [insert(item, after = dragTile.bar)],
+
+      hand {
+        display: .none
+      }
+
+      item = frame : notch.rightEdgeNotch {
+        left: .auto,
+        top: 48px,
+        right: 0px
+      }
+    }
+  }
+
+  slid = frame {
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    children: [words, tile],
+
+    words = text : caption {
+      contents: "Slide"
+    }
+
+    tile = frame : sideTile {
+      doc: "Movement along the edge is 1:1 and stops 48 pt from each corner. It never detaches while the lift stays under 32 pt.",
+      overrides: [
+        insert(origin, after = dragTile.bar),
+        insert(item, after = origin)
+      ],
+
+      hand {
+        left: 222px,
+        top: 144px
+      }
+
+      origin = frame : notch.landingSlotRight {
+        left: .auto,
+        top: 16px,
+        right: 0px
+      }
+
+      item = frame : notch.rightEdgeNotch {
+        left: .auto,
+        top: 88px,
+        right: 0px
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Release zones on a 1280 × 800 display at 50%. Every distance is a lift, so the lines sit half a
+// notch, 14 pt, further in than their number.
+// ---------------------------------------------------------------------------------------------
+@variants(dockZoneNear)
+dockZone = frame {
+  meta: {lift: "0 to 84 pt", release: "dock on this edge"},
+  left: 4320px,
+  top: 1168px,
+  width: 160px,
+  height: 49px,
+  fill: opacity(c.ink.primary, 10%)
+}
+
+dockZoneNear = frame : dockZone {
+  meta: {lift: "0 to 24 pt", release: "already in the edge's form"},
+  left: 4544px,
+  top: 1168px,
+  height: 19px,
+  fill[0].color: opacity(c.ink.primary, 14%)
+}
+
+dockDot = frame {
+  meta: {sample: "Dock item at 50%"},
+  left: 4992px,
+  top: 1168px,
+  width: 16px,
+  height: 16px,
+  fill: c.surface.lens-raised,
+  border: {color: c.border.subtle, width: l.size.hairline},
+  corner-radius: 4px,
+  corner-smoothing: 0.6
+}
+
+// Drawn on the docked position itself, so both bands are measured from this line.
+restLine = frame {
+  meta: {sample: "center line of a docked notch"},
+  left: 4768px,
+  top: 1168px,
+  width: 160px,
+  height: 2px,
+  fill: c.ink.primary,
+  corner-radius: l.radius.pill
+}
+
+export magnetMap = frame {
+  doc: "1280 × 800 at half size. Release in the tinted band docks, elsewhere opens the window. A notch may rest on the lines, clear of the corners and the Dock.",
+  left: 320px,
+  top: 6944px,
+  width: 640px,
+  height: 400px,
+  corner-radius: l.radius.md,
+  overflow: .clip,
+  children: [
+    desktop,
+    topBand,
+    leftBand,
+    rightBand,
+    bottomLeading,
+    bottomTrailing,
+    topNear,
+    leftNear,
+    rightNear,
+    bottomLeadingNear,
+    bottomTrailingNear,
+    island,
+    housing,
+    system,
+    topLeadingRest,
+    topTrailingRest,
+    leftRest,
+    rightRest,
+    bottomLeadingRest,
+    bottomTrailingRest,
+    dockWords,
+    windowWords,
+    farWords,
+    nearWords
+  ],
+
+  desktop = frame : wallpaperPlain {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%
+  }
+
+  topBand = frame : dockZone {
+    left: 0px,
+    top: 0px,
+    width: 640px
+  }
+
+  leftBand = frame : dockZone {
+    left: 0px,
+    top: 49px,
+    width: 49px,
+    height: 302px
+  }
+
+  rightBand = frame : dockZone {
+    left: 591px,
+    top: 49px,
+    width: 49px,
+    height: 302px
+  }
+
+  bottomLeading = frame : dockZone {
+    left: 0px,
+    top: 351px
+  }
+
+  bottomTrailing = frame : dockZone {
+    left: 480px,
+    top: 351px
+  }
+
+  topNear = frame : dockZoneNear {
+    left: 0px,
+    top: 0px,
+    width: 640px
+  }
+
+  leftNear = frame : dockZoneNear {
+    left: 0px,
+    top: 19px,
+    width: 19px,
+    height: 362px
+  }
+
+  rightNear = frame : dockZoneNear {
+    left: 621px,
+    top: 19px,
+    width: 19px,
+    height: 362px
+  }
+
+  bottomLeadingNear = frame : dockZoneNear {
+    left: 0px,
+    top: 381px
+  }
+
+  bottomTrailingNear = frame : dockZoneNear {
+    left: 480px,
+    top: 381px
+  }
+
+  // As wide as the island, 312 pt here. Inside it the notch locks to the camera.
+  island = frame {
+    left: 242px,
+    top: 0px,
+    width: 156px,
+    height: 49px,
+    layout: {stack: {justify-content: .center, align-items: .end}},
+    fill: opacity(c.surface.sheet, 48%),
+    padding: [0px, 0px, 7px],
+    children: words,
+
+    words = text : caption {
+      contents: "Island",
+      fill[0].color: c.ink.primary
+    }
+  }
+
+  housing = frame {
+    left: 274px,
+    top: 0px,
+    width: 92px,
+    height: 16px,
+    fill: .black,
+    corner-radius: [0px, 0px, 6px, 6px],
+    corner-smoothing: 0.6
+  }
+
+  system = frame {
+    meta: {sample: "visible system Dock"},
+    left: 263px,
+    top: 370px,
+    width: 114px,
+    height: 26px,
+    layout: {
+      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+    },
+    fill: opacity(c.surface.sheet, 48%),
+    corner-radius: l.radius.sm,
+    corner-smoothing: 0.6,
+    children: [one, two, three, four, five],
+
+    one = frame : dockDot {}
+
+    two = frame : dockDot {}
+
+    three = frame : dockDot {}
+
+    four = frame : dockDot {}
+
+    five = frame : dockDot {}
+  }
+
+  topLeadingRest = frame : restLine {
+    left: 24px,
+    top: 6px,
+    width: 210px
+  }
+
+  topTrailingRest = frame : restLine {
+    left: 406px,
+    top: 6px,
+    width: 210px
+  }
+
+  leftRest = frame : restLine {
+    left: 6px,
+    top: 24px,
+    width: 2px,
+    height: 352px
+  }
+
+  rightRest = frame : restLine {
+    left: 632px,
+    top: 24px,
+    width: 2px,
+    height: 352px
+  }
+
+  bottomLeadingRest = frame : restLine {
+    left: 24px,
+    top: 392px,
+    width: 128px
+  }
+
+  bottomTrailingRest = frame : restLine {
+    left: 488px,
+    top: 392px,
+    width: 128px
+  }
+
+  windowWords = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: words,
+
+    words = text : caption {
+      contents: "Opens the window",
+      fill[0].color: c.ink.primary
+    }
+  }
+
+  dockWords = text : caption {
+    left: 64px,
+    top: 26px,
+    contents: "Docks on this edge",
+    fill[0].color: c.ink.primary
+  }
+
+  // Each number sits just inside the line it names.
+  farWords = text : caption {
+    left: 552px,
+    top: 56px,
+    contents: "84 pt"
+  }
+
+  nearWords = text : caption {
+    left: 552px,
+    top: 26px,
+    contents: "24 pt"
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Dark
+// ---------------------------------------------------------------------------------------------
+@with-context(appearance="dark")
+housingWorkersDark = frame : housingWorkers {
+  doc: .nil,
+  left: 2400px,
+  top: 80px
+}
+
+@with-context(appearance="dark")
+housingUsageDark = frame : housingUsage {
+  doc: .nil,
+  left: 2400px,
+  top: 296px
+}
+
+@with-context(appearance="dark")
+menuBarAnywhereDark = frame : menuBarAnywhere {
+  doc: .nil,
+  left: 2400px,
+  top: 512px
+}
+
+@with-context(appearance="dark")
+menuBarClearDark = frame : menuBarClear {
+  doc: .nil,
+  left: 2400px,
+  top: 840px
+}
+
+@with-context(appearance="dark")
+menuBarHiddenDark = frame : menuBarHidden {
+  doc: .nil,
+  left: 2400px,
+  top: 1056px
+}
+
+@with-context(appearance="dark")
+edgeRightDark = frame : edgeRight {
+  doc: .nil,
+  left: 2400px,
+  top: 1272px
+}
+
+@with-context(appearance="dark")
+edgeLeftDark = frame : edgeLeft {
+  doc: .nil,
+  left: 2400px,
+  top: 1768px
+}
+
+@with-context(appearance="dark")
+edgeBottomDark = frame : edgeBottom {
+  doc: .nil,
+  left: 2400px,
+  top: 2264px
+}
+
+@with-context(appearance="dark")
+stickyFromHousingDark = frame : stickyFromHousing {
+  doc: .nil,
+  left: 2400px,
+  top: 2760px
+}
+
+@with-context(appearance="dark")
+stickyFromMenuBarDark = frame : stickyFromMenuBar {
+  doc: .nil,
+  left: 2400px,
+  top: 3320px
+}
+
+@with-context(appearance="dark")
+stickyFromRightEdgeDark = frame : stickyFromRightEdge {
+  doc: .nil,
+  left: 2400px,
+  top: 3880px
+}
+
+@with-context(appearance="dark")
+stickyFromBottomEdgeDark = frame : stickyFromBottomEdge {
+  doc: .nil,
+  left: 2400px,
+  top: 4440px
+}
+
+@with-context(appearance="dark")
+unfoldDark = frame : unfold {
+  doc: .nil,
+  left: 2400px,
+  top: 5000px
+}
+
+@with-context(appearance="dark")
+dockStatesDark = frame : dockStates {
+  doc: .nil,
+  left: 2400px,
+  top: 5384px
+}
+
+@with-context(appearance="dark")
+slotPagingDark = frame : slotPaging {
+  doc: .nil,
+  left: 2400px,
+  top: 5816px
+}
+
+@with-context(appearance="dark")
+dragOutDark = frame : dragOut {
+  doc: .nil,
+  left: 2400px,
+  top: 6168px,
+
+  press {
+    tile {
+      doc: .nil
+    }
+  }
+
+  stretch {
+    tile {
+      doc: .nil
+    }
+  }
+
+  lifted {
+    tile {
+      doc: .nil
+    }
+  }
+
+  grown {
+    tile {
+      doc: .nil
+    }
+  }
+
+  preview {
+    tile {
+      doc: .nil
+    }
+  }
+
+  opened {
+    tile {
+      doc: .nil
+    }
+  }
+}
+
+@with-context(appearance="dark")
+edgeDockingDark = frame : edgeDocking {
+  doc: .nil,
+  left: 2400px,
+  top: 6592px,
+
+  near {
+    tile {
+      doc: .nil
+    }
+  }
+
+  taken {
+    tile {
+      doc: .nil
+    }
+  }
+
+  docked {
+    tile {
+      doc: .nil
+    }
+  }
+
+  slid {
+    tile {
+      doc: .nil
+    }
+  }
+}
+
+@with-context(appearance="dark")
+magnetMapDark = frame : magnetMap {
+  doc: .nil,
+  left: 2400px,
+  top: 6944px
+}
