@@ -24,6 +24,7 @@ import "resources/assets/git-pr.svg" as reviewIcon
 import "resources/assets/pointer.svg" as pointerIcon
 import "resources/assets/search.svg" as searchIcon
 import "resources/assets/sidebar-toggle.svg" as sidebarToggleIcon
+import "resources/assets/chart.svg" as chartIcon
 import "resources/assets/vite.svg" as viteIcon
 
 @variants(sidebarTabsProjects, sidebarTabsTerminals)
@@ -231,40 +232,45 @@ export sidebarTabsTerminals = frame : sidebarTabs {
   }
 }
 
-// A 36 pt row set 8 pt above the window edge. The toggle stays at x 4 and 12 pt from the bottom in both densities.
-// Search opens Quick Jump, so the sidebar has no persistent search field.
+// Scheme A footer: bottom-left fixed tool pair (toggle + search, 24 × 24 each, 4 pt gap, 52 pt total,
+// left 12, bottom 12) + right-aligned hug-content Usage capsule (right 12, bottom 12, height 24, 8 pt
+// horizontal padding, 3 pt within item, 12 pt between items). 0 shown: 24 × 24 fallback trigger;
+// 1 shown: 48 pt; 3 shown: 124 pt; 4–10 shown: capped at 152 pt (>= 8 pt clear of search) with horizontal scroll.
+@variants(sidebarFooterSingle, sidebarFooterOverflow, sidebarFooterEmpty)
 export sidebarFooter = frame {
-  doc: "Sidebar toggle, merged usage and search. Usage counts each account once across Local and paired Orca servers.",
+  doc: "Fixed 52 pt toggle+search pair at bottom-left. Right Usage pill hugs content: 0 -> 24 pt trigger, 1 -> 48 pt, 3 -> 124 pt, 4–10 -> max 152 pt.",
   meta: {
     code: "Sources/Forcas/Sidebar/SidebarChrome.swift#SidebarFooter (new, replaces JumpButton)",
     searchShortcut: "Command K",
-    toggleAnchor: "left 4, bottom 12, 28 × 28"
+    toolPairAnchor: "left 12, bottom 12, 24 × 24 + 4 + 24 × 24 (52 pt)",
+    usageRule: "right 12, bottom 12, hug content [48..152 pt], 0 shown -> 24 × 24 trigger"
   },
   left: 40px,
   top: 304px,
   width: lengthTokens.size.sidebar-w,
   height: 44px,
   layout: {stack: {direction: .column, align-items: .stretch}},
-  padding: [0px, 4px, 8px],
+  padding: [8px, 12px, 12px],
   children: bar,
 
   bar = frame {
     width: 100%,
-    height: lengthTokens.size.footer-h,
+    height: lengthTokens.size.slot,
     layout: {
       grid: {
-        columns: [28px, 1fr, 28px],
+        columns: [24px, 24px, 1fr],
         rows: 1fr,
-        column-gap: 8px,
+        column-gap: 4px,
+        justify-items: .end,
         align-items: .center
       }
     },
-    children: [toggleBtn, usageViewport, searchBtn],
+    children: [toggleBtn, searchBtn, usageViewport],
 
     toggleBtn = frame {
       meta: {help: "Collapse Sidebar"},
-      width: lengthTokens.size.icon-button,
-      height: lengthTokens.size.icon-button,
+      width: lengthTokens.size.slot,
+      height: lengthTokens.size.slot,
       layout: {stack: {justify-content: .center, align-items: .center}},
       corner-radius: lengthTokens.radius.sm,
       children: glyph,
@@ -277,10 +283,27 @@ export sidebarFooter = frame {
       }
     }
 
-    usageViewport = frame {
-      width: 100%,
+    searchBtn = frame {
+      meta: {help: "Quick Jump ⌘K"},
+      width: lengthTokens.size.slot,
       height: lengthTokens.size.slot,
-      layout: {stack: {direction: .column, align-items: .stretch}},
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      corner-radius: lengthTokens.radius.sm,
+      children: glyph,
+
+      glyph = asset {
+        width: lengthTokens.size.icon,
+        height: lengthTokens.size.icon,
+        fill: colorTokens.ink.on-glass,
+        contents: searchIcon
+      }
+    }
+
+    usageViewport = frame {
+      height: lengthTokens.size.slot,
+      min-width: 48px,
+      max-width: 152px,
+      layout: {stack: {align-items: .stretch}},
       fill: colorTokens.surface.segment-track,
       border: {
         color: colorTokens.border.hairline,
@@ -291,24 +314,29 @@ export sidebarFooter = frame {
       children: maskGroup,
 
       maskGroup = frame {
-        width: 100%,
         height: 100%,
+        min-width: 48px,
+        max-width: 152px,
         opacity: 0.999,
-        layout: {stack: {direction: .column, align-items: .stretch}},
+        layout: {stack: {align-items: .stretch}},
         overflow: .clip,
         children: [usageStrip, leadingFade, edgeFade],
 
         usageStrip = frame {
-          doc: "Scroll horizontally between the fixed buttons with a mouse or trackpad. Hide scrollbars and fade only edges with more accounts.",
+          doc: "Right-aligned hug-content pill (8 pt side padding, 3 pt in-item, 12 pt gap). Caps at 152 pt with scroll and inner fades.",
           meta: {
             axis: "horizontal",
             code: "Sources/Forcas/Workspace/Subscriptions.swift#UsageStrip (new)",
-            fadeEdges: "leading and trailing on overflow",
+            emptyFallback: "24 × 24 Subscriptions trigger when 0 accounts shown",
+            fadeEdges: "leading (20 pt) and trailing (28 pt) on overflow",
+            maxWidth: 152,
+            minWidth: 48,
             order: "Shown accounts in Subscriptions order",
             scrollIndicators: .false
           },
-          width: 100%,
           height: 100%,
+          min-width: 48px,
+          max-width: 152px,
           layout: {
             stack: {
               justify-content: .center,
@@ -317,8 +345,17 @@ export sidebarFooter = frame {
             }
           },
           overflow: .scroll,
-          padding: [0px, 12px],
-          children: [first, second, third, fourth, fifth, sixth],
+          padding: [0px, 8px],
+          children: [emptyEntry, first, second, third, fourth, fifth, sixth],
+
+          emptyEntry = asset {
+            meta: {help: "Subscriptions"},
+            width: lengthTokens.size.icon,
+            height: lengthTokens.size.icon,
+            display: .none,
+            fill: colorTokens.ink.on-glass,
+            contents: chartIcon
+          }
 
           first = frame : badges.usageItemWarn {}
 
@@ -408,20 +445,108 @@ export sidebarFooter = frame {
         }
       }
     }
+  }
+}
 
-    searchBtn = frame {
-      meta: {help: "Quick Jump ⌘K"},
-      width: lengthTokens.size.icon-button,
-      height: lengthTokens.size.icon-button,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
-      children: glyph,
+export sidebarFooterSingle = frame : sidebarFooter {
+  doc: "1 shown account: pill hugs to 48 pt wide on the right, visually balanced against the 52 pt toggle+search pair on the left.",
+  left: 320px,
+  top: 3600px,
 
-      glyph = asset {
-        width: lengthTokens.size.icon,
-        height: lengthTokens.size.icon,
-        fill: colorTokens.ink.on-glass,
-        contents: searchIcon
+  bar {
+    usageViewport {
+      maskGroup {
+        usageStrip {
+          second {
+            display: .none
+          }
+
+          third {
+            display: .none
+          }
+        }
+      }
+    }
+  }
+}
+
+export sidebarFooterOverflow = frame : sidebarFooter {
+  doc: "4–10 shown accounts: pill caps at maxWidth 152 pt with 12 pt clearance from search (zero button shift) and soft inner edge fade.",
+  left: 880px,
+  top: 3600px,
+
+  bar {
+    usageViewport {
+      maskGroup {
+        usageStrip {
+          third {
+            percent {
+              fill[0].color: colorTokens.accent.error,
+              contents: "100"
+            }
+
+            meta: {help: "Antigravity · 100% · Local, lab-1, gpu-01"}
+          }
+
+          layout.stack.justify-content: .start,
+
+          fourth {
+            display: .visible
+          }
+
+          fifth {
+            display: .visible
+          }
+
+          sixth {
+            display: .visible
+          }
+        }
+
+        edgeFade {
+          display: .visible
+        }
+      }
+    }
+  }
+}
+
+export sidebarFooterEmpty = frame : sidebarFooter {
+  doc: "0 shown accounts: Usage pill collapses to a quiet 24 × 24 Subscriptions entry on the right. Left tool pair stays fixed.",
+  left: 1440px,
+  top: 3600px,
+
+  bar {
+    usageViewport {
+      min-width: 24px,
+
+      maskGroup {
+        min-width: 24px,
+
+        usageStrip {
+          min-width: 24px,
+
+          first {
+            display: .none
+          }
+
+          second {
+            display: .none
+          }
+
+          third {
+            display: .none
+          }
+
+          padding-top: 0px,
+          padding-left: 0px,
+          padding-bottom: 0px,
+          padding-right: 0px,
+
+          emptyEntry {
+            display: .visible
+          }
+        }
       }
     }
   }

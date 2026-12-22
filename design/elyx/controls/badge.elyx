@@ -118,7 +118,8 @@ export portPillActive = frame : portPill {
   }
 }
 
-// One reading per account. Hover for the full percentage and hosts, click for Subscriptions.
+// One reading per account (12 pt glyph + 3 pt gap + 10 pt tabular figure, min 28 pt wide).
+// Hover for the full percentage and hosts, click for Subscriptions.
 @variants(usageItemWarn, usageItemCritical, usageRailItem)
 export usageItem = frame {
   meta: {
@@ -129,6 +130,7 @@ export usageItem = frame {
   left: 320px,
   top: 120px,
   height: lengthTokens.size.slot,
+  min-width: 28px,
   layout: {
     stack: {justify-content: .center, align-items: .center, item-gap: 3px}
   },

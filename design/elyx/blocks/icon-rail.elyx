@@ -20,10 +20,18 @@ import "resources/assets/git-pr.svg" as reviewIcon
 import "resources/assets/repo.svg" as repoIcon
 import "resources/assets/search.svg" as searchIcon
 import "resources/assets/sidebar-toggle.svg" as sidebarToggleIcon
+import "resources/assets/chart.svg" as chartIcon
 
-// 36 pt rail. Lights at y 12, modes at 56, items from 148, usage capsule above search, toggle at 592.
+// 36 pt rail. Lights at y 12, modes at 56, items from 148, bottom-anchored Usage capsule hugging upward above
+// the fixed 16 pt hairline (y 552), search (y 560) and expand toggle (y 592, bottom 12).
 // Items are 28 pt slots with 4 pt between them. Hovering an item opens its popup 4 pt to the right.
-@variants(iconRailProjects, iconRailTerm, iconRailBotNeedsYou)
+@variants(
+  iconRailProjects,
+  iconRailTerm,
+  iconRailBotNeedsYou,
+  iconRailUsageSingle,
+  iconRailUsageEmpty
+)
 export iconRailBots = frame {
   meta: {
     click: "open the Bot’s Main Chat",
@@ -32,7 +40,8 @@ export iconRailBots = frame {
     hoverEnterMs: 90,
     hoverExitMs: 140,
     hoverPath: "diagonal safe triangle",
-    toggleAnchor: "left 4, bottom 12, 28 × 28"
+    toggleAnchor: "left 4, bottom 12, 28 × 28 (unfolds in place to bottom-left tool pair when expanded)",
+    usageRule: "bottom-anchored above 16 pt hairline, hugs upward: 0 -> 28 × 28 trigger, 1 -> 37 pt, 3 -> 103 pt, 4–10 -> max 120 pt"
   },
   left: 320px,
   top: 40px,
@@ -360,11 +369,13 @@ export iconRailBots = frame {
         children: [usageStack, topFade, edgeFade],
 
         usageStack = frame {
-          doc: "Scroll vertically inside the rail capsule with a mouse or trackpad. Hide scrollbars and fade only edges with more accounts.",
+          doc: "Bottom-anchored above the fixed 16 pt hairline, search and expand buttons; hugs upward (0 -> 28 pt trigger, 1 -> 37 pt, 3 -> 103 pt, 4–10 -> max 120 pt scrollable with 18 pt inner top/bottom fades).",
           meta: {
             axis: "vertical",
             code: "Sources/Forcas/Workspace/Subscriptions.swift#UsageStack (new)",
-            fadeEdges: "top and bottom on overflow",
+            emptyFallback: "28 × 28 Subscriptions trigger when 0 accounts shown",
+            fadeEdges: "top (18 pt) and bottom (18 pt) on overflow",
+            maxHeight: 120,
             order: "Shown accounts in Subscriptions order",
             scrollIndicators: .false
           },
@@ -374,8 +385,17 @@ export iconRailBots = frame {
             stack: {direction: .column, align-items: .center, item-gap: 8px}
           },
           overflow: .scroll,
-          padding: [8px, 0px],
-          children: [first, second, third, fourth, fifth, sixth],
+          padding: [6px, 0px],
+          children: [emptyEntry, first, second, third, fourth, fifth, sixth],
+
+          emptyEntry = asset {
+            meta: {help: "Subscriptions"},
+            width: lengthTokens.size.icon,
+            height: lengthTokens.size.icon,
+            display: .none,
+            fill: colorTokens.ink.on-glass,
+            contents: chartIcon
+          }
 
           first = frame : badges.usageRailItem {
             meta: {help: "Codex Pro · 84% · lab-1, gpu-01", minPercent: 80},
@@ -534,11 +554,11 @@ export iconRailProjects = frame : iconRailBots {
       insert(projFireside, after = projForcasHover),
       insert(projOrca, after = projFireside),
       insert(projPuzle, after = projOrca),
+      remove(iconRailBots.level1Stack.item1Active),
+      remove(iconRailBots.level1Stack.item4Idle),
       remove(iconRailBots.level1Stack.item3Idle),
       remove(iconRailBots.level1Stack.itemUnread),
-      remove(iconRailBots.level1Stack.item4Idle),
-      remove(iconRailBots.level1Stack.item2NeedsYou),
-      remove(iconRailBots.level1Stack.item1Active)
+      remove(iconRailBots.level1Stack.item2NeedsYou)
     ],
 
     addBtn {
@@ -696,11 +716,11 @@ export iconRailTerm = frame : iconRailBots {
       insert(hostRemoteHover, after = .nil),
       insert(hostLocal, after = hostRemoteHover),
       insert(hostJump, after = hostLocal),
+      remove(iconRailBots.level1Stack.item1Active),
+      remove(iconRailBots.level1Stack.item4Idle),
       remove(iconRailBots.level1Stack.item3Idle),
       remove(iconRailBots.level1Stack.itemUnread),
-      remove(iconRailBots.level1Stack.item4Idle),
-      remove(iconRailBots.level1Stack.item2NeedsYou),
-      remove(iconRailBots.level1Stack.item1Active)
+      remove(iconRailBots.level1Stack.item2NeedsYou)
     ],
 
     addBtn {
@@ -802,6 +822,66 @@ export iconRailBotNeedsYou = frame : iconRailBots {
 
       @with-variant(badges.avatarRailNeedsYou)
       avatarBox {}
+    }
+  }
+}
+
+export iconRailUsageSingle = frame : iconRailBots {
+  doc: "1 shown account: rail Usage capsule hugs upward to 37 pt above the fixed 16 pt hairline, search and expand buttons.",
+  left: 672px,
+  top: 856px,
+
+  bottomActions {
+    usageViewport {
+      maskGroup {
+        usageStack {
+          second {
+            display: .none
+          }
+
+          third {
+            display: .none
+          }
+        }
+      }
+    }
+  }
+}
+
+export iconRailUsageEmpty = frame : iconRailBots {
+  doc: "0 shown accounts: rail Usage capsule collapses to a quiet 28 × 28 Subscriptions trigger above the fixed hairline, search and expand buttons.",
+  left: 1024px,
+  top: 856px,
+
+  bottomActions {
+    usageViewport {
+      maskGroup {
+        usageStack {
+          height: lengthTokens.size.icon-button,
+
+          first {
+            display: .none
+          }
+
+          second {
+            display: .none
+          }
+
+          third {
+            display: .none
+          }
+
+          layout.stack.justify-content: .center,
+          padding-top: 0px,
+          padding-left: 0px,
+          padding-bottom: 0px,
+          padding-right: 0px,
+
+          emptyEntry {
+            display: .visible
+          }
+        }
+      }
     }
   }
 }

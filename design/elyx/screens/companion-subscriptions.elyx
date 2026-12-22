@@ -30,12 +30,12 @@ export companionSubscriptionsFull = frame : companion.companionOverlayBase {
 
   anchoredSubsPopover = frame : subs.subscriptionsPopover {
     left: 12px,
-    top: 116px
+    top: 120px
   }
 }
 
 export companionUsageHover = frame : companion.companionOverlayBase {
-  doc: "Hover shows the merged limit and the hosts that report it. The order follows the cards in Subscriptions.",
+  doc: "Hover shows the merged limit and the hosts that report it, anchored directly above the hovered Usage item in the right-aligned capsule.",
   left: 1520px,
   top: 80px,
   overrides: [
@@ -54,8 +54,8 @@ export companionUsageHover = frame : companion.companionOverlayBase {
   }
 
   tooltip = frame : subs.usageTooltip {
-    left: 40px,
-    top: 480px
+    left: 104px,
+    top: 484px
   }
 }
 

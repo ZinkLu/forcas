@@ -484,7 +484,7 @@ export companionMainChatOnly = frame : companionMainChat {
 }
 
 export companionUsageOverflow = frame : companionMain {
-  doc: "Scroll right for more accounts. The toggle and search stay fixed.",
+  doc: "4–10 accounts cap the right-aligned Usage pill at 152 pt with horizontal scroll and trailing fade. The bottom-left toggle and search pair never shifts.",
   left: 320px,
   top: 896px,
 
