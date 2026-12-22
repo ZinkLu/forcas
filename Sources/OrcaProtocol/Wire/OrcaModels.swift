@@ -201,6 +201,8 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
   public let sessionId: String
   public let workspaceId: String
   public let agent: String
+  /// The Agent only when the host named it. `agent` can be a fallback for display.
+  public var publishedAgent: String?
   public let status: OrcaSessionActivityState
   public let latestPrompt: String
   public let toolName: String?
@@ -235,11 +237,13 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
     turnOutcome: OrcaTurnOutcome? = nil,
     updatedAt: Double = Date().timeIntervalSince1970 * 1000,
     statusStartedAt: Double? = nil, backgroundTasks: [BackgroundTask] = [],
-    children: [AgentChildWorkView] = [], rewindBlockedReason: String? = nil
+    children: [AgentChildWorkView] = [], rewindBlockedReason: String? = nil,
+    publishedAgent: String? = nil
   ) {
     self.sessionId = sessionId
     self.workspaceId = workspaceId
     self.agent = agent
+    self.publishedAgent = publishedAgent
     self.status = status
     self.latestPrompt = latestPrompt
     self.toolName = toolName
@@ -320,7 +324,8 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
       statusStartedAt: value["statusStartedAt"]?.doubleValue,
       backgroundTasks: value.entries("backgroundTasks", BackgroundTask.init),
       children: value.entries("children", AgentChildWorkView.init),
-      rewindBlockedReason: value.nonemptyString("rewindBlockedReason")
+      rewindBlockedReason: value.nonemptyString("rewindBlockedReason"),
+      publishedAgent: value.nonemptyString("agent")
     )
   }
 }

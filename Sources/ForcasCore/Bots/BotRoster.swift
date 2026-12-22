@@ -240,9 +240,10 @@ public final class BotRoster {
     suspended: Bool
   ) {
     var next = snapshot
-    if !suspended, let sid = activeSessionId, let detail = sessionStatuses[sid],
+    if !suspended, let sid = activeSessionId, var detail = sessionStatuses[sid],
       detail.updatedAt >= (next[sid]?.updatedAt ?? 0)
     {
+      detail.publishedAgent = next[sid]?.publishedAgent
       next[sid] = detail
     }
     if sessionStatuses != next { sessionStatuses = next }

@@ -81,6 +81,12 @@ extension ForcasStore {
     let tempID = "orca:\(operation)"
     var handedOff = false
     do {
+      // Never guess what the host can parse. A failed read ends here, before anything is sent.
+      let capabilities = try await modelService.capabilities(client, epoch: epoch)
+      guard selection == selectionID, draft === activeDraft, epoch == connectionID,
+        navigation.surface == surface, delivery == .steer || draft.models.choice == pick,
+        allowsChatActions, !Task.isCancelled
+      else { return false }
       var fields = delivery.fields(text)
       if let pick {
         let context = chatModelContext
@@ -150,6 +156,8 @@ extension ForcasStore {
         if !refs.isEmpty { body["skills"] = .array(refs) }
         fields["body"] = .object(body)
       }
+      OrcaSendTarget.name(
+        in: &fields, agent: activeSessionStatus?.publishedAgent, capabilities: capabilities)
       let params = OrcaChatMutation.parameters(
         method: "agentSession.send", session: sessionId, fence: currentFence,
         operation: operation, fields: fields)

@@ -3252,3 +3252,127 @@ extension ForcasStoreTests {
     XCTAssertTrue(store.activeDraft === draft)
   }
 }
+
+// MARK: - Naming the Agent of every send
+
+extension ForcasStoreTests {
+  private static let switching: JSONValue = [
+    "capabilities": [
+      "agent-session.switch-provider.v2", "agent-session.staged-target-selection.v1",
+      "agent-session.send-selection.v1", "agent-session.structured.registered-agents.v1",
+      "agent-session.queued-messages.v2"
+    ]
+  ]
+
+  /// A Codex chat whose tab still says `test`, so a wrong source for the Agent shows up at once.
+  private func codexChat(
+    _ ws: MockWebSocketTransport, host: JSONValue, working: Bool = false, status: Bool = true
+  ) async throws -> ForcasStore {
+    let store = await piStore(ws)
+    await ws.on("status.get") { _ in host }
+    await ws.on("agentSession.agents") { _ in
+      ["agents": [["agent": "codex", "capabilities": ["steering": "inject"]]]]
+    }
+    await ws.on("agentSession.history") { params in
+      [
+        "page": [
+          "sessionId": params?["sessionId"] ?? "sid", "working": .bool(working), "fence": 3, "items": [],
+          "actionablePromptIds": [],
+          "latestTurn": ["itemId": "t", "turn": ["turnId": "turn", "userItemId": "u", "state": "running"]]
+        ]
+      ]
+    }
+    if status {
+      await ws.emit(
+        method: "agentSession.subscribeStatus",
+        result: [
+          "type": "snapshot",
+          "sessions": [
+            [
+              "sessionId": "sid", "workspaceId": "shared", "agent": "codex",
+              "status": .string(working ? "working" : "idle"), "updatedAt": 10,
+              "stagedTargetSelection": ["agent": "claude", "changedBy": ["at": 1, "via": "composer"]]
+            ]
+          ]
+        ])
+      try await eventually { store.sessionStatuses["sid"]?.publishedAgent == "codex" }
+    }
+    await store.openBotChat(try XCTUnwrap(store.bots.first), selecting: "sid")
+    await store.loadFollowUps(for: store.activeDraft)
+    return store
+  }
+
+  private func sends(_ ws: MockWebSocketTransport) async -> [[String: JSONValue]] {
+    await ws.calls.filter { $0.method == "agentSession.send" }.compactMap(\.params)
+  }
+
+  func testMessageQueueAndSteerStayWithTheChatsAgentDespiteAnotherStagedPick() async throws {
+    for delivery in [OrcaChatDelivery.message, .queue, .steer] {
+      let ws = MockWebSocketTransport()
+      let store = try await codexChat(ws, host: Self.switching, working: delivery != .message)
+      defer { store.stop() }
+      let draft = store.activeDraft
+      draft.text = "Hi"
+      XCTAssertTrue(store.canSubmit(delivery), "\(delivery)")
+      await store.submit(draft, delivery: delivery)
+      let sent = await sends(ws)
+      XCTAssertEqual(sent.count, 1, "\(delivery)")
+      var fields = try XCTUnwrap(sent.first)
+      XCTAssertEqual(fields["targetSelection"], ["agent": "codex"], "\(delivery)")
+      XCTAssertNil(fields["optionsAgent"])
+      XCTAssertEqual(fields["delivery"], delivery == .queue ? "queue-if-active" : nil)
+      let envelope = fields.removeValue(forKey: "envelope")
+      XCTAssertEqual(
+        envelope?["payloadFingerprint"]?.stringValue,
+        CanonicalFingerprint.payloadFingerprint(
+          method: "agentSession.send", sessionId: "sid", fields: fields))
+      XCTAssertNotNil(fields["targetSelection"], "The hash has to cover the Agent")
+    }
+  }
+
+  func testAModelChoiceIsSentWithTheAgentItBelongsTo() async throws {
+    let ws = MockWebSocketTransport()
+    let store = try await codexChat(ws, host: Self.switching)
+    defer { store.stop() }
+    let draft = store.activeDraft
+    await store.loadModels(for: draft)
+    await store.choose(.init(model: "pi", effort: "persistent"), for: draft)
+    draft.text = "Hi"
+    await store.submit(draft)
+    let sent = await sends(ws)
+    XCTAssertEqual(sent.first?["selection"], ["model": "pi", "effort": "persistent"])
+    XCTAssertEqual(sent.first?["optionsAgent"], "codex")
+    XCTAssertEqual(sent.first?["targetSelection"], ["agent": "codex"])
+  }
+
+  func testOlderHostsAndChatsWithoutAStatusGetNeitherField() async throws {
+    let older: JSONValue = ["capabilities": ["agent-session.send-selection.v1"]]
+    for (host, status) in [(older, true), (Self.switching, false)] {
+      let ws = MockWebSocketTransport()
+      let store = try await codexChat(ws, host: host, status: status)
+      defer { store.stop() }
+      store.activeDraft.text = "Hi"
+      await store.submit(store.activeDraft)
+      let sent = await sends(ws)
+      XCTAssertEqual(sent.count, 1)
+      XCTAssertNil(sent.first?["targetSelection"])
+      XCTAssertNil(sent.first?["optionsAgent"])
+    }
+  }
+
+  func testNothingIsSentWhileTheHostsAbilitiesAreUnknown() async throws {
+    let ws = MockWebSocketTransport()
+    let store = try await codexChat(ws, host: Self.switching)
+    defer { store.stop() }
+    // A new connection has not said yet whether it can name an Agent.
+    store.connectionID = UUID()
+    await ws.on("status.get") { _ in throw OrcaRpcError.timeout }
+    store.activeDraft.text = "Keep me"
+    await store.submit(store.activeDraft)
+    let sent = await sends(ws)
+    XCTAssertTrue(sent.isEmpty)
+    XCTAssertEqual(store.activeDraft.text, "Keep me")
+    XCTAssertNotNil(store.lastErrorMessage)
+    XCTAssertFalse(store.isSendingMessage)
+  }
+}

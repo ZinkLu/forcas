@@ -166,9 +166,15 @@ public struct OrcaModelCapabilities: Sendable, Equatable {
   public let backgroundTaskRowStop: Bool
   public let backgroundTaskChildViews: Bool
   public let rewind: Bool
+  /// A send can name the Agent it is for.
+  public let switchProvider: Bool
+  /// The host keeps a pick for the next message, and publishes it in the chat's status.
+  public let stagedTarget: Bool
 
   public init(status: JSONValue) {
     let flags = Set(status["capabilities"]?.stringArrayValue ?? [])
+    switchProvider = flags.contains("agent-session.switch-provider.v2")
+    stagedTarget = flags.contains("agent-session.staged-target-selection.v1")
     pairedWorkerApprovals = flags.contains("orchestration.paired-worker-approvals.v1")
     pairedWorkerDockOwner = flags.contains("orchestration.paired-worker-dock-owner.v1")
     backgroundTaskStop = flags.contains("agent-session.background-task-stop.v1")

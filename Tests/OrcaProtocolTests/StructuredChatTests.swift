@@ -83,6 +83,66 @@ final class StructuredChatTests: XCTestCase {
         .uncertain)
   }
 
+  func testEverySendNamesItsAgentAndOnlyOnHostsThatTakeIt() {
+    let host = OrcaModelCapabilities(status: ["capabilities": ["agent-session.switch-provider.v2"]])
+    let older = OrcaModelCapabilities(status: ["capabilities": ["agent-session.send-selection.v1"]])
+    let unnamed: [(String?, OrcaModelCapabilities?)] = [
+      ("codex", older), ("codex", nil), ("", host), (nil, host)
+    ]
+    for delivery in [OrcaChatDelivery.message, .queue, .steer] {
+      let plain = delivery.fields("Hi")
+      var fields = plain
+      OrcaSendTarget.name(in: &fields, agent: "codex", capabilities: host)
+      XCTAssertEqual(fields["targetSelection"], ["agent": "codex"])
+      XCTAssertNil(fields["optionsAgent"])
+      XCTAssertEqual(fields["delivery"], plain["delivery"])
+      for (agent, flags) in unnamed {
+        fields = plain
+        OrcaSendTarget.name(in: &fields, agent: agent, capabilities: flags)
+        XCTAssertEqual(fields, plain)
+      }
+    }
+  }
+
+  func testModelChoicesSayWhichAgentTheyWereMadeForAndSwitchesCarryTheirOwn() {
+    let host = OrcaModelCapabilities(status: ["capabilities": ["agent-session.switch-provider.v2"]])
+    for field in ["selection", "options"] {
+      let picked: JSONValue = ["model": "gpt-5", "effort": "high"]
+      var fields = OrcaChatDelivery.message.fields("Hi")
+      fields[field] = picked
+      let chosen = fields
+      OrcaSendTarget.name(in: &fields, agent: "codex", capabilities: host)
+      XCTAssertEqual(fields[field], picked)
+      XCTAssertEqual(fields["optionsAgent"], "codex")
+      XCTAssertEqual(fields["targetSelection"], ["agent": "codex"])
+
+      fields = chosen
+      let claude = OrcaChatTarget(agent: "claude", selection: .init(model: "sonnet", effort: "high"))
+      OrcaSendTarget.name(in: &fields, agent: "codex", target: claude, capabilities: host)
+      XCTAssertEqual(
+        fields["targetSelection"],
+        ["agent": "claude", "options": ["model": "sonnet", "effort": "high"]])
+      XCTAssertNil(fields[field])
+      XCTAssertNil(fields["optionsAgent"])
+
+      // Choosing the current Agent again is not a switch, so its model stays where hosts expect it.
+      fields = chosen
+      OrcaSendTarget.name(
+        in: &fields, agent: "codex", target: .init(agent: "codex", selection: .init(model: "other")),
+        capabilities: host)
+      XCTAssertEqual(fields["targetSelection"], ["agent": "codex"])
+      XCTAssertEqual(fields[field], picked)
+    }
+  }
+
+  func testAgentIsOnlyPublishedWhenTheHostNamedIt() throws {
+    let named = try XCTUnwrap(OrcaSessionStatus.parse(["sessionId": "s", "agent": "codex"]))
+    XCTAssertEqual(named.publishedAgent, "codex")
+    let silent = try XCTUnwrap(OrcaSessionStatus.parse(["sessionId": "s"]))
+    XCTAssertEqual(silent.agent, "claude")
+    XCTAssertNil(silent.publishedAgent)
+  }
+
   func testImageRoutesAreBoundedAndNeverOpenArbitraryURLs() throws {
     let local = OrcaWorkspace.Key(host: "local", worktree: "tree")
     func route(_ path: String) throws -> OrcaChatImageRead {

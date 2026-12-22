@@ -1225,11 +1225,13 @@ public final class ForcasStore: ObservableObject {
       if transcriptLimited { transcriptLimited = false }
       installChatPage(pageVal, items: items, polling: !isLoadingChat)
       if wsClient == nil {
-        let status = BotStatusReducer.deriveStatusFromPage(
+        var status = BotStatusReducer.deriveStatusFromPage(
           sessionId: sessionId,
           workspaceId: selectedBot?.folderWorkspaceId ?? navigation.worktreeID?.worktree ?? "",
           agent: chatModelContext.agent ?? "", page: pageVal, items: items
         )
+        // The page names no Agent. Keep what the host's own listing said about this chat.
+        status.publishedAgent = sessionStatuses[sessionId]?.publishedAgent
         if sessionStatuses[sessionId] != status,
           status.updatedAt >= (sessionStatuses[sessionId]?.updatedAt ?? 0) || !drivesSidebar
         {
