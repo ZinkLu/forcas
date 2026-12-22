@@ -120,9 +120,11 @@ final class ChatWireAuditTests: XCTestCase {
         ]
       ]
     ])
-    XCTAssertEqual(options.window, 1000)
-    XCTAssertEqual(options.categories.first?.tokens, 122)
-    XCTAssertEqual(options.categories.first?.deferred, true)
+    XCTAssertEqual(
+      options.context?.usage,
+      .init(
+        percent: 12, tokens: 122, window: 1000,
+        categories: [.init(name: "Messages", tokens: 122, deferred: true)]))
     XCTAssertTrue(options.hostGoal)
     let row = try XCTUnwrap(OrcaBotChatRow.parse(["id": "root", "liveSessionId": "live", "unseen": true]))
     XCTAssertEqual(row.sessionID, "live")

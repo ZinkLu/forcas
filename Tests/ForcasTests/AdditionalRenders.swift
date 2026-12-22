@@ -107,9 +107,9 @@ extension OffscreenTests {
       var composer = ChatComposerState()
       composer.catalog = OrcaModelCatalog([
         "current": ["permissionMode": "full-access", "interactionMode": "plan", "fastMode": true],
-        "fastModeSupport": ["supported": true],
-        "contextUsage": ["current": ["used": ["percentage": 100]]]
+        "fastModeSupport": ["supported": true]
       ])
+      composer.contextUsage = .init(percent: 100)
       composer.modelLabel = "Extended reasoning model with a long identifier"
       composer.effortLabel = "High"
       composer.canAttach = true

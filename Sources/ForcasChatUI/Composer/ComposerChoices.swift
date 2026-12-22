@@ -241,13 +241,14 @@ struct ComposerChoices: View {
 
   @ViewBuilder
   private var context: some View {
-    if let percent = options.contextPercent {
+    if let usage = state.contextUsage {
+      let percent = usage.percent
       let tint = ComposerContextRing.tint(percent, glass)
-      let rows = state.contextCategories.filter { $0.tokens > 0 }.sorted { $0.tokens > $1.tokens }
+      let rows = usage.categories.filter { $0.tokens > 0 }.sorted { $0.tokens > $1.tokens }
       VStack(alignment: .leading, spacing: 8) {
         HStack(spacing: 4) {
-          if let used = options.tokens {
-            if let window = state.contextWindow, window > 0 {
+          if let used = usage.tokens {
+            if let window = usage.window, window > 0 {
               Text("\(used) / \(window) tokens")
             } else {
               Text("Used · \(used) tokens")

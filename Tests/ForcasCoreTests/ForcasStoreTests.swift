@@ -3199,3 +3199,56 @@ extension ForcasStoreTests {
     XCTAssertEqual(ForcasStore.legacyAnswer([.init(questionID: "8", other: "")], grouped: false), "8:")
   }
 }
+
+// MARK: - Context usage on a live stream
+
+extension ForcasStoreTests {
+  func testContextUsageFollowsTheSubscribedStreamAndItsSuccessor() async throws {
+    let ws = MockWebSocketTransport()
+    let store = await piStore(ws)
+    defer { store.stop() }
+    await restoreStructuredHistory(ws)
+    await store.openBotChat(try XCTUnwrap(store.bots.first), selecting: "sid")
+    try await eventually { await self.subscribeCount(ws) == 1 }
+    let draft = store.activeDraft
+    let stream = "agentSession.subscribe"
+    let cursor: JSONValue = ["epoch": "e", "sequence": 9]
+    func count(_ tokens: Int64, at time: Int64) -> JSONValue {
+      [
+        "used": [
+          "kind": "report", "usedTokens": .int(tokens), "windowTokens": 200_000,
+          "percentage": .int(tokens / 2000), "categories": [], "capturedAt": .int(time)
+        ]
+      ]
+    }
+    func push(_ usage: JSONValue) -> JSONValue {
+      [
+        "type": "batch", "sessionId": "sid", "contextUsage": usage,
+        "batch": ["cursor": cursor, "items": [], "removedItemIds": [], "submissions": []]
+      ]
+    }
+    let turn: JSONValue = [
+      "kind": "turn", "turnId": "1", "state": "running", "contextUsage": count(84000, at: 10)
+    ]
+    await ws.emit(
+      method: stream,
+      result: [
+        "type": "snapshot", "sessionId": "sid",
+        "page": [
+          "sessionId": "sid", "epoch": "e", "liveCursor": cursor, "working": true, "items": [],
+          "actionablePromptIds": [], "latestTurn": ["itemId": "turn", "observedAt": 1, "turn": turn]
+        ]
+      ])
+    try await eventually { draft.contextUsage?.tokens == 84000 }
+    await ws.emit(method: stream, result: push(count(110_000, at: 20)))
+    try await eventually { draft.contextUsage?.tokens == 110_000 }
+
+    // Only the host can say whether a push from the last stream still holds.
+    await ws.finish(method: stream)
+    try await eventually { await self.subscribeCount(ws) == 2 }
+    try await eventually { draft.contextUsage?.tokens == 84000 }
+    await ws.emit(method: stream, result: push(count(112_000, at: 30)))
+    try await eventually { draft.contextUsage?.tokens == 112_000 }
+    XCTAssertTrue(store.activeDraft === draft)
+  }
+}

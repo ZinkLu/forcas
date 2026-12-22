@@ -293,6 +293,7 @@ extension ForcasStore {
         batchWindow.cursor = (epoch, number)
       }
       chat.journalEpoch = raw["epoch"]?.stringValue ?? batchWindow.cursor?.epoch
+      activeDraft.contextLedger.observe(raw, rows: items, epoch: chat.journalEpoch)
       chat.observeWorkers(
         backgroundTasks: raw["backgroundTasks"], roster: raw["subagentRoster"],
         newRow: items.last?.id != chatItems.last?.id)
@@ -301,6 +302,7 @@ extension ForcasStore {
       }
       let priorSubmissionHidden = activeDraft.submissions.hidden
       let priorSubmissionAliases = activeDraft.submissions.aliases
+      let priorTurn = liveTurn.turnID
       var next = ChatLiveTurn()
       next.observe(raw, snapshot: true)
       installingChatPage = true
@@ -328,6 +330,7 @@ extension ForcasStore {
         hasLastOperation: activeDraft.lastOperation != nil,
         hasEchoes: !activeDraft.submissions.echoes.isEmpty
       )
+      if polling, let priorTurn, let turn = next.turnID, turn != priorTurn { recountContext() }
     }
   }
 
@@ -341,6 +344,7 @@ extension ForcasStore {
     }
     let removed = batch["removedItemIds"]?.stringArrayValue ?? []
     let rows = (batch["items"]?.arrayValue ?? []).compactMap(OrcaChatItem.parse)
+    activeDraft.contextLedger.observe(frame, rows: rows)
     chat.observeWorkers(
       backgroundTasks: frame["backgroundTasks"], roster: frame["subagentRoster"],
       newRow: rows.last.map { $0.id != chatItems.last?.id } ?? false)

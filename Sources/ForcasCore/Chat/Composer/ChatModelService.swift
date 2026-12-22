@@ -268,6 +268,7 @@ extension ForcasStore {
     else { return }
     let epoch = connectionID
     let context = chatModelContext
+    let asked = draft.contextLedger.epoch
     let ticket = draft.models.begin(epoch)
     defer { if draft.models.request == ticket { draft.models.loading = false } }
     do {
@@ -277,6 +278,7 @@ extension ForcasStore {
         draft.models.request == ticket
       else { return }
       draft.models.install(catalog, writable: flags.sendField != nil)
+      draft.contextLedger.answer(catalog.options, asked: asked)
     } catch {
       guard !Task.isCancelled, draft === activeDraft, epoch == connectionID,
         draft.models.request == ticket

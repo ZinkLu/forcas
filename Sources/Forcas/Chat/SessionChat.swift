@@ -376,10 +376,7 @@ struct SessionComposerDock: View {
     }
     state.dictating = dictating
     state.focusRequest = ui.composerFocus
-    state.contextWindow = menu.catalog?.options.window
-    state.contextCategories =
-      menu.catalog?.options.categories.map { .init(name: $0.name, tokens: $0.tokens, deferred: $0.deferred) }
-      ?? []
+    state.contextUsage = draft.contextUsage
     return state
   }
 

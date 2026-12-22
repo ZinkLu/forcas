@@ -296,21 +296,15 @@ final class ChatComposerPolishTests: XCTestCase {
         "model": "neon", "effort": "xhigh", "permissionMode": working ? "auto" : "accept-edits",
         "interactionMode": planning ? "plan" : "default", "fastMode": false
       ],
-      "fastModeSupport": ["supported": true],
-      "contextUsage": [
-        "current": [
-          "used": [
-            "percentage": working ? 48 : 42, "usedTokens": working ? 96000 : 84000
-          ]
-        ]
-      ]
+      "fastModeSupport": ["supported": true]
     ])
-    state.contextWindow = 200000
-    state.contextCategories = [
-      .init(name: "Messages", tokens: working ? 64000 : 52000),
-      .init(name: "Tool results", tokens: 24000),
-      .init(name: "System instructions", tokens: 8000)
-    ]
+    state.contextUsage = .init(
+      percent: working ? 48 : 42, tokens: working ? 96000 : 84000, window: 200000,
+      categories: [
+        .init(name: "Messages", tokens: working ? 64000 : 52000),
+        .init(name: "Tool results", tokens: 24000),
+        .init(name: "System instructions", tokens: 8000)
+      ])
     return state
   }
 
@@ -356,9 +350,9 @@ final class ChatComposerPolishTests: XCTestCase {
       var active = sample(working: true, planning: true)
       active.catalog = .init([
         "current": ["model": "neon", "effort": "xhigh", "permissionMode": "auto", "interactionMode": "plan"],
-        "threadGoal": ["current": ["objective": "Review the layout"]],
-        "contextUsage": ["current": ["used": ["percentage": 92]]]
+        "threadGoal": ["current": ["objective": "Review the layout"]]
       ])
+      active.contextUsage = .init(percent: 92)
       try await render("modes", height: 174, scheme: scheme, folder: folder) {
         QueueStrip([card], working: true, actions: activeQueue)
         ChatComposer(text: .constant(prompt), state: active, actions: actions)
@@ -456,5 +450,67 @@ extension ChatComposerPolishTests {
         .frame(width: 592).environment(\.glassTier, .solid))
     XCTAssertEqual(host.fittingSize.height, 80, accuracy: 0.5)
     XCTAssertEqual(ChatComposer.placeholder, "Message, /command, or @file…")
+  }
+}
+
+extension ChatComposerPolishTests {
+  @MainActor
+  func testTheContextPanelFollowsTheReadingAndLeavesWithIt() async throws {
+    _ = NSApplication.shared
+    func composer(_ usage: OrcaContextUsage?) -> some View {
+      var state = sample(working: false)
+      state.contextUsage = usage
+      return ChatComposer(text: .constant(""), state: state, initialMenu: .context)
+        .frame(width: 584, height: 400, alignment: .bottom).background(Color.white)
+        .environment(\.colorScheme, .light).environment(\.glassTier, .solid)
+        .environment(\.controlActiveState, .key)
+    }
+    let bounds = NSRect(x: 0, y: 0, width: 584, height: 400)
+    let host = NSHostingView(rootView: composer(.init(percent: 42, tokens: 84000, window: 200_000)))
+    host.sizingOptions = []
+    let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.appearance = NSAppearance(named: .aqua)
+    window.contentView = host
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    host.frame = bounds
+
+    // Only the panel draws above the composer. Its dark pixels are its text and its bar.
+    func panel() throws -> Set<Int> {
+      host.layoutSubtreeIfNeeded()
+      let area = NSRect(x: 320, y: 100, width: 264, height: 200)
+      let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: area))
+      host.cacheDisplay(in: area, to: bitmap)
+      var dark: Set<Int> = []
+      for x in 0..<bitmap.pixelsWide {
+        for y in 0..<bitmap.pixelsHigh {
+          guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+          if max(color.redComponent, color.greenComponent) < 0.5 { dark.insert(y * bitmap.pixelsWide + x) }
+        }
+      }
+      return dark
+    }
+    func settles(_ expected: (Set<Int>) -> Bool) async throws -> Bool {
+      for _ in 0..<30 {
+        if expected(try panel()) { return true }
+        try await Task.sleep(for: .milliseconds(50))
+      }
+      return false
+    }
+    try await Task.sleep(for: .milliseconds(300))
+    let opened = try panel()
+    XCTAssertGreaterThan(opened.count, 100)
+    host.rootView = composer(.init(percent: 77, tokens: 154_321, window: 200_000))
+    let redrawn = try await settles { $0.count > 100 && $0 != opened }
+    XCTAssertTrue(redrawn, "An open panel must follow the reading")
+    host.rootView = composer(nil)
+    let closed = try await settles(\.isEmpty)
+    XCTAssertTrue(closed, "The panel must not outlive its ring")
+    host.rootView = composer(.init(percent: 12, tokens: 24000, window: 200_000))
+    try await Task.sleep(for: .milliseconds(300))
+    XCTAssertTrue(try panel().isEmpty, "A new reading must not reopen a panel nobody asked for")
   }
 }

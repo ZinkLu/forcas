@@ -87,18 +87,6 @@ public struct ComposerTextAttachment: Identifiable, Equatable, Sendable {
   }
 }
 
-public struct ComposerContextCategory: Equatable, Sendable {
-  public let name: String
-  public let tokens: Int
-  public let deferred: Bool
-
-  public init(name: String, tokens: Int, deferred: Bool = false) {
-    self.name = name
-    self.tokens = tokens
-    self.deferred = deferred
-  }
-}
-
 /// A host's one-shot request for the composer to take the keyboard.
 ///
 /// The host issues one when the user arrives at a chat, for example by expanding the companion onto
@@ -163,8 +151,8 @@ public struct ChatComposerState: Equatable, Sendable {
   public var canSteer = false
   public var offersQueue = false
   public var offersSteer = false
-  public var contextWindow: Int?
-  public var contextCategories: [ComposerContextCategory] = []
+  /// The chat's newest reading. The ring and its panel hide while there is none.
+  public var contextUsage: OrcaContextUsage?
   public var dictating: Bool?
   public var commands: [OrcaComposerCommand] = []
   public var images: [ComposerImage] = []

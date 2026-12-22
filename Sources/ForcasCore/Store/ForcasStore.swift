@@ -1326,6 +1326,7 @@ public final class ForcasStore: ObservableObject {
         return
       }
       chatStreamId = stream
+      activeDraft.contextLedger.withdraw()
       // A live stream replaces any refresh loop that was waiting for it.
       subscriptionTask?.cancel()
       subscriptionTask = Task { [weak self] in
@@ -1431,6 +1432,7 @@ public final class ForcasStore: ObservableObject {
     switch type {
     case "snapshot", "reset":
       if let fence = result["fence"]?.intValue { self.currentFence = fence }
+      if type == "reset" { activeDraft.contextLedger.withdraw() }
       if let pageVal = result["page"],
         pageVal["sessionId"]?.stringValue == nil || pageVal["sessionId"]?.stringValue == expectedSessionId
       {

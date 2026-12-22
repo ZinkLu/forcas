@@ -98,6 +98,15 @@ public final class ChatDraft {
   @ObservationIgnored var lastImages: [ChatDraftImage] = []
   @ObservationIgnored private var failedImages: [ChatDraftImage] = []
   public internal(set) var models = ChatModelMenu()
+  /// How full this chat's context window is. Nil until Orca counts it, and again while no count holds.
+  public private(set) var contextUsage: OrcaContextUsage?
+  /// Views observe only `contextUsage`, and only when the reading itself changes.
+  @ObservationIgnored var contextLedger = ChatContextLedger() {
+    didSet {
+      let next = contextLedger.usage
+      if contextUsage != next { contextUsage = next }
+    }
+  }
   public internal(set) var submitting = false
   public internal(set) var stopping = false
   public internal(set) var deliveryWarning: String?
