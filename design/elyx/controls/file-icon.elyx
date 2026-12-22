@@ -1,0 +1,430 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "tokens/file-icons.elyx" as files
+import "resources/assets/file-type-text.svg" as textGlyph
+import "resources/assets/file-type-folder.svg" as folderGlyph
+import "resources/assets/file-type-folder-open.svg" as folderOpenGlyph
+import "resources/assets/file-type-swift.svg" as swiftGlyph
+import "resources/assets/file-type-typescript.svg" as typeScriptGlyph
+import "resources/assets/file-type-react.svg" as reactGlyph
+import "resources/assets/file-type-javascript.svg" as javaScriptGlyph
+import "resources/assets/file-type-json.svg" as jsonGlyph
+import "resources/assets/file-type-markdown.svg" as markdownGlyph
+import "resources/assets/file-type-elyx.svg" as elyxGlyph
+import "resources/assets/file-type-shell.svg" as shellGlyph
+import "resources/assets/file-type-code.svg" as codeGlyph
+import "resources/assets/file-type-config.svg" as configGlyph
+import "resources/assets/file-type-image.svg" as imageGlyph
+import "resources/assets/file-type-pdf.svg" as pdfGlyph
+import "resources/assets/file-type-video.svg" as videoGlyph
+import "resources/assets/file-type-audio.svg" as audioGlyph
+import "resources/assets/file-type-archive.svg" as archiveGlyph
+import "resources/assets/file-type-unknown.svg" as unknownGlyph
+
+// Material Icon Theme shapes, each with one flat tint. Lucide supplies elyx and generic code, which the theme lacks.
+// Match the exact name first, then the longest extension. Swap the whole variant so shape and tint change together.
+@variants(
+  fileIconFolder,
+  fileIconFolderOpen,
+  fileIconSwift,
+  fileIconTypeScript,
+  fileIconReact,
+  fileIconJavaScript,
+  fileIconJson,
+  fileIconMarkdown,
+  fileIconElyx,
+  fileIconShell,
+  fileIconCode,
+  fileIconConfig,
+  fileIconImage,
+  fileIconPdf,
+  fileIconVideo,
+  fileIconAudio,
+  fileIconArchive,
+  fileIconUnknown
+)
+export fileIcon = asset {
+  meta: {
+    code: "Sources/ForcasCore/Workspace/FileKind.swift (new)",
+    match: "txt, log, csv, LICENSE, other readable text"
+  },
+  left: 40px,
+  top: 40px,
+  width: files.treeMetric.glyph,
+  height: files.treeMetric.glyph,
+  fill: files.fileTint.neutral,
+  contents: textGlyph
+}
+
+export fileIconFolder = asset : fileIcon {
+  meta: {match: "closed folder"},
+  left: 80px,
+  top: 40px,
+  contents: folderGlyph,
+  fill[0].color: files.fileTint.folder
+}
+
+export fileIconFolderOpen = asset : fileIcon {
+  meta: {match: "open folder"},
+  left: 120px,
+  top: 40px,
+  contents: folderOpenGlyph,
+  fill[0].color: files.fileTint.folder-open
+}
+
+export fileIconSwift = asset : fileIcon {
+  meta: {match: "swift"},
+  left: 160px,
+  top: 40px,
+  contents: swiftGlyph,
+  fill[0].color: files.fileTint.swift
+}
+
+export fileIconTypeScript = asset : fileIcon {
+  meta: {match: "ts, mts, cts"},
+  left: 200px,
+  top: 40px,
+  contents: typeScriptGlyph,
+  fill[0].color: files.fileTint.typescript
+}
+
+export fileIconReact = asset : fileIcon {
+  meta: {match: "tsx, jsx"},
+  left: 240px,
+  top: 40px,
+  contents: reactGlyph,
+  fill[0].color: files.fileTint.react
+}
+
+export fileIconJavaScript = asset : fileIcon {
+  meta: {match: "js, mjs, cjs"},
+  left: 280px,
+  top: 40px,
+  contents: javaScriptGlyph,
+  fill[0].color: files.fileTint.javascript
+}
+
+export fileIconJson = asset : fileIcon {
+  meta: {match: "json, jsonc, json5"},
+  left: 320px,
+  top: 40px,
+  contents: jsonGlyph,
+  fill[0].color: files.fileTint.json
+}
+
+export fileIconMarkdown = asset : fileIcon {
+  meta: {match: "md, mdx, markdown"},
+  left: 360px,
+  top: 40px,
+  contents: markdownGlyph,
+  fill[0].color: files.fileTint.markdown
+}
+
+export fileIconElyx = asset : fileIcon {
+  meta: {match: "elyx"},
+  left: 400px,
+  top: 40px,
+  contents: elyxGlyph,
+  fill[0].color: files.fileTint.elyx
+}
+
+export fileIconShell = asset : fileIcon {
+  meta: {match: "sh, bash, zsh, fish, Makefile"},
+  left: 40px,
+  top: 80px,
+  contents: shellGlyph,
+  fill[0].color: files.fileTint.shell
+}
+
+export fileIconCode = asset : fileIcon {
+  meta: {match: "py, go, rs, rb, java, kt, c, cpp, h, css, html, vue, sql"},
+  left: 80px,
+  top: 80px,
+  contents: codeGlyph,
+  fill[0].color: files.fileTint.neutral
+}
+
+export fileIconConfig = asset : fileIcon {
+  meta: {match: "yml, yaml, toml, plist, ini, conf, env, lock"},
+  left: 120px,
+  top: 80px,
+  contents: configGlyph,
+  fill[0].color: files.fileTint.neutral
+}
+
+export fileIconImage = asset : fileIcon {
+  meta: {match: "png, jpg, jpeg, gif, webp, heic, avif, svg, icns"},
+  left: 160px,
+  top: 80px,
+  contents: imageGlyph,
+  fill[0].color: files.fileTint.image
+}
+
+export fileIconPdf = asset : fileIcon {
+  meta: {match: "pdf"},
+  left: 200px,
+  top: 80px,
+  contents: pdfGlyph,
+  fill[0].color: files.fileTint.pdf
+}
+
+export fileIconVideo = asset : fileIcon {
+  meta: {match: "mp4, mov, m4v, webm"},
+  left: 240px,
+  top: 80px,
+  contents: videoGlyph,
+  fill[0].color: files.fileTint.media
+}
+
+export fileIconAudio = asset : fileIcon {
+  meta: {match: "mp3, m4a, wav, flac, aac"},
+  left: 280px,
+  top: 80px,
+  contents: audioGlyph,
+  fill[0].color: files.fileTint.media
+}
+
+export fileIconArchive = asset : fileIcon {
+  meta: {match: "zip, gz, tar, 7z, dmg"},
+  left: 320px,
+  top: 80px,
+  contents: archiveGlyph,
+  fill[0].color: files.fileTint.neutral
+}
+
+export fileIconUnknown = asset : fileIcon {
+  meta: {match: "unknown extension, binary"},
+  left: 360px,
+  top: 80px,
+  contents: unknownGlyph,
+  fill[0].color: files.fileTint.neutral
+}
+
+legendCell = frame {
+  left: 40px,
+  top: 376px,
+  width: 120px,
+  height: files.treeMetric.row,
+  layout: {stack: {align-items: .center, item-gap: files.treeMetric.gap}},
+  children: [ico, label],
+
+  ico = asset : fileIcon {}
+
+  label = text {
+    fill: c.ink.primary,
+    contents: "txt",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+}
+
+export fileIconLegend = frame {
+  left: 40px,
+  top: 160px,
+  width: 512px,
+  layout: {grid: {columns: [1fr, 1fr, 1fr, 1fr], column-gap: 8px, row-gap: 4px}},
+  fill: c.surface.sheet-subtle,
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: l.radius.card,
+  padding: 16px,
+  children: [
+    k1,
+    k2,
+    k3,
+    k4,
+    k5,
+    k6,
+    k7,
+    k8,
+    k9,
+    k10,
+    k11,
+    k12,
+    k13,
+    k14,
+    k15,
+    k16,
+    k17,
+    k18,
+    k19
+  ],
+
+  k1 = frame : legendCell {
+    label {
+      contents: "Folder"
+    }
+
+    @with-variant(fileIconFolder)
+    ico {}
+  }
+
+  k2 = frame : legendCell {
+    label {
+      contents: "Open folder"
+    }
+
+    @with-variant(fileIconFolderOpen)
+    ico {}
+  }
+
+  k3 = frame : legendCell {
+    label {
+      contents: "swift"
+    }
+
+    @with-variant(fileIconSwift)
+    ico {}
+  }
+
+  k4 = frame : legendCell {
+    label {
+      contents: "ts"
+    }
+
+    @with-variant(fileIconTypeScript)
+    ico {}
+  }
+
+  k5 = frame : legendCell {
+    label {
+      contents: "tsx, jsx"
+    }
+
+    @with-variant(fileIconReact)
+    ico {}
+  }
+
+  k6 = frame : legendCell {
+    label {
+      contents: "js"
+    }
+
+    @with-variant(fileIconJavaScript)
+    ico {}
+  }
+
+  k7 = frame : legendCell {
+    label {
+      contents: "json"
+    }
+
+    @with-variant(fileIconJson)
+    ico {}
+  }
+
+  k8 = frame : legendCell {
+    label {
+      contents: "md"
+    }
+
+    @with-variant(fileIconMarkdown)
+    ico {}
+  }
+
+  k9 = frame : legendCell {
+    label {
+      contents: "elyx"
+    }
+
+    @with-variant(fileIconElyx)
+    ico {}
+  }
+
+  k10 = frame : legendCell {
+    label {
+      contents: "sh, zsh"
+    }
+
+    @with-variant(fileIconShell)
+    ico {}
+  }
+
+  k11 = frame : legendCell {
+    label {
+      contents: "Other code"
+    }
+
+    @with-variant(fileIconCode)
+    ico {}
+  }
+
+  k12 = frame : legendCell {
+    label {
+      contents: "yml, toml"
+    }
+
+    @with-variant(fileIconConfig)
+    ico {}
+  }
+
+  k13 = frame : legendCell {
+    label {
+      contents: "png, jpg, svg"
+    }
+
+    @with-variant(fileIconImage)
+    ico {}
+  }
+
+  k14 = frame : legendCell {
+    label {
+      contents: "pdf"
+    }
+
+    @with-variant(fileIconPdf)
+    ico {}
+  }
+
+  k15 = frame : legendCell {
+    label {
+      contents: "mp4, mov"
+    }
+
+    @with-variant(fileIconVideo)
+    ico {}
+  }
+
+  k16 = frame : legendCell {
+    label {
+      contents: "mp3, m4a"
+    }
+
+    @with-variant(fileIconAudio)
+    ico {}
+  }
+
+  k17 = frame : legendCell {
+    label {
+      contents: "zip, gz"
+    }
+
+    @with-variant(fileIconArchive)
+    ico {}
+  }
+
+  k18 = frame : legendCell {
+    label {
+      contents: "txt, log, csv"
+    }
+  }
+
+  k19 = frame : legendCell {
+    label {
+      contents: "Unknown"
+    }
+
+    @with-variant(fileIconUnknown)
+    ico {}
+  }
+}
+
+@with-context(appearance="dark")
+export fileIconLegendDark = frame : fileIconLegend {
+  left: 616px,
+  top: 160px
+}

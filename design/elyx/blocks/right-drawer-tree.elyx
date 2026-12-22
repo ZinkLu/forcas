@@ -1,0 +1,1011 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "tokens/file-icons.elyx" as files
+import "controls/file-icon.elyx" as kinds
+import "controls/drawer-tabs.elyx" as switches
+import "controls/icon-button.elyx" as buttons
+import "resources/assets/laptop.svg" as laptop
+import "resources/assets/server.svg" as server
+import "resources/assets/search.svg" as magnifier
+import "resources/assets/x-close.svg" as cross
+import "resources/assets/refresh.svg" as refresh
+
+// No disclosure arrows. The folder shape says open or closed, 12 pt of indent says depth,
+// and the whole row is the target. Every row is 24 pt, folder or file.
+@variants(treeFileHover, treeFileSelected, treeFolder)
+export treeFile = frame {
+  meta: {
+    click: "Folder opens or closes in place. File opens in the center pane.",
+    code: "Sources/Forcas/Files/FileTree.swift#FileRow",
+    indent: "8 + 12 × depth, capped at 6 levels",
+    keys: "→ open, ← close or go to the parent, Return, type to select"
+  },
+  left: 40px,
+  top: 40px,
+  width: 192px,
+  height: files.treeMetric.row,
+  layout: {
+    grid: {
+      columns: [14px, 1fr, .auto],
+      rows: 1fr,
+      column-gap: files.treeMetric.gap,
+      align-items: .center
+    }
+  },
+  corner-radius: l.radius.sm,
+  padding: [0px, 8px],
+  children: [ico, name, gitFlag, cloudDot],
+
+  ico = asset : kinds.fileIcon {}
+
+  name = text {
+    meta: {lineLimit: 1, truncation: "middle"},
+    fill: c.ink.secondary,
+    contents: "notes.txt",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+
+  // The letter carries the color. The name stays neutral.
+  gitFlag = text {
+    meta: {label: "Modified"},
+    display: .none,
+    fill: files.gitMark.modified,
+    contents: "M",
+    font-size: n.typeSize.micro,
+    font-family: f.family.ui,
+    font-style: "Semibold",
+    line-height: n.lineHeight.micro,
+    vertical-align: .center
+  }
+
+  cloudDot = asset {
+    meta: {label: "Cached"},
+    width: 10px,
+    height: 10px,
+    display: .none,
+    fill: c.ink.tertiary,
+    contents: server
+  }
+}
+
+export treeFileHover = frame : treeFile {
+  left: 40px,
+  top: 96px,
+  fill[0].color: c.surface.shell-hover,
+
+  name {
+    fill[0].color: c.ink.primary
+  }
+}
+
+export treeFileSelected = frame : treeFile {
+  left: 40px,
+  top: 152px,
+  border[0].color: c.border.subtle,
+  border[0].width: l.size.hairline,
+  fill[0].color: c.surface.shell-selected,
+
+  name {
+    fill[0].color: c.ink.primary
+  }
+}
+
+@variants(treeFolderOpen)
+export treeFolder = frame : treeFile {
+  left: 280px,
+  top: 40px,
+
+  name {
+    fill[0].color: c.ink.primary,
+    contents: "Sources"
+  }
+
+  @with-variant(kinds.fileIconFolder)
+  ico {}
+}
+
+export treeFolderOpen = frame : treeFolder {
+  left: 280px,
+  top: 96px,
+
+  @with-variant(kinds.fileIconFolderOpen)
+  ico {}
+}
+
+// The drawer keeps its current frame: 208 × 632, one 44 pt header and the tree. Layer names match
+// blocks/file-drawer.elyx#fileTreeSidebar, so a screen can switch by changing the source symbol.
+@variants(
+  rightDrawerFilesRemote,
+  rightDrawerFilesSearch,
+  rightDrawerFilesError,
+  rightDrawerFilesBinary,
+  rightDrawerBotFiles
+)
+export rightDrawerFiles = frame {
+  meta: {
+    code: "Sources/Forcas/Files/FileTree.swift#FileTree",
+    refreshSeconds: 30,
+    scope: "Project, worktree or terminal directory. Files only."
+  },
+  left: 40px,
+  top: 264px,
+  width: l.size.drawer-w,
+  height: l.size.window-h,
+  layout: {grid: {columns: 1fr, rows: [44px, 1fr]}},
+  fill: c.surface.sheet-subtle,
+  border: {color: c.border.strong, width: l.size.hairline, sides: .left},
+  children: [treeHeader, treeBody],
+
+  treeHeader = frame {
+    width: 100%,
+    height: l.size.sheet-header-h,
+    layout: {
+      grid: {
+        columns: [1fr, 28px],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    border: {color: c.border.subtle, width: l.size.hairline, sides: .bottom},
+    padding: [0px, 8px, 0px, 16px],
+    children: [pathCluster, searchField, searchBtn, loading],
+
+    pathCluster = frame {
+      layout: {stack: {align-items: .center, item-gap: 6px}},
+      children: [hostIco, rootName, rootDetail],
+
+      hostIco = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.secondary,
+        contents: laptop
+      }
+
+      rootName = text {
+        fill: c.ink.primary,
+        contents: "Forcas",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+
+      rootDetail = text {
+        meta: {holds: "branch, or the host when remote"},
+        fill: c.ink.secondary,
+        contents: "main",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    searchField = frame {
+      width: 100%,
+      height: 28px,
+      display: .none,
+      layout: {stack: {align-items: .center, item-gap: 6px}},
+      fill: c.surface.sheet,
+      border: {color: c.border.strong, width: l.size.hairline},
+      corner-radius: l.radius.sm,
+      padding: [0px, 8px],
+      children: [lens, query],
+
+      lens = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.secondary,
+        contents: magnifier
+      }
+
+      query = text {
+        fill: c.ink.primary,
+        contents: "file",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    searchBtn = frame : buttons.iconButton {
+      meta: {label: "Search"},
+
+      glyph {
+        contents: magnifier
+      }
+    }
+
+    loading = frame {
+      left: 0px,
+      bottom: 0px,
+      width: 100%,
+      height: 2px,
+      display: .none,
+      ignore-stack: .true,
+      layout: {stack: {justify-content: .center, align-items: .stretch}},
+      children: segment,
+
+      segment = frame {
+        width: 35%,
+        fill: opacity(c.ink.tertiary, 75%),
+        corner-radius: l.radius.pill
+      }
+    }
+  }
+
+  treeBody = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    overflow: .clip,
+    padding: 8px,
+    children: [
+      dirDesign,
+      fileDesign,
+      dirAssets,
+      filePdf,
+      fileVideo,
+      fileImage,
+      fileAudio,
+      dirScripts,
+      dirSources,
+      dirCompanion,
+      fileWindow,
+      fileBridge,
+      fileIsland,
+      dirTransport,
+      dirTests,
+      dirWeb,
+      fileSearch,
+      fileView,
+      fileScript,
+      fileArchive,
+      fileManifest,
+      filePkg,
+      fileReadme
+    ],
+
+    dirDesign = frame : treeFolderOpen {
+      width: 100%,
+
+      name {
+        contents: "design"
+      }
+    }
+
+    fileDesign = frame : treeFile {
+      width: 100%,
+      padding-left: 20px,
+
+      name {
+        contents: "companion.elyx"
+      }
+
+      @with-variant(kinds.fileIconElyx)
+      ico {}
+    }
+
+    dirAssets = frame : treeFolderOpen {
+      width: 100%,
+
+      name {
+        contents: "Docs"
+      }
+    }
+
+    filePdf = frame : treeFile {
+      width: 100%,
+      padding-left: 20px,
+
+      name {
+        contents: "architecture.pdf"
+      }
+
+      @with-variant(kinds.fileIconPdf)
+      ico {}
+    }
+
+    fileVideo = frame : treeFile {
+      width: 100%,
+      padding-left: 20px,
+
+      name {
+        contents: "morph-demo.mp4"
+      }
+
+      @with-variant(kinds.fileIconVideo)
+      ico {}
+    }
+
+    fileImage = frame : treeFile {
+      width: 100%,
+      padding-left: 20px,
+
+      name {
+        contents: "orca-mark.png"
+      }
+
+      @with-variant(kinds.fileIconImage)
+      ico {}
+    }
+
+    fileAudio = frame : treeFile {
+      width: 100%,
+      padding-left: 20px,
+
+      name {
+        contents: "voice-note.m4a"
+      }
+
+      @with-variant(kinds.fileIconAudio)
+      ico {}
+    }
+
+    dirScripts = frame : treeFolder {
+      width: 100%,
+
+      name {
+        contents: "Scripts"
+      }
+    }
+
+    dirSources = frame : treeFolderOpen {
+      width: 100%,
+
+      name {
+        contents: "Sources"
+      }
+    }
+
+    dirCompanion = frame : treeFolderOpen {
+      width: 100%,
+      padding-left: 20px,
+
+      name {
+        contents: "Companion"
+      }
+    }
+
+    fileWindow = frame : treeFile {
+      width: 100%,
+      padding-left: 32px,
+
+      name {
+        contents: "CompanionWin.swift"
+      }
+
+      @with-variant(kinds.fileIconSwift)
+      ico {}
+    }
+
+    fileBridge = frame : treeFile {
+      width: 100%,
+      padding-left: 32px,
+
+      gitFlag {
+        fill[0].color: files.gitMark.added,
+        meta: {label: "Added"},
+        contents: "A",
+        display: .visible
+      }
+
+      name {
+        contents: "FilePreview.swift"
+      }
+
+      @with-variant(kinds.fileIconSwift)
+      ico {}
+    }
+
+    fileIsland = frame : treeFile {
+      width: 100%,
+      padding-left: 32px,
+      border[0].color: c.border.subtle,
+      border[0].width: l.size.hairline,
+      fill[0].color: c.surface.shell-selected,
+
+      name {
+        fill[0].color: c.ink.primary,
+        contents: "NotchIsland.swift"
+      }
+
+      gitFlag {
+        display: .visible
+      }
+
+      @with-variant(kinds.fileIconSwift)
+      ico {}
+    }
+
+    dirTransport = frame : treeFolder {
+      width: 100%,
+      padding-left: 20px,
+
+      name {
+        contents: "Transport"
+      }
+    }
+
+    dirTests = frame : treeFolder {
+      width: 100%,
+
+      name {
+        contents: "Tests"
+      }
+    }
+
+    dirWeb = frame : treeFolderOpen {
+      width: 100%,
+
+      name {
+        contents: "web"
+      }
+    }
+
+    fileSearch = frame : treeFile {
+      width: 100%,
+      padding-left: 20px,
+
+      name {
+        contents: "FileSearch.ts"
+      }
+
+      gitFlag {
+        display: .visible
+      }
+
+      @with-variant(kinds.fileIconTypeScript)
+      ico {}
+    }
+
+    fileView = frame : treeFile {
+      width: 100%,
+      padding-left: 20px,
+
+      name {
+        contents: "Transcript.tsx"
+      }
+
+      @with-variant(kinds.fileIconReact)
+      ico {}
+    }
+
+    fileScript = frame : treeFile {
+      width: 100%,
+
+      name {
+        contents: "build-app.sh"
+      }
+
+      @with-variant(kinds.fileIconShell)
+      ico {}
+    }
+
+    fileArchive = frame : treeFile {
+      width: 100%,
+
+      name {
+        contents: "build.zip"
+      }
+
+      @with-variant(kinds.fileIconArchive)
+      ico {}
+    }
+
+    fileManifest = frame : treeFile {
+      width: 100%,
+
+      name {
+        contents: "package.json"
+      }
+
+      @with-variant(kinds.fileIconJson)
+      ico {}
+    }
+
+    filePkg = frame : treeFile {
+      width: 100%,
+
+      name {
+        contents: "Package.swift"
+      }
+
+      gitFlag {
+        display: .visible
+      }
+
+      @with-variant(kinds.fileIconSwift)
+      ico {}
+    }
+
+    fileReadme = frame : treeFile {
+      width: 100%,
+
+      name {
+        contents: "README.md"
+      }
+
+      @with-variant(kinds.fileIconMarkdown)
+      ico {}
+    }
+  }
+}
+
+@variants(rightDrawerFilesLoading)
+export rightDrawerFilesRemote = frame : rightDrawerFiles {
+  meta: {cache: "RemoteFileCache, host + path + revision"},
+  left: 312px,
+  top: 264px,
+
+  treeHeader {
+    pathCluster {
+      hostIco {
+        contents: server
+      }
+
+      rootDetail {
+        contents: "lab-1"
+      }
+    }
+  }
+
+  treeBody {
+    fileIsland {
+      border[0]: .nil,
+      fill[0]: .nil,
+
+      name {
+        fill[0].color: c.ink.secondary
+      }
+    }
+
+    filePdf {
+      border[0].color: c.border.subtle,
+      fill[0].color: c.surface.shell-selected,
+
+      name {
+        fill[0].color: c.ink.primary
+      }
+
+      border[0].width: l.size.hairline,
+
+      cloudDot {
+        display: .visible
+      }
+    }
+  }
+}
+
+export rightDrawerFilesLoading = frame : rightDrawerFilesRemote {
+  meta: {delayMilliseconds: 140},
+  left: 584px,
+  top: 264px,
+
+  treeBody {
+    filePdf {
+      cloudDot {
+        display: .none
+      }
+    }
+  }
+
+  treeHeader {
+    loading {
+      display: .visible
+    }
+  }
+}
+
+// Results are flat. The folder follows the name, so the icon and the name stay in one column.
+// Return opens the first match. Escape closes search only.
+export rightDrawerFilesSearch = frame : rightDrawerFiles {
+  meta: {debounceMilliseconds: 140},
+  left: 856px,
+  top: 264px,
+  overrides: [insert(matches, after = rightDrawerFiles.treeHeader)],
+
+  treeHeader {
+    searchBtn {
+      meta: {label: "Close Search"},
+
+      glyph {
+        contents: cross
+      }
+    }
+
+    pathCluster {
+      display: .none
+    }
+
+    padding-left: 8px,
+
+    searchField {
+      display: .visible
+    }
+  }
+
+  treeBody {
+    display: .none
+  }
+
+  matches = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    overflow: .clip,
+    padding: 8px,
+    children: [m1, m2, m3],
+
+    m1 = frame : treeMatch {
+      width: 100%
+    }
+
+    m2 = frame : treeMatch {
+      width: 100%,
+
+      folder {
+        contents: "web"
+      }
+
+      name {
+        contents: "FileSearch.ts"
+      }
+
+      @with-variant(kinds.fileIconTypeScript)
+      ico {}
+    }
+
+    m3 = frame : treeMatch {
+      width: 100%,
+
+      name {
+        contents: "FileTests.swift"
+      }
+
+      folder {
+        contents: "Tests"
+      }
+    }
+  }
+}
+
+treeMatch = frame {
+  meta: {action: "Open the file and reveal it in the tree"},
+  left: 280px,
+  top: 152px,
+  width: 192px,
+  height: files.treeMetric.row,
+  layout: {stack: {align-items: .center, item-gap: 6px}},
+  corner-radius: l.radius.sm,
+  padding: [0px, 8px],
+  children: [ico, name, folder],
+
+  name = text {
+    fill: c.ink.primary,
+    contents: "FilePreview.swift",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+
+  folder = text {
+    meta: {truncation: "head"},
+    fill: c.ink.secondary,
+    contents: "Companion",
+    font-size: n.typeSize.micro,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.micro,
+    vertical-align: .center
+  }
+
+  ico = asset : kinds.fileIconSwift {}
+}
+
+export rightDrawerFilesError = frame : rightDrawerFiles {
+  left: 1128px,
+  top: 264px,
+  layout.grid.rows: [44px, 1fr, 44px],
+  overrides: [insert(issue, after = rightDrawerFiles.treeBody)],
+
+  treeBody {
+    fileDesign {
+      display: .none
+    }
+
+    @with-variant(treeFolder)
+    dirDesign {}
+  }
+
+  issue = frame {
+    width: 100%,
+    height: 44px,
+    layout: {
+      grid: {
+        columns: [1fr, 28px],
+        rows: 1fr,
+        column-gap: 4px,
+        align-items: .center
+      }
+    },
+    border: {color: c.border.subtle, width: l.size.hairline, sides: .top},
+    padding: [0px, 8px, 0px, 16px],
+    children: [message, retry],
+
+    message = text {
+      fill: c.accent.error,
+      contents: "Couldn’t refresh files",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    retry = frame : buttons.iconButton {
+      meta: {label: "Refresh"},
+
+      glyph {
+        contents: refresh
+      }
+    }
+  }
+}
+
+export rightDrawerFilesBinary = frame : rightDrawerFiles {
+  left: 1400px,
+  top: 264px,
+
+  treeBody {
+    fileIsland {
+      border[0]: .nil,
+      fill[0]: .nil,
+
+      name {
+        fill[0].color: c.ink.secondary
+      }
+    }
+
+    fileArchive {
+      border[0].color: c.border.subtle,
+      fill[0].color: c.surface.shell-selected,
+
+      name {
+        fill[0].color: c.ink.primary
+      }
+
+      border[0].width: l.size.hairline
+    }
+  }
+}
+
+// A Bot chat adds the Files and Items switch. The title is gone: the window header already names the Bot.
+@variants(rightDrawerBotFilesSelected)
+export rightDrawerBotFiles = frame : rightDrawerFiles {
+  meta: {
+    managed: "AGENTS.md, CLAUDE.md, bot.json open read-only",
+    root: "bot.folder on the Bot's host",
+    scope: "The Bot, whichever of its chats is open"
+  },
+  left: 1672px,
+  top: 264px,
+  overrides: [
+    insert(botBody, after = rightDrawerFiles.treeHeader),
+    remove(rightDrawerFiles.treeBody)
+  ],
+
+  treeHeader {
+    overrides: [insert(tabs, after = rightDrawerFiles.treeHeader.pathCluster)],
+
+    pathCluster {
+      display: .none
+    }
+
+    padding-left: 12px
+  }
+
+  tabs = frame : switches.drawerTabs {}
+
+  botBody = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    overflow: .clip,
+    padding: 8px,
+    children: [
+      dirMemory,
+      dirJournal,
+      topic,
+      notes,
+      dirSkills,
+      dirNotes,
+      dirReview,
+      skill,
+      checks,
+      agents,
+      config,
+      claude,
+      memory,
+      soul
+    ],
+
+    dirMemory = frame : treeFolderOpen {
+      width: 100%,
+
+      name {
+        contents: "memory"
+      }
+    }
+
+    dirJournal = frame : treeFolder {
+      width: 100%,
+      padding-left: 20px,
+
+      name {
+        contents: "journal"
+      }
+    }
+
+    topic = frame : treeFile {
+      width: 100%,
+      padding-left: 20px,
+
+      name {
+        contents: "release-checks.md"
+      }
+
+      @with-variant(kinds.fileIconMarkdown)
+      ico {}
+    }
+
+    notes = frame : treeFile {
+      width: 100%,
+      padding-left: 20px,
+
+      name {
+        contents: "scroll-notes.md"
+      }
+
+      @with-variant(kinds.fileIconMarkdown)
+      ico {}
+    }
+
+    dirSkills = frame : treeFolderOpen {
+      width: 100%,
+
+      name {
+        contents: "skills"
+      }
+    }
+
+    dirNotes = frame : treeFolder {
+      width: 100%,
+      padding-left: 20px,
+
+      name {
+        contents: "release-notes"
+      }
+    }
+
+    dirReview = frame : treeFolderOpen {
+      width: 100%,
+      padding-left: 20px,
+
+      name {
+        contents: "swift-review"
+      }
+    }
+
+    skill = frame : treeFile {
+      width: 100%,
+      padding-left: 32px,
+
+      name {
+        contents: "SKILL.md"
+      }
+
+      @with-variant(kinds.fileIconMarkdown)
+      ico {}
+    }
+
+    checks = frame : treeFile {
+      width: 100%,
+      padding-left: 32px,
+
+      name {
+        contents: "run-checks.sh"
+      }
+
+      @with-variant(kinds.fileIconShell)
+      ico {}
+    }
+
+    agents = frame : treeFile {
+      width: 100%,
+
+      name {
+        contents: "AGENTS.md"
+      }
+
+      @with-variant(kinds.fileIconMarkdown)
+      ico {}
+    }
+
+    config = frame : treeFile {
+      width: 100%,
+
+      name {
+        contents: "bot.json"
+      }
+
+      @with-variant(kinds.fileIconJson)
+      ico {}
+    }
+
+    claude = frame : treeFile {
+      width: 100%,
+
+      name {
+        contents: "CLAUDE.md"
+      }
+
+      @with-variant(kinds.fileIconMarkdown)
+      ico {}
+    }
+
+    memory = frame : treeFile {
+      width: 100%,
+
+      name {
+        contents: "MEMORY.md"
+      }
+
+      @with-variant(kinds.fileIconMarkdown)
+      ico {}
+    }
+
+    soul = frame : treeFile {
+      width: 100%,
+
+      name {
+        contents: "SOUL.md"
+      }
+
+      @with-variant(kinds.fileIconMarkdown)
+      ico {}
+    }
+  }
+}
+
+export rightDrawerBotFilesSelected = frame : rightDrawerBotFiles {
+  meta: {opens: "SOUL.md in the center pane"},
+  left: 1944px,
+  top: 264px,
+
+  botBody {
+    soul {
+      border[0].color: c.border.subtle,
+      fill[0].color: c.surface.shell-selected,
+
+      name {
+        fill[0].color: c.ink.primary
+      }
+
+      border[0].width: l.size.hairline
+    }
+  }
+}
