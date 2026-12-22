@@ -21,7 +21,7 @@ help:
 	@echo "  make test          Run Swift 6 strict concurrency XCTest suites"
 	@echo "  make perf          Run release XCTest performance benchmarks (ForcasPerformanceTests)"
 	@echo "  make check         Chat audit, lint, Swift 6 -warnings-as-errors and all tests"
-	@echo "  make probe-paired  Read existing paired host catalogs and histories (counts only)"
+	@echo "  make probe-paired  Read existing paired hosts and reconnect to them (counts only)"
 	@echo "  make hooks         Install .githooks/pre-commit into local git config"
 	@echo "  make clean         Remove .build/ and dist/"
 
@@ -64,7 +64,7 @@ probe-isolated:
 	@source Scripts/resolve-developer-dir.sh && python3 Scripts/probe-isolated.py
 
 probe-paired:
-	@source Scripts/resolve-developer-dir.sh && FORCAS_PAIRED_PROBE=read-only swift test -Xswiftc -warnings-as-errors --filter 'PairedWorkspaceProbe'
+	@source Scripts/resolve-developer-dir.sh && FORCAS_PAIRED_PROBE=read-only swift test -Xswiftc -warnings-as-errors --filter 'Paired(Workspace|Companion)Probe'
 
 hooks:
 	@./Scripts/install-hooks.sh

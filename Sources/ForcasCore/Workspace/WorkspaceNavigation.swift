@@ -130,6 +130,7 @@ extension ForcasStore {
         navigation.error = "Some worktrees were omitted by Orca."
         return
       }
+      outline.expireKeptTabs()
       if navigation.catalog != catalog {
         if drivesSidebar {
           let active = !workspaceSuspended && navigation.sidebar == .projects ? navigation.worktreeID : nil

@@ -113,8 +113,8 @@ extension CompanionStore {
     from target: CompanionTarget, name: String, base: String, agent: String? = nil
   ) async -> CompanionTarget? {
     let branch = name.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !busy, canNavigate, !branch.isEmpty, case .worktree(let id, let key, _) = target,
-      let row = tree(id, key),
+    guard !busy, canNavigate, !branch.isEmpty, !refuses(target),
+      case .worktree(let id, let key, _) = target, let row = tree(id, key),
       let client = row.source.session.transport
     else { return nil }
     let epoch = row.source.session.connectionID
@@ -143,7 +143,7 @@ extension CompanionStore {
 
   @discardableResult
   public func newChat(in target: CompanionTarget, agent: String? = nil) async -> Bool {
-    guard !busy, canNavigate else { return false }
+    guard !busy, canNavigate, !refuses(target) else { return false }
     busy = true
     defer { busy = false }
     sidebarAction()

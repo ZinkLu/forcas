@@ -70,7 +70,7 @@ extension WorkspaceDirectory {
     typealias Setup = (source: WorkspaceSource, project: OrcaProject)
     var setups: [Group.ID: [Setup]] = [:]
     var order: [Group.ID] = []
-    for source in sources where source.available && source.session.connectionStatus.isConnected {
+    for source in sources where source.isShown {
       for project in source.session.navigation.catalog?.projects ?? [] {
         let id = Group.ID(source: source.id, project: project.id)
         if setups[id] == nil { order.append(id) }

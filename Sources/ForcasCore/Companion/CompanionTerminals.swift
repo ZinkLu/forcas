@@ -131,7 +131,7 @@ extension CompanionStore {
   }
 
   func createTerminal(in target: CompanionTarget, reuseInitialShell: Bool) async {
-    guard !busy, canNavigate else { return }
+    guard !busy, canNavigate, !refuses(target) else { return }
     let item: WorkspaceSource
     let scope: OrcaWorkspace.Key
     var alias: String?
@@ -223,7 +223,7 @@ extension CompanionStore {
         sshSessions[terminalKey(terminal, source: item.id)] = alias
         sshLinks.record(terminal, runtime: store.localRuntimeID, alias: alias)
       }
-      var list = inventories[item.id] ?? []
+      var list = inventory(item.id, epoch: epoch) ?? []
       list.removeAll { $0.id == terminal.id }
       list.append(terminal)
       inventories[item.id] = list
@@ -248,6 +248,11 @@ extension CompanionStore {
       if request == routeID { self.error = "Couldn’t start the terminal" }
       await refreshTerminals(on: item)
     }
+  }
+
+  /// The terminals this connection listed itself, never those kept from before it dropped.
+  func inventory(_ id: String, epoch: UUID) -> [OrcaTerminal]? {
+    inventoryEpochs[id] == epoch ? inventories[id] : nil
   }
 
   func instance(_ target: CompanionTarget) -> (WorkspaceSource, OrcaTerminal)? {

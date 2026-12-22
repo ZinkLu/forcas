@@ -27,7 +27,7 @@ private final class InMemoryCredentialStore: CredentialStoring {
   }
 }
 
-private struct StubRuntimeDiscoverer: LocalRuntimeDiscovering {
+struct StubRuntimeDiscoverer: LocalRuntimeDiscovering {
   let runtime: DiscoveredLocalRuntime?
 
   func discoverLocal() -> DiscoveredLocalRuntime? {
@@ -35,7 +35,7 @@ private struct StubRuntimeDiscoverer: LocalRuntimeDiscovering {
   }
 }
 
-private actor MockUnixTransport: OrcaUnaryRpcTransport {
+actor MockUnixTransport: OrcaUnaryRpcTransport {
   struct RecordedCall: Sendable {
     let method: String
     let params: [String: JSONValue]?
@@ -92,6 +92,22 @@ actor MockWebSocketTransport: OrcaStreamingRpcTransport {
     shouldFailConnect = shouldFail
   }
 
+  private(set) var connects = 0
+  private var holdsConnect = false
+  private var held: [CheckedContinuation<Void, Never>] = []
+  private var failsAfterStatus = false
+
+  /// A held attempt neither succeeds nor fails, and ignores cancellation and `disconnect`.
+  func setHoldConnect(_ hold: Bool) { holdsConnect = hold }
+
+  func releaseHeldConnects() {
+    for attempt in held { attempt.resume() }
+    held = []
+  }
+
+  /// The next status answer is the last thing this socket delivers.
+  func failAfterStatus() { failsAfterStatus = true }
+
   func on(_ method: String, handler: @escaping @Sendable ([String: JSONValue]?) throws -> JSONValue) {
     handlers[method] = handler
   }
@@ -101,6 +117,8 @@ actor MockWebSocketTransport: OrcaStreamingRpcTransport {
   }
 
   func connect() async throws {
+    connects += 1
+    if holdsConnect { await withCheckedContinuation { held.append($0) } }
     if shouldFailConnect {
       stateHandler?(.failed("mock connect failed"))
       throw OrcaRpcError.closed
@@ -130,6 +148,10 @@ actor MockWebSocketTransport: OrcaStreamingRpcTransport {
         if method == "agentSession.history" { cancelledHistory.append(id) }
         throw error
       }
+    }
+    if failsAfterStatus, method == "status.get" {
+      failsAfterStatus = false
+      stateHandler?(.failed("closed after its last answer"))
     }
     if let handler = handlers[method] {
       return try handler(params)
@@ -188,10 +210,12 @@ private final class MockTransportFactory: OrcaTransportCreating {
   }
 }
 
-private actor MockServeProcessManager: ServeProcessManaging {
+actor MockServeProcessManager: ServeProcessManaging {
   var launchCount = 0
   var terminateCount = 0
-  var errorToThrow: (any Error)?
+  let errorToThrow: (any Error)?
+
+  init(failure: (any Error)? = nil) { errorToThrow = failure }
 
   func launchAndAwaitReadiness(
     discoverer: any LocalRuntimeDiscovering,

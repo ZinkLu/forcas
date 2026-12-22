@@ -63,7 +63,7 @@ public final class CompanionStore: ObservableObject {
   let scheduler = CompanionScheduler()
   private var sourceObservers: [AnyCancellable] = []
   private var observers: [AnyCancellable] = []
-  private var observedSources: [ObjectIdentifier] = []
+  private var observedSources: [String: ObjectIdentifier] = [:]
   private var observedEpochs: [String: UUID] = [:]
   private var pending: Task<Void, Never>?
   private var indexTasks: [String: Task<Void, Never>] = [:]
@@ -128,11 +128,15 @@ public final class CompanionStore: ObservableObject {
         return self.visible || self.subscriptions.showInPill
       },
       loadInitialDirectory: { [weak self, directory] in
-        let parsed = await Task.detached(priority: .utility) { SSHConfig().read() }.value
-        guard !Task.isCancelled else { return }
-        self?.aliases = parsed
-        self?.scheduleRebuild()
+        // Paired hosts do not depend on ~/.ssh/config, so a slow include must not hold them back.
+        let config = Task { [weak self] in
+          let parsed = await Task.detached(priority: .utility) { SSHConfig().read() }.value
+          guard !Task.isCancelled else { return }
+          self?.aliases = parsed
+          self?.scheduleRebuild()
+        }
         await directory.observe()
+        config.cancel()
       },
       refreshOutlines: { [weak self] in await self?.refreshOutlines() },
       refreshTerminals: { [weak self] in await self?.refreshTerminals() },
@@ -157,7 +161,7 @@ public final class CompanionStore: ObservableObject {
     pending = nil
     observers.removeAll()
     sourceObservers.removeAll()
-    observedSources = []
+    observedSources = [:]
     observedEpochs = [:]
     subscriptions.stop()
     forwards.stop()
@@ -175,8 +179,15 @@ public final class CompanionStore: ObservableObject {
       files.cancelLoading()
     } else {
       resumeDetail()
+      if running { directory.recover(afterSleep: false) }
     }
     scheduleRebuild()
+  }
+
+  /// Runs even while folded. The notch counts paired hosts too, and nothing else tells them that
+  /// this Mac was away.
+  public func systemDidWake() {
+    if running { directory.recover(afterSleep: true) }
   }
 
   private func resumeDetail() {
@@ -189,7 +200,7 @@ public final class CompanionStore: ObservableObject {
           session.prepareWorkspaceSelection()
         } else if selection.session == session.activeSessionId {
           await session.resumeWorkspace()
-        } else {
+        } else if !isOffline(selection) {
           await select(selection, sidebar: false)
         }
       }
@@ -225,9 +236,10 @@ public final class CompanionStore: ObservableObject {
 
   private func installObservers() {
     let sources = directory.sources
-    let identities = sources.map { ObjectIdentifier($0.session) }
-    if identities != observedSources {
-      observedSources = identities
+    let owners = Dictionary(uniqueKeysWithValues: sources.map { ($0.id, ObjectIdentifier($0.session)) })
+    if owners != observedSources {
+      for (id, session) in observedSources where owners[id] != session { forgetTerminals(on: id) }
+      observedSources = owners
       sourceObservers.removeAll()
       for source in sources {
         let store = source.session
@@ -260,23 +272,19 @@ public final class CompanionStore: ObservableObject {
         .map { ($0.id, $0.session.connectionID) })
     if epochs != observedEpochs {
       let changed = epochs.keys.filter { observedEpochs[$0] != epochs[$0] }
+      let paired = Set(sources.filter { $0.isPaired }.map(\.id))
       observedEpochs = epochs
       onlineRevision &+= 1
       for id in Array(inventoryEpochs.keys) where inventoryEpochs[id] != epochs[id] {
-        for tty in inventories[id] ?? [] {
-          let key = terminalKey(tty, source: id)
-          sshSessions[key] = nil
-          commandInfo[key] = nil
-        }
         if source?.id == id {
           tabTask?.cancel()
           tabTask = nil
         }
-        inventories[id] = nil
         lastInventory[id] = nil
-        targets[id] = nil
         inventoryEpochs[id] = nil
         inventoryTickets[id] = nil
+        // Without an epoch, a paired host's terminals are only labels until it lists them again.
+        if !paired.contains(id) { forgetTerminals(on: id) }
       }
       subscriptionTask?.cancel()
       subscriptionTask = Task { [subscriptions, directory] in
@@ -296,6 +304,16 @@ public final class CompanionStore: ObservableObject {
         }
       }
     }
+  }
+
+  private func forgetTerminals(on id: String) {
+    for tty in inventories[id] ?? [] {
+      let key = terminalKey(tty, source: id)
+      sshSessions[key] = nil
+      commandInfo[key] = nil
+    }
+    inventories[id] = nil
+    targets[id] = nil
   }
 
   func scheduleRebuild() {
@@ -346,14 +364,44 @@ public final class CompanionStore: ObservableObject {
   }
 
   func source(_ id: String) -> WorkspaceSource? { directory.sources.first { $0.id == id } }
+  /// A worktree that can be acted on now. An offline host still shows its rows, but none resolve here.
   func tree(_ id: String, _ key: OrcaWorkspace.Key) -> WorkspaceProjectGroup.Tree? {
-    directory.projects.lazy.flatMap(\.trees).first { $0.source.id == id && $0.workspace.id == key }
+    directory.projects.lazy.flatMap(\.trees).first {
+      $0.source.id == id && $0.workspace.id == key && $0.source.isReachable
+    }
   }
 
   public func worktrees(for target: CompanionTarget) -> [CompanionBranch] {
     if let all = catalogBranches[target] { return all }
     guard let group = snapshot.parent(target), case .project = group.id else { return [] }
     return catalogBranches[group.id] ?? group.branches
+  }
+
+  /// Where a new session can start.
+  public func destinations(for target: CompanionTarget) -> [CompanionBranch] {
+    worktrees(for: target).filter { !isOffline($0.id) }
+  }
+
+  /// The hosts that keep `target` from opening. A project opens while any one of its hosts answers.
+  private func offlineHosts(for target: CompanionTarget) -> [WorkspaceSource] {
+    var owners: Set = [target.owner]
+    if case .project = target {
+      let branches = worktrees(for: target)
+      if !branches.isEmpty { owners = Set(branches.map(\.id.owner)) }
+    }
+    let hosts = directory.sources.filter { owners.contains($0.id) }
+    return hosts.allSatisfy { $0.isOffline } ? hosts : []
+  }
+
+  func isOffline(_ target: CompanionTarget) -> Bool { !offlineHosts(for: target).isEmpty }
+
+  /// Nothing opens or starts on an offline host. Say so, and ask it again ahead of its retry.
+  func refuses(_ target: CompanionTarget) -> Bool {
+    let hosts = offlineHosts(for: target)
+    guard !hosts.isEmpty else { return false }
+    for host in hosts { directory.refresh(host) }
+    error = "Host unavailable"
+    return true
   }
 
   public func setMinimal(_ value: Bool) {
