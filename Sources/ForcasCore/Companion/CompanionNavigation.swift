@@ -44,10 +44,10 @@ extension CompanionStore {
     terminalSelection = nil
     showingFiles = false
     files.unbind()
-    if let last = previous[next], snapshot.row(last) != nil {
+    if let last = previous[next], snapshot.row(last) != nil, !isOffline(last) {
       await select(last, sidebar: false)
-    } else if let first = snapshot.groups(next).first {
-      let target = first.leaves.first?.id ?? first.id
+    } else if let first = snapshot.groups(next).first(where: { !isOffline($0.id) }) {
+      let target = first.leaves.first { !isOffline($0.id) }?.id ?? first.id
       await select(target, sidebar: false)
     }
     if next == .term { await refreshTerminals(includeHosts: true) }
@@ -94,7 +94,7 @@ extension CompanionStore {
   }
 
   public func select(_ target: CompanionTarget, sidebar: Bool = true) async {
-    guard canNavigate, !Task.isCancelled else { return }
+    guard canNavigate, !Task.isCancelled, !refuses(target) else { return }
     switch target {
     case .bot(let sourceID, let id, _):
       guard let host = source(sourceID), host.available, host.session.connectionStatus.isConnected,
@@ -168,11 +168,11 @@ extension CompanionStore {
       }
     case .project:
       guard request == routeID else { return }
-      if let row = snapshot.parent(target)?.leaves.first {
+      if let row = snapshot.parent(target)?.leaves.first(where: { !isOffline($0.id) }) {
         await select(row.id, sidebar: false)
         return
       }
-      if let first = worktrees(for: target).first {
+      if let first = destinations(for: target).first {
         await select(first.id, sidebar: false)
         return
       }
@@ -302,7 +302,7 @@ extension CompanionStore {
 
   @discardableResult
   public func close(_ target: CompanionTarget) async -> Bool {
-    guard !busy, canNavigate, target.isLeaf else { return false }
+    guard !busy, canNavigate, target.isLeaf, !refuses(target) else { return false }
     let captured = instance(target)
     let original = snapshot.parent(target)
     let before = selection

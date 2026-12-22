@@ -9,9 +9,7 @@ extension CompanionStore {
       let store = value.source.session
       let bot = value.bot
       let id = CompanionTarget.bot(source: value.source.id, bot: bot.id, chat: nil)
-      guard value.source.available, store.connectionStatus.isConnected, bot.hostId == "local" else {
-        continue
-      }
+      guard value.source.isShown, bot.hostId == "local" else { continue }
       let chats = (store.outline.chats[bot.id] ?? []).filter { !$0.closed }
       let names = WorkspaceTitles.chats(chats)
       let rows = chats.map { row in
@@ -19,7 +17,7 @@ extension CompanionStore {
           .bot(source: value.source.id, bot: bot.id, chat: row.sessionID), chat: row, source: value.source,
           title: names[row.id] ?? row.displayTitle, icon: .symbol("bubble.left"))
       }
-      let count = store.needsYouCounts[bot.id] ?? 0
+      let count = value.source.isReachable ? store.needsYouCounts[bot.id] ?? 0 : 0
       let mark = count > 0 ? CompanionActivity.needsYou : rows.map(\.activity).max() ?? .idle
       let icon = CompanionIcon.bot(
         data: store.botAvatarData[bot.id], avatar: bot.avatar, color: bot.avatarColor)
@@ -38,8 +36,7 @@ extension CompanionStore {
     var allBranches: [CompanionTarget: [CompanionBranch]] = [:]
     let projects = directory.projects.compactMap { project -> CompanionGroup? in
       guard let first = project.trees.first else {
-        for source in directory.sources where source.available && source.session.connectionStatus.isConnected
-        {
+        for source in directory.sources where source.isShown {
           if let root = source.session.navigation.catalog?.projects.first(where: {
             WorkspaceProjectGroup.ID(source: source.id, project: $0.id) == project.id
           }) {
@@ -70,8 +67,10 @@ extension CompanionStore {
       return .init(header: header, branches: branches, count: all.count)
     }
     catalogBranches = allBranches
-    let hosts = availableHosts()
-    let terminals = hosts.compactMap { host -> CompanionGroup? in
+    let shown = shownHosts()
+    let reachable = Set(directory.sources.filter { $0.isReachable }.map(\.id))
+    let hosts = shown.filter { reachable.contains($0.source) }
+    let terminals = shown.compactMap { host -> CompanionGroup? in
       let key = GroupRetention.Key.host(host.id)
       let instances = (inventories[host.source] ?? []).filter {
         $0.connected && hostFor($0, source: host.source) == host.id
@@ -165,6 +164,8 @@ extension CompanionStore {
     _ id: CompanionTarget, chat: OrcaBotChatRow, source: WorkspaceSource, title: String,
     icon: CompanionIcon
   ) -> CompanionRow {
+    // An offline host says nothing about what runs or waits there, and is never the latest.
+    guard source.isReachable else { return .init(id, title: title, icon: icon, agent: chat.agent) }
     let store = source.session
     let key = (store.currentIdentity ?? source.id) + "\u{1f}" + chat.sessionID
     let workspace: String
@@ -201,8 +202,11 @@ extension CompanionStore {
     _ id: CompanionTarget, tty: OrcaTerminal, source: String, agent: String?, worktree: String? = nil
   ) -> CompanionRow {
     let reading = commandInfo[terminalKey(tty, source: source)]
-    let state = self.source(source)?.session.terminal.state(for: tty) ?? TerminalLiveState()
-    return state.row(id, terminal: tty, inspection: reading, agent: agent, worktree: worktree)
+    let owner = self.source(source)
+    let state = owner?.session.terminal.state(for: tty) ?? TerminalLiveState()
+    let row = state.row(id, terminal: tty, inspection: reading, agent: agent, worktree: worktree)
+    guard owner?.isOffline == true else { return row }
+    return .init(id, title: row.title, icon: row.icon, agent: row.agent)
   }
 
   func chatKey(source: String, chat: String) -> String {
@@ -223,10 +227,11 @@ extension CompanionStore {
     }
     return host
   }
-  private func availableHosts() -> [CompanionHost] {
+  /// Offline paired hosts stay in their place in the list. Pickers only get the reachable ones.
+  private func shownHosts() -> [CompanionHost] {
     var hosts: [CompanionHost] = []
     var used = Set<String>()
-    for source in directory.sources where source.available && source.session.connectionStatus.isConnected {
+    for source in directory.sources where source.isShown {
       let label = hostLabel(for: "local", source: source)
       if used.insert(source.id).inserted {
         hosts.append(

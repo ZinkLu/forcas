@@ -57,7 +57,7 @@ struct SessionPopup: View {
   enum Page { case actions, trees, agents, branch, bases, hosts, launch }
   private var bot: Bool { target.mode == .bots }
   private var group: CompanionGroup? { store.snapshot.parent(target) }
-  private var list: [CompanionBranch] { store.worktrees(for: target) }
+  private var list: [CompanionBranch] { store.destinations(for: target) }
   private var tree: CompanionBranch? {
     let key = (selected ?? target).groupKey
     return list.first { $0.id.groupKey == key } ?? list.first

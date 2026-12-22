@@ -50,7 +50,7 @@ Local discovery uses Orca’s Unix socket. A live terminal upgrades the local co
 | `make editor` | Rebuild the checked-in editor and license bundle with npm in a temporary directory |
 | `make probe` | Opt-in read-only check of a running local Orca runtime |
 | `make probe-isolated` | Local and paired PTYs, encrypted port forwarding, Git worktrees and file edits on a disposable loopback-only `orca serve` instance |
-| `make probe-paired` | Opt-in read-only catalog and history checks on existing paired hosts |
+| `make probe-paired` | Opt-in read-only catalog, history and reconnection checks on existing paired hosts |
 
 The [Orca chat protocol manifest](Sources/ForcasChatUI/ORCA_PROTOCOL_MANIFEST.md) maps journal bodies, blocks, cards, prompts and controls to the independent `ForcasChatUI` library. `OrcaProtocol` holds typed wire models and transports. `ForcasCore` owns runtime state, files, terminal sessions and routing. The `Forcas` executable supplies the macOS panel, event handling and SwiftUI shell.
 

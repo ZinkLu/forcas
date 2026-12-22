@@ -72,6 +72,15 @@ public enum CompanionTarget: Hashable, Sendable {
     default: return ""
     }
   }
+
+  /// The workspace source that issued this ID. Host IDs append their execution host after a bar,
+  /// and SSH aliases match no source.
+  var owner: String {
+    switch self {
+    case .bot(let id, _, _), .project(let id, _), .worktree(let id, _, _): id
+    case .host(let id), .terminal(let id, _): String(id.prefix { $0 != "|" })
+    }
+  }
 }
 
 public struct CompanionRow: Identifiable, Equatable, Sendable {

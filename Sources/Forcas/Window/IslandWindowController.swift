@@ -245,6 +245,7 @@ final class IslandWindowController: NSObject {
   }
 
   @objc private func systemDidWake(_ note: Notification) {
+    ui.store.systemDidWake()
     if (expanded || sticky) && panel.isVisible { ui.store.setVisible(true) }
   }
 
