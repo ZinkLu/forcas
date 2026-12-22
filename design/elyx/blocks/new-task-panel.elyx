@@ -10,25 +10,26 @@ import "resources/assets/antigravity.svg" as antigravityIcon
 import "resources/assets/bot.svg" as botIcon
 import "controls/icon-button.elyx" as icons
 import "controls/action-button.elyx" as buttons
-import "resources/assets/arrow-left.svg" as backIcon
-import "resources/assets/branch.svg" as branchIcon
+import "blocks/file-drawer.elyx" as files
+import "resources/assets/plus.svg" as plusIcon
+import "resources/assets/x-close.svg" as closeIcon
+import "resources/assets/repo.svg" as repoIcon
+import "resources/assets/server.svg" as serverIcon
+import "resources/assets/terminal.svg" as terminalIcon
 import "resources/assets/chat-bubble.svg" as chatIcon
-import "resources/assets/check.svg" as checkIcon
+import "resources/assets/laptop.svg" as laptopIcon
+import "resources/assets/branch.svg" as branchIcon
+import "resources/assets/search.svg" as searchIcon
 import "resources/assets/chevron-down.svg" as downIcon
 import "resources/assets/chevron-right.svg" as rightIcon
+import "resources/assets/check.svg" as checkIcon
 import "resources/assets/folder-open.svg" as folderIcon
+import "resources/assets/arrow-left.svg" as backIcon
 import "resources/assets/gemini.svg" as geminiIcon
 import "resources/assets/goose.svg" as gooseIcon
-import "resources/assets/laptop.svg" as laptopIcon
 import "resources/assets/opencode.svg" as opencodeIcon
 import "resources/assets/plug.svg" as plugIcon
-import "resources/assets/plus.svg" as plusIcon
-import "resources/assets/repo.svg" as repoIcon
-import "resources/assets/search.svg" as searchIcon
-import "resources/assets/server.svg" as serverIcon
 import "resources/assets/sparkles.svg" as sparklesIcon
-import "resources/assets/terminal.svg" as terminalIcon
-import "resources/assets/x-close.svg" as closeIcon
 
 // A 28 pt row for menus, agents and hosts. The panel supplies the only glass pass.
 choiceRow = frame {
@@ -2802,15 +2803,8 @@ export addProjectModal = frame {
     line = frame {
       width: 100%,
       height: 16px,
-      layout: {
-        grid: {
-          columns: [1fr, .auto],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      children: [message, percent],
+      layout: {grid: {columns: 1fr, rows: 1fr, align-items: .center}},
+      children: message,
 
       message = text {
         meta: {lineLimit: 1, truncation: "tail"},
@@ -2822,33 +2816,17 @@ export addProjectModal = frame {
         line-height: n.lineHeight.caption,
         vertical-align: .center
       }
-
-      percent = text {
-        fill: c.ink.secondary,
-        contents: "62%",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        font-features: .tabular-figures,
-        vertical-align: .center
-      }
     }
 
+    // Orca answers once the clone is done and reports no percentage, so this line is indeterminate.
     track = frame {
       width: 100%,
       height: 4px,
-      fill: c.accent.quota-track,
-      corner-radius: l.radius.pill,
-      children: fillBar,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      children: bar,
 
-      fillBar = frame {
-        left: 0px,
-        top: 0px,
-        width: 62%,
-        height: 100%,
-        fill: c.accent.quota-fill,
-        corner-radius: l.radius.pill
+      bar = frame : files.fileLoadingBar {
+        width: 100%
       }
     }
   }
@@ -3150,7 +3128,7 @@ export addProjectCloneRemote = frame : addProjectClone {
 }
 
 export addProjectCloning = frame : addProjectCloneRemote {
-  doc: "Fields lock while cloning. Cancel stops the clone and removes the partial folder.",
+  doc: "Fields lock while cloning. The line shows activity without a percentage. Cancel stops the clone and removes the partial folder.",
   left: 40px,
   top: 2888px,
 
@@ -3191,10 +3169,6 @@ export addProjectCloneFailed = frame : addProjectCloneRemote {
       message {
         fill[0].color: c.accent.error,
         contents: "gpu-01 can’t access this repository"
-      }
-
-      percent {
-        display: .none
       }
     }
 

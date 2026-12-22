@@ -151,7 +151,7 @@ fileRow = frame {
 
 // Wait 140ms before showing. The 35% segment crosses the track in 1.1s.
 // With Reduce Motion it rests at the center.
-fileLoadingBar = frame {
+export fileLoadingBar = frame {
   left: 1264px,
   top: 2560px,
   width: 208px,

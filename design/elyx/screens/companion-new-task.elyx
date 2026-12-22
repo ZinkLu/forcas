@@ -467,7 +467,7 @@ export projectAddClone = frame : projectAddPath {
 }
 
 export projectAddCloning = frame : projectAddPath {
-  doc: "Progress stays in the dialog. Cancel stops the clone and removes the partial folder.",
+  doc: "Activity stays in the dialog. Cancel stops the clone and removes the partial folder.",
   left: 320px,
   top: 5264px,
 
