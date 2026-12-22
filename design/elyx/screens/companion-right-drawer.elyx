@@ -1,0 +1,923 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/glass.elyx" as glass
+import "controls/badge.elyx" as badges
+import "resources/assets/port-globe.svg" as globe
+import "resources/assets/claude.svg" as claude
+import "controls/sidebar-row.elyx" as rows
+import "resources/assets/more-dots.svg" as more
+import "controls/sidebar-subrow.elyx" as subrows
+import "resources/assets/terminal.svg" as run
+import "blocks/sidebar.elyx" as sidebarBlock
+import "resources/assets/file-text.svg" as read
+import "resources/assets/search.svg" as search
+import "blocks/file-drawer.elyx" as editors
+import "resources/assets/chevron-down.svg" as down
+import "resources/assets/chevron-right.svg" as next
+import "resources/assets/shield.svg" as shield
+import "resources/assets/panel-right.svg" as panelRight
+import "blocks/right-drawer-tree.elyx" as trees
+import "blocks/bot-items-drawer.elyx" as items
+import "blocks/bot-item-detail.elyx" as pages
+import "resources/assets/layers-summary.svg" as layers
+import "resources/assets/sparkles.svg" as thought
+import "resources/assets/paperclip.svg" as clip
+import "resources/assets/send-up.svg" as sendUp
+
+// The drawer at its real size inside the 1080 × 632 window: 240 sidebar, 632 content, 208 drawer.
+// Only the drawer is new. The center column is a stand-in, so this file merges without touching the others.
+@variants(companionDrawerFinder, companionDrawerRemoteMenu)
+export companionDrawerProject = frame {
+  doc: "Project or worktree. Files only, no switch. Folders have no arrow: a click anywhere on the row opens or closes it.",
+  left: 320px,
+  top: 80px,
+  width: 1080px,
+  height: l.size.window-h,
+  layout: {grid: {columns: [240px, 1fr, 208px], rows: 1fr}},
+  shadow: [
+    {
+      drop-shadow: {
+        color: c.chrome.shadow-window,
+        offset: point(0px, 20px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      drop-shadow: {
+        color: c.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 16px
+      }
+    }
+  ],
+  corner-radius: l.radius.window,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [windowMaterial, leftSidebar, centerPane, drawer],
+
+  windowMaterial = frame : glass.sidebarLens {
+    left: 0px,
+    top: 0px,
+    width: l.size.sidebar-w,
+    height: 100%,
+    ignore-stack: .true,
+    border[0].sides: [.top, .bottom, .left]
+  }
+
+  leftSidebar = frame : sidebarBlock.sidebarProjects {
+    doc: .nil,
+    border[0].color: c.border.strong,
+    border[0].sides: .right,
+    border[0].width: l.size.hairline,
+
+    navScroll {
+      projForcas {
+        wtGroupNotch {
+          rowsCol {
+            wtCap {
+              trailingCluster {
+                hostTag {
+                  hostName {
+                    contents: "rzbox"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      projFireside {
+        wtGroupGlass {
+          rowsCol {
+            wtCap {
+              trailingCluster {
+                hostTag {
+                  hostName {
+                    contents: "rzbox"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  centerPane = frame : editors.centerCodePreview {
+    doc: .nil,
+    width: 100%,
+    height: 100%
+  }
+
+  drawer = frame : trees.rightDrawerFiles {
+    width: 100%,
+    height: 100%
+  }
+}
+
+@variants(
+  companionDrawerBotItems,
+  companionDrawerBotItem,
+  companionDrawerBotNeedsYou
+)
+export companionDrawerBotFiles = frame {
+  doc: "Bot chat, Files. The switch replaces the folder name, and the tree is the Bot’s own directory.",
+  left: 1720px,
+  top: 80px,
+  width: 1080px,
+  height: l.size.window-h,
+  layout: {grid: {columns: [240px, 1fr, 208px], rows: 1fr}},
+  shadow: [
+    {
+      drop-shadow: {
+        color: c.chrome.shadow-window,
+        offset: point(0px, 20px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      drop-shadow: {
+        color: c.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 16px
+      }
+    }
+  ],
+  corner-radius: l.radius.window,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [windowMaterial, leftSidebar, centerPane, drawer],
+
+  windowMaterial = frame : glass.sidebarLens {
+    left: 0px,
+    top: 0px,
+    width: l.size.sidebar-w,
+    height: 100%,
+    ignore-stack: .true,
+    border[0].sides: [.top, .bottom, .left]
+  }
+
+  leftSidebar = frame : sidebarBlock.sidebarBotsMainChat {
+    border[0].color: c.border.strong,
+    border[0].sides: .right,
+    border[0].width: l.size.hairline,
+
+    navScroll {
+      botsList {
+        botForcass {
+          @with-variant(rows.sidebarRowSelectedNeedsYou)
+          botRow {}
+        }
+      }
+    }
+  }
+
+  centerPane = frame {
+    width: 100%,
+    height: 100%,
+    layout: {grid: {columns: 1fr, rows: [44px, 1fr, .auto]}},
+    fill: c.surface.sheet,
+    children: [topBar, stream, dock],
+
+    topBar = frame {
+      width: 100%,
+      height: l.size.sheet-header-h,
+      layout: {
+        grid: {columns: [.auto, 1fr, .auto], rows: 1fr, align-items: .center}
+      },
+      border: {color: c.border.subtle, width: l.size.hairline, sides: .bottom},
+      padding: [0px, 16px],
+      children: [bot, gap, tools],
+
+      bot = frame {
+        height: l.size.icon-button,
+        layout: {stack: {align-items: .center, item-gap: 8px}},
+        padding: [0px, 8px, 0px, 6px],
+        children: [lens, face, name, chevron],
+
+        lens = frame : glass.controlLens {
+          left: 0px,
+          top: 0px,
+          width: 100%,
+          height: 100%,
+          ignore-stack: .true
+        }
+
+        face = frame : badges.avatarNotch {
+          avatarBg {
+            fill[0].color: opacity(c.avatar.indigo, 20%),
+
+            leadingIcon {
+              fill[0].color: c.avatar.indigo
+            }
+
+            tileEdge {
+              border[0].color: opacity(c.avatar.indigo, 24%)
+            }
+          }
+        }
+
+        name = text {
+          fill: c.ink.primary,
+          contents: "forcass",
+          font-size: n.typeSize.label,
+          font-family: f.family.ui,
+          font-style: "Medium",
+          line-height: n.lineHeight.label,
+          vertical-align: .center
+        }
+
+        chevron = asset {
+          width: l.size.icon,
+          height: l.size.icon,
+          fill: c.ink.tertiary,
+          contents: down
+        }
+      }
+
+      gap = frame {
+        width: 100%,
+        height: 1px
+      }
+
+      tools = frame {
+        height: l.size.icon-button,
+        layout: {stack: {align-items: .center}},
+        padding: [0px, 2px],
+        children: [lens, workers, ports, panel, menu],
+
+        lens = frame : glass.controlLens {
+          left: 0px,
+          top: 0px,
+          width: 100%,
+          height: 100%,
+          ignore-stack: .true
+        }
+
+        workers = frame {
+          height: l.size.slot,
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          padding: [0px, 8px],
+          children: [glyph, value],
+
+          glyph = asset {
+            width: l.size.icon,
+            height: l.size.icon,
+            fill: c.ink.secondary,
+            contents: layers
+          }
+
+          value = text {
+            fill: c.ink.primary,
+            contents: "3",
+            font-size: n.typeSize.label,
+            font-family: f.family.ui,
+            font-style: "Medium",
+            line-height: n.lineHeight.label,
+            font-features: .tabular-figures,
+            vertical-align: .center
+          }
+        }
+
+        ports = frame {
+          height: l.size.slot,
+          layout: {stack: {align-items: .center, item-gap: 4px}},
+          padding: [0px, 8px],
+          children: [glyph, value],
+
+          glyph = asset {
+            width: l.size.icon,
+            height: l.size.icon,
+            fill: c.ink.secondary,
+            contents: globe
+          }
+
+          value = text {
+            fill: c.ink.primary,
+            contents: "2",
+            font-size: n.typeSize.label,
+            font-family: f.family.ui,
+            font-style: "Medium",
+            line-height: n.lineHeight.label,
+            font-features: .tabular-figures,
+            vertical-align: .center
+          }
+        }
+
+        panel = frame {
+          width: l.size.icon-button,
+          height: l.size.slot,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          fill: c.surface.lens-active,
+          corner-radius: l.radius.pill,
+          children: glyph,
+
+          glyph = asset {
+            width: l.size.icon,
+            height: l.size.icon,
+            fill: c.ink.primary,
+            contents: panelRight
+          }
+        }
+
+        menu = frame {
+          width: l.size.icon-button,
+          height: l.size.slot,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          corner-radius: l.radius.pill,
+          children: glyph,
+
+          glyph = asset {
+            width: l.size.icon,
+            height: l.size.icon,
+            fill: c.ink.secondary,
+            contents: more
+          }
+        }
+      }
+    }
+
+    stream = frame {
+      width: 100%,
+      height: 100%,
+      layout: {
+        stack: {
+          direction: .column,
+          justify-content: .end,
+          align-items: .stretch,
+          item-gap: 12px
+        }
+      },
+      overflow: .clip,
+      padding: [16px, 16px, 20px],
+      children: [asked, steps, answer],
+
+      asked = frame {
+        width: 100%,
+        layout: {stack: {justify-content: .end}},
+        children: bubble,
+
+        bubble = frame {
+          layout: {stack: {}},
+          fill: c.surface.sheet-hover,
+          corner-radius: l.radius.card,
+          padding: [8px, 12px],
+          children: words,
+
+          words = text {
+            fill: c.ink.primary,
+            contents: "What is left before the release?",
+            font-size: n.typeSize.body,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: 1.5385,
+            vertical-align: .center
+          }
+        }
+      }
+
+      steps = frame {
+        width: 100%,
+        layout: {stack: {}},
+        children: strip,
+
+        strip = frame {
+          height: l.size.subrow-h,
+          layout: {stack: {align-items: .center, item-gap: 8px}},
+          fill: c.surface.sheet-subtle,
+          corner-radius: l.radius.sm,
+          padding: [0px, 8px],
+          children: [s1, s2, s3, s4, total, opens],
+
+          s1 = asset {
+            width: l.size.icon,
+            height: l.size.icon,
+            fill: c.ink.secondary,
+            contents: thought
+          }
+
+          s2 = asset {
+            width: l.size.icon,
+            height: l.size.icon,
+            fill: c.ink.secondary,
+            contents: read
+          }
+
+          s3 = asset {
+            width: l.size.icon,
+            height: l.size.icon,
+            fill: c.ink.secondary,
+            contents: search
+          }
+
+          s4 = asset {
+            width: l.size.icon,
+            height: l.size.icon,
+            fill: c.ink.secondary,
+            contents: run
+          }
+
+          total = text {
+            fill: c.ink.secondary,
+            contents: "4 steps · 21s",
+            font-size: n.typeSize.label,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.label,
+            font-features: .tabular-figures,
+            vertical-align: .center
+          }
+
+          opens = asset {
+            width: l.size.icon,
+            height: l.size.icon,
+            fill: c.ink.tertiary,
+            contents: next
+          }
+        }
+      }
+
+      answer = text {
+        width: 100%,
+        fill: c.ink.primary,
+        contents: "The scroll fix is ready, and you choose what ships with it today. Two workers are still checking that a resumed chat keeps its place.",
+        font-size: n.typeSize.body,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: 1.5385
+      }
+    }
+
+    dock = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, align-items: .stretch}},
+      padding: [0px, 16px, 12px],
+      children: composer,
+
+      composer = frame {
+        width: 100%,
+        layout: {
+          stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+        },
+        padding: 12px,
+        children: [lens, prompt, bar],
+
+        lens = frame : glass.inputLens {
+          left: 0px,
+          top: 0px,
+          width: 100%,
+          height: 100%,
+          ignore-stack: .true
+        }
+
+        prompt = text {
+          fill: c.ink.secondary,
+          contents: "Message, /command, or @file…",
+          font-size: n.typeSize.body,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: 1.5385,
+          vertical-align: .center
+        }
+
+        bar = frame {
+          width: 100%,
+          height: l.size.icon-button,
+          layout: {
+            grid: {
+              columns: [.auto, 1fr, .auto],
+              rows: 1fr,
+              align-items: .center
+            }
+          },
+          children: [left, room, send],
+
+          left = frame {
+            layout: {stack: {align-items: .center, item-gap: 4px}},
+            children: [attach, access, model],
+
+            attach = frame {
+              width: l.size.icon-button,
+              height: l.size.icon-button,
+              layout: {stack: {justify-content: .center, align-items: .center}},
+              children: glyph,
+
+              glyph = asset {
+                width: l.size.icon,
+                height: l.size.icon,
+                fill: c.ink.secondary,
+                contents: clip
+              }
+            }
+
+            access = frame {
+              height: l.size.slot,
+              layout: {stack: {align-items: .center, item-gap: 4px}},
+              fill: c.accent.primary-soft,
+              corner-radius: l.radius.sm,
+              padding: [0px, 8px],
+              children: [glyph, name],
+
+              glyph = asset {
+                width: l.size.icon,
+                height: l.size.icon,
+                fill: c.ink.secondary,
+                contents: shield
+              }
+
+              name = text {
+                fill: c.ink.primary,
+                contents: "Auto",
+                font-size: n.typeSize.caption,
+                font-family: f.family.ui,
+                font-style: "Medium",
+                line-height: n.lineHeight.caption,
+                vertical-align: .center
+              }
+            }
+
+            model = frame {
+              height: l.size.slot,
+              layout: {stack: {align-items: .center, item-gap: 4px}},
+              padding: [0px, 8px],
+              children: [glyph, name, chevron],
+
+              glyph = asset {
+                width: l.size.icon,
+                height: l.size.icon,
+                fill: c.ink.agent-icon,
+                contents: claude
+              }
+
+              name = text {
+                fill: c.ink.primary,
+                contents: "Opus · High",
+                font-size: n.typeSize.caption,
+                font-family: f.family.ui,
+                font-style: "Medium",
+                line-height: n.lineHeight.caption,
+                vertical-align: .center
+              }
+
+              chevron = asset {
+                width: l.size.icon,
+                height: l.size.icon,
+                fill: c.ink.secondary,
+                contents: down
+              }
+            }
+          }
+
+          room = frame {
+            width: 100%,
+            height: 1px
+          }
+
+          send = frame {
+            width: l.size.icon-button,
+            height: l.size.icon-button,
+            layout: {stack: {justify-content: .center, align-items: .center}},
+            fill: c.accent.primary-border,
+            corner-radius: l.radius.pill,
+            children: glyph,
+
+            glyph = asset {
+              width: l.size.icon,
+              height: l.size.icon,
+              fill: c.ink.secondary,
+              contents: sendUp
+            }
+          }
+        }
+      }
+    }
+  }
+
+  drawer = frame : trees.rightDrawerBotFiles {
+    width: 100%,
+    height: 100%
+  }
+}
+
+export companionDrawerBotItems = frame : companionDrawerBotFiles {
+  doc: "Bot chat, Items. Open work only, Needs You first. The chat stays where it is.",
+  left: 3120px,
+  top: 80px,
+  overrides: [
+    insert(itemList, after = companionDrawerBotFiles.centerPane),
+    remove(companionDrawerBotFiles.drawer)
+  ],
+
+  itemList = frame : items.rightDrawerItems {
+    width: 100%,
+    height: 100%
+  }
+}
+
+export companionDrawerBotItem = frame : companionDrawerBotFiles {
+  doc: "An item in progress, opened in place. A worker opens in the center, a file previews from the local cache.",
+  left: 4520px,
+  top: 80px,
+  overrides: [
+    insert(itemPage, after = companionDrawerBotFiles.centerPane),
+    remove(companionDrawerBotFiles.drawer)
+  ],
+
+  itemPage = frame : pages.rightDrawerItemProgress {
+    width: 100%,
+    height: 100%
+  }
+}
+
+export companionDrawerBotNeedsYou = frame : companionDrawerBotFiles {
+  doc: "An item that needs you. Read the question, choose and submit without leaving the chat.",
+  left: 5920px,
+  top: 80px,
+  overrides: [
+    insert(itemPage, after = companionDrawerBotFiles.centerPane),
+    remove(companionDrawerBotFiles.drawer)
+  ],
+
+  itemPage = frame : pages.rightDrawerItemNeedsYou {
+    width: 100%,
+    height: 100%
+  }
+}
+
+@with-context(appearance="dark")
+export companionDrawerProjectDark = frame : companionDrawerProject {
+  doc: .nil,
+  left: 320px,
+  top: 856px
+}
+
+@with-context(appearance="dark")
+export companionDrawerBotFilesDark = frame : companionDrawerBotFiles {
+  doc: .nil,
+  left: 1720px,
+  top: 856px
+}
+
+@with-context(appearance="dark")
+export companionDrawerBotItemsDark = frame : companionDrawerBotItems {
+  doc: .nil,
+  left: 3120px,
+  top: 856px
+}
+
+@with-context(appearance="dark")
+export companionDrawerBotItemDark = frame : companionDrawerBotItem {
+  doc: .nil,
+  left: 4520px,
+  top: 856px
+}
+
+@with-context(appearance="dark")
+export companionDrawerBotNeedsYouDark = frame : companionDrawerBotNeedsYou {
+  doc: .nil,
+  left: 5920px,
+  top: 856px
+}
+
+// Finder actions exist only for files on this Mac. The menu sits 4 pt below its row.
+export companionDrawerFinder = frame : companionDrawerProject {
+  doc: "Files on this Mac. The folder button opens the root in Finder, and the row menu reveals one file.",
+  left: 320px,
+  top: 1632px,
+  overrides: [insert(menu, after = companionDrawerProject.drawer)],
+
+  drawer {
+    treeBody {
+      fileReadme {
+        fill[0].color: c.surface.shell-hover,
+
+        name {
+          fill[0].color: c.ink.primary
+        }
+      }
+
+      fileAudio {
+        display: .none
+      }
+
+      fileImage {
+        display: .none
+      }
+
+      fileVideo {
+        display: .none
+      }
+
+      filePdf {
+        display: .none
+      }
+
+      @with-variant(trees.treeFolder)
+      dirAssets {}
+
+      fileDesign {
+        display: .none
+      }
+
+      @with-variant(trees.treeFolder)
+      dirDesign {}
+    }
+  }
+
+  menu = frame : trees.fileMenu {
+    left: 880px,
+    top: 488px,
+    ignore-stack: .true
+  }
+}
+
+// The same window on a server. Upload Files… replaces the folder button, and nothing offers Finder
+// until a file is on this Mac.
+@variants(companionDrawerRemoteDrop, companionDrawerRemoteTransfers)
+export companionDrawerRemoteMenu = frame : companionDrawerProject {
+  doc: "Files on a server. A folder also takes uploads. Drag a row out to Finder to download it.",
+  left: 1720px,
+  top: 1632px,
+  overrides: [
+    insert(preview, after = companionDrawerProject.leftSidebar),
+    insert(files, after = preview),
+    insert(menu, after = files),
+    remove(companionDrawerProject.drawer),
+    remove(companionDrawerProject.centerPane)
+  ],
+
+  leftSidebar {
+    navScroll {
+      projForcas {
+        wtGroupNotch {
+          rowsCol {
+            @with-variant(subrows.projectSessionRowSelected)
+            sessNotch {}
+          }
+        }
+
+        wtGroupMain {
+          rowsCol {
+            @with-variant(subrows.projectSessionRowRunning)
+            sessClaude {}
+          }
+        }
+      }
+    }
+  }
+
+  preview = frame : editors.centerMediaPreview {
+    doc: .nil,
+    width: 100%,
+    height: 100%,
+
+    viewerCanvas {
+      pageContainer {
+        pdfPageCard {
+          diagramBox {
+            boxRemote {
+              t1 {
+                contents: "rzbox"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  files = frame : trees.rightDrawerFilesRemote {
+    width: 100%,
+    height: 100%,
+
+    treeBody {
+      fileView {
+        display: .none
+      }
+
+      fileSearch {
+        display: .none
+      }
+
+      @with-variant(trees.treeFolder)
+      dirWeb {
+        fill[0].color: c.surface.shell-hover
+      }
+
+      dirTransport {
+        display: .none
+      }
+
+      fileIsland {
+        display: .none
+      }
+
+      fileBridge {
+        display: .none
+      }
+
+      fileWindow {
+        display: .none
+      }
+
+      dirCompanion {
+        display: .none
+      }
+
+      @with-variant(trees.treeFolder)
+      dirSources {}
+    }
+  }
+
+  menu = frame : trees.fileMenuRemoteFolder {
+    left: 880px,
+    top: 320px,
+    ignore-stack: .true
+  }
+}
+
+export companionDrawerRemoteDrop = frame : companionDrawerRemoteMenu {
+  doc: "Files dragged in from Finder. The folder under the pointer lights up, and the capsule names it.",
+  left: 3120px,
+  top: 1632px,
+  overrides: [
+    insert(landing, after = companionDrawerRemoteMenu.preview),
+    remove(companionDrawerRemoteMenu.menu),
+    remove(companionDrawerRemoteMenu.files)
+  ],
+
+  landing = frame : trees.rightDrawerFilesDrop {
+    width: 100%,
+    height: 100%
+  }
+}
+
+export companionDrawerRemoteTransfers = frame : companionDrawerRemoteMenu {
+  doc: "One row per transfer: direction, name, progress and cancel. A finished download offers Reveal in Finder.",
+  left: 4520px,
+  top: 1632px,
+  overrides: [
+    insert(moving, after = companionDrawerRemoteMenu.preview),
+    remove(companionDrawerRemoteMenu.menu),
+    remove(companionDrawerRemoteMenu.files)
+  ],
+
+  moving = frame : trees.rightDrawerFilesTransfers {
+    width: 100%,
+    height: 100%,
+
+    strip {
+      overrides: [
+        insert(finished, after = trees.rightDrawerFilesTransfers.strip.fetching)
+      ],
+
+      fetching {
+        body {
+          line {
+            name {
+              contents: "morph-demo.mp4"
+            }
+          }
+        }
+      }
+    }
+
+    finished = frame : trees.transferDone {
+      width: 100%
+    }
+  }
+}
+
+@with-context(appearance="dark")
+export companionDrawerFinderDark = frame : companionDrawerFinder {
+  doc: .nil,
+  left: 320px,
+  top: 2408px
+}
+
+@with-context(appearance="dark")
+export companionDrawerRemoteMenuDark = frame : companionDrawerRemoteMenu {
+  doc: .nil,
+  left: 1720px,
+  top: 2408px
+}
+
+@with-context(appearance="dark")
+export companionDrawerRemoteDropDark = frame : companionDrawerRemoteDrop {
+  doc: .nil,
+  left: 3120px,
+  top: 2408px
+}
+
+@with-context(appearance="dark")
+export companionDrawerRemoteTransfersDark = frame : companionDrawerRemoteTransfers {
+  doc: .nil,
+  left: 4520px,
+  top: 2408px
+}

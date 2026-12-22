@@ -1,0 +1,26 @@
+import "./file-icons.elyx" as base
+
+@context(appearance="dark")
+file {}
+
+export darkFileTint = tokens : base.fileTint {
+  swift: rgb(83.1373%, 58.0392%, 51.3725%),
+  typescript: rgb(51.7647%, 66.2745%, 84.3137%),
+  react: rgb(45.4902%, 69.8039%, 74.5098%),
+  javascript: rgb(69.4118%, 65.4902%, 46.6667%),
+  json: rgb(68.6275%, 65.4902%, 50.1961%),
+  markdown: rgb(58.8235%, 65.4902%, 76.0784%),
+  elyx: rgb(68.6275%, 60.7843%, 80.3922%),
+  shell: rgb(59.2157%, 67.451%, 63.5294%),
+  image: rgb(51.7647%, 70.1961%, 60%),
+  pdf: rgb(82.7451%, 57.6471%, 57.2549%),
+  media: rgb(76.0784%, 59.6078%, 68.6275%),
+  neutral: rgb(62.7451%, 65.098%, 69.4118%),
+  folder: rgb(48.6275%, 51.3725%, 57.6471%),
+  folder-open: rgb(66.6667%, 69.4118%, 75.2941%)
+}
+
+export darkGitMark = tokens : base.gitMark {
+  modified: rgb(82.3529%, 60%, 13.3333%),
+  added: rgb(24.7059%, 72.549%, 31.3725%)
+}
