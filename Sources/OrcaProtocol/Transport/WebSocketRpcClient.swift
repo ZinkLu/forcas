@@ -17,6 +17,8 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
   private let otherBinary: (@Sendable (Data) -> Void)?
   private var terminalRoutes = TerminalRoutes()
   private let handshakeTimeout: Duration
+  private let heartbeat: Duration
+  private let openSocket: @Sendable (URL) -> WebSocketConnection
   private var connection: WebSocketConnection?
   private var e2ee: E2EEv2ClientSession?
   private var receiveLoopTask: Task<Void, Never>?
@@ -35,10 +37,22 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
     otherBinary: (@Sendable (Data) -> Void)? = nil,
     handshakeTimeout: Duration = .seconds(10)
   ) {
+    self.init(
+      offer: offer, capabilities: capabilities, otherBinary: otherBinary,
+      handshakeTimeout: handshakeTimeout, openSocket: { WebSocketConnection(url: $0) })
+  }
+
+  init(
+    offer: OrcaPairingOffer, capabilities: [String]? = nil,
+    otherBinary: (@Sendable (Data) -> Void)? = nil, handshakeTimeout: Duration = .seconds(10),
+    heartbeat: Duration = .seconds(15), openSocket: @escaping @Sendable (URL) -> WebSocketConnection
+  ) {
     self.offer = offer
     self.capabilities = capabilities
     self.otherBinary = otherBinary
     self.handshakeTimeout = handshakeTimeout
+    self.heartbeat = heartbeat
+    self.openSocket = openSocket
   }
 
   public func setStateHandler(_ handler: @escaping @Sendable (OrcaRpcTransportState) -> Void) {
@@ -55,7 +69,7 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
       throw err
     }
 
-    let socket = WebSocketConnection(url: url)
+    let socket = openSocket(url)
     connection = socket
     // The attempt ends here even if the socket never reports back. Time asleep counts, so an attempt
     // that slept through its deadline is over as soon as the Mac wakes.
@@ -369,9 +383,9 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
 
   private func startHeartbeatLoop(_ socket: WebSocketConnection) {
     heartbeatTask?.cancel()
-    heartbeatTask = Task { [weak self] in
+    heartbeatTask = Task { [weak self, heartbeat] in
       while !Task.isCancelled {
-        do { try await Task.sleep(for: .seconds(15)) } catch { break }
+        do { try await Task.sleep(for: heartbeat) } catch { break }
         guard !Task.isCancelled, await self?.sendHeartbeat(socket) == true else { break }
       }
     }

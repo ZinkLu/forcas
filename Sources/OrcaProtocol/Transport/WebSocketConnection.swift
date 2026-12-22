@@ -1,23 +1,33 @@
 import Foundation
 import OSLog
 
-/// One `URLSession` socket whose pending calls always finish.
+/// One WebSocket whose pending calls always finish.
 ///
-/// Cancelling a `URLSessionWebSocketTask` does not promise that a `send` or `receive` already waiting on
-/// it completes. A loopback listener whose SSH tunnel died during sleep still accepts the connection and
-/// never answers the upgrade, so an attempt caught there could wait forever. `retire` resumes every
-/// waiter itself, and no caller outlives its socket.
+/// `URLSession` can finish a cancelled task without resuming the call that waits on it. A Mac that slept
+/// through two handshakes lost both of its paired hosts that way: `connect()` never returned, so nobody
+/// arranged the next attempt. `retire` therefore ends every waiting call itself.
 final class WebSocketConnection: Sendable {
   typealias Message = URLSessionWebSocketTask.Message
+  typealias CloseCode = URLSessionWebSocketTask.CloseCode
+
+  /// The socket underneath. None of these handlers is trusted to be called.
+  struct Wire: Sendable {
+    let send: @Sendable (Message, @escaping @Sendable ((any Error)?) -> Void) -> Void
+    let receive: @Sendable (@escaping @Sendable (Result<Message, any Error>) -> Void) -> Void
+    let ping: @Sendable (@escaping @Sendable ((any Error)?) -> Void) -> Void
+    let close: @Sendable (CloseCode) -> Void
+  }
 
   private enum Waiter {
     case send(CheckedContinuation<Void, any Error>)
     case receive(CheckedContinuation<Message, any Error>)
+    case pong(@Sendable (_ failed: Bool) -> Void)
 
     func fail(_ error: any Error) {
       switch self {
       case .send(let continuation): continuation.resume(throwing: error)
       case .receive(let continuation): continuation.resume(throwing: error)
+      case .pong(let handler): handler(true)
       }
     }
   }
@@ -28,27 +38,37 @@ final class WebSocketConnection: Sendable {
     var waiting: [UInt64: Waiter] = [:]
   }
 
-  private let session: URLSession
-  private let task: URLSessionWebSocketTask
+  private let wire: Wire
   private let state = OSAllocatedUnfairLock(initialState: State())
 
-  init(url: URL) {
+  init(_ wire: Wire) { self.wire = wire }
+
+  convenience init(url: URL) {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.timeoutIntervalForRequest = 10
     configuration.waitsForConnectivity = false
-    session = URLSession(configuration: configuration)
-    task = session.webSocketTask(with: url)
+    let session = URLSession(configuration: configuration)
+    let task = session.webSocketTask(with: url)
     task.maximumMessageSize = 16 * 1024 * 1024
     task.resume()
+    self.init(
+      Wire(
+        send: { task.send($0, completionHandler: $1) },
+        receive: { task.receive(completionHandler: $0) },
+        ping: { task.sendPing(pongReceiveHandler: $0) },
+        close: { code in
+          task.cancel(with: code, reason: nil)
+          session.invalidateAndCancel()
+        }))
   }
 
-  deinit { session.invalidateAndCancel() }
+  deinit { retire(OrcaRpcError.closed) }
 
   func send(_ message: Message) async throws {
     try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
       guard let ticket = park(.send(continuation)) else { return }
-      task.send(message) { [weak self] error in
-        guard let self, claim(ticket) else { return }
+      wire.send(message) { [weak self] error in
+        guard case .send(let continuation)? = self?.claim(ticket) else { return }
         if let error { continuation.resume(throwing: error) } else { continuation.resume() }
       }
     }
@@ -57,19 +77,23 @@ final class WebSocketConnection: Sendable {
   func receive() async throws -> Message {
     try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Message, any Error>) in
       guard let ticket = park(.receive(continuation)) else { return }
-      task.receive { [weak self] result in
-        guard let self, claim(ticket) else { return }
+      wire.receive { [weak self] result in
+        guard case .receive(let continuation)? = self?.claim(ticket) else { return }
         continuation.resume(with: result)
       }
     }
   }
 
   func ping(_ handler: @escaping @Sendable (_ failed: Bool) -> Void) {
-    task.sendPing { handler($0 != nil) }
+    guard let ticket = park(.pong(handler)) else { return }
+    wire.ping { [weak self] error in
+      guard case .pong(let handler)? = self?.claim(ticket) else { return }
+      handler(error != nil)
+    }
   }
 
   /// Close the socket and end every call on it, including calls made later. Only the first reason counts.
-  func retire(_ error: any Error, code: URLSessionWebSocketTask.CloseCode = .normalClosure) {
+  func retire(_ error: any Error, code: CloseCode = .normalClosure) {
     let pending = state.withLock { state -> [Waiter]? in
       guard state.failure == nil else { return nil }
       state.failure = error
@@ -77,8 +101,7 @@ final class WebSocketConnection: Sendable {
       return Array(state.waiting.values)
     }
     guard let pending else { return }
-    task.cancel(with: code, reason: nil)
-    session.invalidateAndCancel()
+    wire.close(code)
     for waiter in pending { waiter.fail(error) }
   }
 
@@ -98,8 +121,9 @@ final class WebSocketConnection: Sendable {
     }
   }
 
-  /// Completion and `retire` can race. Whoever removes the ticket resumes the caller.
-  private func claim(_ ticket: UInt64) -> Bool {
-    state.withLock { $0.waiting.removeValue(forKey: ticket) != nil }
+  /// A report and `retire` can race. Whoever removes the waiter ends its call. The socket keeps only the
+  /// ticket, so a report that never comes keeps nothing alive.
+  private func claim(_ ticket: UInt64) -> Waiter? {
+    state.withLock { $0.waiting.removeValue(forKey: ticket) }
   }
 }

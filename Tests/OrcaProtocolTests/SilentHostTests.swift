@@ -230,21 +230,23 @@ private struct HostWire {
   }
 }
 
-/// One `connect()` that is watched, never awaited, because a lost attempt does not return.
+/// A call that is watched, never awaited, because a lost one does not return.
 final class WatchedAttempt: Sendable {
   private let result = OSAllocatedUnfairLock<Result<Void, any Error>?>(initialState: nil)
   private let task: Task<Void, Never>
 
-  init(_ client: WebSocketRpcClient) {
+  init(_ call: @escaping @Sendable () async throws -> Void) {
     task = Task { [result] in
       do {
-        try await client.connect()
+        try await call()
         result.withLock { $0 = .success(()) }
       } catch {
         result.withLock { $0 = .failure(error) }
       }
     }
   }
+
+  convenience init(_ client: WebSocketRpcClient) { self.init { try await client.connect() } }
 
   func cancel() { task.cancel() }
 
@@ -261,7 +263,8 @@ final class WatchedAttempt: Sendable {
 }
 
 /// An attempt that is given up must return to its caller, because only the caller can try again. These
-/// tests use nothing newer than 501e8cd, so they also run on the build that lost its paired hosts.
+/// tests use nothing newer than 501e8cd and pass there too: on a Mac that stays awake, URLSession resumes
+/// the calls of a cancelled socket. `MuteSocketTests` cover the sleep that lost them.
 final class SilentHostTests: XCTestCase {
   func testCancellingEndsAnAttemptWhoseUpgradeIsNeverAnswered() async throws {
     try await expectEnd(at: .upgrade) { attempt, _ in attempt.cancel() }
