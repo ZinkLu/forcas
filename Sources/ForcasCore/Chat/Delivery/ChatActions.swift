@@ -119,7 +119,9 @@ extension ForcasStore {
   public func canSendNow(_ card: OrcaQueueCard) -> Bool {
     guard canChange(card), !waitingForAction, !compacting else { return false }
     if card.hasImages && !acceptsImages { return false }
-    return !isActiveSessionWorking || (card.steerable && followUps?.steer == true)
+    // A message for another Agent never joins this Agent's turn.
+    let isForeign = card.targetAgent.map { $0 != activeSessionStatus?.publishedAgent } == true
+    return !isActiveSessionWorking || (card.steerable && !isForeign && followUps?.steer == true)
   }
 
   public func editQueued(_ card: OrcaQueueCard, in draft: ChatDraft) {
@@ -264,6 +266,8 @@ extension ForcasStore {
     } catch {
       if let refusal = error as? ChatDispatchRefusal {
         draft.actionError = refusal.explanation
+      } else if let refusal = error as? OrcaSwitchRefusal {
+        draft.actionError = refusal.text
       } else if let failure = error as? OrcaChatAction.Failure {
         draft.actionError = failure.localizedDescription
       } else {

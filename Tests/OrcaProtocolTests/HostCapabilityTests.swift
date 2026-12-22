@@ -46,6 +46,28 @@ final class HostCapabilityTests: XCTestCase {
     XCTAssertFalse(refused.leavesOutcomeUnknown, "the host answered")
     XCTAssertNil(OrcaRpcError.rpcError(code: "x", message: "  ").hostMessage)
     XCTAssertNil(OrcaRpcError.timeout.hostMessage)
+    XCTAssertNil(
+      OrcaRpcError.rpcError(code: "runtime_error", message: "structured_agent_session_unsupported")
+        .hostMessage,
+      "a code is no sentence")
+    XCTAssertEqual(OrcaRpcError.rpcError(code: "x", message: "timeout").hostMessage, "timeout")
+  }
+
+  func testARefusalInsideAnAnswerKeepsItsReason() {
+    let refused = OrcaRpcError.refused([
+      "ok": false, "refusal": ["code": "agent_session_conflict", "message": "Codex is signed out."]
+    ])
+    XCTAssertEqual(refused.hostMessage, "Codex is signed out.")
+    XCTAssertEqual(refused.situation, "agent_session_conflict")
+    XCTAssertFalse(refused.leavesOutcomeUnknown)
+    for unclear: JSONValue in [["ok": false], ["ok": true, "value": [:]], [:], nil] {
+      XCTAssertEqual(OrcaRpcError.refused(unclear), .invalidResponse, "\(unclear)")
+    }
+  }
+
+  func testTheRuntimeIDTellsARestartedHostApart() {
+    XCTAssertEqual(OrcaHostCapabilities(status: ["runtimeId": "a"]).runtimeID, "a")
+    XCTAssertNil(OrcaHostCapabilities(status: [:]).runtimeID)
   }
 
   func testOnlyALostReplyLeavesTheOutcomeOpen() {

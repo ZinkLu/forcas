@@ -19,9 +19,21 @@ public struct AgentLaunchClient: Sendable {
   public func replay(_ draft: AgentLaunchDraft) async throws -> AgentLaunchResult? {
     guard capabilities.has(.launchReplay) else { return nil }
     do { return try await send(draft, method: "agent.launchReplay") } catch let error as OrcaRpcError
-      where ["method_not_found", "agent_launch_replay_unsupported"].contains(error.code)
+      where Self.isUnknown(error) || Self.saysNothingOfAReplay.contains(error.code)
     { return nil }
   }
+
+  /// The first try may have run, whatever this error says.
+  public static func isUnknown(_ error: OrcaRpcError) -> Bool {
+    error.leavesOutcomeUnknown
+      || ["agent_session_operation_unknown", "agent_session_operation_expired"].contains(error.code)
+  }
+
+  /// Refusals of the question itself, or of a pane or chat that the first try may hold.
+  private static let saysNothingOfAReplay: Set<String?> = [
+    "method_not_found", "forbidden", "agent_launch_replay_unsupported", "invalid_argument",
+    "agent_launch_pane_already_live", "agent_launch_session_already_exists"
+  ]
 
   private func send(_ draft: AgentLaunchDraft, method: String) async throws -> AgentLaunchResult {
     var params: [String: JSONValue] = [
@@ -95,13 +107,7 @@ public struct AgentLaunchClient: Sendable {
         fields: fields),
       timeoutSeconds: 30)
     guard result["ok"] == true, let opened = result["value"]?.nonemptyString("sessionId") else {
-      let refusal = result["refusal"] ?? result["error"]
-      throw refusal.flatMap { refusal in
-        refusal.nonemptyString("message").map {
-          OrcaRpcError.rpcError(
-            code: refusal["code"]?.stringValue ?? "refused", message: $0, refusal: OrcaRefusal(refusal))
-        }
-      } ?? .invalidResponse
+      throw OrcaRpcError.refused(result)
     }
     return AgentLaunchResult(outcome: .chat(session: opened))
   }

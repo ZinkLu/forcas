@@ -1507,6 +1507,38 @@ extension ForcasStoreTests {
     XCTAssertFalse(calls.contains { ["bots.update", "agentSession.create"].contains($0.method) })
   }
 
+  func testARefusedChatSaysWhyAndOnlyALostAnswerIsUncertain() async throws {
+    let factory = RoutedFactory(
+      unix: MockUnixTransport(), first: MockWebSocketTransport(), second: MockWebSocketTransport())
+    let ws = factory.first
+    await preparePeer(ws, marker: "east")
+    await preparePeer(factory.second, marker: "west")
+    await ws.on("bots.agentChoices") { _ in ["newChatAgents": [["agent": "test"]]] }
+    let root = peerRoot(factory)
+    defer { root.stop() }
+    let (host, _) = try await paired(root)
+    let session = host.session
+    await root.directory.open(try XCTUnwrap(session.bots.first), on: host)
+    session.beginChatCreation()
+    let form = try XCTUnwrap(session.creation)
+    await session.loadAgents(for: form)
+    XCTAssertTrue(form.ready)
+    let unclear = "Couldn’t confirm creation. Refresh the sidebar before retrying."
+    let cases: [(OrcaRpcError, String)] = [
+      (.rpcError(code: "runtime_error", message: "Test is signed out."), "Test is signed out."),
+      (.rpcError(code: "runtime_error", message: "agent_missing"), "Orca didn’t start the chat."),
+      (.rpcError(code: "agent_session_operation_unknown", message: "Nobody knows."), unclear),
+      (.timeout, unclear), (.closed, unclear)
+    ]
+    for (error, words) in cases {
+      await ws.on("bots.session.start") { _ in throw error }
+      await session.createChat(form)
+      XCTAssertEqual(form.error, words)
+      XCTAssertTrue(session.creation === form)
+      XCTAssertFalse(form.busy)
+    }
+  }
+
   func testDeniedOrWithdrawnAgentListingCannotCreateFromOldSelection() async throws {
     let factory = RoutedFactory(
       unix: MockUnixTransport(), first: MockWebSocketTransport(), second: MockWebSocketTransport())
@@ -1796,7 +1828,7 @@ extension ForcasStoreTests {
     await ws.on("terminal.list") { _ in ["terminals": []] }
   }
 
-  func testCompanionCloseRetainsOnlyOwningBranchAndPersistsPin() async throws {
+  func testCompanionCloseRetainsOnlyOwningBranchAndAPinEndsWithTheApp() async throws {
     let factory = RoutedFactory(
       unix: MockUnixTransport(), first: MockWebSocketTransport(), second: MockWebSocketTransport())
     await prepareCompanionPeer(factory.first, marker: "east")
@@ -1833,12 +1865,10 @@ extension ForcasStoreTests {
     XCTAssertTrue(app.session === west.session)
     let restored = CompanionStore(primary: root, preferences: prefs)
     restored.rebuild()
-    XCTAssertTrue(
-      restored.snapshot.parent(branch)?.branches.first(where: { $0.id == branch })?.pinned == true)
-    restored.togglePin(branch)
-    XCTAssertNotNil(restored.snapshot.parent(branch))
-    restored.sidebarAction()
+    XCTAssertNil(prefs.lists["companion.pins"])
     XCTAssertNil(restored.snapshot.parent(branch))
+    app.togglePin(branch)
+    XCTAssertNil(app.snapshot.parent(branch)?.branches.first(where: { $0.pinned }))
     XCTAssertTrue(restored.quickJump("main").contains { $0.id == .show(branch) })
     let eastRequests = await factory.first.calls.filter { $0.method == "session.tabs.close" }
     let westRequests = await factory.second.calls.filter { $0.method == "session.tabs.close" }
@@ -2152,8 +2182,7 @@ extension ForcasStoreTests {
     XCTAssertFalse(methods.contains { $0.hasPrefix("files.") || $0.hasPrefix("git.") })
     XCTAssertTrue(
       Set(subscriptions).isDisjoint(with: [
-        "agentSession.subscribe", "terminal.subscribe",
-        "accounts.subscribe"
+        "agentSession.subscribe", "terminal.subscribe"
       ]))
     XCTAssertEqual(index.filter { $0.method == "accounts.list" }.map(\.params), [["refreshUsage": false]])
     await app.subscriptions.refresh(app.directory)
@@ -2863,9 +2892,18 @@ extension ForcasStoreTests {
       "agent-session.structured.registered-agents.v1", "agent-session.structured.claude.v1",
       "agent-session.structured.client-launch-mode.v1", OrcaRequestMarker.capability,
       "agent-session.background-task-stop.v1", "agent-session.background-task-row-stop.v1",
-      "agent-session.background-task-child-views.v1", "orchestration.person-approvals.v1"
+      "agent-session.background-task-child-views.v1", "orchestration.person-approvals.v1",
+      "agent-session.commands-on-request.v1", "aiVault.chat-rows.v1", "bots.item-waiting.v1",
+      "bots.persistent-needs-you.v1", "agent.launch.v2"
     ] {
       XCTAssertTrue(advertised.contains(required), required)
+    }
+    // Orca would send what no view draws yet.
+    for early in [
+      "items.wait-ended.v1", "bots.item-reassign.v1", "accounts.usage-updates.v1",
+      "agent.launch.unstarted-tab.v1", "agent.launch.prompt-unconfirmed.v1"
+    ] {
+      XCTAssertFalse(advertised.contains(early), early)
     }
     XCTAssertTrue(LiveOrcaTransportFactory().makeWebSocketClient(offer: sampleOffer) is WebSocketRpcClient)
   }

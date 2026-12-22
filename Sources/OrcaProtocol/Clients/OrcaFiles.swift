@@ -115,6 +115,24 @@ public struct OrcaFileClient: WorkspaceFileTransport {
     return (result["files"]?.arrayValue ?? []).compactMap { $0["relativePath"]?.stringValue }
   }
 
+  /// The path from this folder, of a file the host knows by an absolute path. Nil when it lies elsewhere.
+  /// The host only says where it is. It gives no access to it.
+  public func locate(_ path: String) async throws -> [String]? {
+    let place = try await transport.call(
+      method: "files.resolveTerminalPath",
+      params: [
+        "worktree": selector, "pathText": .string(path), "crossWorkspace": true, "existenceOnly": true
+      ], timeoutSeconds: 10)
+    func bare(_ id: String) -> Substring { id.hasPrefix("folder:") ? id.dropFirst(7) : id[...] }
+    guard let folder = place["worktree"]?.stringValue, let relative = place.nonemptyString("relativePath"),
+      bare(folder) == bare(workspace.worktree)
+    else { return nil }
+    guard place["exists"] == true, place["isDirectory"] != true else { throw OrcaFileProblem.unavailable }
+    let parts = OrcaHostPath.parts(relative)
+    guard !parts.isEmpty, parts.allSatisfy(Self.valid) else { return nil }
+    return parts
+  }
+
   public func data(_ path: [String], size: Int) async throws -> Data {
     guard (0...268_435_456).contains(size) else { throw OrcaFileProblem.large }
     var result = Data()

@@ -39,6 +39,14 @@ public struct ChatComposer: View {
     return candidate.category == .file ? files : candidate.filter(state.availableCommands)
   }
 
+  private var listsCommands: Bool { candidate.map { $0.category != .file } ?? false }
+
+  /// The best match, which can be a skill below every command.
+  private func preferredRow(for token: ComposerToken?) -> Int {
+    guard let token, token.category != .file else { return 0 }
+    return OrcaComposerCatalog.preferred(token.filter(state.availableCommands), query: token.query) ?? 0
+  }
+
   public init(text: Binding<String>, state: ChatComposerState, actions: ChatComposerActions = .init()) {
     _text = text
     self.state = state
@@ -86,7 +94,7 @@ public struct ChatComposer: View {
         if token != next {
           token = next
           files = []
-          highlighted = 0
+          highlighted = preferredRow(for: next)
           dismissed = nil
         }
       }, onKey: handleKey,
@@ -157,8 +165,9 @@ public struct ChatComposer: View {
         if hover == .context { hover = nil }
         if menu == .context { close() }
       }
-      .onChange(of: state.commands) { highlighted = 0 }
+      .onChange(of: state.commands) { highlighted = preferredRow(for: token) }
       .task(id: candidate) { await findFiles() }
+      .task(id: listsCommands) { if listsCommands { await actions.followCommands() } }
       .task(id: hover == .context || insideContext) { await showContextPreview() }
       .task(id: focusKey) { await claimFocus() }
   }
@@ -309,7 +318,8 @@ public struct ChatComposer: View {
       return true
     case .up, .down:
       guard !choices.isEmpty else { return false }
-      highlighted = (highlighted + (key == .up ? choices.count - 1 : 1)) % choices.count
+      highlighted =
+        OrcaComposerCatalog.step(from: highlighted, by: key == .up ? -1 : 1, in: choices) ?? highlighted
       return true
     case .tab where !choices.isEmpty, .submit(command: false) where !choices.isEmpty:
       guard choices.indices.contains(highlighted) else { return false }
@@ -372,10 +382,12 @@ public struct ChatComposer: View {
   }
 
   private func insert(_ command: OrcaComposerCommand) {
-    guard let candidate, command.category == candidate.category, editor.insert(command, for: candidate) else {
-      return
-    }
+    // A slash lists the skills too. Only files keep a menu of their own.
+    guard let candidate, command.isAvailable,
+      (command.category == .file) == (candidate.category == .file), editor.insert(command, for: candidate)
+    else { return }
     if command.category == .skill { actions.selectSkill(command) }
+    if command == OrcaComposerCatalog.resume, candidate.isLeading { actions.openPastChats() }
     files = []
   }
 
@@ -445,7 +457,7 @@ struct ComposerSuggestions: View {
   var body: some View {
     ScrollViewReader { proxy in
       ScrollView {
-        VStack(spacing: 0) {
+        LazyVStack(spacing: 0) {
           ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
             Button {
               insert(item)
@@ -459,11 +471,16 @@ struct ComposerSuggestions: View {
                     .truncationMode(.tail)
                 }
                 Spacer(minLength: 0)
-                if index == highlighted { Image(systemName: "return").font(.system(size: 10)) }
+                if let reason = item.unavailableNote {
+                  Text(verbatim: reason).font(.chat(11)).foregroundStyle(glass.tertiary).lineLimit(1)
+                } else if index == highlighted {
+                  Image(systemName: "return").font(.system(size: 10))
+                }
               }.padding(.horizontal, 8).frame(height: 28).font(.system(size: 12))
                 .foregroundStyle(glass.secondary).glassBox(
                   index == highlighted ? glass.track : .clear, radius: 6)
-            }.composerControl().onHover { if $0 { highlighted = index } }.id(index)
+            }.composerControl().disabled(!item.isAvailable).help(item.unavailableReason ?? "")
+              .onHover { if $0, item.isAvailable { highlighted = index } }.id(index)
           }
         }
       }.scrollIndicators(.never, axes: [.vertical, .horizontal])

@@ -3,9 +3,12 @@ import OrcaProtocol
 import SwiftUI
 
 public struct ComposerToken: Equatable, Sendable {
-  public let category: OrcaComposerCommand.Category
-  public let query: String
+  let trigger: OrcaComposerTrigger
   public let prefix: String
+  public var category: OrcaComposerCommand.Category { trigger.category }
+  public var query: String { trigger.query }
+  /// Only at the start of the draft does a command run. Elsewhere a pick inserts text.
+  public var isLeading: Bool { trigger.isLeading }
   let remainder: String
   let replacementRange: NSRange
 
@@ -23,27 +26,17 @@ public struct ComposerToken: Equatable, Sendable {
 
     guard let last = draft.last, !last.isWhitespace else { return nil }
     let start = draft.lastIndex(where: \.isWhitespace).map { draft.index(after: $0) } ?? draft.startIndex
-    let suffix = draft[start...]
-    guard let first = suffix.first, let category = OrcaComposerCommand.Category(rawValue: String(first)),
-      suffix.utf8.count <= 512, !suffix.hasPrefix("@\""), !suffix.hasPrefix("$(")
-    else { return nil }
-    let prefix = String(draft[..<start])
-    guard category != .command || prefix.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+    guard let trigger = OrcaComposerTrigger(word: draft[start...], before: draft[..<start]) else {
       return nil
     }
-    self.category = category
-    query = String(suffix.dropFirst())
-    self.prefix = prefix
+    self.trigger = trigger
+    prefix = String(draft[..<start])
     let tail = following.drop(while: { !$0.isWhitespace })
     remainder = String(tail)
     replacementRange = NSRange(start..<tail.startIndex, in: source)
   }
   public func filter(_ entries: [OrcaComposerCommand]) -> [OrcaComposerCommand] {
-    entries.filter { entry in
-      entry.category == category
-        && (query.isEmpty || entry.name.localizedCaseInsensitiveContains(query)
-          || entry.description?.localizedCaseInsensitiveContains(query) == true)
-    }.prefix(16).map { $0 }
+    OrcaComposerCatalog.rows(entries, for: trigger)
   }
   public func inserting(_ command: OrcaComposerCommand) -> String {
     prefix + insertion(command) + remainder
@@ -192,6 +185,10 @@ public struct ChatComposerActions {
   public var change: (String, String) async -> Void = { _, _ in }
   public var reload: () async -> Void = {}
   public var selectSkill: (OrcaComposerCommand) -> Void = { _ in }
+  /// Keeps the commands fresh. It runs while their menu is open and is cancelled when that closes.
+  public var followCommands: () async -> Void = {}
+  /// Opens the past chats that the draft asks for with `/resume`.
+  public var openPastChats: () -> Void = {}
   public var files: (String) async -> [OrcaComposerCommand] = { _ in [] }
   public var compact: () async -> Void = {}
   /// The composer took or declined a focus request. Clear it so it never applies twice.

@@ -223,7 +223,7 @@ final class SidebarPolishTests: XCTestCase {
     XCTAssertNil(prefs.arrays["companion.bots"])
     store.reorderBot(drag.id, before: drag.destination(in: frames))
     let restored = CompanionStore(preferences: prefs)
-    XCTAssertEqual(restored.botOrder, [ids[1], ids[2], ids[0], ids[3], ids[4]].map(\.orderKey))
+    XCTAssertEqual(restored.order.ids(.bots), [ids[1], ids[2], ids[0], ids[3], ids[4]].map(\.orderKey))
     XCTAssertTrue(restored.retention.pinned.isEmpty)
   }
 
@@ -261,7 +261,7 @@ final class SidebarPolishTests: XCTestCase {
       XCTAssertEqual(try XCTUnwrap(ui.sidebarTargets[last]).midY, end - 36, accuracy: 0.1)
       try send(.leftMouseUp, y: end)
       try await Task.sleep(for: .milliseconds(60))
-      XCTAssertEqual(ui.store.botOrder.last, first.orderKey)
+      XCTAssertEqual(ui.store.order.ids(.bots).last, first.orderKey)
       XCTAssertTrue(ui.store.collapsed.contains(first))
     }
   }

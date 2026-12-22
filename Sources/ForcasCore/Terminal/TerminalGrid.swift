@@ -27,6 +27,10 @@ public struct TerminalColor: Equatable, Sendable {
   }
 }
 
+private extension GhosttyColorRgb {
+  init(_ tint: TerminalTint) { self.init(r: tint.red, g: tint.green, b: tint.blue) }
+}
+
 public struct TerminalRun: Equatable, Sendable {
   public let column: Int
   public fileprivate(set) var width: Int
@@ -122,10 +126,16 @@ final class TerminalGrid {
   private(set) var state = TerminalLiveState()
   private(set) var viewport: TerminalViewport
   private(set) var cellSize: TerminalCellSize
+  private(set) var palette: TerminalPalette
+  /// Text colours already checked against their background, so a run costs one lookup.
+  private var inks: [UInt64: TerminalColor] = [:]
 
-  init(_ viewport: TerminalViewport, cellSize: TerminalCellSize = .fallback) throws {
+  init(
+    _ viewport: TerminalViewport, cellSize: TerminalCellSize = .fallback, palette: TerminalPalette = .dark
+  ) throws {
     self.viewport = viewport
     self.cellSize = cellSize
+    self.palette = palette
     guard
       ghostty_terminal_new(nil, &terminal, UInt16(viewport.columns), UInt16(viewport.rows))
         == GHOSTTY_SUCCESS,
@@ -133,13 +143,10 @@ final class TerminalGrid {
       ghostty_render_state_row_iterator_new(nil, &iterator) == GHOSTTY_SUCCESS,
       ghostty_render_state_row_cells_new(nil, &cells) == GHOSTTY_SUCCESS
     else { throw OrcaRpcError.invalidResponse }
-    var foreground = GhosttyColorRgb(r: 245, g: 247, b: 250)
-    var background = GhosttyColorRgb(r: 7, g: 8, b: 11)
     var bytes = Self.historyBytes
     var lines = 5000
     var noImages: UInt64 = 0
-    ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_COLOR_FOREGROUND, &foreground)
-    ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_COLOR_BACKGROUND, &background)
+    applyPalette()
     ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES, &bytes)
     ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_LINES, &lines)
     ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT, &noImages)
@@ -151,6 +158,54 @@ final class TerminalGrid {
     try installCallbacks()
   }
 
+  /// Draws with other colours. The text, the scroll position and every colour a program set itself stay.
+  /// - Returns: The notice for a program that asked to hear about light and dark, if it is due.
+  func use(_ next: TerminalPalette) -> Data {
+    guard next != palette else { return Data() }
+    let switched = next.mode != palette.mode
+    palette = next
+    applyPalette()
+    cachedRows = []
+    inks = [:]
+    guard switched, mode(2031) else { return Data() }
+    return Data("\u{1b}[?997;\(next.mode == .dark ? 1 : 2)n".utf8)
+  }
+
+  private func applyPalette() {
+    var foreground = GhosttyColorRgb(palette.foreground)
+    var background = GhosttyColorRgb(palette.background)
+    var cursor = GhosttyColorRgb(palette.cursor)
+    var base = [GhosttyColorRgb](repeating: foreground, count: 256)
+    ghostty_color_palette_default(&base)
+    for (index, tint) in palette.ansi.prefix(16).enumerated() { base[index] = GhosttyColorRgb(tint) }
+    var table = base
+    // Programs count on greys that run from dark to light, also on a light background.
+    ghostty_color_palette_generate(base, nil, &background, &foreground, false, &table)
+    ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_COLOR_FOREGROUND, &foreground)
+    ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_COLOR_BACKGROUND, &background)
+    ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_COLOR_CURSOR, &cursor)
+    ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_COLOR_PALETTE, table)
+  }
+
+  /// The colour to write text with. Lines, blocks and Powerline shapes are artwork that has to meet the
+  /// background beside it, so they keep theirs. Orca's terminal leaves out the same ones.
+  private func ink(_ color: GhosttyColorRgb, on background: GhosttyColorRgb, point: UInt32) -> TerminalColor {
+    if (0x2500...0x259F).contains(point) || (0xE0A4...0xE0D6).contains(point) { return TerminalColor(color) }
+    var key: UInt64 = 0
+    for part in [color.r, color.g, color.b, background.r, background.g, background.b] {
+      key = key << 8 | UInt64(part)
+    }
+    if let known = inks[key] { return known }
+    let tint = palette.text(
+      TerminalTint(red: color.r, green: color.g, blue: color.b),
+      on: TerminalTint(red: background.r, green: background.g, blue: background.b))
+    let next = TerminalColor(GhosttyColorRgb(tint))
+    // A picture drawn in text can use thousands of colours.
+    if inks.count >= 4096 { inks = [:] }
+    inks[key] = next
+    return next
+  }
+
   // Ghostty invokes these synchronously. The grid owns the terminal and outlives every callback.
   // Never re-enter the VT parser or retain Ghostty's borrowed byte pointer.
   private func installCallbacks() throws {
@@ -160,8 +215,10 @@ final class TerminalGrid {
       guard let used = grid.replies?.count, count <= 65_536 - used else { return }
       grid.replies?.append(bytes, count: count)
     }
-    let color: GhosttyTerminalColorSchemeFn = { _, _, scheme in
-      scheme?.pointee = GHOSTTY_COLOR_SCHEME_DARK
+    let color: GhosttyTerminalColorSchemeFn = { _, context, scheme in
+      guard let context, let scheme else { return false }
+      let grid = Unmanaged<TerminalGrid>.fromOpaque(context).takeUnretainedValue()
+      scheme.pointee = grid.palette.mode == .dark ? GHOSTTY_COLOR_SCHEME_DARK : GHOSTTY_COLOR_SCHEME_LIGHT
       return true
     }
     let size: GhosttyTerminalSizeFn = { _, context, result in
@@ -510,7 +567,7 @@ final class TerminalGrid {
       let span = width == GHOSTTY_CELL_WIDE_WIDE ? 2 : column - start
       let run = TerminalRun(
         column: start, width: span,
-        text: text, foreground: TerminalColor(fg), background: TerminalColor(bg),
+        text: text, foreground: ink(fg, on: bg, point: point), background: TerminalColor(bg),
         bold: flags & 1 != 0, italic: flags & 2 != 0, faint: flags & 4 != 0,
         underline: flags & 0x700 != 0, strike: flags & 0x40 != 0,
         ascii: text.utf8.count == span && width == GHOSTTY_CELL_WIDE_NARROW

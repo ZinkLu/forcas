@@ -23,7 +23,9 @@ final class ChatComposerPolishTests: XCTestCase {
     XCTAssertEqual(
       ComposerPills.ranges(in: text).map { (text as NSString).substring(with: $0) },
       ["/plan", "@src/File.swift", "$elyx", #"@"Docs/Welcome \"Home\".md""#])
-    for input in ["@partial", "$partial", "@\"partial path", "mail@site.com ", "hello /tmp ", "$(shell) "] {
+    for input in [
+      "@partial", "$partial", "@\"partial path", "mail@site.com ", "hello /tmp ", "/usr/local ", "$(shell) "
+    ] {
       XCTAssertTrue(ComposerPills.ranges(in: input).isEmpty)
     }
   }

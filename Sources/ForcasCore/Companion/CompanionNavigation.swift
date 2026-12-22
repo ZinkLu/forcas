@@ -37,6 +37,7 @@ extension CompanionStore {
     routeID = UUID()
     opening = nil
     previewReturn = nil
+    leaveWorker()
     session.cancelCreation()
     session.suspendWorkspace()
     mode = next
@@ -114,12 +115,12 @@ extension CompanionStore {
     }
     let parent = snapshot.parent(target)
     if sidebar { sidebarAction() }
-    if target == selection, target.isLeaf, files.document != nil {
+    if target == selection, target.isLeaf, files.document != nil, workerView == nil {
       dismissPreview()
       return
     }
     if target == selection, target.isLeaf, !session.workspaceSuspended, files.document == nil,
-      !target.isTerminal
+      !target.isTerminal, workerView == nil
     {
       return
     }
@@ -134,8 +135,9 @@ extension CompanionStore {
       }
     }
     previewReturn = nil
+    leaveWorker()
     session.suspendWorkspace()
-    if mode != target.mode || target.mode == .bots { showingFiles = false }
+    if mode != target.mode { showingFiles = false }
     mode = target.mode
     files.unbind()
     error = nil
@@ -291,6 +293,7 @@ extension CompanionStore {
     }
     guard retired else { return }
     routeID = UUID()
+    leaveWorker()
     previous[mode] = nil
     previewReturn = nil
     terminalSelection = nil
@@ -302,7 +305,7 @@ extension CompanionStore {
 
   @discardableResult
   public func close(_ target: CompanionTarget) async -> Bool {
-    guard !busy, canNavigate, target.isLeaf, !refuses(target) else { return false }
+    guard !busy, canNavigate, canClose(target), !refuses(target) else { return false }
     let captured = instance(target)
     let original = snapshot.parent(target)
     let before = selection
@@ -310,12 +313,15 @@ extension CompanionStore {
     switch target {
     case .terminal(let host, _): retained = .host(host)
     case .worktree(let id, let key, _): retained = .worktree(source: id, key: key, tab: nil)
+    case .bot(let id, let bot, _):
+      retained = .bot(source: id, bot: bot, chat: source(id)?.session.mainChat(of: bot))
     default: retained = nil
     }
     let generation = retention.sidebarAction()
     busy = true
     defer { busy = false }
     error = nil
+    var canUndo = false
     do {
       if let (item, terminal) = captured, let client = item.session.transport {
         let epoch = item.session.connectionID
@@ -342,7 +348,8 @@ extension CompanionStore {
             let rows = store.outline.chats[id], rows.contains(where: { $0.sessionID == chat })
           else { return false }
           let epoch = store.connectionID
-          try await CompanionRPC(client).closeChat(chat)
+          let folder = store.bots.first { $0.id == id }?.folderKey
+          canUndo = try await CompanionRPC(client).closeBotChat(chat, in: folder)
           guard epoch == store.connectionID else { return false }
           store.sessionStatuses.removeValue(forKey: chat)
           store.outline.install((store.outline.chats[id] ?? []).filter { $0.sessionID != chat }, botID: id)
@@ -351,7 +358,7 @@ extension CompanionStore {
           guard let row = tree(id, key), let client = row.source.session.transport else { return false }
           let store = row.source.session
           let epoch = store.connectionID
-          try await CompanionRPC(client).closeChat(chat, in: row.workspace)
+          canUndo = try await CompanionRPC(client).closeChat(chat, in: row.workspace)
           guard epoch == store.connectionID else { return false }
           if store.sessionStatuses[chat]?.workspaceId == key.worktree {
             store.sessionStatuses.removeValue(forKey: chat)
@@ -371,9 +378,13 @@ extension CompanionStore {
       retention.didClose(key, remaining: remaining, action: generation)
     }
     rebuild()
-    if before == target, selection == target {
+    let wasOpen = before == target && selection == target
+    let notice = ClosedChat(target, canUndo: canUndo, wasOpen: wasOpen)
+    announce(notice)
+    if wasOpen {
       routeID = UUID()
       opening = nil
+      leaveWorker()
       previewReturn = nil
       session.closeChatView()
       selection = nil
@@ -382,7 +393,9 @@ extension CompanionStore {
       showingFiles = false
       if generation == retention.generation {
         let siblings = original?.leaves.filter { $0.id != target && $0.id.groupKey == target.groupKey } ?? []
-        if let first = siblings.first {
+        if case .bot = target, let retained {
+          await select(retained, sidebar: false)
+        } else if let first = siblings.first {
           await select(first.id, sidebar: false)
         } else if let retained {
           selection = retained
@@ -390,6 +403,7 @@ extension CompanionStore {
           selection = parent
         }
       }
+      if closedChat?.id == notice.id { closedChat?.successor = selection }
     }
     return true
   }

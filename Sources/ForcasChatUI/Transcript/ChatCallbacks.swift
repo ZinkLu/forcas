@@ -39,6 +39,10 @@ public struct ChatCallbacks {
   public var stopWorker: ((WorkerDockEntry) async -> Void)?
   public var clearWorker: ((WorkerDockEntry) async -> Void)?
   public var botQuestion: ((String) async -> BotItemQuestionState?)?
+  /// Sends what was chosen for a question of a Bot's item. Nil: only Orca can take the answer.
+  public var answerItem: ((String, BotItemQuestion, [BotItemPick]) async -> Void)?
+  /// How the answer to that question stands. Nil: it can be chosen.
+  public var itemAnswer: (String, BotItemQuestion) -> BotItemAnswerStatus? = { _, _ in nil }
   public var workerResult: ((String) async -> WorkerDockResult?)?
   public var answerWorker: ((WorkerApprovalEntry, WorkerApprovalDecision) async -> Void)?
   public var stopBackgroundTask: ((String) async -> Void)?

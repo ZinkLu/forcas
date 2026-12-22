@@ -33,6 +33,12 @@ struct RepoIndex {
     return !entries.contains(where: \.visible)
   }
 
+  /// Whether the computer Orca runs on has a visible copy. One id can also belong to its SSH hosts.
+  func isHere(_ repo: String) -> Bool {
+    guard let entries = copies[repo] else { return true }
+    return entries.contains { $0.host == "local" && $0.visible }
+  }
+
   func hidden(_ tree: OrcaWorkspace) -> Bool {
     guard let repo = tree.repoId, let entries = copies[repo] else { return false }
     let host = tree.id.host == "unknown" ? (entries.count == 1 ? entries[0].host : "local") : tree.id.host

@@ -52,6 +52,8 @@ public struct ChatModelMenu: Sendable, Equatable {
   public internal(set) var notice: String?
   var request = UUID()
   var epoch: UUID?
+  /// The Agent the choice was made for.
+  private var agent: String?
 
   public var current: String? { catalog?.currentModel ?? catalog?.reportedModel }
   public var displayedID: String? { choice?.model ?? current }
@@ -69,13 +71,22 @@ public struct ChatModelMenu: Sendable, Equatable {
     return loading || !canChoose || error != nil || catalog?.accepts(choice) != true
   }
 
-  mutating func begin(_ connection: UUID) -> UUID {
+  /// - Parameter quietly: What is listed stays usable until the answer comes.
+  mutating func begin(_ connection: UUID, quietly: Bool = false) -> UUID {
     request = UUID()
     epoch = connection
+    if quietly { return request }
     loading = true
     error = nil
     canChoose = false
     return request
+  }
+
+  /// A model of one Agent means nothing to the next.
+  mutating func adopt(_ next: String?) {
+    guard let next, next != agent else { return }
+    if agent != nil { self = ChatModelMenu() }
+    agent = next
   }
 
   mutating func install(_ result: OrcaModelCatalog, writable: Bool) {
@@ -108,32 +119,15 @@ struct ModelContext: Sendable {
   let worktree: String?
 }
 
-/// Caches capability names, never account-dependent listings. Every read is bound to this
-/// connection and either a session or a worktree, never another conversation's saved choices.
+/// Account-dependent listings are never cached. Every read is bound to this connection and either a
+/// session or a worktree, never another conversation's saved choices.
 actor ChatModelService {
-  private var cache: (UUID, OrcaModelCapabilities)?
-  private var discovering: (epoch: UUID, ticket: UUID, task: Task<OrcaModelCapabilities, any Error>)?
+  private let hosts: HostCapabilityCache
+
+  init(hosts: HostCapabilityCache = HostCapabilityCache()) { self.hosts = hosts }
 
   func capabilities(_ client: any OrcaUnaryRpcTransport, epoch: UUID) async throws -> OrcaModelCapabilities {
-    if let cache, cache.0 == epoch { return cache.1 }
-    // The transcript, model menu and follow-up controls can all mount at
-    // once. Share just the read for this connection, never a selection RPC.
-    if let discovery = discovering, discovery.epoch == epoch {
-      let result = try await discovery.task.value
-      try Task.checkCancellation()
-      return result
-    }
-    let ticket = UUID()
-    let task = Task {
-      let status = try await client.call(method: "status.get", timeoutSeconds: 5)
-      return OrcaModelCapabilities(status: status)
-    }
-    discovering = (epoch, ticket, task)
-    defer { if discovering?.ticket == ticket { discovering = nil } }
-    let result = try await task.value
-    if discovering?.ticket == ticket { cache = (epoch, result) }
-    try Task.checkCancellation()
-    return result
+    try await hosts.read(client, epoch: epoch).chat
   }
 
   func read(
@@ -172,17 +166,7 @@ actor ChatModelService {
     if let chosen, flags.canListEfforts, unresolved || model != nil {
       query["selectedModel"] = .string(chosen)
     }
-    var listed = try await client.call(method: "agentSession.modelCatalog", params: query, timeoutSeconds: 8)
-    try Task.checkCancellation()
-    if listed["listingInProgress"]?.boolValue == true {
-      query["relist"] = nil
-      query["waitForListing"] = true
-      listed = try await client.call(method: "agentSession.modelCatalog", params: query, timeoutSeconds: 14)
-      try Task.checkCancellation()
-    }
-    guard listed["sessionId"]?.stringValue.map({ $0 == context.session }) != false,
-      listed["agent"]?.stringValue.map({ $0 == agent }) != false
-    else { throw ChatConfigurationError.changed }
+    let listed = try await list(query, on: client)
     var result = listed.objectValue ?? [:]
     // Catalog and options have different jobs. Even after a relist only session options
     // can describe this chat's saved or reported selection.
@@ -194,6 +178,38 @@ actor ChatModelService {
     }
     if let ids = settings["listedModelIds"], !refresh, base.listed { result["listedModelIds"] = ids }
     return (OrcaModelCatalog(.object(result)), flags)
+  }
+
+  /// What another Agent could run, in a chat or in a new one. It says nothing about a chat's own settings.
+  func models(
+    of agent: String, in session: String?, on client: any OrcaUnaryRpcTransport, epoch: UUID,
+    selected: String?
+  ) async throws -> OrcaModelCatalog {
+    let flags = try await capabilities(client, epoch: epoch)
+    var query: [String: JSONValue] = ["agent": .string(agent)]
+    if let session { query["sessionId"] = .string(session) }
+    if let selected, flags.canListEfforts { query["selectedModel"] = .string(selected) }
+    return OrcaModelCatalog(try await list(query, on: client))
+  }
+
+  /// Waits once for a host that still lists its models.
+  private func list(
+    _ query: [String: JSONValue], on client: any OrcaUnaryRpcTransport
+  ) async throws -> JSONValue {
+    let method = "agentSession.modelCatalog"
+    var listed = try await client.call(method: method, params: query, timeoutSeconds: 8)
+    try Task.checkCancellation()
+    if listed["listingInProgress"]?.boolValue == true {
+      var again = query
+      again["relist"] = nil
+      again["waitForListing"] = true
+      listed = try await client.call(method: method, params: again, timeoutSeconds: 14)
+      try Task.checkCancellation()
+    }
+    guard listed["sessionId"]?.stringValue.map({ $0 == query["sessionId"]?.stringValue }) != false,
+      listed["agent"]?.stringValue.map({ $0 == query["agent"]?.stringValue }) != false
+    else { throw ChatConfigurationError.changed }
+    return listed
   }
 
   func validatedFields(
@@ -217,7 +233,9 @@ extension ForcasStore {
   var chatModelContext: ModelContext {
     let rows = navigation.sidebar == .bots ? activeBotChats : navigation.projectChats
     let tab = rows.first { $0.sessionID == activeSessionId }
-    let agent = activeSessionStatus?.agent.nonEmptyAgent ?? tab?.agent?.nonEmptyAgent ?? botAgent(for: tab)
+    let agent =
+      activeSessionStatus?.agent.nonEmptyAgent ?? guest?.agent ?? tab?.agent?.nonEmptyAgent
+      ?? botAgent(for: tab)
     return ModelContext(session: activeSessionId, agent: agent, worktree: nil)
   }
 
@@ -269,6 +287,7 @@ extension ForcasStore {
     let epoch = connectionID
     let context = chatModelContext
     let asked = draft.contextLedger.epoch
+    draft.models.adopt(context.agent)
     let ticket = draft.models.begin(epoch)
     defer { if draft.models.request == ticket { draft.models.loading = false } }
     do {
@@ -288,6 +307,10 @@ extension ForcasStore {
   }
 
   public func choose(_ choice: OrcaChatSelection?, for draft: ChatDraft) async {
+    if nextAgent != nil {
+      await chooseNextModel(choice, for: draft)
+      return
+    }
     guard draft === activeDraft, !draft.submitting, !isSendingMessage,
       choice == nil || (canEditModel && draft.models.epoch == connectionID)
     else { return }

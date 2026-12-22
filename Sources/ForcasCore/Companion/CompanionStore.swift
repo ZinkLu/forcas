@@ -9,6 +9,7 @@ public final class CompanionStore: ObservableObject {
   public let primary: ForcasStore
   public let directory: WorkspaceDirectory
   public let subscriptions: SubscriptionCenter
+  public let fleet = FleetWorkerCenter()
   public let files = WorkspaceExplorer()
   public let forwards: PortForwardCenter
   let preferences: any PreferencesStoring
@@ -23,7 +24,26 @@ public final class CompanionStore: ObservableObject {
   @Published public var error: String?
   @Published public internal(set) var onlineRevision = 0
   @Published public private(set) var visible = true
+  /// The page of the notch's slot that the person turned to.
+  @Published public private(set) var slotPage: SlotPage
+  /// The host whose chat or terminal is on screen. For a Worker that can be another one than its parent's.
   public var session: ForcasStore { directory.active?.session ?? primary }
+  /// A Worker in place of the selected chat. `selection` stays on that chat.
+  @Published public internal(set) var workerView: WorkerView?
+  /// The Worker being found or resumed. The chat stays on screen meanwhile.
+  @Published public internal(set) var openingWorker: WorkerLink?
+  /// Set for six seconds after something was closed.
+  @Published public internal(set) var closedChat: ClosedChat?
+  var noticeTime: Duration = .seconds(6)
+  var setupPause: Duration = .seconds(1)
+  var noticeTask: Task<Void, Never>?
+  /// Clones that run, failed, or lost their answer. They outlast the form that started them.
+  @Published public internal(set) var clones: [ProjectClone] = []
+  /// Something new is being started. The rest of the app stays usable, because a worktree can take minutes.
+  @Published public internal(set) var isStarting = false
+  @Published public internal(set) var workerClosing: WorkerClosingFeed?
+  @Published var parentWorkers: WorkerRosterFeed?
+  var workerRequest: UUID?
   public var group: CompanionGroup? { selection.flatMap(snapshot.parent) }
   public var selected: CompanionRow? { snapshot.row(selection) }
   public var source: WorkspaceSource? { directory.active }
@@ -38,7 +58,7 @@ public final class CompanionStore: ObservableObject {
   }
   var previous: [CompanionMode: CompanionTarget] = [:]
   var catalogBranches: [CompanionTarget: [CompanionBranch]] = [:]
-  var botOrder: [String]
+  var order: SidebarOrder
   var reads = ReadMarkers()
   var aliases: [SSHHost] = []
   var directAliases: [SSHHost] = []
@@ -75,6 +95,14 @@ public final class CompanionStore: ObservableObject {
   }
   @Published public internal(set) var previewReturn: CompanionTarget?
   public var detailTarget: CompanionTarget? { visible && files.document == nil ? selection : nil }
+  /// What the middle column shows. A Worker comes before the selected row.
+  public var showsTerminal: Bool { workerView.map { $0.terminal != nil } ?? (selection?.isTerminal == true) }
+  public var shownSession: String? { workerView.map(\.session) ?? selection?.session }
+  var shownTerminal: OrcaTerminal? { workerView.map(\.terminal) ?? terminalSelection }
+  /// Light or dark, as the window is drawn. The terminal on screen and every new one follow it.
+  public var terminalMode = TerminalPalette.Mode.dark {
+    didSet { if terminalMode != oldValue { recolorTerminal() } }
+  }
   private var subscriptionTask: Task<Void, Never>?
   private(set) var running = false
   private let preview: Bool
@@ -91,13 +119,13 @@ public final class CompanionStore: ObservableObject {
     directory = primary.directory
     subscriptions = SubscriptionCenter(preferences: preferences, initial: initialUsage)
     minimal = preferences.bool(forKey: "companion.minimal")
-    botOrder = preferences.stringArray(forKey: "companion.bots") ?? []
-    let pinned = (preferences.stringArray(forKey: "companion.pins") ?? []).compactMap { text in
-      try? JSONDecoder().decode(GroupRetention.Key.self, from: Data(text.utf8))
-    }
-    retention = GroupRetention(pinned: pinned)
-    directAliases = pinned.compactMap {
-      guard case .host(let key) = $0, key.hasPrefix("alias:") else { return nil }
+    slotPage = preferences.bool(forKey: "notch.usage") ? .usage : .workers
+    var order = SidebarOrder(preferences)
+    order.adoptPins(from: preferences)
+    self.order = order
+    retention = GroupRetention()
+    directAliases = order.ids(.hosts).compactMap { key in
+      guard key.hasPrefix("alias:") else { return nil }
       let name = String(key.dropFirst(6))
       return name.contains("@") && SSHHost.isSafeAlias(name) ? SSHHost(alias: name) : nil
     }
@@ -124,8 +152,7 @@ public final class CompanionStore: ObservableObject {
         self?.mode == .term || self?.selection?.isTerminal == true
       },
       shouldRefreshSubscriptions: { [weak self] in
-        guard let self else { return false }
-        return self.visible || self.subscriptions.showInPill
+        self?.showsUsage == true
       },
       loadInitialDirectory: { [weak self, directory] in
         // Paired hosts do not depend on ~/.ssh/config, so a slow include must not hold them back.
@@ -142,9 +169,24 @@ public final class CompanionStore: ObservableObject {
       refreshTerminals: { [weak self] in await self?.refreshTerminals() },
       refreshSubscriptions: { [weak self] in
         guard let self else { return }
-        await self.subscriptions.refresh(self.directory, summaryOnly: true)
+        await self.subscriptions.refresh(self.directory)
       }
     )
+  }
+
+  private var showsUsage: Bool { visible || subscriptions.showInPill }
+
+  public var notch: NotchContent {
+    NotchContent(
+      avatars: snapshot.indicator.avatars, workers: fleet.running, usage: subscriptions.entries,
+      showsUsage: subscriptions.showInPill, preferred: slotPage)
+  }
+
+  /// Remembered until the person turns back. A slot with one page does not turn.
+  public func turnSlot() {
+    guard notch.canTurn else { return }
+    slotPage = slotPage.other
+    preferences.save(slotPage == .usage, key: "notch.usage")
   }
 
   public func stop() {
@@ -156,6 +198,8 @@ public final class CompanionStore: ObservableObject {
     files.cancelLoading()
     routeID = UUID()
     opening = nil
+    leaveWorker()
+    dismissClosedChat()
     subscriptionTask?.cancel()
     pending?.cancel()
     pending = nil
@@ -164,6 +208,7 @@ public final class CompanionStore: ObservableObject {
     observedSources = [:]
     observedEpochs = [:]
     subscriptions.stop()
+    fleet.stop()
     forwards.stop()
     primary.stop()
   }
@@ -177,9 +222,13 @@ public final class CompanionStore: ObservableObject {
       opening = nil
       directory.leave()
       files.cancelLoading()
+      if !showsUsage { subscriptions.pause() }
     } else {
       resumeDetail()
-      if running { directory.recover(afterSleep: false) }
+      if running {
+        directory.recover(afterSleep: false)
+        refreshUsage()
+      }
     }
     scheduleRebuild()
   }
@@ -195,7 +244,13 @@ public final class CompanionStore: ObservableObject {
     visibilityTask?.cancel()
     visibilityTask = Task { [weak self] in
       guard let self, visible, routeID == route, !Task.isCancelled else { return }
-      if files.document == nil, let selection, selection.isLeaf {
+      if files.document == nil, let workerView {
+        if workerView.terminal == nil {
+          await session.resumeWorkspace()
+        } else {
+          session.prepareWorkspaceSelection()
+        }
+      } else if files.document == nil, let selection, selection.isLeaf {
         if selection.isTerminal {
           session.prepareWorkspaceSelection()
         } else if selection.session == session.activeSessionId {
@@ -206,7 +261,7 @@ public final class CompanionStore: ObservableObject {
       }
       guard visible, routeID == route, !Task.isCancelled else { return }
       observeProjectTabs()
-      if showingFiles, files.document == nil { await files.refresh() }
+      if showingFiles, files.document == nil, drawerPane == .files { await files.refresh() }
       if running { await refreshTerminals() }
       rebuild()
     }
@@ -244,9 +299,12 @@ public final class CompanionStore: ObservableObject {
       for source in sources {
         let store = source.session
         store.chatRedirects.sink { [weak self, weak store] redirect in
-          guard let self, let store, store === self.session, self.opening == nil,
-            self.detailTarget?.session == redirect.from
-          else { return }
+          guard let self, let store, store === self.session, self.opening == nil else { return }
+          if self.workerView?.session == redirect.from {
+            self.workerView?.content = .chat(session: redirect.to)
+            return
+          }
+          guard self.workerView == nil, self.detailTarget?.session == redirect.from else { return }
           switch self.selection {
           case .bot(let id, let bot, _) where store.selectedBotId == bot:
             self.selection = .bot(source: id, bot: bot, chat: redirect.to)
@@ -265,6 +323,13 @@ public final class CompanionStore: ObservableObject {
             store.$repoIcons.dropFirst().map { _ in () }
           )
           .sink { [weak self] in self?.scheduleRebuild() }.store(in: &sourceObservers)
+        store.workersChanged.sink { [weak self, id = source.id] session in
+          self?.fleet.changed(on: id)
+          if let session, self?.parentWorkers?.session == session { self?.parentWorkers?.refresh() }
+        }.store(in: &sourceObservers)
+        store.repositoriesChanged.sink { [weak self, id = source.id] in
+          Task { await self?.followClones(on: id) }
+        }.store(in: &sourceObservers)
       }
     }
     let epochs = Dictionary(
@@ -286,10 +351,8 @@ public final class CompanionStore: ObservableObject {
         // Without an epoch, a paired host's terminals are only labels until it lists them again.
         if !paired.contains(id) { forgetTerminals(on: id) }
       }
-      subscriptionTask?.cancel()
-      subscriptionTask = Task { [subscriptions, directory] in
-        await subscriptions.refresh(directory, summaryOnly: true)
-      }
+      refreshUsage()
+      fleet.follow(sources)
       for id in indexTasks.keys where epochs[id] == nil { indexTasks.removeValue(forKey: id)?.cancel() }
       for item in sources where changed.contains(item.id) {
         indexTasks[item.id]?.cancel()
@@ -298,11 +361,20 @@ public final class CompanionStore: ObservableObject {
           async let inventory: Void = refreshTerminals(on: item, includeHosts: true)
           await item.session.reloadWorkspaces()
           await inventory
+          await followClones(on: item.id)
           if self.source?.id == item.id, self.opening == nil, self.tabTask == nil {
             self.observeProjectTabs()
           }
         }
       }
+    }
+  }
+
+  /// Hosts that nobody looks at are asked for what they already have.
+  private func refreshUsage() {
+    subscriptionTask?.cancel()
+    subscriptionTask = Task { [subscriptions, directory, summaryOnly = !showsUsage] in
+      await subscriptions.refresh(directory, summaryOnly: summaryOnly)
     }
   }
 
@@ -420,10 +492,14 @@ public final class CompanionStore: ObservableObject {
   }
 
   public func toggleFiles() async {
-    guard mode != .bots else { return }
     showingFiles.toggle()
-    if showingFiles && files.document == nil { await bindFiles() }
-    if !showingFiles { files.cancelLoading() }
+    followItems()
+    if showingFiles {
+      if let drawer = drawerBot { await drawer.source.session.botItems.prepare() }
+      if showingFiles, files.document == nil { await bindFiles() }
+    } else {
+      files.cancelLoading()
+    }
   }
 
   public func sidebarAction() {
@@ -443,23 +519,9 @@ public final class CompanionStore: ObservableObject {
     let prior = retention.retained
     retention.toggle(key, count: count)
     if let prior, prior != key, selection?.groupKey == prior, selection?.isLeaf == false { selection = nil }
-    preferences.save(
-      retention.pinned.compactMap {
-        try? String(decoding: JSONEncoder().encode($0), as: UTF8.self)
-      }, key: "companion.pins")
-    rebuild()
-  }
-
-  public func reorderBot(_ source: CompanionTarget, before destination: CompanionTarget) {
-    guard source.mode == .bots, destination.mode == .bots, source != destination else { return }
-    var order = snapshot.bots.map { $0.id.orderKey }
-    guard let from = order.firstIndex(of: source.orderKey),
-      let to = order.firstIndex(of: destination.orderKey)
-    else { return }
-    sidebarAction()
-    order.insert(order.remove(at: from), at: to)
-    botOrder = order
-    preferences.save(order, key: "companion.bots")
+    // A pin lasts until Forcas quits. The place it gives does not.
+    let siblings = target.level == .hosts ? snapshot.terminals.map(\.id) : parent?.branches.map(\.id) ?? []
+    if retention.pinned.contains(key), let first = siblings.first { reorder(target, onto: first) }
     rebuild()
   }
 }

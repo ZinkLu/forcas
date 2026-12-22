@@ -74,7 +74,7 @@ struct CompanionFrame<Content: View>: View {
         SheetHeader(ui: ui, store: store, files: files)
           .environment(
             \.colorScheme,
-            store.selection?.isTerminal == true && files.document == nil
+            store.showsTerminal && files.document == nil
               ? .dark : (glass.dark ? .dark : .light))
         Group {
           if let document = files.document {
@@ -209,23 +209,29 @@ private struct SessionSurface: View {
   @State private var retry = UUID()
   @Environment(\.glassPalette) private var glass
 
+  private struct SurfaceID: Hashable {
+    let target: CompanionTarget?
+    let worker: WorkerLink?
+  }
+  private var surface: SurfaceID { .init(target: store.selection, worker: store.workerView?.link) }
+
   private struct TerminalID: Hashable {
     let identity: String?
     let visible: Bool
     let attempt: UUID
   }
   var body: some View {
-    if let selected = store.selection, selected.isTerminal {
+    if store.showsTerminal {
       LiveTerminal(terminal: session.terminal) {
         retry = UUID()
-        Task { await store.select(selected, sidebar: false) }
-      }.id(selected)
+        Task { await store.reopenShown() }
+      }.id(surface)
         .task(id: TerminalID(identity: store.terminalIdentity, visible: store.visible, attempt: retry)) {
           await store.observeSelection()
         }
-    } else if let id = store.selection?.session, id == session.activeSessionId {
+    } else if let id = store.shownSession, id == session.activeSessionId {
       SessionChat(ui: ui, session: session, draft: session.activeDraft)
-        .id(store.selection)
+        .id(surface)
     } else if let group = store.group, let target = store.selection, !target.isLeaf {
       GroupContext(ui: ui, group: group, target: target)
     } else if !session.connectionStatus.isConnected {

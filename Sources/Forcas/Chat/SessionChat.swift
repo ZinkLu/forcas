@@ -240,6 +240,10 @@ private struct SessionTranscriptPane: View {
         }
       }
       output.botQuestion = { await session.botQuestionState(for: $0, in: feeds) }
+      if session.botItems.access.canAnswer {
+        output.answerItem = { await session.answerItem($0, $1, $2) }
+      }
+      output.itemAnswer = { session.botItems.answer(to: $1, of: $0) }
       output.workerResult = { await session.workerResult(dispatch: $0, for: feeds) }
       if session.canControlWorkerDock {
         let generation = feeds.dock.generation
@@ -417,6 +421,8 @@ struct SessionComposerDock: View {
     output.change = { [session, draft] in await session.setComposerOption($0, value: $1, for: draft) }
     output.reload = { [session, draft] in await session.loadModels(for: draft, refresh: true) }
     output.selectSkill = draft.selectSkill
+    output.followCommands = { [session, draft] in await session.followCommands(for: draft) }
+    output.openPastChats = { [session, draft] in _ = session.openPastChats(from: draft) }
     output.files = { [session, draft] query in
       guard session.activeDraft === draft else { return [] }
       return await session.searchFiles(query)

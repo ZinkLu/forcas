@@ -77,4 +77,77 @@ final class TerminalGridTests: XCTestCase {
     XCTAssertTrue(restored.visibleText.contains("line 30"))
     XCTAssertFalse(restored.visibleText.contains("TUI"))
   }
+
+  /// `git status`, `ls --color` and the like: every colour a program can name, as text and as a block.
+  func testEveryNamedColourIsReadableInBothModesAndBlocksKeepTheirs() throws {
+    for palette in [TerminalPalette.light, .dark] {
+      let grid = try TerminalGrid(.init(columns: 40, rows: 20), palette: palette)
+      for index in 0..<16 { grid.write(Data("\u{1b}[38;5;\(index)mtext\u{1b}[39m\r\n".utf8)) }
+      let screen = try grid.screen()
+      XCTAssertEqual(tint(screen.background), palette.background)
+      for index in 0..<16 {
+        let run = try XCTUnwrap(screen.rows[index].first)
+        XCTAssertGreaterThanOrEqual(
+          tint(run.foreground).contrast(with: palette.background), palette.minimumContrast)
+        XCTAssertEqual(tint(run.foreground), palette.text(palette.ansi[index]))
+      }
+      grid.write(Data("\u{1b}[2J\u{1b}[H\u{1b}[42m  \u{1b}[49m\u{1b}[32m█\u{1b}[39mplain".utf8))
+      let row = try grid.screen().rows[0]
+      XCTAssertEqual(row.first.map { tint($0.background) }, palette.ansi[2])
+      XCTAssertEqual(row.first { $0.text == "█" }.map { tint($0.foreground) }, palette.ansi[2])
+      XCTAssertEqual(row.last.map { tint($0.foreground) }, palette.foreground)
+    }
+  }
+
+  func testNewColoursKeepTheTextTheScrollPositionAndWhatAProgramChose() throws {
+    let grid = try TerminalGrid(.init(columns: 24, rows: 8))
+    for line in 0..<31 { grid.write(Data("line \(line)\r\n".utf8)) }
+    grid.write(Data("\u{1b}]4;1;#123456\u{7}\u{1b}]12;#FF7024\u{7}".utf8))
+    grid.scroll(to: 5)
+    let before = try grid.screen()
+    XCTAssertEqual(tint(before.background), TerminalPalette.dark.background)
+    // No program asked for light and dark.
+    XCTAssertTrue(grid.use(.light).isEmpty)
+    let after = try grid.screen()
+    XCTAssertEqual(after.scrollOffset, 5)
+    XCTAssertEqual(after.visibleText, before.visibleText)
+    XCTAssertEqual(tint(after.background), TerminalPalette.light.background)
+    XCTAssertEqual(after.rows[0].first.map { tint($0.foreground) }, TerminalPalette.light.foreground)
+    grid.scroll(to: after.totalRows)
+    grid.write(Data("\u{1b}[41m \u{1b}[0m".utf8))
+    let end = try grid.screen()
+    XCTAssertEqual(end.rows.flatMap { $0 }.last.map { tint($0.background).hex }, "#123456")
+    XCTAssertEqual(end.cursor?.color.red, 255)
+  }
+
+  func testAProgramHearsWhetherTheTerminalIsLightOrDark() throws {
+    let grid = try TerminalGrid(.init(columns: 24, rows: 8))
+    let ask = Data("\u{1b}[?996n".utf8)
+    XCTAssertEqual(String(decoding: grid.writeLive(ask), as: UTF8.self), "\u{1b}[?997;1n")
+    grid.write(Data("\u{1b}[?2031h".utf8))
+    XCTAssertEqual(String(decoding: grid.use(.light), as: UTF8.self), "\u{1b}[?997;2n")
+    XCTAssertEqual(String(decoding: grid.writeLive(ask), as: UTF8.self), "\u{1b}[?997;2n")
+    // The same mode in other colours is no news.
+    let theme = TerminalPalette(["mode": "light", "theme": ["background": "#fafafa"]])
+    XCTAssertTrue(try grid.use(XCTUnwrap(theme)).isEmpty)
+    XCTAssertEqual(tint(try grid.screen().background).hex, "#fafafa")
+    grid.write(Data("\u{1b}[?2031l".utf8))
+    XCTAssertTrue(grid.use(.dark).isEmpty)
+  }
+
+  func testAReplacementSnapshotKeepsTheColours() async throws {
+    let decoder = TerminalDecoder(stream: 3)
+    _ = try await decoder.use(.light)
+    let start: JSONValue = ["cols": 20, "rows": 4]
+    _ = try await decoder.consume(
+      .init(opcode: .snapshotStart, streamID: 3, payload: start.encodeToData()))
+    _ = try await decoder.consume(.init(opcode: .snapshotChunk, streamID: 3, payload: Data("hi".utf8)))
+    _ = try await decoder.consume(.init(opcode: .snapshotEnd, streamID: 3, payload: Data()))
+    let screen = try await decoder.screen()
+    XCTAssertEqual(screen.map { tint($0.background) }, TerminalPalette.light.background)
+  }
+
+  private func tint(_ color: TerminalColor) -> TerminalTint {
+    TerminalTint(red: color.red, green: color.green, blue: color.blue)
+  }
 }

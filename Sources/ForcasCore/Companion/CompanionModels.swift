@@ -66,13 +66,6 @@ public enum CompanionTarget: Hashable, Sendable {
     }
   }
 
-  var orderKey: String {
-    switch self {
-    case .bot(let source, let bot, _): return source + "\u{1f}" + bot
-    default: return ""
-    }
-  }
-
   /// The workspace source that issued this ID. Host IDs append their execution host after a bar,
   /// and SSH aliases match no source.
   var owner: String {
@@ -177,12 +170,15 @@ public struct CompanionHost: Identifiable, Equatable, Sendable {
 public struct IndicatorSnapshot: Equatable, Sendable {
   public let bot: CompanionRow?
   public let agent: CompanionRow?
+  /// Up to three Bots, and projects with a chat that waits for the person. Each opens what it stands for.
+  public let avatars: [CompanionRow]
   public let needs: [CompanionTarget]
   public let finished: [CompanionTarget]
   public let waitingCount: Int
   public let isIdle: Bool
   public init(bots: [CompanionGroup], projects: [CompanionGroup], waiting: [CompanionTarget: Int] = [:]) {
     var botEntries: [CompanionRow] = []
+    var faces: [CompanionRow] = []
     var targets: [CompanionTarget] = []
     var extra = 0
     var done: [CompanionTarget] = []
@@ -195,13 +191,30 @@ public struct IndicatorSnapshot: Equatable, Sendable {
         .init(
           key, title: header.title, icon: header.icon, activity: header.activity,
           updated: max(newest.updated, header.updated), agent: header.agent))
-      let needs = group.rows.filter { $0.activity == .needsYou }.map(\.id)
+      let asking = group.rows.filter { $0.activity == .needsYou }
+      faces.append(
+        .init(
+          asking.max(by: { $0.updated < $1.updated })?.id ?? header.id, title: header.title,
+          icon: header.icon, activity: header.activity, updated: max(newest.updated, header.updated),
+          agent: header.agent))
+      let needs = asking.map(\.id)
       targets.append(contentsOf: needs)
       if header.activity == .needsYou, needs.isEmpty { targets.append(header.id) }
       extra += max(0, (waiting[header.id] ?? 0) - max(needs.count, header.activity == .needsYou ? 1 : 0))
       done += group.rows.filter { $0.activity == .unread }.map(\.id)
     }
-    let agents = projects.flatMap(\.leaves).filter { !$0.id.isTerminal && $0.id.session != nil }
+    func chats(_ project: CompanionGroup) -> [CompanionRow] {
+      project.leaves.filter { !$0.id.isTerminal && $0.id.session != nil }
+    }
+    let agents = projects.flatMap(chats)
+    let waitingProjects = projects.compactMap { project -> CompanionRow? in
+      let asking = chats(project).filter { $0.activity == .needsYou }
+      guard let latest = asking.max(by: { $0.updated < $1.updated }) else { return nil }
+      return .init(
+        latest.id, title: project.header.title, icon: project.header.icon, activity: .needsYou,
+        updated: latest.updated, agent: latest.agent)
+    }
+    avatars = NotchContent.avatars(bots: faces, waiting: waitingProjects)
     targets += agents.filter { $0.activity == .needsYou }.map(\.id)
     done += agents.filter { $0.activity == .unread }.map(\.id)
     bot = botEntries.max(by: { $0.updated < $1.updated })

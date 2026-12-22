@@ -56,18 +56,6 @@ extension ForcasStore {
     }
   }
 
-  public func loadCommands(for draft: ChatDraft) async {
-    guard let client = transport, let id = activeSessionId, activeDraft === draft, allowsChatActions else {
-      return
-    }
-    let epoch = connectionID
-    let result = try? await client.call(method: "agentSession.commands", params: ["sessionId": .string(id)])
-    guard !Task.isCancelled, activeDraft === draft, epoch == connectionID,
-      let result, result["commands"]?.arrayValue != nil
-    else { return }
-    draft.commands = OrcaComposerCommand.parse(result, agent: chatModelContext.agent)
-  }
-
   public func searchFiles(_ query: String) async -> [OrcaComposerCommand] {
     guard let tree = focusedWorkspace, tree.id.host == "local", let client = transport else { return [] }
     let selection = selectionID

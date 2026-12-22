@@ -117,6 +117,8 @@ public enum OrcaResumeFailure: Error, Equatable, Sendable {
   case notSaved
   /// The host's own sentence.
   case host(String)
+  /// The answer was lost, so the chat may be there. Asking again under the same ids finds it.
+  case unconfirmed
   case other
 
   /// - Parameter usesHostText: Reveal answers with a sentence for people; create does not.
@@ -134,6 +136,10 @@ public enum OrcaResumeFailure: Error, Equatable, Sendable {
       return
     }
     let rpc = error as? OrcaRpcError
+    if rpc?.leavesOutcomeUnknown == true {
+      self = .unconfirmed
+      return
+    }
     self.init(
       code: rpc?.refusal?.code ?? rpc?.code, reason: rpc?.refusal?.reason, owner: nil,
       message: usesHostText ? rpc?.hostMessage : nil)
@@ -156,7 +162,7 @@ public enum OrcaResumeFailure: Error, Equatable, Sendable {
     case .heldInTerminal: "\(name) is running this chat in a terminal. Quit it there, then try again."
     case .notSaved: "\(name) hasn’t saved this chat yet. Try again after it replies."
     case .host(let text): text
-    case .other: "Couldn’t open this chat. Try again."
+    case .unconfirmed, .other: "Couldn’t open this chat. Try again."
     }
   }
 }
@@ -207,10 +213,22 @@ public struct AgentHistoryClient: Sendable {
   /// - Parameters:
   ///   - agent: The Agent of the open chat. It runs on this host, so it can take over its own past chat.
   ///   - session: The new chat's id. Reuse it with `operation` when the first answer was lost.
+  ///   - permission: The Bot's own, in its folder. Orca would use the host's default, which can allow more.
   public func resume(
-    _ past: OrcaPastChat, agent: String, worktree: String, session: String, operation: String
+    _ past: OrcaPastChat, agent: String, worktree: String, session: String, operation: String,
+    permission: OrcaPermissionMode? = nil
   ) async throws {
     guard case .resume(let provider) = past.route else { throw OrcaResumeFailure.other }
+    var fields: [String: JSONValue] = [
+      "worktree": .string(worktree), "agent": .string(agent),
+      "resumeFrom": ["providerSessionId": .string(provider)]
+    ]
+    if let permission {
+      guard capabilities.chat.canCreateWithModel else {
+        throw OrcaResumeFailure.host("Update Orca on this host to open this Bot’s past chats.")
+      }
+      fields["options"] = ["permissionMode": .string(permission.rawValue)]
+    }
     do {
       if past.needsPreparation {
         let ready = try await client.call(
@@ -225,10 +243,7 @@ public struct AgentHistoryClient: Sendable {
         method: "agentSession.create",
         params: OrcaChatMutation.parameters(
           method: "agentSession.create", session: session, fence: nil, operation: operation,
-          fields: [
-            "worktree": .string(worktree), "agent": .string(agent),
-            "resumeFrom": ["providerSessionId": .string(provider)]
-          ]), timeoutSeconds: 30)
+          fields: fields), timeoutSeconds: 30)
       guard result["ok"] == true, result["value"]?["sessionId"]?.stringValue == session else {
         throw OrcaResumeFailure(refusal: result["refusal"] ?? result["error"])
       }

@@ -62,7 +62,9 @@ extension ForcasStore {
       navigation.routeIssue == nil, !transcriptOnly, chatReady, historyProblem == nil
     else { return nil }
     let workspace = focusedWorkspace
-    if navigation.sidebar == .bots {
+    if guest != nil {
+      // A Worker's chat is in no list.
+    } else if navigation.sidebar == .bots {
       guard let bot = selectedBot, bot.hostId == "local",
         activeBotChats.contains(where: { $0.sessionID == session })
       else { return nil }

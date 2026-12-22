@@ -36,11 +36,13 @@ public enum OrcaRpcError: Error, LocalizedError, Equatable, Sendable {
   }
 
   /// What the host wrote for people, without its code. Creating something mostly fails with
-  /// `runtime_error`, and only this text says why.
+  /// `runtime_error`, and only this text says why. Some errors carry a bare code here, which says nothing.
   public var hostMessage: String? {
     guard case .rpcError(_, let message, _) = self else { return nil }
     let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
-    return text.isEmpty ? nil : text
+    let isCode =
+      text.contains("_") && text.unicodeScalars.allSatisfy { "a"..."z" ~= $0 || "0"..."9" ~= $0 || $0 == "_" }
+    return text.isEmpty || isCode ? nil : text
   }
 
   /// The request may have reached the host, and its result never came back. Repeating it could run it twice.

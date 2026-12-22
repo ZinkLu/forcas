@@ -12,6 +12,12 @@ public struct OrcaQuotaWindow: Equatable, Sendable {
   /// The window began again after this reading, so its percentage says nothing any more.
   public func hasReset(at now: Date = .now) -> Bool { resetsAt.map { $0 <= now } ?? false }
 
+  /// The window that runs out first. Money spent past the plan counts only when there is nothing else.
+  public static func fullest(of windows: [Self]) -> Self? {
+    let timed = windows.filter { !$0.isExtra }
+    return (timed.isEmpty ? windows : timed).max { $0.percent < $1.percent }
+  }
+
   init?(_ value: JSONValue?, fallback: String) {
     guard let value, let used = value["usedPercent"]?.doubleValue, used.isFinite else { return nil }
     isExtra = fallback == "Extra"
@@ -44,6 +50,7 @@ public struct OrcaUsageIdentity: Hashable, Sendable {
     switch provider {
     case "claude": scope = account?["organizationUuid"]?.stringValue?.nonEmpty
     case "codex":
+      // One address can belong to several accounts. A second row is better than a wrong merge.
       guard let id = account?["providerAccountId"]?.stringValue?.nonEmpty else { return nil }
       scope = id
     case "antigravity": scope = nil
@@ -111,11 +118,7 @@ public struct OrcaAccountUsage: Equatable, Sendable {
   public let balance: OrcaPrepaidBalance?
   public let spend: OrcaAPISpend?
 
-  /// The window that runs out first. Money spent past the plan counts only when there is nothing else.
-  public var fullest: OrcaQuotaWindow? {
-    let timed = windows.filter { !$0.isExtra }
-    return (timed.isEmpty ? windows : timed).max { $0.percent < $1.percent }
-  }
+  public var fullest: OrcaQuotaWindow? { OrcaQuotaWindow.fullest(of: windows) }
 
   private init?(_ limits: JSONValue, account: JSONValue?, id: String?) {
     guard let name = limits["provider"]?.stringValue?.nonEmpty else { return nil }

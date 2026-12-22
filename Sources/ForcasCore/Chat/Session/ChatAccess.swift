@@ -3,7 +3,8 @@ import Foundation
 import OrcaProtocol
 
 enum ChatRestriction: String, Sendable {
-  case foreignWorktree, ambiguousWorktree, foreignBot, pausedBot, botStatusUnavailable, transcript
+  case foreignWorktree, ambiguousWorktree, foreignBot, pausedBot, botStatusUnavailable, transcript,
+    closedWorker
 
   var message: String {
     switch self {
@@ -13,6 +14,7 @@ enum ChatRestriction: String, Sendable {
     case .pausedBot: "Paused bot · History only"
     case .botStatusUnavailable: "Bot status unavailable · History only"
     case .transcript: "History only · Open in Orca to reply"
+    case .closedWorker: "This worker has closed"
     }
   }
 }

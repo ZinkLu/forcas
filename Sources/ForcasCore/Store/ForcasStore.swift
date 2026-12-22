@@ -45,6 +45,8 @@ public final class ForcasStore: ObservableObject {
   public let roster = BotRoster()
   public let chat = ChatSession()
   public let outline = WorkspaceOutline()
+  /// The items of this host's Bots. Read only while something shows them.
+  public private(set) lazy var botItems = BotItemsStore { [weak self] in await self?.itemsLink() }
   public let ports: PortOverview
   public let terminal = TerminalSession()
   public let avatarScope = UUID().uuidString
@@ -111,6 +113,8 @@ public final class ForcasStore: ObservableObject {
     child.registration = registration
     child.isAdditional = true
     child.drivesSidebar = drivesSidebar
+    child.drawsPastChats = drawsPastChats
+    child.drawsAgentMenu = drawsAgentMenu
     child.workspaceSuspended = true
     return child
   }
@@ -122,6 +126,7 @@ public final class ForcasStore: ObservableObject {
     connection.abandonAttempt()
     invalidateTransport()
     registration = next
+    connection.accessRevoked = false
     connectionStatus = .connecting("Connecting…")
   }
 
@@ -178,12 +183,14 @@ public final class ForcasStore: ObservableObject {
     connection.portTunnel(onFailure: onFailure)
   }
 
-  var chatRestriction: ChatRestriction? { workspaceGate ?? (transcriptOnly ? .transcript : nil) }
+  var chatRestriction: ChatRestriction? {
+    workspaceGate ?? (guest?.record != nil ? .closedWorker : transcriptOnly ? .transcript : nil)
+  }
   public var readOnlyReason: String? { chatRestriction?.message }
   public var canRetryHistory: Bool {
     switch workspaceGate {
     case .botStatusUnavailable: true
-    case nil: historyProblem != nil || transcriptOnly
+    case nil: (historyProblem != nil || transcriptOnly) && guest?.record == nil
     default: false
     }
   }
@@ -261,7 +268,7 @@ public final class ForcasStore: ObservableObject {
       }
     }
   }
-  let modelService = ChatModelService()
+  let modelService: ChatModelService
   var drafts: ChatDraftCache {
     get { chat.drafts }
     set { chat.drafts = newValue }
@@ -279,6 +286,19 @@ public final class ForcasStore: ObservableObject {
   }
   /// Only explicit forks and host-confirmed successors may redirect the companion selection.
   let chatRedirects = PassthroughSubject<(from: String, to: String), Never>()
+  /// Something about the Workers of this host changed. It names the chat that dispatched them, if one did.
+  let workersChanged = PassthroughSubject<String?, Never>()
+  /// The host's list of projects changed. It does not say how, or whose clone it was.
+  let repositoriesChanged = PassthroughSubject<Void, Never>()
+  /// Set while a Worker's chat is on screen. It has no row, so no list can say that it is gone.
+  @Published private(set) var guest: GuestChat?
+  /// Set once the window can draw the panel of `/resume`. Until then no menu offers it.
+  public var drawsPastChats = false
+  /// Set once the composer shows which Agent comes next. Until then every message names the chat's own
+  /// Agent, whatever another client staged.
+  public var drawsAgentMenu = false
+  @Published var hostAgents: HostAgents?
+  var pastChatScans = PastChatScans()
   public var activeSessionId: String? {
     get { chat.activeSessionId }
     set { chat.activeSessionId = newValue }
@@ -291,6 +311,7 @@ public final class ForcasStore: ObservableObject {
     set { chat.chatItems = newValue }
   }
   public var presentedRows: [ChatPresentation.Row] { chat.presentedRows }
+  public var segments: [ActivitySegment] { chat.segments(compacting: compacting) }
   var lastInstalledPage: ChatPageFingerprint? {
     get { chat.lastInstalledPage }
     set { chat.lastInstalledPage = newValue }
@@ -424,7 +445,9 @@ public final class ForcasStore: ObservableObject {
     portInventory: (any PortInventoryReading)? = nil,
     reconnectBackoff: ReconnectBackoff = ReconnectBackoff()
   ) {
-    self.connection = HostConnection(reconnectBackoff: reconnectBackoff)
+    let connection = HostConnection(reconnectBackoff: reconnectBackoff)
+    self.connection = connection
+    self.modelService = ChatModelService(hosts: connection.capabilityCache)
     self.credentialStore = credentialStore
     self.runtimeDiscoverer = runtimeDiscoverer
     self.transportFactory = transportFactory
@@ -515,7 +538,18 @@ public final class ForcasStore: ObservableObject {
     artworkTask = nil
     repoArtworkTask = nil
     roster.invalidateTransient()
+    botItems.disconnected()
     navigation.loading = false
+  }
+
+  /// Orca takes whoever uses its local socket for an Agent, and an Agent may not read the owner's items.
+  private func itemsLink() async -> BotItemsStore.Link? {
+    guard let client = wsClient else { return nil }
+    let epoch = connectionID
+    guard let capabilities = try? await connection.readCapabilities(), epoch == connectionID else {
+      return nil
+    }
+    return .init(client: client, access: BotItemAccess(capabilities, paired: true))
   }
 
   private func beginConnection() -> UUID {
@@ -530,6 +564,7 @@ public final class ForcasStore: ObservableObject {
       navigation = WorkspaceNavigation()
       repoIcons = [:]
       roster.resetForIdentityChange()
+      botItems.forget()
     }
     currentIdentity = identity
   }
@@ -772,11 +807,15 @@ public final class ForcasStore: ObservableObject {
       // The handler ignores a socket that is not current yet, so ask before it becomes current.
       guard !failed.withLock({ $0 }) else { throw OrcaRpcError.closed }
     } catch {
-      if attempt == attemptID { candidate = nil }
+      if attempt == attemptID {
+        candidate = nil
+        connection.accessRevoked = HostAvailability.isRevoked(error)
+      }
       await client.disconnect()
       throw error
     }
     candidate = nil
+    connection.accessRevoked = false
     invalidateTransport()
     connectionID = epoch
     if let local, let sock = local.metadata.unixSocketPath, let token = local.metadata.authToken {
@@ -811,6 +850,8 @@ public final class ForcasStore: ObservableObject {
     await refreshBots()
     await feeds
     guard connectionID == epoch else { return }
+    // Notices arrive from here on, so nothing falls between this read and the next one.
+    botItems.connected()
     if isAdditional && !drivesSidebar { await reloadWorkspaces() }
     guard connectionID == epoch else { return }
     if !workspaceSuspended, let sessionId = activeSessionId, chatStreamId == nil {
@@ -900,6 +941,10 @@ public final class ForcasStore: ObservableObject {
       default: break
       }
     }
+    if type == "reposChanged" { repositoriesChanged.send() }
+    if type == "agentOrchestrationChanged" || type == "orchestrationSessionWorkersChanged" {
+      workersChanged.send(frame.result?["sessionId"]?.stringValue)
+    }
     if type == "orchestrationSessionWorkersChanged", let session = frame.result?["sessionId"]?.stringValue {
       if session == activeSessionId { chat.workerFeeds?.sessionWorkers.refresh() }
       var affected = Set(
@@ -911,7 +956,11 @@ public final class ForcasStore: ObservableObject {
       }
       if !affected.isEmpty { scheduleBotRefresh(ids: Array(affected)) }
     } else if type == "botsChanged" || type == "botItemsChanged" {
-      if let event = frame.result { chat.workerFeeds?.questions.changed(event) }
+      if let event = frame.result {
+        let change = OrcaBotChange(event)
+        chat.workerFeeds?.questions.changed(change)
+        botItems.changed(change)
+      }
       if let counts = frame.result?["needsYou"] { applyCounts(counts) }
       scheduleBotRefresh(ids: frame.result?["botIds"]?.stringArrayValue)
     } else if drivesSidebar {
@@ -1079,6 +1128,7 @@ public final class ForcasStore: ObservableObject {
 
   private func retireChat() {
     stopChatObservation()
+    guest = nil
     chat.retire { [weak self] in self?.currentFence = 1 }
     lastErrorMessage = nil
   }
@@ -1110,8 +1160,20 @@ public final class ForcasStore: ObservableObject {
     navigation.terminalTab = nil
     navigation.terminalIssue = nil
     retireChat()
-    let selection = selectionID
     rememberSession(sessionId)
+    await showChat(sessionId)
+  }
+
+  /// Opens a Worker's chat, or what is left of it. The chat that dispatched it keeps its draft.
+  func visit(_ chat: GuestChat) async {
+    prepareWorkspaceSelection()
+    closeChatView()
+    guest = chat
+    await showChat(chat.session)
+  }
+
+  private func showChat(_ sessionId: String) async {
+    let selection = selectionID
     activeSessionId = sessionId
     isLoadingChat = true
     defer { if selection == selectionID { isLoadingChat = false } }
@@ -1191,6 +1253,11 @@ public final class ForcasStore: ObservableObject {
   }
 
   private func readActiveTail(sessionId: String, request: UUID) async {
+    if let record = guest?.record {
+      transcriptOnly = true
+      installChatPage(["working": false, "actionablePromptIds": []], items: record, polling: false)
+      return
+    }
     if legacyHistory {
       await loadTranscript(sessionId: sessionId, request: request)
       return
@@ -1232,6 +1299,7 @@ public final class ForcasStore: ObservableObject {
         )
         // The page names no Agent. Keep what the host's own listing said about this chat.
         status.publishedAgent = sessionStatuses[sessionId]?.publishedAgent
+        status.stagedPick = sessionStatuses[sessionId]?.stagedPick
         if sessionStatuses[sessionId] != status,
           status.updatedAt >= (sessionStatuses[sessionId]?.updatedAt ?? 0) || !drivesSidebar
         {
@@ -1292,7 +1360,7 @@ public final class ForcasStore: ObservableObject {
 
   private func subscribeActiveChat(sessionId: String, wholeOnly: Bool = false) async {
     guard let ws = wsClient, activeSessionId == sessionId, chatStreamId == nil, !workspaceSuspended,
-      pendingSubscription == nil
+      pendingSubscription == nil, guest?.record == nil
     else { return }
     if transcriptOnly {
       // The host has no live structured stream for this chat. Refreshes probe for one.
@@ -1430,6 +1498,7 @@ public final class ForcasStore: ObservableObject {
       result["sessionId"]?.stringValue == nil || result["sessionId"]?.stringValue == expectedSessionId,
       let type = result["type"]?.stringValue
     else { return }
+    applyCommands(result)
 
     switch type {
     case "snapshot", "reset":

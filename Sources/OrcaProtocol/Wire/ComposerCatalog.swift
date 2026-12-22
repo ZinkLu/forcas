@@ -43,7 +43,7 @@ public struct OrcaSkillScan: Equatable, Sendable {
   /// Nil when nothing changed since the snapshot that was sent.
   public let skills: [OrcaScannedSkill]?
 
-  init(_ raw: JSONValue) {
+  public init(_ raw: JSONValue) {
     snapshot = raw.nonemptyString("snapshotId")
     guard raw["unchanged"] != true else {
       skills = nil
@@ -247,6 +247,8 @@ public struct OrcaComposerTrigger: Equatable, Sendable {
 /// `/resume` and `/sessions` open past chats in Forcas. The Agent never sees them.
 public enum OrcaResumeText {
   static let names: Set<String> = ["resume", "sessions"]
+
+  public static func isName(_ name: String) -> Bool { names.contains(name.lowercased()) }
 
   /// What to search for, or nil when the draft is an ordinary message.
   public static func query(_ draft: String) -> String? {

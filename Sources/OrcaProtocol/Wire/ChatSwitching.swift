@@ -28,6 +28,12 @@ public struct OrcaStagedPick: Sendable, Equatable {
   /// clear this pick before sending.
   public var outranksSends: Bool { source == .settings || source == .cli }
 
+  public init(target: OrcaChatTarget, modelLabel: String? = nil, source: Source? = nil) {
+    self.target = target
+    self.modelLabel = modelLabel
+    self.source = source
+  }
+
   public init?(_ raw: JSONValue?) {
     guard let raw, let agent = raw.nonemptyString("agent") else { return nil }
     let options = raw["options"]
@@ -48,6 +54,11 @@ public struct OrcaAgentChoices: Sendable, Equatable {
     /// Orca's reason, such as `not-installed`. Nil when a chat can start.
     public let reason: String?
     public var isAvailable: Bool { reason == nil }
+
+    public init(id: String, reason: String?) {
+      self.id = id
+      self.reason = reason
+    }
 
     /// The words at the end of a dimmed row.
     public var note: String? {

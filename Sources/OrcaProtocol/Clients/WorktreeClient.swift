@@ -111,9 +111,6 @@ public struct WorktreeClient: Sendable {
     self.capabilities = capabilities
   }
 
-  /// A lost answer can be asked for again with the same `mutation`.
-  public var canRepeat: Bool { capabilities.has(.repeatableWorktree) }
-
   public func defaultBase(of repository: String) async throws -> OrcaBranch? {
     try await client.call(
       method: "repo.baseRefDefault", params: ["repo": .string("id:" + repository)]
@@ -138,11 +135,13 @@ public struct WorktreeClient: Sendable {
   }
 
   /// Agents installed where this repository runs. They can run in a terminal; not all have a chat.
-  public func agents(for repository: String) async throws -> [String] {
-    let scoped = capabilities.has(.projectLaunchContext)
-    let result = try await client.call(
-      method: "preflight.detectAgents",
-      params: scoped ? ["project": ["repo": .string("id:" + repository)]] : [:])
+  /// - Parameter repository: Nil asks about the host itself.
+  public func agents(for repository: String?) async throws -> [String] {
+    var params: [String: JSONValue] = [:]
+    if let repository, capabilities.has(.projectLaunchContext) {
+      params["project"] = ["repo": .string("id:" + repository)]
+    }
+    let result = try await client.call(method: "preflight.detectAgents", params: params)
     // An older host answers with the plain list.
     guard let agents = result["agents"]?.stringArrayValue ?? result.stringArrayValue else {
       throw OrcaRpcError.invalidResponse
@@ -158,9 +157,24 @@ public struct WorktreeClient: Sendable {
   }
 
   public func create(_ draft: NewOrcaWorktree) async throws -> OrcaCreatedWorktree {
+    try await send(try draft.fields(capabilities))
+  }
+
+  /// Asks what became of a `create` whose answer was lost. Orca remembers it for 20 minutes, and not
+  /// after it restarts.
+  /// - Returns: Nil when this host can't tell.
+  public func repeated(_ draft: NewOrcaWorktree) async throws -> OrcaCreatedWorktree? {
+    guard capabilities.has(.repeatableWorktree) else { return nil }
+    var params = try draft.fields(capabilities)
+    if capabilities.has(.worktreeRepeatOnly) { params["clientMutationReplayOnly"] = true }
+    do { return try await send(params) } catch let error as OrcaRpcError
+      where error.code == "retry_not_replayable"
+    { return nil }
+  }
+
+  private func send(_ params: [String: JSONValue]) async throws -> OrcaCreatedWorktree {
     let result = try await client.call(
-      method: "worktree.create", params: try draft.fields(capabilities),
-      timeoutSeconds: OrcaRpcTimeout.createWorktree)
+      method: "worktree.create", params: params, timeoutSeconds: OrcaRpcTimeout.createWorktree)
     guard let tree = OrcaCreatedWorktree(result) else { throw OrcaRpcError.invalidResponse }
     return tree
   }

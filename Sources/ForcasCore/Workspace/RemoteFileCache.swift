@@ -74,8 +74,12 @@ public actor RemoteFileCache {
   }
   public func remove(_ key: Key) { try? manager.removeItem(at: directory.appendingPathComponent(key.name)) }
 
-  public func removeHost(_ host: String) {
-    let prefix = Key.hostPrefix(host)
+  public func removeHost(_ host: String) { remove(prefix: Key.hostPrefix(host)) }
+
+  /// Every copy of a remote file. Unsaved edits live in the editor, not here.
+  public func removeAll() { remove(prefix: "v2-") }
+
+  private func remove(prefix: String) {
     guard let entries = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
     else {
       return

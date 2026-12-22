@@ -148,8 +148,8 @@ public struct OrcaProject: Identifiable, Equatable, Sendable {
   public let icon: OrcaProjectIcon?
   public let badgeColor: String?
   public let iconID: String?
-  /// Repositories of this project on the host it was read from. A new worktree starts from one, so a
-  /// project without any worktree can still get its first.
+  /// Repositories of this project on the host it was read from, without those that host only reaches over
+  /// SSH. A new worktree starts from one, so a project without any worktree can still get its first.
   public let repositories: [String]
 }
 
@@ -215,7 +215,7 @@ public struct WorkspaceCatalog: Equatable, Sendable {
     let named = row?["sourceRepoIds"]?.stringArrayValue ?? []
     var seen = Set<String>()
     return (named + trees.compactMap(\.repoId)).filter {
-      !$0.isEmpty && !repos.hidden($0) && seen.insert($0).inserted
+      !$0.isEmpty && repos.isHere($0) && seen.insert($0).inserted
     }
   }
 

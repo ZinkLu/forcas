@@ -35,8 +35,8 @@ public enum OrcaTransferProblem: Error, Equatable, Sendable {
         }
       return
     }
-    guard let message = rpc.hostMessage else {
-      self = rpc.leavesOutcomeUnknown || rpc.code == nil ? .disconnected : .other(detail: nil)
+    guard case .rpcError(let code, let message, _) = rpc else {
+      self = .disconnected
       return
     }
     // Every reason comes back as `runtime_error`, so only the sentence tells them apart.
@@ -54,10 +54,10 @@ public enum OrcaTransferProblem: Error, Equatable, Sendable {
       self = .noPermission
     } else if says("enoent", "no such file", "file not found") {
       self = .missing
-    } else if says("require a newer orca client") || rpc.code == "method_not_found" {
+    } else if says("require a newer orca client") || code == "method_not_found" {
       self = .needsUpdate
     } else {
-      self = .other(detail: message)
+      self = .other(detail: rpc.hostMessage)
     }
   }
 

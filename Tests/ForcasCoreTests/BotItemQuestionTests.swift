@@ -22,15 +22,16 @@ extension WorkerFeedTests {
     let results = await [first, second]
     XCTAssertEqual(results[0]?.waitingAsk, "e20")
     XCTAssertEqual(results[0], results[1])
-    feeds.questions.changed(["kinds": ["status"]])
-    feeds.questions.changed(["kinds": ["items"], "botIds": ["b"], "itemUids": ["b": ["other"]]])
+    feeds.questions.changed(OrcaBotChange(["kinds": ["status"]]))
+    feeds.questions.changed(
+      OrcaBotChange(["kinds": ["items"], "botIds": ["b"], "itemUids": ["b": ["other"]]]))
     XCTAssertEqual(feeds.questions.generation, 0)
     _ = await store.botQuestionState(for: "u", in: feeds)
     let reads = await client.calls.filter { $0.method == method }
     XCTAssertEqual(reads.count, 1)
     XCTAssertEqual(reads.first?.params, ["item": "u", "newest": true])
     await client.on(method) { _ in ["item": ["uid": "u", "status": "done", "lastEventId": "e21"]] }
-    feeds.questions.changed(["kinds": ["items"], "botIds": ["b"], "itemUids": ["b": ["u"]]])
+    feeds.questions.changed(OrcaBotChange(["kinds": ["items"], "botIds": ["b"], "itemUids": ["b": ["u"]]]))
     let current = await store.botQuestionState(for: "u", in: feeds)
     XCTAssertEqual(current?.status, "done")
     let mismatch = await store.botQuestionState(for: "other", in: feeds)

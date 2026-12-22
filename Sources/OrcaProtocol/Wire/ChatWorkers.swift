@@ -2,7 +2,7 @@ import Foundation
 
 /// A Worker of a chat, joined by its dispatch from the two places a host reports it: the dock says what it is
 /// doing, the session list says where it runs. A Worker in a terminal and one in a chat look the same here.
-public struct ChatWorker: Identifiable, Equatable, Sendable {
+public struct OrcaChatWorker: Identifiable, Equatable, Sendable {
   public enum Surface: String, Sendable { case chat, terminal }
 
   public var id: String { dispatchId }
@@ -23,10 +23,8 @@ public struct ChatWorker: Identifiable, Equatable, Sendable {
 
   /// Nil until the session list names it.
   public var surface: Surface? { chatSessionId != nil ? .chat : paneKey != nil ? .terminal : nil }
-  public var isRunning: Bool { Self.running.contains(state) }
+  public var isRunning: Bool { state.isAtWork }
   public var link: WorkerLink? { WorkerLink(dispatch: dispatchId) }
-
-  static let running: Set<WorkerDockState> = [.running, .starting, .stopping]
 }
 
 /// The Workers menu and its number, which always agree.
@@ -34,7 +32,7 @@ public struct ChatWorkerRoster: Equatable, Sendable {
   public static let empty = Self(identities: [], entries: [], located: [])
 
   /// Oldest first, so a change of state never moves a row.
-  public let workers: [ChatWorker]
+  public let workers: [OrcaChatWorker]
   /// Workers at work. One that waits for a person or finished is not, and neither is a subagent, a command
   /// or a monitor.
   public let running: Int
@@ -52,13 +50,13 @@ public struct ChatWorkerRoster: Equatable, Sendable {
     let details = Dictionary(entries.map { ($0.dispatchId, $0) }, uniquingKeysWith: { _, last in last })
     let places = Dictionary(located.map { ($0.dispatchId, $0) }, uniquingKeysWith: { first, _ in first })
     var seen = Set<String>()
-    func worker(_ dispatch: String, _ kind: WorkerKind?, _ state: WorkerDockState) -> ChatWorker? {
+    func worker(_ dispatch: String, _ kind: WorkerKind?, _ state: WorkerDockState) -> OrcaChatWorker? {
       let entry = details[dispatch]
       guard (kind ?? entry?.kind ?? .worker) == .worker,
-        ChatWorker.running.contains(state) || state == .unavailable, seen.insert(dispatch).inserted
+        state.isAtWork || state == .unavailable, seen.insert(dispatch).inserted
       else { return nil }
       let place = places[dispatch]
-      return ChatWorker(
+      return OrcaChatWorker(
         dispatchId: dispatch, name: entry?.name.nonEmpty ?? "Worker",
         title: entry?.title.nonEmpty ?? place?.title ?? "", agent: entry?.agent ?? place?.agent,
         model: entry?.model, state: state, startedAt: entry?.startedAt ?? place?.startedAt,

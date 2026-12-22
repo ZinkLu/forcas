@@ -50,7 +50,7 @@ public struct BotItemPullRequest: Equatable, Sendable {
   }
 
   /// Only the reference is known, for example `owner/repo#42`.
-  init?(ref: String) {
+  public init?(ref: String) {
     let parts = ref.split(separator: "#", omittingEmptySubsequences: false)
     guard parts.count == 2, let number = Int(parts[1]), number > 0,
       parts[0].split(separator: "/", omittingEmptySubsequences: false).count == 2,
@@ -206,6 +206,14 @@ public struct BotItemEvent: Equatable, Sendable, Identifiable {
   public let answers: String?
   /// What a Bot's comment asks.
   public let question: BotItemQuestion?
+
+  /// Events are numbered in the order they happened: `e41`.
+  public static func order(_ id: String) -> UInt64? {
+    let id = id.trimmingCharacters(in: .whitespacesAndNewlines)
+    let digits = id.hasPrefix("e") ? id.dropFirst() : id[...]
+    guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+    return UInt64(digits)
+  }
 
   init?(_ raw: JSONValue) {
     guard let id = raw.nonemptyString("id"), let kind = raw["kind"]?.stringValue.flatMap(Kind.init),

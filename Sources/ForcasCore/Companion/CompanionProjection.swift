@@ -27,8 +27,6 @@ extension CompanionStore {
       waiting[id] = count
       groups.append(.init(header: header, rows: rows))
     }
-    let order = Dictionary(botOrder.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: min)
-    groups.sort { (order[$0.id.orderKey] ?? Int.max) < (order[$1.id.orderKey] ?? Int.max) }
     let statuses = Dictionary(
       uniqueKeysWithValues: directory.sources.filter { !$0.session.drivesSidebar }.map { source in
         (source.id, Dictionary(grouping: source.session.sessionStatuses.values, by: \.workspaceId))
@@ -48,14 +46,14 @@ extension CompanionStore {
         }
         return nil
       }
-      let all = project.trees.enumerated().map { index, tree in
+      let trees = project.trees.enumerated().map { index, tree in
         branch(tree, index: index, activity: statuses[tree.source.id]?[tree.workspace.id.worktree] ?? [])
       }
-      let shown = all.filter { item in
+      let all = order.arranged(trees, .worktrees, id: \.id.orderKey)
+      let branches = all.filter { item in
         guard let key = item.id.groupKey else { return false }
         return retention.visible(key, count: item.rows.count)
       }
-      let branches = retention.ordered(shown, key: { $0.id.groupKey ?? .host("") })
       let rows = branches.flatMap(\.rows)
       let id = CompanionTarget.project(source: first.source.id, id: first.project.id)
       allBranches[id] = all
@@ -87,10 +85,12 @@ extension CompanionStore {
       return .init(header: header, rows: rows, pinned: retention.pinned.contains(key))
     }
     let next = CompanionSnapshot(
-      bots: groups, projects: projects,
-      terminals: retention.ordered(terminals, key: { $0.id.groupKey ?? .host("") }), hosts: hosts,
-      waiting: waiting)
+      bots: order.arranged(groups, .bots, id: \.id.orderKey),
+      projects: order.arranged(projects, .projects, id: \.id.orderKey),
+      terminals: order.arranged(terminals, .hosts, id: \.id.orderKey), hosts: hosts, waiting: waiting)
     if snapshot != next { snapshot = next }
+    followItems()
+    recolorTerminal()
   }
 
   private func branch(_ tree: WorkspaceProjectGroup.Tree, index: Int, activity: [OrcaSessionStatus])

@@ -2,15 +2,14 @@ import Foundation
 import OrcaProtocol
 
 extension CompanionStore {
+  /// What a new worktree can start from, the repository's own default first.
   public func baseBranches(for target: CompanionTarget) async -> [OrcaBranch] {
-    guard case .worktree(let id, let key, _) = target,
-      let item = tree(id, key), let client = item.source.session.transport
+    guard case .worktree(let id, let key, _) = target, let repository = tree(id, key)?.workspace.repoId
     else { return [] }
-    let epoch = item.source.session.connectionID
-    let result = try? await client.call(
-      method: "git.localBranches", params: ["worktree": .string(key.selector)], timeoutSeconds: 6)
-    guard !Task.isCancelled, epoch == item.source.session.connectionID else { return [] }
-    return (result?["branches"]?.stringArrayValue ?? []).map(OrcaBranch.init)
+    async let page = bases(of: repository, on: id)
+    let first = await defaultBase(of: repository, on: id)
+    let refs = await page?.refs ?? []
+    return [first].compactMap(\.self) + refs.filter { $0 != first }
   }
 
   public func launch(in target: CompanionTarget, agent: String?, branch: String? = nil, base: String = "")
@@ -51,57 +50,71 @@ extension CompanionStore {
 
   @discardableResult
   public func createBot(_ name: String, agent: String? = nil, sourceID: String? = nil) async -> Bool {
-    let value = name.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !value.isEmpty, !busy, canNavigate else { return false }
-    guard let owner = owner(sourceID), let client = owner.session.transport else {
+    await createBot(NewOrcaBot(name: name, agent: agent), sourceID: sourceID) != nil
+  }
+
+  /// The Bot starts its first turn by itself, so nothing is sent to it.
+  /// - Returns: The Bot as its host made it. A taken name gets another one.
+  public func createBot(_ draft: NewOrcaBot, sourceID: String? = nil) async -> OrcaBot? {
+    var draft = draft
+    draft.name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !draft.name.isEmpty, !busy, canNavigate else { return nil }
+    guard let owner = owner(sourceID), owner.isReachable, let client = owner.session.transport else {
       error = "Host unavailable"
-      return false
+      return nil
+    }
+    guard owner.session.roster.botsEnabled else {
+      error = "Bots are turned off on this host"
+      return nil
     }
     busy = true
     defer { busy = false }
-    let epoch = owner.session.connectionID
+    let route = routeID
     error = nil
     do {
-      let id = try await CompanionRPC(client).createBot(name: value, agent: agent)
-      guard epoch == owner.session.connectionID else { return false }
+      let rpc = CompanionRPC(client)
+      // Without a name for it, Orca takes Claude and not the host's default.
+      if draft.agent == nil { draft.agent = try? await rpc.agentChoices().defaultAgent }
+      let bot = try await rpc.createBot(draft)
       await owner.session.refreshBots()
       rebuild()
-      if owner.session.bots.contains(where: { $0.id == id }) {
-        await select(.bot(source: owner.id, bot: id, chat: nil))
+      if route == routeID, owner.session.bots.contains(where: { $0.id == bot.id }) {
+        await select(.bot(source: owner.id, bot: bot.id, chat: nil))
       }
-      return true
+      if let wanted = draft.permission, wanted != .own, bot.permission != wanted {
+        self.error = "This host can’t limit Bots yet. This one follows the host’s default permission."
+      }
+      return bot
     } catch {
-      self.error = "Couldn’t create the bot"
-      return false
+      let problem = error as? OrcaRpcError
+      if problem?.leavesOutcomeUnknown == true {
+        self.error = "The host may have made this Bot. Look in the sidebar before you try again."
+      } else if problem?.code == "method_not_found" {
+        self.error = "Update Orca on this host to create Bots"
+      } else {
+        self.error = Self.words(for: error, else: "Couldn’t create the bot")
+      }
+      return nil
     }
   }
 
   @discardableResult
   public func addProject(path: String, sourceID: String? = nil) async -> Bool {
     guard !busy, canNavigate else { return false }
-    guard let owner = owner(sourceID), let client = owner.session.transport else {
+    guard let owner = owner(sourceID), owner.isReachable else {
       error = "Host unavailable"
       return false
     }
-    let epoch = owner.session.connectionID
     busy = true
     defer { busy = false }
+    let route = routeID
     error = nil
     do {
-      let projects = ProjectClient(
-        client, capabilities: OrcaHostCapabilities(status: [:]), isPaired: !owner.isLocal)
-      let repo = try await projects.add(path, isRepository: true).id
-      guard epoch == owner.session.connectionID else { return false }
-      await owner.session.reloadWorkspaces()
-      rebuild()
-      if let project = owner.session.navigation.catalog?.projects.first(where: {
-        $0.workspaces.contains { $0.repoId == repo }
-      }) {
-        await select(.project(source: owner.id, id: project.id))
-      }
+      let added = try await add(path, on: owner)
+      await reveal(added.id, on: owner, ifStill: route)
       return true
     } catch {
-      self.error = "Couldn’t add the project"
+      self.error = Self.words(for: error, else: "Couldn’t add the project")
       return false
     }
   }
@@ -116,31 +129,28 @@ extension CompanionStore {
   ) async -> CompanionTarget? {
     let branch = name.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !busy, canNavigate, !branch.isEmpty, !refuses(target),
-      case .worktree(let id, let key, _) = target, let row = tree(id, key),
-      let client = row.source.session.transport
+      case .worktree(let id, let key, _) = target, let row = tree(id, key)
     else { return nil }
-    let epoch = row.source.session.connectionID
     busy = true
     defer { busy = false }
     error = nil
     do {
-      let made = try await WorktreeClient(client, capabilities: OrcaHostCapabilities(status: [:])).create(
+      let launcher = try await AgentLauncher.connect(row.source.session, live: false, pause: setupPause)
+      let made = try await launcher.create(
         NewOrcaWorktree(
           repository: row.workspace.repoId ?? "", repositoryHost: row.workspace.id.host, name: branch,
           base: base.trimmingCharacters(in: .whitespacesAndNewlines), agent: agent))
-      let created = OrcaWorkspace.Key(host: row.workspace.id.host, worktree: made.id)
-      guard epoch == row.source.session.connectionID else { return nil }
-      await row.source.session.reloadWorkspaces()
-      rebuild()
-      guard let entry = tree(id, created) else {
+      let next = await list(made.id, host: key.host, on: row.source)
+      guard case .worktree(_, let created, _) = next, tree(id, created) != nil else {
         self.error = "Worktree created. Refresh to open it"
         return nil
       }
-      let next = CompanionTarget.worktree(source: id, key: entry.workspace.id, tab: nil)
       await select(next)
       return next
     } catch {
-      self.error = "Couldn’t create the worktree"
+      self.error =
+        (error as? AgentLauncher.Problem)?.text
+        ?? Self.words(for: error, else: "Couldn’t create the worktree")
       return nil
     }
   }
@@ -178,7 +188,6 @@ extension CompanionStore {
     previewReturn = nil
     files.unbind()
     mode = target.mode
-    if mode == .bots { showingFiles = false }
     selection = target
     if target.mode == .bots && agent == nil {
       await store.startNewChatForSelectedBot()
@@ -223,7 +232,11 @@ extension CompanionStore {
   }
 
   public func openFile(_ path: String) async {
-    guard mode != .bots, canNavigate, !path.hasPrefix("/") else { return }
+    if drawerBot != nil {
+      if let problem = await openLinkedFile(path).problem { error = problem }
+      return
+    }
+    guard canNavigate, !path.hasPrefix("/") else { return }
     let parts = path.components(separatedBy: "/")
     guard parts.allSatisfy(OrcaFileClient.valid) else { return }
     let route = routeID

@@ -40,7 +40,15 @@ struct ChatDispatchRefusal: LocalizedError {
 @MainActor
 @Observable
 public final class ChatDraft {
-  public internal(set) var commands: [OrcaComposerCommand] = []
+  /// Everything the `/` menu lists.
+  public private(set) var commands: [OrcaComposerCommand] = []
+  @ObservationIgnored var commandState = ComposerCommandState()
+  func installCommands() {
+    let next = commandState.entries
+    if commands != next { commands = next }
+  }
+  /// Set while the panel of `/resume` is open.
+  public internal(set) var pastChats: ChatResume?
   public internal(set) var changingOption = false
   @ObservationIgnored public private(set) var chosenSkills: [OrcaComposerCommand] = []
   public func selectSkill(_ command: OrcaComposerCommand) {
@@ -98,6 +106,9 @@ public final class ChatDraft {
   @ObservationIgnored var lastImages: [ChatDraftImage] = []
   @ObservationIgnored private var failedImages: [ChatDraftImage] = []
   public internal(set) var models = ChatModelMenu()
+  public internal(set) var agentMenu = AgentMenu()
+  /// The newest choice of an Agent on its way to the host. A message waits for it.
+  @ObservationIgnored var staging: Task<Result<OrcaStagedPick?, AgentProblem>, Never>?
   /// How full this chat's context window is. Nil until Orca counts it, and again while no count holds.
   public private(set) var contextUsage: OrcaContextUsage?
   /// Views observe only `contextUsage`, and only when the reading itself changes.
@@ -128,6 +139,8 @@ public final class ChatDraft {
   }
   public internal(set) var awaitingDispatch = false
   @ObservationIgnored var followUpAgent: String?
+  /// The host's Agents that read images.
+  @ObservationIgnored var imageAgents = Set<String>()
   @ObservationIgnored var followUpEpoch: UUID?
   @ObservationIgnored var observedOperation: String?
   @ObservationIgnored var dispatchConfirmed = false
@@ -260,6 +273,7 @@ struct ChatDraftCache {
   private(set) var active = ChatDraft()
 
   mutating func select(_ session: String?) {
+    active.pastChats = nil
     guard let session else {
       active = ChatDraft()
       return
@@ -279,7 +293,7 @@ struct ChatDraftCache {
           && draft.deliveryWarning == nil
           && !draft.submitting && !draft.pendingResponse && !draft.awaitingDispatch
           && draft.editor == nil && draft.action == nil && draft.actionError == nil
-          && draft.models.choice == nil
+          && draft.models.choice == nil && draft.agentMenu.choice == nil
       })
     {
       recent.remove(at: index)

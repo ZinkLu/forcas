@@ -14,7 +14,7 @@ struct StickyChat: View {
   var ready = true
 
   private var current: Bool {
-    store.detailTarget?.session != nil && store.detailTarget?.session == session.activeSessionId
+    store.detailTarget != nil && store.shownSession != nil && store.shownSession == session.activeSessionId
   }
 
   private var currentID: String? { current && ready ? session.activeSessionId : nil }

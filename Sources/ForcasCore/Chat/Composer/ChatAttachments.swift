@@ -73,6 +73,7 @@ extension ForcasStore {
       allowsChatActions, chatReady, activeDraft.models.epoch == connectionID,
       !activeDraft.models.loading
     else { return false }
+    if let next = nextAgent { return activeDraft.imageAgents.contains(next.target.agent) }
     return activeDraft.models.catalog?.acceptsImages ?? followUps.images
   }
 

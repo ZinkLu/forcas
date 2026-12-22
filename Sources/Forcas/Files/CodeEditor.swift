@@ -120,7 +120,7 @@ final class EditorBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     let payload: JSONValue = [
       "id": .string(document.id.uuidString), "text": .string(text), "markers": Self.markers(document),
       "name": .string(document.name), "suffix": .string(document.suffix),
-      "dark": .bool(dark), "wrapLines": .bool(wrapLines), "writable": true
+      "dark": .bool(dark), "wrapLines": .bool(wrapLines), "writable": .bool(!document.isReadOnly)
     ]
     guard let value = try? payload.encodeToString() else {
       failure(document.id)

@@ -3,11 +3,14 @@ import OrcaProtocol
 
 extension ForcasStore {
   public func submit(_ draft: ChatDraft) async {
+    if openPastChats(from: draft) { return }
     guard let action = replyActions.primary else { return }
     await submit(draft, delivery: action)
   }
 
   public func submit(_ draft: ChatDraft, delivery: OrcaChatDelivery) async {
+    // It only changes what is on screen, so a running turn doesn't hold it back.
+    if openPastChats(from: draft) { return }
     guard draft === activeDraft, canSubmit(delivery) else { return }
     if let command = ChatCommand(draft.text) {
       await run(command, draft: draft)
@@ -67,7 +70,8 @@ extension ForcasStore {
     let turnID = liveTurn.turnID
     let turnUser = liveTurn.latestUser
     let fence = currentFence
-    let pick = delivery == .steer ? nil : draft.models.choice
+    let next = nextAgent?.target.agent
+    let pick = delivery == .steer ? nil : ownChoice
     let modelRequest = draft.models.request
     let surface = navigation.surface
     isSendingMessage = true
@@ -81,11 +85,13 @@ extension ForcasStore {
     let tempID = "orca:\(operation)"
     var handedOff = false
     do {
+      // A choice that is still on its way decides which Agent answers.
+      _ = await draft.staging?.value
       // Never guess what the host can parse. A failed read ends here, before anything is sent.
       let capabilities = try await modelService.capabilities(client, epoch: epoch)
       guard selection == selectionID, draft === activeDraft, epoch == connectionID,
-        navigation.surface == surface, delivery == .steer || draft.models.choice == pick,
-        allowsChatActions, !Task.isCancelled
+        navigation.surface == surface, delivery == .steer || ownChoice == pick,
+        nextAgent?.target.agent == next, allowsChatActions, !Task.isCancelled
       else { return false }
       var fields = delivery.fields(text)
       if let pick {
@@ -94,7 +100,7 @@ extension ForcasStore {
           client, epoch: epoch, context: context, choice: pick)
         fields[key] = value
         guard selection == selectionID, draft === activeDraft, epoch == connectionID,
-          navigation.surface == surface, draft.models.choice == pick, allowsChatActions,
+          navigation.surface == surface, ownChoice == pick, allowsChatActions,
           !Task.isCancelled
         else { return false }
       }
@@ -111,8 +117,8 @@ extension ForcasStore {
         guard selection == selectionID, epoch == connectionID, draft === activeDraft,
           navigation.surface == surface, allowsChatActions, !waitingForAction, !draft.stopping,
           activeSessionStatus?.stopping != true,
-          delivery == .steer
-            || (draft.models.choice == pick && draft.models.request == modelRequest && !draft.models.invalid),
+          delivery == .steer || next != nil
+            || (ownChoice == pick && draft.models.request == modelRequest && !draft.models.invalid),
           !Task.isCancelled
         else { return false }
         guard let page = snapshot["page"], page["sessionId"]?.stringValue == sessionId,
@@ -140,7 +146,7 @@ extension ForcasStore {
       }
       try Task.checkCancellation()
       guard allowsChatActions, draft === activeDraft, epoch == connectionID, selection == selectionID,
-        navigation.surface == .gui, navigation.surface == surface
+        navigation.surface == .gui, navigation.surface == surface, nextAgent?.target.agent == next
       else { return false }
       if let composer,
         composer.messageText != text || composer.attachments.items != images || !composer.attachments.ready
@@ -157,7 +163,8 @@ extension ForcasStore {
         fields["body"] = .object(body)
       }
       OrcaSendTarget.name(
-        in: &fields, agent: activeSessionStatus?.publishedAgent, capabilities: capabilities)
+        in: &fields, agent: activeSessionStatus?.publishedAgent, target: nextAgent?.target,
+        capabilities: capabilities)
       let params = OrcaChatMutation.parameters(
         method: "agentSession.send", session: sessionId, fence: currentFence,
         operation: operation, fields: fields)
@@ -198,7 +205,13 @@ extension ForcasStore {
       {
         throw OrcaRpcError.rpcError(code: code, message: message)
       }
-      if let refusal = OrcaSendRefusal(reply) { throw refusal }
+      if let refusal = OrcaSendRefusal(reply) {
+        // The draft comes back with the reason next to the Agent that was picked.
+        if next != nil, let reason = OrcaSwitchRefusal(reply) {
+          draft.agentMenu.report(.refused(reason), for: next)
+        }
+        throw refusal
+      }
       guard draft.lastOperation == operation,
         let receipt = OrcaSendReceipt(reply, operation: operation, text: text)
       else { throw ChatConfigurationError.ambiguous }
@@ -237,6 +250,8 @@ extension ForcasStore {
         switch card.state {
         case .waiting, .returned:
           if current { draft.queue.acknowledge(card, versionAtSend: queueVersion) }
+          // Without a turn to wait for, the host holds it for something the old Agent still runs.
+          if next != nil, delivery == .message { draft.agentMenu.waitsForTask = true }
           if card.state == .returned {
             draft.deliveryWarning = "Message held in Orca’s queue."
             draft.lastOperation = nil

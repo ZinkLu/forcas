@@ -27,9 +27,6 @@ public struct GroupRetention: Equatable, Sendable {
   public func visible(_ key: Key, count: Int) -> Bool {
     count > 0 || pinned.contains(key) || key == retained
   }
-  public func ordered<Element>(_ items: [Element], key: (Element) -> Key) -> [Element] {
-    items.sorted { (pinned.firstIndex(of: key($0)) ?? Int.max) < (pinned.firstIndex(of: key($1)) ?? Int.max) }
-  }
   @discardableResult
   public mutating func sidebarAction() -> UInt64 {
     generation &+= 1

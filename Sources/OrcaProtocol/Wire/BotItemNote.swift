@@ -140,19 +140,12 @@ public struct BotItemQuestionState: Equatable, Sendable {
     return .settled(id, events: events, open: BotItemStatus(wire: status).isOpen)
   }
 
-  private func order(_ event: String) -> UInt64? {
-    let id = event.trimmingCharacters(in: .whitespacesAndNewlines)
-    let digits = id.hasPrefix("e") ? id.dropFirst() : id[...]
-    guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
-    return UInt64(digits)
-  }
-
   /// Stale snapshots cannot dismiss a question whose journal event has not reached the item yet.
   public func answered(_ question: BotItemNote.Question) -> Bool {
     guard uid == question.uid else { return false }
     guard let id = question.eventId else { return status != "needs_you" }
-    if let asked = order(id) {
-      guard let last = lastEventId.flatMap(order), last >= asked else { return false }
+    if let asked = BotItemEvent.order(id) {
+      guard let last = lastEventId.flatMap(BotItemEvent.order), last >= asked else { return false }
     }
     return waitingAsk != id
   }

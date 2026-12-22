@@ -45,6 +45,15 @@ public final class WorkerDockFeed {
     self.retry = retry
   }
 
+  /// Goes on where a visit to the same chat stops. Its rows show until the host answers. Like after a lost
+  /// connection, they authorize nothing.
+  convenience init(continuing last: WorkerDockFeed, client: any OrcaUnaryRpcTransport) {
+    self.init(party: last.party, client: client, seeds: last.seeds)
+    identities = last.identities
+    rows = last.rows
+    observe(last.presence)
+  }
+
   func observe(_ next: WorkerDockPresence?) {
     let changed = next != presence
     // A host may replace its dock store without dropping the transport. Its new revision

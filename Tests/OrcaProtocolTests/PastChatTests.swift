@@ -136,6 +136,31 @@ final class PastChatTests: XCTestCase {
     XCTAssertEqual(call.params["worktree"], "id:w")
     XCTAssertEqual(call.params["envelope"]?["clientOperationId"], "op-1")
     XCTAssertNil(call.params["forkFrom"])
+    XCTAssertNil(call.params["options"])
+  }
+
+  func testABotsPastChatKeepsTheBotsPermissionOrDoesNotOpen() async throws {
+    let transport = CompanionRPCFixture([
+      "agentSession.create": [["ok": true, "value": ["sessionId": "n"]]]
+    ])
+    let past = try XCTUnwrap(OrcaPastChat(row(), workspace: workspace, capabilities: full))
+    func resume(_ capabilities: OrcaHostCapabilities) async throws {
+      let client = try XCTUnwrap(AgentHistoryClient(transport, capabilities: capabilities))
+      try await client.resume(
+        past, agent: "claude", worktree: "id:folder:f", session: "n", operation: "o", permission: .ask)
+    }
+    do {
+      try await resume(full)
+      XCTFail("it would run with the host's default")
+    } catch {
+      XCTAssertEqual(
+        (error as? OrcaResumeFailure)?.text(agent: "claude"),
+        "Update Orca on this host to open this Bot’s past chats.")
+    }
+    let flags = full.flags.union(["agent-session.create-options.v1"]).map(JSONValue.string)
+    try await resume(OrcaHostCapabilities(status: ["capabilities": .array(flags)]))
+    let calls = await transport.calls
+    XCTAssertEqual(calls.map { $0.params["options"] }, [["permissionMode": "ask"]])
   }
 
   func testOnlyAManagedCodexHomeIsPreparedFirst() async throws {

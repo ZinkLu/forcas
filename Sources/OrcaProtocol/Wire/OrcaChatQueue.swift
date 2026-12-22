@@ -40,6 +40,14 @@ public struct OrcaFollowUps: Equatable, Sendable {
       capabilities?.attachments == true && agent?.isEmpty == false && matching.count == 1
       && matching.first?["capabilities"]?["imagePrompts"]?.boolValue == true
   }
+
+  /// The Agents that read images, from an `agentSession.agents` answer.
+  public static func imageAgents(_ inventory: JSONValue?) -> Set<String> {
+    let rows = inventory?["agents"]?.arrayValue ?? []
+    return Set(
+      rows.filter { $0["capabilities"]?["imagePrompts"]?.boolValue == true }
+        .compactMap { $0.nonemptyString("agent") })
+  }
 }
 
 public struct OrcaQueueCard: Sendable, Equatable, Identifiable {
@@ -62,6 +70,8 @@ public struct OrcaQueueCard: Sendable, Equatable, Identifiable {
   public let isCommand: Bool
   public let hasImages: Bool
   public let failureKind: String?
+  /// The Agent it was sent to, when its sender picked one.
+  public let targetAgent: String?
 
   public func fingerprint(session: String) -> String? {
     guard isPersonal || waitingAgentMail, var payload = body?.objectValue else { return nil }
@@ -95,6 +105,7 @@ public struct OrcaQueueCard: Sendable, Equatable, Identifiable {
     self.body = body
     fromAgent = body?["from"] != nil
     failureKind = value["returnedRejection"]?["kind"]?.stringValue
+    targetAgent = value.nonemptyString("targetAgent")
     isCommand = body?["command"] != nil
     // A receipt has no body. Do not expose controls until the card itself is published.
     let protectedKeys = [

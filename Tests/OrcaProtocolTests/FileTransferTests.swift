@@ -415,6 +415,7 @@ final class FileTransferTests: XCTestCase {
     XCTAssertEqual(reason("staged_save_limit"), .busy)
     XCTAssertEqual(reason("A file or folder named 'a' already exists in this location"), .nameTaken)
     XCTAssertEqual(reason("Something else"), .other(detail: "Something else"))
+    XCTAssertEqual(reason("staged_save_target_moved"), .other(detail: nil), "a bare code explains nothing")
     XCTAssertEqual(OrcaTransferProblem(OrcaRpcError.timeout), .disconnected)
     XCTAssertEqual(OrcaTransferProblem(CocoaError(.fileWriteOutOfSpace)), .noSpace)
     XCTAssertEqual(OrcaTransferProblem.disconnected.text(uploading: true), "Connection lost")

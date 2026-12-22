@@ -149,18 +149,42 @@ final class CompanionStateTests: XCTestCase {
     }
   }
 
-  func testPinOrderingKeepsStableGroupsAndDistinctRuntimes() {
-    let a = GroupRetention.Key.worktree(source: "a", host: "local", id: "main")
-    let b = GroupRetention.Key.worktree(source: "b", host: "local", id: "main")
-    let c = GroupRetention.Key.host("gpu-01")
-    let d = GroupRetention.Key.host("local")
-    var pins = GroupRetention(pinned: [b, b])
-    XCTAssertEqual(pins.pinned, [b])
-    XCTAssertFalse(pins.visible(a, count: 0))
-    pins.toggle(c, count: 0)
-    XCTAssertEqual(pins.ordered([d, a, b, c], key: { $0 }), [c, b, d, a])
-    pins.toggle(c, count: 1)
-    XCTAssertEqual(pins.ordered([d, a, b, c], key: { $0 }), [b, d, a, c])
+  func testDraggingDealsOutOnlyThePlacesOnScreen() {
+    var order = SidebarOrder()
+    func shown(_ ids: [String]) -> [String] { order.arranged(ids, .projects, id: { $0 }) }
+    XCTAssertEqual(shown(["a", "b", "c"]), ["a", "b", "c"])
+    order.move("c", onto: "a", among: ["a", "b", "c"], .projects)
+    XCTAssertEqual(shown(["a", "b", "c"]), ["c", "a", "b"])
+    order.move("c", onto: "a", among: ["c", "a", "b"], .projects)
+    XCTAssertEqual(shown(["a", "b", "c"]), ["a", "c", "b"])
+    // "c" is on an offline host now. It stays between the two that swap.
+    order.move("b", onto: "a", among: ["a", "b"], .projects)
+    XCTAssertEqual(shown(["a", "b", "c"]), ["b", "c", "a"])
+    XCTAssertEqual(shown(["new", "a", "b"]), ["b", "a", "new"], "a new row goes last")
+    order.move("new", onto: "missing", among: ["b", "a", "new"], .projects)
+    XCTAssertEqual(order.ids(.projects), ["b", "c", "a"])
+    XCTAssertTrue(order.ids(.bots).isEmpty)
+  }
+
+  @MainActor
+  func testOldPinsBecomeAnOrderOnce() throws {
+    let preferences = TestPreferences()
+    let tree = GroupRetention.Key.worktree(source: "a", host: "local", id: "main")
+    let hosts: [GroupRetention.Key] = [.host("gpu-01"), .host("alias:me@box")]
+    preferences.lists["companion.pins"] = try (hosts + [tree, tree]).map {
+      String(decoding: try JSONEncoder().encode($0), as: UTF8.self)
+    }
+    preferences.lists["companion.bots"] = ["a\u{1f}two"]
+    let app = CompanionStore(preferences: preferences)
+    XCTAssertEqual(app.order.ids(.hosts), ["gpu-01", "alias:me@box"])
+    XCTAssertEqual(app.order.ids(.worktrees), ["a\u{1f}local\u{1f}main"])
+    XCTAssertEqual(app.order.ids(.bots), ["a\u{1f}two"])
+    XCTAssertEqual(app.directAliases.map(\.alias), ["me@box"], "a typed address is still offered")
+    XCTAssertTrue(app.retention.pinned.isEmpty)
+    XCTAssertEqual(preferences.lists["companion.pins"], [])
+    let again = CompanionStore(preferences: preferences)
+    XCTAssertEqual(again.order, app.order)
+    XCTAssertEqual(again.directAliases, app.directAliases)
   }
 
   func testReadMarkersNoticeMissedTurnButNotTitleChangesOrFailedWork() {

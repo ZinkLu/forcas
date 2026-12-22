@@ -97,7 +97,7 @@ struct ComposerEditor: NSViewRepresentable {
 /// Style only committed references. The backing string, clipboard and host payload stay plain text.
 enum ComposerPills {
   private static let expression = try? NSRegularExpression(
-    pattern: #"(?<!\S)(?:@"(?:\\.|[^"\\\r\n])+"|[@$](?![$("])[^\s\x60]+|^/[\w-]+)(?=[ \t])"#)
+    pattern: #"(?<!\S)(?:@"(?:\\.|[^"\\\r\n])+"|[@$](?![$("])[^\s\x60]+|^/[\w:-]+)(?=[ \t])"#)
 
   static func ranges(in text: String) -> [NSRange] {
     guard text.contains("@") || text.contains("$") || text.contains("/") else { return [] }

@@ -398,6 +398,10 @@ public enum ActivitySegment: Identifiable, Equatable, Sendable {
       }
       switch item.annotation {
       case .notice(.compacted): return .step(.compaction)
+      // A plain line about what the Agent does next, like text between two tools.
+      case .notice(.progress):
+        if case .systemNote(let text) = item.kind { return text.isEmpty ? .silent : .text }
+        return .alone
       case .image(let image): return image.origin == .viewed || image.origin == .tool ? .picture : .alone
       case .notice, .turn, .needsOrca, .compactCommand: return .alone
       case .plain, .tool: break

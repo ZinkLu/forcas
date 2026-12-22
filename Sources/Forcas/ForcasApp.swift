@@ -93,6 +93,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
       ui.show(nil)
     } else if ui.store.files.document != nil {
       ui.dismissFile()
+    } else if ui.store.workerView != nil {
+      Task { await ui.store.closeWorker() }
     } else {
       controller?.hide()
     }

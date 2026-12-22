@@ -159,7 +159,6 @@ final class RemoteCreationTests: XCTestCase {
       ]
     ])
     let client = WorktreeClient(transport, capabilities: host(.exactBranch, .repeatableWorktree))
-    XCTAssertTrue(client.canRepeat)
     let made = try await client.create(
       NewOrcaWorktree(
         repository: "r", name: "feat-login", branch: "feat/login", base: "origin/main", setup: .skip,
@@ -176,6 +175,33 @@ final class RemoteCreationTests: XCTestCase {
         "baseBranch": "origin/main", "setupDecision": "skip", "clientMutationId": "m", "activate": false,
         "createdWithAgent": "codex"
       ])
+  }
+
+  func testALostWorktreeIsAskedForWithTheSameRequest() async throws {
+    let made: JSONValue = ["worktree": ["id": "w", "path": "/x/a", "branch": "refs/heads/a"]]
+    let transport = CompanionRPCFixture(["worktree.create": [made, made]])
+    let draft = NewOrcaWorktree(repository: "r", name: "a", mutation: "m")
+    let exact = try await WorktreeClient(
+      transport, capabilities: host(.repeatableWorktree, .worktreeRepeatOnly)
+    ).repeated(draft)
+    XCTAssertEqual(exact?.id, "w")
+    let same = try await WorktreeClient(transport, capabilities: host(.repeatableWorktree)).repeated(draft)
+    XCTAssertEqual(same?.id, "w")
+    let never = try await WorktreeClient(transport, capabilities: host()).repeated(draft)
+    XCTAssertNil(never, "an older host would make a second worktree")
+    let calls = await transport.calls
+    XCTAssertEqual(calls.map { $0.params["clientMutationId"] }, ["m", "m"])
+    XCTAssertEqual(calls.map { $0.params["clientMutationReplayOnly"] }, [true, nil])
+    await transport.refuse("worktree.create", code: "retry_not_replayable")
+    let forgotten = try await WorktreeClient(
+      transport, capabilities: host(.repeatableWorktree, .worktreeRepeatOnly)
+    ).repeated(draft)
+    XCTAssertNil(forgotten)
+    await transport.refuse("worktree.create", code: "runtime_error")
+    do {
+      _ = try await WorktreeClient(transport, capabilities: host(.repeatableWorktree)).repeated(draft)
+      XCTFail("the first try failed, and the host says so")
+    } catch { XCTAssertEqual((error as? OrcaRpcError)?.code, "runtime_error") }
   }
 
   func testAnExactBranchNeedsTheFeature() throws {
@@ -348,6 +374,28 @@ final class RemoteCreationTests: XCTestCase {
     XCTAssertEqual(calls.count, 1, "an older host would start a second Agent")
   }
 
+  func testARefusedQuestionSaysNothingAboutTheFirstTry() async throws {
+    let transport = CompanionRPCFixture([:])
+    let client = AgentLaunchClient(transport, capabilities: modern)
+    for code in [
+      "agent_session_operation_unknown", "agent_session_operation_expired", "method_not_found", "forbidden",
+      "invalid_argument", "agent_launch_pane_already_live", "agent_launch_session_already_exists"
+    ] {
+      await transport.refuse("agent.launchReplay", code: code)
+      let answer = try await client.replay(draft(.terminal))
+      XCTAssertNil(answer, code)
+    }
+    await transport.refuse("agent.launchReplay", code: "agent_not_found")
+    do {
+      _ = try await client.replay(draft(.terminal))
+      XCTFail("the first try failed for this reason")
+    } catch { XCTAssertEqual((error as? OrcaRpcError)?.code, "agent_not_found") }
+    XCTAssertTrue(AgentLaunchClient.isUnknown(.timeout))
+    XCTAssertTrue(
+      AgentLaunchClient.isUnknown(.rpcError(code: "agent_session_operation_unknown", message: "")))
+    XCTAssertFalse(AgentLaunchClient.isUnknown(.rpcError(code: "agent_not_found", message: "")))
+  }
+
   func testAnOlderHostStartsATerminalAgentWithItsStrictFields() async throws {
     let transport = CompanionRPCFixture([
       "terminal.createAgentSession": [["terminal": ["handle": "h"], "disposition": "created"]]
@@ -462,5 +510,22 @@ final class RemoteCreationTests: XCTestCase {
       projects: ["projects": [["id": "p", "displayName": "App", "sourceRepoIds": ["r1", "r2"]]]],
       processes: ["worktrees": []])
     XCTAssertEqual(catalog.projects.first?.repositories, ["r1", "r2"])
+  }
+
+  func testAProjectLeavesOutRepositoriesThisComputerDoesNotHave() {
+    let catalog = WorkspaceCatalog(
+      projects: [
+        "projects": [["id": "p", "displayName": "App", "sourceRepoIds": ["here", "ssh", "hidden", "both"]]]
+      ],
+      processes: ["worktrees": []],
+      repositories: [
+        "repos": [
+          ["id": "here", "path": "/a", "executionHostId": "local"],
+          ["id": "ssh", "path": "/b", "connectionId": "box"],
+          ["id": "hidden", "path": "/c", "hiddenAt": 5],
+          ["id": "both", "path": "/d", "executionHostId": "ssh:box"], ["id": "both", "path": "/e"]
+        ]
+      ])
+    XCTAssertEqual(catalog.projects.first?.repositories, ["here", "both"])
   }
 }

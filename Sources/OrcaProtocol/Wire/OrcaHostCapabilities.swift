@@ -21,8 +21,10 @@ public struct OrcaHostCapabilities: Sendable, Equatable {
     case resumeSubfolder = "agent-session.structured.resume-subfolder-cwd.v1"
     case switchProvider = "agent-session.switch-provider.v2"
     case stagedTarget = "agent-session.staged-target-selection.v1"
+    case pickedAgentCommands = "agent-session.picked-agent-commands.v1"
     case cancellableClone = "mobile.clone-cancel.v1"
     case repeatableWorktree = "worktree.create-idempotency.v1"
+    case worktreeRepeatOnly = "worktree.create-replay-only.v1"
     case exactBranch = "worktree.create.exact-name.v1"
     case projectLaunchContext = "preflight.project-launch-context.v1"
     case agentLaunch = "agent.launch.v2"
@@ -41,12 +43,18 @@ public struct OrcaHostCapabilities: Sendable, Equatable {
   public let chat: OrcaModelCapabilities
   public let machineName: String?
   public let appVersion: String?
+  /// How other hosts name this one to each other.
+  public let peerFingerprint: String?
+  /// New with every start of Orca. What it only keeps in memory is gone once this changed.
+  public let runtimeID: String?
 
   public init(status: JSONValue) {
     flags = Set(status["capabilities"]?.stringArrayValue ?? [])
     chat = OrcaModelCapabilities(status: status)
     machineName = status.nonemptyString("machineName")
     appVersion = status.nonemptyString("appVersion")
+    peerFingerprint = status.nonemptyString("peerFingerprint")
+    runtimeID = status.nonemptyString("runtimeId")
   }
 
   public func has(_ feature: Feature) -> Bool { flags.contains(feature.rawValue) }

@@ -22,12 +22,17 @@ public final class HostConnection {
   public var isStartingServe = false
   public var lastErrorMessage: String?
   public internal(set) var runtimeIsLocal = false
+  /// Nil until a feature has asked. A new connection may reach a newer or an older host.
+  public internal(set) var capabilities: OrcaHostCapabilities?
+  /// The last attempt was refused because this Mac's access was taken back.
+  public internal(set) var accessRevoked = false
   internal var currentRuntimeId: String?
   internal var currentIdentity: String?
   internal var remoteIdentity: Data?
   internal var connectedOffer: OrcaPairingOffer?
   internal var currentFence: Int = 1
 
+  @ObservationIgnored let capabilityCache = HostCapabilityCache()
   @ObservationIgnored let statusChanged = PassthroughSubject<OrcaConnectionStatus, Never>()
   @ObservationIgnored let connectionIDChanged = PassthroughSubject<UUID, Never>()
 
@@ -94,6 +99,7 @@ public final class HostConnection {
   public func invalidateTransports() {
     connectedOffer = nil
     connectionID = UUID()
+    capabilities = nil
     pollingTask?.cancel()
     pollingTask = nil
     runtimeIsLocal = false
@@ -134,7 +140,7 @@ public final class HostConnection {
       let error = result["error"]
       throw OrcaRpcError.rpcError(
         code: error?["code"]?.stringValue ?? "not_accepted",
-        message: error?["message"]?.stringValue ?? "Orca rejected the operation.",
+        message: (error ?? result["refusal"])?["message"]?.stringValue ?? "Orca rejected the operation.",
         refusal: OrcaRefusal(error: error) ?? OrcaRefusal(result["refusal"])
       )
     }

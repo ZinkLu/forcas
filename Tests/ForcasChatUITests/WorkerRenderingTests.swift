@@ -260,6 +260,28 @@ extension ChatStreamPolishTests {
 }
 
 extension WorkerRenderingTests {
+  func testOnlyWorkersAtWorkAreCounted() throws {
+    let rows = [
+      ("a", "worker", "running"), ("b", "worker", "starting"), ("c", "worker", "stopping"),
+      ("d", "worker", "saving"), ("e", "worker", "waiting"), ("f", "worker", "needs-you"),
+      ("g", "worker", "unavailable"), ("h", "agent", "running"), ("i", "command", "running"),
+      ("j", "monitor", "running")
+    ]
+    var turn = ChatTurnIndicator()
+    turn.workerState.dockAvailable = true
+    turn.workerState.dockIdentities = try rows.map { row in
+      try XCTUnwrap(
+        WorkerDockIdentity([
+          "id": .string(row.0), "dispatchId": .string(row.0), "kind": .string(row.1),
+          "state": .string(row.2)
+        ]))
+    }
+    XCTAssertEqual(WorkerRoster(turn).rows.count, rows.count)
+    XCTAssertEqual(WorkerRoster(turn).running, 3)
+    turn.workerState.approvals = [try WorkerFixtures.approval("a")]
+    XCTAssertEqual(WorkerRoster(turn).running, 2, "It waits for a person")
+  }
+
   func testPriorityPluralizationAndClosedDockIgnoreLaggingSessions() throws {
     var turn = try WorkerFixtures.turn()
     let mira = try WorkerFixtures.approval("a")

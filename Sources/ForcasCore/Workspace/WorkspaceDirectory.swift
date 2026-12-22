@@ -136,10 +136,19 @@ public struct WorkspaceSource: Identifiable {
   }
 
   var isReachable: Bool { available && session.connectionStatus.isConnected }
+  /// Nil for this Mac's own Orca, which is not in its registry.
+  var publicKey: String? { registration?.offer?.publicKeyB64 }
   /// Orca lists this host. Losing its connection does not remove it, so its last known rows stay.
   var isPaired: Bool { available && registration != nil }
   var isOffline: Bool { isPaired && !isReachable }
   var isShown: Bool { isPaired || isReachable }
+
+  /// For a host picker. It lists every host Orca knows, also one that has to be paired again.
+  public func availability(for features: [OrcaHostCapabilities.Feature] = []) -> HostAvailability {
+    HostAvailability(
+      session.connectionStatus, accessRevoked: session.connection.accessRevoked, hasAddress: available,
+      capabilities: session.connection.capabilities, needing: features)
+  }
 }
 
 /// One independent store per authenticated environment. Session, workspace and terminal

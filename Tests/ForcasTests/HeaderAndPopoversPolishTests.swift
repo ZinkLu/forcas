@@ -102,7 +102,8 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
       throws -> OrcaAccountUsage
     {
       let value: JSONValue = [
-        "status": "ok", "account": ["email": .string(email + "@example.test")],
+        "status": "ok",
+        "account": ["email": .string(email + "@example.test"), "providerAccountId": .string(email)],
         "rateLimits": [
           "provider": .string(provider), "status": "ok", "planType": .string(plan),
           "session": ["usedPercent": .int(percent), "windowMinutes": 300, "resetDescription": "32m"],

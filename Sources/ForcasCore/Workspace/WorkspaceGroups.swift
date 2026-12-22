@@ -43,10 +43,17 @@ public struct WorkspaceProjectGroup: Identifiable {
     public var baseBranch: OrcaBranch? { workspace.branch.map(OrcaBranch.init) }
   }
 
+  /// The project on one of its hosts. It can be there without any worktree.
+  public struct Setup {
+    public let source: WorkspaceSource
+    public let project: OrcaProject
+  }
+
   public let id: ID
   public let title: String
   public let labels: [String]
   public let trees: [Tree]
+  public let setups: [Setup]
 }
 
 extension WorkspaceDirectory {
@@ -67,14 +74,13 @@ extension WorkspaceDirectory {
 
   public var projects: [WorkspaceProjectGroup] {
     typealias Group = WorkspaceProjectGroup
-    typealias Setup = (source: WorkspaceSource, project: OrcaProject)
-    var setups: [Group.ID: [Setup]] = [:]
+    var setups: [Group.ID: [Group.Setup]] = [:]
     var order: [Group.ID] = []
     for source in sources where source.isShown {
       for project in source.session.navigation.catalog?.projects ?? [] {
         let id = Group.ID(source: source.id, project: project.id)
         if setups[id] == nil { order.append(id) }
-        setups[id, default: []].append((source, project))
+        setups[id, default: []].append(.init(source: source, project: project))
       }
     }
     let counts = Dictionary(grouping: order) { id -> String in
@@ -88,7 +94,8 @@ extension WorkspaceDirectory {
       let siblings = counts[first.source.id + "\0" + label] ?? []
       let title = Self.distinctTitle(label, index: siblings.firstIndex(of: id), count: siblings.count)
       var rows: [Group.Tree] = []
-      for (source, project) in list {
+      for setup in list {
+        let (source, project) = (setup.source, setup.project)
         // The protocol layer resolves displayName and shortens refs before numbering peers.
         let sameName = Dictionary(grouping: project.workspaces, by: \.name)
         for tree in project.workspaces {
@@ -101,7 +108,8 @@ extension WorkspaceDirectory {
               title: name))
         }
       }
-      groups.append(.init(id: id, title: title, labels: list.map(\.source.label), trees: rows))
+      groups.append(
+        .init(id: id, title: title, labels: list.map(\.source.label), trees: rows, setups: list))
     }
     // Interleave projects, preserving Orca's own workspace order within a setup.
     return groups.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }

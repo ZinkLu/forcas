@@ -173,24 +173,6 @@ extension WorkerFeedTests {
       ])
   }
 
-  func testPartyLookupReopensOnlyExplicitLocalTerminal() async throws {
-    let client = MockWebSocketTransport()
-    await client.on("orchestration.partyLocation") { _ in ["location": nil, "lost": "terminal"] }
-    await client.on("orchestration.partyOpen") { _ in ["location": ["kind": "terminal", "handle": "term_a"]] }
-    let store = connected(client)
-    let link = try XCTUnwrap(WorkerLink(address: "dispatch:d1", messageIds: ["mail-id"]))
-    let lost = try await store.locateWorker(link, allowReopen: false)
-    XCTAssertEqual(lost, .lost(kind: "terminal", pairedServer: nil))
-    let opened = try await store.locateWorker(link, allowReopen: true)
-    XCTAssertEqual(opened, .terminal(handle: "term_a", environment: nil))
-    let calls = await client.calls
-    XCTAssertEqual(
-      calls.map(\.method),
-      ["orchestration.partyLocation", "orchestration.partyLocation", "orchestration.partyOpen"])
-    XCTAssertTrue(calls.allSatisfy { $0.params == ["address": "dispatch:d1", "messageIds": ["mail-id"]] })
-    XCTAssertNil(WorkerLink(address: "dispatch:d1", messageIds: Array(repeating: "x", count: 51)))
-  }
-
   func testRewindUsesOnlyTurnOpenersAndGuardsConfirmedEpoch() async throws {
     let client = MockWebSocketTransport()
     let store = connected(client)
@@ -214,7 +196,8 @@ extension WorkerFeedTests {
     let opener = try user("root", sequence: 3, turn: turn)
     let lifecycle = try XCTUnwrap(
       OrcaChatItem.parse([
-        "itemId": "turn", "sequence": 4, "body": ["kind": "turn", "state": "completed", "userItemId": "root"]
+        "itemId": "turn", "sequence": 4,
+        "body": ["kind": "turn", "state": "completed", "userItemId": "root"]
       ]))
     let items = [
       try user("old", sequence: 1), opener, lifecycle,
@@ -236,7 +219,8 @@ extension WorkerFeedTests {
     store.stageBatch([:], batch: ["cursor": ["epoch": "before", "sequence": 8]])
     await store.rewind(stale, in: draft)
     let request = try XCTUnwrap(store.rewindRequest(for: opener))
-    await client.on("agentSession.rewind") { _ in ["ok": true, "value": ["itemId": "root", "epoch": "after"]]
+    await client.on("agentSession.rewind") { _ in
+      ["ok": true, "value": ["itemId": "root", "epoch": "after"]]
     }
     await client.on("agentSession.history") { _ in ["page": ["epoch": "after", "items": []]] }
     draft.text = "Draft"

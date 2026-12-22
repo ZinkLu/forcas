@@ -72,8 +72,11 @@ public struct ChatReplyActions: Equatable, Sendable {
   public let queue: Bool
   public let primary: OrcaChatDelivery?
 
-  init(working: Bool, permissions: OrcaFollowUps?, compacting: Bool, blocked: Bool) {
-    steer = working && !blocked && !compacting && permissions?.steer == true
+  /// - Parameter switching: The message is for another Agent. It can't join this Agent's turn.
+  init(
+    working: Bool, permissions: OrcaFollowUps?, compacting: Bool, blocked: Bool, switching: Bool = false
+  ) {
+    steer = working && !blocked && !compacting && !switching && permissions?.steer == true
     queue = working && !blocked && permissions?.queue == true
     if blocked {
       primary = nil
@@ -105,6 +108,7 @@ extension ForcasStore {
     guard !Task.isCancelled, selectionID == binding, epoch == connectionID, draft === activeDraft,
       chatModelContext.agent == agent, allowsChatActions
     else { return }
+    draft.imageAgents = OrcaFollowUps.imageAgents(inventory)
     draft.followUps = OrcaFollowUps(agent: agent, inventory: inventory, capabilities: flags)
     draft.followUpAgent = agent
     draft.followUpEpoch = epoch
@@ -145,7 +149,8 @@ extension ForcasStore {
     ChatReplyActions(
       working: isActiveSessionWorking, permissions: followUps, compacting: compacting,
       blocked: waitingForAction || activeDraft.stopping || activeSessionStatus?.stopping == true
-        || activeDraft.queue.pause != nil || readOnlyReason != nil)
+        || activeDraft.queue.pause != nil || readOnlyReason != nil,
+      switching: nextAgent != nil)
   }
 
   public func canSubmit(_ delivery: OrcaChatDelivery) -> Bool {
@@ -165,8 +170,11 @@ extension ForcasStore {
       // Steering changes the current input, never a model or an effort setting.
       return liveTurn.working && replyActions.steer
     }
-    guard !activeDraft.models.invalid,
-      activeDraft.models.choice == nil || activeDraft.models.epoch == connectionID
+    // A message for another Agent takes nothing from this menu.
+    guard
+      nextAgent != nil
+        || (!activeDraft.models.invalid
+          && (activeDraft.models.choice == nil || activeDraft.models.epoch == connectionID))
     else { return false }
     if delivery == .queue { return liveTurn.working && replyActions.queue }
     return canEditModel && !activeDraft.pendingResponse

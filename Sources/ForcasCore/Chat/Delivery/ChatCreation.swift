@@ -233,7 +233,7 @@ extension ForcasStore {
           method: "agentSession.create", params: params, timeoutSeconds: 30)
         guard valid(form) else { return }
         guard response["ok"]?.boolValue == true, response["value"]?["sessionId"]?.stringValue == id else {
-          throw OrcaRpcError.invalidResponse
+          throw OrcaRpcError.refused(response)
         }
         reused = false
         session = id
@@ -301,7 +301,11 @@ extension ForcasStore {
     } catch {
       guard valid(form) else { return }
       if creationRequested {
-        form.error = "Couldn’t confirm creation. Refresh the sidebar before retrying."
+        // Only a lost answer may hide a chat that exists.
+        let refusal = (error as? OrcaRpcError).flatMap { AgentLaunchClient.isUnknown($0) ? nil : $0 }
+        form.error =
+          refusal.map { $0.hostMessage ?? "Orca didn’t start the chat." }
+          ?? "Couldn’t confirm creation. Refresh the sidebar before retrying."
       } else {
         form.error = ChatConfigurationError.display(error)
       }

@@ -105,4 +105,19 @@ final class RemoteFileCacheTests: XCTestCase {
     XCTAssertNil(removedB)
     XCTAssertNotNil(keptHome)
   }
+
+  func testClearingRemovesTheCopiesOfEveryHostAndNothingElse() async throws {
+    let cache = RemoteFileCache(directory: root, byteLimit: 4096, countLimit: 16)
+    await cache.removeAll()
+    let keys = ["work", "home"].map { Key(host: $0, path: "Sources/A.swift", revision: "1") }
+    for key in keys { _ = try await cache.store(Data("a".utf8), for: key) }
+    let foreign = root.appendingPathComponent("notes.txt")
+    try Data("mine".utf8).write(to: foreign)
+    await cache.removeAll()
+    for key in keys {
+      let copy = await cache.lookup(key)
+      XCTAssertNil(copy)
+    }
+    XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path), ["notes.txt"])
+  }
 }

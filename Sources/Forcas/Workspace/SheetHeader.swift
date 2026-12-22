@@ -57,13 +57,13 @@ struct SheetHeader: View {
     .padding(.trailing, previewing ? 12 : 16)
     .frame(height: CompanionLayout.header)
     .background {
-      if !previewing, store.selection?.isTerminal == true {
+      if !previewing, store.showsTerminal {
         TerminalHeaderBackground(terminal: store.session.terminal)
       }
     }
     .contentShape(Rectangle()).windowDrag(ui)
     .overlay(alignment: .bottom) {
-      if previewing || store.selection?.isTerminal != true {
+      if previewing || !store.showsTerminal {
         Rectangle().fill(glass.subtle).frame(height: CompanionLayout.hairline).allowsHitTesting(false)
       }
     }
@@ -130,7 +130,19 @@ struct SheetHeader: View {
   }
 
   @ViewBuilder private var title: some View {
-    if let group = store.group {
+    if let worker = store.workerView {
+      HStack(spacing: 8) {
+        IconAction("Back", "arrow-left", side: 24, size: 13, svg: true) {
+          Task { await store.closeWorker() }
+        }
+        Text(verbatim: worker.title).font(.system(size: 14, weight: .medium))
+          .foregroundStyle(glass.primary).lineLimit(1).truncationMode(.tail)
+        if worker.isReadOnly {
+          Text(verbatim: "Read-only · " + worker.host).font(CompanionType.micro.regular)
+            .foregroundStyle(glass.tertiary).lineLimit(1)
+        }
+      }
+    } else if let group = store.group {
       Button {
         ui.toggle(.sessionList)
       } label: {

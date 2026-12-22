@@ -36,6 +36,8 @@ public final class BotRoster {
   }
   public internal(set) var completions = BotCompletionOrder()
   public internal(set) var botsError: String?
+  /// False while the person has Bots turned off on this host. It makes no new one then.
+  public internal(set) var botsEnabled = true
   internal var usesCompletionFeed = false
 
   @ObservationIgnored let botsChanged = PassthroughSubject<[OrcaBot], Never>()
@@ -114,6 +116,7 @@ public final class BotRoster {
         "staleInMs": raw["needsYouStaleInMs"] ?? .null
       ], onStale: onStaleCounts)
     if botsError != nil { botsError = nil }
+    if botsEnabled != snap.botsEnabled { botsEnabled = snap.botsEnabled }
     if bots != snap.bots {
       let previousBots = Dictionary(bots.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
       for bot in snap.bots
@@ -244,6 +247,7 @@ public final class BotRoster {
       detail.updatedAt >= (next[sid]?.updatedAt ?? 0)
     {
       detail.publishedAgent = next[sid]?.publishedAgent
+      detail.stagedPick = next[sid]?.stagedPick
       next[sid] = detail
     }
     if sessionStatuses != next { sessionStatuses = next }
