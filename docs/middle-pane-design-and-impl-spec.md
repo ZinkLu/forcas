@@ -97,6 +97,7 @@
 | Keep Open | Worker 完成后，Header 右侧显示它和倒计时 | Orca 约 2 分钟后自动关闭 Worker 的终端 |
 | 队列没有 Pause | 运行时每条消息可以 Steer，主机扣住队列时显示 Resume，见 5.10 | 基线画了 Pause，但 Orca 没有暂停队列的接口，应用也从来没有显示过它 |
 | 正在写的文字 | 轨迹条正下方的流式文字，先在条里显示成 “Writing 0:05”。后面还有步骤就收进条里，没有就是回答，见 5.5 | 主机不区分过渡文字和回答。这样两种结局都不会让画面跳动 |
+| 列表的字号 | 列表、表格、公式和提示块用 12 号，正文是 13 号 | 设计稿这样画。现在界面里的列表也是 13 号，改完会小一号 |
 | 动效的数值 | 1.7 的时长和幅度是起始值 | 用户定了方向，具体数值要在 Mac 上看过再定 |
 | `/` 菜单 | 命令和 Skill 在同一个列表里，标题是 “Commands and Skills” | 在 Orca 里，除了 Codex，Skill 也用 `/` 打开 |
 | `/resume` 的面板 | 在输入框上方的同一块面板里选，只列当前工作区里的会话 | 不离开输入框，也不用新做一个窗口 |
@@ -1713,7 +1714,7 @@ Task Item、Permission、提问共用一个外框：宽度占满消息列，内�
 画板：`blocks/message-cards.elyx`、`screens/companion-main.elyx`、`screens/motion-streaming-kit.elyx`。
 
 - **用户气泡**：贴合内容，最宽 456，内边距 8 和 12，圆角 12，13 号。`userMessageShort` 是短消息，`userMessageLong` 是长消息。悬停时显示时间、Copy 和 Rewind。超过 176 高时折叠，写 “Show More”，展开后写 “Show Less”。
-- **回答**：13 号正文，没有气泡。代码块用编辑器同一套 GitHub 配色，底色是 `syntax.block`。在气泡里底色换成 `syntax.bg`，否则看不出边界。表格和代码块自己横向滚动，消息区不横向滚动。
+- **回答**：13 号正文，没有气泡。列表、表格、公式和提示块用 12 号。代码块用编辑器同一套 GitHub 配色，底色是 `syntax.block`。在气泡里底色换成 `syntax.bg`，否则看不出边界。表格和代码块自己横向滚动，消息区不横向滚动。
 - **恢复**（`usageResume`、`usageFailed`、`interruptedResume`、`restartResume`）：按钮靠右，依次是 Cancel、Switch、Continue。失败后最后一个是 Retry。没有核实过的去处时不显示 Switch。
 - **流式输出**：不逐字、不逐词。新文字成片地柔和渐现，末尾跟着一粒 2 × 12 的墨滴，画面平滑贴底，写完后墨滴淡出。数值和规则见 1.7。
 - **选择文字**：正文可以跨段、跨行选择。图标、按钮、计数和时间设 `user-select: none`，复制出来的内容才干净。
