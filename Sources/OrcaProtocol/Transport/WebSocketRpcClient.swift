@@ -16,8 +16,8 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
   private let capabilities: [String]?
   private let otherBinary: (@Sendable (Data) -> Void)?
   private var terminalRoutes = TerminalRoutes()
-  private var session: URLSession?
-  private var task: URLSessionWebSocketTask?
+  private let handshakeTimeout: Duration
+  private var connection: WebSocketConnection?
   private var e2ee: E2EEv2ClientSession?
   private var receiveLoopTask: Task<Void, Never>?
   private var heartbeatTask: Task<Void, Never>?
@@ -32,11 +32,13 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
   public init(
     offer: OrcaPairingOffer,
     capabilities: [String]? = nil,
-    otherBinary: (@Sendable (Data) -> Void)? = nil
+    otherBinary: (@Sendable (Data) -> Void)? = nil,
+    handshakeTimeout: Duration = .seconds(10)
   ) {
     self.offer = offer
     self.capabilities = capabilities
     self.otherBinary = otherBinary
+    self.handshakeTimeout = handshakeTimeout
   }
 
   public func setStateHandler(_ handler: @escaping @Sendable (OrcaRpcTransportState) -> Void) {
@@ -53,35 +55,29 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
       throw err
     }
 
-    let config = URLSessionConfiguration.ephemeral
-    config.timeoutIntervalForRequest = 10
-    config.waitsForConnectivity = false
-    let urlSession = URLSession(configuration: config)
-    let wsTask = urlSession.webSocketTask(with: url)
-    wsTask.maximumMessageSize = 16 * 1024 * 1024
-    wsTask.resume()
-
-    self.session = urlSession
-    self.task = wsTask
-    let timeout = Task {
-      do { try await Task.sleep(for: .seconds(10)) } catch { return }
-      wsTask.cancel(with: .goingAway, reason: nil)
+    let socket = WebSocketConnection(url: url)
+    connection = socket
+    // The attempt ends here even if the socket never reports back. Time asleep counts, so an attempt
+    // that slept through its deadline is over as soon as the Mac wakes.
+    let deadline = Task { [handshakeTimeout] in
+      do { try await Task.sleep(for: handshakeTimeout) } catch { return }
+      socket.retire(OrcaRpcError.timeout, code: .goingAway)
     }
-    defer { timeout.cancel() }
+    defer { deadline.cancel() }
 
     do {
       try await withTaskCancellationHandler {
-        try await handshake(wsTask)
+        try await handshake(socket)
       } onCancel: {
-        wsTask.cancel(with: .goingAway, reason: nil)
+        socket.retire(CancellationError(), code: .goingAway)
       }
     } catch {
-      if task === wsTask { disconnect(failureReason: error.localizedDescription) }
+      if connection === socket { disconnect(failureReason: error.localizedDescription) }
       throw error
     }
   }
 
-  private func handshake(_ wsTask: URLSessionWebSocketTask) async throws {
+  private func handshake(_ socket: WebSocketConnection) async throws {
     var e2eeSession = try E2EEv2ClientSession(
       desktopPublicKeyB64: offer.publicKeyB64,
       transport: .direct
@@ -89,10 +85,10 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
 
     // 1. Send plaintext e2ee_hello v2.
     let hello = try e2eeSession.helloJSON()
-    try await wsTask.send(.string(hello))
+    try await socket.send(.string(hello))
 
     // 2. Receive plaintext e2ee_ready v2.
-    let readyMsg = try await wsTask.receive()
+    let readyMsg = try await socket.receive()
     guard case .string(let readyText) = readyMsg else {
       throw E2EEv2Error.invalidReadyFrame
     }
@@ -101,10 +97,10 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
     // 3. Send sealed e2ee_auth v2 token frame.
     let authFrame = try e2eeSession.sealTokenAuth(
       deviceToken: offer.deviceToken, clientCapabilities: capabilities)
-    try await wsTask.send(.string(authFrame))
+    try await socket.send(.string(authFrame))
 
     // 4. Receive sealed e2ee_authenticated v2 reply.
-    let authReplyMsg = try await wsTask.receive()
+    let authReplyMsg = try await socket.receive()
     guard case .string(let authReplyFrame) = authReplyMsg else {
       throw E2EEv2Error.decryptFailed
     }
@@ -116,12 +112,12 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
       )
     }
 
-    guard task === wsTask, !Task.isCancelled else { throw CancellationError() }
+    guard connection === socket, !Task.isCancelled else { throw CancellationError() }
     self.e2ee = e2eeSession
     updateState(.connected)
     Self.logger.info("E2EE v2 WebSocket session established")
-    startReceiveLoop(wsTask: wsTask)
-    startHeartbeatLoop(wsTask: wsTask)
+    startReceiveLoop(socket)
+    startHeartbeatLoop(socket)
   }
 
   public func disconnect(failureReason: String? = nil) {
@@ -132,10 +128,8 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
     awaitingPong = false
     sendChain?.cancel()
     sendChain = nil
-    task?.cancel(with: .normalClosure, reason: nil)
-    task = nil
-    session?.invalidateAndCancel()
-    session = nil
+    connection?.retire(OrcaRpcError.closed)
+    connection = nil
     e2ee = nil
 
     let pending = pendingCalls
@@ -162,7 +156,7 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
     params: [String: JSONValue]? = nil,
     timeoutSeconds: TimeInterval = 15
   ) async throws -> JSONValue {
-    guard state == .connected, let wsTask = task, e2ee != nil else {
+    guard state == .connected, let socket = connection, e2ee != nil else {
       throw OrcaRpcError.closed
     }
     let interval = ForcasSignposts.beginRPC(method: method)
@@ -194,7 +188,7 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
           continuation: continuation,
           timeoutTask: timeoutTask
         )
-        enqueueFireAndForgetSend(plaintext: jsonText, wsTask: wsTask, pendingID: requestId) {
+        enqueueFireAndForgetSend(plaintext: jsonText, socket: socket, pendingID: requestId) {
           [weak self] error in
           await self?.failPendingCall(id: requestId, error: error)
         }
@@ -212,7 +206,7 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
     params: [String: JSONValue]? = nil,
     onFrame: @escaping @Sendable (OrcaRpcStreamFrame) -> Void
   ) async throws -> String {
-    guard state == .connected, let wsTask = task, e2ee != nil else {
+    guard state == .connected, let socket = connection, e2ee != nil else {
       throw OrcaRpcError.closed
     }
     try Task.checkCancellation()
@@ -230,7 +224,7 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
     try terminalRoutes.register(method, id: requestId)
     streamHandlers[requestId] = onFrame
     do {
-      try await enqueueEncryptedSend(plaintext: jsonText, wsTask: wsTask)
+      try await enqueueEncryptedSend(plaintext: jsonText, socket: socket)
     } catch {
       cancelLocalStream(requestId: requestId)
       throw error
@@ -260,13 +254,13 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
   }
 
   private func sendBinary(_ data: Data, streamID: UInt32?, requestID: String?) async throws {
-    guard state == .connected, let wsTask = task, !Task.isCancelled else { throw OrcaRpcError.closed }
+    guard state == .connected, let socket = connection, !Task.isCancelled else { throw OrcaRpcError.closed }
     let previous = sendChain
     let send = Task<Void, any Error> { [weak self] in
       await previous?.value
       guard let self, !Task.isCancelled else { throw CancellationError() }
-      let frame = try await self.sealBinary(data, task: wsTask, streamID: streamID, requestID: requestID)
-      try await self.write(.data(frame), to: wsTask)
+      let frame = try await self.sealBinary(data, socket: socket, streamID: streamID, requestID: requestID)
+      try await self.write(.data(frame), to: socket)
     }
     sendChain = Task { _ = try? await send.value }
     try await withTaskCancellationHandler {
@@ -277,9 +271,9 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
   }
 
   private func sealBinary(
-    _ data: Data, task socket: URLSessionWebSocketTask, streamID: UInt32?, requestID: String?
+    _ data: Data, socket: WebSocketConnection, streamID: UInt32?, requestID: String?
   ) throws -> Data {
-    guard task === socket, var session = e2ee, !Task.isCancelled else { throw OrcaRpcError.closed }
+    guard connection === socket, var session = e2ee, !Task.isCancelled else { throw OrcaRpcError.closed }
     if let streamID, terminalRoutes[streamID] != requestID { throw OrcaRpcError.closed }
     let frame = try session.seal(data, payloadKind: .binary)
     e2ee = session
@@ -289,10 +283,10 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
   // MARK: - Strictly Ordered E2EE Outbound Queue
 
   private func sealNextTextFrame(
-    _ plaintext: String, socket: URLSessionWebSocketTask, pendingID: String? = nil
+    _ plaintext: String, socket: WebSocketConnection, pendingID: String? = nil
   ) throws -> String {
     if let pendingID, pendingCalls[pendingID] == nil { throw CancellationError() }
-    guard task === socket, var currentE2EE = e2ee else { throw OrcaRpcError.closed }
+    guard connection === socket, var currentE2EE = e2ee else { throw OrcaRpcError.closed }
     let sealed = try currentE2EE.sealText(plaintext)
     self.e2ee = currentE2EE
     return sealed
@@ -300,10 +294,8 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
 
   /// Once an ordered encrypted frame has been sealed, a failed or timed-out
   /// write retires the whole connection. The next message must use a fresh session.
-  private func write(_ message: URLSessionWebSocketTask.Message, to socket: URLSessionWebSocketTask)
-    async throws
-  {
-    guard socket === task else { throw OrcaRpcError.closed }
+  private func write(_ message: WebSocketConnection.Message, to socket: WebSocketConnection) async throws {
+    guard connection === socket else { throw OrcaRpcError.closed }
     let watchdog = Task { [weak self] in
       do { try await Task.sleep(for: .seconds(8)) } catch { return }
       guard !Task.isCancelled else { return }
@@ -318,21 +310,21 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
     }
   }
 
-  private func failCurrent(_ socket: URLSessionWebSocketTask, reason: String) {
-    guard task === socket else { return }
+  private func failCurrent(_ socket: WebSocketConnection, reason: String) {
+    guard connection === socket else { return }
     disconnect(failureReason: reason)
   }
 
   private func enqueueEncryptedSend(
     plaintext: String,
-    wsTask: URLSessionWebSocketTask
+    socket: WebSocketConnection
   ) async throws {
     let previous = sendChain
     let sendTask = Task<Void, any Error> { [weak self] in
       await previous?.value
       guard !Task.isCancelled, let self else { throw OrcaRpcError.closed }
-      let sealed = try await self.sealNextTextFrame(plaintext, socket: wsTask)
-      try await self.write(.string(sealed), to: wsTask)
+      let sealed = try await self.sealNextTextFrame(plaintext, socket: socket)
+      try await self.write(.string(sealed), to: socket)
     }
     sendChain = Task { _ = try? await sendTask.value }
     try await sendTask.value
@@ -340,7 +332,7 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
 
   private func enqueueFireAndForgetSend(
     plaintext: String,
-    wsTask: URLSessionWebSocketTask,
+    socket: WebSocketConnection,
     pendingID: String,
     onError: @escaping @Sendable (any Error) async -> Void
   ) {
@@ -352,8 +344,8 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
         return
       }
       do {
-        let sealed = try await self.sealNextTextFrame(plaintext, socket: wsTask, pendingID: pendingID)
-        try await self.write(.string(sealed), to: wsTask)
+        let sealed = try await self.sealNextTextFrame(plaintext, socket: socket, pendingID: pendingID)
+        try await self.write(.string(sealed), to: socket)
       } catch {
         await onError(error)
       }
@@ -375,47 +367,46 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
     handler?(next)
   }
 
-  private func startHeartbeatLoop(wsTask: URLSessionWebSocketTask) {
+  private func startHeartbeatLoop(_ socket: WebSocketConnection) {
     heartbeatTask?.cancel()
     heartbeatTask = Task { [weak self] in
       while !Task.isCancelled {
         do { try await Task.sleep(for: .seconds(15)) } catch { break }
-        guard !Task.isCancelled, await self?.sendHeartbeat(wsTask) == true else { break }
+        guard !Task.isCancelled, await self?.sendHeartbeat(socket) == true else { break }
       }
     }
   }
 
-  private func sendHeartbeat(_ socket: URLSessionWebSocketTask) -> Bool {
-    guard task === socket else { return false }
+  private func sendHeartbeat(_ socket: WebSocketConnection) -> Bool {
+    guard connection === socket else { return false }
     if awaitingPong {
       failCurrent(socket, reason: "Heartbeat timed out")
       return false
     }
     awaitingPong = true
-    socket.sendPing { [weak self] error in
-      let failed = error != nil
+    socket.ping { [weak self] failed in
       Task { await self?.receivePong(socket, failed: failed) }
     }
     return true
   }
 
-  private func receivePong(_ socket: URLSessionWebSocketTask, failed: Bool) {
-    guard task === socket else { return }
+  private func receivePong(_ socket: WebSocketConnection, failed: Bool) {
+    guard connection === socket else { return }
     if failed { failCurrent(socket, reason: "Heartbeat failed") } else { awaitingPong = false }
   }
 
-  private func startReceiveLoop(wsTask: URLSessionWebSocketTask) {
+  private func startReceiveLoop(_ socket: WebSocketConnection) {
     receiveLoopTask?.cancel()
     receiveLoopTask = Task { [weak self] in
       while !Task.isCancelled {
         do {
-          let message = try await wsTask.receive()
+          let message = try await socket.receive()
           guard let self, !Task.isCancelled else { break }
-          try await self.receive(message, on: wsTask)
+          try await self.receive(message, on: socket)
         } catch {
           if !Task.isCancelled {
             Self.logger.warning("WebSocket receive loop ended")
-            await self?.failCurrent(wsTask, reason: "WebSocket closed")
+            await self?.failCurrent(socket, reason: "WebSocket closed")
           }
           break
         }
@@ -423,9 +414,8 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
     }
   }
 
-  private func receive(_ message: URLSessionWebSocketTask.Message, on socket: URLSessionWebSocketTask) throws
-  {
-    guard task === socket, !Task.isCancelled else { return }
+  private func receive(_ message: WebSocketConnection.Message, on socket: WebSocketConnection) throws {
+    guard connection === socket, !Task.isCancelled else { return }
     switch message {
     case .string(let sealedFrame): try handleIncomingTextFrame(sealedFrame)
     case .data(let data): try consumeBinaryFrame(data)
