@@ -9,6 +9,7 @@ All notable changes to Forcas are documented in this file.
 - Added interactive Ghostty VT terminals, SSH host discovery, loopback port forwards and multi-server account usage.
 - Added a file drawer with a bundled CodeMirror editor, conditional saves, remote caching and native previews.
 - Added strict builds for all four targets and offscreen light and dark rendering tests.
+- Moved the saved pairing from the macOS Keychain to an owner-only `credentials.json` in Application Support, so a rebuilt app no longer asks for the login password. A pairing entered in an earlier build has to be entered once more.
 
 ## [0.1.0] - 2026-12-19
 

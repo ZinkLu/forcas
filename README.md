@@ -37,7 +37,7 @@ open dist/Forcas.app
 
 ## Connections
 
-Local discovery uses Orca’s Unix socket. A live terminal upgrades the local connection to an encrypted WebSocket. A pairing entered through Settings is stored in the macOS Keychain. An Orca-managed SSH host needs an existing Orca workspace or a matching local OpenSSH alias. Forcas verifies the alias, hostname, user and port before using that fallback. Direct SSH sessions use OpenSSH and local aliases from `~/.ssh/config`, including `Include` files. File access for direct SSH sessions requires noninteractive authentication and Python 3 on the host.
+Local discovery uses Orca’s Unix socket. A live terminal upgrades the local connection to an encrypted WebSocket. A pairing entered through Settings is stored in `~/Library/Application Support/Forcas/credentials.json`, which only your macOS account can read. An Orca-managed SSH host needs an existing Orca workspace or a matching local OpenSSH alias. Forcas verifies the alias, hostname, user and port before using that fallback. Direct SSH sessions use OpenSSH and local aliases from `~/.ssh/config`, including `Include` files. File access for direct SSH sessions requires noninteractive authentication and Python 3 on the host.
 
 ## Development
 

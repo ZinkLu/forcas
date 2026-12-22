@@ -413,7 +413,7 @@ public final class ForcasStore: ObservableObject {
   }
 
   public init(
-    credentialStore: any CredentialStoring = KeychainCredentialStore(),
+    credentialStore: any CredentialStoring = FileCredentialStore(),
     runtimeDiscoverer: any LocalRuntimeDiscovering = SystemLocalRuntimeDiscoverer(),
     transportFactory: any OrcaTransportCreating = LiveOrcaTransportFactory(),
     serveManager: any ServeProcessManaging = ServeProcessManager(),
@@ -701,7 +701,7 @@ public final class ForcasStore: ObservableObject {
       await RemoteFileCache.shared.removeHost(priorHost)
     }
     hasSavedPairingCredential = false
-    AppLogger.credentials.info("Cleared saved Keychain pairing credential")
+    AppLogger.credentials.info("Cleared saved pairing credential")
     if let ws = wsClient {
       await ws.disconnect()
       wsClient = nil

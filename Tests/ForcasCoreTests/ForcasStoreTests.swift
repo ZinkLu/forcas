@@ -267,7 +267,7 @@ final class ForcasStoreTests: XCTestCase {
     XCTAssertFalse(store.terminal.controlling)
   }
 
-  func testConnectsViaSavedKeychainPairingSubscribesAndProcessesLiveStatusStream() async {
+  func testConnectsViaSavedPairingSubscribesAndProcessesLiveStatusStream() async {
     let creds = InMemoryCredentialStore(initial: sampleOffer)
     let unix = MockUnixTransport()
     let ws = MockWebSocketTransport()
