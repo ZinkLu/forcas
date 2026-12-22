@@ -564,7 +564,8 @@ public struct SlotPager: Equatable, Sendable {
 
 **聊天**用原生的 `ChatTranscript`（`Sources/ForcasChatUI/Transcript/ChatTranscript.swift:215`），输入框用它的 `composerDock`（`:234`）接在下面。紧凑排版：
 
-- 用户气泡最宽 296，靠右。回答是普通文字。连续步骤收成一条 28 高的轨迹条。
+- 用户气泡最宽 296，靠右。回答是普通文字。
+- 连续步骤收成一条 28 高的轨迹条，画法和主窗口完全一样，画板用的是同一个组件（`blocks/activity-stack.elyx`）。正文只有 352 宽，命令放不下时截断末尾。
 - 打开时停在最新一条，新内容到来时跟随。
 - 主窗口的消息区换成 `WKWebView` 之后，这里仍然用原生渲染。一个 `WKWebView` 不能同时出现在两个窗口，见中间栏规范 1.1。
 
@@ -1062,6 +1063,7 @@ extension NSScreen {
 |---|---|
 | `blocks/ambient-pill.elyx` | 整个删除。颜色 `surface.notch-glass`、模糊半径 `frost.notch`、`controls/glass.elyx` 的 `notchLens` 和 `controls/badge.elyx` 的 `avatarNotch*` 都留着，新组件在用 |
 | `screens/ambient-pills.elyx` | 只留下桌面底图 `menuPreview` 和两个主窗口画板 `notchPoppedOut`、`notchPendingRelease`。顶上的 Notch 换成 `menuBarNotch` |
+| `blocks/notch-dock.elyx` | `stickyConversation` 里原来自己画的轨迹条和正在运行的命令，换成主窗口的 `activityStack` 和 `activityStackRunning` |
 | `screens/glass-states.elyx` | 五个材质画板里的旧 Notch 和旧小窗换成新组件 |
 | `screens/companion-workers.elyx` | `stickyWorkerSummary` 改用 `stickyPanel` |
 | `flows/overview.elyx` | Notch 一带的画板改为引用 `companion-notch-dock.elyx`，画板名不变；`notchStatesDark` 右边多了 `stickyHousingDark` 和 `stickyRightEdgeDark` |

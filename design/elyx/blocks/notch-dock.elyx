@@ -9,8 +9,9 @@ import "resources/assets/antigravity.svg" as antigravityIcon
 import "resources/assets/bot.svg" as botIcon
 import "controls/glass.elyx" as glass
 import "controls/action-button.elyx" as buttons
+import "blocks/activity-stack.elyx" as activity
+import "resources/assets/terminal.svg" as termIcon
 import "resources/assets/activity.svg" as activityIcon
-import "resources/assets/file-text.svg" as fileIcon
 import "resources/assets/gemini.svg" as geminiIcon
 import "resources/assets/git-pr.svg" as reviewIcon
 import "resources/assets/layers-summary.svg" as workersIcon
@@ -18,8 +19,6 @@ import "resources/assets/move-diagonal.svg" as expandIcon
 import "resources/assets/repo.svg" as repoIcon
 import "resources/assets/send-up.svg" as sendIcon
 import "resources/assets/shield.svg" as shieldIcon
-import "resources/assets/sparkles.svg" as thoughtIcon
-import "resources/assets/terminal.svg" as termIcon
 
 // Notch dock. One indicator, six hosts: the camera housing, the menu bar, the bare top edge,
 // and the bottom, left and right screen edges. No host ever shows a Bot name.
@@ -2448,7 +2447,7 @@ export windowPreview = frame {
 
         command = text {
           fill: c.ink.secondary,
-          contents: "swift test --filter testReconnect",
+          contents: "swift test --filter Reconnect",
           font-size: n.typeSize.caption,
           font-family: f.family.mono,
           font-style: "Regular",
@@ -2857,44 +2856,29 @@ export stickyConversation = frame {
     layout: {stack: {align-items: .center}},
     children: strip,
 
-    strip = frame {
-      height: 28px,
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      fill: c.surface.sheet-subtle,
-      corner-radius: l.radius.sm,
-      padding: [0px, 8px],
-      children: [thought, run, read, total],
+    strip = frame : activity.activityStack {
+      meta: {
+        code: "Sources/ForcasChatUI/Transcript/ActivityCards.swift#ExecutionCard"
+      },
 
-      thought = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: thoughtIcon
+      summary {
+        contents: "3 steps · 12s"
       }
 
-      run = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: termIcon
-      }
+      steps {
+        overrides: [
+          remove(activity.activityStack.steps.s7),
+          remove(activity.activityStack.steps.s6),
+          remove(activity.activityStack.steps.s5),
+          remove(activity.activityStack.steps.s4),
+          remove(activity.activityStack.steps.s8)
+        ],
 
-      read = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: fileIcon
-      }
-
-      total = text {
-        fill: c.ink.secondary,
-        contents: "3 steps · 12s",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        vertical-align: .center
+        s2 {
+          glyph {
+            contents: termIcon
+          }
+        }
       }
     }
   }
@@ -2938,26 +2922,44 @@ export stickyConversation = frame {
 
   live = frame {
     width: 100%,
-    height: 28px,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    padding: [0px, 8px],
-    children: [glyph, command],
+    layout: {stack: {align-items: .center}},
+    children: strip,
 
-    glyph = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: termIcon
-    }
+    strip = frame : activity.activityStackRunning {
+      meta: {
+        code: "Sources/ForcasChatUI/Transcript/ActivityCards.swift#ExecutionCard"
+      },
 
-    command = text {
-      fill: c.ink.secondary,
-      contents: "swift test --filter testReconnect",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+      now {
+        elapsed {
+          contents: "0:08"
+        }
+
+        words {
+          target {
+            contents: "swift test --filter Reconnect"
+          }
+
+          verb {
+            contents: "Running"
+          }
+        }
+      }
+
+      steps {
+        overrides: [
+          remove(activity.activityStack.steps.s4),
+          remove(activity.activityStack.steps.s2),
+          remove(activity.activityStack.steps.s3),
+          remove(activity.activityStack.steps.s1)
+        ],
+
+        s5 {
+          glyph {
+            contents: termIcon
+          }
+        }
+      }
     }
   }
 }

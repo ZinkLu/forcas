@@ -1635,6 +1635,7 @@ if followUps.capabilities?.switchProvider == true,
 | 有失败 | `activityStackFailed` | “1 failed” 用错误色，图标同色 |
 | 被停止 | `activityStackStopped` | “Stopped · 5 steps · 12s”，没有警告色 |
 
+- 整条不换行，最宽到正文边缘。放不下时截断命令或文件名的末尾，用时和箭头始终留着。
 - 只有最新的一个正在运行的图标是琥珀色，带一块浅底，按 1.7 的表做自己的动效。做完后用 180 ms 变回灰色静止图标。
 - 失败后又自己修好的步骤不提示。只有到结尾仍然失败才写 “1 failed”。
 - 轨迹条正在运行时，**不再显示** Working 那一行。两者都是 28 高，永远只有一个。
@@ -4289,6 +4290,7 @@ export const DecisionCard = memo(function DecisionCard({ item, onAnswer }: Props
 | 加载更早的记录 | 静止、连续两次、正在输出时 | 四个 | 阅读位置移动 0 px |
 | 图标动效 | 每种步骤的一个来回，做完后的淡出 | WebKit 27.2 | 通过，没有残留的动画 |
 | 展开的列表 | 运行中、失败、完成的行，新行加入 | WebKit 27.2、Chromium | 通过 |
+| 放不下的命令 | 截断末尾，用时和箭头留在条里，正文宽 352 和 592 各一次 | 四个 | 通过 |
 | “Writing” | 文字变成步骤，或者变成回答 | WebKit 27.2、Chromium | 文字移动 0 px |
 | 合同测试 | 87 个元素，两个主题共 660 个值 | WebKit 27.2 | 全部相等 |
 
