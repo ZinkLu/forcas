@@ -405,13 +405,15 @@ public static func isRunning(_ row: FleetWorkerRow) -> Bool {
 
 - 总开关是 Subscriptions 里的 `Show in Notch`（`SubscriptionCenter.swift:63`）。关掉后没有 Usage 这一页。
 - 顺序跟 Subscriptions 卡片，和侧栏的眼睛开关无关。侧栏隐藏的账号在这里照样显示。
-- 取前 4 个。第 4 个之后如果有账号到了 80%，用得最满的那个占第 4 格，不让快用完的账号被藏起来。
+- 取前 4 个。第 4 个之后如果有账号到了 80%，用得最满的那个占第 4 格，不让快用完的账号被藏起来。第 4 格自己更满时不换。
 
 ```swift
 public static func rings(_ ordered: [Subscription], limit: Int = 4) -> [Subscription] {
   let shown = Array(ordered.prefix(limit))
   let hidden = ordered.dropFirst(limit).filter { $0.percent >= 80 }
-  guard let urgent = hidden.max(by: { $0.percent < $1.percent }) else { return shown }
+  guard let last = shown.last, let urgent = hidden.max(by: { $0.percent < $1.percent }),
+    urgent.percent > last.percent
+  else { return shown }
   return shown.dropLast() + [urgent]
 }
 ```
@@ -926,7 +928,7 @@ extension NSScreen {
 | 停靠范围 | Dock 在三条边；Dock 自动隐藏时缩进 4；相接的屏幕；外壳附近；四个角 |
 | 翻页 | 一次手势、惯性、滚轮连续两格、没有阶段的平滑滚轮、只有一页 |
 | Worker 计数 | 终端型、会话型、派给已有会话、等权限、等回答、后台等待、状态过期、已结束、别的主机的行、两台主机返回同一个 `dispatchId`、断线、被拒绝 |
-| 圆环 | 0、79、80、89、90、100；第 5 个账号到 80% |
+| 圆环 | 0、79、80、89、90、100；第 5 个账号到 80%，第 4 个更低和更高各一次 |
 | `⌘W` | 小窗打开时只收起，Notch 还在 |
 
 ---
@@ -994,7 +996,7 @@ extension NSScreen {
 
 **没有验证的：**
 
-- 没有编译或运行 Swift，这台机器没有 Swift 工具链。本文的 Swift 片段都没有编译过。
+- 没有在 Mac 上编译或运行过。本文的 Swift 片段在 Linux 容器里用 Swift 6.1.2 编译通过，苹果的类型用替身代替，`NSScreen` 那一段只检查了语法。头像、外壳尺寸、下沿轮廓、Worker 计数、圆环、翻页和拖动这几段还跑过用例。
 - 没有连真实的 Orca 调用 `orchestration.workerList`。一页 100 行有多大没有量过，远端主机太慢就调小 `limit`。
 - macOS 27 上的层级切换，以及灵动岛左翼的单击会不会被菜单栏接走（6.3）。
 - 有外壳的 Mac 上怎样可靠判断菜单栏自动隐藏（6.2）。
@@ -1010,7 +1012,7 @@ extension NSScreen {
 1. **项目会话在等用户时，要不要上 Notch？** 按已定的规格只放 Bot 头像。但现在的 Notch 会显示它们（`Sources/ForcasCore/Companion/CompanionModels.swift:196`、`Sources/Forcas/Window/Indicator.swift:68-75`），而 Forcas 没有系统通知。所以按新规格做，主窗口隐藏时项目会话在等用户，屏幕上没有任何提示。建议放宽一点：项目会话只有在 Needs You 时才占一个位置，用项目头像加琥珀点，其他状态仍然不显示。
 2. **小窗里的终端默认只看，点进去才接管。** 这样不会改动别处正在用的终端的尺寸。
 3. **macOS 26 起，菜单栏里默认用自带玻璃。** 只有打开了 Reduce Transparency 才借用菜单栏的材质，因为系统默认不画菜单栏背景。
-4. **第 5 个以后的账号到了 80%，会顶掉第 4 格。** 这样快用完的账号不会被藏起来，代价是顺序和卡片不完全一致。
+4. **第 5 个以后的账号到了 80%，会顶掉第 4 格，除非第 4 格自己更满。** 这样快用完的账号不会被藏起来，代价是顺序和卡片不完全一致。
 5. **`⌥Space` 仍然开关主窗口**，不改成打开小窗。
 6. **小窗窄栏里的头像悬停时也不显示名称。** 选中后标题栏显示的是会话标题，不是 Bot 名称，所以小窗里只能靠头像认 Bot。VoiceOver 会念名称。
 

@@ -537,7 +537,7 @@ export usageRingCriticalBlack = frame : usageRingBlack {
 }
 
 // The first four accounts in Subscriptions order, 4 pt apart. One past the fourth that reaches
-// 80% takes the last place.
+// 80% takes the last place, unless the fourth is fuller.
 @variants(usageRowThree, usageRowCritical, usageRowBlack, usageColumn)
 export usageRow = frame {
   meta: {

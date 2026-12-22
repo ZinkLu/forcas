@@ -2226,7 +2226,7 @@ Elyx 有改动时，另外在 `design/elyx/` 里运行 `elyx diagnostics`，结�
 | 回答后的焦点 | 网页把焦点移到收起的那一行，可能抢走输入框的焦点 | 回答完马上在输入框里打字，看字去了哪里 |
 | 系统提示 | 应用不在前台时，网页的 `title` 提示可能不出现 | 检查窗口的 `allowsToolTipsWhenApplicationIsInactive` |
 | Reduce Motion | WKWebView 里的 `prefers-reduced-motion` 会不会跟着系统设置变 | 开关一次看动效。不变就由原生经 `environment` 传入 |
-| `DesignTokens.swift`、`DesignGlyphs.swift` | 生成的 Swift 没有编译过 | 第 1 步提交前编译 |
+| `DesignTokens.swift`、`DesignGlyphs.swift` | 只在 Linux 容器里用 Swift 6.1.2 编译通过，`Color` 和 `Glass` 是替身，没有在 Mac 上编译过 | 第 1 步提交前编译 |
 
 ### 已知的风险
 
