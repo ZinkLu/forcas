@@ -1,5 +1,6 @@
 import ForcasChatUI
 import ForcasCore
+import OrcaProtocol
 import SwiftUI
 
 /// The production panel and offscreen verifier share this exact hierarchy. Content is injected
