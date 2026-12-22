@@ -8,8 +8,9 @@ import "resources/assets/port-globe.svg" as globe
 import "resources/assets/claude.svg" as claude
 import "controls/sidebar-row.elyx" as rows
 import "resources/assets/more-dots.svg" as more
-import "blocks/sidebar.elyx" as sidebarBlock
+import "controls/sidebar-subrow.elyx" as subrows
 import "resources/assets/terminal.svg" as run
+import "blocks/sidebar.elyx" as sidebarBlock
 import "resources/assets/file-text.svg" as read
 import "resources/assets/search.svg" as search
 import "blocks/file-drawer.elyx" as editors
@@ -27,6 +28,7 @@ import "resources/assets/send-up.svg" as sendUp
 
 // The drawer at its real size inside the 1080 × 632 window: 240 sidebar, 632 content, 208 drawer.
 // Only the drawer is new. The center column is a stand-in, so this file merges without touching the others.
+@variants(companionDrawerFinder, companionDrawerRemoteMenu)
 export companionDrawerProject = frame {
   doc: "Project or worktree. Files only, no switch. Folders have no arrow: a click anywhere on the row opens or closes it.",
   left: 320px,
@@ -69,7 +71,41 @@ export companionDrawerProject = frame {
     doc: .nil,
     border[0].color: c.border.strong,
     border[0].sides: .right,
-    border[0].width: l.size.hairline
+    border[0].width: l.size.hairline,
+
+    navScroll {
+      projForcas {
+        wtGroupNotch {
+          rowsCol {
+            wtCap {
+              trailingCluster {
+                hostTag {
+                  hostName {
+                    contents: "rzbox"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      projFireside {
+        wtGroupGlass {
+          rowsCol {
+            wtCap {
+              trailingCluster {
+                hostTag {
+                  hostName {
+                    contents: "rzbox"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
   }
 
   centerPane = frame : editors.centerCodePreview {
@@ -647,4 +683,241 @@ export companionDrawerBotNeedsYouDark = frame : companionDrawerBotNeedsYou {
   doc: .nil,
   left: 5920px,
   top: 856px
+}
+
+// Finder actions exist only for files on this Mac. The menu sits 4 pt below its row.
+export companionDrawerFinder = frame : companionDrawerProject {
+  doc: "Files on this Mac. The folder button opens the root in Finder, and the row menu reveals one file.",
+  left: 320px,
+  top: 1632px,
+  overrides: [insert(menu, after = companionDrawerProject.drawer)],
+
+  drawer {
+    treeBody {
+      fileReadme {
+        fill[0].color: c.surface.shell-hover,
+
+        name {
+          fill[0].color: c.ink.primary
+        }
+      }
+
+      fileAudio {
+        display: .none
+      }
+
+      fileImage {
+        display: .none
+      }
+
+      fileVideo {
+        display: .none
+      }
+
+      filePdf {
+        display: .none
+      }
+
+      @with-variant(trees.treeFolder)
+      dirAssets {}
+
+      fileDesign {
+        display: .none
+      }
+
+      @with-variant(trees.treeFolder)
+      dirDesign {}
+    }
+  }
+
+  menu = frame : trees.fileMenu {
+    left: 880px,
+    top: 488px,
+    ignore-stack: .true
+  }
+}
+
+// The same window on a server. Upload Files… replaces the folder button, and nothing offers Finder
+// until a file is on this Mac.
+@variants(companionDrawerRemoteDrop, companionDrawerRemoteTransfers)
+export companionDrawerRemoteMenu = frame : companionDrawerProject {
+  doc: "Files on a server. A folder also takes uploads. Drag a row out to Finder to download it.",
+  left: 1720px,
+  top: 1632px,
+  overrides: [
+    insert(preview, after = companionDrawerProject.leftSidebar),
+    insert(files, after = preview),
+    insert(menu, after = files),
+    remove(companionDrawerProject.drawer),
+    remove(companionDrawerProject.centerPane)
+  ],
+
+  leftSidebar {
+    navScroll {
+      projForcas {
+        wtGroupNotch {
+          rowsCol {
+            @with-variant(subrows.projectSessionRowSelected)
+            sessNotch {}
+          }
+        }
+
+        wtGroupMain {
+          rowsCol {
+            @with-variant(subrows.projectSessionRowRunning)
+            sessClaude {}
+          }
+        }
+      }
+    }
+  }
+
+  preview = frame : editors.centerMediaPreview {
+    doc: .nil,
+    width: 100%,
+    height: 100%,
+
+    viewerCanvas {
+      pageContainer {
+        pdfPageCard {
+          diagramBox {
+            boxRemote {
+              t1 {
+                contents: "rzbox"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  files = frame : trees.rightDrawerFilesRemote {
+    width: 100%,
+    height: 100%,
+
+    treeBody {
+      fileView {
+        display: .none
+      }
+
+      fileSearch {
+        display: .none
+      }
+
+      @with-variant(trees.treeFolder)
+      dirWeb {
+        fill[0].color: c.surface.shell-hover
+      }
+
+      dirTransport {
+        display: .none
+      }
+
+      fileIsland {
+        display: .none
+      }
+
+      fileBridge {
+        display: .none
+      }
+
+      fileWindow {
+        display: .none
+      }
+
+      dirCompanion {
+        display: .none
+      }
+
+      @with-variant(trees.treeFolder)
+      dirSources {}
+    }
+  }
+
+  menu = frame : trees.fileMenuRemoteFolder {
+    left: 880px,
+    top: 320px,
+    ignore-stack: .true
+  }
+}
+
+export companionDrawerRemoteDrop = frame : companionDrawerRemoteMenu {
+  doc: "Files dragged in from Finder. The folder under the pointer lights up, and the capsule names it.",
+  left: 3120px,
+  top: 1632px,
+  overrides: [
+    insert(landing, after = companionDrawerRemoteMenu.preview),
+    remove(companionDrawerRemoteMenu.menu),
+    remove(companionDrawerRemoteMenu.files)
+  ],
+
+  landing = frame : trees.rightDrawerFilesDrop {
+    width: 100%,
+    height: 100%
+  }
+}
+
+export companionDrawerRemoteTransfers = frame : companionDrawerRemoteMenu {
+  doc: "One row per transfer: direction, name, progress and cancel. A finished download offers Reveal in Finder.",
+  left: 4520px,
+  top: 1632px,
+  overrides: [
+    insert(moving, after = companionDrawerRemoteMenu.preview),
+    remove(companionDrawerRemoteMenu.menu),
+    remove(companionDrawerRemoteMenu.files)
+  ],
+
+  moving = frame : trees.rightDrawerFilesTransfers {
+    width: 100%,
+    height: 100%,
+
+    strip {
+      overrides: [
+        insert(finished, after = trees.rightDrawerFilesTransfers.strip.fetching)
+      ],
+
+      fetching {
+        body {
+          line {
+            name {
+              contents: "morph-demo.mp4"
+            }
+          }
+        }
+      }
+    }
+
+    finished = frame : trees.transferDone {
+      width: 100%
+    }
+  }
+}
+
+@with-context(appearance="dark")
+export companionDrawerFinderDark = frame : companionDrawerFinder {
+  doc: .nil,
+  left: 320px,
+  top: 2408px
+}
+
+@with-context(appearance="dark")
+export companionDrawerRemoteMenuDark = frame : companionDrawerRemoteMenu {
+  doc: .nil,
+  left: 1720px,
+  top: 2408px
+}
+
+@with-context(appearance="dark")
+export companionDrawerRemoteDropDark = frame : companionDrawerRemoteDrop {
+  doc: .nil,
+  left: 3120px,
+  top: 2408px
+}
+
+@with-context(appearance="dark")
+export companionDrawerRemoteTransfersDark = frame : companionDrawerRemoteTransfers {
+  doc: .nil,
+  left: 4520px,
+  top: 2408px
 }

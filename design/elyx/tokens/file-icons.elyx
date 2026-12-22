@@ -1,7 +1,7 @@
 import "./file-icons-dark.elyx" as dark
 
 // One muted tint per file type. Every hue shares a lightness in each appearance, so no type
-// outweighs another. All stay above 3:1 on the drawer and below the chroma of a status mark.
+// outweighs another. All stay above 3:1 in every row state and below the chroma of a status mark.
 @variants(dark.darkFileTint)
 export fileTint = tokens {
   swift: rgb(66.6667%, 38.8235%, 31.3725%),
@@ -16,15 +16,16 @@ export fileTint = tokens {
   pdf: rgb(65.8824%, 38.4314%, 38.4314%),
   media: rgb(59.2157%, 40.7843%, 50.9804%),
   neutral: rgb(44.7059%, 47.451%, 52.1569%),
-  folder: rgb(52.549%, 55.2941%, 61.1765%),
+  folder: rgb(49.8039%, 52.549%, 58.0392%),
   folder-open: rgb(40.7843%, 43.5294%, 49.4118%)
 }
 
-// Git marks in the tree. Same values as the editor's added and modified colors.
+// Git letters in the tree. They read as text, so they hold 4.5:1 on hovered, selected and drop rows.
+// The editor's change bars keep their own lighter pair.
 @variants(dark.darkGitMark)
 export gitMark = tokens {
-  modified: rgb(60.3922%, 40.3922%, 0%),
-  added: rgb(10.1961%, 49.8039%, 21.5686%)
+  modified: rgb(57.2549%, 38.4314%, 0%),
+  added: rgb(9.8039%, 48.2353%, 20.7843%)
 }
 
 // A 14 pt glyph and a 6 pt gap put every name on the 4 pt grid: 28, 40, 52, 64.

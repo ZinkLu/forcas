@@ -5,16 +5,26 @@ import "tokens/fonts.elyx" as f
 import "tokens/file-icons.elyx" as files
 import "controls/file-icon.elyx" as kinds
 import "controls/drawer-tabs.elyx" as switches
+import "controls/glass.elyx" as glass
 import "controls/icon-button.elyx" as buttons
 import "resources/assets/laptop.svg" as laptop
 import "resources/assets/server.svg" as server
 import "resources/assets/search.svg" as magnifier
 import "resources/assets/x-close.svg" as cross
 import "resources/assets/refresh.svg" as refresh
+import "resources/assets/folder-open.svg" as finderIcon
+import "resources/assets/download.svg" as downloadIcon
+import "resources/assets/folder-down.svg" as downloadToIcon
+import "resources/assets/upload.svg" as uploadIcon
+import "resources/assets/folder-up.svg" as uploadToIcon
+import "resources/assets/copy.svg" as copyIcon
+import "resources/assets/check.svg" as doneIcon
+import "resources/assets/alert-circle.svg" as alertIcon
+import "resources/assets/pointer.svg" as handIcon
 
 // No disclosure arrows. The folder shape says open or closed, 12 pt of indent says depth,
 // and the whole row is the target. Every row is 24 pt, folder or file.
-@variants(treeFileHover, treeFileSelected, treeFolder)
+@variants(treeFileHover, treeFileSelected, treeFileDragging, treeFolder)
 export treeFile = frame {
   meta: {
     click: "Folder opens or closes in place. File opens in the center pane.",
@@ -69,7 +79,7 @@ export treeFile = frame {
     width: 10px,
     height: 10px,
     display: .none,
-    fill: c.ink.tertiary,
+    fill: c.ink.secondary,
     contents: server
   }
 }
@@ -96,6 +106,29 @@ export treeFileSelected = frame : treeFile {
   }
 }
 
+// The drag image for a download. The row it left stays in place at 45%.
+export treeFileDragging = frame : treeFile {
+  left: 2272px,
+  top: 104px,
+  width: 128px,
+  border[0].color: c.border.strong,
+  border[0].position: .outside,
+  border[0].width: l.size.hairline,
+  fill[0].color: c.surface.lift,
+  shadow[0].drop-shadow.blur-radius: 12px,
+  shadow[0].drop-shadow.color: c.chrome.shadow-drag,
+  shadow[0].drop-shadow.offset: [0px, 4px],
+  shadow[0].drop-shadow.spread: -2px,
+
+  name {
+    fill[0].color: c.ink.primary,
+    contents: "architecture.pdf"
+  }
+
+  @with-variant(kinds.fileIconPdf)
+  ico {}
+}
+
 @variants(treeFolderOpen)
 export treeFolder = frame : treeFile {
   left: 280px,
@@ -120,6 +153,7 @@ export treeFolderOpen = frame : treeFolder {
 
 // The drawer keeps its current frame: 208 × 632, one 44 pt header and the tree. Layer names match
 // blocks/file-drawer.elyx#fileTreeSidebar, so a screen can switch by changing the source symbol.
+// The header acts on the root: Open in Finder on this Mac, Upload Files… on a server.
 @variants(
   rightDrawerFilesRemote,
   rightDrawerFilesSearch,
@@ -146,16 +180,11 @@ export rightDrawerFiles = frame {
     width: 100%,
     height: l.size.sheet-header-h,
     layout: {
-      grid: {
-        columns: [1fr, 28px],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
+      grid: {columns: [1fr, 28px, 28px], rows: 1fr, align-items: .center}
     },
     border: {color: c.border.subtle, width: l.size.hairline, sides: .bottom},
     padding: [0px, 8px, 0px, 16px],
-    children: [pathCluster, searchField, searchBtn, loading],
+    children: [pathCluster, searchField, rootAction, searchBtn, loading],
 
     pathCluster = frame {
       layout: {stack: {align-items: .center, item-gap: 6px}},
@@ -216,6 +245,17 @@ export rightDrawerFiles = frame {
         font-style: "Regular",
         line-height: n.lineHeight.caption,
         vertical-align: .center
+      }
+    }
+
+    rootAction = frame : buttons.iconButton {
+      meta: {
+        label: "Open in Finder",
+        shownWhen: "FileScope.localRoot exists, or the server accepts uploads"
+      },
+
+      glyph {
+        contents: finderIcon
       }
     }
 
@@ -543,20 +583,33 @@ export rightDrawerFiles = frame {
   }
 }
 
-@variants(rightDrawerFilesLoading)
+@variants(
+  rightDrawerFilesLoading,
+  rightDrawerFilesDrop,
+  rightDrawerFilesTransfers,
+  rightDrawerFilesDragOut
+)
 export rightDrawerFilesRemote = frame : rightDrawerFiles {
   meta: {cache: "RemoteFileCache, host + path + revision"},
   left: 312px,
   top: 264px,
 
   treeHeader {
+    rootAction {
+      meta: {label: "Upload Files…"},
+
+      glyph {
+        contents: uploadToIcon
+      }
+    }
+
     pathCluster {
       hostIco {
         contents: server
       }
 
       rootDetail {
-        contents: "lab-1"
+        contents: "rzbox"
       }
     }
   }
@@ -625,10 +678,16 @@ export rightDrawerFilesSearch = frame : rightDrawerFiles {
       }
     }
 
+    rootAction {
+      display: .none
+    }
+
     pathCluster {
       display: .none
     }
 
+    layout.grid.columns: [1fr, 28px],
+    layout.grid.column-gap: 8px,
     padding-left: 8px,
 
     searchField {
@@ -794,7 +853,7 @@ export rightDrawerFilesBinary = frame : rightDrawerFiles {
 }
 
 // A Bot chat adds the Files and Items switch. The title is gone: the window header already names the Bot.
-@variants(rightDrawerBotFilesSelected)
+@variants(rightDrawerBotFilesSelected, rightDrawerBotFilesRemote)
 export rightDrawerBotFiles = frame : rightDrawerFiles {
   meta: {
     managed: "AGENTS.md, CLAUDE.md, bot.json open read-only",
@@ -1007,5 +1066,721 @@ export rightDrawerBotFilesSelected = frame : rightDrawerBotFiles {
 
       border[0].width: l.size.hairline
     }
+  }
+}
+
+// A Bot on a server. Only the header action and the row menu change.
+export rightDrawerBotFilesRemote = frame : rightDrawerBotFiles {
+  meta: {sharedByTeammate: "read-only, so Upload Files… is hidden"},
+  left: 2216px,
+  top: 264px,
+
+  treeHeader {
+    rootAction {
+      meta: {label: "Upload Files…"},
+
+      glyph {
+        contents: uploadToIcon
+      }
+    }
+  }
+}
+
+// Row menus. The panel matches the sidebar's row menu, is as wide as a row and opens 4 pt below it,
+// so the name it acts on stays in view.
+@variants(menuRowActive)
+menuRow = frame {
+  left: 544px,
+  top: 40px,
+  width: 176px,
+  height: 28px,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
+  padding: [0px, 8px],
+  children: [lens, glyph, label],
+
+  lens = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    display: .none,
+    ignore-stack: .true,
+    filter[0].visible: .false
+  }
+
+  glyph = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: copyIcon
+  }
+
+  label = text {
+    fill: c.ink.primary,
+    contents: "Copy Path",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+}
+
+menuRowActive = frame : menuRow {
+  left: 544px,
+  top: 104px,
+
+  glyph {
+    fill[0].color: c.ink.primary
+  }
+
+  lens {
+    display: .visible
+  }
+}
+
+// Files on this Mac. Finder never receives a path from a server.
+@variants(fileMenuFolder, fileMenuRemote)
+export fileMenu = frame {
+  meta: {
+    code: "Sources/Forcas/Files/FileMenu.swift (new)",
+    copies: "Copy Path writes the absolute path on its own host"
+  },
+  left: 768px,
+  top: 40px,
+  width: 192px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  padding: 8px,
+  children: [material, reveal, copyPath],
+
+  material = frame : glass.compactPanel {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  reveal = frame : menuRowActive {
+    width: 100%,
+
+    glyph {
+      contents: finderIcon
+    }
+
+    label {
+      contents: "Reveal in Finder"
+    }
+  }
+
+  copyPath = frame : menuRow {
+    width: 100%
+  }
+}
+
+export fileMenuFolder = frame : fileMenu {
+  left: 1008px,
+  top: 40px,
+
+  reveal {
+    label {
+      contents: "Open in Finder"
+    }
+  }
+}
+
+@variants(fileMenuRemoteFolder)
+export fileMenuRemote = frame : fileMenu {
+  meta: {
+    download: "Downloads folder, never replaces a file",
+    downloadTo: "Save panel for a file, folder picker for a folder"
+  },
+  left: 1248px,
+  top: 40px,
+  overrides: [
+    insert(fetch, after = fileMenu.material),
+    insert(fetchTo, after = fetch),
+    remove(fileMenu.reveal)
+  ],
+
+  fetch = frame : menuRowActive {
+    width: 100%,
+
+    glyph {
+      contents: downloadIcon
+    }
+
+    label {
+      contents: "Download"
+    }
+  }
+
+  fetchTo = frame : menuRow {
+    width: 100%,
+
+    glyph {
+      contents: downloadToIcon
+    }
+
+    label {
+      contents: "Download to…"
+    }
+  }
+}
+
+export fileMenuRemoteFolder = frame : fileMenuRemote {
+  left: 1488px,
+  top: 40px,
+  overrides: [insert(send, after = fileMenuRemote.fetchTo)],
+
+  send = frame : menuRow {
+    width: 100%,
+
+    glyph {
+      contents: uploadToIcon
+    }
+
+    label {
+      contents: "Upload Files…"
+    }
+  }
+}
+
+// One 44 pt row per drop or download. Both lines keep their place when a row finishes, so nothing
+// jumps. A finished download is one button that reveals the file.
+@variants(transferUpload, transferDone, transferFailed)
+export transferRow = frame {
+  meta: {
+    code: "Sources/Forcas/Files/TransferStrip.swift (new)",
+    progress: "bytes, or finished files for a folder download"
+  },
+  left: 1728px,
+  top: 40px,
+  width: l.size.drawer-w,
+  height: 44px,
+  layout: {
+    grid: {
+      columns: [12px, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  padding: [0px, 8px, 0px, 16px],
+  children: [way, body, actions],
+
+  way = asset {
+    meta: {label: "Downloading"},
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: downloadIcon
+  }
+
+  body = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    children: [line, slot],
+
+    line = frame {
+      width: 100%,
+      height: 16px,
+      layout: {
+        grid: {
+          columns: [1fr, .auto],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      children: [name, percent],
+
+      name = text {
+        meta: {lineLimit: 1, truncation: "middle"},
+        fill: c.ink.primary,
+        contents: "architecture.pdf",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+
+      percent = text {
+        fill: c.ink.secondary,
+        contents: "72%",
+        font-size: n.typeSize.micro,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.micro,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+    }
+
+    slot = frame {
+      width: 100%,
+      height: 16px,
+      layout: {stack: {align-items: .center}},
+      children: [track, note],
+
+      track = frame {
+        width: 100%,
+        height: 2px,
+        fill: c.accent.quota-track,
+        corner-radius: l.radius.pill,
+        children: bar,
+
+        bar = frame {
+          left: 0px,
+          top: 0px,
+          width: 72%,
+          height: 100%,
+          fill: c.accent.quota-fill,
+          corner-radius: l.radius.pill
+        }
+      }
+
+      note = text {
+        display: .none,
+        fill: c.ink.primary,
+        contents: "Reveal in Finder",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+  }
+
+  actions = frame {
+    layout: {stack: {align-items: .center}},
+    children: [retry, cancel],
+
+    retry = frame : buttons.iconButton {
+      meta: {label: "Retry"},
+      display: .none,
+
+      glyph {
+        contents: refresh
+      }
+    }
+
+    cancel = frame : buttons.iconButton {
+      meta: {label: "Cancel"},
+
+      glyph {
+        contents: cross
+      }
+    }
+  }
+}
+
+export transferUpload = frame : transferRow {
+  left: 1728px,
+  top: 124px,
+
+  way {
+    meta: {label: "Uploading"},
+    contents: uploadIcon
+  }
+
+  body {
+    slot {
+      track {
+        bar {
+          width: 36%
+        }
+      }
+    }
+
+    line {
+      name {
+        contents: "release-notes.md"
+      }
+
+      percent {
+        contents: "36%"
+      }
+    }
+  }
+}
+
+// Leaves after 8 s. The pointer over it holds it.
+export transferDone = frame : transferRow {
+  left: 2000px,
+  top: 40px,
+
+  way {
+    meta: {label: "Downloaded"},
+    contents: doneIcon
+  }
+
+  actions {
+    cancel {
+      meta: {label: "Dismiss"}
+    }
+  }
+
+  body {
+    line {
+      percent {
+        display: .none
+      }
+    }
+
+    slot {
+      track {
+        display: .none
+      }
+
+      note {
+        display: .visible
+      }
+    }
+  }
+}
+
+// Stays until Retry or Dismiss.
+export transferFailed = frame : transferRow {
+  left: 2000px,
+  top: 124px,
+
+  way {
+    fill[0].color: c.accent.error,
+    meta: {label: "Failed"},
+    contents: alertIcon
+  }
+
+  body {
+    slot {
+      note {
+        fill[0].color: c.accent.error,
+        contents: "Connection lost",
+        display: .visible,
+        font-style: "Regular"
+      }
+
+      track {
+        display: .none
+      }
+    }
+
+    line {
+      percent {
+        display: .none
+      }
+
+      name {
+        contents: "build.zip"
+      }
+    }
+  }
+
+  actions {
+    cancel {
+      meta: {label: "Dismiss"}
+    }
+
+    retry {
+      display: .visible
+    }
+  }
+}
+
+// Names the landing folder even when its row has scrolled away. It floats, so the list never shifts
+// under the pointer.
+dropHint = frame {
+  left: 2272px,
+  top: 40px,
+  height: 28px,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
+  padding: [0px, 12px],
+  children: [material, glyph, label],
+
+  material = frame : glass.floatingLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  glyph = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.primary,
+    contents: uploadToIcon
+  }
+
+  label = text {
+    fill: c.ink.primary,
+    contents: "Upload to Docs",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+}
+
+// Files dragged in from Finder. The folder under the pointer lights up with everything inside it, and
+// a file row stands for its folder. macOS adds the plus badge and the count to the drag image.
+@variants(rightDrawerFilesDropRoot)
+export rightDrawerFilesDrop = frame : rightDrawerFilesRemote {
+  meta: {
+    accepts: "file URLs, copy only, 256 items",
+    expandMilliseconds: 500,
+    nameTaken: "name copy.ext, never replaced"
+  },
+  left: 40px,
+  top: 992px,
+  overrides: [
+    insert(hint, after = rightDrawerFiles.treeBody),
+    insert(dragged, after = hint),
+    insert(hand, after = dragged)
+  ],
+
+  treeBody {
+    overrides: [insert(target, after = .nil)],
+
+    dirTransport {
+      display: .none
+    }
+
+    fileIsland {
+      display: .none
+    }
+
+    fileBridge {
+      display: .none
+    }
+
+    fileWindow {
+      display: .none
+    }
+
+    dirCompanion {
+      display: .none
+    }
+
+    @with-variant(treeFolder)
+    dirSources {}
+
+    filePdf {
+      fill[0]: .nil,
+      border[0]: .nil,
+
+      name {
+        fill[0].color: c.ink.secondary
+      }
+
+      cloudDot {
+        display: .none
+      }
+    }
+  }
+
+  target = frame : glass.rowSelection {
+    left: 8px,
+    top: 56px,
+    width: 192px,
+    height: 120px,
+    ignore-stack: .true,
+    border[0].color: c.accent.primary-border,
+    border[0].position: .inside,
+    border[0].width: l.size.rule,
+    fill[0].opacity: 0.8
+  }
+
+  hint = frame {
+    left: 0px,
+    bottom: 12px,
+    width: 100%,
+    ignore-stack: .true,
+    layout: {stack: {justify-content: .center}},
+    children: pill,
+
+    pill = frame : dropHint {}
+  }
+
+  dragged = frame : treeFileDragging {
+    left: 96px,
+    top: 100px,
+    width: 100px,
+    ignore-stack: .true,
+
+    name {
+      contents: "notes.md"
+    }
+
+    @with-variant(kinds.fileIconMarkdown)
+    ico {}
+  }
+
+  hand = asset {
+    meta: {cursor: "dragCopy"},
+    left: 80px,
+    top: 104px,
+    width: 16px,
+    height: 16px,
+    ignore-stack: .true,
+    fill: c.ink.primary,
+    contents: handIcon
+  }
+}
+
+export rightDrawerFilesDropRoot = frame : rightDrawerFilesDrop {
+  left: 312px,
+  top: 992px,
+
+  treeBody {
+    target {
+      fill[0].opacity: 0.35,
+      left: 4px,
+      top: 4px,
+      width: 200px,
+      height: 580px,
+      corner-radius: l.radius.card
+    }
+  }
+
+  dragged {
+    left: 80px,
+    top: 512px
+  }
+
+  hand {
+    left: 64px,
+    top: 516px
+  }
+
+  hint {
+    pill {
+      label {
+        contents: "Upload to Forcas"
+      }
+    }
+  }
+}
+
+// The strip docks at the bottom only while something moves. Three rows at most, then it scrolls.
+// Closing the drawer or opening another project never stops a transfer.
+@variants(rightDrawerFilesDownloaded, rightDrawerFilesTransferFailed)
+export rightDrawerFilesTransfers = frame : rightDrawerFilesRemote {
+  meta: {
+    code: "Sources/ForcasCore/Workspace/FileTransferStore.swift (new)",
+    scope: "per server, outside WorkspaceExplorer"
+  },
+  left: 584px,
+  top: 992px,
+  layout.grid.rows: [44px, 1fr, .auto],
+  overrides: [insert(strip, after = rightDrawerFiles.treeBody)],
+
+  treeBody {
+    dirTransport {
+      display: .none
+    }
+
+    fileIsland {
+      display: .none
+    }
+
+    fileBridge {
+      display: .none
+    }
+
+    fileWindow {
+      display: .none
+    }
+
+    dirCompanion {
+      display: .none
+    }
+
+    @with-variant(treeFolder)
+    dirSources {}
+  }
+
+  strip = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    border: {color: c.border.subtle, width: l.size.hairline, sides: .top},
+    padding-bottom: 4px,
+    children: [sending, fetching],
+
+    sending = frame : transferUpload {
+      width: 100%
+    }
+
+    fetching = frame : transferRow {
+      width: 100%
+    }
+  }
+}
+
+export rightDrawerFilesDownloaded = frame : rightDrawerFilesTransfers {
+  left: 856px,
+  top: 992px,
+
+  strip {
+    @with-variant(transferDone)
+    fetching {}
+
+    sending {
+      display: .none
+    }
+  }
+}
+
+export rightDrawerFilesTransferFailed = frame : rightDrawerFilesTransfers {
+  left: 1128px,
+  top: 992px,
+
+  strip {
+    @with-variant(transferFailed)
+    fetching {}
+
+    sending {
+      display: .none
+    }
+  }
+}
+
+// Dragged out to Finder, the desktop or another app. Bytes move only after the drop.
+export rightDrawerFilesDragOut = frame : rightDrawerFilesRemote {
+  meta: {
+    api: "NSFilePromiseProvider, one promise per file or folder",
+    code: "Sources/Forcas/Files/FilePromiseDrag.swift (new)"
+  },
+  left: 1400px,
+  top: 992px,
+  overrides: [
+    insert(dragged, after = rightDrawerFiles.treeBody),
+    insert(hand, after = dragged)
+  ],
+
+  treeBody {
+    filePdf {
+      opacity: 0.45
+    }
+  }
+
+  dragged = frame : treeFileDragging {
+    left: 184px,
+    top: 144px,
+    ignore-stack: .true
+  }
+
+  hand = asset {
+    meta: {cursor: "closedHand"},
+    left: 168px,
+    top: 148px,
+    width: 16px,
+    height: 16px,
+    ignore-stack: .true,
+    fill: c.ink.primary,
+    contents: handIcon
   }
 }

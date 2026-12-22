@@ -1,6 +1,6 @@
 # Forcas 右边栏：调研、设计规格与合并清单
 
-供后续 Swift 实现和三分支合并使用。范围：右边栏（Right Drawer）里的文件树 Files，以及 Bot 的事项列表 Items。
+供后续 Swift 实现和三分支合并使用。范围：右边栏（Right Drawer）里的文件树 Files、在 Finder 中打开、和服务器之间的上传下载，以及 Bot 的事项列表 Items。
 
 ## 审计基线
 
@@ -8,16 +8,16 @@
 |---|---|
 | Orca 审计 commit | `ec2431473fdc8596b9e143bd796dbc544b4db686`，2026-12-22T01:13:44-08:00，版本 1.4.214 |
 | Forcas 基线 commit | `5c089de`，分支 `ZinkLu/elyx-middle-pane-base` |
-| 中间栏对照 | 分支 `elyx-middle-pane-v4` 尚未提交的工作区，取 2026-12-22 04:27（PST）的副本 |
+| 中间栏对照 | `e7156e0`，分支 `ZinkLu/elyx-middle-pane-v4` |
 | 图标来源 | Material Icon Theme v5.41.0（MIT）、lucide-static v1.95.0（ISC） |
-| 改动范围 | 只新增文件。`orca-repo`、中间栏工作区和本仓库的已有文件都没有改动 |
+| 改动范围 | 相对 `5c089de` 只新增文件。`orca-repo`、中间栏工作区和本仓库的已有文件都没有改动 |
 
 阅读说明：
 
-- `src/`、`mobile/` 开头的路径属于 `orca-repo`；`Sources/`、`Tests/`、`Scripts/`、`Resources/`、`design/` 开头的属于本仓库。行号以上面两个 commit 为准。
+- `src/`、`mobile/` 开头的路径属于 `orca-repo`；`Sources/`、`Tests/`、`Scripts/`、`Resources/`、`design/` 开头的属于本仓库。行号以上面的 commit 为准。
 - 本次新增的 `.elyx` 文件只写 symbol，不写行号。
 - “抽屉”指右边栏，“事项”指 Orca 的 Bot Item。
-- 接口结论都来自源码，没有连真实的 Orca 跑过。没验证的内容集中在第 6 节。
+- 接口结论都来自源码。只有能力列表在真机上看过：对一台 1.4.293 的服务器执行了只读的 `orca status`。没验证的内容集中在第 6 节。
 
 ---
 
@@ -28,12 +28,16 @@
 | 文件类型图标 | 主推 Material Icon Theme 精选 17 个，加 Lucide 2 个。单色剪影配淡彩，14 pt。不用 `NSWorkspace` | 现在所有代码文件共用一个图标。要加 19 个 SVG 和一个按文件名匹配的函数 |
 | 去掉箭头 | 可以。层级只靠开合文件夹图标和每级 12 pt 缩进，整行点击开合 | 改 `FileTree.swift` 的一行布局 |
 | Bot 的 Files | 可以。Bot 工作目录走现有的 `files.readDir` | 进入 Bot 会话时抽屉会被强制关闭，要放开；`bindFiles()` 要加 Bot 分支 |
+| 在 Finder 中打开 | 可以，只限本机目录。页头图标打开根目录，右键 `Reveal in Finder` 或 `Open in Finder` | 文件树没有右键菜单，要新加 |
+| 从服务器下载 | 可以。`files.readChunk` 分块读，服务端不限文件大小。右键下载和拖出到 Finder 共用一个过程 | 现在只能整个读进内存，上限 256 MiB，没有进度 |
+| 上传到服务器 | 可以。先进服务器的暂存区，提交时才落盘，从不覆盖。单个文件上限 50 MiB，更大的走另一组接口 | 没有上传代码，也不接收拖入 |
+| 传整个文件夹 | Orca 没有接口。由 Forcas 逐层列目录、逐个文件传 | 同上。服务端缺口和建议见 1.11 |
 | Items 列表 | 可以。`bots.items.owner.list` 一次返回全部未完成事项 | 没有对应的类型、client 和 store |
 | Items 详情 | 可以。`bots.items.owner.show` 一次返回目标、问题、关联和最近 50 条活动 | 同上 |
 | Needs You 直接作答 | 可以。`bots.items.owner.comment` 带上 `questionId`，Bot 会自动继续 | 已经读到了问题，但丢掉了选项；没有提交调用 |
-| 三分支合并 | 本分支全是新文件，合并 0 冲突。接入步骤在中间栏最新副本上完整演练过，结果 0 errors / 0 warnings | 按第 4 节的顺序做 |
+| 三分支合并 | 本分支全是新文件，合并 0 冲突。接入步骤在中间栏 `e7156e0` 上完整演练过，结果 0 errors / 0 warnings | 按第 4 节的顺序做 |
 
-最容易踩的六个坑：
+最容易踩的八个坑：
 
 1. **列表要读 `bots.items.owner.list`，不是 `bots.items.list`。** 后者给 Bot 和 CLI 自己用，未完成事项也分页，而且没有已读游标。
 2. **不声明 `bots.item-waiting.v1`，就永远看不到 Waiting。** Orca 会把它改写成 In progress，计数和历史事件也一起改。
@@ -41,6 +45,8 @@
 4. **`counts` 把 Snoozed 也算在内。** 琥珀点要用 `needsYou`，它不算 Snoozed。
 5. **列表带 `summary: true` 时没有 `doneMeans`，任何列表都没有 `waitingAsk`。** 这两项只能从 `show` 拿。
 6. **文件链接的路径是 Bot 写的。** 用户点它不等于授权读取任意位置，只打开 Bot 文件夹里的文件。
+7. **传输不能和会话共用连接。** Forcas 一次写超过 8 秒就断开整条连接，网慢时上传一块就可能触发，会话会一起断掉。
+8. **提交上传后断线，不能直接重传。** 服务器会把它做完，重传会多出一份 ` copy`。先查文件在不在。
 
 ---
 
@@ -120,6 +126,8 @@
 
 另有两个事项状态图标：`item-waiting`（Lucide `clock`，342 字节）和 `item-cancelled`（Lucide `circle-slash`，363 字节）。
 
+还有四个传输图标，都来自 Lucide，同名：`download`（392 字节）、`upload`（390）、`folder-down`（473）、`folder-up`（470）。页头用 `folder-up`，不用 `upload`，因为后者很像 macOS 的分享图标。
+
 - 没有手绘。颜色统一换成黑色以便着色；Material 图标另外补了许可注释和宽高属性。路径数据与上游逐一比对过，没有变化。
 - `.elyx` 没有官方图标，暂用 Lucide `component`。以后有官方图标，换掉 `file-type-elyx.svg` 即可。
 - 许可文件是 `design/elyx/resources/assets/MATERIAL-ICON-THEME-LICENSE.txt`。
@@ -142,12 +150,22 @@
 | pdf | `#A86262` | `#D39392` |
 | video、audio（`media`） | `#976882` | `#C298AF` |
 | code、config、archive、text、unknown（`neutral`） | `#727985` | `#A0A6B1` |
-| folder | `#868D9C` | `#7C8393` |
+| folder | `#7F8694` | `#7C8393` |
 | folder-open | `#686F7E` | `#AAB1C0` |
-| Git M | `#9A6700` | `#D29922` |
-| Git A | `#1A7F37` | `#3FB950` |
+| Git M | `#926200` | `#D29922` |
+| Git A | `#197B35` | `#3FB950` |
 
-图标对抽屉底色的对比度：浅色 3.12–4.72，深色 4.34–7.66，都高于 3:1。
+图标的对比度，按每种行的实际底色量：
+
+| 底色 | 浅色 | 深色 |
+|---|---|---|
+| 抽屉 | 3.41–4.70 | 4.34–7.66 |
+| 悬停 | 3.12–4.31 | 3.73–6.59 |
+| 选中 | 3.59–4.95 | 3.12–5.51 |
+| 拖入高亮，文件夹 | 3.59–4.96 | 3.06–5.40 |
+| 拖入高亮，根目录 | 3.56–4.91 | 3.58–6.32 |
+
+都高于 3:1，最低的总是收起的文件夹。Git 字母按文字要求 4.5:1，最低是浅色悬停行上的 M，4.52。
 
 ### 1.5 无箭头规则
 
@@ -168,13 +186,20 @@ Orca 的桌面端和移动端都保留了箭头，去掉箭头是 Forcas 自己�
 
 | 状态 | symbol | 规则 |
 |---|---|---|
-| 本地 | `rightDrawerFiles` | 44 pt 页头：主机图标、根路径、搜索 |
-| 远程 | `rightDrawerFilesRemote` | 主机图标换成 `server` |
+| 本地 | `rightDrawerFiles` | 44 pt 页头：主机图标、根路径、`Open in Finder`、搜索 |
+| 远程 | `rightDrawerFilesRemote` | 主机图标换成 `server`，`Open in Finder` 换成 `Upload Files…` |
 | 加载中 | `rightDrawerFilesLoading` | 超过 140 ms 才显示页头下方的加载线，旧列表留在原位 |
 | 搜索 | `rightDrawerFilesSearch` | 停止输入 140 ms 后搜索。结果平铺，不缩进。Return 打开第一条，Escape 只关搜索 |
 | 刷新失败 | `rightDrawerFilesError` | 保留旧列表，加一行 `Couldn’t refresh files` 和刷新图标 |
 | 选中二进制文件 | `rightDrawerFilesBinary` | 列表照常 |
 | Bot 工作目录 | `rightDrawerBotFiles`、`rightDrawerBotFilesSelected` | 页头换成 Files 和 Items 切换 |
+| 服务器上的 Bot | `rightDrawerBotFilesRemote` | 页头图标换成 `Upload Files…` |
+| 拖入文件夹 | `rightDrawerFilesDrop` | 见 1.12 |
+| 拖入根目录 | `rightDrawerFilesDropRoot` | 同上 |
+| 传输中 | `rightDrawerFilesTransfers` | 见 1.14 |
+| 下载完成 | `rightDrawerFilesDownloaded` | 同上 |
+| 传输失败 | `rightDrawerFilesTransferFailed` | 见 1.15 |
+| 拖出下载 | `rightDrawerFilesDragOut` | 见 1.13 |
 
 30 秒自动刷新沿用现状：`Sources/Forcas/Files/FileTree.swift:86`。
 
@@ -209,6 +234,282 @@ Orca 的桌面端和移动端都保留了箭头，去掉箭头是 Forcas 自己�
 | `Sources/ForcasCore/Companion/CompanionTerminals.swift:272-297` | `bindFiles()` 加 Bot 分支：用 `catalog.workspace(for: bot)` 找到工作目录，再走 `explorer(for:source:)` |
 
 现成可用：`Sources/OrcaProtocol/Wire/WorkspaceModels.swift:211-217`（Bot 对应的文件夹工作区）、`Sources/OrcaProtocol/Clients/OrcaFiles.swift:71-73`（`folder:` 前缀直接可用）、`Sources/ForcasCore/Workspace/RemoteFileCache.swift:6-60`（远程文件缓存）。
+
+### 1.9 Finder、上传和下载：入口对照
+
+是本机还是远程，只看 `FileScope.localRoot`（`Sources/ForcasCore/Workspace/WorkspaceFiles.swift:5-17`）。它有值才出现 Finder 动作。没有值就是服务器，它的路径绝不交给 `NSWorkspace`。项目 worktree 和 Bot 工作目录用同一套规则。
+
+| 位置 | 本机 | 远程服务器（配对的 Orca） |
+|---|---|---|
+| 页头图标 | `folder-open`，`Open in Finder`，打开根目录 | `folder-up`，`Upload Files…`，传到根目录 |
+| 文件右键 | `Reveal in Finder`、`Copy Path` | `Download`、`Download to…`、`Copy Path` |
+| 文件夹右键 | `Open in Finder`、`Copy Path` | `Download`、`Download to…`、`Upload Files…`、`Copy Path` |
+| 空白处右键，作用于根目录 | `Open in Finder`、`Copy Path` | `Upload Files…`、`Copy Path` |
+| 从 Finder 拖进来 | 不接收 | 上传到指针所在的文件夹 |
+| 把一行拖出去 | 这次不做 | 下载到松手的位置 |
+| 下载完成后 | — | 传输条上的 `Reveal in Finder` |
+
+**每个动作怎么做**
+
+- **`Reveal in Finder`**：[`activateFileViewerSelecting(_:)`](https://developer.apple.com/documentation/appkit/nsworkspace/activatefileviewerselecting(_:))。先例在 `Sources/Forcas/Terminal/TerminalLinkInteraction.swift:58-66`。
+- **`Open in Finder`**：[`open(_:)`](https://developer.apple.com/documentation/appkit/nsworkspace/open(_:))，只给普通文件夹。`.app` 这类 package 也是目录，`open` 会直接运行它，所以这种行改用 `Reveal in Finder`。
+- 执行前重新确认：路径还在根目录里，而且不是符号链接。现有的 `resolve`（`Sources/ForcasCore/Workspace/WorkspaceFiles.swift:120-166`）还会拒绝点开头的文件和可执行文件，对“在 Finder 里显示”太严，要另写一个只查边界的版本。
+- **`Download`**：存到 `~/Downloads`。重名时存成 `name copy.ext`，从不覆盖。
+- **`Download to…`**：文件用 `NSSavePanel`，重名由系统面板询问；文件夹用 `NSOpenPanel` 选位置。
+- **`Upload Files…`**：`NSOpenPanel`，文件和文件夹都能选，可以多选。
+- **`Copy Path`**：复制它在自己那台机器上的绝对路径。
+
+系统面板都要设 `panel.level = .modalPanel`，否则会被悬浮的窗口挡住（`Sources/Forcas/Chat/SessionChat.swift:441-455`）。
+
+**菜单**和行同宽（192 pt），在行下方 4 pt；下面放不下就翻到上方。外观沿用侧栏的行菜单（`Sources/Forcas/Workspace/ContextActions.swift:6-49`）。
+
+**什么时候不出现**
+
+- 服务器不支持上传，或者这是同事共享的 Bot 文件夹（只读）：没有 `Upload Files…`，也不接收拖入。
+- 正在搜索：没有页头图标，也不接收拖入。
+- 没装 Orca、只靠 SSH 连的主机（Term 里）：第一版只有 `Copy Path`。`SSHFileTransport` 的每次请求都是一次性的 `python3`，没有上传，也不能建文件夹（`Sources/ForcasCore/Workspace/SSHFileTransport.swift:55-71`）。
+
+### 1.10 Orca 现成的接口
+
+**下载**用 `files.readChunk`：按偏移分块读，二进制安全，服务端不限文件总大小。
+
+**上传**有两组：
+
+- **暂存上传**（主推，单个文件不超过 50 MiB）：`files.uploadBegin` → `files.saveChunk` → `files.uploadCommit`。字节先放在服务器的私有目录，提交时才一次性出现在目标文件夹。
+- **直写上传**（超过 50 MiB 时用）：`files.writeBase64Chunk` → `files.commitUpload`。先在目标文件夹里写一个隐藏的临时文件，再换成正式名字。Orca 桌面端现在就用这一组。
+
+**没有的**：HTTP 文件接口（HTTP 只发网页客户端自己的文件）、给工作目录用的二进制流、一次传整个文件夹的接口。
+
+| 接口 | 参数 → 返回 | 限制 |
+|---|---|---|
+| `files.stat` | `worktree`、`relativePath` → `size`、`isDirectory`、`mtime` | |
+| `files.readDir` | 同上，另加 `after`、`limit` → `entries`、`hasMore` | 每页最多 5,000 项。每项只有名字、是否文件夹、是否符号链接，**没有大小** |
+| `files.readChunk` | 同上，另加 `offset`、`length` → `contentBase64`、`bytesRead`、`eof`、`size`、`mtime`、`ctime` | 每块最多 512 KiB。只读普通文件 |
+| `files.pathsExist` | `worktree`、`relativePaths` → 每个路径是否存在 | 一次最多 128 个 |
+| `files.uploadBegin` | `worktree`、`relativePath`、`totalBytes`、`expectedExecutionHostId` → `saveId` | 50 MiB。重名或文件夹不存在时当场拒绝 |
+| `files.saveChunk` | `saveId`、`offset`、`contentBase64` | 必须按顺序，一次只能有一块在途 |
+| `files.uploadCommit` | `saveId` | 重名就拒绝，从不覆盖。不支持硬链接的盘（如 exFAT）也会拒绝 |
+| `files.saveAbort` | `saveId` | 提交开始后不再生效 |
+| `files.writeBase64Chunk` | `worktree`、`relativePath`、`contentBase64`、`append`、`expectedExecutionHostId` | 服务端不限大小。第一块独占创建，之后只管追加，**不核对偏移** |
+| `files.commitUpload` | `worktree`、`tempRelativePath`、`finalRelativePath`、`expectedExecutionHostId` | 重名就拒绝 |
+| `files.createDirNoClobber` | `worktree`、`relativePath`、`expectedExecutionHostId` | 已存在就失败，不会自动建上层 |
+
+暂存上传另有四条上限：每条连接同时 2 个、合计 100 MiB；每台服务器同时 8 个；闲置 2 分钟作废；断线作废。
+
+**能力开关。** 暂存上传看 `files.upload.staged.v1`，2026-11-27 才加入。所有写操作还要看 `files.mutation-ownership.v1`：更旧的服务器会忽略 `expectedExecutionHostId`，可能写到别的主机上。没有它就不提供上传；只有它、没有暂存上传时，全部走直写上传。Forcas 现在不读任何 `files.*` 能力，要加在 `Sources/OrcaProtocol/Wire/ChatModels.swift:172-202` 旁边。
+
+**项目和 Bot 共用这些接口**，只靠 `worktree` 参数区分：项目是 `id:<worktreeId>`，Bot 是 `folder:…`，Forcas 已经这样拼（`Sources/OrcaProtocol/Clients/OrcaFiles.swift:71-73`）。同事共享的 Bot 文件夹只开放读接口。
+
+**路径边界由服务器把关**：
+
+- 只收相对路径。绝对路径、`.` 和 `..` 都报 `invalid_relative_path`。
+- 再按真实路径核对授权范围，指到外面的符号链接会被拒绝。
+- 写操作核对执行主机，不一致就拒绝。
+- 挂在 Orca 下面的 SSH 主机不提供文件服务，报 `ssh_host_not_served`。
+
+依据：
+
+- 读：`src/main/runtime/rpc/methods/files/files.ts:192-205`（readChunk）、`:206-226`（readDir）、`:260-268`（pathsExist）、`:278-289`（stat）；参数 `src/shared/rpc-contract/filesystem/files-params.ts:137-146`；512 KiB `src/main/filesystem/local-file-io/local-file-range-read.ts:46-57`；每页 5,000 项 `src/shared/file-listing/file-dir-page.ts:60`；列表字段 `src/shared/file-listing/directory-entry.ts:1-5`；128 个 `src/shared/file-access/path-existence-batch.ts:1`
+- 暂存上传：接口和上限 `src/shared/file-write/staged-file-save.ts:15-35`；参数 `src/shared/rpc-contract/filesystem/files-staged-save-params.ts:12-36`；服务端 `src/main/runtime/files/staged-file-saves.ts:67-126`（开始）、`:128-151`（按顺序收）、`:171-219`（提交）、`:222-245`（取消）、`:247-251`（断线）；私有目录 `src/main/runtime/files/staged-file-save-commands.ts:17-24`；不覆盖 `src/main/filesystem/local-file-io/filesystem-create-path.ts:39-84`
+- 直写上传：`src/main/runtime/rpc/methods/files/files-mutation-methods.ts:103-116`、`:141-152`、`:153-165`；服务端 `src/main/providers/filesystem/local-provider.ts:80-98`、`:156-160`、`src/main/runtime/files/file-mutations.ts:184-212`；桌面端 `src/renderer/src/runtime/files/imports/runtime-file-upload-client.ts:32-92`
+- 开关：`src/shared/file-access/files-runtime-capabilities.ts:14-16`、`:31-49`
+- 边界：`src/main/runtime/files/paths/runtime-relative-paths.ts:14-35`、`src/main/runtime/files/chat-scratch-file-root.ts:20-31`、`src/main/runtime/files/file-mutation-expectation.ts:13-31`、`src/main/runtime/files/file-target.ts:61-69`；共享文件夹只读 `src/main/runtime/rpc/methods/files/files-bot-folder-read.ts:12`
+- 没有 HTTP 文件接口：`src/main/runtime/rpc/transports/websocket/static-web-client-handler.ts:8-9`
+
+**Orca 自己怎么做，可以参考**
+
+- 桌面端下载只支持单个文件，没有进度：`src/renderer/src/runtime/files/reads/runtime-remote-file-download.ts:14`、`:68-82`、`:115-151`。文件夹不提供下载：`src/renderer/src/components/right-sidebar/file-explorer/panel/file-explorer-row-action-visibility.ts:20-31`。
+- 桌面端上传文件夹是客户端自己逐层建目录、逐个传：`src/renderer/src/runtime/files/imports/runtime-file-import-client.ts:102-189`。
+- 手机端用的正是暂存上传，带进度。超时取 15 秒（开始）、30 秒（每块）、60 秒（提交）：`mobile/src/files/explorer/mobile-file-explorer-upload.ts:22-25`、`:86-149`。实现时照它写最省事。
+
+### 1.11 服务端缺口和建议
+
+| 缺口 | 影响 | 建议 Orca 改什么 | Forcas 先怎么办 |
+|---|---|---|---|
+| 暂存上传单个文件最多 50 MiB | 视频、安装包传不了 | 给上传单独设上限，例如 2 GiB，由 `files.uploadBegin` 返回 | 超过的走直写上传 |
+| 断线就清空已收的字节 | 只能从头传 | 保留几分钟，加一个查询已收字节数的接口 | 当前文件从 0 重传 |
+| 没有文件夹传输，列表里没有大小 | 每个文件至少三次往返；下载文件夹只能按个数算进度 | `files.readDir` 加可选的 `size` | 客户端逐层走 |
+| 字节走 Base64 JSON，加密后又编一次 Base64 | 多传约 78% | 给工作目录加上传、下载两条二进制流 | 接受这个开销 |
+| 暂存上传一次只能有一块在途 | 延迟 100 ms 时最快约 3.9 MB/s | 同上。二进制流可以有 2 MiB 在途 | 两个文件同时传 |
+| 错误码都是 `runtime_error`，原因只在英文句子里 | 只能靠文字判断重名、没权限 | 给每种原因一个固定的错误码 | 只认 1.15 列出的几句，其余显示通用文案 |
+
+二进制流有两个现成的样板，都是每帧 256 KiB、最多 8 帧在途，照着做就行：
+
+- 上传：`agentSessionAttachment.uploadStream`，边收边报已写入的字节数。只收会话附件：`src/shared/agent-session/agent-session-attachment-upload-stream.ts:1-13`、`src/main/runtime/rpc/methods/structured-sessions/attachments/structured-agent-session-attachments.ts:91-112`。
+- 下载：`browser.downloadCopyStream`。只发服务器上的浏览器下载过的文件：`src/shared/browser/downloads/browser-download-copy-stream.ts:1-10`。
+
+错误码的依据：`src/main/runtime/rpc/responses/rpc-response.ts:279-285`。
+
+### 1.12 拖入上传
+
+**落点**
+
+| 指针在 | 传到 | 高亮 |
+|---|---|---|
+| 文件夹 | 这个文件夹 | 这一行和它展开的内容 |
+| 文件 | 它所在的文件夹 | 那个文件夹和它展开的内容 |
+| 空白处 | 根目录 | 整个列表 |
+
+- 只接收文件 URL，一次最多 256 项，动作固定是复制。加号和数量由 macOS 画。
+- 底部浮出一个胶囊写明落点，例如 `Upload to Docs`。它不占位，列表不会在指针下移动。有传输条时，它浮在传输条上方 12 pt。
+- 在收起的文件夹上停 500 ms 就展开；拖走后重新收起。
+- 靠近列表上下边缘时自动滚动。
+- 自己这棵树拖出去的行，不能又拖回来当上传。
+
+**步骤**
+
+1. **在本机清点。** 逐层列出文件和大小。跳过符号链接、管道这类特殊文件和 `.DS_Store`。
+2. **定名字。** 用 `files.pathsExist` 一次查 10 个候选：`a.md`、`a copy.md`、`a copy 2.md`……取第一个没被占的。文件夹只有最外一层需要改名。
+3. **建文件夹。** 从外到内调用 `files.createDirNoClobber`。
+4. **传文件。** 不超过 50 MiB 用暂存上传，更大的用直写上传，临时名是 `.forcas-upload-<uuid>`。
+5. **刷新目标文件夹**，新的一行高亮 2 秒。
+
+边传边核对本机文件：大小或修改时间变了就停，报 `File changed`。
+
+**提交之后断线，不能直接重传。** 服务器会把已经开始的提交做完（`src/main/runtime/files/staged-file-saves.ts:167-170`），重传会多出一份 ` copy`。重连后先用 `files.stat` 查目标：大小一致就算完成；没有就过 2 秒再查一次，还没有才重传。手机端的做法是让用户自己去看。
+
+依据：256 项 `src/shared/file-import/native-file-drop.ts:5-6`；500 ms `src/renderer/src/components/right-sidebar/file-explorer/mutations/useFileExplorerRowDrag.ts:9`；命名 `src/shared/file-import/import-copy-name.ts:4-33`；一次查 10 个 `mobile/src/files/explorer/mobile-file-explorer-mutations.ts:24-25`、`:247-260`；提交没有回音 `mobile/src/files/explorer/mobile-file-explorer-upload.ts:74-80`。
+
+### 1.13 右键下载和拖出下载
+
+两个入口走同一个下载过程，只是目的地不同。
+
+**下载过程**
+
+1. `files.stat` 拿到大小。先看本机剩余空间（[`volumeAvailableCapacityForImportantUsage`](https://developer.apple.com/documentation/foundation/urlresourcevalues/volumeavailablecapacityforimportantusage)）。
+2. 预览缓存里有同一版本就直接复制，不再下载（`Sources/ForcasCore/Workspace/RemoteFileCache.swift:65-74`）。
+3. 在目的地所在的卷上建临时目录：`FileManager.url(for:in:appropriateFor:create:)` 加 [`itemReplacementDirectory`](https://developer.apple.com/documentation/foundation/filemanager/searchpathdirectory/itemreplacementdirectory)。
+4. 循环 `files.readChunk`，每块 512 KiB，同时 2 块，按偏移写进临时文件。每块都带 `size`、`mtime`、`ctime`，和第一块不一致就停，报 `File changed`。
+5. 打上隔离标记（见 1.16），再移到正式名字。`moveItem` 遇到重名会失败，换下一个名字再移。
+
+文件夹：先用 `files.readDir` 逐层列完，在临时目录里建好整棵树，最后整个移过去。中途取消，目的地什么都不会留下。
+
+现有的 `data(_:size:)`（`Sources/OrcaProtocol/Clients/OrcaFiles.swift:118-136`）把整个文件放在内存里，上限 256 MiB，只适合预览。下载要另写一个直接落盘的版本，不受这个上限约束。
+
+**拖出**用 [`NSFilePromiseProvider`](https://developer.apple.com/documentation/appkit/nsfilepromiseprovider)，一行一个：
+
+- `fileType` 取文件自己的类型，认不出用 `public.data`；文件夹用 `public.folder`。文档要求类型属于 data 或 directory，所以文件夹也可以。
+- [`fileNameForType`](https://developer.apple.com/documentation/appkit/nsfilepromiseproviderdelegate/filepromiseprovider(_:filenamefortype:)) 只返回清理过的名字，要立刻返回，不能发请求。
+- [`operationQueue(for:)`](https://developer.apple.com/documentation/appkit/nsfilepromiseproviderdelegate/operationqueue(for:)) 给一个后台队列。不实现就用主队列，会卡住界面。
+- [`writePromiseTo`](https://developer.apple.com/documentation/appkit/nsfilepromiseproviderdelegate/filepromiseprovider(_:writepromiseto:completionhandler:)) 在松手之后才被调用。这时才建任务、出现传输条，拖动途中不发请求。最后一步移动放在 `NSFileCoordinator` 里做。它不在主线程上，别在里面直接改界面状态。
+- 在传输条上取消，就用 `CocoaError(.userCancelled)` 结束这个承诺。
+- SwiftUI 的 `onDrag` 只能给 `NSItemProvider`，所以要用一层 `NSViewRepresentable` 发起拖动。移动超过 5 pt 才算拖，否则照常是点击。
+
+拖影是一行 128 pt 宽的文件（`treeFileDragging`），原来那行降到 45%。
+
+依据：Orca 客户端同一台服务器的分块读也是同时 2 个，`src/shared/remote-runtime/rpc/runtime-rpc-call-queue.ts:14`、`:144-145`；先写临时文件再改名、从不覆盖，`src/main/ipc/filesystem/downloads/filesystem-download-promotion.ts:11-14`、`:82-114`。
+
+### 1.14 传输条和状态
+
+传输条在抽屉底部，有传输时才出现。每次拖放或下载占一行，44 pt 高；最多同时露出 3 行，再多就滚动。
+
+一行从左到右：方向图标、名字、百分比、`×`，名字下面是 2 pt 的进度条。一次传多个文件时，名字写 `3 files`；传文件夹时写文件夹名。
+
+```mermaid
+stateDiagram-v2
+    [*] --> Queued
+    Queued --> Preparing
+    Preparing --> Running
+    Running --> Finishing
+    Finishing --> Done
+    Preparing --> Failed
+    Running --> Failed
+    Finishing --> Failed
+    Failed --> Queued: Retry
+    Queued --> Cancelled
+    Preparing --> Cancelled
+    Running --> Cancelled
+    Done --> [*]
+    Cancelled --> [*]
+```
+
+| 状态 | 在做什么 | 传输条 | symbol |
+|---|---|---|---|
+| Queued | 等空位。每台服务器同时传 2 个 | 空进度条，没有百分比 | — |
+| Preparing | 清点文件、查重名、建文件夹 | 同上 | — |
+| Running | 传字节 | 百分比和进度条，`×` 取消 | `transferRow`、`transferUpload` |
+| Finishing | 上传在提交，下载在改名 | 停在 99%，`×` 不可点 | — |
+| Done，下载 | | 勾和 `Reveal in Finder`，点整行都有效。8 秒后收起，指针停在上面就不收 | `transferDone` |
+| Done，上传 | | 勾和满格的进度条，2 秒后收起 | — |
+| Failed | | 红色图标、原因、Retry、`×`。不会自己消失 | `transferFailed` |
+| Cancelled | 停止请求，删掉临时文件 | 立刻收起 | — |
+
+- **进度按字节算。** 只有下载文件夹例外：列表里没有大小，按完成的文件数算，正在传的文件按比例折算。
+- **断线先等 30 秒。** 进度条停在原处，按 `ReconnectBackoff` 重连。连上后，下载从断点继续，前提是文件没变；上传从 0 重传当前文件。30 秒没连上就是 Failed。
+- **Retry 只补没完成的部分。** 文件夹里已经传完的不再传。
+- **关抽屉、换会话、换项目都不影响传输。** 传输条跟着服务器走，打开这台服务器上的任何目录都能看到。
+- **退出 App 会取消全部传输。** 服务器随断线清掉暂存；本机的临时文件在系统临时目录里。
+- **跳过的符号链接要说出来。** 上传完成时，第二行写 `2 links skipped`，停 8 秒；下载时放在 tooltip 里。
+- **VoiceOver** 读成一句，例如 `Uploading release-notes.md, 36 percent`。每 10% 播报一次。
+
+### 1.15 大小限制和错误处理
+
+| 项 | 上限 | 来源 |
+|---|---|---|
+| 单个文件上传 | 2 GiB | Orca 桌面端给自己定的，照用。50 MiB 以上走直写上传 |
+| 一次上传的总量 | 8 GiB | 同上 |
+| 单个文件下载 | 只看本机剩余空间 | 服务端不限 |
+| 同时传输 | 每台服务器 2 个 | 暂存上传每条连接最多 2 个 |
+| 上传的一块 | 384 KiB，网慢时降到 64 KiB | 见下 |
+
+依据：`src/main/ipc/runtime-transfers/runtime-import-limits.ts:1-3`、`src/shared/file-write/staged-file-save.ts:24-35`。
+
+**传输要用自己的连接。** `WebSocketRpcClient` 一次写超过 8 秒就断开整条连接（`Sources/OrcaProtocol/Transport/WebSocketRpcClient.swift:301-319`）。384 KiB 的一块编码后约 699 KB，上行低于 0.7 Mbit/s 左右就可能触发，和会话共用连接会把会话一起断掉。端口转发已经是单独一条连接，照它写：`Sources/ForcasCore/Connection/HostConnection.swift:97-100`、`Sources/ForcasCore/Ports/PairedPortTunnel.swift:41-45`。
+
+**块大小跟着网速走。** 从 64 KiB 开始，一块不到 1 秒传完就翻倍，超过 3 秒就减半，最大 384 KiB，和 Orca 的客户端一致。服务器一帧最多收 1 MiB，超过会关掉整条连接（`src/shared/remote-runtime/remote-runtime-memory-limits.ts:9-10`）。
+
+| 情况 | 怎么知道 | 文案 | Retry |
+|---|---|---|---|
+| 30 秒没连上 | 连接状态 | `Connection lost` | 有 |
+| 文件在传输中变了 | 1.12 和 1.13 的核对 | `File changed` | 有，从 0 开始 |
+| 源文件没了 | 读取失败 | `File not found` | 无 |
+| 目标文件夹没了 | `The folder to upload into no longer exists` | `Folder not found` | 无 |
+| 没有权限 | `Permission denied` 或 `Access denied` | `No permission` | 无 |
+| 本机空间不够 | 下载前检查，或写入失败 | `Not enough space` | 有 |
+| 超过 2 GiB | 传之前比较 | `Over 2 GB` | 无 |
+| 服务器的盘不能安全创建文件 | `this drive can't create files safely` | `Drive not supported` | 无 |
+| 服务器忙 | `staged_save_limit` | 不提示，留在队列里 | — |
+| 其他 | | `Upload failed`、`Download failed` | 有 |
+
+文案都不超过一行：有 Retry 时能放 100 pt，没有时 128 pt。服务器的原话放在 tooltip 里。
+
+原话的出处：`src/main/runtime/files/staged-file-save-commands.ts:33`、`src/main/filesystem/local-file-io/filesystem-create-path.ts:77-96`、`src/shared/file-access/local-file-access.ts:15-16`、`src/main/runtime/files/staged-file-saves.ts:80-87`。
+
+### 1.16 安全边界
+
+- **服务器给的名字不可信。** 下载时去掉 `/`、`\`、控制字符和 Unicode 方向控制符，拒绝 `.` 和 `..`，长度不超过 255 字节。清理后的路径必须还在目的地里面。
+- **APFS 默认不分大小写。** 服务器上的 `README` 和 `readme` 下载到同一个文件夹时，第二个存成 `readme copy`。
+- **从不跟随符号链接**，上传和下载都一样。
+- **从不覆盖。** 只有 `Download to…` 的系统面板可以替换，由用户当场确认。
+- **不删服务器上的文件**，自己的临时文件除外。取消文件夹上传时，已经传完的留在原处。
+- **下载的文件打上隔离标记**（[`quarantineProperties`](https://developer.apple.com/documentation/foundation/urlresourcevalues/quarantineproperties)），第一次运行时由 macOS 检查。下载完只提供 `Reveal in Finder`，不自动打开。
+- **敏感文件可以下载**，这是用户自己选的，但和预览一样不进缓存（`Sources/ForcasCore/Workspace/RemoteFileCache.swift:7-21`）。
+- **日志和 signpost 里不写**文件名、路径、内容。
+- **直写上传会短暂留下痕迹。** 临时文件就在用户的文件夹里，上传期间 `git status` 能看到。失败或取消时用 `files.delete` 删掉；断线就等重连后再删。
+
+### 1.17 传输的 Swift 落点
+
+| 位置 | 内容 |
+|---|---|
+| `Sources/OrcaProtocol/Clients/OrcaFileTransfer.swift`（新） | 分块下载、暂存上传、直写上传。只依赖 `OrcaUnaryRpcTransport`，用回调报进度。结构照 `Sources/OrcaProtocol/Wire/OrcaChatUpload.swift:40-89` |
+| `Sources/ForcasCore/Workspace/FileTransferPlan.swift`（新） | 纯函数：落点、命名、清理名字、块大小、上限、错误文案 |
+| `Sources/ForcasCore/Workspace/FileTransferStore.swift`（新） | 每台服务器一个队列和状态机，自己管连接。不能放进 `WorkspaceExplorer`：它一换目录就取消全部任务（`Sources/ForcasCore/Workspace/WorkspaceExplorer.swift:229-266`） |
+| `Sources/ForcasCore/Connection/HostConnection.swift` | 照 `portTunnel` 加一个开传输连接的方法 |
+| `Sources/Forcas/Files/FileMenu.swift`、`TransferStrip.swift`、`FilePromiseDrag.swift`（新） | 菜单、传输条、拖出。只负责画和转发 |
+| `Sources/Forcas/Files/FileTree.swift` | 页头图标 `:93-126`；行的右键、拖入、拖出 `:182-249`；底部放传输条 |
+| `Sources/Forcas/Window/IslandWindowController.swift:476-484`、`Sources/Forcas/Window/CompanionFrame.swift:156-157` | 右键现在只认侧栏的行，要加上文件行和菜单位置 |
+| `Config/Info.plist.template:44-45` | 下载文件夹的用途说明现在只提到打开那里的项目，要补上保存下载的文件 |
+| `Sources/Forcas/Resources/Assets/` | 复制 1.3 的四个传输图标。勾和感叹号用系统的 `checkmark`、`exclamationmark.circle`，和 App 其他地方一致 |
+
+测试放在 `Tests/OrcaProtocolTests` 和 `Tests/ForcasCoreTests`，用假的 transport，不需要界面：
+
+- 下载：两块乱序返回，中途文件变了，0 字节，超过 4 GiB 的偏移，断线后续传。
+- 暂存上传：偏移连续，失败时调用 `files.saveAbort`，提交没有回音的三种结果。
+- 直写上传：任何一块出错都换新的临时文件从 0 开始，临时文件会被删掉。
+- 命名：`a copy.md`、`a copy 2.md`、没有扩展名、点开头的文件、只有大小写不同的名字。
+- 恶意名字：`../x`、`a/b`、`.`、控制字符、300 字节。结果都不能跑出目的地。
+- 队列：同时 2 个，每个状态下取消，Retry 不重传已完成的文件，换项目不取消。
+- Finder：`localRoot` 为空时没有 Finder 动作；`.app` 只能 Reveal。
 
 ---
 
@@ -562,6 +863,8 @@ Worker 芯片右侧的状态：`working` 是琥珀环，`completed` 是灰色勾
 | `ForcasChatUI` | 问题表单，供会话卡片和抽屉共用。只通过回调提交，不依赖 `ForcasCore` |
 | `Forcas` | `Sources/Forcas/Files/DrawerTabs.swift`、`Sources/Forcas/Items/ItemList.swift`、`Sources/Forcas/Items/ItemDetail.swift`。只负责画，不发 RPC |
 
+图标：除 1.3 的两个事项图标外，再从设计稿复制 `git-pr`。铅笔用 App 已有的 `pencil`，勾用系统的 `checkmark`。
+
 现在的缺口：
 
 - 已经会读 `bots.items.owner.show`，但只留 4 个字段，选项被丢掉：`Sources/ForcasCore/Chat/Workers/BotItemQuestions.swift:28-34`、`Sources/OrcaProtocol/Wire/BotItemNote.swift:103-117`
@@ -596,15 +899,15 @@ Worker 芯片右侧的状态：`working` 是琥珀环，`completed` 是灰色勾
 | `tokens/file-icons-dark.elyx` | `darkFileTint`、`darkGitMark` |
 | `controls/file-icon.elyx` | 图标：`fileIcon`（文本）和 `fileIcon` 加后缀 `Folder`、`FolderOpen`、`Swift`、`TypeScript`、`React`、`JavaScript`、`Json`、`Markdown`、`Elyx`、`Shell`、`Code`、`Config`、`Image`、`Pdf`、`Video`、`Audio`、`Archive`、`Unknown`<br>图例：`fileIconLegend`、`fileIconLegendDark` |
 | `controls/drawer-tabs.elyx` | `drawerTabs`、`drawerTabsQuiet`、`drawerTabsItems`、`drawerTabsItemsQuiet`（`Quiet` 是没有 Needs You 时） |
-| `blocks/right-drawer-tree.elyx` | 行：`treeFile`、`treeFileHover`、`treeFileSelected`、`treeFolder`、`treeFolderOpen`<br>抽屉：`rightDrawerFiles`、`rightDrawerFilesRemote`、`rightDrawerFilesLoading`、`rightDrawerFilesSearch`、`rightDrawerFilesError`、`rightDrawerFilesBinary`、`rightDrawerBotFiles`、`rightDrawerBotFilesSelected` |
+| `blocks/right-drawer-tree.elyx` | 行：`treeFile`、`treeFileHover`、`treeFileSelected`、`treeFolder`、`treeFolderOpen`、`treeFileDragging`<br>菜单：`fileMenu`、`fileMenuFolder`、`fileMenuRemote`、`fileMenuRemoteFolder`<br>传输：`transferRow`（下载）、`transferUpload`、`transferDone`、`transferFailed`<br>抽屉：`rightDrawerFiles` 和后缀 `Remote`、`Loading`、`Search`、`Error`、`Binary`、`Drop`、`DropRoot`、`Transfers`、`Downloaded`、`TransferFailed`、`DragOut`；`rightDrawerBotFiles` 和后缀 `Selected`、`Remote` |
 | `blocks/bot-items-drawer.elyx` | 图标：`itemMark`（Needs You）和后缀 `Progress`、`Waiting`、`Planned`、`Done`、`Cancelled`<br>胶囊：`itemPill` 和同样五个后缀<br>行：`itemRow` 和后缀 `Hover`、`Progress`、`Waiting`、`Planned`、`Done`、`Cancelled`<br>其他：`itemFilter`、`itemFilterAll`、`itemShowMore`<br>抽屉：`rightDrawerItems`、`rightDrawerItemsAll`、`rightDrawerItemsEmpty` |
 | `blocks/bot-item-detail.elyx` | 芯片：`itemLink`、`itemLinkHover`、`itemLinkDone`、`itemLinkPull`、`itemLinkFile`<br>活动：`itemEvent`、`itemEventComment`<br>选项：`itemChoice`、`itemChoiceHover`、`itemChoiceSelected`<br>问题：`itemQuestion`、`itemQuestionChosen`、`itemQuestionSending`、`itemQuestionChanged`、`itemQuestionOlderHost`<br>抽屉：`rightDrawerItemProgress`、`rightDrawerItemNeedsYou` |
-| `screens/companion-right-drawer.elyx` | 完整窗口：`companionDrawerProject`、`companionDrawerBotFiles`、`companionDrawerBotItems`、`companionDrawerBotItem`、`companionDrawerBotNeedsYou`，以及各自加后缀 `Dark` 的深色版 |
-| `resources/assets/` | 19 个 `file-type-*.svg`、`item-waiting.svg`、`item-cancelled.svg`、`MATERIAL-ICON-THEME-LICENSE.txt` |
+| `screens/companion-right-drawer.elyx` | 完整窗口：`companionDrawerProject`、`companionDrawerBotFiles`、`companionDrawerBotItems`、`companionDrawerBotItem`、`companionDrawerBotNeedsYou`、`companionDrawerFinder`、`companionDrawerRemoteMenu`、`companionDrawerRemoteDrop`、`companionDrawerRemoteTransfers`，以及各自加后缀 `Dark` 的深色版 |
+| `resources/assets/` | 19 个 `file-type-*.svg`、`item-waiting.svg`、`item-cancelled.svg`、`download.svg`、`upload.svg`、`folder-down.svg`、`folder-up.svg`、`MATERIAL-ICON-THEME-LICENSE.txt` |
 
 - 完整窗口是 1080 × 632：侧栏 240，中间栏 632，抽屉 208。
 - Bot 画板的中间栏是占位内容，只用来看比例，不代表中间栏的最终设计。
-- 引用了三个会被中间栏改动的文件：`tokens/colors.elyx`（用到的 23 个颜色在两边数值相同）、`controls/badge.elyx`、`blocks/file-drawer.elyx` 的 `centerCodePreview`。合并后都能正常解析，抽查的两个窗口与合并前逐字节一致。
+- 引用了三个会被中间栏改动的文件：`tokens/colors.elyx`（用到的 27 个颜色在两边数值相同）、`controls/badge.elyx`、`blocks/file-drawer.elyx` 的 `centerCodePreview` 和 `centerMediaPreview`。合并后都能正常解析。18 个完整窗口里，8 个 Bot 窗口与合并前逐字节一致；10 个项目窗口只有中间一栏换成了中间栏分支的新样式，侧栏和抽屉没有变化。
 
 ---
 
@@ -615,12 +918,13 @@ Worker 芯片右侧的状态：`working` 是琥珀环，`completed` 是灰色勾
 | 分支 | 状态 | 与本分支的关系 |
 |---|---|---|
 | 左侧栏 `ZinkLu/elyx-sidebar-shell-v3` | 停在 `708aca4`，已经包含在基线里 | 没有重叠 |
-| 中间栏 `elyx-middle-pane-v4` | 04:27 时还没提交，仍在改动 | 没有同名文件 |
+| 中间栏 `ZinkLu/elyx-middle-pane-v4` | 已提交，`e7156e0` | 没有同名文件 |
+| Notch `ZinkLu/elyx-notch-v4` | 还没提交，目前只有两个新文件 | 没有同名文件 |
 | 右边栏 `ZinkLu/elyx-right-drawer-v4` | 只有新文件 | — |
 
-**合并顺序**：先中间栏，再本分支（0 冲突），然后按 4.2 到 4.6 接入。
+**合并顺序**：先中间栏，再本分支（0 冲突），然后按 4.2 到 4.7 接入。
 
-下面的行号，“基线”指 `5c089de`，“中间栏”指 04:27 的副本。中间栏还会变，**以 symbol 为准**。
+下面的行号，“基线”指 `5c089de`，“中间栏”指 `e7156e0`。中间栏再有改动时，**以 symbol 为准**。
 
 ### 4.2 `screens/companion-files.elyx`
 
@@ -656,7 +960,7 @@ import "blocks/right-drawer-tree.elyx" as trees
 ### 4.4 `blocks/file-drawer.elyx`
 
 - 删除旧的树：`fileTreeSidebarBinary`、`fileTreeSidebarError`、`fileTreeSidebarSearch`、`fileTreeSidebarLoading`、`fileTreeSidebarRemote`、`fileTreeSidebar`、`fileRow`、`folderRow`。
-- 删除随之没人用的 8 个 import：`closeIcon`、`searchIcon`、`down`、`folderIcon`、`folderOpen`、`fileVideoIcon`、`fileAudioIcon`、`refreshIcon`。
+- 删除随之没人用的 6 个 import：`closeIcon`、`searchIcon`、`down`、`folderIcon`、`folderOpen`、`refreshIcon`。`fileVideoIcon` 和 `fileAudioIcon` 要留着，中间栏的视频和音频预览在用。
 - **保留 `fileLoadingBar`**，`blocks/new-task-panel.elyx` 还在用。**保留 `centerCodePreview`** 和其他中间栏预览。
 
 ### 4.5 `flows/overview.elyx`
@@ -667,7 +971,7 @@ import "blocks/right-drawer-tree.elyx" as trees
 import "screens/companion-right-drawer.elyx" as drawerScreen
 ```
 
-2. 在文件末尾加。这 6 个画板放在画布最下面的新一行：现在两边的最低点都是 17304，新行从 17528 开始。如果中间栏之后又往下加了行，把 `top` 整行下移即可。
+2. 在文件末尾加。这 11 个画板放在画布最下面的两个新行：现在两边的最低点都是 17304，新行从 17528 和 18384 开始。如果中间栏之后又往下加了行，把 `top` 整体下移即可。
 
 ```
 // Right drawer in a Bot chat
@@ -708,6 +1012,35 @@ drawerBotNeedsYouDark = frame : drawerScreen.companionDrawerBotNeedsYou {
   left: 8120px,
   top: 17528px
 }
+
+// Files on this Mac and on a server
+drawerFinderLight = frame : drawerScreen.companionDrawerFinder {
+  left: 320px,
+  top: 18384px
+}
+
+drawerRemoteMenuLight = frame : drawerScreen.companionDrawerRemoteMenu {
+  left: 1880px,
+  top: 18384px
+}
+
+drawerRemoteDropLight = frame : drawerScreen.companionDrawerRemoteDrop {
+  left: 3440px,
+  top: 18384px,
+  connections[0].label: "Drop",
+  connections[0].target: drawerRemoteTransfersLight
+}
+
+drawerRemoteTransfersLight = frame : drawerScreen.companionDrawerRemoteTransfers {
+  left: 5000px,
+  top: 18384px
+}
+
+@with-context(appearance="dark")
+drawerRemoteTransfersDark = frame : drawerScreen.companionDrawerRemoteTransfers {
+  left: 6560px,
+  top: 18384px
+}
 ```
 
 不接 `companionDrawerProject`。做完 4.2，它和已有的 `fileCodePreviewLight` 是同一个画面。
@@ -734,11 +1067,12 @@ drawerBotNeedsYouDark = frame : drawerScreen.companionDrawerBotNeedsYou {
 - **Item marks** follow `itemMark`. Needs You and In Progress reuse the amber dot and ring. Waiting is a clock, Planned a thin ring, Done a check and Cancelled a slashed circle. Those four use `ink.tertiary` on the drawer and `ink.secondary` on a chip or pill.
 ```
 
-4. 抽屉那一条（基线 `:99`，中间栏 `:118`）保留，它已经写明哪三个文件只读。在它后面加：
+4. 抽屉那一条（基线 `:99`，中间栏 `:119`）保留，它已经写明哪三个文件只读。在它后面加：
 
 ```
 - **File tree**. Folders have no arrows. The closed or open folder icon and a 12 pt indent per level show the structure, and a click anywhere on the row toggles it. File type icons use the muted tints in `tokens/file-icons.elyx`. Color the icon and the Git letter, never the name.
 - **Files and Items**. A Bot chat adds a Files and Items switch to the drawer header. Items covers the whole Bot, whichever chat is open. An amber dot on Items means one of them Needs You. Projects and Term show only files.
+- **Finder and transfers**. Finder actions appear only for folders on this Mac. A server shows Upload Files…, Download and Download to… instead. Drop files on a folder to upload them and drag a row out to download it. The folder under the pointer lights up and a floating capsule names it. Transfers sit in a strip at the bottom of the drawer, one 44 pt row each with direction, name, a 2 pt bar, percentage and Cancel. A finished download offers Reveal in Finder. A taken name becomes `name copy.ext`, and nothing is replaced without the save panel.
 - **Item preview** opens in place with Done means, the open question, Links and Activity. Everything else opens in Orca.
 ```
 
@@ -748,30 +1082,38 @@ drawerBotNeedsYouDark = frame : drawerScreen.companionDrawerBotNeedsYou {
 , on the item preview in the right drawer
 ```
 
-6. 末尾的组件表（中间栏 `:125`）：表头的 `Middle pane part` 改成 `Part`，最后一行（`:133`）换成这两行：
+6. 末尾的组件表（中间栏 `:126`）：表头的 `Middle pane part` 改成 `Part`，最后一行（`:134`）换成这两行：
 
 ```
 | Editor and file previews | `blocks/file-drawer`, `blocks/bot-directory` | `companion-files` |
 | Right drawer | `blocks/right-drawer-tree`, `blocks/bot-items-drawer`, `blocks/bot-item-detail`, `controls/drawer-tabs`, `controls/file-icon` | `companion-right-drawer`, `companion-files` |
 ```
 
-7. 表下面介绍 `docs/middle-pane-design-and-impl-spec.md` 的那句（`:135`）后面加：
+7. 表下面介绍 `docs/middle-pane-design-and-impl-spec.md` 的那句（`:136`）后面加：
 
 ```
- `docs/right-drawer-design-and-impl-spec.md` covers the right drawer: the item protocol, the icon sources and the build order.
+ `docs/right-drawer-design-and-impl-spec.md` covers the right drawer: file transfers, the item protocol, the icon sources and the build order.
 ```
 
-### 4.7 可选，之后再做
+### 4.7 示例主机名
+
+远程画板按要求写了 `rzbox`，但 `design/elyx/AGENTS.md` 规定示例用虚构的主机名，其他画板用的是 `lab-1`。合并时换回来，共四处：
+
+- `blocks/right-drawer-tree.elyx`：`rightDrawerFilesRemote` 的 `rootDetail`，改成 `lab-1`。
+- `screens/companion-right-drawer.elyx`：`companionDrawerProject` 里侧栏的两处 `hostName` 覆盖，直接删掉，侧栏本来就是 `lab-1`。
+- `screens/companion-right-drawer.elyx`：`companionDrawerRemoteMenu` 示例 PDF 里的 `t1`，改成 `lab-1`。
+
+### 4.8 可选，之后再做
 
 - 中间栏的文件页头改用 `fileIcon*`，和抽屉一致。对应的 Swift 在 `Sources/Forcas/Workspace/SheetHeader.swift:76-78`。
-- 用中间栏的 `c.syntax.modified`、`c.syntax.added` 代替 `gitMark`，数值相同。
+- `gitMark` 不要换成中间栏的 `c.syntax.modified`、`c.syntax.added`。深色数值相同，浅色的 `gitMark` 更深：换成 `syntax` 的颜色，悬停行上的字母只有 4.16 和 4.34，不到 4.5:1。
 - 把 Bot 画板的占位中间栏换成真的：`sheetHeaderBotFilesOpen` 等。
 
-### 4.8 合并后检查
+### 4.9 合并后检查
 
 1. 在 `design/elyx/` 跑全量 `elyx diagnostics`，应为 0 errors / 0 warnings / 0 total。
 2. 目视 `companionFileCodePreview`、`companionFileVideoPreview`、`companionFileMinimalSearch`、`companionBotDirectory`、`companionBotDirectoryFile`，确认没有箭头，图标有颜色。
-3. 目视 `flows/overview.elyx`，确认新加的 6 个画板没有压到别的。
+3. 目视 `flows/overview.elyx`，确认新加的 11 个画板没有压到别的。
 
 ---
 
@@ -780,15 +1122,17 @@ drawerBotNeedsYouDark = frame : drawerScreen.companionDrawerBotNeedsYou {
 | 检查 | 结果 |
 |---|---|
 | 全量 `elyx diagnostics` | 0 errors / 0 warnings / 0 total。改动前同样是 0 |
-| `elyx normalize -w` | 全部新文件已执行 |
-| 图层与标注重叠 | 用布局坐标逐个检查全部画板，深浅两种外观，0 处重叠、0 处裁切 |
-| 目视 | 13 组画板，每组 3 种底色（浅色、`#EEF2F7`、深色），共 39 张 2× 图，逐张看过 |
-| 文字对比度 | 都不低于 4.5:1。最低是浅色的错误提示，4.52 |
-| 图标对比度 | 文件图标 3.12–7.66，灰色状态图标 3.12（浅）和 3.73（深） |
-| 合并演练 | 在中间栏 04:27 的副本上做完 4.2 到 4.6：0 errors / 0 warnings / 0 total，新加的 6 个画板没有压到别的。直接在基线上做同样是 0 / 0 / 0。合并后的文件窗口和 Bot 窗口都目视过 |
-| 图标来源 | 三个 npm 包的 sha512 校验通过；21 个 SVG 的路径数据和上游一致 |
+| `elyx normalize -w` | 全部 `.elyx` 文件已执行 |
+| 图层与标注重叠 | 用布局坐标逐个检查全部画板，深浅两种外观。除了故意浮在列表上的右键菜单、落点胶囊和拖影，没有重叠和裁切 |
+| 目视 | 21 组画板，每组 3 种底色（浅色、`#EEF2F7`、深色），共 63 张 2× 图，逐张看过 |
+| 文字对比度 | 都不低于 4.5:1。最低是浅色的错误提示，4.50 |
+| 图标对比度 | 文件图标 3.06–7.66，按五种行底色分别量过；灰色状态图标 3.12（浅）和 3.73（深）。进度条对轨道 3.67（浅）和 5.30（深） |
+| 合并演练 | 在中间栏 `e7156e0` 的副本上，直接用本文的代码块做完 4.2 到 4.7：0 errors / 0 warnings / 0 total，新加的 11 个画板没有压到别的。合并后的文件窗口、Bot 窗口和两个传输窗口都目视过 |
+| 图标来源 | 三个 npm 包的 sha512 校验通过；25 个 SVG 的路径数据和上游一致 |
 
 有一处低于 3:1：浅色下的琥珀色状态图标，对抽屉 2.80，对芯片 2.51。这是全 App 共用的 token，本次没有改。状态另有形状和文字表达，不只靠颜色。
+
+共用的 PDF 预览（`centerMediaPreview`）里，翻页胶囊的箭头和页码的文字框重叠 2 pt，看不出来。中间栏自己的画板也一样，本次没有改。
 
 ---
 
@@ -796,11 +1140,14 @@ drawerBotNeedsYouDark = frame : drawerScreen.companionDrawerBotNeedsYou {
 
 **没有验证的：**
 
-- 没有编译或运行 Swift。这台机器没有 Swift 工具链，第 1.8、2.11 节是读代码得出的。
+- 没有编译或运行 Swift。这台机器没有 Swift 工具链，第 1.8、1.17、2.11 节是读代码得出的。
 - 没有连真实的 Orca 调用这些接口，JSON 样例按类型定义手写。
 - `.ts` 在 macOS 上是否真的被识别成 `public.mpeg-2-transport-stream`，需要在 Mac 上试。
 - 系统图标在玻璃抽屉里的观感是设计判断，没有在 Mac 上截图对比。
 - `orca://bot/<botId>?botItem=<number>` 没有实际点过。
+- 没有真的上传或下载过文件。速度、慢网下的 8 秒断线、断线重连都是按代码推算的。
+- 拖出到 Finder 时：遇到重名 Finder 怎么处理、报错后显示什么、拖进只认文件 URL 的 App 会怎样，都要在 Mac 上试。
+- 拖到桌面、写入“下载”文件夹会不会弹授权。文档说新建文件不用授权，没有实测。
 
 **需要用户确认的：**
 
@@ -808,6 +1155,10 @@ drawerBotNeedsYouDark = frame : drawerScreen.companionDrawerBotNeedsYou {
 2. 状态文案用 `Cancelled`，Orca 写的是 `Canceled`。是否接受两边不同？
 3. 改动过的文件名不再变琥珀色，只留右侧的 `M`。是否接受？
 4. 绝对路径的文件链接，只要在 Bot 文件夹之外就不在 Forcas 里打开。是否够用？
+5. 重名时自动存成 `name copy.ext`，不提供覆盖。是否够用？
+6. 超过 50 MiB 的文件，第一版就用直写上传（主推），还是等 Orca 提高上限？直写的代价是断线时会在服务器的文件夹里留下隐藏的临时文件，重连后才能删。
+7. 下载的文件打上隔离标记（主推）。第一次运行下载来的程序时，macOS 会多问一句。是否接受？
+8. 没装 Orca、只靠 SSH 连的主机，以后要不要也支持传输？
 
 ---
 
@@ -821,3 +1172,8 @@ drawerBotNeedsYouDark = frame : drawerScreen.companionDrawerBotNeedsYou {
 | 4 | Items 只读详情，Links 可点 | Worker 在中间栏打开，依赖中间栏那边的改动 |
 | 5 | 直接作答，和会话里的问题卡片共用表单 | 唯一的写操作，放最后 |
 | 6 | 用 `owner.mark` 同步已读 | 锦上添花 |
+| 7 | 本机的 Finder 动作和右键菜单 | 不碰协议，可以和第 1 步一起做 |
+| 8 | 右键下载，传输条和队列 | 只读接口，先把进度、取消、重试做对 |
+| 9 | 拖出下载 | 复用第 8 步的队列 |
+| 10 | 上传单个文件：`Upload Files…` 和拖入 | 第一个往服务器写文件的功能，先只用暂存上传 |
+| 11 | 文件夹，以及超过 50 MiB 的文件 | 规则最多，放最后 |
