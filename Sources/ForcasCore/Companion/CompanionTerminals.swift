@@ -326,17 +326,21 @@ extension CompanionStore {
       }) {
         service = source.session.explorer(for: workspace, source: source.id)
       } else if let client = source.session.transport, tty.workspace == .floating {
-        service = .init(
+        service = WorkspaceExplorerService(
           transport: OrcaFileClient(client, workspace: tty.workspace),
-          host: source.session.remoteIdentity?.base64EncodedString() ?? source.id,
-          root: tty.workingDirectory ?? tty.workspace.worktree)
+          host: source.session.transferHost ?? source.id,
+          root: tty.workingDirectory ?? tty.workspace.worktree
+        ).reached(by: source.session.transferDial(), in: tty.workspace)
       }
     } else if case .worktree(let id, let key, _) = selection, let row = tree(id, key) {
       service = row.source.session.explorer(for: row.workspace, source: id)
     } else if let drawer = drawerBot {
       service = drawer.source.session.explorer(for: drawer.bot, source: drawer.source.id)
     }
+    let place = service?.place
+    async let access: Void = readFileAccess(to: place)
     await files.bind(service)
+    await access
     if service == nil, routeID == route, showingFiles { error = "File access unavailable" }
   }
 }

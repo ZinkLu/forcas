@@ -182,6 +182,11 @@ public final class ForcasStore: ObservableObject {
   func portTunnel(onFailure: @escaping @Sendable () -> Void) -> PairedPortTunnel? {
     connection.portTunnel(onFailure: onFailure)
   }
+  func transferDial() -> (@MainActor () -> any OrcaStreamingRpcTransport)? {
+    connection.transferDial(transportFactory)
+  }
+  /// What transfers and cached files know this host by. Nil for this Mac.
+  var transferHost: String? { remoteIdentity?.base64EncodedString() }
 
   var chatRestriction: ChatRestriction? {
     workspaceGate ?? (guest?.record != nil ? .closedWorker : transcriptOnly ? .transcript : nil)

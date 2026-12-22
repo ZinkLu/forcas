@@ -10,6 +10,8 @@ struct PairedServer: Sendable {
   let port: Int
   let seed: UInt8
   let peer = MockWebSocketTransport()
+  /// Its files. Only the connections that Forcas opens for uploads and downloads reach them.
+  let disk = RemoteDisk()
 
   var id: String { "paired:" + name }
   var bot: CompanionTarget { .bot(source: id, bot: "bot", chat: nil) }
@@ -43,10 +45,14 @@ struct PairedServer: Sendable {
 struct PairedFactory: OrcaTransportCreating {
   let unix: MockUnixTransport
   let peers: [String: MockWebSocketTransport]
+  var disks: [String: RemoteDisk] = [:]
 
   func makeUnixClient(socketPath: String, authToken: String) -> any OrcaUnaryRpcTransport { unix }
   func makeWebSocketClient(offer: OrcaPairingOffer) -> any OrcaStreamingRpcTransport {
     peers[offer.endpoint] ?? MockWebSocketTransport()
+  }
+  func makeTransferClient(offer: OrcaPairingOffer) -> any OrcaStreamingRpcTransport {
+    RemoteLine(disks[offer.endpoint] ?? RemoteDisk(), address: offer.endpoint)
   }
 }
 
@@ -153,9 +159,13 @@ final class Rig {
       PairedServer.address(east.port): east.peer, PairedServer.address(west.port): west.peer,
       PairedServer.address(movedPort): moved
     ]
+    let disks = [
+      PairedServer.address(east.port): east.disk, PairedServer.address(west.port): west.disk,
+      PairedServer.address(movedPort): east.disk
+    ]
     let primary = ForcasStore(
       credentialStore: SessionCredentials(), runtimeDiscoverer: StubRuntimeDiscoverer(runtime: runtime),
-      transportFactory: PairedFactory(unix: unix, peers: peers),
+      transportFactory: PairedFactory(unix: unix, peers: peers, disks: disks),
       serveManager: MockServeProcessManager(),
       reconnectBackoff: ReconnectBackoff(
         baseDelaySeconds: delay, maxDelaySeconds: delay, jitterFraction: 0))

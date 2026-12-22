@@ -138,6 +138,8 @@ public struct WorkspaceSource: Identifiable {
   var isReachable: Bool { available && session.connectionStatus.isConnected }
   /// Nil for this Mac's own Orca, which is not in its registry.
   var publicKey: String? { registration?.offer?.publicKeyB64 }
+  /// What transfers know this host by, also before it has connected.
+  var identity: String? { session.transferHost ?? registration?.identity?.base64EncodedString() }
   /// Orca lists this host. Losing its connection does not remove it, so its last known rows stay.
   var isPaired: Bool { available && registration != nil }
   var isOffline: Bool { isPaired && !isReachable }

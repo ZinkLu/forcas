@@ -46,6 +46,8 @@ public struct WorkspaceExplorerService: Sendable {
   let localScope: FileScope?
   /// Names in the root folder that open without being editable.
   let readOnly: Set<String>
+  /// The way to these files for uploads and downloads. Nil when they are on this Mac, or only to look at.
+  private(set) var place: TransferPlace?
   public init(
     transport: any WorkspaceFileTransport, host: String, root: String, cache: RemoteFileCache = .shared,
     localScope: FileScope? = nil, readOnly: Set<String> = []
@@ -56,6 +58,18 @@ public struct WorkspaceExplorerService: Sendable {
     self.cache = cache
     self.localScope = localScope
     self.readOnly = readOnly
+  }
+
+  /// Orca serves no files of the SSH hosts below it, so only its own disk can be reached.
+  func reached(
+    by dial: (@MainActor () -> any OrcaStreamingRpcTransport)?, in workspace: OrcaWorkspace.Key
+  ) -> WorkspaceExplorerService {
+    guard let dial, workspace.host == "local" else { return self }
+    var next = self
+    next.place = TransferPlace(host: host, workspace: workspace, dial: dial) { [self] path, revision, size in
+      await cache.lookup(cacheKey(path, revision: revision), size: Int(size))
+    }
+    return next
   }
 
   /// Where a path that the host itself resolved lies in this folder. Nil: outside of it.
@@ -184,10 +198,11 @@ extension ForcasStore {
       return nil
     }
     let scope = FileScope(workspace: workspace, runtimeIsLocal: runtimeIsLocal)
-    return .init(
-      transport: OrcaFileClient(transport, workspace: workspace.id),
-      host: remoteIdentity?.base64EncodedString() ?? source, root: workspace.path ?? workspace.id.worktree,
-      localScope: scope.localRoot != nil ? scope : nil, readOnly: readOnly)
+    return WorkspaceExplorerService(
+      transport: OrcaFileClient(transport, workspace: workspace.id), host: transferHost ?? source,
+      root: workspace.path ?? workspace.id.worktree, localScope: scope.localRoot != nil ? scope : nil,
+      readOnly: readOnly
+    ).reached(by: transferDial(), in: workspace.id)
   }
 
   /// A Bot's own folder. It opens before the workspace list names it, from its id alone.
@@ -200,9 +215,10 @@ extension ForcasStore {
     guard let transport, connectionStatus.isConnected, let key = bot.folderKey, key.host == "local" else {
       return nil
     }
-    return .init(
-      transport: OrcaFileClient(transport, workspace: key),
-      host: remoteIdentity?.base64EncodedString() ?? source, root: key.worktree, readOnly: generated)
+    return WorkspaceExplorerService(
+      transport: OrcaFileClient(transport, workspace: key), host: transferHost ?? source, root: key.worktree,
+      readOnly: generated
+    ).reached(by: transferDial(), in: key)
   }
 }
 
@@ -249,6 +265,26 @@ public final class WorkspaceExplorer: ObservableObject {
   public init() {}
 
   var isBound: Bool { service != nil }
+  var place: TransferPlace? { service?.place }
+  /// Finder only ever gets paths of these.
+  var isOnThisMac: Bool { service?.localScope != nil }
+
+  func isPackage(_ path: [String]) -> Bool { service?.localScope?.isPackage(path) == true }
+
+  /// Asked again for each click, because the disk may have changed since the listing.
+  /// - Parameter path: From the root of these files. Empty for the root itself.
+  /// - Throws: `WorkspaceFileError`
+  public func finderTarget(_ path: [String] = []) async throws -> FinderTarget {
+    guard let scope = service?.localScope else { throw WorkspaceFileError.remote }
+    return try await scope.finderTarget(path)
+  }
+
+  /// The whole path on the computer the file is on, for the clipboard. Nil while Orca has not named the
+  /// folder's own.
+  public func fullPath(of path: [String]) -> String? {
+    guard let root = service?.root, OrcaHostPath.isAbsolute(root) || root == "~" else { return nil }
+    return path.reduce(root, OrcaHostPath.join)
+  }
 
   public func changed(_ state: Bool, in documentID: UUID) {
     guard document?.id == documentID else { return }

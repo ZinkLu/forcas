@@ -75,7 +75,7 @@ private actor FileHost: OrcaUnaryRpcTransport {
       return ["saveId": .string(id)]
     case "files.saveChunk":
       guard let id = params["saveId"]?.stringValue, let save = saves[id], let bytes,
-        params["offset"]?.intValue == save.data.count, bytes.count <= OrcaUploadPace.most
+        params["offset"]?.intValue == save.data.count, bytes.count <= OrcaTransferPace.upload.most
       else { throw refuse("staged_save_out_of_order") }
       saves[id]?.data.append(bytes)
       return ["ok": true]
@@ -236,6 +236,42 @@ final class FileTransferTests: XCTestCase {
     XCTAssertGreaterThan(seen.values.first ?? 0, 0, "it starts from what it has")
     let after = await host.count("files.readChunk")
     XCTAssertLessThan(after - before, 5, "finished pieces are not fetched again")
+  }
+
+  func testWhatIsKnownIsNotAskedAgain() async throws {
+    let bytes = noise(OrcaFileTransfer.downloadPiece + 9)
+    let host = FileHost(["f": bytes])
+    let transfer = transfer(host)
+    let item = try await transfer.item(at: ["f"])
+    XCTAssertEqual(item.size, Int64(bytes.count))
+    XCTAssertFalse(item.isFolder)
+    let info = try await OrcaFileClient(host, workspace: workspace).stat(["f"])
+    XCTAssertEqual(item.revision, info.revision, "the preview's copy is found by this")
+    let looks = await host.count("files.stat")
+    let download = OrcaDownload(["f"])
+    try await download.run(with: transfer, known: item, write: { _, _ in }, progress: { _, _ in })
+    let after = await host.count("files.stat")
+    XCTAssertEqual(after, looks)
+    let received = await download.received
+    XCTAssertEqual(received, Int64(bytes.count))
+    // Everything is there, so another run has nothing to do.
+    let reads = await host.count("files.readChunk")
+    try await download.run(with: transfer, known: item, write: { _, _ in }, progress: { _, _ in })
+    let later = await host.count("files.readChunk")
+    XCTAssertEqual(later, reads)
+  }
+
+  func testAnOffsetCanLieBeyondFourGigabytes() async throws {
+    let host = HugeFile()
+    let transfer = OrcaFileTransfer(
+      host, workspace: workspace, capabilities: OrcaHostCapabilities(status: [:]))
+    let piece = try await transfer.read(["f"], from: 5_000_000_000, count: 3)
+    XCTAssertEqual(piece.data, Data([7, 7, 7]))
+    XCTAssertEqual(piece.size, 6_000_000_000)
+    let offsets = await host.offsets
+    XCTAssertEqual(offsets, [5_000_000_000])
+    let item = try await transfer.item(at: ["f"])
+    XCTAssertEqual(item.size, 6_000_000_000)
   }
 
   // MARK: - Uploads
@@ -418,14 +454,41 @@ final class FileTransferTests: XCTestCase {
     XCTAssertEqual(reason("staged_save_target_moved"), .other(detail: nil), "a bare code explains nothing")
     XCTAssertEqual(OrcaTransferProblem(OrcaRpcError.timeout), .disconnected)
     XCTAssertEqual(OrcaTransferProblem(CocoaError(.fileWriteOutOfSpace)), .noSpace)
+    XCTAssertEqual(OrcaTransferProblem(CocoaError(.fileWriteFileExists)), .nameTaken)
     XCTAssertEqual(OrcaTransferProblem.disconnected.text(uploading: true), "Connection lost")
     XCTAssertEqual(OrcaTransferProblem.other(detail: "x").text(uploading: false), "Download failed")
+    XCTAssertEqual(OrcaTransferProblem.tooMuch.text(uploading: true), "Over 8 GB")
+    XCTAssertEqual(OrcaTransferProblem.tooMany.text(uploading: true), "Over 256 items")
     XCTAssertTrue(OrcaTransferProblem.changed.canRetry)
     XCTAssertFalse(OrcaTransferProblem.tooLarge.canRetry)
   }
 
+  func testAMissingFolderIsNotAMissingFile() async throws {
+    let host = FileHost()
+    let gone = OrcaRpcError.rpcError(
+      code: "runtime_error", message: "ENOENT: no such file or directory, mkdir '/srv/a/b'")
+    await host.fail("files.createDirNoClobber", gone)
+    await host.fail("files.writeBase64Chunk", gone)
+    let direct = transfer(host, features: [.fileMutations])
+    for work in [
+      { try await direct.makeFolder(["a", "b"]) },
+      {
+        try await direct.upload(MemorySource(data: Data([1])), to: ["a", "f"], temporary: ["a", "t"]) { _ in }
+      }
+    ] as [@Sendable () async throws -> Void] {
+      do {
+        try await work()
+        XCTFail("the folder is gone")
+      } catch { XCTAssertEqual(error as? OrcaTransferProblem, .folderMissing) }
+    }
+    do {
+      _ = try await direct.item(at: ["a"])
+      XCTFail("the file is gone")
+    } catch { XCTAssertEqual(error as? OrcaTransferProblem, .missing) }
+  }
+
   func testPaceFollowsTheLine() {
-    var pace = OrcaUploadPace()
+    var pace = OrcaTransferPace.upload
     var sizes = [pace.bytes]
     for _ in 0..<4 {
       pace.record(.milliseconds(200))
@@ -438,6 +501,29 @@ final class FileTransferTests: XCTestCase {
     XCTAssertEqual(pace.bytes, 196_608)
     for _ in 0..<4 { pace.record(.seconds(5)) }
     XCTAssertEqual(pace.bytes, 65_536)
+    var down = OrcaTransferPace.download
+    XCTAssertEqual(down.bytes, OrcaFileTransfer.downloadPiece)
+    down.record(.milliseconds(1))
+    XCTAssertEqual(down.bytes, OrcaFileTransfer.downloadPiece, "the host reads no more at once")
+    down.record(.seconds(30))
+    XCTAssertEqual(down.bytes, OrcaFileTransfer.downloadPiece / 2)
+  }
+}
+
+/// Six gigabytes of the same byte.
+private actor HugeFile: OrcaUnaryRpcTransport {
+  private(set) var offsets: [Int64] = []
+  func call(method: String, params: [String: JSONValue]?, timeoutSeconds: TimeInterval) async throws
+    -> JSONValue
+  {
+    guard method == "files.readChunk", case .int(let offset)? = params?["offset"],
+      let count = params?["length"]?.intValue
+    else { return ["size": 6_000_000_000, "isDirectory": false, "mtime": 1] }
+    offsets.append(offset)
+    return [
+      "contentBase64": .string(Data(repeating: 7, count: count).base64EncodedString()),
+      "bytesRead": .int(Int64(count)), "eof": false, "size": 6_000_000_000, "mtime": 1, "ctime": 1
+    ]
   }
 }
 

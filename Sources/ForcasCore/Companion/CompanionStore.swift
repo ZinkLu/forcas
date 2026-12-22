@@ -11,6 +11,8 @@ public final class CompanionStore: ObservableObject {
   public let subscriptions: SubscriptionCenter
   public let fleet = FleetWorkerCenter()
   public let files = WorkspaceExplorer()
+  /// Uploads and downloads. They go on when another chat, project or file is opened.
+  public let transfers: FileTransferStore
   public let forwards: PortForwardCenter
   let preferences: any PreferencesStoring
   @Published public internal(set) var snapshot = CompanionSnapshot()
@@ -117,6 +119,7 @@ public final class CompanionStore: ObservableObject {
     self.preferences = preferences
     sshLinks = SSHSessionLinks(preferences)
     directory = primary.directory
+    transfers = FileTransferStore(preferences: preferences)
     subscriptions = SubscriptionCenter(preferences: preferences, initial: initialUsage)
     minimal = preferences.bool(forKey: "companion.minimal")
     slotPage = preferences.bool(forKey: "notch.usage") ? .usage : .workers
@@ -131,6 +134,7 @@ public final class CompanionStore: ObservableObject {
     }
     self.preview = preview != nil
     files.onPreviewChange = { [weak self] showing in self?.previewChanged(showing) }
+    transfers.onArrival = { [weak self] place in self?.uploadArrived(in: place) }
     if let preview {
       snapshot = preview
       self.mode = mode
@@ -210,6 +214,7 @@ public final class CompanionStore: ObservableObject {
     subscriptions.stop()
     fleet.stop()
     forwards.stop()
+    transfers.stop()
     primary.stop()
   }
 
@@ -295,6 +300,7 @@ public final class CompanionStore: ObservableObject {
     if owners != observedSources {
       for (id, session) in observedSources where owners[id] != session { forgetTerminals(on: id) }
       observedSources = owners
+      transfers.keep(only: Set(sources.compactMap(\.identity)))
       sourceObservers.removeAll()
       for source in sources {
         let store = source.session
@@ -362,6 +368,7 @@ public final class CompanionStore: ObservableObject {
           await item.session.reloadWorkspaces()
           await inventory
           await followClones(on: item.id)
+          await cleanTransfers(on: item.session)
           if self.source?.id == item.id, self.opening == nil, self.tabTask == nil {
             self.observeProjectTabs()
           }

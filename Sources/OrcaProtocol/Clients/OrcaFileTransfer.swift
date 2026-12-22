@@ -10,6 +10,9 @@ public enum OrcaTransferProblem: Error, Equatable, Sendable {
   case noPermission
   case noSpace
   case tooLarge
+  /// All files of one upload together.
+  case tooMuch
+  case tooMany
   case unsupportedDrive
   case nameTaken
   /// The host has too many uploads. Wait for a free place.
@@ -29,8 +32,9 @@ public enum OrcaTransferProblem: Error, Equatable, Sendable {
       self =
         switch code {
         case .fileWriteOutOfSpace?: .noSpace
-        case .fileReadNoPermission?, .fileWriteNoPermission?: .noPermission
+        case .fileReadNoPermission?, .fileWriteNoPermission?, .fileWriteVolumeReadOnly?: .noPermission
         case .fileNoSuchFile?, .fileReadNoSuchFile?: .missing
+        case .fileWriteFileExists?: .nameTaken
         default: .other(detail: nil)
         }
       return
@@ -64,8 +68,8 @@ public enum OrcaTransferProblem: Error, Equatable, Sendable {
   public var canRetry: Bool {
     switch self {
     case .disconnected, .changed, .noSpace, .other: true
-    case .missing, .folderMissing, .noPermission, .tooLarge, .unsupportedDrive, .nameTaken, .busy,
-      .needsUpdate:
+    case .missing, .folderMissing, .noPermission, .tooLarge, .tooMuch, .tooMany, .unsupportedDrive,
+      .nameTaken, .busy, .needsUpdate:
       false
     }
   }
@@ -80,6 +84,8 @@ public enum OrcaTransferProblem: Error, Equatable, Sendable {
     case .noPermission: "No permission"
     case .noSpace: "Not enough space"
     case .tooLarge: "Over 2 GB"
+    case .tooMuch: "Over 8 GB"
+    case .tooMany: "Over 256 items"
     case .unsupportedDrive: "Drive not supported"
     case .needsUpdate: "Update Orca"
     case .nameTaken, .busy, .other: uploading ? "Upload failed" : "Download failed"
@@ -87,18 +93,19 @@ public enum OrcaTransferProblem: Error, Equatable, Sendable {
   }
 }
 
-/// How many bytes to send at once. A slow line gets small pieces, because one write that takes over eight
-/// seconds closes the whole connection.
-public struct OrcaUploadPace: Equatable, Sendable {
+/// How many bytes one call moves. A slow line gets small pieces, because one write that takes over eight
+/// seconds closes the whole connection, and so does an answer that keeps the next ones waiting too long.
+public struct OrcaTransferPace: Equatable, Sendable {
   public static let least = 65_536
-  public static let most = 393_216
-  public private(set) var bytes = least
-
-  public init() {}
+  public static let upload = Self(bytes: least, most: 393_216)
+  /// Starts with the most the host reads at once. An answer has more time than a write.
+  public static let download = Self(bytes: 524_288, most: 524_288)
+  public private(set) var bytes: Int
+  public let most: Int
 
   public mutating func record(_ time: Duration) {
     if time < .seconds(1) {
-      bytes = min(Self.most, bytes * 2)
+      bytes = min(most, bytes * 2)
     } else if time > .seconds(3) {
       bytes = max(Self.least, bytes / 2)
     }
@@ -115,6 +122,8 @@ public protocol OrcaUploadSource: Sendable {
 public struct OrcaRemoteItem: Equatable, Sendable {
   public let size: Int64
   public let isFolder: Bool
+  /// The version of a file, spelled as `OrcaFileInfo` does.
+  public let revision: String?
 }
 
 /// Moves whole files between this Mac and one workspace of a host.
@@ -148,7 +157,8 @@ public struct OrcaFileTransfer: Sendable {
     let result = try await call("files.stat", try place(path))
     guard let size = result["size"]?.doubleValue, size >= 0, let folder = result["isDirectory"]?.boolValue
     else { throw OrcaTransferProblem.other(detail: nil) }
-    return OrcaRemoteItem(size: Int64(size), isFolder: folder)
+    return OrcaRemoteItem(
+      size: Int64(size), isFolder: folder, revision: (try? OrcaFileInfo(result))?.revision)
   }
 
   public func list(_ folder: [String]) async throws -> [OrcaFileEntry] {
@@ -176,7 +186,7 @@ public struct OrcaFileTransfer: Sendable {
 
   /// - Parameter exclusive: Refuse a name that is taken. The folder above it has to exist.
   public func makeFolder(_ path: [String], exclusive: Bool = true) async throws {
-    _ = try await write(exclusive ? "files.createDirNoClobber" : "files.createDir", try place(path))
+    _ = try await create(exclusive ? "files.createDirNoClobber" : "files.createDir", try place(path))
   }
 
   public func rename(_ path: [String], to next: [String]) async throws {
@@ -212,27 +222,19 @@ public struct OrcaFileTransfer: Sendable {
     let stamp: String
   }
 
+  /// - Returns: Up to `count` bytes. The host may send fewer.
   func read(_ path: [String], from offset: Int64, count: Int) async throws -> Piece {
-    var data = Data()
-    var stamp: String?
-    while true {
-      try Task.checkCancellation()
-      var params = try place(path)
-      params["offset"] = .int(offset + Int64(data.count))
-      params["length"] = .int(Int64(count - data.count))
-      let result = try await call("files.readChunk", params, timeout: 30)
-      guard let bytes = result["contentBase64"]?.stringValue.flatMap({ Data(base64Encoded: $0) }),
-        bytes.count == result["bytesRead"]?.intValue, data.count + bytes.count <= count,
-        let size = result["size"]?.doubleValue
-      else { throw OrcaTransferProblem.other(detail: nil) }
-      let now = "\(size):\(result["mtime"]?.doubleValue ?? 0):\(result["ctime"]?.doubleValue ?? 0)"
-      guard stamp == nil || stamp == now else { throw OrcaTransferProblem.changed }
-      stamp = now
-      data.append(bytes)
-      if data.count == count { return Piece(data: data, size: Int64(size), stamp: now) }
-      // The file ended before the size it had when it was measured.
-      guard !bytes.isEmpty, result["eof"] != true else { throw OrcaTransferProblem.changed }
-    }
+    var params = try place(path)
+    params["offset"] = .int(offset)
+    params["length"] = .int(Int64(count))
+    let result = try await call("files.readChunk", params, timeout: 30)
+    guard let bytes = result["contentBase64"]?.stringValue.flatMap({ Data(base64Encoded: $0) }),
+      bytes.count == result["bytesRead"]?.intValue, bytes.count <= count,
+      let size = result["size"]?.doubleValue
+    else { throw OrcaTransferProblem.other(detail: nil) }
+    return Piece(
+      data: bytes, size: Int64(size),
+      stamp: "\(result["mtime"]?.doubleValue ?? 0):\(result["ctime"]?.doubleValue ?? 0)")
   }
 
   // MARK: - Writing
@@ -267,7 +269,7 @@ public struct OrcaFileTransfer: Sendable {
   ) async throws {
     var params = try place(path)
     params["totalBytes"] = .int(source.size)
-    let begun = try await write("files.uploadBegin", params, timeout: 15)
+    let begun = try await create("files.uploadBegin", params)
     guard let id = begun.nonemptyString("saveId") else { throw OrcaTransferProblem.other(detail: nil) }
     let save: [String: JSONValue] = ["saveId": .string(id)]
     do {
@@ -299,7 +301,7 @@ public struct OrcaFileTransfer: Sendable {
       var piece = target
       piece["contentBase64"] = .string(data.base64EncodedString())
       piece["append"] = .bool(!isFirst)
-      _ = try await write("files.writeBase64Chunk", piece, timeout: 30)
+      _ = try await create("files.writeBase64Chunk", piece, timeout: 30)
     }
     if source.size == 0 { try await append(Data(), isFirst: true) }
     try await send(source, progress: progress) { offset, data in
@@ -318,7 +320,7 @@ public struct OrcaFileTransfer: Sendable {
     _ source: any OrcaUploadSource, progress: @Sendable (Int64) -> Void,
     piece: (Int64, Data) async throws -> Void
   ) async throws {
-    var pace = OrcaUploadPace()
+    var pace = OrcaTransferPace.upload
     var offset: Int64 = 0
     while offset < source.size {
       try Task.checkCancellation()
@@ -380,6 +382,15 @@ public struct OrcaFileTransfer: Sendable {
     return try await call(method, params, timeout: timeout)
   }
 
+  /// Writes something that was not there. Only its folder can be missing then, and Orca calls that a file.
+  private func create(_ method: String, _ params: [String: JSONValue], timeout: TimeInterval = 15)
+    async throws -> JSONValue
+  {
+    do { return try await write(method, params, timeout: timeout) } catch OrcaTransferProblem.missing {
+      throw OrcaTransferProblem.folderMissing
+    }
+  }
+
   private func call(_ method: String, _ params: [String: JSONValue], timeout: TimeInterval = 15) async throws
     -> JSONValue
   {
@@ -402,35 +413,40 @@ public struct OrcaUploadUnconfirmed: Error, Equatable, Sendable {
 public actor OrcaDownload {
   public nonisolated let path: [String]
   public private(set) var size: Int64?
+  /// Bytes that are written and stay.
+  public private(set) var received: Int64 = 0
   private var stamp: String?
   private var done = Set<Int64>()
+  private var pace = OrcaTransferPace.download
 
   public init(_ path: [String]) { self.path = path }
 
   /// Fetches what is still missing, two pieces at a time.
   /// - Parameters:
+  ///   - known: What `item(at:)` just said about the file. Without it, this asks.
   ///   - write: Gets each piece with its place in the file. The pieces come in any order.
   ///   - progress: Bytes written so far and the size of the file.
   public func run(
-    with transfer: OrcaFileTransfer, write: @escaping @Sendable (Data, Int64) async throws -> Void,
+    with transfer: OrcaFileTransfer, known: OrcaRemoteItem? = nil,
+    write: @escaping @Sendable (Data, Int64) async throws -> Void,
     progress: @escaping @Sendable (Int64, Int64) -> Void
   ) async throws {
-    let item = try await transfer.item(at: path)
+    let item: OrcaRemoteItem
+    if let known { item = known } else { item = try await transfer.item(at: path) }
     guard !item.isFolder else { throw OrcaTransferProblem.other(detail: nil) }
     guard size == nil || size == item.size else { throw OrcaTransferProblem.changed }
     size = item.size
     let length = Int64(OrcaFileTransfer.downloadPiece)
     var waiting = stride(from: 0, to: item.size, by: Int(length)).filter { !done.contains($0) }.makeIterator()
-    progress(received(of: item.size), item.size)
+    progress(received, item.size)
     try await withThrowingTaskGroup(of: Void.self) { group in
       func next() {
         guard let offset = waiting.next() else { return }
         let count = Int(min(length, item.size - offset))
         group.addTask {
-          let piece = try await transfer.read(self.path, from: offset, count: count)
-          try await self.check(piece, size: item.size)
-          try await write(piece.data, offset)
-          progress(await self.finish(offset, of: item.size), item.size)
+          let data = try await self.fetch(offset, count, of: item.size, with: transfer)
+          try await write(data, offset)
+          progress(await self.finish(offset, count), item.size)
         }
       }
       next()
@@ -439,17 +455,30 @@ public actor OrcaDownload {
     }
   }
 
-  private func check(_ piece: OrcaFileTransfer.Piece, size: Int64) throws {
-    guard piece.size == size, stamp == nil || stamp == piece.stamp else { throw OrcaTransferProblem.changed }
-    stamp = piece.stamp
+  /// One piece of the file. On a slow line it comes in several answers.
+  private func fetch(
+    _ offset: Int64, _ count: Int, of size: Int64, with transfer: OrcaFileTransfer
+  ) async throws -> Data {
+    var data = Data()
+    while data.count < count {
+      try Task.checkCancellation()
+      let start = ContinuousClock.now
+      // An answer that never came was slow too.
+      defer { pace.record(start.duration(to: .now)) }
+      let piece = try await transfer.read(
+        path, from: offset + Int64(data.count), count: min(pace.bytes, count - data.count))
+      // The file may also have become shorter than it was when it was measured.
+      guard piece.size == size, stamp == nil || stamp == piece.stamp, !piece.data.isEmpty else {
+        throw OrcaTransferProblem.changed
+      }
+      stamp = piece.stamp
+      data.append(piece.data)
+    }
+    return data
   }
 
-  private func finish(_ offset: Int64, of size: Int64) -> Int64 {
-    done.insert(offset)
-    return received(of: size)
-  }
-
-  private func received(of size: Int64) -> Int64 {
-    done.reduce(0) { $0 + min(Int64(OrcaFileTransfer.downloadPiece), size - $1) }
+  private func finish(_ offset: Int64, _ count: Int) -> Int64 {
+    if done.insert(offset).inserted { received += Int64(count) }
+    return received
   }
 }

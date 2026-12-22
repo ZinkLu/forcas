@@ -129,6 +129,18 @@ public final class HostConnection {
     return PairedPortTunnel(offer: connectedOffer, onFailure: onFailure)
   }
 
+  /// Opens connections of its own to this host, for files only. Nil for this Mac, whose files need none.
+  func transferDial(
+    _ factory: any OrcaTransportCreating
+  ) -> (@MainActor () -> any OrcaStreamingRpcTransport)? {
+    guard !runtimeIsLocal, let first = connectedOffer, wsClient != nil else { return nil }
+    return { [weak self] in
+      // Its address and token can be new by the next time. A host with another key is another host.
+      let newest = self?.connectedOffer.flatMap { $0.publicKeyB64 == first.publicKeyB64 ? $0 : nil }
+      return factory.makeTransferClient(offer: newest ?? first)
+    }
+  }
+
   public func callRPC(
     method: String,
     params: [String: JSONValue]? = nil
