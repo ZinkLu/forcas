@@ -21,7 +21,7 @@ import "resources/assets/repo.svg" as repoIcon
 import "resources/assets/search.svg" as searchIcon
 import "resources/assets/sidebar-toggle.svg" as sidebarToggleIcon
 
-// 36 pt rail. Lights at y 12, modes at 56, items from 148, usage at 480, search at 564, toggle at 596.
+// 36 pt rail. Lights at y 12, modes at 56, items from 148, usage at 439, search at 564, toggle at 596.
 // Items are 28 pt slots with 4 pt between them. Hovering an item opens its popup 4 pt to the right.
 @variants(iconRailProjects, iconRailTerm, iconRailBotNeedsYou)
 export iconRailBots = frame {
@@ -335,71 +335,125 @@ export iconRailBots = frame {
   bottomActions = frame {
     width: 100%,
     layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
-    children: [usageStack, searchBtn, expandBtn],
+    children: [usageViewport, searchBtn, expandBtn],
 
-    // Three or four watched accounts, tightest window first. Hover for hosts, click for Subscriptions.
-    usageStack = frame {
-      meta: {
-        code: "Sources/Forcas/Workspace/Subscriptions.swift#UsageStack (new)"
-      },
+    usageViewport = frame {
       width: 100%,
-      layout: {stack: {direction: .column, align-items: .center}},
-      children: [first, second, third, fourth],
+      max-height: 135px,
+      opacity: 0.999,
+      layout: {stack: {direction: .column, align-items: .stretch}},
+      children: [usageStack, topFade, edgeFade],
 
-      first = frame {
-        meta: {help: "Codex Pro · 84% · lab-1, gpu-01"},
-        width: lengthTokens.size.icon-button,
-        height: 20px,
-        layout: {stack: {justify-content: .center, align-items: .center}},
-        corner-radius: lengthTokens.radius.sm,
-        children: ring,
+      usageStack = frame {
+        doc: "Scroll vertically above search with a mouse or trackpad. Hide scrollbars and fade only edges with more accounts.",
+        meta: {
+          axis: "vertical",
+          code: "Sources/Forcas/Workspace/Subscriptions.swift#UsageStack (new)",
+          fadeEdges: "top and bottom on overflow",
+          order: "Shown accounts in Subscriptions order",
+          scrollIndicators: .false
+        },
+        width: 100%,
+        max-height: 135px,
+        layout: {
+          stack: {direction: .column, align-items: .center, item-gap: 3px}
+        },
+        overflow: .scroll,
+        children: [first, second, third, fourth, fifth, sixth],
 
-        ring = frame : badges.usageRingWarn {}
-      }
+        first = frame : badges.usageRailItem {
+          meta: {help: "Codex Pro · 84% · lab-1, gpu-01", minPercent: 80},
 
-      second = frame {
-        meta: {help: "Claude Max · 68% · Local, lab-1"},
-        width: lengthTokens.size.icon-button,
-        height: 20px,
-        layout: {stack: {justify-content: .center, align-items: .center}},
-        corner-radius: lengthTokens.radius.sm,
-        children: ring,
-
-        ring = frame : badges.usageRing {}
-      }
-
-      third = frame {
-        meta: {help: "Antigravity · 46% · Local, lab-1, gpu-01"},
-        width: lengthTokens.size.icon-button,
-        height: 20px,
-        layout: {stack: {justify-content: .center, align-items: .center}},
-        corner-radius: lengthTokens.radius.sm,
-        children: ring,
-
-        ring = frame : badges.usageRing {
-          arc {
-            border[0].angular-gradient.stops[1].position: 46%,
-            border[0].angular-gradient.stops[2].position: 46%
+          percent {
+            fill[0].color: colorTokens.accent.quota-warn-ink,
+            contents: "84"
           }
+
+          provider {
+            contents: codexIcon
+          }
+        }
+
+        second = frame : badges.usageRailItem {}
+
+        third = frame : badges.usageRailItem {
+          meta: {help: "Antigravity · 46% · Local, lab-1, gpu-01"},
 
           provider {
             contents: antigravityIcon
           }
+
+          percent {
+            contents: "46"
+          }
+        }
+
+        fourth = frame : badges.usageRailItem {
+          meta: {help: "Claude Team · 19% · gpu-01"},
+
+          percent {
+            contents: "19"
+          }
+        }
+
+        fifth = frame : badges.usageRailItem {
+          meta: {help: "Antigravity · 32% · Local"},
+          display: .none,
+
+          provider {
+            contents: antigravityIcon
+          }
+
+          percent {
+            contents: "32"
+          }
+        }
+
+        sixth = frame : badges.usageRailItem {
+          meta: {help: "Claude Pro · 57% · lab-1"},
+          display: .none,
+
+          percent {
+            contents: "57"
+          }
         }
       }
 
-      fourth = frame {
-        meta: {help: "Claude Team · 19% · gpu-01"},
-        width: lengthTokens.size.icon-button,
-        height: 20px,
-        layout: {stack: {justify-content: .center, align-items: .center}},
-        corner-radius: lengthTokens.radius.sm,
-        children: ring,
+      // Mask only the readings, leaving the glass and fixed controls intact.
+      topFade = frame {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 12px,
+        display: .none,
+        mix-blend-mode: .destination-out,
+        ignore-stack: .true,
+        fill: {
+          linear-gradient: {
+            angle: 0deg,
+            stops: [
+              stop(0%, opacity(colorTokens.primary.black, 0%)),
+              stop(100%, colorTokens.primary.black)
+            ]
+          }
+        }
+      }
 
-        ring = frame : badges.usageRing {
-          arc {
-            border[0].angular-gradient.stops[1].position: 19%,
-            border[0].angular-gradient.stops[2].position: 19%
+      edgeFade = frame {
+        left: 0px,
+        bottom: 0px,
+        width: 100%,
+        height: 12px,
+        display: .none,
+        mix-blend-mode: .destination-out,
+        ignore-stack: .true,
+        fill: {
+          linear-gradient: {
+            angle: 180deg,
+            stops: [
+              stop(0%, opacity(colorTokens.primary.black, 0%)),
+              stop(100%, colorTokens.primary.black)
+            ]
           }
         }
       }
@@ -449,9 +503,9 @@ export iconRailProjects = frame : iconRailBots {
       insert(projFireside, after = projForcasHover),
       insert(projOrca, after = projFireside),
       insert(projPuzle, after = projOrca),
-      remove(iconRailBots.level1Stack.item4Idle),
       remove(iconRailBots.level1Stack.item3Idle),
       remove(iconRailBots.level1Stack.itemUnread),
+      remove(iconRailBots.level1Stack.item4Idle),
       remove(iconRailBots.level1Stack.item2NeedsYou),
       remove(iconRailBots.level1Stack.item1Active)
     ],
@@ -611,9 +665,9 @@ export iconRailTerm = frame : iconRailBots {
       insert(hostRemoteHover, after = .nil),
       insert(hostLocal, after = hostRemoteHover),
       insert(hostJump, after = hostLocal),
-      remove(iconRailBots.level1Stack.item4Idle),
       remove(iconRailBots.level1Stack.item3Idle),
       remove(iconRailBots.level1Stack.itemUnread),
+      remove(iconRailBots.level1Stack.item4Idle),
       remove(iconRailBots.level1Stack.item2NeedsYou),
       remove(iconRailBots.level1Stack.item1Active)
     ],

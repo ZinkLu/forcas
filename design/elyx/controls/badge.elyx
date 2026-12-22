@@ -118,62 +118,51 @@ export portPillActive = frame : portPill {
   }
 }
 
-// Provider mark inside a 16 pt ring. The sweep starts at 12 o'clock and shows the account's
-// tightest window after merging duplicate accounts from Local and paired Orca servers.
-@variants(usageRingWarn, usageRingCritical)
-export usageRing = frame {
+// One reading per account. Hover for the full percentage and hosts, click for Subscriptions.
+@variants(usageItemWarn, usageItemCritical, usageRailItem)
+export usageItem = frame {
   meta: {
-    code: "Sources/Forcas/Workspace/Subscriptions.swift#QuotaRing",
-    dedupe: "provider + account",
+    code: "Sources/Forcas/Workspace/Subscriptions.swift#UsageStrip (new)",
+    help: "Claude Max · 68% · Local, lab-1",
     minPercent: 0
   },
   left: 320px,
-  top: 40px,
-  width: lengthTokens.size.usage-ring,
-  height: lengthTokens.size.usage-ring,
-  layout: {stack: {justify-content: .center, align-items: .center}},
-  children: [arc, provider],
-
-  arc = shape {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    border: {
-      width: 1.5px,
-      angular-gradient: {
-        at: point(50%, 50%),
-        angle: 0deg,
-        stops: [
-          stop(0%, colorTokens.accent.quota-fill),
-          stop(68%, colorTokens.accent.quota-fill),
-          stop(68%, colorTokens.accent.quota-track),
-          stop(100%, colorTokens.accent.quota-track)
-        ]
-      }
-    },
-    type: .ellipse
-  }
+  top: 120px,
+  height: lengthTokens.size.icon-button,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 3px}
+  },
+  corner-radius: lengthTokens.radius.sm,
+  children: [provider, percent],
 
   provider = asset {
-    width: lengthTokens.size.usage-mark,
-    height: lengthTokens.size.usage-mark,
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
     fill: colorTokens.ink.agent-icon,
     contents: claudeIcon
   }
+
+  percent = text {
+    fill: colorTokens.ink.secondary,
+    contents: "68",
+    font-size: numTokens.typeSize.micro,
+    font-family: fontTokens.family.ui,
+    font-style: "Medium",
+    line-height: numTokens.lineHeight.tight,
+    font-features: .tabular-figures,
+    align: .center,
+    vertical-align: .center
+  }
 }
 
-export usageRingWarn = frame : usageRing {
-  meta: {minPercent: 80},
-  left: 376px,
-  top: 40px,
+export usageItemWarn = frame : usageItem {
+  meta: {help: "Codex Pro · 84% · lab-1, gpu-01", minPercent: 80},
+  left: 432px,
+  top: 120px,
 
-  arc {
-    border[0].angular-gradient.stops[1].position: 84%,
-    border[0].angular-gradient.stops[2].position: 84%,
-    border[0].angular-gradient.stops[0].color: colorTokens.accent.quota-warn,
-    border[0].angular-gradient.stops[1].color: colorTokens.accent.quota-warn
+  percent {
+    fill[0].color: colorTokens.accent.quota-warn-ink,
+    contents: "84"
   }
 
   provider {
@@ -181,16 +170,14 @@ export usageRingWarn = frame : usageRing {
   }
 }
 
-export usageRingCritical = frame : usageRing {
-  meta: {minPercent: 90},
-  left: 432px,
-  top: 40px,
+export usageItemCritical = frame : usageItem {
+  meta: {help: "Antigravity · 100% · Local, lab-1, gpu-01", minPercent: 90},
+  left: 544px,
+  top: 120px,
 
-  arc {
-    border[0].angular-gradient.stops[1].position: 92%,
-    border[0].angular-gradient.stops[2].position: 92%,
-    border[0].angular-gradient.stops[0].color: colorTokens.accent.quota-critical,
-    border[0].angular-gradient.stops[1].color: colorTokens.accent.quota-critical
+  percent {
+    fill[0].color: colorTokens.accent.error,
+    contents: "100"
   }
 
   provider {
@@ -198,63 +185,12 @@ export usageRingCritical = frame : usageRing {
   }
 }
 
-// Expanded sidebar footer. Hover shows the merged hosts. Click opens Subscriptions.
-@variants(usageItemWarn, usageItemCritical)
-export usageItem = frame {
-  meta: {
-    code: "Sources/Forcas/Workspace/Subscriptions.swift#UsageStrip (new)",
-    help: "Claude Max · 68% · Local, lab-1"
-  },
-  left: 320px,
+export usageRailItem = frame : usageItem {
+  left: 656px,
   top: 120px,
-  height: lengthTokens.size.icon-button,
-  layout: {
-    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-  },
-  corner-radius: lengthTokens.radius.sm,
-  padding: [0px, 4px],
-  children: [ring, percent],
-
-  ring = frame : usageRing {}
-
-  percent = text {
-    fill: colorTokens.ink.on-glass,
-    contents: "68%",
-    font-size: numTokens.typeSize.micro,
-    font-family: fontTokens.family.ui,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.micro,
-    font-features: .tabular-figures,
-    vertical-align: .center
-  }
-}
-
-export usageItemWarn = frame : usageItem {
-  meta: {help: "Codex Pro · 84% · lab-1, gpu-01"},
-  left: 432px,
-  top: 120px,
-
-  percent {
-    fill[0].color: colorTokens.accent.quota-warn-ink,
-    contents: "84%"
-  }
-
-  @with-variant(usageRingWarn)
-  ring {}
-}
-
-export usageItemCritical = frame : usageItem {
-  meta: {help: "Antigravity · 92% · Local, lab-1, gpu-01"},
-  left: 544px,
-  top: 120px,
-
-  percent {
-    fill[0].color: colorTokens.accent.quota-critical-ink,
-    contents: "92%"
-  }
-
-  @with-variant(usageRingCritical)
-  ring {}
+  width: lengthTokens.size.icon-button,
+  layout.stack.direction: .column,
+  layout.stack.item-gap: 1px
 }
 
 export statusPillRunning = frame {

@@ -55,8 +55,6 @@ export size = tokens {
   action-h: 32,
   // Height of a count, host, usage or shortcut label.
   chip-h: 16,
-  usage-ring: 16,
-  usage-mark: 8,
   traffic-dot: 12,
   sheet-header-h: 44,
   // Rounded marker beside a worktree group. SwiftUI may use 1.5 to 2 pt.

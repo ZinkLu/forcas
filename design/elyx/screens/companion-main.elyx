@@ -10,6 +10,7 @@ import "blocks/worker-dock.elyx" as workers
 import "blocks/worker-approvals.elyx" as decisions
 
 // The compatibility wrappers have no insets, second radius or sheet shadow. The sidebar owns the only shell lens.
+@variants(companionUsageOverflow)
 export companionMain = frame {
   doc: "The main turn and three background workers are active. Finishing this turn leaves the worker controls in place.",
   meta: {turnWorking: .true, workerDockOpen: .true, workers: 3},
@@ -479,5 +480,45 @@ export companionMainChatOnly = frame : companionMainChat {
 
   nextDraft = frame : composerBlock.composerIdle {
     width: 100%
+  }
+}
+
+export companionUsageOverflow = frame : companionMain {
+  doc: "Scroll right for more accounts. The toggle and search stay fixed.",
+  left: 320px,
+  top: 896px,
+
+  leftSidebar {
+    footer {
+      bar {
+        usageViewport {
+          usageStrip {
+            third {
+              percent {
+                fill[0].color: c.accent.error,
+                contents: "100"
+              }
+
+              meta: {help: "Antigravity · 100% · Local, lab-1, gpu-01"}
+            }
+
+            layout.stack.justify-content: .start,
+            padding-left: 10px,
+
+            fifth {
+              display: .visible
+            }
+
+            sixth {
+              display: .visible
+            }
+          }
+
+          edgeFade {
+            display: .visible
+          }
+        }
+      }
+    }
   }
 }

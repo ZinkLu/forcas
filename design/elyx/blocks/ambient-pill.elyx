@@ -210,8 +210,7 @@ export notchIslandIdle = frame {
 
     meter = frame : badges.usageItem {
       height: 20px,
-      padding-left: 0px,
-      padding-right: 0px
+      min-width: 34px
     }
   }
 }
@@ -298,10 +297,10 @@ export notchIslandDone = frame : notchIslandIdle {
 }
 
 export notchIslandUsage = frame : notchIslandIdle {
-  doc: "Optional. Show in Notch in Subscriptions cycles watched accounts every 3.8 s. Hover pauses. Click the meter for Subscriptions.",
+  doc: "Optional. Show in Notch in Subscriptions cycles accounts independently of sidebar visibility every 3.8 s. Hover pauses. Click the meter for Subscriptions.",
   left: 320px,
   top: 456px,
-  width: 152px,
+  width: 136px,
   height: 28px,
 
   avatars {
@@ -573,7 +572,7 @@ export notchIslandUsageWarn = frame : notchIslandIdle {
   doc: "The meter turns amber at 80% and red at 90%. Reserve three digits.",
   left: 320px,
   top: 560px,
-  width: 152px,
+  width: 136px,
   height: 28px,
 
   usage {

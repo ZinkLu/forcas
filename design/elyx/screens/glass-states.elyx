@@ -917,16 +917,24 @@ increaseContrast = frame : normal {
               }
             }
 
-            usageStrip {
-              second {
-                percent {
-                  fill[0].color: c.ink.primary
+            usageViewport {
+              usageStrip {
+                second {
+                  percent {
+                    fill[0].color: c.ink.primary
+                  }
                 }
-              }
 
-              third {
-                percent {
-                  fill[0].color: c.ink.primary
+                third {
+                  percent {
+                    fill[0].color: c.ink.primary
+                  }
+                }
+
+                fourth {
+                  percent {
+                    fill[0].color: c.ink.primary
+                  }
                 }
               }
             }

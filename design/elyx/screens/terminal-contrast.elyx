@@ -19,8 +19,8 @@ export overTerminalLaunch = frame : terminal.terminalMinimalProjectRunning {
   leftRail {
     level1Stack {
       addBtn {
-        border[0].color: c.accent.primary-border,
         fill[0].color: c.surface.lens-active,
+        border[0].color: c.accent.primary-border,
 
         glyph {
           fill[0].color: c.ink.primary
@@ -157,7 +157,7 @@ export overTerminalHosts = frame : terminal.terminalMinimalHostRunning {
 
 @with-context(appearance)
 export overTerminalUsage = frame : terminal.terminalMinimalHostRunning {
-  doc: "The usage tooltip opens beside the first ring on the rail.",
+  doc: "The usage tooltip opens beside the first reading on the rail.",
   meta: {contrast: "4.5:1 or higher for every label", panelOpacity: 0.94},
   left: 3500px,
   top: 80px,
@@ -170,7 +170,7 @@ export overTerminalUsage = frame : terminal.terminalMinimalHostRunning {
 
   tooltip = frame : subs.usageTooltip {
     left: 40px,
-    top: 440px,
+    top: 398px,
     ignore-stack: .true
   }
 }

@@ -4,6 +4,7 @@ import "blocks/sheet-header.elyx" as headers
 import "screens/companion-projects.elyx" as projectsScreen
 import "screens/companion-terminal.elyx" as termScreen
 import "blocks/new-task-panel.elyx" as add
+import "screens/companion-files.elyx" as filesScreen
 import "screens/companion-needs-you.elyx" as needsScreen
 import "screens/companion-workers.elyx" as workerScreens
 import "screens/companion-main.elyx" as mainScreen
@@ -12,7 +13,6 @@ import "screens/companion-command-k.elyx" as cmdkScreen
 import "screens/companion-bot-add.elyx" as botScreen
 import "screens/chat-protocol-kit.elyx" as protocolScreen
 import "screens/companion-new-task.elyx" as newTaskScreen
-import "screens/companion-files.elyx" as filesScreen
 import "screens/motion-streaming-kit.elyx" as motionScreen
 import "screens/companion-minimal.elyx" as minimalScreen
 import "screens/companion-subscriptions.elyx" as subsScreen
@@ -525,6 +525,35 @@ subscriptionsFullLight = frame : subsScreen.companionSubscriptionsFull {
   top: 6620px,
   connections[0].label: "Rail",
   connections[0].target: subscriptionsMinimalLight,
+  connections[1].label: "Drag account",
+  connections[1].target: subscriptionsReorderLight,
+
+  leftSidebar {
+    topChrome {
+      addTopPill {
+        connections[0]: .nil
+      }
+    }
+
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            trailingSlot {
+              newChatBtn {
+                connections[0]: .nil
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+subscriptionsReorderLight = frame : subsScreen.companionSubscriptionsReorder {
+  left: -1132px,
+  top: 6620px,
 
   leftSidebar {
     topChrome {

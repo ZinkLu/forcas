@@ -3,14 +3,16 @@ import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "controls/glass.elyx" as glass
+import "controls/sidebar-row.elyx" as rows
+import "resources/assets/server.svg" as serverIcon
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
 import "resources/assets/antigravity.svg" as antigravityIcon
+import "resources/assets/pointer.svg" as pointerIcon
 import "resources/assets/eye.svg" as watchedIcon
 import "resources/assets/eye-off.svg" as unwatchedIcon
 import "resources/assets/laptop.svg" as laptopIcon
 import "resources/assets/refresh-cw.svg" as refreshIcon
-import "resources/assets/server.svg" as serverIcon
 
 // A quota window is one label/value line and a fractional track.
 quotaWindow = frame {
@@ -77,6 +79,7 @@ quotaWindow = frame {
 
 // One account once, however many hosts are signed in to it. The host label lists every source.
 subscriptionAccount = frame {
+  meta: {drag: "Drag to reorder", exclude: "watchBtn"},
   left: 1720px,
   top: 448px,
   width: 352px,
@@ -124,7 +127,7 @@ subscriptionAccount = frame {
         fill: c.ink.secondary,
         contents: "dev@",
         font-size: n.typeSize.micro,
-        font-family: f.family.mono,
+        font-family: f.family.ui,
         font-style: "Regular",
         line-height: n.lineHeight.micro,
         vertical-align: .center
@@ -156,12 +159,13 @@ subscriptionAccount = frame {
         font-family: f.family.ui,
         font-style: "Regular",
         line-height: n.lineHeight.micro,
+        font-features: .tabular-figures,
         vertical-align: .center
       }
     }
 
     watchBtn = frame {
-      meta: {help: "Watch"},
+      meta: {help: "Show in Sidebar", shownInSidebar: .false},
       width: l.size.slot,
       height: l.size.slot,
       layout: {stack: {justify-content: .center, align-items: .center}},
@@ -217,18 +221,20 @@ subscriptionAccount = frame {
   }
 }
 
-// Opens above the sidebar footer, or beside the usage rings on the rail.
+// Opens above the sidebar footer, or beside the readings on the rail.
 @variants(
   subscriptionsWatched,
+  subscriptionsReorder,
   subscriptionsHostOffline,
   subscriptionsRefreshing,
   subscriptionsRefreshFailed
 )
 export subscriptionsPopover = frame {
-  doc: "Each account appears once across Local and paired Orca servers, fullest first. Amber from 80%, red from 90%. Scroll above 424 pt.",
+  doc: "Drag cards to order lower-left Usage. The eye toggles sidebar and rail visibility. Shown filters the list. Show in Notch controls only the notch.",
   meta: {
     code: "Sources/Forcas/Workspace/Subscriptions.swift#SubscriptionsPanel",
     dedupe: "provider + account + organization",
+    order: "Saved card order, skipping hidden accounts in both Usage scrollers",
     reading: "latest across hosts",
     sources: "Local and paired Orca servers"
   },
@@ -319,7 +325,7 @@ export subscriptionsPopover = frame {
       }
 
       fWatched = frame {
-        width: 60px,
+        width: 48px,
         height: 20px,
         layout: {stack: {justify-content: .center, align-items: .center}},
         children: [thumbLens, txt],
@@ -336,7 +342,7 @@ export subscriptionsPopover = frame {
 
         txt = text {
           fill: c.ink.secondary,
-          contents: "Watched",
+          contents: "Shown",
           font-size: n.typeSize.micro,
           font-family: f.family.ui,
           font-style: "Regular",
@@ -439,7 +445,7 @@ export subscriptionsPopover = frame {
             contents: watchedIcon
           }
 
-          meta: {help: "Stop Watching"}
+          meta: {help: "Hide from Sidebar", shownInSidebar: .true}
         }
 
         hostsTag {
@@ -537,7 +543,7 @@ export subscriptionsPopover = frame {
             contents: watchedIcon
           }
 
-          meta: {help: "Stop Watching"}
+          meta: {help: "Hide from Sidebar", shownInSidebar: .true}
         }
 
         hostsTag {
@@ -635,7 +641,7 @@ export subscriptionsPopover = frame {
             contents: watchedIcon
           }
 
-          meta: {help: "Stop Watching"}
+          meta: {help: "Hide from Sidebar", shownInSidebar: .true}
         }
 
         hostsTag {
@@ -837,8 +843,10 @@ export subscriptionsPopover = frame {
     }
   }
 
-  // Off by default. The sidebar and the rail always show usage.
   footerToggle = frame {
+    meta: {
+      help: "Cycle accounts in the notch independently of sidebar visibility"
+    },
     width: 100%,
     height: 24px,
     layout: {
@@ -854,18 +862,11 @@ export subscriptionsPopover = frame {
 
     leftLabel = frame {
       layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [watchGlyph, lbl],
-
-      watchGlyph = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: watchedIcon
-      }
+      children: lbl,
 
       lbl = text {
         fill: c.ink.secondary,
-        contents: "Show in Notch (3)",
+        contents: "Show in Notch",
         font-size: n.typeSize.caption,
         font-family: f.family.ui,
         font-style: "Regular",
@@ -912,9 +913,74 @@ export subscriptionsPopover = frame {
   }
 }
 
+export subscriptionsReorder = frame : subscriptionsPopover {
+  doc: "Lift after 5 pt. The dashed slot follows the card between accounts. Drop to save the order or press Escape to cancel.",
+  meta: {
+    cursor: "closedHand",
+    neighbors: "spring(duration: 0.24, bounce: 0.08)",
+    reduceMotion: "Reflow without a spring"
+  },
+  left: 2428px,
+  top: 56px,
+  overrides: [
+    insert(lifted, after = subscriptionsPopover.footerToggle),
+    insert(pointer, after = lifted)
+  ],
+
+  subList {
+    overrides: [insert(slot, after = .nil)],
+
+    cardCodex {
+      display: .none
+    }
+  }
+
+  slot = frame : rows.reorderDropSlot {
+    width: 100%,
+    height: 64px
+  }
+
+  lifted = frame : subscriptionAccount {
+    left: 36px,
+    top: 92px,
+    ignore-stack: .true,
+    corner-radius: l.radius.row,
+    border[0].color: c.border.strong,
+    border[0].position: .outside,
+    border[0].width: l.size.hairline,
+    fill[0].color: c.surface.lift,
+    shadow[0].drop-shadow.blur-radius: 12px,
+    shadow[0].drop-shadow.color: c.chrome.shadow-drag,
+    shadow[0].drop-shadow.offset: [0px, 4px],
+    shadow[0].drop-shadow.spread: -2px,
+
+    headRow {
+      watchBtn {
+        glyph {
+          fill[0].color: c.ink.primary,
+          contents: watchedIcon
+        }
+
+        meta: {help: "Hide from Sidebar", shownInSidebar: .true}
+      }
+    }
+  }
+
+  pointer = asset {
+    meta: {cursor: "closedHand"},
+    left: 204px,
+    top: 102px,
+    width: 20px,
+    height: 20px,
+    ignore-stack: .true,
+    fill: c.ink.primary,
+    contents: pointerIcon
+  }
+}
+
 @variants(subscriptionsNoneWatched)
 export subscriptionsWatched = frame : subscriptionsPopover {
-  doc: "Watched accounts take the sidebar and notch places first. The fullest of the rest fill what is left.",
+  doc: "Shown lists only accounts with an open eye, in sidebar order. Hidden accounts retain their position.",
   left: 1012px,
   top: 56px,
 
@@ -993,14 +1059,6 @@ subscriptionsNoneWatched = frame : subscriptionsWatched {
   div2 {
     display: .none
   }
-
-  footerToggle {
-    leftLabel {
-      lbl {
-        contents: "Show in Notch (0)"
-      }
-    }
-  }
 }
 
 export subscriptionsHostOffline = frame : subscriptionsPopover {
@@ -1065,14 +1123,6 @@ subscriptionsRefreshFailed = frame : subscriptionsPopover {
 
   div2 {
     display: .none
-  }
-
-  footerToggle {
-    leftLabel {
-      lbl {
-        contents: "Show in Notch (0)"
-      }
-    }
   }
 
   refreshIssue {
@@ -1198,6 +1248,7 @@ export usageTooltip = frame {
       font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.micro,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
@@ -1241,6 +1292,7 @@ export usageTooltip = frame {
       font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.micro,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 

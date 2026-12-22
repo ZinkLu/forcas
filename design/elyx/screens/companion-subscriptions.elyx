@@ -5,8 +5,9 @@ import "blocks/icon-rail.elyx" as rail
 import "blocks/subscriptions-popover.elyx" as subs
 
 // Usage lives at the bottom of the sidebar in both widths. The content header has none.
+@variants(companionSubscriptionsReorder)
 export companionSubscriptionsFull = frame : companion.companionOverlayBase {
-  doc: "Click any usage item to open every account across Local and paired Orca servers. The popover grows up from the footer.",
+  doc: "Click Usage to open Subscriptions. The eye shows or hides each account in the lower-left sidebar and rail. Show in Notch is independent.",
   left: 320px,
   top: 80px,
   overrides: [
@@ -19,9 +20,19 @@ export companionSubscriptionsFull = frame : companion.companionOverlayBase {
   leftSidebar {
     footer {
       bar {
-        usageStrip {
-          first {
-            fill[0].color: c.surface.lens-active
+        usageViewport {
+          usageStrip {
+            first {
+              fill[0].color: c.surface.lens-active,
+              padding-top: 0px,
+              padding-left: 4px,
+              padding-bottom: 0px,
+              padding-right: 4px
+            }
+
+            fourth {
+              display: .none
+            }
           }
         }
       }
@@ -35,7 +46,7 @@ export companionSubscriptionsFull = frame : companion.companionOverlayBase {
 }
 
 export companionUsageHover = frame : companion.companionOverlayBase {
-  doc: "Hover shows the merged limit and the hosts that report it. Three items fit, fullest window first.",
+  doc: "Hover shows the merged limit and the hosts that report it. The order follows the cards in Subscriptions.",
   left: 1520px,
   top: 80px,
   overrides: [
@@ -45,9 +56,19 @@ export companionUsageHover = frame : companion.companionOverlayBase {
   leftSidebar {
     footer {
       bar {
-        usageStrip {
-          first {
-            fill[0].color: c.surface.lens-active
+        usageViewport {
+          usageStrip {
+            first {
+              fill[0].color: c.surface.lens-active,
+              padding-top: 0px,
+              padding-left: 4px,
+              padding-bottom: 0px,
+              padding-right: 4px
+            }
+
+            fourth {
+              display: .none
+            }
           }
         }
       }
@@ -62,7 +83,7 @@ export companionUsageHover = frame : companion.companionOverlayBase {
 
 @variants(companionUsageHoverMinimal)
 export companionSubscriptionsMinimal = frame : companion.companionOverlayBase {
-  doc: "Watched accounts beside the 36 pt rail. Show in Notch only changes the notch.",
+  doc: "Shown lists only accounts visible above rail search. The eye removes an account from both sidebar layouts.",
   left: 320px,
   top: 944px,
   width: l.size.window-minimal-w,
@@ -90,9 +111,15 @@ export companionSubscriptionsMinimal = frame : companion.companionOverlayBase {
     height: 100%,
 
     bottomActions {
-      usageStack {
-        first {
-          fill[0].color: c.surface.lens-active
+      usageViewport {
+        usageStack {
+          first {
+            fill[0].color: c.surface.lens-active
+          }
+
+          fourth {
+            display: .none
+          }
         }
       }
     }
@@ -105,7 +132,7 @@ export companionSubscriptionsMinimal = frame : companion.companionOverlayBase {
 }
 
 export companionUsageHoverMinimal = frame : companionSubscriptionsMinimal {
-  doc: "The rail shows up to four rings with no text. Hover gives the percentage, reset time and hosts.",
+  doc: "Scroll vertically above search. Hover for percentage, reset time and hosts.",
   left: 1520px,
   top: 944px,
   overrides: [
@@ -115,6 +142,15 @@ export companionUsageHoverMinimal = frame : companionSubscriptionsMinimal {
 
   tooltip = frame : subs.usageTooltip {
     left: 40px,
-    top: 440px
+    top: 432px
   }
+}
+
+export companionSubscriptionsReorder = frame : companionSubscriptionsFull {
+  doc: "Drag a card to set the order of visible accounts in the lower-left sidebar and rail. Escape cancels.",
+  left: 2720px,
+  top: 80px,
+
+  @with-variant(subs.subscriptionsReorder)
+  anchoredSubsPopover {}
 }

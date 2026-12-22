@@ -254,7 +254,7 @@ export sidebarFooter = frame {
     layout: {
       grid: {columns: [28px, 1fr, 28px], rows: 1fr, align-items: .center}
     },
-    children: [toggleBtn, usageStrip, searchBtn],
+    children: [toggleBtn, usageViewport, searchBtn],
 
     toggleBtn = frame {
       meta: {help: "Collapse Sidebar"},
@@ -272,35 +272,94 @@ export sidebarFooter = frame {
       }
     }
 
-    // Two or three watched accounts, tightest window first. Hover for hosts, click for Subscriptions.
-    usageStrip = frame {
+    usageViewport = frame {
       width: 100%,
       height: lengthTokens.size.icon-button,
-      layout: {
-        stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-      },
-      children: [first, second, third],
+      opacity: 0.999,
+      layout: {stack: {direction: .column, align-items: .stretch}},
+      children: [usageStrip, edgeFade],
 
-      first = frame : badges.usageItemWarn {}
+      usageStrip = frame {
+        doc: "Scroll horizontally between the fixed buttons with a mouse or trackpad. Hide scrollbars and fade only edges with more accounts.",
+        meta: {
+          axis: "horizontal",
+          code: "Sources/Forcas/Workspace/Subscriptions.swift#UsageStrip (new)",
+          fadeEdges: "leading and trailing on overflow",
+          order: "Shown accounts in Subscriptions order",
+          scrollIndicators: .false
+        },
+        width: 100%,
+        height: lengthTokens.size.icon-button,
+        layout: {
+          stack: {justify-content: .center, align-items: .center, item-gap: 8px}
+        },
+        overflow: .scroll,
+        children: [first, second, third, fourth, fifth, sixth],
 
-      second = frame : badges.usageItem {}
+        first = frame : badges.usageItemWarn {}
 
-      third = frame : badges.usageItem {
-        meta: {help: "Antigravity · 46% · Local, lab-1, gpu-01"},
+        second = frame : badges.usageItem {}
 
-        ring {
-          arc {
-            border[0].angular-gradient.stops[1].position: 46%,
-            border[0].angular-gradient.stops[2].position: 46%
-          }
+        third = frame : badges.usageItem {
+          meta: {help: "Antigravity · 46% · Local, lab-1, gpu-01"},
 
           provider {
             contents: antigravityIcon
           }
+
+          percent {
+            contents: "46"
+          }
         }
 
-        percent {
-          contents: "46%"
+        fourth = frame : badges.usageItem {
+          meta: {help: "Claude Team · 19% · gpu-01"},
+
+          percent {
+            contents: "19"
+          }
+        }
+
+        fifth = frame : badges.usageItem {
+          meta: {help: "Antigravity · 32% · Local"},
+          display: .none,
+
+          provider {
+            contents: antigravityIcon
+          }
+
+          percent {
+            contents: "32"
+          }
+        }
+
+        sixth = frame : badges.usageItem {
+          meta: {help: "Claude Pro · 57% · lab-1"},
+          display: .none,
+
+          percent {
+            contents: "57"
+          }
+        }
+      }
+
+      // Mask only the readings, leaving the glass and fixed controls intact.
+      edgeFade = frame {
+        top: 0px,
+        right: 0px,
+        width: 16px,
+        height: 100%,
+        display: .none,
+        mix-blend-mode: .destination-out,
+        ignore-stack: .true,
+        fill: {
+          linear-gradient: {
+            angle: 90deg,
+            stops: [
+              stop(0%, opacity(colorTokens.primary.black, 0%)),
+              stop(100%, colorTokens.primary.black)
+            ]
+          }
         }
       }
     }

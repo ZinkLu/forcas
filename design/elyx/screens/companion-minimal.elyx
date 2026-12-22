@@ -13,7 +13,7 @@ import "blocks/sidebar.elyx" as sidebarBlock
 import "blocks/icon-rail.elyx" as railBlock
 import "blocks/new-task-panel.elyx" as add
 
-@variants(companionBotOwnStatus, minimalCompanionHoverBot)
+@variants(companionBotOwnStatus, minimalCompanionHoverBot, minimalUsageOverflow)
 export minimalCompanionZen = frame {
   doc: "Toggle the sidebar with Control–Command–S. The rail is 36 pt and the chat grows to 684 pt. The toggle keeps its place in the bottom-left corner.",
   left: 320px,
@@ -265,10 +265,10 @@ export minimalCompanionHoverTerm = frame : minimalCompanionZen {
         insert(termTopBar, after = .nil),
         insert(wildTerm, after = termTopBar),
         remove(
-          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.conversationStream
+          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.composerDock
         ),
         remove(
-          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.composerDock
+          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.conversationStream
         ),
         remove(
           minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.sheetTopBar
@@ -1056,6 +1056,65 @@ export minimalCompanionMainOnly = frame : minimalCompanionZen {
     popHeader {
       selection {
         display: .visible
+      }
+    }
+  }
+}
+
+@variants(minimalUsageMidScroll)
+export minimalUsageOverflow = frame : minimalCompanionZen {
+  doc: "Scroll down for more accounts. Fade the top edge once earlier readings move out of view.",
+  left: 2440px,
+  top: 3344px,
+
+  leftRail {
+    bottomActions {
+      usageViewport {
+        usageStack {
+          third {
+            percent {
+              fill[0].color: colorTokens.accent.error,
+              contents: "100"
+            }
+
+            meta: {help: "Antigravity · 100% · Local, lab-1, gpu-01"}
+          }
+
+          fifth {
+            display: .visible
+          }
+
+          sixth {
+            display: .visible
+          }
+        }
+
+        edgeFade {
+          display: .visible
+        }
+      }
+    }
+  }
+}
+
+minimalUsageMidScroll = frame : minimalUsageOverflow {
+  doc: "Mid-scroll with accounts above and below the viewport.",
+  left: 320px,
+  top: 4160px,
+
+  leftRail {
+    bottomActions {
+      usageViewport {
+        max-height: 150px,
+
+        usageStack {
+          max-height: 150px,
+          layout.stack.justify-content: .center
+        }
+
+        topFade {
+          display: .visible
+        }
       }
     }
   }
