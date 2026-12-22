@@ -421,8 +421,8 @@ export companionFileVideoPreview = frame : companionFileMediaPreview {
   rightFileTree {
     treeBody {
       fileVideo {
-        border[0].color: c.border.subtle,
         fill[0].color: c.surface.shell-selected,
+        border[0].color: c.border.subtle,
 
         name {
           fill[0].color: c.ink.primary
@@ -451,7 +451,7 @@ export companionFileVideoPreview = frame : companionFileMediaPreview {
 // The drawer adds 216 pt to the window, so the chat keeps its width.
 @variants(companionBotDirectoryFile)
 export companionBotDirectory = frame : main.companionMain {
-  doc: "The right drawer in a Bot chat opens at that Bot’s working directory. The list comes from the local cache first and refreshes behind it. Clear Cache in the drawer menu removes the copies and never touches the files.",
+  doc: "The right drawer in a Bot chat opens at that Bot’s working directory. The list comes from the local cache first and refreshes behind it. Clear Cache, in the context menu of the empty area and only for files on another machine, removes the copies and never touches the files.",
   meta: {
     cache: "RemoteFileCache, 256 MB or 512 files",
     clear: "RemoteFileCache.removeAll() (new)",

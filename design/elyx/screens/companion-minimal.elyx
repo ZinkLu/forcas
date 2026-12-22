@@ -96,7 +96,7 @@ export minimalCompanionZen = frame {
           }
         }
 
-        trail = frame : activity.activityStack {
+        trail = frame : activity.activityStackWriting {
           doc: .nil
         }
 
@@ -349,8 +349,8 @@ export minimalCompanionCreateProject = frame : minimalCompanionHoverProjects {
   leftRail {
     level1Stack {
       addBtn {
-        fill[0].color: colorTokens.surface.lens-active,
         border[0].color: colorTokens.accent.primary-border,
+        fill[0].color: colorTokens.surface.lens-active,
 
         glyph {
           fill[0].color: colorTokens.ink.primary
@@ -382,8 +382,8 @@ export minimalCompanionCreateLocked = frame : minimalCompanionHoverProjects {
   leftRail {
     level1Stack {
       addBtn {
-        fill[0].color: colorTokens.surface.lens-active,
         border[0].color: colorTokens.accent.primary-border,
+        fill[0].color: colorTokens.surface.lens-active,
 
         glyph {
           fill[0].color: colorTokens.ink.primary
@@ -424,8 +424,8 @@ export minimalCompanionCreateTerminal = frame : minimalCompanionHoverTerm {
   leftRail {
     level1Stack {
       addBtn {
-        fill[0].color: colorTokens.surface.lens-active,
         border[0].color: colorTokens.accent.primary-border,
+        fill[0].color: colorTokens.surface.lens-active,
 
         glyph {
           fill[0].color: colorTokens.ink.primary
@@ -495,6 +495,9 @@ export companionBotOwnStatus = frame : minimalCompanionZen {
             contents: "The snapshots and the scroll check are waiting for your answers."
           }
         }
+
+        @with-variant(activity.activityStack)
+        trail {}
 
         msgUser {
           bubble {
@@ -969,6 +972,9 @@ export minimalCompanionMainChat = frame : minimalCompanionZen {
           }
         }
 
+        @with-variant(activity.activityStack)
+        trail {}
+
         msgUser {
           bubble {
             msgText {
@@ -1031,6 +1037,9 @@ export minimalCompanionMainOnly = frame : minimalCompanionZen {
             contents: "The build passed. No alerts since 21:14."
           }
         }
+
+        @with-variant(activity.activityStack)
+        trail {}
 
         msgUser {
           bubble {

@@ -59,8 +59,20 @@ export activityStepHover = frame : activityStep {
 }
 
 export activityStepActive = frame : activityStep {
-  doc: "The step in progress. A warm wash behind the glyph breathes from 100% to 35% opacity over 1.5 s, in step with every Working ring. Opacity only, at 60 fps. Hold it still off screen and with Reduce Motion.",
-  meta: {fps: 60, motion: "opacity 1 to 0.35, 1.5 s, ease-in-out, alternate"},
+  doc: "The step in progress. Each kind has its own small motion inside the glyph, and only the newest running glyph of a strip moves. When the step ends, the warm glyph fades into the still gray one in place over 180 ms. Opacity and transform only, at 60 fps. Hold it still off screen and with Reduce Motion.",
+  meta: {
+    compaction: "arrows press in by 1.75 pt, 0.8 s",
+    edit: "pencil rocks 9 degrees on its tip, 0.9 s",
+    end: "180 ms",
+    fps: 60,
+    other: "wash breathes from 1 to 0.35, 1.5 s",
+    read: "lines light up from the top, 1.35 s",
+    run: "cursor fades out and back, 1.2 s",
+    search: "lens circles by 1 pt, 1.6 s",
+    text: "lines write from the left in turn, 1.8 s",
+    thought: "star turns 18 degrees and grows from 0.88, sparks dim in turn, 1.6 s",
+    web: "Scripts/Canvas/src/StepGlyph.tsx#StepGlyph (new)"
+  },
   left: 848px,
   top: 80px,
   fill[0].color: c.accent.needs-you-soft,
@@ -87,6 +99,7 @@ export activityStepFailed = frame : activityStep {
   activityStackHover,
   activityStackRunning,
   activityStackThinking,
+  activityStackWriting,
   activityStackFailed,
   activityStackStopped,
   activityStackShort,
@@ -98,7 +111,7 @@ export activityStack = frame {
     height: 28,
     identity: "first step id",
     primitive: "Radix Collapsible",
-    web: "ActivityStack"
+    web: "Scripts/Canvas/src/ActivityStack.tsx#ActivityStack (new)"
   },
   left: 320px,
   top: 240px,
@@ -342,6 +355,49 @@ export activityStackRunning = frame : activityStack {
   }
 }
 
+export activityStackWriting = frame : activityStack {
+  doc: "Text is arriving right under the strip. It becomes a step once another step follows. If the turn ends first, that text is the answer, the glyph fades out and the totals return.",
+  meta: {
+    end: "glyph fades out in 90 ms, then the totals fade in, 180 ms in all"
+  },
+  left: 2080px,
+  top: 560px,
+
+  summary {
+    display: .none
+  }
+
+  now {
+    words {
+      target {
+        display: .none
+      }
+
+      verb {
+        contents: "Writing"
+      }
+    }
+
+    elapsed {
+      contents: "0:05"
+    }
+
+    display: .visible
+  }
+
+  steps {
+    overrides: [insert(s9, after = activityStack.steps.s8)]
+  }
+
+  s9 = frame : activityStepActive {
+    doc: .nil,
+
+    glyph {
+      contents: note
+    }
+  }
+}
+
 export activityStackFailed = frame : activityStack {
   doc: "A failure the Agent did not recover from stays on the closed strip.",
   left: 1200px,
@@ -485,7 +541,8 @@ export activitySummary = frame {
     close: "120 ms",
     motion: "opacity and 4 pt rise, 140 ms",
     open: "300 ms",
-    primitive: "Radix HoverCard"
+    primitive: "Radix HoverCard",
+    web: "Scripts/Canvas/src/Strip.tsx#CardBody (new)"
   },
   left: 320px,
   top: 704px,
@@ -1426,7 +1483,8 @@ export activityStackOpen = frame {
     fps: 60,
     motion: "220 ms ease-out, clip and translate-y",
     primitive: "Radix Collapsible",
-    state: "kept per strip while the chat stays open"
+    state: "kept per strip while the chat stays open",
+    web: "Scripts/Canvas/src/Strip.tsx#Events (new)"
   },
   left: 320px,
   top: 1520px,
@@ -1602,8 +1660,8 @@ export activityStackLive = frame : activityStackOpen {
 
   events {
     overrides: [
-      remove(activityStackOpen.events.check),
-      remove(activityStackOpen.events.words)
+      remove(activityStackOpen.events.words),
+      remove(activityStackOpen.events.check)
     ],
 
     build {

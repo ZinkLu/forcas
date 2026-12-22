@@ -1527,7 +1527,8 @@ export workerCallbackRow = frame {
     open: "worker view",
     outcome: "succeeded",
     renderer: "mail",
-    source: "from.senders"
+    source: "from.senders",
+    web: "Scripts/Canvas/src/Bubbles.tsx#WorkerReport (new)"
   },
   width: 592px,
   layout: {stack: {justify-content: .end, item-gap: 8px}},
@@ -1813,7 +1814,8 @@ export inlineVisualTrigger = frame {
   meta: {
     node: "visual",
     opens: "screens/preview-window.elyx#previewWindow",
-    state: "inline"
+    state: "inline",
+    web: "Scripts/Canvas/src/Bubbles.tsx#PreviewTrigger (new)"
   },
   height: 28px,
   layout: {stack: {align-items: .center, item-gap: 8px}},
@@ -2358,7 +2360,8 @@ export userMessageRow = frame {
     code: "Sources/ForcasChatUI/Transcript/UserBubble.swift#UserBubble",
     maxWidth: 456,
     renderer: "user",
-    sizing: "hug content"
+    sizing: "hug content",
+    web: "Scripts/Canvas/src/Bubbles.tsx#UserBubble (new)"
   },
   width: 592px,
   layout: {stack: {justify-content: .end, align-items: .center}},
@@ -2556,7 +2559,7 @@ export assistantMessageRow = frame {
   }
 }
 
-// Liquid Ink spans 180 ms. New text settles from blur 1.8, y +1.5 and opacity 0 to crisp baseline at opacity 1. The optical tip is 2 × 12. Reserve trailing space.
+// Liquid Ink spans 180 ms. New text only fades from 0 to 1. It never blurs, moves or types letter by letter. The 2 × 12 bead arrives with the last words, so it is never brighter than they are. Reserve trailing space.
 @variants(streamingTextReduced)
 export streamingTextLiquidInk = frame {
   meta: {renderer: "assistant", streaming: .true},
@@ -2593,7 +2596,6 @@ export streamingTextLiquidInk = frame {
     settlingMid = text {
       opacity: 0.76,
       fill: c.ink.primary,
-      filter: {type: .gaussian-blur, radius: 0.6px},
       contents: "keyboard ",
       font-size: n.typeSize.body,
       font-family: f.family.ui,
@@ -2605,7 +2607,6 @@ export streamingTextLiquidInk = frame {
     incomingTail = text {
       opacity: 0.46,
       fill: c.ink.primary,
-      filter: {type: .gaussian-blur, radius: 1.2px},
       contents: "shortcuts",
       font-size: n.typeSize.body,
       font-family: f.family.ui,
@@ -2623,7 +2624,7 @@ export streamingTextLiquidInk = frame {
       tip = frame {
         width: 2px,
         height: 12px,
-        opacity: 0.52,
+        opacity: 0.24,
         transform: [1, 0, -1, 0, 1, 0],
         fill: c.ink.secondary,
         corner-radius: l.radius.pill
@@ -2636,18 +2637,16 @@ export streamingTextReduced = frame : streamingTextLiquidInk {
   meta: {reduceMotion: .true},
 
   activeRevealLine {
+    capillaryTip {
+      display: .none
+    }
+
     settlingMid {
-      opacity: 1,
-      filter[0]: .nil
+      opacity: 1
     }
 
     incomingTail {
-      opacity: 1,
-      filter[0]: .nil
-    }
-
-    capillaryTip {
-      display: .none
+      opacity: 1
     }
   }
 }
@@ -2953,7 +2952,10 @@ export jumpToLatest = frame {
 // Assistant content · Keep prose and attachments separate from activity. Only parsed directives get host actions or a visual trigger.
 // Code scrolls horizontally. Mermaid and HTML code previews have their own Preview and Code controls. A visual directive never mounts inside a code fence.
 export markdownReply = frame {
-  meta: {renderer: "assistant"},
+  meta: {
+    renderer: "assistant",
+    web: "Scripts/Canvas/src/Markdown.tsx#Markdown (new)"
+  },
   width: 592px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
   children: [

@@ -323,10 +323,10 @@ export companionWorkerView = frame : companionWorkers {
         ),
         remove(companionWorkers.workerSheet.conversationStream.report),
         remove(companionWorkers.workerSheet.conversationStream.provider),
-        remove(companionWorkers.workerSheet.conversationStream.mira),
-        remove(companionWorkers.workerSheet.conversationStream.reed),
         remove(companionWorkers.workerSheet.conversationStream.atlas),
-        remove(companionWorkers.workerSheet.conversationStream.request)
+        remove(companionWorkers.workerSheet.conversationStream.reed),
+        remove(companionWorkers.workerSheet.conversationStream.request),
+        remove(companionWorkers.workerSheet.conversationStream.mira)
       ],
 
       receipt {

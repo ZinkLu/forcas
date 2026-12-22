@@ -5,8 +5,14 @@ import "tokens/fonts.elyx" as f
 import "controls/board-title.elyx" as boards
 import "controls/status-dot.elyx" as dots
 import "blocks/activity-stack.elyx" as activity
+import "resources/assets/sparkles.svg" as thoughtIcon
+import "resources/assets/file-text.svg" as readIcon
+import "resources/assets/search.svg" as searchIcon
 import "resources/assets/edit.svg" as editIcon
 import "resources/assets/terminal.svg" as runIcon
+import "resources/assets/port-globe.svg" as webIcon
+import "resources/assets/message-square-text.svg" as noteIcon
+import "resources/assets/fold-vertical.svg" as foldIcon
 import "blocks/composer.elyx" as composer
 import "resources/assets/send-up.svg" as sendUpIcon
 import "resources/assets/stop-square.svg" as stopSquareIcon
@@ -18,7 +24,7 @@ import "screens/companion-main.elyx" as mainScreen
 import "screens/preview-window.elyx" as visuals
 
 export motionStreamingKit = frame {
-  doc: "Static keyframes. Web motion animates opacity and transform only, at 60 fps. Reduce Motion holds the working ring still, drops the ink blur and swaps without scale or spring.",
+  doc: "Static keyframes. Web motion animates opacity and transform only, at 60 fps. Reduce Motion holds the working ring and the running step still, shows new text at once and swaps without scale or spring.",
   left: 320px,
   top: 80px,
   layout: {stack: {item-gap: 32px}},
@@ -31,7 +37,7 @@ export motionStreamingKit = frame {
   colStreaming = frame {
     width: 592px,
     layout: {stack: {direction: .column, item-gap: 24px}},
-    children: [streaming, working, append, disclosures, decision],
+    children: [streaming, working, steps, append, disclosures, decision],
 
     streaming = frame {
       width: 592px,
@@ -46,7 +52,7 @@ export motionStreamingKit = frame {
         }
 
         detail {
-          contents: "180 ms · Blur 1.8 to 0 · Rise 1.5 pt · Opacity 0 to 1"
+          contents: "180 ms · Opacity 0 to 1 · Spread over 60 ms"
         }
       }
 
@@ -228,6 +234,470 @@ export motionStreamingKit = frame {
 
       liveStrip = frame : messages.turnWorking {
         width: 100%
+      }
+    }
+
+    steps = frame {
+      width: 592px,
+      layout: {stack: {direction: .column, item-gap: 8px}},
+      children: [titleBar, motions],
+
+      titleBar = frame : boards.boardTitle {
+        width: 100%,
+
+        title {
+          contents: "Running step"
+        }
+
+        detail {
+          contents: "One per strip · Fades to gray in 180 ms"
+        }
+      }
+
+      motions = frame {
+        width: 100%,
+        layout: {
+          grid: {
+            columns: [1fr, 1fr],
+            rows: [28px, 28px, 28px, 28px],
+            column-gap: 32px,
+            row-gap: 4px
+          }
+        },
+        children: [
+          thinking,
+          reading,
+          searching,
+          editing,
+          running,
+          writing,
+          compacting,
+          others
+        ],
+
+        thinking = frame {
+          width: 100%,
+          height: 28px,
+          layout: {
+            grid: {
+              columns: [20px, .auto, 1fr, .auto],
+              rows: 1fr,
+              column-gap: 8px,
+              align-items: .center
+            }
+          },
+          children: [mark, verb, what, time],
+
+          mark = frame : activity.activityStepActive {
+            doc: .nil,
+
+            glyph {
+              contents: thoughtIcon
+            }
+          }
+
+          verb = text {
+            fill: c.ink.primary,
+            contents: "Thinking",
+            font-size: n.typeSize.label,
+            font-family: f.family.ui,
+            font-style: "Medium",
+            line-height: n.lineHeight.label,
+            vertical-align: .center
+          }
+
+          what = text {
+            fill: c.ink.secondary,
+            contents: "Star turns, sparks dim in turn",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
+
+          time = text {
+            fill: c.ink.secondary,
+            contents: "1.6 s",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            font-features: .tabular-figures,
+            vertical-align: .center
+          }
+        }
+
+        reading = frame {
+          width: 100%,
+          height: 28px,
+          layout: {
+            grid: {
+              columns: [20px, .auto, 1fr, .auto],
+              rows: 1fr,
+              column-gap: 8px,
+              align-items: .center
+            }
+          },
+          children: [mark, verb, what, time],
+
+          mark = frame : activity.activityStepActive {
+            doc: .nil,
+
+            glyph {
+              contents: readIcon
+            }
+          }
+
+          verb = text {
+            fill: c.ink.primary,
+            contents: "Reading",
+            font-size: n.typeSize.label,
+            font-family: f.family.ui,
+            font-style: "Medium",
+            line-height: n.lineHeight.label,
+            vertical-align: .center
+          }
+
+          what = text {
+            fill: c.ink.secondary,
+            contents: "Lines light up from the top",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
+
+          time = text {
+            fill: c.ink.secondary,
+            contents: "1.35 s",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            font-features: .tabular-figures,
+            vertical-align: .center
+          }
+        }
+
+        searching = frame {
+          width: 100%,
+          height: 28px,
+          layout: {
+            grid: {
+              columns: [20px, .auto, 1fr, .auto],
+              rows: 1fr,
+              column-gap: 8px,
+              align-items: .center
+            }
+          },
+          children: [mark, verb, what, time],
+
+          mark = frame : activity.activityStepActive {
+            doc: .nil,
+
+            glyph {
+              contents: searchIcon
+            }
+          }
+
+          verb = text {
+            fill: c.ink.primary,
+            contents: "Searching",
+            font-size: n.typeSize.label,
+            font-family: f.family.ui,
+            font-style: "Medium",
+            line-height: n.lineHeight.label,
+            vertical-align: .center
+          }
+
+          what = text {
+            fill: c.ink.secondary,
+            contents: "Lens circles by 1 pt",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
+
+          time = text {
+            fill: c.ink.secondary,
+            contents: "1.6 s",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            font-features: .tabular-figures,
+            vertical-align: .center
+          }
+        }
+
+        editing = frame {
+          width: 100%,
+          height: 28px,
+          layout: {
+            grid: {
+              columns: [20px, .auto, 1fr, .auto],
+              rows: 1fr,
+              column-gap: 8px,
+              align-items: .center
+            }
+          },
+          children: [mark, verb, what, time],
+
+          mark = frame : activity.activityStepActive {
+            doc: .nil,
+
+            glyph {
+              contents: editIcon
+            }
+          }
+
+          verb = text {
+            fill: c.ink.primary,
+            contents: "Editing",
+            font-size: n.typeSize.label,
+            font-family: f.family.ui,
+            font-style: "Medium",
+            line-height: n.lineHeight.label,
+            vertical-align: .center
+          }
+
+          what = text {
+            fill: c.ink.secondary,
+            contents: "Pencil rocks on its tip",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
+
+          time = text {
+            fill: c.ink.secondary,
+            contents: "0.9 s",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            font-features: .tabular-figures,
+            vertical-align: .center
+          }
+        }
+
+        running = frame {
+          width: 100%,
+          height: 28px,
+          layout: {
+            grid: {
+              columns: [20px, .auto, 1fr, .auto],
+              rows: 1fr,
+              column-gap: 8px,
+              align-items: .center
+            }
+          },
+          children: [mark, verb, what, time],
+
+          mark = frame : activity.activityStepActive {
+            doc: .nil,
+
+            glyph {
+              contents: runIcon
+            }
+          }
+
+          verb = text {
+            fill: c.ink.primary,
+            contents: "Running",
+            font-size: n.typeSize.label,
+            font-family: f.family.ui,
+            font-style: "Medium",
+            line-height: n.lineHeight.label,
+            vertical-align: .center
+          }
+
+          what = text {
+            fill: c.ink.secondary,
+            contents: "Cursor fades out and back",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
+
+          time = text {
+            fill: c.ink.secondary,
+            contents: "1.2 s",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            font-features: .tabular-figures,
+            vertical-align: .center
+          }
+        }
+
+        writing = frame {
+          width: 100%,
+          height: 28px,
+          layout: {
+            grid: {
+              columns: [20px, .auto, 1fr, .auto],
+              rows: 1fr,
+              column-gap: 8px,
+              align-items: .center
+            }
+          },
+          children: [mark, verb, what, time],
+
+          mark = frame : activity.activityStepActive {
+            doc: .nil,
+
+            glyph {
+              contents: noteIcon
+            }
+          }
+
+          verb = text {
+            fill: c.ink.primary,
+            contents: "Writing",
+            font-size: n.typeSize.label,
+            font-family: f.family.ui,
+            font-style: "Medium",
+            line-height: n.lineHeight.label,
+            vertical-align: .center
+          }
+
+          what = text {
+            fill: c.ink.secondary,
+            contents: "Lines write in turn",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
+
+          time = text {
+            fill: c.ink.secondary,
+            contents: "1.8 s",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            font-features: .tabular-figures,
+            vertical-align: .center
+          }
+        }
+
+        compacting = frame {
+          width: 100%,
+          height: 28px,
+          layout: {
+            grid: {
+              columns: [20px, .auto, 1fr, .auto],
+              rows: 1fr,
+              column-gap: 8px,
+              align-items: .center
+            }
+          },
+          children: [mark, verb, what, time],
+
+          mark = frame : activity.activityStepActive {
+            doc: .nil,
+
+            glyph {
+              contents: foldIcon
+            }
+          }
+
+          verb = text {
+            fill: c.ink.primary,
+            contents: "Compacting",
+            font-size: n.typeSize.label,
+            font-family: f.family.ui,
+            font-style: "Medium",
+            line-height: n.lineHeight.label,
+            vertical-align: .center
+          }
+
+          what = text {
+            fill: c.ink.secondary,
+            contents: "Arrows press in",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
+
+          time = text {
+            fill: c.ink.secondary,
+            contents: "0.8 s",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            font-features: .tabular-figures,
+            vertical-align: .center
+          }
+        }
+
+        others = frame {
+          width: 100%,
+          height: 28px,
+          layout: {
+            grid: {
+              columns: [20px, .auto, 1fr, .auto],
+              rows: 1fr,
+              column-gap: 8px,
+              align-items: .center
+            }
+          },
+          children: [mark, verb, what, time],
+
+          mark = frame : activity.activityStepActive {
+            doc: .nil,
+
+            glyph {
+              contents: webIcon
+            }
+          }
+
+          verb = text {
+            fill: c.ink.primary,
+            contents: "Others",
+            font-size: n.typeSize.label,
+            font-family: f.family.ui,
+            font-style: "Medium",
+            line-height: n.lineHeight.label,
+            vertical-align: .center
+          }
+
+          what = text {
+            fill: c.ink.secondary,
+            contents: "Wash breathes to 35%",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
+
+          time = text {
+            fill: c.ink.secondary,
+            contents: "1.5 s",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            font-features: .tabular-figures,
+            vertical-align: .center
+          }
+        }
       }
     }
 
@@ -856,7 +1326,7 @@ export companionVisualHover = frame {
 export composerScrollEdges = frame {
   doc: "Soft scroll edge on the full-bleed sheet. Compare a line crossing the input, the same line at rest, history and the taller fixed area. The header and bottom inset stay put.",
   left: 320px,
-  top: 1552px,
+  top: 1744px,
   width: 1272px,
   height: 1280px,
   layout: {

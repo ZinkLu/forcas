@@ -461,7 +461,8 @@ export taskItemCard = frame : decisionCard {
     read: "bots.items.owner.show",
     record: "bot-item-note",
     refresh: "botsChanged",
-    submit: "bots.items.owner.comment"
+    submit: "bots.items.owner.comment",
+    web: "Scripts/Canvas/src/DecisionCard.tsx#DecisionCard (new)"
   },
   left: 320px,
   top: 576px,

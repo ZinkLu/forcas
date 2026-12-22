@@ -6,6 +6,7 @@ import "controls/status-dot.elyx" as dots
 import "controls/action-button.elyx" as buttons
 import "controls/glass.elyx" as glass
 import "controls/badge.elyx" as badges
+import "resources/assets/claude.svg" as claudeIcon
 import "controls/icon-button.elyx" as icons
 import "resources/assets/check.svg" as checkIcon
 import "resources/assets/chevron-down.svg" as chevronDownIcon
@@ -21,6 +22,9 @@ import "resources/assets/shield.svg" as shieldIcon
 import "resources/assets/sparkles.svg" as sparklesIcon
 import "resources/assets/stop-square.svg" as stopSquareIcon
 import "resources/assets/flag.svg" as flagIcon
+import "resources/assets/history.svg" as historyIcon
+import "resources/assets/fold-vertical.svg" as foldIcon
+import "resources/assets/plug.svg" as plugIcon
 import "blocks/harness-menu.elyx" as harness
 import "blocks/new-task-panel.elyx" as launch
 import "resources/assets/x-close.svg" as xCloseIcon
@@ -313,7 +317,12 @@ composerLibrary = frame {
           layout: {
             stack: {direction: .column, align-items: .stretch, item-gap: 48px}
           },
-          children: [switcher, composerSuggestions],
+          children: [
+            switcher,
+            composerSuggestions,
+            composerCommands,
+            composerResume
+          ],
 
           switcher = frame : harness.harnessMenu {}
         }
@@ -2866,6 +2875,7 @@ export contextUsageMenu = frame {
 }
 
 // Filter by /, $ or @ and show up to six results. Use arrows, Tab or Return. Esc dismisses. Do not intercept marked text.
+@variants(composerCommands, composerResume)
 export composerSuggestions = frame {
   meta: {fileDebounce: 90},
   width: 288px,
@@ -2959,6 +2969,181 @@ export composerSuggestions = frame {
 
     lbl {
       contents: "@ChatTranscript.swift"
+    }
+  }
+}
+
+export composerCommands = frame : composerSuggestions {
+  doc: "Typing / in a Claude chat. The host reports commands and skills, Forcas adds only /resume. Up to 50 commands and 500 skills, six rows before it scrolls. A row the host marks unavailable stays, says why and cannot be picked. In Codex the skills start with $.",
+  meta: {
+    code: "Sources/ForcasChatUI/Composer/ChatComposer.swift#ComposerSuggestions",
+    read: "agentSession.commands {sessionId}, skills.discover {worktreeId, agent, compact}"
+  },
+
+  path {
+    ico {
+      fill[0].color: c.ink.disabled,
+      contents: plugIcon
+    }
+
+    lbl {
+      fill[0].color: c.ink.tertiary,
+      contents: "/linear:"
+    }
+
+    trail {
+      note {
+        contents: "Needs sign-in",
+        display: .visible
+      }
+    }
+  }
+
+  plan {
+    trail {
+      mark {
+        display: .none
+      }
+
+      note {
+        contents: "Open a past chat",
+        display: .visible
+      }
+    }
+
+    ico {
+      contents: historyIcon
+    }
+
+    lbl {
+      contents: "/resume"
+    }
+  }
+
+  goal {
+    ico {
+      contents: foldIcon
+    }
+
+    lbl {
+      contents: "/compact"
+    }
+
+    trail {
+      note {
+        contents: "Summarize earlier messages",
+        display: .visible
+      }
+    }
+  }
+
+  titleBar {
+    title {
+      contents: "Commands and Skills"
+    }
+  }
+
+  skill {
+    lbl {
+      contents: "/review"
+    }
+
+    trail {
+      note {
+        contents: "Review the current diff",
+        display: .visible
+      }
+    }
+  }
+}
+
+export composerResume = frame : composerSuggestions {
+  doc: "The same panel once /resume is picked or typed. It lists the past chats of this Agent in this workspace, newest first, and only those that can be opened here. Words after /resume filter the titles. Return opens the chat in the middle pane.",
+  meta: {
+    code: "Sources/ForcasChatUI/Composer/ChatComposer.swift#ComposerSuggestions",
+    open: "agentSession.reveal {sessionId, navigation: caller}, or agentSession.create {resumeFrom}. Codex may need aiVault.prepareSessionResume first",
+    read: "aiVault.listSessions {scopePaths, scopeOnly, limit}"
+  },
+
+  plan {
+    ico {
+      fill[0].color: c.ink.agent-icon,
+      contents: claudeIcon
+    }
+
+    trail {
+      mark {
+        display: .none
+      }
+
+      note {
+        contents: "2h",
+        display: .visible
+      }
+    }
+
+    lbl {
+      contents: "Scroll restoration"
+    }
+  }
+
+  goal {
+    ico {
+      fill[0].color: c.ink.agent-icon,
+      contents: claudeIcon
+    }
+
+    lbl {
+      contents: "Transcript timings"
+    }
+
+    trail {
+      note {
+        contents: "Yesterday",
+        display: .visible
+      }
+    }
+  }
+
+  skill {
+    ico {
+      fill[0].color: c.ink.agent-icon,
+      contents: claudeIcon
+    }
+
+    lbl {
+      contents: "Window level on two displays"
+    }
+
+    trail {
+      note {
+        contents: "Dec 18",
+        display: .visible
+      }
+    }
+  }
+
+  path {
+    ico {
+      fill[0].color: c.ink.agent-icon,
+      contents: claudeIcon
+    }
+
+    lbl {
+      contents: "Release notes"
+    }
+
+    trail {
+      note {
+        contents: "Dec 16",
+        display: .visible
+      }
+    }
+  }
+
+  titleBar {
+    title {
+      contents: "Past Chats"
     }
   }
 }
