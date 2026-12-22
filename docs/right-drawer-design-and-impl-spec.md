@@ -16,7 +16,8 @@
 
 - `src/`、`mobile/` 开头的路径属于 `orca-repo`；`Sources/`、`Tests/`、`Scripts/`、`Resources/`、`design/` 开头的属于本仓库。行号以上面的 commit 为准。
 - 本次新增的 `.elyx` 文件只写 symbol，不写行号。
-- “抽屉”指右边栏，“事项”指 Orca 的 Bot Item。
+- “抽屉”指右边栏，“事项”指 Orca 的 Bot Item。中间栏规范把它叫 Task Item，是同一个东西。
+- 三份规范共用的规则只写在 `docs/middle-pane-design-and-impl-spec.md`，下面叫“中间栏规范”：身份与能力 3.1、Worker 的定位 3.2、答案的提交 3.5、文件缓存 3.8，以及三份合在一起的实施顺序（第 7 节最后）。Notch 和小窗在 `docs/notch-and-edge-dock-spec.md`，下面叫“Notch 规范”。
 - 接口结论都来自源码。只有能力列表在真机上看过：对一台 1.4.293 的服务器执行了只读的 `orca status`。没验证的内容集中在第 6 节。
 
 ---
@@ -244,7 +245,7 @@ Orca 的桌面端和移动端都保留了箭头，去掉箭头是 Forcas 自己�
 | 页头图标 | `folder-open`，`Open in Finder`，打开根目录 | `folder-up`，`Upload Files…`，传到根目录 |
 | 文件右键 | `Reveal in Finder`、`Copy Path` | `Download`、`Download to…`、`Copy Path` |
 | 文件夹右键 | `Open in Finder`、`Copy Path` | `Download`、`Download to…`、`Upload Files…`、`Copy Path` |
-| 空白处右键，作用于根目录 | `Open in Finder`、`Copy Path` | `Upload Files…`、`Copy Path` |
+| 空白处右键，作用于根目录 | `Open in Finder`、`Copy Path` | `Upload Files…`、`Copy Path`、`Clear Cache` |
 | 从 Finder 拖进来 | 不接收 | 上传到指针所在的文件夹 |
 | 把一行拖出去 | 这次不做 | 下载到松手的位置 |
 | 下载完成后 | — | 传输条上的 `Reveal in Finder` |
@@ -258,16 +259,17 @@ Orca 的桌面端和移动端都保留了箭头，去掉箭头是 Forcas 自己�
 - **`Download to…`**：文件用 `NSSavePanel`，重名由系统面板询问；文件夹用 `NSOpenPanel` 选位置。
 - **`Upload Files…`**：`NSOpenPanel`，文件和文件夹都能选，可以多选。
 - **`Copy Path`**：复制它在自己那台机器上的绝对路径。
+- **`Clear Cache`**：删掉这台 Mac 上缓存的全部文件副本，不碰服务器上的文件，也不影响有未保存修改的文件。做法见中间栏规范 3.8。
 
 系统面板都要设 `panel.level = .modalPanel`，否则会被悬浮的窗口挡住（`Sources/Forcas/Chat/SessionChat.swift:441-455`）。
 
-**菜单**和行同宽（192 pt），在行下方 4 pt；下面放不下就翻到上方。外观沿用侧栏的行菜单（`Sources/Forcas/Workspace/ContextActions.swift:6-49`）。
+**菜单**和行同宽（192 pt），在行下方 4 pt；下面放不下就翻到上方。外观沿用侧栏的行菜单（`Sources/Forcas/Workspace/ContextActions.swift:6-49`）。空白处的菜单没有单独画，照 `fileMenuRemote` 做，在指针处打开。
 
 **什么时候不出现**
 
 - 服务器不支持上传，或者这是同事共享的 Bot 文件夹（只读）：没有 `Upload Files…`，也不接收拖入。
 - 正在搜索：没有页头图标，也不接收拖入。
-- 没装 Orca、只靠 SSH 连的主机（Term 里）：第一版只有 `Copy Path`。`SSHFileTransport` 的每次请求都是一次性的 `python3`，没有上传，也不能建文件夹（`Sources/ForcasCore/Workspace/SSHFileTransport.swift:55-71`）。
+- 没装 Orca、只靠 SSH 连的主机（Term 里）：第一版只有 `Copy Path`，空白处多一个 `Clear Cache`。`SSHFileTransport` 的每次请求都是一次性的 `python3`，没有上传，也不能建文件夹（`Sources/ForcasCore/Workspace/SSHFileTransport.swift:55-71`）。
 
 ### 1.10 Orca 现成的接口
 
@@ -705,9 +707,10 @@ Forcas 现在一个都没声明。原则是**先能画，再声明**，否则会
 |---|---|
 | `bots.items.v1` | 不显示 Items，只留 Files |
 | `bots.item-comment-question-id.v1` | 能看问题，不能作答。显示 `Update Orca to answer` 和 `Open` |
-| `bots.item-comment-request-id.v1` | 提交时不带 `requestId`，失败后不自动重试 |
+| `bots.item-comment-request-id.v1` | 提交时不带 `requestId`。失败后先重读事项，不自动重试 |
+| `bots.item-comment-skipped.v1` | 多个问题时没有 `Skip` |
 
-旧主机遇到不认识的评论字段会直接报错，所以一定要先查再带。主机能力只在完整的 `status.get` 里返回，`probe: true` 不含。Forcas 连接时用的是 `probe`（`Sources/ForcasCore/Store/ForcasStore.swift:588`、`:737`），要像 `Sources/ForcasCore/Chat/Composer/ChatModelService.swift:128` 那样另读一次。
+这四项之外要查、要声明的能力，都在中间栏规范 3.1。旧主机遇到不认识的评论字段会直接报错，所以一定要先查再带。主机能力只在完整的 `status.get` 里返回，`probe: true` 不含。Forcas 连接时用的是 `probe`（`Sources/ForcasCore/Store/ForcasStore.swift:588`、`:737`），要像 `Sources/ForcasCore/Chat/Composer/ChatModelService.swift:128` 那样另读一次。
 
 依据：
 
@@ -765,7 +768,7 @@ Forcas 现在一个都没声明。原则是**先能画，再声明**，否则会
 
 | 类型 | 点击 | 说明 |
 |---|---|---|
-| Worker | 在中间栏打开 | 用 `latest ?? ref` 拼成 `dispatch:<id>`，走 `orchestration.partyLocation`，需要恢复终端时走 `partyOpen`。`neverStarted` 的不能点 |
+| Worker | 在中间栏打开 | 用 `latest ?? ref` 拼成 `dispatch:<id>`，从中间栏规范 3.2 的第 2 步开始定位。`neverStarted` 的不能点 |
 | PR、网页 | 默认浏览器 | 只允许 `http` 和 `https` |
 | 文件，相对路径 | 中间栏预览，走远程缓存 | 从 Bot 文件夹算起。含 `..`、以 `/`、`~` 或盘符开头的不算相对路径。结尾可能带 `:行号`，先去掉再打开 |
 | 文件，绝对路径 | 先问 Orca 它在哪 | `files.resolveTerminalPath`，带 `crossWorkspace: true`、`existenceOnly: true`。只有落在 Bot 文件夹里才打开，否则提示它在 Bot 文件夹之外，并给出 `Open in Orca` |
@@ -776,7 +779,7 @@ Worker 芯片右侧的状态：`working` 是琥珀环，`completed` 是灰色勾
 
 依据：
 
-- Worker：`src/main/runtime/rpc/methods/orchestration/caller-show.ts:124`、`:134`；Forcas 已有 `Sources/ForcasCore/Chat/Workers/WorkerNavigation.swift:6-29` 和 `Sources/OrcaProtocol/Wire/WorkerLink.swift:17-20`，但本机 Worker 目前会跳去 Orca（`Sources/ForcasCore/Chat/Workers/WorkerNavigation.swift:46-52`），要改成留在中间栏
+- Worker：`src/main/runtime/rpc/methods/orchestration/caller-show.ts:124`、`:134`；Forcas 已有 `Sources/ForcasCore/Chat/Workers/WorkerNavigation.swift:6-29` 和 `Sources/OrcaProtocol/Wire/WorkerLink.swift:17-20`，但本机 Worker 目前会跳去 Orca（`Sources/ForcasCore/Chat/Workers/WorkerNavigation.swift:46-52`），由中间栏规范的 D2 改掉
 - 文件只限 Bot 文件夹：桌面端 `src/renderer/src/components/bots/items/bot-item-file-open.ts:1-2`、`:56-60`；移动端 `mobile/src/bots/items/bot-item-file-open.ts:47-49`、`mobile/src/bots/items/bot-item-file-resolve.ts:11-51`
 - 链接顺序与命名：`src/shared/bots/bot-item-link-rows.ts:130-144`、`src/shared/bots/bot-item-link-order.ts:9`、`src/shared/bots/bot-item-link-names.ts:110-112`（同仓库写 `#45`，其他仓库写 `owner/repo#45`）
 - 深链接：`src/shared/bot-deep-link.ts:53-97`；Forcas 现状 `Sources/Forcas/Window/CompanionUI.swift:302-313`
@@ -820,10 +823,10 @@ Worker 芯片右侧的状态：`working` 是琥珀环，`completed` 是灰色勾
 |---|---|
 | 单选 | 选项的 `label` 原文 |
 | 自己输入 | 输入的文字 |
-| 多选 | 选中的 `label`，按选项顺序，用英文逗号加一个空格连接 |
+| 多选 | 选中的 `label`，按选项顺序，用英文逗号加一个空格连接。自己写的放最后 |
 | 多个问题 | 每题一行：`问题的第一行 → 答案`，最后一次发出 |
 
-一次最多 5 个问题，每题最多 8 个选项。
+一次最多 5 个问题，每题最多 8 个选项。拼接函数直接移植 Orca 的，不要自己写，见中间栏规范 3.5。
 
 **出错时**：
 
@@ -835,7 +838,9 @@ Worker 芯片右侧的状态：`working` 是琥珀环，`completed` 是灰色勾
 | 发送失败或断线 | 保留选择，用**同一个** `requestId` 重试，不会答两次 |
 | 主机太旧 | `Update Orca to answer` 和 `Open` |
 
-和中间栏的问题卡片是同一张表单，SwiftUI 里应该共用。抽屉只有 208 pt 宽，文案用短版：
+**SwiftUI 的表单只做一份**，抽屉、小窗和原生消息列表共用。主窗口的消息区是网页，另画一份（中间栏规范 D3）。几处都只交回选了什么：每题一个 `{picks, reply}`。`text` 和 `requestId` 在 Swift 里统一生成。
+
+抽屉只有 208 pt 宽，文案用短版：
 
 | 抽屉 | 中间栏 `blocks/decision-cards.elyx` | 抽屉文案 / 中间栏文案 |
 |---|---|---|
@@ -860,12 +865,12 @@ Worker 芯片右侧的状态：`working` 是琥珀环，`completed` 是灰色勾
 |---|---|
 | `OrcaProtocol` | 事项、关联、事件、问题的类型。解析要宽容：坏掉的一行只丢自己，不认识的 Worker 状态当 `unknown`。`BotItemsClient` 封装 list、show、comment。能力常量 |
 | `ForcasCore` | `BotItemsStore`：按主机和 Bot 保存列表、详情、过期标记，只放内存。每个 Bot 上次停在 Files 还是 Items。从 `Sources/ForcasCore/Store/ForcasStore.swift:857-860` 接通知 |
-| `ForcasChatUI` | 问题表单，供会话卡片和抽屉共用。只通过回调提交，不依赖 `ForcasCore` |
+| `ForcasChatUI` | SwiftUI 的问题表单，抽屉、小窗和原生消息列表共用。只把选择通过回调交出去，不依赖 `ForcasCore`。图标用生成的 `DesignGlyphs.swift`（中间栏规范 2.1） |
 | `Forcas` | `Sources/Forcas/Files/DrawerTabs.swift`、`Sources/Forcas/Items/ItemList.swift`、`Sources/Forcas/Items/ItemDetail.swift`。只负责画，不发 RPC |
 
 图标：除 1.3 的两个事项图标外，再从设计稿复制 `git-pr`。铅笔用 App 已有的 `pencil`，勾用系统的 `checkmark`。
 
-现在的缺口：
+现在的缺口。前两条就是中间栏规范的 D3，先在那里修：
 
 - 已经会读 `bots.items.owner.show`，但只留 4 个字段，选项被丢掉：`Sources/ForcasCore/Chat/Workers/BotItemQuestions.swift:28-34`、`Sources/OrcaProtocol/Wire/BotItemNote.swift:103-117`
 - 会话里的问题卡片只有 `Open in Orca`：`Sources/ForcasChatUI/Transcript/BotQuestionCard.swift:73`
@@ -1028,13 +1033,15 @@ Worker 芯片右侧的状态：`working` 是琥珀环，`completed` 是灰色勾
 | 步骤 | 内容 | 为什么这样排 |
 |---|---|---|
 | 1 | 图标、无箭头文件树、许可文件 | 不碰协议，马上见效 |
-| 2 | Bot 会话里可以开抽屉，显示 Files | 只放开限制，接口都是现成的 |
+| 2 | Bot 会话里可以开抽屉，显示 Files | 只放开限制，接口都是现成的。Header 上的按钮在中间栏第 3 步加，两步一起发布 |
 | 3 | Items 只读列表，声明 `bots.item-waiting.v1` 和 `bots.persistent-needs-you.v1` | 先把数据和刷新做对 |
-| 4 | Items 只读详情，Links 可点 | Worker 在中间栏打开，依赖中间栏那边的改动 |
-| 5 | 直接作答，和会话里的问题卡片共用表单 | 唯一的写操作，放最后 |
+| 4 | Items 只读详情，Links 可点 | Worker 在中间栏打开，要等中间栏第 3 步 |
+| 5 | 直接作答，做出共用的 SwiftUI 表单 | Items 里唯一的写操作。读取和提交在中间栏第 1 步写好，Notch 的小窗等着用这张表单 |
 | 6 | 用 `owner.mark` 同步已读 | 锦上添花 |
-| 7 | 本机的 Finder 动作和右键菜单 | 不碰协议，可以和第 1 步一起做 |
+| 7 | 本机的 Finder 动作和右键菜单 | 不碰协议，可以和第 1 步一起做。`Clear Cache` 也放进这个菜单 |
 | 8 | 右键下载，传输条和队列 | 只读接口，先把进度、取消、重试做对 |
 | 9 | 拖出下载 | 复用第 8 步的队列 |
 | 10 | 上传单个文件：`Upload Files…` 和拖入 | 第一个往服务器写文件的功能，先只用暂存上传 |
 | 11 | 文件夹，以及超过 50 MiB 的文件 | 规则最多，放最后 |
+
+三份规范合在一起的顺序，见中间栏规范第 7 节最后。

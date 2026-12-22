@@ -19,6 +19,7 @@
 - `src/` 开头的路径属于 `orca-repo`；`Sources/`、`Tests/`、`Scripts/`、`design/` 开头的属于本仓库。行号以上面的 commit 为准。
 - 本次新增的 `.elyx` 文件只写 symbol，不写行号。长度单位都是 pt。
 - 外观以 `design/elyx/` 为准。本文负责讲清楚尺寸怎么算、系统行为和代码落点。
+- 三份规范共用的规则只写在 `docs/middle-pane-design-and-impl-spec.md`，下面叫“中间栏规范”：动效 1.7、Worker 的计数 3.2、Task Item 的提交 3.5、Slash Command 3.10、`/resume` 3.11、轨迹条 5.5，以及三份合在一起的实施顺序（第 7 节最后）。右边栏和事项在 `docs/right-drawer-design-and-impl-spec.md`，下面叫“右边栏规范”。
 - 接口结论来自源码，macOS 结论来自文档和别人的实测，**都没有在 Mac 上跑过**。没验证的内容集中在第 10 节。
 
 | 用词 | 含义 |
@@ -290,7 +291,7 @@ macOS 26 默认不画菜单栏背景，用户可以在 System Settings > Menu Ba
 
 ### 3.1 Workers
 
-数字是**所有已连接主机上正在干活的 Worker 总数**。跑在终端里的（TUI）和跑在会话里的（Chat UI）一样算。规则和中间栏 Header 一致：等人决定的不算，为 0 时隐藏，超过 99 写 `99+`。区别是 Header 只数当前会话，Notch 数全部。
+数字是**所有已连接主机上正在干活的 Worker 总数**。跑在终端里的（TUI）和跑在会话里的（Chat UI）一样算。规则和中间栏 Header 一致（中间栏规范 3.2）：等人决定的不算，为 0 时隐藏，超过 99 写 `99+`。区别是 Header 只数当前会话，Notch 数全部。
 
 **接口**
 
@@ -565,13 +566,28 @@ public struct SlotPager: Equatable, Sendable {
 
 - 用户气泡最宽 296，靠右。回答是普通文字。连续步骤收成一条 28 高的轨迹条。
 - 打开时停在最新一条，新内容到来时跟随。
-- 中间栏改用 `WKWebView` 之后，这里仍然用原生渲染。一个 `WKWebView` 不能同时出现在两处，中间栏文档 1.1 节也是这样定的。
+- 主窗口的消息区换成 `WKWebView` 之后，这里仍然用原生渲染。一个 `WKWebView` 不能同时出现在两个窗口，见中间栏规范 1.1。
+
+**流式文字和动效与主窗口一样**，也没有打字机效果。哪些步骤收进轨迹条、“Writing” 怎么显示，照中间栏规范 5.5；渐现、贴底和每种步骤的动效，数值照中间栏规范 1.7。两边共用 `ChatRow.sections`，不会各排各的。原生这一份随中间栏第 4b 步一起改，小窗直接用：
+
+| 位置，都在 `Sources/ForcasChatUI/Transcript/` | 现在 | 改成 |
+|---|---|---|
+| `ActivityCards.swift:160` | 每组工具一张 32 高的卡。运行时是一个圆点，做完有绿色对勾 | 28 高的轨迹条，没有对勾。图标用生成的 `DesignGlyphs.swift`（中间栏规范 2.1），拆成会动的几份，分法照中间栏规范附录 C.6 |
+| `InkText.swift:9`、`:54-75` | 一批最多渐现 96 个字，同时上移 1.5 pt，带 1.8 的模糊 | 只变透明度，180 ms，不限字数。一批最多分成 6 小段，起点错开在 60 ms 里，分法照中间栏规范附录 C.3 |
+| `InkText.swift:71`、`:95-101` | 墨滴 2 × 13，明暗一直在变，所以整段每秒重画 24 次 | 2 × 12，`ink.secondary` 的 52%。和最后一段文字一起出现，写完后 180 ms 淡出。没有文字在渐现时不重画 |
+| `ChatTranscript.swift:356-359` | 内容每长高一次，画面一步跳到底 | 用 `TranscriptReader` 已有的 `CADisplayLink`（`:115-142`）逐帧滑过去，时间常数 80 ms，算法照中间栏规范附录 C.2。第一次定位、切换会话、改变窗口大小时仍然一步到位 |
+
+- 动效用现有的 `pauseActivityAnimation`（`Sources/ForcasChatUI/Theme/Glass.swift:109`）停住：滚动时、小窗收起后都不动。
+- Reduce Motion 打开时全部关掉：文字直接出现，没有墨滴，图标不动，贴底一步到位。
+- macOS 14 没有 `TextRenderer`，文字照样渐现，但没有墨滴，和现在一样。
+- 要一起改的测试：`Tests/ForcasChatUITests/ChatStreamPolishTests.swift`（渐现）、`ChatTranscriptAuditTests.swift`（贴底）。
 
 **需要用户处理的**：
 
 | 内容 | 处理 |
 |---|---|
 | 权限、提问 | 就地回答。`ChatTranscript` 已经会画（`ChatPromptView`，`Sources/ForcasChatUI/Transcript/ChatPrompt.swift:76`），要给它加一个紧凑样式，见 `quickReply` |
+| Bot 的 Task Item | 就地回答。用右边栏第 5 步做好的 SwiftUI 表单和短文案（右边栏规范 2.10），提交照中间栏规范 3.5 |
 | Worker 的审批 | 只放一行入口，点开主窗口处理，见 `companion-workers.elyx#stickyWorkerSummary` |
 
 打开小窗时**不要**把键盘焦点放到 `Allow Once` 上，否则用户顺手按回车就批准了。
@@ -586,7 +602,9 @@ public struct SlotPager: Equatable, Sendable {
 - 最多长到 4 行，再多就在框内滚动。
 - 草稿和主窗口是同一份，来自 `session.activeDraft`。
 - 草稿里已有附件时，输入框换成一个 `Expand` 按钮，和现在的做法一样（`StickyChat.swift:139-141`）。
-- 发送走现有的 `session.submit(_:delivery:)`（`Sources/ForcasCore/Chat/Delivery/ChatDelivery.swift:10`）。中间栏文档的 D1（发消息没有写明 Agent）修好后，这里一起生效。
+- 发送走现有的 `session.submit(_:delivery:)`（`Sources/ForcasCore/Chat/Delivery/ChatDelivery.swift:10`）。中间栏规范的 D1（发消息没有写明 Agent）修好后，这里一起生效。
+- 没有 `/`、`$` 和 `@` 菜单。打出来的命令照样交给 `submit`，结果和在主窗口里打同样的字一样。
+- `/resume` 和 `/sessions` 要从列表里选会话。按 `↩` 时先做 Expand，再在主窗口打开它的面板（中间栏规范 3.11）。
 
 | 按键 | 空闲 | 正在运行 |
 |---|---|---|
@@ -1009,6 +1027,8 @@ extension NSScreen {
 | 4 | 小窗：420 × 400、窄栏、标题栏、`ChatTranscript`、`QuickComposer`、`⌘W`、`⌘O` | `testStickyAndFullWindowKeepTheSameDraftAndRestoreChatFromTerminal` 原样通过；中文输入法能正常组字 |
 | 5 | 拖动和四条边 | 每条边、每个阈值都手动试一次；多屏和 Dock 三个位置都试 |
 | 6 | macOS 27 的层级切换、VoiceOver 操作、View > Notch Position | 系统菜单栏的 `<<` 展开后，每个图标都能点到 |
+
+只有第 4 步要等另外两份规范：中间栏第 1 步（发送写明 Agent）和第 4b 步（分段和动效），右边栏第 5 步（问题表单）。三份合在一起的顺序，见中间栏规范第 7 节最后。
 
 第 2 步做完，用户每天看到的部分就已经是新的了。第 3 步风险最大，因为第 10 节里大多数未验证的内容都在这一步，适合先在真机上做个小样。
 
