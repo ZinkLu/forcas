@@ -4,8 +4,8 @@ import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "controls/glass.elyx" as glass
-import "controls/badge.elyx" as badges
 import "blocks/sidebar.elyx" as sidebarBlock
+import "controls/badge.elyx" as badges
 import "controls/sidebar-subrow.elyx" as subrows
 import "blocks/sheet-header.elyx" as headerBlock
 import "blocks/message-cards.elyx" as messages
@@ -189,7 +189,8 @@ export companionNeedsYou = frame {
               }
 
               result {
-                contents: "Open · feature/story-table"
+                contents: "Open · feature/story-table",
+                font-features: []
               }
             }
           }
@@ -501,35 +502,17 @@ export companionWorkerReceipt = frame : companionWorkerApprovals {
 }
 
 export companionMixedApprovals = frame : companionWorkerApprovals {
-  doc: "Main chat permission stays in history. A separate paired host request opens in Orca.",
+  doc: "forcass needs its own permission, so the sidebar marks it. Main chat permission stays in history. A separate paired host request opens in Orca.",
   left: 320px,
   top: 1680px,
 
   workerSheet {
-    conversationStream {
-      atlas {
-        display: .none
-      }
-
-      reply {
-        display: .none
-      }
-
-      receipt {
-        display: .none
-      }
-
-      mainApproval {
-        display: .visible
-      }
-    }
-
     composerDock {
-      rootTask {
+      personal {
         display: .none
       }
 
-      personal {
+      rootTask {
         display: .none
       }
 
@@ -537,7 +520,28 @@ export companionMixedApprovals = frame : companionWorkerApprovals {
         display: .visible
       }
     }
+
+    conversationStream {
+      receipt {
+        display: .none
+      }
+
+      reply {
+        display: .none
+      }
+
+      atlas {
+        display: .none
+      }
+
+      mainApproval {
+        display: .visible
+      }
+    }
   }
+
+  @with-variant(sidebarBlock.sidebarBotsNeedsYou)
+  leftSidebar {}
 }
 
 // At this height two complete requests fit. The third is below the scroll boundary, away from the draft.

@@ -1,8 +1,4 @@
 import "resources/assets/swift.svg" as swiftGlyph
-import "resources/assets/chevron-down.svg" as down
-import "resources/assets/chevron-right.svg" as right
-import "resources/assets/check.svg" as check
-import "resources/assets/alert-circle.svg" as alert
 import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "tokens/numbers.elyx" as numTokens
@@ -12,7 +8,6 @@ import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
 import "controls/glass.elyx" as glass
 import "resources/assets/plus.svg" as plusIcon
-import "resources/assets/pin.svg" as pinIcon
 import "resources/assets/server.svg" as serverIcon
 import "resources/assets/terminal.svg" as termIcon
 import "resources/assets/chat-bubble.svg" as chatIcon
@@ -28,26 +23,31 @@ import "resources/assets/x-close.svg" as closeIcon
   botChatRowUnread
 )
 export botChatRow = frame {
-  meta: {code: "Sources/Forcas/Sidebar/SidebarRows.swift#SidebarLeaf"},
+  doc: "A side chat. The Bot’s Main Chat never appears as a row.",
+  meta: {
+    code: "Sources/Forcas/Sidebar/SidebarRows.swift#SidebarLeaf",
+    excludes: "chat.home",
+    scope: "side chats"
+  },
   left: 40px,
   top: 40px,
   width: lengthTokens.size.subrow-w,
   height: lengthTokens.size.subrow-h,
   layout: {
     grid: {
-      columns: [12px, 1fr, 20px],
+      columns: [12px, 1fr, 24px],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
     }
   },
   corner-radius: lengthTokens.radius.row,
-  padding: [0px, 8px],
+  padding: [0px, 4px, 0px, 8px],
   children: [selection, chatGlyph, chatTitle, statusWrap],
 
   chatGlyph = asset {
-    width: 12px,
-    height: 12px,
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
     fill: colorTokens.ink.tertiary,
     contents: chatIcon
   }
@@ -55,7 +55,7 @@ export botChatRow = frame {
   chatTitle = text {
     meta: {lineLimit: 1, truncation: "tail"},
     fill: colorTokens.ink.secondary,
-    contents: "Home",
+    contents: "Critique of Forcas",
     font-size: numTokens.typeSize.caption,
     font-family: fontTokens.family.ui,
     font-style: "Regular",
@@ -64,14 +64,14 @@ export botChatRow = frame {
   }
 
   statusWrap = frame {
-    width: 20px,
-    height: 20px,
+    width: lengthTokens.size.slot,
+    height: lengthTokens.size.slot,
     layout: {stack: {justify-content: .center, align-items: .center}},
     children: [dot, closeGlyph],
 
     closeGlyph = asset {
-      width: lengthTokens.size.icon-sm,
-      height: lengthTokens.size.icon-sm,
+      width: lengthTokens.size.icon,
+      height: lengthTokens.size.icon,
       display: .none,
       fill: colorTokens.ink.secondary,
       contents: closeIcon
@@ -216,19 +216,19 @@ export projectSessionRow = frame {
   height: lengthTokens.size.subrow-h,
   layout: {
     grid: {
-      columns: [12px, 1fr, 20px],
+      columns: [12px, 1fr, 24px],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
     }
   },
   corner-radius: lengthTokens.radius.row,
-  padding: [0px, 8px],
+  padding: [0px, 4px, 0px, 8px],
   children: [selection, sessionGlyph, sessionTitle, statusWrap],
 
   sessionGlyph = asset {
-    width: 12px,
-    height: 12px,
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
     fill: colorTokens.ink.agent-icon,
     contents: termIcon
   }
@@ -245,14 +245,14 @@ export projectSessionRow = frame {
   }
 
   statusWrap = frame {
-    width: 20px,
-    height: 20px,
+    width: lengthTokens.size.slot,
+    height: lengthTokens.size.slot,
     layout: {stack: {justify-content: .center, align-items: .center}},
     children: [dot, closeGlyph],
 
     closeGlyph = asset {
-      width: lengthTokens.size.icon-sm,
-      height: lengthTokens.size.icon-sm,
+      width: lengthTokens.size.icon,
+      height: lengthTokens.size.icon,
       display: .none,
       fill: colorTokens.ink.secondary,
       contents: closeIcon
@@ -415,17 +415,19 @@ export projectSessionRowSelectedTermActive = frame : projectSessionRow {
   }
 }
 
+// Branch, quiet rule and host. The 2 pt marker beside the group carries the color.
+// Drag the cap to reorder worktrees inside their project.
 @variants(
-  worktreeRailCapPinned,
   worktreeRailCapRemote,
-  worktreeRailCapRemoteHover
+  worktreeRailCapRemoteHover,
+  worktreeRailCapDragging
 )
 export worktreeRailCap = frame {
   meta: {code: "Sources/Forcas/Sidebar/WorktreeCap.swift#WorktreeCap"},
   left: 320px,
   top: 760px,
   width: lengthTokens.size.subrow-w,
-  height: 20px,
+  height: lengthTokens.size.slot,
   layout: {
     grid: {
       columns: [.auto, 1fr, .auto],
@@ -438,6 +440,7 @@ export worktreeRailCap = frame {
   children: [wtName, inlineRule, trailingCluster],
 
   wtName = text {
+    meta: {lineLimit: 1, truncation: "tail"},
     fill: colorTokens.ink.glass-caption,
     contents: "main",
     font-size: numTokens.typeSize.micro,
@@ -451,6 +454,7 @@ export worktreeRailCap = frame {
     width: 100%,
     height: lengthTokens.size.rule,
     min-width: 4px,
+    opacity: 0.28,
     fill: colorTokens.accent.wt-rail-1-line
   }
 
@@ -458,7 +462,7 @@ export worktreeRailCap = frame {
     layout: {
       stack: {justify-content: .center, align-items: .center, item-gap: 4px}
     },
-    children: [pinBadge, hostTag, hoverAddBtn],
+    children: [hostTag, hoverAddBtn],
 
     hostTag = frame {
       height: 16px,
@@ -471,9 +475,9 @@ export worktreeRailCap = frame {
       children: [hostIco, hostName],
 
       hostIco = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.tertiary,
+        width: lengthTokens.size.icon,
+        height: lengthTokens.size.icon,
+        fill: colorTokens.ink.glass-caption,
         contents: laptopIcon
       }
 
@@ -489,53 +493,22 @@ export worktreeRailCap = frame {
       }
     }
 
-    // Shown when pinned (immune to deferred empty-group reclamation) or on hover to toggle pin
-    pinBadge = frame {
-      width: 16px,
-      height: 16px,
-      display: .none,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.xs,
-      children: pinGlyph,
-
-      pinGlyph = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.tertiary,
-        contents: pinIcon
-      }
-    }
-
     hoverAddBtn = frame {
-      width: 20px,
-      height: 20px,
+      meta: {help: "New", opens: "launchPanel scope: worktree"},
+      width: lengthTokens.size.slot,
+      height: lengthTokens.size.slot,
       display: .none,
       layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: colorTokens.accent.primary-soft,
-      border: {
-        color: colorTokens.accent.primary-border,
-        width: lengthTokens.size.hairline
-      },
-      corner-radius: lengthTokens.radius.pill,
+      fill: colorTokens.surface.shell-selected,
+      corner-radius: lengthTokens.radius.xs,
       children: plusGlyph,
 
       plusGlyph = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.accent.primary,
+        width: lengthTokens.size.icon,
+        height: lengthTokens.size.icon,
+        fill: colorTokens.ink.primary,
         contents: plusIcon
       }
-    }
-  }
-}
-
-export worktreeRailCapPinned = frame : worktreeRailCap {
-  left: 320px,
-  top: 840px,
-
-  trailingCluster {
-    pinBadge {
-      display: .visible
     }
   }
 }
@@ -572,6 +545,7 @@ export worktreeRailCapRemote = frame : worktreeRailCap {
 export worktreeRailCapRemoteHover = frame : worktreeRailCap {
   left: 320px,
   top: 1000px,
+  padding-right: 4px,
   layout.grid.column-gap: 4px,
 
   trailingCluster {
@@ -589,11 +563,6 @@ export worktreeRailCapRemoteHover = frame : worktreeRailCap {
       }
     }
 
-    pinBadge {
-      fill[0].color: colorTokens.surface.shell-hover,
-      display: .visible
-    }
-
     hoverAddBtn {
       display: .visible
     }
@@ -605,6 +574,25 @@ export worktreeRailCapRemoteHover = frame : worktreeRailCap {
 
   wtName {
     contents: "feat/notch"
+  }
+}
+
+export worktreeRailCapDragging = frame : worktreeRailCap {
+  left: 320px,
+  top: 1080px,
+  height: lengthTokens.size.subrow-h,
+  corner-radius: lengthTokens.radius.row,
+  border[0].color: colorTokens.border.strong,
+  border[0].position: .outside,
+  border[0].width: lengthTokens.size.hairline,
+  fill[0].color: colorTokens.surface.lift,
+  shadow[0].drop-shadow.blur-radius: 12px,
+  shadow[0].drop-shadow.color: colorTokens.chrome.shadow-drag,
+  shadow[0].drop-shadow.offset: [0px, 4px],
+  shadow[0].drop-shadow.spread: -2px,
+
+  inlineRule {
+    opacity: 0.72
   }
 }
 
@@ -621,7 +609,7 @@ export wildTermRow = frame {
   height: lengthTokens.size.row-h,
   layout: {
     grid: {
-      columns: [16px, 1fr, .auto],
+      columns: [12px, 1fr, .auto],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
@@ -632,13 +620,14 @@ export wildTermRow = frame {
   children: [selection, termGlyph, termLabel, rightMeta],
 
   termGlyph = asset {
-    width: 16px,
-    height: 16px,
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
     fill: colorTokens.ink.agent-icon,
     contents: termIcon
   }
 
   termLabel = text {
+    meta: {lineLimit: 1, truncation: "tail"},
     fill: colorTokens.ink.primary,
     contents: "htop · gpu check",
     font-size: numTokens.typeSize.caption,
@@ -682,10 +671,6 @@ export wildTermRowSelected = frame : wildTermRow {
   left: 600px,
   top: 120px,
 
-  termLabel {
-    font-style: "Bold"
-  }
-
   selection {
     display: .visible
   }
@@ -723,494 +708,6 @@ export projectSessionRowHover = frame : projectSessionRow {
 
   statusWrap {
     closeGlyph {
-      display: .visible
-    }
-  }
-}
-
-// The same 40 pt leaf is used in the sidebar and the Bot hover list.
-// Open resolves the worker by chat + dispatch, never by its display name.
-// The whole row opens the worker. Hover or keyboard focus swaps the elapsed
-// time for Open so a long list never repeats the same pill.
-@variants(
-  workerTreeNeedsYou,
-  workerTreeFailed,
-  workerTreeCompleted,
-  workerTreeHover
-)
-export workerTreeRow = frame {
-  meta: {action: "openWorker"},
-  left: 1160px,
-  top: 40px,
-  width: 188px,
-  height: 40px,
-  layout: {grid: {columns: [12px, 1fr], rows: 1fr, column-gap: 8px}},
-  corner-radius: lengthTokens.radius.row,
-  padding: [4px, 8px],
-  children: [hoverFill, state, detail],
-
-  hoverFill = frame {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    display: .none,
-    ignore-stack: .true,
-    fill: colorTokens.surface.shell-hover,
-    corner-radius: lengthTokens.radius.row
-  }
-
-  state = frame {
-    width: 12px,
-    height: 16px,
-    layout: {stack: {align-items: .center}},
-    children: [activity, result],
-
-    activity = frame : dots.statusDotRunning {}
-
-    result = asset {
-      width: 12px,
-      height: 12px,
-      display: .none,
-      fill: colorTokens.ink.secondary,
-      contents: check
-    }
-  }
-
-  detail = frame {
-    width: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch}},
-    children: [identity, progressNote],
-
-    identity = frame {
-      width: 100%,
-      height: 16px,
-      layout: {
-        grid: {
-          columns: [1fr, .auto],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      children: [worker, elapsed, open],
-
-      worker = text {
-        fill: colorTokens.ink.primary,
-        contents: "Atlas",
-        font-size: numTokens.typeSize.label,
-        font-family: fontTokens.family.ui,
-        font-style: "Medium",
-        line-height: numTokens.lineHeight.label
-      }
-
-      elapsed = text {
-        fill: colorTokens.ink.secondary,
-        contents: "3m 08s",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui,
-        line-height: numTokens.lineHeight.micro
-      }
-
-      open = frame {
-        meta: {action: "openWorker"},
-        width: 36px,
-        height: 16px,
-        display: .none,
-        layout: {stack: {justify-content: .center, align-items: .center}},
-        fill: colorTokens.surface.shell-hover,
-        corner-radius: lengthTokens.radius.pill,
-        children: label,
-
-        label = text {
-          fill: colorTokens.ink.primary,
-          contents: "Open",
-          font-size: numTokens.typeSize.micro,
-          font-family: fontTokens.family.ui,
-          font-style: "Medium",
-          line-height: numTokens.lineHeight.micro
-        }
-      }
-    }
-
-    progressNote = text {
-      fill: colorTokens.ink.secondary,
-      contents: "Checking scroll anchors",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      line-height: numTokens.lineHeight.caption
-    }
-  }
-}
-
-workerTreeNeedsYou = frame : workerTreeRow {
-  left: 1160px,
-  top: 136px,
-
-  detail {
-    progressNote {
-      contents: "Allow writing snapshots?"
-    }
-
-    identity {
-      elapsed {
-        contents: "4m 12s"
-      }
-
-      worker {
-        contents: "Mira"
-      }
-    }
-  }
-
-  state {
-    @with-variant(dots.statusDotNeedsYou)
-    activity {}
-  }
-}
-
-workerTreeFailed = frame : workerTreeRow {
-  left: 1160px,
-  top: 232px,
-
-  state {
-    result {
-      fill[0].color: colorTokens.ink.primary,
-      contents: alert,
-      display: .visible
-    }
-
-    activity {
-      display: .none
-    }
-  }
-
-  detail {
-    identity {
-      worker {
-        contents: "Vale"
-      }
-
-      elapsed {
-        contents: "48s"
-      }
-    }
-
-    progressNote {
-      contents: "Failed · Build timed out"
-    }
-  }
-}
-
-workerTreeCompleted = frame : workerTreeRow {
-  left: 1160px,
-  top: 328px,
-
-  state {
-    activity {
-      display: .none
-    }
-
-    result {
-      display: .visible
-    }
-  }
-
-  detail {
-    identity {
-      worker {
-        contents: "Quinn"
-      }
-
-      elapsed {
-        contents: "1m 06s"
-      }
-    }
-
-    progressNote {
-      contents: "Done · 24 tests passed"
-    }
-  }
-}
-
-workerTreeHover = frame : workerTreeRow {
-  left: 1416px,
-  top: 40px,
-
-  detail {
-    identity {
-      elapsed {
-        display: .none
-      }
-
-      open {
-        display: .visible
-      }
-    }
-  }
-
-  hoverFill {
-    display: .visible
-  }
-}
-
-// Keep totals even when the preview is capped. Failed workers are a subset
-// of finishedTotal; the summary shows finishedTotal − failedTotal as done.
-// Fetch the full roster for this chat on explicit expansion.
-@variants(chatWorkersCollapsed, chatWorkersAll)
-export chatWorkers = frame {
-  doc: "Show five running and two finished workers for this chat. Click a row, or its hover Open action, to follow the worker to its chat or terminal.",
-  meta: {failedTotal: 1, finishedTotal: 3, runningTotal: 6},
-  left: 1680px,
-  top: 40px,
-  width: 188px,
-  layout: {stack: {direction: .column, align-items: .stretch}},
-  children: [disclosure, viewport, expand],
-
-  disclosure = frame {
-    width: 100%,
-    height: 24px,
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    padding: [0px, 8px],
-    children: [chevron, summary],
-
-    chevron = asset {
-      width: 12px,
-      height: 12px,
-      fill: colorTokens.ink.secondary,
-      contents: down
-    }
-
-    summary = text {
-      fill: colorTokens.ink.secondary,
-      contents: "6 running · 2 done · 1 failed",
-      font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium",
-      line-height: numTokens.lineHeight.micro
-    }
-  }
-
-  viewport = frame {
-    width: 100%,
-    height: 280px,
-    layout: {stack: {direction: .column, align-items: .stretch}},
-    overflow: .scroll,
-    children: [
-      mira,
-      iris,
-      atlas,
-      leo,
-      nova,
-      ash,
-      vale,
-      quinn,
-      reed,
-      scrollThumb
-    ],
-
-    mira = frame : workerTreeNeedsYou {
-      width: 100%
-    }
-
-    iris = frame : workerTreeNeedsYou {
-      width: 100%,
-
-      detail {
-        identity {
-          worker {
-            contents: "Iris"
-          }
-
-          elapsed {
-            contents: "3m 42s"
-          }
-        }
-
-        progressNote {
-          contents: "Which branch should I use?"
-        }
-      }
-    }
-
-    atlas = frame : workerTreeRow {
-      width: 100%
-    }
-
-    leo = frame : workerTreeRow {
-      width: 100%,
-
-      detail {
-        identity {
-          worker {
-            contents: "Leo"
-          }
-
-          elapsed {
-            contents: "2m 16s"
-          }
-        }
-
-        progressNote {
-          contents: "Profiling list updates"
-        }
-      }
-    }
-
-    nova = frame : workerTreeRow {
-      width: 100%,
-
-      detail {
-        identity {
-          worker {
-            contents: "Nova"
-          }
-
-          elapsed {
-            contents: "54s"
-          }
-        }
-
-        progressNote {
-          contents: "Replaying the transcript"
-        }
-      }
-    }
-
-    ash = frame : workerTreeRow {
-      width: 100%,
-      display: .none,
-
-      detail {
-        identity {
-          worker {
-            contents: "Ash"
-          }
-
-          elapsed {
-            contents: "26s"
-          }
-        }
-
-        progressNote {
-          contents: "Checking keyboard focus"
-        }
-      }
-    }
-
-    vale = frame : workerTreeFailed {
-      width: 100%
-    }
-
-    quinn = frame : workerTreeCompleted {
-      width: 100%
-    }
-
-    reed = frame : workerTreeCompleted {
-      width: 100%,
-      display: .none,
-
-      detail {
-        identity {
-          worker {
-            contents: "Reed"
-          }
-
-          elapsed {
-            contents: "1m 22s"
-          }
-        }
-
-        progressNote {
-          contents: "Done · Updated fixtures"
-        }
-      }
-    }
-
-    scrollThumb = frame {
-      top: 4px,
-      right: 0px,
-      width: 4px,
-      height: 208px,
-      display: .none,
-      opacity: 0.48,
-      ignore-stack: .true,
-      fill: colorTokens.ink.tertiary,
-      corner-radius: lengthTokens.radius.pill
-    }
-  }
-
-  expand = frame {
-    width: 100%,
-    height: 28px,
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    padding: [0px, 8px, 0px, 28px],
-    children: [label, chevron],
-
-    label = text {
-      fill: colorTokens.ink.primary,
-      contents: "Show all 9 workers",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium",
-      line-height: numTokens.lineHeight.caption
-    }
-
-    chevron = asset {
-      width: 12px,
-      height: 12px,
-      fill: colorTokens.ink.secondary,
-      contents: right
-    }
-  }
-}
-
-export chatWorkersCollapsed = frame : chatWorkers {
-  doc: "Collapse only the selected chat’s workers. Keep its pending count and session selection.",
-  left: 1680px,
-  top: 464px,
-
-  viewport {
-    display: .none
-  }
-
-  expand {
-    display: .none
-  }
-
-  disclosure {
-    chevron {
-      contents: right
-    }
-  }
-}
-
-export chatWorkersAll = frame : chatWorkers {
-  doc: "Scroll the full list inside the fixed viewport. Keep totals and Show fewer in place.",
-  left: 2200px,
-  top: 40px,
-
-  expand {
-    chevron {
-      transform: [-1, 0, 0, 0, -1, 0],
-      contents: down
-    }
-
-    label {
-      contents: "Show fewer"
-    }
-  }
-
-  viewport {
-    ash {
-      display: .visible
-    }
-
-    reed {
-      display: .visible
-    }
-
-    scrollThumb {
       display: .visible
     }
   }

@@ -1,0 +1,209 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "controls/badge.elyx" as badges
+import "blocks/new-task-panel.elyx" as add
+import "blocks/subscriptions-popover.elyx" as subs
+import "screens/companion-terminal.elyx" as terminal
+
+// Acceptance boards for panels that float over a black terminal, with every rail mark and its cutout visible.
+// The panel fill is 94% opaque, so the terminal cannot darken the text. Each board names its own appearance.
+@with-context(appearance)
+export overTerminalLaunch = frame : terminal.terminalMinimalProjectRunning {
+  doc: "Light window, black terminal, 36 pt rail. The launch panel opens from + in Projects.",
+  meta: {contrast: "4.5:1 or higher for every label", panelOpacity: 0.94},
+  left: 320px,
+  top: 80px,
+  connections[0]: .nil,
+  overrides: [insert(create, after = terminal.terminalMinimalProjectIdle.popup)],
+
+  leftRail {
+    level1Stack {
+      addBtn {
+        border[0].color: c.accent.primary-border,
+        fill[0].color: c.surface.lens-active,
+
+        glyph {
+          fill[0].color: c.ink.primary
+        }
+
+        border[0].width: l.size.hairline
+      }
+
+      projOrca {
+        @with-variant(badges.avatarRailWorking)
+        avatarBox {}
+      }
+
+      projFireside {
+        @with-variant(badges.avatarRailUnread)
+        avatarBox {}
+      }
+
+      projForcasHover {
+        @with-variant(badges.avatarRailNeedsYou)
+        avatarBox {}
+      }
+    }
+  }
+
+  popup {
+    display: .none
+  }
+
+  create = frame : add.launchRail {
+    left: 40px,
+    top: 236px,
+    ignore-stack: .true
+  }
+}
+
+@with-context(appearance)
+export overTerminalProjects = frame : terminal.terminalMinimalProjectRunning {
+  doc: "The project list and the worktree launch panel both float over the terminal.",
+  meta: {contrast: "4.5:1 or higher for every label", panelOpacity: 0.94},
+  left: 1380px,
+  top: 80px,
+  connections[0]: .nil,
+  overrides: [insert(create, after = terminal.terminalMinimalProjectIdle.popup)],
+
+  popup {
+    wtNotchBlock {
+      col {
+        rowMotion {
+          statusWrap {
+            display: .visible
+          }
+        }
+      }
+    }
+
+    wtMainBlock {
+      col {
+        rowCodex {
+          statusWrap {
+            display: .visible
+          }
+        }
+
+        rowAgent {
+          statusWrap {
+            display: .visible
+          }
+        }
+      }
+    }
+  }
+
+  leftRail {
+    level1Stack {
+      projOrca {
+        @with-variant(badges.avatarRailWorking)
+        avatarBox {}
+      }
+
+      projFireside {
+        @with-variant(badges.avatarRailUnread)
+        avatarBox {}
+      }
+
+      projForcasHover {
+        @with-variant(badges.avatarRailNeedsYou)
+        avatarBox {}
+      }
+    }
+  }
+
+  create = frame : add.launchPanel {
+    left: 292px,
+    top: 316px,
+    ignore-stack: .true
+  }
+}
+
+@with-context(appearance)
+export overTerminalHosts = frame : terminal.terminalMinimalHostRunning {
+  doc: "The host picker opens from + in Term.",
+  meta: {contrast: "4.5:1 or higher for every label", panelOpacity: 0.94},
+  left: 2440px,
+  top: 80px,
+  connections[0]: .nil,
+  overrides: [insert(create, after = terminal.terminalMinimalHostIdle.popup)],
+
+  leftRail {
+    level1Stack {
+      addBtn {
+        fill[0].color: c.surface.lens-active,
+        border[0].color: c.accent.primary-border,
+
+        glyph {
+          fill[0].color: c.ink.primary
+        }
+
+        border[0].width: l.size.hairline
+      }
+    }
+  }
+
+  popup {
+    display: .none
+  }
+
+  create = frame : add.sshHostPickerPopover {
+    left: 40px,
+    top: 236px,
+    ignore-stack: .true
+  }
+}
+
+@with-context(appearance)
+export overTerminalUsage = frame : terminal.terminalMinimalHostRunning {
+  doc: "The usage tooltip opens beside the usage capsule on the rail.",
+  meta: {contrast: "4.5:1 or higher for every label", panelOpacity: 0.94},
+  left: 3500px,
+  top: 80px,
+  connections[0]: .nil,
+  overrides: [insert(tooltip, after = terminal.terminalMinimalHostIdle.popup)],
+
+  leftRail {
+    bottomActions {
+      usageViewport {
+        fill[0].color: c.surface.lens-active,
+        border[0].color: c.accent.primary-border
+      }
+    }
+  }
+
+  popup {
+    display: .none
+  }
+
+  tooltip = frame : subs.usageTooltip {
+    left: 40px,
+    top: 444px,
+    ignore-stack: .true
+  }
+}
+
+@with-context(appearance="dark")
+export overTerminalLaunchDark = frame : overTerminalLaunch {
+  left: 320px,
+  top: 896px
+}
+
+@with-context(appearance="dark")
+export overTerminalProjectsDark = frame : overTerminalProjects {
+  left: 1380px,
+  top: 896px
+}
+
+@with-context(appearance="dark")
+export overTerminalHostsDark = frame : overTerminalHosts {
+  left: 2440px,
+  top: 896px
+}
+
+@with-context(appearance="dark")
+export overTerminalUsageDark = frame : overTerminalUsage {
+  left: 3500px,
+  top: 896px
+}

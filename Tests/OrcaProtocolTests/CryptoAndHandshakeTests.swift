@@ -267,6 +267,15 @@ final class CryptoAndHandshakeTests: XCTestCase {
     )
   }
 
+  func testEverySessionDrawsItsOwnNonce() throws {
+    let hostKey = NaClSecretBox.generateKeyPair().publicKey.base64EncodedString()
+    let nonces = try (0..<32).map { _ in
+      try E2EEv2ClientSession(desktopPublicKeyB64: hostKey).hello.clientNonceB64
+    }
+    XCTAssertEqual(Set(nonces).count, nonces.count)
+    XCTAssertTrue(nonces.allSatisfy { Data(base64Encoded: $0)?.count == 32 })
+  }
+
   func testHandshakeRejectsMismatchedPinnedHostKey() throws {
     let pinnedKeys = NaClSecretBox.generateKeyPair()
     let imposterKeys = NaClSecretBox.generateKeyPair()

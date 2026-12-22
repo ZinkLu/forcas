@@ -6,21 +6,37 @@ import "controls/status-dot.elyx" as dots
 import "controls/glass.elyx" as glass
 import "controls/badge.elyx" as badges
 import "resources/assets/claude.svg" as claudeIcon
-import "resources/assets/codex.svg" as codexIcon
-import "resources/assets/bot.svg" as botIcon
-import "resources/assets/sparkles.svg" as agentIcon
 import "resources/assets/chevron-down.svg" as downIcon
+import "resources/assets/layers-summary.svg" as workersIcon
 import "resources/assets/terminal.svg" as terminalIcon
 import "resources/assets/send-up.svg" as sendIcon
 
-// One lens behind the controls. Its upper edge is flush with the display.
+// The upper edge is flush with the display. Bots stack 12 pt apart. The Bot with the latest
+// status is first on the left and in front, so every lower-right mark stays uncovered.
+// Worker activity is one number. It never changes a Bot's mark. Width is the content plus 12 pt
+// on each side, rounded up to 8 pt and never under 72 pt.
 @variants(
   notchIslandWorking,
   notchIslandNeedsYou,
   notchIslandDone,
-  notchIslandPinnedQuota
+  notchIslandPair,
+  notchIslandStack,
+  notchIslandReordered,
+  notchIslandWorkers,
+  notchIslandSoloWorkers,
+  notchIslandWorkersMax,
+  notchIslandUsage,
+  notchIslandUsageWarn
 )
 export notchIslandIdle = frame {
+  meta: {
+    code: "Sources/Forcas/Window/Indicator.swift#IslandIndicator",
+    knockoutCutout: .true,
+    stackLimit: 3,
+    stackOrder: "latest status first, leftmost in front",
+    stackStep: 12,
+    swiftUI: "HStack(spacing: -4), zIndex(-index); each avatar cuts its mark and the 2 pt edge of the avatar in front with .blendMode(.destinationOut) inside its own .compositingGroup()"
+  },
   left: 320px,
   top: 40px,
   width: 72px,
@@ -29,15 +45,7 @@ export notchIslandIdle = frame {
     stack: {justify-content: .center, align-items: .center, item-gap: 8px}
   },
   corner-radius: [0px, 0px, 12px, 12px],
-  children: [
-    lens,
-    botGlyph,
-    divider,
-    agentGlyph,
-    nameLabel,
-    counter,
-    pinnedQuotaGroup
-  ],
+  children: [lens, avatars, nameLabel, workers, usage],
 
   lens = frame : glass.notchLens {
     left: 0px,
@@ -47,27 +55,101 @@ export notchIslandIdle = frame {
     ignore-stack: .true
   }
 
-  botGlyph = asset {
-    width: 16px,
-    height: 16px,
-    fill: c.ink.primary,
-    contents: botIcon
-  }
+  avatars = frame {
+    height: l.size.avatar-notch,
+    layout: {
+      stack: {align-items: .center, item-gap: -4px, reverse-overlap: .true}
+    },
+    children: [front, second, third],
 
-  divider = frame {
-    width: l.size.rule,
-    height: 12px,
-    fill: c.border.strong
-  }
+    front = frame : badges.avatarNotch {
+      avatarBg {
+        fill[0].color: opacity(c.avatar.indigo, 20%),
 
-  agentGlyph = asset {
-    width: 16px,
-    height: 16px,
-    fill: c.ink.on-glass,
-    contents: agentIcon
+        tileEdge {
+          border[0].color: opacity(c.avatar.indigo, 24%)
+        }
+
+        leadingIcon {
+          fill[0].color: c.avatar.indigo
+        }
+      }
+    }
+
+    // Each later avatar also cuts away the outline and mark of the avatar in front of it.
+    second = frame : badges.avatarNotch {
+      display: .none,
+
+      avatarBg {
+        overrides: [
+          insert(secondEdge, after = badges.avatar.avatarBg.cutout),
+          insert(secondHalo, after = secondEdge)
+        ],
+        fill[0].color: opacity(c.avatar.plum, 20%),
+
+        tileEdge {
+          border[0].color: opacity(c.avatar.plum, 24%)
+        }
+
+        leadingIcon {
+          fill[0].color: c.avatar.plum
+        }
+      }
+
+      secondEdge = shape : badges.knockoutCutout {
+        meta: {mark: "outline of the avatar in front"},
+        left: -14px,
+        top: -2px,
+        width: 20px,
+        height: 20px,
+        corner-radius: l.radius.sm
+      }
+
+      secondHalo = shape : badges.knockoutCutout {
+        meta: {mark: "status of the avatar in front"},
+        left: -4px,
+        top: 8px
+      }
+    }
+
+    third = frame : badges.avatarNotch {
+      display: .none,
+
+      avatarBg {
+        overrides: [
+          insert(thirdEdge, after = badges.avatar.avatarBg.cutout),
+          insert(thirdHalo, after = thirdEdge)
+        ],
+        fill[0].color: opacity(c.avatar.teal, 20%),
+
+        tileEdge {
+          border[0].color: opacity(c.avatar.teal, 24%)
+        }
+
+        leadingIcon {
+          fill[0].color: c.avatar.teal
+        }
+      }
+
+      thirdEdge = shape : badges.knockoutCutout {
+        meta: {mark: "outline of the avatar in front"},
+        left: -14px,
+        top: -2px,
+        width: 20px,
+        height: 20px,
+        corner-radius: l.radius.sm
+      }
+
+      thirdHalo = shape : badges.knockoutCutout {
+        meta: {mark: "status of the avatar in front"},
+        left: -4px,
+        top: 8px
+      }
+    }
   }
 
   nameLabel = text {
+    meta: {lineLimit: 1, truncation: "tail"},
     display: .none,
     fill: c.ink.primary,
     contents: "forcass",
@@ -78,39 +160,56 @@ export notchIslandIdle = frame {
     vertical-align: .center
   }
 
-  counter = frame {
-    height: 20px,
+  // Running workers across all Bots. Hidden at zero, capped at 99+, neutral ink.
+  workers = frame {
+    meta: {accessibilityLabel: "3 workers running", hiddenAt: 0},
     display: .none,
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [status, count],
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [rule, tally],
 
-    status = frame : dots.statusDot {}
+    rule = frame {
+      width: l.size.rule,
+      height: 12px,
+      fill: c.border.strong
+    }
 
-    count = text {
-      display: .none,
-      fill: c.ink.primary,
-      contents: "2",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Semibold",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      align: .center,
-      vertical-align: .center
+    tally = frame {
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [glyph, count],
+
+      glyph = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.on-glass,
+        contents: workersIcon
+      }
+
+      count = text {
+        fill: c.ink.primary,
+        contents: "3",
+        font-size: n.typeSize.micro,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.micro,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
     }
   }
 
-  pinnedQuotaGroup = frame : badges.quotaPill {
-    height: 20px,
-    min-width: 40px,
+  usage = frame {
     display: .none,
-    padding-top: 0px,
-    padding-left: 0px,
-    padding-bottom: 0px,
-    padding-right: 0px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [rule, meter],
 
-    lens {
-      display: .none
+    rule = frame {
+      width: l.size.rule,
+      height: 12px,
+      fill: c.border.strong
+    }
+
+    meter = frame : badges.usageItem {
+      height: 20px
     }
   }
 }
@@ -118,27 +217,14 @@ export notchIslandIdle = frame {
 export notchIslandWorking = frame : notchIslandIdle {
   left: 320px,
   top: 144px,
-  width: 104px,
+  width: 96px,
   height: 28px,
 
-  counter {
-    display: .visible,
+  avatars {
+    padding-right: 2px,
 
-    @with-variant(dots.statusDotRunning)
-    status {}
-  }
-
-  agentGlyph {
-    fill[0].color: c.ink.agent-icon,
-    contents: claudeIcon
-  }
-
-  divider {
-    display: .none
-  }
-
-  botGlyph {
-    display: .none
+    @with-variant(badges.avatarNotchWorking)
+    front {}
   }
 
   nameLabel {
@@ -147,160 +233,363 @@ export notchIslandWorking = frame : notchIslandIdle {
 }
 
 export notchIslandNeedsYou = frame : notchIslandIdle {
+  doc: "Only the Bot's own question or approval turns its mark solid.",
   left: 320px,
-  top: 272px,
-  width: 120px,
+  top: 248px,
+  width: 104px,
   height: 28px,
 
-  counter {
-    display: .visible,
-
-    count {
-      display: .visible
-    }
-
-    @with-variant(dots.statusDotNeedsYou)
-    status {}
-  }
-
-  agentGlyph {
-    fill[0].color: c.ink.agent-icon,
-    contents: codexIcon
-  }
-
-  divider {
-    display: .none
-  }
-
-  botGlyph {
-    display: .none
-  }
-
   nameLabel {
-    display: .visible,
-    contents: "firebuddy"
+    contents: "firebuddy",
+    display: .visible
+  }
+
+  avatars {
+    padding-right: 2px,
+
+    @with-variant(badges.avatarNotchNeedsYou)
+    front {
+      avatarBg {
+        fill[0].color: opacity(c.avatar.plum, 20%),
+
+        leadingIcon {
+          fill[0].color: c.avatar.plum
+        }
+
+        tileEdge {
+          border[0].color: opacity(c.avatar.plum, 24%)
+        }
+      }
+    }
   }
 }
 
 export notchIslandDone = frame : notchIslandIdle {
   left: 320px,
-  top: 376px,
-  width: 112px,
+  top: 352px,
+  width: 104px,
   height: 28px,
 
-  counter {
-    count {
-      contents: "3",
+  nameLabel {
+    contents: "puzle-bot",
+    display: .visible
+  }
+
+  avatars {
+    padding-right: 2px,
+
+    @with-variant(badges.avatarNotchUnread)
+    front {
+      avatarBg {
+        fill[0].color: opacity(c.avatar.teal, 20%),
+
+        leadingIcon {
+          fill[0].color: c.avatar.teal
+        }
+
+        tileEdge {
+          border[0].color: opacity(c.avatar.teal, 24%)
+        }
+      }
+    }
+  }
+}
+
+export notchIslandUsage = frame : notchIslandIdle {
+  doc: "Optional. Show in Notch in Subscriptions cycles accounts independently of sidebar visibility every 3.8 s. Hover pauses. Click the meter for Subscriptions.",
+  left: 320px,
+  top: 456px,
+  width: 136px,
+  height: 28px,
+
+  avatars {
+    padding-right: 2px,
+
+    @with-variant(badges.avatarNotchWorking)
+    front {}
+  }
+
+  usage {
+    display: .visible
+  }
+
+  nameLabel {
+    display: .visible
+  }
+}
+
+export notchIslandPair = frame : notchIslandIdle {
+  left: 784px,
+  top: 40px,
+  height: 28px,
+
+  avatars {
+    padding-right: 2px,
+
+    @with-variant(badges.avatarNotchWorking)
+    second {
+      avatarBg {
+        fill[0].color: opacity(c.avatar.indigo, 20%),
+
+        leadingIcon {
+          fill[0].color: c.avatar.indigo
+        }
+
+        tileEdge {
+          border[0].color: opacity(c.avatar.indigo, 24%)
+        }
+
+        secondHalo {
+          left: -3px,
+          top: 9px,
+          width: l.size.knockout-needs-you,
+          height: l.size.knockout-needs-you
+        }
+      }
+
       display: .visible
     }
 
+    @with-variant(badges.avatarNotchNeedsYou)
+    front {
+      avatarBg {
+        fill[0].color: opacity(c.avatar.plum, 20%),
+
+        leadingIcon {
+          fill[0].color: c.avatar.plum
+        }
+
+        tileEdge {
+          border[0].color: opacity(c.avatar.plum, 24%)
+        }
+      }
+    }
+  }
+}
+
+export notchIslandStack = frame : notchIslandIdle {
+  doc: "At most three Bots, latest status first. Older ones wait in the sidebar.",
+  left: 784px,
+  top: 144px,
+  height: 28px,
+
+  avatars {
+    padding-right: 2px,
+
+    @with-variant(badges.avatarNotchUnread)
+    third {
+      avatarBg {
+        thirdHalo {
+          left: -3px,
+          top: 9px,
+          width: l.size.knockout-needs-you,
+          height: l.size.knockout-needs-you
+        }
+      }
+
+      display: .visible
+    }
+
+    @with-variant(badges.avatarNotchNeedsYou)
+    second {
+      display: .visible
+    }
+
+    @with-variant(badges.avatarNotchWorking)
+    front {}
+  }
+}
+
+export notchIslandReordered = frame : notchIslandIdle {
+  doc: "puzle-bot starts working and moves to the front. The Bots it passes step right 12 pt on the reorder spring. Reduce Motion crossfades in place.",
+  meta: {motion: "spring(duration: 0.24, bounce: 0.08)", step: 12},
+  left: 784px,
+  top: 560px,
+  height: 28px,
+
+  avatars {
+    padding-right: 2px,
+
+    @with-variant(badges.avatarNotchNeedsYou)
+    third {
+      avatarBg {
+        fill[0].color: opacity(c.avatar.plum, 20%),
+
+        leadingIcon {
+          fill[0].color: c.avatar.plum
+        }
+
+        tileEdge {
+          border[0].color: opacity(c.avatar.plum, 24%)
+        }
+      }
+
+      display: .visible
+    }
+
+    @with-variant(badges.avatarNotchWorking)
+    second {
+      avatarBg {
+        fill[0].color: opacity(c.avatar.indigo, 20%),
+
+        leadingIcon {
+          fill[0].color: c.avatar.indigo
+        }
+
+        tileEdge {
+          border[0].color: opacity(c.avatar.indigo, 24%)
+        }
+      }
+
+      display: .visible
+    }
+
+    @with-variant(badges.avatarNotchWorking)
+    front {
+      avatarBg {
+        fill[0].color: opacity(c.avatar.teal, 20%),
+
+        leadingIcon {
+          fill[0].color: c.avatar.teal
+        }
+
+        tileEdge {
+          border[0].color: opacity(c.avatar.teal, 24%)
+        }
+      }
+    }
+  }
+}
+
+export notchIslandSoloWorkers = frame : notchIslandIdle {
+  left: 784px,
+  top: 248px,
+  width: 136px,
+  height: 28px,
+
+  workers {
+    meta: {accessibilityLabel: "3 workers running"},
+    display: .visible
+  }
+
+  avatars {
+    padding-right: 2px,
+
+    @with-variant(badges.avatarNotchWorking)
+    front {}
+  }
+
+  nameLabel {
+    display: .visible
+  }
+}
+
+export notchIslandWorkers = frame : notchIslandIdle {
+  left: 784px,
+  top: 352px,
+  width: 112px,
+  height: 28px,
+
+  workers {
+    meta: {accessibilityLabel: "3 workers running"},
+    display: .visible
+  }
+
+  avatars {
+    padding-right: 2px,
+
+    @with-variant(badges.avatarNotchUnread)
+    third {
+      avatarBg {
+        thirdHalo {
+          left: -3px,
+          top: 9px,
+          width: l.size.knockout-needs-you,
+          height: l.size.knockout-needs-you
+        }
+      }
+
+      display: .visible
+    }
+
+    @with-variant(badges.avatarNotchNeedsYou)
+    second {
+      display: .visible
+    }
+
+    @with-variant(badges.avatarNotchWorking)
+    front {}
+  }
+}
+
+export notchIslandWorkersMax = frame : notchIslandIdle {
+  left: 784px,
+  top: 456px,
+  width: 120px,
+  height: 28px,
+
+  workers {
+    meta: {accessibilityLabel: "99+ workers running"},
+
+    tally {
+      count {
+        contents: "99+"
+      }
+    }
+
+    display: .visible
+  }
+
+  avatars {
+    padding-right: 2px,
+
+    @with-variant(badges.avatarNotchUnread)
+    third {
+      avatarBg {
+        thirdHalo {
+          left: -3px,
+          top: 9px,
+          width: l.size.knockout-needs-you,
+          height: l.size.knockout-needs-you
+        }
+      }
+
+      display: .visible
+    }
+
+    @with-variant(badges.avatarNotchNeedsYou)
+    second {
+      display: .visible
+    }
+
+    @with-variant(badges.avatarNotchWorking)
+    front {}
+  }
+}
+
+export notchIslandUsageWarn = frame : notchIslandIdle {
+  doc: "The meter turns amber at 80% and red at 90%. Reserve three digits.",
+  left: 320px,
+  top: 560px,
+  width: 136px,
+  height: 28px,
+
+  usage {
     display: .visible,
 
-    @with-variant(dots.statusDotUnread)
-    status {}
+    @with-variant(badges.usageItemWarn)
+    meter {}
   }
 
-  agentGlyph {
-    fill[0].color: c.ink.agent-icon,
-    contents: claudeIcon
-  }
+  avatars {
+    padding-right: 2px,
 
-  divider {
-    display: .none
-  }
-
-  botGlyph {
-    display: .none
+    @with-variant(badges.avatarNotchWorking)
+    front {}
   }
 
   nameLabel {
     display: .visible
-  }
-}
-
-export notchIslandPinnedQuota = frame : notchIslandIdle {
-  doc: "Cycle pinned providers every 3.8 s. Hover pauses rotation. Click the meter for Subscriptions. Reduce Motion skips the slide.",
-  left: 320px,
-  top: 480px,
-  width: 144px,
-  height: 28px,
-  overrides: [move(notchIslandIdle.nameLabel, after = notchIslandIdle.botGlyph)],
-
-  agentGlyph {
-    display: .none
-  }
-
-  nameLabel {
-    display: .visible
-  }
-
-  pinnedQuotaGroup {
-    display: .visible
-  }
-}
-
-// Legacy entry points share the same attached silhouette. No separate floating mode.
-export ambientPillIdle = frame : notchIslandIdle {
-  left: 784px,
-  top: 40px,
-
-  agentGlyph {
-    contents: claudeIcon
-  }
-}
-
-export ambientPillNeedsYou = frame : notchIslandNeedsYou {
-  doc: "Waiting requests take priority over unread replies. Selecting the count cycles through them.",
-  left: 784px,
-  top: 272px,
-
-  counter {
-    count {
-      contents: "1"
-    }
-  }
-}
-
-export ambientPillDone = frame : notchIslandDone {
-  left: 784px,
-  top: 376px,
-  width: 128px,
-
-  counter {
-    count {
-      contents: "99+"
-    }
-  }
-}
-
-export ambientPillPinnedQuota = frame : notchIslandPinnedQuota {
-  doc: "At or above 80% the meter turns amber. Reserve space for three digits.",
-  left: 784px,
-  top: 480px,
-
-  pinnedQuotaGroup {
-    ringBadge {
-      overrides: [insert(fullRing, after = .nil)],
-
-      arcIco {
-        display: .none
-      }
-
-      providerIco {
-        contents: codexIcon
-      }
-    }
-
-    pctTxt {
-      contents: "100%"
-    }
-  }
-
-  fullRing = shape {
-    width: 16px,
-    height: 16px,
-    border: {color: c.accent.quota-warn, width: l.size.rule},
-    type: .ellipse
   }
 }
 
@@ -339,17 +628,32 @@ export stickyMinimumChat = frame {
 
     botSwitch = frame {
       height: 32px,
-      layout: {stack: {align-items: .center, item-gap: 4px}},
+      layout: {
+        grid: {
+          columns: [20px, .auto, 12px],
+          rows: 1fr,
+          column-gap: 4px,
+          align-items: .center
+        }
+      },
       children: [bot, botName, chevron],
 
-      bot = asset {
-        width: 16px,
-        height: 16px,
-        fill: c.ink.primary,
-        contents: botIcon
+      bot = frame : badges.avatarNotch {
+        avatarBg {
+          fill[0].color: opacity(c.avatar.indigo, 20%),
+
+          tileEdge {
+            border[0].color: opacity(c.avatar.indigo, 24%)
+          }
+
+          leadingIcon {
+            fill[0].color: c.avatar.indigo
+          }
+        }
       }
 
       botName = text {
+        meta: {lineLimit: 1, truncation: "tail"},
         fill: c.ink.primary,
         contents: "forcass",
         font-size: n.typeSize.label,
@@ -360,8 +664,8 @@ export stickyMinimumChat = frame {
       }
 
       chevron = asset {
-        width: 12px,
-        height: 12px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.secondary,
         contents: downIcon
       }
@@ -373,8 +677,8 @@ export stickyMinimumChat = frame {
       children: [agent, agentName, chevron],
 
       agent = asset {
-        width: 16px,
-        height: 16px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.agent-icon,
         contents: claudeIcon
       }
@@ -390,8 +694,8 @@ export stickyMinimumChat = frame {
       }
 
       chevron = asset {
-        width: 12px,
-        height: 12px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.secondary,
         contents: downIcon
       }
@@ -449,14 +753,21 @@ export stickyMinimumChat = frame {
 
     reply = frame {
       width: 100%,
-      layout: {grid: {columns: [16px, 1fr], rows: .auto, column-gap: 8px}},
+      layout: {grid: {columns: [12px, 1fr], rows: .auto, column-gap: 8px}},
       children: [agent, message],
 
-      agent = asset {
-        width: 16px,
-        height: 16px,
-        fill: c.ink.agent-icon,
-        contents: claudeIcon
+      agent = frame {
+        width: l.size.icon,
+        height: 20px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        children: glyph,
+
+        glyph = asset {
+          width: l.size.icon,
+          height: l.size.icon,
+          fill: c.ink.agent-icon,
+          contents: claudeIcon
+        }
       }
 
       message = text {
@@ -501,8 +812,8 @@ export stickyMinimumChat = frame {
       children: [glyph, commandLine],
 
       glyph = asset {
-        width: 16px,
-        height: 16px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.secondary,
         contents: terminalIcon
       }
@@ -573,8 +884,8 @@ export stickyMinimumChat = frame {
         }
 
         send = asset {
-          width: 16px,
-          height: 16px,
+          width: l.size.icon,
+          height: l.size.icon,
           fill: c.ink.on-accent,
           contents: sendIcon
         }

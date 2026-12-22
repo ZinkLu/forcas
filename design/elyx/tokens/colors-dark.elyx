@@ -22,10 +22,10 @@ export darkSurface = tokens : base.surface {
   notch-glass: pill-bg,
   pill-idle-bg: rgb(9.8039%, 10.5882%, 12.9412%, 74%),
   pill-needs-you-bg: rgb(17%, 13%, 9%, 80%),
-  drag-capsule: rgb(96.0784%, 96.8627%, 98.4314%),
+  lift: rgb(20.5%, 22%, 26%),
   segment-track: rgb(0%, 2%, 5%, 22%),
   segment-thumb: rgb(95%, 97%, 100%, 15%),
-  popover: rgb(11.7647%, 12.9412%, 15.6863%, 88%),
+  popover: rgb(11.7647%, 12.9412%, 15.6863%, 94%),
   scrim: rgb(0%, 0%, 0%, 52%),
   terminal-bg: rgb(6.2745%, 7.0588%, 8.8235%),
   backdrop-top: rgb(9.4118%, 11.3725%, 15.6863%),
@@ -50,8 +50,6 @@ export darkInk = tokens : base.ink {
   agent-icon: rgb(72.549%, 75.2941%, 80.7843%),
   disabled: rgb(28.6275%, 30.9804%, 36.0784%),
   on-accent: rgb(6.6667%, 7.451%, 9.4118%),
-  on-dark-capsule: rgb(6.6667%, 7.451%, 9.4118%),
-  on-dark-capsule-muted: rgb(6.6667%, 7.451%, 9.4118%, 62%),
   on-glass: rgb(83%, 86%, 91%),
   glass-caption: rgb(68%, 71%, 77%)
 }
@@ -89,18 +87,27 @@ export darkAccent = tokens : base.accent {
   error-soft: rgb(97.2549%, 44.3137%, 44.3137%, 14%),
   idle-dot: rgb(41.9608%, 44.7059%, 50.1961%),
   wt-rail-1: rgb(58.0392%, 59.6078%, 78.4314%, 52%),
-  wt-rail-1-line: rgb(58.0392%, 59.6078%, 78.4314%, 20%),
   wt-rail-2: rgb(37.6471%, 67.451%, 72.9412%, 52%),
-  wt-rail-2-line: rgb(37.6471%, 67.451%, 72.9412%, 20%),
   wt-rail-3: rgb(71.3725%, 55.2941%, 74.1176%, 52%),
-  wt-rail-3-line: rgb(71.3725%, 55.2941%, 74.1176%, 20%),
-  quota-track: rgb(100%, 100%, 100%, 9%),
+  wt-rail-1-line: rgb(55%, 57.5%, 94%, 72%),
+  wt-rail-2-line: rgb(27.5%, 72%, 79%, 66%),
+  wt-rail-3-line: rgb(80%, 51%, 84.5%, 72%),
+  quota-track: rgb(100%, 100%, 100%, 14%),
   quota-fill: rgb(88.2353%, 90.1961%, 94.1176%, 72%),
   quota-warn: rgb(96.0784%, 63.1373%, 16.4706%, 85%),
+  quota-warn-ink: rgb(98%, 70%, 30%),
+  quota-critical: rgb(97.2549%, 44.3137%, 44.3137%, 90%),
+  quota-critical-ink: rgb(99%, 58%, 58%),
   diff-add-bg: rgb(13.3333%, 77.2549%, 36.8627%, 14%),
   diff-add-ink: rgb(29.0196%, 87.0588%, 50.1961%),
   diff-del-bg: rgb(97.2549%, 44.3137%, 44.3137%, 14%),
   diff-del-ink: rgb(98.8235%, 64.7059%, 64.7059%)
+}
+
+export darkAvatar = tokens : base.avatar {
+  indigo: rgb(60%, 62%, 98%),
+  teal: rgb(30%, 77%, 81%),
+  plum: rgb(84%, 56%, 89%)
 }
 
 export darkChrome = tokens : base.chrome {

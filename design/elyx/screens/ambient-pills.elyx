@@ -5,11 +5,11 @@ import "tokens/fonts.elyx" as f
 import "blocks/ambient-pill.elyx" as pills
 import "controls/status-dot.elyx" as dots
 import "controls/glass.elyx" as glass
-import "resources/assets/bot.svg" as botIcon
+import "controls/badge.elyx" as badges
 import "resources/assets/terminal.svg" as terminalIcon
 import "controls/traffic-lights.elyx" as chrome
 import "resources/assets/search.svg" as searchIcon
-import "./companion-drag-pin.elyx" as windows
+import "./companion-reorder.elyx" as windows
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as editor
 import "./companion-needs-you.elyx" as review
@@ -121,8 +121,8 @@ export menuPreview = frame {
       children: [search, time],
 
       search = asset {
-        width: 12px,
-        height: 12px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.primary,
         contents: searchIcon
       }
@@ -134,6 +134,7 @@ export menuPreview = frame {
         font-family: f.family.ui,
         font-style: "Medium",
         line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
         vertical-align: .center
       }
     }
@@ -147,7 +148,7 @@ export menuPreview = frame {
     layout: {stack: {justify-content: .center}},
     children: island,
 
-    island = frame : pills.notchIslandWorking {}
+    island = frame : pills.notchIslandWorkers {}
   }
 }
 
@@ -206,70 +207,526 @@ export notchStickyChat = frame : menuPreview {
 
 // Keep statesCanvas addressable for the existing overview instance.
 export ambientPillStates = frame {
-  doc: "Idle, Working, Needs You, Done & Unread, and Pinned Quota. Hide zero counts. Cap unread counts at 99+.",
+  doc: "Every notch state. A new status moves its Bot to the front, leftmost and on top, and the others step right 12 pt. Worker activity is one number that hides at zero and caps at 99+.",
   left: 320px,
   top: 1240px,
   width: 864px,
-  height: 332px,
+  height: 432px,
   layout: {stack: {direction: .column}},
+  fill: c.surface.sheet,
+  border: {
+    color: c.border.shell-outer,
+    width: l.size.hairline,
+    position: .outside
+  },
+  corner-radius: l.radius.window,
+  corner-smoothing: 0.6,
+  padding: 24px,
   children: statesCanvas,
 
   statesCanvas = frame {
     width: 100%,
     height: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-    children: [rowIdle, rowWorking, rowNeedsYou, rowDone, rowPinnedQuota],
-
-    rowIdle = frame : menuPreview {
-      width: 100%,
-      height: 60px,
-
-      notchAnchor {
-        @with-variant(pills.notchIslandIdle)
-        island {}
+    layout: {
+      grid: {
+        columns: [1fr, 1fr, 1fr],
+        rows: .auto,
+        column-gap: 12px,
+        row-gap: 16px
       }
-    }
+    },
+    children: [
+      idle,
+      working,
+      needsYou,
+      unread,
+      pair,
+      trio,
+      solo,
+      trioWorkers,
+      workersMax,
+      usage,
+      usageWarn,
+      reordered
+    ],
 
-    rowWorking = frame : menuPreview {
+    idle = frame {
       width: 100%,
-      height: 60px
-    }
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      children: [caption, desktop],
 
-    rowNeedsYou = frame : menuPreview {
-      width: 100%,
-      height: 60px,
-
-      notchAnchor {
-        @with-variant(pills.notchIslandNeedsYou)
-        island {}
+      caption = text {
+        fill: c.ink.secondary,
+        contents: "Idle",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
+        vertical-align: .center
       }
-    }
 
-    rowDone = frame : menuPreview {
-      width: 100%,
-      height: 60px,
+      desktop = frame : menuPreview {
+        width: 100%,
+        height: 60px,
+        corner-radius: l.radius.md,
 
-      notchAnchor {
-        @with-variant(pills.notchIslandDone)
-        island {
-          width: 128px,
+        notchAnchor {
+          @with-variant(pills.notchIslandIdle)
+          island {}
+        }
 
-          counter {
-            count {
-              contents: "99+"
-            }
+        menuStrip {
+          menuExtras {
+            display: .none
+          }
+
+          menus {
+            display: .none
           }
         }
       }
     }
 
-    rowPinnedQuota = frame : menuPreview {
+    working = frame {
       width: 100%,
-      height: 60px,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      children: [caption, desktop],
 
-      notchAnchor {
-        @with-variant(pills.notchIslandPinnedQuota)
-        island {}
+      caption = text {
+        fill: c.ink.secondary,
+        contents: "Working",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      desktop = frame : menuPreview {
+        width: 100%,
+        height: 60px,
+        corner-radius: l.radius.md,
+
+        notchAnchor {
+          @with-variant(pills.notchIslandWorking)
+          island {}
+        }
+
+        menuStrip {
+          menuExtras {
+            display: .none
+          }
+
+          menus {
+            display: .none
+          }
+        }
+      }
+    }
+
+    needsYou = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      children: [caption, desktop],
+
+      caption = text {
+        fill: c.ink.secondary,
+        contents: "Needs You",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      desktop = frame : menuPreview {
+        width: 100%,
+        height: 60px,
+        corner-radius: l.radius.md,
+
+        notchAnchor {
+          @with-variant(pills.notchIslandNeedsYou)
+          island {}
+        }
+
+        menuStrip {
+          menuExtras {
+            display: .none
+          }
+
+          menus {
+            display: .none
+          }
+        }
+      }
+    }
+
+    unread = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      children: [caption, desktop],
+
+      caption = text {
+        fill: c.ink.secondary,
+        contents: "Unread",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      desktop = frame : menuPreview {
+        width: 100%,
+        height: 60px,
+        corner-radius: l.radius.md,
+
+        notchAnchor {
+          @with-variant(pills.notchIslandDone)
+          island {}
+        }
+
+        menuStrip {
+          menuExtras {
+            display: .none
+          }
+
+          menus {
+            display: .none
+          }
+        }
+      }
+    }
+
+    pair = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      children: [caption, desktop],
+
+      caption = text {
+        fill: c.ink.secondary,
+        contents: "2 Bots",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      desktop = frame : menuPreview {
+        width: 100%,
+        height: 60px,
+        corner-radius: l.radius.md,
+
+        notchAnchor {
+          @with-variant(pills.notchIslandPair)
+          island {}
+        }
+
+        menuStrip {
+          menuExtras {
+            display: .none
+          }
+
+          menus {
+            display: .none
+          }
+        }
+      }
+    }
+
+    trio = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      children: [caption, desktop],
+
+      caption = text {
+        fill: c.ink.secondary,
+        contents: "3 Bots",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      desktop = frame : menuPreview {
+        width: 100%,
+        height: 60px,
+        corner-radius: l.radius.md,
+
+        notchAnchor {
+          @with-variant(pills.notchIslandStack)
+          island {}
+        }
+
+        menuStrip {
+          menuExtras {
+            display: .none
+          }
+
+          menus {
+            display: .none
+          }
+        }
+      }
+    }
+
+    solo = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      children: [caption, desktop],
+
+      caption = text {
+        fill: c.ink.secondary,
+        contents: "1 Bot · Workers",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      desktop = frame : menuPreview {
+        width: 100%,
+        height: 60px,
+        corner-radius: l.radius.md,
+
+        notchAnchor {
+          @with-variant(pills.notchIslandSoloWorkers)
+          island {}
+        }
+
+        menuStrip {
+          menuExtras {
+            display: .none
+          }
+
+          menus {
+            display: .none
+          }
+        }
+      }
+    }
+
+    trioWorkers = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      children: [caption, desktop],
+
+      caption = text {
+        fill: c.ink.secondary,
+        contents: "3 Bots · Workers",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      desktop = frame : menuPreview {
+        width: 100%,
+        height: 60px,
+        corner-radius: l.radius.md,
+
+        menuStrip {
+          menus {
+            display: .none
+          }
+
+          menuExtras {
+            display: .none
+          }
+        }
+
+        notchAnchor {
+          @with-variant(pills.notchIslandWorkers)
+          island {}
+        }
+      }
+    }
+
+    workersMax = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      children: [caption, desktop],
+
+      caption = text {
+        fill: c.ink.secondary,
+        contents: "Workers · 99+",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      desktop = frame : menuPreview {
+        width: 100%,
+        height: 60px,
+        corner-radius: l.radius.md,
+
+        notchAnchor {
+          @with-variant(pills.notchIslandWorkersMax)
+          island {}
+        }
+
+        menuStrip {
+          menuExtras {
+            display: .none
+          }
+
+          menus {
+            display: .none
+          }
+        }
+      }
+    }
+
+    usage = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      children: [caption, desktop],
+
+      caption = text {
+        fill: c.ink.secondary,
+        contents: "Usage",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      desktop = frame : menuPreview {
+        width: 100%,
+        height: 60px,
+        corner-radius: l.radius.md,
+
+        notchAnchor {
+          @with-variant(pills.notchIslandUsage)
+          island {}
+        }
+
+        menuStrip {
+          menuExtras {
+            display: .none
+          }
+
+          menus {
+            display: .none
+          }
+        }
+      }
+    }
+
+    usageWarn = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      children: [caption, desktop],
+
+      caption = text {
+        fill: c.ink.secondary,
+        contents: "Usage · 80%",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      desktop = frame : menuPreview {
+        width: 100%,
+        height: 60px,
+        corner-radius: l.radius.md,
+
+        notchAnchor {
+          @with-variant(pills.notchIslandUsageWarn)
+          island {}
+        }
+
+        menuStrip {
+          menuExtras {
+            display: .none
+          }
+
+          menus {
+            display: .none
+          }
+        }
+      }
+    }
+
+    reordered = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      children: [caption, desktop],
+
+      caption = text {
+        fill: c.ink.secondary,
+        contents: "Latest First",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      desktop = frame : menuPreview {
+        width: 100%,
+        height: 60px,
+        corner-radius: l.radius.md,
+
+        notchAnchor {
+          @with-variant(pills.notchIslandReordered)
+          island {}
+        }
+
+        menuStrip {
+          menuExtras {
+            display: .none
+          }
+
+          menus {
+            display: .none
+          }
+        }
       }
     }
   }
@@ -293,7 +750,7 @@ export morphSequence = frame {
 
     notchAnchor {
       island {
-        width: 128px,
+        width: 136px,
         height: 48px,
         corner-radius: [0px, 0px, 16px, 16px],
 
@@ -342,7 +799,7 @@ export morphSequence = frame {
       top: 68px,
       width: 336px,
       height: 156px,
-      layout: {grid: {columns: [44px, 1fr], rows: 1fr}},
+      layout: {grid: {columns: [36px, 1fr], rows: 1fr}},
       shadow: {
         drop-shadow: {
           color: c.chrome.shadow-window,
@@ -377,13 +834,20 @@ export morphSequence = frame {
         padding: [12px, 4px],
         children: [lights, bot],
 
-        lights = frame : chrome.trafficLights {}
+        lights = frame : chrome.trafficLightsRail {}
 
-        bot = asset {
-          width: 16px,
-          height: 16px,
-          fill: c.ink.secondary,
-          contents: botIcon
+        bot = frame : badges.avatarRailWorking {
+          avatarBg {
+            fill[0].color: opacity(c.avatar.indigo, 20%),
+
+            tileEdge {
+              border[0].color: opacity(c.avatar.indigo, 24%)
+            }
+
+            leadingIcon {
+              fill[0].color: c.avatar.indigo
+            }
+          }
         }
       }
 
@@ -432,8 +896,8 @@ export morphSequence = frame {
           children: [glyph, command],
 
           glyph = asset {
-            width: 16px,
-            height: 16px,
+            width: l.size.icon,
+            height: l.size.icon,
             fill: c.ink.secondary,
             contents: terminalIcon
           }
@@ -510,7 +974,7 @@ export notchClickSequence = frame {
 
     notchAnchor {
       island {
-        width: 96px,
+        width: 104px,
         height: 24px,
         layout.stack.item-gap: 4px
       }
@@ -562,7 +1026,7 @@ export notchClickSequence = frame {
   }
 
   openChat = frame : notchStickyChat {
-    doc: "At rest, enable keyboard input and restore the draft selection. The 104 × 28 notch and 384 × 336 chat are separate hit regions. The 4 pt gap and clear margins pass clicks through.",
+    doc: "At rest, enable keyboard input and restore the draft selection. The 112 × 28 notch and 384 × 336 chat are separate hit regions. The 4 pt gap and clear margins pass clicks through.",
     width: 100%,
     height: 100%,
     connections[0]: .nil,
@@ -649,7 +1113,7 @@ export notchDragSequence = frame {
 
       notchAnchor {
         island {
-          width: 112px,
+          width: 120px,
           height: 36px,
 
           lens {
@@ -679,7 +1143,7 @@ export notchDragSequence = frame {
 
       notchAnchor {
         island {
-          width: 108px,
+          width: 116px,
           height: 32px
         }
 
@@ -732,7 +1196,7 @@ export notchDragSequence = frame {
             filter[0].saturation: 1.15
           }
 
-          width: 128px,
+          width: 136px,
           height: 48px,
           corner-radius: [0px, 0px, 16px, 16px]
         }
@@ -750,7 +1214,7 @@ export notchDragSequence = frame {
     }
 
     detach = frame : morphSequence {
-      doc: "The indicator leaves the menu bar, fades out by 40% content progress, then yields to the 44 pt rail. Keep this preview through the drag. It never enters temporary chat.",
+      doc: "The indicator leaves the menu bar, fades out by 40% content progress, then yields to the 36 pt rail. Keep this preview through the drag. It never enters temporary chat.",
       connections[0]: .nil,
 
       held {
@@ -766,15 +1230,11 @@ export notchDragSequence = frame {
             width: 176px,
             height: 64px,
 
-            counter {
+            avatars {
               opacity: 0.6
             }
 
-            nameLabel {
-              opacity: 0.6
-            }
-
-            agentGlyph {
+            workers {
               opacity: 0.6
             }
 
@@ -808,7 +1268,7 @@ export notchDragSequence = frame {
     children: [released, exits],
 
     released = frame : notchPoppedOut {
-      doc: "Release beyond 84 pt to commit. Replace the 44 pt preview rail with the 240 pt sidebar as the 864 × 632 window settles at 1×. Restore liquid once stable. Outside clicks only defocus it.",
+      doc: "Release beyond 84 pt to commit. Replace the 36 pt preview rail with the 240 pt sidebar as the 864 × 632 window settles at 1×. Restore liquid once stable. Outside clicks only defocus it.",
       meta: {contentProgress: 1, dragDistance: 96},
 
       companion {
@@ -848,14 +1308,6 @@ export notchDragSequence = frame {
                       }
                     }
                   }
-                }
-              }
-            }
-
-            quickJumpFooter {
-              quickJumpBtn {
-                jumpSurface {
-                  filter[0].visible: .false
                 }
               }
             }
@@ -954,7 +1406,11 @@ export notchDragSequence = frame {
         }
 
         sumTitle {
-          contents: "swift test --filter testReconnect"
+          contents: "swift test --filter testReconnect",
+          font-size: n.typeSize.caption,
+          font-family: f.family.mono,
+          font-style: "Regular",
+          font-features: {calt: 0, liga: 0}
         }
       }
 
@@ -1107,7 +1563,7 @@ export notchReducedMotion = frame {
   }
 
   dragFade = frame : notchPendingRelease {
-    doc: "Fade in at the release position. Keep the static solid 6 pt Needs You dot and count legible until the selected chat takes over.",
+    doc: "Fade in at the release position. Keep the static solid 6 pt Needs You dot and name legible until the selected chat takes over.",
 
     companion {
       opacity: 0.52
@@ -1121,7 +1577,7 @@ export notchReducedMotion = frame {
 
 @variants(notchReducedMotion.dragFade)
 export notchPendingRelease = frame : menuPreview {
-  doc: "The same pending session opens at full size. No 44 pt rail, moving panel or spring in this branch.",
+  doc: "The same pending session opens at full size. No 36 pt rail, moving panel or spring in this branch.",
   width: 960px,
   height: 752px,
   overrides: [insert(companion, after = menuPreview.notchAnchor)],
@@ -1169,14 +1625,6 @@ export notchPendingRelease = frame : menuPreview {
                   }
                 }
               }
-            }
-          }
-        }
-
-        quickJumpFooter {
-          quickJumpBtn {
-            jumpSurface {
-              filter[0].visible: .false
             }
           }
         }

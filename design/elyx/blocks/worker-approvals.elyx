@@ -71,7 +71,7 @@ export workerApproval = frame {
     height: 24px,
     layout: {
       grid: {
-        columns: [16px, .auto, 1fr, .auto, 12px],
+        columns: [12px, .auto, 1fr, .auto, 12px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -80,8 +80,8 @@ export workerApproval = frame {
     children: [avatar, identity, task, status, chevron],
 
     avatar = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.agent-icon,
       contents: claudeIcon
     }
@@ -119,13 +119,14 @@ export workerApproval = frame {
         font-family: f.family.ui,
         font-style: "Medium",
         line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
         vertical-align: .center
       }
     }
 
     chevron = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: chevronDownIcon
     }
@@ -142,8 +143,8 @@ export workerApproval = frame {
       children: [shield, name, target],
 
       shield = asset {
-        width: 16px,
-        height: 16px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.secondary,
         contents: shieldIcon
       }
@@ -606,7 +607,7 @@ export workerApprovalReceipt = frame {
   height: 36px,
   layout: {
     grid: {
-      columns: [16px, .auto, 1fr, .auto],
+      columns: [12px, .auto, 1fr, .auto],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
@@ -618,8 +619,8 @@ export workerApprovalReceipt = frame {
   children: [mark, worker, scope, time],
 
   mark = asset {
-    width: 16px,
-    height: 16px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: checkIcon
   }
@@ -678,7 +679,7 @@ export pairedServerAsk = frame {
   width: 592px,
   layout: {
     grid: {
-      columns: [16px, 1fr, .auto],
+      columns: [12px, 1fr, .auto],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
@@ -690,8 +691,8 @@ export pairedServerAsk = frame {
   children: [server, body, open],
 
   server = asset {
-    width: 16px,
-    height: 16px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: serverIcon
   }
@@ -703,7 +704,7 @@ export pairedServerAsk = frame {
 
     sender = text {
       fill: c.ink.primary,
-      contents: "Paired server · Mira on build-mac",
+      contents: "Paired server · Mira on lab-1",
       font-size: n.typeSize.label,
       font-family: f.family.ui,
       font-style: "Medium",

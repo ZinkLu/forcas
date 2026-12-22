@@ -9,6 +9,7 @@ import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as editor
 import "blocks/ambient-pill.elyx" as pills
 import "blocks/new-task-panel.elyx" as creation
+import "blocks/subscriptions-popover.elyx" as usage
 import "./ambient-pills.elyx" as desktop
 
 // A shared desktop under every sample. No prototype navigation or tier controls.
@@ -54,7 +55,6 @@ sidebarDetail = frame {
 
   sidebar = frame : side.sidebarBots {
     height: 100%,
-    layout.grid.rows: [.auto, .auto, 1fr],
 
     topChrome {
       addTopPill {
@@ -93,9 +93,7 @@ sidebarDetail = frame {
         }
 
         botFirebuddy {
-          chatsRailWrap {
-            display: .none
-          }
+          display: .none
         }
 
         botPuzle {
@@ -111,16 +109,12 @@ sidebarDetail = frame {
         }
       }
     }
-
-    quickJumpFooter {
-      display: .none
-    }
   }
 
   icons = frame : rail.iconRailBots {
     height: 100%,
     display: .none,
-    layout.grid.rows: [.auto, .auto, .auto, 1fr],
+    layout.grid.rows: [44px, .auto, .auto, 1fr],
 
     modeCapsule {
       mBots {
@@ -137,21 +131,21 @@ sidebarDetail = frame {
         }
       }
 
-      item2NeedsYou {
-        display: .none
-      }
-
-      itemUnread {
-        display: .none
-      }
-
       item3Idle {
+        display: .none
+      }
+
+      item4Idle {
         display: .none
       }
 
       addBtn {
         display: .none
       }
+    }
+
+    divBottom {
+      display: .none
     }
 
     bottomActions {
@@ -225,8 +219,8 @@ sidebarDetail = frame {
 }
 
 railDetail = frame : sidebarDetail {
-  width: 188px,
-  layout.grid.columns: [44px, 1fr],
+  width: 180px,
+  layout.grid.columns: [36px, 1fr],
 
   backing {
     width: l.size.rail-w
@@ -250,7 +244,7 @@ liquid = frame {
   children: [shells, attached, composer, popovers, controls],
 
   shells = frame : desktop.menuPreview {
-    doc: "Only the 240 pt sidebar or the 44 pt rail samples the desktop. The same edge-to-edge paper meets the divider in either density. No inset or inner shadow on the sheet.",
+    doc: "Only the 240 pt sidebar or the 36 pt rail samples the desktop. Status cutouts show this glass through the avatar. The same edge-to-edge paper meets the divider in either density. No inset or inner shadow on the sheet.",
     width: 100%,
     height: 296px,
     layout.stack.align-items: .center,
@@ -271,7 +265,7 @@ liquid = frame {
   }
 
   attached = frame {
-    doc: "Idle 72 × 24 and Working 104 × 28. The notch has a flat top and r12 lower corners. A separate panel owns the sticky chat’s single backdrop.",
+    doc: "Idle 72 × 24 and three Bots with workers 112 × 28. The notch has a flat top and r12 lower corners. A separate panel owns the sticky chat’s single backdrop.",
     width: 100%,
     layout: {stack: {direction: .column, item-gap: 8px}},
     children: [idle, sticky],
@@ -337,25 +331,25 @@ liquid = frame {
   }
 
   popovers = frame : desktop.menuPreview {
-    doc: "Project + and Bot + use panelLens at r16. Below them, compare hoverLens with compactPanel at r12. Group adjacent panels in one GlassEffectContainer and keep all row highlights flat.",
+    doc: "The launch panel and Bot + use panelLens at r16. Below them, compare hoverLens with compactPanel at r12. Every panel backs its text at 94%. Group adjacent panels in one GlassEffectContainer and keep all row highlights flat.",
     width: 100%,
-    height: 436px,
+    height: 536px,
     layout: {
       grid: {
         columns: [1fr, 1fr],
-        rows: [164px, 204px],
+        rows: [308px, 160px],
         column-gap: 16px,
         row-gap: 20px,
         justify-items: .center
       }
     },
     padding-top: 24px,
-    padding-left: 48px,
+    padding-left: 24px,
     padding-bottom: 24px,
-    padding-right: 48px,
+    padding-right: 24px,
     overrides: [
-      insert(project, after = .nil),
-      insert(bot, after = project),
+      insert(launch, after = .nil),
+      insert(bot, after = launch),
       insert(hover, after = bot),
       insert(compact, after = hover)
     ],
@@ -368,10 +362,18 @@ liquid = frame {
       display: .none
     }
 
-    project = frame : creation.projectAddPopover {
-      newTerminal {
-        highlight {
+    launch = frame : creation.launchPanel {
+      startBtn {
+        actionSurface {
           filter[0].visible: .false
+        }
+      }
+
+      targetSeg {
+        second {
+          thumb {
+            filter[0].visible: .false
+          }
         }
       }
     }
@@ -386,11 +388,11 @@ liquid = frame {
 
     hover = frame : rail.railPopupBotForcass {}
 
-    compact = frame : rail.railCascadeWorktreeActions {}
+    compact = frame : usage.usageTooltip {}
   }
 
   controls = frame : desktop.menuPreview {
-    doc: "ModeStrip at 216 × 32, Quota and Ports at 28 pt high. The track is flat. Share the container for the thumb and neighboring controlLens capsules.",
+    doc: "ModeStrip at 216 × 32 and Ports at 28 pt high. The track is flat. Share the container for the thumb and neighboring controlLens capsule.",
     width: 100%,
     height: 96px,
     layout.stack.align-items: .center,
@@ -410,9 +412,7 @@ liquid = frame {
 
     capsules = frame {
       layout: {stack: {item-gap: 8px}},
-      children: [quota, ports],
-
-      quota = frame : badges.quotaPill {}
+      children: ports,
 
       ports = frame : badges.portPill {}
     }
@@ -513,7 +513,7 @@ frost = frame : liquid {
   }
 
   popovers {
-    project {
+    launch {
       panel {
         frostPass {
           filter[0]: .nil,
@@ -571,15 +571,6 @@ frost = frame : liquid {
     }
 
     capsules {
-      quota {
-        lens {
-          filter[0]: .nil,
-          filter[0].type: .background-blur,
-          filter[0].radius: l.frost.control,
-          filter[0].saturation: 1.15
-        }
-      }
-
       ports {
         lens {
           filter[0]: .nil,
@@ -691,7 +682,7 @@ solid = frame : liquid {
   }
 
   popovers {
-    project {
+    launch {
       panel {
         frostPass {
           fill[0].color: opacity(c.surface.popover, 100%),
@@ -742,13 +733,6 @@ solid = frame : liquid {
     }
 
     capsules {
-      quota {
-        lens {
-          fill[0].color: c.surface.shell-elevated,
-          filter[0].visible: .false
-        }
-      }
-
       ports {
         lens {
           fill[0].color: c.surface.shell-elevated,
@@ -784,7 +768,7 @@ export glassAccessibility = frame {
 
 @variants(increaseContrast, reduceTransparency, glassUnfocused)
 normal = frame : desktop.notchPendingRelease {
-  doc: "Normal. One active, full-size window with a focused draft. The notch shows the current pending count across chats.",
+  doc: "Normal. One active, full-size window with a focused draft. The notch names the Bot that needs you.",
   meta: {increaseContrast: .false, key: .true, reduceTransparency: .false},
 
   companion {
@@ -925,15 +909,44 @@ increaseContrast = frame : normal {
           }
         }
 
-        quickJumpFooter {
-          quickJumpBtn {
-            jumpSurface {
-              border[0].color: c.ink.secondary,
-              border[0].width: l.size.rule
+        footer {
+          bar {
+            toggleBtn {
+              glyph {
+                fill[0].color: c.ink.primary
+              }
             }
 
-            quickLabel {
-              fill[0].color: c.ink.primary
+            usageViewport {
+              border[0].color: c.ink.secondary,
+
+              maskGroup {
+                usageStrip {
+                  second {
+                    percent {
+                      fill[0].color: c.ink.primary
+                    }
+                  }
+
+                  third {
+                    percent {
+                      fill[0].color: c.ink.primary
+                    }
+                  }
+
+                  fourth {
+                    percent {
+                      fill[0].color: c.ink.primary
+                    }
+                  }
+                }
+              }
+            }
+
+            searchBtn {
+              glyph {
+                fill[0].color: c.ink.primary
+              }
             }
           }
         }
@@ -947,17 +960,6 @@ increaseContrast = frame : normal {
             border[0].color: c.border.strong,
 
             actionCluster {
-              quotaTrigger {
-                lens {
-                  border[0].color: c.ink.secondary,
-                  border[0].width: l.size.rule
-                }
-
-                pctTxt {
-                  fill[0].color: c.ink.primary
-                }
-              }
-
               portsTrigger {
                 lens {
                   border[0].color: c.ink.secondary,
@@ -1090,13 +1092,6 @@ reduceTransparency = frame : normal {
 
           sheetTopBar {
             actionCluster {
-              quotaTrigger {
-                lens {
-                  fill[0].color: c.surface.shell-elevated,
-                  filter[0].visible: .false
-                }
-              }
-
               portsTrigger {
                 lens {
                   fill[0].color: c.surface.shell-elevated,
@@ -1148,13 +1143,6 @@ export glassHighContrastSolid = frame : increaseContrast {
 
           sheetTopBar {
             actionCluster {
-              quotaTrigger {
-                lens {
-                  fill[0].color: c.surface.shell-elevated,
-                  filter[0].visible: .false
-                }
-              }
-
               portsTrigger {
                 lens {
                   fill[0].color: c.surface.shell-elevated,
@@ -1188,16 +1176,16 @@ export glassWindowFocus = frame {
   children: [activeKey, glassUnfocused, reactivated],
 
   activeKey = frame : normal {
-    doc: "The draft owns keyboard focus. Keep both vertical window controls active."
+    doc: "The draft owns keyboard focus. Keep all three window controls in color."
   }
 
   reactivated = frame : normal {
-    doc: "Restore the original selection, draft focus and material after reactivation. No new session or change to the pending count."
+    doc: "Restore the original selection, draft focus and material after reactivation. No new session or status change."
   }
 }
 
 export glassUnfocused = frame : normal {
-  doc: "Unfocused. Use active frost, neutralize the red and yellow dots, lower selection emphasis and release keyboard focus. Preserve the pending count and full-strength request actions.",
+  doc: "Unfocused. Use active frost, neutralize all three window controls, lower selection emphasis and release keyboard focus. Preserve the pending request and full-strength actions.",
   meta: {increaseContrast: .false, key: .false, reduceTransparency: .false},
 
   menuStrip {
@@ -1241,18 +1229,22 @@ export glassUnfocused = frame : normal {
     mainGrid {
       leftSidebar {
         topChrome {
-          leftCluster {
-            trafficLights {
-              closeButton {
-                closeDot {
-                  fill[0].color: opacity(c.ink.secondary, 32%)
-                }
+          lights {
+            closeButton {
+              closeDot {
+                fill[0].color: opacity(c.ink.secondary, 32%)
               }
+            }
 
-              minimizeButton {
-                minimizeDot {
-                  fill[0].color: opacity(c.ink.secondary, 32%)
-                }
+            minimizeButton {
+              minimizeDot {
+                fill[0].color: opacity(c.ink.secondary, 32%)
+              }
+            }
+
+            centerButton {
+              centerDot {
+                fill[0].color: opacity(c.ink.secondary, 32%)
               }
             }
           }
@@ -1309,15 +1301,6 @@ export glassUnfocused = frame : normal {
             }
 
             actionCluster {
-              quotaTrigger {
-                lens {
-                  filter[0]: .nil,
-                  filter[0].type: .background-blur,
-                  filter[0].radius: l.frost.control,
-                  filter[0].saturation: 1.15
-                }
-              }
-
               portsTrigger {
                 lens {
                   filter[0]: .nil,

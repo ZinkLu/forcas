@@ -1,0 +1,656 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "resources/assets/cursor.svg" as cursorIcon
+import "controls/traffic-lights.elyx" as trafficControls
+import "blocks/message-cards.elyx" as messages
+import "screens/companion-main.elyx" as main
+import "./ambient-pills.elyx" as pills
+
+// Red hides the window, yellow minimizes to the notch and green toggles the centered size.
+export companionGreenHover = frame : main.companionMain {
+  doc: "Pointing at any light shows all three glyphs. Green centers and enlarges the window.",
+  meta: {click: "green", next: "1120 × 760, centered", size: "864 × 632"},
+  left: 320px,
+  top: 80px,
+  connections[0].label: "Click green",
+  connections[0].target: companionCentered,
+
+  leftSidebar {
+    topChrome {
+      @with-variant(trafficControls.trafficLightsHover)
+      lights {}
+    }
+  }
+}
+
+export companionCentered = frame : main.companionMain {
+  doc: "Centered on the current screen at 1120 × 760. The sidebar stays 240 pt and the content grows to 880. Green again restores 864 × 632 in its earlier place.",
+  meta: {click: "green", next: "864 × 632, earlier place", size: "1120 × 760"},
+  left: 1520px,
+  top: 80px,
+  width: l.size.window-focus-w,
+  height: l.size.window-focus-h,
+  connections[0].label: "Click green again",
+  connections[0].target: companionGreenHover,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        overrides: [
+          insert(askedEarlier, after = .nil),
+          insert(answeredEarlier, after = askedEarlier)
+        ],
+        layout.stack.item-gap: 8px
+      }
+    }
+  }
+
+  leftSidebar {
+    height: 100%,
+
+    topChrome {
+      @with-variant(trafficControls.trafficLightsHover)
+      lights {}
+    }
+  }
+
+  askedEarlier = frame : messages.userMessageRow {
+    width: 100%,
+
+    bubble {
+      pillMeta {
+        display: .none
+      }
+
+      msgText {
+        contents: "Loading older messages moves my place. Can you fix it?"
+      }
+    }
+  }
+
+  answeredEarlier = frame : messages.assistantMessageRow {
+    width: 100%,
+
+    summary {
+      contents: "The list loses its anchor when earlier rows arrive."
+    }
+
+    detail {
+      contents: "I’ll keep the first visible line in place."
+    }
+  }
+}
+
+// One spring moves and resizes the window. The transparent canvas grows first and trims after it settles.
+export centerSequence = frame {
+  doc: "Green centers the window on the screen that holds it, between the menu bar and the Dock. It stays a normal window and never enters full screen.",
+  meta: {
+    center: "visible frame of the current screen",
+    fullScreen: .false,
+    reduceMotion: "crossfade at the final frame",
+    restore: "earlier frame",
+    smallScreen: "keep 24 pt on every side",
+    spring: "response 0.42, damping 0.88"
+  },
+  left: 320px,
+  top: 944px,
+  layout: {
+    grid: {
+      columns: [360px, 360px],
+      rows: [.auto, .auto],
+      column-gap: 16px,
+      row-gap: 24px
+    }
+  },
+  fill: c.surface.sheet,
+  border: {
+    color: c.border.shell-outer,
+    width: l.size.hairline,
+    position: .outside
+  },
+  corner-radius: l.radius.window,
+  corner-smoothing: 0.6,
+  padding: 24px,
+  children: [start, moving, centered, restored],
+
+  start = frame : keyframeTile {
+    caption {
+      title {
+        contents: "Click green"
+      }
+
+      detail {
+        contents: "864 × 632"
+      }
+    }
+  }
+
+  moving = frame : keyframeTile {
+    desktop {
+      window {
+        left: 86px,
+        top: 36px,
+        width: 248px,
+        height: 174px
+      }
+
+      cursor {
+        display: .none
+      }
+
+      origin {
+        display: .visible
+      }
+    }
+
+    caption {
+      title {
+        contents: "Move and resize together"
+      }
+
+      detail {
+        contents: "Spring 0.42 s"
+      }
+    }
+  }
+
+  centered = frame : keyframeTile {
+    desktop {
+      window {
+        left: 40px,
+        top: 21px,
+        width: 280px,
+        height: 190px
+      }
+
+      cursor {
+        left: 56px,
+        top: 27px
+      }
+    }
+
+    caption {
+      title {
+        contents: "Centered on this screen"
+      }
+
+      detail {
+        contents: "1120 × 760"
+      }
+    }
+  }
+
+  restored = frame : keyframeTile {
+    desktop {
+      origin {
+        left: 40px,
+        top: 21px,
+        width: 280px,
+        height: 190px,
+        display: .visible
+      }
+    }
+
+    caption {
+      title {
+        contents: "Click green again"
+      }
+
+      detail {
+        contents: "864 × 632, same place"
+      }
+    }
+  }
+}
+
+export trafficLightStates = frame {
+  doc: "The expanded sidebar shows red, yellow and green in a row. The 36 pt rail stacks red and yellow with 12 pt on each side. Glyphs appear while the pointer is over the group. Lights are drawn at three times size.",
+  left: 1520px,
+  top: 944px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 24px}},
+  fill: c.surface.sheet,
+  border: {
+    color: c.border.shell-outer,
+    width: l.size.hairline,
+    position: .outside
+  },
+  corner-radius: l.radius.window,
+  corner-smoothing: 0.6,
+  padding: 24px,
+  children: [samples, legend],
+
+  samples = frame {
+    layout: {stack: {item-gap: 48px}},
+    children: [expanded, expandedHover, rail, railHover],
+
+    expanded = frame {
+      layout: {stack: {direction: .column, item-gap: 12px}},
+      children: [label, stage],
+
+      label = text : stateLabel {
+        contents: "Expanded"
+      }
+
+      stage = frame {
+        width: 180px,
+        height: 120px,
+        children: lights,
+
+        lights = frame : trafficControls.trafficLights {
+          left: 0px,
+          top: 0px,
+          transform: [3, 0, 0, 0, 3, 0]
+        }
+      }
+    }
+
+    expandedHover = frame {
+      layout: {stack: {direction: .column, item-gap: 12px}},
+      children: [label, stage],
+
+      label = text : stateLabel {
+        contents: "Expanded, hover"
+      }
+
+      stage = frame {
+        width: 180px,
+        height: 120px,
+        children: lights,
+
+        lights = frame : trafficControls.trafficLightsHover {
+          left: 0px,
+          top: 0px,
+          transform: [3, 0, 0, 0, 3, 0]
+        }
+      }
+    }
+
+    rail = frame {
+      layout: {stack: {direction: .column, item-gap: 12px}},
+      children: [label, stage],
+
+      label = text : stateLabel {
+        contents: "Rail"
+      }
+
+      stage = frame {
+        width: 60px,
+        height: 120px,
+        children: lights,
+
+        lights = frame : trafficControls.trafficLightsRail {
+          left: 0px,
+          top: 0px,
+          transform: [3, 0, 0, 0, 3, 0]
+        }
+      }
+    }
+
+    railHover = frame {
+      layout: {stack: {direction: .column, item-gap: 12px}},
+      children: [label, stage],
+
+      label = text : stateLabel {
+        contents: "Rail, hover"
+      }
+
+      stage = frame {
+        width: 60px,
+        height: 120px,
+        children: lights,
+
+        lights = frame : trafficControls.trafficLightsRailHover {
+          left: 0px,
+          top: 0px,
+          transform: [3, 0, 0, 0, 3, 0]
+        }
+      }
+    }
+  }
+
+  legend = frame {
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+    children: [red, yellow, green],
+
+    red = frame : legendRow {}
+
+    yellow = frame : legendRow {
+      dot {
+        fill[0].color: c.chrome.traffic-yellow
+      }
+
+      title {
+        contents: "Minimize to the notch"
+      }
+    }
+
+    green = frame : legendRow {
+      dot {
+        fill[0].color: c.chrome.traffic-green
+      }
+
+      title {
+        contents: "Center and enlarge, then restore"
+      }
+    }
+  }
+}
+
+stateLabel = text {
+  left: 2400px,
+  top: 944px,
+  fill: c.ink.secondary,
+  contents: "Expanded",
+  font-size: n.typeSize.caption,
+  font-family: f.family.ui,
+  font-style: "Medium",
+  line-height: n.lineHeight.caption,
+  vertical-align: .center
+}
+
+legendRow = frame {
+  left: 2400px,
+  top: 992px,
+  height: 20px,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
+  children: [dot, title],
+
+  dot = shape {
+    width: l.size.traffic-dot,
+    height: l.size.traffic-dot,
+    fill: c.chrome.traffic-red,
+    border: {color: c.chrome.traffic-stroke, width: l.size.hairline},
+    type: .ellipse
+  }
+
+  title = text {
+    fill: c.ink.primary,
+    contents: "Hide window",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.label,
+    vertical-align: .center
+  }
+}
+
+// A 1440 × 900 screen at one quarter size.
+keyframeTile = frame {
+  left: 2400px,
+  top: 1052px,
+  width: 360px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+  children: [caption, desktop],
+
+  caption = frame {
+    height: 20px,
+    layout: {
+      stack: {
+        justify-content: .space-between,
+        align-items: .center,
+        item-gap: 8px
+      }
+    },
+    children: [title, detail],
+
+    title = text {
+      fill: c.ink.primary,
+      contents: "Click green",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+
+    detail = text {
+      fill: c.ink.secondary,
+      contents: "864 × 632",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
+  }
+
+  desktop = frame : pills.menuPreview {
+    width: 100%,
+    height: 225px,
+    corner-radius: l.radius.md,
+    overrides: [
+      insert(origin, after = pills.menuPreview.menuStrip),
+      insert(window, after = origin),
+      insert(cursor, after = window)
+    ],
+
+    menuStrip {
+      height: 7px,
+
+      menus {
+        display: .none
+      }
+
+      menuExtras {
+        display: .none
+      }
+    }
+
+    notchAnchor {
+      display: .none
+    }
+
+    // The dashed outline marks where the window was.
+    origin = frame {
+      left: 132px,
+      top: 52px,
+      width: 216px,
+      height: 158px,
+      display: .none,
+      border: {color: c.ink.secondary, dash: [4px, 3px]},
+      corner-radius: 6px,
+      corner-smoothing: 0.6
+    }
+
+    window = frame : miniWindow {
+      left: 132px,
+      top: 52px
+    }
+
+    cursor = asset {
+      left: 148px,
+      top: 58px,
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.primary,
+      contents: cursorIcon
+    }
+  }
+}
+
+miniWindow = frame {
+  left: 2400px,
+  top: 1360px,
+  width: 216px,
+  height: 158px,
+  layout: {grid: {columns: [60px, 1fr], rows: 1fr}},
+  border: {
+    color: c.border.shell-outer,
+    width: l.size.hairline,
+    position: .outside
+  },
+  shadow: {
+    drop-shadow: {
+      color: c.chrome.shadow-window,
+      offset: point(0px, 5px),
+      blur-radius: 14px,
+      spread: -2px
+    }
+  },
+  corner-radius: 6px,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [side, sheet],
+
+  side = frame {
+    width: 100%,
+    height: 100%,
+    fill: c.surface.shell-elevated,
+    border: {color: c.border.strong, width: l.size.hairline, sides: .right},
+    children: [red, yellow, green, tabs, row1, row2, row3, row4, foot],
+
+    red = shape {
+      left: 5px,
+      top: 4px,
+      width: 3px,
+      height: 3px,
+      fill: c.chrome.traffic-red,
+      type: .ellipse
+    }
+
+    yellow = shape {
+      left: 10px,
+      top: 4px,
+      width: 3px,
+      height: 3px,
+      fill: c.chrome.traffic-yellow,
+      type: .ellipse
+    }
+
+    green = shape {
+      left: 15px,
+      top: 4px,
+      width: 3px,
+      height: 3px,
+      fill: c.chrome.traffic-green,
+      type: .ellipse
+    }
+
+    tabs = frame {
+      left: 3px,
+      top: 12px,
+      width: 54px,
+      height: 8px,
+      fill: c.border.strong,
+      corner-radius: 4px
+    }
+
+    row1 = frame {
+      left: 5px,
+      top: 26px,
+      width: 32px,
+      height: 2px,
+      fill: c.ink.tertiary,
+      corner-radius: 1px
+    }
+
+    row2 = frame {
+      left: 12px,
+      top: 34px,
+      width: 38px,
+      height: 2px,
+      fill: c.ink.tertiary,
+      corner-radius: 1px
+    }
+
+    row3 = frame {
+      left: 12px,
+      top: 41px,
+      width: 30px,
+      height: 2px,
+      fill: c.ink.tertiary,
+      corner-radius: 1px
+    }
+
+    row4 = frame {
+      left: 5px,
+      top: 50px,
+      width: 36px,
+      height: 2px,
+      fill: c.ink.tertiary,
+      corner-radius: 1px
+    }
+
+    foot = frame {
+      left: 5px,
+      bottom: 5px,
+      width: 50px,
+      height: 2px,
+      fill: c.ink.tertiary,
+      corner-radius: 1px
+    }
+  }
+
+  sheet = frame {
+    width: 100%,
+    height: 100%,
+    fill: c.surface.sheet,
+    children: [header, bubble, line1, line2, line3, editor],
+
+    header = frame {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 11px,
+      border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
+      children: title,
+
+      title = frame {
+        left: 4px,
+        top: 4px,
+        width: 32px,
+        height: 3px,
+        fill: c.ink.secondary,
+        corner-radius: 1px
+      }
+    }
+
+    bubble = frame {
+      top: 18px,
+      right: 4px,
+      width: 56px,
+      height: 9px,
+      fill: c.border.strong,
+      corner-radius: 3px
+    }
+
+    line1 = frame {
+      left: 4px,
+      top: 34px,
+      width: 112px,
+      height: 2px,
+      fill: c.ink.tertiary,
+      corner-radius: 1px
+    }
+
+    line2 = frame {
+      left: 4px,
+      top: 40px,
+      width: 96px,
+      height: 2px,
+      fill: c.ink.tertiary,
+      corner-radius: 1px
+    }
+
+    line3 = frame {
+      left: 4px,
+      top: 46px,
+      width: 104px,
+      height: 2px,
+      fill: c.ink.tertiary,
+      corner-radius: 1px
+    }
+
+    editor = frame {
+      left: 4px,
+      right: 4px,
+      bottom: 4px,
+      height: 20px,
+      border: {color: c.border.strong, width: l.size.hairline},
+      corner-radius: 4px
+    }
+  }
+}

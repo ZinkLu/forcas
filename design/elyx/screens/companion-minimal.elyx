@@ -2,21 +2,25 @@ import "resources/assets/chevron-down.svg" as down
 import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "blocks/sheet-header.elyx" as headerBlock
+import "controls/badge.elyx" as badges
 import "controls/glass.elyx" as glass
+import "controls/sidebar-subrow.elyx" as subrows
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composerBlock
 import "blocks/terminal-follow.elyx" as terminalBlock
+import "blocks/worker-dock.elyx" as workers
 import "blocks/sidebar.elyx" as sidebarBlock
 import "blocks/icon-rail.elyx" as railBlock
+import "blocks/new-task-panel.elyx" as add
 
-@variants(companionBotWorkers, minimalCompanionHoverBot)
+@variants(companionBotOwnStatus, minimalCompanionHoverBot, minimalUsageOverflow)
 export minimalCompanionZen = frame {
-  doc: "Toggle the sidebar with Control–Command–S. The rail narrows to 44 pt while the chat expands to 676 pt.",
+  doc: "Toggle the sidebar with Control–Command–S. The rail is 36 pt and the chat grows to 684 pt. The toggle keeps its place in the bottom-left corner.",
   left: 320px,
   top: 80px,
   width: lengthTokens.size.window-minimal-w,
   height: lengthTokens.size.window-h,
-  layout: {grid: {columns: [44px, 1fr], rows: 1fr}},
+  layout: {grid: {columns: [36px, 1fr], rows: 1fr}},
   border: {
     color: colorTokens.border.shell-outer,
     width: 0.5px,
@@ -104,7 +108,7 @@ export minimalCompanionZen = frame {
           width: 100%,
 
           settledLine {
-            contents: "The rail is now 44 px wide. A gray dot marks unread chats on each avatar."
+            contents: "The rail is now 36 pt wide. A gray dot marks unread chats on each avatar."
           }
         }
       }
@@ -147,244 +151,332 @@ export minimalCompanionZen = frame {
   }
 }
 
-export minimalCompanionHoverProjects = frame {
-  doc: "Hover the project, then the plus beside feat/notch. Both menus float over the conversation without moving it.",
-  left: 1380px,
+export minimalCompanionHoverBot = frame : minimalCompanionZen {
+  doc: "Click a Bot to open its Main Chat. Hover or focus it to list its side chats. The Main Chat and Workers are not listed.",
+  left: 3500px,
   top: 80px,
-  width: lengthTokens.size.window-minimal-w,
-  height: lengthTokens.size.window-h,
-  border: {
-    color: colorTokens.border.shell-outer,
-    width: 0.5px,
-    position: .outside
-  },
-  shadow: [
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 20px),
-        blur-radius: 56px,
-        spread: -8px
-      }
-    },
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window-ambient,
-        offset: point(0px, 4px),
-        blur-radius: 16px
-      }
-    }
+  overrides: [
+    insert(hoverPopupBot, after = minimalCompanionZen.sheetInsetWrapper)
   ],
-  corner-radius: lengthTokens.radius.window,
-  corner-smoothing: 0.6,
-  overflow: .clip,
-  children: [windowMaterial, baseGrid, hoverPopupLevel1, hoverPopupLevel2],
 
-  baseGrid = frame {
-    width: 100%,
-    height: 100%,
-    layout: {grid: {columns: [44px, 1fr], rows: 1fr}},
-    children: [leftRail, sheetInsetWrapper],
-
-    leftRail = frame : railBlock.iconRailProjects {}
-
-    sheetInsetWrapper = frame {
-      width: 100%,
-      height: 100%,
-      layout: {grid: {columns: 1fr, rows: 1fr}},
-      children: insetPaperSheet,
-
-      insetPaperSheet = frame {
-        width: 100%,
-        height: 100%,
-        layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
-        fill: colorTokens.surface.sheet,
-        children: [sheetTopBar, conversationStream, composerDock],
-
-        sheetTopBar = frame : headerBlock.sheetHeaderWorktreeAgent {
-          width: 100%
-        }
-
-        conversationStream = frame {
-          width: 100%,
-          height: 100%,
-          layout: {
-            stack: {
-              direction: .column,
-              justify-content: .end,
-              align-items: .stretch,
-              item-gap: 12px
-            }
-          },
-          overflow: .clip,
-          padding: [12px, 16px, 8px],
-          children: [thinkingLive, summaryExpanded, liquidStream],
-
-          thinkingLive = frame : messages.reasoningStreamingStrip {
-            width: 100%
-          }
-
-          summaryExpanded = frame : messages.executionSummaryExpanded {
-            width: 100%
-          }
-
-          liquidStream = frame : messages.streamingTextLiquidInk {
-            width: 100%,
-
-            settledLine {
-              contents: "The rail is now 44 px wide. A gray dot marks unread chats on each avatar."
-            }
-          }
-        }
-
-        composerDock = frame {
-          width: 100%,
-          layout: {stack: {direction: .column, align-items: .stretch}},
-          padding: [8px, 16px, 12px],
-          children: idleComposer,
-
-          idleComposer = frame : composerBlock.composerIdle {
-            width: 100%,
-
-            tasksDockStrip {
-              display: .none
-            }
-          }
-        }
-      }
-    }
-  }
-
-  // Floating Level-1 Project Pop-up anchored beside 'Fc' icon
-  hoverPopupLevel1 = frame : railBlock.railPopupProjectForcas {
-    left: 48px,
-    top: 184px
-  }
-
-  // Floating Level-2 Cascade Pop-up anchored beside hovered 'feat/notch +'
-  hoverPopupLevel2 = frame : railBlock.railCascadeWorktreeActions {
-    left: 304px,
-    top: 308px
-  }
-
-  windowMaterial = frame : glass.sidebarLens {
-    left: 0px,
-    top: 0px,
-    width: lengthTokens.size.rail-w,
-    height: 100%,
-    ignore-stack: .true,
-    border[0].sides: [.top, .bottom, .left],
-    border[1].color: colorTokens.border.glass-edge,
-    border[1].sides: .right,
-    border[1].width: lengthTokens.size.hairline
+  hoverPopupBot = frame : railBlock.railPopupBotForcass {
+    left: 40px,
+    top: 140px,
+    ignore-stack: .true
   }
 }
 
-export minimalCompanionHoverTerm = frame {
+// The project conversation behind the rail panels.
+@variants(minimalCompanionCreateProject, minimalCompanionCreateLocked)
+export minimalCompanionHoverProjects = frame : minimalCompanionZen {
+  doc: "Hover the project, then the plus beside feat/notch. The list and the launch panel float over the conversation without moving it.",
+  left: 1380px,
+  top: 80px,
+  overrides: [
+    insert(hoverPopupLevel1, after = minimalCompanionZen.sheetInsetWrapper),
+    insert(hoverPopupLevel2, after = hoverPopupLevel1)
+  ],
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      overrides: [
+        insert(projectTopBar, after = .nil),
+        remove(
+          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.sheetTopBar
+        )
+      ],
+
+      conversationStream {
+        overrides: [
+          insert(thinkingLive, after = .nil),
+          insert(summaryExpanded, after = thinkingLive)
+        ],
+
+        summaryFolded {
+          display: .none
+        }
+
+        thinkingFolded {
+          display: .none
+        }
+
+        msgUser {
+          display: .none
+        }
+      }
+    }
+  }
+
+  @with-variant(railBlock.iconRailProjects)
+  leftRail {}
+
+  projectTopBar = frame : headerBlock.sheetHeaderWorktreeAgent {
+    width: 100%
+  }
+
+  thinkingLive = frame : messages.reasoningStreamingStrip {
+    width: 100%
+  }
+
+  summaryExpanded = frame : messages.executionSummaryExpanded {
+    width: 100%
+  }
+
+  hoverPopupLevel1 = frame : railBlock.railPopupProjectForcas {
+    left: 40px,
+    top: 140px,
+    ignore-stack: .true,
+
+    wtNotchBlock {
+      col {
+        capHover {
+          trailingCluster {
+            hoverAddBtn {
+              fill[0].color: colorTokens.surface.lens-active,
+              border[0].color: colorTokens.accent.primary-border,
+              border[0].width: lengthTokens.size.hairline
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Same component as the worktree + in the expanded sidebar, clamped 8 pt above the window edge.
+  hoverPopupLevel2 = frame : add.launchPanel {
+    left: 292px,
+    top: 316px,
+    ignore-stack: .true
+  }
+}
+
+@variants(minimalCompanionCreateTerminal)
+export minimalCompanionHoverTerm = frame : minimalCompanionZen {
   doc: "Open lab-1 from the rail to switch terminals. Active terminals have no activity dot.",
   left: 2440px,
   top: 80px,
-  width: lengthTokens.size.window-minimal-w,
-  height: lengthTokens.size.window-h,
-  border: {
-    color: colorTokens.border.shell-outer,
-    width: 0.5px,
-    position: .outside
-  },
-  shadow: [
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 20px),
-        blur-radius: 56px,
-        spread: -8px
-      }
-    },
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window-ambient,
-        offset: point(0px, 4px),
-        blur-radius: 16px
-      }
-    }
+  overrides: [
+    insert(hoverPopupHost, after = minimalCompanionZen.sheetInsetWrapper)
   ],
-  corner-radius: lengthTokens.radius.window,
-  corner-smoothing: 0.6,
-  overflow: .clip,
-  children: [windowMaterial, baseGrid, hoverPopupHost],
 
-  baseGrid = frame {
+  sheetInsetWrapper {
+    insetPaperSheet {
+      overrides: [
+        insert(termTopBar, after = .nil),
+        insert(wildTerm, after = termTopBar),
+        remove(
+          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.composerDock
+        ),
+        remove(
+          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.conversationStream
+        ),
+        remove(
+          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.sheetTopBar
+        )
+      ],
+      fill[0].color: colorTokens.surface.notch-bg,
+      layout.grid.rows: [44px, 1fr]
+    }
+  }
+
+  @with-variant(railBlock.iconRailTerm)
+  leftRail {}
+
+  termTopBar = frame : headerBlock.sheetHeaderWildTerminal {
+    width: 100%
+  }
+
+  wildTerm = frame : terminalBlock.liveWildTerminalPanel {
     width: 100%,
     height: 100%,
-    layout: {grid: {columns: [44px, 1fr], rows: 1fr}},
-    children: [leftRail, sheetInsetWrapper],
-
-    leftRail = frame : railBlock.iconRailTerm {}
-
-    sheetInsetWrapper = frame {
-      width: 100%,
-      height: 100%,
-      layout: {grid: {columns: 1fr, rows: 1fr}},
-      children: insetPaperSheet,
-
-      insetPaperSheet = frame {
-        width: 100%,
-        height: 100%,
-        layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
-        fill: colorTokens.surface.notch-bg,
-        children: [sheetTopBar, termCanvas],
-
-        sheetTopBar = frame : headerBlock.sheetHeaderWildTerminal {
-          width: 100%
-        }
-
-        termCanvas = frame {
-          width: 100%,
-          height: 100%,
-          layout: {grid: {columns: 1fr, rows: 1fr}},
-          children: wildTerm,
-
-          wildTerm = frame : terminalBlock.liveWildTerminalPanel {
-            width: 100%,
-            height: 100%,
-            corner-radius: 0px,
-            border[0].visible: .false
-          }
-        }
-      }
-    }
+    corner-radius: 0px,
+    border[0].visible: .false
   }
 
   hoverPopupHost = frame : railBlock.railPopupHostRemote {
-    left: 48px,
-    top: 184px
-  }
-
-  windowMaterial = frame : glass.sidebarLens {
-    left: 0px,
-    top: 0px,
-    width: lengthTokens.size.rail-w,
-    height: 100%,
-    ignore-stack: .true,
-    border[0].sides: [.top, .bottom, .left],
-    border[1].color: colorTokens.border.glass-edge,
-    border[1].sides: .right,
-    border[1].width: lengthTokens.size.hairline
+    left: 40px,
+    top: 140px,
+    ignore-stack: .true
   }
 }
 
+// Hover opens a create panel after 90 ms and closes it 140 ms after the pointer leaves.
+// A diagonal path toward the panel keeps it open. Focusing an input locks it until Esc or an outside click.
+export minimalCompanionCreateBot = frame : minimalCompanionZen {
+  doc: "Hover + for 90 ms to create a Bot or start a chat with one you have. Focusing Name holds the panel open until Esc or an outside click.",
+  meta: {
+    dismiss: "Esc or outside click",
+    hoverEnterMs: 90,
+    hoverExitMs: 140,
+    hoverPath: "diagonal safe triangle",
+    lock: "input focused"
+  },
+  left: 320px,
+  top: 896px,
+  overrides: [insert(create, after = minimalCompanionZen.sheetInsetWrapper)],
+
+  leftRail {
+    level1Stack {
+      addBtn {
+        fill[0].color: colorTokens.surface.lens-active,
+        border[0].color: colorTokens.accent.primary-border,
+
+        glyph {
+          fill[0].color: colorTokens.ink.primary
+        }
+
+        border[0].width: lengthTokens.size.hairline
+      }
+    }
+  }
+
+  create = frame : add.botCreatePanel {
+    left: 40px,
+    top: 296px,
+    ignore-stack: .true
+  }
+}
+
+export minimalCompanionCreateProject = frame : minimalCompanionHoverProjects {
+  doc: "Hover + in Projects to open the launch panel. The rail has one plus, so the panel names the project first.",
+  meta: {
+    dismiss: "Esc or outside click",
+    hoverEnterMs: 90,
+    hoverExitMs: 140,
+    hoverPath: "diagonal safe triangle",
+    lock: "input focused",
+    scope: "project"
+  },
+  left: 1380px,
+  top: 896px,
+  overrides: [
+    insert(create, after = minimalCompanionZen.sheetInsetWrapper),
+    remove(minimalCompanionHoverProjects.hoverPopupLevel1),
+    remove(minimalCompanionHoverProjects.hoverPopupLevel2)
+  ],
+
+  leftRail {
+    level1Stack {
+      addBtn {
+        border[0].color: colorTokens.accent.primary-border,
+        fill[0].color: colorTokens.surface.lens-active,
+
+        glyph {
+          fill[0].color: colorTokens.ink.primary
+        }
+
+        border[0].width: lengthTokens.size.hairline
+      }
+    }
+  }
+
+  create = frame : add.launchRail {
+    left: 40px,
+    top: 236px,
+    ignore-stack: .true
+  }
+}
+
+export minimalCompanionCreateLocked = frame : minimalCompanionHoverProjects {
+  doc: "Branch has focus, so the panel is locked. The pointer can leave without closing it. Esc or an outside click closes it.",
+  meta: {dismiss: "Esc or outside click", locked: .true, scope: "project"},
+  left: 3500px,
+  top: 896px,
+  overrides: [
+    insert(create, after = minimalCompanionZen.sheetInsetWrapper),
+    remove(minimalCompanionHoverProjects.hoverPopupLevel1),
+    remove(minimalCompanionHoverProjects.hoverPopupLevel2)
+  ],
+
+  leftRail {
+    level1Stack {
+      addBtn {
+        border[0].color: colorTokens.accent.primary-border,
+        fill[0].color: colorTokens.surface.lens-active,
+
+        glyph {
+          fill[0].color: colorTokens.ink.primary
+        }
+
+        border[0].width: lengthTokens.size.hairline
+      }
+    }
+  }
+
+  create = frame : add.launchNewWorktree {
+    left: 40px,
+    top: 172px,
+    ignore-stack: .true,
+
+    projectField {
+      display: .visible
+    }
+  }
+}
+
+export minimalCompanionCreateTerminal = frame : minimalCompanionHoverTerm {
+  doc: "Hover + in Term to pick a host. Nothing has focus yet, so leaving closes it. Clicking the search field locks the picker.",
+  meta: {
+    dismiss: "Esc or outside click",
+    hoverEnterMs: 90,
+    hoverExitMs: 140,
+    hoverPath: "diagonal safe triangle",
+    lock: "input focused"
+  },
+  left: 2440px,
+  top: 896px,
+  overrides: [
+    insert(create, after = minimalCompanionZen.sheetInsetWrapper),
+    remove(minimalCompanionHoverTerm.hoverPopupHost)
+  ],
+
+  leftRail {
+    level1Stack {
+      addBtn {
+        border[0].color: colorTokens.accent.primary-border,
+        fill[0].color: colorTokens.surface.lens-active,
+
+        glyph {
+          fill[0].color: colorTokens.ink.primary
+        }
+
+        border[0].width: lengthTokens.size.hairline
+      }
+    }
+  }
+
+  create = frame : add.sshHostPickerPopover {
+    left: 40px,
+    top: 236px,
+    ignore-stack: .true,
+
+    searchBar {
+      searchSurface {
+        border[0].color: colorTokens.border.strong,
+        border[0].width: lengthTokens.size.hairline
+      }
+
+      queryCluster {
+        caret {
+          display: .none
+        }
+      }
+    }
+  }
+}
+
+// Workers report in the content column only: dock, roster, approvals and callbacks.
 @variants(
-  companionBotWorkersCollapsed,
-  companionBotWorkersAll,
   companionBotSessions,
   companionMiraApproval,
   companionIrisQuestion,
   companionItemQuestion
 )
-export companionBotWorkers = frame : minimalCompanionZen {
-  doc: "The main turn has ended. Pending workers keep the Bot and its chat marked.",
+export companionBotOwnStatus = frame : minimalCompanionZen {
+  doc: "The main turn has ended and two workers wait in the content column. The Bot and its chat stay unmarked in the sidebar.",
+  meta: {needsYou: 2, turnWorking: .false, workers: 5},
   left: 320px,
-  top: 896px,
+  top: 1712px,
   width: lengthTokens.size.window-w,
   layout.grid.columns: [240px, 1fr],
   overrides: [
@@ -394,12 +486,12 @@ export companionBotWorkers = frame : minimalCompanionZen {
 
   sheetInsetWrapper {
     insetPaperSheet {
-      sheetTopBar {
-        titleCluster {
-          connections[0].target: companionBotSessions,
-          connections[0].label: "Session list"
-        }
-      }
+      overrides: [
+        insert(
+          workerRegion,
+          after = minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.sheetTopBar
+        )
+      ],
 
       conversationStream {
         liquidStream {
@@ -420,6 +512,8 @@ export companionBotWorkers = frame : minimalCompanionZen {
           }
         }
       }
+
+      layout.grid.rows: [.auto, .auto, 1fr, .auto]
     }
   }
 
@@ -427,206 +521,25 @@ export companionBotWorkers = frame : minimalCompanionZen {
     width: lengthTokens.size.sidebar-w
   }
 
-  leftSidebar = frame : sidebarBlock.sidebarBotWorkers {
-    navScroll {
-      botsList {
-        botForcass {
-          chatsRailWrap {
-            chatsRail {
-              workers {
-                expand {
-                  connections[0].target: companionBotWorkersAll,
-                  connections[0].label: "Show all"
-                }
+  leftSidebar = frame : sidebarBlock.sidebarBotsIdle {}
 
-                viewport {
-                  iris {
-                    detail {
-                      identity {
-                        open {
-                          connections[0].target: companionIrisQuestion,
-                          connections[0].label: "Open Iris"
-                        }
-                      }
-                    }
-                  }
+  workerRegion = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    padding: [0px, 16px],
+    children: dock,
 
-                  mira {
-                    detail {
-                      identity {
-                        open {
-                          connections[0].target: companionMiraApproval,
-                          connections[0].label: "Open Mira"
-                        }
-                      }
-                    }
-                  }
-                }
-
-                disclosure {
-                  connections[0].target: companionBotWorkersCollapsed,
-                  connections[0].label: "Collapse"
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-export companionBotWorkersCollapsed = frame : companionBotWorkers {
-  doc: "The chat keeps its summary when details are collapsed.",
-  left: 1520px,
-  top: 896px,
-
-  @with-variant(sidebarBlock.sidebarBotWorkersCollapsed)
-  leftSidebar {
-    navScroll {
-      botsList {
-        botForcass {
-          chatsRailWrap {
-            chatsRail {
-              workers {
-                disclosure {
-                  connections[0].target: companionBotWorkers,
-                  connections[0].label: "Expand"
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-export companionBotWorkersAll = frame : companionBotWorkers {
-  doc: "The full list scrolls inside the sidebar.",
-  left: 2720px,
-  top: 896px,
-
-  @with-variant(sidebarBlock.sidebarBotWorkersAll)
-  leftSidebar {
-    navScroll {
-      botsList {
-        botForcass {
-          chatsRailWrap {
-            chatsRail {
-              workers {
-                expand {
-                  connections[0].target: companionBotWorkers,
-                  connections[0].label: "Show fewer"
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-@variants(minimalCompanionHoverBotAll)
-export minimalCompanionHoverBot = frame : minimalCompanionZen {
-  doc: "Hover or focus the Bot on the 44 pt rail. Open resolves the same worker as in the standard sidebar.",
-  left: 320px,
-  top: 1712px,
-  overrides: [
-    insert(hoverPopupBot, after = minimalCompanionZen.sheetInsetWrapper)
-  ],
-
-  sheetInsetWrapper {
-    insetPaperSheet {
-      conversationStream {
-        liquidStream {
-          activeRevealLine {
-            display: .none
-          }
-
-          settledLine {
-            contents: "Mira needs permission to write snapshots. Iris is waiting for a branch."
-          }
-        }
-
-        msgUser {
-          bubble {
-            msgText {
-              contents: "Check transcript scrolling and update the snapshots."
-            }
-          }
-        }
-      }
-    }
-  }
-
-  @with-variant(railBlock.iconRailBotPending)
-  leftRail {}
-
-  hoverPopupBot = frame : railBlock.railPopupBotWorkers {
-    left: 48px,
-    top: 148px,
-    ignore-stack: .true,
-
-    chatList {
-      workers {
-        expand {
-          connections[0].target: minimalCompanionHoverBotAll,
-          connections[0].label: "Show all"
-        }
-
-        viewport {
-          iris {
-            detail {
-              identity {
-                open {
-                  connections[0].target: companionIrisQuestion,
-                  connections[0].label: "Open Iris"
-                }
-              }
-            }
-          }
-
-          mira {
-            detail {
-              identity {
-                open {
-                  connections[0].target: companionMiraApproval,
-                  connections[0].label: "Open Mira"
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-export minimalCompanionHoverBotAll = frame : minimalCompanionHoverBot {
-  doc: "Keep the popup within the window as the roster grows. Scroll only the list.",
-  left: 1380px,
-  top: 1712px,
-
-  @with-variant(railBlock.railPopupBotWorkersAll)
-  hoverPopupBot {
-    chatList {
-      workers {
-        expand {
-          connections[0].target: minimalCompanionHoverBot,
-          connections[0].label: "Show fewer"
-        }
-      }
+    dock = frame : workers.workerDockAttention {
+      width: 100%
     }
   }
 }
 
 @variants(companionBotNeedsYouList)
-export companionBotSessions = frame : companionBotWorkers {
-  doc: "Use the title menu to find pending requests across this Bot.",
-  left: 320px,
-  top: 2528px,
+export companionBotSessions = frame : companionBotOwnStatus {
+  doc: "The title menu lists every pending request. An item question marks the Bot and its chat. Waiting workers count here and leave the sidebar alone.",
+  left: 1520px,
+  top: 1712px,
   overrides: [insert(menu, after = minimalCompanionZen.sheetInsetWrapper)],
 
   sheetInsetWrapper {
@@ -634,10 +547,41 @@ export companionBotSessions = frame : companionBotWorkers {
       @with-variant(headerBlock.sheetHeaderBotSessionsOpen)
       sheetTopBar {
         titleCluster {
-          connections[0].target: companionBotWorkers,
+          connections[0].target: companionBotOwnStatus,
           connections[0].label: "Close"
         }
       }
+    }
+  }
+
+  @with-variant(sidebarBlock.sidebarBotsNeedsYou)
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          chatsRailWrap {
+            chatsRail {
+              overrides: [
+                insert(
+                  itemChat,
+                  after = sidebarBlock.sidebarBots.navScroll.botsList.botForcass.chatsRailWrap.chatsRail.chat1
+                )
+              ],
+
+              @with-variant(subrows.botChatRowSelected)
+              chat1 {}
+            }
+          }
+        }
+      }
+    }
+  }
+
+  itemChat = frame : subrows.botChatRowNeedsYou {
+    width: 100%,
+
+    chatTitle {
+      contents: "Review access"
     }
   }
 
@@ -654,8 +598,8 @@ export companionBotSessions = frame : companionBotWorkers {
 
 export companionBotNeedsYouList = frame : companionBotSessions {
   doc: "Follow a request to the original chat or item. Open in Orca opens the full activity view.",
-  left: 1520px,
-  top: 2528px,
+  left: 2720px,
+  top: 1712px,
 
   @with-variant(headerBlock.sessionListNeedsYou)
   menu {
@@ -682,40 +626,19 @@ export companionBotNeedsYouList = frame : companionBotSessions {
   }
 }
 
-export companionMiraApproval = frame : companionBotWorkers {
-  doc: "Both Open and the title menu navigate to Mira’s own chat. This example permits a single write.",
+export companionMiraApproval = frame : companionBotOwnStatus {
+  doc: "The dock and the title menu both open Mira’s own chat in the content column. The sidebar keeps the parent chat selected.",
   left: 320px,
-  top: 3344px,
-
-  leftSidebar {
-    navScroll {
-      botsList {
-        botForcass {
-          chatsRailWrap {
-            chatsRail {
-              workers {
-                viewport {
-                  mira {
-                    fill[0].color: colorTokens.surface.shell-selected,
-                    corner-radius: lengthTokens.radius.row
-                  }
-                }
-              }
-
-              chat1 {
-                selection {
-                  display: .none
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
+  top: 2528px,
 
   sheetInsetWrapper {
     insetPaperSheet {
+      workerRegion {
+        display: .none
+      }
+
+      layout.grid.rows: [.auto, 1fr, .auto],
+
       sheetTopBar {
         titleCluster {
           sessionTitle {
@@ -788,40 +711,19 @@ export companionMiraApproval = frame : companionBotWorkers {
   }
 }
 
-export companionIrisQuestion = frame : companionBotWorkers {
+export companionIrisQuestion = frame : companionBotOwnStatus {
   doc: "Open the pending question in Iris’s chat. Keep the draft local to this request.",
   left: 1520px,
-  top: 3344px,
-
-  leftSidebar {
-    navScroll {
-      botsList {
-        botForcass {
-          chatsRailWrap {
-            chatsRail {
-              workers {
-                viewport {
-                  iris {
-                    fill[0].color: colorTokens.surface.shell-selected,
-                    corner-radius: lengthTokens.radius.row
-                  }
-                }
-              }
-
-              chat1 {
-                selection {
-                  display: .none
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
+  top: 2528px,
 
   sheetInsetWrapper {
     insetPaperSheet {
+      workerRegion {
+        display: .none
+      }
+
+      layout.grid.rows: [.auto, 1fr, .auto],
+
       sheetTopBar {
         titleCluster {
           sessionTitle {
@@ -890,52 +792,23 @@ export companionIrisQuestion = frame : companionBotWorkers {
   }
 }
 
-export companionItemQuestion = frame : companionBotWorkers {
-  doc: "Focus the source item and its question. Open in Orca leads to the full item.",
+export companionItemQuestion = frame : companionBotOwnStatus {
+  doc: "An item question belongs to the Bot itself, so its row and chat show Needs You. Open in Orca leads to the full item.",
   left: 2720px,
-  top: 3344px,
-
-  leftSidebar {
-    navScroll {
-      botsList {
-        botForcass {
-          chatsRailWrap {
-            chatsRail {
-              workers {
-                display: .none
-              }
-
-              chat1 {
-                chatTitle {
-                  contents: "Review access"
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
+  top: 2528px,
 
   sheetInsetWrapper {
     insetPaperSheet {
-      sheetTopBar {
-        titleCluster {
-          sessionTitle {
-            contents: "Item #42 · Review access"
-          }
-        }
+      composerDock {
+        display: .none
       }
 
+      layout.grid.rows: [.auto, 1fr, .auto],
+
       conversationStream {
-        padding-bottom: 16px,
         overrides: [insert(request, after = .nil)],
 
-        msgUser {
-          display: .none
-        }
-
-        thinkingFolded {
+        liquidStream {
           display: .none
         }
 
@@ -943,14 +816,59 @@ export companionItemQuestion = frame : companionBotWorkers {
           display: .none
         }
 
-        liquidStream {
+        thinkingFolded {
           display: .none
         }
+
+        msgUser {
+          display: .none
+        }
+
+        padding-bottom: 16px
       }
 
-      composerDock {
+      workerRegion {
         display: .none
       }
+
+      sheetTopBar {
+        titleCluster {
+          sessionTitle {
+            contents: "Item #42 · Review access"
+          }
+        }
+      }
+    }
+  }
+
+  @with-variant(sidebarBlock.sidebarBotsNeedsYou)
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          chatsRailWrap {
+            chatsRail {
+              overrides: [
+                insert(
+                  itemChat,
+                  after = sidebarBlock.sidebarBots.navScroll.botsList.botForcass.chatsRailWrap.chatsRail.chat1
+                )
+              ],
+
+              @with-variant(subrows.botChatRow)
+              chat1 {}
+            }
+          }
+        }
+      }
+    }
+  }
+
+  itemChat = frame : subrows.botChatRowSelectedNeedsYou {
+    width: 100%,
+
+    chatTitle {
+      contents: "Review access"
     }
   }
 
@@ -981,6 +899,229 @@ export companionItemQuestion = frame : companionBotWorkers {
 
       open {
         display: .visible
+      }
+    }
+  }
+}
+
+// The rail follows the same rule as the sidebar: the avatar is the Main Chat, the popup lists side chats.
+export minimalCompanionMainChat = frame : minimalCompanionZen {
+  doc: "Click the avatar, or the popup header, to open the Main Chat. The header carries the selection and only side chats follow it.",
+  meta: {chat: "main", click: "Bot avatar or popup header", sideChats: 3},
+  left: 320px,
+  top: 3344px,
+  overrides: [insert(chats, after = minimalCompanionZen.sheetInsetWrapper)],
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        msgUser {
+          bubble {
+            width: .auto,
+
+            msgText {
+              width: .auto,
+              contents: "What is left before the release?"
+            }
+          }
+        }
+
+        liquidStream {
+          activeRevealLine {
+            display: .none
+          }
+
+          settledLine {
+            contents: "Two items. The scroll fix needs your review, and the app needs a signed build."
+          }
+        }
+
+        summaryFolded {
+          display: .none
+        }
+
+        thinkingFolded {
+          display: .none
+        }
+      }
+
+      @with-variant(headerBlock.sheetHeaderBotMain)
+      sheetTopBar {
+        titleCluster {
+          sessionTitle {
+            contents: "forcass"
+          }
+        }
+      }
+    }
+  }
+
+  leftRail {
+    level1Stack {
+      item1Active {
+        meta: {help: "forcass · Unread"},
+
+        @with-variant(badges.avatarRailUnread)
+        avatarBox {}
+      }
+    }
+  }
+
+  chats = frame : railBlock.railPopupBotMainChat {
+    left: 40px,
+    top: 140px,
+    ignore-stack: .true
+  }
+}
+
+export minimalCompanionMainOnly = frame : minimalCompanionZen {
+  doc: "infra-watch has no side chats, so its popup is only the Bot’s name and +.",
+  meta: {chat: "main", click: "Bot avatar or popup header", sideChats: 0},
+  left: 1380px,
+  top: 3344px,
+  overrides: [insert(chats, after = minimalCompanionZen.sheetInsetWrapper)],
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        msgUser {
+          bubble {
+            width: .auto,
+
+            msgText {
+              width: .auto,
+              contents: "Watch the release build tonight."
+            }
+          }
+        }
+
+        liquidStream {
+          activeRevealLine {
+            display: .none
+          }
+
+          settledLine {
+            contents: "The build passed. No alerts since 21:14."
+          }
+        }
+
+        summaryFolded {
+          display: .none
+        }
+
+        thinkingFolded {
+          display: .none
+        }
+      }
+
+      @with-variant(headerBlock.sheetHeaderBotMain)
+      sheetTopBar {
+        titleCluster {
+          sessionTitle {
+            contents: "infra-watch"
+          }
+        }
+      }
+    }
+  }
+
+  leftRail {
+    level1Stack {
+      item3Idle {
+        overrides: [insert(openLens, after = .nil)]
+      }
+
+      item1Active {
+        activeLens {
+          display: .none
+        }
+      }
+    }
+  }
+
+  openLens = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    corner-radius: lengthTokens.radius.sm
+  }
+
+  chats = frame : railBlock.railPopupBotMainOnly {
+    left: 40px,
+    top: 232px,
+    ignore-stack: .true,
+
+    popHeader {
+      selection {
+        display: .visible
+      }
+    }
+  }
+}
+
+@variants(minimalUsageMidScroll)
+export minimalUsageOverflow = frame : minimalCompanionZen {
+  doc: "Scroll down for more accounts. Fade the top edge once earlier readings move out of view.",
+  left: 2440px,
+  top: 3344px,
+
+  leftRail {
+    bottomActions {
+      usageViewport {
+        maskGroup {
+          usageStack {
+            third {
+              percent {
+                fill[0].color: colorTokens.accent.error,
+                contents: "100"
+              }
+
+              meta: {help: "Antigravity · 100% · Local, lab-1, gpu-01"}
+            }
+
+            fourth {
+              display: .visible
+            }
+
+            fifth {
+              display: .visible
+            }
+
+            sixth {
+              display: .visible
+            }
+          }
+
+          edgeFade {
+            display: .visible
+          }
+        }
+      }
+    }
+  }
+}
+
+minimalUsageMidScroll = frame : minimalUsageOverflow {
+  doc: "Mid-scroll with accounts above and below the viewport.",
+  left: 320px,
+  top: 4160px,
+
+  leftRail {
+    bottomActions {
+      usageViewport {
+        maskGroup {
+          usageStack {
+            layout.stack.justify-content: .center,
+            padding-top: 28px,
+            padding-bottom: 0px
+          }
+
+          topFade {
+            display: .visible
+          }
+        }
       }
     }
   }

@@ -7,6 +7,7 @@ import "resources/assets/chart.svg" as chartIcon
 import "blocks/composer.elyx" as composerBlock
 import "resources/assets/refresh.svg" as refreshIcon
 import "blocks/worker-approvals.elyx" as decisions
+import "blocks/sidebar.elyx" as sidebarBlock
 import "screens/companion-workers.elyx" as workers
 import "screens/chat-agent-detail.elyx" as agentDetail
 import "resources/assets/plug.svg" as plugIcon
@@ -361,7 +362,7 @@ export protocolInlineVisuals = frame {
             display: .none
           }
 
-          layout.grid.columns: [16px, 1fr, .auto]
+          layout.grid.columns: [12px, 1fr, .auto]
         }
       }
     }
@@ -1483,42 +1484,21 @@ export orcaTranscriptKit = frame {
 // The three personal drafts are independent. Both the scroll position and editor contents survive the acknowledgement.
 @variants(protocolMailDelivered)
 export protocolMailWaiting = frame : workers.companionWorkersCleared {
-  doc: "One worker report awaits delivery in history. The three personal drafts stay in the queue.",
+  doc: "One worker report awaits delivery in history. The three personal drafts stay in the queue. The chat itself is working, so forcass shows the ring.",
   meta: {delivery: "waiting", personalCount: 3, turnWorking: .true},
   left: 320px,
   top: 3424px,
 
-  leftSidebar {
-    navScroll {
-      botsList {
-        botForcass {
-          botRow {
-            avatarBox {
-              statusPip {
-                display: .visible
-              }
-            }
-          }
+  workerSheet {
+    composerDock {
+      overrides: [insert(active, after = .nil)],
 
-          chatsRailWrap {
-            chatsRail {
-              chat1 {
-                statusWrap {
-                  dot {
-                    display: .visible
-                  }
-                }
-              }
-            }
-          }
-        }
+      editor {
+        display: .none
       }
     }
-  }
 
-  workerSheet {
     conversationStream {
-      layout.stack.justify-content: .start,
       overrides: [
         insert(
           mail,
@@ -1530,11 +1510,11 @@ export protocolMailWaiting = frame : workers.companionWorkersCleared {
         )
       ],
 
-      report {
+      receipt {
         display: .none
       }
 
-      grant {
+      report {
         display: .none
       }
 
@@ -1542,7 +1522,7 @@ export protocolMailWaiting = frame : workers.companionWorkersCleared {
         display: .none
       }
 
-      receipt {
+      grant {
         display: .none
       }
 
@@ -1551,16 +1531,13 @@ export protocolMailWaiting = frame : workers.companionWorkersCleared {
           contents: "I’m reviewing the last two runs before updating the pull request."
         }
       }
-    }
 
-    composerDock {
-      overrides: [insert(active, after = .nil)],
-
-      editor {
-        display: .none
-      }
+      layout.stack.justify-content: .start
     }
   }
+
+  @with-variant(sidebarBlock.sidebarBots)
+  leftSidebar {}
 
   mail = frame : messages.agentMailWaiting {
     width: 100%,

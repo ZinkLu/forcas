@@ -358,12 +358,12 @@ export companionFileBinaryPreview = frame {
 }
 
 export companionFileMinimalSearch = frame {
-  doc: "Search files without closing the document.",
+  doc: "Search files without closing the document. 36 pt rail, 692 pt document and 208 pt drawer. Opening the drawer widens either window by 216 pt.",
   left: 1720px,
   top: 1632px,
   width: 936px,
   height: l.size.window-h,
-  layout: {grid: {columns: [44px, 1fr, 208px], rows: 1fr}},
+  layout: {grid: {columns: [36px, 1fr, 208px], rows: 1fr}},
   shadow: [
     {
       drop-shadow: {
@@ -439,8 +439,8 @@ export companionFileVideoPreview = frame : companionFileMediaPreview {
   rightFileTree {
     treeBody {
       fileVideo {
-        fill[0].color: c.surface.shell-selected,
         border[0].color: c.border.subtle,
+        fill[0].color: c.surface.shell-selected,
 
         name {
           fill[0].color: c.ink.primary,

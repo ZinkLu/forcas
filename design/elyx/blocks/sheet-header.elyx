@@ -9,18 +9,17 @@ import "tokens/fonts.elyx" as f
 import "controls/status-dot.elyx" as dots
 import "controls/badge.elyx" as badges
 import "resources/assets/claude.svg" as claude
+import "resources/assets/bot.svg" as bot
 import "controls/glass.elyx" as glass
 import "controls/icon-button.elyx" as buttons
 import "controls/action-button.elyx" as actions
 import "controls/sidebar-subrow.elyx" as leaves
 import "resources/assets/swift.svg" as swift
-import "resources/assets/chevron-down.svg" as down
-import "resources/assets/check.svg" as check
 import "resources/assets/plus.svg" as plus
-import "resources/assets/pin.svg" as pin
 import "resources/assets/server.svg" as server
 import "resources/assets/laptop.svg" as laptop
-import "resources/assets/bot.svg" as bot
+import "resources/assets/chevron-down.svg" as down
+import "resources/assets/check.svg" as check
 import "resources/assets/activity.svg" as activity
 import "resources/assets/panel-right.svg" as panelRight
 import "resources/assets/target.svg" as targetIcon
@@ -29,8 +28,8 @@ import "resources/assets/repo.svg" as repo
 // The header stretches with the center column. Hidden triggers leave no gaps.
 @variants(
   sheetHeaderBotPortsOpen,
-  sheetHeaderBotQuotaOpen,
-  sheetHeaderBotSessionsOpen
+  sheetHeaderBotSessionsOpen,
+  sheetHeaderBotMain
 )
 export sheetHeaderBot = frame {
   meta: {code: "Sources/Forcas/Workspace/SheetHeader.swift#SheetHeader"},
@@ -57,23 +56,24 @@ export sheetHeaderBot = frame {
     children: [botBadge, sessionTitle, threadChevron],
 
     botBadge = frame {
-      height: 24px,
+      height: l.size.chip-h,
       layout: {stack: {align-items: .center, item-gap: 4px}},
       fill: c.surface.shell-hover,
-      border: {color: c.border.subtle, width: 0.5px},
-      corner-radius: l.radius.sm,
+      border: {color: c.border.subtle, width: l.size.hairline},
+      corner-radius: l.radius.pill,
       padding: [0px, 8px],
       children: [bIco, bName],
 
       bIco = asset {
         meta: {source: "row.icon.bot"},
-        width: 12px,
-        height: 12px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.accent.primary,
         contents: bot
       }
 
       bName = text {
+        meta: {lineLimit: 1, truncation: "tail"},
         fill: c.ink.primary,
         contents: "forcass",
         font-size: n.typeSize.micro,
@@ -85,6 +85,7 @@ export sheetHeaderBot = frame {
     }
 
     sessionTitle = text {
+      meta: {lineLimit: 1, truncation: "tail"},
       fill: c.ink.primary,
       contents: "Forcas v2 protocol",
       font-size: n.typeSize.title,
@@ -95,8 +96,8 @@ export sheetHeaderBot = frame {
     }
 
     threadChevron = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.tertiary,
       contents: down
     }
@@ -105,20 +106,14 @@ export sheetHeaderBot = frame {
   actionCluster = frame {
     height: 28px,
     layout: {stack: {align-items: .center, item-gap: 8px}},
-    children: [quotaTrigger, portsTrigger, locateBtn],
-
-    quotaTrigger = frame : badges.quotaPillWarn {}
+    children: [portsTrigger, locateBtn],
 
     portsTrigger = frame : badges.portPill {}
 
     locateBtn = frame : buttons.iconButton {
       meta: {label: "Locate in sidebar"},
-      width: 28px,
-      height: 28px,
 
       glyph {
-        width: 16px,
-        height: 16px,
         contents: targetIcon
       }
     }
@@ -135,24 +130,31 @@ export sheetHeaderBotPortsOpen = frame : sheetHeaderBot {
   }
 }
 
-export sheetHeaderBotQuotaOpen = frame : sheetHeaderBot {
-  left: 320px,
-  top: 240px,
-
-  actionCluster {
-    @with-variant(badges.quotaPillActive)
-    quotaTrigger {}
-  }
-}
-
 export sheetHeaderBotSessionsOpen = frame : sheetHeaderBot {
   left: 320px,
-  top: 336px,
+  top: 240px,
 
   titleCluster {
     threadChevron {
       fill[0].color: c.ink.primary,
       transform: [-1, 0, 0, 0, -1, 0]
+    }
+  }
+}
+
+export sheetHeaderBotMain = frame : sheetHeaderBot {
+  doc: "The Main Chat takes the Bot’s name as its title, so the parent chip is not repeated.",
+  meta: {chat: "main"},
+  left: 320px,
+  top: 336px,
+
+  titleCluster {
+    botBadge {
+      display: .none
+    }
+
+    sessionTitle {
+      contents: "firebuddy"
     }
   }
 }
@@ -187,22 +189,23 @@ export sheetHeaderWorktreeAgent = frame {
     children: [worktreeBadge, sessionCluster],
 
     worktreeBadge = frame {
-      height: 24px,
+      height: l.size.chip-h,
       layout: {stack: {align-items: .center, item-gap: 4px}},
       fill: c.surface.sheet-subtle,
-      border: {color: c.border.subtle, width: 0.5px},
-      corner-radius: l.radius.sm,
+      border: {color: c.border.subtle, width: l.size.hairline},
+      corner-radius: l.radius.pill,
       padding: [0px, 8px],
       children: [wtDot, wtPath, wtHost],
 
       wtDot = shape {
         width: l.size.activity-dot,
         height: l.size.activity-dot,
-        fill: c.accent.wt-rail-1,
+        fill: c.accent.wt-rail-1-line,
         type: .ellipse
       }
 
       wtPath = text {
+        meta: {lineLimit: 1, truncation: "tail"},
         fill: c.ink.primary,
         contents: "Forcas / main",
         font-size: n.typeSize.micro,
@@ -228,13 +231,14 @@ export sheetHeaderWorktreeAgent = frame {
       children: [sessionIco, sessionTitle],
 
       sessionIco = asset {
-        width: 12px,
-        height: 12px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.agent-icon,
         contents: claude
       }
 
       sessionTitle = text {
+        meta: {lineLimit: 1, truncation: "tail"},
         fill: c.ink.primary,
         contents: "Phase 0 architecture",
         font-size: n.typeSize.title,
@@ -249,32 +253,22 @@ export sheetHeaderWorktreeAgent = frame {
   actionCluster = frame {
     height: 28px,
     layout: {stack: {align-items: .center, item-gap: 8px}},
-    children: [quotaTrigger, portsTrigger, filesToggleBtn, locateBtn],
-
-    quotaTrigger = frame : badges.quotaPillWarn {}
+    children: [portsTrigger, filesToggleBtn, locateBtn],
 
     portsTrigger = frame : badges.portPill {}
 
     filesToggleBtn = frame : buttons.iconButton {
       meta: {label: "Toggle File Drawer"},
-      width: 28px,
-      height: 28px,
 
       glyph {
-        width: 16px,
-        height: 16px,
         contents: panelRight
       }
     }
 
     locateBtn = frame : buttons.iconButton {
       meta: {label: "Locate in sidebar"},
-      width: 28px,
-      height: 28px,
 
       glyph {
-        width: 16px,
-        height: 16px,
         contents: targetIcon
       }
     }
@@ -314,7 +308,7 @@ export sheetHeaderWorktreeFilesOpen = frame : sheetHeaderWorktreeAgent {
 export sheetHeaderNoSelection = frame : sheetHeaderWorktreeAgent {
   left: 320px,
   top: 720px,
-  width: 676px,
+  width: 684px,
 
   titleCluster {
     worktreeBadge {
@@ -333,10 +327,6 @@ export sheetHeaderNoSelection = frame : sheetHeaderWorktreeAgent {
   }
 
   actionCluster {
-    quotaTrigger {
-      display: .none
-    }
-
     locateBtn {
       display: .none
     }
@@ -407,28 +397,6 @@ export sheetHeaderWorktreeTerminal = frame : sheetHeaderWorktreeAgent {
   }
 
   actionCluster {
-    quotaTrigger {
-      ringBadge {
-        providerIco {
-          fill[0].color: c.surface.notch-ink
-        }
-
-        arcIco {
-          fill[0].color: rgb(100%, 69.8039%, 32.549%)
-        }
-      }
-
-      pctTxt {
-        fill[0].color: c.surface.notch-ink
-      }
-
-      lens {
-        fill[0].color: rgb(100%, 100%, 100%, 9%),
-        border[0].color: c.surface.notch-border,
-        shadow[1].inner-shadow.color: rgb(100%, 100%, 100%, 6%)
-      }
-    }
-
     portsTrigger {
       globe {
         fill[0].color: c.surface.notch-ink
@@ -488,17 +456,17 @@ export sheetHeaderWildTerminal = frame {
     children: [hostBadge, sessionCluster],
 
     hostBadge = frame {
-      height: 24px,
+      height: l.size.chip-h,
       layout: {stack: {align-items: .center, item-gap: 4px}},
       fill: rgb(100%, 100%, 100%, 8%),
-      border: {color: c.surface.notch-border, width: 0.5px},
-      corner-radius: l.radius.sm,
+      border: {color: c.surface.notch-border, width: l.size.hairline},
+      corner-radius: l.radius.pill,
       padding: [0px, 8px],
       children: [hIco, hTxt],
 
       hIco = asset {
-        width: 12px,
-        height: 12px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: rgb(73.3333%, 76.8627%, 82.7451%),
         contents: server
       }
@@ -519,13 +487,14 @@ export sheetHeaderWildTerminal = frame {
       children: [termIco, termTitle],
 
       termIco = asset {
-        width: 12px,
-        height: 12px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: rgb(83.9216%, 85.8824%, 89.8039%),
         contents: activity
       }
 
       termTitle = text {
+        meta: {lineLimit: 1, truncation: "tail"},
         fill: c.surface.notch-ink,
         contents: "htop · gpu check",
         font-size: n.typeSize.body,
@@ -540,29 +509,7 @@ export sheetHeaderWildTerminal = frame {
   actionCluster = frame {
     height: 28px,
     layout: {stack: {align-items: .center, item-gap: 8px}},
-    children: [quotaTrigger, portsTrigger, filesToggleBtn, locateBtn],
-
-    quotaTrigger = frame : badges.quotaPillWarn {
-      ringBadge {
-        providerIco {
-          fill[0].color: c.surface.notch-ink
-        }
-
-        arcIco {
-          fill[0].color: rgb(100%, 69.8039%, 32.549%)
-        }
-      }
-
-      pctTxt {
-        fill[0].color: c.surface.notch-ink
-      }
-
-      lens {
-        fill[0].color: rgb(100%, 100%, 100%, 9%),
-        border[0].color: c.surface.notch-border,
-        shadow[1].inner-shadow.color: rgb(100%, 100%, 100%, 6%)
-      }
-    }
+    children: [portsTrigger, filesToggleBtn, locateBtn],
 
     portsTrigger = frame : badges.portPill {
       globe {
@@ -582,26 +529,18 @@ export sheetHeaderWildTerminal = frame {
 
     filesToggleBtn = frame : buttons.iconButton {
       meta: {label: "Toggle File Drawer"},
-      width: 28px,
-      height: 28px,
 
       glyph {
         fill[0].color: rgb(83.9216%, 85.8824%, 89.8039%),
-        width: 16px,
-        height: 16px,
         contents: panelRight
       }
     }
 
     locateBtn = frame : buttons.iconButton {
       meta: {label: "Locate in sidebar"},
-      width: 28px,
-      height: 28px,
 
       glyph {
         fill[0].color: rgb(83.9216%, 85.8824%, 89.8039%),
-        width: 16px,
-        height: 16px,
         contents: targetIcon
       }
     }
@@ -631,10 +570,10 @@ export sheetHeaderWildTerminalFilesOpen = frame : sheetHeaderWildTerminal {
 
 // Anchor at sidebar width + 16, y 52. Selection stays checked while focus moves.
 // Up and Down cycle through leaves. Return opens the focused leaf. Hover replaces
-// the 20px activity slot with Close, disabled while busy. Limit the list to 348px.
+// the 24px activity slot with Close, disabled while busy. Limit the list to 348px.
 @variants(sessionListEmpty, sessionListPending)
 export sessionListPopover = frame {
-  doc: "Move focus with the arrow keys. Return switches sessions.",
+  doc: "Side chats only. The Bot name opens its Main Chat. Move focus with the arrow keys. Return switches chats.",
   meta: {code: "Sources/Forcas/Workspace/ContextActions.swift#SessionList"},
   left: 1280px,
   top: 48px,
@@ -656,7 +595,7 @@ export sessionListPopover = frame {
     height: 28px,
     layout: {
       grid: {
-        columns: [16px, 1fr, 24px],
+        columns: [12px, 1fr, 24px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -668,13 +607,14 @@ export sessionListPopover = frame {
 
     identity = asset {
       meta: {source: "row.icon.bot"},
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.primary,
       contents: bot
     }
 
     name = text {
+      meta: {lineLimit: 1, truncation: "tail"},
       fill: c.ink.primary,
       contents: "forcass",
       font-size: n.typeSize.label,
@@ -691,8 +631,6 @@ export sessionListPopover = frame {
       fill[0].color: c.surface.shell-hover,
 
       glyph {
-        width: 12px,
-        height: 12px,
         contents: plus
       }
     }
@@ -708,18 +646,16 @@ export sessionListPopover = frame {
     selected = frame : leaves.botChatRowRunning {
       width: 100%,
       padding-right: 4px,
-      layout.grid.columns: [12px, 1fr, 12px, 20px],
+      layout.grid.columns: [12px, 1fr, 12px, 24px],
       overrides: [insert(selectedMark, after = leaves.botChatRow.chatTitle)],
 
       chatTitle {
-        contents: "Forcas v2 protocol",
-        font-size: n.typeSize.label,
-        line-height: n.lineHeight.label
+        contents: "Forcas v2 protocol"
       }
 
       selectedMark = asset {
-        width: 12px,
-        height: 12px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.primary,
         contents: check
       }
@@ -730,9 +666,7 @@ export sessionListPopover = frame {
       padding-right: 4px,
 
       chatTitle {
-        contents: "Review access",
-        font-size: n.typeSize.label,
-        line-height: n.lineHeight.label
+        contents: "Review access"
       }
     }
 
@@ -741,9 +675,7 @@ export sessionListPopover = frame {
       padding-right: 4px,
 
       chatTitle {
-        contents: "Editor shortcuts",
-        font-size: n.typeSize.label,
-        line-height: n.lineHeight.label
+        contents: "Editor shortcuts"
       }
     }
 
@@ -752,9 +684,7 @@ export sessionListPopover = frame {
       padding-right: 4px,
 
       chatTitle {
-        contents: "Release notes",
-        font-size: n.typeSize.label,
-        line-height: n.lineHeight.label
+        contents: "Release notes"
       }
     }
   }
@@ -773,7 +703,7 @@ export sessionListEmpty = frame : sessionListPopover {
   }
 }
 
-@variants(groupContextBot, groupContextProject)
+@variants(groupContextProject)
 export groupContextEmpty = frame {
   meta: {code: "Sources/Forcas/Workspace/ContextActions.swift#GroupContext"},
   left: 1280px,
@@ -793,42 +723,43 @@ export groupContextEmpty = frame {
   children: [chip, actionsRow],
 
   chip = frame {
-    height: 24px,
+    height: l.size.chip-h,
     layout: {stack: {align-items: .center, item-gap: 4px}},
     fill: c.surface.sheet-subtle,
-    border: {color: c.border.subtle, width: 0.5px},
-    corner-radius: l.radius.card,
+    border: {color: c.border.subtle, width: l.size.hairline},
+    corner-radius: l.radius.pill,
     padding: [0px, 8px],
     children: [rail, source, identity],
 
     rail = shape {
       width: l.size.activity-dot,
       height: l.size.activity-dot,
-      fill: c.accent.wt-rail-1,
+      fill: c.accent.wt-rail-1-line,
       type: .ellipse
     }
 
     source = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: laptop
     }
 
     identity = text {
+      meta: {lineLimit: 1, truncation: "tail"},
       fill: c.ink.secondary,
       contents: "Forcas / main · Local",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.micro,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.micro,
       vertical-align: .center
     }
   }
 
   actionsRow = frame {
     layout: {stack: {align-items: .center, item-gap: 8px}},
-    children: [create, pinButton],
+    children: create,
 
     create = frame : actions.actionButton {
       width: 108px,
@@ -841,65 +772,11 @@ export groupContextEmpty = frame {
       }
 
       createIcon = asset {
-        width: 12px,
-        height: 12px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.on-accent,
         contents: plus
       }
-    }
-
-    pinButton = frame : actions.secondaryButton {
-      width: 76px,
-      overrides: [insert(pinIcon, after = actions.actionButton.actionSurface)],
-
-      label {
-        contents: "Pin"
-      }
-
-      pinIcon = asset {
-        width: 12px,
-        height: 12px,
-        fill: c.ink.secondary,
-        contents: pin
-      }
-    }
-  }
-}
-
-export groupContextBot = frame : groupContextEmpty {
-  left: 1280px,
-  top: 688px,
-
-  actionsRow {
-    create {
-      width: 116px,
-
-      label {
-        contents: "New Chat"
-      }
-    }
-
-    pinButton {
-      display: .none
-    }
-  }
-
-  chip {
-    rail {
-      display: .none
-    }
-
-    source {
-      contents: bot
-    }
-
-    identity {
-      contents: "forcass",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.micro,
-      vertical-align: .center
     }
   }
 }
@@ -916,10 +793,6 @@ export groupContextProject = frame : groupContextEmpty {
         contents: "New Session"
       }
     }
-
-    pinButton {
-      display: .none
-    }
   }
 
   chip {
@@ -933,35 +806,34 @@ export groupContextProject = frame : groupContextEmpty {
 
     identity {
       contents: "Forcas",
-      font-size: n.typeSize.micro,
       font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.micro,
-      vertical-align: .center
+      font-style: "Medium"
     }
   }
 }
 
-// Count unique pending requests for this Bot, including those in other chats.
+// Count unique pending requests for this Bot, including those in other chats. Workers' requests
+// are listed and counted here in the content column. A chat's own mark never changes for them.
 // Answered, expired and owner-authored notes leave the list and the count together.
 @variants(sessionListNeedsYou)
 export sessionListPending = frame : sessionListPopover {
-  doc: "Choose Needs You from the Bot title menu. Hide the entry at zero.",
+  doc: "Choose Needs You from the Bot title menu. The count covers worker requests too. Each chat keeps the mark of its own turn. Hide the entry at zero.",
   left: 2240px,
   top: 48px,
   overrides: [insert(pending, after = sessionListPopover.groupHeader)],
 
   sessions {
-    unread {
-      chatTitle {
-        contents: "Critique of Forcas"
+    selected {
+      statusWrap {
+        dot {
+          display: .none
+        }
       }
     }
 
-    @with-variant(leaves.botChatRowSelectedNeedsYou)
-    selected {
-      selection {
-        filter[0].visible: .false
+    unread {
+      chatTitle {
+        contents: "Critique of Forcas"
       }
     }
   }
@@ -995,15 +867,16 @@ export sessionListPending = frame : sessionListPopover {
     count = text {
       fill: c.ink.primary,
       contents: "3",
-      font-size: n.typeSize.label,
+      font-size: n.typeSize.micro,
       font-family: f.family.ui,
       font-style: "Medium",
-      line-height: n.lineHeight.label
+      line-height: n.lineHeight.micro,
+      font-features: .tabular-figures
     }
 
     chevron = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: forward
     }
@@ -1017,7 +890,7 @@ pendingRequest = frame {
   height: 44px,
   layout: {
     grid: {
-      columns: [16px, 1fr, 12px],
+      columns: [12px, 1fr, 12px],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
@@ -1028,8 +901,8 @@ pendingRequest = frame {
   children: [kind, detail, go],
 
   kind = asset {
-    width: 16px,
-    height: 16px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.agent-icon,
     contents: approval
   }
@@ -1040,6 +913,7 @@ pendingRequest = frame {
     children: [source, question],
 
     source = text {
+      meta: {lineLimit: 1, truncation: "tail"},
       fill: c.ink.primary,
       contents: "Mira · Approval",
       font-size: n.typeSize.label,
@@ -1049,6 +923,7 @@ pendingRequest = frame {
     }
 
     question = text {
+      meta: {lineLimit: 1, truncation: "tail"},
       fill: c.ink.secondary,
       contents: "Allow writing snapshots?",
       font-size: n.typeSize.caption,
@@ -1058,8 +933,8 @@ pendingRequest = frame {
   }
 
   go = asset {
-    width: 12px,
-    height: 12px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: forward
   }
@@ -1103,6 +978,7 @@ export sessionListNeedsYou = frame : sessionListPending {
       children: name,
 
       name = text {
+        meta: {lineLimit: 1, truncation: "tail"},
         fill: c.ink.secondary,
         contents: "Forcas v2 protocol",
         font-size: n.typeSize.caption,
@@ -1155,6 +1031,7 @@ export sessionListNeedsYou = frame : sessionListPending {
       children: name,
 
       name = text {
+        meta: {lineLimit: 1, truncation: "tail"},
         fill: c.ink.secondary,
         contents: "Item #42 · Review access",
         font-size: n.typeSize.caption,
@@ -1193,8 +1070,8 @@ export sessionListNeedsYou = frame : sessionListPending {
     children: [launchGlyph, label],
 
     launchGlyph = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: external
     }

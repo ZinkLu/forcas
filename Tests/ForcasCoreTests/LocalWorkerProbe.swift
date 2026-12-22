@@ -78,7 +78,7 @@ extension LocalRuntimeProbe {
   }
 
   private func checkLocalStream(session: String, runtime: String, workers: [SessionWorker]) async throws {
-    guard let offer = KeychainCredentialStore(legacyURLs: []).loadPairingOffer(),
+    guard let offer = FileCredentialStore(directory: FileCredentialStore.defaultDirectory).loadPairingOffer(),
       let host = URL(string: offer.endpoint)?.host,
       ["127.0.0.1", "::1", "[::1]", "localhost"].contains(host)
     else {

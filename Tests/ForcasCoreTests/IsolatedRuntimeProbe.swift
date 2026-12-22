@@ -5,7 +5,7 @@ import XCTest
 @testable import ForcasCore
 
 /// Only the dedicated harness creates a fresh, empty test runtime. Never mutate a discovered
-/// desktop runtime, print credentials, use the system keychain or type into a preexisting PTY.
+/// desktop runtime, print credentials, use a saved pairing or type into a preexisting PTY.
 final class IsolatedRuntimeProbe: XCTestCase {
   @MainActor private var scratch: URL?
 

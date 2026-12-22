@@ -86,8 +86,8 @@ export workerDock = frame {
     }
 
     glyph = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: layersSummaryIcon
     }
@@ -111,12 +111,13 @@ export workerDock = frame {
       font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
     disclosure = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: chevronRightIcon
     }
@@ -223,7 +224,7 @@ export workerRow = frame {
   height: 48px,
   layout: {
     grid: {
-      columns: [24px, 1fr, 100px, 44px, 148px],
+      columns: [20px, 1fr, 100px, 44px, 148px],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
@@ -234,16 +235,16 @@ export workerRow = frame {
   children: [avatar, identity, activity, time, actions],
 
   avatar = frame {
-    width: 24px,
-    height: 24px,
+    width: l.size.avatar,
+    height: l.size.avatar,
     layout: {stack: {justify-content: .center, align-items: .center}},
     fill: c.surface.group-inset,
-    corner-radius: 8px,
+    corner-radius: l.radius.avatar,
     children: glyph,
 
     glyph = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.agent-icon,
       contents: codexIcon
     }
@@ -961,7 +962,7 @@ export workerElsewhere = frame {
   height: 40px,
   layout: {
     grid: {
-      columns: [16px, .auto, 1fr, .auto, .auto],
+      columns: [12px, .auto, 1fr, .auto, .auto],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
@@ -972,8 +973,8 @@ export workerElsewhere = frame {
   children: [host, label, source, count, open],
 
   host = asset {
-    width: 16px,
-    height: 16px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: serverIcon
   }
@@ -1005,6 +1006,7 @@ export workerElsewhere = frame {
     font-family: f.family.ui,
     font-style: "Regular",
     line-height: n.lineHeight.caption,
+    font-features: .tabular-figures,
     vertical-align: .center
   }
 
@@ -1150,7 +1152,7 @@ export workerAutoClose = frame {
   height: 40px,
   layout: {
     grid: {
-      columns: [16px, 1fr, .auto],
+      columns: [12px, 1fr, .auto],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
@@ -1162,8 +1164,8 @@ export workerAutoClose = frame {
   children: [glyph, detail, keep],
 
   glyph = asset {
-    width: 16px,
-    height: 16px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: checkIcon
   }
@@ -1175,6 +1177,7 @@ export workerAutoClose = frame {
     font-family: f.family.ui,
     font-style: "Regular",
     line-height: n.lineHeight.label,
+    font-features: .tabular-figures,
     vertical-align: .center
   }
 
