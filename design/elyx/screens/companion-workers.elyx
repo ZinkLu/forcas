@@ -4,9 +4,9 @@ import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "controls/status-dot.elyx" as dots
 import "controls/action-button.elyx" as buttons
-import "controls/badge.elyx" as badges
 import "resources/assets/claude.svg" as claudeIcon
 import "screens/companion-main.elyx" as main
+import "blocks/sidebar.elyx" as sidebarBlock
 import "blocks/sheet-header.elyx" as headers
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composer
@@ -25,7 +25,7 @@ import "screens/chat-agent-detail.elyx" as agentDetail
   companionWorkerSession
 )
 export companionWorkers = frame : main.companionMain {
-  doc: "The main turn is idle. Three background workers continue while the next draft is editable.",
+  doc: "The main turn is idle, so forcass stays unmarked in the sidebar. Three background workers continue in the dock while the next draft is editable.",
   meta: {turnWorking: .false, workerDockOpen: .true, workers: 3},
   left: 320px,
   top: 80px,
@@ -34,33 +34,8 @@ export companionWorkers = frame : main.companionMain {
     remove(main.companionMain.sheetInsetWrapper)
   ],
 
-  leftSidebar {
-    navScroll {
-      botsList {
-        botForcass {
-          chatsRailWrap {
-            chatsRail {
-              chat1 {
-                statusWrap {
-                  dot {
-                    display: .none
-                  }
-                }
-              }
-            }
-          }
-
-          botRow {
-            avatarBox {
-              statusPip {
-                display: .none
-              }
-            }
-          }
-        }
-      }
-    }
-  }
+  @with-variant(sidebarBlock.sidebarBotsIdle)
+  leftSidebar {}
 
   workerSheet = frame {
     width: 100%,
@@ -291,7 +266,7 @@ export companionWorkers = frame : main.companionMain {
 
 @variants(companionWorkerRoster)
 export companionWorkersAttention = frame : companionWorkers {
-  doc: "Two workers have pending questions. Count a matching approval only once.",
+  doc: "Two workers have pending questions. The dock carries them and the sidebar stays quiet. Count a matching approval only once.",
   meta: {needsYou: 2, turnWorking: .false, workerDockOpen: .true, workers: 5},
   left: 1520px,
   top: 80px,
@@ -333,36 +308,6 @@ export companionWorkersAttention = frame : companionWorkers {
       dock {
         connections[0].target: companionWorkerRoster,
         connections[0].label: "Show workers"
-      }
-    }
-  }
-
-  leftSidebar {
-    navScroll {
-      botsList {
-        botForcass {
-          chatsRailWrap {
-            chatsRail {
-              chat1 {
-                statusWrap {
-                  @with-variant(dots.statusDotNeedsYou)
-                  dot {
-                    display: .visible
-                  }
-                }
-              }
-            }
-          }
-
-          botRow {
-            avatarBox {
-              @with-variant(badges.railBadgeNeedsYou)
-              statusPip {
-                display: .visible
-              }
-            }
-          }
-        }
       }
     }
   }
@@ -621,7 +566,7 @@ export companionProviderOnly = frame : companionWorkers {
 }
 
 export companionWorkerSession = frame : companionWorkers {
-  doc: "Only a worker’s own chat can be kept open. The timer follows the host deadline.",
+  doc: "Opened from the dock. The parent chat stays selected in the sidebar and the header names the worker. Only a worker’s own chat can be kept open. The timer follows the host deadline.",
   meta: {
     scope: "worker-session",
     turnWorking: .false,
@@ -693,7 +638,7 @@ export companionWorkerSession = frame : companionWorkers {
     sheetTopBar {
       titleCluster {
         sessionTitle {
-          contents: "Mira · Scroll tests"
+          contents: "Transcript speed / Mira"
         }
       }
     }
@@ -710,28 +655,10 @@ export companionWorkerSession = frame : companionWorkers {
       }
     }
   }
-
-  leftSidebar {
-    navScroll {
-      botsList {
-        botForcass {
-          chatsRailWrap {
-            chatsRail {
-              chat1 {
-                chatTitle {
-                  contents: "Mira · Scroll tests"
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
 }
 
 export stickyWorkerSummary = frame : ambient.stickyMinimumChat {
-  doc: "Review decisions in the full window. Keep the sticky draft and selected chat when opening it.",
+  doc: "The header stays empty while the Bot itself is idle. Review worker decisions in the full window. Keep the sticky draft and selected chat when opening it.",
   left: 320px,
   top: 1680px,
 
@@ -773,12 +700,7 @@ export stickyWorkerSummary = frame : ambient.stickyMinimumChat {
 
   header {
     activity {
-      label {
-        contents: "2 need you"
-      }
-
-      @with-variant(dots.statusDotNeedsYou)
-      status {}
+      display: .none
     }
   }
 
@@ -787,7 +709,7 @@ export stickyWorkerSummary = frame : ambient.stickyMinimumChat {
     height: 44px,
     layout: {
       grid: {
-        columns: [16px, 1fr, .auto],
+        columns: [12px, 1fr, .auto],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -811,6 +733,7 @@ export stickyWorkerSummary = frame : ambient.stickyMinimumChat {
       font-family: f.family.ui,
       font-style: "Medium",
       line-height: n.lineHeight.label,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 

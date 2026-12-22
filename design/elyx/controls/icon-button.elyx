@@ -3,6 +3,7 @@ import "tokens/lengths.elyx" as lengthTokens
 import "resources/assets/external-open.svg" as defaultIcon
 import "controls/glass.elyx" as glass
 
+// 12 pt glyph in a 28 pt slot. Give compact rows the 24 pt slot instead of a smaller glyph.
 @variants(iconButtonHover, iconButtonActive, iconButtonDisabled)
 export iconButton = frame {
   meta: {code: "Sources/Forcas/Components/Chrome.swift#IconAction"},
@@ -16,8 +17,8 @@ export iconButton = frame {
   children: [iconLens, glyph],
 
   glyph = asset {
-    width: lengthTokens.size.icon-md,
-    height: lengthTokens.size.icon-md,
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
     fill: colorTokens.ink.secondary,
     contents: defaultIcon
   }

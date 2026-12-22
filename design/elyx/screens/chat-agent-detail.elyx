@@ -58,7 +58,7 @@ export subagentSheet = frame {
     width: 100%,
     layout: {
       grid: {
-        columns: [24px, 1fr, .auto, 28px],
+        columns: [20px, 1fr, .auto, 28px],
         rows: 1fr,
         column-gap: 12px,
         align-items: .center
@@ -67,16 +67,16 @@ export subagentSheet = frame {
     children: [avatar, identity, state, close],
 
     avatar = frame {
-      width: 24px,
-      height: 24px,
+      width: l.size.avatar,
+      height: l.size.avatar,
       layout: {stack: {justify-content: .center, align-items: .center}},
       fill: c.surface.group-inset,
-      corner-radius: 8px,
+      corner-radius: l.radius.avatar,
       children: glyph,
 
       glyph = asset {
-        width: 16px,
-        height: 16px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.agent-icon,
         contents: codexIcon
       }
@@ -173,9 +173,10 @@ export subagentSheet = frame {
         fill: c.ink.secondary,
         contents: "1:24 · 4.2k tokens",
         font-size: n.typeSize.caption,
-        font-family: f.family.mono,
+        font-family: f.family.ui,
         font-style: "Regular",
         line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
         vertical-align: .center
       }
     }
@@ -241,6 +242,7 @@ export subagentSheet = frame {
         font-family: f.family.ui,
         font-style: "Medium",
         line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
         vertical-align: .center
       }
 

@@ -1,11 +1,12 @@
+import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "screens/companion-bot-add.elyx" as companion
-import "blocks/sheet-header.elyx" as headers
 import "blocks/icon-rail.elyx" as rail
 import "blocks/subscriptions-popover.elyx" as subs
 
+// Usage lives at the bottom of the sidebar in both widths. The content header has none.
 export companionSubscriptionsFull = frame : companion.companionOverlayBase {
-  doc: "The header shows the first pinned account. The popover includes all connected hosts.",
+  doc: "Click any usage item to open every account across Local and paired Orca servers. The popover grows up from the footer.",
   left: 320px,
   top: 80px,
   overrides: [
@@ -15,35 +16,68 @@ export companionSubscriptionsFull = frame : companion.companionOverlayBase {
     )
   ],
 
-  contentCanvas {
-    @with-variant(headers.sheetHeaderBotQuotaOpen)
-    sheetTopBar {}
+  leftSidebar {
+    footer {
+      bar {
+        usageStrip {
+          first {
+            fill[0].color: c.surface.lens-active
+          }
+        }
+      }
+    }
   }
 
   anchoredSubsPopover = frame : subs.subscriptionsPopover {
-    left: 464px,
-    top: 52px
+    left: 12px,
+    top: 144px
   }
 }
 
-export companionSubscriptionsMinimal = frame : companionSubscriptionsFull {
-  doc: "Pinned accounts beside the 44 px rail. Turning off Show in Pill keeps the pins.",
+export companionUsageHover = frame : companion.companionOverlayBase {
+  doc: "Hover shows the merged limit and the hosts that report it. Three items fit, fullest window first.",
   left: 1520px,
   top: 80px,
+  overrides: [
+    insert(tooltip, after = companion.companionOverlayBase.contentCanvas)
+  ],
+
+  leftSidebar {
+    footer {
+      bar {
+        usageStrip {
+          first {
+            fill[0].color: c.surface.lens-active
+          }
+        }
+      }
+    }
+  }
+
+  tooltip = frame : subs.usageTooltip {
+    left: 36px,
+    top: 484px
+  }
+}
+
+@variants(companionUsageHoverMinimal)
+export companionSubscriptionsMinimal = frame : companion.companionOverlayBase {
+  doc: "Watched accounts beside the 36 pt rail. Show in Notch only changes the notch.",
+  left: 320px,
+  top: 944px,
   width: l.size.window-minimal-w,
   overrides: [
     insert(leftRail, after = companion.companionOverlayBase.sidebarMaterial),
+    insert(
+      anchoredSubsPopover,
+      after = companion.companionOverlayBase.contentCanvas
+    ),
     remove(companion.companionOverlayBase.leftSidebar)
   ],
 
-  @with-variant(subs.subscriptionsPinned)
-  anchoredSubsPopover {
-    left: 48px
-  }
-
   contentCanvas {
     left: l.size.rail-w,
-    width: 676px
+    width: 684px
   }
 
   sidebarMaterial {
@@ -53,6 +87,34 @@ export companionSubscriptionsMinimal = frame : companionSubscriptionsFull {
   leftRail = frame : rail.iconRailBots {
     left: 0px,
     top: 0px,
-    height: 100%
+    height: 100%,
+
+    bottomActions {
+      usageStack {
+        first {
+          fill[0].color: c.surface.lens-active
+        }
+      }
+    }
+  }
+
+  anchoredSubsPopover = frame : subs.subscriptionsWatched {
+    left: 40px,
+    top: 252px
+  }
+}
+
+export companionUsageHoverMinimal = frame : companionSubscriptionsMinimal {
+  doc: "The rail shows up to four rings with no text. Hover gives the percentage, reset time and hosts.",
+  left: 1520px,
+  top: 944px,
+  overrides: [
+    insert(tooltip, after = companion.companionOverlayBase.contentCanvas),
+    remove(companionSubscriptionsMinimal.anchoredSubsPopover)
+  ],
+
+  tooltip = frame : subs.usageTooltip {
+    left: 40px,
+    top: 440px
   }
 }

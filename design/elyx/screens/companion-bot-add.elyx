@@ -255,8 +255,8 @@ export companionBotAdd = frame : companionOverlayBase {
           botRow {
             trailingSlot {
               newChatBtn {
-                fill[0].color: c.surface.lens-active,
                 border[0].color: c.accent.primary-border,
+                fill[0].color: c.surface.lens-active,
 
                 plusGlyph {
                   fill[0].color: c.ink.primary
@@ -272,7 +272,7 @@ export companionBotAdd = frame : companionOverlayBase {
   }
 
   addPopover = frame : add.botAddPopover {
-    left: 224px,
+    left: 232px,
     top: 88px,
 
     newAgentChat {
@@ -292,7 +292,7 @@ export companionBotAddAgent = frame : companionBotAdd {
   ],
 
   agentPicker = frame : add.botAddAgentPicker {
-    left: 224px,
+    left: 232px,
     top: 88px,
 
     header {
@@ -303,7 +303,7 @@ export companionBotAddAgent = frame : companionBotAdd {
 }
 
 export companionCreateBot = frame : companionOverlayBase {
-  doc: "Toolbar + Bot creates a separate bot on the selected host.",
+  doc: "Toolbar + Bot creates a separate bot on Local or a paired Orca server.",
   left: 320px,
   top: 944px,
   overrides: [
@@ -331,7 +331,14 @@ export companionCreateBot = frame : companionOverlayBase {
 
   modal = frame : add.createBotModal {
     left: 240px,
-    top: 196px,
+    top: 204px,
+
+    form {
+      hostField {
+        connections[0].target: companionCreateBotHosts,
+        connections[0].label: "Host"
+      }
+    }
 
     actions {
       cancelBtn {
@@ -347,4 +354,27 @@ export companionCreateBot = frame : companionOverlayBase {
       }
     }
   }
+}
+
+export companionCreateBotHosts = frame : companionCreateBot {
+  doc: "The host list holds Local and paired Orca servers. SSH targets without Orca are not offered.",
+  left: 320px,
+  top: 1808px,
+
+  @with-variant(add.createBotHosts)
+  modal {
+    add.createBotHosts.hostMenu {
+      connections[0].target: companionCreateBotRemote,
+      connections[0].label: "lab-1"
+    }
+  }
+}
+
+export companionCreateBotRemote = frame : companionCreateBot {
+  doc: "Changing the host reloads the agents installed on it and keeps the typed name.",
+  left: 1520px,
+  top: 1808px,
+
+  @with-variant(add.createBotRemote)
+  modal {}
 }

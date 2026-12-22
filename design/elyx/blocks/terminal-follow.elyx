@@ -1359,8 +1359,8 @@ export terminalReconnecting = frame : terminalTest {
     }
 
     symbolGlyph = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.surface.notch-ink,
       contents: refresh
     }
@@ -1508,7 +1508,7 @@ export terminalFind = frame : terminalTestResumed {
     ignore-stack: .true,
     layout: {
       grid: {
-        columns: [16px, 1fr, .auto, 28px, 28px, 28px],
+        columns: [12px, 1fr, .auto, 28px, 28px, 28px],
         rows: 1fr,
         column-gap: 4px,
         align-items: .center
@@ -1526,8 +1526,8 @@ export terminalFind = frame : terminalTestResumed {
     }
 
     searchIcon = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.surface.notch-muted,
       contents: findGlyph
     }
@@ -1888,8 +1888,8 @@ export terminalOSC8 = frame : terminalLinkText {
     }
 
     kind = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.surface.notch-ink,
       contents: external
     }
@@ -2130,8 +2130,9 @@ export terminalCommandJump = frame : liveWorktreeTerminalPanel {
     fill: rgb(100%, 68%, 64%),
     contents: "Exit 1",
     font-size: n.typeSize.micro,
-    font-family: f.family.mono,
-    line-height: n.lineHeight.micro
+    font-family: f.family.ui,
+    line-height: n.lineHeight.micro,
+    font-features: .tabular-figures
   }
 }
 

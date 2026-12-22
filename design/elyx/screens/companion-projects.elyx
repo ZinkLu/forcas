@@ -4,7 +4,6 @@ import "tokens/lengths.elyx" as lengthTokens
 import "tokens/fonts.elyx" as fontTokens
 import "controls/action-button.elyx" as buttons
 import "controls/glass.elyx" as glass
-import "controls/sidebar-row.elyx" as rows
 import "resources/assets/plus.svg" as plusIcon
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/settings.svg" as settingsIcon
@@ -74,9 +73,6 @@ export projectWorktreeAgent = frame {
             }
           }
         }
-
-        @with-variant(rows.projectRowNeedsYou)
-        projRow {}
       }
     }
   }
@@ -225,8 +221,8 @@ export projectNoSelection = frame : projectWorktreeAgent {
     }
 
     glyph = asset {
-      width: 12px,
-      height: 12px,
+      width: lengthTokens.size.icon,
+      height: lengthTokens.size.icon,
       fill: colorTokens.ink.on-accent,
       contents: plusIcon
     }
@@ -281,8 +277,8 @@ export projectOffline = frame : projectNoSelection {
       }
 
       glyph = asset {
-        width: 12px,
-        height: 12px,
+        width: lengthTokens.size.icon,
+        height: lengthTokens.size.icon,
         fill: colorTokens.ink.secondary,
         contents: settingsIcon
       }
@@ -297,8 +293,8 @@ export projectOffline = frame : projectNoSelection {
       }
 
       glyph = asset {
-        width: 12px,
-        height: 12px,
+        width: lengthTokens.size.icon,
+        height: lengthTokens.size.icon,
         fill: colorTokens.ink.secondary,
         contents: refreshIcon
       }
@@ -377,13 +373,13 @@ export projectChatUnavailable = frame : projectWorktreeAgent {
     ignore-stack: .true,
     layout: {
       grid: {
-        columns: [16px, 1fr, 20px],
+        columns: [12px, 1fr, 24px],
         rows: .auto,
         column-gap: 8px,
         align-items: .center
       }
     },
-    padding: [8px, 12px],
+    padding: [4px, 4px, 4px, 12px],
     children: [surface, warning, detail, dismiss],
 
     surface = frame : glass.compactPanel {
@@ -395,8 +391,8 @@ export projectChatUnavailable = frame : projectWorktreeAgent {
     }
 
     warning = asset {
-      width: 16px,
-      height: 16px,
+      width: lengthTokens.size.icon,
+      height: lengthTokens.size.icon,
       fill: colorTokens.accent.error,
       contents: warningIcon
     }
@@ -414,14 +410,14 @@ export projectChatUnavailable = frame : projectWorktreeAgent {
     }
 
     dismiss = frame {
-      width: 20px,
-      height: 20px,
+      width: lengthTokens.size.slot,
+      height: lengthTokens.size.slot,
       layout: {stack: {justify-content: .center, align-items: .center}},
       children: glyph,
 
       glyph = asset {
-        width: 12px,
-        height: 12px,
+        width: lengthTokens.size.icon,
+        height: lengthTokens.size.icon,
         fill: colorTokens.ink.secondary,
         contents: dismissIcon
       }

@@ -12,7 +12,10 @@ export space = tokens {
 }
 
 export radius = tokens {
+  // Half of the 2 pt worktree marker.
+  rail: 1,
   xs: 4,
+  avatar: 6,
   sm: 8,
   md: 12,
   row: sm,
@@ -27,28 +30,46 @@ export size = tokens {
   window-w: 864,
   window-minimal-w: 720,
   window-h: 632,
+  // The green control centers the window on the current screen at this size.
+  window-focus-w: 1120,
+  window-focus-h: 760,
   sidebar-w: 240,
   drawer-w: 208,
-  rail-w: 44,
+  rail-w: 36,
   row-w: 216,
   subrow-w: 188,
   row-h: 32,
   subrow-h: 28,
-  avatar: 24,
-  slot: 20,
+  footer-h: 36,
+  // Every functional and inline icon is 12 pt, centered in a 24 or 28 pt slot.
+  icon: 12,
+  slot: 24,
+  icon-button: 28,
+  // Identity only: expanded rows, the icon rail and the notch stack.
+  avatar: 20,
+  avatar-rail: 18,
+  avatar-notch: 16,
+  // The notch stack advances 12 pt. The newest Bot stays in front on the left.
+  avatar-step: 12,
   pill-h: 36,
   action-h: 32,
-  icon-button: 28,
-  chip-h: 20,
-  icon-sm: 12,
-  icon-md: 16,
+  // Height of a count, host, usage or shortcut label.
+  chip-h: 16,
+  usage-ring: 16,
+  usage-mark: 8,
   traffic-dot: 12,
   sheet-header-h: 44,
+  // Rounded marker beside a worktree group. SwiftUI may use 1.5 to 2 pt.
+  wt-rail: 2,
   // Optical marks are centered inside grid-sized slots.
   working-ring: 8,
   working-stroke: 2,
   activity-dot: 6,
   unread-dot: 4.5,
+  // Transparent cutouts leave 1.75 to 2 pt around the 8, 6 and 4.5 pt marks.
+  knockout-working: 12,
+  knockout-needs-you: 10,
+  knockout-unread: 8,
   hairline: 0.5,
   rule: 1
 }

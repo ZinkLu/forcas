@@ -254,3 +254,230 @@ export companionMain = frame {
     }
   }
 }
+
+// Clicking a Bot's avatar or row opens its Main Chat. It has no row of its own because it cannot be closed.
+@variants(companionMainChatOnly)
+export companionMainChat = frame : companionMain {
+  doc: "forcass’s Main Chat is open. The Bot row is selected, the header takes the Bot’s name, and only side chats are listed.",
+  meta: {
+    chat: "main",
+    click: "Bot avatar or row",
+    sideChats: 2,
+    turnWorking: .true,
+    workerDockOpen: .false
+  },
+  left: 1520px,
+  top: 80px,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      composerDock {
+        @with-variant(composerBlock.composerStreamingEmpty)
+        activeComposer {}
+
+        personal {
+          display: .none
+        }
+      }
+
+      conversationStream {
+        overrides: [
+          insert(
+            plan,
+            after = companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.msgUser
+          ),
+          insert(goAhead, after = plan),
+          insert(build, after = goAhead)
+        ],
+
+        msgUser {
+          bubble {
+            width: .auto,
+
+            msgText {
+              width: .auto,
+              contents: "What is left before the release?"
+            }
+          }
+        }
+
+        inlineVisual {
+          display: .none
+        }
+
+        liquidStream {
+          display: .none
+        }
+
+        workerResult {
+          display: .none
+        }
+
+        msgDiff {
+          display: .none
+        }
+
+        msgTool {
+          display: .none
+        }
+
+        msgReasoning {
+          display: .none
+        }
+
+        layout.stack.item-gap: 12px,
+
+        workingBar {
+          workingBar {
+            statusTxt {
+              contents: "Working · Signing the app"
+            }
+          }
+        }
+      }
+
+      workerRegion {
+        dock {
+          display: .none
+        }
+      }
+
+      @with-variant(headerBlock.sheetHeaderBotMain)
+      sheetTopBar {
+        titleCluster {
+          sessionTitle {
+            contents: "forcass"
+          }
+        }
+      }
+    }
+  }
+
+  @with-variant(sidebarBlock.sidebarBotsMainChat)
+  leftSidebar {}
+
+  plan = frame : messages.assistantMessageRow {
+    width: 100%,
+
+    summary {
+      contents: "Two items. The scroll fix needs your review."
+    }
+
+    detail {
+      contents: "The app also needs a signed build."
+    }
+  }
+
+  goAhead = frame : messages.userMessageRow {
+    width: 100%,
+
+    bubble {
+      width: .auto,
+
+      msgText {
+        width: .auto,
+        contents: "Start the build."
+      }
+
+      pillMeta {
+        display: .none
+      }
+    }
+  }
+
+  build = frame : messages.executionSummaryCollapsed {
+    width: 100%,
+
+    sumStats {
+      addDel {
+        fill[0].color: c.ink.secondary,
+        contents: "Running"
+      }
+
+      okIco {
+        display: .none
+      }
+    }
+
+    sumTitle {
+      contents: "Building the app"
+    }
+  }
+}
+
+export companionMainChatOnly = frame : companionMainChat {
+  doc: "infra-watch has no side chats. Its row opens the Main Chat and nothing follows it.",
+  meta: {
+    chat: "main",
+    click: "Bot avatar or row",
+    sideChats: 0,
+    turnWorking: .false,
+    workerDockOpen: .false
+  },
+  left: 2720px,
+  top: 80px,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      composerDock {
+        overrides: [
+          insert(
+            nextDraft,
+            after = companionMain.sheetInsetWrapper.insetPaperSheet.composerDock.activeComposer
+          )
+        ],
+
+        activeComposer {
+          display: .none
+        }
+      }
+
+      conversationStream {
+        workingBar {
+          display: .none
+        }
+
+        build {
+          display: .none
+        }
+
+        goAhead {
+          display: .none
+        }
+
+        plan {
+          detail {
+            display: .none
+          }
+
+          summary {
+            contents: "The build passed. No alerts since 21:14."
+          }
+        }
+
+        msgUser {
+          bubble {
+            msgText {
+              contents: "Watch the release build tonight."
+            }
+          }
+        }
+      }
+
+      sheetTopBar {
+        titleCluster {
+          sessionTitle {
+            contents: "infra-watch"
+          }
+        }
+      }
+    }
+  }
+
+  @with-variant(sidebarBlock.sidebarBotsMainOnly)
+  leftSidebar {}
+
+  nextDraft = frame : composerBlock.composerIdle {
+    width: 100%
+  }
+}

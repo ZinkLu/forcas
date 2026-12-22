@@ -2,16 +2,16 @@ import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
-import "resources/assets/bot.svg" as botIcon
 import "resources/assets/more-dots.svg" as moreIcon
 import "resources/assets/repo.svg" as repoIcon
-import "resources/assets/pin.svg" as pinIcon
 import "resources/assets/plus.svg" as plusIcon
-import "resources/assets/branch.svg" as branchIcon
 import "resources/assets/server.svg" as serverIcon
 import "controls/glass.elyx" as glass
 import "controls/badge.elyx" as badges
 
+// Level 1 rows share a 20 pt avatar, a 12 pt title and 24 pt action slots.
+// Clicking a Bot's avatar or row opens its Main Chat, and the row itself carries the selection.
+// The avatar mark reports the Bot's own chats and items. Worker activity never changes it.
 @variants(
   sidebarRowSelected,
   sidebarRowRunning,
@@ -23,14 +23,18 @@ import "controls/badge.elyx" as badges
   sidebarRowDragging
 )
 export sidebarRow = frame {
-  meta: {code: "Sources/Forcas/Sidebar/SidebarRows.swift#GroupHeader"},
+  meta: {
+    code: "Sources/Forcas/Sidebar/SidebarRows.swift#GroupHeader",
+    primaryAction: "openMainChat",
+    statusScope: "own conversations"
+  },
   left: 40px,
   top: 40px,
   width: lengthTokens.size.row-w,
   height: lengthTokens.size.row-h,
   layout: {
     grid: {
-      columns: [24px, 1fr, .auto],
+      columns: [20px, 1fr, .auto],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
@@ -38,42 +42,14 @@ export sidebarRow = frame {
   },
   corner-radius: lengthTokens.radius.row,
   corner-smoothing: 0.6,
-  padding: [0px, 8px],
+  padding: [0px, 4px, 0px, 8px],
   children: [selection, avatarBox, titleText, trailingSlot],
 
-  avatarBox = frame {
-    meta: {code: "Sources/Forcas/Components/Glyph.swift#Avatar"},
-    width: lengthTokens.size.avatar,
-    height: lengthTokens.size.avatar,
-    children: [avatarBg, statusPip],
-
-    avatarBg = frame {
-      meta: {fallback: "bot.svg", source: "row.icon.bot"},
-      left: 0px,
-      top: 0px,
-      width: lengthTokens.size.avatar,
-      height: lengthTokens.size.avatar,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: colorTokens.surface.shell-hover,
-      border: {
-        color: colorTokens.border.subtle,
-        width: lengthTokens.size.hairline
-      },
-      corner-radius: lengthTokens.radius.sm,
-      children: leadingIcon,
-
-      leadingIcon = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.secondary,
-        contents: botIcon
-      }
-    }
-
-    statusPip = frame : badges.railBadge {
-      left: 16px,
-      top: 16px,
-      display: .none
+  avatarBox = frame : badges.avatar {
+    meta: {
+      knockoutCutout: .true,
+      source: "row.icon.bot",
+      swiftUI: ".compositingGroup() + .blendMode(.destinationOut)"
     }
   }
 
@@ -92,43 +68,40 @@ export sidebarRow = frame {
     layout: {
       stack: {justify-content: .center, align-items: .center, item-gap: 4px}
     },
-    children: [hostHint, moreBtn, unread, newChatBtn],
+    children: [moreBtn, unread, newChatBtn],
 
     unread = frame : badges.railBadgeUnread {
       display: .none
     }
 
-    hostHint = text {
+    moreBtn = frame {
+      meta: {help: "More"},
+      width: lengthTokens.size.slot,
+      height: lengthTokens.size.slot,
       display: .none,
-      fill: colorTokens.ink.glass-caption,
-      contents: "lab-1",
-      font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.mono,
-      font-style: "Regular",
-      line-height: numTokens.lineHeight.micro,
-      align: .center,
-      vertical-align: .center
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      corner-radius: lengthTokens.radius.xs,
+      children: moreGlyph,
+
+      moreGlyph = asset {
+        width: lengthTokens.size.icon,
+        height: lengthTokens.size.icon,
+        fill: colorTokens.ink.secondary,
+        contents: moreIcon
+      }
     }
 
-    moreBtn = asset {
-      width: 12px,
-      height: 12px,
-      display: .none,
-      fill: colorTokens.ink.tertiary,
-      contents: moreIcon
-    }
-
-    // Inline '+' button on the right of every Bot row to start a new chat directly
     newChatBtn = frame {
-      width: 20px,
-      height: 20px,
+      meta: {help: "New"},
+      width: lengthTokens.size.slot,
+      height: lengthTokens.size.slot,
       layout: {stack: {justify-content: .center, align-items: .center}},
       corner-radius: lengthTokens.radius.xs,
       children: plusGlyph,
 
       plusGlyph = asset {
-        width: 12px,
-        height: 12px,
+        width: lengthTokens.size.icon,
+        height: lengthTokens.size.icon,
         fill: colorTokens.ink.tertiary,
         contents: plusIcon
       }
@@ -146,6 +119,8 @@ export sidebarRow = frame {
 }
 
 export sidebarRowSelected = frame : sidebarRow {
+  doc: "The Main Chat is open.",
+  meta: {selectedChat: "main"},
   left: 40px,
   top: 120px,
 
@@ -153,14 +128,6 @@ export sidebarRowSelected = frame : sidebarRow {
     newChatBtn {
       plusGlyph {
         fill[0].color: colorTokens.ink.secondary
-      }
-    }
-  }
-
-  avatarBox {
-    avatarBg {
-      leadingIcon {
-        fill[0].color: colorTokens.ink.primary
       }
     }
   }
@@ -186,15 +153,13 @@ export sidebarRowRunning = frame : sidebarRow {
     }
   }
 
-  avatarBox {
-    @with-variant(badges.railBadgeWorking)
-    statusPip {
-      display: .visible
-    }
-  }
+  @with-variant(badges.avatarWorking)
+  avatarBox {}
 }
 
 export sidebarRowSelectedRunning = frame : sidebarRow {
+  doc: "The Main Chat is open and the Bot is working.",
+  meta: {selectedChat: "main"},
   left: 40px,
   top: 280px,
 
@@ -210,12 +175,8 @@ export sidebarRowSelectedRunning = frame : sidebarRow {
     font-style: "Medium"
   }
 
-  avatarBox {
-    @with-variant(badges.railBadgeWorking)
-    statusPip {
-      display: .visible
-    }
-  }
+  @with-variant(badges.avatarWorking)
+  avatarBox {}
 
   selection {
     display: .visible
@@ -234,15 +195,13 @@ export sidebarRowNeedsYou = frame : sidebarRow {
     }
   }
 
-  avatarBox {
-    @with-variant(badges.railBadgeNeedsYou)
-    statusPip {
-      display: .visible
-    }
-  }
+  @with-variant(badges.avatarNeedsYou)
+  avatarBox {}
 }
 
 export sidebarRowSelectedNeedsYou = frame : sidebarRow {
+  doc: "The Main Chat is open and the Bot is waiting for you.",
+  meta: {selectedChat: "main"},
   left: 320px,
   top: 120px,
 
@@ -258,12 +217,8 @@ export sidebarRowSelectedNeedsYou = frame : sidebarRow {
     font-style: "Medium"
   }
 
-  avatarBox {
-    @with-variant(badges.railBadgeNeedsYou)
-    statusPip {
-      display: .visible
-    }
-  }
+  @with-variant(badges.avatarNeedsYou)
+  avatarBox {}
 
   selection {
     display: .visible
@@ -291,6 +246,8 @@ export sidebarRowHover = frame : sidebarRow {
   fill[0].color: colorTokens.surface.shell-hover,
 
   trailingSlot {
+    overrides: [insert(hostHint, after = .nil)],
+
     newChatBtn {
       fill[0].color: colorTokens.surface.shell-selected,
 
@@ -302,98 +259,67 @@ export sidebarRowHover = frame : sidebarRow {
     moreBtn {
       display: .visible
     }
+  }
 
-    hostHint {
-      display: .visible
-    }
+  hostHint = text {
+    fill: colorTokens.ink.glass-caption,
+    contents: "lab-1",
+    font-size: numTokens.typeSize.micro,
+    font-family: fontTokens.family.mono,
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.micro,
+    align: .center,
+    vertical-align: .center
   }
 }
 
-// High-contrast capsule lifted during drag to reorder.
+// One lift for Bot, project, worktree and host groups. The row keeps its own shape,
+// rises on a small shadow and follows the pointer while its children stay folded.
 export sidebarRowDragging = frame : sidebarRow {
+  doc: "Lift after 5 pt of travel. Same row on the lift surface with a small shadow.",
+  meta: {
+    lift: "after 5 pt",
+    neighbors: "spring(duration: 0.24, bounce: 0.08)",
+    reduceMotion: "reflow without a spring",
+    children: "folded while dragging"
+  },
   left: 40px,
   top: 520px,
-  height: 36px,
-  corner-radius: lengthTokens.radius.pill,
-  padding-right: 12px,
-  shadow[0].drop-shadow.blur-radius: 24px,
+  border[0].color: colorTokens.border.strong,
+  border[0].position: .outside,
+  border[0].width: lengthTokens.size.hairline,
+  fill[0].color: colorTokens.surface.lift,
+  shadow[0].drop-shadow.blur-radius: 12px,
   shadow[0].drop-shadow.color: colorTokens.chrome.shadow-drag,
-  shadow[0].drop-shadow.offset: [0px, 8px],
-  shadow[0].drop-shadow.spread: -4px,
-  shadow[1].drop-shadow.blur-radius: 8px,
-  shadow[1].drop-shadow.color: colorTokens.chrome.shadow-window-ambient,
-  shadow[1].drop-shadow.offset: [0px, 4px],
-
-  trailingSlot {
-    hostHint {
-      fill[0].color: colorTokens.ink.on-dark-capsule-muted,
-      contents: "Reorder",
-      font-family: fontTokens.family.ui,
-      display: .visible
-    }
-
-    newChatBtn {
-      display: .none
-    }
-  }
-
-  titleText {
-    fill[0].color: colorTokens.ink.on-dark-capsule,
-    font-style: "Medium"
-  }
-
-  avatarBox {
-    avatarBg {
-      fill[0].color: colorTokens.surface.notch-border,
-      border[0]: .nil,
-
-      leadingIcon {
-        fill[0].color: colorTokens.ink.on-dark-capsule
-      }
-    }
-  }
-
-  @with-variant(glass.floatingLens)
-  selection {
-    fill[0].color: colorTokens.surface.drag-capsule,
-
-    glass.panelLens.frostPass {
-      fill[0].color: colorTokens.surface.drag-capsule
-    }
-
-    display: .visible
-  }
+  shadow[0].drop-shadow.offset: [0px, 4px],
+  shadow[0].drop-shadow.spread: -2px
 }
 
+// The landing slot keeps the measured height of the folded group. Neighbors spring aside to open it.
 export reorderDropSlot = frame {
+  doc: "Opens at the original position and moves between siblings. Escape returns the group.",
+  meta: {keyboard: "Escape cancels", scope: "siblings only"},
   left: 320px,
   top: 40px,
   width: lengthTokens.size.row-w,
   height: lengthTokens.size.row-h,
-  layout: {stack: {align-items: .center, item-gap: 8px}},
-  fill: colorTokens.accent.primary-soft,
-  border: {color: colorTokens.border.drop-slot, dash: [4px, 4px]},
+  fill: colorTokens.surface.group-inset,
+  border: {
+    color: colorTokens.border.drop-slot,
+    width: lengthTokens.size.rule,
+    dash: [4px, 3px]
+  },
   corner-radius: lengthTokens.radius.row,
-  corner-smoothing: 0.6,
-  padding: [0px, 8px],
-  children: slotLabel,
-
-  slotLabel = text {
-    fill: colorTokens.accent.primary,
-    contents: "Drop to reorder",
-    font-size: numTokens.typeSize.caption,
-    font-family: fontTokens.family.ui,
-    font-style: "Medium",
-    line-height: numTokens.lineHeight.caption,
-    vertical-align: .center
-  }
+  corner-smoothing: 0.6
 }
 
 @variants(
   projectRowRunning,
   projectRowNeedsYou,
   projectRowUnread,
-  projectRowTermActive
+  projectRowTermActive,
+  projectRowHover,
+  projectRowDragging
 )
 export projectRow = frame {
   meta: {code: "Sources/Forcas/Sidebar/SidebarRows.swift#GroupHeader"},
@@ -403,7 +329,7 @@ export projectRow = frame {
   height: lengthTokens.size.row-h,
   layout: {
     grid: {
-      columns: [24px, 1fr, .auto],
+      columns: [20px, 1fr, .auto],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
@@ -411,42 +337,22 @@ export projectRow = frame {
   },
   corner-radius: lengthTokens.radius.row,
   corner-smoothing: 0.6,
-  padding: [0px, 8px],
+  padding: [0px, 4px, 0px, 8px],
   children: [avatarBox, titleText, trailingSlot],
 
-  avatarBox = frame {
-    meta: {code: "Sources/Forcas/Components/Glyph.swift#Avatar"},
-    width: lengthTokens.size.avatar,
-    height: lengthTokens.size.avatar,
-    children: [avatarBg, statusPip],
+  avatarBox = frame : badges.avatar {
+    meta: {
+      knockoutCutout: .true,
+      source: "row.icon.project",
+      swiftUI: ".compositingGroup() + .blendMode(.destinationOut)"
+    },
 
-    avatarBg = frame {
+    avatarBg {
       meta: {fallback: "repo.svg", source: "row.icon.project"},
-      left: 0px,
-      top: 0px,
-      width: lengthTokens.size.avatar,
-      height: lengthTokens.size.avatar,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: colorTokens.surface.shell-hover,
-      border: {
-        color: colorTokens.border.subtle,
-        width: lengthTokens.size.hairline
-      },
-      corner-radius: lengthTokens.radius.sm,
-      children: leadingIcon,
 
-      leadingIcon = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.secondary,
+      leadingIcon {
         contents: repoIcon
       }
-    }
-
-    statusPip = frame : badges.railBadge {
-      left: 16px,
-      top: 16px,
-      display: .none
     }
   }
 
@@ -465,58 +371,37 @@ export projectRow = frame {
     layout: {
       stack: {justify-content: .center, align-items: .center, item-gap: 4px}
     },
-    children: [wtCountPill, unread, newTaskBtn],
+    children: [unread, wtCount, newTaskBtn],
+
+    // A bare figure. The worktree groups below already explain what it counts.
+    wtCount = text {
+      meta: {accessibilityLabel: "2 worktrees"},
+      fill: colorTokens.ink.glass-caption,
+      contents: "2",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.ui,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.micro,
+      font-features: .tabular-figures,
+      align: .right,
+      vertical-align: .center
+    }
 
     unread = frame : badges.railBadgeUnread {
       display: .none
     }
 
-    // Clickable worktree count badge (shows total worktrees across machines; opens worktree manager/creator)
-    wtCountPill = frame {
-      height: 20px,
-      min-width: 32px,
-      layout: {
-        stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-      },
-      fill: colorTokens.surface.shell-hover,
-      border: {
-        color: colorTokens.border.subtle,
-        width: lengthTokens.size.hairline
-      },
-      corner-radius: lengthTokens.radius.xs,
-      padding: [0px, 4px],
-      children: [wtIco, wtNum],
-
-      wtIco = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.tertiary,
-        contents: branchIcon
-      }
-
-      wtNum = text {
-        fill: colorTokens.ink.secondary,
-        contents: "2",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui,
-        font-style: "Regular",
-        line-height: numTokens.lineHeight.micro,
-        font-features: .tabular-figures,
-        align: .center,
-        vertical-align: .center
-      }
-    }
-
     newTaskBtn = frame {
-      width: 20px,
-      height: 20px,
+      meta: {help: "New", opens: "launchPanel scope: project"},
+      width: lengthTokens.size.slot,
+      height: lengthTokens.size.slot,
       layout: {stack: {justify-content: .center, align-items: .center}},
       corner-radius: lengthTokens.radius.xs,
       children: plusGlyph,
 
       plusGlyph = asset {
-        width: 12px,
-        height: 12px,
+        width: lengthTokens.size.icon,
+        height: lengthTokens.size.icon,
         fill: colorTokens.ink.tertiary,
         contents: plusIcon
       }
@@ -536,12 +421,8 @@ export projectRowRunning = frame : projectRow {
     }
   }
 
-  avatarBox {
-    @with-variant(badges.railBadgeWorking)
-    statusPip {
-      display: .visible
-    }
-  }
+  @with-variant(badges.avatarWorking)
+  avatarBox {}
 }
 
 export projectRowNeedsYou = frame : projectRow {
@@ -556,12 +437,8 @@ export projectRowNeedsYou = frame : projectRow {
     }
   }
 
-  avatarBox {
-    @with-variant(badges.railBadgeNeedsYou)
-    statusPip {
-      display: .visible
-    }
-  }
+  @with-variant(badges.avatarNeedsYou)
+  avatarBox {}
 }
 
 export projectRowUnread = frame : projectRow {
@@ -581,24 +458,40 @@ export projectRowUnread = frame : projectRow {
 
 export projectRowTermActive = frame : projectRow {
   left: 600px,
-  top: 280px,
+  top: 280px
+}
 
-  avatarBox {
-    avatarBg {
-      fill[0].color: colorTokens.surface.shell-hover,
+export projectRowHover = frame : projectRow {
+  left: 600px,
+  top: 440px,
+  fill[0].color: colorTokens.surface.shell-hover,
 
-      leadingIcon {
-        fill[0].color: colorTokens.ink.secondary
+  trailingSlot {
+    newTaskBtn {
+      fill[0].color: colorTokens.surface.shell-selected,
+
+      plusGlyph {
+        fill[0].color: colorTokens.ink.primary
       }
-    }
-
-    statusPip {
-      display: .none
     }
   }
 }
 
-@variants(hostRowActive, hostRowPinnedActive, hostRowPinnedIdle)
+export projectRowDragging = frame : projectRow {
+  left: 600px,
+  top: 520px,
+  border[0].color: colorTokens.border.strong,
+  border[0].position: .outside,
+  border[0].width: lengthTokens.size.hairline,
+  fill[0].color: colorTokens.surface.lift,
+  shadow[0].drop-shadow.blur-radius: 12px,
+  shadow[0].drop-shadow.color: colorTokens.chrome.shadow-drag,
+  shadow[0].drop-shadow.offset: [0px, 4px],
+  shadow[0].drop-shadow.spread: -2px
+}
+
+// Hosts never show a status mark. Their order is set by dragging, like every other group.
+@variants(hostRowActive, hostRowHover, hostRowDragging)
 export hostRow = frame {
   meta: {code: "Sources/Forcas/Sidebar/SidebarRows.swift#GroupHeader"},
   left: 880px,
@@ -607,7 +500,7 @@ export hostRow = frame {
   height: lengthTokens.size.row-h,
   layout: {
     grid: {
-      columns: [24px, 1fr, .auto],
+      columns: [20px, 1fr, .auto],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
@@ -615,45 +508,23 @@ export hostRow = frame {
   },
   corner-radius: lengthTokens.radius.row,
   corner-smoothing: 0.6,
-  padding: [0px, 8px],
+  padding: [0px, 4px, 0px, 8px],
   children: [avatarBox, titleText, trailingSlot],
 
-  avatarBox = frame {
-    meta: {code: "Sources/Forcas/Components/Glyph.swift#Avatar"},
-    width: lengthTokens.size.avatar,
-    height: lengthTokens.size.avatar,
-    children: [avatarBg, statusPip],
+  avatarBox = frame : badges.avatar {
+    meta: {knockoutCutout: .false, source: "row.icon.host"},
 
-    avatarBg = frame {
-      left: 0px,
-      top: 0px,
-      width: lengthTokens.size.avatar,
-      height: lengthTokens.size.avatar,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: colorTokens.surface.shell-hover,
-      border: {
-        color: colorTokens.border.subtle,
-        width: lengthTokens.size.hairline
-      },
-      corner-radius: lengthTokens.radius.sm,
-      children: leadingIcon,
+    avatarBg {
+      meta: {fallback: "server.svg", source: "row.icon.host"},
 
-      leadingIcon = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.secondary,
+      leadingIcon {
         contents: serverIcon
       }
-    }
-
-    statusPip = frame : badges.railBadge {
-      left: 16px,
-      top: 16px,
-      display: .none
     }
   }
 
   titleText = text {
+    meta: {lineLimit: 1, truncation: "tail"},
     fill: colorTokens.ink.primary,
     contents: "lab-1",
     font-size: numTokens.typeSize.label,
@@ -664,39 +535,22 @@ export hostRow = frame {
   }
 
   trailingSlot = frame {
-    layout: {
-      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-    },
-    children: [pinBadge, newTermBtn],
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: newTermBtn,
 
     newTermBtn = frame {
-      width: 20px,
-      height: 20px,
+      meta: {help: "New Terminal"},
+      width: lengthTokens.size.slot,
+      height: lengthTokens.size.slot,
       layout: {stack: {justify-content: .center, align-items: .center}},
       corner-radius: lengthTokens.radius.xs,
       children: plusGlyph,
 
       plusGlyph = asset {
-        width: 12px,
-        height: 12px,
+        width: lengthTokens.size.icon,
+        height: lengthTokens.size.icon,
         fill: colorTokens.ink.tertiary,
         contents: plusIcon
-      }
-    }
-
-    // Quiet pin marker when this Host group is pinned permanently at top (immune to empty auto-reclaim)
-    pinBadge = frame {
-      width: 16px,
-      height: 16px,
-      display: .none,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      children: pinGlyph,
-
-      pinGlyph = asset {
-        width: 12px,
-        height: 12px,
-        fill: colorTokens.ink.tertiary,
-        contents: pinIcon
       }
     }
   }
@@ -706,20 +560,6 @@ export hostRowActive = frame : hostRow {
   left: 880px,
   top: 120px,
 
-  avatarBox {
-    avatarBg {
-      fill[0].color: colorTokens.surface.shell-hover,
-
-      leadingIcon {
-        fill[0].color: colorTokens.ink.secondary
-      }
-    }
-
-    statusPip {
-      display: .none
-    }
-  }
-
   trailingSlot {
     newTermBtn {
       plusGlyph {
@@ -729,44 +569,31 @@ export hostRowActive = frame : hostRow {
   }
 }
 
-export hostRowPinnedActive = frame : hostRow {
+export hostRowHover = frame : hostRow {
   left: 880px,
   top: 200px,
-
-  avatarBox {
-    avatarBg {
-      fill[0].color: colorTokens.surface.shell-hover,
-
-      leadingIcon {
-        fill[0].color: colorTokens.ink.secondary
-      }
-    }
-
-    statusPip {
-      display: .none
-    }
-  }
+  fill[0].color: colorTokens.surface.shell-hover,
 
   trailingSlot {
     newTermBtn {
-      plusGlyph {
-        fill[0].color: colorTokens.ink.secondary
-      }
-    }
+      fill[0].color: colorTokens.surface.shell-selected,
 
-    pinBadge {
-      display: .visible
+      plusGlyph {
+        fill[0].color: colorTokens.ink.primary
+      }
     }
   }
 }
 
-export hostRowPinnedIdle = frame : hostRow {
+export hostRowDragging = frame : hostRow {
   left: 880px,
   top: 280px,
-
-  trailingSlot {
-    pinBadge {
-      display: .visible
-    }
-  }
+  border[0].color: colorTokens.border.strong,
+  border[0].position: .outside,
+  border[0].width: lengthTokens.size.hairline,
+  fill[0].color: colorTokens.surface.lift,
+  shadow[0].drop-shadow.blur-radius: 12px,
+  shadow[0].drop-shadow.color: colorTokens.chrome.shadow-drag,
+  shadow[0].drop-shadow.offset: [0px, 4px],
+  shadow[0].drop-shadow.spread: -2px
 }

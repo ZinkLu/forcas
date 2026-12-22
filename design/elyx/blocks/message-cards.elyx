@@ -6,13 +6,13 @@ import "controls/status-dot.elyx" as dots
 import "controls/badge.elyx" as badges
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
+import "resources/assets/bot.svg" as botIcon
 import "controls/glass.elyx" as glass
 import "controls/action-button.elyx" as buttons
 import "controls/icon-button.elyx" as icons
 import "resources/assets/external-open.svg" as externalOpenIcon
 import "resources/assets/activity.svg" as activityIcon
 import "resources/assets/alert-circle.svg" as alertCircleIcon
-import "resources/assets/bot.svg" as botIcon
 import "resources/assets/chart.svg" as chartIcon
 import "resources/assets/chat-bubble.svg" as chatBubbleIcon
 import "resources/assets/check.svg" as checkIcon
@@ -613,7 +613,7 @@ export reasoningCollapsedStrip = frame {
   height: 28px,
   layout: {
     grid: {
-      columns: [16px, 1fr, .auto, 12px],
+      columns: [12px, 1fr, .auto, 12px],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
@@ -625,8 +625,8 @@ export reasoningCollapsedStrip = frame {
   children: [sparkIco, summaryTxt, metaTxt, chev],
 
   sparkIco = asset {
-    width: 16px,
-    height: 16px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: sparklesIcon
   }
@@ -638,6 +638,7 @@ export reasoningCollapsedStrip = frame {
     font-family: f.family.ui,
     font-style: "Medium",
     line-height: n.lineHeight.label,
+    font-features: .tabular-figures,
     vertical-align: .center
   }
 
@@ -648,12 +649,13 @@ export reasoningCollapsedStrip = frame {
     font-family: f.family.ui,
     font-style: "Regular",
     line-height: n.lineHeight.caption,
+    font-features: .tabular-figures,
     vertical-align: .center
   }
 
   chev = asset {
-    width: 12px,
-    height: 12px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: chevronRightIcon
   }
@@ -673,7 +675,7 @@ export reasoningCard = frame {
     height: 28px,
     layout: {
       grid: {
-        columns: [16px, 1fr, .auto, 12px],
+        columns: [12px, 1fr, .auto, 12px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -682,8 +684,8 @@ export reasoningCard = frame {
     children: [sparkGlyph, headerText, steps, chevronGlyph],
 
     sparkGlyph = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: sparklesIcon
     }
@@ -695,6 +697,7 @@ export reasoningCard = frame {
       font-family: f.family.ui,
       font-style: "Medium",
       line-height: n.lineHeight.label,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
@@ -705,12 +708,13 @@ export reasoningCard = frame {
       font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
     chevronGlyph = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: chevronDownIcon
     }
@@ -740,7 +744,7 @@ export reasoningStreamingStrip = frame {
     height: 28px,
     layout: {
       grid: {
-        columns: [16px, 1fr, .auto, 12px],
+        columns: [12px, 1fr, .auto, 12px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -765,15 +769,16 @@ export reasoningStreamingStrip = frame {
       fill: c.ink.secondary,
       contents: "0:08",
       font-size: n.typeSize.caption,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
     chev = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: chevronDownIcon
     }
@@ -782,7 +787,7 @@ export reasoningStreamingStrip = frame {
   rollingPreview = frame {
     width: 100%,
     layout: {stack: {direction: .column, align-items: .stretch}},
-    padding: [0px, 12px, 0px, 36px],
+    padding: [0px, 12px, 0px, 32px],
     children: [prevLine, activeLine],
 
     prevLine = text {
@@ -814,7 +819,7 @@ export executionSummaryCollapsed = frame {
   height: 32px,
   layout: {
     grid: {
-      columns: [16px, 1fr, .auto, 12px],
+      columns: [12px, 1fr, .auto, 12px],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
@@ -826,8 +831,8 @@ export executionSummaryCollapsed = frame {
   children: [sumIco, sumTitle, sumStats, chev],
 
   sumIco = asset {
-    width: 16px,
-    height: 16px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: layersSummaryIcon
   }
@@ -839,6 +844,7 @@ export executionSummaryCollapsed = frame {
     font-family: f.family.ui,
     font-style: "Medium",
     line-height: n.lineHeight.label,
+    font-features: .tabular-figures,
     vertical-align: .center
   }
 
@@ -847,8 +853,8 @@ export executionSummaryCollapsed = frame {
     children: [okIco, addDel],
 
     okIco = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.accent.diff-add-ink,
       contents: checkIcon
     }
@@ -860,13 +866,14 @@ export executionSummaryCollapsed = frame {
       font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
   }
 
   chev = asset {
-    width: 12px,
-    height: 12px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: chevronRightIcon
   }
@@ -923,7 +930,7 @@ export executionSummaryExpanded = frame {
     height: 32px,
     layout: {
       grid: {
-        columns: [16px, 1fr, .auto, 12px],
+        columns: [12px, 1fr, .auto, 12px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -934,8 +941,8 @@ export executionSummaryExpanded = frame {
     children: [sumIco, sumTitle, sumDur, chev],
 
     sumIco = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: layersSummaryIcon
     }
@@ -947,6 +954,7 @@ export executionSummaryExpanded = frame {
       font-family: f.family.ui,
       font-style: "Medium",
       line-height: n.lineHeight.label,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
@@ -962,8 +970,8 @@ export executionSummaryExpanded = frame {
     }
 
     chev = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: chevronDownIcon
     }
@@ -980,12 +988,12 @@ export executionSummaryExpanded = frame {
         align-items: .center
       }
     },
-    padding: [0px, 12px, 0px, 36px],
+    padding: [0px, 12px, 0px, 32px],
     children: [ico, pathTxt, diffTxt],
 
     ico = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: fileTextIcon
     }
@@ -1022,12 +1030,12 @@ export executionSummaryExpanded = frame {
         align-items: .center
       }
     },
-    padding: [0px, 12px, 0px, 36px],
+    padding: [0px, 12px, 0px, 32px],
     children: [ico, pathTxt, diffTxt],
 
     ico = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: diffFileIcon
     }
@@ -1049,6 +1057,7 @@ export executionSummaryExpanded = frame {
       font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
   }
@@ -1064,12 +1073,12 @@ export executionSummaryExpanded = frame {
         align-items: .center
       }
     },
-    padding: [0px, 12px, 0px, 36px],
+    padding: [0px, 12px, 0px, 32px],
     children: [ico, pathTxt, diffTxt],
 
     ico = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: searchIcon
     }
@@ -1091,6 +1100,7 @@ export executionSummaryExpanded = frame {
       font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
   }
@@ -1106,12 +1116,12 @@ export executionSummaryExpanded = frame {
         align-items: .center
       }
     },
-    padding: [0px, 12px, 0px, 36px],
+    padding: [0px, 12px, 0px, 32px],
     children: [ico, pathTxt, diffTxt],
 
     ico = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: terminalIcon
     }
@@ -1133,6 +1143,7 @@ export executionSummaryExpanded = frame {
       font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
   }
@@ -1148,12 +1159,12 @@ export executionSummaryExpanded = frame {
         align-items: .center
       }
     },
-    padding: [0px, 12px, 0px, 36px],
+    padding: [0px, 12px, 0px, 32px],
     children: [ico, cmdTxt, resTxt],
 
     ico = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: checkIcon
     }
@@ -1175,6 +1186,7 @@ export executionSummaryExpanded = frame {
       font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
   }
@@ -1193,7 +1205,7 @@ export toolCallCard = frame {
     height: 32px,
     layout: {
       grid: {
-        columns: [16px, 1fr, .auto, 12px],
+        columns: [12px, 1fr, .auto, 12px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -1203,8 +1215,8 @@ export toolCallCard = frame {
     children: [toolGlyph, summaryTxt, statusMeta, disclosureIcon],
 
     toolGlyph = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: wrenchIcon
     }
@@ -1229,16 +1241,17 @@ export toolCallCard = frame {
         fill: c.ink.secondary,
         contents: "0:12",
         font-size: n.typeSize.caption,
-        font-family: f.family.mono,
+        font-family: f.family.ui,
         font-style: "Regular",
         line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
         vertical-align: .center
       }
     }
 
     disclosureIcon = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: chevronDownIcon
     }
@@ -1255,12 +1268,12 @@ export toolCallCard = frame {
         align-items: .center
       }
     },
-    padding: [0px, 12px, 0px, 36px],
+    padding: [0px, 12px, 0px, 32px],
     children: [ico, cmd, meta],
 
     ico = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: searchIcon
     }
@@ -1282,6 +1295,7 @@ export toolCallCard = frame {
       font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
   }
@@ -1297,12 +1311,12 @@ export toolCallCard = frame {
         align-items: .center
       }
     },
-    padding: [0px, 12px, 0px, 36px],
+    padding: [0px, 12px, 0px, 32px],
     children: [ico, cmd, meta],
 
     ico = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: terminalIcon
     }
@@ -1335,7 +1349,7 @@ export toolCallCard = frame {
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
     fill: c.surface.sheet-code,
     corner-radius: 8px,
-    padding: [8px, 12px, 8px, 36px],
+    padding: [8px, 12px, 8px, 32px],
     children: [log, more],
 
     log = text {
@@ -1366,6 +1380,7 @@ export toolCallCard = frame {
         font-family: f.family.ui,
         font-style: "Regular",
         line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
         vertical-align: .center
       }
 
@@ -1407,7 +1422,7 @@ export gitDiffCollapsed = frame {
     height: 32px,
     layout: {
       grid: {
-        columns: [16px, 1fr, .auto, 12px],
+        columns: [12px, 1fr, .auto, 12px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -1417,8 +1432,8 @@ export gitDiffCollapsed = frame {
     children: [fileGlyph, filePath, statCounts, chev],
 
     fileGlyph = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: diffFileIcon
     }
@@ -1441,9 +1456,10 @@ export gitDiffCollapsed = frame {
         fill: c.accent.diff-add-ink,
         contents: "+18",
         font-size: n.typeSize.caption,
-        font-family: f.family.mono,
+        font-family: f.family.ui,
         font-style: "Regular",
         line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
         vertical-align: .center
       }
 
@@ -1451,16 +1467,17 @@ export gitDiffCollapsed = frame {
         fill: c.accent.diff-del-ink,
         contents: "−6",
         font-size: n.typeSize.caption,
-        font-family: f.family.mono,
+        font-family: f.family.ui,
         font-style: "Regular",
         line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
         vertical-align: .center
       }
     }
 
     chev = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: chevronRightIcon
     }
@@ -1620,6 +1637,7 @@ export gitDiffCollapsed = frame {
       font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
@@ -1649,8 +1667,8 @@ export gitDiffCollapsed = frame {
       children: [copyGlyph, label],
 
       copyGlyph = asset {
-        width: 12px,
-        height: 12px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.secondary,
         contents: copyIcon
       }
@@ -1682,8 +1700,8 @@ export gitDiffCollapsed = frame {
       }
 
       openFile = asset {
-        width: 12px,
-        height: 12px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.secondary,
         contents: externalOpenIcon
       }
@@ -1753,7 +1771,7 @@ export taskListCollapsed = frame {
     height: 32px,
     layout: {
       grid: {
-        columns: [16px, 1fr, .auto, 12px],
+        columns: [12px, 1fr, .auto, 12px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -1763,8 +1781,8 @@ export taskListCollapsed = frame {
     children: [glyph, title, count, chev],
 
     glyph = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: listChecksIcon
     }
@@ -1786,12 +1804,13 @@ export taskListCollapsed = frame {
       font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
     chev = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: chevronRightIcon
     }
@@ -1815,12 +1834,12 @@ export taskListCollapsed = frame {
           align-items: .center
         }
       },
-      padding: [0px, 12px, 0px, 36px],
+      padding: [0px, 12px, 0px, 32px],
       children: [ico, pathTxt, diffTxt],
 
       ico = asset {
-        width: 12px,
-        height: 12px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.secondary,
         contents: checkIcon
       }
@@ -1857,7 +1876,7 @@ export taskListCollapsed = frame {
           align-items: .center
         }
       },
-      padding: [0px, 12px, 0px, 36px],
+      padding: [0px, 12px, 0px, 32px],
       children: [dot, title, status],
 
       dot = frame : dots.statusDotRunning {}
@@ -1894,12 +1913,12 @@ export taskListCollapsed = frame {
           align-items: .center
         }
       },
-      padding: [0px, 12px, 0px, 36px],
+      padding: [0px, 12px, 0px, 32px],
       children: [ico, pathTxt, diffTxt],
 
       ico = asset {
-        width: 12px,
-        height: 12px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.secondary,
         contents: listChecksIcon
       }
@@ -1994,8 +2013,8 @@ export workingStatusWithWorkerDock = frame {
     children: [bIco, lbl, cnt, chev],
 
     bIco = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.agent-icon,
       contents: codexIcon
     }
@@ -2014,15 +2033,16 @@ export workingStatusWithWorkerDock = frame {
       fill: c.ink.secondary,
       contents: "12k tokens",
       font-size: n.typeSize.micro,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.micro,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
     chev = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: chevronRightIcon
     }
@@ -2048,7 +2068,7 @@ export workerRosterExpanded = frame {
     height: 32px,
     layout: {
       grid: {
-        columns: [16px, .auto, 1fr, .auto, .auto, .auto],
+        columns: [12px, .auto, 1fr, .auto, .auto, .auto],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -2058,8 +2078,8 @@ export workerRosterExpanded = frame {
     children: [avatar, name, operation, tokens, stop, open],
 
     avatar = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.agent-icon,
       contents: claudeIcon
     }
@@ -2088,9 +2108,10 @@ export workerRosterExpanded = frame {
       fill: c.ink.secondary,
       contents: "4k",
       font-size: n.typeSize.caption,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
@@ -2140,7 +2161,7 @@ export workerRosterExpanded = frame {
     height: 32px,
     layout: {
       grid: {
-        columns: [16px, .auto, 1fr, .auto, .auto, .auto],
+        columns: [12px, .auto, 1fr, .auto, .auto, .auto],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -2150,8 +2171,8 @@ export workerRosterExpanded = frame {
     children: [avatar, name, operation, tokens, stop, open],
 
     avatar = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.agent-icon,
       contents: codexIcon
     }
@@ -2180,9 +2201,10 @@ export workerRosterExpanded = frame {
       fill: c.ink.secondary,
       contents: "8k",
       font-size: n.typeSize.caption,
-      font-family: f.family.mono,
+      font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
@@ -2244,7 +2266,7 @@ export processEvent = frame {
     height: 28px,
     layout: {
       grid: {
-        columns: [16px, 1fr, .auto, 12px],
+        columns: [12px, 1fr, .auto, 12px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -2254,8 +2276,8 @@ export processEvent = frame {
     children: [eventIcon, title, result, chev],
 
     eventIcon = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: sparklesIcon
     }
@@ -2277,12 +2299,13 @@ export processEvent = frame {
       font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
     chev = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: chevronRightIcon
     }
@@ -2298,7 +2321,7 @@ export processEvent = frame {
         item-gap: 8px
       }
     },
-    padding: [0px, 12px, 8px, 36px],
+    padding: [0px, 12px, 8px, 32px],
     children: [body, open],
 
     body = text {
@@ -2813,7 +2836,7 @@ export goalBanner = frame {
   height: 32px,
   layout: {
     grid: {
-      columns: [16px, 1fr, .auto, 12px],
+      columns: [12px, 1fr, .auto, 12px],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
@@ -2825,8 +2848,8 @@ export goalBanner = frame {
   children: [tIco, gTxt, gActions, chev],
 
   tIco = asset {
-    width: 16px,
-    height: 16px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: targetIcon
   }
@@ -2845,15 +2868,16 @@ export goalBanner = frame {
     fill: c.ink.secondary,
     contents: "12k / 64k",
     font-size: n.typeSize.caption,
-    font-family: f.family.mono,
+    font-family: f.family.ui,
     font-style: "Regular",
     line-height: n.lineHeight.caption,
+    font-features: .tabular-figures,
     vertical-align: .center
   }
 
   chev = asset {
-    width: 12px,
-    height: 12px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: chevronRightIcon
   }
@@ -2877,7 +2901,7 @@ export approvalCard = frame {
     height: 24px,
     layout: {
       grid: {
-        columns: [16px, 1fr, .auto],
+        columns: [12px, 1fr, .auto],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -2886,8 +2910,8 @@ export approvalCard = frame {
     children: [alertGlyph, titleText, badgeNeeds],
 
     alertGlyph = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.primary,
       contents: shieldIcon
     }
@@ -3220,6 +3244,7 @@ export askQuestionCard = frame {
       font-family: f.family.ui,
       font-style: "Medium",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
@@ -3230,6 +3255,7 @@ export askQuestionCard = frame {
       font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
   }
@@ -3249,7 +3275,7 @@ export askQuestionCard = frame {
     height: 48px,
     layout: {
       grid: {
-        columns: [20px, 1fr, 16px],
+        columns: [20px, 1fr, 12px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -3297,8 +3323,8 @@ export askQuestionCard = frame {
     }
 
     chk = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.primary,
       contents: checkIcon
     }
@@ -3309,7 +3335,7 @@ export askQuestionCard = frame {
     height: 48px,
     layout: {
       grid: {
-        columns: [20px, 1fr, 16px],
+        columns: [20px, 1fr, 12px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -3356,8 +3382,8 @@ export askQuestionCard = frame {
     }
 
     chk = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       display: .none,
       fill: c.ink.primary,
       contents: checkIcon
@@ -3369,7 +3395,7 @@ export askQuestionCard = frame {
     height: 48px,
     layout: {
       grid: {
-        columns: [20px, 1fr, 16px],
+        columns: [20px, 1fr, 12px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -3400,8 +3426,8 @@ export askQuestionCard = frame {
     }
 
     edit = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: editIcon
     }
@@ -3544,7 +3570,7 @@ export askQuestionFreeText = frame : askQuestionCard {
 
   optOther {
     border[0].color: c.accent.primary-border,
-    layout.grid.columns: [1fr, 16px],
+    layout.grid.columns: [1fr, 12px],
     border[0].width: 1,
 
     otherHint {
@@ -3586,7 +3612,7 @@ export questionReceipt = frame {
   height: 32px,
   layout: {
     grid: {
-      columns: [16px, 1fr, .auto],
+      columns: [12px, 1fr, .auto],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
@@ -3598,8 +3624,8 @@ export questionReceipt = frame {
   children: [check, summary, time],
 
   check = asset {
-    width: 16px,
-    height: 16px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: checkIcon
   }
@@ -3708,6 +3734,7 @@ export usageLimitCard = frame {
       font-family: f.family.ui,
       font-style: "Medium",
       line-height: n.lineHeight.label,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
@@ -3718,6 +3745,7 @@ export usageLimitCard = frame {
       font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
   }
@@ -4051,7 +4079,7 @@ export workerCallbackRow = frame {
       height: 24px,
       layout: {
         grid: {
-          columns: [24px, .auto, 1fr, .auto, 12px],
+          columns: [20px, .auto, 1fr, .auto, 12px],
           rows: 1fr,
           column-gap: 8px,
           align-items: .center
@@ -4060,16 +4088,16 @@ export workerCallbackRow = frame {
       children: [avatar, sender, source, outcome, chev],
 
       avatar = frame {
-        width: 24px,
-        height: 24px,
+        width: l.size.avatar,
+        height: l.size.avatar,
         layout: {stack: {justify-content: .center, align-items: .center}},
         fill: c.surface.sheet,
-        corner-radius: 8px,
+        corner-radius: l.radius.avatar,
         children: glyph,
 
         glyph = asset {
-          width: 16px,
-          height: 16px,
+          width: l.size.icon,
+          height: l.size.icon,
           fill: c.ink.agent-icon,
           contents: codexIcon
         }
@@ -4097,7 +4125,7 @@ export workerCallbackRow = frame {
       }
 
       outcome = frame {
-        height: 20px,
+        height: l.size.chip-h,
         layout: {
           stack: {justify-content: .center, align-items: .center, item-gap: 4px}
         },
@@ -4113,13 +4141,14 @@ export workerCallbackRow = frame {
           font-family: f.family.ui,
           font-style: "Medium",
           line-height: n.lineHeight.micro,
+          font-features: .tabular-figures,
           vertical-align: .center
         }
       }
 
       chev = asset {
-        width: 12px,
-        height: 12px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.secondary,
         contents: chevronRightIcon
       }
@@ -4178,8 +4207,8 @@ export workerCallbackRow = frame {
       children: [file, link, open],
 
       file = asset {
-        width: 12px,
-        height: 12px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.secondary,
         contents: fileTextIcon
       }
@@ -4195,8 +4224,8 @@ export workerCallbackRow = frame {
       }
 
       open = asset {
-        width: 12px,
-        height: 12px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.secondary,
         contents: externalOpenIcon
       }
@@ -4325,7 +4354,7 @@ export inlineVisualTrigger = frame {
     height: 32px,
     layout: {
       grid: {
-        columns: [16px, 1fr, .auto, .auto],
+        columns: [12px, 1fr, .auto, .auto],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -4335,8 +4364,8 @@ export inlineVisualTrigger = frame {
     children: [cIco, vTitle, kind, vActions],
 
     cIco = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: chartIcon
     }
@@ -4532,9 +4561,10 @@ export inlineVisualHover = frame {
             fill: c.ink.secondary,
             contents: "340",
             font-size: n.typeSize.micro,
-            font-family: f.family.mono,
+            font-family: f.family.ui,
             font-style: "Regular",
             line-height: n.lineHeight.micro,
+            font-features: .tabular-figures,
             vertical-align: .center
           }
         }
@@ -4556,9 +4586,10 @@ export inlineVisualHover = frame {
             fill: c.ink.primary,
             contents: "172",
             font-size: n.typeSize.micro,
-            font-family: f.family.mono,
+            font-family: f.family.ui,
             font-style: "Regular",
             line-height: n.lineHeight.micro,
+            font-features: .tabular-figures,
             vertical-align: .center
           }
         }
@@ -4610,9 +4641,10 @@ export inlineVisualHover = frame {
             fill: c.ink.secondary,
             contents: "264",
             font-size: n.typeSize.micro,
-            font-family: f.family.mono,
+            font-family: f.family.ui,
             font-style: "Regular",
             line-height: n.lineHeight.micro,
+            font-features: .tabular-figures,
             vertical-align: .center
           }
         }
@@ -4634,9 +4666,10 @@ export inlineVisualHover = frame {
             fill: c.ink.primary,
             contents: "148",
             font-size: n.typeSize.micro,
-            font-family: f.family.mono,
+            font-family: f.family.ui,
             font-style: "Regular",
             line-height: n.lineHeight.micro,
+            font-features: .tabular-figures,
             vertical-align: .center
           }
         }
@@ -4688,9 +4721,10 @@ export inlineVisualHover = frame {
             fill: c.ink.secondary,
             contents: "212",
             font-size: n.typeSize.micro,
-            font-family: f.family.mono,
+            font-family: f.family.ui,
             font-style: "Regular",
             line-height: n.lineHeight.micro,
+            font-features: .tabular-figures,
             vertical-align: .center
           }
         }
@@ -4712,9 +4746,10 @@ export inlineVisualHover = frame {
             fill: c.ink.primary,
             contents: "116",
             font-size: n.typeSize.micro,
-            font-family: f.family.mono,
+            font-family: f.family.ui,
             font-style: "Regular",
             line-height: n.lineHeight.micro,
+            font-features: .tabular-figures,
             vertical-align: .center
           }
         }
@@ -4766,9 +4801,10 @@ export inlineVisualHover = frame {
             fill: c.ink.secondary,
             contents: "168",
             font-size: n.typeSize.micro,
-            font-family: f.family.mono,
+            font-family: f.family.ui,
             font-style: "Regular",
             line-height: n.lineHeight.micro,
+            font-features: .tabular-figures,
             vertical-align: .center
           }
         }
@@ -4790,9 +4826,10 @@ export inlineVisualHover = frame {
             fill: c.ink.primary,
             contents: "92",
             font-size: n.typeSize.micro,
-            font-family: f.family.mono,
+            font-family: f.family.ui,
             font-style: "Regular",
             line-height: n.lineHeight.micro,
+            font-features: .tabular-figures,
             vertical-align: .center
           }
         }
@@ -4819,6 +4856,7 @@ export inlineVisualHover = frame {
       font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
@@ -4858,7 +4896,7 @@ export inlineVisualPopup = frame {
     height: 28px,
     layout: {
       grid: {
-        columns: [16px, 1fr, .auto, 28px],
+        columns: [12px, 1fr, .auto, 28px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -4867,8 +4905,8 @@ export inlineVisualPopup = frame {
     children: [glyph, title, key, close],
 
     glyph = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: chartIcon
     }
@@ -4899,8 +4937,6 @@ export inlineVisualPopup = frame {
 
       glyph {
         fill[0].color: c.ink.secondary,
-        width: 16px,
-        height: 16px,
         contents: xCloseIcon
       }
     }
@@ -4970,6 +5006,7 @@ export inlineVisualPopup = frame {
         font-family: f.family.ui,
         font-style: "Regular",
         line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
         vertical-align: .center
       }
     }
@@ -5026,9 +5063,10 @@ export inlineVisualPopup = frame {
               fill: c.ink.secondary,
               contents: "340",
               font-size: n.typeSize.caption,
-              font-family: f.family.mono,
+              font-family: f.family.ui,
               font-style: "Regular",
               line-height: n.lineHeight.caption,
+              font-features: .tabular-figures,
               vertical-align: .center
             }
           }
@@ -5050,9 +5088,10 @@ export inlineVisualPopup = frame {
               fill: c.ink.primary,
               contents: "172",
               font-size: n.typeSize.caption,
-              font-family: f.family.mono,
+              font-family: f.family.ui,
               font-style: "Regular",
               line-height: n.lineHeight.caption,
+              font-features: .tabular-figures,
               vertical-align: .center
             }
           }
@@ -5062,9 +5101,10 @@ export inlineVisualPopup = frame {
           fill: c.ink.primary,
           contents: "−49%",
           font-size: n.typeSize.caption,
-          font-family: f.family.mono,
+          font-family: f.family.ui,
           font-style: "Regular",
           line-height: n.lineHeight.caption,
+          font-features: .tabular-figures,
           vertical-align: .center
         }
       }
@@ -5114,9 +5154,10 @@ export inlineVisualPopup = frame {
               fill: c.ink.secondary,
               contents: "264",
               font-size: n.typeSize.caption,
-              font-family: f.family.mono,
+              font-family: f.family.ui,
               font-style: "Regular",
               line-height: n.lineHeight.caption,
+              font-features: .tabular-figures,
               vertical-align: .center
             }
           }
@@ -5138,9 +5179,10 @@ export inlineVisualPopup = frame {
               fill: c.ink.primary,
               contents: "148",
               font-size: n.typeSize.caption,
-              font-family: f.family.mono,
+              font-family: f.family.ui,
               font-style: "Regular",
               line-height: n.lineHeight.caption,
+              font-features: .tabular-figures,
               vertical-align: .center
             }
           }
@@ -5150,9 +5192,10 @@ export inlineVisualPopup = frame {
           fill: c.ink.primary,
           contents: "−44%",
           font-size: n.typeSize.caption,
-          font-family: f.family.mono,
+          font-family: f.family.ui,
           font-style: "Regular",
           line-height: n.lineHeight.caption,
+          font-features: .tabular-figures,
           vertical-align: .center
         }
       }
@@ -5202,9 +5245,10 @@ export inlineVisualPopup = frame {
               fill: c.ink.secondary,
               contents: "212",
               font-size: n.typeSize.caption,
-              font-family: f.family.mono,
+              font-family: f.family.ui,
               font-style: "Regular",
               line-height: n.lineHeight.caption,
+              font-features: .tabular-figures,
               vertical-align: .center
             }
           }
@@ -5226,9 +5270,10 @@ export inlineVisualPopup = frame {
               fill: c.ink.primary,
               contents: "116",
               font-size: n.typeSize.caption,
-              font-family: f.family.mono,
+              font-family: f.family.ui,
               font-style: "Regular",
               line-height: n.lineHeight.caption,
+              font-features: .tabular-figures,
               vertical-align: .center
             }
           }
@@ -5238,9 +5283,10 @@ export inlineVisualPopup = frame {
           fill: c.ink.primary,
           contents: "−45%",
           font-size: n.typeSize.caption,
-          font-family: f.family.mono,
+          font-family: f.family.ui,
           font-style: "Regular",
           line-height: n.lineHeight.caption,
+          font-features: .tabular-figures,
           vertical-align: .center
         }
       }
@@ -5290,9 +5336,10 @@ export inlineVisualPopup = frame {
               fill: c.ink.secondary,
               contents: "168",
               font-size: n.typeSize.caption,
-              font-family: f.family.mono,
+              font-family: f.family.ui,
               font-style: "Regular",
               line-height: n.lineHeight.caption,
+              font-features: .tabular-figures,
               vertical-align: .center
             }
           }
@@ -5314,9 +5361,10 @@ export inlineVisualPopup = frame {
               fill: c.ink.primary,
               contents: "92",
               font-size: n.typeSize.caption,
-              font-family: f.family.mono,
+              font-family: f.family.ui,
               font-style: "Regular",
               line-height: n.lineHeight.caption,
+              font-features: .tabular-figures,
               vertical-align: .center
             }
           }
@@ -5326,9 +5374,10 @@ export inlineVisualPopup = frame {
           fill: c.ink.primary,
           contents: "−45%",
           font-size: n.typeSize.caption,
-          font-family: f.family.mono,
+          font-family: f.family.ui,
           font-style: "Regular",
           line-height: n.lineHeight.caption,
+          font-features: .tabular-figures,
           vertical-align: .center
         }
       }
@@ -5431,8 +5480,8 @@ export inlineVisualError = frame : inlineVisualPopup {
     children: [anchor, title, description, retry],
 
     anchor = asset {
-      width: 20px,
-      height: 20px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: alertCircleIcon
     }
@@ -5580,7 +5629,7 @@ export userMessageRow = frame {
       children: [filePill, skillPill],
 
       filePill = frame {
-        height: 20px,
+        height: l.size.chip-h,
         layout: {
           stack: {justify-content: .center, align-items: .center, item-gap: 4px}
         },
@@ -5601,7 +5650,7 @@ export userMessageRow = frame {
       }
 
       skillPill = frame {
-        height: 20px,
+        height: l.size.chip-h,
         layout: {
           stack: {justify-content: .center, align-items: .center, item-gap: 4px}
         },
@@ -5648,6 +5697,7 @@ export userMessageRow = frame {
         font-family: f.family.ui,
         font-style: "Regular",
         line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
         vertical-align: .center
       }
 
@@ -5681,8 +5731,6 @@ export userMessageRow = frame {
 
           glyph {
             fill[0].color: c.ink.secondary,
-            width: 12px,
-            height: 12px,
             contents: copyIcon
           }
         }
@@ -5909,8 +5957,8 @@ export imageReference = frame {
         children: [glyph, file],
 
         glyph = asset {
-          width: 12px,
-          height: 12px,
+          width: l.size.icon,
+          height: l.size.icon,
           fill: c.ink.secondary,
           contents: listChecksIcon
         }
@@ -5928,7 +5976,7 @@ export imageReference = frame {
 
       outcomes = frame {
         width: 100%,
-        height: 20px,
+        height: l.size.chip-h,
         layout: {stack: {align-items: .center, item-gap: 4px}},
         fill: c.accent.done-soft,
         corner-radius: 8px,
@@ -5936,8 +5984,8 @@ export imageReference = frame {
         children: [tick, label],
 
         tick = asset {
-          width: 12px,
-          height: 12px,
+          width: l.size.icon,
+          height: l.size.icon,
           fill: c.accent.diff-add-ink,
           contents: checkIcon
         }
@@ -5949,6 +5997,7 @@ export imageReference = frame {
           font-family: f.family.ui,
           font-style: "Regular",
           line-height: n.lineHeight.micro,
+          font-features: .tabular-figures,
           vertical-align: .center
         }
       }
@@ -5998,8 +6047,6 @@ export imageReference = frame {
 
         glyph {
           fill[0].color: c.ink.secondary,
-          width: 12px,
-          height: 12px,
           contents: externalOpenIcon
         }
       }
@@ -6026,8 +6073,8 @@ export imageReference = frame {
       children: [file, name],
 
       file = asset {
-        width: 24px,
-        height: 24px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.secondary,
         contents: fileMediaIcon
       }
@@ -6060,8 +6107,8 @@ export imageReference = frame {
       children: [file, name],
 
       file = asset {
-        width: 20px,
-        height: 20px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.secondary,
         contents: alertCircleIcon
       }
@@ -6088,8 +6135,8 @@ export turnReceipt = frame {
   children: [eventIcon, result],
 
   eventIcon = asset {
-    width: 12px,
-    height: 12px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: checkIcon
   }
@@ -6101,6 +6148,7 @@ export turnReceipt = frame {
     font-family: f.family.ui,
     font-style: "Regular",
     line-height: n.lineHeight.caption,
+    font-features: .tabular-figures,
     vertical-align: .center
   }
 }
@@ -6146,8 +6194,8 @@ export jumpToLatest = frame {
     children: arrow,
 
     arrow = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: chevronDownIcon
     }
@@ -6301,6 +6349,7 @@ export markdownReply = frame {
         font-family: f.family.ui,
         font-style: "Regular",
         line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
         align: .right,
         vertical-align: .center
       }
@@ -6313,6 +6362,7 @@ export markdownReply = frame {
         font-family: f.family.ui,
         font-style: "Regular",
         line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
         align: .right,
         vertical-align: .center
       }
@@ -6351,6 +6401,7 @@ export markdownReply = frame {
         font-family: f.family.ui,
         font-style: "Regular",
         line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
         align: .right,
         vertical-align: .center
       }
@@ -6363,6 +6414,7 @@ export markdownReply = frame {
         font-family: f.family.ui,
         font-style: "Regular",
         line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
         align: .right,
         vertical-align: .center
       }
@@ -6451,8 +6503,6 @@ export markdownReply = frame {
 
         glyph {
           fill[0].color: c.ink.secondary,
-          width: 12px,
-          height: 12px,
           contents: copyIcon
         }
       }
@@ -6579,8 +6629,8 @@ export turnStopped = frame {
   children: [symbol, outcome],
 
   symbol = asset {
-    width: 12px,
-    height: 12px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: stopSquareIcon
   }
@@ -6592,6 +6642,7 @@ export turnStopped = frame {
     font-family: f.family.ui,
     font-style: "Regular",
     line-height: n.lineHeight.caption,
+    font-features: .tabular-figures,
     vertical-align: .center
   }
 }
@@ -6604,8 +6655,8 @@ export turnSuperseded = frame {
   children: [symbol, outcome],
 
   symbol = asset {
-    width: 12px,
-    height: 12px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: chatBubbleIcon
   }
@@ -6629,8 +6680,8 @@ export turnInterrupted = frame {
   children: [symbol, outcome],
 
   symbol = asset {
-    width: 12px,
-    height: 12px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: alertCircleIcon
   }
@@ -6714,7 +6765,7 @@ export dispatchCard = frame {
     height: 24px,
     layout: {
       grid: {
-        columns: [24px, .auto, .auto, .auto, 1fr, .auto, .auto, 12px],
+        columns: [20px, .auto, .auto, .auto, 1fr, .auto, .auto, 12px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -6723,16 +6774,16 @@ export dispatchCard = frame {
     children: [avatar, action, name, item, count, live, time, disclosure],
 
     avatar = frame {
-      width: 24px,
-      height: 24px,
+      width: l.size.avatar,
+      height: l.size.avatar,
       layout: {stack: {justify-content: .center, align-items: .center}},
       fill: c.surface.sheet,
-      corner-radius: 8px,
+      corner-radius: l.radius.avatar,
       children: glyph,
 
       glyph = asset {
-        width: 16px,
-        height: 16px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.agent-icon,
         contents: codexIcon
       }
@@ -6759,7 +6810,7 @@ export dispatchCard = frame {
     }
 
     item = frame {
-      height: 20px,
+      height: l.size.chip-h,
       layout: {stack: {align-items: .center, item-gap: 4px}},
       fill: c.surface.group-inset,
       corner-radius: 8px,
@@ -6769,10 +6820,10 @@ export dispatchCard = frame {
       label = text {
         fill: c.ink.secondary,
         contents: "for #3",
-        font-size: n.typeSize.caption,
+        font-size: n.typeSize.micro,
         font-family: f.family.ui,
         font-style: "Regular",
-        line-height: n.lineHeight.caption,
+        line-height: n.lineHeight.micro,
         vertical-align: .center
       }
     }
@@ -6785,11 +6836,12 @@ export dispatchCard = frame {
       font-family: f.family.ui,
       font-style: "Regular",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 
     live = frame {
-      height: 20px,
+      height: l.size.chip-h,
       layout: {stack: {align-items: .center, item-gap: 4px}},
       fill: c.surface.group-inset,
       corner-radius: l.radius.pill,
@@ -6801,10 +6853,10 @@ export dispatchCard = frame {
       label = text {
         fill: c.ink.primary,
         contents: "Working",
-        font-size: n.typeSize.caption,
+        font-size: n.typeSize.micro,
         font-family: f.family.ui,
         font-style: "Medium",
-        line-height: n.lineHeight.caption,
+        line-height: n.lineHeight.micro,
         vertical-align: .center
       }
     }
@@ -6821,8 +6873,8 @@ export dispatchCard = frame {
     }
 
     disclosure = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: chevronRightIcon
     }
@@ -6860,6 +6912,7 @@ export dispatchCard = frame {
 
     start = text {
       fill: c.ink.secondary,
+      subrange: {range: [0, 5], font-features: .tabular-figures},
       contents: "14:30   Started · Compare history loading with main.",
       font-size: n.typeSize.caption,
       font-family: f.family.ui,
@@ -6870,6 +6923,7 @@ export dispatchCard = frame {
 
     follow = text {
       fill: c.ink.secondary,
+      subrange: {range: [0, 5], font-features: .tabular-figures},
       contents: "14:32   Follow-up · Include the slowest run in the report.",
       font-size: n.typeSize.caption,
       font-family: f.family.ui,
@@ -7004,7 +7058,7 @@ export dispatchHandoff = frame : dispatchCard {
   }
 
   task {
-    contents: "Take over the release build on build-mac."
+    contents: "Take over the release build on lab-1."
   }
 }
 
@@ -7064,7 +7118,7 @@ export dispatchFailed = frame : dispatchCard {
   }
 
   task {
-    contents: "Repeat the profile on build-mac."
+    contents: "Repeat the profile on lab-1."
   }
 
   progress {
@@ -7563,9 +7617,10 @@ export dispatchMailExpanded = frame : dispatchMail {
           fill: c.ink.secondary,
           contents: "5 runs · 172 ms median · 188 ms max",
           font-size: n.typeSize.caption,
-          font-family: f.family.mono,
+          font-family: f.family.ui,
           font-style: "Regular",
           line-height: n.lineHeight.caption,
+          font-features: .tabular-figures,
           vertical-align: .center
         }
       }
@@ -7963,8 +8018,8 @@ export itemQuestion = frame {
         mark = frame : dots.statusDotNeedsYou {}
 
         check = asset {
-          width: 12px,
-          height: 12px,
+          width: l.size.icon,
+          height: l.size.icon,
           display: .none,
           fill: c.ink.secondary,
           contents: checkIcon
@@ -8040,7 +8095,7 @@ export sentSessionRequest = frame {
   width: 592px,
   layout: {
     grid: {
-      columns: [16px, 1fr, .auto],
+      columns: [12px, 1fr, .auto],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
@@ -8052,8 +8107,8 @@ export sentSessionRequest = frame {
   children: [glyph, body, open],
 
   glyph = asset {
-    width: 16px,
-    height: 16px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: chatBubbleIcon
   }
@@ -8351,7 +8406,8 @@ export restartResume = frame : usageResume {
     }
 
     uSub {
-      contents: "Resume the last test run on build-mac."
+      contents: "Resume the last test run on lab-1.",
+      font-features: []
     }
   }
 }
@@ -8363,7 +8419,7 @@ export hostLink = frame {
   height: 36px,
   layout: {
     grid: {
-      columns: [16px, 1fr, .auto],
+      columns: [12px, 1fr, .auto],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
@@ -8375,8 +8431,8 @@ export hostLink = frame {
   children: [glyph, detail, open],
 
   glyph = asset {
-    width: 16px,
-    height: 16px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: wrenchIcon
   }
@@ -8437,7 +8493,7 @@ export subagentHead = frame {
   width: 592px,
   layout: {
     grid: {
-      columns: [24px, 1fr, .auto, .auto, 12px],
+      columns: [20px, 1fr, .auto, .auto, 12px],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
@@ -8449,16 +8505,16 @@ export subagentHead = frame {
   children: [avatar, identity, state, elapsed, disclosure],
 
   avatar = frame {
-    width: 24px,
-    height: 24px,
+    width: l.size.avatar,
+    height: l.size.avatar,
     layout: {stack: {justify-content: .center, align-items: .center}},
     fill: c.surface.sheet,
-    corner-radius: 8px,
+    corner-radius: l.radius.avatar,
     children: glyph,
 
     glyph = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.agent-icon,
       contents: codexIcon
     }
@@ -8511,15 +8567,16 @@ export subagentHead = frame {
     fill: c.ink.secondary,
     contents: "1:24 · 4.2k tokens",
     font-size: n.typeSize.caption,
-    font-family: f.family.mono,
+    font-family: f.family.ui,
     font-style: "Regular",
     line-height: n.lineHeight.caption,
+    font-features: .tabular-figures,
     vertical-align: .center
   }
 
   disclosure = asset {
-    width: 12px,
-    height: 12px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: chevronRightIcon
   }
@@ -8546,7 +8603,7 @@ export providerTasks = frame {
     height: 32px,
     layout: {
       grid: {
-        columns: [16px, 1fr, .auto],
+        columns: [12px, 1fr, .auto],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -8556,8 +8613,8 @@ export providerTasks = frame {
     children: [glyph, title, all],
 
     glyph = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: activityIcon
     }
@@ -8600,7 +8657,7 @@ export providerTasks = frame {
     height: 32px,
     layout: {
       grid: {
-        columns: [16px, 1fr, .auto, .auto],
+        columns: [12px, 1fr, .auto, .auto],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -8610,8 +8667,8 @@ export providerTasks = frame {
     children: [glyph, task, time, stop],
 
     glyph = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: terminalIcon
     }
@@ -8659,7 +8716,7 @@ export providerTasks = frame {
     height: 28px,
     layout: {
       grid: {
-        columns: [16px, 1fr, .auto, .auto],
+        columns: [12px, 1fr, .auto, .auto],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -8670,8 +8727,8 @@ export providerTasks = frame {
     children: [glyph, task, time, result],
 
     glyph = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: terminalIcon
     }
@@ -8704,6 +8761,7 @@ export providerTasks = frame {
       font-family: f.family.ui,
       font-style: "Medium",
       line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
   }
@@ -8761,7 +8819,8 @@ export turnChanges = frame {
         font-size: n.typeSize.label,
         font-family: f.family.ui,
         font-style: "Medium",
-        line-height: n.lineHeight.label
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures
       }
 
       statCounts {
