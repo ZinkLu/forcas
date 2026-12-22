@@ -34,6 +34,41 @@ public enum OrcaRpcError: Error, LocalizedError, Equatable, Sendable {
       return "[\(code)] \(message)"
     }
   }
+
+  /// What the host wrote for people, without its code. Creating something mostly fails with
+  /// `runtime_error`, and only this text says why.
+  public var hostMessage: String? {
+    guard case .rpcError(_, let message, _) = self else { return nil }
+    let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+    return text.isEmpty ? nil : text
+  }
+
+  /// The request may have reached the host, and its result never came back. Repeating it could run it twice.
+  public var leavesOutcomeUnknown: Bool {
+    switch self {
+    case .closed, .timeout, .readFailed, .writeFailed, .invalidResponse: true
+    case .socketCreationFailed, .invalidSocketPath, .connectFailed, .rpcError: false
+    }
+  }
+
+  public var code: String? {
+    guard case .rpcError(let code, _, _) = self else { return nil }
+    return code
+  }
+}
+
+/// Waiting limits for one request, shared by both clients.
+public enum OrcaRpcTimeout {
+  /// A clone or a new worktree may keep the host busy for ten minutes. The rest is room for its reply.
+  public static let longest: TimeInterval = 900
+  public static let clone: TimeInterval = 600
+  public static let createWorktree: TimeInterval = 600
+  public static let launch: TimeInterval = 90
+  public static let addProject: TimeInterval = 15
+
+  static func clamped(_ seconds: TimeInterval, least: TimeInterval, fallback: TimeInterval) -> TimeInterval {
+    seconds.isFinite ? min(longest, max(seconds, least)) : fallback
+  }
 }
 
 public struct OrcaRpcStreamFrame: Equatable, Sendable {

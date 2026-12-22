@@ -7,6 +7,7 @@ public struct OrcaBot: Identifiable, Equatable, Sendable {
   public let name: String
   public let agent: String
   public let folderWorkspaceId: String
+  /// Always `local`, whichever computer the Bot is on. The connection it was read from says that.
   public let hostId: String
   public let avatar: String?
   public let avatarColor: String
@@ -14,6 +15,9 @@ public struct OrcaBot: Identifiable, Equatable, Sendable {
   public let paused: Bool
   public let chatSessionId: String?
   public let sidebarOrder: Int?
+  /// What the Bot may do without asking. A chat or terminal opened in its folder does not inherit it.
+  public let permission: OrcaPermissionMode?
+  public let launch: OrcaChatSelection?
 
   public init(
     id: String,
@@ -25,7 +29,8 @@ public struct OrcaBot: Identifiable, Equatable, Sendable {
     avatarColor: String = "#b3dbf4",
     paused: Bool = false,
     chatSessionId: String? = nil,
-    sidebarOrder: Int? = nil, avatarRevision: String? = nil
+    sidebarOrder: Int? = nil, avatarRevision: String? = nil,
+    permission: OrcaPermissionMode? = nil, launch: OrcaChatSelection? = nil
   ) {
     self.id = id
     self.name = name
@@ -38,6 +43,8 @@ public struct OrcaBot: Identifiable, Equatable, Sendable {
     self.paused = paused
     self.chatSessionId = chatSessionId
     self.sidebarOrder = sidebarOrder
+    self.permission = permission
+    self.launch = launch
   }
 
   public static func parse(_ value: JSONValue) -> OrcaBot? {
@@ -57,6 +64,10 @@ public struct OrcaBot: Identifiable, Equatable, Sendable {
       sidebarOrder: value["sidebarOrder"]?.intValue,
       avatarRevision: value["avatarRevision"]?.intValue.map {
         (value["avatarRevisionEpoch"]?.stringValue ?? "") + "-" + String($0)
+      },
+      permission: value["permissionMode"]?.stringValue.flatMap(OrcaPermissionMode.init),
+      launch: value["launch"]?.nonemptyString("model").map {
+        OrcaChatSelection(model: $0, effort: value["launch"]?["options"]?.nonemptyString("effort"))
       }
     )
   }
@@ -65,10 +76,13 @@ public struct OrcaBot: Identifiable, Equatable, Sendable {
 public struct OrcaBotListSnapshot: Equatable, Sendable {
   public let bots: [OrcaBot]
   public let needsYouCounts: [String: Int]
+  /// False when the person turned Bots off on that host. It can't make a new one then.
+  public let botsEnabled: Bool
 
-  public init(bots: [OrcaBot], needsYouCounts: [String: Int]) {
+  public init(bots: [OrcaBot], needsYouCounts: [String: Int], botsEnabled: Bool = true) {
     self.bots = bots
     self.needsYouCounts = needsYouCounts
+    self.botsEnabled = botsEnabled
   }
 
   public static func parse(_ result: JSONValue) -> OrcaBotListSnapshot {
@@ -95,7 +109,8 @@ public struct OrcaBotListSnapshot: Equatable, Sendable {
         }
       }
     }
-    return OrcaBotListSnapshot(bots: bots, needsYouCounts: counts)
+    return OrcaBotListSnapshot(
+      bots: bots, needsYouCounts: counts, botsEnabled: result["botsEnabled"] != false)
   }
 }
 
@@ -203,6 +218,8 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
   public let agent: String
   /// The Agent only when the host named it. `agent` can be a fallback for display.
   public var publishedAgent: String?
+  /// Another Agent the next message goes to, whichever client chose it.
+  public var stagedPick: OrcaStagedPick?
   public let status: OrcaSessionActivityState
   public let latestPrompt: String
   public let toolName: String?
@@ -238,12 +255,13 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
     updatedAt: Double = Date().timeIntervalSince1970 * 1000,
     statusStartedAt: Double? = nil, backgroundTasks: [BackgroundTask] = [],
     children: [AgentChildWorkView] = [], rewindBlockedReason: String? = nil,
-    publishedAgent: String? = nil
+    publishedAgent: String? = nil, stagedPick: OrcaStagedPick? = nil
   ) {
     self.sessionId = sessionId
     self.workspaceId = workspaceId
     self.agent = agent
     self.publishedAgent = publishedAgent
+    self.stagedPick = stagedPick
     self.status = status
     self.latestPrompt = latestPrompt
     self.toolName = toolName
@@ -325,7 +343,8 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
       backgroundTasks: value.entries("backgroundTasks", BackgroundTask.init),
       children: value.entries("children", AgentChildWorkView.init),
       rewindBlockedReason: value.nonemptyString("rewindBlockedReason"),
-      publishedAgent: value.nonemptyString("agent")
+      publishedAgent: value.nonemptyString("agent"),
+      stagedPick: OrcaStagedPick(value["stagedTargetSelection"])
     )
   }
 }

@@ -2155,11 +2155,12 @@ extension ForcasStoreTests {
         "agentSession.subscribe", "terminal.subscribe",
         "accounts.subscribe"
       ]))
-    XCTAssertEqual(index.filter { $0.method == "accounts.list" }.map(\.params), [[:]])
+    XCTAssertEqual(index.filter { $0.method == "accounts.list" }.map(\.params), [["refreshUsage": false]])
     await app.subscriptions.refresh(app.directory)
     await app.subscriptions.refresh(app.directory)
     let quota = await ws.calls.filter { $0.method == "accounts.list" }
     XCTAssertEqual(quota.compactMap { $0.params?["refreshStaleUsage"] }, [true])
+    XCTAssertEqual(quota.map { $0.params?["refreshUsage"] }, [false, false])
     try await eventually { await ws.subscribedMethods.contains("accounts.subscribe") }
   }
 

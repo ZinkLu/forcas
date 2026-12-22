@@ -65,6 +65,8 @@ public struct OrcaToolBlock: Equatable, Sendable {
   public let result: Bool
   public let pairedInline: Bool
   public let command: JSONValue?
+  /// What a search or a web tool looked for. Its summary names the folder instead.
+  public let query: String?
   public let readPath: String?
   public let outputPaths: [String]
   public private(set) var exitCode: Int?
@@ -95,6 +97,7 @@ public struct OrcaToolBlock: Equatable, Sendable {
       || (raw["kind"] == "tool-call" && (raw["output"]?["head"] != nil || raw["output"]?.stringValue != nil))
     let input = OrcaChatBlock.normalized(raw["input"])
     command = input?["command"] ?? input?["cmd"] ?? input?.stringValue.map(JSONValue.string)
+    query = input?.nonemptyString("pattern") ?? input?.nonemptyString("query") ?? input?.nonemptyString("url")
     readPath = allowPreviews ? file : nil
     outputPaths = allowPreviews ? raw["outputImagePaths"]?.stringArrayValue ?? [] : []
     exitCode = raw["exitCode"]?.intValue

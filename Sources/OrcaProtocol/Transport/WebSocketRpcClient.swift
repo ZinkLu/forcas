@@ -185,7 +185,7 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
       req["params"] = .object(params)
     }
     let jsonText = try JSONValue.object(req).encodeToString()
-    let clampedTimeout = timeoutSeconds.isFinite ? min(300, max(timeoutSeconds, 0.25)) : 15
+    let clampedTimeout = OrcaRpcTimeout.clamped(timeoutSeconds, least: 0.25, fallback: 15)
 
     return try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { continuation in

@@ -88,7 +88,9 @@ extension CompanionStore {
     defer { busy = false }
     error = nil
     do {
-      let repo = try await CompanionRPC(client).addProject(path: path)
+      let projects = ProjectClient(
+        client, capabilities: OrcaHostCapabilities(status: [:]), isPaired: !owner.isLocal)
+      let repo = try await projects.add(path, isRepository: true).id
       guard epoch == owner.session.connectionID else { return false }
       await owner.session.reloadWorkspaces()
       rebuild()
@@ -122,9 +124,11 @@ extension CompanionStore {
     defer { busy = false }
     error = nil
     do {
-      let created = try await CompanionRPC(client).createWorktree(
-        from: row.workspace, name: branch,
-        base: base.trimmingCharacters(in: .whitespacesAndNewlines), agent: agent)
+      let made = try await WorktreeClient(client, capabilities: OrcaHostCapabilities(status: [:])).create(
+        NewOrcaWorktree(
+          repository: row.workspace.repoId ?? "", repositoryHost: row.workspace.id.host, name: branch,
+          base: base.trimmingCharacters(in: .whitespacesAndNewlines), agent: agent))
+      let created = OrcaWorkspace.Key(host: row.workspace.id.host, worktree: made.id)
       guard epoch == row.source.session.connectionID else { return nil }
       await row.source.session.reloadWorkspaces()
       rebuild()

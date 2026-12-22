@@ -153,6 +153,8 @@ public struct OrcaChatDetail: Equatable, Sendable {
   public let automatic: Bool
   public let personalPrompt: Bool
   public let forkBoundary: Bool
+  /// This row marks where the chat moved to another Agent or model.
+  public let chatSwitch: OrcaChatSwitch?
   public var workedSeconds: Double? {
     if let seconds = lifecycle?["workedSeconds"]?.doubleValue { return seconds }
     if let duration = lifecycle?["durationMs"]?.doubleValue { return max(0, floor(duration / 1000)) }
@@ -185,6 +187,7 @@ public struct OrcaChatDetail: Equatable, Sendable {
     textBlocks = blocks.filter { $0["type"] == "text" }
     (noise, interrupt) = OrcaChatText.noise(raw, blocks: blocks)
     contextClear = raw["kind"] == "status" && raw["contextClear"]?.objectValue != nil
+    chatSwitch = raw["kind"] == "status" ? OrcaChatSwitch(raw) : nil
     automatic =
       from?.objectValue != nil || raw["automationRun"]?.objectValue != nil
       || origin == "card-answer" || origin == "bot-created"

@@ -38,7 +38,7 @@ public final class UnixSocketRpcClient: OrcaUnaryRpcTransport {
     framed.append(0x0a)
     let requestData = framed
 
-    let seconds = timeoutSeconds.isFinite ? min(300, max(timeoutSeconds, 0.1)) : 12
+    let seconds = OrcaRpcTimeout.clamped(timeoutSeconds, least: 0.1, fallback: 12)
     let opID = UUID()
     return try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { continuation in

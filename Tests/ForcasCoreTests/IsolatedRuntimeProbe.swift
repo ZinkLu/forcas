@@ -374,7 +374,8 @@ final class IsolatedRuntimeProbe: XCTestCase {
       try String(contentsOf: file, encoding: .utf8) == "let probe = 2\n",
       let transport = store.transport
     else { throw OrcaFileProblem.invalidPath }
-    let repo = try await CompanionRPC(transport).addProject(path: directory.path)
+    let projects = ProjectClient(transport, capabilities: OrcaHostCapabilities(status: [:]), isPaired: false)
+    let repo = try await projects.add(directory.path, isRepository: true).id
     await store.reloadWorkspaces()
     guard let workspace = store.navigation.catalog?.workspaces.first(where: { $0.repoId == repo }),
       let path = workspace.path,

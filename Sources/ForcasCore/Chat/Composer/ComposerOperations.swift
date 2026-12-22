@@ -65,7 +65,7 @@ extension ForcasStore {
     guard !Task.isCancelled, activeDraft === draft, epoch == connectionID,
       let result, result["commands"]?.arrayValue != nil
     else { return }
-    draft.commands = OrcaComposerCommand.parse(result)
+    draft.commands = OrcaComposerCommand.parse(result, agent: chatModelContext.agent)
   }
 
   public func searchFiles(_ query: String) async -> [OrcaComposerCommand] {

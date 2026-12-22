@@ -29,6 +29,8 @@ public struct OrcaModel: Identifiable, Sendable, Equatable {
   public let defaultEffort: String?
   public let effortsKnown: Bool
   public let efforts: [Effort]
+  /// What the Agent's own terminal program takes. `efforts` adds the ones only a chat has.
+  public let terminalEfforts: [Effort]
   public let supportsFastMode: Bool?
   public let serviceTiers: [String]?
 
@@ -41,10 +43,15 @@ public struct OrcaModel: Identifiable, Sendable, Equatable {
     supportsFastMode = raw["supportsFastMode"]?.boolValue
     serviceTiers = raw["serviceTiers"]?.arrayValue?.compactMap { $0["value"]?.identifier }
     effortsKnown = raw["effortsKnown"]?.boolValue != false
-    var seen = Set<String>()
+    let shared = raw["efforts"]?.arrayValue ?? []
+    terminalEfforts = Self.efforts(shared)
     // chatEfforts can include structured-only values absent from the CLI.
-    let rows = (raw["efforts"]?.arrayValue ?? []) + (raw["chatEfforts"]?.arrayValue ?? [])
-    efforts = rows.compactMap {
+    efforts = Self.efforts(shared + (raw["chatEfforts"]?.arrayValue ?? []))
+  }
+
+  private static func efforts(_ rows: [JSONValue]) -> [Effort] {
+    var seen = Set<String>()
+    return rows.compactMap {
       guard let key = $0["value"]?.identifier, seen.insert(key).inserted else { return nil }
       return Effort(id: key, label: $0["label"]?.identifier ?? key)
     }
@@ -111,6 +118,13 @@ public struct OrcaModelCatalog: Sendable, Equatable {
 
   public func model(_ id: String?) -> OrcaModel? {
     models.first { $0.id == id }
+  }
+
+  /// What an Agent starts with when only the Agent was picked: its default model at that model's own effort.
+  public var defaultSelection: OrcaChatSelection? {
+    guard listed, let model = models.first(where: \.isDefault) else { return nil }
+    let effort = model.defaultEffort.flatMap { id in model.efforts.contains { $0.id == id } ? id : nil }
+    return OrcaChatSelection(model: model.id, effort: effort)
   }
 
   public func accepts(_ choice: OrcaChatSelection) -> Bool {

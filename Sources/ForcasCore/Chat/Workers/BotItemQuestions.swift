@@ -28,7 +28,7 @@ public final class BotItemQuestions {
         let response = try? await client.call(
           method: "bots.items.owner.show", params: ["item": .string(uid), "newest": true],
           timeoutSeconds: 8),
-        !Task.isCancelled, let item = response["item"].flatMap(BotItemQuestionState.init), item.uid == uid
+        !Task.isCancelled, let item = BotItemQuestionState(reply: response), item.uid == uid
       else { return nil }
       return item
     }

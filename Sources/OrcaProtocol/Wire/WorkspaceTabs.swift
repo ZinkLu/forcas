@@ -21,6 +21,8 @@ public struct OrcaWorkspaceTab: Identifiable, Equatable, Sendable {
   public let title: String
   public let agent: String?
   public let isActive: Bool
+  /// The colours Orca draws this terminal with, in the mode Orca uses now.
+  public let palette: TerminalPalette?
 
   public init(chat: OrcaBotChatRow, active: Bool = false) {
     id = .chat(chat.id)
@@ -28,11 +30,12 @@ public struct OrcaWorkspaceTab: Identifiable, Equatable, Sendable {
     title = Self.title(chat.displayTitle, fallback: chat.agent ?? "Chat", excluding: [chat.id])
     agent = chat.agent
     isActive = active
+    palette = nil
   }
 
   fileprivate init(
     key: Key, terminal: OrcaTerminal?, label: String?, agent: String?, active: Bool,
-    identifiers: [String?]
+    palette: TerminalPalette?, identifiers: [String?]
   ) {
     id = key
     content = .terminal(terminal)
@@ -41,6 +44,7 @@ public struct OrcaWorkspaceTab: Identifiable, Equatable, Sendable {
       excluding: identifiers)
     self.agent = agent
     isActive = active
+    self.palette = palette
   }
 
   private static func title(_ name: String, fallback: String, excluding ids: [String?]) -> String {
@@ -160,7 +164,8 @@ extension OrcaWorkspace {
         .init(
           key: key, terminal: process, label: title,
           agent: agent?["agent"]?.stringValue ?? surface?["launchAgent"]?.stringValue,
-          active: active, identifiers: [rawID, sid, handle, pane, process?.ptyID]))
+          active: active, palette: TerminalPalette(surface?["terminalTheme"]),
+          identifiers: [rawID, sid, handle, pane, process?.ptyID]))
     }
     for tab in surfaces {
       let active =

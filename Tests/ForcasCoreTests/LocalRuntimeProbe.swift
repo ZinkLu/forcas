@@ -70,7 +70,8 @@ final class LocalRuntimeProbe: XCTestCase {
       XCTAssertTrue(terminals.allSatisfy(\.connected))
       let activity = try? await client.call(method: "agent.list", params: [:], timeoutSeconds: 6)
       let statusAvailable = activity.flatMap(OrcaAgentCatalog.statuses) != nil
-      let accounts = try? await client.call(method: "accounts.list", params: [:], timeoutSeconds: 6)
+      let accounts = try? await client.call(
+        method: "accounts.list", params: ["refreshUsage": false], timeoutSeconds: 6)
       let supported = accounts.flatMap(OrcaAccountUsage.parse) != nil
       print(
         "Unix RPC read-only probe passed. \(workspace.projects.count) inferred projects, \(workspace.workspaces.count) worktrees, \(terminals.count) live terminals. Usage API available: \(supported). Structured activity API available: \(statusAvailable)."
