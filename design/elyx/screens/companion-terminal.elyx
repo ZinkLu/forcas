@@ -82,10 +82,11 @@ export companionTerminal = frame {
     width: 100%,
     height: 100%,
     layout: {grid: {columns: 1fr, rows: [44px, 1fr]}},
-    fill: c.surface.notch-bg,
+    fill: c.terminal.bg,
     children: [sheetTopBar, wildTerm],
 
     sheetTopBar = frame : headerBlock.sheetHeaderWildTerminal {
+      doc: .nil,
       width: 100%
     }
 
@@ -223,15 +224,10 @@ export terminalProjectIdle = frame : companionTerminal {
   projectSidebar = frame : sidebarBlock.sidebarProjectIdle {}
 
   projectTitle = frame : headerBlock.sheetHeaderWorktreeTerminal {
+    doc: .nil,
     width: 100%,
 
     titleCluster {
-      worktreeBadge {
-        wtDot {
-          display: .none
-        }
-      }
-
       sessionCluster {
         sessionIco {
           contents: terminalGlyph
@@ -847,7 +843,7 @@ export terminalHostSSH = frame : terminalHostIdle {
           }
 
           promptCmd {
-            display: .visible
+            contents: " swift test"
           }
         }
       }

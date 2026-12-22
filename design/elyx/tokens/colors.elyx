@@ -27,7 +27,7 @@ export surface = tokens {
   lift: rgb(98.5%, 99%, 100%),
   segment-track: rgb(6%, 11%, 23%, 7%),
   segment-thumb: rgb(100%, 100%, 100%, 76%),
-  // The terminal uses a fixed dark surface in both appearances.
+  // The notch keeps a fixed dark surface in both appearances. The terminal has its own group below.
   notch-bg: rgb(2.7451%, 3.1373%, 4.3137%),
   notch-card: rgb(8.2353%, 9.0196%, 11.3725%),
   notch-border: rgb(100%, 100%, 100%, 14%),
@@ -151,4 +151,76 @@ export chrome = tokens {
   shadow-sheet: rgb(5.8824%, 9.0196%, 16.4706%, 5%),
   shadow-pill: rgb(5.8824%, 9.0196%, 16.4706%, 14%),
   shadow-drag: rgb(5.8824%, 9.0196%, 16.4706%, 18%)
+}
+
+// Terminal colors follow the appearance. Light is Builtin Tango Light, unchanged. Dark keeps the Forcas canvas.
+// A `terminalTheme` sent with the terminal row replaces this group when its mode matches.
+@variants(dark.darkTerminal)
+export terminal = tokens {
+  bg: .white,
+  ink: rgb(18.0392%, 20.3922%, 20.3922%),
+  cursor: rgb(18.0392%, 20.3922%, 20.3922%),
+  // The glyph under a block cursor.
+  cursor-ink: .white,
+  selection: rgb(67.451%, 80.7843%, 96.8627%),
+  black: rgb(18.0392%, 20.3922%, 21.1765%),
+  red: rgb(80%, 0%, 0%),
+  green: rgb(30.5882%, 60.3922%, 2.3529%),
+  yellow: rgb(55.6863%, 46.6667%, 0%),
+  blue: rgb(20.3922%, 39.6078%, 64.3137%),
+  magenta: rgb(45.8824%, 31.3725%, 48.2353%),
+  cyan: rgb(1.9608%, 44.7059%, 49.4118%),
+  white: rgb(41.5686%, 41.5686%, 41.5686%),
+  bright-black: rgb(33.3333%, 34.1176%, 32.549%),
+  bright-red: rgb(93.7255%, 16.0784%, 16.0784%),
+  bright-green: rgb(10.5882%, 47.8431%, 10.5882%),
+  bright-yellow: rgb(42.7451%, 35.2941%, 0%),
+  bright-blue: rgb(12.549%, 29.0196%, 52.9412%),
+  bright-magenta: rgb(67.8431%, 49.8039%, 65.8824%),
+  bright-cyan: rgb(1.1765%, 29.4118%, 31.3725%),
+  bright-white: rgb(23.9216%, 23.9216%, 23.9216%),
+  // Four Tango colors sit below 4.5:1 on white. These are the same colors after Orca's minimum contrast pass.
+  // Draw text with them. Swatches and backgrounds keep the palette values above.
+  black-text: black,
+  green-text: rgb(24.7059%, 48.6275%, 1.5686%),
+  yellow-text: rgb(49.8039%, 41.9608%, 0%),
+  bright-red-text: rgb(84.3137%, 14.1176%, 14.1176%),
+  bright-magenta-text: rgb(54.5098%, 40%, 52.9412%),
+  // Chrome that belongs to Forcas, not to the palette.
+  muted: white,
+  header-line: rgb(5.8824%, 9.0196%, 16.4706%, 10.5%),
+  band: rgb(1.9608%, 44.7059%, 49.4118%, 10%),
+  jump: rgb(20.3922%, 39.6078%, 64.3137%, 12%),
+  match: rgb(100%, 84%, 38%, 42%),
+  match-current: rgb(100%, 80%, 26%),
+  match-ink: ink,
+  match-current-ink: ink,
+  composing: rgb(18.0392%, 20.3922%, 20.3922%, 12%),
+  overlay: rgb(98.8235%, 99.2157%, 99.6078%, 94%),
+  overlay-edge: rgb(5.8824%, 9.0196%, 16.4706%, 12%),
+  control: rgb(5.8824%, 9.0196%, 16.4706%, 6%)
+}
+
+// Code in the editor, file previews and chat code blocks. Two themes only: GitHub Light and GitHub Dark.
+@variants(dark.darkSyntax)
+export syntax = tokens {
+  bg: .white,
+  block: rgb(96.4706%, 97.2549%, 98.0392%),
+  ink: rgb(12.1569%, 13.7255%, 15.6863%),
+  comment: rgb(34.902%, 38.8235%, 43.1373%),
+  gutter: comment,
+  keyword: rgb(81.1765%, 13.3333%, 18.0392%),
+  string: rgb(3.9216%, 18.8235%, 41.1765%),
+  number: rgb(1.9608%, 31.3725%, 68.2353%),
+  function: rgb(40%, 22.3529%, 72.9412%),
+  type-name: rgb(58.4314%, 21.9608%, 0%),
+  // Declared names and property names, as Primer colors them.
+  definition: type-name,
+  property: number,
+  tag: rgb(1.9608%, 31.3725%, 68.2353%),
+  active: rgb(96.4706%, 97.2549%, 98.0392%),
+  selection: rgb(32.9412%, 68.2353%, 100%, 40%),
+  // Git marks in the gutter and the file list.
+  added: rgb(10.1961%, 49.8039%, 21.5686%),
+  modified: rgb(60.3922%, 40.3922%, 0%)
 }

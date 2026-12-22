@@ -1,0 +1,3471 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/badge.elyx" as badges
+import "resources/assets/claude.svg" as claudeIcon
+import "resources/assets/codex.svg" as codexIcon
+import "resources/assets/antigravity.svg" as antigravityIcon
+import "resources/assets/bot.svg" as botIcon
+import "controls/glass.elyx" as glass
+import "controls/action-button.elyx" as buttons
+import "blocks/activity-stack.elyx" as activity
+import "resources/assets/terminal.svg" as termIcon
+import "resources/assets/activity.svg" as activityIcon
+import "resources/assets/gemini.svg" as geminiIcon
+import "resources/assets/git-pr.svg" as reviewIcon
+import "resources/assets/layers-summary.svg" as workersIcon
+import "resources/assets/move-diagonal.svg" as expandIcon
+import "resources/assets/repo.svg" as repoIcon
+import "resources/assets/send-up.svg" as sendIcon
+import "resources/assets/shield.svg" as shieldIcon
+
+// Notch dock. One indicator, six hosts: the camera housing, the menu bar, the bare top edge,
+// and the bottom, left and right screen edges. No host ever shows a Bot name.
+// Geometry in points. The camera size is a sample. Read the real one from NSScreen.
+export dock = tokens {
+  camera-w: 184,
+  camera-h: 32,
+  // Thickness of the menu bar, top, bottom, left and right notches.
+  edge: 28,
+  edge-radius: 16,
+  ring: 16,
+  ring-stroke: 1.5,
+  ring-glyph: 9,
+  page-dot: 3,
+  panel-w: 420,
+  panel-h: 400,
+  panel-header: 40
+}
+
+// The hardware island is black in both appearances, so its content always uses the dark values.
+// References to tokens/colors-dark.elyx follow the canvas appearance, so the values repeat here.
+// Only the ring track differs, 18% instead of 14%, because no light comes through black.
+export hardware = tokens {
+  body: .black,
+  ink: rgb(96.0784%, 96.8627%, 98.4314%),
+  glyph: rgb(83%, 86%, 91%),
+  agent: rgb(72.549%, 75.2941%, 80.7843%),
+  unread: rgb(63.1373%, 65.8824%, 71.7647%),
+  amber: rgb(100%, 62.3529%, 3.9216%),
+  indigo: rgb(60%, 62%, 98%),
+  teal: rgb(30%, 77%, 81%),
+  plum: rgb(84%, 56%, 89%),
+  quota-track: rgb(100%, 100%, 100%, 18%),
+  quota-fill: rgb(88.2353%, 90.1961%, 94.1176%),
+  quota-warn: rgb(96.0784%, 63.1373%, 16.4706%),
+  quota-critical: rgb(97.2549%, 44.3137%, 44.3137%),
+  control: rgb(100%, 100%, 100%, 12%)
+}
+
+// 16 pt ring, 1.5 pt stroke, 9 pt provider glyph. The notch shows no figure and no percent sign.
+// Neutral below 80%, amber from 80%, red from 90%. The exact value is in the tooltip only.
+@variants(
+  usageRingCodex,
+  usageRingGemini,
+  usageRingAntigravity,
+  usageRingCritical,
+  usageRingBlack
+)
+export usageRing = frame {
+  meta: {
+    accessibilityLabel: "Claude Max, 68 percent used",
+    code: "Sources/Forcas/Window/Indicator.swift#UsageRing (new)",
+    help: "Claude Max · 68%",
+    percent: 68,
+    swiftUI: "Circle().inset(by: 0.75).trim(from: 0, to: 0.68).stroke(tint, style: StrokeStyle(lineWidth: 1.5, lineCap: .round)).rotationEffect(.degrees(-90))"
+  },
+  left: 320px,
+  top: 80px,
+  width: dock.ring,
+  height: dock.ring,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  children: [track, arc, provider],
+
+  track = shape {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    border: {color: c.accent.quota-track, width: dock.ring-stroke},
+    type: .ellipse
+  }
+
+  // Alpha sits on the group, so the round caps never darken the stroke under them. Only the neutral
+  // arc is eased back, to 72%. Amber and red stay at full strength to hold 3:1 on light glass.
+  arc = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    opacity: 0.72,
+    ignore-stack: .true,
+    children: [sweep, head, tail],
+
+    sweep = shape {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      border: {
+        width: dock.ring-stroke,
+        angular-gradient: {
+          at: point(50%, 50%),
+          angle: 0deg,
+          stops: [
+            stop(0%, opacity(c.accent.quota-fill, 100%)),
+            stop(68%, opacity(c.accent.quota-fill, 100%)),
+            stop(68%, opacity(c.accent.quota-fill, 0%)),
+            stop(100%, opacity(c.accent.quota-fill, 0%))
+          ]
+        }
+      },
+      type: .ellipse
+    }
+
+    head = shape {
+      left: 7.25px,
+      top: 0px,
+      width: dock.ring-stroke,
+      height: dock.ring-stroke,
+      fill: opacity(c.accent.quota-fill, 100%),
+      type: .ellipse
+    }
+
+    tail = shape {
+      left: 0.69px,
+      top: 10.34px,
+      width: dock.ring-stroke,
+      height: dock.ring-stroke,
+      fill: opacity(c.accent.quota-fill, 100%),
+      type: .ellipse
+    }
+  }
+
+  provider = asset {
+    width: dock.ring-glyph,
+    height: dock.ring-glyph,
+    fill: c.ink.agent-icon,
+    contents: claudeIcon
+  }
+}
+
+// The amber arc is quota-warn under an equal part of quota-warn-ink: rgb(173, 94, 8) in Light and
+// rgb(247, 170, 59) in Dark. Plain quota-warn is only 2:1 on a menu bar over a tinted wallpaper.
+export usageRingCodex = frame : usageRing {
+  meta: {
+    accessibilityLabel: "Codex Pro, 84 percent used",
+    help: "Codex Pro · 84%",
+    percent: 84
+  },
+  left: 472px,
+  top: 80px,
+
+  arc {
+    tail {
+      fill[1].color: opacity(c.accent.quota-warn-ink, 50%),
+      fill[0].color: opacity(c.accent.quota-warn, 100%),
+      left: 1.13px,
+      top: 3.37px
+    }
+
+    head {
+      fill[1].color: opacity(c.accent.quota-warn-ink, 50%),
+      fill[0].color: opacity(c.accent.quota-warn, 100%)
+    }
+
+    sweep {
+      border[1].angular-gradient.from: [50%, 50%],
+      border[1].angular-gradient.stops[0].position: 0%,
+      border[1].angular-gradient.stops[1].position: 84%,
+      border[1].angular-gradient.stops[2].position: 84%,
+      border[1].angular-gradient.stops[3].position: 100%,
+      border[0].angular-gradient.stops[2].position: 84%,
+      border[0].angular-gradient.stops[1].position: 84%,
+      border[1].angular-gradient.to: [50%, -50%],
+      border[1].angular-gradient.stops[0].color: opacity(
+        c.accent.quota-warn-ink,
+        50%
+      ),
+      border[1].angular-gradient.stops[1].color: opacity(
+        c.accent.quota-warn-ink,
+        50%
+      ),
+      border[1].angular-gradient.stops[2].color: opacity(
+        c.accent.quota-warn-ink,
+        0%
+      ),
+      border[1].angular-gradient.stops[3].color: opacity(
+        c.accent.quota-warn-ink,
+        0%
+      ),
+      border[0].angular-gradient.stops[3].color: opacity(
+        c.accent.quota-warn,
+        0%
+      ),
+      border[0].angular-gradient.stops[2].color: opacity(
+        c.accent.quota-warn,
+        0%
+      ),
+      border[0].angular-gradient.stops[1].color: opacity(
+        c.accent.quota-warn,
+        100%
+      ),
+      border[0].angular-gradient.stops[0].color: opacity(
+        c.accent.quota-warn,
+        100%
+      ),
+      border[1].width: dock.ring-stroke
+    }
+
+    opacity: 1
+  }
+
+  provider {
+    contents: codexIcon
+  }
+}
+
+export usageRingGemini = frame : usageRing {
+  meta: {
+    accessibilityLabel: "Gemini Pro, 24 percent used",
+    help: "Gemini Pro · 24%",
+    percent: 24
+  },
+  left: 664px,
+  top: 80px,
+
+  arc {
+    head {
+      fill[0].color: opacity(c.accent.quota-fill, 100%)
+    }
+
+    tail {
+      fill[0].color: opacity(c.accent.quota-fill, 100%),
+      left: 14.49px,
+      top: 6.79px
+    }
+
+    sweep {
+      border[0].angular-gradient.stops[1].position: 24%,
+      border[0].angular-gradient.stops[2].position: 24%,
+      border[0].angular-gradient.stops[0].color: opacity(
+        c.accent.quota-fill,
+        100%
+      ),
+      border[0].angular-gradient.stops[1].color: opacity(
+        c.accent.quota-fill,
+        100%
+      )
+    }
+
+    opacity: 0.72
+  }
+
+  provider {
+    contents: geminiIcon
+  }
+}
+
+export usageRingAntigravity = frame : usageRing {
+  meta: {
+    accessibilityLabel: "Antigravity, 46 percent used",
+    help: "Antigravity · 46%",
+    percent: 46
+  },
+  left: 864px,
+  top: 80px,
+
+  arc {
+    head {
+      fill[0].color: opacity(c.accent.quota-fill, 100%)
+    }
+
+    tail {
+      fill[0].color: opacity(c.accent.quota-fill, 100%),
+      left: 9.05px,
+      top: 14.27px
+    }
+
+    sweep {
+      border[0].angular-gradient.stops[1].position: 46%,
+      border[0].angular-gradient.stops[2].position: 46%,
+      border[0].angular-gradient.stops[0].color: opacity(
+        c.accent.quota-fill,
+        100%
+      ),
+      border[0].angular-gradient.stops[1].color: opacity(
+        c.accent.quota-fill,
+        100%
+      )
+    }
+
+    opacity: 0.72
+  }
+
+  provider {
+    contents: antigravityIcon
+  }
+}
+
+export usageRingCritical = frame : usageRing {
+  meta: {
+    accessibilityLabel: "Antigravity, 94 percent used",
+    help: "Antigravity · 94%",
+    percent: 94
+  },
+  left: 1096px,
+  top: 80px,
+
+  arc {
+    head {
+      fill[0].color: opacity(c.accent.quota-critical, 100%)
+    }
+
+    tail {
+      fill[0].color: opacity(c.accent.quota-critical, 100%),
+      left: 4.58px,
+      top: 0.51px
+    }
+
+    sweep {
+      border[0].angular-gradient.stops[1].position: 94%,
+      border[0].angular-gradient.stops[2].position: 94%,
+      border[0].angular-gradient.stops[0].color: opacity(
+        c.accent.quota-critical,
+        100%
+      ),
+      border[0].angular-gradient.stops[1].color: opacity(
+        c.accent.quota-critical,
+        100%
+      )
+    }
+
+    opacity: 1
+  }
+
+  provider {
+    contents: antigravityIcon
+  }
+}
+
+// The same rings on the hardware island.
+@variants(
+  usageRingCodexBlack,
+  usageRingGeminiBlack,
+  usageRingAntigravityBlack,
+  usageRingCriticalBlack
+)
+export usageRingBlack = frame : usageRing {
+  meta: {
+    accessibilityLabel: "Claude Max, 68 percent used",
+    help: "Claude Max · 68%",
+    percent: 68
+  },
+  left: 1312px,
+  top: 80px,
+
+  arc {
+    head {
+      fill[0].color: hardware.quota-fill
+    }
+
+    tail {
+      fill[0].color: hardware.quota-fill,
+      left: 0.69px,
+      top: 10.34px
+    }
+
+    sweep {
+      border[0].angular-gradient.stops[1].position: 68%,
+      border[0].angular-gradient.stops[2].position: 68%,
+      border[0].angular-gradient.stops[0].color: hardware.quota-fill,
+      border[0].angular-gradient.stops[1].color: hardware.quota-fill
+    }
+
+    opacity: 0.8
+  }
+
+  provider {
+    fill[0].color: hardware.agent
+  }
+
+  track {
+    border[0].color: hardware.quota-track
+  }
+}
+
+export usageRingCodexBlack = frame : usageRingBlack {
+  meta: {
+    accessibilityLabel: "Codex Pro, 84 percent used",
+    help: "Codex Pro · 84%",
+    percent: 84
+  },
+  left: 1504px,
+  top: 80px,
+
+  arc {
+    head {
+      fill[0].color: hardware.quota-warn
+    }
+
+    tail {
+      fill[0].color: hardware.quota-warn,
+      left: 1.13px,
+      top: 3.37px
+    }
+
+    sweep {
+      border[0].angular-gradient.stops[1].position: 84%,
+      border[0].angular-gradient.stops[2].position: 84%,
+      border[0].angular-gradient.stops[0].color: hardware.quota-warn,
+      border[0].angular-gradient.stops[1].color: hardware.quota-warn
+    }
+
+    opacity: 1
+  }
+
+  provider {
+    contents: codexIcon
+  }
+}
+
+export usageRingGeminiBlack = frame : usageRingBlack {
+  meta: {
+    accessibilityLabel: "Gemini Pro, 24 percent used",
+    help: "Gemini Pro · 24%",
+    percent: 24
+  },
+  left: 1736px,
+  top: 80px,
+
+  arc {
+    head {
+      fill[0].color: hardware.quota-fill
+    }
+
+    tail {
+      fill[0].color: hardware.quota-fill,
+      left: 14.49px,
+      top: 6.79px
+    }
+
+    sweep {
+      border[0].angular-gradient.stops[1].position: 24%,
+      border[0].angular-gradient.stops[2].position: 24%,
+      border[0].angular-gradient.stops[0].color: hardware.quota-fill,
+      border[0].angular-gradient.stops[1].color: hardware.quota-fill
+    }
+
+    opacity: 0.8
+  }
+
+  provider {
+    contents: geminiIcon
+  }
+}
+
+export usageRingAntigravityBlack = frame : usageRingBlack {
+  meta: {
+    accessibilityLabel: "Antigravity, 46 percent used",
+    help: "Antigravity · 46%",
+    percent: 46
+  },
+  left: 1968px,
+  top: 80px,
+
+  arc {
+    head {
+      fill[0].color: hardware.quota-fill
+    }
+
+    tail {
+      fill[0].color: hardware.quota-fill,
+      left: 9.05px,
+      top: 14.27px
+    }
+
+    sweep {
+      border[0].angular-gradient.stops[1].position: 46%,
+      border[0].angular-gradient.stops[2].position: 46%,
+      border[0].angular-gradient.stops[0].color: hardware.quota-fill,
+      border[0].angular-gradient.stops[1].color: hardware.quota-fill
+    }
+
+    opacity: 0.8
+  }
+
+  provider {
+    contents: antigravityIcon
+  }
+}
+
+export usageRingCriticalBlack = frame : usageRingBlack {
+  meta: {
+    accessibilityLabel: "Antigravity, 94 percent used",
+    help: "Antigravity · 94%",
+    percent: 94
+  },
+  left: 2240px,
+  top: 80px,
+
+  arc {
+    head {
+      fill[0].color: hardware.quota-critical
+    }
+
+    tail {
+      fill[0].color: hardware.quota-critical,
+      left: 4.58px,
+      top: 0.51px
+    }
+
+    sweep {
+      border[0].angular-gradient.stops[1].position: 94%,
+      border[0].angular-gradient.stops[2].position: 94%,
+      border[0].angular-gradient.stops[0].color: hardware.quota-critical,
+      border[0].angular-gradient.stops[1].color: hardware.quota-critical
+    }
+
+    opacity: 1
+  }
+
+  provider {
+    contents: antigravityIcon
+  }
+}
+
+// The first four accounts in Subscriptions order, 4 pt apart. One past the fourth that reaches
+// 80% takes the last place, unless the fourth is fuller.
+@variants(usageRowThree, usageRowCritical, usageRowBlack, usageColumn)
+export usageRow = frame {
+  meta: {
+    code: "Sources/Forcas/Window/Indicator.swift#UsageRings (new)",
+    limit: 4,
+    source: "Subscriptions card order, while Show in Notch is on"
+  },
+  left: 320px,
+  top: 168px,
+  layout: {stack: {align-items: .center, item-gap: 4px}},
+  children: [first, second, third, fourth],
+
+  first = frame : usageRing {}
+
+  second = frame : usageRingCodex {}
+
+  third = frame : usageRingGemini {}
+
+  fourth = frame : usageRingAntigravity {}
+}
+
+export usageRowThree = frame : usageRow {
+  left: 464px,
+  top: 168px,
+
+  fourth {
+    display: .none
+  }
+}
+
+export usageRowCritical = frame : usageRow {
+  left: 648px,
+  top: 168px,
+
+  @with-variant(usageRingCritical)
+  fourth {}
+}
+
+@variants(usageRowBlackCritical)
+export usageRowBlack = frame : usageRow {
+  left: 856px,
+  top: 168px,
+
+  @with-variant(usageRingAntigravityBlack)
+  fourth {}
+
+  @with-variant(usageRingGeminiBlack)
+  third {}
+
+  @with-variant(usageRingCodexBlack)
+  second {}
+
+  @with-variant(usageRingBlack)
+  first {}
+}
+
+export usageRowBlackCritical = frame : usageRowBlack {
+  left: 1040px,
+  top: 168px,
+
+  @with-variant(usageRingCriticalBlack)
+  fourth {}
+}
+
+@variants(usageColumnThree, usageColumnCritical)
+export usageColumn = frame : usageRow {
+  left: 1280px,
+  top: 168px,
+  layout.stack.direction: .column
+}
+
+export usageColumnThree = frame : usageColumn {
+  left: 1448px,
+  top: 168px,
+
+  fourth {
+    display: .none
+  }
+}
+
+export usageColumnCritical = frame : usageColumn {
+  left: 1656px,
+  top: 168px,
+
+  @with-variant(usageRingCritical)
+  fourth {}
+}
+
+// Every running Worker, terminal and chat alike, as one number. Hidden at zero, capped at 99+.
+@variants(workerSlotMax, workerSlotBlack, workerColumn)
+export workerSlot = frame {
+  meta: {
+    accessibilityLabel: "3 Workers running, 2 terminal and 1 chat",
+    code: "Sources/Forcas/Window/Indicator.swift#WorkerSlot (new)",
+    hiddenAt: 0,
+    max: "99+",
+    source: "orchestration.workerList on every connected host, running by projection, one per dispatchId"
+  },
+  left: 320px,
+  top: 320px,
+  height: l.size.avatar-notch,
+  layout: {stack: {align-items: .center, item-gap: 4px}},
+  children: [glyph, count],
+
+  glyph = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.on-glass,
+    contents: workersIcon
+  }
+
+  count = text {
+    fill: c.ink.primary,
+    contents: "3",
+    font-size: n.typeSize.micro,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.micro,
+    font-features: .tabular-figures,
+    align: .center,
+    vertical-align: .center
+  }
+}
+
+export workerSlotMax = frame : workerSlot {
+  left: 480px,
+  top: 320px,
+
+  count {
+    contents: "99+"
+  }
+}
+
+@variants(workerSlotBlackMax)
+export workerSlotBlack = frame : workerSlot {
+  left: 664px,
+  top: 320px,
+
+  count {
+    fill[0].color: hardware.ink
+  }
+
+  glyph {
+    fill[0].color: hardware.glyph
+  }
+}
+
+export workerSlotBlackMax = frame : workerSlotBlack {
+  left: 864px,
+  top: 320px,
+
+  count {
+    contents: "99+"
+  }
+}
+
+@variants(workerColumnMax)
+export workerColumn = frame : workerSlot {
+  left: 1088px,
+  top: 320px,
+  width: dock.edge,
+  height: 23px,
+  layout.stack.direction: .column,
+  layout.stack.item-gap: 0,
+
+  count {
+    line-height: 1.1
+  }
+}
+
+export workerColumnMax = frame : workerColumn {
+  left: 1264px,
+  top: 320px,
+
+  count {
+    contents: "99+"
+  }
+}
+
+// Two 3 pt dots. They appear on hover beside the slot and take no layout space.
+@variants(pageDotsSecond, pageDotsBlack)
+export pageDots = frame {
+  meta: {
+    code: "Sources/Forcas/Window/Indicator.swift#SlotPager (new)",
+    pages: "workers, usage",
+    visible: "hover or keyboard focus"
+  },
+  left: 320px,
+  top: 416px,
+  layout: {stack: {direction: .column, align-items: .center, item-gap: 3px}},
+  children: [one, two],
+
+  one = shape {
+    width: dock.page-dot,
+    height: dock.page-dot,
+    fill: c.ink.secondary,
+    type: .ellipse
+  }
+
+  two = shape {
+    width: dock.page-dot,
+    height: dock.page-dot,
+    fill: opacity(c.ink.secondary, 36%),
+    type: .ellipse
+  }
+}
+
+export pageDotsSecond = frame : pageDots {
+  left: 464px,
+  top: 416px,
+
+  one {
+    fill[0].color: opacity(c.ink.secondary, 36%)
+  }
+
+  two {
+    fill[0].color: c.ink.secondary
+  }
+}
+
+@variants(pageDotsBlackSecond)
+export pageDotsBlack = frame : pageDots {
+  left: 656px,
+  top: 416px,
+
+  one {
+    fill[0].color: hardware.ink
+  }
+
+  two {
+    fill[0].color: opacity(hardware.ink, 36%)
+  }
+}
+
+export pageDotsBlackSecond = frame : pageDotsBlack {
+  left: 840px,
+  top: 416px,
+
+  one {
+    fill[0].color: opacity(hardware.ink, 36%)
+  }
+
+  two {
+    fill[0].color: hardware.ink
+  }
+}
+
+// At most three Bots, the latest first and in front, 12 pt apart. A Bot that Needs You is never
+// pushed out. Each avatar cuts away the outline and the mark of the one in front, so every
+// lower-right mark stays whole. Names are for VoiceOver only.
+@variants(
+  botStackPair,
+  botStackWorking,
+  botStackNeedsYou,
+  botStackUnread,
+  botStackIdle,
+  botStackBlack,
+  botColumn
+)
+export botStack = frame {
+  meta: {
+    code: "Sources/Forcas/Window/Indicator.swift#BotStack (new)",
+    knockoutCutout: .true,
+    names: "never drawn",
+    stackLimit: 3,
+    stackOrder: "latest status first, Needs You guaranteed a place",
+    stackStep: 12,
+    swiftUI: "HStack(spacing: -4), zIndex(-index); each avatar cuts its own mark and the 2 pt outline of the avatar in front with .blendMode(.destinationOut) inside its .compositingGroup()"
+  },
+  left: 320px,
+  top: 504px,
+  layout: {
+    stack: {align-items: .center, item-gap: -4px, reverse-overlap: .true}
+  },
+  children: [front, second, third],
+
+  front = frame : badges.avatarNotchWorking {
+    avatarBg {
+      fill[0].color: opacity(c.avatar.indigo, 20%),
+
+      tileEdge {
+        border[0].color: opacity(c.avatar.indigo, 24%)
+      }
+
+      leadingIcon {
+        fill[0].color: c.avatar.indigo
+      }
+    }
+  }
+
+  second = frame : badges.avatarNotchNeedsYou {
+    avatarBg {
+      overrides: [
+        insert(edgeCut, after = badges.avatar.avatarBg.cutout),
+        insert(markCut, after = edgeCut)
+      ],
+      fill[0].color: opacity(c.avatar.plum, 20%),
+
+      tileEdge {
+        border[0].color: opacity(c.avatar.plum, 24%)
+      }
+
+      leadingIcon {
+        fill[0].color: c.avatar.plum
+      }
+    }
+
+    edgeCut = shape : badges.knockoutCutout {
+      meta: {mark: "outline of the avatar in front"},
+      left: -14px,
+      top: -2px,
+      width: 20px,
+      height: 20px,
+      type: .rect,
+      corner-radius: l.radius.sm,
+      corner-smoothing: 0.6
+    }
+
+    markCut = shape : badges.knockoutCutout {
+      meta: {mark: "working mark of the avatar in front"},
+      left: -4px,
+      top: 8px
+    }
+  }
+
+  third = frame : badges.avatarNotchUnread {
+    avatarBg {
+      overrides: [
+        insert(edgeCut, after = badges.avatar.avatarBg.cutout),
+        insert(markCut, after = edgeCut)
+      ],
+      fill[0].color: opacity(c.avatar.teal, 20%),
+
+      tileEdge {
+        border[0].color: opacity(c.avatar.teal, 24%)
+      }
+
+      leadingIcon {
+        fill[0].color: c.avatar.teal
+      }
+    }
+
+    edgeCut = shape : badges.knockoutCutout {
+      meta: {mark: "outline of the avatar in front"},
+      left: -14px,
+      top: -2px,
+      width: 20px,
+      height: 20px,
+      type: .rect,
+      corner-radius: l.radius.sm,
+      corner-smoothing: 0.6
+    }
+
+    markCut = shape : badges.knockoutCutout {
+      meta: {mark: "needsYou mark of the avatar in front"},
+      left: -3px,
+      top: 9px,
+      width: l.size.knockout-needs-you,
+      height: l.size.knockout-needs-you
+    }
+  }
+}
+
+export botStackPair = frame : botStack {
+  left: 464px,
+  top: 504px,
+
+  third {
+    display: .none
+  }
+}
+
+export botStackWorking = frame : botStack {
+  left: 640px,
+  top: 504px,
+
+  second {
+    display: .none
+  }
+
+  third {
+    display: .none
+  }
+}
+
+export botStackNeedsYou = frame : botStack {
+  left: 840px,
+  top: 504px,
+
+  third {
+    display: .none
+  }
+
+  second {
+    display: .none
+  }
+
+  @with-variant(badges.avatarNotchNeedsYou)
+  front {}
+}
+
+export botStackUnread = frame : botStack {
+  left: 1048px,
+  top: 504px,
+
+  third {
+    display: .none
+  }
+
+  second {
+    display: .none
+  }
+
+  @with-variant(badges.avatarNotchUnread)
+  front {}
+}
+
+export botStackIdle = frame : botStack {
+  left: 1240px,
+  top: 504px,
+
+  third {
+    display: .none
+  }
+
+  second {
+    display: .none
+  }
+
+  @with-variant(badges.avatarNotch)
+  front {}
+}
+
+// The same stack on the hardware island.
+@variants(
+  botStackBlackWorking,
+  botStackBlackNeedsYou,
+  botStackBlackUnread,
+  botStackBlackIdle
+)
+export botStackBlack = frame : botStack {
+  left: 1416px,
+  top: 504px,
+
+  front {
+    avatarBg {
+      fill[0].color: opacity(hardware.indigo, 24%),
+
+      tileEdge {
+        border[0].color: opacity(hardware.indigo, 28%)
+      }
+
+      leadingIcon {
+        fill[0].color: hardware.indigo
+      }
+    }
+
+    statusPip {
+      mark {
+        halo {
+          core {
+            border[0].color: hardware.amber
+          }
+        }
+      }
+    }
+  }
+
+  second {
+    avatarBg {
+      fill[0].color: opacity(hardware.plum, 24%),
+
+      tileEdge {
+        border[0].color: opacity(hardware.plum, 28%)
+      }
+
+      leadingIcon {
+        fill[0].color: hardware.plum
+      }
+    }
+
+    statusPip {
+      mark {
+        halo {
+          core {
+            fill[0].color: hardware.amber
+          }
+        }
+      }
+    }
+  }
+
+  third {
+    avatarBg {
+      fill[0].color: opacity(hardware.teal, 24%),
+
+      tileEdge {
+        border[0].color: opacity(hardware.teal, 28%)
+      }
+
+      leadingIcon {
+        fill[0].color: hardware.teal
+      }
+    }
+
+    statusPip {
+      mark {
+        halo {
+          core {
+            fill[0].color: hardware.unread
+          }
+        }
+      }
+    }
+  }
+}
+
+export botStackBlackWorking = frame : botStackBlack {
+  left: 1600px,
+  top: 504px,
+
+  second {
+    display: .none
+  }
+
+  third {
+    display: .none
+  }
+}
+
+export botStackBlackNeedsYou = frame : botStackBlack {
+  left: 1832px,
+  top: 504px,
+
+  third {
+    display: .none
+  }
+
+  second {
+    display: .none
+  }
+
+  @with-variant(badges.avatarNotchNeedsYou)
+  front {
+    statusPip {
+      mark {
+        halo {
+          core {
+            fill[0].color: hardware.amber,
+            border[0].visible: .false
+          }
+        }
+      }
+    }
+  }
+}
+
+export botStackBlackUnread = frame : botStackBlack {
+  left: 2072px,
+  top: 504px,
+
+  third {
+    display: .none
+  }
+
+  second {
+    display: .none
+  }
+
+  @with-variant(badges.avatarNotchUnread)
+  front {
+    statusPip {
+      mark {
+        halo {
+          core {
+            fill[0].color: hardware.unread,
+            border[0].visible: .false
+          }
+        }
+      }
+    }
+  }
+}
+
+export botStackBlackIdle = frame : botStackBlack {
+  left: 2304px,
+  top: 504px,
+
+  third {
+    display: .none
+  }
+
+  second {
+    display: .none
+  }
+
+  @with-variant(badges.avatarNotch)
+  front {}
+}
+
+// The same stack on the left and right edges, top to bottom.
+@variants(botColumnWorking, botColumnNeedsYou, botColumnUnread, botColumnIdle)
+export botColumn = frame : botStack {
+  left: 320px,
+  top: 592px,
+  layout.stack.direction: .column,
+
+  second {
+    avatarBg {
+      edgeCut {
+        left: -2px,
+        top: -14px
+      }
+
+      markCut {
+        left: 8px,
+        top: -4px
+      }
+    }
+  }
+
+  third {
+    avatarBg {
+      edgeCut {
+        left: -2px,
+        top: -14px
+      }
+
+      markCut {
+        left: 9px,
+        top: -3px
+      }
+    }
+  }
+}
+
+export botColumnWorking = frame : botColumn {
+  left: 472px,
+  top: 592px,
+
+  second {
+    display: .none
+  }
+
+  third {
+    display: .none
+  }
+}
+
+export botColumnNeedsYou = frame : botColumn {
+  left: 680px,
+  top: 592px,
+
+  third {
+    display: .none
+  }
+
+  second {
+    display: .none
+  }
+
+  @with-variant(badges.avatarNotchNeedsYou)
+  front {}
+}
+
+export botColumnUnread = frame : botColumn {
+  left: 896px,
+  top: 592px,
+
+  third {
+    display: .none
+  }
+
+  second {
+    display: .none
+  }
+
+  @with-variant(badges.avatarNotchUnread)
+  front {}
+}
+
+export botColumnIdle = frame : botColumn {
+  left: 1096px,
+  top: 592px,
+
+  third {
+    display: .none
+  }
+
+  second {
+    display: .none
+  }
+
+  @with-variant(badges.avatarNotch)
+  front {}
+}
+
+// 4 pt concave fillets where the black meets the bezel. They sit outside the hit area.
+@variants(bezelFilletRight)
+export bezelFillet = boolean {
+  meta: {
+    code: "Sources/Forcas/Window/Indicator.swift#DockShape (new)",
+    radius: 4
+  },
+  left: 320px,
+  top: 704px,
+  width: 4px,
+  height: 4px,
+  fill: hardware.body,
+  operation: .subtract,
+  children: [square, hole],
+
+  square = shape {
+    left: 0px,
+    top: 0px,
+    width: 4px,
+    height: 4px,
+    type: .rect
+  }
+
+  hole = shape {
+    left: -4px,
+    top: 0px,
+    width: 8px,
+    height: 8px,
+    type: .ellipse
+  }
+}
+
+export bezelFilletRight = boolean : bezelFillet {
+  left: 488px,
+  top: 704px,
+
+  hole {
+    left: 0px
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Camera housing. Pure black in both appearances, exactly as tall as the housing. Both wings are
+// as wide as the wider one, so the camera stays centered: content + 12 pt outside + 8 pt inside.
+// ---------------------------------------------------------------------------------------------
+@variants(
+  hardwareIslandHover,
+  hardwareIslandPaging,
+  hardwareIslandUsage,
+  hardwareIslandCritical,
+  hardwareIslandIdle,
+  hardwareIslandNeedsYou,
+  hardwareIslandMax
+)
+export hardwareIsland = frame {
+  meta: {
+    code: "Sources/Forcas/Window/Indicator.swift#HardwareIsland (new)",
+    fill: "#000000 in both appearances",
+    height: "safeAreaInsets.top, rounded up to a whole point",
+    host: "hardware",
+    middle: "auxiliaryTopRightArea.minX - auxiliaryTopLeftArea.maxX",
+    names: "never drawn"
+  },
+  left: 320px,
+  top: 784px,
+  width: 312px,
+  height: dock.camera-h,
+  layout: {grid: {columns: [1fr, 184px, 1fr], rows: 1fr, align-items: .center}},
+  children: [fillets, body, leftWing, camera, rightWing],
+
+  fillets = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 4px,
+    ignore-stack: .true,
+    children: [leading, trailing],
+
+    leading = boolean : bezelFillet {
+      left: -4px,
+      top: 0px
+    }
+
+    trailing = boolean : bezelFilletRight {
+      left: .auto,
+      top: 0px,
+      right: -4px
+    }
+  }
+
+  body = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    fill: hardware.body,
+    corner-radius: [0px, 0px, 12px, 12px],
+    corner-smoothing: 0.6
+  }
+
+  leftWing = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 8px, 0px, 12px],
+    children: bots,
+
+    bots = frame : botStackBlack {}
+  }
+
+  // Reserved for the housing. Nothing is ever drawn here.
+  camera = frame {
+    width: 100%,
+    height: 100%
+  }
+
+  rightWing = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {justify-content: .end, align-items: .center}},
+    padding: [0px, 12px, 0px, 8px],
+    children: [workers, usage, pages],
+
+    workers = frame : workerSlotBlack {}
+
+    usage = frame : usageRowBlack {
+      display: .none
+    }
+
+    pages = frame : pageDotsBlack {
+      left: .auto,
+      top: 11.5px,
+      right: 4.5px,
+      display: .none,
+      ignore-stack: .true
+    }
+  }
+}
+
+// Hover adds the page dots inside the trailing padding. Nothing moves.
+export hardwareIslandHover = frame : hardwareIsland {
+  left: 672px,
+  top: 784px,
+
+  rightWing {
+    pages {
+      display: .visible
+    }
+  }
+}
+
+// Halfway through a page turn. The width grows first, then the pages roll by one notch height
+// and fade at the clip edge, so no ring is ever cut at the side.
+export hardwareIslandPaging = frame : hardwareIsland {
+  left: 1024px,
+  top: 784px,
+  width: 376px,
+
+  rightWing {
+    usage {
+      left: .auto,
+      top: 22px,
+      right: 12px,
+      opacity: 0.64,
+      ignore-stack: .true,
+      display: .visible
+    }
+
+    workers {
+      left: .auto,
+      top: -8px,
+      right: 12px,
+      opacity: 0.48,
+      ignore-stack: .true
+    }
+
+    overflow: .clip,
+
+    pages {
+      display: .visible
+    }
+  }
+}
+
+export hardwareIslandUsage = frame : hardwareIsland {
+  left: 1440px,
+  top: 784px,
+  width: 376px,
+
+  rightWing {
+    @with-variant(pageDotsBlackSecond)
+    pages {}
+
+    workers {
+      display: .none
+    }
+
+    usage {
+      display: .visible
+    }
+  }
+}
+
+export hardwareIslandCritical = frame : hardwareIsland {
+  left: 1856px,
+  top: 784px,
+  width: 376px,
+
+  rightWing {
+    @with-variant(usageRowBlackCritical)
+    usage {
+      display: .visible
+    }
+
+    workers {
+      display: .none
+    }
+  }
+}
+
+export hardwareIslandIdle = frame : hardwareIsland {
+  left: 320px,
+  top: 888px,
+  width: 256px,
+
+  rightWing {
+    workers {
+      display: .none
+    }
+  }
+
+  leftWing {
+    @with-variant(botStackBlackIdle)
+    bots {}
+  }
+}
+
+export hardwareIslandNeedsYou = frame : hardwareIsland {
+  left: 616px,
+  top: 888px,
+  width: 272px,
+
+  leftWing {
+    @with-variant(botStackBlackNeedsYou)
+    bots {}
+  }
+}
+
+export hardwareIslandMax = frame : hardwareIsland {
+  left: 928px,
+  top: 888px,
+
+  rightWing {
+    @with-variant(workerSlotBlackMax)
+    workers {}
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Menu bar. The notch borrows the bar's own material and draws no edge inside it. Only a 4 pt chin
+// flows out below, through 12 pt shoulders. Content sits on the bar's text line at any x.
+// ---------------------------------------------------------------------------------------------
+@variants(
+  menuBarNotchHover,
+  menuBarNotchUsage,
+  menuBarNotchIdle,
+  menuBarNotchNeedsYou,
+  menuBarNotchOpen
+)
+export menuBarNotch = frame {
+  meta: {
+    chin: 4,
+    code: "Sources/Forcas/Window/Indicator.swift#MenuBarNotch (new)",
+    height: "frame.maxY - visibleFrame.maxY + 4",
+    host: "menuBar",
+    names: "never drawn",
+    shoulder: "two 10 pt arcs, 12 pt wide and 4 pt deep"
+  },
+  left: 320px,
+  top: 992px,
+  width: 128px,
+  height: dock.edge,
+  children: [chin, highlight, content],
+
+  // The clip starts at the bar line, so the shadow of the chin never darkens the bar.
+  chin = frame {
+    left: -8px,
+    top: 24px,
+    right: -8px,
+    height: 16px,
+    overflow: .clip,
+    children: bump,
+
+    bump = boolean {
+      left: 8px,
+      top: 0px,
+      right: 8px,
+      height: 4px,
+      fill: {color: c.surface.menubar, opacity: 0.52},
+      shadow: [
+        {
+          drop-shadow: {
+            color: c.chrome.shadow-pill,
+            offset: point(0px, 2px),
+            blur-radius: 6px,
+            spread: -1px
+          }
+        },
+        {
+          inner-shadow: {
+            color: c.border.pill-edge,
+            offset: point(0px, -0.75px),
+            blur-radius: 0.5px
+          }
+        }
+      ],
+      filter: {type: .background-blur, radius: l.frost.notch},
+      operation: .intersect,
+      children: [window, silhouette],
+
+      window = shape {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 4px,
+        type: .rect
+      }
+
+      silhouette = boolean {
+        left: 0px,
+        top: -16px,
+        width: 100%,
+        height: 20px,
+        operation: .union,
+        children: [middle, capLeft, capRight, shoulderLeft, shoulderRight],
+
+        middle = shape {
+          left: 12px,
+          top: 0px,
+          right: 12px,
+          height: 20px,
+          type: .rect
+        }
+
+        capLeft = shape {
+          left: 2px,
+          top: 0px,
+          width: 20px,
+          height: 20px,
+          type: .ellipse
+        }
+
+        capRight = shape {
+          top: 0px,
+          right: 2px,
+          width: 20px,
+          height: 20px,
+          type: .ellipse
+        }
+
+        shoulderLeft = boolean {
+          left: 0px,
+          top: 16px,
+          width: 6px,
+          height: 2px,
+          operation: .subtract,
+          children: [square, hole],
+
+          square = shape {
+            left: 0px,
+            top: 0px,
+            width: 6px,
+            height: 2px,
+            type: .rect
+          }
+
+          hole = shape {
+            left: -10px,
+            top: 0px,
+            width: 20px,
+            height: 20px,
+            type: .ellipse
+          }
+        }
+
+        shoulderRight = boolean {
+          top: 16px,
+          right: 0px,
+          width: 6px,
+          height: 2px,
+          operation: .subtract,
+          children: [square, hole],
+
+          square = shape {
+            left: 0px,
+            top: 0px,
+            width: 6px,
+            height: 2px,
+            type: .rect
+          }
+
+          hole = shape {
+            left: -4px,
+            top: 0px,
+            width: 20px,
+            height: 20px,
+            type: .ellipse
+          }
+        }
+      }
+    }
+  }
+
+  // Shown while its panel is open, like any other open menu bar item.
+  highlight = frame {
+    left: 12px,
+    top: 2px,
+    right: 12px,
+    height: 20px,
+    display: .none,
+    fill: c.border.strong,
+    corner-radius: l.radius.avatar,
+    corner-smoothing: 0.6
+  }
+
+  content = frame {
+    left: 12px,
+    top: 0px,
+    right: 12px,
+    height: 24px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    padding: [0px, 12px],
+    children: [bots, rule, workers, usage, pages],
+
+    bots = frame : botStack {}
+
+    rule = frame {
+      width: l.size.rule,
+      height: 12px,
+      fill: c.border.strong
+    }
+
+    workers = frame : workerSlot {}
+
+    usage = frame : usageRow {
+      display: .none
+    }
+
+    pages = frame : pageDots {
+      left: .auto,
+      top: 7.5px,
+      right: 4.5px,
+      display: .none,
+      ignore-stack: .true
+    }
+  }
+}
+
+export menuBarNotchHover = frame : menuBarNotch {
+  left: 496px,
+  top: 992px,
+
+  content {
+    pages {
+      display: .visible
+    }
+  }
+}
+
+export menuBarNotchUsage = frame : menuBarNotch {
+  left: 712px,
+  top: 992px,
+  width: 184px,
+
+  content {
+    workers {
+      display: .none
+    }
+
+    usage {
+      display: .visible
+    }
+  }
+}
+
+export menuBarNotchIdle = frame : menuBarNotch {
+  left: 936px,
+  top: 992px,
+  width: 64px,
+
+  content {
+    workers {
+      display: .none
+    }
+
+    rule {
+      display: .none
+    }
+
+    @with-variant(botStackIdle)
+    bots {}
+  }
+}
+
+export menuBarNotchNeedsYou = frame : menuBarNotch {
+  left: 1144px,
+  top: 992px,
+  width: 104px,
+
+  content {
+    @with-variant(botStackNeedsYou)
+    bots {}
+  }
+}
+
+export menuBarNotchOpen = frame : menuBarNotch {
+  left: 1376px,
+  top: 992px,
+
+  chin {
+    display: .none
+  }
+
+  highlight {
+    display: .visible
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Glass notches, 28 pt thick. The side on the screen edge is flat and square, the inner corners
+// are 16 pt continuous. The end that holds the Bots is fixed; only the slot end grows. The top one
+// is for a bar without its own material: auto-hidden, full screen, or the clear macOS 26 bar.
+// ---------------------------------------------------------------------------------------------
+@variants(
+  topEdgeNotchHover,
+  topEdgeNotchUsage,
+  topEdgeNotchCritical,
+  topEdgeNotchIdle,
+  topEdgeNotchNeedsYou,
+  topEdgeNotchUnread,
+  topEdgeNotchMax,
+  topEdgeNotchClear,
+  topEdgeNotchPull,
+  bottomEdgeNotch
+)
+export topEdgeNotch = frame {
+  meta: {
+    code: "Sources/Forcas/Window/Indicator.swift#EdgeNotch (new)",
+    host: "topGlass",
+    length: "content + 12 pt at each end, rounded up to 8 pt",
+    names: "never drawn",
+    thickness: 28
+  },
+  left: 320px,
+  top: 1096px,
+  width: 104px,
+  height: dock.edge,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
+  padding: [0px, 12px],
+  children: [lens, bots, rule, workers, usage, pages],
+
+  // The glass runs 8 pt past the bezel and is clipped there, so the flat side has no rim, no
+  // highlight and no shadow. The other sides leave 16 pt for the shadow.
+  lens = frame {
+    left: -16px,
+    top: 0px,
+    right: -16px,
+    bottom: -16px,
+    ignore-stack: .true,
+    overflow: .clip,
+    children: room,
+
+    room = frame {
+      left: 16px,
+      top: 0px,
+      right: 16px,
+      bottom: 16px,
+      children: pane,
+
+      pane = frame : glass.notchLens {
+        left: 0px,
+        top: -8px,
+        width: 100%,
+        height: 36px,
+        corner-radius: [0px, 0px, 16px, 16px]
+      }
+    }
+  }
+
+  bots = frame : botStack {}
+
+  rule = frame {
+    width: l.size.rule,
+    height: 12px,
+    fill: c.border.strong
+  }
+
+  workers = frame : workerSlot {}
+
+  usage = frame : usageRow {
+    display: .none
+  }
+
+  pages = frame : pageDots {
+    left: .auto,
+    top: 9.5px,
+    right: 4.5px,
+    display: .none,
+    ignore-stack: .true
+  }
+}
+
+export topEdgeNotchHover = frame : topEdgeNotch {
+  left: 496px,
+  top: 1096px,
+
+  pages {
+    display: .visible
+  }
+}
+
+export topEdgeNotchUsage = frame : topEdgeNotch {
+  left: 712px,
+  top: 1096px,
+  width: 160px,
+
+  @with-variant(pageDotsSecond)
+  pages {}
+
+  workers {
+    display: .none
+  }
+
+  usage {
+    display: .visible
+  }
+}
+
+export topEdgeNotchCritical = frame : topEdgeNotch {
+  left: 928px,
+  top: 1096px,
+  width: 160px,
+
+  @with-variant(usageRowCritical)
+  usage {
+    display: .visible
+  }
+
+  workers {
+    display: .none
+  }
+}
+
+export topEdgeNotchIdle = frame : topEdgeNotch {
+  left: 1160px,
+  top: 1096px,
+  width: 40px,
+
+  workers {
+    display: .none
+  }
+
+  rule {
+    display: .none
+  }
+
+  @with-variant(botStackIdle)
+  bots {}
+}
+
+export topEdgeNotchNeedsYou = frame : topEdgeNotch {
+  left: 1368px,
+  top: 1096px,
+  width: 80px,
+
+  @with-variant(botStackNeedsYou)
+  bots {}
+}
+
+export topEdgeNotchUnread = frame : topEdgeNotch {
+  left: 1600px,
+  top: 1096px,
+  width: 40px,
+
+  workers {
+    display: .none
+  }
+
+  rule {
+    display: .none
+  }
+
+  @with-variant(botStackUnread)
+  bots {}
+}
+
+export topEdgeNotchMax = frame : topEdgeNotch {
+  left: 1824px,
+  top: 1096px,
+  width: 120px,
+
+  @with-variant(workerSlotMax)
+  workers {}
+}
+
+// Over a clear menu bar the content keeps to the bar's text line, 2 pt above center.
+export topEdgeNotchClear = frame : topEdgeNotch {
+  left: 2024px,
+  top: 1096px,
+  padding-top: 0px,
+  padding-left: 12px,
+  padding-bottom: 4px,
+  padding-right: 12px
+}
+
+// Lifted 24 pt off the bezel and still attached. Thickness grows by 20 pt × (lift ÷ 32)².
+export topEdgeNotchPull = frame : topEdgeNotch {
+  meta: {lift: 24},
+  left: 2240px,
+  top: 1096px,
+  width: 108px,
+  height: 40px,
+  padding-top: 0px,
+  padding-left: 14px,
+  padding-bottom: 0px,
+  padding-right: 14px,
+
+  lens {
+    room {
+      pane {
+        height: 48px
+      }
+    }
+  }
+}
+
+@variants(bottomEdgeNotchUsage)
+export bottomEdgeNotch = frame : topEdgeNotch {
+  meta: {host: "bottom"},
+  left: 320px,
+  top: 1208px,
+
+  lens {
+    room {
+      pane {
+        shadow[0].inner-shadow.offset: [0px, 1px],
+        shadow[1].drop-shadow.offset: [0px, -2px],
+        border[0].sides: [.top, .left, .right],
+        top: 0px,
+        corner-radius: [16px, 16px, 0px, 0px]
+      }
+
+      top: 16px,
+      bottom: 0px
+    }
+
+    top: -16px,
+    bottom: 0px
+  }
+}
+
+export bottomEdgeNotchUsage = frame : bottomEdgeNotch {
+  left: 520px,
+  top: 1208px,
+  width: 160px,
+
+  workers {
+    display: .none
+  }
+
+  usage {
+    display: .visible
+  }
+}
+
+// Vertical on the left and right edges: Bots above, the slot below.
+@variants(
+  rightEdgeNotchHover,
+  rightEdgeNotchPaging,
+  rightEdgeNotchUsage,
+  rightEdgeNotchIdle,
+  rightEdgeNotchNeedsYou,
+  rightEdgeNotchPull,
+  leftEdgeNotch
+)
+export rightEdgeNotch = frame {
+  meta: {
+    code: "Sources/Forcas/Window/Indicator.swift#EdgeNotch (new)",
+    host: "right",
+    length: "content + 12 pt at each end, rounded up to 8 pt",
+    names: "never drawn",
+    thickness: 28
+  },
+  left: 320px,
+  top: 1312px,
+  width: dock.edge,
+  height: 104px,
+  layout: {stack: {direction: .column, align-items: .center, item-gap: 8px}},
+  padding: [12px, 0px],
+  children: [lens, bots, rule, workers, usage, pages],
+
+  lens = frame {
+    left: -16px,
+    top: -16px,
+    right: 0px,
+    bottom: -16px,
+    ignore-stack: .true,
+    overflow: .clip,
+    children: room,
+
+    room = frame {
+      left: 16px,
+      top: 16px,
+      right: 0px,
+      bottom: 16px,
+      children: pane,
+
+      pane = frame : glass.notchLens {
+        left: 0px,
+        top: 0px,
+        width: 36px,
+        height: 100%,
+        corner-radius: [16px, 0px, 0px, 16px],
+        border[0].sides: [.top, .bottom, .left],
+        shadow[0].inner-shadow.offset: [1px, 0px],
+        shadow[1].drop-shadow.offset: [-2px, 2px]
+      }
+    }
+  }
+
+  bots = frame : botColumn {}
+
+  rule = frame {
+    width: 12px,
+    height: l.size.rule,
+    fill: c.border.strong
+  }
+
+  workers = frame : workerColumn {}
+
+  usage = frame : usageColumn {
+    display: .none
+  }
+
+  // The dots sit in the 6 pt gutter on the bezel side, level with the middle of the slot.
+  pages = frame : pageDots {
+    left: .auto,
+    top: 76px,
+    right: 1.5px,
+    display: .none,
+    ignore-stack: .true
+  }
+}
+
+export rightEdgeNotchHover = frame : rightEdgeNotch {
+  left: 512px,
+  top: 1312px,
+
+  pages {
+    display: .visible
+  }
+}
+
+export rightEdgeNotchPaging = frame : rightEdgeNotch {
+  left: 744px,
+  top: 1312px,
+  height: 160px,
+  overrides: [insert(turning, after = rightEdgeNotch.rule)],
+
+  pages {
+    top: 102.5px,
+    display: .visible
+  }
+
+  workers {
+    display: .none
+  }
+
+  turning = frame {
+    left: 0px,
+    top: 69px,
+    width: 100%,
+    height: 80px,
+    ignore-stack: .true,
+    overflow: .clip,
+    children: [leaving, arriving],
+
+    leaving = frame : workerColumn {
+      left: 0px,
+      top: -12px,
+      opacity: 0.4
+    }
+
+    arriving = frame : usageColumn {
+      left: 6px,
+      top: 32px,
+      opacity: 0.72
+    }
+  }
+}
+
+export rightEdgeNotchUsage = frame : rightEdgeNotch {
+  left: 976px,
+  top: 1312px,
+  height: 160px,
+
+  @with-variant(pageDotsSecond)
+  pages {
+    top: 102.5px
+  }
+
+  workers {
+    display: .none
+  }
+
+  usage {
+    display: .visible
+  }
+}
+
+export rightEdgeNotchIdle = frame : rightEdgeNotch {
+  left: 1208px,
+  top: 1312px,
+  height: 40px,
+
+  workers {
+    display: .none
+  }
+
+  rule {
+    display: .none
+  }
+
+  @with-variant(botColumnIdle)
+  bots {}
+}
+
+export rightEdgeNotchNeedsYou = frame : rightEdgeNotch {
+  left: 1432px,
+  top: 1312px,
+  height: 80px,
+
+  @with-variant(botColumnNeedsYou)
+  bots {}
+}
+
+export rightEdgeNotchPull = frame : rightEdgeNotch {
+  meta: {lift: 24},
+  left: 1680px,
+  top: 1312px,
+  width: 40px,
+  height: 108px,
+  padding-top: 14px,
+  padding-left: 0px,
+  padding-bottom: 14px,
+  padding-right: 0px,
+
+  lens {
+    room {
+      pane {
+        width: 48px
+      }
+    }
+  }
+}
+
+@variants(leftEdgeNotchUsage)
+export leftEdgeNotch = frame : rightEdgeNotch {
+  meta: {host: "left"},
+  left: 1904px,
+  top: 1312px,
+
+  lens {
+    room {
+      pane {
+        shadow[0].inner-shadow.offset: [-1px, 0px],
+        shadow[1].drop-shadow.offset: [2px, 2px],
+        border[0].sides: [.top, .bottom, .right],
+        left: -8px,
+        corner-radius: [0px, 16px, 16px, 0px]
+      }
+
+      left: 0px,
+      right: 16px
+    }
+
+    left: 0px,
+    right: -16px
+  }
+
+  pages {
+    left: 1.5px,
+    right: .auto
+  }
+}
+
+export leftEdgeNotchUsage = frame : leftEdgeNotch {
+  left: 2088px,
+  top: 1312px,
+  height: 160px,
+
+  workers {
+    display: .none
+  }
+
+  usage {
+    display: .visible
+  }
+}
+
+// Free of every edge, but still a notch: release docks it on the nearest edge. Shown while the
+// lift, the distance from its docked position on that edge, is between 32 and 84 pt.
+@variants(dockCapsuleStretch)
+export dockCapsule = frame {
+  meta: {
+    code: "Sources/Forcas/Window/Indicator.swift#DockCapsule (new)",
+    host: "floating",
+    lift: "32 to 84 pt",
+    names: "never drawn"
+  },
+  left: 320px,
+  top: 1544px,
+  width: 112px,
+  height: 36px,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 8px}
+  },
+  children: [lens, bots, rule, workers],
+
+  lens = frame : glass.floatingLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  bots = frame : botStack {}
+
+  rule = frame {
+    width: l.size.rule,
+    height: 12px,
+    fill: c.border.strong
+  }
+
+  workers = frame : workerSlot {}
+}
+
+// From 64 to 80 pt the capsule grows, the sign that it is about to become the window.
+export dockCapsuleStretch = frame : dockCapsule {
+  meta: {lift: 80},
+  left: 488px,
+  top: 1544px,
+  width: 144px,
+  height: 48px
+}
+
+// Where release will put the notch. Shown on the nearest edge for as long as the capsule is.
+@variants(landingSlotRight)
+export landingSlot = frame {
+  meta: {
+    code: "Sources/Forcas/Window/Indicator.swift#LandingSlot (new)",
+    hit: "none"
+  },
+  left: 320px,
+  top: 1664px,
+  width: 104px,
+  height: dock.edge,
+  overflow: .clip,
+  children: outline,
+
+  // Runs past the bezel like the glass, so the flat side stays open.
+  outline = frame {
+    left: 0px,
+    top: -20px,
+    width: 100%,
+    height: 48px,
+    fill: c.surface.group-inset,
+    border: {color: c.border.drop-slot, width: l.size.rule, dash: [4px, 3px]},
+    corner-radius: 16px,
+    corner-smoothing: 0.6
+  }
+}
+
+export landingSlotRight = frame : landingSlot {
+  left: 488px,
+  top: 1664px,
+  width: dock.edge,
+  height: 104px,
+
+  outline {
+    top: 0px,
+    width: 48px,
+    height: 100%
+  }
+}
+
+// Lifted more than 84 pt. Release now opens the full window under the pointer.
+export windowPreview = frame {
+  meta: {
+    code: "Sources/Forcas/Window/IslandDrag.swift#preview",
+    lift: "over 84 pt, back to the capsule below 76 pt",
+    release: "openWindow"
+  },
+  left: 320px,
+  top: 1840px,
+  width: 336px,
+  height: 156px,
+  layout: {grid: {columns: [36px, 1fr], rows: 1fr}},
+  shadow: {
+    drop-shadow: {
+      color: c.chrome.shadow-window,
+      offset: point(0px, 12px),
+      blur-radius: 32px,
+      spread: -8px
+    }
+  },
+  corner-radius: l.radius.sheet,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [material, rail, sheet, rim],
+
+  material = frame : glass.sidebarLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    corner-radius: l.radius.sheet,
+    border[0]: .nil
+  }
+
+  rail = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, align-items: .center, item-gap: 8px}},
+    border: {color: c.border.glass-edge, width: l.size.hairline, sides: .right},
+    padding: [12px, 0px],
+    children: avatar,
+
+    avatar = frame : badges.avatarRailWorking {
+      avatarBg {
+        fill[0].color: opacity(c.avatar.indigo, 20%),
+
+        tileEdge {
+          border[0].color: opacity(c.avatar.indigo, 24%)
+        }
+
+        leadingIcon {
+          fill[0].color: c.avatar.indigo
+        }
+      }
+    }
+  }
+
+  sheet = frame {
+    width: 100%,
+    height: 100%,
+    layout: {grid: {columns: 1fr, rows: [40px, 1fr]}},
+    fill: opacity(c.surface.sheet, 92%),
+    children: [header, body],
+
+    header = frame {
+      width: 100%,
+      height: 100%,
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      border: {color: c.border.subtle, width: l.size.hairline, sides: .bottom},
+      padding: [0px, 16px],
+      children: [agent, title],
+
+      agent = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.agent-icon,
+        contents: claudeIcon
+      }
+
+      title = text {
+        fill: c.ink.secondary,
+        contents: "Fix reconnect",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+    }
+
+    body = frame {
+      width: 100%,
+      height: 100%,
+      layout: {
+        stack: {direction: .column, justify-content: .end, item-gap: 8px}
+      },
+      padding: 16px,
+      children: live,
+
+      live = frame {
+        height: 16px,
+        layout: {stack: {align-items: .center, item-gap: 8px}},
+        children: [glyph, command],
+
+        glyph = asset {
+          width: l.size.icon,
+          height: l.size.icon,
+          fill: c.ink.secondary,
+          contents: termIcon
+        }
+
+        command = text {
+          fill: c.ink.secondary,
+          contents: "swift test --filter Reconnect",
+          font-size: n.typeSize.caption,
+          font-family: f.family.mono,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
+        }
+      }
+    }
+  }
+
+  rim = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    border: {color: c.border.glass-edge, width: l.size.hairline},
+    corner-radius: l.radius.sheet,
+    corner-smoothing: 0.6
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sticky panel. Click any notch to unfold it in place, click outside to fold it back. The top has
+// one button, Expand. The 36 pt rail keeps the three modes and the avatars, nothing else.
+// ---------------------------------------------------------------------------------------------
+@variants(expandButtonBlack)
+export expandButton = frame {
+  meta: {
+    action: "open the full window on this chat",
+    code: "Sources/Forcas/Window/StickyChat.swift#ExpandButton (new)",
+    shortcut: "Command-O"
+  },
+  left: 320px,
+  top: 2072px,
+  height: l.size.slot,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+  },
+  padding: [0px, 10px, 0px, 8px],
+  children: [lens, glyph, label],
+
+  lens = frame : glass.controlLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  glyph = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.primary,
+    contents: expandIcon
+  }
+
+  label = text {
+    fill: c.ink.primary,
+    contents: "Expand",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+}
+
+export expandButtonBlack = frame : expandButton {
+  left: 496px,
+  top: 2072px,
+
+  glyph {
+    fill[0].color: hardware.ink
+  }
+
+  label {
+    fill[0].color: hardware.ink
+  }
+
+  lens {
+    border[0]: .nil,
+    fill[0].color: hardware.control,
+    shadow[1]: .nil,
+    filter[0]: .nil,
+    shadow[0]: .nil
+  }
+}
+
+@variants(railSlotActive)
+export railSlot = frame {
+  left: 320px,
+  top: 2168px,
+  width: l.size.icon-button,
+  height: l.size.icon-button,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  corner-radius: l.radius.sm,
+  children: [lens, avatar],
+
+  lens = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    display: .none,
+    ignore-stack: .true,
+    corner-radius: l.radius.sm
+  }
+
+  avatar = frame : badges.avatarRail {}
+}
+
+export railSlotActive = frame : railSlot {
+  left: 464px,
+  top: 2168px,
+
+  lens {
+    display: .visible
+  }
+}
+
+// The folded sidebar without its window buttons, New, Usage, Search and sidebar toggle.
+@variants(stickyRailNeedsYou)
+export stickyRail = frame {
+  meta: {
+    code: "Sources/Forcas/Window/StickyChat.swift#StickyRail (new)",
+    keeps: "Bots, Projects, Term, avatars",
+    width: 36
+  },
+  left: 320px,
+  top: 2272px,
+  width: l.size.rail-w,
+  height: 400px,
+  layout: {stack: {direction: .column, align-items: .center}},
+  padding: [8px, 4px],
+  children: [modes, divider, avatars],
+
+  modes = frame {
+    width: l.size.icon-button,
+    layout: {stack: {direction: .column, align-items: .center}},
+    fill: c.surface.segment-track,
+    border: {color: c.border.hairline, width: l.size.hairline},
+    corner-radius: l.radius.pill,
+    children: [bots, projects, term],
+
+    bots = frame {
+      width: l.size.icon-button,
+      height: l.size.icon-button,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      children: [thumb, glyph],
+
+      thumb = frame : glass.thumb {
+        left: 2px,
+        top: 2px,
+        width: 24px,
+        height: 24px,
+        ignore-stack: .true
+      }
+
+      glyph = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.primary,
+        contents: botIcon
+      }
+    }
+
+    projects = frame {
+      width: l.size.icon-button,
+      height: l.size.icon-button,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      children: glyph,
+
+      glyph = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.secondary,
+        contents: repoIcon
+      }
+    }
+
+    term = frame {
+      width: l.size.icon-button,
+      height: l.size.icon-button,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      children: glyph,
+
+      glyph = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.secondary,
+        contents: termIcon
+      }
+    }
+  }
+
+  divider = frame {
+    width: l.size.icon-button,
+    height: 8px,
+    layout: {stack: {align-items: .center}},
+    children: line,
+
+    line = frame {
+      width: 100%,
+      height: l.size.rule,
+      fill: c.border.strong
+    }
+  }
+
+  avatars = frame {
+    width: l.size.icon-button,
+    layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+    children: [first, second, third, fourth, fifth],
+
+    first = frame : railSlotActive {
+      @with-variant(badges.avatarRailWorking)
+      avatar {
+        avatarBg {
+          fill[0].color: opacity(c.avatar.indigo, 20%),
+
+          leadingIcon {
+            fill[0].color: c.avatar.indigo
+          }
+
+          tileEdge {
+            border[0].color: opacity(c.avatar.indigo, 24%)
+          }
+        }
+      }
+    }
+
+    second = frame : railSlot {
+      @with-variant(badges.avatarRailNeedsYou)
+      avatar {
+        avatarBg {
+          fill[0].color: opacity(c.avatar.plum, 20%),
+
+          leadingIcon {
+            fill[0].color: c.avatar.plum
+          }
+
+          tileEdge {
+            border[0].color: opacity(c.avatar.plum, 24%)
+          }
+        }
+      }
+    }
+
+    third = frame : railSlot {
+      @with-variant(badges.avatarRailUnread)
+      avatar {
+        avatarBg {
+          fill[0].color: opacity(c.avatar.teal, 20%),
+
+          leadingIcon {
+            fill[0].color: c.avatar.teal
+          }
+
+          tileEdge {
+            border[0].color: opacity(c.avatar.teal, 24%)
+          }
+        }
+      }
+    }
+
+    fourth = frame : railSlot {
+      avatar {
+        avatarBg {
+          leadingIcon {
+            contents: activityIcon
+          }
+        }
+      }
+    }
+
+    fifth = frame : railSlot {
+      avatar {
+        avatarBg {
+          leadingIcon {
+            contents: reviewIcon
+          }
+        }
+      }
+    }
+  }
+}
+
+export stickyRailNeedsYou = frame : stickyRail {
+  left: 480px,
+  top: 2272px,
+
+  avatars {
+    first {
+      lens {
+        display: .none
+      }
+    }
+
+    second {
+      lens {
+        display: .visible
+      }
+    }
+  }
+}
+
+// A light chat label on the left, Expand on the right. The label never shows a Bot name.
+export stickyHeader = frame {
+  meta: {
+    code: "Sources/Forcas/Window/StickyChat.swift#StickyHeader (new)",
+    title: "chat title, or Main Chat"
+  },
+  left: 320px,
+  top: 2744px,
+  width: 384px,
+  height: dock.panel-header,
+  layout: {
+    grid: {
+      columns: [1fr, .auto],
+      rows: 1fr,
+      column-gap: 12px,
+      align-items: .center
+    }
+  },
+  border: {color: c.border.subtle, width: l.size.hairline, sides: .bottom},
+  padding: [0px, 8px, 0px, 16px],
+  children: [identity, expand],
+
+  identity = frame {
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [agent, title],
+
+    agent = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.agent-icon,
+      contents: claudeIcon
+    }
+
+    title = text {
+      meta: {lineLimit: 1, truncation: "tail"},
+      fill: c.ink.secondary,
+      contents: "Fix reconnect",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+  }
+
+  expand = frame : expandButton {}
+}
+
+// Compact transcript. Replies are plain text, steps fold into one strip.
+export stickyConversation = frame {
+  meta: {
+    code: "Sources/ForcasChatUI/Transcript/ChatTranscript.swift#ChatTranscript",
+    density: "compact",
+    follow: "stay at the latest message"
+  },
+  left: 320px,
+  top: 2856px,
+  width: 384px,
+  height: 304px,
+  layout: {
+    stack: {
+      direction: .column,
+      justify-content: .end,
+      align-items: .stretch,
+      item-gap: 12px
+    }
+  },
+  overflow: .clip,
+  padding: [12px, 16px, 8px],
+  children: [question, steps, answer, followUp, live],
+
+  question = frame {
+    width: 100%,
+    layout: {stack: {justify-content: .end}},
+    children: bubble,
+
+    bubble = frame {
+      max-width: 296px,
+      layout: {stack: {direction: .column}},
+      fill: c.surface.sheet-hover,
+      corner-radius: l.radius.card,
+      padding: [8px, 12px],
+      children: words,
+
+      words = text {
+        max-width: 272px,
+        fill: c.ink.primary,
+        contents: "Which tests failed on main?",
+        font-size: n.typeSize.body,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: 1.5385,
+        vertical-align: .center
+      }
+    }
+  }
+
+  steps = frame {
+    width: 100%,
+    layout: {stack: {align-items: .center}},
+    children: strip,
+
+    strip = frame : activity.activityStack {
+      meta: {
+        code: "Sources/ForcasChatUI/Transcript/ActivityCards.swift#ExecutionCard"
+      },
+
+      summary {
+        contents: "3 steps · 12s"
+      }
+
+      steps {
+        overrides: [
+          remove(activity.activityStack.steps.s7),
+          remove(activity.activityStack.steps.s6),
+          remove(activity.activityStack.steps.s5),
+          remove(activity.activityStack.steps.s4),
+          remove(activity.activityStack.steps.s8)
+        ],
+
+        s2 {
+          glyph {
+            contents: termIcon
+          }
+        }
+      }
+    }
+  }
+
+  answer = text {
+    width: 100%,
+    fill: c.ink.primary,
+    contents: "The reconnect test timed out after 5 seconds. The other 42 tests passed.",
+    font-size: n.typeSize.body,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: 1.5385,
+    vertical-align: .center
+  }
+
+  followUp = frame {
+    width: 100%,
+    layout: {stack: {justify-content: .end}},
+    children: bubble,
+
+    bubble = frame {
+      max-width: 296px,
+      layout: {stack: {direction: .column}},
+      fill: c.surface.sheet-hover,
+      corner-radius: l.radius.card,
+      padding: [8px, 12px],
+      children: words,
+
+      words = text {
+        max-width: 272px,
+        fill: c.ink.primary,
+        contents: "Rerun just that test.",
+        font-size: n.typeSize.body,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: 1.5385,
+        vertical-align: .center
+      }
+    }
+  }
+
+  live = frame {
+    width: 100%,
+    layout: {stack: {align-items: .center}},
+    children: strip,
+
+    strip = frame : activity.activityStackRunning {
+      meta: {
+        code: "Sources/ForcasChatUI/Transcript/ActivityCards.swift#ExecutionCard"
+      },
+
+      now {
+        elapsed {
+          contents: "0:08"
+        }
+
+        words {
+          target {
+            contents: "swift test --filter Reconnect"
+          }
+
+          verb {
+            contents: "Running"
+          }
+        }
+      }
+
+      steps {
+        overrides: [
+          remove(activity.activityStack.steps.s4),
+          remove(activity.activityStack.steps.s2),
+          remove(activity.activityStack.steps.s3),
+          remove(activity.activityStack.steps.s1)
+        ],
+
+        s5 {
+          glyph {
+            contents: termIcon
+          }
+        }
+      }
+    }
+  }
+}
+
+// Answer in place. The panel opens on this chat when a Bot Needs You.
+export quickReply = frame {
+  meta: {
+    code: "Sources/ForcasChatUI/Transcript/ChatPrompt.swift#ChatPromptView",
+    density: "compact",
+    state: "pending"
+  },
+  left: 320px,
+  top: 3232px,
+  width: 352px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+  fill: c.surface.sheet,
+  border: {color: c.accent.needs-you-border, width: l.size.hairline},
+  corner-radius: l.radius.card,
+  corner-smoothing: 0.6,
+  padding: 12px,
+  children: [heading, command, actions],
+
+  heading = frame {
+    height: 16px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [glyph, title],
+
+    glyph = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.secondary,
+      contents: shieldIcon
+    }
+
+    title = text {
+      fill: c.ink.primary,
+      contents: "Allow this command?",
+      font-size: n.typeSize.body,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: 1.2308,
+      vertical-align: .center
+    }
+  }
+
+  command = frame {
+    width: 100%,
+    height: 32px,
+    layout: {stack: {align-items: .center}},
+    fill: c.surface.sheet-code,
+    corner-radius: l.radius.sm,
+    padding: [0px, 12px],
+    children: line,
+
+    line = text {
+      fill: c.ink.primary,
+      contents: "git merge --no-ff feature/story-table",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  actions = frame {
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [allow, deny],
+
+    allow = frame : buttons.actionButton {
+      height: 28px,
+      padding-top: 0px,
+      padding-left: 12px,
+      padding-bottom: 0px,
+      padding-right: 12px,
+
+      label {
+        contents: "Allow Once"
+      }
+    }
+
+    deny = frame : buttons.secondaryButton {
+      height: 28px,
+      min-width: 56px,
+      padding-top: 0px,
+      padding-left: 12px,
+      padding-bottom: 0px,
+      padding-right: 12px
+    }
+  }
+}
+
+// One line and Send. No microphone, model, mode or attachment controls. Expand has those.
+@variants(stickyComposerDraft)
+export stickyComposer = frame {
+  meta: {
+    code: "Sources/Forcas/Window/StickyChat.swift#StickyComposer (new)",
+    keys: "Return sends, Shift-Return adds a line, Escape folds the panel",
+    maxLines: 4
+  },
+  left: 320px,
+  top: 3424px,
+  width: 360px,
+  height: 40px,
+  layout: {
+    grid: {
+      columns: [1fr, 28px],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  padding: [0px, 6px, 0px, 12px],
+  children: [lens, draft, submit],
+
+  lens = frame : glass.inputLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  draft = text {
+    fill: c.ink.secondary,
+    contents: "Message",
+    font-size: n.typeSize.body,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.relaxed,
+    vertical-align: .center
+  }
+
+  submit = frame {
+    width: 28px,
+    height: 28px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: [surface, glyph],
+
+    surface = frame {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true,
+      fill: c.border.strong,
+      corner-radius: l.radius.pill
+    }
+
+    glyph = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.secondary,
+      contents: sendIcon
+    }
+  }
+}
+
+export stickyComposerDraft = frame : stickyComposer {
+  left: 720px,
+  top: 3424px,
+
+  submit {
+    glyph {
+      fill[0].color: c.ink.on-accent
+    }
+
+    surface {
+      fill[0].color: c.accent.primary
+    }
+  }
+
+  draft {
+    fill[0].color: c.ink.primary,
+    contents: "Show me the log if it fails again."
+  }
+
+  @with-variant(glass.focusedLens)
+  lens {}
+}
+
+// 420 × 400. The side on the host stays flat and square. The other corners match the window.
+@variants(
+  stickyPanelRight,
+  stickyPanelLeft,
+  stickyPanelBottom,
+  stickyPanelBelowHousing
+)
+export stickyPanel = frame {
+  meta: {
+    code: "Sources/Forcas/Window/StickyChat.swift#StickyPanel (new)",
+    dismiss: "click outside, Escape, or click the notch again",
+    host: "menuBar, topGlass",
+    size: "420 × 400, clamped to the screen"
+  },
+  left: 320px,
+  top: 3536px,
+  width: dock.panel-w,
+  height: dock.panel-h,
+  layout: {grid: {columns: [36px, 1fr], rows: 1fr}},
+  border: {
+    color: c.border.shell-outer,
+    width: l.size.hairline,
+    position: .outside,
+    sides: [.bottom, .left, .right]
+  },
+  shadow: [
+    {
+      drop-shadow: {
+        color: c.chrome.shadow-window,
+        offset: point(0px, 12px),
+        blur-radius: 32px,
+        spread: -8px
+      }
+    },
+    {
+      drop-shadow: {
+        color: c.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 12px
+      }
+    }
+  ],
+  corner-radius: [0px, 0px, 24px, 24px],
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [material, rail, sheet, rim],
+
+  material = frame : glass.sidebarLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    corner-radius: [0px, 0px, 24px, 24px],
+    border[0]: .nil
+  }
+
+  rail = frame : stickyRail {
+    height: 100%,
+    border[0].color: c.border.glass-edge,
+    border[0].sides: .right,
+    border[0].width: l.size.hairline
+  }
+
+  sheet = frame {
+    width: 100%,
+    height: 100%,
+    layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
+    fill: c.surface.sheet,
+    children: [header, conversation, composerDock],
+
+    header = frame : stickyHeader {
+      width: 100%
+    }
+
+    conversation = frame : stickyConversation {
+      width: 100%,
+      height: 100%
+    }
+
+    composerDock = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, align-items: .stretch}},
+      padding: [4px, 12px, 12px],
+      children: composer,
+
+      composer = frame : stickyComposerDraft {
+        width: 100%
+      }
+    }
+  }
+
+  // Drawn last, so the edge stays visible over the dark sheet.
+  rim = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    border: {
+      color: c.border.glass-edge,
+      width: l.size.hairline,
+      sides: [.bottom, .left, .right]
+    },
+    corner-radius: [0px, 0px, 24px, 24px],
+    corner-smoothing: 0.6
+  }
+}
+
+export stickyPanelRight = frame : stickyPanel {
+  meta: {host: "right"},
+  left: 784px,
+  top: 3536px,
+  corner-radius: [24px, 0px, 0px, 24px],
+  border[0].sides: [.top, .bottom, .left],
+
+  rim {
+    border[0].sides: [.top, .bottom, .left],
+    corner-radius: [24px, 0px, 0px, 24px]
+  }
+
+  sheet {
+    composerDock {
+      @with-variant(stickyComposer)
+      composer {}
+    }
+
+    conversation {
+      overrides: [insert(decision, after = stickyConversation.live)],
+
+      live {
+        display: .none
+      }
+
+      followUp {
+        display: .none
+      }
+
+      answer {
+        contents: "Story Table is ready to merge. All 48 tests pass."
+      }
+
+      question {
+        bubble {
+          words {
+            contents: "Merge Story Table when it is green."
+          }
+        }
+      }
+    }
+
+    header {
+      identity {
+        title {
+          contents: "Story Table"
+        }
+      }
+    }
+  }
+
+  @with-variant(stickyRailNeedsYou)
+  rail {}
+
+  material {
+    corner-radius: [24px, 0px, 0px, 24px]
+  }
+
+  decision = frame : quickReply {
+    width: 100%
+  }
+}
+
+export stickyPanelLeft = frame : stickyPanel {
+  meta: {host: "left"},
+  left: 1248px,
+  top: 3536px,
+  corner-radius: [0px, 24px, 24px, 0px],
+  border[0].sides: [.top, .bottom, .right],
+
+  rim {
+    border[0].sides: [.top, .bottom, .right],
+    corner-radius: [0px, 24px, 24px, 0px]
+  }
+
+  material {
+    corner-radius: [0px, 24px, 24px, 0px]
+  }
+}
+
+export stickyPanelBottom = frame : stickyPanel {
+  meta: {host: "bottom"},
+  left: 1712px,
+  top: 3536px,
+  corner-radius: [24px, 24px, 0px, 0px],
+  border[0].sides: [.top, .left, .right],
+
+  rim {
+    border[0].sides: [.top, .left, .right],
+    corner-radius: [24px, 24px, 0px, 0px]
+  }
+
+  material {
+    corner-radius: [24px, 24px, 0px, 0px]
+  }
+}
+
+// Body of the hardware panel. The black band above it carries the title and Expand.
+export stickyPanelBelowHousing = frame : stickyPanel {
+  meta: {host: "hardware"},
+  left: 320px,
+  top: 4008px,
+  height: 368px,
+
+  rim {
+    border[0].sides: [.bottom, .left, .right]
+  }
+
+  sheet {
+    header {
+      display: .none
+    }
+
+    layout.grid.rows: [1fr, .auto]
+  }
+}
+
+// The housing band grows to the width of the panel and becomes its top. The title takes the left
+// wing and Expand the right one, so nothing is drawn behind the camera.
+export stickyHardware = frame {
+  meta: {
+    band: "safeAreaInsets.top rounded up to a whole point, #000000",
+    code: "Sources/Forcas/Window/StickyChat.swift#HardwarePanel (new)",
+    host: "hardware"
+  },
+  left: 320px,
+  top: 4448px,
+  width: dock.panel-w,
+  height: dock.panel-h,
+  children: [panel, band],
+
+  panel = frame : stickyPanelBelowHousing {
+    left: 0px,
+    top: 32px
+  }
+
+  band = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: dock.camera-h,
+    layout: {
+      grid: {columns: [1fr, 184px, 1fr], rows: 1fr, align-items: .center}
+    },
+    children: [fillets, body, leftWing, camera, rightWing],
+
+    fillets = frame {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 4px,
+      ignore-stack: .true,
+      children: [leading, trailing],
+
+      leading = boolean : bezelFillet {
+        left: -4px,
+        top: 0px
+      }
+
+      trailing = boolean : bezelFilletRight {
+        left: .auto,
+        top: 0px,
+        right: -4px
+      }
+    }
+
+    body = frame {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true,
+      fill: hardware.body
+    }
+
+    leftWing = frame {
+      width: 100%,
+      height: 100%,
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      padding: [0px, 8px, 0px, 12px],
+      children: [agent, title],
+
+      agent = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: hardware.agent,
+        contents: claudeIcon
+      }
+
+      title = text {
+        meta: {lineLimit: 1, truncation: "tail"},
+        fill: hardware.glyph,
+        contents: "Fix reconnect",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    camera = frame {
+      width: 100%,
+      height: 100%
+    }
+
+    rightWing = frame {
+      width: 100%,
+      height: 100%,
+      layout: {stack: {justify-content: .end, align-items: .center}},
+      padding: [0px, 8px],
+      children: expand,
+
+      expand = frame : expandButtonBlack {
+        height: 20px
+      }
+    }
+  }
+}

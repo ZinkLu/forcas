@@ -7,6 +7,7 @@ import "blocks/sidebar.elyx" as sidebar
 import "controls/sidebar-subrow.elyx" as subrows
 import "blocks/sheet-header.elyx" as headers
 import "controls/action-button.elyx" as buttons
+import "blocks/harness-menu.elyx" as harness
 import "blocks/new-task-panel.elyx" as add
 
 // Worktree + and Project + open one component. The scope only decides what sits above the launch controls.
@@ -99,7 +100,7 @@ export launchScopes = frame {
 // The project window behind the panels. The open conversation never changes while a panel is up.
 export projectOverlayBase = frame : companion.companionOverlayBase {
   doc: "Projects sidebar with one action per level. + Project adds a repository, the project row + and the worktree row + open the launch panel.",
-  left: 1520px,
+  left: 1600px,
   top: 80px,
   overrides: [
     insert(leftSidebar, after = companion.companionOverlayBase.sidebarMaterial),
@@ -110,7 +111,18 @@ export projectOverlayBase = frame : companion.companionOverlayBase {
     overrides: [
       insert(projectHeader, after = .nil),
       remove(companion.companionOverlayBase.contentCanvas.sheetTopBar)
-    ]
+    ],
+
+    composerDock {
+      activeComposer {
+        controlsRow {
+          leftMeta {
+            @with-variant(harness.harnessControlClaude)
+            harnessBtn {}
+          }
+        }
+      }
+    }
   }
 
   leftSidebar = frame : sidebar.sidebarProjects {
@@ -160,6 +172,7 @@ export projectOverlayBase = frame : companion.companionOverlayBase {
   }
 
   projectHeader = frame : headers.sheetHeaderWorktreeAgent {
+    doc: .nil,
     width: 100%,
 
     titleCluster {
@@ -213,7 +226,7 @@ export projectNewFromWorktree = frame : projectOverlayBase {
 export projectNewFromProject = frame : projectOverlayBase {
   doc: "The Forcas row + opens the same panel with the worktree choice on top. It starts on the selected worktree.",
   meta: {anchor: "row +", scope: "project"},
-  left: 1520px,
+  left: 1600px,
   top: 944px,
   overrides: [
     insert(launch, after = companion.companionOverlayBase.contentCanvas)
@@ -269,7 +282,7 @@ export projectChooseWorktree = frame : projectNewFromProject {
 
 export projectCreateWorktree = frame : projectNewFromProject {
   doc: "New Worktree unfolds in place. Branch takes focus and the launch controls below keep their choices.",
-  left: 1520px,
+  left: 1600px,
   top: 1808px,
 
   @with-variant(add.launchNewWorktree)
@@ -294,7 +307,7 @@ export projectCreateWorktreeHosts = frame : projectNewFromProject {
 
 export projectEmptyWorktree = frame : projectOverlayBase {
   doc: "After the last session closes, feat/notch stays until the next sidebar action. Its row + and this button open the same panel.",
-  left: 1520px,
+  left: 1600px,
   top: 2672px,
 
   contentCanvas {
@@ -312,7 +325,7 @@ export projectEmptyWorktree = frame : projectOverlayBase {
           }
 
           wtHost {
-            contents: "· lab-1"
+            contents: "lab-1"
           }
 
           wtPath {
@@ -321,6 +334,10 @@ export projectEmptyWorktree = frame : projectOverlayBase {
         }
 
         sessionCluster {
+          display: .none
+        }
+
+        rule {
           display: .none
         }
       }
@@ -429,7 +446,7 @@ export projectAddPath = frame : projectOverlayBase {
 
 export projectAddHosts = frame : projectAddPath {
   doc: "The same registered hosts as New Bot.",
-  left: 1520px,
+  left: 1600px,
   top: 3536px,
 
   @with-variant(add.addProjectHosts)
@@ -452,7 +469,7 @@ export projectAddRemote = frame : projectAddPath {
 
 export projectAddClone = frame : projectAddPath {
   doc: "Clone URL runs on the chosen Orca host, then adds the project there.",
-  left: 1520px,
+  left: 1600px,
   top: 4400px,
 
   @with-variant(add.addProjectCloneRemote)
@@ -477,7 +494,7 @@ export projectAddCloning = frame : projectAddPath {
 
 export projectAddCloneFailed = frame : projectAddPath {
   doc: "The error names the host and keeps every field for a retry.",
-  left: 1520px,
+  left: 1600px,
   top: 5264px,
 
   @with-variant(add.addProjectCloneFailed)

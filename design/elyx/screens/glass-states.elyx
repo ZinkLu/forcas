@@ -2,13 +2,13 @@ import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "blocks/sidebar.elyx" as side
 import "controls/glass.elyx" as glass
-import "controls/badge.elyx" as badges
 import "blocks/icon-rail.elyx" as rail
 import "blocks/sheet-header.elyx" as headers
+import "controls/header-group.elyx" as capsule
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as editor
-import "blocks/ambient-pill.elyx" as pills
 import "blocks/new-task-panel.elyx" as creation
+import "blocks/notch-dock.elyx" as notch
 import "blocks/subscriptions-popover.elyx" as usage
 import "./ambient-pills.elyx" as desktop
 
@@ -170,8 +170,14 @@ sidebarDetail = frame {
           display: .none
         }
 
-        sessionTitle {
-          contents: "Test results"
+        rule {
+          display: .none
+        }
+
+        sessionCluster {
+          sessionTitle {
+            contents: "Test results"
+          }
         }
       }
 
@@ -190,8 +196,6 @@ sidebarDetail = frame {
         width: 100%,
 
         bubble {
-          width: 112px,
-
           pillMeta {
             display: .none
           }
@@ -265,7 +269,7 @@ liquid = frame {
   }
 
   attached = frame {
-    doc: "Idle 72 × 24 and three Bots with workers 112 × 28. The notch has a flat top and r12 lower corners. A separate panel owns the sticky chat’s single backdrop.",
+    doc: "The notch brings its own glass where the bar has none. In a menu bar it borrows the bar. The chat unfolds from it as one panel with a single backdrop.",
     width: 100%,
     layout: {stack: {direction: .column, item-gap: 8px}},
     children: [idle, sticky],
@@ -273,9 +277,29 @@ liquid = frame {
     idle = frame : desktop.menuPreview {
       width: 100%,
       height: 52px,
+      overrides: [insert(edge, after = desktop.menuPreview.notchAnchor)],
+
+      menuStrip {
+        display: .none
+      }
 
       notchAnchor {
-        @with-variant(pills.notchIslandIdle)
+        display: .none
+      }
+
+      edge = frame : notch.topEdgeNotch {
+        left: 268px,
+        top: 0px
+      }
+    }
+
+    sticky = frame : desktop.menuPreview {
+      width: 100%,
+      height: 448px,
+      overrides: [insert(chat, after = desktop.menuPreview.menuStrip)],
+
+      notchAnchor {
+        @with-variant(notch.menuBarNotchOpen)
         island {}
       }
 
@@ -286,23 +310,10 @@ liquid = frame {
           }
         }
       }
-    }
 
-    sticky = frame : desktop.notchStickyChat {
-      width: 100%,
-      height: 400px,
-      connections[0]: .nil,
-
-      chat {
-        left: 128px
-      }
-
-      menuStrip {
-        menus {
-          menuItems {
-            display: .none
-          }
-        }
+      chat = frame : notch.stickyPanel {
+        left: 110px,
+        top: 24px
       }
     }
   }
@@ -392,7 +403,7 @@ liquid = frame {
   }
 
   controls = frame : desktop.menuPreview {
-    doc: "ModeStrip at 216 × 32 and Ports at 28 pt high. The track is flat. Share the container for the thumb and neighboring controlLens capsule.",
+    doc: "ModeStrip at 216 × 32 and the header capsule at 28 pt high. The track is flat. Share the container for the thumb and the neighboring controlLens capsule.",
     width: 100%,
     height: 96px,
     layout.stack.align-items: .center,
@@ -414,7 +425,7 @@ liquid = frame {
       layout: {stack: {item-gap: 8px}},
       children: ports,
 
-      ports = frame : badges.portPill {}
+      ports = frame : capsule.headerActions {}
     }
   }
 }
@@ -449,40 +460,29 @@ frost = frame : liquid {
 
   attached {
     idle {
-      notchAnchor {
-        island {
-          lens {
-            filter[0]: .nil,
-            filter[0].type: .background-blur,
-            filter[0].radius: l.frost.notch,
-            fill[0].opacity: 0.68,
-            filter[0].saturation: 1.15
+      edge {
+        lens {
+          room {
+            pane {
+              filter[0]: .nil,
+              filter[0].type: .background-blur,
+              filter[0].radius: l.frost.notch,
+              fill[0].opacity: 0.68,
+              filter[0].saturation: 1.15
+            }
           }
         }
       }
     }
 
     sticky {
-      notchAnchor {
-        island {
-          lens {
-            filter[0]: .nil,
-            filter[0].type: .background-blur,
-            filter[0].radius: l.frost.notch,
-            fill[0].opacity: 0.68,
-            filter[0].saturation: 1.15
-          }
-        }
-      }
-
       chat {
         material {
-          frostPass {
-            filter[0]: .nil,
-            filter[0].type: .background-blur,
-            filter[0].radius: l.frost.overlay,
-            filter[0].saturation: 1.15
-          }
+          filter[0]: .nil,
+          filter[0].type: .background-blur,
+          fill[0].color: opacity(c.surface.sidebar, 86%),
+          filter[0].radius: l.frost.sidebar,
+          filter[0].saturation: 1.15
         }
       }
     }
@@ -617,44 +617,30 @@ solid = frame : liquid {
 
   attached {
     idle {
-      notchAnchor {
-        island {
-          lens {
-            fill[0].color: opacity(c.surface.notch-glass, 100%),
-            border[0].color: c.border.strong,
-            filter[0].visible: .false,
-            fill[0].opacity: 1
+      edge {
+        lens {
+          room {
+            pane {
+              fill[0].color: opacity(c.surface.notch-glass, 100%),
+              border[0].color: c.border.strong,
+              filter[0].visible: .false,
+              fill[0].opacity: 1
+            }
           }
         }
       }
     }
 
     sticky {
-      notchAnchor {
-        island {
-          lens {
-            fill[0].color: opacity(c.surface.notch-glass, 100%),
-            border[0].color: c.border.strong,
-            filter[0].visible: .false,
-            fill[0].opacity: 1
-          }
-        }
+      menuStrip {
+        fill[0].color: opacity(c.surface.menubar, 100%),
+        fill[0].opacity: 1
       }
 
       chat {
         material {
-          frostPass {
-            fill[0].color: opacity(c.surface.popover, 100%),
-            filter[0].visible: .false
-          }
-        }
-
-        composerDock {
-          input {
-            lens {
-              fill[0].color: opacity(c.surface.composer-focus, 100%)
-            }
-          }
+          fill[0].color: opacity(c.surface.sidebar, 100%),
+          filter[0].visible: .false
         }
       }
     }
@@ -746,7 +732,7 @@ solid = frame : liquid {
 // Keep the exact same pending request and draft in all system and focus states.
 export glassAccessibility = frame {
   doc: "Normal and Increase Contrast above, Reduce Transparency and Both below. Compare the same active window in both appearances.",
-  left: 2704px,
+  left: 2752px,
   top: 80px,
   width: 1936px,
   height: 1520px,
@@ -768,7 +754,7 @@ export glassAccessibility = frame {
 
 @variants(increaseContrast, reduceTransparency, glassUnfocused)
 normal = frame : desktop.notchPendingRelease {
-  doc: "Normal. One active, full-size window with a focused draft. The notch names the Bot that needs you.",
+  doc: "Normal. One active, full-size window with a focused draft. The notch keeps its amber dot.",
   meta: {increaseContrast: .false, key: .true, reduceTransparency: .false},
 
   companion {
@@ -808,16 +794,18 @@ increaseContrast = frame : normal {
 
   notchAnchor {
     island {
-      lens {
-        fill[0].color: opacity(c.surface.notch-glass, 92%),
-        border[0].color: c.ink.secondary,
-        border[0].width: l.size.rule,
-        shadow[0].inner-shadow.visible: .false,
-        fill[0].opacity: 1
+      chin {
+        bump {
+          shadow[1].inner-shadow.color: c.ink.secondary,
+          shadow[1].inner-shadow.offset: [0px, -1px],
+          shadow[1].inner-shadow.blur-radius: 0px
+        }
       }
 
-      nameLabel {
-        font-style: "Semibold"
+      content {
+        rule {
+          fill[0].color: c.ink.secondary
+        }
       }
     }
   }
@@ -960,78 +948,102 @@ increaseContrast = frame : normal {
             border[0].color: c.border.strong,
 
             actionCluster {
-              portsTrigger {
-                lens {
-                  border[0].color: c.ink.secondary,
-                  border[0].width: l.size.rule
-                }
+              lens {
+                border[0].color: c.ink.secondary,
+                border[0].width: l.size.rule
+              }
 
-                portText {
+              portsTrigger {
+                glyph {
+                  fill[0].color: c.ink.primary
+                }
+              }
+
+              filesToggleBtn {
+                glyph {
+                  fill[0].color: c.ink.primary
+                }
+              }
+
+              moreBtn {
+                glyph {
                   fill[0].color: c.ink.primary
                 }
               }
             }
 
-            border[0].width: l.size.rule,
-
             titleCluster {
-              sessionTitle {
-                font-style: "Semibold"
+              lens {
+                border[0].color: c.ink.secondary,
+                border[0].width: l.size.rule
+              }
+
+              botBadge {
+                bName {
+                  fill[0].color: c.ink.primary
+                }
+              }
+
+              sessionCluster {
+                sessionTitle {
+                  font-style: "Semibold"
+                }
               }
             }
+
+            border[0].width: l.size.rule
           }
 
           conversationStream {
             approvalBlock {
               border[0].color: c.ink.secondary,
 
-              descText {
-                fill[0].color: c.ink.primary
+              heading {
+                prompt {
+                  fill[0].color: c.ink.primary
+                }
+
+                top {
+                  name {
+                    title {
+                      font-style: "Semibold"
+                    }
+                  }
+                }
               }
 
-              cmdPreview {
-                cmdLine2 {
+              command {
+                line2 {
                   fill[0].color: c.ink.primary
                 }
               }
 
-              actionsRow {
-                allowAlwaysBtn {
-                  actionSurface {
-                    border[0].color: c.ink.secondary,
-                    border[0].width: l.size.rule
+              footer {
+                actions {
+                  always {
+                    actionSurface {
+                      border[0].color: c.ink.secondary,
+                      border[0].width: l.size.rule
+                    }
                   }
-                }
 
-                denyBtn {
-                  actionSurface {
-                    border[0].color: c.ink.secondary,
-                    border[0].width: l.size.rule
+                  deny {
+                    actionSurface {
+                      border[0].color: c.ink.secondary,
+                      border[0].width: l.size.rule
+                    }
                   }
-                }
 
-                denyAlwaysBtn {
-                  actionSurface {
-                    border[0].color: c.ink.secondary,
-                    border[0].width: l.size.rule
-                  }
-                }
-
-                openInOrcaBtn {
-                  actionSurface {
-                    border[0].color: c.ink.secondary,
-                    border[0].width: l.size.rule
+                  never {
+                    actionSurface {
+                      border[0].color: c.ink.secondary,
+                      border[0].width: l.size.rule
+                    }
                   }
                 }
               }
 
-              border[0].width: l.size.rule,
-
-              topRow {
-                titleText {
-                  font-style: "Semibold"
-                }
-              }
+              border[0].width: l.size.rule
             }
           }
 
@@ -1067,13 +1079,19 @@ reduceTransparency = frame : normal {
   doc: "Reduce Transparency. Select solid, preserving the ordinary type hierarchy and focus edge. All surfaces remain independent of the wallpaper.",
   meta: {increaseContrast: .false, key: .true, reduceTransparency: .true},
 
+  menuStrip {
+    fill[0].color: opacity(c.surface.menubar, 100%),
+    fill[0].opacity: 1
+  }
+
   notchAnchor {
     island {
-      lens {
-        fill[0].color: opacity(c.surface.notch-glass, 100%),
-        border[0].color: c.border.strong,
-        filter[0].visible: .false,
-        fill[0].opacity: 1
+      chin {
+        bump {
+          fill[0].color: opacity(c.surface.menubar, 100%),
+          filter[0].visible: .false,
+          fill[0].opacity: 1
+        }
       }
     }
   }
@@ -1092,11 +1110,16 @@ reduceTransparency = frame : normal {
 
           sheetTopBar {
             actionCluster {
-              portsTrigger {
-                lens {
-                  fill[0].color: c.surface.shell-elevated,
-                  filter[0].visible: .false
-                }
+              lens {
+                fill[0].color: c.surface.shell-elevated,
+                filter[0].visible: .false
+              }
+            }
+
+            titleCluster {
+              lens {
+                fill[0].color: c.surface.shell-elevated,
+                filter[0].visible: .false
               }
             }
           }
@@ -1121,11 +1144,19 @@ export glassHighContrastSolid = frame : increaseContrast {
   doc: "Both. Apply the stronger boundaries and selection to opaque surfaces. Solid takes priority over liquid and frost.",
   meta: {increaseContrast: .true, key: .true, reduceTransparency: .true},
 
+  menuStrip {
+    fill[0].color: opacity(c.surface.menubar, 100%),
+    fill[0].opacity: 1
+  }
+
   notchAnchor {
     island {
-      lens {
-        fill[0].color: opacity(c.surface.notch-glass, 100%),
-        filter[0].visible: .false
+      chin {
+        bump {
+          fill[0].color: opacity(c.surface.menubar, 100%),
+          filter[0].visible: .false,
+          fill[0].opacity: 1
+        }
       }
     }
   }
@@ -1143,11 +1174,16 @@ export glassHighContrastSolid = frame : increaseContrast {
 
           sheetTopBar {
             actionCluster {
-              portsTrigger {
-                lens {
-                  fill[0].color: c.surface.shell-elevated,
-                  filter[0].visible: .false
-                }
+              lens {
+                fill[0].color: c.surface.shell-elevated,
+                filter[0].visible: .false
+              }
+            }
+
+            titleCluster {
+              lens {
+                fill[0].color: c.surface.shell-elevated,
+                filter[0].visible: .false
               }
             }
           }
@@ -1187,30 +1223,6 @@ export glassWindowFocus = frame {
 export glassUnfocused = frame : normal {
   doc: "Unfocused. Use active frost, neutralize all three window controls, lower selection emphasis and release keyboard focus. Preserve the pending request and full-strength actions.",
   meta: {increaseContrast: .false, key: .false, reduceTransparency: .false},
-
-  menuStrip {
-    menus {
-      appMenu {
-        contents: "Finder"
-      }
-
-      menuItems {
-        contents: "File    Edit    View    Go    Window    Help"
-      }
-    }
-  }
-
-  notchAnchor {
-    island {
-      lens {
-        filter[0]: .nil,
-        filter[0].type: .background-blur,
-        filter[0].radius: l.frost.notch,
-        fill[0].opacity: 0.68,
-        filter[0].saturation: 1.15
-      }
-    }
-  }
 
   companion {
     shadow[0].drop-shadow.offset: [0px, 8px],
@@ -1289,8 +1301,17 @@ export glassUnfocused = frame : normal {
         insetPaperSheet {
           sheetTopBar {
             titleCluster {
-              sessionTitle {
-                fill[0].color: c.ink.secondary
+              lens {
+                filter[0]: .nil,
+                filter[0].type: .background-blur,
+                filter[0].radius: l.frost.control,
+                filter[0].saturation: 1.15
+              }
+
+              sessionCluster {
+                sessionTitle {
+                  fill[0].color: c.ink.secondary
+                }
               }
 
               botBadge {
@@ -1301,13 +1322,11 @@ export glassUnfocused = frame : normal {
             }
 
             actionCluster {
-              portsTrigger {
-                lens {
-                  filter[0]: .nil,
-                  filter[0].type: .background-blur,
-                  filter[0].radius: l.frost.control,
-                  filter[0].saturation: 1.15
-                }
+              lens {
+                filter[0]: .nil,
+                filter[0].type: .background-blur,
+                filter[0].radius: l.frost.control,
+                filter[0].saturation: 1.15
               }
             }
           }
@@ -1332,6 +1351,18 @@ export glassUnfocused = frame : normal {
             }
           }
         }
+      }
+    }
+  }
+
+  menuStrip {
+    menus {
+      appMenu {
+        contents: "Finder"
+      }
+
+      menuItems {
+        contents: "File    Edit    View    Go    Window    Help"
       }
     }
   }

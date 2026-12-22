@@ -15,7 +15,9 @@ import "controls/sidebar-subrow.elyx" as subrows
 import "blocks/sheet-header.elyx" as headerBlock
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composerBlock
+import "blocks/harness-menu.elyx" as harness
 import "blocks/terminal-follow.elyx" as termBlock
+import "blocks/decision-cards.elyx" as decisions
 
 @variants(projectNoSelection, projectChatUnavailable)
 export projectWorktreeAgent = frame {
@@ -91,6 +93,7 @@ export projectWorktreeAgent = frame {
       children: [sheetTopBar, conversationStream, composerDock],
 
       sheetTopBar = frame : headerBlock.sheetHeaderWorktreeAgent {
+        doc: .nil,
         width: 100%
       }
 
@@ -110,11 +113,10 @@ export projectWorktreeAgent = frame {
         children: [msgUser, questionGate],
 
         msgUser = frame : messages.userMessageRow {
+          doc: .nil,
           width: 100%,
 
           bubble {
-            width: 392px,
-
             pillMeta {
               display: .none
             }
@@ -125,7 +127,8 @@ export projectWorktreeAgent = frame {
           }
         }
 
-        questionGate = frame : messages.askQuestionCard {
+        questionGate = frame : decisions.askQuestionCard {
+          doc: .nil,
           width: 100%
         }
       }
@@ -134,10 +137,19 @@ export projectWorktreeAgent = frame {
         width: 100%,
         layout: {stack: {direction: .column, align-items: .stretch}},
         padding: [8px, 16px, 12px],
-        children: idleComposer,
+        children: waitingComposer,
 
-        idleComposer = frame : composerBlock.composerIdle {
-          width: 100%
+        waitingComposer = frame : composerBlock.composerWaiting {
+          width: 100%,
+
+          inputBox {
+            toolbarRow {
+              leftTools {
+                @with-variant(harness.harnessControlClaude)
+                harnessBtn {}
+              }
+            }
+          }
         }
       }
     }
@@ -485,10 +497,11 @@ export projectWorktreeTerminal = frame {
       width: 100%,
       height: 100%,
       layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
-      fill: colorTokens.surface.notch-bg,
+      fill: colorTokens.terminal.bg,
       children: [sheetTopBar, termBodyWrap],
 
       sheetTopBar = frame : headerBlock.sheetHeaderWorktreeTerminal {
+        doc: .nil,
         width: 100%
       }
 

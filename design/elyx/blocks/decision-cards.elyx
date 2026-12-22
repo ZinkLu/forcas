@@ -1,0 +1,1513 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/status-dot.elyx" as dots
+import "controls/badge.elyx" as badges
+import "controls/action-button.elyx" as buttons
+import "resources/assets/list-checks.svg" as itemGlyph
+import "resources/assets/shield.svg" as shield
+import "resources/assets/chat-bubble.svg" as question
+import "resources/assets/external-open.svg" as openPage
+import "resources/assets/edit.svg" as pencil
+import "resources/assets/check.svg" as check
+import "resources/assets/x-close.svg" as cross
+import "resources/assets/chevron-down.svg" as opened
+
+// One 36 pt choice. The whole row is the target and its number is the shortcut.
+@variants(decisionOptionHover, decisionOptionSelected)
+export decisionOption = frame {
+  doc: "The detail sits beside the label. Below 420 pt it moves under the label and the row grows to 44 pt.",
+  meta: {key: "1 to 8", maxOptions: 8},
+  left: 320px,
+  top: 80px,
+  width: 560px,
+  height: 36px,
+  layout: {
+    grid: {
+      columns: [20px, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: l.radius.sm,
+  padding: [0px, 12px, 0px, 8px],
+  children: [key, words, trailing],
+
+  key = frame : badges.kbdChip {
+    width: 20px,
+    min-width: 20px,
+
+    keyLabel {
+      contents: "1"
+    }
+  }
+
+  words = frame {
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [label, detail],
+
+    label = text {
+      fill: c.ink.primary,
+      contents: "Scroll fix only",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+
+    detail = text {
+      fill: c.ink.secondary,
+      contents: "48 tests pass",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  trailing = frame {
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [recommended, mark],
+
+    recommended = frame {
+      height: l.size.chip-h,
+      display: .none,
+      layout: {stack: {align-items: .center}},
+      border: {color: c.border.strong, width: l.size.hairline},
+      corner-radius: l.radius.pill,
+      padding: [0px, 8px],
+      children: tag,
+
+      tag = text {
+        fill: c.ink.secondary,
+        contents: "Recommended",
+        font-size: n.typeSize.micro,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.micro,
+        vertical-align: .center
+      }
+    }
+
+    mark = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      opacity: 0,
+      fill: c.ink.primary,
+      contents: check
+    }
+  }
+}
+
+export decisionOptionHover = frame : decisionOption {
+  doc: .nil,
+  left: 1200px,
+  top: 80px,
+  fill[0].color: c.surface.shell-hover
+}
+
+export decisionOptionSelected = frame : decisionOption {
+  doc: "Chosen. A soft ink fill, a firmer edge and a check. Never amber.",
+  left: 2080px,
+  top: 80px,
+  border[0].color: c.accent.primary-border,
+  border[0].width: 1,
+  fill[0].color: c.accent.primary-soft,
+
+  trailing {
+    mark {
+      opacity: 1
+    }
+  }
+}
+
+// A short answer in the person's own words. Typing here clears a single choice.
+@variants(decisionReplyFocused)
+export decisionReply = frame {
+  left: 320px,
+  top: 224px,
+  width: 560px,
+  height: 36px,
+  layout: {
+    grid: {
+      columns: [20px, 1fr],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: l.radius.sm,
+  padding: [0px, 12px, 0px, 8px],
+  children: [slot, words],
+
+  slot = frame {
+    width: 20px,
+    height: 16px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: glyph,
+
+    glyph = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.secondary,
+      contents: pencil
+    }
+  }
+
+  words = frame {
+    layout: {stack: {align-items: .center, item-gap: 1px}},
+    children: [answer, caret],
+
+    answer = text {
+      fill: c.ink.secondary,
+      contents: "Something else…",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+
+    caret = frame {
+      width: 1px,
+      height: 14px,
+      display: .none,
+      fill: c.accent.primary
+    }
+  }
+}
+
+export decisionReplyFocused = frame : decisionReply {
+  left: 1200px,
+  top: 224px,
+  border[0].color: c.accent.primary-border,
+  border[0].width: 1,
+
+  slot {
+    glyph {
+      fill[0].color: c.ink.primary
+    }
+  }
+
+  words {
+    answer {
+      fill[0].color: c.ink.primary,
+      contents: "Ship it after the keyboard tests pass"
+    }
+
+    caret {
+      display: .visible
+    }
+  }
+}
+
+// The frame every decision shares: glyph, title and Needs You, one line of context, the choices, one primary action.
+@variants(taskItemCard, approvalCard, askQuestionCard)
+export decisionCard = frame {
+  left: 2080px,
+  top: 224px,
+  width: 592px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
+  fill: c.surface.sheet,
+  border: c.accent.needs-you-border,
+  corner-radius: l.radius.card,
+  padding: 16px,
+  children: [heading, options, footer],
+
+  heading = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    children: [top, prompt],
+
+    top = frame {
+      width: 100%,
+      min-height: 20px,
+      layout: {
+        grid: {
+          columns: [12px, 1fr, .auto],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      children: [glyph, name, status],
+
+      glyph = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.primary,
+        contents: itemGlyph
+      }
+
+      name = frame {
+        layout: {stack: {align-items: .center, item-gap: 8px}},
+        children: [title, number],
+
+        title = text {
+          fill: c.ink.primary,
+          contents: "Ship the scroll fix",
+          font-size: n.typeSize.title,
+          font-family: f.family.ui,
+          font-style: "Medium",
+          line-height: 1.4286,
+          vertical-align: .center
+        }
+
+        number = text {
+          fill: c.ink.secondary,
+          contents: "#12",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          font-features: .tabular-figures,
+          vertical-align: .center
+        }
+      }
+
+      status = frame {
+        height: 20px,
+        layout: {stack: {align-items: .center, item-gap: 4px}},
+        children: [dot, label],
+
+        dot = frame : dots.statusDotNeedsYou {}
+
+        label = text {
+          fill: c.ink.primary,
+          contents: "Needs You",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Medium",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
+        }
+      }
+    }
+
+    prompt = text {
+      width: 100%,
+      fill: c.ink.primary,
+      contents: "Which changes go out today?",
+      font-size: n.typeSize.body,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: 1.5385,
+      vertical-align: .center
+    }
+  }
+
+  options = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    children: [o1, o2, o3, reply],
+
+    o1 = frame : decisionOption {
+      width: 100%,
+
+      words {
+        label {
+          contents: "Scroll fix only"
+        }
+
+        detail {
+          contents: "48 tests pass"
+        }
+      }
+    }
+
+    o2 = frame : decisionOption {
+      width: 100%,
+
+      key {
+        keyLabel {
+          contents: "2"
+        }
+      }
+
+      words {
+        label {
+          contents: "Scroll fix and search"
+        }
+
+        detail {
+          contents: "Search still needs a review"
+        }
+      }
+    }
+
+    o3 = frame : decisionOption {
+      width: 100%,
+
+      key {
+        keyLabel {
+          contents: "3"
+        }
+      }
+
+      words {
+        label {
+          contents: "Wait until Friday"
+        }
+
+        detail {
+          contents: "Everything ships together"
+        }
+      }
+    }
+
+    reply = frame : decisionReply {
+      width: 100%
+    }
+  }
+
+  footer = frame {
+    width: 100%,
+    height: 28px,
+    layout: {
+      grid: {
+        columns: [1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    children: [hint, actions],
+
+    hint = frame {
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [ring, words],
+
+      ring = frame : dots.statusDotRunning {
+        doc: .nil,
+        display: .none
+      }
+
+      words = text {
+        fill: c.ink.secondary,
+        contents: "",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+    }
+
+    actions = frame {
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [back, skip, submit],
+
+      back = frame : buttons.secondaryButton {
+        width: 64px,
+        height: 28px,
+        min-width: 48px,
+        display: .none,
+        padding-top: 0px,
+        padding-left: 12px,
+        padding-bottom: 0px,
+        padding-right: 12px,
+
+        label {
+          contents: "Back"
+        }
+      }
+
+      skip = frame : buttons.secondaryButton {
+        width: 64px,
+        height: 28px,
+        min-width: 48px,
+        display: .none,
+        padding-top: 0px,
+        padding-left: 12px,
+        padding-bottom: 0px,
+        padding-right: 12px,
+
+        label {
+          contents: "Skip"
+        }
+      }
+
+      submit = frame : buttons.actionButton {
+        width: 80px,
+        height: 28px,
+        min-width: 48px,
+        padding-top: 0px,
+        padding-left: 12px,
+        padding-bottom: 0px,
+        padding-right: 12px,
+
+        label {
+          contents: "Submit"
+        }
+      }
+    }
+  }
+}
+
+// Bot task item. It is answered here through bots.items.owner.show and bots.items.owner.comment.
+@variants(taskItemChosen, taskItemMultiple, taskItemOlderHost)
+export taskItemCard = frame : decisionCard {
+  doc: "A Bot asks through its task item. Nothing is chosen in advance, even with a recommendation. A number picks, Return submits. The Bot continues by itself once the answer arrives.",
+  meta: {
+    access: "owner WebSocket",
+    code: "Sources/ForcasChatUI/Transcript/BotQuestionCard.swift#BotQuestionCard",
+    read: "bots.items.owner.show",
+    record: "bot-item-note",
+    refresh: "botsChanged",
+    submit: "bots.items.owner.comment",
+    web: "Scripts/Canvas/src/DecisionCard.tsx#DecisionCard (new)"
+  },
+  left: 320px,
+  top: 576px,
+
+  footer {
+    actions {
+      @with-variant(buttons.disabledButton)
+      submit {}
+    }
+  }
+
+  options {
+    o1 {
+      trailing {
+        recommended {
+          display: .visible
+        }
+      }
+    }
+  }
+}
+
+@variants(
+  taskItemReplying,
+  taskItemSubmitting,
+  taskItemUpdated,
+  taskItemOffline
+)
+export taskItemChosen = frame : taskItemCard {
+  doc: "One choice made, so Submit is ready. Choosing again replaces it.",
+  left: 1200px,
+  top: 576px,
+
+  footer {
+    actions {
+      @with-variant(buttons.actionButton)
+      submit {}
+    }
+  }
+
+  options {
+    @with-variant(decisionOptionSelected)
+    o1 {}
+  }
+}
+
+export taskItemReplying = frame : taskItemChosen {
+  doc: "The reply travels in the same text field as a choice.",
+  left: 2080px,
+  top: 576px,
+
+  options {
+    @with-variant(decisionReplyFocused)
+    reply {}
+
+    @with-variant(decisionOption)
+    o1 {}
+  }
+}
+
+export taskItemSubmitting = frame : taskItemChosen {
+  doc: "Sent with questionId and requestId. The card waits for the host. Trying again with the same requestId never answers twice.",
+  meta: {guard: "questionId", idempotency: "requestId"},
+  left: 2960px,
+  top: 576px,
+
+  footer {
+    actions {
+      @with-variant(buttons.disabledButton)
+      submit {}
+    }
+  }
+
+  options {
+    opacity: 0.55
+  }
+
+  heading {
+    top {
+      status {
+        label {
+          contents: "Submitting…"
+        }
+
+        @with-variant(dots.statusDotRunning)
+        dot {}
+      }
+    }
+  }
+}
+
+export taskItemUpdated = frame : taskItemChosen {
+  doc: "The Bot changed the question before the answer arrived (item_changed). New options replace the old ones and nothing stays chosen.",
+  meta: {error: "item_changed"},
+  left: 320px,
+  top: 928px,
+
+  footer {
+    actions {
+      @with-variant(buttons.disabledButton)
+      submit {}
+    }
+
+    hint {
+      words {
+        fill[0].color: c.ink.primary,
+        contents: "The question changed. Choose again."
+      }
+    }
+  }
+
+  options {
+    o2 {
+      words {
+        detail {
+          contents: "48 tests pass"
+        }
+
+        label {
+          contents: "Scroll fix only"
+        }
+      }
+    }
+
+    @with-variant(decisionOption)
+    o1 {
+      words {
+        detail {
+          contents: "Both ready"
+        }
+
+        label {
+          contents: "Scroll fix and search"
+        }
+      }
+    }
+  }
+
+  heading {
+    prompt {
+      contents: "The search fix just passed review. Which changes go out today?"
+    }
+  }
+}
+
+export taskItemOffline = frame : taskItemChosen {
+  doc: "The choice stays. Submit returns with the connection.",
+  left: 1200px,
+  top: 928px,
+
+  footer {
+    actions {
+      @with-variant(buttons.disabledButton)
+      submit {}
+    }
+
+    hint {
+      words {
+        contents: "Reconnecting…"
+      }
+
+      ring {
+        display: .visible
+      }
+    }
+  }
+}
+
+@variants(taskItemMultipleNext)
+export taskItemMultiple = frame : taskItemCard {
+  doc: "Up to five questions, one at a time. Answers stay on this Mac until the last one, then go out as a single comment.",
+  meta: {maxQuestions: 5},
+  left: 2080px,
+  top: 928px,
+
+  footer {
+    actions {
+      @with-variant(buttons.actionButton)
+      submit {
+        label {
+          contents: "Next"
+        }
+      }
+    }
+
+    hint {
+      words {
+        contents: "1 of 2"
+      }
+    }
+  }
+
+  options {
+    @with-variant(decisionOptionSelected)
+    o1 {}
+  }
+}
+
+export taskItemMultipleNext = frame : taskItemMultiple {
+  doc: "The last question, with more than one choice allowed. Selected labels are joined with a comma.",
+  left: 2960px,
+  top: 928px,
+
+  footer {
+    actions {
+      submit {
+        label {
+          contents: "Submit"
+        }
+      }
+
+      back {
+        display: .visible
+      }
+    }
+
+    hint {
+      words {
+        contents: "2 of 2 · Choose any"
+      }
+    }
+  }
+
+  options {
+    o3 {
+      words {
+        detail {
+          contents: "Packaging and signing"
+        }
+
+        label {
+          contents: "Release build"
+        }
+      }
+    }
+
+    @with-variant(decisionOptionSelected)
+    o2 {
+      words {
+        detail {
+          contents: "Focus and navigation"
+        }
+
+        label {
+          contents: "Keyboard tests"
+        }
+      }
+    }
+
+    o1 {
+      trailing {
+        recommended {
+          display: .none
+        }
+      }
+
+      words {
+        detail {
+          contents: "Loading and follow behavior"
+        }
+
+        label {
+          contents: "Scroll tests"
+        }
+      }
+    }
+  }
+
+  heading {
+    prompt {
+      contents: "Which checks must pass first?"
+    }
+  }
+}
+
+export taskItemOlderHost = frame : taskItemCard {
+  doc: "Only for a host without bots.item-comment-question-id.v1. No other task item opens Orca.",
+  left: 320px,
+  top: 1280px,
+  overrides: [remove(decisionCard.options)],
+
+  footer {
+    actions {
+      @with-variant(buttons.secondaryButton)
+      submit {
+        width: 112px,
+
+        label {
+          contents: "Open in Orca"
+        }
+      }
+    }
+
+    hint {
+      words {
+        contents: "Update Orca to answer here."
+      }
+    }
+  }
+}
+
+// A settled decision folds to one 28 pt line that hugs its text, like the activity strip.
+@variants(
+  taskItemClosed,
+  questionReceipt,
+  approvalReceipt,
+  approvalDenied,
+  approvalCancelled,
+  pageOpenedReceipt
+)
+export taskItemAnswered = frame {
+  doc: "Answered. The card folds in place over 220 ms to the item, the choice and the time. An answer from another device folds it the same way.",
+  meta: {
+    motion: "220 ms, clip and opacity",
+    renderer: "bot-item-note",
+    state: "answered"
+  },
+  left: 1200px,
+  top: 1280px,
+  height: 28px,
+  max-width: 592px,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
+  fill: c.surface.sheet-subtle,
+  corner-radius: l.radius.sm,
+  padding: [0px, 12px, 0px, 8px],
+  children: [glyph, subject, choice, time],
+
+  glyph = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: check
+  }
+
+  subject = text {
+    fill: c.ink.secondary,
+    contents: "Ship the scroll fix",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.label,
+    vertical-align: .center
+  }
+
+  choice = text {
+    fill: c.ink.primary,
+    contents: "Scroll fix only",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.label,
+    vertical-align: .center
+  }
+
+  time = text {
+    fill: c.ink.secondary,
+    contents: "14:32",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    font-features: .tabular-figures,
+    vertical-align: .center
+  }
+}
+
+export taskItemClosed = frame : taskItemAnswered {
+  doc: "The item was finished or cancelled before an answer (item_closed). Nothing is left to do.",
+  meta: {error: "item_closed", renderer: "bot-item-note", state: "closed"},
+  left: 2080px,
+  top: 1280px,
+
+  choice {
+    fill[0].color: c.ink.secondary,
+    contents: "Closed",
+    font-style: "Regular"
+  }
+
+  glyph {
+    contents: cross
+  }
+}
+
+// Two answers from one item. Opening the line lists them.
+export taskItemAnsweredOpen = frame {
+  doc: "Several questions fold to a count. Opening the line shows each answer.",
+  left: 2960px,
+  top: 1280px,
+  width: 592px,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [strip, a1, a2],
+
+  strip = frame : taskItemAnswered {
+    doc: .nil,
+    padding-right: 8px,
+    overrides: [insert(chevron, after = taskItemAnswered.time)],
+
+    choice {
+      contents: "2 answers"
+    }
+
+    chevron = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.secondary,
+      contents: opened
+    }
+  }
+
+  a1 = frame : answerLine {
+    width: 100%
+  }
+
+  a2 = frame : answerLine {
+    width: 100%,
+
+    ask {
+      contents: "Which checks must pass first?"
+    }
+
+    reply {
+      contents: "Scroll tests, Keyboard tests"
+    }
+  }
+}
+
+answerLine = frame {
+  left: 2960px,
+  top: 1712px,
+  width: 592px,
+  height: 24px,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
+  padding: [0px, 8px, 0px, 28px],
+  children: [ask, reply],
+
+  ask = text {
+    fill: c.ink.secondary,
+    contents: "Which changes go out today?",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.label,
+    vertical-align: .center
+  }
+
+  reply = text {
+    fill: c.ink.primary,
+    contents: "Scroll fix only",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.label,
+    vertical-align: .center
+  }
+}
+
+// Permission. Same frame, with the exact command in place of the choices.
+@variants(planApprovalCard, urlApprovalCard, approvalSubmitting)
+export approvalCard = frame : decisionCard {
+  doc: "Allow Once is the only primary action. Always applies to this exact command in this folder.",
+  meta: {
+    code: "Sources/ForcasChatUI/Transcript/ChatPrompt.swift#ChatPromptView",
+    renderer: "approval",
+    state: "pending",
+    subject: "tool"
+  },
+  left: 320px,
+  top: 1472px,
+  overrides: [
+    insert(command, after = decisionCard.heading),
+    remove(decisionCard.options)
+  ],
+
+  footer {
+    overrides: [move(decisionCard.footer.actions, after = .nil)],
+    layout.grid.columns: [.auto, 1fr],
+
+    actions {
+      overrides: [
+        insert(always, after = decisionCard.footer.actions.submit),
+        insert(deny, after = always),
+        insert(never, after = deny),
+        remove(decisionCard.footer.actions.skip),
+        remove(decisionCard.footer.actions.back)
+      ],
+
+      submit {
+        width: 96px,
+
+        label {
+          contents: "Allow Once"
+        }
+      }
+    }
+  }
+
+  heading {
+    prompt {
+      fill[0].color: c.ink.secondary,
+      contents: "Always applies to this exact command in Story Table.",
+      font-size: n.typeSize.label,
+      line-height: n.lineHeight.label
+    }
+
+    top {
+      name {
+        number {
+          display: .none
+        }
+
+        title {
+          contents: "Allow this command?"
+        }
+      }
+
+      glyph {
+        contents: shield
+      }
+    }
+  }
+
+  command = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    fill: c.surface.sheet-code,
+    corner-radius: l.radius.sm,
+    padding: [8px, 12px],
+    children: [line1, line2],
+
+    line1 = text {
+      fill: c.ink.primary,
+      contents: "git merge --no-ff feature/story-table",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    line2 = text {
+      fill: c.ink.secondary,
+      contents: "Story Table · main",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  always = frame : buttons.secondaryButton {
+    width: 104px,
+    height: 28px,
+    min-width: 48px,
+    padding-top: 0px,
+    padding-left: 12px,
+    padding-bottom: 0px,
+    padding-right: 12px,
+
+    label {
+      contents: "Always Allow"
+    }
+  }
+
+  deny = frame : buttons.secondaryButton {
+    width: 64px,
+    height: 28px,
+    min-width: 48px,
+    padding-top: 0px,
+    padding-left: 12px,
+    padding-bottom: 0px,
+    padding-right: 12px,
+
+    label {
+      contents: "Deny"
+    }
+  }
+
+  never = frame : buttons.secondaryButton {
+    width: 100px,
+    height: 28px,
+    min-width: 48px,
+    padding-top: 0px,
+    padding-left: 12px,
+    padding-bottom: 0px,
+    padding-right: 12px,
+
+    label {
+      contents: "Always Deny"
+    }
+  }
+}
+
+export planApprovalCard = frame : approvalCard {
+  doc: .nil,
+  meta: {renderer: "approval", state: "pending", subject: "plan"},
+  left: 1200px,
+  top: 1472px,
+
+  command {
+    line2 {
+      fill[0].color: c.ink.primary,
+      contents: "2. Run TranscriptTests and record the timings"
+    }
+
+    line1 {
+      contents: "1. Update ChatTranscript.swift to preserve the scroll anchor"
+    }
+  }
+
+  footer {
+    actions {
+      submit {
+        width: 80px,
+
+        label {
+          contents: "Approve"
+        }
+      }
+
+      deny {
+        width: 128px,
+
+        label {
+          contents: "Request Changes"
+        }
+      }
+
+      always {
+        display: .none
+      }
+
+      never {
+        display: .none
+      }
+    }
+  }
+
+  heading {
+    top {
+      glyph {
+        contents: itemGlyph
+      }
+
+      name {
+        title {
+          contents: "Approve this plan?"
+        }
+      }
+    }
+
+    prompt {
+      contents: "File and command permissions still apply."
+    }
+  }
+}
+
+// Only valid HTTP(S) URLs can open. Page opened and Completed are separate receipts.
+export urlApprovalCard = frame : approvalCard {
+  doc: .nil,
+  meta: {renderer: "approval", state: "pending", subject: "url"},
+  left: 2080px,
+  top: 1472px,
+
+  footer {
+    actions {
+      submit {
+        width: 64px,
+
+        label {
+          contents: "Open"
+        }
+      }
+
+      deny {
+        width: 72px,
+
+        label {
+          contents: "Decline"
+        }
+      }
+
+      always {
+        display: .none
+      }
+
+      never {
+        display: .none
+      }
+    }
+  }
+
+  command {
+    line2 {
+      display: .none
+    }
+
+    line1 {
+      contents: "https://github.com/example/forcas/pull/84"
+    }
+  }
+
+  heading {
+    top {
+      glyph {
+        contents: openPage
+      }
+
+      name {
+        title {
+          contents: "Open this page?"
+        }
+      }
+    }
+
+    prompt {
+      contents: "Opens once in your default browser."
+    }
+  }
+}
+
+export approvalSubmitting = frame : approvalCard {
+  meta: {renderer: "approval", state: "submitting"},
+  left: 2960px,
+  top: 1472px,
+
+  footer {
+    overrides: [remove(decisionCard.footer.hint)],
+
+    actions {
+      opacity: 0.45
+    }
+  }
+
+  heading {
+    top {
+      status {
+        label {
+          contents: "Submitting…"
+        }
+
+        @with-variant(dots.statusDotRunning)
+        dot {}
+      }
+    }
+  }
+}
+
+// Choice. One to four steps. The question owns focus. Return advances or submits. Show Skip only when allowed.
+@variants(askQuestionMultiple, askQuestionFreeText)
+export askQuestionCard = frame : decisionCard {
+  doc: "An Agent asks in the middle of a turn. The question is the title. Esc returns focus to the editor and keeps the choices.",
+  meta: {
+    code: "Sources/ForcasChatUI/Transcript/ChatPrompt.swift#Questions",
+    mode: "single",
+    renderer: "question",
+    state: "pending",
+    submit: "agentSession.respondToQuestion"
+  },
+  left: 320px,
+  top: 1712px,
+
+  footer {
+    actions {
+      submit {
+        width: 72px,
+
+        label {
+          contents: "Next"
+        }
+      }
+
+      skip {
+        display: .visible
+      }
+    }
+
+    hint {
+      words {
+        contents: "1 of 2"
+      }
+    }
+  }
+
+  options {
+    overrides: [remove(decisionCard.options.o3)],
+
+    o2 {
+      words {
+        detail {
+          contents: "Jump to the latest message on every update"
+        }
+
+        label {
+          contents: "Always"
+        }
+      }
+    }
+
+    @with-variant(decisionOptionSelected)
+    o1 {
+      words {
+        detail {
+          contents: "Keep my place while I read earlier messages"
+        }
+
+        label {
+          contents: "At the bottom"
+        }
+      }
+    }
+  }
+
+  heading {
+    prompt {
+      display: .none
+    }
+
+    top {
+      name {
+        number {
+          display: .none
+        }
+
+        title {
+          contents: "When should the chat follow new messages?"
+        }
+      }
+
+      glyph {
+        contents: question
+      }
+    }
+  }
+}
+
+export askQuestionMultiple = frame : askQuestionCard {
+  meta: {mode: "multiple", renderer: "question", state: "pending"},
+  left: 1200px,
+  top: 1712px,
+
+  footer {
+    actions {
+      submit {
+        width: 80px,
+
+        label {
+          contents: "Submit"
+        }
+      }
+
+      back {
+        display: .visible
+      }
+    }
+
+    hint {
+      words {
+        contents: "2 of 2 · Choose any"
+      }
+    }
+  }
+
+  options {
+    @with-variant(decisionOptionSelected)
+    o2 {
+      words {
+        detail {
+          contents: "Focus and navigation"
+        }
+
+        label {
+          contents: "Keyboard tests"
+        }
+      }
+    }
+
+    o1 {
+      words {
+        detail {
+          contents: "Loading and follow behavior"
+        }
+
+        label {
+          contents: "Scroll tests"
+        }
+      }
+    }
+  }
+
+  heading {
+    top {
+      name {
+        title {
+          contents: "Which checks should run before merging?"
+        }
+      }
+    }
+  }
+}
+
+export askQuestionFreeText = frame : askQuestionCard {
+  meta: {mode: "freeText", renderer: "question", state: "pending"},
+  left: 2080px,
+  top: 1712px,
+
+  footer {
+    actions {
+      submit {
+        width: 80px,
+
+        label {
+          contents: "Submit"
+        }
+      }
+
+      back {
+        display: .visible
+      }
+    }
+
+    hint {
+      words {
+        contents: "2 of 2"
+      }
+    }
+  }
+
+  options {
+    @with-variant(decisionReplyFocused)
+    reply {
+      words {
+        answer {
+          contents: "Loading older messages during a live reply"
+        }
+      }
+    }
+
+    o2 {
+      display: .none
+    }
+
+    o1 {
+      display: .none
+    }
+  }
+
+  heading {
+    top {
+      name {
+        title {
+          contents: "Which case needs a separate test?"
+        }
+      }
+    }
+  }
+}
+
+export questionReceipt = frame : taskItemAnswered {
+  doc: .nil,
+  meta: {renderer: "question", state: "submitted"},
+  left: 320px,
+  top: 2000px,
+
+  subject {
+    contents: "Answered"
+  }
+
+  choice {
+    contents: "At the bottom · Scroll tests, Keyboard tests"
+  }
+}
+
+export approvalReceipt = frame : taskItemAnswered {
+  doc: .nil,
+  meta: {renderer: "approval", state: "resolved"},
+  left: 1200px,
+  top: 2000px,
+
+  subject {
+    contents: "Allowed once"
+  }
+
+  choice {
+    contents: "git merge --no-ff feature/story-table",
+    font-size: n.typeSize.caption,
+    font-family: f.family.mono,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption
+  }
+}
+
+export approvalDenied = frame : taskItemAnswered {
+  doc: .nil,
+  meta: {renderer: "approval", state: "denied"},
+  left: 2080px,
+  top: 2000px,
+
+  glyph {
+    contents: cross
+  }
+
+  subject {
+    contents: "Denied"
+  }
+
+  choice {
+    contents: "git merge --no-ff feature/story-table",
+    font-size: n.typeSize.caption,
+    font-family: f.family.mono,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption
+  }
+}
+
+export approvalCancelled = frame : taskItemAnswered {
+  doc: .nil,
+  meta: {renderer: "approval", state: "cancelled"},
+  left: 2960px,
+  top: 2000px,
+
+  glyph {
+    contents: cross
+  }
+
+  subject {
+    contents: "Cancelled"
+  }
+
+  choice {
+    contents: "Plan review"
+  }
+}
+
+export pageOpenedReceipt = frame : taskItemAnswered {
+  doc: .nil,
+  meta: {renderer: "approval", state: "opened"},
+  left: 3840px,
+  top: 2000px,
+
+  subject {
+    contents: "Page opened"
+  }
+
+  choice {
+    contents: "github.com"
+  }
+}

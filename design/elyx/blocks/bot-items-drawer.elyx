@@ -1,0 +1,697 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/drawer-tabs.elyx" as switches
+import "resources/assets/item-waiting.svg" as waiting
+import "resources/assets/item-cancelled.svg" as cancelled
+import "resources/assets/check.svg" as done
+
+// Item status in the shared 12 pt slot. Needs You and In Progress are the marks used everywhere else.
+// The rest stay grey, so amber always means a person or an Agent has something to do.
+@variants(
+  itemMarkProgress,
+  itemMarkWaiting,
+  itemMarkPlanned,
+  itemMarkDone,
+  itemMarkCancelled
+)
+export itemMark = frame {
+  meta: {label: "Needs You", wire: "needs_you"},
+  left: 40px,
+  top: 40px,
+  width: 12px,
+  height: 12px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  children: [dot, glyph],
+
+  dot = shape {
+    width: l.size.activity-dot,
+    height: l.size.activity-dot,
+    fill: c.accent.needs-you,
+    type: .ellipse
+  }
+
+  glyph = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    display: .none,
+    fill: c.ink.tertiary,
+    contents: waiting
+  }
+}
+
+export itemMarkProgress = frame : itemMark {
+  meta: {
+    label: "In Progress",
+    motion: "breathes with every Working ring",
+    wire: "working"
+  },
+  left: 80px,
+  top: 40px,
+
+  dot {
+    width: l.size.working-ring,
+    height: l.size.working-ring,
+    fill[0]: .nil,
+    border[0].color: c.accent.running,
+    border[0].width: l.size.working-stroke,
+    border[0].position: .inside
+  }
+}
+
+export itemMarkWaiting = frame : itemMark {
+  meta: {label: "Waiting", wire: "waiting"},
+  left: 120px,
+  top: 40px,
+
+  dot {
+    display: .none
+  }
+
+  glyph {
+    display: .visible
+  }
+}
+
+export itemMarkPlanned = frame : itemMark {
+  meta: {label: "Planned", wire: "planned"},
+  left: 160px,
+  top: 40px,
+
+  dot {
+    width: l.size.working-ring,
+    height: l.size.working-ring,
+    fill[0]: .nil,
+    border[0].color: c.ink.tertiary,
+    border[0].width: l.size.rule,
+    border[0].position: .inside
+  }
+}
+
+export itemMarkDone = frame : itemMark {
+  meta: {label: "Done", wire: "done"},
+  left: 200px,
+  top: 40px,
+
+  dot {
+    display: .none
+  }
+
+  glyph {
+    display: .visible,
+    contents: done
+  }
+}
+
+export itemMarkCancelled = frame : itemMark {
+  meta: {label: "Cancelled", wire: "canceled"},
+  left: 240px,
+  top: 40px,
+
+  dot {
+    display: .none
+  }
+
+  glyph {
+    display: .visible,
+    contents: cancelled
+  }
+}
+
+// The same mark with its word. Only the item page uses it. On the tinted fill a gray mark takes ink.secondary.
+@variants(
+  itemPillProgress,
+  itemPillWaiting,
+  itemPillPlanned,
+  itemPillDone,
+  itemPillCancelled
+)
+export itemPill = frame {
+  left: 40px,
+  top: 92px,
+  height: 20px,
+  layout: {stack: {align-items: .center, item-gap: 4px}},
+  fill: c.accent.needs-you-soft,
+  corner-radius: l.radius.pill,
+  padding: [0px, 8px, 0px, 4px],
+  children: [mark, label],
+
+  mark = frame : itemMark {}
+
+  label = text {
+    fill: c.ink.primary,
+    contents: "Needs You",
+    font-size: n.typeSize.micro,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.micro,
+    vertical-align: .center
+  }
+}
+
+export itemPillProgress = frame : itemPill {
+  left: 200px,
+  top: 92px,
+  fill[0].color: c.accent.primary-soft,
+
+  label {
+    contents: "In Progress"
+  }
+
+  @with-variant(itemMarkProgress)
+  mark {}
+}
+
+export itemPillWaiting = frame : itemPill {
+  left: 360px,
+  top: 92px,
+  fill[0].color: c.accent.primary-soft,
+
+  label {
+    contents: "Waiting"
+  }
+
+  @with-variant(itemMarkWaiting)
+  mark {
+    glyph {
+      fill[0].color: c.ink.secondary
+    }
+  }
+}
+
+export itemPillPlanned = frame : itemPill {
+  left: 520px,
+  top: 92px,
+  fill[0].color: c.accent.primary-soft,
+
+  label {
+    contents: "Planned"
+  }
+
+  @with-variant(itemMarkPlanned)
+  mark {
+    dot {
+      border[0].color: c.ink.secondary
+    }
+  }
+}
+
+export itemPillDone = frame : itemPill {
+  left: 680px,
+  top: 92px,
+  fill[0].color: c.accent.primary-soft,
+
+  label {
+    contents: "Done"
+  }
+
+  @with-variant(itemMarkDone)
+  mark {
+    glyph {
+      fill[0].color: c.ink.secondary
+    }
+  }
+}
+
+export itemPillCancelled = frame : itemPill {
+  left: 840px,
+  top: 92px,
+  fill[0].color: c.accent.primary-soft,
+
+  label {
+    contents: "Cancelled"
+  }
+
+  @with-variant(itemMarkCancelled)
+  mark {
+    glyph {
+      fill[0].color: c.ink.secondary
+    }
+  }
+}
+
+// One status, one title of up to two lines, one line of facts. Worker count, pull request and age come from
+// the same list read. Medium weight marks only Needs You and unread.
+@variants(
+  itemRowHover,
+  itemRowProgress,
+  itemRowWaiting,
+  itemRowPlanned,
+  itemRowDone,
+  itemRowCancelled
+)
+export itemRow = frame {
+  meta: {
+    click: "Open the item in place",
+    code: "Sources/Forcas/Items/ItemList.swift#ItemRow (new)",
+    facts: "links.dispatch, links.pr, lastActivityAt",
+    tooltip: "#12 · Needs You · Updated 12:41"
+  },
+  left: 40px,
+  top: 152px,
+  width: 192px,
+  layout: {grid: {columns: [12px, 1fr], rows: .auto, column-gap: 8px}},
+  corner-radius: l.radius.sm,
+  padding: 8px,
+  children: [slot, words],
+
+  slot = frame {
+    width: 12px,
+    height: 16px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: mark,
+
+    mark = frame : itemMark {}
+  }
+
+  words = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    children: [title, facts],
+
+    title = text {
+      meta: {lineLimit: 2, truncation: "tail"},
+      width: 100%,
+      fill: c.ink.primary,
+      contents: "Ship the scroll fix",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.label
+    }
+
+    facts = text {
+      width: 100%,
+      height: 16px,
+      fill: c.ink.secondary,
+      contents: "PR #42 · 4m",
+      font-size: n.typeSize.micro,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
+  }
+}
+
+export itemRowHover = frame : itemRow {
+  left: 280px,
+  top: 152px,
+  fill[0].color: c.surface.shell-hover
+}
+
+export itemRowProgress = frame : itemRow {
+  left: 520px,
+  top: 152px,
+
+  words {
+    facts {
+      contents: "2 workers · PR #45 · 12m"
+    }
+
+    title {
+      contents: "Keep the transcript in place after resume",
+      font-style: "Regular"
+    }
+  }
+
+  slot {
+    @with-variant(itemMarkProgress)
+    mark {}
+  }
+}
+
+export itemRowWaiting = frame : itemRow {
+  left: 760px,
+  top: 152px,
+
+  words {
+    facts {
+      contents: "CI · PR #41 · 2h"
+    }
+
+    title {
+      contents: "Publish the signed build",
+      font-style: "Regular"
+    }
+  }
+
+  slot {
+    @with-variant(itemMarkWaiting)
+    mark {}
+  }
+}
+
+export itemRowPlanned = frame : itemRow {
+  left: 1000px,
+  top: 152px,
+
+  words {
+    facts {
+      contents: "3d"
+    }
+
+    title {
+      contents: "Write the upgrade notes",
+      font-style: "Regular"
+    }
+  }
+
+  slot {
+    @with-variant(itemMarkPlanned)
+    mark {}
+  }
+}
+
+export itemRowDone = frame : itemRow {
+  left: 1240px,
+  top: 152px,
+
+  words {
+    title {
+      fill[0].color: c.ink.secondary,
+      contents: "Match the sidebar icon sizes",
+      font-style: "Regular"
+    }
+
+    facts {
+      contents: "PR #38 · 1d"
+    }
+  }
+
+  slot {
+    @with-variant(itemMarkDone)
+    mark {}
+  }
+}
+
+export itemRowCancelled = frame : itemRow {
+  left: 1480px,
+  top: 152px,
+
+  words {
+    title {
+      fill[0].color: c.ink.secondary,
+      contents: "Detach the notch on drag",
+      font-style: "Regular"
+    }
+
+    facts {
+      contents: "4d"
+    }
+  }
+
+  slot {
+    @with-variant(itemMarkCancelled)
+    mark {}
+  }
+}
+
+// Two words, no track. The choice is weight and ink alone, so the switch above stays the only control with a shape.
+@variants(itemFilterAll)
+export itemFilter = frame {
+  meta: {
+    all: "adds Done and Cancelled, 50 at a time",
+    open: "every open status"
+  },
+  left: 40px,
+  top: 240px,
+  width: 208px,
+  height: 32px,
+  layout: {stack: {align-items: .center, item-gap: 12px}},
+  padding: [4px, 16px, 0px],
+  children: [openTab, allTab],
+
+  openTab = frame {
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [label, count],
+
+    label = text {
+      fill: c.ink.primary,
+      contents: "Open",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    count = text {
+      fill: c.ink.secondary,
+      contents: "6",
+      font-size: n.typeSize.micro,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
+  }
+
+  allTab = frame {
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [label, count],
+
+    label = text {
+      fill: c.ink.secondary,
+      contents: "All",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    count = text {
+      fill: c.ink.secondary,
+      contents: "9",
+      font-size: n.typeSize.micro,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
+  }
+}
+
+export itemFilterAll = frame : itemFilter {
+  left: 312px,
+  top: 240px,
+
+  openTab {
+    label {
+      fill[0].color: c.ink.secondary,
+      font-style: "Regular"
+    }
+  }
+
+  allTab {
+    label {
+      fill[0].color: c.ink.primary,
+      font-style: "Medium"
+    }
+  }
+}
+
+// The last row of All while the host still has older closed items. Orca sends 50 at a time.
+export itemShowMore = frame {
+  meta: {
+    click: "bots.items.owner.list with closedOnly and closedCursor",
+    shown: "while nextClosedCursor is present"
+  },
+  left: 584px,
+  top: 240px,
+  width: 192px,
+  height: 28px,
+  layout: {stack: {align-items: .center}},
+  corner-radius: l.radius.sm,
+  padding: [0px, 28px],
+  children: label,
+
+  label = text {
+    fill: c.ink.secondary,
+    contents: "Show More",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+}
+
+// The Items tab of a Bot chat. Order is Needs You, In Progress, Waiting, Planned, then newest activity.
+// The marks already say where one status ends, so there are no group headings.
+@variants(rightDrawerItemsAll, rightDrawerItemsEmpty)
+export rightDrawerItems = frame {
+  meta: {
+    code: "Sources/Forcas/Items/ItemList.swift#ItemList (new)",
+    live: "botsChanged with kinds items or workers",
+    read: "bots.items.owner.list, summary: true"
+  },
+  left: 40px,
+  top: 320px,
+  width: l.size.drawer-w,
+  height: l.size.window-h,
+  layout: {grid: {columns: 1fr, rows: [44px, 32px, 1fr]}},
+  fill: c.surface.sheet-subtle,
+  border: {color: c.border.strong, width: l.size.hairline, sides: .left},
+  children: [itemsHeader, filter, list],
+
+  itemsHeader = frame {
+    width: 100%,
+    height: l.size.sheet-header-h,
+    layout: {stack: {align-items: .center}},
+    border: {color: c.border.subtle, width: l.size.hairline, sides: .bottom},
+    padding: [0px, 12px],
+    children: tabs,
+
+    tabs = frame : switches.drawerTabsItems {}
+  }
+
+  filter = frame : itemFilter {
+    width: 100%
+  }
+
+  list = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    overflow: .clip,
+    padding: [0px, 8px, 8px],
+    children: [i1, i2, i3, i4, i5, i6],
+
+    i1 = frame : itemRow {
+      width: 100%
+    }
+
+    i2 = frame : itemRowProgress {
+      width: 100%
+    }
+
+    i3 = frame : itemRowProgress {
+      width: 100%,
+
+      words {
+        title {
+          contents: "Search archived chats"
+        }
+
+        facts {
+          contents: "1 worker · 26m"
+        }
+      }
+    }
+
+    i4 = frame : itemRowWaiting {
+      width: 100%
+    }
+
+    i5 = frame : itemRowPlanned {
+      width: 100%
+    }
+
+    i6 = frame : itemRowPlanned {
+      width: 100%,
+
+      words {
+        title {
+          contents: "Trim the launch log"
+        }
+
+        facts {
+          contents: "5d"
+        }
+      }
+    }
+  }
+}
+
+export rightDrawerItemsAll = frame : rightDrawerItems {
+  meta: {more: "itemShowMore"},
+  left: 312px,
+  top: 320px,
+
+  list {
+    overrides: [
+      insert(i7, after = rightDrawerItems.list.i6),
+      insert(i8, after = i7),
+      insert(i9, after = i8)
+    ]
+  }
+
+  @with-variant(itemFilterAll)
+  filter {}
+
+  i7 = frame : itemRowDone {
+    width: 100%
+  }
+
+  i8 = frame : itemRowDone {
+    width: 100%,
+
+    words {
+      title {
+        contents: "Cache remote file lists"
+      }
+
+      facts {
+        contents: "PR #36 · 2d"
+      }
+    }
+  }
+
+  i9 = frame : itemRowCancelled {
+    width: 100%
+  }
+}
+
+export rightDrawerItemsEmpty = frame : rightDrawerItems {
+  left: 584px,
+  top: 320px,
+
+  list {
+    overrides: [
+      insert(none, after = .nil),
+      remove(rightDrawerItems.list.i6),
+      remove(rightDrawerItems.list.i5),
+      remove(rightDrawerItems.list.i4),
+      remove(rightDrawerItems.list.i3),
+      remove(rightDrawerItems.list.i2),
+      remove(rightDrawerItems.list.i1)
+    ]
+  }
+
+  filter {
+    openTab {
+      count {
+        display: .none
+      }
+    }
+  }
+
+  itemsHeader {
+    @with-variant(switches.drawerTabsItemsQuiet)
+    tabs {}
+  }
+
+  none = frame {
+    width: 100%,
+    height: 28px,
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 8px],
+    children: label,
+
+    label = text {
+      fill: c.ink.secondary,
+      contents: "No open items",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+}

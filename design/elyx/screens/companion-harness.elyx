@@ -1,0 +1,324 @@
+import "blocks/activity-stack.elyx" as activity
+import "blocks/composer.elyx" as composer
+import "resources/assets/claude.svg" as claudeIcon
+import "blocks/harness-menu.elyx" as harness
+import "blocks/message-cards.elyx" as messages
+import "blocks/sheet-header.elyx" as headers
+import "blocks/sidebar.elyx" as sidebarBlock
+import "screens/companion-main.elyx" as main
+
+// The panel opens 8 pt above the composer, left edge on the control. The draft underneath stays readable.
+@variants(companionHarnessStaged, companionHarnessSwitched)
+export companionHarnessOpen = frame : main.companionMain {
+  doc: "Agent, model and effort share one glass panel. Agents come from the host this chat runs on. Picking a model or an effort applies to the next message. No native picker.",
+  meta: {
+    agents: "bots.agentChoices, agentSession.agents",
+    models: "agentSession.modelCatalog",
+    turnWorking: .false
+  },
+  left: 320px,
+  top: 80px,
+  overrides: [insert(panel, after = main.companionMain.sheetInsetWrapper)],
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      composerDock {
+        overrides: [
+          insert(
+            draft,
+            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.composerDock.activeComposer
+          )
+        ],
+
+        activeComposer {
+          display: .none
+        }
+
+        personal {
+          display: .none
+        }
+      }
+
+      conversationStream {
+        overrides: [
+          insert(
+            answer,
+            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trail
+          ),
+          insert(receipt, after = answer),
+          remove(
+            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workingBar
+          ),
+          remove(
+            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.liquidStream
+          ),
+          remove(
+            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.inlineVisual
+          ),
+          remove(
+            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workerResult
+          )
+        ],
+
+        trailAfter {
+          display: .none
+        }
+      }
+
+      @with-variant(headers.sheetHeaderBotQuiet)
+      sheetTopBar {}
+    }
+  }
+
+  @with-variant(sidebarBlock.sidebarBotsIdle)
+  leftSidebar {}
+
+  answer = frame : messages.assistantMessageRow {
+    width: 100%,
+
+    detail {
+      contents: "All five runs kept the same line in view."
+    }
+
+    summary {
+      contents: "History loads in 172 ms, down from 340 ms on main."
+    }
+  }
+
+  receipt = frame : messages.turnReceipt {
+    width: 100%
+  }
+
+  draft = frame : composer.composerFocused {
+    width: 100%,
+
+    inputBox {
+      toolbarRow {
+        leftTools {
+          @with-variant(harness.harnessControlOpen)
+          harnessBtn {}
+        }
+      }
+
+      inputRow {
+        filePill {
+          display: .none
+        }
+
+        placeholderText {
+          contents: "Review the scroll fix before it ships."
+        }
+      }
+    }
+  }
+
+  panel = frame : harness.harnessMenu {
+    doc: .nil,
+    left: 372px,
+    bottom: 100px,
+    ignore-stack: .true,
+
+    agentGrid {
+      claude {
+        connections[0].target: companionHarnessStaged,
+        connections[0].label: "Pick Claude"
+      }
+    }
+  }
+}
+
+export companionHarnessStaged = frame : companionHarnessOpen {
+  doc: "Claude is picked, Codex still runs this chat. The control shows both glyphs and the panel says when the switch starts. Picking Codex again cancels it.",
+  meta: {
+    rpc: "agentSession.setTargetSelection",
+    send: "agentSession.send with targetSelection",
+    turnWorking: .false
+  },
+  left: 1520px,
+  top: 80px,
+
+  @with-variant(harness.harnessMenuStaged)
+  panel {}
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      composerDock {
+        draft {
+          inputBox {
+            toolbarRow {
+              rightTools {
+                sendBtn {
+                  connections[0].target: companionHarnessSwitched,
+                  connections[0].label: "Send"
+                }
+              }
+
+              leftTools {
+                @with-variant(harness.harnessControlStaged)
+                harnessBtn {}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+export companionHarnessSwitched = frame : companionHarnessOpen {
+  doc: "The next message starts with Claude in the same chat. A thin divider marks the change. Files, history and the chat itself stay. This chat only, so the Bot keeps its default.",
+  meta: {divider: "harness-switched", turnWorking: .true},
+  left: 2720px,
+  top: 80px,
+
+  panel {
+    display: .none
+  }
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      composerDock {
+        draft {
+          display: .none
+        }
+
+        @with-variant(composer.composerStreamingEmpty)
+        activeComposer {
+          composer.composerStreaming.controlsRow {
+            leftMeta {
+              harnessBtn {
+                agent {
+                  contents: claudeIcon
+                }
+
+                words {
+                  contents: "Sonnet · High"
+                }
+              }
+            }
+          }
+
+          display: .visible
+        }
+      }
+
+      conversationStream {
+        overrides: [
+          insert(
+            divider,
+            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trailAfter
+          ),
+          insert(followUp, after = divider),
+          insert(running, after = followUp)
+        ]
+      }
+    }
+  }
+
+  @with-variant(sidebarBlock.sidebarBots)
+  leftSidebar {}
+
+  divider = frame : messages.harnessSwitchedDivider {
+    doc: .nil,
+    width: 100%,
+
+    mark {
+      lbl {
+        contents: "Switched from Codex to Claude · This chat only"
+      }
+    }
+  }
+
+  followUp = frame : messages.userMessageRow {
+    doc: .nil,
+    width: 100%,
+
+    bubble {
+      pillMeta {
+        display: .none
+      }
+
+      msgText {
+        contents: "Review the scroll fix before it ships."
+      }
+    }
+  }
+
+  running = frame : activity.activityStackThinking {
+    doc: .nil
+  }
+}
+
+export companionHarnessQueued = frame : main.companionMain {
+  doc: "A turn is running, so the switch waits in the queue with the message. The line at the foot names the moment it starts.",
+  meta: {error: "backgroundTasksRunning, workerTaskOpen", turnWorking: .true},
+  left: 3920px,
+  top: 80px,
+  overrides: [insert(panel, after = main.companionMain.sheetInsetWrapper)],
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      composerDock {
+        activeComposer {
+          inputShell {
+            controlsRow {
+              leftMeta {
+                @with-variant(harness.harnessControlStaged)
+                harnessBtn {}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  panel = frame : harness.harnessMenuQueued {
+    doc: .nil,
+    left: 376px,
+    bottom: 100px,
+    ignore-stack: .true
+  }
+}
+
+export companionHarnessConfirm = frame : main.companionMainChatOnly {
+  doc: "Only a Bot’s Main Chat asks, and only when the Agent changes, because the Bot’s default changes with it. The question takes the place of the panel. Return switches, Esc goes back.",
+  meta: {
+    place: "bot.chatSessionId == sessionId",
+    preference: "skipBotAgentSwitchConfirm",
+    sync: "bot-provider-switch-sync"
+  },
+  left: 320px,
+  top: 880px,
+  overrides: [insert(question, after = main.companionMain.sheetInsetWrapper)],
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      composerDock {
+        nextDraft {
+          inputBox {
+            toolbarRow {
+              leftTools {
+                @with-variant(harness.harnessControlOpen)
+                harnessBtn {}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  question = frame : harness.harnessConfirm {
+    doc: .nil,
+    left: 372px,
+    bottom: 100px,
+    ignore-stack: .true,
+
+    copy {
+      title {
+        contents: "Switch infra-watch to Claude?"
+      }
+    }
+  }
+}

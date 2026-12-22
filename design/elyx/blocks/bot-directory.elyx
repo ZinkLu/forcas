@@ -1,0 +1,268 @@
+import "tokens/colors.elyx" as c
+import "blocks/file-drawer.elyx" as files
+
+// SOUL.md in the editor. Markdown uses the same two GitHub themes as every other file.
+export botSoulEditor = frame : files.centerCodePreview {
+  doc: "SOUL.md opens in the middle pane over the chat. Back returns to the chat. Headings, code and links use GitHub Light or GitHub Dark. Edits save with ⌘S and Orca reads them on the Bot’s next turn.",
+  meta: {editable: .true, language: "Markdown", save: "files.writeIfUnchanged"},
+  left: 1216px,
+  top: 80px,
+  overrides: [
+    insert(soulBody, after = files.centerCodePreview.previewHeader),
+    remove(files.centerCodePreview.codeViewport)
+  ],
+
+  @with-variant(files.editorStatusSaved)
+  statusFooter {
+    leftMeta {
+      contents: "Markdown · UTF-8"
+    }
+  }
+
+  previewHeader {
+    leftCluster {
+      fileName {
+        contents: "SOUL.md"
+      }
+    }
+  }
+
+  soulBody = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    fill: c.syntax.bg,
+    overflow: .clip,
+    padding: [12px, 0px],
+    children: [
+      m1,
+      m2,
+      m3,
+      m4,
+      m5,
+      m6,
+      m7,
+      m8,
+      m9,
+      m10,
+      m11,
+      m12,
+      m13,
+      m14,
+      m15,
+      m16
+    ],
+
+    m1 = frame : files.editorLine {
+      width: 100%,
+
+      c {
+        fill[0].color: c.syntax.number,
+        contents: "# forcass",
+        font-style: "Bold"
+      }
+
+      n {
+        contents: "1"
+      }
+    }
+
+    m2 = frame : files.editorLine {
+      width: 100%,
+
+      c {
+        display: .none
+      }
+
+      n {
+        contents: "2"
+      }
+    }
+
+    m3 = frame : files.editorLine {
+      width: 100%,
+
+      n {
+        contents: "3"
+      }
+
+      c {
+        contents: "Keeps the Forcas app fast, calm and easy to release."
+      }
+    }
+
+    m4 = frame : files.editorLine {
+      width: 100%,
+
+      c {
+        display: .none
+      }
+
+      n {
+        contents: "4"
+      }
+    }
+
+    m5 = frame : files.editorLine {
+      width: 100%,
+
+      c {
+        fill[0].color: c.syntax.number,
+        contents: "## Work",
+        font-style: "Bold"
+      }
+
+      n {
+        contents: "5"
+      }
+    }
+
+    m6 = frame : files.editorLine {
+      width: 100%,
+
+      c {
+        display: .none
+      }
+
+      n {
+        contents: "6"
+      }
+    }
+
+    m7 = frame : files.editorLine {
+      width: 100%,
+
+      c {
+        subrange[0].range: [0, 1],
+        subrange[0].fill[0].color: c.syntax.type-name,
+        contents: "- Measure before changing scroll or layout code."
+      }
+
+      n {
+        contents: "7"
+      }
+    }
+
+    m8 = frame : files.editorLine {
+      width: 100%,
+
+      c {
+        subrange[0].range: [0, 1],
+        subrange[0].fill[0].color: c.syntax.type-name,
+        subrange[1].range: [6, 18],
+        subrange[1].fill[0].color: c.syntax.number,
+        contents: "- Run `make check` before every push."
+      }
+
+      n {
+        contents: "8"
+      }
+    }
+
+    m9 = frame : files.editorLine {
+      width: 100%,
+
+      c {
+        subrange[0].range: [0, 1],
+        subrange[0].fill[0].color: c.syntax.type-name,
+        contents: "- Ask before anything ships."
+      }
+
+      n {
+        contents: "9"
+      }
+    }
+
+    m10 = frame : files.editorLine {
+      width: 100%,
+
+      c {
+        display: .none
+      }
+
+      n {
+        contents: "10"
+      }
+    }
+
+    m11 = frame : files.editorLine {
+      width: 100%,
+
+      c {
+        fill[0].color: c.syntax.number,
+        contents: "## Voice",
+        font-style: "Bold"
+      }
+
+      n {
+        contents: "11"
+      }
+    }
+
+    m12 = frame : files.editorLine {
+      width: 100%,
+
+      c {
+        display: .none
+      }
+
+      n {
+        contents: "12"
+      }
+    }
+
+    m13 = frame : files.editorLine {
+      width: 100%,
+
+      c {
+        subrange[0].range: [0, 1],
+        subrange[0].fill[0].color: c.syntax.type-name,
+        contents: "- Short sentences. No filler."
+      }
+
+      n {
+        contents: "13"
+      }
+    }
+
+    m14 = frame : files.editorLine {
+      width: 100%,
+
+      c {
+        subrange[0].range: [0, 1],
+        subrange[0].fill[0].color: c.syntax.type-name,
+        contents: "- Say what was tested and what was not."
+      }
+
+      n {
+        contents: "14"
+      }
+    }
+
+    m15 = frame : files.editorLine {
+      width: 100%,
+
+      c {
+        display: .none
+      }
+
+      n {
+        contents: "15"
+      }
+    }
+
+    m16 = frame : files.editorLine {
+      width: 100%,
+
+      c {
+        subrange[0].range: [21, 63],
+        subrange[0].fill[0].color: c.syntax.string,
+        contents: "Release steps are in [release-checks](memory/release-checks.md)."
+      }
+
+      n {
+        contents: "16"
+      }
+    }
+  }
+}

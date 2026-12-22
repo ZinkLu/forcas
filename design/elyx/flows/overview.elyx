@@ -1,24 +1,30 @@
 import "screens/ambient-pills.elyx" as pillsScreen
 import "screens/companion-reorder.elyx" as dragScreen
 import "blocks/sheet-header.elyx" as headers
+import "blocks/new-task-panel.elyx" as add
 import "screens/companion-projects.elyx" as projectsScreen
 import "screens/companion-terminal.elyx" as termScreen
-import "blocks/new-task-panel.elyx" as add
-import "screens/companion-files.elyx" as filesScreen
 import "screens/companion-needs-you.elyx" as needsScreen
 import "screens/companion-workers.elyx" as workerScreens
 import "screens/companion-main.elyx" as mainScreen
 import "screens/chat-agent-detail.elyx" as agentDetail
+import "screens/companion-notch-dock.elyx" as dockScreen
+import "screens/companion-files.elyx" as filesScreen
+import "screens/companion-right-drawer.elyx" as drawerScreen
 import "screens/companion-command-k.elyx" as cmdkScreen
 import "screens/companion-bot-add.elyx" as botScreen
 import "screens/chat-protocol-kit.elyx" as protocolScreen
 import "screens/companion-new-task.elyx" as newTaskScreen
 import "screens/motion-streaming-kit.elyx" as motionScreen
+import "screens/preview-window.elyx" as previewScreen
 import "screens/companion-minimal.elyx" as minimalScreen
 import "screens/companion-subscriptions.elyx" as subsScreen
 import "screens/glass-states.elyx" as glassScreen
 import "screens/companion-window.elyx" as windowScreen
 import "screens/terminal-contrast.elyx" as contrastScreen
+import "screens/companion-header.elyx" as headerScreen
+import "screens/companion-activity.elyx" as activityScreen
+import "screens/companion-harness.elyx" as harnessScreen
 
 file {
   draw-connections: .true
@@ -26,9 +32,9 @@ file {
 
 // Route between windows here. Keep control-level links in the individual screen files.
 // Notch, sticky chat, detached window and drag ordering
-stickyChatLight = frame : pillsScreen.notchStickyChat {
+stickyChatLight = frame : dockScreen.stickyFromHousing {
   left: 428px,
-  top: 3772px,
+  top: 3752px,
   connections[0].label: "Click outside",
   connections[0].route: [{x: -780px}, {y: -388px}, {x: 780px}],
   connections[0].target: dynamicIslandLight,
@@ -36,24 +42,24 @@ stickyChatLight = frame : pillsScreen.notchStickyChat {
   connections[1].target: floatingPillLight
 }
 
-dynamicIslandLight = frame : pillsScreen.macosDynamicIsland {
+dynamicIslandLight = frame : dockScreen.housingWorkers {
   left: 1988px,
-  top: 3904px,
+  top: 3924px,
   connections[0].label: "Click",
   connections[0].target: stickyChatLight,
   connections[1].label: "Press & Drag",
   connections[1].target: morphKeyframesLight,
   connections[2].label: "Click and dismiss",
-  connections[2].route: [{x: -400px}],
+  connections[2].route: [{x: -320px}],
   connections[2].target: notchClickSequenceLight,
-  connections[3].label: "Drag or cancel",
+  connections[3].label: "Drag to an edge",
   connections[3].route: [{x: 320px}],
   connections[3].target: notchDragSequenceLight
 }
 
-morphKeyframesLight = frame : pillsScreen.morphSequence {
-  left: 3548px,
-  top: 3848px,
+morphKeyframesLight = frame : dockScreen.dragOut {
+  left: 3260px,
+  top: 3820px,
   connections[0].label: "Release",
   connections[0].target: notchPoppedOutLight
 }
@@ -130,11 +136,11 @@ reorderLevelsLight = frame : dragScreen.reorderLevels {
 }
 
 // Notch states, the green light and the Main Chat. A Bot row or avatar opens its Main Chat, which never appears as a list row.
-floatingPillLight = frame : pillsScreen.ambientPillStates {
+floatingPillLight = frame : dockScreen.dockStates {
   left: 428px,
   top: 4752px,
   connections[0].label: "Needs You",
-  connections[0].route: [{x: -1560px}, {y: 64px}, {x: 1560px}],
+  connections[0].route: [{x: -1496px}, {y: 64px}, {x: 1496px}],
   connections[0].target: companionNeedsYouLight,
   connections[1].label: "Usage",
   connections[1].route: [{x: -540px}],
@@ -578,16 +584,16 @@ subscriptionsReorderLight = frame : subsScreen.companionSubscriptionsReorder {
   }
 }
 
-companionVisualPopupLight = frame : motionScreen.companionVisualPopup {
-  left: 1988px,
-  top: 6620px
+previewWindowLight = frame : previewScreen.previewWindow {
+  left: 1940px,
+  top: 6596px
 }
 
 companionVisualHoverLight = frame : motionScreen.companionVisualHover {
   left: 3548px,
   top: 6620px,
   connections[0].label: "Click or Return",
-  connections[0].target: companionVisualPopupLight
+  connections[0].target: previewWindowLight
 }
 
 minimalZenLight = frame : minimalScreen.minimalCompanionZen {
@@ -1313,40 +1319,32 @@ projectChatUnavailableLight = frame : projectsScreen.projectChatUnavailable {
   top: 9572px
 }
 
-// Transcript patterns and motion
 orcaProtocolKitLight = frame : protocolScreen.orcaChatProtocolKit {
   left: 360px,
-  top: 10692px,
+  top: 10680px,
   connections[0].label: "Process cards",
   connections[0].target: orcaCardRegistryLight,
-
-  leftCol {
-    protocolScreen.protocolProcessCards {
-      providerHead {
-        connections[0].target: companionProviderOnlyLight,
-        connections[0].label: "Provider session"
-      }
-    }
-  }
+  connections[1].label: "Provider session",
+  connections[1].target: companionProviderOnlyLight
 }
 
 orcaCardRegistryLight = frame : protocolScreen.orcaCardRegistry {
   left: 2120px,
-  top: 10680px,
+  top: 10766px,
   connections[0].label: "Pending actions",
   connections[0].target: orcaDecisionKitLight
 }
 
 orcaDecisionKitLight = frame : protocolScreen.orcaDecisionKit {
   left: 3880px,
-  top: 10814px,
+  top: 10702px,
   connections[0].label: "Receipts",
   connections[0].target: orcaTranscriptKitLight
 }
 
 orcaTranscriptKitLight = frame : protocolScreen.orcaTranscriptKit {
   left: 5640px,
-  top: 10710px,
+  top: 10790px,
   connections[0].label: "Streaming",
   connections[0].target: motionStreamingKitLight,
   connections[1].label: "Waiting report",
@@ -1356,9 +1354,29 @@ orcaTranscriptKitLight = frame : protocolScreen.orcaTranscriptKit {
 
 motionStreamingKitLight = frame : motionScreen.motionStreamingKit {
   left: 7400px,
-  top: 10712px,
+  top: 10772px,
   connections[0].label: "Dark appearance",
   connections[0].target: minimalZenDark
+}
+
+protocolDispatchKitLight = frame : protocolScreen.protocolDispatchKit {
+  left: 12108px,
+  top: 10640px,
+  connections[0].label: "Failures and recovery",
+  connections[0].target: protocolRecoveryKitLight
+}
+
+protocolRecoveryKitLight = frame : protocolScreen.protocolRecoveryKit {
+  left: 13868px,
+  top: 10640px,
+
+  timeline {
+    decided {
+      head {
+        connections[0]: .nil
+      }
+    }
+  }
 }
 
 // Dark appearance
@@ -1415,81 +1433,166 @@ subscriptionsFullDark = frame : subsScreen.companionSubscriptionsFull {
   }
 }
 
-// Worker presence survives the main turn. Select a requester, authorize one action and keep both receipts.
+// Workers. The header counts the running ones, and each opens in the middle pane. Orca never comes to the front.
 companionWorkersLight = frame : workerScreens.companionWorkers {
   left: 5108px,
   top: 1228px,
   connections[0].label: "Sidebar stays on the Bot",
   connections[0].target: companionBotOwnStatusLight,
+  connections[1].label: "Two workers ask",
+  connections[1].target: companionWorkersAttentionLight,
 
   workerSheet {
-    workerRegion {
-      dock {
-        connections[0].target: companionWorkersAttentionLight
+    sheetTopBar {
+      actionCluster {
+        workersTrigger {
+          connections[0].target: companionWorkersOpenLight
+        }
       }
     }
   }
 }
 
+companionWorkersOpenLight = frame : workerScreens.companionWorkersOpen {
+  left: 5108px,
+  top: 244px,
+
+  workerSheet {
+    sheetTopBar {
+      actionCluster {
+        workersTrigger {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+
+  workersList {
+    atlas {
+      connections[0].target: companionWorkerViewLight
+    }
+  }
+}
+
+companionWorkerViewLight = frame : workerScreens.companionWorkerView {
+  left: 6668px,
+  top: 244px,
+  connections[0].label: "Atlas finishes",
+  connections[0].target: companionWorkerViewDoneLight,
+
+  workerSheet {
+    sheetTopBar {
+      headers.sheetHeaderWorker.backBtn {
+        connections[0].target: companionWorkersLight
+      }
+
+      actionCluster {
+        workersTrigger {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+companionWorkerViewDoneLight = frame : workerScreens.companionWorkerViewDone {
+  left: 8228px,
+  top: 244px,
+  connections[0].label: "Terminal gone",
+  connections[0].target: companionWorkerViewReadOnlyLight,
+
+  workerSheet {
+    sheetTopBar {
+      headers.sheetHeaderWorker.backBtn {
+        connections[0]: .nil
+      }
+
+      actionCluster {
+        workersTrigger {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+companionWorkerViewReadOnlyLight = frame : workerScreens.companionWorkerViewReadOnly {
+  left: 9788px,
+  top: 244px,
+  connections[0].label: "Runs in a terminal",
+  connections[0].target: companionWorkerTerminalLight,
+
+  workerSheet {
+    sheetTopBar {
+      headers.sheetHeaderWorker.backBtn {
+        connections[0]: .nil
+      }
+
+      actionCluster {
+        workersTrigger {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+companionWorkerTerminalLight = frame : workerScreens.companionWorkerTerminal {
+  left: 11348px,
+  top: 244px,
+  connections[0].label: "Dark appearance",
+  connections[0].target: companionWorkerTerminalDark,
+
+  workerSheet {
+    sheetTopBar {
+      headers.sheetHeaderWorker.backBtn {
+        connections[0]: .nil
+      }
+
+      actionCluster {
+        workersTrigger {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+@with-context(appearance="dark")
+companionWorkerTerminalDark = frame : workerScreens.companionWorkerTerminal {
+  left: 12908px,
+  top: 244px,
+
+  workerSheet {
+    sheetTopBar {
+      headers.sheetHeaderWorker.backBtn {
+        connections[0]: .nil
+      }
+
+      actionCluster {
+        workersTrigger {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+// Worker requests. Select a requester, authorize one action and keep both receipts.
 companionWorkersAttentionLight = frame : workerScreens.companionWorkersAttention {
   left: 6668px,
   top: 1228px,
   connections[0].label: "Compare an unfocused approval",
   connections[0].target: glassUnfocusedLight,
-
-  workerSheet {
-    workerRegion {
-      dock {
-        connections[0].target: companionWorkerRosterLight
-      }
-    }
-  }
+  connections[1].label: "Review Mira",
+  connections[1].target: companionWorkerApprovalsLight
 }
 
-companionWorkerRosterLight = frame : workerScreens.companionWorkerRoster {
+companionWorkerApprovalsLight = frame : needsScreen.companionWorkerApprovals {
   left: 8228px,
   top: 1228px,
 
   workerSheet {
-    workerRegion {
-      roster {
-        roster {
-          mira {
-            identity {
-              connections[0].target: companionWorkerApprovalsLight
-            }
-          }
-
-          atlas {
-            identity {
-              connections[0].target: companionWorkerSwitchLight,
-              connections[0].label: "Review Atlas",
-              connections[0].route: [{y: 504px}]
-            }
-          }
-        }
-
-        summary {
-          connections[0].target: companionWorkersAttentionLight,
-          connections[0].label: "Collapse",
-          connections[0].route: [{y: -420px}]
-        }
-      }
-    }
-  }
-}
-
-companionWorkerApprovalsLight = frame : needsScreen.companionWorkerApprovals {
-  left: 9788px,
-  top: 1228px,
-
-  workerSheet {
-    workerRegion {
-      dock {
-        connections[0]: .nil
-      }
-    }
-
     composerDock {
       approvals {
         queued {
@@ -1499,7 +1602,8 @@ companionWorkerApprovalsLight = frame : needsScreen.companionWorkerApprovals {
         current {
           actions {
             session {
-              connections[0].target: companionWorkerSubmittingLight
+              connections[0].target: companionWorkerSubmittingLight,
+              connections[0].route: [{y: -492px}]
             }
           }
         }
@@ -1509,19 +1613,12 @@ companionWorkerApprovalsLight = frame : needsScreen.companionWorkerApprovals {
 }
 
 companionWorkerSwitchLight = frame : needsScreen.companionWorkerSwitch {
-  left: 11348px,
+  left: 9788px,
   top: 1228px,
   connections[0].label: "Compare sticky summary",
-  connections[0].route: [{x: 872px}, {y: 616px}],
   connections[0].target: stickyWorkerSummaryLight,
 
   workerSheet {
-    workerRegion {
-      dock {
-        connections[0]: .nil
-      }
-    }
-
     composerDock {
       approvals {
         queued {
@@ -1543,18 +1640,12 @@ companionWorkerSwitchLight = frame : needsScreen.companionWorkerSwitch {
 }
 
 companionWorkerSubmittingLight = frame : needsScreen.companionWorkerSubmitting {
-  left: 9788px,
-  top: 244px,
+  left: 11348px,
+  top: 1228px,
   connections[0].label: "Review scroll edge",
   connections[0].target: composerRaisedEdgeDark,
 
   workerSheet {
-    workerRegion {
-      dock {
-        connections[0]: .nil
-      }
-    }
-
     composerDock {
       approvals {
         queued {
@@ -1576,8 +1667,10 @@ companionWorkerSubmittingLight = frame : needsScreen.companionWorkerSubmitting {
 }
 
 companionWorkerReceiptLight = frame : needsScreen.companionWorkerReceipt {
-  left: 8228px,
-  top: 244px,
+  left: 12908px,
+  top: 1228px,
+  connections[0].label: "A third worker asks",
+  connections[0].target: companionWorkerOverflowLight,
 
   workerSheet {
     composerDock {
@@ -1593,28 +1686,7 @@ companionWorkerReceiptLight = frame : needsScreen.companionWorkerReceipt {
             }
 
             deny {
-              connections[0].target: companionWorkersSettledLight
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-companionWorkersSettledLight = frame : workerScreens.companionWorkersSettled {
-  left: 6668px,
-  top: 244px,
-
-  workerSheet {
-    workerRegion {
-      roster {
-        roster {
-          finn {
-            actions {
-              clear {
-                connections[0].target: companionWorkersClearedLight
-              }
+              connections[0].target: companionWorkersClearedLight
             }
           }
         }
@@ -1624,13 +1696,60 @@ companionWorkersSettledLight = frame : workerScreens.companionWorkersSettled {
 }
 
 companionWorkersClearedLight = frame : workerScreens.companionWorkersCleared {
-  left: 5108px,
-  top: 244px,
+  left: 14468px,
+  top: 1228px,
+  connections[0].label: "A worker fails instead",
+  connections[0].target: companionWorkerFailedLight
+}
+
+companionWorkerFailedLight = frame : workerScreens.companionWorkerFailed {
+  left: 14468px,
+  top: 244px
+}
+
+companionWorkerOverflowLight = frame : needsScreen.companionWorkerOverflow {
+  left: 12908px,
+  top: 2400px,
+  connections[0].label: "The main chat asks too",
+  connections[0].target: companionMixedApprovalsLight,
 
   workerSheet {
-    workerRegion {
-      dock {
-        connections[0]: .nil
+    composerDock {
+      approvals {
+        queued {
+          connections[0]: .nil
+        }
+
+        current {
+          actions {
+            session {
+              connections[0]: .nil
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+companionMixedApprovalsLight = frame : needsScreen.companionMixedApprovals {
+  left: 14468px,
+  top: 2400px,
+
+  workerSheet {
+    composerDock {
+      approvals {
+        queued {
+          connections[0]: .nil
+        }
+
+        current {
+          actions {
+            session {
+              connections[0]: .nil
+            }
+          }
+        }
       }
     }
   }
@@ -1640,21 +1759,34 @@ stickyWorkerSummaryLight = frame : workerScreens.stickyWorkerSummary {
   left: 10028px,
   top: 2608px,
 
-  conversation {
-    approvals {
-      connections[0].target: companionWorkerApprovalsLight
+  sheet {
+    conversation {
+      approvals {
+        connections[0].target: companionWorkerApprovalsLight
+      }
     }
   }
 }
 
-// Workers stay in the content column. The sidebar shows only the Bot’s own chats and items, and the title menu opens the original request.
+// Header menus and the Bot’s own chats. The title menu lists chats like the sidebar, with the same marks and no separate Needs You group.
 companionBotOwnStatusLight = frame : minimalScreen.companionBotOwnStatus {
   left: 3548px,
   top: 1228px,
   connections[0].label: "Hover Bot in rail",
   connections[0].target: minimalCompanionHoverBotLight,
   connections[1].label: "Title menu",
-  connections[1].target: companionBotSessionsLight
+  connections[1].target: companionChatSwitcherLight,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        mira {
+          connections[0].target: companionMiraApprovalLight,
+          connections[0].label: "Open Mira"
+        }
+      }
+    }
+  }
 }
 
 minimalCompanionHoverBotLight = frame : minimalScreen.minimalCompanionHoverBot {
@@ -1662,74 +1794,11 @@ minimalCompanionHoverBotLight = frame : minimalScreen.minimalCompanionHoverBot {
   top: 2460px
 }
 
-companionBotSessionsLight = frame : minimalScreen.companionBotSessions {
-  left: 3548px,
-  top: 244px,
-  connections[0].label: "Needs You",
-  connections[0].target: companionBotNeedsYouListLight,
-
-  sheetInsetWrapper {
-    insetPaperSheet {
-      sheetTopBar {
-        titleCluster {
-          connections[0]: .nil
-        }
-      }
-    }
-  }
-
-  menu {
-    pending {
-      connections[0]: .nil
-    }
-  }
-}
-
-companionBotNeedsYouListLight = frame : minimalScreen.companionBotNeedsYouList {
-  left: 1988px,
-  top: 244px,
-  connections[0].label: "Review",
-  connections[0].target: companionMiraApprovalLight,
-  connections[1].label: "Open Item",
-  connections[1].target: companionItemQuestionLight,
-  connections[2].label: "Answer Iris",
-  connections[2].route: [{x: 0px}],
-  connections[2].target: companionIrisQuestionLight,
-
-  sheetInsetWrapper {
-    insetPaperSheet {
-      sheetTopBar {
-        titleCluster {
-          connections[0]: .nil
-        }
-      }
-    }
-  }
-
-  menu {
-    pending {
-      connections[0]: .nil
-    }
-
-    headers.sessionListNeedsYou.requests {
-      release {
-        connections[0]: .nil
-      }
-
-      iris {
-        connections[0]: .nil
-      }
-
-      mira {
-        connections[0]: .nil
-      }
-    }
-  }
-}
-
 companionMiraApprovalLight = frame : minimalScreen.companionMiraApproval {
   left: 1988px,
-  top: 1228px
+  top: 1228px,
+  connections[0].label: "Open Iris",
+  connections[0].target: companionIrisQuestionLight
 }
 
 companionIrisQuestionLight = frame : minimalScreen.companionIrisQuestion {
@@ -1737,22 +1806,470 @@ companionIrisQuestionLight = frame : minimalScreen.companionIrisQuestion {
   top: 1228px
 }
 
+companionChatSwitcherLight = frame : headerScreen.companionChatSwitcher {
+  left: 3548px,
+  top: 244px,
+  connections[0].label: "Review access",
+  connections[0].target: companionItemQuestionLight,
+  connections[1].label: "More",
+  connections[1].target: companionMoreMenuLight
+}
+
+companionMoreMenuLight = frame : headerScreen.companionMoreMenu {
+  left: 3548px,
+  top: -740px,
+  connections[0].label: "Files",
+  connections[0].target: companionBotDirectoryLight,
+
+  menu {
+    close {
+      connections[0].target: companionChatClosedLight
+    }
+  }
+}
+
+companionChatClosedLight = frame : headerScreen.companionChatClosed {
+  left: 3548px,
+  top: -1724px,
+  connections[0].label: "Pick another Agent",
+  connections[0].target: companionHarnessConfirmLight
+}
+
+// The right drawer in a Bot chat opens at the Bot’s folder. Code uses GitHub Light and GitHub Dark.
+companionBotDirectoryLight = frame : filesScreen.companionBotDirectory {
+  left: 5000px,
+  top: -740px,
+
+  drawer {
+    botBody {
+      soul {
+        connections[0].target: companionBotDirectoryFileLight
+      }
+    }
+  }
+}
+
+companionBotDirectoryFileLight = frame : filesScreen.companionBotDirectoryFile {
+  left: 6560px,
+  top: -740px,
+  connections[0].label: "GitHub Dark",
+  connections[0].target: fileCodePreviewDark,
+
+  drawer {
+    botBody {
+      soul {
+        connections[0]: .nil
+      }
+    }
+  }
+}
+
+@with-context(appearance="dark")
+fileCodePreviewDark = frame : filesScreen.companionFileCodePreview {
+  left: 8120px,
+  top: -740px
+}
+
+// A Bot task item is answered here. The card folds to one line and the Bot goes on by itself.
 companionItemQuestionLight = frame : minimalScreen.companionItemQuestion {
+  left: 1988px,
+  top: 244px,
+  connections[0].label: "While a turn runs",
+  connections[0].target: companionTaskItemLight
+}
+
+companionTaskItemLight = frame : needsScreen.companionTaskItem {
   left: 428px,
-  top: 244px
+  top: 244px,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        item {
+          options {
+            o2 {
+              connections[0].target: companionTaskItemChosenLight,
+              connections[0].label-position: 0.8
+            }
+          }
+        }
+      }
+    }
+  }
 }
 
-// Notch gestures and selected focus, accessibility and scroll-edge comparisons
-notchClickSequenceLight = frame : pillsScreen.notchClickSequence {
+companionTaskItemChosenLight = frame : needsScreen.companionTaskItemChosen {
+  left: 428px,
+  top: -740px,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        item {
+          footer {
+            actions {
+              submit {
+                connections[0].target: companionTaskItemAnsweredLight
+              }
+            }
+          }
+
+          options {
+            o2 {
+              connections[0]: .nil
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+companionTaskItemAnsweredLight = frame : needsScreen.companionTaskItemAnswered {
+  left: 1988px,
+  top: -740px,
+  connections[0].label: "Click the running strip",
+  connections[0].target: companionActivityLiveLight
+}
+
+// Activity Stack. One strip per stretch of work, with totals on hover and every event on click.
+companionActivityLiveLight = frame : activityScreen.companionActivityLive {
+  left: 1988px,
+  top: -1724px,
+  connections[0].label: "Turn finished, hover",
+  connections[0].target: companionActivityHoverLight
+}
+
+companionActivityHoverLight = frame : activityScreen.companionActivityHover {
+  left: 1988px,
+  top: -2708px,
+  connections[0].label: "Point at a step",
+  connections[0].target: companionActivityStepLight,
+  connections[1].label: "Open the visual",
+  connections[1].target: previewBesideChatLight,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        trail {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+companionActivityStepLight = frame : activityScreen.companionActivityStep {
+  left: 3548px,
+  top: -2708px,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        trail {
+          connections[0].target: companionActivityOpenLight
+        }
+      }
+    }
+  }
+}
+
+companionActivityOpenLight = frame : activityScreen.companionActivityOpen {
+  left: 5108px,
+  top: -2708px,
+  connections[0].label: "Dark appearance",
+  connections[0].target: companionActivityOpenDark
+}
+
+@with-context(appearance="dark")
+companionActivityOpenDark = frame : activityScreen.companionActivityOpen {
+  left: 6668px,
+  top: -2708px,
+  connections[0].label: "While a turn runs",
+  connections[0].target: companionActivityLiveDark
+}
+
+@with-context(appearance="dark")
+companionActivityLiveDark = frame : activityScreen.companionActivityLive {
+  left: 8228px,
+  top: -2708px
+}
+
+// Agent, model and effort. A switch keeps the chat. Only a Bot’s Main Chat asks first, because the Bot’s default changes with it.
+companionHarnessConfirmLight = frame : harnessScreen.companionHarnessConfirm {
+  left: 5108px,
+  top: -1724px,
+  connections[0].label: "Side chats never ask",
+  connections[0].target: companionHarnessOpenLight
+}
+
+companionHarnessOpenLight = frame : harnessScreen.companionHarnessOpen {
+  left: 6668px,
+  top: -1724px,
+
+  panel {
+    agentGrid {
+      claude {
+        connections[0].target: companionHarnessStagedLight
+      }
+    }
+  }
+}
+
+companionHarnessStagedLight = frame : harnessScreen.companionHarnessStaged {
+  left: 8228px,
+  top: -1724px,
+
+  panel {
+    agentGrid {
+      claude {
+        connections[0]: .nil
+      }
+    }
+  }
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      composerDock {
+        draft {
+          inputBox {
+            toolbarRow {
+              rightTools {
+                sendBtn {
+                  connections[0].target: companionHarnessSwitchedLight
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+companionHarnessSwitchedLight = frame : harnessScreen.companionHarnessSwitched {
+  left: 9788px,
+  top: -1724px,
+  connections[0].label: "While a turn runs",
+  connections[0].target: companionHarnessQueuedLight
+}
+
+companionHarnessQueuedLight = frame : harnessScreen.companionHarnessQueued {
+  left: 11348px,
+  top: -1724px,
+  connections[0].label: "Dark appearance",
+  connections[0].target: companionHarnessOpenDark
+}
+
+@with-context(appearance="dark")
+companionHarnessOpenDark = frame : harnessScreen.companionHarnessOpen {
+  left: 12908px,
+  top: -1724px,
+  connections[0].label: "Main Chat",
+  connections[0].target: companionHarnessConfirmDark,
+
+  panel {
+    agentGrid {
+      claude {
+        connections[0]: .nil
+      }
+    }
+  }
+}
+
+@with-context(appearance="dark")
+companionHarnessConfirmDark = frame : harnessScreen.companionHarnessConfirm {
+  left: 14468px,
+  top: -1724px
+}
+
+// A visual opens in its own window beside the chat. The green button takes that window to full screen.
+previewBesideChatLight = frame : previewScreen.previewBesideChat {
+  left: 1460px,
+  top: -3892px,
+
+  preview {
+    connections[0].target: previewFullScreenLight
+  }
+}
+
+previewFullScreenLight = frame : previewScreen.previewFullScreen {
+  left: 4076px,
+  top: -3876px,
+  connections[0].label: "Other states",
+  connections[0].target: previewLoadingLight
+}
+
+previewLoadingLight = frame : previewScreen.previewLoading {
+  left: 6052px,
+  top: -3676px,
+  connections[0].label: "Read fails",
+  connections[0].target: previewFailedLight
+}
+
+previewFailedLight = frame : previewScreen.previewFailed {
+  left: 6852px,
+  top: -3676px,
+  connections[0].label: "File moved",
+  connections[0].target: previewMissingLight
+}
+
+previewMissingLight = frame : previewScreen.previewMissing {
+  left: 7652px,
+  top: -3676px,
+  connections[0].label: "Over 512 KB",
+  connections[0].target: previewTooLargeLight
+}
+
+previewTooLargeLight = frame : previewScreen.previewTooLarge {
+  left: 8452px,
+  top: -3676px,
+  connections[0].label: "Dark appearance",
+  connections[0].target: previewBesideChatDark
+}
+
+@with-context(appearance="dark")
+previewBesideChatDark = frame : previewScreen.previewBesideChat {
+  left: 9708px,
+  top: -3892px,
+
+  preview {
+    connections[0]: .nil
+  }
+}
+
+// Dark samples of the middle pane
+@with-context(appearance="dark")
+companionWorkersOpenDark = frame : workerScreens.companionWorkersOpen {
+  left: 9788px,
+  top: -740px,
+
+  workerSheet {
+    sheetTopBar {
+      actionCluster {
+        workersTrigger {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+
+  workersList {
+    atlas {
+      connections[0].target: companionWorkerViewDark
+    }
+  }
+}
+
+@with-context(appearance="dark")
+companionWorkerViewDark = frame : workerScreens.companionWorkerView {
+  left: 11348px,
+  top: -740px,
+  connections[0].label: "Two workers ask",
+  connections[0].target: companionWorkerApprovalsDark,
+
+  workerSheet {
+    sheetTopBar {
+      headers.sheetHeaderWorker.backBtn {
+        connections[0]: .nil
+      }
+
+      actionCluster {
+        workersTrigger {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+@with-context(appearance="dark")
+companionWorkerApprovalsDark = frame : needsScreen.companionWorkerApprovals {
+  left: 12908px,
+  top: -740px,
+  connections[0].label: "A task item asks",
+  connections[0].target: companionTaskItemDark,
+
+  workerSheet {
+    composerDock {
+      approvals {
+        queued {
+          connections[0]: .nil
+        }
+
+        current {
+          actions {
+            session {
+              connections[0]: .nil
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@with-context(appearance="dark")
+companionTaskItemDark = frame : needsScreen.companionTaskItem {
+  left: 14468px,
+  top: -740px,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        item {
+          options {
+            o2 {
+              connections[0]: .nil
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// Click and drag details, then the other three edges and the menu bar
+notchClickSequenceLight = frame : dockScreen.unfold {
   left: 380px,
-  top: 2368px
+  top: 2928px
 }
 
-notchDragSequenceLight = frame : pillsScreen.notchDragSequence {
-  left: 2276px,
-  top: 2192px
+notchDragSequenceLight = frame : dockScreen.edgeDocking {
+  left: 2604px,
+  top: 2960px,
+  connections[0].label: "Right edge",
+  connections[0].target: edgeRightLight,
+  connections[1].label: "Menu bar",
+  connections[1].route: [{x: -12px}],
+  connections[1].target: menuBarAnywhereLight
 }
 
+edgeRightLight = frame : dockScreen.edgeRight {
+  left: 2180px,
+  top: 2240px,
+  connections[0].label: "Click",
+  connections[0].target: stickyRightEdgeLight
+}
+
+stickyRightEdgeLight = frame : dockScreen.stickyFromRightEdge {
+  left: 3036px,
+  top: 2208px
+}
+
+menuBarAnywhereLight = frame : dockScreen.menuBarAnywhere {
+  left: 380px,
+  top: 2160px,
+  connections[0].label: "Scroll",
+  connections[0].target: slotPagingLight
+}
+
+slotPagingLight = frame : dockScreen.slotPaging {
+  left: 508px,
+  top: 2528px
+}
+
+// Selected focus, accessibility and scroll-edge comparisons
 glassUnfocusedLight = frame : glassScreen.glassUnfocused {
   left: 6620px,
   top: 2400px,
@@ -1769,7 +2286,7 @@ glassHighContrastSolidDark = frame : glassScreen.glassHighContrastSolid {
 @with-context(appearance="dark")
 composerRaisedEdgeDark = frame : motionScreen.composerRaisedEdge {
   left: 11468px,
-  top: 244px
+  top: 2400px
 }
 
 // Provider activity and worker mail have separate identities. Delivery replaces the waiting row in place.
@@ -2068,12 +2585,85 @@ overTerminalProjectsDark = frame : contrastScreen.overTerminalProjectsDark {
 @with-context(appearance="dark")
 overTerminalUsageDark = frame : contrastScreen.overTerminalUsageDark {
   left: 11420px,
-  top: 15560px
+  top: 15560px,
+  connections[0].label: "Header menus",
+  connections[0].target: overTerminalWorkersDark
+}
+
+@with-context(appearance="dark")
+overTerminalWorkersDark = frame : contrastScreen.overTerminalWorkersDark {
+  left: 12908px,
+  top: 15560px,
+  connections[0].label: "Ports",
+  connections[0].target: overTerminalPortsDark,
+
+  workerSheet {
+    sheetTopBar {
+      headers.sheetHeaderWorker.backBtn {
+        connections[0]: .nil
+      }
+
+      actionCluster {
+        workersTrigger {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+@with-context(appearance="dark")
+overTerminalPortsDark = frame : contrastScreen.overTerminalPortsDark {
+  left: 14468px,
+  top: 15560px,
+  connections[0].label: "Light appearance",
+  connections[0].target: overTerminalPortsLight
+}
+
+overTerminalPortsLight = frame : contrastScreen.overTerminalPorts {
+  left: 14468px,
+  top: 14576px,
+  connections[0].label: "Workers",
+  connections[0].target: overTerminalWorkersLight
+}
+
+overTerminalWorkersLight = frame : contrastScreen.overTerminalWorkers {
+  left: 12908px,
+  top: 14576px,
+  connections[0].label: "Palettes",
+  connections[0].target: terminalPaletteLight,
+
+  workerSheet {
+    sheetTopBar {
+      headers.sheetHeaderWorker.backBtn {
+        connections[0]: .nil
+      }
+
+      actionCluster {
+        workersTrigger {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+terminalPaletteLight = frame : contrastScreen.terminalPalette {
+  left: 11348px,
+  top: 14576px,
+  connections[0].label: "Dark",
+  connections[0].target: terminalPaletteDark
+}
+
+@with-context(appearance="dark")
+terminalPaletteDark = frame : contrastScreen.terminalPaletteDark {
+  left: 11348px,
+  top: 15000px
 }
 
 // Dark samples of the revised shell
 @with-context(appearance="dark")
-notchStatesDark = frame : pillsScreen.ambientPillStates {
+notchStatesDark = frame : dockScreen.dockStates {
   left: 428px,
   top: 16644px,
   connections[0].label: "Press & Drag",
@@ -2270,4 +2860,84 @@ projectAddCloneDark = frame : newTaskScreen.projectAddClone {
       }
     }
   }
+}
+
+// Right drawer in a Bot chat
+drawerBotFilesLight = frame : drawerScreen.companionDrawerBotFiles {
+  left: 320px,
+  top: 17528px,
+  connections[0].label: "Items",
+  connections[0].target: drawerBotItemsLight
+}
+
+drawerBotItemsLight = frame : drawerScreen.companionDrawerBotItems {
+  left: 1880px,
+  top: 17528px,
+  connections[0].label: "Open an item",
+  connections[0].target: drawerBotItemLight
+}
+
+drawerBotItemLight = frame : drawerScreen.companionDrawerBotItem {
+  left: 3440px,
+  top: 17528px,
+  connections[0].label: "Needs You",
+  connections[0].target: drawerBotNeedsYouLight
+}
+
+drawerBotNeedsYouLight = frame : drawerScreen.companionDrawerBotNeedsYou {
+  left: 5000px,
+  top: 17528px
+}
+
+@with-context(appearance="dark")
+drawerBotItemsDark = frame : drawerScreen.companionDrawerBotItems {
+  left: 6560px,
+  top: 17528px
+}
+
+@with-context(appearance="dark")
+drawerBotNeedsYouDark = frame : drawerScreen.companionDrawerBotNeedsYou {
+  left: 8120px,
+  top: 17528px
+}
+
+// Files on this Mac and on a server
+drawerFinderLight = frame : drawerScreen.companionDrawerFinder {
+  left: 320px,
+  top: 18384px
+}
+
+drawerRemoteMenuLight = frame : drawerScreen.companionDrawerRemoteMenu {
+  left: 1880px,
+  top: 18384px
+}
+
+drawerRemoteDropLight = frame : drawerScreen.companionDrawerRemoteDrop {
+  left: 3440px,
+  top: 18384px,
+  connections[0].label: "Drop",
+  connections[0].target: drawerRemoteTransfersLight
+}
+
+drawerRemoteTransfersLight = frame : drawerScreen.companionDrawerRemoteTransfers {
+  left: 5000px,
+  top: 18384px
+}
+
+@with-context(appearance="dark")
+drawerRemoteTransfersDark = frame : drawerScreen.companionDrawerRemoteTransfers {
+  left: 6560px,
+  top: 18384px
+}
+
+@with-context(appearance="dark")
+stickyHousingDark = frame : dockScreen.stickyFromHousing {
+  left: 12908px,
+  top: 16628px
+}
+
+@with-context(appearance="dark")
+stickyRightEdgeDark = frame : dockScreen.stickyFromRightEdge {
+  left: 14468px,
+  top: 16628px
 }

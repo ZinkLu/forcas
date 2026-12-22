@@ -3,7 +3,6 @@ import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "controls/status-dot.elyx" as dots
-import "controls/badge.elyx" as badges
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
 import "resources/assets/bot.svg" as botIcon
@@ -19,22 +18,18 @@ import "resources/assets/check.svg" as checkIcon
 import "resources/assets/chevron-down.svg" as chevronDownIcon
 import "resources/assets/chevron-right.svg" as chevronRightIcon
 import "resources/assets/copy.svg" as copyIcon
-import "resources/assets/diff-file.svg" as diffFileIcon
-import "resources/assets/edit.svg" as editIcon
 import "resources/assets/file-media.svg" as fileMediaIcon
 import "resources/assets/file-text.svg" as fileTextIcon
 import "resources/assets/git-pr.svg" as gitPrIcon
 import "resources/assets/layers-summary.svg" as layersSummaryIcon
 import "resources/assets/list-checks.svg" as listChecksIcon
 import "resources/assets/repo.svg" as repoIcon
-import "resources/assets/search.svg" as searchIcon
-import "resources/assets/shield.svg" as shieldIcon
 import "resources/assets/sparkles.svg" as sparklesIcon
 import "resources/assets/stop-square.svg" as stopSquareIcon
-import "resources/assets/target.svg" as targetIcon
+import "resources/assets/flag.svg" as flagIcon
 import "resources/assets/terminal.svg" as terminalIcon
 import "resources/assets/wrench.svg" as wrenchIcon
-import "resources/assets/x-close.svg" as xCloseIcon
+import "./activity-stack.elyx" as activity
 
 messageLibrary = frame {
   left: 320px,
@@ -49,77 +44,15 @@ messageLibrary = frame {
   activity = frame {
     width: 592px,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 24px}},
-    children: [process, events],
-
-    process = frame {
-      width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 48px}
-      },
-      children: [
-        titleBar,
-        reasoningCollapsedStrip,
-        reasoningCard,
-        reasoningStreamingStrip,
-        executionSummaryCollapsed,
-        executionFailedStrip,
-        executionStoppedStrip,
-        executionSummaryExpanded,
-        toolCallCard,
-        gitDiffCollapsed,
-        gitDiffCard,
-        gitDiffFull,
-        taskListCollapsed,
-        taskListExpanded,
-        workingStatusWithWorkerDock,
-        workerRosterExpanded,
-        processEventExpanded,
-        goalBanner
-      ],
-
-      titleBar = frame {
-        width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
-
-        title = text {
-          fill: c.ink.primary,
-          contents: "A  ·  Process",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
-        }
-
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Collapsed by default",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
-        }
-      }
-    }
+    children: events,
 
     events = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 48px}
-      },
+      layout: {stack: {direction: .column, item-gap: 48px}},
       children: [
         titleBar,
         processEvent,
+        processEventExpanded,
         importDoneCard,
         toolAddedCard,
         agentStartedCard,
@@ -136,10 +69,11 @@ messageLibrary = frame {
         subagentCard,
         backgroundTaskCard,
         pullRequestCard,
-        compactionDivider,
+        goalBanner,
+        harnessSwitchedDivider,
+        harnessQueuedDivider,
         forkedFromDivider,
-        contextClearedDivider,
-        compactionSkippedDivider
+        contextClearedDivider
       ],
 
       titleBar = frame {
@@ -181,63 +115,7 @@ messageLibrary = frame {
   decisions = frame {
     width: 592px,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 24px}},
-    children: [attention, recovery],
-
-    attention = frame {
-      width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 48px}
-      },
-      children: [
-        titleBar,
-        approvalCard,
-        planApprovalCard,
-        urlApprovalCard,
-        approvalSubmitting,
-        askQuestionCard,
-        askQuestionMultiple,
-        askQuestionFreeText,
-        questionReceipt,
-        approvalReceipt,
-        approvalDenied,
-        approvalCancelled,
-        pageOpenedReceipt
-      ],
-
-      titleBar = frame {
-        width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
-
-        title = text {
-          fill: c.ink.primary,
-          contents: "B  ·  Decisions",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
-        }
-
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Pending requests stay open",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
-        }
-      }
-    }
+    children: recovery,
 
     recovery = frame {
       width: 592px,
@@ -246,6 +124,7 @@ messageLibrary = frame {
       },
       children: [
         titleBar,
+        recoveryCard,
         usageLimitCard,
         failureRecoveryCard,
         authCard,
@@ -310,7 +189,7 @@ messageLibrary = frame {
       children: [
         titleBar,
         workerCallbackRow,
-        workerCallbackExpanded,
+        workerCallbackHover,
         workerCallbackBlocked,
         agentMailRow
       ],
@@ -330,7 +209,7 @@ messageLibrary = frame {
 
         title = text {
           fill: c.ink.primary,
-          contents: "C  ·  Worker callbacks",
+          contents: "Worker reports",
           font-size: n.typeSize.heading,
           font-family: f.family.ui,
           font-style: "Medium",
@@ -352,14 +231,12 @@ messageLibrary = frame {
 
     visuals = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 48px}
-      },
+      layout: {stack: {direction: .column, item-gap: 48px}},
       children: [
         titleBar,
         inlineVisualTrigger,
-        inlineVisualHover,
-        inlineVisualPopup
+        inlineVisualTriggerHover,
+        inlineVisualHover
       ],
 
       titleBar = frame {
@@ -377,7 +254,7 @@ messageLibrary = frame {
 
         title = text {
           fill: c.ink.primary,
-          contents: "D  ·  Inline visual",
+          contents: "Preview",
           font-size: n.typeSize.heading,
           font-family: f.family.ui,
           font-style: "Medium",
@@ -404,7 +281,7 @@ messageLibrary = frame {
       },
       children: [
         titleBar,
-        goalAndUsageCards,
+        userMessageShort,
         userMessageRow,
         userMessageLong,
         assistantMessageRow,
@@ -456,55 +333,7 @@ messageLibrary = frame {
   fallbacks = frame {
     width: 592px,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 24px}},
-    children: [visualFallbacks, otherRecovery, markdown],
-
-    visualFallbacks = frame {
-      width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 48px}
-      },
-      children: [
-        titleBar,
-        inlineVisualError,
-        inlineVisualLoading,
-        inlineVisualMissing,
-        inlineVisualRestricted
-      ],
-
-      titleBar = frame {
-        width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
-
-        title = text {
-          fill: c.ink.primary,
-          contents: "D  ·  Preview states",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
-        }
-
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Loading and recovery",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
-        }
-      }
-    }
+    children: [otherRecovery, markdown],
 
     otherRecovery = frame {
       width: 592px,
@@ -534,7 +363,7 @@ messageLibrary = frame {
 
         title = text {
           fill: c.ink.primary,
-          contents: "B  ·  Recovery",
+          contents: "Recovery",
           font-size: n.typeSize.heading,
           font-family: f.family.ui,
           font-style: "Medium",
@@ -606,1361 +435,8 @@ messageLibrary = frame {
   }
 }
 
-// A · Disclosure state belongs to the item and revision. Keep failure summaries visible even when details close.
-export reasoningCollapsedStrip = frame {
-  meta: {expanded: .false, renderer: "thinking"},
-  width: 592px,
-  height: 28px,
-  layout: {
-    grid: {
-      columns: [12px, 1fr, .auto, 12px],
-      rows: 1fr,
-      column-gap: 8px,
-      align-items: .center
-    }
-  },
-  fill: c.surface.sheet-subtle,
-  corner-radius: 8px,
-  padding: [0px, 12px],
-  children: [sparkIco, summaryTxt, metaTxt, chev],
-
-  sparkIco = asset {
-    width: l.size.icon,
-    height: l.size.icon,
-    fill: c.ink.secondary,
-    contents: sparklesIcon
-  }
-
-  summaryTxt = text {
-    fill: c.ink.secondary,
-    contents: "Thought for 8s",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.label,
-    font-features: .tabular-figures,
-    vertical-align: .center
-  }
-
-  metaTxt = text {
-    fill: c.ink.secondary,
-    contents: "3 steps",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    font-features: .tabular-figures,
-    vertical-align: .center
-  }
-
-  chev = asset {
-    width: l.size.icon,
-    height: l.size.icon,
-    fill: c.ink.secondary,
-    contents: chevronRightIcon
-  }
-}
-
-export reasoningCard = frame {
-  meta: {expanded: .true, renderer: "thinking"},
-  width: 592px,
-  layout: {stack: {direction: .column, align-items: .stretch}},
-  fill: c.surface.sheet-subtle,
-  corner-radius: 8px,
-  padding: [0px, 12px, 8px],
-  children: [headerRow, reasoningBody],
-
-  headerRow = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto, 12px],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    children: [sparkGlyph, headerText, steps, chevronGlyph],
-
-    sparkGlyph = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: sparklesIcon
-    }
-
-    headerText = text {
-      fill: c.ink.primary,
-      contents: "Thought for 8s",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      font-features: .tabular-figures,
-      vertical-align: .center
-    }
-
-    steps = text {
-      fill: c.ink.secondary,
-      contents: "3 steps",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
-    }
-
-    chevronGlyph = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: chevronDownIcon
-    }
-  }
-
-  reasoningBody = text : bodyLine {
-    width: 100%,
-    contents: "Use the same fixture on both branches.\nSkip the cold cache and compare five warm runs.",
-    font-size: n.typeSize.caption,
-    line-height: n.lineHeight.caption,
-    vertical-align: .top,
-    fill[0].color: c.ink.secondary
-  }
-}
-
-export reasoningStreamingStrip = frame {
-  meta: {renderer: "thinking", streaming: .true},
-  width: 592px,
-  layout: {stack: {direction: .column, align-items: .stretch}},
-  fill: c.surface.sheet-subtle,
-  corner-radius: 8px,
-  padding: [0px, 0px, 8px],
-  children: [headRow, rollingPreview],
-
-  headRow = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto, 12px],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 12px],
-    children: [breathDot, lbl, timerTxt, chev],
-
-    breathDot = frame : dots.statusDotRunning {}
-
-    lbl = text {
-      fill: c.ink.primary,
-      contents: "Thinking",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
-    }
-
-    timerTxt = text {
-      fill: c.ink.secondary,
-      contents: "0:08",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
-    }
-
-    chev = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: chevronDownIcon
-    }
-  }
-
-  rollingPreview = frame {
-    width: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch}},
-    padding: [0px, 12px, 0px, 32px],
-    children: [prevLine, activeLine],
-
-    prevLine = text {
-      fill: c.ink.secondary,
-      contents: "Checking which runs used the same test fixture.",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
-
-    activeLine = text {
-      fill: c.ink.primary,
-      contents: "Comparing the median time across five warm runs.",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
-  }
-}
-
-@variants(executionFailedStrip, executionStoppedStrip)
-export executionSummaryCollapsed = frame {
-  meta: {expanded: .false, renderer: "tool"},
-  width: 592px,
-  height: 32px,
-  layout: {
-    grid: {
-      columns: [12px, 1fr, .auto, 12px],
-      rows: 1fr,
-      column-gap: 8px,
-      align-items: .center
-    }
-  },
-  fill: c.surface.sheet-subtle,
-  corner-radius: 8px,
-  padding: [0px, 12px],
-  children: [sumIco, sumTitle, sumStats, chev],
-
-  sumIco = asset {
-    width: l.size.icon,
-    height: l.size.icon,
-    fill: c.ink.secondary,
-    contents: layersSummaryIcon
-  }
-
-  sumTitle = text {
-    fill: c.ink.secondary,
-    contents: "Read 3 files · Edited 1 · Searched twice · Ran 2 commands",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.label,
-    font-features: .tabular-figures,
-    vertical-align: .center
-  }
-
-  sumStats = frame {
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [okIco, addDel],
-
-    okIco = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.accent.diff-add-ink,
-      contents: checkIcon
-    }
-
-    addDel = text {
-      fill: c.ink.secondary,
-      contents: "48 tests passed",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
-    }
-  }
-
-  chev = asset {
-    width: l.size.icon,
-    height: l.size.icon,
-    fill: c.ink.secondary,
-    contents: chevronRightIcon
-  }
-}
-
-export executionFailedStrip = frame : executionSummaryCollapsed {
-  meta: {state: "failed"},
-
-  sumStats {
-    okIco {
-      fill[0].color: c.accent.error,
-      contents: alertCircleIcon
-    }
-
-    addDel {
-      fill[0].color: c.accent.error,
-      contents: "1 failed test"
-    }
-  }
-
-  sumTitle {
-    contents: "Build failed · Exit 1"
-  }
-}
-
-export executionStoppedStrip = frame : executionSummaryCollapsed {
-  meta: {state: "stopped"},
-
-  sumStats {
-    okIco {
-      display: .none
-    }
-
-    addDel {
-      contents: "Testing cancelled"
-    }
-  }
-
-  sumTitle {
-    contents: "Stopped after 3 commands"
-  }
-}
-
-export executionSummaryExpanded = frame {
-  meta: {expanded: .true, renderer: "tool"},
-  width: 592px,
-  layout: {stack: {direction: .column, align-items: .stretch}},
-  fill: c.surface.sheet-subtle,
-  corner-radius: 8px,
-  children: [sumHead, row1, row2, search, shell, row3],
-
-  sumHead = frame {
-    width: 100%,
-    height: 32px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto, 12px],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-    padding: [0px, 12px],
-    children: [sumIco, sumTitle, sumDur, chev],
-
-    sumIco = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: layersSummaryIcon
-    }
-
-    sumTitle = text {
-      fill: c.ink.primary,
-      contents: "Read 3 files · Edited 1 · Searched twice · Ran 2 commands",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      font-features: .tabular-figures,
-      vertical-align: .center
-    }
-
-    sumDur = text {
-      fill: c.ink.secondary,
-      contents: "12s",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
-    }
-
-    chev = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: chevronDownIcon
-    }
-  }
-
-  row1 = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 12px, 0px, 32px],
-    children: [ico, pathTxt, diffTxt],
-
-    ico = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: fileTextIcon
-    }
-
-    pathTxt = text {
-      fill: c.ink.primary,
-      contents: "ChatDiff.swift and 2 more files",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
-
-    diffTxt = text {
-      fill: c.ink.secondary,
-      contents: "Read",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
-  }
-
-  row2 = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 12px, 0px, 32px],
-    children: [ico, pathTxt, diffTxt],
-
-    ico = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: diffFileIcon
-    }
-
-    pathTxt = text {
-      fill: c.ink.primary,
-      contents: "ChatTranscript.swift",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
-
-    diffTxt = text {
-      fill: c.ink.secondary,
-      contents: "+18  −6",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
-    }
-  }
-
-  search = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 12px, 0px, 32px],
-    children: [ico, pathTxt, diffTxt],
-
-    ico = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: searchIcon
-    }
-
-    pathTxt = text {
-      fill: c.ink.primary,
-      contents: "Find call sites for loadEarlier()",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
-    }
-
-    diffTxt = text {
-      fill: c.ink.secondary,
-      contents: "2 searches",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
-    }
-  }
-
-  shell = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 12px, 0px, 32px],
-    children: [ico, pathTxt, diffTxt],
-
-    ico = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: terminalIcon
-    }
-
-    pathTxt = text {
-      fill: c.ink.primary,
-      contents: "swift build",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
-
-    diffTxt = text {
-      fill: c.ink.secondary,
-      contents: "Exit 0",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
-    }
-  }
-
-  row3 = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 12px, 0px, 32px],
-    children: [ico, cmdTxt, resTxt],
-
-    ico = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: checkIcon
-    }
-
-    cmdTxt = text {
-      fill: c.ink.primary,
-      contents: "swift test",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
-
-    resTxt = text {
-      fill: c.accent.diff-add-ink,
-      contents: "48 tests passed",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
-    }
-  }
-}
-
-export toolCallCard = frame {
-  meta: {renderer: "tool", state: "running"},
-  width: 592px,
-  layout: {stack: {direction: .column, align-items: .stretch}},
-  fill: c.surface.sheet-subtle,
-  corner-radius: 8px,
-  children: [runHeader, memberRow1, memberRow2, output],
-
-  runHeader = frame {
-    width: 100%,
-    height: 32px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto, 12px],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 12px],
-    children: [toolGlyph, summaryTxt, statusMeta, disclosureIcon],
-
-    toolGlyph = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: wrenchIcon
-    }
-
-    summaryTxt = text {
-      fill: c.ink.primary,
-      contents: "Running tests",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
-    }
-
-    statusMeta = frame {
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [okGlyph, durationText],
-
-      okGlyph = frame : dots.statusDotRunning {}
-
-      durationText = text {
-        fill: c.ink.secondary,
-        contents: "0:12",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        font-features: .tabular-figures,
-        vertical-align: .center
-      }
-    }
-
-    disclosureIcon = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: chevronDownIcon
-    }
-  }
-
-  memberRow1 = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 12px, 0px, 32px],
-    children: [ico, cmd, meta],
-
-    ico = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: searchIcon
-    }
-
-    cmd = text {
-      fill: c.ink.primary,
-      contents: "rg loadEarlier Sources",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
-
-    meta = text {
-      fill: c.ink.secondary,
-      contents: "3 files",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
-    }
-  }
-
-  memberRow2 = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 12px, 0px, 32px],
-    children: [ico, cmd, meta],
-
-    ico = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: terminalIcon
-    }
-
-    cmd = text {
-      fill: c.ink.primary,
-      contents: "swift test --filter TranscriptTests",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
-
-    meta = text {
-      fill: c.ink.secondary,
-      contents: "Running",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
-  }
-
-  output = frame {
-    meta: {scroll: "Output only. Fetch by detail ID and revision."},
-    width: 100%,
-    max-height: 192px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-    fill: c.surface.sheet-code,
-    corner-radius: 8px,
-    padding: [8px, 12px, 8px, 32px],
-    children: [log, more],
-
-    log = text {
-      fill: c.ink.secondary,
-      contents: "TranscriptTests.testScrollAnchor passed (0.04s)",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
-
-    more = frame {
-      width: 100%,
-      layout: {
-        stack: {
-          justify-content: .space-between,
-          align-items: .center,
-          item-gap: 8px
-        }
-      },
-      children: [count, load],
-
-      count = text {
-        fill: c.ink.secondary,
-        contents: "16 of 48 tests",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        font-features: .tabular-figures,
-        vertical-align: .center
-      }
-
-      load = frame {
-        height: 24px,
-        layout: {stack: {justify-content: .center, align-items: .center}},
-        fill: c.accent.primary-soft,
-        corner-radius: 8px,
-        padding: [0px, 8px],
-        children: label,
-
-        label = text {
-          fill: c.ink.primary,
-          contents: "Load more",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.caption,
-          align: .center,
-          vertical-align: .center
-        }
-      }
-    }
-  }
-}
-
-// Text edits and patches share this header. Show at most 12 lines initially. Offer file navigation for a single openable path only.
-@variants(gitDiffCard)
-export gitDiffCollapsed = frame {
-  meta: {expanded: .false, renderer: "diff"},
-  width: 592px,
-  layout: {stack: {direction: .column, align-items: .stretch}},
-  fill: c.surface.sheet-subtle,
-  corner-radius: 8px,
-  children: [diffHeader, diffLines, tools],
-
-  diffHeader = frame {
-    width: 100%,
-    height: 32px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto, 12px],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 12px],
-    children: [fileGlyph, filePath, statCounts, chev],
-
-    fileGlyph = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: diffFileIcon
-    }
-
-    filePath = text {
-      fill: c.ink.primary,
-      contents: "Sources/ForcasChatUI/Transcript/ChatTranscript.swift",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
-
-    statCounts = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [addCount, delCount],
-
-      addCount = text {
-        fill: c.accent.diff-add-ink,
-        contents: "+18",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        font-features: .tabular-figures,
-        vertical-align: .center
-      }
-
-      delCount = text {
-        fill: c.accent.diff-del-ink,
-        contents: "−6",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        font-features: .tabular-figures,
-        vertical-align: .center
-      }
-    }
-
-    chev = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: chevronRightIcon
-    }
-  }
-
-  diffLines = frame {
-    width: 100%,
-    display: .none,
-    layout: {stack: {direction: .column, align-items: .stretch}},
-    border: {color: c.border.strong, width: l.size.hairline, sides: .top},
-    children: [lineDel1, lineAdd1, lineAdd2, lineAdd3],
-
-    lineDel1 = frame {
-      width: 100%,
-      height: 20px,
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      fill: c.accent.diff-del-bg,
-      padding: [0px, 12px],
-      children: [number, codeTxt],
-
-      number = text {
-        width: 28px,
-        fill: c.accent.diff-del-ink,
-        contents: "252",
-        font-size: n.typeSize.micro,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        align: .right,
-        vertical-align: .center
-      }
-
-      codeTxt = text {
-        fill: c.accent.diff-del-ink,
-        contents: "− scrollToBottom()",
-        font-size: n.typeSize.caption,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-    }
-
-    lineAdd1 = frame {
-      width: 100%,
-      height: 20px,
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      fill: c.accent.diff-add-bg,
-      padding: [0px, 12px],
-      children: [number, codeTxt],
-
-      number = text {
-        width: 28px,
-        fill: c.accent.diff-add-ink,
-        contents: "252",
-        font-size: n.typeSize.micro,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        align: .right,
-        vertical-align: .center
-      }
-
-      codeTxt = text {
-        fill: c.accent.diff-add-ink,
-        contents: "+ if isFollowing {",
-        font-size: n.typeSize.caption,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-    }
-
-    lineAdd2 = frame {
-      width: 100%,
-      height: 20px,
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      fill: c.accent.diff-add-bg,
-      padding: [0px, 12px],
-      children: [number, codeTxt],
-
-      number = text {
-        width: 28px,
-        fill: c.accent.diff-add-ink,
-        contents: "253",
-        font-size: n.typeSize.micro,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        align: .right,
-        vertical-align: .center
-      }
-
-      codeTxt = text {
-        fill: c.accent.diff-add-ink,
-        contents: "+     scrollToBottom()",
-        font-size: n.typeSize.caption,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-    }
-
-    lineAdd3 = frame {
-      width: 100%,
-      height: 20px,
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      fill: c.accent.diff-add-bg,
-      padding: [0px, 12px],
-      children: [number, codeTxt],
-
-      number = text {
-        width: 28px,
-        fill: c.accent.diff-add-ink,
-        contents: "254",
-        font-size: n.typeSize.micro,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        align: .right,
-        vertical-align: .center
-      }
-
-      codeTxt = text {
-        fill: c.accent.diff-add-ink,
-        contents: "+ }",
-        font-size: n.typeSize.caption,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-    }
-  }
-
-  tools = frame {
-    width: 100%,
-    height: 32px,
-    display: .none,
-    layout: {
-      grid: {
-        columns: [1fr, .auto, .auto, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 12px],
-    children: [preview, full, copy, open],
-
-    preview = text {
-      fill: c.ink.secondary,
-      contents: "4 of 24 changed lines",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
-    }
-
-    full = frame {
-      height: 24px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary-soft,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
-
-      label = text {
-        fill: c.ink.primary,
-        contents: "Show full diff",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        align: .center,
-        vertical-align: .center
-      }
-    }
-
-    copy = frame {
-      height: 24px,
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [copyGlyph, label],
-
-      copyGlyph = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: copyIcon
-      }
-
-      label = text {
-        fill: c.ink.secondary,
-        contents: "Copy",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-    }
-
-    open = frame {
-      height: 24px,
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [label, openFile],
-
-      label = text {
-        fill: c.ink.secondary,
-        contents: "Open in Orca",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-
-      openFile = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: externalOpenIcon
-      }
-    }
-  }
-}
-
-@variants(gitDiffFull)
-export gitDiffCard = frame : gitDiffCollapsed {
-  meta: {expanded: .true, renderer: "diff"},
-
-  diffHeader {
-    chev {
-      contents: chevronDownIcon
-    }
-  }
-
-  diffLines {
-    display: .visible
-  }
-
-  tools {
-    display: .visible
-  }
-}
-
-export gitDiffFull = frame : gitDiffCard {
-  meta: {expanded: .true, full: .true, renderer: "diff"},
-
-  diffHeader {
-    statCounts {
-      addCount {
-        contents: "+3"
-      }
-
-      delCount {
-        contents: "−1"
-      }
-    }
-  }
-
-  tools {
-    preview {
-      contents: "4 changed lines"
-    }
-
-    full {
-      label {
-        contents: "Show less"
-      }
-    }
-  }
-}
-
-// Keep agent plans inline. Only the latest valid root plan moves to the independent task dock.
-@variants(taskListExpanded)
-export taskListCollapsed = frame {
-  meta: {card: "tasks", renderer: "tasks", tool: "TodoWrite / update_plan"},
-  width: 592px,
-  layout: {stack: {direction: .column, align-items: .stretch}},
-  fill: c.surface.sheet-subtle,
-  corner-radius: 8px,
-  children: [header, entries],
-
-  header = frame {
-    width: 100%,
-    height: 32px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto, 12px],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 12px],
-    children: [glyph, title, count, chev],
-
-    glyph = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: listChecksIcon
-    }
-
-    title = text {
-      fill: c.ink.primary,
-      contents: "Tasks · Check scroll behavior",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
-    }
-
-    count = text {
-      fill: c.ink.secondary,
-      contents: "1 of 3",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
-    }
-
-    chev = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: chevronRightIcon
-    }
-  }
-
-  entries = frame {
-    width: 100%,
-    max-height: 224px,
-    display: .none,
-    layout: {stack: {direction: .column, align-items: .stretch}},
-    children: [complete, working, waiting],
-
-    complete = frame {
-      width: 100%,
-      height: 28px,
-      layout: {
-        grid: {
-          columns: [12px, 1fr, .auto],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 12px, 0px, 32px],
-      children: [ico, pathTxt, diffTxt],
-
-      ico = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: checkIcon
-      }
-
-      pathTxt = text {
-        fill: c.ink.primary,
-        contents: "Compare baseline timings",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
-      }
-
-      diffTxt = text {
-        fill: c.ink.secondary,
-        contents: "Completed",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-    }
-
-    working = frame {
-      width: 100%,
-      height: 28px,
-      layout: {
-        grid: {
-          columns: [12px, 1fr, .auto],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 12px, 0px, 32px],
-      children: [dot, title, status],
-
-      dot = frame : dots.statusDotRunning {}
-
-      title = text {
-        fill: c.ink.primary,
-        contents: "Test history loading",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
-      }
-
-      status = text {
-        fill: c.ink.secondary,
-        contents: "In progress",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-    }
-
-    waiting = frame {
-      width: 100%,
-      height: 28px,
-      layout: {
-        grid: {
-          columns: [12px, 1fr, .auto],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 12px, 0px, 32px],
-      children: [ico, pathTxt, diffTxt],
-
-      ico = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: listChecksIcon
-      }
-
-      pathTxt = text {
-        fill: c.ink.primary,
-        contents: "Collect the timing report",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
-      }
-
-      diffTxt = text {
-        fill: c.ink.secondary,
-        contents: "Pending",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-    }
-  }
-}
-
-export taskListExpanded = frame : taskListCollapsed {
-  header {
-    chev {
-      contents: chevronDownIcon
-    }
-  }
-
-  entries {
-    display: .visible
-  }
-}
-
-// Keep the legacy paths for overrides. Presence is rendered by worker-dock outside the transcript.
-@variants(turnWorking)
-export workingStatusWithWorkerDock = frame {
+// Shown only between steps, while turn.working is set and no activity strip is running.
+export turnWorking = frame {
   meta: {card: "activity", renderer: "turn", source: "turn.working"},
   width: 592px,
   height: 28px,
@@ -1971,10 +447,10 @@ export workingStatusWithWorkerDock = frame {
       item-gap: 8px
     }
   },
-  children: [workingBar, workerDockChip],
+  children: workingBar,
 
   workingBar = frame {
-    layout: {stack: {align-items: .center, item-gap: 4px}},
+    layout: {stack: {align-items: .center, item-gap: 8px}},
     children: [dot, statusTxt, duration],
 
     dot = frame : dots.statusDotRunning {}
@@ -1990,7 +466,6 @@ export workingStatusWithWorkerDock = frame {
     }
 
     duration = text {
-      width: 40px,
       fill: c.ink.secondary,
       contents: "0:42",
       font-size: n.typeSize.caption,
@@ -1998,264 +473,16 @@ export workingStatusWithWorkerDock = frame {
       font-style: "Regular",
       line-height: n.lineHeight.caption,
       font-features: .tabular-figures,
-      align: .right,
       vertical-align: .center
-    }
-  }
-
-  workerDockChip = frame {
-    height: 28px,
-    display: .none,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    fill: c.accent.primary-soft,
-    corner-radius: 8px,
-    padding: [0px, 8px],
-    children: [bIco, lbl, cnt, chev],
-
-    bIco = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.agent-icon,
-      contents: codexIcon
-    }
-
-    lbl = text {
-      fill: c.ink.primary,
-      contents: "2 workers · Atlas",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
-
-    cnt = text {
-      fill: c.ink.secondary,
-      contents: "12k tokens",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
-    }
-
-    chev = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: chevronRightIcon
     }
   }
 }
 
-// Use the latest working snapshot per agent ID. Stop requires a host callback. Completed agents leave the roster.
-export workerRosterExpanded = frame {
-  meta: {card: "subagent-group", renderer: "card", state: "working"},
-  width: 592px,
-  layout: {stack: {direction: .column, align-items: .stretch}},
-  fill: c.surface.sheet-subtle,
-  corner-radius: 8px,
-  children: [strip, review, test],
-
-  strip = frame : turnWorking {
-    width: 100%,
-    display: .none
-  }
-
-  review = frame {
-    width: 100%,
-    height: 32px,
-    layout: {
-      grid: {
-        columns: [12px, .auto, 1fr, .auto, .auto, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 12px],
-    children: [avatar, name, operation, tokens, stop, open],
-
-    avatar = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.agent-icon,
-      contents: claudeIcon
-    }
-
-    name = text {
-      fill: c.ink.primary,
-      contents: "Mira",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
-    }
-
-    operation = text {
-      fill: c.ink.secondary,
-      contents: "Reviewing the test plan",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
-
-    tokens = text {
-      fill: c.ink.secondary,
-      contents: "4k",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
-    }
-
-    stop = frame {
-      height: 24px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary-soft,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
-
-      label = text {
-        fill: c.ink.primary,
-        contents: "Stop in Orca",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        align: .center,
-        vertical-align: .center
-      }
-    }
-
-    open = frame {
-      height: 24px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary-soft,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
-
-      label = text {
-        fill: c.ink.primary,
-        contents: "Open",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        align: .center,
-        vertical-align: .center
-      }
-    }
-  }
-
-  test = frame {
-    width: 100%,
-    height: 32px,
-    layout: {
-      grid: {
-        columns: [12px, .auto, 1fr, .auto, .auto, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 12px],
-    children: [avatar, name, operation, tokens, stop, open],
-
-    avatar = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.agent-icon,
-      contents: codexIcon
-    }
-
-    name = text {
-      fill: c.ink.primary,
-      contents: "Atlas",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
-    }
-
-    operation = text {
-      fill: c.ink.secondary,
-      contents: "Running TranscriptTests",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
-
-    tokens = text {
-      fill: c.ink.secondary,
-      contents: "8k",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
-    }
-
-    stop = frame {
-      height: 24px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary-soft,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
-
-      label = text {
-        fill: c.ink.primary,
-        contents: "Stop",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        align: .center,
-        vertical-align: .center
-      }
-    }
-
-    open = frame {
-      height: 24px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary-soft,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
-
-      label = text {
-        fill: c.ink.primary,
-        contents: "Open",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        align: .center,
-        vertical-align: .center
-      }
-    }
-  }
-}
-
-// A · Registry activity. Keyed by ChatCardRegistry names, with aliases resolved before presentation.
-// Promote an actionable failure or blocked result to a separate attention card. Never infer activity from message text.
+// A single event with no strip around it, such as a saved memory or a finished import. It hugs its text and opens in place.
 @variants(processEventExpanded)
 export processEvent = frame {
   meta: {card: "memoryUpdated", expanded: .false, renderer: "card"},
-  width: 592px,
+  max-width: 592px,
   layout: {stack: {direction: .column, align-items: .stretch}},
   fill: c.surface.sheet-subtle,
   corner-radius: 8px,
@@ -2264,15 +491,8 @@ export processEvent = frame {
   summary = frame {
     width: 100%,
     height: 28px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto, 12px],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 12px],
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    padding: [0px, 8px],
     children: [eventIcon, title, result, chev],
 
     eventIcon = asset {
@@ -2287,7 +507,7 @@ export processEvent = frame {
       contents: "Memory updated",
       font-size: n.typeSize.label,
       font-family: f.family.ui,
-      font-style: "Medium",
+      font-style: "Regular",
       line-height: n.lineHeight.label,
       vertical-align: .center
     }
@@ -2306,7 +526,7 @@ export processEvent = frame {
     chev = asset {
       width: l.size.icon,
       height: l.size.icon,
-      fill: c.ink.secondary,
+      fill: c.ink.tertiary,
       contents: chevronRightIcon
     }
   }
@@ -2321,7 +541,7 @@ export processEvent = frame {
         item-gap: 8px
       }
     },
-    padding: [0px, 12px, 8px, 32px],
+    padding: [0px, 12px, 8px, 28px],
     children: [body, open],
 
     body = text {
@@ -2596,7 +816,7 @@ export threadGoalCard = frame : processEvent {
 
   summary {
     eventIcon {
-      contents: targetIcon
+      contents: flagIcon
     }
 
     title {
@@ -2767,9 +987,15 @@ export pullRequestCard = frame : processEvent {
   }
 }
 
-@variants(forkedFromDivider, contextClearedDivider, compactionSkippedDivider)
-export compactionDivider = frame {
-  meta: {presentation: "compaction", renderer: "notice"},
+// A boundary the whole chat shares. Compaction is a step in the activity strip and never draws one.
+@variants(harnessQueuedDivider, forkedFromDivider, contextClearedDivider)
+export harnessSwitchedDivider = frame {
+  doc: "Drawn where the Agent changed. The chat, its files and its history stay the same. A side chat of a Bot adds This chat only.",
+  meta: {
+    presentation: "harness-switched",
+    renderer: "notice",
+    source: "status record"
+  },
   width: 592px,
   height: 24px,
   layout: {
@@ -2780,7 +1006,7 @@ export compactionDivider = frame {
       align-items: .center
     }
   },
-  children: [lineL, lbl, lineR],
+  children: [lineL, mark, lineR],
 
   lineL = frame {
     width: 100%,
@@ -2788,15 +1014,27 @@ export compactionDivider = frame {
     fill: c.border.strong
   }
 
-  lbl = text {
-    fill: c.ink.secondary,
-    contents: "Context compacted · 48k to 12k tokens",
-    font-size: n.typeSize.micro,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.micro,
-    font-features: .tabular-figures,
-    vertical-align: .center
+  mark = frame {
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [agent, lbl],
+
+    agent = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.agent-icon,
+      contents: claudeIcon
+    }
+
+    lbl = text {
+      fill: c.ink.secondary,
+      contents: "Switched from Codex to Claude",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
   }
 
   lineR = frame {
@@ -2806,30 +1044,48 @@ export compactionDivider = frame {
   }
 }
 
-export forkedFromDivider = frame : compactionDivider {
+export harnessQueuedDivider = frame : harnessSwitchedDivider {
+  doc: "The Agent changed while a turn runs. The switch waits in the queue with the message and applies once the turn ends.",
+  meta: {presentation: "harness-queued", renderer: "local"},
+
+  mark {
+    lbl {
+      contents: "Claude takes over after this turn"
+    }
+  }
+}
+
+export forkedFromDivider = frame : harnessSwitchedDivider {
+  doc: .nil,
   meta: {card: "forkedFrom", renderer: "card"},
 
-  lbl {
-    contents: "Forked from · Scroll restoration"
+  mark {
+    agent {
+      display: .none
+    }
+
+    lbl {
+      contents: "Forked from Scroll restoration"
+    }
   }
 }
 
-export contextClearedDivider = frame : compactionDivider {
+export contextClearedDivider = frame : harnessSwitchedDivider {
+  doc: .nil,
   meta: {presentation: "contextCleared", renderer: "notice"},
 
-  lbl {
-    contents: "Context cleared"
+  mark {
+    agent {
+      display: .none
+    }
+
+    lbl {
+      contents: "Context cleared"
+    }
   }
 }
 
-export compactionSkippedDivider = frame : compactionDivider {
-  meta: {presentation: "compactionSkipped", renderer: "notice"},
-
-  lbl {
-    contents: "Compaction skipped"
-  }
-}
-
+// The goal of this chat. It stays above the history while the goal is active.
 export goalBanner = frame {
   meta: {scope: "Current thread"},
   width: 592px,
@@ -2851,7 +1107,7 @@ export goalBanner = frame {
     width: l.size.icon,
     height: l.size.icon,
     fill: c.ink.secondary,
-    contents: targetIcon
+    contents: flagIcon
   }
 
   gTxt = text {
@@ -2883,828 +1139,11 @@ export goalBanner = frame {
   }
 }
 
-// B · Pending decisions stay open. The host owns option IDs, scopes and capabilities. Resolved requests render receipts.
-// Only actionable pending requests enable decisions. A session-only grant must say Allow for session. Keep unknown or expired options in Orca.
-@variants(planApprovalCard, urlApprovalCard, approvalSubmitting)
-export approvalCard = frame {
-  meta: {renderer: "approval", state: "pending", subject: "tool"},
-  width: 592px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  fill: c.surface.sheet,
-  border: c.accent.needs-you-border,
-  corner-radius: 12px,
-  padding: 16px,
-  children: [topRow, descText, cmdPreview, actionsRow],
-
-  topRow = frame {
-    width: 100%,
-    height: 24px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    children: [alertGlyph, titleText, badgeNeeds],
-
-    alertGlyph = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.primary,
-      contents: shieldIcon
-    }
-
-    titleText = text {
-      fill: c.ink.primary,
-      contents: "Allow this command?",
-      font-size: n.typeSize.title,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: 1.4286,
-      vertical-align: .center
-    }
-
-    badgeNeeds = frame {
-      height: 24px,
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [dot, statusText],
-
-      dot = frame : dots.statusDotNeedsYou {}
-
-      statusText = text {
-        fill: c.ink.primary,
-        contents: "Needs You",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-    }
-  }
-
-  descText = text {
-    fill: c.ink.secondary,
-    contents: "Both Always options apply to this exact command in Story Table.",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
-  }
-
-  cmdPreview = frame {
-    width: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-    fill: c.surface.sheet-code,
-    corner-radius: 8px,
-    padding: [8px, 12px],
-    children: [cmdLine1, cmdLine2],
-
-    cmdLine1 = text {
-      fill: c.ink.primary,
-      contents: "git merge --no-ff feature/story-table",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
-
-    cmdLine2 = text {
-      fill: c.ink.secondary,
-      contents: "Story Table · main",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
-  }
-
-  actionsRow = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      grid: {
-        columns: [.auto, .auto, .auto, .auto, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 4px,
-        align-items: .center
-      }
-    },
-    children: [
-      allowOnceBtn,
-      allowAlwaysBtn,
-      denyBtn,
-      denyAlwaysBtn,
-      gapSpacer,
-      openInOrcaBtn
-    ],
-
-    allowOnceBtn = frame : buttons.actionButton {
-      width: 96px,
-      height: 28px,
-      min-width: 48px,
-      padding-top: 0px,
-      padding-left: 12px,
-      padding-bottom: 0px,
-      padding-right: 12px,
-
-      label {
-        contents: "Allow Once"
-      }
-    }
-
-    allowAlwaysBtn = frame : buttons.secondaryButton {
-      width: 104px,
-      height: 28px,
-      min-width: 48px,
-      padding-top: 0px,
-      padding-left: 12px,
-      padding-bottom: 0px,
-      padding-right: 12px,
-
-      label {
-        contents: "Allow Always"
-      }
-    }
-
-    denyBtn = frame : buttons.secondaryButton {
-      width: 68px,
-      height: 28px,
-      min-width: 48px,
-      padding-top: 0px,
-      padding-left: 12px,
-      padding-bottom: 0px,
-      padding-right: 12px,
-
-      label {
-        contents: "Deny"
-      }
-    }
-
-    denyAlwaysBtn = frame : buttons.secondaryButton {
-      width: 104px,
-      height: 28px,
-      min-width: 48px,
-      padding-top: 0px,
-      padding-left: 12px,
-      padding-bottom: 0px,
-      padding-right: 12px,
-
-      label {
-        contents: "Always Deny"
-      }
-    }
-
-    gapSpacer = frame {
-      width: 100%,
-      height: 4px
-    }
-
-    openInOrcaBtn = frame : buttons.ghostButton {
-      width: 116px,
-      height: 28px,
-      min-width: 48px,
-      padding-top: 0px,
-      padding-left: 12px,
-      padding-bottom: 0px,
-      padding-right: 12px,
-
-      label {
-        contents: "Open in Orca"
-      }
-    }
-  }
-}
-
-export planApprovalCard = frame : approvalCard {
-  meta: {renderer: "approval", state: "pending", subject: "plan"},
-
-  actionsRow {
-    allowOnceBtn {
-      width: 116px,
-
-      label {
-        contents: "Approve plan"
-      }
-    }
-
-    denyBtn {
-      width: 132px,
-
-      label {
-        contents: "Request changes"
-      }
-    }
-
-    allowAlwaysBtn {
-      display: .none
-    }
-
-    denyAlwaysBtn {
-      display: .none
-    }
-
-    layout.grid.columns: [.auto, .auto, 1fr, .auto]
-  }
-
-  topRow {
-    alertGlyph {
-      contents: listChecksIcon
-    }
-
-    titleText {
-      contents: "Approve this plan?"
-    }
-  }
-
-  descText {
-    contents: "Approval covers this plan only. File and command permissions still apply."
-  }
-
-  cmdPreview {
-    cmdLine1 {
-      contents: "1. Update ChatTranscript.swift to preserve the scroll anchor."
-    }
-
-    cmdLine2 {
-      contents: "2. Run TranscriptTests and record the timings."
-    }
-  }
-}
-
-// Only valid HTTP(S) URLs can open. Page opened and Completed are separate receipts.
-export urlApprovalCard = frame : approvalCard {
-  meta: {renderer: "approval", state: "pending", subject: "url"},
-
-  actionsRow {
-    denyBtn {
-      width: 80px,
-
-      label {
-        contents: "Decline"
-      }
-    }
-
-    allowAlwaysBtn {
-      display: .none
-    }
-
-    denyAlwaysBtn {
-      display: .none
-    }
-
-    layout.grid.columns: [.auto, .auto, 1fr, .auto],
-
-    allowOnceBtn {
-      label {
-        contents: "Open"
-      }
-    }
-  }
-
-  cmdPreview {
-    cmdLine2 {
-      display: .none
-    }
-
-    cmdLine1 {
-      contents: "https://github.com/example/forcas/pull/84"
-    }
-  }
-
-  topRow {
-    alertGlyph {
-      contents: externalOpenIcon
-    }
-
-    titleText {
-      contents: "Open this page?"
-    }
-  }
-
-  descText {
-    contents: "Open this address once in your default browser."
-  }
-}
-
-export approvalSubmitting = frame : approvalCard {
-  meta: {renderer: "approval", state: "submitting"},
-
-  topRow {
-    badgeNeeds {
-      display: .none
-    }
-
-    titleText {
-      contents: "Submitting approval…"
-    }
-  }
-
-  actionsRow {
-    opacity: 0.45
-  }
-}
-
-// One to four steps. The question owns focus. Esc leaves pending answers visible. Return advances or submits, Command Return submits multiline input. Show Skip only if allowed.
-@variants(askQuestionMultiple, askQuestionFreeText)
-export askQuestionCard = frame {
-  meta: {mode: "single", renderer: "question", state: "pending"},
-  width: 592px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  fill: c.surface.sheet,
-  border: c.accent.needs-you-border,
-  corner-radius: 12px,
-  padding: 16px,
-  children: [qHeader, qTitle, opt1Selected, opt2, optOther, qFooter],
-
-  qHeader = frame {
-    width: 100%,
-    height: 20px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    children: [mark, stepBadge, keyTip],
-
-    mark = frame : dots.statusDotNeedsYou {}
-
-    stepBadge = text {
-      fill: c.ink.secondary,
-      contents: "Question 1 of 2 · Choose one",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
-    }
-
-    keyTip = text {
-      fill: c.ink.secondary,
-      contents: "1–9 to select",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
-    }
-  }
-
-  qTitle = text {
-    fill: c.ink.primary,
-    contents: "When should the chat follow new messages?",
-    font-size: n.typeSize.title,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: 1.4286,
-    vertical-align: .center
-  }
-
-  opt1Selected = frame {
-    width: 100%,
-    height: 48px,
-    layout: {
-      grid: {
-        columns: [20px, 1fr, 12px],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    fill: c.accent.primary-soft,
-    border: {color: c.border.strong, width: l.size.hairline},
-    corner-radius: 8px,
-    padding: [8px, 12px],
-    children: [numKey, optBody, chk],
-
-    numKey = frame : badges.kbdChip {
-      width: 20px,
-      min-width: 20px,
-
-      keyLabel {
-        contents: "1"
-      }
-    }
-
-    optBody = frame {
-      width: 100%,
-      layout: {stack: {direction: .column, align-items: .stretch}},
-      children: [oTitle, oDesc],
-
-      oTitle = text {
-        fill: c.ink.primary,
-        contents: "At the bottom",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
-      }
-
-      oDesc = text {
-        fill: c.ink.secondary,
-        contents: "Keep my place while I read earlier messages.",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-    }
-
-    chk = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.primary,
-      contents: checkIcon
-    }
-  }
-
-  opt2 = frame {
-    width: 100%,
-    height: 48px,
-    layout: {
-      grid: {
-        columns: [20px, 1fr, 12px],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    border: {color: c.border.strong, width: l.size.hairline},
-    corner-radius: 8px,
-    padding: [8px, 12px],
-    children: [numKey, optBody, chk],
-
-    numKey = frame : badges.kbdChip {
-      width: 20px,
-      min-width: 20px,
-
-      keyLabel {
-        contents: "2"
-      }
-    }
-
-    optBody = frame {
-      width: 100%,
-      layout: {stack: {direction: .column, align-items: .stretch}},
-      children: [oTitle, oDesc],
-
-      oTitle = text {
-        fill: c.ink.primary,
-        contents: "Always",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
-      }
-
-      oDesc = text {
-        fill: c.ink.secondary,
-        contents: "Jump to the latest message on every update.",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-    }
-
-    chk = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      display: .none,
-      fill: c.ink.primary,
-      contents: checkIcon
-    }
-  }
-
-  optOther = frame {
-    width: 100%,
-    height: 48px,
-    layout: {
-      grid: {
-        columns: [20px, 1fr, 12px],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    border: {color: c.border.strong, width: l.size.hairline},
-    corner-radius: 8px,
-    padding: [8px, 12px],
-    children: [numKey, otherHint, edit],
-
-    numKey = frame : badges.kbdChip {
-      width: 20px,
-      min-width: 20px,
-
-      keyLabel {
-        contents: "3"
-      }
-    }
-
-    otherHint = text {
-      fill: c.ink.secondary,
-      contents: "Other answer…",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
-    }
-
-    edit = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: editIcon
-    }
-  }
-
-  qFooter = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      grid: {
-        columns: [.auto, 1fr, .auto, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    children: [backBtn, gap, skipBtn, nextBtn],
-
-    backBtn = frame : buttons.disabledButton {
-      width: 68px,
-      height: 28px,
-      min-width: 48px,
-      padding-top: 0px,
-      padding-left: 12px,
-      padding-bottom: 0px,
-      padding-right: 12px,
-
-      label {
-        contents: "Back"
-      }
-    }
-
-    gap = frame {
-      width: 100%,
-      height: 4px
-    }
-
-    skipBtn = frame : buttons.secondaryButton {
-      width: 68px,
-      height: 28px,
-      min-width: 48px,
-      padding-top: 0px,
-      padding-left: 12px,
-      padding-bottom: 0px,
-      padding-right: 12px,
-
-      label {
-        contents: "Skip"
-      }
-    }
-
-    nextBtn = frame : buttons.actionButton {
-      width: 84px,
-      height: 28px,
-      min-width: 48px,
-      padding-top: 0px,
-      padding-left: 12px,
-      padding-bottom: 0px,
-      padding-right: 12px,
-
-      label {
-        contents: "Next"
-      }
-    }
-  }
-}
-
-export askQuestionMultiple = frame : askQuestionCard {
-  meta: {mode: "multiple", renderer: "question", state: "pending"},
-
-  qFooter {
-    nextBtn {
-      label {
-        contents: "Submit"
-      }
-    }
-
-    @with-variant(buttons.secondaryButton)
-    backBtn {}
-  }
-
-  opt2 {
-    fill[0].color: c.accent.primary-soft,
-
-    optBody {
-      oDesc {
-        contents: "Check focus and navigation."
-      }
-
-      oTitle {
-        contents: "Keyboard tests"
-      }
-    }
-
-    chk {
-      display: .visible
-    }
-  }
-
-  opt1Selected {
-    optBody {
-      oDesc {
-        contents: "Check loading and follow behavior."
-      }
-
-      oTitle {
-        contents: "Scroll tests"
-      }
-    }
-  }
-
-  qTitle {
-    contents: "Which checks should run before merging?"
-  }
-
-  qHeader {
-    keyTip {
-      contents: "1–9 to toggle"
-    }
-
-    stepBadge {
-      contents: "Question 2 of 2 · Select all that apply"
-    }
-  }
-}
-
-export askQuestionFreeText = frame : askQuestionCard {
-  meta: {mode: "freeText", renderer: "question", state: "pending"},
-
-  qFooter {
-    nextBtn {
-      label {
-        contents: "Submit"
-      }
-    }
-
-    @with-variant(buttons.secondaryButton)
-    backBtn {}
-  }
-
-  optOther {
-    border[0].color: c.accent.primary-border,
-    layout.grid.columns: [1fr, 12px],
-    border[0].width: 1,
-
-    otherHint {
-      fill[0].color: c.ink.primary,
-      contents: "Loading older messages during a live reply."
-    }
-
-    numKey {
-      display: .none
-    }
-  }
-
-  opt2 {
-    display: .none
-  }
-
-  opt1Selected {
-    display: .none
-  }
-
-  qTitle {
-    contents: "Which case needs a separate test?"
-  }
-
-  qHeader {
-    keyTip {
-      contents: "⌘↩ to submit"
-    }
-
-    stepBadge {
-      contents: "Question 2 of 2 · Written answer"
-    }
-  }
-}
-
-export questionReceipt = frame {
-  meta: {renderer: "question", state: "submitted"},
-  width: 592px,
-  height: 32px,
-  layout: {
-    grid: {
-      columns: [12px, 1fr, .auto],
-      rows: 1fr,
-      column-gap: 8px,
-      align-items: .center
-    }
-  },
-  fill: c.surface.sheet-subtle,
-  corner-radius: 8px,
-  padding: [0px, 12px],
-  children: [check, summary, time],
-
-  check = asset {
-    width: l.size.icon,
-    height: l.size.icon,
-    fill: c.ink.secondary,
-    contents: checkIcon
-  }
-
-  summary = text {
-    fill: c.ink.secondary,
-    contents: "Submitted · At the bottom · Scroll tests, keyboard tests",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
-  }
-
-  time = text {
-    fill: c.ink.secondary,
-    contents: "14:32",
-    font-size: n.typeSize.micro,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.micro,
-    font-features: .tabular-figures,
-    vertical-align: .center
-  }
-}
-
-export approvalReceipt = frame : questionReceipt {
-  meta: {renderer: "approval", state: "resolved"},
-
-  check {
-    contents: checkIcon
-  }
-
-  summary {
-    contents: "Allowed once · Merge feature/story-table"
-  }
-}
-
-export approvalDenied = frame : questionReceipt {
-  meta: {renderer: "approval", state: "denied"},
-
-  check {
-    contents: xCloseIcon
-  }
-
-  summary {
-    contents: "Denied · Merge feature/story-table"
-  }
-}
-
-export approvalCancelled = frame : questionReceipt {
-  meta: {renderer: "approval", state: "cancelled"},
-
-  check {
-    contents: xCloseIcon
-  }
-
-  summary {
-    contents: "Cancelled · Plan review"
-  }
-}
-
-export pageOpenedReceipt = frame : questionReceipt {
-  meta: {renderer: "approval", state: "opened"},
-
-  check {
-    contents: checkIcon
-  }
-
-  summary {
-    contents: "Page opened · github.com"
-  }
-}
-
-// B · Recovery and host actions. Show only safe display fields, never raw payloads.
-// Use the provider reset time. When local action is unavailable keep Open in Orca visible.
-@variants(failureRecoveryCard, usageResume, rewindConfirm)
-export usageLimitCard = frame {
-  meta: {card: "usageLimit", renderer: "card"},
+// Recovery and host actions. Show only safe display fields, never raw payloads. Offer the native action first.
+// Open in Orca stays only where a flow can finish nowhere else, such as sign-in, connectors and imports.
+@variants(usageLimitCard, failureRecoveryCard, usageResume, rewindConfirm)
+export recoveryCard = frame {
+  meta: {renderer: "card"},
   width: 592px,
   layout: {
     grid: {
@@ -3729,7 +1168,7 @@ export usageLimitCard = frame {
 
     uTitle = text {
       fill: c.ink.primary,
-      contents: "Rate limit reached",
+      contents: "Review in Orca",
       font-size: n.typeSize.label,
       font-family: f.family.ui,
       font-style: "Medium",
@@ -3740,7 +1179,7 @@ export usageLimitCard = frame {
 
     uSub = text {
       fill: c.ink.secondary,
-      contents: "Codex usage resets today at 16:00.",
+      contents: "This step can only finish there.",
       font-size: n.typeSize.caption,
       font-family: f.family.ui,
       font-style: "Regular",
@@ -3764,7 +1203,7 @@ export usageLimitCard = frame {
       padding-right: 8px,
 
       label {
-        contents: "Switch account",
+        contents: "Retry",
         font-size: n.typeSize.caption,
         line-height: n.lineHeight.caption
       }
@@ -3787,16 +1226,45 @@ export usageLimitCard = frame {
   }
 }
 
-export failureRecoveryCard = frame : usageLimitCard {
+export usageLimitCard = frame : recoveryCard {
+  doc: "Uses the reset time from the provider. Switch Agent opens the same panel as the editor.",
+  meta: {card: "usageLimit", renderer: "card"},
+
+  uActions {
+    handoffBtn {
+      display: .none
+    }
+
+    switchBtn {
+      label {
+        contents: "Switch Agent"
+      }
+
+      display: .visible
+    }
+  }
+
+  uBody {
+    uTitle {
+      contents: "Rate limit reached"
+    }
+
+    uSub {
+      contents: "Codex usage resets today at 16:00."
+    }
+  }
+}
+
+export failureRecoveryCard = frame : recoveryCard {
   meta: {renderer: "notice", state: "failure"},
   border[0].color: opacity(c.accent.error, 32%),
 
   uActions {
-    switchBtn {
-      label {
-        contents: "Retry"
-      }
+    handoffBtn {
+      display: .none
+    }
 
+    switchBtn {
       display: .visible
     }
   }
@@ -3815,7 +1283,7 @@ export failureRecoveryCard = frame : usageLimitCard {
   aIco {}
 }
 
-export authCard = frame : usageLimitCard {
+export authCard = frame : recoveryCard {
   meta: {card: "auth", renderer: "card"},
 
   uBody {
@@ -3829,7 +1297,7 @@ export authCard = frame : usageLimitCard {
   }
 }
 
-export connectorOfferCard = frame : usageLimitCard {
+export connectorOfferCard = frame : recoveryCard {
   meta: {card: "connectorOffer", renderer: "card"},
 
   uBody {
@@ -3843,7 +1311,7 @@ export connectorOfferCard = frame : usageLimitCard {
   }
 }
 
-export importPlanCard = frame : usageLimitCard {
+export importPlanCard = frame : recoveryCard {
   meta: {card: "importPlan", renderer: "card"},
 
   uBody {
@@ -3857,7 +1325,7 @@ export importPlanCard = frame : usageLimitCard {
   }
 }
 
-export botRequestCard = frame : usageLimitCard {
+export botRequestCard = frame : recoveryCard {
   meta: {card: "botRequest", renderer: "card"},
 
   uBody {
@@ -3871,12 +1339,12 @@ export botRequestCard = frame : usageLimitCard {
   }
 }
 
-export createOfferCard = frame : usageLimitCard {
+export createOfferCard = frame : recoveryCard {
   meta: {card: "createOffer", renderer: "card"},
 
   uBody {
     uTitle {
-      contents: "Create a bot"
+      contents: "Create a Bot"
     }
 
     uSub {
@@ -3885,7 +1353,7 @@ export createOfferCard = frame : usageLimitCard {
   }
 }
 
-export googleSetupCard = frame : usageLimitCard {
+export googleSetupCard = frame : recoveryCard {
   meta: {card: "googleSetup", renderer: "card"},
 
   uBody {
@@ -3899,7 +1367,7 @@ export googleSetupCard = frame : usageLimitCard {
   }
 }
 
-export composioSetupCard = frame : usageLimitCard {
+export composioSetupCard = frame : recoveryCard {
   meta: {card: "composioSetup", renderer: "card"},
 
   uBody {
@@ -3913,7 +1381,7 @@ export composioSetupCard = frame : usageLimitCard {
   }
 }
 
-export webhookCard = frame : usageLimitCard {
+export webhookCard = frame : recoveryCard {
   meta: {card: "webhook", renderer: "card"},
 
   uBody {
@@ -3934,6 +1402,10 @@ export automationBlockedCard = frame : failureRecoveryCard {
     switchBtn {
       display: .none
     }
+
+    handoffBtn {
+      display: .visible
+    }
   }
 
   uBody {
@@ -3947,7 +1419,7 @@ export automationBlockedCard = frame : failureRecoveryCard {
   }
 }
 
-export unknownCard = frame : usageLimitCard {
+export unknownCard = frame : recoveryCard {
   meta: {card: "unknown", renderer: "card"},
 
   uBody {
@@ -3956,12 +1428,12 @@ export unknownCard = frame : usageLimitCard {
     }
 
     uSub {
-      contents: "This item needs a newer version of the client."
+      contents: "Update Forcas to see this item here."
     }
   }
 }
 
-export approvalExpired = frame : usageLimitCard {
+export approvalExpired = frame : recoveryCard {
   meta: {renderer: "approval", state: "expired"},
 
   uBody {
@@ -3975,7 +1447,7 @@ export approvalExpired = frame : usageLimitCard {
   }
 }
 
-export approvalReadOnly = frame : usageLimitCard {
+export approvalReadOnly = frame : recoveryCard {
   meta: {renderer: "approval", state: "readOnly"},
 
   uBody {
@@ -4003,7 +1475,7 @@ export approvalRetry = frame : failureRecoveryCard {
   }
 }
 
-export turnUnconfirmed = frame : usageLimitCard {
+export turnUnconfirmed = frame : recoveryCard {
   meta: {renderer: "turn", state: "unconfirmed"},
 
   uBody {
@@ -4013,6 +1485,14 @@ export turnUnconfirmed = frame : usageLimitCard {
 
     uSub {
       contents: "Check the conversation before sending again."
+    }
+  }
+
+  uActions {
+    handoffBtn {
+      label {
+        contents: "Reload"
+      }
     }
   }
 }
@@ -4031,77 +1511,50 @@ export historyFailure = frame : failureRecoveryCard {
   }
 }
 
-export goalAndUsageCards = frame {
-  width: 592px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  children: [goalBanner, usageLimitCard],
-
-  goalBanner = frame : ::goalBanner {
-    width: 100%
-  }
-
-  usageLimitCard = frame : ::usageLimitCard {
-    width: 100%
-  }
-}
-
-// C · Both user+from and card.kind=mail route here. Unknown kinds and untrusted prose never mint a worker identity.
-// Align callbacks to the user edge. The header toggles optional body text. Keep outcome and report link visible. Approval and question requests always render separately.
+// C · Reports from workers and other chats. They stand alone and end the activity strip above.
 @variants(
-  workerCallbackExpanded,
+  workerCallbackHover,
   workerCallbackBlocked,
   agentMailRow,
   dispatchMail,
   agentMailWaiting
 )
 export workerCallbackRow = frame {
+  doc: "A worker reports as a person would, from the right with its own avatar. Click the bubble to open that worker in the middle pane. Long reports stop at eight lines and continue there.",
   meta: {
     card: "mail",
+    code: "Sources/ForcasChatUI/Transcript/AgentMessageCard.swift#AgentMessageCard",
+    open: "worker view",
     outcome: "succeeded",
     renderer: "mail",
-    source: "from.senders"
+    source: "from.senders",
+    web: "Scripts/Canvas/src/Bubbles.tsx#WorkerReport (new)"
   },
   width: 592px,
-  layout: {stack: {justify-content: .end, align-items: .center}},
-  children: bubble,
+  layout: {stack: {justify-content: .end, item-gap: 8px}},
+  children: [bubble, avatar],
 
   bubble = frame {
-    width: 456px,
+    max-width: 428px,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
     fill: c.surface.lens,
     border: {color: c.accent.primary-border, width: l.size.hairline},
     corner-radius: 12px,
-    padding: 12px,
+    padding: [8px, 12px, 12px],
     children: [header, result, details, attachment],
 
     header = frame {
       width: 100%,
-      height: 24px,
+      height: 20px,
       layout: {
         grid: {
-          columns: [20px, .auto, 1fr, .auto, 12px],
+          columns: [.auto, 1fr, .auto, 12px],
           rows: 1fr,
           column-gap: 8px,
           align-items: .center
         }
       },
-      children: [avatar, sender, source, outcome, chev],
-
-      avatar = frame {
-        width: l.size.avatar,
-        height: l.size.avatar,
-        layout: {stack: {justify-content: .center, align-items: .center}},
-        fill: c.surface.sheet,
-        corner-radius: l.radius.avatar,
-        children: glyph,
-
-        glyph = asset {
-          width: l.size.icon,
-          height: l.size.icon,
-          fill: c.ink.agent-icon,
-          contents: codexIcon
-        }
-      }
+      children: [sender, source, outcome, chev],
 
       sender = text {
         fill: c.ink.primary,
@@ -4231,20 +1684,35 @@ export workerCallbackRow = frame {
       }
     }
   }
+
+  avatar = frame {
+    width: l.size.avatar,
+    height: l.size.avatar,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: c.surface.lens,
+    border: {color: c.accent.primary-border, width: l.size.hairline},
+    corner-radius: l.radius.avatar,
+    children: glyph,
+
+    glyph = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.agent-icon,
+      contents: codexIcon
+    }
+  }
 }
 
-export workerCallbackExpanded = frame : workerCallbackRow {
-  meta: {card: "mail", expanded: .true, renderer: "mail"},
+export workerCallbackHover = frame : workerCallbackRow {
+  doc: .nil,
 
   bubble {
+    fill[0].color: c.surface.lens-active,
+
     header {
       chev {
-        contents: chevronDownIcon
+        fill[0].color: c.ink.primary
       }
-    }
-
-    details {
-      display: .visible
     }
   }
 }
@@ -4260,12 +1728,6 @@ export workerCallbackBlocked = frame : workerCallbackRow {
         txt {
           fill[0].color: c.accent.error,
           contents: "Blocked"
-        }
-      }
-
-      avatar {
-        glyph {
-          contents: claudeIcon
         }
       }
 
@@ -4298,6 +1760,12 @@ export workerCallbackBlocked = frame : workerCallbackRow {
       }
     }
   }
+
+  avatar {
+    glyph {
+      contents: claudeIcon
+    }
+  }
 }
 
 export agentMailRow = frame : workerCallbackRow {
@@ -4308,6 +1776,8 @@ export agentMailRow = frame : workerCallbackRow {
       outcome {
         display: .none
       }
+
+      layout.grid.columns: [.auto, 1fr, 12px],
 
       source {
         contents: "Agent mail"
@@ -4336,74 +1806,73 @@ export agentMailRow = frame : workerCallbackRow {
   }
 }
 
-// D · Render only complete, validated assistant visual directives. Keep a single 32 pt row mounted throughout.
-// Respect the per-origin limit with webhook directives. Keep incomplete, invalid or excess input as text. Read at most 512 KiB from the session.
+// D · Render only complete, validated visual directives. Keep the row mounted throughout. Incomplete or invalid input stays text.
+// Respect the per-origin limit with webhook directives. Read at most 512 KiB from the session.
+@variants(inlineVisualTriggerHover)
 export inlineVisualTrigger = frame {
-  doc: "Hover or focus previews the file without moving the transcript. Click or Return opens the modal. Preserve the trigger and its scroll anchor.",
-  meta: {node: "visual", state: "inline"},
-  width: 592px,
-  height: 32px,
-  layout: {stack: {align-items: .center}},
+  doc: "One light row in the history. Hover or focus shows a small preview. Click or Return opens a separate macOS window, so the chat keeps its place.",
+  meta: {
+    node: "visual",
+    opens: "screens/preview-window.elyx#previewWindow",
+    state: "inline",
+    web: "Scripts/Canvas/src/Bubbles.tsx#PreviewTrigger (new)"
+  },
+  height: 28px,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
   fill: c.surface.sheet-subtle,
   border: {color: c.border.strong, width: l.size.hairline},
-  corner-radius: 8px,
-  children: vHeader,
+  corner-radius: l.radius.sm,
+  padding: [0px, 8px],
+  children: [glyph, name, kind, open],
 
-  vHeader = frame {
-    width: 100%,
-    height: 32px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 12px],
-    children: [cIco, vTitle, kind, vActions],
+  glyph = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: chartIcon
+  }
 
-    cIco = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: chartIcon
-    }
+  name = text {
+    fill: c.ink.primary,
+    contents: "Transcript timings",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.label,
+    vertical-align: .center
+  }
 
-    vTitle = text {
-      fill: c.ink.primary,
-      contents: "Transcript timings",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
-    }
+  kind = text {
+    fill: c.ink.secondary,
+    contents: "HTML",
+    font-size: n.typeSize.micro,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.micro,
+    vertical-align: .center
+  }
 
-    kind = text {
-      fill: c.ink.secondary,
-      contents: "HTML",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      vertical-align: .center
-    }
+  open = asset {
+    meta: {help: "Open Preview"},
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.tertiary,
+    contents: externalOpenIcon
+  }
+}
 
-    vActions = text {
-      fill: c.ink.secondary,
-      contents: "Preview",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
+export inlineVisualTriggerHover = frame : inlineVisualTrigger {
+  doc: .nil,
+  meta: {node: "visual", state: "hover"},
+  fill[0].color: c.surface.sheet-hover,
+
+  open {
+    fill[0].color: c.ink.primary
   }
 }
 
 export inlineVisualHover = frame {
-  doc: "Anchor beside the row and flip at window edges. Hover and keyboard focus share one nonmodal preview. Dismiss on exit or Esc.",
+  doc: "Opens after 300 ms beside the row and flips at window edges. Hover and keyboard focus share it. Leaving the row or Esc closes it.",
   meta: {state: "hover"},
   width: 320px,
   height: 220px,
@@ -4862,737 +2331,12 @@ export inlineVisualHover = frame {
 
     open = text {
       fill: c.ink.primary,
-      contents: "Click or press Return to enlarge",
+      contents: "Click to open",
       font-size: n.typeSize.caption,
       font-family: f.family.ui,
       font-style: "Medium",
       line-height: n.lineHeight.caption,
       vertical-align: .center
-    }
-  }
-}
-
-// Use an isolated nonpersistent renderer without a local bridge. Do not reuse the image viewer or embed this panel in the transcript.
-@variants(inlineVisualError, inlineVisualLoading)
-export inlineVisualPopup = frame {
-  doc: "Replace the hover lens with one centered modal. Focus Close and contain Tab. Close or Esc returns focus and scroll position to the trigger.",
-  meta: {state: "modal"},
-  width: 560px,
-  height: 420px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
-  padding: 16px,
-  children: [material, topBar, chart, footer],
-
-  material = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
-
-  topBar = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto, 28px],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    children: [glyph, title, key, close],
-
-    glyph = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: chartIcon
-    }
-
-    title = text {
-      fill: c.ink.primary,
-      contents: "Transcript timings",
-      font-size: n.typeSize.title,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: 1.4286,
-      vertical-align: .center
-    }
-
-    key = text {
-      fill: c.ink.secondary,
-      contents: "Esc",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
-
-    close = frame : icons.iconButton {
-      width: 28px,
-      height: 28px,
-
-      glyph {
-        fill[0].color: c.ink.secondary,
-        contents: xCloseIcon
-      }
-    }
-  }
-
-  chart = frame {
-    width: 100%,
-    height: 308px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
-    fill: c.surface.sheet,
-    corner-radius: 12px,
-    padding: 12px,
-    children: [legend, timings, caption],
-
-    legend = frame {
-      width: 100%,
-      height: 20px,
-      layout: {stack: {align-items: .center, item-gap: 12px}},
-      children: [base, now, units],
-
-      base = frame {
-        layout: {stack: {align-items: .center, item-gap: 4px}},
-        children: [key, value],
-
-        key = frame {
-          width: 8px,
-          height: 8px,
-          fill: c.ink.tertiary
-        }
-
-        value = text {
-          fill: c.ink.secondary,
-          contents: "Baseline",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
-        }
-      }
-
-      now = frame {
-        layout: {stack: {align-items: .center, item-gap: 4px}},
-        children: [key, value],
-
-        key = frame {
-          width: 8px,
-          height: 8px,
-          fill: c.accent.primary
-        }
-
-        value = text {
-          fill: c.ink.secondary,
-          contents: "Current",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
-        }
-      }
-
-      units = text {
-        fill: c.ink.secondary,
-        contents: "Median time in milliseconds · 5 runs",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        font-features: .tabular-figures,
-        vertical-align: .center
-      }
-    }
-
-    timings = frame {
-      width: 100%,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
-      },
-      children: [history, diff, search, paint],
-
-      history = frame {
-        width: 100%,
-        height: 52px,
-        layout: {
-          grid: {
-            columns: [64px, 1fr, .auto],
-            rows: 1fr,
-            column-gap: 8px,
-            align-items: .center
-          }
-        },
-        children: [operation, pair, delta],
-
-        operation = text {
-          fill: c.ink.primary,
-          contents: "History",
-          font-size: n.typeSize.label,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.label,
-          vertical-align: .center
-        }
-
-        pair = frame {
-          width: 100%,
-          layout: {stack: {direction: .column, align-items: .stretch}},
-          children: [base, now],
-
-          base = frame {
-            width: 100%,
-            height: 20px,
-            layout: {stack: {align-items: .center, item-gap: 4px}},
-            children: [bar, value],
-
-            bar = frame {
-              width: 340px,
-              height: 12px,
-              fill: c.ink.tertiary,
-              corner-radius: 4px
-            }
-
-            value = text {
-              fill: c.ink.secondary,
-              contents: "340",
-              font-size: n.typeSize.caption,
-              font-family: f.family.ui,
-              font-style: "Regular",
-              line-height: n.lineHeight.caption,
-              font-features: .tabular-figures,
-              vertical-align: .center
-            }
-          }
-
-          now = frame {
-            width: 100%,
-            height: 20px,
-            layout: {stack: {align-items: .center, item-gap: 4px}},
-            children: [bar, value],
-
-            bar = frame {
-              width: 172px,
-              height: 12px,
-              fill: c.accent.primary,
-              corner-radius: 4px
-            }
-
-            value = text {
-              fill: c.ink.primary,
-              contents: "172",
-              font-size: n.typeSize.caption,
-              font-family: f.family.ui,
-              font-style: "Regular",
-              line-height: n.lineHeight.caption,
-              font-features: .tabular-figures,
-              vertical-align: .center
-            }
-          }
-        }
-
-        delta = text {
-          fill: c.ink.primary,
-          contents: "−49%",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          font-features: .tabular-figures,
-          vertical-align: .center
-        }
-      }
-
-      diff = frame {
-        width: 100%,
-        height: 52px,
-        layout: {
-          grid: {
-            columns: [64px, 1fr, .auto],
-            rows: 1fr,
-            column-gap: 8px,
-            align-items: .center
-          }
-        },
-        children: [operation, pair, delta],
-
-        operation = text {
-          fill: c.ink.primary,
-          contents: "Diff",
-          font-size: n.typeSize.label,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.label,
-          vertical-align: .center
-        }
-
-        pair = frame {
-          width: 100%,
-          layout: {stack: {direction: .column, align-items: .stretch}},
-          children: [base, now],
-
-          base = frame {
-            width: 100%,
-            height: 20px,
-            layout: {stack: {align-items: .center, item-gap: 4px}},
-            children: [bar, value],
-
-            bar = frame {
-              width: 264px,
-              height: 12px,
-              fill: c.ink.tertiary,
-              corner-radius: 4px
-            }
-
-            value = text {
-              fill: c.ink.secondary,
-              contents: "264",
-              font-size: n.typeSize.caption,
-              font-family: f.family.ui,
-              font-style: "Regular",
-              line-height: n.lineHeight.caption,
-              font-features: .tabular-figures,
-              vertical-align: .center
-            }
-          }
-
-          now = frame {
-            width: 100%,
-            height: 20px,
-            layout: {stack: {align-items: .center, item-gap: 4px}},
-            children: [bar, value],
-
-            bar = frame {
-              width: 148px,
-              height: 12px,
-              fill: c.accent.primary,
-              corner-radius: 4px
-            }
-
-            value = text {
-              fill: c.ink.primary,
-              contents: "148",
-              font-size: n.typeSize.caption,
-              font-family: f.family.ui,
-              font-style: "Regular",
-              line-height: n.lineHeight.caption,
-              font-features: .tabular-figures,
-              vertical-align: .center
-            }
-          }
-        }
-
-        delta = text {
-          fill: c.ink.primary,
-          contents: "−44%",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          font-features: .tabular-figures,
-          vertical-align: .center
-        }
-      }
-
-      search = frame {
-        width: 100%,
-        height: 52px,
-        layout: {
-          grid: {
-            columns: [64px, 1fr, .auto],
-            rows: 1fr,
-            column-gap: 8px,
-            align-items: .center
-          }
-        },
-        children: [operation, pair, delta],
-
-        operation = text {
-          fill: c.ink.primary,
-          contents: "Search",
-          font-size: n.typeSize.label,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.label,
-          vertical-align: .center
-        }
-
-        pair = frame {
-          width: 100%,
-          layout: {stack: {direction: .column, align-items: .stretch}},
-          children: [base, now],
-
-          base = frame {
-            width: 100%,
-            height: 20px,
-            layout: {stack: {align-items: .center, item-gap: 4px}},
-            children: [bar, value],
-
-            bar = frame {
-              width: 212px,
-              height: 12px,
-              fill: c.ink.tertiary,
-              corner-radius: 4px
-            }
-
-            value = text {
-              fill: c.ink.secondary,
-              contents: "212",
-              font-size: n.typeSize.caption,
-              font-family: f.family.ui,
-              font-style: "Regular",
-              line-height: n.lineHeight.caption,
-              font-features: .tabular-figures,
-              vertical-align: .center
-            }
-          }
-
-          now = frame {
-            width: 100%,
-            height: 20px,
-            layout: {stack: {align-items: .center, item-gap: 4px}},
-            children: [bar, value],
-
-            bar = frame {
-              width: 116px,
-              height: 12px,
-              fill: c.accent.primary,
-              corner-radius: 4px
-            }
-
-            value = text {
-              fill: c.ink.primary,
-              contents: "116",
-              font-size: n.typeSize.caption,
-              font-family: f.family.ui,
-              font-style: "Regular",
-              line-height: n.lineHeight.caption,
-              font-features: .tabular-figures,
-              vertical-align: .center
-            }
-          }
-        }
-
-        delta = text {
-          fill: c.ink.primary,
-          contents: "−45%",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          font-features: .tabular-figures,
-          vertical-align: .center
-        }
-      }
-
-      paint = frame {
-        width: 100%,
-        height: 52px,
-        layout: {
-          grid: {
-            columns: [64px, 1fr, .auto],
-            rows: 1fr,
-            column-gap: 8px,
-            align-items: .center
-          }
-        },
-        children: [operation, pair, delta],
-
-        operation = text {
-          fill: c.ink.primary,
-          contents: "Render",
-          font-size: n.typeSize.label,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.label,
-          vertical-align: .center
-        }
-
-        pair = frame {
-          width: 100%,
-          layout: {stack: {direction: .column, align-items: .stretch}},
-          children: [base, now],
-
-          base = frame {
-            width: 100%,
-            height: 20px,
-            layout: {stack: {align-items: .center, item-gap: 4px}},
-            children: [bar, value],
-
-            bar = frame {
-              width: 168px,
-              height: 12px,
-              fill: c.ink.tertiary,
-              corner-radius: 4px
-            }
-
-            value = text {
-              fill: c.ink.secondary,
-              contents: "168",
-              font-size: n.typeSize.caption,
-              font-family: f.family.ui,
-              font-style: "Regular",
-              line-height: n.lineHeight.caption,
-              font-features: .tabular-figures,
-              vertical-align: .center
-            }
-          }
-
-          now = frame {
-            width: 100%,
-            height: 20px,
-            layout: {stack: {align-items: .center, item-gap: 4px}},
-            children: [bar, value],
-
-            bar = frame {
-              width: 92px,
-              height: 12px,
-              fill: c.accent.primary,
-              corner-radius: 4px
-            }
-
-            value = text {
-              fill: c.ink.primary,
-              contents: "92",
-              font-size: n.typeSize.caption,
-              font-family: f.family.ui,
-              font-style: "Regular",
-              line-height: n.lineHeight.caption,
-              font-features: .tabular-figures,
-              vertical-align: .center
-            }
-          }
-        }
-
-        delta = text {
-          fill: c.ink.primary,
-          contents: "−45%",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          font-features: .tabular-figures,
-          vertical-align: .center
-        }
-      }
-    }
-
-    caption = frame {
-      width: 100%,
-      height: 20px,
-      layout: {
-        stack: {
-          justify-content: .space-between,
-          align-items: .center,
-          item-gap: 8px
-        }
-      },
-      border: {color: c.border.strong, width: l.size.hairline, sides: .top},
-      children: [scale, comparison],
-
-      scale = text {
-        fill: c.ink.secondary,
-        contents: "Lower is faster",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-
-      comparison = text {
-        fill: c.ink.secondary,
-        contents: "main / fix-scroll",
-        font-size: n.typeSize.micro,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
-      }
-    }
-  }
-
-  footer = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    children: [file, open],
-
-    file = text {
-      fill: c.ink.secondary,
-      contents: "timings.html",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
-
-    open = frame : buttons.secondaryButton {
-      height: 28px,
-      min-width: 24px,
-      padding-top: 0px,
-      padding-left: 12px,
-      padding-bottom: 0px,
-      padding-right: 12px,
-
-      label {
-        contents: "Open in Orca"
-      }
-    }
-  }
-}
-
-@variants(inlineVisualMissing, inlineVisualRestricted)
-export inlineVisualError = frame : inlineVisualPopup {
-  meta: {state: "failed"},
-  overrides: [insert(fallback, after = inlineVisualPopup.chart)],
-
-  chart {
-    display: .none
-  }
-
-  fallback = frame {
-    width: 100%,
-    height: 308px,
-    layout: {
-      stack: {
-        direction: .column,
-        justify-content: .center,
-        align-items: .center,
-        item-gap: 12px
-      }
-    },
-    fill: c.surface.sheet,
-    corner-radius: 12px,
-    children: [anchor, title, description, retry],
-
-    anchor = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: alertCircleIcon
-    }
-
-    title = text {
-      fill: c.ink.primary,
-      contents: "Couldn’t load the preview",
-      font-size: n.typeSize.title,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: 1.4286,
-      vertical-align: .center
-    }
-
-    description = text {
-      fill: c.ink.secondary,
-      contents: "The session was disconnected.",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
-    }
-
-    retry = frame {
-      width: 80px,
-      height: 28px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
-
-      label = text {
-        fill: c.ink.on-accent,
-        contents: "Retry",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        align: .center,
-        vertical-align: .center
-      }
-    }
-  }
-}
-
-export inlineVisualLoading = frame : inlineVisualPopup {
-  meta: {state: "loading"},
-  overrides: [insert(progress, after = inlineVisualPopup.chart)],
-
-  chart {
-    display: .none
-  }
-
-  progress = frame {
-    width: 100%,
-    height: 308px,
-    layout: {
-      stack: {justify-content: .center, align-items: .center, item-gap: 8px}
-    },
-    fill: c.surface.sheet,
-    corner-radius: 12px,
-    children: [dot, state],
-
-    dot = frame : dots.statusDotRunning {}
-
-    state = text {
-      fill: c.ink.primary,
-      contents: "Loading preview…",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
-    }
-  }
-}
-
-export inlineVisualMissing = frame : inlineVisualError {
-  meta: {state: "missing"},
-
-  fallback {
-    retry {
-      display: .none
-    }
-
-    title {
-      contents: "File not found"
-    }
-
-    description {
-      contents: "The file is no longer in this session."
-    }
-  }
-}
-
-export inlineVisualRestricted = frame : inlineVisualError {
-  meta: {state: "restricted"},
-
-  fallback {
-    retry {
-      display: .none
-    }
-
-    title {
-      contents: "Preview unavailable"
-    }
-
-    description {
-      contents: "The file exceeds the 512 KiB preview limit."
     }
   }
 }
@@ -5608,17 +2352,24 @@ bodyLine = text {
   vertical-align: .center
 }
 
-// Above 600 UTF-16 units or at eight newlines, cap the collapsed body at 176 pt. Hover reveals time, copy and rewind when permitted.
-@variants(userMessageLong)
+// A bubble hugs its text up to 456 pt, then wraps. Above 600 UTF-16 units or at eight newlines the text folds at 176 pt.
+@variants(userMessageShort, userMessageLong)
 export userMessageRow = frame {
-  meta: {renderer: "user"},
+  doc: "Hug content. The bubble is as wide as its longest line and stops at 456 pt, where text wraps. Never give it a fixed or a filled width. Hover shows the time, Copy and Rewind.",
+  meta: {
+    code: "Sources/ForcasChatUI/Transcript/UserBubble.swift#UserBubble",
+    maxWidth: 456,
+    renderer: "user",
+    sizing: "hug content",
+    web: "Scripts/Canvas/src/Bubbles.tsx#UserBubble (new)"
+  },
   width: 592px,
   layout: {stack: {justify-content: .end, align-items: .center}},
   children: bubble,
 
   bubble = frame {
-    width: 456px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+    max-width: 456px,
+    layout: {stack: {direction: .column, item-gap: 8px}},
     fill: c.surface.sheet-hover,
     corner-radius: 12px,
     padding: [8px, 12px],
@@ -5672,7 +2423,7 @@ export userMessageRow = frame {
     }
 
     msgText = text : bodyLine {
-      width: 100%,
+      max-width: 432px,
       contents: "Check that loading older messages keeps my place. Compare timings with main.",
       vertical-align: .top
     }
@@ -5715,7 +2466,7 @@ export userMessageRow = frame {
 
           label = text {
             fill: c.ink.primary,
-            contents: "Show more",
+            contents: "Show More",
             font-size: n.typeSize.caption,
             font-family: f.family.ui,
             font-style: "Medium",
@@ -5759,6 +2510,20 @@ export userMessageRow = frame {
   }
 }
 
+export userMessageShort = frame : userMessageRow {
+  doc: "Two words make a small bubble. It never stretches.",
+
+  bubble {
+    pillMeta {
+      display: .none
+    }
+
+    msgText {
+      contents: "Ship it."
+    }
+  }
+}
+
 export userMessageLong = frame : userMessageRow {
   bubble {
     pillMeta {
@@ -5794,7 +2559,7 @@ export assistantMessageRow = frame {
   }
 }
 
-// Liquid Ink spans 180 ms. New text settles from blur 1.8, y +1.5 and opacity 0 to crisp baseline at opacity 1. The optical tip is 2 × 12. Reserve trailing space.
+// Liquid Ink spans 180 ms. New text only fades from 0 to 1. It never blurs, moves or types letter by letter. The 2 × 12 bead arrives with the last words, so it is never brighter than they are. Reserve trailing space.
 @variants(streamingTextReduced)
 export streamingTextLiquidInk = frame {
   meta: {renderer: "assistant", streaming: .true},
@@ -5831,7 +2596,6 @@ export streamingTextLiquidInk = frame {
     settlingMid = text {
       opacity: 0.76,
       fill: c.ink.primary,
-      filter: {type: .gaussian-blur, radius: 0.6px},
       contents: "keyboard ",
       font-size: n.typeSize.body,
       font-family: f.family.ui,
@@ -5843,7 +2607,6 @@ export streamingTextLiquidInk = frame {
     incomingTail = text {
       opacity: 0.46,
       fill: c.ink.primary,
-      filter: {type: .gaussian-blur, radius: 1.2px},
       contents: "shortcuts",
       font-size: n.typeSize.body,
       font-family: f.family.ui,
@@ -5861,7 +2624,7 @@ export streamingTextLiquidInk = frame {
       tip = frame {
         width: 2px,
         height: 12px,
-        opacity: 0.52,
+        opacity: 0.24,
         transform: [1, 0, -1, 0, 1, 0],
         fill: c.ink.secondary,
         corner-radius: l.radius.pill
@@ -5874,36 +2637,24 @@ export streamingTextReduced = frame : streamingTextLiquidInk {
   meta: {reduceMotion: .true},
 
   activeRevealLine {
+    capillaryTip {
+      display: .none
+    }
+
     settlingMid {
-      opacity: 1,
-      filter[0]: .nil
+      opacity: 1
     }
 
     incomingTail {
-      opacity: 1,
-      filter[0]: .nil
-    }
-
-    capillaryTip {
-      display: .none
+      opacity: 1
     }
   }
 }
 
 export assistantProtocolReply = frame {
   width: 592px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  children: [
-    compactedDivider,
-    agentMailCard,
-    message,
-    inlineVisualCard,
-    prRollupCard
-  ],
-
-  compactedDivider = frame : compactionDivider {
-    width: 100%
-  }
+  layout: {stack: {direction: .column, item-gap: 8px}},
+  children: [agentMailCard, message, inlineVisualCard, prRollupCard],
 
   agentMailCard = frame : workerCallbackRow {
     width: 100%
@@ -5913,13 +2664,9 @@ export assistantProtocolReply = frame {
     width: 100%
   }
 
-  inlineVisualCard = frame : inlineVisualTrigger {
-    width: 100%
-  }
+  inlineVisualCard = frame : inlineVisualTrigger {}
 
-  prRollupCard = frame : pullRequestCard {
-    width: 100%
-  }
+  prRollupCard = frame : pullRequestCard {}
 }
 
 // Image attachments use a 680 × 480 viewer with paging, zoom and pan. Render only supplied images. These are independent examples for generated, viewed and unavailable images.
@@ -6205,7 +2952,10 @@ export jumpToLatest = frame {
 // Assistant content · Keep prose and attachments separate from activity. Only parsed directives get host actions or a visual trigger.
 // Code scrolls horizontally. Mermaid and HTML code previews have their own Preview and Code controls. A visual directive never mounts inside a code fence.
 export markdownReply = frame {
-  meta: {renderer: "assistant"},
+  meta: {
+    renderer: "assistant",
+    web: "Scripts/Canvas/src/Markdown.tsx#Markdown (new)"
+  },
   width: 592px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
   children: [
@@ -6469,7 +3219,7 @@ export markdownReply = frame {
   code = frame {
     width: 100%,
     layout: {stack: {direction: .column, align-items: .stretch}},
-    fill: c.surface.sheet-code,
+    fill: c.syntax.block,
     corner-radius: 8px,
     children: [codeHeader, source],
 
@@ -6517,7 +3267,8 @@ export markdownReply = frame {
       children: [condition, call, end],
 
       condition = text {
-        fill: c.ink.primary,
+        fill: c.syntax.ink,
+        subrange: {range: [0, 2], fill: c.syntax.keyword},
         contents: "if isFollowing {",
         font-size: n.typeSize.caption,
         font-family: f.family.mono,
@@ -6527,7 +3278,8 @@ export markdownReply = frame {
       }
 
       call = text {
-        fill: c.ink.primary,
+        fill: c.syntax.ink,
+        subrange: {range: [4, 18], fill: c.syntax.function},
         contents: "    scrollToBottom()",
         font-size: n.typeSize.caption,
         font-family: f.family.mono,
@@ -6537,7 +3289,7 @@ export markdownReply = frame {
       }
 
       end = text {
-        fill: c.ink.primary,
+        fill: c.syntax.ink,
         contents: "}",
         font-size: n.typeSize.caption,
         font-family: f.family.mono,
@@ -6702,7 +3454,7 @@ export turnInterrupted = frame {
 dispatchLibrary = frame {
   doc: "Turn activity and the independent sessionWorkers projection. Same-name handoffs keep their own launch identity.",
   left: 320px,
-  top: 4704px,
+  top: 3040px,
   width: 640px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 32px}},
   fill: c.surface.sheet,
@@ -6725,14 +3477,6 @@ dispatchLibrary = frame {
   ]
 }
 
-export turnWorking = frame : workingStatusWithWorkerDock {
-  meta: {card: "activity", renderer: "turn", source: "turn.working"},
-
-  workerDockChip {
-    display: .none
-  }
-}
-
 @variants(
   dispatchReopened,
   dispatchFollowUp,
@@ -6750,6 +3494,7 @@ export dispatchCard = frame {
     card: "agent-start",
     dispatchId: "profile",
     expanded: .false,
+    open: "worker view",
     source: "sessionWorkers",
     state: "working"
   },
@@ -7077,12 +3822,13 @@ export dispatchCompleted = frame : dispatchCard {
 
   header {
     live {
+      mark {
+        display: .none
+      }
+
       label {
         contents: "Completed"
       }
-
-      @with-variant(dots.statusDotUnread)
-      mark {}
     }
   }
 }
@@ -7291,7 +4037,7 @@ export dispatchExpanded = frame : dispatchCard {
 mailLibrary = frame {
   doc: "Folded reports, owner attribution and in-place mail delivery. The personal queue excludes all of these rows.",
   left: 1280px,
-  top: 4704px,
+  top: 3040px,
   width: 640px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 32px}},
   fill: c.surface.sheet,
@@ -7580,13 +4326,13 @@ export dispatchMailExpanded = frame : dispatchMail {
         width: 100%,
         height: 28px,
         layout: {stack: {align-items: .center, item-gap: 8px}},
-        fill: c.surface.sheet-code,
+        fill: c.syntax.bg,
         corner-radius: 8px,
         padding: [0px, 8px],
         children: command,
 
         command = text {
-          fill: c.ink.secondary,
+          fill: c.syntax.ink,
           contents: "swift test --filter ScrollRestorationTests",
           font-size: n.typeSize.caption,
           font-family: f.family.mono,
@@ -7646,11 +4392,7 @@ export itemOwnerMail = frame : dispatchMail {
         display: .hidden
       }
 
-      avatar {
-        glyph {
-          contents: botIcon
-        }
-      }
+      layout.grid.columns: [.auto, 1fr, 12px],
 
       sender {
         contents: "Sam"
@@ -7673,6 +4415,12 @@ export itemOwnerMail = frame : dispatchMail {
       summary {
         contents: "Attach just the timings. Keep the raw trace local."
       }
+    }
+  }
+
+  avatar {
+    glyph {
+      contents: botIcon
     }
   }
 }
@@ -7719,8 +4467,10 @@ export agentMailWaiting = frame : workerCallbackRow {
       }
 
       chev {
-        display: .hidden
+        display: .none
       }
+
+      layout.grid.columns: [.auto, 1fr, .auto],
 
       source {
         contents: "Report · #3"
@@ -7742,24 +4492,10 @@ export agentMailWaiting = frame : workerCallbackRow {
     width: 100%,
     height: 24px,
     layout: {stack: {align-items: .center, item-gap: 8px}},
-    children: [send, steer, edit, remove, ring, status],
+    children: [send, edit, remove, ring, status],
 
+    // The one send action. It reads Steer while a turn runs, Send while the chat is idle and Retry after a failure.
     send = frame : buttons.actionButton {
-      height: 24px,
-      min-width: 24px,
-      padding-top: 0px,
-      padding-left: 8px,
-      padding-bottom: 0px,
-      padding-right: 8px,
-
-      label {
-        contents: "Send",
-        font-size: n.typeSize.caption,
-        line-height: n.lineHeight.caption
-      }
-    }
-
-    steer = frame : buttons.secondaryButton {
       height: 24px,
       min-width: 24px,
       padding-top: 0px,
@@ -7835,14 +4571,12 @@ export agentMailSending = frame : agentMailWaiting {
       outcome {
         display: .none
       }
+
+      layout.grid.columns: [.auto, 1fr]
     }
 
     delivery {
       send {
-        display: .none
-      }
-
-      steer {
         display: .none
       }
 
@@ -7918,6 +4652,8 @@ export agentMailDelivered = frame : agentMailWaiting {
         }
       }
 
+      layout.grid.columns: [.auto, 1fr, .auto, 12px],
+
       chev {
         display: .visible
       }
@@ -7933,7 +4669,7 @@ export agentMailDelivered = frame : agentMailWaiting {
 responseLibrary = frame {
   doc: "Item questions, outgoing session requests, rewind and host-provided recovery options.",
   left: 2240px,
-  top: 4704px,
+  top: 3040px,
   width: 640px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 32px}},
   fill: c.surface.sheet,
@@ -7941,8 +4677,6 @@ responseLibrary = frame {
   corner-radius: l.radius.window,
   padding: [32px, 24px, 24px],
   children: [
-    itemQuestion,
-    itemAnswered,
     sentSessionRequest,
     sentHandoff,
     rewindConfirm,
@@ -7955,138 +4689,6 @@ responseLibrary = frame {
     restartResume,
     hostLink
   ]
-}
-
-@variants(itemAnswered)
-export itemQuestion = frame {
-  meta: {
-    by: "other-chat",
-    card: "bot-item-note",
-    change: "commented.question",
-    questionId: "build-3",
-    state: "open"
-  },
-  width: 592px,
-  layout: {
-    grid: {
-      columns: [1fr, .auto],
-      rows: 1fr,
-      column-gap: 8px,
-      align-items: .center
-    }
-  },
-  fill: c.surface.sheet,
-  border: c.accent.needs-you-border,
-  corner-radius: l.radius.card,
-  padding: 12px,
-  children: [content, open],
-
-  content = frame {
-    width: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-    children: [header, question],
-
-    header = frame {
-      width: 100%,
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [title, from, status],
-
-      title = text {
-        fill: c.ink.primary,
-        contents: "#3 · Transcript speed",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
-      }
-
-      from = text {
-        fill: c.ink.secondary,
-        contents: "Mira · UI review",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-
-      status = frame {
-        layout: {stack: {align-items: .center, item-gap: 4px}},
-        children: [mark, check, label],
-
-        mark = frame : dots.statusDotNeedsYou {}
-
-        check = asset {
-          width: l.size.icon,
-          height: l.size.icon,
-          display: .none,
-          fill: c.ink.secondary,
-          contents: checkIcon
-        }
-
-        label = text {
-          fill: c.ink.primary,
-          contents: "Needs You",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
-        }
-      }
-    }
-
-    question = text {
-      fill: c.ink.primary,
-      contents: "Should the report include the first cold launch?",
-      font-size: n.typeSize.body,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: 1.5385,
-      vertical-align: .center
-    }
-  }
-
-  open = frame : buttons.secondaryButton {
-    height: 28px,
-    min-width: 24px,
-    padding-top: 0px,
-    padding-left: 12px,
-    padding-bottom: 0px,
-    padding-right: 12px,
-
-    label {
-      contents: "Open Item",
-      font-size: n.typeSize.label,
-      line-height: n.lineHeight.label
-    }
-  }
-}
-
-export itemAnswered = frame : itemQuestion {
-  meta: {needsYou: .false, state: "answered"},
-  border[0].color: c.border.strong,
-  border[0].width: l.size.hairline,
-
-  content {
-    header {
-      status {
-        label {
-          fill[0].color: c.ink.secondary,
-          contents: "Answered"
-        }
-
-        mark {
-          display: .none
-        }
-
-        check {
-          display: .visible
-        }
-      }
-    }
-  }
 }
 
 @variants(sentHandoff)
@@ -8175,7 +4777,7 @@ export sentHandoff = frame : sentSessionRequest {
 
 // Use the selected checkpoint and host-provided scope. Only offer a local rewind when the callback is available.
 @variants(rewindUnavailable, rewindResult)
-export rewindConfirm = frame : usageLimitCard {
+export rewindConfirm = frame : recoveryCard {
   meta: {card: "rewindCheckpoint", scope: "conversation", state: "confirm"},
 
   uActions {
@@ -8265,7 +4867,7 @@ export rewindResult = frame : rewindConfirm {
 
 // Continue, Cancel and Switch are independent capabilities. Never offer a switch without a verified destination.
 @variants(usageWaiting, usageFailed, interruptedResume, restartResume)
-export usageResume = frame : usageLimitCard {
+export usageResume = frame : recoveryCard {
   meta: {
     canContinue: .true,
     canSwitch: .true,
@@ -8285,7 +4887,13 @@ export usageResume = frame : usageLimitCard {
   }
 
   uActions {
-    overrides: [insert(resume, after = .nil)],
+    overrides: [
+      move(
+        recoveryCard.uActions.switchBtn,
+        after = recoveryCard.uActions.handoffBtn
+      ),
+      insert(resume, after = recoveryCard.uActions.switchBtn)
+    ],
 
     switchBtn {
       label {
@@ -8322,11 +4930,11 @@ export usageWaiting = frame : usageResume {
   meta: {canContinue: .false, canSwitch: .false, state: "waiting"},
 
   uActions {
-    switchBtn {
+    resume {
       display: .none
     }
 
-    resume {
+    switchBtn {
       display: .none
     }
   }
@@ -8467,7 +5075,7 @@ export hostLink = frame {
 providerLibrary = frame {
   doc: "Provider tasks and per-turn changes. Provider children never count as orchestration workers.",
   left: 3200px,
-  top: 4704px,
+  top: 3040px,
   width: 640px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 32px}},
   fill: c.surface.sheet,
@@ -8798,108 +5406,153 @@ export providerIncomplete = frame : providerTasks {
   }
 }
 
-// Totals count distinct files in this turn only. The disclosure reuses single-file diffs and the pull request card.
 @variants(turnChangesExpanded)
 export turnChanges = frame {
+  doc: "Ends a turn that changed files. The strip opens to one row per file, and a row opens its diff.",
   meta: {added: 39, expanded: .false, files: 3, removed: 8, scope: "turn"},
   width: 592px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  layout: {stack: {direction: .column, item-gap: 4px}},
   children: [summary, changes],
 
-  summary = frame : gitDiffCollapsed {
-    width: 100%,
+  summary = frame {
+    height: 28px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    fill: c.surface.sheet-subtle,
+    corner-radius: l.radius.sm,
+    padding: [0px, 8px],
+    children: [glyph, files, added, removed, chevron],
 
-    diffHeader {
-      fileGlyph {
-        contents: layersSummaryIcon
-      }
+    glyph = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.secondary,
+      contents: layersSummaryIcon
+    }
 
-      filePath {
-        contents: "3 files changed",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures
-      }
+    files = text {
+      fill: c.ink.secondary,
+      contents: "3 files changed",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.label,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
 
-      statCounts {
-        addCount {
-          contents: "+39"
-        }
+    added = text {
+      fill: c.accent.diff-add-ink,
+      contents: "+39",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
 
-        delCount {
-          contents: "−8"
-        }
-      }
+    removed = text {
+      fill: c.accent.diff-del-ink,
+      contents: "−8",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
+
+    chevron = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.tertiary,
+      contents: chevronRightIcon
     }
   }
 
   changes = frame {
     width: 100%,
     display: .none,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-    padding: [0px, 0px, 0px, 16px],
-    children: [transcript, stream, tests, pr],
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    children: [transcript, stream, tests],
 
-    transcript = frame : gitDiffCard {
-      width: 100%
-    }
-
-    stream = frame : gitDiffCollapsed {
+    transcript = frame : activity.activityEdit {
       width: 100%,
 
-      diffHeader {
-        filePath {
-          contents: "Sources/ForcasChatUI/Transcript/ChatStream.swift"
+      rail {
+        above {
+          opacity: 0
         }
+      }
+    }
 
-        statCounts {
-          addCount {
-            contents: "+9"
+    stream = frame : activity.activityEdit {
+      width: 100%,
+
+      content {
+        line {
+          main {
+            target {
+              contents: "ChatStream.swift"
+            }
           }
 
-          delCount {
-            contents: "−2"
+          result {
+            added {
+              contents: "+9"
+            }
+
+            removed {
+              contents: "−2"
+            }
           }
         }
       }
     }
 
-    tests = frame : gitDiffCollapsed {
+    tests = frame : activity.activityEdit {
       width: 100%,
 
-      diffHeader {
-        filePath {
-          contents: "Tests/ForcasChatUITests/ScrollRestorationTests.swift"
+      rail {
+        below {
+          opacity: 0
         }
+      }
 
-        statCounts {
-          addCount {
-            contents: "+12"
+      content {
+        line {
+          main {
+            target {
+              contents: "ScrollRestorationTests.swift"
+            }
           }
 
-          delCount {
-            contents: "−0"
+          result {
+            added {
+              contents: "+12"
+            }
+
+            removed {
+              contents: "−0"
+            }
           }
         }
       }
-    }
-
-    pr = frame : pullRequestCard {
-      width: 100%
     }
   }
 }
 
 export turnChangesExpanded = frame : turnChanges {
+  doc: .nil,
   meta: {expanded: .true},
 
   summary {
-    diffHeader {
-      chev {
-        contents: chevronDownIcon
-      }
+    files {
+      fill[0].color: c.ink.primary
+    }
+
+    chevron {
+      contents: chevronDownIcon
     }
   }
 

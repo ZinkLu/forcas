@@ -1,0 +1,131 @@
+import "controls/sidebar-row.elyx" as rows
+import "controls/sidebar-subrow.elyx" as leaves
+import "blocks/sidebar.elyx" as sidebarBlock
+import "blocks/sheet-header.elyx" as headers
+import "screens/companion-main.elyx" as main
+
+// Menus drop 4 pt under their segment. A menu on the left shares the segment's left edge, a menu on the right the capsule's right edge.
+export companionChatSwitcher = frame : main.companionMain {
+  doc: "The title opens the chat switcher. Rows, order and marks match the sidebar beside it: a ring for Working, a solid dot for Needs You, a small gray dot for unread. The forcass row opens its Main Chat.",
+  meta: {click: "title segment"},
+  left: 320px,
+  top: 80px,
+  overrides: [insert(switcher, after = main.companionMain.sheetInsetWrapper)],
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      @with-variant(headers.sheetHeaderBotSessionsOpen)
+      sheetTopBar {}
+    }
+  }
+
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          chatsRailWrap {
+            chatsRail {
+              overrides: [
+                insert(
+                  access,
+                  after = sidebarBlock.sidebarBots.navScroll.botsList.botForcass.chatsRailWrap.chatsRail.chat1
+                ),
+                insert(
+                  notes,
+                  after = sidebarBlock.sidebarBots.navScroll.botsList.botForcass.chatsRailWrap.chatsRail.chat2
+                )
+              ]
+            }
+          }
+
+          @with-variant(rows.sidebarRowNeedsYou)
+          botRow {}
+        }
+      }
+    }
+  }
+
+  access = frame : leaves.botChatRowNeedsYou {
+    width: 100%,
+
+    chatTitle {
+      contents: "Review access"
+    }
+  }
+
+  notes = frame : leaves.botChatRow {
+    doc: .nil,
+    width: 100%,
+
+    chatTitle {
+      contents: "Release notes"
+    }
+  }
+
+  switcher = frame : headers.sessionListPopover {
+    doc: .nil,
+    left: 336px,
+    top: 40px,
+    ignore-stack: .true,
+
+    sessions {
+      selected {
+        chatTitle {
+          contents: "Transcript speed"
+        }
+      }
+
+      unread {
+        chatTitle {
+          contents: "Critique of Forcas"
+        }
+      }
+    }
+  }
+}
+
+export companionMoreMenu = frame : main.companionMain {
+  doc: "More replaces the locate button. Reveal in Sidebar scrolls to the open tab and highlights it. Close removes the tab. A Bot chat keeps working in the background after Close.",
+  meta: {click: "More", shortcuts: "⇧⌘L, ⌘W"},
+  left: 1520px,
+  top: 80px,
+  overrides: [insert(menu, after = main.companionMain.sheetInsetWrapper)],
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      @with-variant(headers.sheetHeaderBotMenuOpen)
+      sheetTopBar {}
+    }
+  }
+
+  menu = frame : headers.chatMenu {
+    doc: .nil,
+    top: 40px,
+    right: 16px,
+    ignore-stack: .true,
+
+    close {
+      connections[0].target: companionChatClosed,
+      connections[0].label: "Close"
+    }
+  }
+}
+
+export companionChatClosed = frame : main.companionMainChatOnly {
+  doc: "After Close the Bot’s Main Chat opens. A small notice sits 8 pt above the composer on the right for 6 s. Undo restores the tab in its earlier place.",
+  meta: {
+    closed: "session.tabs.close",
+    seconds: 6,
+    undo: "session.tabs.reopenClosed"
+  },
+  left: 2720px,
+  top: 80px,
+  overrides: [insert(closed, after = main.companionMain.sheetInsetWrapper)],
+
+  closed = frame : headers.chatMenuClosed {
+    doc: .nil,
+    right: 16px,
+    bottom: 100px,
+    ignore-stack: .true
+  }
+}

@@ -1,0 +1,42 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+
+// Heads one group on a kit or library board. The words belong to the board and never ship in the app.
+export boardTitle = frame {
+  left: 320px,
+  top: 80px,
+  width: 592px,
+  height: 32px,
+  layout: {
+    stack: {
+      justify-content: .space-between,
+      align-items: .center,
+      item-gap: 8px
+    }
+  },
+  border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
+  children: [title, detail],
+
+  title = text {
+    fill: c.ink.primary,
+    contents: "Activity",
+    font-size: n.typeSize.heading,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.tight,
+    vertical-align: .center
+  }
+
+  detail = text {
+    fill: c.ink.secondary,
+    contents: "Stacks into one strip",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    font-features: .tabular-figures,
+    vertical-align: .center
+  }
+}

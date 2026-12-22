@@ -591,7 +591,7 @@ export sidebarBots = frame {
     children: botsList,
 
     // Bots list their own side chats. The Main Chat has no row: it cannot be closed, and the Bot row opens it.
-    // Workers live in the content column: dock, roster, approvals and callbacks.
+    // Workers never show here. The header of the middle pane counts and lists them.
     botsList = frame {
       width: 100%,
       layout: {

@@ -3,7 +3,6 @@ import "tokens/lengths.elyx" as lengthTokens
 import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
 import "controls/status-dot.elyx" as dots
-import "resources/assets/port-globe.svg" as portIcon
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
 import "resources/assets/antigravity.svg" as antigravityIcon
@@ -59,62 +58,6 @@ export kbdChip = frame {
     font-features: .tabular-figures,
     align: .center,
     vertical-align: .center
-  }
-}
-
-@variants(portPillActive)
-export portPill = frame {
-  meta: {code: "Sources/Forcas/Workspace/PortPopover.swift#PortTrigger"},
-  left: 40px,
-  top: 200px,
-  height: lengthTokens.size.icon-button,
-  min-width: 76px,
-  layout: {
-    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-  },
-  corner-radius: lengthTokens.radius.pill,
-  padding: [0px, 8px],
-  children: [lens, globe, portText],
-
-  globe = asset {
-    width: lengthTokens.size.icon,
-    height: lengthTokens.size.icon,
-    fill: colorTokens.accent.primary,
-    contents: portIcon
-  }
-
-  portText = text {
-    fill: colorTokens.ink.on-glass,
-    contents: "2 ports",
-    font-size: numTokens.typeSize.micro,
-    font-family: fontTokens.family.ui,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.micro,
-    font-features: .tabular-figures,
-    align: .center,
-    vertical-align: .center
-  }
-
-  lens = frame : glass.controlLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
-}
-
-export portPillActive = frame : portPill {
-  left: 180px,
-  top: 200px,
-
-  portText {
-    fill[0].color: colorTokens.accent.primary
-  }
-
-  lens {
-    border[0].color: colorTokens.accent.primary-border,
-    fill[0].color: colorTokens.surface.lens-active
   }
 }
 
