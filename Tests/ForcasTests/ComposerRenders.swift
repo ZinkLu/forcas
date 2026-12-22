@@ -48,9 +48,9 @@ extension OffscreenTests {
       "current": [
         "model": "model-15", "permissionMode": "ask", "interactionMode": "plan",
         "effort": "high", "fastMode": true, "serviceTier": "priority"
-      ],
-      "contextUsage": ["current": ["used": ["percentage": 84, "usedTokens": 84000]]]
+      ]
     ])
+    composer.contextUsage = .init(percent: 84, tokens: 84000)
     composer.agent = "codex"
     composer.canSend = true
     composer.canAttach = true

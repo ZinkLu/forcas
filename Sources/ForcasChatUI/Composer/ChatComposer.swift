@@ -151,6 +151,12 @@ public struct ChatComposer: View {
         }
       }
       .onChange(of: text) { close() }
+      .onChange(of: state.contextUsage == nil) { _, hidden in
+        // The ring leaves with its reading. Don't strand its panel or a hover it can no longer end.
+        guard hidden else { return }
+        if hover == .context { hover = nil }
+        if menu == .context { close() }
+      }
       .onChange(of: state.commands) { highlighted = 0 }
       .task(id: candidate) { await findFiles() }
       .task(id: hover == .context || insideContext) { await showContextPreview() }
@@ -179,12 +185,12 @@ public struct ChatComposer: View {
           .model, modelTitle, symbol: state.currentOptions.fastMode == true ? "bolt.fill" : nil,
           compact: compact)
       }
-      if let usage = state.currentOptions.contextPercent {
+      if let percent = state.contextUsage?.percent {
         Button {
           present(.context)
         } label: {
-          ComposerContextRing(value: usage).glassBox(menu == .context ? glass.hover : .clear, radius: 6)
-        }.composerControl().accessibilityLabel("Context usage").accessibilityValue("\(usage)%")
+          ComposerContextRing(value: percent).glassBox(menu == .context ? glass.hover : .clear, radius: 6)
+        }.composerControl().accessibilityLabel("Context usage").accessibilityValue("\(percent)%")
           .onHover { track(.context, over: $0) }
       }
       if running { Spacer(minLength: 2) }

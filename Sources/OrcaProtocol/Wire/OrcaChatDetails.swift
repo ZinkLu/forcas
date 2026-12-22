@@ -161,6 +161,8 @@ public struct OrcaChatDetail: Equatable, Sendable {
     else { return nil }
     return max(0, floor((end - start) / 1000))
   }
+  /// What this turn row says about the context. Orca revises it while the turn runs and after it ends.
+  public var context: OrcaContextFacts? { OrcaContextFacts(lifecycle?["contextUsage"]) }
   public let userOrigin: String?
   public let grouped: Bool
   public let subject: OrcaApprovalSubject

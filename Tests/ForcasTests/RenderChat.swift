@@ -131,9 +131,9 @@ extension RenderExamples {
       "current": [
         "permissionMode": running ? "auto" : "accept-edits", "model": "neon", "effort": "xhigh",
         "interactionMode": mode == .projects ? "plan" : "default"
-      ],
-      "contextUsage": ["current": ["used": ["percentage": running ? 48 : 42]]]
+      ]
     ])
+    state.contextUsage = .init(percent: running ? 48 : 42)
     let queue = try XCTUnwrap(
       OrcaQueueCard([
         "messageId": "q", "position": 1, "state": "waiting", "paused": true,

@@ -36,20 +36,14 @@ public struct OrcaComposerOptions: Equatable, Sendable {
   public let fastMode: Bool?
   public let serviceTier: String?
   public let interaction: String?
-  public struct Category: Equatable, Sendable {
-    public let name: String
-    public let tokens: Int
-    public let deferred: Bool
-  }
-  public let window: Int?
-  public let categories: [Category]
   public let hostGoal: Bool
   public let rewind: Bool
+  /// The host's newest facts from the whole journal at the time of this answer. A chat's current reading
+  /// also comes from its rows and live pushes, so never draw this one directly.
+  public let context: OrcaContextFacts?
   public let contextFloorEpoch: String?
   public let contextFloorSequence: Int?
   public let goal: String?
-  public let contextPercent: Int?
-  public let tokens: Int?
   public init(_ raw: JSONValue = .null) {
     let current = raw["current"]
     permission = current?["permissionMode"]?.stringValue
@@ -67,27 +61,7 @@ public struct OrcaComposerOptions: Equatable, Sendable {
     contextFloorSequence = floor?["sequence"]?.intValue
     hostGoal = raw["threadGoal"]?.objectValue != nil
     goal = active?["objective"]?.stringValue?.nonEmpty
-    let context = raw["contextUsage"]?["current"]
-    let used = context?["used"]
-    window = used?["windowTokens"]?.intValue ?? context?["window"]?["tokens"]?.intValue
-    categories = (used?["categories"]?.arrayValue ?? []).prefix(64).compactMap { row in
-      guard let name = row["name"]?.stringValue, let count = row["tokens"]?.intValue, count >= 0 else {
-        return nil
-      }
-      return Category(name: name, tokens: count, deferred: row["deferred"] == true)
-    }
-    let usage = used?["usage"]
-    let count = ["inputTokens", "cacheCreationInputTokens", "cacheReadInputTokens"].compactMap {
-      usage?[$0]?.doubleValue
-    }.reduce(0, +)
-    tokens = used?["usedTokens"]?.intValue ?? (used?["kind"] == "estimate" ? Int(exactly: count) : nil)
-    if let percent = used?["percentage"]?.doubleValue {
-      contextPercent = Int(exactly: percent.rounded())
-    } else if let window = context?["window"]?["tokens"]?.doubleValue, window > 0, let tokens {
-      contextPercent = Int(exactly: (100 * Double(tokens) / window).rounded())
-    } else {
-      contextPercent = nil
-    }
+    context = OrcaContextFacts(raw["contextUsage"]?["current"])
   }
   public static func permissions(_ agent: String?) -> [String] {
     switch agent {

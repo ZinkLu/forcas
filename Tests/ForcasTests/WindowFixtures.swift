@@ -109,9 +109,9 @@ extension WindowSceneTests {
     state.changeOptions = true
     state.canSend = true
     state.catalog = .init([
-      "current": ["model": "gpt-5", "effort": "high", "permissionMode": approvals ? "ask" : "auto"],
-      "contextUsage": ["current": ["used": ["percentage": main ? 80 : 68]]]
+      "current": ["model": "gpt-5", "effort": "high", "permissionMode": approvals ? "ask" : "auto"]
     ])
+    state.contextUsage = .init(percent: main ? 80 : 68)
     var actions = ChatComposerActions()
     actions.dictate = {}
     var turn = ChatTurnIndicator()

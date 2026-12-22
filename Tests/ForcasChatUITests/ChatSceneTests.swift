@@ -239,10 +239,9 @@ final class ChatSceneTests: XCTestCase {
     state.canSend = true
     state.catalog = .init([
       "models": [["id": "gpt-5", "label": "GPT-5", "efforts": [["value": "high", "label": "High"]]]],
-      "current": ["model": "gpt-5", "effort": "high", "permissionMode": "ask"],
-      "contextUsage": ["current": ["used": ["percentage": 68, "usedTokens": 136000]]]
+      "current": ["model": "gpt-5", "effort": "high", "permissionMode": "ask"]
     ])
-    state.contextWindow = 200_000
+    state.contextUsage = .init(percent: 68, tokens: 136_000, window: 200_000)
     var actions = ChatComposerActions()
     actions.dictate = {}
     var turn = ChatTurnIndicator()
