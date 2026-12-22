@@ -4,6 +4,7 @@ import "blocks/sidebar.elyx" as sidebarBlock
 import "controls/glass.elyx" as glass
 import "blocks/file-drawer.elyx" as fileBlock
 import "controls/header-group.elyx" as capsule
+import "blocks/right-drawer-tree.elyx" as trees
 import "blocks/terminal-follow.elyx" as terminal
 import "blocks/sheet-header.elyx" as headers
 import "blocks/icon-rail.elyx" as rail
@@ -96,7 +97,7 @@ export companionFileCodePreview = frame {
     height: 100%
   }
 
-  rightFileTree = frame : fileBlock.fileTreeSidebar {
+  rightFileTree = frame : trees.rightDrawerFiles {
     width: 100%,
     height: 100%
   }
@@ -151,7 +152,7 @@ export companionFileMediaPreview = frame {
     height: 100%
   }
 
-  rightFileTree = frame : fileBlock.fileTreeSidebarRemote {
+  rightFileTree = frame : trees.rightDrawerFilesRemote {
     width: 100%,
     height: 100%
   }
@@ -241,7 +242,7 @@ export companionFileTerminalDrawer = frame {
     }
   }
 
-  rightFileTree = frame : fileBlock.fileTreeSidebarLoading {
+  rightFileTree = frame : trees.rightDrawerFilesLoading {
     width: 100%,
     height: 100%
   }
@@ -332,7 +333,7 @@ export companionFileBinaryPreview = frame {
     height: 100%
   }
 
-  rightFileTree = frame : fileBlock.fileTreeSidebarBinary {
+  rightFileTree = frame : trees.rightDrawerFilesBinary {
     width: 100%,
     height: 100%
   }
@@ -401,7 +402,7 @@ export companionFileMinimalSearch = frame {
     }
   }
 
-  rightFileTree = frame : fileBlock.fileTreeSidebarSearch {
+  rightFileTree = frame : trees.rightDrawerFilesSearch {
     width: 100%,
     height: 100%
   }
@@ -420,36 +421,22 @@ export companionFileVideoPreview = frame : companionFileMediaPreview {
   rightFileTree {
     treeBody {
       fileVideo {
-        fill[0].color: c.surface.shell-selected,
         border[0].color: c.border.subtle,
+        fill[0].color: c.surface.shell-selected,
 
         name {
-          fill[0].color: c.ink.primary,
-          font-style: "Medium"
-        }
-
-        ico {
           fill[0].color: c.ink.primary
         }
 
-        border[0].width: l.size.hairline,
-
-        cloudDot {
-          meta: {label: "Cached"}
-        }
+        border[0].width: l.size.hairline
       }
 
       filePdf {
-        border[0]: .nil,
         fill[0]: .nil,
+        border[0]: .nil,
 
         name {
-          fill[0].color: c.ink.secondary,
-          font-style: "Regular"
-        }
-
-        ico {
-          fill[0].color: c.ink.tertiary
+          fill[0].color: c.ink.secondary
         }
       }
     }
@@ -483,7 +470,7 @@ export companionBotDirectory = frame : main.companionMain {
     }
   }
 
-  drawer = frame : botFiles.botDirectory {
+  drawer = frame : trees.rightDrawerBotFiles {
     doc: .nil,
     width: 100%,
     height: 100%,
@@ -506,7 +493,7 @@ export companionBotDirectoryFile = frame : companionBotDirectory {
     remove(main.companionMain.sheetInsetWrapper)
   ],
 
-  @with-variant(botFiles.botDirectorySelected)
+  @with-variant(trees.rightDrawerBotFilesSelected)
   drawer {}
 
   document = frame : botFiles.botSoulEditor {

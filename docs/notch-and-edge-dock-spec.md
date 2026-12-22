@@ -1,6 +1,6 @@
 # Forcas Notch：四边停靠、监控槽位与单击小窗
 
-给实现 Notch 的工程师和 Agent 使用。它说明 Notch 在摄像头外壳、菜单栏和四条屏幕边上的样子，Workers 和 Usage 的数据从哪来，单击和拖动怎么反应，现有 Swift 代码改哪里，以及四个设计分支怎么合并。
+给实现 Notch 的工程师和 Agent 使用。它说明 Notch 在摄像头外壳、菜单栏和四条屏幕边上的样子，Workers 和 Usage 的数据从哪来，单击和拖动怎么反应，以及现有 Swift 代码改哪里。
 
 ## 审计基线
 
@@ -12,7 +12,7 @@
 | 右边栏对照 | `ZinkLu/elyx-right-drawer-v4`，`d12cec2` |
 | 侧栏对照 | `ZinkLu/elyx-sidebar-shell-v3`，`708aca4`，已经包含在基线里 |
 | macOS 资料 | Apple 文档、Apple 开发者论坛和开源项目，2026-12-22 查阅。当前系统是 macOS 27，Forcas 最低支持 macOS 14 |
-| 改动范围 | 只新增三个文件：本文、`design/elyx/blocks/notch-dock.elyx`、`design/elyx/screens/companion-notch-dock.elyx` |
+| 合流状态 | 已经并进 `ZinkLu/elyx-v4-unified`，旧 Notch 都换掉了，记录在第 12 节 |
 
 阅读说明：
 
@@ -45,7 +45,7 @@
 | 翻页 | 在 Notch 上滚动，一次手势翻一页，Bot 头像不动 | 没有 |
 | 单击 | 原地展开 420 × 400 小窗，顶部只有 `Expand` | 384 × 336，标题里有名称，没有窄栏 |
 | 拖动 | 四条边都能停。离开 32 脱手，靠近 24 吸附，超过 84 松手打开主窗口 | 只认顶边，只看向下的位移 |
-| 合并 | 本分支全是新文件。真实 `git merge` 三个分支 0 冲突，接入步骤完整演练过，全量诊断 0 / 0 / 0 | 按第 12 节做 |
+| 和其他设计合流 | 已完成。设计文件里的旧 Notch 和旧小窗都换成了这里的组件 | 没有要做的，旧名字对照见第 12 节 |
 
 最容易踩的坑：
 
@@ -914,7 +914,7 @@ extension NSScreen {
 
 ## 8. 原型文件
 
-都在 `design/elyx/` 下，两个新文件。没有新增 SVG，图标全部用仓库里已有的官方图标。
+都在 `design/elyx/` 下。没有新增 SVG，图标全部用仓库里已有的官方图标。
 
 ### 8.1 画板：`screens/companion-notch-dock.elyx`
 
@@ -967,8 +967,6 @@ extension NSScreen {
 | 状态点 | 在最终渲染图上逐个取样 522 处状态点（深浅合计），颜色全部正确，没有一个被遮住或变暗 |
 | 对比度 | 在最终渲染图上量了 240 个圆环：弧线对背景最低 3.13:1，图标最低 4.03:1 |
 | 尺寸 | 用 2.2 节的公式重新算了一遍，和画板里每个外形的宽高一致 |
-| 合并演练 | 在临时副本里真实 `git merge` 中间栏 `e7156e0`、右边栏 `d12cec2` 和本分支，0 冲突，全量诊断 0 / 0 / 0 |
-| 接入演练 | 用脚本读取第 12 节的文字和代码块，照字面执行，得到的四个文件和另外手工改的一份逐字节相同。全量诊断 0 / 0 / 0，没有剩下旧 Notch 的引用。再加上右边栏自己的清单，两种先后都是 0 / 0 / 0 |
 | 现有脚本 | `Scripts/audit-chat-protocol.py` 和 `Scripts/check-architecture.sh` 都通过 |
 
 ---
@@ -1016,35 +1014,17 @@ extension NSScreen {
 
 ---
 
-## 12. 四分支合并接入清单
+## 12. 合流记录
 
-### 12.1 现状
+下面的替换都已经在 `ZinkLu/elyx-v4-unified` 上做完，**不用再执行**。留着这一节，是为了能查到旧名字去了哪里。逐行的原始清单在 commit `35f38f9` 的同名文件里。
 
-| 分支 | 位置 | 相对基线 `5c089de` | 和本分支的关系 |
-|---|---|---|---|
-| 左侧栏 `ZinkLu/elyx-sidebar-shell-v3` | `708aca4` | 已经包含在基线里 | 不用再合 |
-| 中间栏 `ZinkLu/elyx-middle-pane-v4` | `e7156e0` | 48 个文件：新增 15，删除 4，修改 29 | 没有同名文件 |
-| 右边栏 `ZinkLu/elyx-right-drawer-v4` | `d12cec2` | 35 个文件，全部新增 | 没有同名文件 |
-| Notch `ZinkLu/elyx-notch-v4` | 本分支 | 3 个文件，全部新增 | — |
+### 12.1 合并顺序
 
-本分支没有接进任何已有文件，所以 `git merge` 不会冲突，合完也不会坏。下面的步骤把旧的 Notch 换成新的。
+中间栏 `e7156e0`（左侧栏 `5c089de` 已经包含在内）→ 右边栏 `d12cec2` → Notch `35f38f9`。两次 `git merge --no-ff` 都是 0 冲突。
 
-行号会变，**以 symbol 为准**。每一处“原来”在指定的位置都只出现一次。代码块按文件里的缩进写，可以直接粘贴。
+### 12.2 旧名字对照
 
-### 12.2 合并顺序
-
-```sh
-git switch -c <集成分支> ZinkLu/elyx-middle-pane-v4
-git merge --no-ff ZinkLu/elyx-right-drawer-v4
-git merge --no-ff ZinkLu/elyx-notch-v4
-(cd design/elyx && elyx diagnostics)   # 这时就应该是 0 / 0 / 0
-```
-
-然后做右边栏文档 `docs/right-drawer-design-and-impl-spec.md` 的第 4 节，再做本节 12.3 到 12.9。两份清单改的地方不重叠，先后可以换。
-
-旧名字对应到哪里：
-
-| 旧 symbol | 新 symbol |
+| 旧 symbol | 现在用 |
 |---|---|
 | `blocks/ambient-pill.elyx` 的 `notchIsland*` | 按宿主选 `menuBarNotch*`、`topEdgeNotch*`、`hardwareIsland*` |
 | `blocks/ambient-pill.elyx` 的 `stickyMinimumChat` | `stickyPanel*` |
@@ -1056,474 +1036,28 @@ git merge --no-ff ZinkLu/elyx-notch-v4
 | 同上，`notchDragSequence` | `edgeDocking` |
 | 同上，`notchReducedMotion` | 不再单独画。规则在 2.7 和 5.7，终点画面是 `notchPendingRelease` |
 
-### 12.3 `screens/ambient-pills.elyx`
+### 12.3 改了哪些文件
 
-这个文件只留下桌面底图和两个主窗口画板。
-
-1. 删除 7 个 symbol，连同各自上方的 `@variants` 和注释：`macosDynamicIsland`、`notchStickyChat`、`ambientPillStates`、`morphSequence`、`notchClickSequence`、`notchDragSequence`、`notchReducedMotion`。
-2. 保留 `menuPreview`、`notchPoppedOut`、`notchPendingRelease`。`companion-window.elyx`、`preview-window.elyx` 和 `glass-states.elyx` 还在用它们，前两个文件不用改。
-3. 替换：
-
-| 位置 | 原来 | 换成 |
-|---|---|---|
-| import | `import "blocks/ambient-pill.elyx" as pills` | `import "blocks/notch-dock.elyx" as notch` |
-| `menuPreview` 上方 | `@variants(macosDynamicIsland, notchStickyChat, notchPoppedOut)` | `@variants(notchPoppedOut)` |
-| `menuPreview` 的 `menuStrip` | `height: 28px,` | `height: 24px,` |
-| `menuPreview` 的 `menuStrip` | `border: {color: c.border.subtle, width: l.size.hairline, sides: .bottom},` | 删除这一行 |
-| `menuPreview` 的 `notchAnchor` | `pills.notchIslandWorkers` | `notch.menuBarNotch` |
-| `notchPoppedOut` 上方 | `@variants(notchDragSequence.finish.released)` | 删除这一行 |
-| `notchPendingRelease` 上方 | `@variants(notchReducedMotion.dragFade)` | 删除这一行 |
-| `notchPendingRelease` 的 `notchAnchor` | `pills.notchIslandNeedsYou` | `notch.menuBarNotchNeedsYou` |
-
-4. `notchPendingRelease` 的 `doc` 那一行换成下面三行。它原来的位置来自 `notchReducedMotion`，那个画板删掉后要自己写：
-
-```elyx
-  doc: "Reduce Motion. The window fades in at its final place and size, with no moving panel and no spring.",
-  left: 320px,
-  top: 840px,
-```
-
-5. 删除没人用的 9 个 import：`dots`、`glass`、`badges`、`terminalIcon`、`chrome`、`messages`、`activity`、`editor`、`harness`。
-
-### 12.4 `screens/glass-states.elyx`
-
-1. `import "blocks/ambient-pill.elyx" as pills` 换成 `import "blocks/notch-dock.elyx" as notch`。
-2. `liquid`、`frost`、`solid` 里各有一个 `attached`，整块替换。
-
-`liquid` 的 `attached`：
-
-```elyx
-  attached = frame {
-    doc: "The notch brings its own glass where the bar has none. In a menu bar it borrows the bar. The chat unfolds from it as one panel with a single backdrop.",
-    width: 100%,
-    layout: {stack: {direction: .column, item-gap: 8px}},
-    children: [idle, sticky],
-
-    idle = frame : desktop.menuPreview {
-      width: 100%,
-      height: 52px,
-      overrides: [insert(edge, after = desktop.menuPreview.notchAnchor)],
-
-      menuStrip {
-        display: .none
-      }
-
-      notchAnchor {
-        display: .none
-      }
-
-      edge = frame : notch.topEdgeNotch {
-        left: 268px,
-        top: 0px
-      }
-    }
-
-    sticky = frame : desktop.menuPreview {
-      width: 100%,
-      height: 448px,
-      overrides: [insert(chat, after = desktop.menuPreview.menuStrip)],
-
-      notchAnchor {
-        @with-variant(notch.menuBarNotchOpen)
-        island {}
-      }
-
-      menuStrip {
-        menus {
-          menuItems {
-            display: .none
-          }
-        }
-      }
-
-      chat = frame : notch.stickyPanel {
-        left: 110px,
-        top: 24px
-      }
-    }
-  }
-```
-
-`frost` 的 `attached`：
-
-```elyx
-  attached {
-    idle {
-      edge {
-        lens {
-          room {
-            pane {
-              filter[0]: .nil,
-              filter[0].type: .background-blur,
-              filter[0].radius: l.frost.notch,
-              fill[0].opacity: 0.68,
-              filter[0].saturation: 1.15
-            }
-          }
-        }
-      }
-    }
-
-    sticky {
-      chat {
-        material {
-          filter[0]: .nil,
-          filter[0].type: .background-blur,
-          fill[0].color: opacity(c.surface.sidebar, 86%),
-          filter[0].radius: l.frost.sidebar,
-          filter[0].saturation: 1.15
-        }
-      }
-    }
-  }
-```
-
-`solid` 的 `attached`：
-
-```elyx
-  attached {
-    idle {
-      edge {
-        lens {
-          room {
-            pane {
-              fill[0].color: opacity(c.surface.notch-glass, 100%),
-              border[0].color: c.border.strong,
-              filter[0].visible: .false,
-              fill[0].opacity: 1
-            }
-          }
-        }
-      }
-    }
-
-    sticky {
-      menuStrip {
-        fill[0].color: opacity(c.surface.menubar, 100%),
-        fill[0].opacity: 1
-      }
-
-      chat {
-        material {
-          fill[0].color: opacity(c.surface.sidebar, 100%),
-          filter[0].visible: .false
-        }
-      }
-    }
-  }
-```
-
-3. `normal` 的 `doc` 里，`The notch names the Bot that needs you.` 换成 `The notch keeps its amber dot.`。
-4. 四个 symbol 里的 `notchAnchor` 覆盖：
-
-| symbol | 处理 |
+| 文件 | 改动 |
 |---|---|
-| `increaseContrast` | 换成下面第一段 |
-| `reduceTransparency`、`glassHighContrastSolid` | 都换成下面第二段 |
-| `glassUnfocused` | 删除整块 |
+| `blocks/ambient-pill.elyx` | 整个删除。颜色 `surface.notch-glass`、模糊半径 `frost.notch`、`controls/glass.elyx` 的 `notchLens` 和 `controls/badge.elyx` 的 `avatarNotch*` 都留着，新组件在用 |
+| `screens/ambient-pills.elyx` | 只留下桌面底图 `menuPreview` 和两个主窗口画板 `notchPoppedOut`、`notchPendingRelease`。顶上的 Notch 换成 `menuBarNotch` |
+| `screens/glass-states.elyx` | 五个材质画板里的旧 Notch 和旧小窗换成新组件 |
+| `screens/companion-workers.elyx` | `stickyWorkerSummary` 改用 `stickyPanel` |
+| `flows/overview.elyx` | Notch 一带的画板改为引用 `companion-notch-dock.elyx`，画板名不变；`notchStatesDark` 右边多了 `stickyHousingDark` 和 `stickyRightEdgeDark` |
+| `design/elyx/AGENTS.md` | `Top-edge notch and window transitions` 一节换成 `Notch and edge docking`，另有圆环尺寸和组件表 |
+| `docs/middle-pane-design-and-impl-spec.md` | 6.3 节画板表里 Notch 的两行 |
 
-```elyx
-  notchAnchor {
-    island {
-      chin {
-        bump {
-          shadow[1].inner-shadow.color: c.ink.secondary,
-          shadow[1].inner-shadow.offset: [0px, -1px],
-          shadow[1].inner-shadow.blur-radius: 0px
-        }
-      }
-
-      content {
-        rule {
-          fill[0].color: c.ink.secondary
-        }
-      }
-    }
-  }
-```
-
-```elyx
-  menuStrip {
-    fill[0].color: opacity(c.surface.menubar, 100%),
-    fill[0].opacity: 1
-  }
-
-  notchAnchor {
-    island {
-      chin {
-        bump {
-          fill[0].color: opacity(c.surface.menubar, 100%),
-          filter[0].visible: .false,
-          fill[0].opacity: 1
-        }
-      }
-    }
-  }
-```
-
-### 12.5 `screens/companion-workers.elyx`
-
-1. `import "blocks/ambient-pill.elyx" as ambient` 换成 `import "blocks/notch-dock.elyx" as notch`。
-2. `stickyWorkerSummary` 从开头到 `approvals = frame {` 之前，换成下面这段。`approvals` 和它后面的内容不动：
-
-```elyx
-export stickyWorkerSummary = frame : notch.stickyPanel {
-  doc: "Worker approvals stay in the full window. Opening it keeps the chat, the draft and the scroll position.",
-  left: 5120px,
-  top: 880px,
-
-  sheet {
-    composerDock {
-      composer {
-        draft {
-          contents: "Compare the slowest run with main."
-        }
-      }
-    }
-
-    conversation {
-      overrides: [insert(approvals, after = notch.stickyConversation.answer)],
-
-      steps {
-        display: .none
-      }
-
-      followUp {
-        display: .none
-      }
-
-      live {
-        display: .none
-      }
-
-      question {
-        bubble {
-          words {
-            contents: "Check scroll restoration and load times."
-          }
-        }
-      }
-
-      answer {
-        contents: "Mira needs to run the UI tests. Atlas needs to save a trace."
-      }
-    }
-
-    header {
-      identity {
-        title {
-          contents: "Story Table"
-        }
-      }
-    }
-  }
-```
-
-### 12.6 `blocks/ambient-pill.elyx`
-
-删除整个文件。做完 12.3 到 12.5 之后没有任何地方引用它。
-
-颜色 `surface.notch-glass`、模糊半径 `frost.notch`、`controls/glass.elyx` 的 `notchLens` 和 `controls/badge.elyx` 的 `avatarNotch*` 都要留着，新组件在用。
-
-### 12.7 `flows/overview.elyx`
-
-画板名（`stickyChatLight`、`dynamicIslandLight` 等）沿用旧的，所以别处指向它们的连线不用改。
-
-1. 在 `import "screens/ambient-pills.elyx" as pillsScreen` 下面加：
-
-```elyx
-import "screens/companion-notch-dock.elyx" as dockScreen
-```
-
-2. 替换：
-
-| 位置 | 原来 | 换成 |
-|---|---|---|
-| `floatingPillLight` | `pillsScreen.ambientPillStates` | `dockScreen.dockStates` |
-| `floatingPillLight` 的第一条连线 | `route: [{x: -1560px}, {y: 64px}, {x: 1560px}]` | `route: [{x: -1496px}, {y: 64px}, {x: 1496px}]` |
-| `notchStatesDark` | `pillsScreen.ambientPillStates` | `dockScreen.dockStates` |
-
-3. `stickyChatLight`、`dynamicIslandLight`、`morphKeyframesLight` 是连着的三个画板，整段换成下面这段。它们上方的两行注释留着：
-
-```elyx
-stickyChatLight = frame : dockScreen.stickyFromHousing {
-  left: 428px,
-  top: 3752px,
-  connections[0].label: "Click outside",
-  connections[0].route: [{x: -780px}, {y: -388px}, {x: 780px}],
-  connections[0].target: dynamicIslandLight,
-  connections[1].label: "Compare notch states",
-  connections[1].target: floatingPillLight
-}
-
-dynamicIslandLight = frame : dockScreen.housingWorkers {
-  left: 1988px,
-  top: 3924px,
-  connections[0].label: "Click",
-  connections[0].target: stickyChatLight,
-  connections[1].label: "Press & Drag",
-  connections[1].target: morphKeyframesLight,
-  connections[2].label: "Click and dismiss",
-  connections[2].route: [{x: -320px}],
-  connections[2].target: notchClickSequenceLight,
-  connections[3].label: "Drag to an edge",
-  connections[3].route: [{x: 320px}],
-  connections[3].target: notchDragSequenceLight
-}
-
-morphKeyframesLight = frame : dockScreen.dragOut {
-  left: 3260px,
-  top: 3820px,
-  connections[0].label: "Release",
-  connections[0].target: notchPoppedOutLight
-}
-```
-
-4. `notchClickSequenceLight` 和 `notchDragSequenceLight` 是连着的两个画板，连同上方的注释换成下面六个：
-
-```elyx
-// Click and drag details, then the other three edges and the menu bar
-notchClickSequenceLight = frame : dockScreen.unfold {
-  left: 380px,
-  top: 2928px
-}
-
-notchDragSequenceLight = frame : dockScreen.edgeDocking {
-  left: 2604px,
-  top: 2960px,
-  connections[0].label: "Right edge",
-  connections[0].target: edgeRightLight,
-  connections[1].label: "Menu bar",
-  connections[1].route: [{x: -12px}],
-  connections[1].target: menuBarAnywhereLight
-}
-
-edgeRightLight = frame : dockScreen.edgeRight {
-  left: 2180px,
-  top: 2240px,
-  connections[0].label: "Click",
-  connections[0].target: stickyRightEdgeLight
-}
-
-stickyRightEdgeLight = frame : dockScreen.stickyFromRightEdge {
-  left: 3036px,
-  top: 2208px
-}
-
-menuBarAnywhereLight = frame : dockScreen.menuBarAnywhere {
-  left: 380px,
-  top: 2160px,
-  connections[0].label: "Scroll",
-  connections[0].target: slotPagingLight
-}
-
-slotPagingLight = frame : dockScreen.slotPaging {
-  left: 508px,
-  top: 2528px
-}
-```
-
-5. `stickyWorkerSummaryLight` 里的连线多了一层 `sheet`。`top` 之后的部分换成：
-
-```elyx
-  sheet {
-    conversation {
-      approvals {
-        connections[0].target: companionWorkerApprovalsLight
-      }
-    }
-  }
-```
-
-6. 在文件末尾加两个深色画板。它们接在 `notchStatesDark` 那一行的右边，不会碰到右边栏加在 17528 和 18384 的两行：
-
-```elyx
-@with-context(appearance="dark")
-stickyHousingDark = frame : dockScreen.stickyFromHousing {
-  left: 12908px,
-  top: 16628px
-}
-
-@with-context(appearance="dark")
-stickyRightEdgeDark = frame : dockScreen.stickyFromRightEdge {
-  left: 14468px,
-  top: 16628px
-}
-```
-
-`notchPoppedOutLight` 不用改。
-
-### 12.8 `design/elyx/AGENTS.md`
-
-以下英文可以直接粘贴。
-
-1. “Icon, avatar and label sizes” 表里，在 `Bot, project and host avatars` 那一行下面加：
-
-```markdown
-| Usage rings in the notch | 16 × 16 ring, 1.5 arc, 9 × 9 glyph | `dock.ring`, `dock.ring-stroke`, `dock.ring-glyph` in `blocks/notch-dock` |
-```
-
-2. 同一节里，`Provider glyphs in Usage match the 12 × 12 search and sidebar icons.` 后面加：
-
-```markdown
- Inside the notch rings they are 9 × 9.
-```
-
-3. `## Top-edge notch and window transitions` 整节（到下一个 `##` 之前）换成：
-
-```markdown
-## Notch and edge docking
-
-- **No names**. The notch never draws a Bot's name, on any host, in any state or in a tooltip. VoiceOver may speak it. The only text is the Worker count. The panel and the drag preview show the chat title or `Main Chat`.
-- **Hosts**. The notch takes its material from the place it rests on. On the camera housing it is a black island in both appearances, exactly as tall as the housing, with two equal wings and nothing drawn behind the camera. In a menu bar it borrows the bar's material and shows only a 4 pt chin below it. Where the bar has no background, because it hides automatically, a window is full screen or macOS 26 and later leave it clear, the notch brings its own glass at the same size. On the left, right and bottom edges it is a 28 pt glass strip. The bezel side stays flat with no rim, highlight or shadow, and the inner corners are 16 pt continuous. Read the housing and the menu bar height from each screen, never from a constant.
-- **Bots** appear as up to three 16 pt avatars that advance 12 pt, the latest status first and in front. One that Needs You always keeps a place. Cut the 2 pt outline and the mark of the avatar in front from the one behind it, so every bottom-right mark stays whole. A new status moves its Bot to the front on the reorder spring. With no status to show, keep the latest Bot without a mark. On the left and right edges the stack runs from top to bottom.
-- **Slot**. One place beside the Bots shows Workers or Usage. Workers is the number running on every connected host, terminal and chat alike. It leaves out a Worker that waits for a person, hides at zero and stops at `99+`. Usage shows up to four 16 pt rings in card order while Show in Notch is on: a 1.5 pt arc around a 9 pt glyph, no number, neutral below 80, amber from 80 and red from 90. One scroll gesture turns one page and the Bots never move. Two 3 pt dots appear on hover only.
-- **Length** is the content plus 12 pt at each end, rounded up to 8. The Bots' end stays fixed. The island uses equal wings of 36, 44, 64 or 96 pt.
-- **Click** unfolds a 420 × 400 panel from the notch, centered on it and 8 pt inside the screen. It holds a 36 pt rail on the left with the three modes and the avatars, the chat, a one-line composer and one top button, Expand. It has no window buttons, New, Search, Usage, sidebar toggle or microphone. Put the keyboard in the composer, never on an approval button. Permissions and questions are answered in place, and Worker approvals are one row that opens the full window. A click outside, Escape, `⌘W` or a second click on the notch folds the panel, keeps the draft and never stops a run. Expand opens the full window on the same chat.
-- **Press and drag** uses global `NSEvent.mouseLocation`. Measure lift from the docked position straight off the edge. Under 4 pt it is a click. Under 32 the notch stretches and springs back. From 32 it is a 112 × 36 capsule and a dashed slot marks where release will put it. Past 84 it opens into a 336 × 156 preview, and release opens the 864 × 632 window, which an outside click only defocuses. An edge takes the notch at 24 and turns a row into a column. Keep it 48 pt from the corners and out of the middle half of an edge that shows the Dock.
-- Enlarge the transparent panel canvas before the expansion spring and trim it after collapse settles. Paint and hit-test only the visible contour. Transparent margins pass clicks through. Unfolding uses response 0.34, docking 0.28, both with damping 0.86. Reduce Motion fades in 0.16 s at the destination geometry.
-- `screens/companion-notch-dock.elyx` has every host, state and transition. `docs/notch-and-edge-dock-spec.md` holds the measurements, the macOS behavior and the build order.
-```
-
-4. 末尾的组件表里，在 `Terminal` 那一行下面加。不要加在最后，右边栏的清单会替换最后一行：
-
-```markdown
-| Notch, edge docking and the sticky panel | `blocks/notch-dock` | `companion-notch-dock`, `ambient-pills` |
-```
-
-5. 表下面介绍 `docs/middle-pane-design-and-impl-spec.md` 的那句后面加：
-
-```markdown
- `docs/notch-and-edge-dock-spec.md` covers the notch: the hosts, the Worker count, docking and the sticky panel.
-```
-
-状态点、挖孔、红黄绿按钮、Subscriptions 和侧栏 Usage 的规则都不变。
-
-### 12.9 `docs/middle-pane-design-and-impl-spec.md`
-
-6.3 节的画板表里，`screens/ambient-pills.elyx` 那两行换成：
-
-```markdown
-| `screens/ambient-pills.elyx` | `menuPreview`、`notchPoppedOut`、`notchPendingRelease` | 桌面底图，以及从 Notch 打开的主窗口 |
-| `screens/companion-notch-dock.elyx` | 全部 | Notch 和小窗，见 `docs/notch-and-edge-dock-spec.md` |
-```
-
-### 12.10 可选，之后再做
+### 12.4 可选，之后再做
 
 - 琥珀色弧线现在由两层颜色叠出来（见 3.2）。可以在 `tokens/colors.elyx` 和 `tokens/colors-dark.elyx` 里加 `accent.quota-warn-ring`，浅色 `rgb(173, 94, 8)`，深色 `rgb(247, 170, 59)`，换掉叠层。
-- `dock` 和 `hardware` 两组 token 现在放在 `blocks/notch-dock.elyx` 开头，因为本分支不能改 `tokens/`。合并后可以挪过去。
+- `dock` 和 `hardware` 两组 token 现在放在 `blocks/notch-dock.elyx` 开头，可以挪到 `tokens/`。
 
-### 12.11 合并后检查
+### 12.5 合并后的检查结果
 
-```sh
-cd design/elyx
-for f in screens/ambient-pills.elyx screens/glass-states.elyx screens/companion-workers.elyx flows/overview.elyx; do
-  elyx normalize -w "$f"
-done
-elyx diagnostics          # 0 errors / 0 warnings / 0 total
-grep -rnE 'ambient-pill\.elyx|notchIsland|stickyMinimumChat|macosDynamicIsland|notchStickyChat|ambientPillStates|morphSequence|notch(Click|Drag)Sequence\b|notchReducedMotion' .
-```
-
-- 最后的 `grep` 应该没有任何输出。
-- `normalize` 会顺手调整几处覆盖的先后，例如 `glassUnfocused` 里的 `menuStrip` 和 `companion-workers.elyx` 里一串 `remove(...)`。画面不变。
-- 目视（深浅各一遍）：`glass-states.elyx` 的 `glassTierMatrix`、`glassAccessibility`、`glassWindowFocus`；`companion-workers.elyx` 的 `stickyWorkerSummary`；`ambient-pills.elyx` 的 `notchPoppedOut`；`overview.elyx` 左上角 Notch 一带，确认连线没有穿过画板。
+| 检查 | 结果 |
+|---|---|
+| 全量 `elyx diagnostics` | 0 errors / 0 warnings / 0 total |
+| 旧 symbol 的引用 | 没有剩下 |
+| 目视 | `companion-notch-dock.elyx` 的 18 个画板、`glass-states.elyx` 的 5 个、`ambient-pills.elyx` 的 3 个和 `stickyWorkerSummary`，深浅各一遍 |
+| 总览 | Notch 一带没有画板互相压住，连线没有穿过画板 |

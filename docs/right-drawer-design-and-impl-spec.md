@@ -1,6 +1,6 @@
-# Forcas 右边栏：调研、设计规格与合并清单
+# Forcas 右边栏：调研与设计规格
 
-供后续 Swift 实现和三分支合并使用。范围：右边栏（Right Drawer）里的文件树 Files、在 Finder 中打开、和服务器之间的上传下载，以及 Bot 的事项列表 Items。
+供后续 Swift 实现使用。范围：右边栏（Right Drawer）里的文件树 Files、在 Finder 中打开、和服务器之间的上传下载，以及 Bot 的事项列表 Items。
 
 ## 审计基线
 
@@ -10,7 +10,7 @@
 | Forcas 基线 commit | `5c089de`，分支 `ZinkLu/elyx-middle-pane-base` |
 | 中间栏对照 | `e7156e0`，分支 `ZinkLu/elyx-middle-pane-v4` |
 | 图标来源 | Material Icon Theme v5.41.0（MIT）、lucide-static v1.95.0（ISC） |
-| 改动范围 | 相对 `5c089de` 只新增文件。`orca-repo`、中间栏工作区和本仓库的已有文件都没有改动 |
+| 合流状态 | 已经并进 `ZinkLu/elyx-v4-unified`，接线都做完了，记录在第 4 节 |
 
 阅读说明：
 
@@ -35,7 +35,7 @@
 | Items 列表 | 可以。`bots.items.owner.list` 一次返回全部未完成事项 | 没有对应的类型、client 和 store |
 | Items 详情 | 可以。`bots.items.owner.show` 一次返回目标、问题、关联和最近 50 条活动 | 同上 |
 | Needs You 直接作答 | 可以。`bots.items.owner.comment` 带上 `questionId`，Bot 会自动继续 | 已经读到了问题，但丢掉了选项；没有提交调用 |
-| 三分支合并 | 本分支全是新文件，合并 0 冲突。接入步骤在中间栏 `e7156e0` 上完整演练过，结果 0 errors / 0 warnings | 按第 4 节的顺序做 |
+| 和其他设计合流 | 已完成。旧的文件树和 Bot 目录都换成了这里的 `rightDrawer*` | 没有要做的，旧名字对照见第 4 节 |
 
 最容易踩的八个坑：
 
@@ -891,7 +891,7 @@ Worker 芯片右侧的状态：`working` 是琥珀环，`completed` 是灰色勾
 
 ## 3. 原型文件
 
-全部是新文件，都在 `design/elyx/` 下。
+都在 `design/elyx/` 下。
 
 | 文件 | 导出的 symbol |
 |---|---|
@@ -907,201 +907,60 @@ Worker 芯片右侧的状态：`working` 是琥珀环，`completed` 是灰色勾
 
 - 完整窗口是 1080 × 632：侧栏 240，中间栏 632，抽屉 208。
 - Bot 画板的中间栏是占位内容，只用来看比例，不代表中间栏的最终设计。
-- 引用了三个会被中间栏改动的文件：`tokens/colors.elyx`（用到的 27 个颜色在两边数值相同）、`controls/badge.elyx`、`blocks/file-drawer.elyx` 的 `centerCodePreview` 和 `centerMediaPreview`。合并后都能正常解析。18 个完整窗口里，8 个 Bot 窗口与合并前逐字节一致；10 个项目窗口只有中间一栏换成了中间栏分支的新样式，侧栏和抽屉没有变化。
+- 项目画板的中间栏是真的，直接用中间栏的 `centerCodePreview` 和 `centerMediaPreview`。
 
 ---
 
-## 4. 三分支合并清单
+## 4. 合流记录
 
-### 4.1 现状
+下面的接线都已经在 `ZinkLu/elyx-v4-unified` 上做完，**不用再执行**。留着这一节，是为了能查到旧名字去了哪里。逐行的原始清单在 commit `d12cec2` 的同名文件里。
 
-| 分支 | 状态 | 与本分支的关系 |
-|---|---|---|
-| 左侧栏 `ZinkLu/elyx-sidebar-shell-v3` | 停在 `708aca4`，已经包含在基线里 | 没有重叠 |
-| 中间栏 `ZinkLu/elyx-middle-pane-v4` | 已提交，`e7156e0` | 没有同名文件 |
-| Notch `ZinkLu/elyx-notch-v4` | 还没提交，目前只有两个新文件 | 没有同名文件 |
-| 右边栏 `ZinkLu/elyx-right-drawer-v4` | 只有新文件 | — |
+### 4.1 合并顺序
 
-**合并顺序**：先中间栏，再本分支（0 冲突），然后按 4.2 到 4.7 接入。
-
-下面的行号，“基线”指 `5c089de`，“中间栏”指 `e7156e0`。中间栏再有改动时，**以 symbol 为准**。
+中间栏 `e7156e0`（左侧栏 `5c089de` 已经包含在内）→ 右边栏 `d12cec2` → Notch `35f38f9`。两次 `git merge --no-ff` 都是 0 冲突。
 
 ### 4.2 `screens/companion-files.elyx`
 
-1. 在 `import "blocks/file-drawer.elyx" as fileBlock`（`:5`）下面加：
+改为引用 `blocks/right-drawer-tree.elyx`（`trees`）：
 
-```
-import "blocks/right-drawer-tree.elyx" as trees
-```
+| 旧 symbol | 现在用 |
+|---|---|
+| `fileBlock.fileTreeSidebar` | `trees.rightDrawerFiles` |
+| `fileBlock.fileTreeSidebarRemote` | `trees.rightDrawerFilesRemote` |
+| `fileBlock.fileTreeSidebarLoading` | `trees.rightDrawerFilesLoading` |
+| `fileBlock.fileTreeSidebarBinary` | `trees.rightDrawerFilesBinary` |
+| `fileBlock.fileTreeSidebarSearch` | `trees.rightDrawerFilesSearch` |
+| `botFiles.botDirectory` | `trees.rightDrawerBotFiles` |
+| `botFiles.botDirectorySelected` | `trees.rightDrawerBotFilesSelected` |
 
-2. 替换引用：
+`companionFileVideoPreview` 里给图标上色和给选中行加粗的三处覆盖也删了：图标自带颜色，选中不加粗。
 
-| 原来 | 换成 | 基线 | 中间栏 |
-|---|---|---|---|
-| `fileBlock.fileTreeSidebar` | `trees.rightDrawerFiles` | `:119` | `:99` |
-| `fileBlock.fileTreeSidebarRemote` | `trees.rightDrawerFilesRemote` | `:174` | `:154` |
-| `fileBlock.fileTreeSidebarLoading` | `trees.rightDrawerFilesLoading` | `:263` | `:244` |
-| `fileBlock.fileTreeSidebarBinary` | `trees.rightDrawerFilesBinary` | `:354` | `:335` |
-| `fileBlock.fileTreeSidebarSearch` | `trees.rightDrawerFilesSearch` | `:423` | `:404` |
-| `botFiles.botDirectory` | `trees.rightDrawerBotFiles` | 无 | `:486` |
-| `botFiles.botDirectorySelected` | `trees.rightDrawerBotFilesSelected` | 无 | `:509` |
+### 4.3 `blocks/bot-directory.elyx`
 
-3. 在 `companionFileVideoPreview` 里删掉两处 `ico { fill[0].color … }` 和一处 `font-style: "Medium"`。图标现在自带颜色，选中也不再加粗。选中行的底色和描边留着。
-
-新旧抽屉的图层同名，包括 Bot 目录里的 `agents`、`config`、`claude`、`memory`、`soul`，所以其余覆盖和连线都不用动。
-
-### 4.3 `blocks/bot-directory.elyx`（中间栏新增的文件）
-
-必须在 4.2 之后、4.4 之前做。
-
-- 删除 `botDirectorySelected`、`botDirectory`，以及随之没人用的 `botIcon` 引用。
-- **保留 `botSoulEditor`**。
+删除了 `botDirectory`、`botDirectorySelected`。只剩 `botSoulEditor`，画的是打开 `SOUL.md` 时的编辑器。
 
 ### 4.4 `blocks/file-drawer.elyx`
 
-- 删除旧的树：`fileTreeSidebarBinary`、`fileTreeSidebarError`、`fileTreeSidebarSearch`、`fileTreeSidebarLoading`、`fileTreeSidebarRemote`、`fileTreeSidebar`、`fileRow`、`folderRow`。
-- 删除随之没人用的 6 个 import：`closeIcon`、`searchIcon`、`down`、`folderIcon`、`folderOpen`、`refreshIcon`。`fileVideoIcon` 和 `fileAudioIcon` 要留着，中间栏的视频和音频预览在用。
-- **保留 `fileLoadingBar`**，`blocks/new-task-panel.elyx` 还在用。**保留 `centerCodePreview`** 和其他中间栏预览。
+删除了旧的树：`fileTreeSidebar*`、`fileRow`、`folderRow`，以及没人再用的 6 个图标引用。`fileLoadingBar`（新建任务面板在用）和全部中间栏预览都保留。
 
 ### 4.5 `flows/overview.elyx`
 
-1. 在 `import "screens/companion-files.elyx" as filesScreen` 下面加：
+在最下面加了两行，共 11 个画板：
 
-```
-import "screens/companion-right-drawer.elyx" as drawerScreen
-```
+| 行 | 画板 |
+|---|---|
+| Bot 会话里的抽屉，`top: 17528px` | `drawerBotFilesLight`、`drawerBotItemsLight`、`drawerBotItemLight`、`drawerBotNeedsYouLight`、`drawerBotItemsDark`、`drawerBotNeedsYouDark` |
+| 本机和服务器上的文件，`top: 18384px` | `drawerFinderLight`、`drawerRemoteMenuLight`、`drawerRemoteDropLight`、`drawerRemoteTransfersLight`、`drawerRemoteTransfersDark` |
 
-2. 在文件末尾加。这 11 个画板放在画布最下面的两个新行：现在两边的最低点都是 17304，新行从 17528 和 18384 开始。如果中间栏之后又往下加了行，把 `top` 整体下移即可。
-
-```
-// Right drawer in a Bot chat
-drawerBotFilesLight = frame : drawerScreen.companionDrawerBotFiles {
-  left: 320px,
-  top: 17528px,
-  connections[0].label: "Items",
-  connections[0].target: drawerBotItemsLight
-}
-
-drawerBotItemsLight = frame : drawerScreen.companionDrawerBotItems {
-  left: 1880px,
-  top: 17528px,
-  connections[0].label: "Open an item",
-  connections[0].target: drawerBotItemLight
-}
-
-drawerBotItemLight = frame : drawerScreen.companionDrawerBotItem {
-  left: 3440px,
-  top: 17528px,
-  connections[0].label: "Needs You",
-  connections[0].target: drawerBotNeedsYouLight
-}
-
-drawerBotNeedsYouLight = frame : drawerScreen.companionDrawerBotNeedsYou {
-  left: 5000px,
-  top: 17528px
-}
-
-@with-context(appearance="dark")
-drawerBotItemsDark = frame : drawerScreen.companionDrawerBotItems {
-  left: 6560px,
-  top: 17528px
-}
-
-@with-context(appearance="dark")
-drawerBotNeedsYouDark = frame : drawerScreen.companionDrawerBotNeedsYou {
-  left: 8120px,
-  top: 17528px
-}
-
-// Files on this Mac and on a server
-drawerFinderLight = frame : drawerScreen.companionDrawerFinder {
-  left: 320px,
-  top: 18384px
-}
-
-drawerRemoteMenuLight = frame : drawerScreen.companionDrawerRemoteMenu {
-  left: 1880px,
-  top: 18384px
-}
-
-drawerRemoteDropLight = frame : drawerScreen.companionDrawerRemoteDrop {
-  left: 3440px,
-  top: 18384px,
-  connections[0].label: "Drop",
-  connections[0].target: drawerRemoteTransfersLight
-}
-
-drawerRemoteTransfersLight = frame : drawerScreen.companionDrawerRemoteTransfers {
-  left: 5000px,
-  top: 18384px
-}
-
-@with-context(appearance="dark")
-drawerRemoteTransfersDark = frame : drawerScreen.companionDrawerRemoteTransfers {
-  left: 6560px,
-  top: 18384px
-}
-```
-
-不接 `companionDrawerProject`。做完 4.2，它和已有的 `fileCodePreviewLight` 是同一个画面。
+没有接 `companionDrawerProject`，它和已有的 `fileCodePreviewLight` 是同一个画面。
 
 ### 4.6 `design/elyx/AGENTS.md`
 
-中间栏分支也在改这个文件，所以合并之后再加。以下英文可以直接粘贴。
-
-1. 图标来源那句（`:24`），在 `Simple Icons for command brands` 后面加：
-
-```
-, the Material Icon Theme for file types
-```
-
-2. “Icon, avatar and label sizes” 表里加一行：
-
-```
-| File type icons in the right drawer | 14 × 14 with a 6 gap, in a 24 row | `treeMetric` |
-```
-
-3. “Status indicators” 里加一条：
-
-```
-- **Item marks** follow `itemMark`. Needs You and In Progress reuse the amber dot and ring. Waiting is a clock, Planned a thin ring, Done a check and Cancelled a slashed circle. Those four use `ink.tertiary` on the drawer and `ink.secondary` on a chip or pill.
-```
-
-4. 抽屉那一条（基线 `:99`，中间栏 `:119`）保留，它已经写明哪三个文件只读。在它后面加：
-
-```
-- **File tree**. Folders have no arrows. The closed or open folder icon and a 12 pt indent per level show the structure, and a click anywhere on the row toggles it. File type icons use the muted tints in `tokens/file-icons.elyx`. Color the icon and the Git letter, never the name.
-- **Files and Items**. A Bot chat adds a Files and Items switch to the drawer header. Items covers the whole Bot, whichever chat is open. An amber dot on Items means one of them Needs You. Projects and Term show only files.
-- **Finder and transfers**. Finder actions appear only for folders on this Mac. A server shows Upload Files…, Download and Download to… instead. Drop files on a folder to upload them and drag a row out to download it. The folder under the pointer lights up and a floating capsule names it. Transfers sit in a strip at the bottom of the drawer, one 44 pt row each with direction, name, a 2 pt bar, percentage and Cancel. A finished download offers Reveal in Finder. A taken name becomes `name copy.ext`, and nothing is replaced without the save panel.
-- **Item preview** opens in place with Done means, the open question, Links and Activity. Everything else opens in Orca.
-```
-
-5. `Open in Orca` 那一条（中间栏 `:81`）列出了这个动作可以出现的全部地方。在 `too old to answer here` 后面加：
-
-```
-, on the item preview in the right drawer
-```
-
-6. 末尾的组件表（中间栏 `:126`）：表头的 `Middle pane part` 改成 `Part`，最后一行（`:134`）换成这两行：
-
-```
-| Editor and file previews | `blocks/file-drawer`, `blocks/bot-directory` | `companion-files` |
-| Right drawer | `blocks/right-drawer-tree`, `blocks/bot-items-drawer`, `blocks/bot-item-detail`, `controls/drawer-tabs`, `controls/file-icon` | `companion-right-drawer`, `companion-files` |
-```
-
-7. 表下面介绍 `docs/middle-pane-design-and-impl-spec.md` 的那句（`:136`）后面加：
-
-```
- `docs/right-drawer-design-and-impl-spec.md` covers the right drawer: file transfers, the item protocol, the icon sources and the build order.
-```
+加了这几条规则：图标来源、文件图标尺寸、Item marks、File tree、Files and Items、Finder and transfers、Item preview，以及组件表里的 Right drawer 一行。`Open in Orca` 可以出现的地方多了一处：抽屉里的事项预览。
 
 ### 4.7 示例主机名
 
-远程画板按要求写了 `rzbox`，但 `design/elyx/AGENTS.md` 规定示例用虚构的主机名，其他画板用的是 `lab-1`。合并时换回来，共四处：
-
-- `blocks/right-drawer-tree.elyx`：`rightDrawerFilesRemote` 的 `rootDetail`，改成 `lab-1`。
-- `screens/companion-right-drawer.elyx`：`companionDrawerProject` 里侧栏的两处 `hostName` 覆盖，直接删掉，侧栏本来就是 `lab-1`。
-- `screens/companion-right-drawer.elyx`：`companionDrawerRemoteMenu` 示例 PDF 里的 `t1`，改成 `lab-1`。
+远程画板原来写的是一台真实机器的名字。合流时四处都换成了 `lab-1`，和其他画板一致。公开的示例只用虚构的主机名和相对路径，规则在 `design/elyx/AGENTS.md` 的 Project structure 一节。
 
 ### 4.8 可选，之后再做
 
@@ -1109,11 +968,14 @@ drawerRemoteTransfersDark = frame : drawerScreen.companionDrawerRemoteTransfers 
 - `gitMark` 不要换成中间栏的 `c.syntax.modified`、`c.syntax.added`。深色数值相同，浅色的 `gitMark` 更深：换成 `syntax` 的颜色，悬停行上的字母只有 4.16 和 4.34，不到 4.5:1。
 - 把 Bot 画板的占位中间栏换成真的：`sheetHeaderBotFilesOpen` 等。
 
-### 4.9 合并后检查
+### 4.9 合并后的检查结果
 
-1. 在 `design/elyx/` 跑全量 `elyx diagnostics`，应为 0 errors / 0 warnings / 0 total。
-2. 目视 `companionFileCodePreview`、`companionFileVideoPreview`、`companionFileMinimalSearch`、`companionBotDirectory`、`companionBotDirectoryFile`，确认没有箭头，图标有颜色。
-3. 目视 `flows/overview.elyx`，确认新加的 11 个画板没有压到别的。
+| 检查 | 结果 |
+|---|---|
+| 全量 `elyx diagnostics` | 0 errors / 0 warnings / 0 total |
+| 旧 symbol 的引用 | 没有剩下 |
+| 目视 | `companion-files.elyx` 的 9 个画板和 `companion-right-drawer.elyx` 的 18 个画板，深浅各一遍。文件夹都没有箭头，图标有颜色 |
+| 总览 | 新加的 11 个画板没有压到别的 |
 
 ---
 
@@ -1127,7 +989,6 @@ drawerRemoteTransfersDark = frame : drawerScreen.companionDrawerRemoteTransfers 
 | 目视 | 21 组画板，每组 3 种底色（浅色、`#EEF2F7`、深色），共 63 张 2× 图，逐张看过 |
 | 文字对比度 | 都不低于 4.5:1。最低是浅色的错误提示，4.50 |
 | 图标对比度 | 文件图标 3.06–7.66，按五种行底色分别量过；灰色状态图标 3.12（浅）和 3.73（深）。进度条对轨道 3.67（浅）和 5.30（深） |
-| 合并演练 | 在中间栏 `e7156e0` 的副本上，直接用本文的代码块做完 4.2 到 4.7：0 errors / 0 warnings / 0 total，新加的 11 个画板没有压到别的。合并后的文件窗口、Bot 窗口和两个传输窗口都目视过 |
 | 图标来源 | 三个 npm 包的 sha512 校验通过；25 个 SVG 的路径数据和上游一致 |
 
 有一处低于 3:1：浅色下的琥珀色状态图标，对抽屉 2.80，对芯片 2.51。这是全 App 共用的 token，本次没有改。状态另有形状和文字表达，不只靠颜色。

@@ -17,7 +17,7 @@ import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composer
 import "blocks/worker-approvals.elyx" as decisions
 import "blocks/workers-popover.elyx" as workers
-import "blocks/ambient-pill.elyx" as ambient
+import "blocks/notch-dock.elyx" as notch
 import "screens/companion-needs-you.elyx" as needs
 import "screens/chat-agent-detail.elyx" as agentDetail
 import "blocks/terminal-follow.elyx" as terminalBlock
@@ -321,11 +321,11 @@ export companionWorkerView = frame : companionWorkers {
           current,
           after = companionWorkers.workerSheet.conversationStream.receipt
         ),
-        remove(companionWorkers.workerSheet.conversationStream.provider),
-        remove(companionWorkers.workerSheet.conversationStream.atlas),
         remove(companionWorkers.workerSheet.conversationStream.report),
+        remove(companionWorkers.workerSheet.conversationStream.provider),
         remove(companionWorkers.workerSheet.conversationStream.mira),
         remove(companionWorkers.workerSheet.conversationStream.reed),
+        remove(companionWorkers.workerSheet.conversationStream.atlas),
         remove(companionWorkers.workerSheet.conversationStream.request)
       ],
 
@@ -870,50 +870,54 @@ export companionProviderOnly = frame : companionWorkers {
   }
 }
 
-export stickyWorkerSummary = frame : ambient.stickyMinimumChat {
-  doc: "The header stays empty while the Bot itself is idle. Review worker decisions in the full window. Keep the sticky draft and selected chat when opening it.",
+export stickyWorkerSummary = frame : notch.stickyPanel {
+  doc: "Worker approvals stay in the full window. Opening it keeps the chat, the draft and the scroll position.",
   left: 5120px,
   top: 880px,
 
-  composerDock {
-    input {
-      draft {
-        contents: "Compare the slowest run with main."
+  sheet {
+    composerDock {
+      composer {
+        draft {
+          contents: "Compare the slowest run with main."
+        }
       }
     }
-  }
 
-  conversation {
-    overrides: [
-      insert(approvals, after = ambient.stickyMinimumChat.conversation.reply)
-    ],
+    conversation {
+      overrides: [insert(approvals, after = notch.stickyConversation.answer)],
 
-    command {
-      display: .none
-    }
+      steps {
+        display: .none
+      }
 
-    followUp {
-      display: .none
-    }
+      followUp {
+        display: .none
+      }
 
-    reply {
-      message {
+      live {
+        display: .none
+      }
+
+      question {
+        bubble {
+          words {
+            contents: "Check scroll restoration and load times."
+          }
+        }
+      }
+
+      answer {
         contents: "Mira needs to run the UI tests. Atlas needs to save a trace."
       }
     }
 
-    request {
-      bubble {
-        message {
-          contents: "Check scroll restoration and load times."
+    header {
+      identity {
+        title {
+          contents: "Story Table"
         }
       }
-    }
-  }
-
-  header {
-    activity {
-      display: .none
     }
   }
 

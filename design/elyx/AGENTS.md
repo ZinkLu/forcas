@@ -21,7 +21,7 @@ Use a 4 pt grid for layout. Elyx lengths written in px map to points in the app.
 - Increase Contrast strengthens type, selection, focus and edges. Reduce Transparency uses solid surfaces. A non-key window keeps pending decisions readable. The app shell chooses the available material and passes the tier and callbacks to ForcasChatUI.
 - Use integer type sizes 10, 11, 12, 13, 14 and 16 with SF Pro and SF Mono. `f.family.ui` stops at Semibold because PingFang SC has no Bold. Only `f.family.mono` may use Bold. Reserve SF Mono for code, commands, paths, file names, branches, hosts, diffs and terminal output. Counts, percentages, durations and times use SF Pro with tabular figures. In a sentence apply them to the number alone. Keep hairlines and dividers quiet. Use the shared color, size, font and optics tokens.
 - Write concise English for static controls, titles, status words and placeholders. Preserve user content in its original language. Include permission scope, input requirements, consequences and actionable errors where needed. Omit slogans, onboarding filler and decorative empty-state copy.
-- Use native Orca avatar metadata for Bots and projects with a monochrome fallback. Use official [ACP Registry](https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json) glyphs for Agents, Simple Icons for command brands and Lucide or SF Symbols for controls. Never hand-draw replacement SVGs. Tint Agent and CLI glyphs with `ink.agent-icon`.
+- Use native Orca avatar metadata for Bots and projects with a monochrome fallback. Use official [ACP Registry](https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json) glyphs for Agents, Simple Icons for command brands, the Material Icon Theme for file types and Lucide or SF Symbols for controls. Never hand-draw replacement SVGs. Tint Agent and CLI glyphs with `ink.agent-icon`.
 
 ## Icon, avatar and label sizes
 
@@ -29,6 +29,8 @@ Use a 4 pt grid for layout. Elyx lengths written in px map to points in the app.
 | --- | --- | --- |
 | Functional and inline icons | 12 × 12, centered in a 24 or 28 slot | `size.icon`, `size.slot`, `size.icon-button` |
 | Bot, project and host avatars | 20 in the sidebar, 18 on the rail, 16 in the notch | `size.avatar`, `size.avatar-rail`, `size.avatar-notch` |
+| Usage rings in the notch | 16 × 16 ring, 1.5 arc, 9 × 9 glyph | `dock.ring`, `dock.ring-stroke`, `dock.ring-glyph` in `blocks/notch-dock` |
+| File type icons in the right drawer | 14 × 14 with a 6 gap, in a 24 row | `treeMetric` |
 | Level 1 titles: Bot, project, host | 12 | `typeSize.label` |
 | Level 2 titles: chat, session, terminal | 11 | `typeSize.caption` |
 | Header context, title and counts | 12 with tabular figures, inside a 28 pt capsule | `typeSize.label`, `size.icon-button` |
@@ -36,7 +38,7 @@ Use a 4 pt grid for layout. Elyx lengths written in px map to points in the app.
 | Worktree count on a project row | 10 with tabular figures, no capsule | `typeSize.micro` |
 | Worktree marker | 2 wide with round ends | `size.wt-rail`, `radius.rail` |
 
-- Provider glyphs in Usage match the 12 × 12 search and sidebar icons. Artwork inside previewed files and the system cursors keep their own sizes.
+- Provider glyphs in Usage match the 12 × 12 search and sidebar icons. Inside the notch rings they are 9 × 9. Artwork inside previewed files and the system cursors keep their own sizes.
 - SwiftUI may draw the worktree marker at 1.5 to 2 pt. Keep `wt-rail-1-line`, `wt-rail-2-line` and `wt-rail-3-line` above 3:1 against the sidebar in both appearances.
 
 ## Status indicators
@@ -47,6 +49,7 @@ Follow `controls/status-dot.elyx`. Reserve a 12 pt optical slot where a status i
 - **Needs You** uses a stationary solid 6 pt warm amber dot for a pending question or approval.
 - **Done and unread** use a 4.5 pt neutral ink-gray dot in `ink.secondary`. Use a medium-weight `ink.primary` title for unread rows and clear the mark on open.
 - **Scope**. A Bot's mark in the sidebar, on the rail and in the notch describes only its own chats and items. Workers never change it. A project's mark is the highest mark among its own sessions.
+- **Item marks** follow `itemMark`. Needs You and In Progress reuse the amber dot and ring. Waiting is a clock, Planned a thin ring, Done a check and Cancelled a slashed circle. Those four use `ink.tertiary` on the drawer and `ink.secondary` on a chip or pill.
 - **`knockoutCutout`**. Every Bot or project avatar that carries a mark has a transparent hole in its bottom-right corner, so the glass behind it shows through. Cut 12 pt for the 8 pt ring, 10 pt for the 6 pt dot and 8 pt for the 4.5 pt dot, which leaves 1.75 to 2 pt around each mark. Never cover the corner with an opaque white, black or shell-colored circle. In SwiftUI draw the tile and glyph, add `Circle().blendMode(.destinationOut)`, wrap them in `.compositingGroup()` and draw the mark above that group. `controls/badge.elyx` holds the shared `avatar*`, `avatarRail*` and `avatarNotch*` variants. Swap the whole variant so the mark and its cutout change together.
 - Sidebar and popup row titles stay on one line with tail truncation. In chat and session rows, medium weight marks only unread and Needs You. Selection uses the row lens and `ink.primary` at regular weight.
 - **Terminals and Host icons** never show status lights, activity badges or unread dots, including while running, reconnecting, read-only or exited. Show the directory while idle and the confirmed foreground command while running. Keep the header title, row and rail popup synchronized. Typing a command alone leaves the directory visible. Use Swift, Docker, Vite, Activity, File or Branch glyphs for recognized commands and the terminal glyph for idle shells and unknown commands.
@@ -58,16 +61,17 @@ Follow `controls/status-dot.elyx`. Reserve a 12 pt optical slot where a status i
 - **Green** moves the window to the middle of its current screen, between the menu bar and the Dock, and grows it to 1120 × 760. The next click restores 864 × 632 in its earlier place. It never enters macOS full screen. Use one spring for position and size with response 0.42 and damping 0.88, keep 24 pt clear on every side of a smaller screen, and crossfade at the final frame with Reduce Motion. See `screens/companion-window.elyx`.
 - **Sidebar toggle and search**. In the 240 pt sidebar, pair the toggle and search at the bottom-left (`24 × 24` each, `12 × 12` glyph, `4 pt` gap, `52 pt` total) anchored at `left 12, bottom 12`, aligned flush with the composer bottom edge so neither button ever shifts as Usage resizes. When collapsed to the 36 pt rail, the same pair stacks vertically in place (`28 × 28` each, `4 pt` apart: expand at `left 4, bottom 12`, search above it, under a `16 pt` hairline) instead of crossing the sidebar.
 
-## Top-edge notch and window transitions
+## Notch and edge docking
 
-- Attach the transparent glass notch to the top center of the screen. Keep a flat top, 12 pt bottom corners and a 0.5 pt rim on the sides and bottom. Check camera clearance and menu bar height on each display.
-- **Bots** appear as up to three 16 pt avatars that advance 12 pt. The Bot with the latest status is leftmost and in front. Each older Bot sits lower and further right, so every bottom-right mark stays uncovered. Cut a 2 pt outline of the avatar in front from the one behind it. A new status moves its Bot to the front on the reorder spring. A single Bot shows its name.
-- **Workers** are one number beside the layers glyph, the total running across all Bots. Hide it at zero and cap it at `99+`. Workers never get an avatar, a name or a status mark here.
-- **Usage** is optional. Show in Notch cycles one account every 3.8 s in card order, independently of sidebar visibility. Hover pauses the cycle. Clicking it opens Subscriptions.
-- Idle is 72 × 24 with the latest Bot. Every other state is 28 pt high and as wide as its content. The samples are 96 for Working, 104 for Needs You and unread, 72 for two or three Bots, 136 for one Bot with Workers, 112 for three Bots with Workers, 120 at `99+` and 136 with usage.
-- **Click** opens a temporary sticky 384 × 336 minimal chat vertically, 4 pt below the attached notch. Reserve 48 pt for the header, 232 for messages and 56 for the 360 × 40 input. Give the chat keyboard focus once open. Clicking outside reverses the transition and preserves the draft. Pending approvals open the full window from a summary.
-- **Press and drag** uses global `NSEvent.mouseLocation`. Below 32 pt apply resistance. Between 32 and 84 pt detach into the 36 pt rail preview. Fade the indicator by 40% of content progress, independently of drag distance. Early release snaps back. Release beyond 84 pt opens the full 864 × 632 window with its 240 pt sidebar and three traffic lights. An outside click defocuses it.
-- Enlarge the transparent panel canvas before the expansion spring and trim it after collapse settles. Paint and hit-test only the visible contour. Transparent margins pass clicks through. Reduce Motion uses opacity at the destination geometry. See `notchClickSequence`, `notchDragSequence` and `notchReducedMotion` in `screens/ambient-pills.elyx`.
+- **No names**. The notch never draws a Bot's name, on any host, in any state or in a tooltip. VoiceOver may speak it. The only text is the Worker count. The panel and the drag preview show the chat title or `Main Chat`.
+- **Hosts**. The notch takes its material from the place it rests on. On the camera housing it is a black island in both appearances, exactly as tall as the housing, with two equal wings and nothing drawn behind the camera. In a menu bar it borrows the bar's material and shows only a 4 pt chin below it. Where the bar has no background, because it hides automatically, a window is full screen or macOS 26 and later leave it clear, the notch brings its own glass at the same size. On the left, right and bottom edges it is a 28 pt glass strip. The bezel side stays flat with no rim, highlight or shadow, and the inner corners are 16 pt continuous. Read the housing and the menu bar height from each screen, never from a constant.
+- **Bots** appear as up to three 16 pt avatars that advance 12 pt, the latest status first and in front. One that Needs You always keeps a place. Cut the 2 pt outline and the mark of the avatar in front from the one behind it, so every bottom-right mark stays whole. A new status moves its Bot to the front on the reorder spring. With no status to show, keep the latest Bot without a mark. On the left and right edges the stack runs from top to bottom.
+- **Slot**. One place beside the Bots shows Workers or Usage. Workers is the number running on every connected host, terminal and chat alike. It leaves out a Worker that waits for a person, hides at zero and stops at `99+`. Usage shows up to four 16 pt rings in card order while Show in Notch is on: a 1.5 pt arc around a 9 pt glyph, no number, neutral below 80, amber from 80 and red from 90. One scroll gesture turns one page and the Bots never move. Two 3 pt dots appear on hover only.
+- **Length** is the content plus 12 pt at each end, rounded up to 8. The Bots' end stays fixed. The island uses equal wings of 36, 44, 64 or 96 pt.
+- **Click** unfolds a 420 × 400 panel from the notch, centered on it and 8 pt inside the screen. It holds a 36 pt rail on the left with the three modes and the avatars, the chat, a one-line composer and one top button, Expand. It has no window buttons, New, Search, Usage, sidebar toggle or microphone. Put the keyboard in the composer, never on an approval button. Permissions and questions are answered in place, and Worker approvals are one row that opens the full window. A click outside, Escape, `⌘W` or a second click on the notch folds the panel, keeps the draft and never stops a run. Expand opens the full window on the same chat.
+- **Press and drag** uses global `NSEvent.mouseLocation`. Measure lift from the docked position straight off the edge. Under 4 pt it is a click. Under 32 the notch stretches and springs back. From 32 it is a 112 × 36 capsule and a dashed slot marks where release will put it. Past 84 it opens into a 336 × 156 preview, and release opens the 864 × 632 window, which an outside click only defocuses. An edge takes the notch at 24 and turns a row into a column. Keep it 48 pt from the corners and out of the middle half of an edge that shows the Dock.
+- Enlarge the transparent panel canvas before the expansion spring and trim it after collapse settles. Paint and hit-test only the visible contour. Transparent margins pass clicks through. Unfolding uses response 0.34, docking 0.28, both with damping 0.86. Reduce Motion fades in 0.16 s at the destination geometry.
+- `screens/companion-notch-dock.elyx` has every host, state and transition. `docs/notch-and-edge-dock-spec.md` holds the measurements, the macOS behavior and the build order.
 
 ## Header
 
@@ -78,7 +82,7 @@ Follow `controls/status-dot.elyx`. Reserve a 12 pt optical slot where a status i
 - **Workers** shows the layers glyph and the number running, starting or stopping. Hide the segment at zero. It carries no Needs You mark, because a Bot answers for its own workers. A worker that waits for a decision leaves the count and the list, and its dispatch card and the request above the composer lead to it. The list has one 28 pt row per worker with the Agent glyph, the task, the working ring and a chevron. A row opens that worker in the middle pane. Orca ties a worker dock to a chat, so a terminal opened on its own has no Workers segment.
 - **Ports** uses the same segment and the same list. A row holds the local port, the service name and Open. Copy and Close join on hover, and the tooltip gives the host and the remote port.
 - **More** holds Reveal in Sidebar `⇧⌘L`, Open in Orca and Close `⌘W`. Always write Close and never Stop. Closing a Bot chat leaves its background work running. A notice with Undo stays above the composer for 6 s. A Main Chat and a worker view have no Close. `⌘W` hides the window on the first and goes Back on the second.
-- **Open in Orca** appears in More, on a task item whose host is too old to answer here, and on cards for steps only Orca can finish. These are sign-in, connectors, imports, blocked automations, a rewind the host refuses here, requests from a Bot or a paired server, and approvals that expired or belong to another owner. No other click brings Orca forward.
+- **Open in Orca** appears in More, on a task item whose host is too old to answer here, on the item preview in the right drawer, and on cards for steps only Orca can finish. These are sign-in, connectors, imports, blocked automations, a rewind the host refuses here, requests from a Bot or a paired server, and approvals that expired or belong to another owner. No other click brings Orca forward.
 - **Chat switcher** repeats the sidebar rows and their status marks. It has no Needs You section.
 - **Worker view** replaces the history and composer with the worker's own. Back returns to the parent chat at its previous scroll position. The capsule beside it names the worker, its Agent and its own task. Workers stays and lists the parent chat's workers with the open one selected. Ports leaves. Once the worker finishes, Keep Open and its countdown join the right capsule. A lost worker opens as a read-only record.
 
@@ -117,13 +121,17 @@ Follow `controls/status-dot.elyx`. Reserve a 12 pt optical slot where a status i
 - **Terminal colors** follow the appearance in the header, PTY and overlays. Use the `terminalTheme` sent with the terminal row when its mode matches. Otherwise use `terminal` in `tokens/colors.elyx`: Builtin Tango Light in light, the `#07080B` canvas in dark. Correct text to 4.5:1 on light and 3:1 on dark, as Orca does.
 - Search the terminal with ⌘F and inspect links with ⌘ hover. Keep the grid and last output in place through reconnect, resume and snapshot synchronization. ⌥⌘K clears the terminal.
 - The right drawer lists files and Git A/M status in every view. A Bot chat opens at that Bot's working directory. Lists load from the local cache first and refresh behind it. Clear Cache removes the copies and never touches the files. Orca rewrites `AGENTS.md`, `CLAUDE.md` and `bot.json` in a Bot's directory, so those three open read-only.
+- **File tree**. Folders have no arrows. The closed or open folder icon and a 12 pt indent per level show the structure, and a click anywhere on the row toggles it. File type icons use the muted tints in `tokens/file-icons.elyx`. Color the icon and the Git letter, never the name.
+- **Files and Items**. A Bot chat adds a Files and Items switch to the drawer header. Items covers the whole Bot, whichever chat is open. An amber dot on Items means one of them Needs You. Projects and Term show only files.
+- **Finder and transfers**. Finder actions appear only for folders on this Mac. A server shows Upload Files…, Download and Download to… instead. Drop files on a folder to upload them and drag a row out to download it. The folder under the pointer lights up and a floating capsule names it. Transfers sit in a strip at the bottom of the drawer, one 44 pt row each with direction, name, a 2 pt bar, percentage and Cancel. A finished download offers Reveal in Finder. A taken name becomes `name copy.ext`, and nothing is replaced without the save panel.
+- **Item preview** opens in place with Done means, the open question, Links and Activity. Everything else opens in Orca.
 - Show the latest file in the center editor without diff backgrounds. Use the offline WKWebView editor with CodeMirror 6 and Lezer, and native media viewers for remote and local previews. Highlighting has two themes, GitHub Light and GitHub Dark, from `syntax` in `tokens/colors.elyx`. Chat code blocks use the same colors on `syntax.block`, or on `syntax.bg` inside a bubble. Text files open up to 8 MB. A larger one shows its size and opens in the default app.
 
 ## Project structure
 
 Keep tokens in `tokens/`, authentic glyphs in `resources/assets/`, primitives in `controls/`, composites in `blocks/` and screen groups in `screens/`. Keep focused state variants in their screen files. Link the key paths and selected dark examples in `flows/overview.elyx`. Use fictional host labels and relative paths in public fixtures.
 
-| Middle pane part | Component | Screens |
+| Part | Component | Screens |
 | --- | --- | --- |
 | Header capsules and menus | `controls/header-group`, `blocks/sheet-header`, `blocks/workers-popover`, `blocks/ports-popover` | `companion-header`, `companion-workers` |
 | Activity Stack | `blocks/activity-stack` | `companion-activity` |
@@ -131,9 +139,11 @@ Keep tokens in `tokens/`, authentic glyphs in `resources/assets/`, primitives in
 | Messages, reports and preview entry | `blocks/message-cards` | `chat-protocol-kit`, `preview-window` |
 | Composer and Harness switcher | `blocks/composer`, `blocks/harness-menu` | `companion-harness` |
 | Terminal | `blocks/terminal-follow` | `companion-terminal`, `terminal-contrast` |
-| Editor, drawer and Bot directory | `blocks/file-drawer`, `blocks/bot-directory` | `companion-files` |
+| Notch, edge docking and the sticky panel | `blocks/notch-dock` | `companion-notch-dock`, `ambient-pills` |
+| Editor and file previews | `blocks/file-drawer`, `blocks/bot-directory` | `companion-files` |
+| Right drawer | `blocks/right-drawer-tree`, `blocks/bot-items-drawer`, `blocks/bot-item-detail`, `controls/drawer-tabs`, `controls/file-icon` | `companion-right-drawer`, `companion-files` |
 
-`docs/middle-pane-design-and-impl-spec.md` at the repository root holds the protocol contracts, the known defects and the build order for these parts.
+`docs/middle-pane-design-and-impl-spec.md` at the repository root holds the protocol contracts, the known defects and the build order for these parts. `docs/notch-and-edge-dock-spec.md` covers the notch: the hosts, the Worker count, docking and the sticky panel. `docs/right-drawer-design-and-impl-spec.md` covers the right drawer: file transfers, the item protocol, the icon sources and the build order.
 
 - Keep `doc` on the component and set `doc: .nil` on its instances. Elyx draws nested notes beside the board as well.
 - `elyx normalize` drops an override that equals the default of a swapped variant, even when the base board sets another value. Give component samples a different text from the boards that use them.

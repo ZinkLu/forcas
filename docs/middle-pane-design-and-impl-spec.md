@@ -1544,8 +1544,8 @@ elyx find screens/companion-main.elyx --at 640,240      # 从坐标找到图层
 | | `companionBotOwnStatus`、`companionMiraApproval`、`companionIrisQuestion`、`companionItemQuestion` | 标准窗口：两个 Worker 在等人、在 Worker 自己的会话里回答审批和提问、Bot 自己的 Task Item |
 | | `minimalCompanionHoverBot`、`minimalCompanionHoverProjects`、`minimalCompanionHoverTerm`、`minimalCompanionCreateBot`、`minimalCompanionCreateProject`、`minimalCompanionCreateLocked`、`minimalCompanionCreateTerminal`、`minimalUsageOverflow` | 窄栏的弹层，只有背后的中间栏变了 |
 | `screens/companion-projects.elyx` | `projectWorktreeAgent`、`projectNoSelection`、`projectOffline`、`projectChatUnavailable`、`projectWorktreeTerminal` | 项目会话 |
-| `screens/ambient-pills.elyx` | `notchStickyChat`、`notchClickSequence`、`notchReducedMotion` | 刘海下的临时聊天，去掉了麦克风 |
-| | `menuPreview`、`macosDynamicIsland`、`ambientPillStates`、`morphSequence`、`notchPoppedOut`、`notchDragSequence`、`notchPendingRelease` | 刘海的其他状态，刘海本身不变。`notchPoppedOut`、`notchDragSequence`、`notchPendingRelease` 里展开的主窗口换成了新的中间栏 |
+| `screens/ambient-pills.elyx` | `menuPreview`、`notchPoppedOut`、`notchPendingRelease` | 桌面底图，以及从 Notch 打开的主窗口 |
+| `screens/companion-notch-dock.elyx` | 全部 | Notch 和小窗，见 `docs/notch-and-edge-dock-spec.md` |
 
 下面三个文件只有弹层背后的中间栏变了，弹层本身与 `5c089de` 相同：
 

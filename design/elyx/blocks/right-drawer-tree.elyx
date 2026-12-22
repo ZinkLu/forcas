@@ -151,8 +151,8 @@ export treeFolderOpen = frame : treeFolder {
   ico {}
 }
 
-// The drawer keeps its current frame: 208 × 632, one 44 pt header and the tree. Layer names match
-// blocks/file-drawer.elyx#fileTreeSidebar, so a screen can switch by changing the source symbol.
+// The drawer keeps its current frame: 208 × 632, one 44 pt header and the tree. The screens select rows
+// by layer name, so keep the names when the tree changes.
 // The header acts on the root: Open in Finder on this Mac, Upload Files… on a server.
 @variants(
   rightDrawerFilesRemote,
@@ -609,7 +609,7 @@ export rightDrawerFilesRemote = frame : rightDrawerFiles {
       }
 
       rootDetail {
-        contents: "rzbox"
+        contents: "lab-1"
       }
     }
   }
