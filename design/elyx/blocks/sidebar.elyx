@@ -231,28 +231,33 @@ export sidebarTabsTerminals = frame : sidebarTabs {
   }
 }
 
-// A 36 pt row set 4 pt above the window edge. The toggle stays at x 4 and 8 pt from the bottom in both densities.
+// A 36 pt row set 8 pt above the window edge. The toggle stays at x 4 and 12 pt from the bottom in both densities.
 // Search opens Quick Jump, so the sidebar has no persistent search field.
 export sidebarFooter = frame {
   doc: "Sidebar toggle, merged usage and search. Usage counts each account once across Local and paired Orca servers.",
   meta: {
     code: "Sources/Forcas/Sidebar/SidebarChrome.swift#SidebarFooter (new, replaces JumpButton)",
     searchShortcut: "Command K",
-    toggleAnchor: "left 4, bottom 8, 28 × 28"
+    toggleAnchor: "left 4, bottom 12, 28 × 28"
   },
   left: 40px,
   top: 304px,
   width: lengthTokens.size.sidebar-w,
-  height: 40px,
+  height: 44px,
   layout: {stack: {direction: .column, align-items: .stretch}},
-  padding: [0px, 4px, 4px],
+  padding: [0px, 4px, 8px],
   children: bar,
 
   bar = frame {
     width: 100%,
     height: lengthTokens.size.footer-h,
     layout: {
-      grid: {columns: [28px, 1fr, 28px], rows: 1fr, align-items: .center}
+      grid: {
+        columns: [28px, 1fr, 28px],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
     },
     children: [toggleBtn, usageViewport, searchBtn],
 
@@ -274,91 +279,131 @@ export sidebarFooter = frame {
 
     usageViewport = frame {
       width: 100%,
-      height: lengthTokens.size.icon-button,
-      opacity: 0.999,
+      height: lengthTokens.size.slot,
       layout: {stack: {direction: .column, align-items: .stretch}},
-      children: [usageStrip, edgeFade],
+      fill: colorTokens.surface.segment-track,
+      border: {
+        color: colorTokens.border.hairline,
+        width: lengthTokens.size.hairline
+      },
+      corner-radius: lengthTokens.radius.pill,
+      overflow: .clip,
+      children: maskGroup,
 
-      usageStrip = frame {
-        doc: "Scroll horizontally between the fixed buttons with a mouse or trackpad. Hide scrollbars and fade only edges with more accounts.",
-        meta: {
-          axis: "horizontal",
-          code: "Sources/Forcas/Workspace/Subscriptions.swift#UsageStrip (new)",
-          fadeEdges: "leading and trailing on overflow",
-          order: "Shown accounts in Subscriptions order",
-          scrollIndicators: .false
-        },
+      maskGroup = frame {
         width: 100%,
-        height: lengthTokens.size.icon-button,
-        layout: {
-          stack: {justify-content: .center, align-items: .center, item-gap: 8px}
-        },
-        overflow: .scroll,
-        children: [first, second, third, fourth, fifth, sixth],
-
-        first = frame : badges.usageItemWarn {}
-
-        second = frame : badges.usageItem {}
-
-        third = frame : badges.usageItem {
-          meta: {help: "Antigravity · 46% · Local, lab-1, gpu-01"},
-
-          provider {
-            contents: antigravityIcon
-          }
-
-          percent {
-            contents: "46"
-          }
-        }
-
-        fourth = frame : badges.usageItem {
-          meta: {help: "Claude Team · 19% · gpu-01"},
-
-          percent {
-            contents: "19"
-          }
-        }
-
-        fifth = frame : badges.usageItem {
-          meta: {help: "Antigravity · 32% · Local"},
-          display: .none,
-
-          provider {
-            contents: antigravityIcon
-          }
-
-          percent {
-            contents: "32"
-          }
-        }
-
-        sixth = frame : badges.usageItem {
-          meta: {help: "Claude Pro · 57% · lab-1"},
-          display: .none,
-
-          percent {
-            contents: "57"
-          }
-        }
-      }
-
-      // Mask only the readings, leaving the glass and fixed controls intact.
-      edgeFade = frame {
-        top: 0px,
-        right: 0px,
-        width: 16px,
         height: 100%,
-        display: .none,
-        mix-blend-mode: .destination-out,
-        ignore-stack: .true,
-        fill: {
-          linear-gradient: {
-            angle: 90deg,
-            stops: [
-              stop(0%, opacity(colorTokens.primary.black, 0%)),
-              stop(100%, colorTokens.primary.black)
-            ]
+        opacity: 0.999,
+        layout: {stack: {direction: .column, align-items: .stretch}},
+        overflow: .clip,
+        children: [usageStrip, leadingFade, edgeFade],
+
+        usageStrip = frame {
+          doc: "Scroll horizontally between the fixed buttons with a mouse or trackpad. Hide scrollbars and fade only edges with more accounts.",
+          meta: {
+            axis: "horizontal",
+            code: "Sources/Forcas/Workspace/Subscriptions.swift#UsageStrip (new)",
+            fadeEdges: "leading and trailing on overflow",
+            order: "Shown accounts in Subscriptions order",
+            scrollIndicators: .false
+          },
+          width: 100%,
+          height: 100%,
+          layout: {
+            stack: {
+              justify-content: .center,
+              align-items: .center,
+              item-gap: 12px
+            }
+          },
+          overflow: .scroll,
+          padding: [0px, 12px],
+          children: [first, second, third, fourth, fifth, sixth],
+
+          first = frame : badges.usageItemWarn {}
+
+          second = frame : badges.usageItem {}
+
+          third = frame : badges.usageItem {
+            meta: {help: "Antigravity · 46% · Local, lab-1, gpu-01"},
+
+            provider {
+              contents: antigravityIcon
+            }
+
+            percent {
+              contents: "46"
+            }
+          }
+
+          fourth = frame : badges.usageItem {
+            meta: {help: "Claude Team · 19% · gpu-01"},
+            display: .none,
+
+            percent {
+              contents: "19"
+            }
+          }
+
+          fifth = frame : badges.usageItem {
+            meta: {help: "Antigravity · 32% · Local"},
+            display: .none,
+
+            provider {
+              contents: antigravityIcon
+            }
+
+            percent {
+              contents: "32"
+            }
+          }
+
+          sixth = frame : badges.usageItem {
+            meta: {help: "Claude Pro · 57% · lab-1"},
+            display: .none,
+
+            percent {
+              contents: "57"
+            }
+          }
+        }
+
+        // Mask only the readings inside the pill, keeping the capsule fill and border intact.
+        leadingFade = frame {
+          left: 0px,
+          top: 0px,
+          width: 20px,
+          height: 100%,
+          display: .none,
+          mix-blend-mode: .destination-out,
+          ignore-stack: .true,
+          fill: {
+            linear-gradient: {
+              angle: 270deg,
+              stops: [
+                stop(0%, opacity(colorTokens.primary.black, 0%)),
+                stop(100%, colorTokens.primary.black)
+              ]
+            }
+          }
+        }
+
+        edgeFade = frame {
+          top: 0px,
+          right: 0px,
+          width: 28px,
+          height: 100%,
+          display: .none,
+          mix-blend-mode: .destination-out,
+          ignore-stack: .true,
+          fill: {
+            linear-gradient: {
+              angle: 90deg,
+              stops: [
+                stop(0%, opacity(colorTokens.primary.black, 0%)),
+                stop(100%, colorTokens.primary.black)
+              ]
+            }
           }
         }
       }

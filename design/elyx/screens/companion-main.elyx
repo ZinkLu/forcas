@@ -492,30 +492,35 @@ export companionUsageOverflow = frame : companionMain {
     footer {
       bar {
         usageViewport {
-          usageStrip {
-            third {
-              percent {
-                fill[0].color: c.accent.error,
-                contents: "100"
+          maskGroup {
+            usageStrip {
+              third {
+                percent {
+                  fill[0].color: c.accent.error,
+                  contents: "100"
+                }
+
+                meta: {help: "Antigravity · 100% · Local, lab-1, gpu-01"}
               }
 
-              meta: {help: "Antigravity · 100% · Local, lab-1, gpu-01"}
+              layout.stack.justify-content: .start,
+
+              fourth {
+                display: .visible
+              }
+
+              fifth {
+                display: .visible
+              }
+
+              sixth {
+                display: .visible
+              }
             }
 
-            layout.stack.justify-content: .start,
-            padding-left: 10px,
-
-            fifth {
+            edgeFade {
               display: .visible
             }
-
-            sixth {
-              display: .visible
-            }
-          }
-
-          edgeFade {
-            display: .visible
           }
         }
       }

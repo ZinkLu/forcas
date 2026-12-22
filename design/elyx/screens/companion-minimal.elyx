@@ -351,8 +351,8 @@ export minimalCompanionCreateProject = frame : minimalCompanionHoverProjects {
   top: 896px,
   overrides: [
     insert(create, after = minimalCompanionZen.sheetInsetWrapper),
-    remove(minimalCompanionHoverProjects.hoverPopupLevel2),
-    remove(minimalCompanionHoverProjects.hoverPopupLevel1)
+    remove(minimalCompanionHoverProjects.hoverPopupLevel1),
+    remove(minimalCompanionHoverProjects.hoverPopupLevel2)
   ],
 
   leftRail {
@@ -384,8 +384,8 @@ export minimalCompanionCreateLocked = frame : minimalCompanionHoverProjects {
   top: 896px,
   overrides: [
     insert(create, after = minimalCompanionZen.sheetInsetWrapper),
-    remove(minimalCompanionHoverProjects.hoverPopupLevel2),
-    remove(minimalCompanionHoverProjects.hoverPopupLevel1)
+    remove(minimalCompanionHoverProjects.hoverPopupLevel1),
+    remove(minimalCompanionHoverProjects.hoverPopupLevel2)
   ],
 
   leftRail {
@@ -1070,27 +1070,33 @@ export minimalUsageOverflow = frame : minimalCompanionZen {
   leftRail {
     bottomActions {
       usageViewport {
-        usageStack {
-          third {
-            percent {
-              fill[0].color: colorTokens.accent.error,
-              contents: "100"
+        maskGroup {
+          usageStack {
+            third {
+              percent {
+                fill[0].color: colorTokens.accent.error,
+                contents: "100"
+              }
+
+              meta: {help: "Antigravity · 100% · Local, lab-1, gpu-01"}
             }
 
-            meta: {help: "Antigravity · 100% · Local, lab-1, gpu-01"}
+            fourth {
+              display: .visible
+            }
+
+            fifth {
+              display: .visible
+            }
+
+            sixth {
+              display: .visible
+            }
           }
 
-          fifth {
+          edgeFade {
             display: .visible
           }
-
-          sixth {
-            display: .visible
-          }
-        }
-
-        edgeFade {
-          display: .visible
         }
       }
     }
@@ -1105,15 +1111,16 @@ minimalUsageMidScroll = frame : minimalUsageOverflow {
   leftRail {
     bottomActions {
       usageViewport {
-        max-height: 150px,
+        maskGroup {
+          usageStack {
+            layout.stack.justify-content: .center,
+            padding-top: 28px,
+            padding-bottom: 0px
+          }
 
-        usageStack {
-          max-height: 150px,
-          layout.stack.justify-content: .center
-        }
-
-        topFade {
-          display: .visible
+          topFade {
+            display: .visible
+          }
         }
       }
     }

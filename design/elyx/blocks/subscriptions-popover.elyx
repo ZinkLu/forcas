@@ -13,6 +13,7 @@ import "resources/assets/eye.svg" as watchedIcon
 import "resources/assets/eye-off.svg" as unwatchedIcon
 import "resources/assets/laptop.svg" as laptopIcon
 import "resources/assets/refresh-cw.svg" as refreshIcon
+import "resources/assets/grip-vertical.svg" as gripIcon
 
 // A quota window is one label/value line and a fractional track.
 quotaWindow = frame {
@@ -83,8 +84,8 @@ subscriptionAccount = frame {
   left: 1720px,
   top: 448px,
   width: 352px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-  padding: [4px, 4px, 8px],
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+  padding: 8px,
   children: [headRow, barsRow, oddWindow],
 
   headRow = frame {
@@ -92,19 +93,34 @@ subscriptionAccount = frame {
     height: l.size.slot,
     layout: {
       grid: {
-        columns: [12px, 1fr, .auto, 24px],
+        columns: [28px, 1fr, .auto, 24px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
       }
     },
-    children: [ico, nameWrap, hostsTag, watchBtn],
+    children: [leading, nameWrap, hostsTag, watchBtn],
 
-    ico = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.agent-icon,
-      contents: codexIcon
+    leading = frame {
+      width: 28px,
+      height: 100%,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [grip, ico],
+
+      grip = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        opacity: 0.42,
+        fill: c.ink.tertiary,
+        contents: gripIcon
+      }
+
+      ico = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.agent-icon,
+        contents: codexIcon
+      }
     }
 
     nameWrap = frame {
@@ -184,6 +200,7 @@ subscriptionAccount = frame {
   barsRow = frame {
     width: 100%,
     layout: {grid: {columns: [1fr, 1fr], rows: .auto, column-gap: 12px}},
+    padding: [0px, 0px, 0px, 16px],
     children: [win5h, win7d],
 
     win5h = frame : quotaWindow {
@@ -217,7 +234,11 @@ subscriptionAccount = frame {
 
   oddWindow = frame : quotaWindow {
     width: 100%,
-    display: .none
+    display: .none,
+    padding-top: 0px,
+    padding-left: 16px,
+    padding-bottom: 0px,
+    padding-right: 0px
   }
 }
 
@@ -275,7 +296,7 @@ export subscriptionsPopover = frame {
         align-items: .center
       }
     },
-    padding: [0px, 4px],
+    padding: [0px, 8px],
     children: [tLbl, filterSeg, refreshBtn],
 
     tLbl = text {
@@ -381,7 +402,7 @@ export subscriptionsPopover = frame {
         align-items: .center
       }
     },
-    padding: [0px, 4px],
+    padding: [0px, 8px],
     children: [merged, freshness],
 
     merged = text {
@@ -411,6 +432,7 @@ export subscriptionsPopover = frame {
     width: 100%,
     height: 4px,
     layout: {stack: {align-items: .center}},
+    padding: [0px, 8px],
     children: line,
 
     line = frame {
@@ -460,8 +482,10 @@ export subscriptionsPopover = frame {
           }
         }
 
-        ico {
-          contents: codexIcon
+        leading {
+          ico {
+            contents: codexIcon
+          }
         }
 
         nameWrap {
@@ -522,8 +546,9 @@ export subscriptionsPopover = frame {
 
     ruleCodex = frame {
       width: 100%,
-      height: 8px,
+      height: 4px,
       layout: {stack: {align-items: .center}},
+      padding: [0px, 8px],
       children: line,
 
       line = frame {
@@ -558,8 +583,10 @@ export subscriptionsPopover = frame {
           }
         }
 
-        ico {
-          contents: claudeIcon
+        leading {
+          ico {
+            contents: claudeIcon
+          }
         }
 
         nameWrap {
@@ -620,8 +647,9 @@ export subscriptionsPopover = frame {
 
     ruleClaude = frame {
       width: 100%,
-      height: 8px,
+      height: 4px,
       layout: {stack: {align-items: .center}},
+      padding: [0px, 8px],
       children: line,
 
       line = frame {
@@ -656,8 +684,10 @@ export subscriptionsPopover = frame {
           }
         }
 
-        ico {
-          contents: antigravityIcon
+        leading {
+          ico {
+            contents: antigravityIcon
+          }
         }
 
         nameWrap {
@@ -741,8 +771,9 @@ export subscriptionsPopover = frame {
 
     ruleAntigravity = frame {
       width: 100%,
-      height: 8px,
+      height: 4px,
       layout: {stack: {align-items: .center}},
+      padding: [0px, 8px],
       children: line,
 
       line = frame {
@@ -775,12 +806,20 @@ export subscriptionsPopover = frame {
           }
         }
 
+        opacity: 0.52,
         display: .visible
       }
 
       headRow {
+        watchBtn {
+          glyph {
+            fill[0].color: c.ink.tertiary
+          }
+        }
+
         hostsTag {
           meta: {accessibilityLabel: "Signed in on gpu-01"},
+          opacity: 0.52,
 
           hIco {
             contents: serverIcon
@@ -791,11 +830,17 @@ export subscriptionsPopover = frame {
           }
         }
 
-        ico {
-          contents: claudeIcon
+        leading {
+          opacity: 0.52,
+
+          ico {
+            contents: claudeIcon
+          }
         }
 
         nameWrap {
+          opacity: 0.52,
+
           pName {
             contents: "Claude Team"
           }
@@ -816,6 +861,7 @@ export subscriptionsPopover = frame {
     width: 100%,
     height: 4px,
     layout: {stack: {align-items: .center}},
+    padding: [0px, 8px],
     children: line,
 
     line = frame {
@@ -829,7 +875,7 @@ export subscriptionsPopover = frame {
     width: 100%,
     display: .none,
     layout: {stack: {align-items: .center}},
-    padding: [0px, 4px],
+    padding: [0px, 8px],
     children: message,
 
     message = text {
@@ -857,7 +903,7 @@ export subscriptionsPopover = frame {
         align-items: .center
       }
     },
-    padding: [0px, 4px],
+    padding: [0px, 8px],
     children: [leftLabel, switchPill],
 
     leftLabel = frame {
@@ -928,21 +974,26 @@ export subscriptionsReorder = frame : subscriptionsPopover {
   ],
 
   subList {
-    overrides: [insert(slot, after = .nil)],
+    overrides: [insert(slot, after = subscriptionsPopover.subList.ruleClaude)],
 
     cardCodex {
+      display: .none
+    }
+
+    ruleCodex {
       display: .none
     }
   }
 
   slot = frame : rows.reorderDropSlot {
     width: 100%,
-    height: 64px
+    height: 72px
   }
 
   lifted = frame : subscriptionAccount {
-    left: 36px,
-    top: 92px,
+    left: 16px,
+    top: 160px,
+    width: 344px,
     ignore-stack: .true,
     corner-radius: l.radius.row,
     border[0].color: c.border.strong,
@@ -955,6 +1006,13 @@ export subscriptionsReorder = frame : subscriptionsPopover {
     shadow[0].drop-shadow.spread: -2px,
 
     headRow {
+      leading {
+        grip {
+          fill[0].color: c.ink.secondary,
+          opacity: 0.9
+        }
+      }
+
       watchBtn {
         glyph {
           fill[0].color: c.ink.primary,
@@ -968,8 +1026,8 @@ export subscriptionsReorder = frame : subscriptionsPopover {
 
   pointer = asset {
     meta: {cursor: "closedHand"},
-    left: 204px,
-    top: 102px,
+    left: 176px,
+    top: 172px,
     width: 20px,
     height: 20px,
     ignore-stack: .true,

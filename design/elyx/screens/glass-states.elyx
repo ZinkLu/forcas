@@ -918,22 +918,26 @@ increaseContrast = frame : normal {
             }
 
             usageViewport {
-              usageStrip {
-                second {
-                  percent {
-                    fill[0].color: c.ink.primary
-                  }
-                }
+              border[0].color: c.ink.secondary,
 
-                third {
-                  percent {
-                    fill[0].color: c.ink.primary
+              maskGroup {
+                usageStrip {
+                  second {
+                    percent {
+                      fill[0].color: c.ink.primary
+                    }
                   }
-                }
 
-                fourth {
-                  percent {
-                    fill[0].color: c.ink.primary
+                  third {
+                    percent {
+                      fill[0].color: c.ink.primary
+                    }
+                  }
+
+                  fourth {
+                    percent {
+                      fill[0].color: c.ink.primary
+                    }
                   }
                 }
               }

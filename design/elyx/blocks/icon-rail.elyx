@@ -21,7 +21,7 @@ import "resources/assets/repo.svg" as repoIcon
 import "resources/assets/search.svg" as searchIcon
 import "resources/assets/sidebar-toggle.svg" as sidebarToggleIcon
 
-// 36 pt rail. Lights at y 12, modes at 56, items from 148, usage at 439, search at 564, toggle at 596.
+// 36 pt rail. Lights at y 12, modes at 56, items from 148, usage capsule above search, toggle at 592.
 // Items are 28 pt slots with 4 pt between them. Hovering an item opens its popup 4 pt to the right.
 @variants(iconRailProjects, iconRailTerm, iconRailBotNeedsYou)
 export iconRailBots = frame {
@@ -32,7 +32,7 @@ export iconRailBots = frame {
     hoverEnterMs: 90,
     hoverExitMs: 140,
     hoverPath: "diagonal safe triangle",
-    toggleAnchor: "left 4, bottom 8, 28 × 28"
+    toggleAnchor: "left 4, bottom 12, 28 × 28"
   },
   left: 320px,
   top: 40px,
@@ -45,7 +45,7 @@ export iconRailBots = frame {
       justify-items: .center
     }
   },
-  padding: [12px, 4px, 8px],
+  padding: [12px, 4px],
   children: [
     trafficMini,
     modeCapsule,
@@ -335,127 +335,158 @@ export iconRailBots = frame {
   bottomActions = frame {
     width: 100%,
     layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
-    children: [usageViewport, searchBtn, expandBtn],
+    children: [usageViewport, utilDiv, searchBtn, expandBtn],
 
     usageViewport = frame {
-      width: 100%,
-      max-height: 135px,
-      opacity: 0.999,
+      width: lengthTokens.size.icon-button,
+      max-height: 120px,
       layout: {stack: {direction: .column, align-items: .stretch}},
-      children: [usageStack, topFade, edgeFade],
+      fill: colorTokens.surface.segment-track,
+      border: {
+        color: colorTokens.border.hairline,
+        width: lengthTokens.size.hairline
+      },
+      corner-radius: lengthTokens.radius.md,
+      corner-smoothing: 0.6,
+      overflow: .clip,
+      children: maskGroup,
 
-      usageStack = frame {
-        doc: "Scroll vertically above search with a mouse or trackpad. Hide scrollbars and fade only edges with more accounts.",
-        meta: {
-          axis: "vertical",
-          code: "Sources/Forcas/Workspace/Subscriptions.swift#UsageStack (new)",
-          fadeEdges: "top and bottom on overflow",
-          order: "Shown accounts in Subscriptions order",
-          scrollIndicators: .false
-        },
+      maskGroup = frame {
         width: 100%,
-        max-height: 135px,
-        layout: {
-          stack: {direction: .column, align-items: .center, item-gap: 3px}
-        },
-        overflow: .scroll,
-        children: [first, second, third, fourth, fifth, sixth],
+        max-height: 120px,
+        opacity: 0.999,
+        layout: {stack: {direction: .column, align-items: .stretch}},
+        overflow: .clip,
+        children: [usageStack, topFade, edgeFade],
 
-        first = frame : badges.usageRailItem {
-          meta: {help: "Codex Pro · 84% · lab-1, gpu-01", minPercent: 80},
+        usageStack = frame {
+          doc: "Scroll vertically inside the rail capsule with a mouse or trackpad. Hide scrollbars and fade only edges with more accounts.",
+          meta: {
+            axis: "vertical",
+            code: "Sources/Forcas/Workspace/Subscriptions.swift#UsageStack (new)",
+            fadeEdges: "top and bottom on overflow",
+            order: "Shown accounts in Subscriptions order",
+            scrollIndicators: .false
+          },
+          width: 100%,
+          max-height: 120px,
+          layout: {
+            stack: {direction: .column, align-items: .center, item-gap: 8px}
+          },
+          overflow: .scroll,
+          padding: [8px, 0px],
+          children: [first, second, third, fourth, fifth, sixth],
 
-          percent {
-            fill[0].color: colorTokens.accent.quota-warn-ink,
-            contents: "84"
+          first = frame : badges.usageRailItem {
+            meta: {help: "Codex Pro · 84% · lab-1, gpu-01", minPercent: 80},
+
+            percent {
+              fill[0].color: colorTokens.accent.quota-warn-ink,
+              contents: "84"
+            }
+
+            provider {
+              contents: codexIcon
+            }
           }
 
-          provider {
-            contents: codexIcon
+          second = frame : badges.usageRailItem {}
+
+          third = frame : badges.usageRailItem {
+            meta: {help: "Antigravity · 46% · Local, lab-1, gpu-01"},
+
+            provider {
+              contents: antigravityIcon
+            }
+
+            percent {
+              contents: "46"
+            }
+          }
+
+          fourth = frame : badges.usageRailItem {
+            meta: {help: "Claude Team · 19% · gpu-01"},
+            display: .none,
+
+            percent {
+              contents: "19"
+            }
+          }
+
+          fifth = frame : badges.usageRailItem {
+            meta: {help: "Antigravity · 32% · Local"},
+            display: .none,
+
+            provider {
+              contents: antigravityIcon
+            }
+
+            percent {
+              contents: "32"
+            }
+          }
+
+          sixth = frame : badges.usageRailItem {
+            meta: {help: "Claude Pro · 57% · lab-1"},
+            display: .none,
+
+            percent {
+              contents: "57"
+            }
           }
         }
 
-        second = frame : badges.usageRailItem {}
-
-        third = frame : badges.usageRailItem {
-          meta: {help: "Antigravity · 46% · Local, lab-1, gpu-01"},
-
-          provider {
-            contents: antigravityIcon
-          }
-
-          percent {
-            contents: "46"
-          }
-        }
-
-        fourth = frame : badges.usageRailItem {
-          meta: {help: "Claude Team · 19% · gpu-01"},
-
-          percent {
-            contents: "19"
-          }
-        }
-
-        fifth = frame : badges.usageRailItem {
-          meta: {help: "Antigravity · 32% · Local"},
+        // Mask only the readings inside the capsule, leaving the surface and fixed controls intact.
+        topFade = frame {
+          left: 0px,
+          top: 0px,
+          width: 100%,
+          height: 18px,
           display: .none,
-
-          provider {
-            contents: antigravityIcon
-          }
-
-          percent {
-            contents: "32"
+          mix-blend-mode: .destination-out,
+          ignore-stack: .true,
+          fill: {
+            linear-gradient: {
+              angle: 0deg,
+              stops: [
+                stop(0%, opacity(colorTokens.primary.black, 0%)),
+                stop(100%, colorTokens.primary.black)
+              ]
+            }
           }
         }
 
-        sixth = frame : badges.usageRailItem {
-          meta: {help: "Claude Pro · 57% · lab-1"},
+        edgeFade = frame {
+          left: 0px,
+          bottom: 0px,
+          width: 100%,
+          height: 18px,
           display: .none,
-
-          percent {
-            contents: "57"
+          mix-blend-mode: .destination-out,
+          ignore-stack: .true,
+          fill: {
+            linear-gradient: {
+              angle: 180deg,
+              stops: [
+                stop(0%, opacity(colorTokens.primary.black, 0%)),
+                stop(100%, colorTokens.primary.black)
+              ]
+            }
           }
         }
       }
+    }
 
-      // Mask only the readings, leaving the glass and fixed controls intact.
-      topFade = frame {
-        left: 0px,
-        top: 0px,
-        width: 100%,
-        height: 12px,
-        display: .none,
-        mix-blend-mode: .destination-out,
-        ignore-stack: .true,
-        fill: {
-          linear-gradient: {
-            angle: 0deg,
-            stops: [
-              stop(0%, opacity(colorTokens.primary.black, 0%)),
-              stop(100%, colorTokens.primary.black)
-            ]
-          }
-        }
-      }
+    utilDiv = frame {
+      width: 16px,
+      height: 4px,
+      layout: {stack: {align-items: .center}},
+      children: line,
 
-      edgeFade = frame {
-        left: 0px,
-        bottom: 0px,
+      line = frame {
         width: 100%,
-        height: 12px,
-        display: .none,
-        mix-blend-mode: .destination-out,
-        ignore-stack: .true,
-        fill: {
-          linear-gradient: {
-            angle: 180deg,
-            stops: [
-              stop(0%, opacity(colorTokens.primary.black, 0%)),
-              stop(100%, colorTokens.primary.black)
-            ]
-          }
-        }
+        height: lengthTokens.size.hairline,
+        fill: colorTokens.border.strong
       }
     }
 

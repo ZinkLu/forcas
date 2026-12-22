@@ -21,19 +21,8 @@ export companionSubscriptionsFull = frame : companion.companionOverlayBase {
     footer {
       bar {
         usageViewport {
-          usageStrip {
-            first {
-              fill[0].color: c.surface.lens-active,
-              padding-top: 0px,
-              padding-left: 4px,
-              padding-bottom: 0px,
-              padding-right: 4px
-            }
-
-            fourth {
-              display: .none
-            }
-          }
+          fill[0].color: c.surface.lens-active,
+          border[0].color: c.accent.primary-border
         }
       }
     }
@@ -41,7 +30,7 @@ export companionSubscriptionsFull = frame : companion.companionOverlayBase {
 
   anchoredSubsPopover = frame : subs.subscriptionsPopover {
     left: 12px,
-    top: 144px
+    top: 116px
   }
 }
 
@@ -57,27 +46,16 @@ export companionUsageHover = frame : companion.companionOverlayBase {
     footer {
       bar {
         usageViewport {
-          usageStrip {
-            first {
-              fill[0].color: c.surface.lens-active,
-              padding-top: 0px,
-              padding-left: 4px,
-              padding-bottom: 0px,
-              padding-right: 4px
-            }
-
-            fourth {
-              display: .none
-            }
-          }
+          fill[0].color: c.surface.lens-active,
+          border[0].color: c.accent.primary-border
         }
       }
     }
   }
 
   tooltip = frame : subs.usageTooltip {
-    left: 36px,
-    top: 484px
+    left: 40px,
+    top: 480px
   }
 }
 
@@ -112,22 +90,15 @@ export companionSubscriptionsMinimal = frame : companion.companionOverlayBase {
 
     bottomActions {
       usageViewport {
-        usageStack {
-          first {
-            fill[0].color: c.surface.lens-active
-          }
-
-          fourth {
-            display: .none
-          }
-        }
+        fill[0].color: c.surface.lens-active,
+        border[0].color: c.accent.primary-border
       }
     }
   }
 
   anchoredSubsPopover = frame : subs.subscriptionsWatched {
     left: 40px,
-    top: 252px
+    top: 228px
   }
 }
 
@@ -142,7 +113,7 @@ export companionUsageHoverMinimal = frame : companionSubscriptionsMinimal {
 
   tooltip = frame : subs.usageTooltip {
     left: 40px,
-    top: 432px
+    top: 444px
   }
 }
 

@@ -209,8 +209,7 @@ export notchIslandIdle = frame {
     }
 
     meter = frame : badges.usageItem {
-      height: 20px,
-      min-width: 34px
+      height: 20px
     }
   }
 }

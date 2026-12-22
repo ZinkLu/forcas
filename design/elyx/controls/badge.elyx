@@ -128,7 +128,7 @@ export usageItem = frame {
   },
   left: 320px,
   top: 120px,
-  height: lengthTokens.size.icon-button,
+  height: lengthTokens.size.slot,
   layout: {
     stack: {justify-content: .center, align-items: .center, item-gap: 3px}
   },
@@ -148,7 +148,7 @@ export usageItem = frame {
     font-size: numTokens.typeSize.micro,
     font-family: fontTokens.family.ui,
     font-style: "Medium",
-    line-height: numTokens.lineHeight.tight,
+    line-height: 1.2,
     font-features: .tabular-figures,
     align: .center,
     vertical-align: .center
@@ -189,8 +189,13 @@ export usageRailItem = frame : usageItem {
   left: 656px,
   top: 120px,
   width: lengthTokens.size.icon-button,
+  height: .auto,
   layout.stack.direction: .column,
-  layout.stack.item-gap: 1px
+  layout.stack.item-gap: 2px,
+
+  percent {
+    line-height: 1.1
+  }
 }
 
 export statusPillRunning = frame {
