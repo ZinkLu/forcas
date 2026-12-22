@@ -1,18 +1,24 @@
-import "blocks/sheet-header.elyx" as sheetHeaders
-import "resources/assets/shield.svg" as shieldIcon
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
+import "controls/board-title.elyx" as boards
 import "controls/status-dot.elyx" as dots
-import "screens/companion-main.elyx" as mainScreen
-import "blocks/message-cards.elyx" as messages
-import "resources/assets/stop-square.svg" as stopSquareIcon
-import "blocks/composer.elyx" as composerBlock
+import "blocks/activity-stack.elyx" as activity
+import "resources/assets/edit.svg" as editIcon
+import "resources/assets/terminal.svg" as runIcon
+import "blocks/composer.elyx" as composer
 import "resources/assets/send-up.svg" as sendUpIcon
+import "resources/assets/stop-square.svg" as stopSquareIcon
+import "blocks/decision-cards.elyx" as cards
+import "blocks/message-cards.elyx" as messages
+import "blocks/sheet-header.elyx" as sheetHeaders
+import "blocks/worker-approvals.elyx" as decisions
+import "screens/companion-main.elyx" as mainScreen
+import "screens/preview-window.elyx" as visuals
 
 export motionStreamingKit = frame {
-  doc: "Static keyframes. Reduce Motion keeps the working ring still, removes ink blur and skips scale and spring transitions.",
+  doc: "Static keyframes. Web motion animates opacity and transform only, at 60 fps. Reduce Motion holds the working ring still, drops the ink blur and swaps without scale or spring.",
   left: 320px,
   top: 80px,
   layout: {stack: {item-gap: 32px}},
@@ -24,48 +30,23 @@ export motionStreamingKit = frame {
 
   colStreaming = frame {
     width: 592px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 24px}},
-    children: [streaming, activity, disclosures, optionLensDemo],
+    layout: {stack: {direction: .column, item-gap: 24px}},
+    children: [streaming, working, append, disclosures, decision],
 
     streaming = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
+      layout: {stack: {direction: .column, item-gap: 8px}},
       children: [titleBar, streamingStageCard],
 
-      titleBar = frame {
+      titleBar = frame : boards.boardTitle {
         width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
 
-        title = text {
-          fill: c.ink.primary,
-          contents: "Liquid Ink",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
+        title {
+          contents: "Liquid Ink"
         }
 
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "180 ms · Blur 1.8 to 0 · Rise 1.5 pt · Opacity 0 to 1",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          font-features: .tabular-figures,
-          vertical-align: .center
+        detail {
+          contents: "180 ms · Blur 1.8 to 0 · Rise 1.5 pt · Opacity 0 to 1"
         }
       }
 
@@ -125,45 +106,20 @@ export motionStreamingKit = frame {
       }
     }
 
-    activity = frame {
+    working = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
+      layout: {stack: {direction: .column, item-gap: 8px}},
       children: [titleBar, phases, liveStrip],
 
-      titleBar = frame {
+      titleBar = frame : boards.boardTitle {
         width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
 
-        title = text {
-          fill: c.ink.primary,
-          contents: "Activity",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
+        title {
+          contents: "Working"
         }
 
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "1.5 s · Ease in and out",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          font-features: .tabular-figures,
-          vertical-align: .center
+        detail {
+          contents: "1.5 s · Ease in and out"
         }
       }
 
@@ -275,46 +231,32 @@ export motionStreamingKit = frame {
       }
     }
 
-    disclosures = frame {
+    append = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
-      children: [
-        titleBar,
-        thinkingLive,
-        thinkingFolded,
-        execFolded,
-        execExpanded,
-        diffExpanded
-      ],
+      layout: {stack: {direction: .column, item-gap: 8px}},
+      children: [titleBar, start, middle, end],
 
-      titleBar = frame {
+      titleBar = frame : boards.boardTitle {
         width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
 
-        title = text {
-          fill: c.ink.primary,
-          contents: "Disclosure",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
+        title {
+          contents: "New step"
         }
 
-        detail = text {
+        detail {
+          contents: "180 ms · Scale 0.8 to 1 · Label slides 20 pt"
+        }
+      }
+
+      start = frame {
+        width: 100%,
+        layout: {stack: {align-items: .center, item-gap: 12px}},
+        children: [moment, strip],
+
+        moment = text {
+          width: 48px,
           fill: c.ink.secondary,
-          contents: "Spring · 220 ms · Damping 0.9",
+          contents: "0 ms",
           font-size: n.typeSize.caption,
           font-family: f.family.ui,
           font-style: "Regular",
@@ -322,124 +264,198 @@ export motionStreamingKit = frame {
           font-features: .tabular-figures,
           vertical-align: .center
         }
-      }
 
-      thinkingLive = frame : messages.reasoningStreamingStrip {
-        width: 100%
-      }
-
-      thinkingFolded = frame : messages.reasoningCollapsedStrip {
-        width: 100%
-      }
-
-      execFolded = frame : messages.executionSummaryCollapsed {
-        width: 100%
-      }
-
-      execExpanded = frame : messages.executionSummaryExpanded {
-        width: 100%
-      }
-
-      diffExpanded = frame : messages.gitDiffCard {
-        width: 100%
-      }
-    }
-
-    optionLensDemo = frame {
-      width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
-      children: [titleBar, optCard, settledReceipt],
-
-      titleBar = frame {
-        width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
-
-        title = text {
-          fill: c.ink.primary,
-          contents: "Question",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
+        strip = frame : activity.activityStackRunning {
+          doc: .nil
         }
+      }
 
-        detail = text {
+      middle = frame {
+        width: 100%,
+        layout: {stack: {align-items: .center, item-gap: 12px}},
+        children: [moment, strip],
+
+        moment = text {
+          width: 48px,
           fill: c.ink.secondary,
-          contents: "Collapse only after submission",
+          contents: "90 ms",
           font-size: n.typeSize.caption,
           font-family: f.family.ui,
           font-style: "Regular",
           line-height: n.lineHeight.caption,
+          font-features: .tabular-figures,
           vertical-align: .center
+        }
+
+        strip = frame : activity.activityStackRunning {
+          now {
+            opacity: 0.5,
+            transform: [1, 0, -10, 0, 1, 0],
+
+            elapsed {
+              contents: "0:00"
+            }
+
+            words {
+              target {
+                contents: "swift build"
+              }
+
+              verb {
+                contents: "Running"
+              }
+            }
+          }
+
+          steps {
+            overrides: [insert(s6, after = activity.activityStack.steps.s5)],
+
+            @with-variant(activity.activityStep)
+            s5 {
+              glyph {
+                contents: editIcon
+              }
+            }
+          }
+
+          s6 = frame : activity.activityStepActive {
+            doc: .nil,
+            opacity: 0.5,
+            transform: [0.9, 0, 0, 0, 0.9, 0],
+
+            glyph {
+              contents: runIcon
+            }
+          }
         }
       }
 
-      optCard = frame : messages.askQuestionMultiple {
+      end = frame {
+        width: 100%,
+        layout: {stack: {align-items: .center, item-gap: 12px}},
+        children: [moment, strip],
+
+        moment = text {
+          width: 48px,
+          fill: c.ink.secondary,
+          contents: "180 ms",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          font-features: .tabular-figures,
+          vertical-align: .center
+        }
+
+        strip = frame : activity.activityStackRunning {
+          now {
+            elapsed {
+              contents: "0:00"
+            }
+
+            words {
+              target {
+                contents: "swift build"
+              }
+
+              verb {
+                contents: "Running"
+              }
+            }
+          }
+
+          steps {
+            overrides: [insert(s6, after = activity.activityStack.steps.s5)],
+
+            @with-variant(activity.activityStep)
+            s5 {
+              glyph {
+                contents: editIcon
+              }
+            }
+          }
+
+          s6 = frame : activity.activityStepActive {
+            doc: .nil,
+
+            glyph {
+              contents: runIcon
+            }
+          }
+        }
+      }
+    }
+
+    disclosures = frame {
+      width: 592px,
+      layout: {stack: {direction: .column, item-gap: 8px}},
+      children: [titleBar, opened],
+
+      titleBar = frame : boards.boardTitle {
+        width: 100%,
+
+        title {
+          contents: "Open strip"
+        }
+
+        detail {
+          contents: "220 ms · Rows fade in · History moves by transform"
+        }
+      }
+
+      opened = frame : activity.activityStackOpen {
+        doc: .nil,
+        width: 100%
+      }
+    }
+
+    decision = frame {
+      width: 592px,
+      layout: {stack: {direction: .column, item-gap: 8px}},
+      children: [titleBar, sending, settled],
+
+      titleBar = frame : boards.boardTitle {
+        width: 100%,
+
+        title {
+          contents: "Decision"
+        }
+
+        detail {
+          contents: "Folds in 220 ms once the host confirms"
+        }
+      }
+
+      sending = frame : cards.taskItemSubmitting {
+        doc: .nil,
         width: 100%
       }
 
-      settledReceipt = frame : messages.questionReceipt {
-        width: 100%
+      settled = frame : cards.taskItemAnswered {
+        doc: .nil
       }
     }
   }
 
   colInteraction = frame {
     width: 592px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 24px}},
+    layout: {stack: {direction: .column, item-gap: 24px}},
     children: [action, editor, inlineVisual],
 
     action = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
+      layout: {stack: {direction: .column, item-gap: 8px}},
       children: [titleBar, actionMorphStrip],
 
-      titleBar = frame {
+      titleBar = frame : boards.boardTitle {
         width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
 
-        title = text {
-          fill: c.ink.primary,
-          contents: "Delivery",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
+        title {
+          contents: "Delivery"
         }
 
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Running 200 ms · Draft 180 ms · Command 90 ms",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          font-features: .tabular-figures,
-          vertical-align: .center
+        detail {
+          contents: "Running 200 ms · Draft 180 ms · Command 90 ms"
         }
       }
 
@@ -619,103 +635,54 @@ export motionStreamingKit = frame {
 
     editor = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 12px}
-      },
+      layout: {stack: {direction: .column, item-gap: 12px}},
       children: [titleBar, composerIdleView, composerStreamView, command],
 
-      titleBar = frame {
+      titleBar = frame : boards.boardTitle {
         width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
 
-        title = text {
-          fill: c.ink.primary,
-          contents: "Focus",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
+        title {
+          contents: "Focus"
         }
 
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Glass rim · 140 ms",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          font-features: .tabular-figures,
-          vertical-align: .center
+        detail {
+          contents: "Glass rim · 140 ms"
         }
       }
 
-      composerIdleView = frame : composerBlock.composerIdle {
+      composerIdleView = frame : composer.composerIdle {
+        doc: .nil,
         width: 100%
       }
 
-      composerStreamView = frame : composerBlock.composerStreamingWithQueue {
+      composerStreamView = frame : composer.composerStreamingWithQueue {
         width: 100%
       }
 
-      command = frame : composerBlock.composerQueuePrimary {
+      command = frame : composer.composerQueuePrimary {
         width: 100%
       }
     }
 
     inlineVisual = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 12px}
-      },
-      children: [titleBar, trigger, review, large],
+      layout: {stack: {direction: .column, item-gap: 12px}},
+      children: [titleBar, trigger, review, opening],
 
-      titleBar = frame {
+      titleBar = frame : boards.boardTitle {
         width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
 
-        title = text {
-          fill: c.ink.primary,
-          contents: "HTML preview",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
+        title {
+          contents: "Preview"
         }
 
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "32 pt trigger · Fixed scroll position",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          font-features: .tabular-figures,
-          vertical-align: .center
+        detail {
+          contents: "Page fades in over 180 ms · Chat stays still"
         }
       }
 
       trigger = frame : messages.inlineVisualTrigger {
-        width: 100%
+        doc: .nil
       }
 
       review = frame {
@@ -792,7 +759,7 @@ export motionStreamingKit = frame {
 
             effect = text {
               fill: c.ink.secondary,
-              contents: "Open modal",
+              contents: "Preview window",
               font-size: n.typeSize.caption,
               font-family: f.family.ui,
               font-style: "Regular",
@@ -814,7 +781,7 @@ export motionStreamingKit = frame {
 
             event = text {
               fill: c.ink.primary,
-              contents: "Close or Esc",
+              contents: "⌘W or red",
               font-size: n.typeSize.label,
               font-family: f.family.ui,
               font-style: "Medium",
@@ -824,7 +791,7 @@ export motionStreamingKit = frame {
 
             effect = text {
               fill: c.ink.secondary,
-              contents: "Restore focus",
+              contents: "Back to the chat",
               font-size: n.typeSize.caption,
               font-family: f.family.ui,
               font-style: "Regular",
@@ -834,25 +801,29 @@ export motionStreamingKit = frame {
           }
         }
 
-        preview = frame : messages.inlineVisualHover {}
+        preview = frame : messages.inlineVisualHover {
+          doc: .nil
+        }
       }
 
-      large = frame {
+      opening = frame {
         width: 592px,
-        height: 452px,
+        height: 432px,
         layout: {stack: {justify-content: .center, align-items: .center}},
         fill: c.surface.sheet-hover,
         corner-radius: 16px,
-        children: popup,
+        children: loading,
 
-        popup = frame : messages.inlineVisualPopup {}
+        loading = frame : visuals.previewLoading {
+          doc: .nil
+        }
       }
     }
   }
 }
 
 export companionVisualHover = frame {
-  doc: "Hover and keyboard focus share a preview above the trigger. Pointer exit or Esc closes it without changing the transcript.",
+  doc: "Hover and keyboard focus share a preview above the entry. Pointer exit or Esc closes it without moving the history. Click or Return opens the preview window.",
   left: 1904px,
   top: 80px,
   width: l.size.window-w,
@@ -866,58 +837,18 @@ export companionVisualHover = frame {
     sheetInsetWrapper {
       insetPaperSheet {
         conversationStream {
-          inlineVisual {
-            border[0].color: c.accent.primary-border,
-            border[0].width: 1
-          }
+          @with-variant(messages.inlineVisualTriggerHover)
+          inlineVisual {}
         }
       }
     }
   }
 
   preview = frame : messages.inlineVisualHover {
-    left: 528px,
-    top: 184px,
+    doc: .nil,
+    left: 256px,
+    top: 128px,
     ignore-stack: .true
-  }
-}
-
-export companionVisualPopup = frame {
-  doc: "A click or Return replaces the quick preview. Trap focus in the dialog and restore the trigger on Close or Esc.",
-  left: 1904px,
-  top: 900px,
-  width: l.size.window-w,
-  height: l.size.window-h,
-  children: [conversation, modal],
-
-  conversation = frame : mainScreen.companionMain {
-    left: 0px,
-    top: 0px,
-
-    sheetInsetWrapper {
-      insetPaperSheet {
-        conversationStream {
-          inlineVisual {
-            border[0].color: c.accent.primary-border,
-            border[0].width: 1
-          }
-        }
-      }
-    }
-  }
-
-  modal = frame {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    fill: c.surface.scrim,
-    corner-radius: l.radius.window,
-    children: visual,
-
-    visual = frame : messages.inlineVisualPopup {}
   }
 }
 
@@ -925,7 +856,7 @@ export companionVisualPopup = frame {
 export composerScrollEdges = frame {
   doc: "Soft scroll edge on the full-bleed sheet. Compare a line crossing the input, the same line at rest, history and the taller fixed area. The header and bottom inset stay put.",
   left: 320px,
-  top: 1968px,
+  top: 1552px,
   width: 1272px,
   height: 1280px,
   layout: {
@@ -952,12 +883,15 @@ crossing = frame {
   overflow: .clip,
   children: [header, viewport, fixedArea],
 
-  header = frame : sheetHeaders.sheetHeaderBot {
+  header = frame : sheetHeaders.sheetHeaderBotQuiet {
+    doc: .nil,
     width: 100%,
 
     titleCluster {
-      sessionTitle {
-        contents: "Transcript speed"
+      sessionCluster {
+        sessionTitle {
+          contents: "Transcript speed"
+        }
       }
     }
   }
@@ -973,9 +907,7 @@ crossing = frame {
       left: 16px,
       bottom: 0px,
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 12px}
-      },
+      layout: {stack: {direction: .column, item-gap: 12px}},
       children: [
         earlier,
         receipt,
@@ -1002,9 +934,9 @@ crossing = frame {
       receipt = frame : messages.turnReceipt {}
 
       request = frame : messages.userMessageRow {
-        bubble {
-          width: 388px,
+        doc: .nil,
 
+        bubble {
           pillMeta {
             display: .none
           }
@@ -1015,10 +947,8 @@ crossing = frame {
         }
       }
 
-      tests = frame : messages.executionSummaryCollapsed {
-        sumTitle {
-          contents: "Read 3 files · Ran 5 benchmarks"
-        }
+      tests = frame : activity.activityStack {
+        doc: .nil
       }
 
       timings = frame : messages.markdownReply {
@@ -1043,7 +973,9 @@ crossing = frame {
         }
       }
 
-      visual = frame : messages.inlineVisualTrigger {}
+      visual = frame : messages.inlineVisualTrigger {
+        doc: .nil
+      }
 
       results = frame : messages.assistantMessageRow {
         summary {
@@ -1107,7 +1039,9 @@ crossing = frame {
     padding: [0px, 16px, 12px],
     children: [input, approvalStack, queuedDraft],
 
-    input = frame : composerBlock.composerFocused {
+    input = frame : composer.composerFocused {
+      doc: .nil,
+
       inputBox {
         inputRow {
           filePill {
@@ -1121,90 +1055,12 @@ crossing = frame {
       }
     }
 
-    approvalStack = frame {
+    approvalStack = frame : decisions.workerApprovalStack {
       width: 100%,
-      display: .none,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
-      children: [command, pending],
-
-      command = frame : messages.approvalCard {
-        actionsRow {
-          allowOnceBtn {
-            actionSurface {
-              filter[0].visible: .false
-            }
-          }
-
-          allowAlwaysBtn {
-            actionSurface {
-              filter[0].visible: .false
-            }
-          }
-
-          denyBtn {
-            actionSurface {
-              filter[0].visible: .false
-            }
-          }
-
-          denyAlwaysBtn {
-            actionSurface {
-              filter[0].visible: .false
-            }
-          }
-
-          openInOrcaBtn {
-            actionSurface {
-              filter[0].visible: .false
-            }
-          }
-        }
-
-        descText {
-          contents: "Both Always options apply to this exact command in Forcas."
-        }
-
-        cmdPreview {
-          cmdLine1 {
-            contents: "git push origin fix/scroll"
-          }
-
-          cmdLine2 {
-            contents: "Forcas · fix/scroll"
-          }
-        }
-      }
-
-      pending = frame : messages.processEvent {
-        meta: {card: "approval", expanded: .false, state: "pending"},
-
-        summary {
-          eventIcon {
-            fill[0].color: c.ink.primary,
-            contents: shieldIcon
-          }
-
-          title {
-            fill[0].color: c.ink.primary,
-            contents: "Read timings.md"
-          }
-
-          result {
-            contents: "1 more request"
-          }
-        }
-
-        detail {
-          body {
-            contents: "Read the timing report before attaching it."
-          }
-        }
-      }
+      display: .none
     }
 
-    queuedDraft = frame : composerBlock.composerStreamingWithQueue {
+    queuedDraft = frame : composer.composerStreamingWithQueue {
       display: .none,
 
       inputShell {
@@ -1251,54 +1107,46 @@ readingHistory = frame : crossing {
 }
 
 export composerRaisedEdge = frame : crossing {
-  doc: "Two approvals, a queue and a three-line draft raise the edge from y540 to y232. Recompute the inset from the whole fixed stack. Preserve the reading anchor or follow the tail when already pinned.",
+  doc: "Two worker approvals, a queue and a three-line draft raise the edge from y540 to y276. Recompute the inset from the whole fixed stack. Preserve the reading anchor or follow the tail when already pinned.",
   meta: {distanceToBottom: 80, following: .false},
 
   viewport {
     transcript {
       bottom: -56px,
 
-      request {
-        bubble {
-          width: 272px,
-
-          msgText {
-            contents: "Push the patch and attach the report."
-          }
-        }
+      timings {
+        display: .none
       }
 
       receipt {
         display: .none
       }
 
-      timings {
-        display: .none
-      }
+      latest {
+        detail {
+          contents: "The report is queued separately."
+        }
 
-      tests {
-        sumTitle {
-          contents: "Checked branch · Verified test results"
+        summary {
+          contents: "Both workers wait for permission."
         }
       }
 
       results {
+        detail {
+          contents: "Two workers need approval."
+        }
+
         summary {
           contents: "The patch is ready to push."
         }
-
-        detail {
-          contents: "Two requests need approval."
-        }
       }
 
-      latest {
-        summary {
-          contents: "The push is waiting for permission."
-        }
-
-        detail {
-          contents: "The report is queued separately."
+      request {
+        bubble {
+          msgText {
+            contents: "Push the patch and attach the report."
+          }
         }
       }
     }
@@ -1313,11 +1161,11 @@ export composerRaisedEdge = frame : crossing {
       display: .none
     }
 
-    approvalStack {
+    queuedDraft {
       display: .visible
     }
 
-    queuedDraft {
+    approvalStack {
       display: .visible
     }
   }

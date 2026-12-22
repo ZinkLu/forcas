@@ -1,0 +1,225 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/glass.elyx" as glass
+import "resources/assets/layers-summary.svg" as layers
+import "resources/assets/port-globe.svg" as globe
+import "resources/assets/panel-right.svg" as panelRight
+import "resources/assets/more-dots.svg" as more
+import "resources/assets/arrow-left.svg" as back
+
+// The 44 pt header holds one glass capsule on each side. Capsules are 28 pt high.
+// Segments inside are 24 pt, with 12 pt glyphs and 12 pt type. Only a segment reacts to the pointer.
+@variants(headerCountHover, headerCountOpen)
+export headerCount = frame {
+  doc: "A glyph and a number. Hide the whole segment at zero.",
+  meta: {
+    cap: "99+",
+    code: "Sources/Forcas/Workspace/SheetHeader.swift#HeaderCount (new)"
+  },
+  left: 320px,
+  top: 80px,
+  height: l.size.slot,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+  },
+  corner-radius: l.radius.pill,
+  padding: [0px, 8px],
+  children: [glyph, value],
+
+  glyph = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: layers
+  }
+
+  value = text {
+    fill: c.ink.primary,
+    contents: "3",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.label,
+    font-features: .tabular-figures,
+    vertical-align: .center
+  }
+}
+
+export headerCountHover = frame : headerCount {
+  doc: .nil,
+  left: 448px,
+  top: 80px,
+  fill[0].color: c.surface.shell-hover,
+
+  glyph {
+    fill[0].color: c.ink.primary
+  }
+}
+
+export headerCountOpen = frame : headerCount {
+  doc: .nil,
+  left: 608px,
+  top: 80px,
+  fill[0].color: c.surface.lens-active,
+
+  glyph {
+    fill[0].color: c.ink.primary
+  }
+}
+
+@variants(headerActionHover, headerActionOpen, headerActionDisabled)
+export headerAction = frame {
+  meta: {code: "Sources/Forcas/Workspace/SheetHeader.swift#HeaderAction (new)"},
+  left: 320px,
+  top: 192px,
+  width: l.size.icon-button,
+  height: l.size.slot,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  corner-radius: l.radius.pill,
+  children: glyph,
+
+  glyph = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: more
+  }
+}
+
+export headerActionHover = frame : headerAction {
+  left: 464px,
+  top: 192px,
+  fill[0].color: c.surface.shell-hover,
+
+  glyph {
+    fill[0].color: c.ink.primary
+  }
+}
+
+export headerActionOpen = frame : headerAction {
+  left: 640px,
+  top: 192px,
+  fill[0].color: c.surface.lens-active,
+
+  glyph {
+    fill[0].color: c.ink.primary
+  }
+}
+
+export headerActionDisabled = frame : headerAction {
+  left: 800px,
+  top: 192px,
+
+  glyph {
+    fill[0].color: c.ink.disabled
+  }
+}
+
+// Trailing capsule. The drawer toggle and More stay in every view, so both keep the same place.
+// A segment that leaves shortens the capsule from the left.
+@variants(headerActionsQuiet)
+export headerActions = frame {
+  meta: {code: "Sources/Forcas/Workspace/SheetHeader.swift#HeaderActions (new)"},
+  left: 320px,
+  top: 288px,
+  height: l.size.icon-button,
+  layout: {stack: {align-items: .center}},
+  padding: [0px, 2px],
+  children: [lens, workersTrigger, portsTrigger, filesToggleBtn, moreBtn],
+
+  lens = frame : glass.controlLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  workersTrigger = frame : headerCount {
+    doc: .nil,
+    meta: {counts: "running, starting, stopping", hiddenAt: 0, label: "Workers"}
+  }
+
+  portsTrigger = frame : headerCount {
+    doc: .nil,
+    meta: {
+      code: "Sources/Forcas/Workspace/PortPopover.swift#PortTrigger",
+      label: "Ports"
+    },
+
+    glyph {
+      contents: globe
+    }
+
+    value {
+      contents: "2"
+    }
+  }
+
+  filesToggleBtn = frame : headerAction {
+    meta: {label: "Files"},
+
+    glyph {
+      contents: panelRight
+    }
+  }
+
+  moreBtn = frame : headerAction {
+    meta: {label: "More"}
+  }
+}
+
+export headerActionsQuiet = frame : headerActions {
+  doc: "No running workers and no ports. The two permanent controls remain.",
+  left: 704px,
+  top: 288px,
+
+  workersTrigger {
+    display: .none
+  }
+
+  portsTrigger {
+    display: .none
+  }
+}
+
+// Leading capsule of its own. It returns to the parent chat, or from a file to its session.
+export headerBack = frame {
+  meta: {
+    code: "Sources/Forcas/Workspace/SheetHeader.swift#HeaderBack (new)",
+    label: "Back"
+  },
+  left: 880px,
+  top: 288px,
+  height: l.size.icon-button,
+  layout: {stack: {align-items: .center, item-gap: 4px}},
+  padding: [0px, 12px, 0px, 8px],
+  children: [lens, glyph, label],
+
+  lens = frame : glass.controlLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  glyph = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: back
+  }
+
+  label = text {
+    fill: c.ink.primary,
+    contents: "Back",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.label,
+    vertical-align: .center
+  }
+}

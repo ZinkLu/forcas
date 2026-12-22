@@ -1,0 +1,1735 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/glass.elyx" as glass
+import "controls/status-dot.elyx" as dots
+import "resources/assets/check.svg" as checkGlyph
+import "resources/assets/sparkles.svg" as thought
+import "resources/assets/file-text.svg" as read
+import "resources/assets/search.svg" as search
+import "resources/assets/edit.svg" as edit
+import "resources/assets/terminal.svg" as run
+import "resources/assets/port-globe.svg" as web
+import "resources/assets/plug.svg" as connector
+import "resources/assets/bot.svg" as subagent
+import "resources/assets/list-checks.svg" as tasks
+import "resources/assets/message-square-text.svg" as note
+import "resources/assets/fold-vertical.svg" as compaction
+import "resources/assets/copy.svg" as copyGlyph
+import "resources/assets/chevron-right.svg" as closed
+import "resources/assets/chevron-down.svg" as opened
+
+// Everything an Agent does between two messages shares one strip. Each step appends one glyph in order.
+// Thought, tool call, text between tool calls and compaction all stack. Decisions, dispatches, reports,
+// previews and answers never do. They end the strip above, and the next step starts a new one.
+@variants(activityStepHover, activityStepActive, activityStepFailed)
+export activityStep = frame {
+  doc: "Thought sparkles, Read file, Search magnifier, Edit pencil, Run prompt, Web globe, MCP plug, Subagent bot, Tasks checklist, Text bubble, Compaction fold.",
+  meta: {
+    height: 20,
+    kinds: "thought, read, search, edit, run, web, mcp, subagent, tasks, text, compaction"
+  },
+  left: 320px,
+  top: 80px,
+  width: 20px,
+  height: 20px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  corner-radius: l.radius.avatar,
+  children: glyph,
+
+  glyph = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: thought
+  }
+}
+
+export activityStepHover = frame : activityStep {
+  doc: .nil,
+  left: 464px,
+  top: 80px,
+  fill[0].color: c.surface.lens-active,
+
+  glyph {
+    fill[0].color: c.ink.primary,
+    contents: edit
+  }
+}
+
+export activityStepActive = frame : activityStep {
+  doc: "The step in progress. A warm wash behind the glyph breathes from 100% to 35% opacity over 1.5 s, in step with every Working ring. Opacity only, at 60 fps. Hold it still off screen and with Reduce Motion.",
+  meta: {fps: 60, motion: "opacity 1 to 0.35, 1.5 s, ease-in-out, alternate"},
+  left: 848px,
+  top: 80px,
+  fill[0].color: c.accent.needs-you-soft,
+
+  glyph {
+    fill[0].color: c.accent.running,
+    contents: edit
+  }
+}
+
+export activityStepFailed = frame : activityStep {
+  doc: .nil,
+  left: 1024px,
+  top: 80px,
+
+  glyph {
+    fill[0].color: c.accent.error,
+    contents: run
+  }
+}
+
+// The strip hugs its glyphs, so it reads as a footnote beside full-width text.
+@variants(
+  activityStackHover,
+  activityStackRunning,
+  activityStackThinking,
+  activityStackFailed,
+  activityStackStopped,
+  activityStackShort,
+  activityStackLong
+)
+export activityStack = frame {
+  doc: "Collapsed. Click anywhere on the strip to open the events in place. Hover shows the totals, and hover on a glyph shows that step.",
+  meta: {
+    height: 28,
+    identity: "first step id",
+    primitive: "Radix Collapsible",
+    web: "ActivityStack"
+  },
+  left: 320px,
+  top: 240px,
+  height: l.size.subrow-h,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
+  fill: c.surface.sheet-subtle,
+  corner-radius: l.radius.sm,
+  padding: [0px, 8px, 0px, 4px],
+  children: [steps, failure, now, summary, chevron],
+
+  steps = frame {
+    layout: {stack: {align-items: .center}},
+    children: [earlier, s1, s2, s3, s4, s5, s6, s7, s8],
+
+    earlier = frame {
+      height: 20px,
+      display: .none,
+      layout: {stack: {align-items: .center}},
+      padding: [0px, 4px],
+      children: count,
+
+      count = text {
+        fill: c.ink.secondary,
+        contents: "+14",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+    }
+
+    s1 = frame : activityStep {}
+
+    s2 = frame : activityStep {
+      glyph {
+        contents: read
+      }
+    }
+
+    s3 = frame : activityStep {
+      glyph {
+        contents: read
+      }
+    }
+
+    s4 = frame : activityStep {
+      glyph {
+        contents: read
+      }
+    }
+
+    s5 = frame : activityStep {
+      glyph {
+        contents: edit
+      }
+    }
+
+    s6 = frame : activityStep {
+      glyph {
+        contents: run
+      }
+    }
+
+    s7 = frame : activityStep {
+      glyph {
+        contents: note
+      }
+    }
+
+    s8 = frame : activityStep {
+      glyph {
+        contents: run
+      }
+    }
+  }
+
+  failure = text {
+    display: .none,
+    fill: c.accent.error,
+    contents: "1 failed",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.label,
+    font-features: .tabular-figures,
+    vertical-align: .center
+  }
+
+  now = frame {
+    display: .none,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [words, elapsed],
+
+    words = frame {
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [verb, target],
+
+      verb = text {
+        fill: c.ink.primary,
+        contents: "Editing",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+
+      target = text {
+        fill: c.ink.primary,
+        contents: "ChatTranscript.swift",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    elapsed = text {
+      fill: c.ink.secondary,
+      contents: "0:26",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
+  }
+
+  summary = text {
+    fill: c.ink.secondary,
+    contents: "8 steps · 42s",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.label,
+    font-features: .tabular-figures,
+    vertical-align: .center
+  }
+
+  chevron = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.tertiary,
+    contents: closed
+  }
+}
+
+export activityStackHover = frame : activityStack {
+  doc: .nil,
+  left: 1200px,
+  top: 240px,
+  fill[0].color: c.surface.sheet-hover,
+
+  summary {
+    fill[0].color: c.ink.primary
+  }
+
+  chevron {
+    fill[0].color: c.ink.primary
+  }
+}
+
+export activityStackThinking = frame : activityStack {
+  doc: "The first step of a turn. The label becomes the summary once the thought ends.",
+  left: 2080px,
+  top: 240px,
+
+  summary {
+    display: .none
+  }
+
+  now {
+    words {
+      target {
+        display: .none
+      }
+
+      verb {
+        contents: "Thinking"
+      }
+    }
+
+    elapsed {
+      contents: "0:08"
+    }
+
+    display: .visible
+  }
+
+  steps {
+    overrides: [
+      remove(activityStack.steps.s6),
+      remove(activityStack.steps.s4),
+      remove(activityStack.steps.s3),
+      remove(activityStack.steps.s7),
+      remove(activityStack.steps.s5),
+      remove(activityStack.steps.s2),
+      remove(activityStack.steps.s8)
+    ],
+
+    @with-variant(activityStepActive)
+    s1 {
+      glyph {
+        contents: thought
+      }
+    }
+  }
+}
+
+export activityStackRunning = frame : activityStack {
+  doc: "A new step fades and scales in from 0.8 over 180 ms, and the label slides right with it. The strip never wraps. Only the last glyph is warm. Transform and opacity only, at 60 fps.",
+  meta: {
+    fps: 60,
+    motion: "append 180 ms ease-out, label translate-x 20 pt",
+    reduceMotion: "opacity 120 ms"
+  },
+  left: 320px,
+  top: 400px,
+
+  summary {
+    display: .none
+  }
+
+  now {
+    display: .visible
+  }
+
+  steps {
+    overrides: [
+      remove(activityStack.steps.s6),
+      remove(activityStack.steps.s7),
+      remove(activityStack.steps.s8)
+    ],
+
+    @with-variant(activityStepActive)
+    s5 {}
+  }
+}
+
+export activityStackFailed = frame : activityStack {
+  doc: "A failure the Agent did not recover from stays on the closed strip.",
+  left: 1200px,
+  top: 400px,
+
+  failure {
+    display: .visible
+  }
+
+  steps {
+    @with-variant(activityStepFailed)
+    s8 {}
+  }
+}
+
+export activityStackStopped = frame : activityStack {
+  doc: "Stopped by the person. No warning color.",
+  left: 2080px,
+  top: 400px,
+
+  summary {
+    contents: "Stopped · 5 steps · 12s"
+  }
+
+  steps {
+    overrides: [
+      remove(activityStack.steps.s6),
+      remove(activityStack.steps.s7),
+      remove(activityStack.steps.s8)
+    ]
+  }
+}
+
+export activityStackShort = frame : activityStack {
+  doc: "The segment after a decision, a report or a preview. It starts a new strip, even for one step.",
+  left: 320px,
+  top: 560px,
+
+  summary {
+    contents: "2 steps · 6s"
+  }
+
+  steps {
+    overrides: [
+      remove(activityStack.steps.s6),
+      remove(activityStack.steps.s4),
+      remove(activityStack.steps.s3),
+      remove(activityStack.steps.s7),
+      remove(activityStack.steps.s5),
+      remove(activityStack.steps.s8)
+    ],
+
+    s2 {
+      glyph {
+        contents: run
+      }
+    }
+
+    s1 {
+      glyph {
+        contents: read
+      }
+    }
+  }
+}
+
+export activityStackLong = frame : activityStack {
+  doc: "Past ten steps the older ones fold into a leading count. The strip keeps its width while a long turn runs.",
+  meta: {maxGlyphs: 10},
+  left: 1200px,
+  top: 560px,
+
+  steps {
+    overrides: [
+      insert(s9, after = activityStack.steps.s8),
+      insert(s10, after = s9)
+    ],
+
+    s1 {
+      glyph {
+        contents: compaction
+      }
+    }
+
+    s2 {
+      glyph {
+        contents: tasks
+      }
+    }
+
+    s3 {
+      glyph {
+        contents: search
+      }
+    }
+
+    s4 {
+      glyph {
+        contents: web
+      }
+    }
+
+    s6 {
+      glyph {
+        contents: edit
+      }
+    }
+
+    s8 {
+      glyph {
+        contents: subagent
+      }
+    }
+
+    earlier {
+      display: .visible
+    }
+  }
+
+  summary {
+    contents: "24 steps · 3m 12s"
+  }
+
+  s9 = frame : activityStep {
+    glyph {
+      contents: connector
+    }
+  }
+
+  s10 = frame : activityStep {
+    glyph {
+      contents: run
+    }
+  }
+}
+
+// Opens after the pointer rests for 300 ms, 4 pt above the strip. It holds no actions and never takes focus.
+export activitySummary = frame {
+  doc: "Hover on the strip. One line of totals, with durations only where they matter.",
+  meta: {
+    close: "120 ms",
+    motion: "opacity and 4 pt rise, 140 ms",
+    open: "300 ms",
+    primitive: "Radix HoverCard"
+  },
+  left: 320px,
+  top: 704px,
+  height: 28px,
+  layout: {stack: {align-items: .center}},
+  padding: [0px, 12px],
+  children: [panel, line],
+
+  panel = frame : glass.compactPanel {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  line = text {
+    fill: c.ink.primary,
+    contents: "Thought 8s · Read 3 · Edited 1 · Ran 2",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.caption,
+    font-features: .tabular-figures,
+    vertical-align: .center
+  }
+}
+
+@variants(activityStepThought, activityStepRun)
+export activityStepDetail = frame {
+  doc: "Hover on a glyph. What the step did, its result and how long it took. Moving along the strip swaps the contents in place.",
+  meta: {maxWidth: 320, primitive: "Radix HoverCard"},
+  left: 1200px,
+  top: 704px,
+  max-width: 320px,
+  layout: {stack: {direction: .column, item-gap: 2px}},
+  padding: [8px, 12px],
+  children: [panel, title, result],
+
+  panel = frame : glass.compactPanel {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  title = frame {
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [verb, target],
+
+    verb = text {
+      fill: c.ink.primary,
+      contents: "Edited",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+
+    target = text {
+      fill: c.ink.primary,
+      contents: "ChatTranscript.swift",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  result = frame {
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [added, removed, detail],
+
+    added = text {
+      fill: c.accent.diff-add-ink,
+      contents: "+18",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
+
+    removed = text {
+      fill: c.accent.diff-del-ink,
+      contents: "−6",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
+
+    detail = text {
+      fill: c.ink.secondary,
+      contents: "3s",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
+  }
+}
+
+export activityStepThought = frame : activityStepDetail {
+  doc: .nil,
+  left: 2080px,
+  top: 704px,
+
+  title {
+    target {
+      display: .none
+    }
+
+    verb {
+      contents: "Thought"
+    }
+  }
+
+  result {
+    added {
+      display: .none
+    }
+
+    removed {
+      display: .none
+    }
+
+    detail {
+      contents: "Rows above the anchor change height · 8s"
+    }
+  }
+}
+
+export activityStepRun = frame : activityStepDetail {
+  doc: .nil,
+  left: 2960px,
+  top: 704px,
+
+  result {
+    removed {
+      display: .none
+    }
+
+    added {
+      contents: "48 passed"
+    }
+
+    detail {
+      contents: "27s"
+    }
+  }
+
+  title {
+    target {
+      contents: "swift test --filter TranscriptTests"
+    }
+
+    verb {
+      contents: "Ran"
+    }
+  }
+}
+
+// One row per step in the open list. The glyphs share the strip's first column and a hairline joins them.
+@variants(
+  activityEventHover,
+  activityEventFailed,
+  activityNote,
+  activityThought,
+  activityEdit,
+  activityTasks
+)
+export activityEvent = frame {
+  meta: {height: 28, lineLimit: 1, truncation: "middle for paths"},
+  left: 320px,
+  top: 864px,
+  width: 592px,
+  min-height: l.size.subrow-h,
+  layout: {grid: {columns: [20px, 1fr], rows: 1fr, column-gap: 8px}},
+  corner-radius: l.radius.sm,
+  padding: [0px, 8px, 0px, 4px],
+  children: [rail, content],
+
+  rail = frame {
+    width: 20px,
+    height: 100%,
+    layout: {
+      grid: {columns: 1fr, rows: [6px, 16px, 1fr], justify-items: .center}
+    },
+    children: [above, mark, below],
+
+    above = frame {
+      width: l.size.rule,
+      height: 6px,
+      fill: c.border.strong
+    }
+
+    mark = frame {
+      width: 16px,
+      height: 16px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      children: glyph,
+
+      glyph = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.secondary,
+        contents: read
+      }
+    }
+
+    below = frame {
+      width: l.size.rule,
+      height: 100%,
+      fill: c.border.strong
+    }
+  }
+
+  content = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    children: line,
+
+    line = frame {
+      width: 100%,
+      min-height: l.size.subrow-h,
+      layout: {
+        grid: {
+          columns: [1fr, .auto],
+          rows: 1fr,
+          column-gap: 12px,
+          align-items: .center
+        }
+      },
+      children: [main, result],
+
+      main = frame {
+        layout: {stack: {align-items: .center, item-gap: 4px}},
+        children: [verb, target],
+
+        verb = text {
+          fill: c.ink.secondary,
+          contents: "Read",
+          font-size: n.typeSize.label,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.label,
+          vertical-align: .center
+        }
+
+        target = text {
+          fill: c.ink.primary,
+          contents: "ChatTranscript.swift",
+          font-size: n.typeSize.caption,
+          font-family: f.family.mono,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
+        }
+      }
+
+      result = frame {
+        layout: {stack: {align-items: .center, item-gap: 8px}},
+        children: [added, removed, detail, disclosure],
+
+        added = text {
+          display: .none,
+          fill: c.accent.diff-add-ink,
+          contents: "+18",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          font-features: .tabular-figures,
+          vertical-align: .center
+        }
+
+        removed = text {
+          display: .none,
+          fill: c.accent.diff-del-ink,
+          contents: "−6",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          font-features: .tabular-figures,
+          vertical-align: .center
+        }
+
+        detail = text {
+          fill: c.ink.secondary,
+          contents: "312 lines",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          font-features: .tabular-figures,
+          vertical-align: .center
+        }
+
+        disclosure = asset {
+          width: l.size.icon,
+          height: l.size.icon,
+          display: .none,
+          fill: c.ink.tertiary,
+          contents: closed
+        }
+      }
+    }
+  }
+}
+
+export activityEventHover = frame : activityEvent {
+  doc: "A row with more to show gains a chevron on hover. Return or Space also opens it.",
+  left: 1200px,
+  top: 864px,
+  fill[0].color: c.surface.shell-hover,
+
+  content {
+    line {
+      result {
+        disclosure {
+          display: .visible
+        }
+      }
+    }
+  }
+}
+
+export activityEventFailed = frame : activityEvent {
+  left: 2080px,
+  top: 864px,
+
+  rail {
+    mark {
+      glyph {
+        fill[0].color: c.accent.error,
+        contents: run
+      }
+    }
+  }
+
+  content {
+    line {
+      result {
+        detail {
+          fill[0].color: c.accent.error,
+          contents: "1 failed"
+        }
+
+        disclosure {
+          display: .visible
+        }
+      }
+
+      main {
+        verb {
+          contents: "Ran"
+        }
+
+        target {
+          contents: "swift test --filter TranscriptTests"
+        }
+      }
+    }
+  }
+}
+
+// The Agent's own words between two tool calls. Shown in full, in primary ink.
+export activityNote = frame : activityEvent {
+  doc: "Text between tool calls. The strip keeps only its glyph. The final answer never enters the strip.",
+  left: 320px,
+  top: 992px,
+
+  content {
+    overrides: [insert(words, after = .nil), remove(activityEvent.content.line)],
+    padding-top: 6px,
+    padding-left: 0px,
+    padding-bottom: 6px,
+    padding-right: 0px
+  }
+
+  rail {
+    mark {
+      glyph {
+        contents: note
+      }
+    }
+  }
+
+  words = text {
+    width: 100%,
+    fill: c.ink.primary,
+    contents: "The build passes. I’ll run the transcript tests next.",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.label,
+    vertical-align: .center
+  }
+}
+
+// A thought keeps its first line here. Opening the row shows the rest.
+@variants(activityThoughtOpen)
+export activityThought = frame : activityEvent {
+  left: 1200px,
+  top: 992px,
+
+  content {
+    line {
+      main {
+        target {
+          fill[0].color: c.ink.secondary,
+          contents: "Rows above the anchor change height, so the view jumps.",
+          font-size: n.typeSize.label,
+          font-family: f.family.ui,
+          line-height: n.lineHeight.label
+        }
+
+        layout.stack.item-gap: 8px,
+
+        verb {
+          contents: "Thought"
+        }
+      }
+
+      result {
+        detail {
+          contents: "8s"
+        }
+
+        disclosure {
+          display: .visible
+        }
+      }
+    }
+  }
+
+  rail {
+    mark {
+      glyph {
+        contents: thought
+      }
+    }
+  }
+}
+
+export activityThoughtOpen = frame : activityThought {
+  doc: "The full summary the Agent sent. Secondary ink keeps it quieter than an answer.",
+  left: 2080px,
+  top: 992px,
+
+  content {
+    overrides: [insert(body, after = activityEvent.content.line)],
+
+    line {
+      main {
+        target {
+          display: .none
+        }
+      }
+
+      result {
+        disclosure {
+          contents: opened
+        }
+      }
+    }
+
+    padding-top: 0px,
+    padding-left: 0px,
+    padding-bottom: 8px,
+    padding-right: 0px
+  }
+
+  body = text {
+    width: 100%,
+    fill: c.ink.secondary,
+    contents: "Rows above the anchor change height when an image or a diff finishes loading, so the view jumps. Pinning the first visible row keeps the place without measuring every row.",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.label,
+    vertical-align: .center
+  }
+}
+
+// The diff of one edit. It sits under its row, inside the text column.
+export activityDiff = frame {
+  doc: "Up to 40 changed lines. A longer diff opens in the file view.",
+  meta: {maxLines: 40},
+  left: 2080px,
+  top: 1136px,
+  width: 552px,
+  layout: {stack: {direction: .column, align-items: .stretch}},
+  fill: c.surface.sheet-subtle,
+  corner-radius: l.radius.sm,
+  overflow: .clip,
+  children: [d1, a1, a2, a3, tools],
+
+  d1 = frame {
+    width: 100%,
+    height: 20px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    fill: c.accent.diff-del-bg,
+    padding: [0px, 12px],
+    children: [number, code],
+
+    number = text {
+      width: 24px,
+      fill: c.accent.diff-del-ink,
+      contents: "252",
+      font-size: n.typeSize.micro,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      align: .right,
+      vertical-align: .center
+    }
+
+    code = text {
+      fill: c.accent.diff-del-ink,
+      contents: "− scrollToBottom()",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  a1 = frame {
+    width: 100%,
+    height: 20px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    fill: c.accent.diff-add-bg,
+    padding: [0px, 12px],
+    children: [number, code],
+
+    number = text {
+      width: 24px,
+      fill: c.accent.diff-add-ink,
+      contents: "252",
+      font-size: n.typeSize.micro,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      align: .right,
+      vertical-align: .center
+    }
+
+    code = text {
+      fill: c.accent.diff-add-ink,
+      contents: "+ if isFollowing {",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  a2 = frame {
+    width: 100%,
+    height: 20px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    fill: c.accent.diff-add-bg,
+    padding: [0px, 12px],
+    children: [number, code],
+
+    number = text {
+      width: 24px,
+      fill: c.accent.diff-add-ink,
+      contents: "253",
+      font-size: n.typeSize.micro,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      align: .right,
+      vertical-align: .center
+    }
+
+    code = text {
+      fill: c.accent.diff-add-ink,
+      contents: "+     scrollToBottom()",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  a3 = frame {
+    width: 100%,
+    height: 20px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    fill: c.accent.diff-add-bg,
+    padding: [0px, 12px],
+    children: [number, code],
+
+    number = text {
+      width: 24px,
+      fill: c.accent.diff-add-ink,
+      contents: "254",
+      font-size: n.typeSize.micro,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      align: .right,
+      vertical-align: .center
+    }
+
+    code = text {
+      fill: c.accent.diff-add-ink,
+      contents: "+ }",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  tools = frame {
+    width: 100%,
+    height: 28px,
+    layout: {
+      grid: {
+        columns: [1fr, .auto, .auto],
+        rows: 1fr,
+        column-gap: 12px,
+        align-items: .center
+      }
+    },
+    padding: [0px, 12px],
+    children: [count, more, copy],
+
+    count = text {
+      fill: c.ink.secondary,
+      contents: "4 of 24 lines",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
+
+    more = text {
+      fill: c.ink.primary,
+      contents: "Show All",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    copy = asset {
+      meta: {help: "Copy Diff"},
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.secondary,
+      contents: copyGlyph
+    }
+  }
+}
+
+// An edit keeps its counts on the row. Opening it shows the diff.
+@variants(activityEditOpen)
+export activityEdit = frame : activityEvent {
+  left: 320px,
+  top: 1136px,
+
+  content {
+    line {
+      result {
+        detail {
+          display: .none
+        }
+
+        added {
+          display: .visible
+        }
+
+        removed {
+          display: .visible
+        }
+
+        disclosure {
+          display: .visible
+        }
+      }
+
+      main {
+        verb {
+          contents: "Edited"
+        }
+      }
+    }
+  }
+
+  rail {
+    mark {
+      glyph {
+        contents: edit
+      }
+    }
+  }
+}
+
+export activityEditOpen = frame : activityEdit {
+  doc: "Color marks the counts and the changed lines only.",
+  left: 1200px,
+  top: 1136px,
+
+  content {
+    overrides: [insert(diff, after = activityEvent.content.line)],
+
+    line {
+      result {
+        disclosure {
+          contents: opened
+        }
+      }
+    }
+
+    padding-top: 0px,
+    padding-left: 0px,
+    padding-bottom: 8px,
+    padding-right: 0px
+  }
+
+  diff = frame : activityDiff {
+    doc: .nil,
+    width: 100%
+  }
+}
+
+// The Agent's own plan. The row counts what is done, and the open row lists the tasks.
+export activityTasks = frame : activityEvent {
+  doc: "TodoWrite and update_plan. One row, updated in place. Later updates never add another.",
+  meta: {tool: "TodoWrite, update_plan"},
+  left: 320px,
+  top: 1344px,
+
+  rail {
+    mark {
+      glyph {
+        contents: tasks
+      }
+    }
+  }
+
+  content {
+    overrides: [insert(entries, after = activityEvent.content.line)],
+
+    line {
+      main {
+        layout.stack.item-gap: 8px,
+
+        verb {
+          contents: "Tasks"
+        }
+
+        target {
+          contents: "Check scroll behavior",
+          font-size: n.typeSize.label,
+          font-family: f.family.ui,
+          line-height: n.lineHeight.label
+        }
+      }
+
+      result {
+        disclosure {
+          contents: opened,
+          display: .visible
+        }
+
+        detail {
+          contents: "1 of 3"
+        }
+      }
+    }
+
+    padding-top: 0px,
+    padding-left: 0px,
+    padding-bottom: 8px,
+    padding-right: 0px
+  }
+
+  entries = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    children: [done, now, next],
+
+    done = frame {
+      height: 20px,
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [mark, name],
+
+      mark = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.secondary,
+        contents: checkGlyph
+      }
+
+      name = text {
+        fill: c.ink.secondary,
+        contents: "Compare baseline timings",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+    }
+
+    now = frame {
+      height: 20px,
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [mark, name],
+
+      mark = frame : dots.statusDotRunning {
+        doc: .nil
+      }
+
+      name = text {
+        fill: c.ink.primary,
+        contents: "Test history loading",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+    }
+
+    next = frame {
+      height: 20px,
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [mark, name],
+
+      mark = frame {
+        width: 12px,
+        height: 12px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        children: circle,
+
+        circle = shape {
+          width: 8px,
+          height: 8px,
+          border: {color: c.ink.tertiary, width: l.size.rule},
+          type: .ellipse
+        }
+      }
+
+      name = text {
+        fill: c.ink.secondary,
+        contents: "Collect the timing report",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+    }
+  }
+}
+
+// Command output. The last lines stay in view while it runs.
+@variants(activityOutputFailed)
+export activityOutput = frame {
+  doc: "The last six lines while a command runs, then the full output on request.",
+  meta: {tail: 6},
+  left: 1200px,
+  top: 1344px,
+  width: 552px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 2px}},
+  fill: c.surface.sheet-subtle,
+  corner-radius: l.radius.sm,
+  padding: [8px, 12px],
+  children: [o1, o2],
+
+  o1 = text {
+    width: 100%,
+    fill: c.ink.secondary,
+    contents: "[142/160] Compiling ForcasChatUI ChatDiff.swift",
+    font-size: n.typeSize.caption,
+    font-family: f.family.mono,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+
+  o2 = text {
+    width: 100%,
+    fill: c.ink.primary,
+    contents: "[143/160] Compiling ForcasChatUI ChatTranscript.swift",
+    font-size: n.typeSize.caption,
+    font-family: f.family.mono,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+}
+
+export activityOutputFailed = frame : activityOutput {
+  doc: "A failure shows the lines that explain it first.",
+  left: 2080px,
+  top: 1344px,
+
+  o1 {
+    fill[0].color: c.accent.error,
+    contents: "ChatScrollTests.swift:84: XCTAssertEqual failed: (212) is not equal to (0)"
+  }
+
+  o2 {
+    contents: "Executed 48 tests, with 1 failure in 26.8s"
+  }
+}
+
+// The strip becomes the header of the open list and does not move. The next click closes it.
+@variants(activityStackLive, activityStackFailedOpen)
+export activityStackOpen = frame {
+  doc: "Open. Events unfold under the strip in 220 ms. The list clips open while its rows fade in, and the history below moves by transform. The strip under the pointer never moves. Closing reverses it. 60 fps, or an instant swap under Reduce Motion.",
+  meta: {
+    fps: 60,
+    motion: "220 ms ease-out, clip and translate-y",
+    primitive: "Radix Collapsible",
+    state: "kept per strip while the chat stays open"
+  },
+  left: 320px,
+  top: 1520px,
+  width: 592px,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [strip, events],
+
+  strip = frame : activityStack {
+    doc: .nil,
+
+    summary {
+      fill[0].color: c.ink.primary
+    }
+
+    chevron {
+      fill[0].color: c.ink.secondary,
+      contents: opened
+    }
+  }
+
+  events = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    children: [
+      thinking,
+      transcript,
+      diffFile,
+      tests,
+      change,
+      build,
+      words,
+      check
+    ],
+
+    thinking = frame : activityThought {
+      width: 100%,
+
+      rail {
+        above {
+          opacity: 0
+        }
+      }
+    }
+
+    transcript = frame : activityEvent {
+      width: 100%
+    }
+
+    diffFile = frame : activityEvent {
+      width: 100%,
+
+      content {
+        line {
+          main {
+            target {
+              contents: "ChatDiff.swift"
+            }
+          }
+
+          result {
+            detail {
+              contents: "148 lines"
+            }
+          }
+        }
+      }
+    }
+
+    tests = frame : activityEvent {
+      width: 100%,
+
+      content {
+        line {
+          main {
+            target {
+              contents: "TranscriptTests.swift"
+            }
+          }
+
+          result {
+            detail {
+              contents: "96 lines"
+            }
+          }
+        }
+      }
+    }
+
+    change = frame : activityEditOpen {
+      doc: .nil,
+      width: 100%
+    }
+
+    build = frame : activityEvent {
+      width: 100%,
+
+      rail {
+        mark {
+          glyph {
+            contents: run
+          }
+        }
+      }
+
+      content {
+        line {
+          main {
+            verb {
+              contents: "Ran"
+            }
+
+            target {
+              contents: "swift build"
+            }
+          }
+
+          result {
+            detail {
+              contents: "Exit 0"
+            }
+          }
+        }
+      }
+    }
+
+    words = frame : activityNote {
+      doc: .nil,
+      width: 100%
+    }
+
+    check = frame : activityEvent {
+      width: 100%,
+
+      rail {
+        below {
+          opacity: 0
+        }
+
+        mark {
+          glyph {
+            contents: run
+          }
+        }
+      }
+
+      content {
+        line {
+          main {
+            verb {
+              contents: "Ran"
+            }
+
+            target {
+              contents: "swift test --filter TranscriptTests"
+            }
+          }
+
+          result {
+            detail {
+              contents: "48 passed"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+export activityStackLive = frame : activityStackOpen {
+  doc: "Open while running. New rows join at the end, and the newest shows its last output. Rows above never move.",
+  left: 1200px,
+  top: 1520px,
+
+  events {
+    overrides: [
+      remove(activityStackOpen.events.check),
+      remove(activityStackOpen.events.words)
+    ],
+
+    build {
+      content {
+        overrides: [insert(output, after = activityEvent.content.line)],
+
+        line {
+          main {
+            verb {
+              fill[0].color: c.ink.primary,
+              contents: "Running"
+            }
+          }
+
+          result {
+            detail {
+              contents: "0:31"
+            }
+          }
+        }
+
+        padding-top: 0px,
+        padding-left: 0px,
+        padding-bottom: 8px,
+        padding-right: 0px
+      }
+
+      rail {
+        mark {
+          glyph {
+            fill[0].color: c.accent.running
+          }
+        }
+
+        below {
+          opacity: 0
+        }
+      }
+    }
+
+    @with-variant(activityEdit)
+    change {}
+  }
+
+  strip {
+    summary {
+      display: .none
+    }
+
+    now {
+      elapsed {
+        contents: "0:31"
+      }
+
+      words {
+        target {
+          contents: "swift build"
+        }
+
+        verb {
+          contents: "Running"
+        }
+      }
+
+      display: .visible
+    }
+
+    steps {
+      overrides: [
+        remove(activityStack.steps.s7),
+        remove(activityStack.steps.s8)
+      ],
+
+      @with-variant(activityStepActive)
+      s6 {}
+    }
+  }
+
+  output = frame : activityOutput {
+    doc: .nil,
+    width: 100%
+  }
+}
+
+export activityStackFailedOpen = frame : activityStackOpen {
+  doc: "A failed command opens with the lines that explain it.",
+  left: 2080px,
+  top: 1520px,
+
+  events {
+    @with-variant(activityEventFailed)
+    check {
+      content {
+        overrides: [insert(output, after = activityEvent.content.line)],
+
+        line {
+          result {
+            disclosure {
+              contents: opened
+            }
+
+            detail {
+              contents: "1 of 48 failed"
+            }
+          }
+        }
+      }
+    }
+
+    @with-variant(activityEdit)
+    change {}
+  }
+
+  strip {
+    failure {
+      display: .visible
+    }
+
+    steps {
+      @with-variant(activityStepFailed)
+      s8 {}
+    }
+  }
+
+  output = frame : activityOutputFailed {
+    doc: .nil,
+    width: 100%
+  }
+}

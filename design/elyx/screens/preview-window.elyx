@@ -1,0 +1,1369 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/glass.elyx" as glass
+import "controls/header-group.elyx" as hdr
+import "controls/traffic-lights.elyx" as lights
+import "controls/action-button.elyx" as buttons
+import "blocks/file-drawer.elyx" as files
+import "resources/assets/external-open.svg" as browserIcon
+import "resources/assets/file.svg" as fileIcon
+import "resources/assets/chart.svg" as chartIcon
+import "resources/assets/refresh-cw.svg" as refreshIcon
+import "resources/assets/alert-circle.svg" as alertIcon
+import "blocks/message-cards.elyx" as messages
+import "screens/ambient-pills.elyx" as pills
+import "screens/companion-main.elyx" as main
+
+// A separate macOS window, never a sheet or a modal of the chat. The page runs in its own nonpersistent
+// WKWebView without a bridge, so it can never reach the session, the disk or a token.
+previewBar = frame {
+  meta: {code: "Sources/Forcas/Workspace/PreviewWindow.swift#PreviewBar (new)"},
+  left: 320px,
+  top: 2536px,
+  width: 960px,
+  height: l.size.sheet-header-h,
+  layout: {
+    grid: {
+      columns: [1fr, .auto, 1fr],
+      rows: 1fr,
+      column-gap: 16px,
+      align-items: .center
+    }
+  },
+  padding: [0px, 12px],
+  children: [controls, name, actions],
+
+  controls = frame : lights.trafficLights {
+    doc: .nil,
+    meta: {
+      greenAction: "toggleFullScreen",
+      greenHelp: "Enter Full Screen",
+      redAction: "close",
+      redHelp: "Close ⌘W",
+      yellowAction: "miniaturize"
+    }
+  }
+
+  name = frame {
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [glyph, title, kind],
+
+    glyph = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.secondary,
+      contents: chartIcon
+    }
+
+    title = text {
+      meta: {lineLimit: 1, truncation: "middle"},
+      fill: c.ink.primary,
+      contents: "Transcript timings",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+
+    kind = text {
+      fill: c.ink.secondary,
+      contents: "HTML",
+      font-size: n.typeSize.micro,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      vertical-align: .center
+    }
+  }
+
+  actions = frame {
+    width: 100%,
+    layout: {stack: {justify-content: .end, align-items: .center}},
+    children: capsule,
+
+    capsule = frame {
+      height: l.size.icon-button,
+      layout: {stack: {align-items: .center}},
+      padding: [0px, 2px],
+      children: [lens, refreshBtn, browserBtn],
+
+      lens = frame : glass.controlLens {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        ignore-stack: .true
+      }
+
+      refreshBtn = frame : hdr.headerAction {
+        meta: {help: "Refresh ⌘R"},
+
+        glyph {
+          contents: refreshIcon
+        }
+      }
+
+      browserBtn = frame : hdr.headerAction {
+        meta: {help: "Open in Browser"},
+
+        glyph {
+          contents: browserIcon
+        }
+      }
+    }
+  }
+}
+
+// The page itself. Everything inside is the visual's own HTML, drawn on the sheet color it receives.
+timingsPage = frame {
+  meta: {source: "transcript-timings.html"},
+  left: 320px,
+  top: 2692px,
+  width: 960px,
+  height: 636px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 24px}},
+  padding: [24px, 40px, 32px],
+  children: [heading, plot, table],
+
+  heading = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [1fr, .auto],
+        rows: .auto,
+        column-gap: 24px,
+        align-items: .end
+      }
+    },
+    children: [words, legend],
+
+    words = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, item-gap: 4px}},
+      children: [title, detail],
+
+      title = text {
+        fill: c.ink.primary,
+        contents: "Load time by operation",
+        font-size: n.typeSize.heading,
+        font-family: f.family.ui,
+        font-style: "Semibold",
+        line-height: n.lineHeight.tight,
+        vertical-align: .center
+      }
+
+      detail = text {
+        fill: c.ink.secondary,
+        contents: "Median of 5 runs in milliseconds. Lower is better.",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+    }
+
+    legend = frame {
+      layout: {stack: {align-items: .center, item-gap: 16px}},
+      children: [base, now],
+
+      base = frame {
+        layout: {stack: {align-items: .center, item-gap: 8px}},
+        children: [key, value],
+
+        key = frame {
+          width: 12px,
+          height: 12px,
+          fill: c.ink.tertiary,
+          corner-radius: l.radius.xs
+        }
+
+        value = text {
+          fill: c.ink.secondary,
+          contents: "Baseline",
+          font-size: n.typeSize.label,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.label,
+          vertical-align: .center
+        }
+      }
+
+      now = frame {
+        layout: {stack: {align-items: .center, item-gap: 8px}},
+        children: [key, value],
+
+        key = frame {
+          width: 12px,
+          height: 12px,
+          fill: c.accent.primary,
+          corner-radius: l.radius.xs
+        }
+
+        value = text {
+          fill: c.ink.secondary,
+          contents: "Current",
+          font-size: n.typeSize.label,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.label,
+          vertical-align: .center
+        }
+      }
+    }
+  }
+
+  plot = frame {
+    width: 100%,
+    height: 312px,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+    children: [lines, groups, axis],
+
+    lines = frame {
+      left: 80px,
+      top: 0px,
+      width: 800px,
+      height: 288px,
+      ignore-stack: .true,
+      children: [g0, g100, g200, g300, g400],
+
+      g0 = frame {
+        left: 0px,
+        top: 0px,
+        width: 1px,
+        height: 100%,
+        ignore-stack: .true,
+        fill: c.border.strong
+      }
+
+      g100 = frame {
+        left: 200px,
+        top: 0px,
+        width: 1px,
+        height: 100%,
+        ignore-stack: .true,
+        fill: c.border.hairline
+      }
+
+      g200 = frame {
+        left: 400px,
+        top: 0px,
+        width: 1px,
+        height: 100%,
+        ignore-stack: .true,
+        fill: c.border.hairline
+      }
+
+      g300 = frame {
+        left: 600px,
+        top: 0px,
+        width: 1px,
+        height: 100%,
+        ignore-stack: .true,
+        fill: c.border.hairline
+      }
+
+      g400 = frame {
+        left: 800px,
+        top: 0px,
+        width: 1px,
+        height: 100%,
+        ignore-stack: .true,
+        fill: c.border.hairline
+      }
+    }
+
+    groups = frame {
+      width: 100%,
+      height: 288px,
+      layout: {
+        stack: {
+          direction: .column,
+          justify-content: .space-around,
+          align-items: .stretch
+        }
+      },
+      children: [history, diff, search, paint],
+
+      history = frame {
+        width: 100%,
+        height: 64px,
+        layout: {
+          grid: {
+            columns: [64px, 1fr],
+            rows: 1fr,
+            column-gap: 16px,
+            align-items: .center
+          }
+        },
+        children: [operation, pair],
+
+        operation = text {
+          width: 100%,
+          fill: c.ink.primary,
+          contents: "History",
+          font-size: n.typeSize.label,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.label,
+          align: .right,
+          vertical-align: .center
+        }
+
+        pair = frame {
+          width: 100%,
+          layout: {stack: {direction: .column, item-gap: 2px}},
+          children: [base, now],
+
+          base = frame {
+            height: 20px,
+            layout: {stack: {align-items: .center, item-gap: 8px}},
+            children: [bar, value],
+
+            bar = frame {
+              width: 680px,
+              height: 20px,
+              fill: c.ink.tertiary,
+              corner-radius: [0px, 4px, 4px, 0px]
+            }
+
+            value = text {
+              fill: c.ink.secondary,
+              contents: "340",
+              font-size: n.typeSize.caption,
+              font-family: f.family.ui,
+              font-style: "Regular",
+              line-height: n.lineHeight.caption,
+              font-features: .tabular-figures,
+              vertical-align: .center
+            }
+          }
+
+          now = frame {
+            height: 20px,
+            layout: {stack: {align-items: .center, item-gap: 8px}},
+            children: [bar, value],
+
+            bar = frame {
+              width: 344px,
+              height: 20px,
+              fill: c.accent.primary,
+              corner-radius: [0px, 4px, 4px, 0px]
+            }
+
+            value = text {
+              fill: c.ink.primary,
+              contents: "172",
+              font-size: n.typeSize.caption,
+              font-family: f.family.ui,
+              font-style: "Medium",
+              line-height: n.lineHeight.caption,
+              font-features: .tabular-figures,
+              vertical-align: .center
+            }
+          }
+        }
+      }
+
+      diff = frame {
+        width: 100%,
+        height: 64px,
+        layout: {
+          grid: {
+            columns: [64px, 1fr],
+            rows: 1fr,
+            column-gap: 16px,
+            align-items: .center
+          }
+        },
+        children: [operation, pair],
+
+        operation = text {
+          width: 100%,
+          fill: c.ink.primary,
+          contents: "Diff",
+          font-size: n.typeSize.label,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.label,
+          align: .right,
+          vertical-align: .center
+        }
+
+        pair = frame {
+          width: 100%,
+          layout: {stack: {direction: .column, item-gap: 2px}},
+          children: [base, now],
+
+          base = frame {
+            height: 20px,
+            layout: {stack: {align-items: .center, item-gap: 8px}},
+            children: [bar, value],
+
+            bar = frame {
+              width: 528px,
+              height: 20px,
+              fill: c.ink.tertiary,
+              corner-radius: [0px, 4px, 4px, 0px]
+            }
+
+            value = text {
+              fill: c.ink.secondary,
+              contents: "264",
+              font-size: n.typeSize.caption,
+              font-family: f.family.ui,
+              font-style: "Regular",
+              line-height: n.lineHeight.caption,
+              font-features: .tabular-figures,
+              vertical-align: .center
+            }
+          }
+
+          now = frame {
+            height: 20px,
+            layout: {stack: {align-items: .center, item-gap: 8px}},
+            children: [bar, value],
+
+            bar = frame {
+              width: 296px,
+              height: 20px,
+              fill: c.accent.primary,
+              corner-radius: [0px, 4px, 4px, 0px]
+            }
+
+            value = text {
+              fill: c.ink.primary,
+              contents: "148",
+              font-size: n.typeSize.caption,
+              font-family: f.family.ui,
+              font-style: "Medium",
+              line-height: n.lineHeight.caption,
+              font-features: .tabular-figures,
+              vertical-align: .center
+            }
+          }
+        }
+      }
+
+      search = frame {
+        width: 100%,
+        height: 64px,
+        layout: {
+          grid: {
+            columns: [64px, 1fr],
+            rows: 1fr,
+            column-gap: 16px,
+            align-items: .center
+          }
+        },
+        children: [operation, pair],
+
+        operation = text {
+          width: 100%,
+          fill: c.ink.primary,
+          contents: "Search",
+          font-size: n.typeSize.label,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.label,
+          align: .right,
+          vertical-align: .center
+        }
+
+        pair = frame {
+          width: 100%,
+          layout: {stack: {direction: .column, item-gap: 2px}},
+          children: [base, now],
+
+          base = frame {
+            height: 20px,
+            layout: {stack: {align-items: .center, item-gap: 8px}},
+            children: [bar, value],
+
+            bar = frame {
+              width: 424px,
+              height: 20px,
+              fill: c.ink.tertiary,
+              corner-radius: [0px, 4px, 4px, 0px]
+            }
+
+            value = text {
+              fill: c.ink.secondary,
+              contents: "212",
+              font-size: n.typeSize.caption,
+              font-family: f.family.ui,
+              font-style: "Regular",
+              line-height: n.lineHeight.caption,
+              font-features: .tabular-figures,
+              vertical-align: .center
+            }
+          }
+
+          now = frame {
+            height: 20px,
+            layout: {stack: {align-items: .center, item-gap: 8px}},
+            children: [bar, value],
+
+            bar = frame {
+              width: 232px,
+              height: 20px,
+              fill: c.accent.primary,
+              corner-radius: [0px, 4px, 4px, 0px]
+            }
+
+            value = text {
+              fill: c.ink.primary,
+              contents: "116",
+              font-size: n.typeSize.caption,
+              font-family: f.family.ui,
+              font-style: "Medium",
+              line-height: n.lineHeight.caption,
+              font-features: .tabular-figures,
+              vertical-align: .center
+            }
+          }
+        }
+      }
+
+      paint = frame {
+        width: 100%,
+        height: 64px,
+        layout: {
+          grid: {
+            columns: [64px, 1fr],
+            rows: 1fr,
+            column-gap: 16px,
+            align-items: .center
+          }
+        },
+        children: [operation, pair],
+
+        operation = text {
+          width: 100%,
+          fill: c.ink.primary,
+          contents: "Render",
+          font-size: n.typeSize.label,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.label,
+          align: .right,
+          vertical-align: .center
+        }
+
+        pair = frame {
+          width: 100%,
+          layout: {stack: {direction: .column, item-gap: 2px}},
+          children: [base, now],
+
+          base = frame {
+            height: 20px,
+            layout: {stack: {align-items: .center, item-gap: 8px}},
+            children: [bar, value],
+
+            bar = frame {
+              width: 336px,
+              height: 20px,
+              fill: c.ink.tertiary,
+              corner-radius: [0px, 4px, 4px, 0px]
+            }
+
+            value = text {
+              fill: c.ink.secondary,
+              contents: "168",
+              font-size: n.typeSize.caption,
+              font-family: f.family.ui,
+              font-style: "Regular",
+              line-height: n.lineHeight.caption,
+              font-features: .tabular-figures,
+              vertical-align: .center
+            }
+          }
+
+          now = frame {
+            height: 20px,
+            layout: {stack: {align-items: .center, item-gap: 8px}},
+            children: [bar, value],
+
+            bar = frame {
+              width: 184px,
+              height: 20px,
+              fill: c.accent.primary,
+              corner-radius: [0px, 4px, 4px, 0px]
+            }
+
+            value = text {
+              fill: c.ink.primary,
+              contents: "92",
+              font-size: n.typeSize.caption,
+              font-family: f.family.ui,
+              font-style: "Medium",
+              line-height: n.lineHeight.caption,
+              font-features: .tabular-figures,
+              vertical-align: .center
+            }
+          }
+        }
+      }
+    }
+
+    axis = frame {
+      width: 100%,
+      height: 16px,
+      children: scale,
+
+      scale = frame {
+        left: 80px,
+        top: 0px,
+        width: 800px,
+        height: 16px,
+        children: [t0, t100, t200, t300, t400],
+
+        t0 = frame {
+          left: -24px,
+          top: 0px,
+          width: 48px,
+          height: 16px,
+          ignore-stack: .true,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          children: lbl,
+
+          lbl = text {
+            fill: c.ink.secondary,
+            contents: "0 ms",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            font-features: .tabular-figures,
+            vertical-align: .center
+          }
+        }
+
+        t100 = frame {
+          left: 176px,
+          top: 0px,
+          width: 48px,
+          height: 16px,
+          ignore-stack: .true,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          children: lbl,
+
+          lbl = text {
+            fill: c.ink.secondary,
+            contents: "100",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            font-features: .tabular-figures,
+            vertical-align: .center
+          }
+        }
+
+        t200 = frame {
+          left: 376px,
+          top: 0px,
+          width: 48px,
+          height: 16px,
+          ignore-stack: .true,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          children: lbl,
+
+          lbl = text {
+            fill: c.ink.secondary,
+            contents: "200",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            font-features: .tabular-figures,
+            vertical-align: .center
+          }
+        }
+
+        t300 = frame {
+          left: 576px,
+          top: 0px,
+          width: 48px,
+          height: 16px,
+          ignore-stack: .true,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          children: lbl,
+
+          lbl = text {
+            fill: c.ink.secondary,
+            contents: "300",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            font-features: .tabular-figures,
+            vertical-align: .center
+          }
+        }
+
+        t400 = frame {
+          left: 776px,
+          top: 0px,
+          width: 48px,
+          height: 16px,
+          ignore-stack: .true,
+          layout: {stack: {justify-content: .center, align-items: .center}},
+          children: lbl,
+
+          lbl = text {
+            fill: c.ink.secondary,
+            contents: "400",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            font-features: .tabular-figures,
+            vertical-align: .center
+          }
+        }
+      }
+    }
+  }
+
+  table = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    children: [head, rhistory, rdiff, rsearch, rpaint],
+
+    head = frame {
+      width: 100%,
+      height: 32px,
+      layout: {
+        grid: {
+          columns: [1fr, 96px, 96px, 96px],
+          rows: 1fr,
+          column-gap: 16px,
+          align-items: .center
+        }
+      },
+      children: [operation, base, now, change],
+
+      operation = text {
+        width: 100%,
+        fill: c.ink.secondary,
+        contents: "Operation",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      base = text {
+        width: 100%,
+        fill: c.ink.secondary,
+        contents: "Baseline",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        align: .right,
+        vertical-align: .center
+      }
+
+      now = text {
+        width: 100%,
+        fill: c.ink.secondary,
+        contents: "Current",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        align: .right,
+        vertical-align: .center
+      }
+
+      change = text {
+        width: 100%,
+        fill: c.ink.secondary,
+        contents: "Change",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        align: .right,
+        vertical-align: .center
+      }
+    }
+
+    rhistory = frame {
+      width: 100%,
+      height: 32px,
+      layout: {
+        grid: {
+          columns: [1fr, 96px, 96px, 96px],
+          rows: 1fr,
+          column-gap: 16px,
+          align-items: .center
+        }
+      },
+      border: {color: c.border.hairline, width: l.size.hairline, sides: .top},
+      children: [operation, base, now, change],
+
+      operation = text {
+        width: 100%,
+        fill: c.ink.primary,
+        contents: "History",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      base = text {
+        width: 100%,
+        fill: c.ink.secondary,
+        contents: "340 ms",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        align: .right,
+        vertical-align: .center
+      }
+
+      now = text {
+        width: 100%,
+        fill: c.ink.primary,
+        contents: "172 ms",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        align: .right,
+        vertical-align: .center
+      }
+
+      change = text {
+        width: 100%,
+        fill: c.ink.primary,
+        contents: "−49%",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        align: .right,
+        vertical-align: .center
+      }
+    }
+
+    rdiff = frame {
+      width: 100%,
+      height: 32px,
+      layout: {
+        grid: {
+          columns: [1fr, 96px, 96px, 96px],
+          rows: 1fr,
+          column-gap: 16px,
+          align-items: .center
+        }
+      },
+      border: {color: c.border.hairline, width: l.size.hairline, sides: .top},
+      children: [operation, base, now, change],
+
+      operation = text {
+        width: 100%,
+        fill: c.ink.primary,
+        contents: "Diff",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      base = text {
+        width: 100%,
+        fill: c.ink.secondary,
+        contents: "264 ms",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        align: .right,
+        vertical-align: .center
+      }
+
+      now = text {
+        width: 100%,
+        fill: c.ink.primary,
+        contents: "148 ms",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        align: .right,
+        vertical-align: .center
+      }
+
+      change = text {
+        width: 100%,
+        fill: c.ink.primary,
+        contents: "−44%",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        align: .right,
+        vertical-align: .center
+      }
+    }
+
+    rsearch = frame {
+      width: 100%,
+      height: 32px,
+      layout: {
+        grid: {
+          columns: [1fr, 96px, 96px, 96px],
+          rows: 1fr,
+          column-gap: 16px,
+          align-items: .center
+        }
+      },
+      border: {color: c.border.hairline, width: l.size.hairline, sides: .top},
+      children: [operation, base, now, change],
+
+      operation = text {
+        width: 100%,
+        fill: c.ink.primary,
+        contents: "Search",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      base = text {
+        width: 100%,
+        fill: c.ink.secondary,
+        contents: "212 ms",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        align: .right,
+        vertical-align: .center
+      }
+
+      now = text {
+        width: 100%,
+        fill: c.ink.primary,
+        contents: "116 ms",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        align: .right,
+        vertical-align: .center
+      }
+
+      change = text {
+        width: 100%,
+        fill: c.ink.primary,
+        contents: "−45%",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        align: .right,
+        vertical-align: .center
+      }
+    }
+
+    rpaint = frame {
+      width: 100%,
+      height: 32px,
+      layout: {
+        grid: {
+          columns: [1fr, 96px, 96px, 96px],
+          rows: 1fr,
+          column-gap: 16px,
+          align-items: .center
+        }
+      },
+      border: {color: c.border.hairline, width: l.size.hairline, sides: .top},
+      children: [operation, base, now, change],
+
+      operation = text {
+        width: 100%,
+        fill: c.ink.primary,
+        contents: "Render",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      base = text {
+        width: 100%,
+        fill: c.ink.secondary,
+        contents: "168 ms",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        align: .right,
+        vertical-align: .center
+      }
+
+      now = text {
+        width: 100%,
+        fill: c.ink.primary,
+        contents: "92 ms",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        align: .right,
+        vertical-align: .center
+      }
+
+      change = text {
+        width: 100%,
+        fill: c.ink.primary,
+        contents: "−45%",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        align: .right,
+        vertical-align: .center
+      }
+    }
+  }
+}
+
+@variants(previewLoading, previewFullScreen)
+export previewWindow = frame {
+  doc: "Opens beside the chat at 960 × 680 and remembers its last frame. Clicking the same visual again brings this window forward. ⌘W closes it and leaves the chat where it was.",
+  meta: {
+    code: "Sources/Forcas/Workspace/PreviewWindow.swift#PreviewWindow (new)",
+    limit: "512 KiB",
+    reads: "ChatCallbacks.readVisual(file)",
+    replaces: "Sources/ForcasChatUI/Visual/InlineVisual.swift#VisualPopup",
+    window: "NSWindow titled, closable, miniaturizable, resizable, fullScreenPrimary"
+  },
+  left: 320px,
+  top: 80px,
+  width: 960px,
+  height: 680px,
+  layout: {grid: {columns: 1fr, rows: [44px, 1fr]}},
+  fill: c.surface.sheet,
+  border: {
+    color: c.border.shell-outer,
+    width: l.size.hairline,
+    position: .outside
+  },
+  shadow: [
+    {
+      drop-shadow: {
+        color: c.chrome.shadow-window,
+        offset: point(0px, 20px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      drop-shadow: {
+        color: c.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 16px
+      }
+    }
+  ],
+  corner-radius: l.radius.window,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [bar, page],
+
+  bar = frame : previewBar {
+    width: 100%
+  }
+
+  page = frame : timingsPage {
+    width: 100%,
+    height: 100%
+  }
+}
+
+// Full screen belongs to this window only. The bar hides after a second and returns at the top edge.
+export previewFullScreen = frame : previewWindow {
+  doc: "The green light enters macOS full screen. The bar slides away and returns when the pointer reaches the top edge. Esc or green leaves.",
+  meta: {bar: "revealed on pointer at the top edge"},
+  left: 1600px,
+  top: 80px,
+  width: 1280px,
+  height: 800px,
+  corner-radius: 0px,
+
+  bar {
+    border[0].color: c.border.hairline,
+    border[0].width: l.size.hairline,
+    border[0].sides: .bottom
+  }
+
+  page {
+    plot {
+      height: 408px,
+
+      groups {
+        height: 384px
+      }
+
+      lines {
+        height: 384px
+      }
+    }
+
+    layout.stack.item-gap: 32px,
+    padding-top: 48px,
+    padding-left: 200px,
+    padding-bottom: 40px,
+    padding-right: 200px
+  }
+}
+
+// The preview is its own window on the desktop. The chat behind it stays usable and never dims.
+export previewBesideChat = frame : pills.menuPreview {
+  doc: "Click or Return on the entry opens the page in its own window, beside the chat when the screen has room. The chat keeps its scroll position and its draft.",
+  meta: {opens: "previewWindow", screen: "1920 wide"},
+  left: 320px,
+  top: 1080px,
+  width: 1920px,
+  height: 832px,
+  overrides: [
+    insert(companion, after = pills.menuPreview.notchAnchor),
+    insert(preview, after = companion)
+  ],
+
+  notchAnchor {
+    display: .none
+  }
+
+  companion = frame : main.companionMain {
+    left: 40px,
+    top: 104px,
+
+    sheetInsetWrapper {
+      insetPaperSheet {
+        conversationStream {
+          @with-variant(messages.inlineVisualTriggerHover)
+          inlineVisual {}
+        }
+      }
+    }
+  }
+
+  preview = frame : previewWindow {
+    doc: .nil,
+    left: 920px,
+    top: 80px,
+    connections[0].label: "Green button",
+    connections[0].target: previewFullScreen
+  }
+}
+
+@variants(previewFailed)
+export previewLoading = frame : previewWindow {
+  doc: "The window opens at once and the page fades in over 180 ms. Refresh keeps the old page until the new one is ready.",
+  meta: {state: "loading"},
+  left: 320px,
+  top: 2024px,
+  width: 560px,
+  height: 400px,
+  overrides: [
+    insert(state, after = previewWindow.bar),
+    remove(previewWindow.page)
+  ],
+
+  state = frame {
+    width: 100%,
+    height: 100%,
+    layout: {
+      stack: {
+        direction: .column,
+        justify-content: .center,
+        align-items: .center,
+        item-gap: 16px
+      }
+    },
+    padding: [0px, 0px, 44px],
+    children: [track, words, retry],
+
+    track = frame {
+      width: 160px,
+      height: 4px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      children: bar,
+
+      bar = frame : files.fileLoadingBar {
+        width: 100%
+      }
+    }
+
+    words = frame {
+      layout: {stack: {direction: .column, align-items: .center, item-gap: 8px}},
+      children: [glyph, title, detail],
+
+      glyph = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        display: .none,
+        fill: c.ink.secondary,
+        contents: alertIcon
+      }
+
+      title = text {
+        fill: c.ink.secondary,
+        contents: "Loading preview",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+
+      detail = text {
+        display: .none,
+        fill: c.ink.secondary,
+        contents: "Check the connection to lab-1.",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+    }
+
+    retry = frame : buttons.secondaryButton {
+      height: 28px,
+      display: .none,
+      padding-top: 0px,
+      padding-left: 12px,
+      padding-bottom: 0px,
+      padding-right: 12px,
+
+      label {
+        contents: "Retry"
+      }
+    }
+  }
+}
+
+@variants(previewMissing, previewTooLarge)
+export previewFailed = frame : previewLoading {
+  doc: "One line for what happened, one for what to do and one action.",
+  meta: {state: "failed"},
+  left: 1200px,
+  top: 2024px,
+
+  state {
+    words {
+      title {
+        fill[0].color: c.ink.primary,
+        contents: "Couldn’t load the preview",
+        font-style: "Medium"
+      }
+
+      glyph {
+        display: .visible
+      }
+
+      detail {
+        display: .visible
+      }
+    }
+
+    track {
+      display: .none
+    }
+
+    retry {
+      display: .visible
+    }
+  }
+}
+
+export previewMissing = frame : previewFailed {
+  doc: "The agent or a cleanup removed the file. Nothing to retry.",
+  meta: {state: "missing"},
+  left: 2080px,
+  top: 2024px,
+
+  state {
+    retry {
+      display: .none
+    }
+
+    words {
+      glyph {
+        contents: fileIcon
+      }
+
+      title {
+        contents: "File not found"
+      }
+
+      detail {
+        contents: "It’s no longer in this session."
+      }
+    }
+  }
+}
+
+export previewTooLarge = frame : previewFailed {
+  doc: "Pages over 512 KiB open in the browser instead.",
+  meta: {state: "restricted"},
+  left: 2960px,
+  top: 2024px,
+
+  state {
+    words {
+      title {
+        contents: "Too large to preview"
+      }
+
+      detail {
+        contents: "Pages open here up to 512 KiB."
+      }
+    }
+
+    retry {
+      label {
+        contents: "Open in Browser"
+      }
+    }
+  }
+}

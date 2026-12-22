@@ -11,20 +11,20 @@ import "resources/assets/bot.svg" as botIcon
 import "controls/icon-button.elyx" as icons
 import "controls/action-button.elyx" as buttons
 import "blocks/file-drawer.elyx" as files
+import "resources/assets/arrow-left.svg" as backIcon
 import "resources/assets/plus.svg" as plusIcon
 import "resources/assets/x-close.svg" as closeIcon
-import "resources/assets/repo.svg" as repoIcon
 import "resources/assets/server.svg" as serverIcon
-import "resources/assets/terminal.svg" as terminalIcon
-import "resources/assets/chat-bubble.svg" as chatIcon
 import "resources/assets/laptop.svg" as laptopIcon
-import "resources/assets/branch.svg" as branchIcon
 import "resources/assets/search.svg" as searchIcon
 import "resources/assets/chevron-down.svg" as downIcon
 import "resources/assets/chevron-right.svg" as rightIcon
-import "resources/assets/check.svg" as checkIcon
 import "resources/assets/folder-open.svg" as folderIcon
-import "resources/assets/arrow-left.svg" as backIcon
+import "resources/assets/repo.svg" as repoIcon
+import "resources/assets/terminal.svg" as terminalIcon
+import "resources/assets/chat-bubble.svg" as chatIcon
+import "resources/assets/branch.svg" as branchIcon
+import "resources/assets/check.svg" as checkIcon
 import "resources/assets/gemini.svg" as geminiIcon
 import "resources/assets/goose.svg" as gooseIcon
 import "resources/assets/opencode.svg" as opencodeIcon
@@ -32,7 +32,7 @@ import "resources/assets/plug.svg" as plugIcon
 import "resources/assets/sparkles.svg" as sparklesIcon
 
 // A 28 pt row for menus, agents and hosts. The panel supplies the only glass pass.
-choiceRow = frame {
+export choiceRow = frame {
   left: 40px,
   top: 40px,
   width: 248px,
@@ -231,7 +231,7 @@ formRow = frame {
   }
 }
 
-segmentPair = frame {
+export segmentPair = frame {
   left: 40px,
   top: 312px,
   width: 264px,

@@ -3,36 +3,16 @@ import "tokens/lengths.elyx" as l
 import "blocks/sidebar.elyx" as sidebarBlock
 import "controls/glass.elyx" as glass
 import "blocks/file-drawer.elyx" as fileBlock
-import "controls/icon-button.elyx" as buttons
+import "controls/header-group.elyx" as capsule
 import "blocks/terminal-follow.elyx" as terminal
 import "blocks/sheet-header.elyx" as headers
 import "blocks/icon-rail.elyx" as rail
-
-// This registers the companion editor's alternate color group. It does not
-// select the appearance of any screen or change the shared palette.
-@context(appearance="dark")
-file {}
-
-export darkEditorColors = tokens : fileBlock.editorColors {
-  ink: rgb(88.6274%, 90.1961%, 93.7255%),
-  muted: rgb(52.1569%, 56.4706%, 63.9216%),
-  comment: rgb(57.6471%, 62.7451%, 70.5882%),
-  keyword: rgb(83.5294%, 60.7843%, 83.1373%),
-  type: rgb(47.451%, 78.8235%, 76.4706%),
-  name: rgb(71.7647%, 78.8235%, 90.5882%),
-  function: rgb(56.4706%, 74.1176%, 100%),
-  string: rgb(93.7255%, 65.8824%, 58.8235%),
-  number: rgb(89.8039%, 73.3333%, 50.9804%),
-  modify: rgb(83.5294%, 62.7451%, 34.902%),
-  add: rgb(39.2157%, 67.8431%, 56.8627%),
-  modifiedFile: rgb(90.9804%, 65.8824%, 32.9412%),
-  active: rgb(100%, 100%, 100%, 5.5%),
-  selection: rgb(49.4118%, 63.9216%, 87.451%, 25%)
-}
+import "blocks/bot-directory.elyx" as botFiles
+import "screens/companion-main.elyx" as main
 
 @variants(companionFileDrawerClosed)
 export companionFileCodePreview = frame {
-  doc: "Offline editor with unsaved changes.",
+  doc: "A project file with unsaved changes. The editor fills the content column under the shared header, with Back, the file name, wrap, the drawer toggle and More.",
   left: 320px,
   top: 80px,
   width: 1080px,
@@ -192,8 +172,8 @@ export companionFileDrawerClosed = frame : companionFileCodePreview {
   centerPreview {
     previewHeader {
       rightCluster {
-        @with-variant(buttons.iconButton)
-        filesActiveBtn {}
+        @with-variant(capsule.headerAction)
+        filesToggleBtn {}
       }
     }
   }
@@ -247,10 +227,11 @@ export companionFileTerminalDrawer = frame {
     width: 100%,
     height: 100%,
     layout: {grid: {columns: 1fr, rows: [44px, 1fr]}},
-    fill: c.surface.notch-bg,
+    fill: c.terminal.bg,
     children: [sheetTopBar, wildTerm],
 
     sheetTopBar = frame : headers.sheetHeaderWildTerminalFilesOpen {
+      doc: .nil,
       width: 100%
     }
 
@@ -439,8 +420,8 @@ export companionFileVideoPreview = frame : companionFileMediaPreview {
   rightFileTree {
     treeBody {
       fileVideo {
-        border[0].color: c.border.subtle,
         fill[0].color: c.surface.shell-selected,
+        border[0].color: c.border.subtle,
 
         name {
           fill[0].color: c.ink.primary,
@@ -475,6 +456,61 @@ export companionFileVideoPreview = frame : companionFileMediaPreview {
   }
 
   centerPreview = frame : fileBlock.centerVideoPreview {
+    width: 100%,
+    height: 100%
+  }
+}
+
+// The drawer adds 216 pt to the window, so the chat keeps its width.
+@variants(companionBotDirectoryFile)
+export companionBotDirectory = frame : main.companionMain {
+  doc: "The right drawer in a Bot chat opens at that Bot’s working directory. The list comes from the local cache first and refreshes behind it. Clear Cache in the drawer menu removes the copies and never touches the files.",
+  meta: {
+    cache: "RemoteFileCache, 256 MB or 512 files",
+    clear: "RemoteFileCache.removeAll() (new)",
+    root: "bot.folderKey"
+  },
+  left: 320px,
+  top: 3184px,
+  width: 1080px,
+  layout.grid.columns: [240px, 1fr, 208px],
+  overrides: [insert(drawer, after = main.companionMain.sheetInsetWrapper)],
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      @with-variant(headers.sheetHeaderBotFilesOpen)
+      sheetTopBar {}
+    }
+  }
+
+  drawer = frame : botFiles.botDirectory {
+    doc: .nil,
+    width: 100%,
+    height: 100%,
+
+    botBody {
+      soul {
+        connections[0].target: companionBotDirectoryFile,
+        connections[0].label: "Open SOUL.md"
+      }
+    }
+  }
+}
+
+export companionBotDirectoryFile = frame : companionBotDirectory {
+  doc: "SOUL.md open from the drawer. The chat waits behind Back with its draft and scroll position. AGENTS.md, CLAUDE.md and bot.json open read-only, because Orca writes them.",
+  left: 1720px,
+  top: 3184px,
+  overrides: [
+    insert(document, after = main.companionMain.leftSidebar),
+    remove(main.companionMain.sheetInsetWrapper)
+  ],
+
+  @with-variant(botFiles.botDirectorySelected)
+  drawer {}
+
+  document = frame : botFiles.botSoulEditor {
+    doc: .nil,
     width: 100%,
     height: 100%
   }

@@ -2,13 +2,13 @@ import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "blocks/sidebar.elyx" as side
 import "controls/glass.elyx" as glass
-import "controls/badge.elyx" as badges
 import "blocks/icon-rail.elyx" as rail
 import "blocks/sheet-header.elyx" as headers
+import "controls/header-group.elyx" as capsule
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as editor
-import "blocks/ambient-pill.elyx" as pills
 import "blocks/new-task-panel.elyx" as creation
+import "blocks/ambient-pill.elyx" as pills
 import "blocks/subscriptions-popover.elyx" as usage
 import "./ambient-pills.elyx" as desktop
 
@@ -170,8 +170,14 @@ sidebarDetail = frame {
           display: .none
         }
 
-        sessionTitle {
-          contents: "Test results"
+        rule {
+          display: .none
+        }
+
+        sessionCluster {
+          sessionTitle {
+            contents: "Test results"
+          }
         }
       }
 
@@ -190,8 +196,6 @@ sidebarDetail = frame {
         width: 100%,
 
         bubble {
-          width: 112px,
-
           pillMeta {
             display: .none
           }
@@ -392,7 +396,7 @@ liquid = frame {
   }
 
   controls = frame : desktop.menuPreview {
-    doc: "ModeStrip at 216 × 32 and Ports at 28 pt high. The track is flat. Share the container for the thumb and neighboring controlLens capsule.",
+    doc: "ModeStrip at 216 × 32 and the header capsule at 28 pt high. The track is flat. Share the container for the thumb and the neighboring controlLens capsule.",
     width: 100%,
     height: 96px,
     layout.stack.align-items: .center,
@@ -414,7 +418,7 @@ liquid = frame {
       layout: {stack: {item-gap: 8px}},
       children: ports,
 
-      ports = frame : badges.portPill {}
+      ports = frame : capsule.headerActions {}
     }
   }
 }
@@ -746,7 +750,7 @@ solid = frame : liquid {
 // Keep the exact same pending request and draft in all system and focus states.
 export glassAccessibility = frame {
   doc: "Normal and Increase Contrast above, Reduce Transparency and Both below. Compare the same active window in both appearances.",
-  left: 2704px,
+  left: 2752px,
   top: 80px,
   width: 1936px,
   height: 1520px,
@@ -960,78 +964,102 @@ increaseContrast = frame : normal {
             border[0].color: c.border.strong,
 
             actionCluster {
-              portsTrigger {
-                lens {
-                  border[0].color: c.ink.secondary,
-                  border[0].width: l.size.rule
-                }
+              lens {
+                border[0].color: c.ink.secondary,
+                border[0].width: l.size.rule
+              }
 
-                portText {
+              portsTrigger {
+                glyph {
+                  fill[0].color: c.ink.primary
+                }
+              }
+
+              filesToggleBtn {
+                glyph {
+                  fill[0].color: c.ink.primary
+                }
+              }
+
+              moreBtn {
+                glyph {
                   fill[0].color: c.ink.primary
                 }
               }
             }
 
-            border[0].width: l.size.rule,
-
             titleCluster {
-              sessionTitle {
-                font-style: "Semibold"
+              lens {
+                border[0].color: c.ink.secondary,
+                border[0].width: l.size.rule
+              }
+
+              botBadge {
+                bName {
+                  fill[0].color: c.ink.primary
+                }
+              }
+
+              sessionCluster {
+                sessionTitle {
+                  font-style: "Semibold"
+                }
               }
             }
+
+            border[0].width: l.size.rule
           }
 
           conversationStream {
             approvalBlock {
               border[0].color: c.ink.secondary,
 
-              descText {
-                fill[0].color: c.ink.primary
+              heading {
+                prompt {
+                  fill[0].color: c.ink.primary
+                }
+
+                top {
+                  name {
+                    title {
+                      font-style: "Semibold"
+                    }
+                  }
+                }
               }
 
-              cmdPreview {
-                cmdLine2 {
+              command {
+                line2 {
                   fill[0].color: c.ink.primary
                 }
               }
 
-              actionsRow {
-                allowAlwaysBtn {
-                  actionSurface {
-                    border[0].color: c.ink.secondary,
-                    border[0].width: l.size.rule
+              footer {
+                actions {
+                  always {
+                    actionSurface {
+                      border[0].color: c.ink.secondary,
+                      border[0].width: l.size.rule
+                    }
                   }
-                }
 
-                denyBtn {
-                  actionSurface {
-                    border[0].color: c.ink.secondary,
-                    border[0].width: l.size.rule
+                  deny {
+                    actionSurface {
+                      border[0].color: c.ink.secondary,
+                      border[0].width: l.size.rule
+                    }
                   }
-                }
 
-                denyAlwaysBtn {
-                  actionSurface {
-                    border[0].color: c.ink.secondary,
-                    border[0].width: l.size.rule
-                  }
-                }
-
-                openInOrcaBtn {
-                  actionSurface {
-                    border[0].color: c.ink.secondary,
-                    border[0].width: l.size.rule
+                  never {
+                    actionSurface {
+                      border[0].color: c.ink.secondary,
+                      border[0].width: l.size.rule
+                    }
                   }
                 }
               }
 
-              border[0].width: l.size.rule,
-
-              topRow {
-                titleText {
-                  font-style: "Semibold"
-                }
-              }
+              border[0].width: l.size.rule
             }
           }
 
@@ -1092,11 +1120,16 @@ reduceTransparency = frame : normal {
 
           sheetTopBar {
             actionCluster {
-              portsTrigger {
-                lens {
-                  fill[0].color: c.surface.shell-elevated,
-                  filter[0].visible: .false
-                }
+              lens {
+                fill[0].color: c.surface.shell-elevated,
+                filter[0].visible: .false
+              }
+            }
+
+            titleCluster {
+              lens {
+                fill[0].color: c.surface.shell-elevated,
+                filter[0].visible: .false
               }
             }
           }
@@ -1143,11 +1176,16 @@ export glassHighContrastSolid = frame : increaseContrast {
 
           sheetTopBar {
             actionCluster {
-              portsTrigger {
-                lens {
-                  fill[0].color: c.surface.shell-elevated,
-                  filter[0].visible: .false
-                }
+              lens {
+                fill[0].color: c.surface.shell-elevated,
+                filter[0].visible: .false
+              }
+            }
+
+            titleCluster {
+              lens {
+                fill[0].color: c.surface.shell-elevated,
+                filter[0].visible: .false
               }
             }
           }
@@ -1289,8 +1327,17 @@ export glassUnfocused = frame : normal {
         insetPaperSheet {
           sheetTopBar {
             titleCluster {
-              sessionTitle {
-                fill[0].color: c.ink.secondary
+              lens {
+                filter[0]: .nil,
+                filter[0].type: .background-blur,
+                filter[0].radius: l.frost.control,
+                filter[0].saturation: 1.15
+              }
+
+              sessionCluster {
+                sessionTitle {
+                  fill[0].color: c.ink.secondary
+                }
               }
 
               botBadge {
@@ -1301,13 +1348,11 @@ export glassUnfocused = frame : normal {
             }
 
             actionCluster {
-              portsTrigger {
-                lens {
-                  filter[0]: .nil,
-                  filter[0].type: .background-blur,
-                  filter[0].radius: l.frost.control,
-                  filter[0].saturation: 1.15
-                }
+              lens {
+                filter[0]: .nil,
+                filter[0].type: .background-blur,
+                filter[0].radius: l.frost.control,
+                filter[0].saturation: 1.15
               }
             }
           }

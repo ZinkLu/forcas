@@ -1,0 +1,173 @@
+import "blocks/activity-stack.elyx" as activity
+import "blocks/message-cards.elyx" as messages
+import "screens/companion-main.elyx" as main
+
+// One strip in place, in its four pointer states. The closed, running and split states live in companion-main and companion-needs-you.
+@variants(companionActivityStep)
+export companionActivityHover = frame : main.companionMain {
+  doc: "Hover the strip for 300 ms. A light card 4 pt above it gives the totals and the time. It takes no focus and leaves with the pointer. Built as a Radix HoverCard.",
+  meta: {
+    delayClose: "120 ms",
+    delayOpen: "300 ms",
+    primitive: "Radix HoverCard"
+  },
+  left: 320px,
+  top: 80px,
+  overrides: [insert(totals, after = main.companionMain.sheetInsetWrapper)],
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        @with-variant(activity.activityStackHover)
+        trail {
+          connections[0].target: companionActivityOpen,
+          connections[0].label: "Click"
+        }
+
+        msgUser {
+          bubble {
+            msgText {
+              contents: "Check scroll restoration."
+            }
+          }
+        }
+      }
+    }
+  }
+
+  totals = frame : activity.activitySummary {
+    doc: .nil,
+    left: 256px,
+    top: 116px,
+    ignore-stack: .true
+  }
+}
+
+export companionActivityStep = frame : companionActivityHover {
+  doc: "Point at one glyph and the same card shows that step. Moving along the strip swaps the text in place, with no delay after the first card.",
+  meta: {delayOpen: "0 ms after the first card", primitive: "Radix HoverCard"},
+  left: 1520px,
+  top: 80px,
+  overrides: [insert(step, after = main.companionMain.sheetInsetWrapper)],
+
+  totals {
+    display: .none
+  }
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        trail {
+          steps {
+            @with-variant(activity.activityStepHover)
+            s5 {}
+          }
+        }
+      }
+    }
+  }
+
+  step = frame : activity.activityStepDetail {
+    doc: .nil,
+    left: 256px,
+    top: 92px,
+    ignore-stack: .true
+  }
+}
+
+export companionActivityOpen = frame : main.companionMain {
+  doc: "Click the strip and its events open in place. The strip stays under the pointer and everything below moves down. Thought, text between tools, files, diffs and command results keep their order. Click again to close. Built as a Radix Collapsible.",
+  meta: {motion: "220 ms, transform and clip", primitive: "Radix Collapsible"},
+  left: 2720px,
+  top: 80px,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      composerDock {
+        personal {
+          display: .none
+        }
+      }
+
+      conversationStream {
+        overrides: [
+          insert(
+            opened,
+            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trail
+          ),
+          insert(
+            latest,
+            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workingBar
+          )
+        ],
+
+        trail {
+          display: .none
+        }
+
+        layout.stack.justify-content: .start,
+        padding-top: 56px
+      }
+    }
+  }
+
+  opened = frame : activity.activityStackOpen {
+    doc: .nil,
+    width: 100%,
+
+    strip {
+      summary {
+        contents: "8 steps · 31s"
+      }
+    }
+
+    events {
+      check {
+        content {
+          line {
+            main {
+              target {
+                contents: "swift test"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  latest = frame : messages.jumpToLatest {
+    left: 16px,
+    bottom: 8px,
+    ignore-stack: .true
+  }
+}
+
+export companionActivityLive = frame : main.companionMainChat {
+  doc: "Open while the turn runs. New rows join at the end and the running command shows its last lines. Only the newest row is warm. Rows above never move.",
+  meta: {turnWorking: .true},
+  left: 3920px,
+  top: 80px,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        overrides: [
+          insert(
+            live,
+            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trail
+          )
+        ],
+
+        trail {
+          display: .none
+        }
+      }
+    }
+  }
+
+  live = frame : activity.activityStackLive {
+    doc: .nil,
+    width: 100%
+  }
+}

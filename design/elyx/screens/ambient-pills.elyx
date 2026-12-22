@@ -11,7 +11,9 @@ import "controls/traffic-lights.elyx" as chrome
 import "resources/assets/search.svg" as searchIcon
 import "./companion-reorder.elyx" as windows
 import "blocks/message-cards.elyx" as messages
+import "blocks/activity-stack.elyx" as activity
 import "blocks/composer.elyx" as editor
+import "blocks/harness-menu.elyx" as harness
 import "./companion-needs-you.elyx" as review
 
 file {
@@ -1317,13 +1319,16 @@ export notchDragSequence = frame {
             insetPaperSheet {
               sheetTopBar {
                 titleCluster {
-                  sessionTitle {
-                    contents: "Reconnect timeout"
+                  sessionCluster {
+                    sessionTitle {
+                      contents: "Reconnect timeout"
+                    }
                   }
                 }
               }
 
               conversationStream {
+                layout.stack.align-items: .start,
                 overrides: [
                   insert(question, after = .nil),
                   insert(failed, after = question),
@@ -1335,12 +1340,16 @@ export notchDragSequence = frame {
                 protocolStream {
                   display: .none
                 }
+
+                workingBar {
+                  display: .none
+                }
               }
 
               composerDock {
                 overrides: [insert(draft, after = .nil)],
 
-                idleComposer {
+                activeComposer {
                   display: .none
                 }
               }
@@ -1351,8 +1360,6 @@ export notchDragSequence = frame {
 
       question = frame : messages.userMessageRow {
         bubble {
-          width: 196px,
-
           pillMeta {
             display: .none
           }
@@ -1363,10 +1370,8 @@ export notchDragSequence = frame {
         }
       }
 
-      failed = frame : messages.executionFailedStrip {
-        sumTitle {
-          contents: "swift test · Exit 1"
-        }
+      failed = frame : activity.activityStackFailed {
+        doc: .nil
       }
 
       answer = frame : messages.assistantMessageRow {
@@ -1381,8 +1386,6 @@ export notchDragSequence = frame {
 
       followUp = frame : messages.userMessageRow {
         bubble {
-          width: 148px,
-
           pillMeta {
             display: .none
           }
@@ -1393,40 +1396,44 @@ export notchDragSequence = frame {
         }
       }
 
-      rerun = frame : messages.executionSummaryCollapsed {
-        sumStats {
-          addDel {
-            fill[0].color: c.ink.secondary,
-            contents: "Running"
-          }
+      rerun = frame : activity.activityStackRunning {
+        doc: .nil,
 
-          okIco {
-            display: .none
+        steps {
+          s5 {
+            glyph {
+              contents: terminalIcon
+            }
           }
         }
 
-        sumTitle {
-          contents: "swift test --filter testReconnect",
-          font-size: n.typeSize.caption,
-          font-family: f.family.mono,
-          font-style: "Regular",
-          font-features: {calt: 0, liga: 0}
+        now {
+          words {
+            verb {
+              contents: "Running"
+            }
+
+            target {
+              contents: "swift test --filter testReconnect"
+            }
+          }
+
+          elapsed {
+            contents: "0:09"
+          }
         }
       }
 
       draft = frame : editor.composerStreaming {
-        draftInput {
-          contents: "Show me the log if it fails again."
-        }
-
         controlsRow {
           leftMeta {
-            modelChip {
-              mTxt {
-                contents: "Claude · High"
-              }
-            }
+            @with-variant(harness.harnessControlClaude)
+            harnessBtn {}
           }
+        }
+
+        draftInput {
+          contents: "Show me the log if it fails again."
         }
       }
     }
@@ -1634,34 +1641,30 @@ export notchPendingRelease = frame : menuPreview {
         insetPaperSheet {
           conversationStream {
             approvalBlock {
-              actionsRow {
-                allowOnceBtn {
-                  actionSurface {
-                    filter[0].visible: .false
+              footer {
+                actions {
+                  submit {
+                    actionSurface {
+                      filter[0].visible: .false
+                    }
                   }
-                }
 
-                allowAlwaysBtn {
-                  actionSurface {
-                    filter[0].visible: .false
+                  always {
+                    actionSurface {
+                      filter[0].visible: .false
+                    }
                   }
-                }
 
-                denyBtn {
-                  actionSurface {
-                    filter[0].visible: .false
+                  deny {
+                    actionSurface {
+                      filter[0].visible: .false
+                    }
                   }
-                }
 
-                denyAlwaysBtn {
-                  actionSurface {
-                    filter[0].visible: .false
-                  }
-                }
-
-                openInOrcaBtn {
-                  actionSurface {
-                    filter[0].visible: .false
+                  never {
+                    actionSurface {
+                      filter[0].visible: .false
+                    }
                   }
                 }
               }

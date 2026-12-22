@@ -1,19 +1,20 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
+import "controls/board-title.elyx" as boards
+import "blocks/activity-stack.elyx" as activity
+import "resources/assets/plug.svg" as plugIcon
+import "blocks/decision-cards.elyx" as cards
 import "blocks/message-cards.elyx" as messages
 import "resources/assets/chart.svg" as chartIcon
-import "blocks/composer.elyx" as composerBlock
+import "blocks/composer.elyx" as composer
 import "resources/assets/refresh.svg" as refreshIcon
 import "blocks/worker-approvals.elyx" as decisions
 import "blocks/sidebar.elyx" as sidebarBlock
 import "screens/companion-workers.elyx" as workers
 import "screens/chat-agent-detail.elyx" as agentDetail
-import "resources/assets/plug.svg" as plugIcon
 
 export orcaChatProtocolKit = frame {
-  doc: "The four interaction patterns share one transcript width. Ordinary messages and image attachments keep their own presentation.",
+  doc: "Four patterns share one transcript width. Steps stack into a strip. Decisions, worker cards and previews never do.",
   left: 320px,
   top: 80px,
   layout: {stack: {item-gap: 32px}},
@@ -25,51 +26,39 @@ export orcaChatProtocolKit = frame {
 
   leftCol = frame {
     width: 592px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 32px}},
-    children: [protocolProcessCards, protocolWorkerCallbacks, ordinary],
+    layout: {stack: {direction: .column, item-gap: 32px}},
+    children: [protocolProcessCards, protocolWorkerCallbacks]
+  }
+
+  rightCol = frame {
+    width: 592px,
+    layout: {stack: {direction: .column, item-gap: 32px}},
+    children: [protocolAttentionCards, protocolInlineVisuals, ordinary],
 
     ordinary = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
-      children: [titleBar, userMsg, assistant, attachment],
+      layout: {stack: {direction: .column, item-gap: 8px}},
+      children: [titleBar, shortMsg, userMsg, assistant, attachment],
 
-      titleBar = frame {
+      titleBar = frame : boards.boardTitle {
         width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
 
-        title = text {
-          fill: c.ink.primary,
-          contents: "Transcript",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
+        title {
+          contents: "Messages"
         }
 
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Messages and image attachments",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+        detail {
+          contents: "Bubbles hug the text"
         }
       }
 
+      shortMsg = frame : messages.userMessageShort {
+        doc: .nil,
+        width: 100%
+      }
+
       userMsg = frame : messages.userMessageRow {
+        doc: .nil,
         width: 100%
       }
 
@@ -86,308 +75,168 @@ export orcaChatProtocolKit = frame {
       }
     }
   }
-
-  rightCol = frame {
-    width: 592px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 24px}},
-    children: [protocolAttentionCards, protocolInlineVisuals]
-  }
 }
 
 export protocolProcessCards = frame {
   width: 592px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+  layout: {stack: {direction: .column, item-gap: 8px}},
   children: [
     titleBar,
-    reasoning,
-    toolRun,
-    diffStrip,
-    diffCard,
-    tasks,
-    workingDock,
-    mainActivity,
-    providerHead,
-    memory
+    thinking,
+    running,
+    finished,
+    failed,
+    stopped,
+    long,
+    open,
+    mainActivity
   ],
 
-  titleBar = frame {
+  titleBar = frame : boards.boardTitle {
     width: 100%,
-    height: 32px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-    children: [title, detail],
 
-    title = text {
-      fill: c.ink.primary,
-      contents: "A   ·   Process",
-      font-size: n.typeSize.heading,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.tight,
-      vertical-align: .center
+    title {
+      contents: "Activity"
     }
 
-    detail = text {
-      fill: c.ink.secondary,
-      contents: "Collapsed by default",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    detail {
+      contents: "Stacks into one strip"
     }
   }
 
-  reasoning = frame : messages.reasoningCollapsedStrip {
+  thinking = frame : activity.activityStackThinking {
+    doc: .nil
+  }
+
+  running = frame : activity.activityStackRunning {
+    doc: .nil
+  }
+
+  finished = frame : activity.activityStack {
+    doc: .nil
+  }
+
+  failed = frame : activity.activityStackFailed {
+    doc: .nil
+  }
+
+  stopped = frame : activity.activityStackStopped {
+    doc: .nil
+  }
+
+  long = frame : activity.activityStackLong {
+    doc: .nil
+  }
+
+  open = frame : activity.activityStackOpen {
+    doc: .nil,
     width: 100%
   }
 
-  toolRun = frame : messages.executionSummaryCollapsed {
-    width: 100%
-  }
-
-  diffStrip = frame : messages.gitDiffCollapsed {
-    width: 100%
-  }
-
-  diffCard = frame : messages.gitDiffCard {
-    width: 100%
-  }
-
-  tasks = frame : messages.taskListCollapsed {
-    width: 100%
-  }
-
-  // Legacy override path. The active turn and provider head have independent lifetimes.
-  workingDock = frame : messages.workerRosterExpanded {
-    width: 100%,
-    display: .none
-  }
-
-  mainActivity = frame : messages.turnWorking {
-    width: 100%
-  }
-
-  providerHead = frame : messages.subagentHead {
-    width: 100%,
-    connections[0].label: "Open subagent",
-    connections[0].target: agentDetail.chatAgentDetail
-  }
-
-  memory = frame : messages.processEventExpanded {
-    width: 100%
-  }
+  mainActivity = frame : messages.turnWorking {}
 }
 
 export protocolAttentionCards = frame {
   width: 592px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  children: [titleBar, approvalGate, questionCard],
+  layout: {stack: {direction: .column, item-gap: 8px}},
+  children: [titleBar, taskItem, approvalGate, questionCard],
 
-  titleBar = frame {
+  titleBar = frame : boards.boardTitle {
     width: 100%,
-    height: 32px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-    children: [title, detail],
 
-    title = text {
-      fill: c.ink.primary,
-      contents: "B   ·   Needs You",
-      font-size: n.typeSize.heading,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.tight,
-      vertical-align: .center
+    title {
+      contents: "Needs You"
     }
 
-    detail = text {
-      fill: c.ink.secondary,
-      contents: "Pending decisions stay open",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    detail {
+      contents: "Stays open until answered"
     }
   }
 
-  approvalGate = frame : messages.approvalCard {
+  taskItem = frame : cards.taskItemCard {
+    doc: .nil,
     width: 100%
   }
 
-  questionCard = frame : messages.askQuestionCard {
+  approvalGate = frame : cards.approvalCard {
+    doc: .nil,
+    width: 100%
+  }
+
+  questionCard = frame : cards.askQuestionCard {
+    doc: .nil,
     width: 100%
   }
 }
 
 export protocolWorkerCallbacks = frame {
   width: 592px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  children: [titleBar, completed, blocked, handoff],
+  layout: {stack: {direction: .column, item-gap: 8px}},
+  children: [titleBar, started, completed, blocked, handoff],
 
-  titleBar = frame {
+  titleBar = frame : boards.boardTitle {
     width: 100%,
-    height: 32px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-    children: [title, detail],
 
-    title = text {
-      fill: c.ink.primary,
-      contents: "C   ·   Worker callbacks",
-      font-size: n.typeSize.heading,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.tight,
-      vertical-align: .center
+    title {
+      contents: "Workers"
     }
 
-    detail = text {
-      fill: c.ink.secondary,
-      contents: "User side",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    detail {
+      contents: "Click to open the worker"
     }
   }
 
-  completed = frame : messages.workerCallbackExpanded {
+  started = frame : messages.dispatchCard {
+    width: 100%
+  }
+
+  completed = frame : messages.workerCallbackRow {
+    doc: .nil,
     width: 100%
   }
 
   blocked = frame : messages.workerCallbackBlocked {
+    doc: .nil,
     width: 100%
   }
 
   handoff = frame : messages.agentMailRow {
+    doc: .nil,
     width: 100%
   }
 }
 
 export protocolInlineVisuals = frame {
   width: 592px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
-  children: [titleBar, trigger, hoverAndFocus, modal],
+  layout: {stack: {direction: .column, item-gap: 8px}},
+  children: [titleBar, trigger, hovered, popover],
 
-  titleBar = frame {
+  titleBar = frame : boards.boardTitle {
     width: 100%,
-    height: 32px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-    children: [title, detail],
 
-    title = text {
-      fill: c.ink.primary,
-      contents: "D   ·   Inline visual",
-      font-size: n.typeSize.heading,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.tight,
-      vertical-align: .center
+    title {
+      contents: "Preview"
     }
 
-    detail = text {
-      fill: c.ink.secondary,
-      contents: "HTML · Open with click or Return",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    detail {
+      contents: "Click opens a separate window"
     }
   }
 
   trigger = frame : messages.inlineVisualTrigger {
-    width: 100%
+    doc: .nil
   }
 
-  hoverAndFocus = frame {
-    meta: {overlay: .true},
-    width: 100%,
-    height: 220px,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    children: [focusExample, popover],
+  hovered = frame : messages.inlineVisualTriggerHover {}
 
-    focusExample = frame {
-      width: 248px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
-      children: [action, trigger],
-
-      action = text {
-        fill: c.ink.secondary,
-        contents: "Hover or focus",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-
-      trigger = frame : messages.inlineVisualTrigger {
-        width: 100%,
-        border[0].color: c.accent.primary-border,
-        border[0].width: 1,
-
-        vHeader {
-          kind {
-            display: .none
-          }
-
-          layout.grid.columns: [12px, 1fr, .auto]
-        }
-      }
-    }
-
-    popover = frame : messages.inlineVisualHover {
-      left: 272px,
-      top: 0px,
-      ignore-stack: .true
-    }
-  }
-
-  modal = frame {
-    width: 100%,
-    height: 452px,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    fill: c.surface.sheet-hover,
-    corner-radius: 16px,
-    children: popup,
-
-    popup = frame : messages.inlineVisualPopup {}
+  popover = frame : messages.inlineVisualHover {
+    doc: .nil,
+    width: 320px
   }
 }
 
 export orcaCardRegistry = frame {
-  doc: "Registry entries resolve by canonical kind. Actionable failures use B. Agent mail uses C. HTML directives are Markdown nodes.",
+  doc: "One entry per record kind. A notice is one line. Anything the person has to settle is a card.",
   left: 1904px,
   top: 80px,
   layout: {stack: {item-gap: 32px}},
@@ -399,14 +248,12 @@ export orcaCardRegistry = frame {
 
   process = frame {
     width: 592px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 24px}},
-    children: [events, summary],
+    layout: {stack: {direction: .column, item-gap: 32px}},
+    children: [events, steps, dividers],
 
     events = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
-      },
+      layout: {stack: {direction: .column, item-gap: 8px}},
       children: [
         titleBar,
         processEventView,
@@ -425,207 +272,148 @@ export orcaCardRegistry = frame {
         tookOverCardView,
         subagentCardView,
         backgroundTaskCardView,
-        pullRequestCardView,
-        taskListCollapsedView,
-        workingStatusWithWorkerDockView,
-        forkedFromDividerView
+        pullRequestCardView
       ],
 
-      titleBar = frame {
+      titleBar = frame : boards.boardTitle {
         width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
 
-        title = text {
-          fill: c.ink.primary,
-          contents: "A   ·   Activity",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
+        title {
+          contents: "Notices"
         }
 
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Registry",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+        detail {
+          contents: "One line each"
         }
       }
 
-      processEventView = frame : messages.processEvent {
+      processEventView = frame : messages.processEvent {}
+
+      importDoneCardView = frame : messages.importDoneCard {}
+
+      toolAddedCardView = frame : messages.toolAddedCard {}
+
+      agentStartedCardView = frame : messages.agentStartedCard {}
+
+      agentHandoffCardView = frame : messages.agentHandoffCard {}
+
+      automationSavedCardView = frame : messages.automationSavedCard {}
+
+      waitEndedCardView = frame : messages.waitEndedCard {}
+
+      botItemNoteCardView = frame : messages.botItemNoteCard {}
+
+      automationRunCardView = frame : messages.automationRunCard {}
+
+      automationResultCardView = frame : messages.automationResultCard {}
+
+      threadGoalCardView = frame : messages.threadGoalCard {}
+
+      botContextCardView = frame : messages.botContextCard {}
+
+      tidyUpCardView = frame : messages.tidyUpCard {}
+
+      tookOverCardView = frame : messages.tookOverCard {}
+
+      subagentCardView = frame : messages.subagentCard {}
+
+      backgroundTaskCardView = frame : messages.backgroundTaskCard {}
+
+      pullRequestCardView = frame : messages.pullRequestCard {}
+    }
+
+    steps = frame {
+      width: 592px,
+      layout: {stack: {direction: .column, item-gap: 4px}},
+      children: [
+        titleBar,
+        eventView,
+        eventFailedView,
+        noteView,
+        thoughtView,
+        editView,
+        tasksView
+      ],
+
+      titleBar = frame : boards.boardTitle {
+        width: 100%,
+
+        title {
+          contents: "Steps"
+        }
+
+        detail {
+          contents: "Inside an open strip"
+        }
+      }
+
+      eventView = frame : activity.activityEvent {
         width: 100%
       }
 
-      importDoneCardView = frame : messages.importDoneCard {
+      eventFailedView = frame : activity.activityEventFailed {
         width: 100%
       }
 
-      toolAddedCardView = frame : messages.toolAddedCard {
+      noteView = frame : activity.activityNote {
+        doc: .nil,
         width: 100%
       }
 
-      agentStartedCardView = frame : messages.agentStartedCard {
+      thoughtView = frame : activity.activityThoughtOpen {
+        doc: .nil,
         width: 100%
       }
 
-      agentHandoffCardView = frame : messages.agentHandoffCard {
+      editView = frame : activity.activityEditOpen {
+        doc: .nil,
         width: 100%
       }
 
-      automationSavedCardView = frame : messages.automationSavedCard {
+      tasksView = frame : activity.activityTasks {
+        doc: .nil,
+        width: 100%
+      }
+    }
+
+    dividers = frame {
+      width: 592px,
+      layout: {stack: {direction: .column, item-gap: 8px}},
+      children: [
+        titleBar,
+        harnessSwitchedDividerView,
+        harnessQueuedDividerView,
+        forkedFromDividerView,
+        contextClearedDividerView
+      ],
+
+      titleBar = frame : boards.boardTitle {
+        width: 100%,
+
+        title {
+          contents: "Dividers"
+        }
+
+        detail {
+          contents: "Change of context"
+        }
+      }
+
+      harnessSwitchedDividerView = frame : messages.harnessSwitchedDivider {
+        doc: .nil,
         width: 100%
       }
 
-      waitEndedCardView = frame : messages.waitEndedCard {
-        width: 100%
-      }
-
-      botItemNoteCardView = frame : messages.botItemNoteCard {
-        width: 100%
-      }
-
-      automationRunCardView = frame : messages.automationRunCard {
-        width: 100%
-      }
-
-      automationResultCardView = frame : messages.automationResultCard {
-        width: 100%
-      }
-
-      threadGoalCardView = frame : messages.threadGoalCard {
-        width: 100%
-      }
-
-      botContextCardView = frame : messages.botContextCard {
-        width: 100%
-      }
-
-      tidyUpCardView = frame : messages.tidyUpCard {
-        width: 100%
-      }
-
-      tookOverCardView = frame : messages.tookOverCard {
-        width: 100%
-      }
-
-      subagentCardView = frame : messages.subagentCard {
-        width: 100%
-      }
-
-      backgroundTaskCardView = frame : messages.backgroundTaskCard {
-        width: 100%
-      }
-
-      pullRequestCardView = frame : messages.pullRequestCard {
-        width: 100%
-      }
-
-      taskListCollapsedView = frame : messages.taskListCollapsed {
-        width: 100%
-      }
-
-      workingStatusWithWorkerDockView = frame : messages.turnWorking {
+      harnessQueuedDividerView = frame : messages.harnessQueuedDivider {
+        doc: .nil,
         width: 100%
       }
 
       forkedFromDividerView = frame : messages.forkedFromDivider {
         width: 100%
       }
-    }
-
-    summary = frame {
-      width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
-      children: [
-        titleBar,
-        reasoningCardView,
-        executionSummaryExpandedView,
-        toolCallCardView,
-        executionFailedStripView,
-        executionStoppedStripView,
-        compactionDividerView,
-        contextClearedDividerView,
-        compactionSkippedDividerView
-      ],
-
-      titleBar = frame {
-        width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
-
-        title = text {
-          fill: c.ink.primary,
-          contents: "A   ·   Execution",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
-        }
-
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Expanded details and notices",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
-        }
-      }
-
-      reasoningCardView = frame : messages.reasoningCard {
-        width: 100%
-      }
-
-      executionSummaryExpandedView = frame : messages.executionSummaryExpanded {
-        width: 100%
-      }
-
-      toolCallCardView = frame : messages.toolCallCard {
-        width: 100%
-      }
-
-      executionFailedStripView = frame : messages.executionFailedStrip {
-        width: 100%
-      }
-
-      executionStoppedStripView = frame : messages.executionStoppedStrip {
-        width: 100%
-      }
-
-      compactionDividerView = frame : messages.compactionDivider {
-        width: 100%
-      }
 
       contextClearedDividerView = frame : messages.contextClearedDivider {
-        width: 100%
-      }
-
-      compactionSkippedDividerView = frame : messages.compactionSkippedDivider {
         width: 100%
       }
     }
@@ -633,14 +421,12 @@ export orcaCardRegistry = frame {
 
   attention = frame {
     width: 592px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 24px}},
-    children: [actions, interruptions, mail],
+    layout: {stack: {direction: .column, item-gap: 32px}},
+    children: [actions, interruptions],
 
     actions = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
+      layout: {stack: {direction: .column, item-gap: 8px}},
       children: [
         titleBar,
         usageLimitCardView,
@@ -655,41 +441,20 @@ export orcaCardRegistry = frame {
         automationBlockedCardView
       ],
 
-      titleBar = frame {
+      titleBar = frame : boards.boardTitle {
         width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
 
-        title = text {
-          fill: c.ink.primary,
-          contents: "B   ·   Access and recovery",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
+        title {
+          contents: "Access and recovery"
         }
 
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Registry",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+        detail {
+          contents: "Sign-in, setup and limits"
         }
       }
 
       usageLimitCardView = frame : messages.usageLimitCard {
+        doc: .nil,
         width: 100%
       }
 
@@ -732,9 +497,7 @@ export orcaCardRegistry = frame {
 
     interruptions = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
+      layout: {stack: {direction: .column, item-gap: 8px}},
       children: [
         titleBar,
         failureRecoveryCardView,
@@ -743,37 +506,15 @@ export orcaCardRegistry = frame {
         historyFailureView
       ],
 
-      titleBar = frame {
+      titleBar = frame : boards.boardTitle {
         width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
 
-        title = text {
-          fill: c.ink.primary,
-          contents: "B   ·   Interruptions",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
+        title {
+          contents: "Interruptions"
         }
 
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Visible recovery actions",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+        detail {
+          contents: "Recover in place"
         }
       }
 
@@ -793,61 +534,11 @@ export orcaCardRegistry = frame {
         width: 100%
       }
     }
-
-    mail = frame {
-      width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
-      children: [titleBar, workerCallbackRowView, agentMailRowView],
-
-      titleBar = frame {
-        width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
-
-        title = text {
-          fill: c.ink.primary,
-          contents: "C   ·   Agent mail",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
-        }
-
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Same delivery side for both routes",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
-        }
-      }
-
-      workerCallbackRowView = frame : messages.workerCallbackRow {
-        width: 100%
-      }
-
-      agentMailRowView = frame : messages.agentMailRow {
-        width: 100%
-      }
-    }
   }
 }
 
 export orcaDecisionKit = frame {
-  doc: "Only a submitted question becomes a receipt. Request expiry and transport errors keep a recovery action available.",
+  doc: "Only a saved answer folds into a receipt. Expiry and transport errors keep a way to recover.",
   left: 320px,
   top: 1736px,
   layout: {stack: {item-gap: 32px}},
@@ -859,14 +550,12 @@ export orcaDecisionKit = frame {
 
   approvals = frame {
     width: 592px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 24px}},
-    children: [permissions, receipts],
+    layout: {stack: {direction: .column, item-gap: 32px}},
+    children: [permissions, questions, receipts],
 
     permissions = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
+      layout: {stack: {direction: .column, item-gap: 8px}},
       children: [
         titleBar,
         planApprovalCardView,
@@ -877,49 +566,28 @@ export orcaDecisionKit = frame {
         approvalRetryView
       ],
 
-      titleBar = frame {
+      titleBar = frame : boards.boardTitle {
         width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
 
-        title = text {
-          fill: c.ink.primary,
-          contents: "B   ·   Permissions",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
+        title {
+          contents: "Permissions"
         }
 
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Plan, URL and tool",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+        detail {
+          contents: "Plan, URL and tool"
         }
       }
 
-      planApprovalCardView = frame : messages.planApprovalCard {
+      planApprovalCardView = frame : cards.planApprovalCard {
         width: 100%
       }
 
-      urlApprovalCardView = frame : messages.urlApprovalCard {
+      urlApprovalCardView = frame : cards.urlApprovalCard {
         width: 100%
       }
 
-      approvalSubmittingView = frame : messages.approvalSubmitting {
+      approvalSubmittingView = frame : cards.approvalSubmitting {
+        doc: .nil,
         width: 100%
       }
 
@@ -936,192 +604,139 @@ export orcaDecisionKit = frame {
       }
     }
 
+    questions = frame {
+      width: 592px,
+      layout: {stack: {direction: .column, item-gap: 8px}},
+      children: [titleBar, askQuestionMultipleView, askQuestionFreeTextView],
+
+      titleBar = frame : boards.boardTitle {
+        width: 100%,
+
+        title {
+          contents: "Questions"
+        }
+
+        detail {
+          contents: "From the Agent"
+        }
+      }
+
+      askQuestionMultipleView = frame : cards.askQuestionMultiple {
+        doc: .nil,
+        width: 100%
+      }
+
+      askQuestionFreeTextView = frame : cards.askQuestionFreeText {
+        doc: .nil,
+        width: 100%
+      }
+    }
+
     receipts = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
+      layout: {stack: {direction: .column, item-gap: 8px}},
       children: [
         titleBar,
+        questionReceiptView,
         approvalReceiptView,
         approvalDeniedView,
         approvalCancelledView,
         pageOpenedReceiptView
       ],
 
-      titleBar = frame {
+      titleBar = frame : boards.boardTitle {
         width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
 
-        title = text {
-          fill: c.ink.primary,
-          contents: "Decision receipts",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
+        title {
+          contents: "Receipts"
         }
 
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "No repeated actions",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+        detail {
+          contents: "One line after the answer"
         }
       }
 
-      approvalReceiptView = frame : messages.approvalReceipt {
-        width: 100%
-      }
+      questionReceiptView = frame : cards.questionReceipt {}
 
-      approvalDeniedView = frame : messages.approvalDenied {
-        width: 100%
-      }
+      approvalReceiptView = frame : cards.approvalReceipt {}
 
-      approvalCancelledView = frame : messages.approvalCancelled {
-        width: 100%
-      }
+      approvalDeniedView = frame : cards.approvalDenied {}
 
-      pageOpenedReceiptView = frame : messages.pageOpenedReceipt {
-        width: 100%
-      }
+      approvalCancelledView = frame : cards.approvalCancelled {}
+
+      pageOpenedReceiptView = frame : cards.pageOpenedReceipt {}
     }
   }
 
   choices = frame {
     width: 592px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 24px}},
-    children: [questions, failure],
+    layout: {stack: {direction: .column, item-gap: 32px}},
+    children: taskItems,
 
-    questions = frame {
+    taskItems = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
+      layout: {stack: {direction: .column, item-gap: 8px}},
       children: [
         titleBar,
-        askQuestionMultipleView,
-        askQuestionFreeTextView,
-        questionReceiptView
+        taskItemMultipleView,
+        taskItemReplyingView,
+        taskItemUpdatedView,
+        taskItemOfflineView,
+        taskItemOlderHostView,
+        taskItemAnsweredView,
+        taskItemClosedView
       ],
 
-      titleBar = frame {
+      titleBar = frame : boards.boardTitle {
         width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
 
-        title = text {
-          fill: c.ink.primary,
-          contents: "B   ·   Questions",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
+        title {
+          contents: "Task items"
         }
 
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Multiple choice and written answer",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+        detail {
+          contents: "From a Bot"
         }
       }
 
-      askQuestionMultipleView = frame : messages.askQuestionMultiple {
+      taskItemMultipleView = frame : cards.taskItemMultiple {
+        doc: .nil,
         width: 100%
       }
 
-      askQuestionFreeTextView = frame : messages.askQuestionFreeText {
+      taskItemReplyingView = frame : cards.taskItemReplying {
+        doc: .nil,
         width: 100%
       }
 
-      questionReceiptView = frame : messages.questionReceipt {
+      taskItemUpdatedView = frame : cards.taskItemUpdated {
+        doc: .nil,
         width: 100%
       }
-    }
 
-    failure = frame {
-      width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
-      children: [titleBar, retry],
-
-      titleBar = frame {
-        width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
-
-        title = text {
-          fill: c.ink.primary,
-          contents: "D   ·   Preview failure",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
-        }
-
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Dismiss or retry",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
-        }
+      taskItemOfflineView = frame : cards.taskItemOffline {
+        doc: .nil,
+        width: 100%
       }
 
-      retry = frame {
-        width: 100%,
-        height: 452px,
-        layout: {stack: {justify-content: .center, align-items: .center}},
-        fill: c.surface.sheet-hover,
-        corner-radius: 16px,
-        children: popup,
+      taskItemOlderHostView = frame : cards.taskItemOlderHost {
+        doc: .nil,
+        width: 100%
+      }
 
-        popup = frame : messages.inlineVisualError {}
+      taskItemAnsweredView = frame : cards.taskItemAnswered {
+        doc: .nil
+      }
+
+      taskItemClosedView = frame : cards.taskItemClosed {
+        doc: .nil
       }
     }
   }
 }
 
 export orcaTranscriptKit = frame {
-  doc: "Prepending history preserves the reading anchor. Show the latest-message control beyond 48 pt and resume following within 4 pt.",
+  doc: "Loading history keeps the reading line. The jump button shows past 48 pt, and following resumes within 4 pt.",
   left: 1904px,
   top: 1736px,
   layout: {stack: {item-gap: 32px}},
@@ -1133,14 +748,12 @@ export orcaTranscriptKit = frame {
 
   content = frame {
     width: 592px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 24px}},
+    layout: {stack: {direction: .column, item-gap: 32px}},
     children: [ordinary, history],
 
     ordinary = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
+      layout: {stack: {direction: .column, item-gap: 8px}},
       children: [
         titleBar,
         userMessageLongView,
@@ -1148,41 +761,20 @@ export orcaTranscriptKit = frame {
         imageReferenceView
       ],
 
-      titleBar = frame {
+      titleBar = frame : boards.boardTitle {
         width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
 
-        title = text {
-          fill: c.ink.primary,
-          contents: "Messages",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
+        title {
+          contents: "Messages"
         }
 
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "User, Markdown and image-ref",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+        detail {
+          contents: "User, Markdown and images"
         }
       }
 
       userMessageLongView = frame : messages.userMessageLong {
+        doc: .nil,
         width: 100%
       }
 
@@ -1197,9 +789,7 @@ export orcaTranscriptKit = frame {
 
     history = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
+      layout: {stack: {direction: .column, item-gap: 8px}},
       children: [
         titleBar,
         earlierMessagesView,
@@ -1211,37 +801,15 @@ export orcaTranscriptKit = frame {
         turnInterruptedView
       ],
 
-      titleBar = frame {
+      titleBar = frame : boards.boardTitle {
         width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
 
-        title = text {
-          fill: c.ink.primary,
-          contents: "History and turn state",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
+        title {
+          contents: "History and turns"
         }
 
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Paging and follow mode",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+        detail {
+          contents: "Paging and outcome"
         }
       }
 
@@ -1257,74 +825,41 @@ export orcaTranscriptKit = frame {
         width: 100%
       }
 
-      turnReceiptView = frame : messages.turnReceipt {
-        width: 100%
-      }
+      turnReceiptView = frame : messages.turnReceipt {}
 
-      turnStoppedView = frame : messages.turnStopped {
-        width: 100%
-      }
+      turnStoppedView = frame : messages.turnStopped {}
 
-      turnSupersededView = frame : messages.turnSuperseded {
-        width: 100%
-      }
+      turnSupersededView = frame : messages.turnSuperseded {}
 
-      turnInterruptedView = frame : messages.turnInterrupted {
-        width: 100%
-      }
+      turnInterruptedView = frame : messages.turnInterrupted {}
     }
   }
 
   session = frame {
     width: 592px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 24px}},
+    layout: {stack: {direction: .column, item-gap: 32px}},
     children: [running, writable, recovery],
 
     running = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
+      layout: {stack: {direction: .column, item-gap: 8px}},
       children: [
         titleBar,
         goalBannerView,
-        taskListExpandedView,
-        workingStatusWithWorkerDockView,
+        turnWorkingView,
         rootTaskDockView,
         composerStreamingWithQueueView
       ],
 
-      titleBar = frame {
+      titleBar = frame : boards.boardTitle {
         width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
 
-        title = text {
-          fill: c.ink.primary,
-          contents: "Working",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
+        title {
+          contents: "Working"
         }
 
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Root tasks and queue",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+        detail {
+          contents: "Goal, tasks and queue"
         }
       }
 
@@ -1332,162 +867,111 @@ export orcaTranscriptKit = frame {
         width: 100%
       }
 
-      taskListExpandedView = frame : messages.taskListExpanded {
-        width: 100%,
+      turnWorkingView = frame : messages.turnWorking {}
 
-        header {
-          title {
-            contents: "Mira · Review tasks"
-          }
-        }
-      }
-
-      workingStatusWithWorkerDockView = frame : messages.turnWorking {
+      rootTaskDockView = frame : composer.rootTaskDock {
         width: 100%
       }
 
-      rootTaskDockView = frame : composerBlock.rootTaskDock {
-        width: 100%
-      }
-
-      composerStreamingWithQueueView = frame : composerBlock.composerStreamingWithQueue {
+      composerStreamingWithQueueView = frame : composer.composerStreamingWithQueue {
         width: 100%
       }
     }
 
     writable = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 12px}
-      },
+      layout: {stack: {direction: .column, item-gap: 12px}},
       children: [
         titleBar,
         composerIdleView,
         composerWaitingView,
         composerReadOnlyView,
+        composerHarnessStagedView,
         reconnectFeedbackView,
         composerQueueEditingView
       ],
 
-      titleBar = frame {
+      titleBar = frame : boards.boardTitle {
         width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
 
-        title = text {
-          fill: c.ink.primary,
-          contents: "Editor",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
+        title {
+          contents: "Editor"
         }
 
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Idle, waiting, read-only and editing",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+        detail {
+          contents: "Idle, waiting and read-only"
         }
       }
 
-      composerIdleView = frame : composerBlock.composerIdle {
+      composerIdleView = frame : composer.composerIdle {
+        doc: .nil,
         width: 100%
       }
 
-      composerWaitingView = frame : composerBlock.composerWaiting {
+      composerWaitingView = frame : composer.composerWaiting {
+        doc: .nil,
         width: 100%
       }
 
-      composerReadOnlyView = frame : composerBlock.composerReadOnly {
+      composerReadOnlyView = frame : composer.composerReadOnly {
+        doc: .nil,
         width: 100%
       }
 
-      reconnectFeedbackView = frame : composerBlock.reconnectFeedback {
+      composerHarnessStagedView = frame : composer.composerHarnessStaged {
+        doc: .nil,
         width: 100%
       }
 
-      composerQueueEditingView = frame : composerBlock.composerQueueEditing {
+      reconnectFeedbackView = frame : composer.reconnectFeedback {
+        width: 100%
+      }
+
+      composerQueueEditingView = frame : composer.composerQueueEditing {
         width: 100%
       }
     }
 
     recovery = frame {
       width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-      },
+      layout: {stack: {direction: .column, item-gap: 8px}},
       children: [titleBar, queueChangedView, queueFailedView, queueUndoView],
 
-      titleBar = frame {
+      titleBar = frame : boards.boardTitle {
         width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
 
-        title = text {
-          fill: c.ink.primary,
-          contents: "Delivery",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
+        title {
+          contents: "Delivery"
         }
 
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Queue feedback",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+        detail {
+          contents: "Queue feedback"
         }
       }
 
-      queueChangedView = frame : composerBlock.queueChanged {
+      queueChangedView = frame : composer.queueChanged {
         width: 100%
       }
 
-      queueFailedView = frame : composerBlock.queueFailed {
+      queueFailedView = frame : composer.queueFailed {
         width: 100%
       }
 
-      queueUndoView = frame : composerBlock.queueUndo {
+      queueUndoView = frame : composer.queueUndo {
         width: 100%
       }
     }
   }
 }
 
-// Anchor both states to the same deliveryId. A successful delivery replaces the row in place.
-// The three personal drafts are independent. Both the scroll position and editor contents survive the acknowledgement.
+// Both states share one deliveryId. A successful delivery replaces the row in place.
+// The three personal drafts are independent. The scroll position and the draft survive the acknowledgement.
 @variants(protocolMailDelivered)
 export protocolMailWaiting = frame : workers.companionWorkersCleared {
   doc: "One worker report awaits delivery in history. The three personal drafts stay in the queue. The chat itself is working, so forcass shows the ring.",
   meta: {delivery: "waiting", personalCount: 3, turnWorking: .true},
   left: 320px,
-  top: 3424px,
+  top: 3348px,
 
   workerSheet {
     composerDock {
@@ -1540,6 +1024,7 @@ export protocolMailWaiting = frame : workers.companionWorkersCleared {
   leftSidebar {}
 
   mail = frame : messages.agentMailWaiting {
+    doc: .nil,
     width: 100%,
 
     bubble {
@@ -1553,8 +1038,6 @@ export protocolMailWaiting = frame : workers.companionWorkersCleared {
   }
 
   turn = frame : messages.turnWorking {
-    width: 100%,
-
     workingBar {
       statusTxt {
         contents: "Working · Reviewing trace data"
@@ -1562,7 +1045,7 @@ export protocolMailWaiting = frame : workers.companionWorkersCleared {
     }
   }
 
-  active = frame : composerBlock.composerStreamingWithQueue {
+  active = frame : composer.composerStreamingWithQueue {
     width: 100%,
 
     queueCard {
@@ -1590,7 +1073,7 @@ export protocolMailDelivered = frame : protocolMailWaiting {
     turnWorking: .true
   },
   left: 1520px,
-  top: 3424px,
+  top: 3348px,
 
   workerSheet {
     conversationStream {
@@ -1601,9 +1084,9 @@ export protocolMailDelivered = frame : protocolMailWaiting {
 }
 
 export protocolDispatchKit = frame {
-  doc: "Worker launches use dispatch or launch identity. A folded report retains its sender, message order, owner and attachment.",
+  doc: "Click a dispatch or a report to open its worker in the middle pane. A folded report keeps its sender, order, owner and attachment.",
   left: 320px,
-  top: 4224px,
+  top: 4092px,
   layout: {stack: {item-gap: 32px}},
   fill: c.surface.sheet,
   border: {color: c.border.strong, width: l.size.hairline},
@@ -1613,80 +1096,164 @@ export protocolDispatchKit = frame {
 
   dispatches = frame {
     width: 592px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
-    children: [
-      started,
-      reopened,
-      followUp,
-      handoff,
-      question,
-      waiting,
-      completed,
-      failed,
-      stopped,
-      folded,
-      expanded
-    ],
+    layout: {stack: {direction: .column, item-gap: 32px}},
+    children: launches,
 
-    started = frame : messages.dispatchCard {}
+    launches = frame {
+      width: 592px,
+      layout: {stack: {direction: .column, item-gap: 12px}},
+      children: [
+        titleBar,
+        started,
+        reopened,
+        followUp,
+        handoff,
+        question,
+        waiting,
+        completed,
+        failed,
+        stopped,
+        folded,
+        expanded
+      ],
 
-    reopened = frame : messages.dispatchReopened {}
+      titleBar = frame : boards.boardTitle {
+        width: 100%,
 
-    followUp = frame : messages.dispatchFollowUp {}
+        title {
+          contents: "Launches"
+        }
 
-    handoff = frame : messages.dispatchHandoff {}
+        detail {
+          contents: "Click to open the worker"
+        }
+      }
 
-    question = frame : messages.dispatchQuestion {}
+      started = frame : messages.dispatchCard {
+        width: 100%
+      }
 
-    waiting = frame : messages.dispatchWaiting {}
+      reopened = frame : messages.dispatchReopened {
+        width: 100%
+      }
 
-    completed = frame : messages.dispatchCompleted {}
+      followUp = frame : messages.dispatchFollowUp {
+        width: 100%
+      }
 
-    failed = frame : messages.dispatchFailed {}
+      handoff = frame : messages.dispatchHandoff {
+        width: 100%
+      }
 
-    stopped = frame : messages.dispatchStopped {}
+      question = frame : messages.dispatchQuestion {
+        width: 100%
+      }
 
-    folded = frame : messages.dispatchGroup {}
+      waiting = frame : messages.dispatchWaiting {
+        width: 100%
+      }
 
-    expanded = frame : messages.dispatchExpanded {}
+      completed = frame : messages.dispatchCompleted {
+        width: 100%
+      }
+
+      failed = frame : messages.dispatchFailed {
+        width: 100%
+      }
+
+      stopped = frame : messages.dispatchStopped {
+        width: 100%
+      }
+
+      folded = frame : messages.dispatchGroup {
+        width: 100%
+      }
+
+      expanded = frame : messages.dispatchExpanded {
+        width: 100%
+      }
+    }
   }
 
   reports = frame {
     width: 592px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
-    children: [
-      folded,
-      expanded,
-      owner,
-      plain,
-      waiting,
-      sending,
-      failed,
-      delivered
-    ],
+    layout: {stack: {direction: .column, item-gap: 32px}},
+    children: mail,
 
-    folded = frame : messages.dispatchMail {}
+    mail = frame {
+      width: 592px,
+      layout: {stack: {direction: .column, item-gap: 12px}},
+      children: [
+        titleBar,
+        folded,
+        expanded,
+        owner,
+        plain,
+        waiting,
+        sending,
+        failed,
+        delivered
+      ],
 
-    expanded = frame : messages.dispatchMailExpanded {}
+      titleBar = frame : boards.boardTitle {
+        width: 100%,
 
-    owner = frame : messages.itemOwnerMail {}
+        title {
+          contents: "Reports"
+        }
 
-    plain = frame : messages.unverifiedMail {}
+        detail {
+          contents: "User side, with the worker avatar"
+        }
+      }
 
-    waiting = frame : messages.agentMailWaiting {}
+      folded = frame : messages.dispatchMail {
+        doc: .nil,
+        width: 100%
+      }
 
-    sending = frame : messages.agentMailSending {}
+      expanded = frame : messages.dispatchMailExpanded {
+        doc: .nil,
+        width: 100%
+      }
 
-    failed = frame : messages.agentMailFailure {}
+      owner = frame : messages.itemOwnerMail {
+        doc: .nil,
+        width: 100%
+      }
 
-    delivered = frame : messages.agentMailDelivered {}
+      plain = frame : messages.unverifiedMail {
+        doc: .nil,
+        width: 100%
+      }
+
+      waiting = frame : messages.agentMailWaiting {
+        doc: .nil,
+        width: 100%
+      }
+
+      sending = frame : messages.agentMailSending {
+        doc: .nil,
+        width: 100%
+      }
+
+      failed = frame : messages.agentMailFailure {
+        doc: .nil,
+        width: 100%
+      }
+
+      delivered = frame : messages.agentMailDelivered {
+        doc: .nil,
+        width: 100%
+      }
+    }
   }
 }
 
 export protocolRecoveryKit = frame {
-  doc: "Worker receipts, provider detail, turn changes, questions and host-gated recovery actions.",
+  doc: "Worker decisions, provider detail, turn changes and recovery that depends on the host.",
   left: 1904px,
-  top: 4224px,
+  top: 4092px,
   layout: {stack: {item-gap: 32px}},
   fill: c.surface.sheet,
   border: {color: c.border.strong, width: l.size.hairline},
@@ -1696,178 +1263,305 @@ export protocolRecoveryKit = frame {
 
   timeline = frame {
     width: 592px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
-    children: [
-      allowed,
-      denied,
-      head,
-      background,
-      incomplete,
-      rollup,
-      files,
-      checkpoint,
-      confirm,
-      unavailable,
-      result,
-      question,
-      handoff
-    ],
+    layout: {stack: {direction: .column, item-gap: 32px}},
+    children: [decided, changes, sent],
 
-    allowed = frame : decisions.workerApprovalReceipt {}
+    decided = frame {
+      width: 592px,
+      layout: {stack: {direction: .column, item-gap: 12px}},
+      children: [titleBar, allowed, denied, head, background, incomplete],
 
-    denied = frame : decisions.workerDenialReceipt {}
+      titleBar = frame : boards.boardTitle {
+        width: 100%,
 
-    head = frame : messages.subagentHead {
-      connections[0].label: "Open subagent",
-      connections[0].target: agentDetail.chatAgentDetail
-    }
-
-    background = frame : messages.providerTasks {}
-
-    incomplete = frame : messages.providerIncomplete {}
-
-    rollup = frame : messages.turnChanges {}
-
-    files = frame : messages.turnChangesExpanded {}
-
-    checkpoint = frame : messages.userMessageRow {
-      bubble {
-        pillMeta {
-          display: .none
+        title {
+          contents: "Workers and tasks"
         }
 
-        longActions {
-          controls {
-            more {
-              display: .none
-            }
-          }
-
-          display: .visible
+        detail {
+          contents: "After the fact"
         }
+      }
 
-        msgText {
-          contents: "Check scroll restoration and compare timings with main."
-        }
+      allowed = frame : decisions.workerApprovalReceipt {
+        width: 100%
+      }
+
+      denied = frame : decisions.workerDenialReceipt {
+        width: 100%
+      }
+
+      head = frame : messages.subagentHead {
+        width: 100%,
+        connections[0].label: "Open subagent",
+        connections[0].target: agentDetail.chatAgentDetail
+      }
+
+      background = frame : messages.providerTasks {
+        width: 100%
+      }
+
+      incomplete = frame : messages.providerIncomplete {
+        width: 100%
       }
     }
 
-    confirm = frame : messages.rewindConfirm {}
+    changes = frame {
+      width: 592px,
+      layout: {stack: {direction: .column, item-gap: 12px}},
+      children: [
+        titleBar,
+        rollup,
+        files,
+        checkpoint,
+        confirm,
+        unavailable,
+        result
+      ],
 
-    unavailable = frame : messages.rewindUnavailable {}
+      titleBar = frame : boards.boardTitle {
+        width: 100%,
 
-    result = frame : messages.rewindResult {}
+        title {
+          contents: "Turn changes"
+        }
 
-    question = frame : messages.sentSessionRequest {}
+        detail {
+          contents: "Review and rewind"
+        }
+      }
 
-    handoff = frame : messages.sentHandoff {}
+      rollup = frame : messages.turnChanges {
+        doc: .nil,
+        width: 100%
+      }
+
+      files = frame : messages.turnChangesExpanded {
+        width: 100%
+      }
+
+      checkpoint = frame : messages.userMessageRow {
+        doc: .nil,
+        width: 100%,
+
+        bubble {
+          pillMeta {
+            display: .none
+          }
+
+          longActions {
+            controls {
+              more {
+                display: .none
+              }
+            }
+
+            display: .visible
+          }
+
+          msgText {
+            contents: "Check scroll restoration and compare timings with main."
+          }
+        }
+      }
+
+      confirm = frame : messages.rewindConfirm {
+        width: 100%
+      }
+
+      unavailable = frame : messages.rewindUnavailable {
+        width: 100%
+      }
+
+      result = frame : messages.rewindResult {
+        width: 100%
+      }
+    }
+
+    sent = frame {
+      width: 592px,
+      layout: {stack: {direction: .column, item-gap: 12px}},
+      children: [titleBar, question, handoff],
+
+      titleBar = frame : boards.boardTitle {
+        width: 100%,
+
+        title {
+          contents: "Sent"
+        }
+
+        detail {
+          contents: "Between chats"
+        }
+      }
+
+      question = frame : messages.sentSessionRequest {
+        width: 100%
+      }
+
+      handoff = frame : messages.sentHandoff {
+        width: 100%
+      }
+    }
   }
 
   decisionsAndRecovery = frame {
     width: 592px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
-    children: [
-      asked,
-      answered,
-      pending,
-      editor,
-      skipped,
-      afterSkip,
-      waiting,
-      resume,
-      failed,
-      interrupted,
-      restart,
-      hostOnly,
-      webhook,
-      automation,
-      mcp,
-      artifact
-    ],
+    layout: {stack: {direction: .column, item-gap: 32px}},
+    children: [openQuestion, limits, hosts],
 
-    asked = frame : messages.itemQuestion {}
+    openQuestion = frame {
+      width: 592px,
+      layout: {stack: {direction: .column, item-gap: 12px}},
+      children: [titleBar, pending, editor, skipped],
 
-    answered = frame : messages.itemAnswered {}
+      titleBar = frame : boards.boardTitle {
+        width: 100%,
 
-    pending = frame : composerBlock.asyncQuestion {}
+        title {
+          contents: "Open question"
+        }
 
-    editor = frame : composerBlock.composerFocused {
-      inputBox {
-        inputRow {
-          filePill {
-            display: .none
-          }
+        detail {
+          contents: "Answer or skip"
+        }
+      }
 
-          placeholderText {
-            contents: "Use the release build."
+      pending = frame : composer.asyncQuestion {
+        width: 100%
+      }
+
+      editor = frame : composer.composerFocused {
+        doc: .nil,
+        width: 100%,
+
+        inputBox {
+          inputRow {
+            filePill {
+              display: .none
+            }
+
+            placeholderText {
+              contents: "Use the release build."
+            }
           }
         }
       }
+
+      skipped = frame : composer.asyncQuestionSkipped {
+        width: 100%
+      }
     }
 
-    skipped = frame : composerBlock.asyncQuestionSkipped {}
+    limits = frame {
+      width: 592px,
+      layout: {stack: {direction: .column, item-gap: 12px}},
+      children: [
+        titleBar,
+        waiting,
+        resume,
+        failed,
+        interrupted,
+        restart,
+        hostOnly
+      ],
 
-    afterSkip = frame : composerBlock.composerFocused {
-      inputBox {
-        inputRow {
-          filePill {
-            display: .none
-          }
+      titleBar = frame : boards.boardTitle {
+        width: 100%,
 
-          placeholderText {
-            contents: "Use the release build."
-          }
+        title {
+          contents: "Usage and restart"
+        }
+
+        detail {
+          contents: "Resume in place"
         }
       }
-    }
 
-    waiting = frame : messages.usageWaiting {}
-
-    resume = frame : messages.usageResume {}
-
-    failed = frame : messages.usageFailed {}
-
-    interrupted = frame : messages.interruptedResume {}
-
-    restart = frame : messages.restartResume {}
-
-    hostOnly = frame : messages.usageLimitCard {}
-
-    webhook = frame : messages.hostLink {
-      meta: {source: "webhook", state: "setup"},
-
-      glyph {
-        contents: plugIcon
+      waiting = frame : messages.usageWaiting {
+        width: 100%
       }
 
-      detail {
-        contents: "Webhook · Pull request events"
-      }
-    }
-
-    automation = frame : messages.hostLink {
-      meta: {source: "automation", state: "waiting"},
-
-      glyph {
-        contents: refreshIcon
+      resume = frame : messages.usageResume {
+        width: 100%
       }
 
-      detail {
-        contents: "Automation · Waiting for CI"
+      failed = frame : messages.usageFailed {
+        width: 100%
+      }
+
+      interrupted = frame : messages.interruptedResume {
+        width: 100%
+      }
+
+      restart = frame : messages.restartResume {
+        width: 100%
+      }
+
+      hostOnly = frame : messages.usageLimitCard {
+        doc: .nil,
+        width: 100%
       }
     }
 
-    mcp = frame : messages.hostLink {}
+    hosts = frame {
+      width: 592px,
+      layout: {stack: {direction: .column, item-gap: 12px}},
+      children: [titleBar, webhook, automation, mcp, artifact],
 
-    artifact = frame : messages.hostLink {
-      meta: {source: "visual", state: "unpublished"},
+      titleBar = frame : boards.boardTitle {
+        width: 100%,
 
-      glyph {
-        contents: chartIcon
+        title {
+          contents: "Host links"
+        }
+
+        detail {
+          contents: "Finish in Orca"
+        }
       }
 
-      detail {
-        contents: "Publish the timing chart as an artifact"
+      webhook = frame : messages.hostLink {
+        meta: {source: "webhook", state: "setup"},
+        width: 100%,
+
+        glyph {
+          contents: plugIcon
+        }
+
+        detail {
+          contents: "Webhook · Pull request events"
+        }
+      }
+
+      automation = frame : messages.hostLink {
+        meta: {source: "automation", state: "waiting"},
+        width: 100%,
+
+        glyph {
+          contents: refreshIcon
+        }
+
+        detail {
+          contents: "Automation · Waiting for CI"
+        }
+      }
+
+      mcp = frame : messages.hostLink {
+        width: 100%
+      }
+
+      artifact = frame : messages.hostLink {
+        meta: {source: "visual", state: "unpublished"},
+        width: 100%,
+
+        glyph {
+          contents: chartIcon
+        }
+
+        detail {
+          contents: "Publish the timing chart as an artifact"
+        }
       }
     }
   }

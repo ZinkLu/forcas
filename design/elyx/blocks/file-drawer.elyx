@@ -5,7 +5,8 @@ import "tokens/fonts.elyx" as f
 import "controls/icon-button.elyx" as buttons
 import "resources/assets/external-open.svg" as openIcon
 import "controls/glass.elyx" as glass
-import "screens/companion-files.elyx" as fileScreens
+import "controls/header-group.elyx" as hdr
+import "resources/assets/panel-right.svg" as panelRight
 import "resources/assets/plus.svg" as plus
 import "resources/assets/x-close.svg" as closeIcon
 import "resources/assets/minus.svg" as minusIcon
@@ -16,7 +17,6 @@ import "resources/assets/file-text.svg" as fileTextIcon
 import "resources/assets/search.svg" as searchIcon
 import "resources/assets/chevron-down.svg" as down
 import "resources/assets/chevron-right.svg" as rightIcon
-import "resources/assets/panel-right.svg" as panelRight
 import "resources/assets/text-wrap.svg" as wrapIcon
 import "resources/assets/folder.svg" as folderIcon
 import "resources/assets/folder-open.svg" as folderOpen
@@ -24,35 +24,13 @@ import "resources/assets/file.svg" as fileIcon
 import "resources/assets/file-media.svg" as fileMediaIcon
 import "resources/assets/file-video.svg" as fileVideoIcon
 import "resources/assets/file-audio.svg" as fileAudioIcon
-import "resources/assets/arrow-left.svg" as backIcon
 import "resources/assets/refresh.svg" as refreshIcon
 import "resources/assets/play.svg" as play
 import "resources/assets/orca-mark.svg" as logo
 
-// The offline editor owns these syntax colors. Only its palette changes with
-// appearance, so subranges and Git marks survive nesting in window instances.
-// Sources/Forcas/Resources/Editor/index.html and Files/FileTree.swift.
-@variants(fileScreens.darkEditorColors)
-export editorColors = tokens {
-  ink: rgb(14.1176%, 15.6863%, 19.6078%),
-  muted: rgb(45.4902%, 49.4118%, 56.4706%),
-  comment: rgb(37.6471%, 43.5294%, 50.9804%),
-  keyword: rgb(53.3333%, 23.1373%, 50.9804%),
-  type: rgb(2.7451%, 41.1765%, 43.9216%),
-  name: rgb(27.451%, 34.1176%, 49.8039%),
-  function: rgb(13.7255%, 35.6863%, 67.0588%),
-  string: rgb(63.1373%, 23.9216%, 19.6078%),
-  number: rgb(54.5098%, 31.7647%, 9.0196%),
-  modify: rgb(83.9216%, 59.6078%, 28.2353%),
-  add: rgb(34.5098%, 63.1373%, 54.1176%),
-  modifiedFile: rgb(72.9412%, 42.7451%, 7.0588%),
-  active: rgb(5.8824%, 9.0196%, 16.4706%, 4.5%),
-  selection: rgb(34.1176%, 49.8039%, 72.1569%, 19%)
-}
-
 // FileTree keeps a fixed trailing column as the window grows or contracts.
 // Siblings are sorted folder-first. Search resets indentation and uses paths.
-folderRow = frame {
+export folderRow = frame {
   left: 1264px,
   top: 2400px,
   width: 192px,
@@ -94,7 +72,7 @@ folderRow = frame {
   }
 }
 
-fileRow = frame {
+export fileRow = frame {
   left: 1264px,
   top: 2480px,
   width: 192px,
@@ -176,8 +154,12 @@ export fileLoadingBar = frame {
   fileTreeSidebarBinary
 )
 export fileTreeSidebar = frame {
+  doc: "The list opens from the local cache at once and refreshes behind it. Right-click the title for Refresh and Clear Cache. Clearing removes the copies on this Mac and never the files.",
   meta: {
+    cache: "Sources/ForcasCore/Workspace/RemoteFileCache.swift, 256 MB or 512 files, oldest first",
+    clear: "removeAll (new)",
     code: "Sources/Forcas/Files/FileTree.swift#FileTree",
+    neverCached: ".env, keys and credentials",
     refreshSeconds: 30
   },
   left: 1264px,
@@ -224,12 +206,13 @@ export fileTreeSidebar = frame {
       }
 
       rootName = text {
+        meta: {lineLimit: 1, truncation: "middle"},
         fill: colorTokens.ink.primary,
         contents: "Forcas / main",
-        font-size: numTokens.typeSize.micro,
-        font-family: f.family.mono,
-        font-style: "Bold",
-        line-height: numTokens.lineHeight.micro,
+        font-size: numTokens.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: numTokens.lineHeight.label,
         vertical-align: .center
       }
     }
@@ -424,12 +407,12 @@ export fileTreeSidebar = frame {
       padding-left: 28px,
 
       name {
-        fill[0].color: editorColors.modifiedFile,
+        fill[0].color: colorTokens.syntax.modified,
         contents: "FileSearch.ts"
       }
 
       gitFlag {
-        fill[0].color: editorColors.modifiedFile,
+        fill[0].color: colorTokens.syntax.modified,
         meta: {label: "Modified"},
         contents: "M",
         display: .visible
@@ -459,7 +442,7 @@ export fileTreeSidebar = frame {
       }
 
       gitFlag {
-        fill[0].color: editorColors.modifiedFile,
+        fill[0].color: colorTokens.syntax.modified,
         meta: {label: "Modified"},
         contents: "M",
         display: .visible
@@ -529,12 +512,12 @@ export fileTreeSidebar = frame {
       padding-left: 8px,
 
       name {
-        fill[0].color: editorColors.modifiedFile,
+        fill[0].color: colorTokens.syntax.modified,
         contents: "Package.swift"
       }
 
       gitFlag {
-        fill[0].color: editorColors.modifiedFile,
+        fill[0].color: colorTokens.syntax.modified,
         meta: {label: "Modified"},
         contents: "M",
         display: .visible
@@ -588,7 +571,7 @@ export fileTreeSidebarRemote = frame : fileTreeSidebar {
       }
 
       name {
-        fill[0].color: editorColors.modifiedFile,
+        fill[0].color: colorTokens.syntax.modified,
         font-style: "Regular"
       }
     }
@@ -725,12 +708,12 @@ export fileTreeSidebarSearch = frame : fileTreeSidebar {
       padding-left: 8px,
 
       name {
-        fill[0].color: editorColors.modifiedFile,
+        fill[0].color: colorTokens.syntax.modified,
         contents: "Sources/…/FileSearch.ts"
       }
 
       gitFlag {
-        fill[0].color: editorColors.modifiedFile,
+        fill[0].color: colorTokens.syntax.modified,
         meta: {label: "Modified"},
         contents: "M",
         display: .visible
@@ -812,7 +795,7 @@ export fileTreeSidebarBinary = frame : fileTreeSidebar {
       }
 
       name {
-        fill[0].color: editorColors.modifiedFile,
+        fill[0].color: colorTokens.syntax.modified,
         font-style: "Regular"
       }
     }
@@ -835,18 +818,21 @@ export fileTreeSidebarBinary = frame : fileTreeSidebar {
   }
 }
 
-// Swift replaces SheetHeader.wrapGlyph with the 12 pt Lucide text-wrap icon.
+// The editor keeps the capsules of the sheet header: Back, the file, then its controls.
+// Names use the UI face here, as everywhere in a header. The code below keeps the mono face.
 @variants(fileHeaderMedia)
 fileHeader = frame {
+  doc: "Back returns to the session this file was opened from. ⌘W closes the file.",
+  meta: {code: "Sources/Forcas/Workspace/SheetHeader.swift#SheetHeader"},
   left: 320px,
   top: 2400px,
   width: 632px,
   height: l.size.sheet-header-h,
   layout: {
     grid: {
-      columns: [1fr, .auto],
+      columns: [.auto, 1fr, .auto],
       rows: 1fr,
-      column-gap: 12px,
+      column-gap: 8px,
       align-items: .center
     }
   },
@@ -856,64 +842,78 @@ fileHeader = frame {
     width: l.size.hairline,
     sides: .bottom
   },
-  padding: [0px, 12px, 0px, 16px],
-  children: [leftCluster, rightCluster],
+  padding: [0px, 16px],
+  children: [backBtn, leftCluster, rightCluster],
+
+  backBtn = frame : hdr.headerBack {
+    meta: {label: "Back to Session"}
+  }
 
   leftCluster = frame {
     height: 28px,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    children: [backBtn, fileIco, fileName],
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    padding: [0px, 12px],
+    children: [lens, fileIco, fileName],
 
-    backBtn = frame : buttons.iconButton {
-      meta: {label: "Back to Session"},
-      width: 24px,
-      height: 24px,
-
-      glyph {
-        contents: backIcon
-      }
+    lens = frame : glass.controlLens {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true
     }
 
     fileIco = asset {
       width: l.size.icon,
       height: l.size.icon,
-      fill: colorTokens.accent.primary,
+      fill: colorTokens.ink.secondary,
       contents: fileTextIcon
     }
 
     fileName = text {
-      meta: {truncation: "middle"},
+      meta: {lineLimit: 1, truncation: "middle"},
       fill: colorTokens.ink.primary,
       contents: "WorkspaceDocument…IntegrationTests.swift",
-      font-size: numTokens.typeSize.title,
-      font-family: f.family.mono,
-      font-style: "Bold",
-      line-height: 1.4286,
+      font-size: numTokens.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: numTokens.lineHeight.label,
       vertical-align: .center
     }
   }
 
   rightCluster = frame {
     height: 28px,
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [wrapBtn, filesActiveBtn],
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 2px],
+    children: [lens, wrapBtn, filesToggleBtn, moreBtn],
 
-    wrapBtn = frame : buttons.iconButton {
-      meta: {label: "Toggle line wrap", value: "Off"},
+    lens = frame : glass.controlLens {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true
+    }
+
+    wrapBtn = frame : hdr.headerAction {
+      meta: {label: "Wrap Lines", value: "Off"},
 
       glyph {
         contents: wrapIcon
       }
     }
 
-    filesActiveBtn = frame : buttons.iconButtonActive {
-      meta: {label: "Toggle File Drawer"},
-      width: 28px,
-      height: 28px,
+    filesToggleBtn = frame : hdr.headerActionOpen {
+      meta: {label: "Files"},
 
       glyph {
         contents: panelRight
       }
+    }
+
+    moreBtn = frame : hdr.headerAction {
+      meta: {label: "More"}
     }
   }
 }
@@ -1011,7 +1011,7 @@ export editorStatus = frame {
       dirty = shape {
         width: l.size.activity-dot,
         height: l.size.activity-dot,
-        fill: editorColors.modifiedFile,
+        fill: colorTokens.syntax.modified,
         type: .ellipse
       }
 
@@ -1094,7 +1094,7 @@ export editorStatusError = frame : editorStatus {
 // The gutter has a 20pt number column, a 4pt outer inset and an 8pt gap.
 // Each 20pt code line is centered inside a 24pt slot. Continuations use the
 // same grid and leave the number blank. The active highlight spans both rows.
-editorLine = frame {
+export editorLine = frame {
   left: 320px,
   top: 2992px,
   width: 632px,
@@ -1112,7 +1112,7 @@ editorLine = frame {
 
   n = text {
     width: 20px,
-    fill: editorColors.muted,
+    fill: colorTokens.syntax.gutter,
     contents: "1",
     font-size: numTokens.typeSize.caption,
     font-family: f.family.mono,
@@ -1126,11 +1126,11 @@ editorLine = frame {
     width: 2px,
     height: 100%,
     opacity: 0,
-    fill: editorColors.modify
+    fill: colorTokens.syntax.modified
   }
 
   c = text {
-    fill: editorColors.ink,
+    fill: colorTokens.syntax.ink,
     contents: "import AppKit",
     font-size: numTokens.typeSize.label,
     font-family: f.family.mono,
@@ -1141,13 +1141,15 @@ editorLine = frame {
   }
 }
 
-@variants(centerCodePreviewUnwrapped)
+@variants(centerCodePreviewReadOnly, centerCodePreviewUnwrapped)
 export centerCodePreview = frame {
-  doc: "Soft wrap keeps the original line number and selection.",
+  doc: "GitHub Light in light and GitHub Dark in dark, nothing else. CodeMirror 6 with Lezer runs offline in one web view and keeps the original line number and selection when lines wrap.",
   meta: {
     code: "Sources/Forcas/Files/CodeEditor.swift#CodeEditor",
-    engine: "CodeMirror 6",
-    offline: .true
+    engine: "CodeMirror 6 with @lezer/highlight, no Shiki",
+    offline: .true,
+    palette: "tokens/colors.elyx#syntax, tokens/colors-dark.elyx#syntax",
+    script: "Scripts/Editor/editor.js, Sources/Forcas/Resources/Editor/index.html"
   },
   left: 320px,
   top: 48px,
@@ -1161,18 +1163,9 @@ export centerCodePreview = frame {
     width: 100%,
 
     rightCluster {
+      @with-variant(hdr.headerActionOpen)
       wrapBtn {
-        iconLens {
-          fill[0].color: colorTokens.surface.lens-active,
-          border[0].color: colorTokens.accent.primary-border,
-          display: .visible
-        }
-
-        glyph {
-          fill[0].color: colorTokens.ink.primary
-        }
-
-        meta: {label: "Toggle line wrap", value: "On"}
+        meta: {label: "Wrap Lines", value: "On"}
       }
     }
 
@@ -1187,7 +1180,7 @@ export centerCodePreview = frame {
     width: 100%,
     height: 100%,
     layout: {stack: {direction: .column, align-items: .stretch}},
-    fill: colorTokens.surface.sheet-code,
+    fill: colorTokens.syntax.bg,
     overflow: .clip,
     padding: [12px, 0px],
     children: [
@@ -1215,9 +1208,9 @@ export centerCodePreview = frame {
 
       c {
         subrange[0].range: [0, 6],
-        subrange[0].fill[0].color: editorColors.keyword,
+        subrange[0].fill[0].color: colorTokens.syntax.keyword,
         subrange[1].range: [7, 13],
-        subrange[1].fill[0].color: editorColors.type,
+        subrange[1].fill[0].color: colorTokens.syntax.type-name,
         contents: "import AppKit"
       }
 
@@ -1231,9 +1224,9 @@ export centerCodePreview = frame {
 
       c {
         subrange[0].range: [0, 6],
-        subrange[0].fill[0].color: editorColors.keyword,
+        subrange[0].fill[0].color: colorTokens.syntax.keyword,
         subrange[1].range: [7, 14],
-        subrange[1].fill[0].color: editorColors.type,
+        subrange[1].fill[0].color: colorTokens.syntax.type-name,
         contents: "import SwiftUI"
       }
 
@@ -1259,7 +1252,7 @@ export centerCodePreview = frame {
 
       c {
         subrange[0].range: [0, 50],
-        subrange[0].fill[0].color: editorColors.comment,
+        subrange[0].fill[0].color: colorTokens.syntax.comment,
         contents: "// Minimal Indicator: Bot + Agent + Priority Badge"
       }
 
@@ -1273,11 +1266,11 @@ export centerCodePreview = frame {
 
       c {
         subrange[0].range: [0, 6],
-        subrange[0].fill[0].color: editorColors.keyword,
+        subrange[0].fill[0].color: colorTokens.syntax.keyword,
         subrange[1].range: [7, 26],
-        subrange[1].fill[0].color: editorColors.type,
+        subrange[1].fill[0].color: colorTokens.syntax.type-name,
         subrange[2].range: [28, 37],
-        subrange[2].fill[0].color: editorColors.type,
+        subrange[2].fill[0].color: colorTokens.syntax.type-name,
         contents: "struct NotchIndicatorState: Equatable {"
       }
 
@@ -1291,11 +1284,11 @@ export centerCodePreview = frame {
 
       c {
         subrange[0].range: [4, 7],
-        subrange[0].fill[0].color: editorColors.keyword,
+        subrange[0].fill[0].color: colorTokens.syntax.keyword,
         subrange[1].range: [8, 17],
-        subrange[1].fill[0].color: editorColors.name,
+        subrange[1].fill[0].color: colorTokens.syntax.definition,
         subrange[2].range: [19, 37],
-        subrange[2].fill[0].color: editorColors.type,
+        subrange[2].fill[0].color: colorTokens.syntax.type-name,
         contents: "    var latestBot: BotActivitySummary?"
       }
 
@@ -1313,11 +1306,11 @@ export centerCodePreview = frame {
 
       c {
         subrange[0].range: [4, 7],
-        subrange[0].fill[0].color: editorColors.keyword,
+        subrange[0].fill[0].color: colorTokens.syntax.keyword,
         subrange[1].range: [8, 19],
-        subrange[1].fill[0].color: editorColors.name,
+        subrange[1].fill[0].color: colorTokens.syntax.definition,
         subrange[2].range: [21, 41],
-        subrange[2].fill[0].color: editorColors.type,
+        subrange[2].fill[0].color: colorTokens.syntax.type-name,
         contents: "    var latestAgent: AgentActivitySummary?"
       }
 
@@ -1334,19 +1327,19 @@ export centerCodePreview = frame {
       width: 100%,
 
       g {
-        fill[0].color: editorColors.add,
+        fill[0].color: colorTokens.syntax.added,
         opacity: 1
       }
 
       c {
         subrange[0].range: [4, 7],
-        subrange[0].fill[0].color: editorColors.keyword,
+        subrange[0].fill[0].color: colorTokens.syntax.keyword,
         subrange[1].range: [8, 21],
-        subrange[1].fill[0].color: editorColors.name,
+        subrange[1].fill[0].color: colorTokens.syntax.definition,
         subrange[2].range: [23, 26],
-        subrange[2].fill[0].color: editorColors.type,
+        subrange[2].fill[0].color: colorTokens.syntax.type-name,
         subrange[3].range: [29, 30],
-        subrange[3].fill[0].color: editorColors.number,
+        subrange[3].fill[0].color: colorTokens.syntax.number,
         contents: "    var needsYouCount: Int = 0"
       }
 
@@ -1359,19 +1352,19 @@ export centerCodePreview = frame {
       width: 100%,
 
       g {
-        fill[0].color: editorColors.add,
+        fill[0].color: colorTokens.syntax.added,
         opacity: 1
       }
 
       c {
         subrange[0].range: [4, 7],
-        subrange[0].fill[0].color: editorColors.keyword,
+        subrange[0].fill[0].color: colorTokens.syntax.keyword,
         subrange[1].range: [8, 22],
-        subrange[1].fill[0].color: editorColors.name,
+        subrange[1].fill[0].color: colorTokens.syntax.definition,
         subrange[2].range: [24, 27],
-        subrange[2].fill[0].color: editorColors.type,
+        subrange[2].fill[0].color: colorTokens.syntax.type-name,
         subrange[3].range: [30, 31],
-        subrange[3].fill[0].color: editorColors.number,
+        subrange[3].fill[0].color: colorTokens.syntax.number,
         contents: "    var completedCount: Int = 0"
       }
 
@@ -1409,13 +1402,13 @@ export centerCodePreview = frame {
 
       c {
         subrange[0].range: [0, 5],
-        subrange[0].fill[0].color: editorColors.keyword,
+        subrange[0].fill[0].color: colorTokens.syntax.keyword,
         subrange[1].range: [6, 11],
-        subrange[1].fill[0].color: editorColors.keyword,
+        subrange[1].fill[0].color: colorTokens.syntax.keyword,
         subrange[2].range: [12, 32],
-        subrange[2].fill[0].color: editorColors.type,
+        subrange[2].fill[0].color: colorTokens.syntax.type-name,
         subrange[3].range: [34, 50],
-        subrange[3].fill[0].color: editorColors.type,
+        subrange[3].fill[0].color: colorTokens.syntax.type-name,
         contents: "final class NotchMorphController: ObservableObject {"
       }
 
@@ -1429,15 +1422,15 @@ export centerCodePreview = frame {
 
       c {
         subrange[0].range: [4, 8],
-        subrange[0].fill[0].color: editorColors.keyword,
+        subrange[0].fill[0].color: colorTokens.syntax.keyword,
         subrange[1].range: [9, 26],
-        subrange[1].fill[0].color: editorColors.function,
+        subrange[1].fill[0].color: colorTokens.syntax.function,
         subrange[2].range: [27, 31],
-        subrange[2].fill[0].color: editorColors.name,
+        subrange[2].fill[0].color: colorTokens.syntax.ink,
         subrange[3].range: [32, 36],
-        subrange[3].fill[0].color: editorColors.name,
+        subrange[3].fill[0].color: colorTokens.syntax.ink,
         subrange[4].range: [38, 44],
-        subrange[4].fill[0].color: editorColors.type,
+        subrange[4].fill[0].color: colorTokens.syntax.type-name,
         contents: "    func expandToCompanion(from rect: NSRect) {"
       }
 
@@ -1448,32 +1441,32 @@ export centerCodePreview = frame {
 
     l14 = frame : editorLine {
       width: 100%,
-      fill[0].color: editorColors.active,
+      fill[0].color: colorTokens.syntax.active,
       overrides: [
         insert(selection, after = editorLine.g),
         insert(caret, after = editorLine.c)
       ],
 
       n {
-        fill[0].color: editorColors.ink,
+        fill[0].color: colorTokens.syntax.ink,
         contents: "14"
       }
 
       c {
         subrange[0].range: [8, 21],
-        subrange[0].fill[0].color: editorColors.function,
+        subrange[0].fill[0].color: colorTokens.syntax.function,
         subrange[1].range: [22, 26],
-        subrange[1].fill[0].color: editorColors.name,
+        subrange[1].fill[0].color: colorTokens.syntax.ink,
         subrange[2].range: [28, 32],
-        subrange[2].fill[0].color: editorColors.name,
+        subrange[2].fill[0].color: colorTokens.syntax.ink,
         subrange[3].range: [34, 36],
-        subrange[3].fill[0].color: editorColors.name,
+        subrange[3].fill[0].color: colorTokens.syntax.ink,
         subrange[4].range: [39, 48],
-        subrange[4].fill[0].color: editorColors.name,
+        subrange[4].fill[0].color: colorTokens.syntax.property,
         subrange[5].range: [50, 58],
-        subrange[5].fill[0].color: editorColors.name,
+        subrange[5].fill[0].color: colorTokens.syntax.ink,
         subrange[6].range: [60, 64],
-        subrange[6].fill[0].color: editorColors.number,
+        subrange[6].fill[0].color: colorTokens.syntax.number,
         contents: "        animateSpring(from: rect, to: .companion, duration: 0.26,"
       }
 
@@ -1483,7 +1476,7 @@ export centerCodePreview = frame {
         width: 96px,
         height: 24px,
         ignore-stack: .true,
-        fill: editorColors.selection
+        fill: colorTokens.syntax.selection
       }
 
       caret = frame {
@@ -1492,28 +1485,28 @@ export centerCodePreview = frame {
         width: 1px,
         height: 24px,
         ignore-stack: .true,
-        fill: editorColors.ink
+        fill: colorTokens.syntax.ink
       }
     }
 
     l14Continuation = frame : editorLine {
       width: 100%,
-      fill[0].color: editorColors.active,
+      fill[0].color: colorTokens.syntax.active,
 
       n {
-        fill[0].color: editorColors.ink,
+        fill[0].color: colorTokens.syntax.ink,
         contents: " "
       }
 
       c {
         subrange[0].range: [0, 6],
-        subrange[0].fill[0].color: editorColors.name,
+        subrange[0].fill[0].color: colorTokens.syntax.ink,
         subrange[1].range: [8, 12],
-        subrange[1].fill[0].color: editorColors.number,
+        subrange[1].fill[0].color: colorTokens.syntax.number,
         subrange[2].range: [14, 19],
-        subrange[2].fill[0].color: editorColors.name,
+        subrange[2].fill[0].color: colorTokens.syntax.ink,
         subrange[3].range: [21, 35],
-        subrange[3].fill[0].color: editorColors.string,
+        subrange[3].fill[0].color: colorTokens.syntax.string,
         contents: "bounce: 0.14, label: \"Expand panel\")"
       }
     }
@@ -1555,53 +1548,97 @@ export centerCodePreviewUnwrapped = frame : centerCodePreview {
   top: 824px,
   width: 808px,
 
-  previewHeader {
-    rightCluster {
-      wrapBtn {
-        glyph {
-          fill[0].color: colorTokens.ink.secondary
-        }
-
-        meta: {label: "Toggle line wrap", value: "Off"},
-
-        iconLens {
-          display: .none
-        }
-      }
-    }
-  }
-
   codeViewport {
     l14 {
       c {
-        subrange[0].range: [8, 21],
-        subrange[0].fill[0].color: editorColors.function,
-        subrange[1].range: [22, 26],
-        subrange[1].fill[0].color: editorColors.name,
-        subrange[2].range: [28, 32],
-        subrange[2].fill[0].color: editorColors.name,
-        subrange[3].range: [34, 36],
-        subrange[3].fill[0].color: editorColors.name,
-        subrange[4].range: [39, 48],
-        subrange[4].fill[0].color: editorColors.name,
-        subrange[5].range: [50, 58],
-        subrange[5].fill[0].color: editorColors.name,
-        subrange[6].range: [60, 64],
-        subrange[6].fill[0].color: editorColors.number,
-        subrange[7].range: [66, 72],
-        subrange[7].fill[0].color: editorColors.name,
-        subrange[8].range: [74, 78],
-        subrange[8].fill[0].color: editorColors.number,
-        subrange[9].range: [80, 85],
-        subrange[9].fill[0].color: editorColors.name,
         subrange[10].range: [87, 101],
-        subrange[10].fill[0].color: editorColors.string,
+        subrange[10].fill[0].color: colorTokens.syntax.string,
+        subrange[9].range: [80, 85],
+        subrange[9].fill[0].color: colorTokens.syntax.ink,
+        subrange[8].range: [74, 78],
+        subrange[8].fill[0].color: colorTokens.syntax.number,
+        subrange[7].range: [66, 72],
+        subrange[7].fill[0].color: colorTokens.syntax.ink,
         contents: "        animateSpring(from: rect, to: .companion, duration: 0.26, bounce: 0.14, label: \"Expand panel\")"
       }
     }
 
     l14Continuation {
       display: .none
+    }
+  }
+
+  previewHeader {
+    rightCluster {
+      @with-variant(hdr.headerAction)
+      wrapBtn {
+        meta: {label: "Wrap Lines", value: "Off"}
+      }
+    }
+  }
+}
+
+// Files outside the workspace, on a read-only host or without write access keep selection, search and copy.
+export centerCodePreviewReadOnly = frame : centerCodePreview {
+  doc: "Read-only. No cursor, no save and no Git bars. Selecting and copying still work.",
+  meta: {editable: .false},
+  left: 3152px,
+  top: 48px,
+
+  @with-variant(editorStatus)
+  statusFooter {
+    rightMeta {
+      contents: "16 lines"
+    }
+
+    leftMeta {
+      contents: "Swift · UTF-8 · Read-only"
+    }
+  }
+
+  codeViewport {
+    l14Continuation {
+      fill[0]: .nil
+    }
+
+    l14 {
+      fill[0]: .nil,
+
+      n {
+        fill[0].color: colorTokens.syntax.gutter
+      }
+
+      caret {
+        display: .none
+      }
+
+      selection {
+        display: .none
+      }
+    }
+
+    l9 {
+      g {
+        opacity: 0
+      }
+    }
+
+    l8 {
+      g {
+        opacity: 0
+      }
+    }
+
+    l7 {
+      g {
+        opacity: 0
+      }
+    }
+
+    l6 {
+      g {
+        opacity: 0
+      }
     }
   }
 }
@@ -2289,6 +2326,10 @@ export centerAudioPreview = frame {
     width: 100%,
 
     leftCluster {
+      fileIco {
+        contents: fileAudioIcon
+      }
+
       fileName {
         contents: "voice-note.m4a"
       }
@@ -2362,6 +2403,10 @@ export centerVideoPreview = frame {
     width: 100%,
 
     leftCluster {
+      fileIco {
+        contents: fileVideoIcon
+      }
+
       fileName {
         contents: "morph-demo.mp4"
       }
@@ -2589,6 +2634,7 @@ export defaultAppOpenFailed = frame : defaultAppCard {
   }
 }
 
+@variants(centerFileTooLarge)
 export centerDefaultAppPreview = frame {
   left: 320px,
   top: 1600px,
@@ -2621,6 +2667,38 @@ export centerDefaultAppPreview = frame {
     children: card,
 
     card = frame : defaultAppCard {}
+  }
+}
+
+// Text over 8 MB never reaches the editor. Media and downloads stop at 256 MB.
+export centerFileTooLarge = frame : centerDefaultAppPreview {
+  doc: "Text over 8 MB opens in its default app. Nothing is truncated and nothing is loaded into the editor.",
+  meta: {limit: "8,388,608 bytes of text, 268,435,456 bytes for previews"},
+  left: 3152px,
+  top: 824px,
+
+  previewHeader {
+    leftCluster {
+      fileName {
+        contents: "server.log"
+      }
+    }
+  }
+
+  viewerCanvas {
+    card {
+      fileInfo {
+        metadata {
+          fileName {
+            contents: "server.log"
+          }
+
+          fileSize {
+            contents: "24 MB · Too large to edit"
+          }
+        }
+      }
+    }
   }
 }
 

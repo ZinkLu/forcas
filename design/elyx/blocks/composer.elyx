@@ -6,28 +6,23 @@ import "controls/status-dot.elyx" as dots
 import "controls/action-button.elyx" as buttons
 import "controls/glass.elyx" as glass
 import "controls/badge.elyx" as badges
-import "resources/assets/claude.svg" as claudeIcon
-import "resources/assets/codex.svg" as codexIcon
 import "controls/icon-button.elyx" as icons
-import "resources/assets/activity.svg" as activityIcon
 import "resources/assets/check.svg" as checkIcon
 import "resources/assets/chevron-down.svg" as chevronDownIcon
 import "resources/assets/chevron-right.svg" as chevronRightIcon
 import "resources/assets/diff-file.svg" as diffFileIcon
 import "resources/assets/edit.svg" as editIcon
 import "resources/assets/file-text.svg" as fileTextIcon
-import "resources/assets/gemini.svg" as geminiIcon
 import "resources/assets/list-checks.svg" as listChecksIcon
-import "resources/assets/mic.svg" as micIcon
-import "resources/assets/more-dots.svg" as moreDotsIcon
+import "resources/assets/grip-vertical.svg" as gripIcon
 import "resources/assets/paperclip.svg" as paperclipIcon
-import "resources/assets/refresh.svg" as refreshIcon
-import "resources/assets/search.svg" as searchIcon
 import "resources/assets/send-up.svg" as sendUpIcon
 import "resources/assets/shield.svg" as shieldIcon
 import "resources/assets/sparkles.svg" as sparklesIcon
 import "resources/assets/stop-square.svg" as stopSquareIcon
-import "resources/assets/target.svg" as targetIcon
+import "resources/assets/flag.svg" as flagIcon
+import "blocks/harness-menu.elyx" as harness
+import "blocks/new-task-panel.elyx" as launch
 import "resources/assets/x-close.svg" as xCloseIcon
 
 composerLibrary = frame {
@@ -57,7 +52,7 @@ composerLibrary = frame {
         composerWaiting,
         composerReadOnly,
         composerDropTarget,
-        composerDictating,
+        composerHarnessStaged,
         composerWithAttachments,
         composerWithModes
       ],
@@ -302,7 +297,7 @@ composerLibrary = frame {
 
       pickerRow = frame {
         width: 100%,
-        layout: {stack: {item-gap: 24px}},
+        layout: {stack: {item-gap: 20px}},
         children: [choices, catalog],
 
         choices = frame {
@@ -314,11 +309,13 @@ composerLibrary = frame {
         }
 
         catalog = frame {
-          width: 284px,
+          width: 288px,
           layout: {
             stack: {direction: .column, align-items: .stretch, item-gap: 48px}
           },
-          children: [modelEffortMenu, composerSuggestions]
+          children: [switcher, composerSuggestions],
+
+          switcher = frame : harness.harnessMenu {}
         }
       }
     }
@@ -633,11 +630,18 @@ export rootTaskDockExpanded = frame {
     padding: [0px, 12px],
     children: [pending, title, state],
 
-    pending = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: listChecksIcon
+    pending = frame {
+      width: 12px,
+      height: 12px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      children: circle,
+
+      circle = shape {
+        width: 8px,
+        height: 8px,
+        border: {color: c.ink.tertiary, width: l.size.rule},
+        type: .ellipse
+      }
     }
 
     title = text {
@@ -663,6 +667,7 @@ export rootTaskDockExpanded = frame {
 }
 
 // Filter fromAgent entries before counting. They stay in the transcript, including during delivery. Scroll after four personal rows.
+// Messages wait only while a turn runs or after the host held the queue (stopped, failed, restarted). Then Resume appears. Orca has no call to pause a queue, so there is no Pause.
 @variants(queuePaused, queueBusy)
 export queueStrip = frame {
   meta: {delivery: "queue", state: "waiting"},
@@ -720,7 +725,7 @@ export queueStrip = frame {
 
   queueActions = frame {
     layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [editBtn, sendBtn, resumeBtn, removeBtn],
+    children: [editBtn, sendBtn, steerBtn, resumeBtn, removeBtn],
 
     editBtn = frame : icons.iconButton {
       width: 24px,
@@ -735,6 +740,7 @@ export queueStrip = frame {
     sendBtn = frame : icons.iconButton {
       width: 24px,
       height: 24px,
+      display: .none,
 
       glyph {
         fill[0].color: c.ink.secondary,
@@ -742,8 +748,7 @@ export queueStrip = frame {
       }
     }
 
-    resumeBtn = frame {
-      width: 60px,
+    steerBtn = frame {
       height: 24px,
       layout: {stack: {justify-content: .center, align-items: .center}},
       fill: c.accent.primary-soft,
@@ -753,7 +758,29 @@ export queueStrip = frame {
 
       label = text {
         fill: c.ink.primary,
-        contents: "Pause",
+        contents: "Steer",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        align: .center,
+        vertical-align: .center
+      }
+    }
+
+    resumeBtn = frame {
+      width: 60px,
+      height: 24px,
+      display: .none,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: c.accent.primary-soft,
+      corner-radius: 8px,
+      padding: [0px, 8px],
+      children: label,
+
+      label = text {
+        fill: c.ink.primary,
+        contents: "Resume",
         font-size: n.typeSize.caption,
         font-family: f.family.ui,
         font-style: "Medium",
@@ -779,10 +806,16 @@ export queuePaused = frame : queueStrip {
   meta: {state: "paused"},
 
   queueActions {
+    steerBtn {
+      display: .none
+    }
+
+    sendBtn {
+      display: .visible
+    }
+
     resumeBtn {
-      label {
-        contents: "Resume"
-      }
+      display: .visible
     }
   }
 }
@@ -813,7 +846,7 @@ export queueExpanded = frame {
   fill: c.surface.sheet-subtle,
   corner-radius: 8px,
   overflow: .scroll,
-  children: [queueCard, personal, returned, agent],
+  children: [queueCard, personal, returned],
 
   queueCard = frame : queueStrip {
     width: 100%,
@@ -852,7 +885,7 @@ export queueExpanded = frame {
         width: l.size.icon,
         height: l.size.icon,
         fill: c.ink.secondary,
-        contents: moreDotsIcon
+        contents: gripIcon
       }
 
       badge = frame {
@@ -889,7 +922,7 @@ export queueExpanded = frame {
 
     tools = frame {
       layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [edit, action, remove],
+      children: [edit, remove],
 
       edit = frame : icons.iconButton {
         width: 24px,
@@ -898,26 +931,6 @@ export queueExpanded = frame {
         glyph {
           fill[0].color: c.ink.secondary,
           contents: editIcon
-        }
-      }
-
-      action = frame {
-        height: 24px,
-        layout: {stack: {justify-content: .center, align-items: .center}},
-        fill: c.accent.primary-soft,
-        corner-radius: 8px,
-        padding: [0px, 8px],
-        children: label,
-
-        label = text {
-          fill: c.ink.primary,
-          contents: "Steer",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.caption,
-          align: .center,
-          vertical-align: .center
         }
       }
 
@@ -956,7 +969,7 @@ export queueExpanded = frame {
         width: l.size.icon,
         height: l.size.icon,
         fill: c.ink.secondary,
-        contents: moreDotsIcon
+        contents: gripIcon
       }
 
       badge = frame {
@@ -1015,7 +1028,7 @@ export queueExpanded = frame {
 
         label = text {
           fill: c.ink.primary,
-          contents: "Send",
+          contents: "Retry",
           font-size: n.typeSize.caption,
           font-family: f.family.ui,
           font-style: "Medium",
@@ -1032,92 +1045,6 @@ export queueExpanded = frame {
         glyph {
           fill[0].color: c.ink.secondary,
           contents: xCloseIcon
-        }
-      }
-    }
-  }
-
-  // Compatibility path only. The visible waiting row is message-cards.agentMailWaiting.
-  agent = frame {
-    width: 100%,
-    height: 40px,
-    display: .none,
-    layout: {
-      grid: {
-        columns: [.auto, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    border: {color: c.border.strong, width: l.size.hairline, sides: .top},
-    padding: [0px, 12px],
-    children: [metaRow, summary, tools],
-
-    metaRow = frame {
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [sender, badge],
-
-      sender = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.agent-icon,
-        contents: codexIcon
-      }
-
-      badge = frame {
-        height: l.size.chip-h,
-        layout: {
-          stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-        },
-        fill: c.accent.primary-soft,
-        corner-radius: 8px,
-        padding: [0px, 8px],
-        children: txt,
-
-        txt = text {
-          fill: c.ink.primary,
-          contents: "Agent mail",
-          font-size: n.typeSize.micro,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.micro,
-          vertical-align: .center
-        }
-      }
-    }
-
-    summary = text {
-      fill: c.ink.secondary,
-      contents: "Atlas · Transcript tests passed.",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
-    }
-
-    tools = frame {
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: action,
-
-      action = frame {
-        height: 24px,
-        layout: {stack: {justify-content: .center, align-items: .center}},
-        fill: c.accent.primary-soft,
-        corner-radius: 8px,
-        padding: [0px, 8px],
-        children: label,
-
-        label = text {
-          fill: c.ink.primary,
-          contents: "Open in Orca",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.caption,
-          align: .center,
-          vertical-align: .center
         }
       }
     }
@@ -1435,7 +1362,7 @@ export queueGone = frame : queueChanged {
   actions {
     action1 {
       label {
-        contents: "Restore draft"
+        contents: "Restore Draft"
       }
     }
 
@@ -1475,7 +1402,7 @@ export recoverDraft = frame : queueChanged {
   actions {
     action1 {
       label {
-        contents: "Swap draft"
+        contents: "Swap Draft"
       }
     }
 
@@ -1495,7 +1422,7 @@ export queueUnconfirmed = frame : queueChanged {
 
     action1 {
       label {
-        contents: "Open in Orca"
+        contents: "Reload"
       }
     }
   }
@@ -1576,16 +1503,12 @@ export uploadFailure = frame : queueFailed {
 }
 
 export reconnectFeedback = frame : uploadProgress {
-  title {
-    contents: "Reconnecting… Your draft is saved."
+  actions {
+    display: .none
   }
 
-  actions {
-    action1 {
-      label {
-        contents: "Open in Orca"
-      }
-    }
+  title {
+    contents: "Reconnecting… Your draft is saved."
   }
 }
 
@@ -1840,12 +1763,14 @@ export composerAttachments = frame {
   composerFocused,
   composerWaiting,
   composerReadOnly,
-  composerDropTarget,
-  composerDictating
+  composerDropTarget
 )
 export composerIdle = frame {
   doc: "Return sends. Shift-Return inserts a new line.",
-  meta: {code: "ChatComposer.swift", state: "idle"},
+  meta: {
+    code: "Sources/ForcasChatUI/Composer/ChatComposer.swift",
+    state: "idle"
+  },
   width: 592px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
   children: [tasksDockStrip, inputBox],
@@ -1933,7 +1858,18 @@ export composerIdle = frame {
 
       leftTools = frame {
         layout: {stack: {align-items: .center, item-gap: 4px}},
-        children: [attachBtn, permPicker, planChip, goalChip],
+        children: [
+          attachBtn,
+          permPicker,
+          planChip,
+          goalChip,
+          harnessBtn,
+          contextRing
+        ],
+
+        harnessBtn = frame : harness.harnessControl {}
+
+        contextRing = frame : ::contextRing {}
 
         attachBtn = frame : icons.iconButton {
           width: 28px,
@@ -2040,43 +1976,7 @@ export composerIdle = frame {
 
       rightTools = frame {
         layout: {stack: {align-items: .center, item-gap: 4px}},
-        children: [modelEffortBtn, contextRing, micBtn, sendBtn],
-
-        modelEffortBtn = frame {
-          height: 24px,
-          layout: {stack: {align-items: .center, item-gap: 4px}},
-          padding: [0px, 8px],
-          children: [mTxt, chev],
-
-          mTxt = text {
-            fill: c.ink.primary,
-            contents: "GPT-5 · High",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Medium",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
-          }
-
-          chev = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.ink.secondary,
-            contents: chevronDownIcon
-          }
-        }
-
-        contextRing = frame : ::contextRing {}
-
-        micBtn = frame : icons.iconButton {
-          width: 28px,
-          height: 28px,
-
-          glyph {
-            fill[0].color: c.ink.secondary,
-            contents: micIcon
-          }
-        }
+        children: sendBtn,
 
         sendBtn = frame {
           width: 28px,
@@ -2098,7 +1998,7 @@ export composerIdle = frame {
   }
 }
 
-@variants(composerWithAttachments, composerWithModes)
+@variants(composerHarnessStaged, composerWithAttachments, composerWithModes)
 export composerFocused = frame : composerIdle {
   meta: {state: "focused"},
 
@@ -2148,7 +2048,12 @@ export composerReadOnly = frame : composerIdle {
 
   inputBox {
     toolbarRow {
-      opacity: 0.45
+      opacity: 0.45,
+
+      leftTools {
+        @with-variant(harness.harnessControlFixed)
+        harnessBtn {}
+      }
     }
 
     inputRow {
@@ -2178,25 +2083,25 @@ export composerDropTarget = frame : composerIdle {
   }
 }
 
-export composerDictating = frame : composerIdle {
-  meta: {state: "dictating"},
+// The control keeps the running Agent in front of the next one until the message starts.
+export composerHarnessStaged = frame : composerFocused {
+  meta: {state: "harnessStaged"},
 
   inputBox {
     toolbarRow {
-      rightTools {
-        micBtn {
-          fill[0].color: c.accent.primary-soft,
-
-          glyph {
-            contents: activityIcon
-          }
-        }
+      leftTools {
+        @with-variant(harness.harnessControlStaged)
+        harnessBtn {}
       }
     }
 
     inputRow {
+      filePill {
+        display: .none
+      }
+
       placeholderText {
-        contents: "Listening…"
+        contents: "Review the scroll fix."
       }
     }
   }
@@ -2244,20 +2149,18 @@ export composerWithModes = frame : composerFocused {
           }
         }
 
+        harnessBtn {
+          words {
+            contents: "GPT-5 · High · Fast"
+          }
+        }
+
         planChip {
           display: .visible
         }
 
         goalChip {
           display: .visible
-        }
-      }
-
-      rightTools {
-        modelEffortBtn {
-          mTxt {
-            contents: "GPT-5 · High · Fast"
-          }
         }
       }
     }
@@ -2312,7 +2215,9 @@ export composerStreaming = frame {
 
     leftMeta = frame {
       layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [attachBtn, permChip, modelChip, ctxRing],
+      children: [attachBtn, permChip, harnessBtn, ctxRing],
+
+      harnessBtn = frame : harness.harnessControl {}
 
       attachBtn = frame : icons.iconButton {
         width: 28px,
@@ -2330,7 +2235,15 @@ export composerStreaming = frame {
         fill: c.accent.primary-soft,
         corner-radius: 8px,
         padding: [0px, 8px],
-        children: [sIco, sTxt],
+        children: [sIco, sTxt, chev],
+
+        chev = asset {
+          width: l.size.icon,
+          height: l.size.icon,
+          opacity: 0.45,
+          fill: c.ink.secondary,
+          contents: chevronDownIcon
+        }
 
         sIco = asset {
           width: l.size.icon,
@@ -2342,23 +2255,6 @@ export composerStreaming = frame {
         sTxt = text {
           fill: c.ink.primary,
           contents: "Auto",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
-        }
-      }
-
-      modelChip = frame {
-        height: 24px,
-        layout: {stack: {align-items: .center, item-gap: 4px}},
-        padding: [0px, 8px],
-        children: mTxt,
-
-        mTxt = text {
-          fill: c.ink.primary,
-          contents: "GPT-5 · High",
           font-size: n.typeSize.caption,
           font-family: f.family.ui,
           font-style: "Medium",
@@ -2614,7 +2510,7 @@ export composerQueueEditing = frame {
 // Pickers · Filter by agent capabilities. The input does not move when a menu opens.
 export permissionMenu = frame {
   width: 244px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  layout: {stack: {direction: .column, align-items: .stretch}},
   padding: 12px,
   children: [material, titleBar, ask, auto, edits, full],
 
@@ -2629,264 +2525,13 @@ export permissionMenu = frame {
   titleBar = frame {
     width: 100%,
     height: 24px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 8px],
     children: title,
 
     title = text {
-      meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.primary,
-      contents: "Permission mode",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
-    }
-  }
-
-  ask = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    fill: c.accent.primary-soft,
-    corner-radius: 8px,
-    padding: [0px, 8px],
-    children: [start, check],
-
-    start = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [symbol, label],
-
-      symbol = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: shieldIcon
-      }
-
-      label = text {
-        meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "Ask",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
-      }
-    }
-
-    check = asset {
-      width: l.size.icon,
-      height: l.size.icon,
       fill: c.ink.secondary,
-      contents: checkIcon
-    }
-  }
-
-  auto = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    padding: [0px, 8px],
-    children: start,
-
-    start = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [symbol, label],
-
-      symbol = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: sparklesIcon
-      }
-
-      label = text {
-        meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "Auto",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
-      }
-    }
-  }
-
-  edits = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    padding: [0px, 8px],
-    children: start,
-
-    start = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [symbol, label],
-
-      symbol = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: editIcon
-      }
-
-      label = text {
-        meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "Accept edits",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
-      }
-    }
-  }
-
-  full = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    padding: [0px, 8px],
-    children: start,
-
-    start = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [symbol, label],
-
-      symbol = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: shieldIcon
-      }
-
-      label = text {
-        meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "Full access",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
-      }
-    }
-  }
-}
-
-// Only show supported effort levels and the Fast switch. Arrow keys move the selection. Return confirms. Escape returns to the editor.
-export modelEffortMenu = frame {
-  width: 284px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-  padding: 12px,
-  children: [
-    material,
-    titleBar,
-    search,
-    current,
-    alternative,
-    other,
-    effortHeader,
-    effort,
-    fastRow
-  ],
-
-  material = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
-
-  titleBar = frame {
-    width: 100%,
-    height: 24px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    children: [title, refresh],
-
-    title = text {
-      meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.primary,
-      contents: "Model & effort",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
-    }
-
-    refresh = frame : icons.iconButton {
-      width: 24px,
-      height: 24px,
-
-      glyph {
-        fill[0].color: c.ink.secondary,
-        contents: refreshIcon
-      }
-    }
-  }
-
-  search = frame {
-    width: 100%,
-    height: 28px,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    fill: c.surface.sheet,
-    border: {color: c.border.strong, width: l.size.hairline},
-    corner-radius: 8px,
-    padding: [0px, 8px],
-    children: [glyph, placeholder],
-
-    glyph = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: searchIcon
-    }
-
-    placeholder = text {
-      fill: c.ink.secondary,
-      contents: "Search models",
+      contents: "Permissions",
       font-size: n.typeSize.caption,
       font-family: f.family.ui,
       font-style: "Regular",
@@ -2895,256 +2540,66 @@ export modelEffortMenu = frame {
     }
   }
 
-  current = frame {
+  ask = frame : launch.choiceRow {
     width: 100%,
-    height: 28px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    fill: c.accent.primary-soft,
-    corner-radius: 8px,
-    padding: [0px, 8px],
-    children: [start, check],
 
-    start = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [symbol, label],
-
-      symbol = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: codexIcon
-      }
-
-      label = text {
-        meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "GPT-5",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
-      }
+    ico {
+      fill[0].color: c.ink.secondary,
+      contents: shieldIcon
     }
 
-    check = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: checkIcon
+    lbl {
+      contents: "Ask",
+      font-style: "Medium"
     }
-  }
 
-  alternative = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    padding: [0px, 8px],
-    children: start,
+    highlight {
+      display: .visible
+    }
 
-    start = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [symbol, label],
-
-      symbol = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: claudeIcon
-      }
-
-      label = text {
-        meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "Claude Sonnet",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+    trail {
+      mark {
+        display: .visible
       }
     }
   }
 
-  other = frame {
+  auto = frame : launch.choiceRow {
     width: 100%,
-    height: 28px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    padding: [0px, 8px],
-    children: start,
 
-    start = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [symbol, label],
+    ico {
+      fill[0].color: c.ink.secondary,
+      contents: sparklesIcon
+    }
 
-      symbol = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: geminiIcon
-      }
-
-      label = text {
-        meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "Gemini Pro",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
-      }
+    lbl {
+      contents: "Auto"
     }
   }
 
-  effortHeader = frame {
+  edits = frame : launch.choiceRow {
     width: 100%,
-    height: 24px,
-    layout: {stack: {align-items: .center}},
-    border: {color: c.border.strong, width: l.size.hairline, sides: .top},
-    children: label,
 
-    label = text {
-      meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.secondary,
-      contents: "Reasoning effort",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    ico {
+      fill[0].color: c.ink.secondary,
+      contents: editIcon
+    }
+
+    lbl {
+      contents: "Accept edits"
     }
   }
 
-  effort = frame {
+  full = frame : launch.choiceRow {
     width: 100%,
-    height: 28px,
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [low, medium, high],
 
-    low = frame {
-      width: 72px,
-      height: 24px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary-soft,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
-
-      label = text {
-        meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "Low",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        align: .center,
-        vertical-align: .center
-      }
+    ico {
+      fill[0].color: c.ink.secondary,
+      contents: shieldIcon
     }
 
-    medium = frame {
-      width: 84px,
-      height: 24px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary-soft,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
-
-      label = text {
-        meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "Medium",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        align: .center,
-        vertical-align: .center
-      }
-    }
-
-    high = frame {
-      width: 72px,
-      height: 24px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
-
-      label = text {
-        meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.on-accent,
-        contents: "High",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        align: .center,
-        vertical-align: .center
-      }
-    }
-  }
-
-  fastRow = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    children: [title, toggle],
-
-    title = text {
-      meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.primary,
-      contents: "Fast mode",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
-    }
-
-    toggle = frame {
-      width: 28px,
-      height: 16px,
-      layout: {stack: {justify-content: .end, align-items: .center}},
-      fill: c.accent.primary,
-      corner-radius: 8px,
-      children: thumb,
-
-      thumb = frame {
-        width: 16px,
-        height: 16px,
-        fill: c.ink.on-accent,
-        border: {color: c.border.strong, width: l.size.hairline},
-        corner-radius: 8px
-      }
+    lbl {
+      contents: "Full access"
     }
   }
 }
@@ -3413,8 +2868,8 @@ export contextUsageMenu = frame {
 // Filter by /, $ or @ and show up to six results. Use arrows, Tab or Return. Esc dismisses. Do not intercept marked text.
 export composerSuggestions = frame {
   meta: {fileDebounce: 90},
-  width: 284px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  width: 288px,
+  layout: {stack: {direction: .column, align-items: .stretch}},
   padding: 12px,
   children: [material, titleBar, plan, goal, skill, path],
 
@@ -3429,181 +2884,81 @@ export composerSuggestions = frame {
   titleBar = frame {
     width: 100%,
     height: 24px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 8px],
     children: title,
 
     title = text {
-      meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.primary,
+      fill: c.ink.secondary,
       contents: "Suggestions",
-      font-size: n.typeSize.label,
+      font-size: n.typeSize.caption,
       font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
       vertical-align: .center
     }
   }
 
-  plan = frame {
+  plan = frame : launch.choiceRow {
     width: 100%,
-    height: 32px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    fill: c.accent.primary-soft,
-    corner-radius: 8px,
-    padding: [0px, 8px],
-    children: [start, check],
 
-    start = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [symbol, label],
-
-      symbol = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: listChecksIcon
-      }
-
-      label = text {
-        meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "/plan",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
-      }
+    ico {
+      fill[0].color: c.ink.secondary,
+      contents: listChecksIcon
     }
 
-    check = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: checkIcon
+    lbl {
+      contents: "/plan",
+      font-style: "Medium"
     }
-  }
 
-  goal = frame {
-    width: 100%,
-    height: 32px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    padding: [0px, 8px],
-    children: start,
+    highlight {
+      display: .visible
+    }
 
-    start = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [symbol, label],
-
-      symbol = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: targetIcon
-      }
-
-      label = text {
-        meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "/goal",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+    trail {
+      mark {
+        display: .visible
       }
     }
   }
 
-  skill = frame {
+  goal = frame : launch.choiceRow {
     width: 100%,
-    height: 32px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    padding: [0px, 8px],
-    children: start,
 
-    start = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [symbol, label],
+    ico {
+      fill[0].color: c.ink.secondary,
+      contents: flagIcon
+    }
 
-      symbol = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: sparklesIcon
-      }
-
-      label = text {
-        meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "$review",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
-      }
+    lbl {
+      contents: "/goal"
     }
   }
 
-  path = frame {
+  skill = frame : launch.choiceRow {
     width: 100%,
-    height: 32px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    padding: [0px, 8px],
-    children: start,
 
-    start = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [symbol, label],
+    ico {
+      fill[0].color: c.ink.secondary,
+      contents: sparklesIcon
+    }
 
-      symbol = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: fileTextIcon
-      }
+    lbl {
+      contents: "$review"
+    }
+  }
 
-      label = text {
-        meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "@ChatTranscript.swift",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
-      }
+  path = frame : launch.choiceRow {
+    width: 100%,
+
+    ico {
+      fill[0].color: c.ink.secondary,
+      contents: fileTextIcon
+    }
+
+    lbl {
+      contents: "@ChatTranscript.swift"
     }
   }
 }
