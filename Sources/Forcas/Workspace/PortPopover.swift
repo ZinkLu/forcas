@@ -19,7 +19,8 @@ struct PortPopover: View {
     PortPanel(
       mappings: center.active,
       hosts: store.hosts.filter { $0.sshAlias != nil || $0.executionHost == "local" },
-      currentHost: selectedHost, starting: center.starting, issue: $center.issue, ui: ui,
+      currentHost: store.hosts.contains { $0.id == selectedHost } ? selectedHost : store.source?.id,
+      starting: center.starting, issue: $center.issue, ui: ui,
       add: { host, local, remote in
         await center.add(host: host, local: local, remote: remote, directory: store.directory)
       },

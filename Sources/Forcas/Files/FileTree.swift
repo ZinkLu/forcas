@@ -35,7 +35,9 @@ struct FileTree: View {
     if let branch = group.branches.first(where: { $0.id.groupKey == store.selection?.groupKey }) {
       return remote ? "\(branch.host) · \(title)" : "\(title) / \(branch.title)"
     }
-    if let terminalRoot, terminalRoot.target == store.selection { return title + " · " + terminalRoot.name }
+    if let terminalRoot, terminalRoot.target == store.selection, terminalRoot.name != title {
+      return title + " · " + terminalRoot.name
+    }
     return title
   }
 
