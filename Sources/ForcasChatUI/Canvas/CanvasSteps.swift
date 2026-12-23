@@ -237,9 +237,9 @@ extension CanvasProjection {
         case .diff(let file): known = file
         default: known = nil
         }
-        guard let path = known, !path.isEmpty, path.utf8.count <= 4096, !path.contains(where: \.isNewline) else {
-          continue
-        }
+        guard let path = known, !path.isEmpty, path.utf8.count <= 4096,
+          !path.contains(where: \.isNewline)
+        else { continue }
         return path
       }
       return nil
