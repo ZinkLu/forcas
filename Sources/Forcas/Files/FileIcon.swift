@@ -6,21 +6,21 @@ import SwiftUI
 // elyx: controls/file-icon.elyx#fileIcon
 struct FileIcon: View {
   private let name: String
-  private let tint: (Glass) -> Color
+  private let ink: (ForcasChatUI.Glass) -> Color
   private let size: CGFloat
   @Environment(\.glassPalette) private var glass
 
   init(kind: FileKind, size: CGFloat = 12) {
     name = kind.icon
-    tint = { $0.tint(of: kind) }
+    ink = { $0.iconColor(of: kind) }
     self.size = size
   }
 
   init(_ file: WorkspaceFile, isOpen: Bool = false, size: CGFloat = 14) {
     let kind = FileKind(name: file.name)
     name = file.isDirectory ? Self.folder(isOpen: isOpen) : kind.icon
-    tint = { glass in
-      guard file.isDirectory else { return glass.tint(of: kind) }
+    ink = { glass in
+      guard file.isDirectory else { return glass.iconColor(of: kind) }
       return isOpen ? glass.fileTintFolderOpen : glass.fileTintFolder
     }
     self.size = size
@@ -29,12 +29,12 @@ struct FileIcon: View {
   static func folder(isOpen: Bool) -> String { isOpen ? "file-type-folder-open" : "file-type-folder" }
 
   var body: some View {
-    Glyph(name, size: size).foregroundStyle(tint(glass))
+    Glyph(name, size: size).foregroundStyle(ink(glass))
   }
 }
 
-extension Glass {
-  func tint(of kind: FileKind) -> Color {
+extension ForcasChatUI.Glass {
+  func iconColor(of kind: FileKind) -> Color {
     switch kind {
     case .swift: fileTintSwift
     case .typescript: fileTintTypescript

@@ -161,7 +161,11 @@ struct FileTree: View {
         .onDrop(of: [.fileURL], delegate: dropDelegate(rows, access))
         .saveAnchor("fileRows", in: ui)
     }.scrollIndicators(.never, axes: [.vertical, .horizontal])
-      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
+      .onGeometryChange(for: CGFloat.self) {
+        $0.size.height
+      } action: {
+        viewport = $0
+      }
       .background { if drop.folder?.isEmpty == true { dropSurface(radius: 12, opacity: 0.35).padding(4) } }
       .saveAnchor("fileList", in: ui)
       .overlay(alignment: .bottom) {

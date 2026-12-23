@@ -110,11 +110,12 @@ final class RightDrawerTests: XCTestCase {
   }
 
   func testATintFollowsTheAppearance() {
+    let (light, dark) = (ForcasChatUI.Glass(.light), ForcasChatUI.Glass(.dark))
     for kind in FileKind.allCases {
-      XCTAssertNotEqual(Glass(.light).tint(of: kind), Glass(.dark).tint(of: kind), kind.rawValue)
+      XCTAssertNotEqual(light.iconColor(of: kind), dark.iconColor(of: kind), kind.rawValue)
     }
-    XCTAssertEqual(Glass(.light).tint(of: .video), Glass(.light).tint(of: .audio))
-    XCTAssertEqual(Glass(.light).tint(of: .archive), Glass(.light).tint(of: .unknown))
+    XCTAssertEqual(light.iconColor(of: .video), light.iconColor(of: .audio))
+    XCTAssertEqual(light.iconColor(of: .archive), light.iconColor(of: .unknown))
   }
 
   // MARK: - The tree
