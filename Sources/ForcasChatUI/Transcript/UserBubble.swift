@@ -10,6 +10,7 @@ struct UserBubble: View {
   @State private var localExpanded = false
   @State private var overflows = false
   @Environment(\.chatDisclosures) private var disclosures
+  @Environment(\.isCompactChat) private var isCompact
   @State private var hovering = false
   @State private var copied = false
 
@@ -69,7 +70,7 @@ struct UserBubble: View {
       if !row.images.isEmpty { ChatGallery(images: row.images, callbacks: callbacks) }
     }.font(.chat(13)).foregroundStyle(glass.primary)
       .padding(.vertical, 8).padding(.horizontal, 12)
-      .frame(maxWidth: references.parts.isEmpty && !long ? 388 : 456, alignment: .leading)
+      .frame(maxWidth: isCompact ? 296 : references.parts.isEmpty && !long ? 388 : 456, alignment: .leading)
       .glassBox(glass.sheetHover, radius: 12)
       .overlay(alignment: .bottomTrailing) {
         if hovering {

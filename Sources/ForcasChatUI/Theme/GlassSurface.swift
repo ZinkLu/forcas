@@ -31,6 +31,8 @@ public extension EnvironmentValues {
 /// Independent materials. Inside a lens, use flat ink, raised or selection fills.
 public enum GlassSurface: Equatable, Sendable {
   case sidebar, notch, panel, compactPanel, hover, control
+  /// The lower edge of a notch in the menu bar, a piece of the bar itself.
+  case menuBar
   /// A panel that belongs to a terminal and takes its colors.
   case terminal
   case composer(focused: Bool)
@@ -38,14 +40,16 @@ public enum GlassSurface: Equatable, Sendable {
   public var radius: CGFloat {
     switch self {
     case .sidebar: 24
-    case .notch, .compactPanel, .terminal: 12
-    case .panel, .hover, .composer: 16
+    case .compactPanel, .terminal: 12
+    case .menuBar: 4
+    case .notch, .panel, .hover, .composer: 16
     case .control: 1000
     }
   }
 
   var light: Double {
     switch self {
+    case .menuBar: 0
     case .sidebar: 0.26
     case .panel, .compactPanel, .hover, .terminal: 0.32
     case .notch, .composer(false): 0.36
@@ -59,6 +63,7 @@ public enum GlassSurface: Equatable, Sendable {
     let colors = glass.atLeast(solid ? 1 : glass.increased ? 0.9 : 0)
     switch self {
     case .sidebar: return colors.surfaceSidebar
+    case .menuBar: return solid ? colors.surfaceMenubar : glass.surfaceMenubar.opacity(0.52)
     case .notch: return colors.ink(0xFBFCFF, 0x1C1E25, 0.3936, 0.4032)
     case .panel, .compactPanel, .hover: return colors.surfacePopover
     case .terminal: return colors.terminalOverlay
@@ -77,8 +82,9 @@ public enum GlassSurface: Equatable, Sendable {
 
   var shadow: (radius: CGFloat, y: CGFloat, inset: CGFloat) {
     switch self {
-    case .sidebar: (0, 0, 0)
-    case .notch: (4, 4, 0)
+    case .sidebar, .menuBar: (0, 0, 0)
+    // The notch hugs an edge of the screen. The window draws its shadow around the visible part.
+    case .notch: (0, 0, 0)
     case .panel, .compactPanel, .hover, .terminal: (10, 8, 4)
     case .composer(let focused): (focused ? 8 : 6, 4, 4)
     case .control: (2, 1, 0)
@@ -97,9 +103,9 @@ public extension View {
     return glassSurface(
       role,
       in: UnevenRoundedRectangle(
-        topLeadingRadius: role == .notch ? 0 : radius, bottomLeadingRadius: radius,
+        topLeadingRadius: radius, bottomLeadingRadius: radius,
         bottomTrailingRadius: role == .sidebar ? 0 : radius,
-        topTrailingRadius: role == .notch || role == .sidebar ? 0 : radius, style: .continuous))
+        topTrailingRadius: role == .sidebar ? 0 : radius, style: .continuous))
   }
 
   func glassGroup(spacing: CGFloat = 4) -> some View {
@@ -150,7 +156,7 @@ private struct GlassBackplate<S: InsettableShape>: View {
       if shadow.radius > 0 {
         shape.inset(by: shadow.inset).fill(.black)
           .shadow(
-            color: shadow.radius == 10 || role == .notch ? glass.panelShadow : glass.sheetShadow,
+            color: shadow.radius == 10 ? glass.panelShadow : glass.sheetShadow,
             radius: shadow.radius, y: shadow.y
           )
           .overlay { shape.fill(.black).blendMode(.destinationOut) }
@@ -164,18 +170,15 @@ private struct GlassBackplate<S: InsettableShape>: View {
             endPoint: .bottomTrailing))
       }
       rim.opacity(activation == .inactive && !glass.increased ? 0.56 : 1)
-        .mask {
-          Rectangle().fill(.black)
-            .padding(.top, role == .notch ? 1 : 0).padding(.trailing, role == .sidebar ? 1 : 0)
-        }
+        .mask { Rectangle().fill(.black).padding(.trailing, role == .sidebar ? 1 : 0) }
     }
   }
 
-  private var external: Bool { role == .sidebar || role == .notch }
+  private var external: Bool { [.sidebar, .notch, .menuBar].contains(role) }
 
   @ViewBuilder private var surface: some View {
     #if compiler(>=6.2)
-      if #available(macOS 26, *), tier == .liquid {
+      if #available(macOS 26, *), tier == .liquid, role != .menuBar {
         if external {
           WindowFrost(behind: true).clipShape(shape)
         }
@@ -210,7 +213,10 @@ private struct GlassBackplate<S: InsettableShape>: View {
 
   @ViewBuilder private var rim: some View {
     let focused = role == .composer(focused: true)
-    if glass.increased {
+    if role == .menuBar {
+      // A line of its own would show where the bar ends and the notch begins.
+      if glass.increased { shape.strokeBorder(glass.inkSecondary, lineWidth: 1) }
+    } else if glass.increased {
       shape.strokeBorder(focused ? glass.primary : glass.strong, lineWidth: 1)
     } else {
       let angle = Angle.degrees(325).radians

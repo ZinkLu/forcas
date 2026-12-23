@@ -18,6 +18,12 @@ public extension EnvironmentValues {
   @Entry var chatReveal: ChatReveal?
 }
 
+extension EnvironmentValues {
+  /// The chat stands in a small panel.
+  @Entry var isCompactChat = false
+  @Entry var transcriptReader: TranscriptReader?
+}
+
 public struct ChatTurnIndicator: Equatable, Sendable {
   public var working: Bool
   public var activity: String?
@@ -51,6 +57,8 @@ struct TranscriptAnchor {
   private var viewport: CGFloat = 0
   private(set) var nearTop = false
   private(set) var jump = false
+  /// The last correction came from new content alone, so the view may move there smoothly.
+  private(set) var glides = false
 
   static var snap: Transaction {
     var transaction = Transaction(animation: nil)
@@ -73,6 +81,11 @@ struct TranscriptAnchor {
     jump = false
   }
 
+  /// Something above the end is about to grow, and it has to stay where it is.
+  mutating func release() {
+    if positioned { following = false }
+  }
+
   mutating func observe(_ frame: CGRect, height: CGFloat, interacting: Bool) -> Bool {
     nearTop = false
     guard height > 0 else { return false }
@@ -85,6 +98,11 @@ struct TranscriptAnchor {
     if distance <= 4 { positioned = true }
     guard let last else { return following && !positioned && !interacting }
     let resized = abs(height - viewport) > 0.5 || abs(frame.height - last.height) > 0.5
+    if resized {
+      glides =
+        positioned && abs(height - viewport) <= 0.5 && abs(frame.width - last.width) <= 0.5
+        && frame.height > last.height
+    }
     // The reader can move up on the very frame that the tail grows or the editor wraps.
     if interacting {
       if frame.minY > last.minY + 0.5 && distance > 4 {
@@ -106,10 +124,16 @@ final class TranscriptReader: NSObject {
   var frames: [String: CGRect] = [:]
   var prior: [(String, CGRect)] = []
   var requested: String?
+  var onRelease: () -> Void = {}
   weak var scroll: NSScrollView?
   private var visualOffset: CGPoint?
   private var clock: CADisplayLink?
   private var pending: (() -> Void)?
+  private var glider: CADisplayLink?
+  private var frame: CFTimeInterval?
+  /// AppKit keeps whole pixels, so this carries the fraction.
+  private var position: CGFloat = 0
+  private var put: CGFloat?
 
   /// Merge geometry updates into one correction on the next display frame.
   func scheduleSnap(_ action: @escaping () -> Void) {
@@ -131,14 +155,70 @@ final class TranscriptReader: NSObject {
 
   func applySnap() {
     let action = pending
-    cancelSnap()
+    clearSnap()
     if let action { withTransaction(TranscriptAnchor.snap, action) }
   }
 
+  /// Leaves the view where it is.
   func cancelSnap() {
+    clearSnap()
+    stopGliding()
+  }
+
+  /// Let go of the end of the chat, so what is about to open stays under the pointer.
+  func release() {
+    cancelSnap()
+    onRelease()
+  }
+
+  private func clearSnap() {
     clock?.invalidate()
     clock = nil
     pending = nil
+  }
+
+  /// The way a view moves in one frame towards `end`, never more than a page behind it.
+  static func step(from: CGFloat, to end: CGFloat, page: CGFloat, elapsed: Double) -> CGFloat {
+    let share = 1 - exp(-min(0.05, max(0, elapsed)) / 0.08)
+    let next = max(from + (end - from) * share, end - page)
+    return end - next < 0.5 ? end : next
+  }
+
+  /// Follow the end of the chat smoothly. False: there is nothing to move yet.
+  func glide() -> Bool {
+    guard visualOffset == nil, let scroll, scroll.documentView?.isFlipped == true else { return false }
+    guard glider == nil else { return true }
+    guard let screen = scroll.window?.screen else { return false }
+    let link = screen.displayLink(target: self, selector: #selector(move(_:)))
+    glider = link
+    frame = nil
+    put = nil
+    link.add(to: .main, forMode: .common)
+    return true
+  }
+
+  func stopGliding() {
+    glider?.invalidate()
+    glider = nil
+  }
+
+  @objc private func move(_ link: CADisplayLink) {
+    guard glider === link, let scroll, let document = scroll.documentView else {
+      stopGliding()
+      return
+    }
+    let clip = scroll.contentView
+    let page = clip.bounds.height - scroll.contentInsets.bottom
+    let end = document.frame.maxY - page
+    // Someone else moved the view, so go on from there.
+    if put != clip.bounds.minY { position = clip.bounds.minY }
+    position = Self.step(
+      from: position, to: end, page: page, elapsed: link.timestamp - (frame ?? link.timestamp - 1 / 60))
+    frame = link.timestamp
+    clip.scroll(to: CGPoint(x: clip.bounds.minX, y: position))
+    scroll.reflectScrolledClipView(clip)
+    put = clip.bounds.minY
+    if position >= end { stopGliding() }
   }
 
   func presentingVisual(_ presented: Bool) {
@@ -215,16 +295,18 @@ enum ChatTranscriptMetrics {
 public struct ChatTranscript: View {
   private let history: ChatHistory
 
-  /// - Parameter segments: The same records as strips of steps. With them the chat page draws the messages,
-  ///   without them the native list does.
+  /// - Parameters:
+  ///   - segments: The same records as strips of steps. With them the chat page draws the messages, without
+  ///     them the native list does.
+  ///   - isCompact: For a small panel. The native list always draws it, with the same strips.
   public init(
     rows: [ChatRow], turn: ChatTurnIndicator = .init(), callbacks: ChatCallbacks = .init(),
     dockedTaskID: String? = nil, queue: QueuePresentation = .init([], transcript: false),
-    queueActions: QueueActions = .init(), segments: [ActivitySegment]? = nil
+    queueActions: QueueActions = .init(), segments: [ActivitySegment]? = nil, isCompact: Bool = false
   ) {
     history = ChatHistory(
       rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: dockedTaskID,
-      queue: queue, queueActions: queueActions, segments: segments)
+      queue: queue, queueActions: queueActions, segments: segments, isCompact: isCompact)
   }
 
   public var body: some View {
@@ -254,6 +336,10 @@ struct ChatHistory: View {
   let callbacks: ChatCallbacks
   /// Nil: this list draws the messages itself.
   let canvas: CanvasProjection.Source?
+  let isCompact: Bool
+  private let strips: [String: ActivityStack]
+  /// A strip or the answer already shows that work goes on.
+  private let showsWork: Bool
   @State private var disclosures: [String: Bool] = [:]
   @State private var anchor = TranscriptAnchor()
   @Environment(\.chatReveal) private var reveal
@@ -270,8 +356,9 @@ struct ChatHistory: View {
   public init(
     rows: [ChatRow], turn: ChatTurnIndicator = .init(), callbacks: ChatCallbacks = .init(),
     dockedTaskID: String? = nil, queue: QueuePresentation = .init([], transcript: false),
-    queueActions: QueueActions = .init(), segments: [ActivitySegment]? = nil
+    queueActions: QueueActions = .init(), segments: [ActivitySegment]? = nil, isCompact: Bool = false
   ) {
+    self.isCompact = isCompact
     self.queue = queue
     self.queueActions = queueActions
     let presented =
@@ -281,11 +368,25 @@ struct ChatHistory: View {
       ChatRow.sections(presented, dockedTaskID: dockedTaskID, workers: turn.workerState.sessions),
       roster: turn.workerState.subagents)
     self.threads = threads
-    self.rows = WorkerApprovalTimeline.applying(turn.workerState.receipts, to: threads.conversation)
+    if isCompact, let segments {
+      let list = ActivityRows(
+        segments, rows: presented, turn: turn, heads: threads.heads, callbacks: callbacks)
+      strips = list.stacks
+      showsWork = ActivityRows.showsWork(segments, turn: turn)
+      self.rows = list.rows.compactMap { source -> ChatRow? in
+        var row = source
+        row.subagentHead = list.children[row.id] ?? row.subagentHead
+        return turn.suppressBotMarkers ? BotAnswers.project(row, streamingItem: turn.streamingItem) : row
+      }
+    } else {
+      strips = [:]
+      showsWork = false
+      self.rows = WorkerApprovalTimeline.applying(turn.workerState.receipts, to: threads.conversation)
+    }
     self.turn = turn
     self.turn.suppressBotMarkers = false
     self.callbacks = callbacks
-    if let segments, CanvasPage.url != nil {
+    if !isCompact, let segments, CanvasPage.url != nil {
       canvas = .init(
         segments: segments, rows: rows, turn: turn, heads: threads.heads, queue: queue,
         queueActions: queueActions, callbacks: callbacks)
@@ -311,6 +412,7 @@ struct ChatHistory: View {
     let _ = {
       ChatTranscriptMetrics.transcriptBodies &+= 1
       callbackBox.current = callbacks
+      reader.onRelease = { anchor.release() }
     }()
     let provider = WorkerRoster(turn, source: .provider)
     GeometryReader { size in
@@ -321,7 +423,7 @@ struct ChatHistory: View {
       let space = viewport
       ScrollViewReader { proxy in
         ScrollView {
-          LazyVStack(alignment: .leading, spacing: 4) {
+          LazyVStack(alignment: .leading, spacing: isCompact ? 12 : 4) {
             if callbacks.earlier != nil {
               Button {
                 earlier(height: height, automatic: false)
@@ -332,7 +434,8 @@ struct ChatHistory: View {
               }.glassControl().disabled(loadingEarlier).frame(maxWidth: .infinity)
             }
             ForEach(rows) { row in
-              ChatMessage(row: row, turn: turn, callbacks: callbacks, callbackBox: callbackBox)
+              let strip = strips[row.id]
+              ChatMessage(row: row, turn: turn, callbacks: callbacks, callbackBox: callbackBox, strip: strip)
                 .equatable()
                 .id(row.id)
                 .onGeometryChange(for: CGRect.self) {
@@ -345,7 +448,7 @@ struct ChatHistory: View {
             if provider.visible {
               ProviderTasks(roster: provider, state: turn.workerState, callbacks: callbacks)
             }
-            if turn.working { LiveStrip(turn: turn) }
+            if turn.working, !showsWork { LiveStrip(turn: turn) }
             ForEach(queue.mail) { card in
               WaitingAgentMail(
                 card: card, turn: turn, actions: queueActions, callbacks: callbacks,
@@ -366,11 +469,15 @@ struct ChatHistory: View {
               guard follow, !loadingEarlier else { return }
               reader.scheduleSnap {
                 guard anchor.needsSnap, !interacting, !loadingEarlier else { return }
+                if anchor.glides, !reduce, reader.glide() { return }
+                reader.stopGliding()
                 proxy.scrollTo(viewport, anchor: .bottom)
               }
             }
             .opacity(anchor.positioned || rows.isEmpty ? 1 : 0)
         }.environment(\.chatDisclosures, callbacks.disclosures ?? $disclosures)
+          .environment(\.isCompactChat, isCompact)
+          .environment(\.transcriptReader, reader)
           .environment(
             \.pauseActivityAnimation, interacting || !anchor.positioned || loadingEarlier || paused
           )
@@ -532,6 +639,8 @@ public struct ChatMessage: View, Equatable {
   public let callbacks: ChatCallbacks
   private let slice: ChatRowSlice
   private let callbackBox: ChatCallbackBox?
+  /// The steps this row stands for.
+  private let strip: ActivityStack?
 
   public init(row: ChatRow, turn: ChatTurnIndicator = .init(), callbacks: ChatCallbacks = .init()) {
     self.row = row
@@ -539,20 +648,23 @@ public struct ChatMessage: View, Equatable {
     self.callbacks = callbacks
     self.slice = ChatRowSlice(row: row, turn: turn, callbacks: callbacks)
     self.callbackBox = nil
+    self.strip = nil
   }
 
   init(
-    row: ChatRow, turn: ChatTurnIndicator, callbacks: ChatCallbacks, callbackBox: ChatCallbackBox
+    row: ChatRow, turn: ChatTurnIndicator, callbacks: ChatCallbacks, callbackBox: ChatCallbackBox,
+    strip: ActivityStack? = nil
   ) {
     self.row = row
     self.turn = turn
     self.callbacks = callbacks
     self.slice = ChatRowSlice(row: row, turn: turn, callbacks: callbacks)
     self.callbackBox = callbackBox
+    self.strip = strip
   }
 
   public nonisolated static func == (lhs: ChatMessage, rhs: ChatMessage) -> Bool {
-    guard lhs.row == rhs.row, lhs.slice == rhs.slice else { return false }
+    guard lhs.row == rhs.row, lhs.slice == rhs.slice, lhs.strip == rhs.strip else { return false }
     if let leftBox = lhs.callbackBox, let rightBox = rhs.callbackBox {
       return leftBox === rightBox
     }
@@ -571,7 +683,9 @@ public struct ChatMessage: View, Equatable {
     let item = row.item
     let callbacks = activeCallbacks
     VStack(alignment: .leading, spacing: 8) {
-      if let receipt = row.workerReceipt {
+      if let strip {
+        ActivityStrip(stack: strip, callbacks: callbacks)
+      } else if let receipt = row.workerReceipt {
         WorkerApprovalReceipt(entry: receipt, callbacks: callbacks)
       } else if let head = row.subagentHead {
         SubagentHeadRow(head: head, callbacks: callbacks)

@@ -6,15 +6,18 @@ struct DesignIcon: View {
   @MainActor private static var images: [String: NSImage] = [:]
   private let name: String
   private let size: CGFloat
+  private let parts: [Int]?
 
-  init(_ name: String, size: CGFloat = 12) {
+  /// - Parameter parts: Which shapes to draw, by their order in the icon. Nil draws all of them.
+  init(_ name: String, size: CGFloat = 12, parts: [Int]? = nil) {
     self.name = name
     self.size = size
+    self.parts = parts
   }
 
   var body: some View {
     Group {
-      if let image = Self.image(name) {
+      if let image = Self.image(name, parts: parts) {
         Image(nsImage: image).resizable().renderingMode(.template).interpolation(.high)
       } else {
         Color.clear
@@ -22,13 +25,14 @@ struct DesignIcon: View {
     }.frame(width: size, height: size).accessibilityHidden(true)
   }
 
-  @MainActor static func image(_ name: String) -> NSImage? {
-    if let known = images[name] { return known }
-    guard let shapes = DesignGlyph.shapes[name],
-      let image = NSImage(data: Data(DesignGlyph.frame(shapes).utf8))
-    else { return nil }
+  @MainActor static func image(_ name: String, parts: [Int]? = nil) -> NSImage? {
+    let key = parts.map { name + $0.map { "." + String($0) }.joined() } ?? name
+    if let known = images[key] { return known }
+    guard let shapes = DesignGlyph.shapes[name] else { return nil }
+    let drawn = parts.map { chosen in chosen.compactMap { shapes.indices.contains($0) ? shapes[$0] : nil } }
+    guard let image = NSImage(data: Data(DesignGlyph.frame(drawn ?? shapes).utf8)) else { return nil }
     image.isTemplate = true
-    images[name] = image
+    images[key] = image
     return image
   }
 }

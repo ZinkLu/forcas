@@ -194,6 +194,50 @@ final class ChatTranscriptAuditTests: XCTestCase {
     XCTAssertEqual(corrections, [3])
   }
 
+  /// New text pulls the view down smoothly. The first placement and a new size do it at once.
+  @MainActor
+  func testOnlyNewContentGlides() {
+    var anchor = TranscriptAnchor()
+    func sample(_ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ viewport: CGFloat) -> Bool {
+      anchor.observe(
+        .init(x: 0, y: y, width: width, height: height), height: viewport, interacting: false)
+    }
+    XCTAssertTrue(sample(0, 384, 900, 300))
+    XCTAssertFalse(anchor.glides)
+    XCTAssertFalse(sample(-600, 384, 900, 300))
+    XCTAssertTrue(sample(-600, 384, 940, 300))
+    XCTAssertTrue(anchor.glides)
+    XCTAssertTrue(sample(-600, 384, 940, 280))
+    XCTAssertFalse(anchor.glides)
+    XCTAssertTrue(sample(-600, 420, 980, 280))
+    XCTAssertFalse(anchor.glides)
+    anchor.release()
+    XCTAssertFalse(sample(-600, 420, 1_200, 280))
+    XCTAssertFalse(anchor.following)
+  }
+
+  @MainActor
+  func testAGlideSlowsDownAndNeverFallsMoreThanAPageBehind() {
+    var y: CGFloat = 0
+    var steps: [CGFloat] = []
+    for _ in 0..<120 where y < 100 {
+      let next = TranscriptReader.step(from: y, to: 100, page: 300, elapsed: 1.0 / 60)
+      steps.append(next - y)
+      y = next
+    }
+    XCTAssertEqual(y, 100)
+    XCTAssertGreaterThan(steps.count, 10)
+    let smooth = Array(steps.dropLast())
+    XCTAssertEqual(smooth, smooth.sorted(by: >))
+    XCTAssertEqual(
+      TranscriptReader.step(from: 0, to: 100, page: 300, elapsed: 0.04), 39.35, accuracy: 0.01)
+    XCTAssertEqual(TranscriptReader.step(from: 0, to: 2_000, page: 300, elapsed: 0.001), 1_700)
+    // A frame that comes late never jumps.
+    XCTAssertEqual(
+      TranscriptReader.step(from: 0, to: 100, page: 300, elapsed: 5),
+      TranscriptReader.step(from: 0, to: 100, page: 300, elapsed: 0.05))
+  }
+
   func testUpwardIntentWinsDuringFirstPlacementAndSimultaneousResize() {
     for (height, viewport): (CGFloat, CGFloat) in [(1_018, 400), (1_000, 382), (1_018, 382)] {
       var anchor = TranscriptAnchor()

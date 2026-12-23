@@ -51,6 +51,37 @@ final class ComposerEditorHandle {
   }
 }
 
+extension ComposerFocus {
+  /// Act on the host's focus request once. Take the keyboard while the chat is writable, wait while it may
+  /// still become writable, and retire the request when it lapses or a question owns the keyboard.
+  /// - Returns: Whether the request is settled. A cancelled one is not.
+  @MainActor
+  static func settle(
+    _ request: ChatFocusRequest, handled: Int?, writable: Bool, promptOwnsFocus: Bool,
+    editor: ComposerEditorHandle
+  ) async -> Bool {
+    var tries = 0
+    while true {
+      let decision = decide(request, handled: handled, writable: writable, promptOwnsFocus: promptOwnsFocus)
+      if decision == .idle { return false }
+      if decision == .wait {
+        // A chat that becomes writable after the request lapses leaves the keyboard alone.
+        do {
+          try await Task.sleep(until: request.issued + ChatFocusRequest.lifetime, clock: .continuous)
+        } catch { return false }
+        continue
+      }
+      if decision == .claim, editor.claimFocus() == .unavailable, tries < 6 {
+        // The editor can join the window a frame after the chat appears.
+        tries += 1
+        do { try await Task.sleep(for: .milliseconds(16)) } catch { return false }
+        continue
+      }
+      return true
+    }
+  }
+}
+
 struct ComposerEditor: NSViewRepresentable {
   @Binding var text: String
   let handle: ComposerEditorHandle

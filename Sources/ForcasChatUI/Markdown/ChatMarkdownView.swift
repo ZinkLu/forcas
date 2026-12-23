@@ -9,6 +9,8 @@ struct ChatMarkdownView: View, Equatable {
   var append: InkAppend?
   var directiveLimit = 8
   private let callbackBox: ChatCallbackBox?
+  /// The last block keeps its identity until its caret has faded.
+  @State private var isSettling = false
   @Environment(\.glassPalette) private var glass
 
   init(
@@ -47,7 +49,7 @@ struct ChatMarkdownView: View, Equatable {
   var body: some View {
     let parsed = ChatMarkdown.parse(
       text, assistant: assistant, streaming: streaming, directiveLimit: directiveLimit)
-    let entries = Self.identify(parsed, streaming: streaming)
+    let entries = Self.identify(parsed, streaming: streaming || isSettling)
     let resolvedCallbacks = activeCallbacks
     VStack(alignment: .leading, spacing: 8) {
       ForEach(entries) { entry in
@@ -55,6 +57,14 @@ struct ChatMarkdownView: View, Equatable {
       }
       if streaming && parsed.isEmpty { InkText(text: "", streaming: true) }
     }.font(.chat(13)).foregroundStyle(glass.primary).tint(glass.secondary)
+      .task(id: streaming) {
+        if streaming {
+          isSettling = true
+        } else if isSettling {
+          try? await Task.sleep(for: .milliseconds(260))
+          if !Task.isCancelled { isSettling = false }
+        }
+      }
       .environment(
         \.openURL,
         OpenURLAction { url in
@@ -91,12 +101,13 @@ struct ChatMarkdownView: View, Equatable {
 
   @ViewBuilder
   private func block(_ node: ChatMarkdown, live: Bool, glass: Glass, callbacks: ChatCallbacks) -> some View {
+    let isWritten = live && streaming
     switch node {
     case .prose(let text):
       if !live, let math = MathFragments.parse(text) {
         RenderedBlock.math(math, display: false, dark: glass.dark).equatable()
       } else {
-        InkText(text: text, streaming: live, append: live ? append : nil, reserveCaret: assistant)
+        InkText(text: text, streaming: isWritten, append: live ? append : nil, reserveCaret: assistant)
           .modifier(LinkPeek(text: text, callbacks: callbacks))
       }
     case .math(let formula):
@@ -104,16 +115,16 @@ struct ChatMarkdownView: View, Equatable {
     case .callout(let kind, let text):
       Callout(kind: kind, text: text, callbacks: callbacks)
     case .heading(let n, let text):
-      InkText(text: text, streaming: live, append: live ? append : nil).font(
+      InkText(text: text, streaming: isWritten, append: live ? append : nil).font(
         .chat(n == 1 ? 16 : 14, medium: true))
     case .quote(let text):
-      InkText(text: text, streaming: live, append: live ? append : nil).foregroundStyle(glass.secondary)
+      InkText(text: text, streaming: isWritten, append: live ? append : nil).foregroundStyle(glass.secondary)
         .padding(.leading, 12)
         .overlay(alignment: .leading) { Capsule().fill(glass.strong).frame(width: 2) }
     case .list(let mark, let text):
       HStack(alignment: .firstTextBaseline, spacing: 8) {
         Text(mark).foregroundStyle(glass.secondary)
-        InkText(text: text, streaming: live, append: live ? append : nil)
+        InkText(text: text, streaming: isWritten, append: live ? append : nil)
       }
     case .divider: Rectangle().fill(glass.strong).frame(height: 0.5)
     case .code(let language, let source):

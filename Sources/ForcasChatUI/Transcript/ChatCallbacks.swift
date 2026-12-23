@@ -29,6 +29,8 @@ public struct ChatCallbacks {
   /// How much room the composer takes at the bottom, with what is stacked above it.
   public var dockHeight: (CGFloat) -> Void = { _ in }
   public var openOrca: () -> Void = {}
+  /// Opens this chat in the full window. Only a small panel has something to open there.
+  public var openWindow: () -> Void = {}
   public var copy: (String) -> Void = { _ in }
   public var disclosures: Binding<[String: Bool]>?
   public var submissionProblems: [String: String] = [:]

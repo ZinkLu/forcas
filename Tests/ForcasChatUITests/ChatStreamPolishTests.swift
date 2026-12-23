@@ -55,6 +55,26 @@ final class ChatStreamPolishTests: XCTestCase {
     XCTAssertTrue(old.chunks.isEmpty)
   }
 
+  /// A long batch comes in a few parts, spread over the time until the next one. No character is left out.
+  func testABatchOfInkIsCutIntoAFewEvenParts() throws {
+    let time = ContinuousClock.now
+    let empty = InkLedger().projected("", append: nil, now: time)
+    func parts(_ count: Int) -> [InkLedger.Chunk] {
+      let text = String(repeating: "a", count: count)
+      return empty.projected(text, append: .init(count: count, arrived: time), now: time).chunks
+    }
+    XCTAssertEqual(parts(8).map(\.range), [0..<8])
+    XCTAssertEqual(parts(9).map(\.range), [0..<4, 4..<9])
+    let long = parts(600)
+    XCTAssertEqual(long.count, 6)
+    XCTAssertEqual(long.first?.range.lowerBound, 0)
+    XCTAssertEqual(long.last?.range.upperBound, 600)
+    XCTAssertEqual(long.map(\.range.count), Array(repeating: 100, count: 6))
+    XCTAssertEqual(try XCTUnwrap(long.first).arrived, time)
+    XCTAssertEqual(try XCTUnwrap(long.last).arrived, time.advanced(by: .milliseconds(50)))
+    XCTAssertEqual(try XCTUnwrap(long.last).progress(at: time), 0)
+  }
+
   func testScrollUpBeatsGrowthAndOnlyReturningToTheBottomResumes() {
     var anchor = TranscriptAnchor()
     func frame(_ y: CGFloat, _ h: CGFloat) -> CGRect { .init(x: 0, y: y, width: 584, height: h) }

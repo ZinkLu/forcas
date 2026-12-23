@@ -25,8 +25,10 @@ struct ChatLayout<Composer: View>: View {
     let turn = history.turn
     let state = turn.workerState
     GeometryReader { proxy in
+      // A small panel names the Workers that wait and leaves the answers to the window.
+      let requests = history.isCompact ? 0 : state.pinned.count
       let limits = ChatDockMetrics(
-        height: proxy.size.height, composer: composerHeight, requests: state.pinned.count)
+        height: proxy.size.height, composer: composerHeight, requests: requests)
       VStack(spacing: 0) {
         if let source = history.canvas {
           ChatCanvas(source: source, session: transcriptID, isLoaded: tailReady, details: presenter)
@@ -80,6 +82,9 @@ struct ChatLayout<Composer: View>: View {
       if limits.approvals > 0 {
         WorkerApprovalStack(state: state, callbacks: history.callbacks, limit: limits.approvals)
           .id(state.visit).padding(.horizontal, 16)
+      }
+      if history.isCompact, !state.pinned.isEmpty {
+        CompactApprovals(state: state, open: history.callbacks.openWindow).padding(.horizontal, 12)
       }
       composer.onGeometryChange(for: CGFloat.self) {
         $0.size.height

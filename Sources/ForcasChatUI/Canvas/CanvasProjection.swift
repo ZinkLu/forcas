@@ -71,18 +71,14 @@ struct CanvasProjection {
   init(_ source: Source, _ memory: Memory = .init()) {
     self.source = source
     self.memory = memory
-    var stacks: [String: ActivityStack] = [:]
-    var children: [String: SubagentHead] = [:]
-    let chat = conversation(&stacks, &children)
-    let sections = WorkerApprovalTimeline.applying(
-      source.turn.workerState.receipts,
-      to: ChatRow.sections(chat, workers: source.turn.workerState.sessions))
+    let list = ActivityRows(
+      source.segments, rows: source.rows, turn: source.turn, heads: source.heads, callbacks: source.callbacks)
     var edits = Edits()
-    for row in sections {
-      if let stack = stacks[row.id] {
+    for row in list.rows {
+      if let stack = list.stacks[row.id] {
         edits.add(stack)
         add(stack, id: row.id)
-      } else if let head = children[row.id] {
+      } else if let head = list.children[row.id] {
         add(head, id: row.id)
       } else {
         let kind = ChatBlockRegistry.resolve(row.item)
@@ -94,65 +90,7 @@ struct CanvasProjection {
     for card in source.queue.mail { add(card) }
   }
 
-  // MARK: - Order
-
-  /// Strips stand in as neutral rows while the rows around them are joined.
-  private func conversation(
-    _ stacks: inout [String: ActivityStack], _ children: inout [String: SubagentHead]
-  ) -> [ChatRow] {
-    let known = Dictionary(source.rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-    var anchored = Set<String>()
-    for case .stack(let stack) in source.segments {
-      anchored.formUnion(stack.steps.compactMap { Self.agent($0) })
-    }
-    var result: [ChatRow] = []
-    /// A subagent's own records open from its line, which stands where the first of them would.
-    func child(_ agent: String, _ item: OrcaChatItem) {
-      let id = "\u{1f}agent:" + agent
-      guard !anchored.contains(agent), children[id] == nil else { return }
-      children[id] = source.heads[agent] ?? SubagentHead(id: agent, entry: nil)
-      result.append(
-        ChatRow(
-          item: .init(
-            itemId: id, sequence: item.sequence, observedAt: item.observedAt,
-            kind: .systemNote(text: "Agent"))))
-    }
-    for segment in source.segments {
-      switch segment {
-      case .stack(let stack):
-        let first = stack.steps.first?.item
-        if let first, let agent = first.scope.transcriptAgent, !agent.isEmpty,
-          !stack.steps.contains(where: { Self.agent($0) == agent })
-        {
-          child(agent, first)
-          continue
-        }
-        stacks[segment.id] = stack
-        result.append(
-          ChatRow(
-            item: .init(
-              itemId: segment.id, sequence: first?.sequence ?? 0,
-              observedAt: first?.observedAt ?? .greatestFiniteMagnitude, kind: .systemNote(text: "Activity"),
-              scope: first?.scope ?? .init())))
-      case .item(let item):
-        let row = known[item.id]
-        // The row can be older than the answer that is on its way.
-        let actionable =
-          item.isPendingPrompt && (source.callbacks.canAnswer?(item) ?? row?.actionable ?? false)
-        if let agent = item.scope.transcriptAgent, !agent.isEmpty, !item.isPendingPrompt {
-          child(agent, item)
-          continue
-        }
-        result.append(ChatRow(item: item, approvalTool: row?.approvalTool, actionable: actionable))
-      }
-    }
-    return result
-  }
-
-  private nonisolated static func agent(_ step: ActivityStep) -> String? {
-    guard let card = step.item.card, card.name == "subagent" else { return nil }
-    return card.body["id"]?.stringValue
-  }
+  // MARK: - Rows
 
   mutating func append(_ row: CanvasRow?) {
     // The page finds a row by its id, so there is never a second one.

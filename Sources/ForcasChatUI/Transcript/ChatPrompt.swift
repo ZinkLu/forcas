@@ -80,6 +80,7 @@ struct ChatPromptView: View {
   @State private var showReceipt = false
   @Environment(\.accessibilityReduceMotion) private var reduce
   @Environment(\.glassPalette) private var glass
+  @Environment(\.isCompactChat) private var isCompact
   private var enabled: Bool { row.actionable && row.item.annotation != .needsOrca && !submitting }
 
   var body: some View {
@@ -107,7 +108,7 @@ struct ChatPromptView: View {
             if !submitting { WorkerStatus(badge: .needsYou, compact: true) }
             Text(text).font(.chat(13, medium: true)).textSelection(.enabled)
             openInOrca
-          }.frame(maxWidth: .infinity, alignment: .leading).padding(16).decisionSurface(
+          }.frame(maxWidth: .infinity, alignment: .leading).padding(isCompact ? 12 : 16).decisionSurface(
             glass, submitting: submitting)
         } else {
           Questions(row: row, callbacks: callbacks, submitting: $submitting)
@@ -132,6 +133,9 @@ struct ChatPromptView: View {
     OpenInOrca(size: .regular, action: callbacks.openOrca)
   }
 
+  /// A small panel offers the way to Orca only where there is no other answer.
+  private var offersOrca: Bool { !isCompact || !row.actionable || row.item.annotation == .needsOrca }
+
   private func approvalCode(_ source: String) -> some View {
     Text(verbatim: source).font(plan ? .chat(12) : .chatMono(11)).lineSpacing(4).foregroundStyle(
       glass.primary
@@ -155,15 +159,19 @@ struct ChatPromptView: View {
   private func approval(_ title: String, _ details: String?, _ options: [OrcaPromptOption]) -> some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
-        Image(systemName: "shield").foregroundStyle(glass.primary).font(.chat(14))
-          .frame(width: 16, height: 16)
-        Text(verbatim: title.isEmpty ? approvalKind : title).font(.chat(14, medium: true))
+        if isCompact {
+          DesignIcon("shield").foregroundStyle(glass.secondary)
+        } else {
+          Image(systemName: "shield").foregroundStyle(glass.primary).font(.chat(14))
+            .frame(width: 16, height: 16)
+        }
+        Text(verbatim: title.isEmpty ? approvalKind : title).font(.chat(isCompact ? 13 : 14, medium: true))
           .foregroundStyle(glass.primary).lineLimit(1).truncationMode(.tail).help(title)
         Spacer(minLength: 0)
-        if DecisionAppearance(submitting: submitting).showsStatus {
+        if !isCompact, DecisionAppearance(submitting: submitting).showsStatus {
           WorkerStatus(badge: .needsYou, compact: true).fixedSize()
         }
-      }.frame(height: 24)
+      }.frame(height: isCompact ? 16 : 24)
       if case .url(let url, _) = row.item.detail.subject {
         Text(verbatim: url?.host ?? "Invalid URL").font(.chatMono(12)).textSelection(.enabled)
       }
@@ -183,17 +191,17 @@ struct ChatPromptView: View {
         }
       }
       ViewThatFits(in: .horizontal) {
-        HStack(spacing: 4) {
+        HStack(spacing: isCompact ? 8 : 4) {
           approvalButtons(options)
           Spacer(minLength: 0)
-          openInOrca
+          if offersOrca { openInOrca }
         }.fixedSize(horizontal: false, vertical: true)
         VStack(alignment: .leading, spacing: 8) {
           approvalButtons(options)
-          openInOrca.frame(maxWidth: .infinity, alignment: .trailing)
+          if offersOrca { openInOrca.frame(maxWidth: .infinity, alignment: .trailing) }
         }
       }
-    }.padding(16).decisionSurface(glass, submitting: submitting)
+    }.padding(isCompact ? 12 : 16).decisionSurface(glass, submitting: submitting)
   }
 
   @ViewBuilder
@@ -247,6 +255,7 @@ struct Questions: View {
   @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @Environment(\.controlActiveState) private var activation
+  @Environment(\.isCompactChat) private var isCompact
   @FocusState private var writing: Bool
   @FocusState private var keyboard: Bool
   @State private var typing = false
@@ -266,7 +275,7 @@ struct Questions: View {
       VStack(alignment: .leading, spacing: 8) {
         header(current)
         VStack(alignment: .leading, spacing: 8) {
-          Text(verbatim: current.title).font(.chat(14, medium: true))
+          Text(verbatim: current.title).font(.chat(isCompact ? 13 : 14, medium: true))
             .foregroundStyle(glass.primary).textSelection(.enabled).fixedSize(
               horizontal: false, vertical: true)
           ForEach(Array(current.options.enumerated()), id: \.element.id) { index, option in
@@ -279,7 +288,7 @@ struct Questions: View {
               insertion: .offset(x: forward ? 14 : -14).combined(with: .opacity),
               removal: .offset(x: forward ? -14 : 14).combined(with: .opacity)))
         footer(current)
-      }.padding(16)
+      }.padding(isCompact ? 12 : 16)
         .decisionSurface(glass, submitting: submitting)
         .focusable().focusEffectDisabled().focused($keyboard)
         .onChange(of: activation, initial: true) { _, state in

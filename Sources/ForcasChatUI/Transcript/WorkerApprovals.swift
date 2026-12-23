@@ -275,3 +275,33 @@ struct WorkerApprovalReceipt: View {
       .help(entry.approval.outcome?.reason ?? entry.approval.summary.title)
   }
 }
+
+/// One line for the Workers that wait. Their approvals need more room than a small panel has.
+struct CompactApprovals: View {
+  let state: ChatWorkerState
+  let open: () -> Void
+  @Environment(\.glassPalette) private var glass
+
+  /// `Mira and Atlas · 2 approvals`
+  static func title(_ entries: [WorkerApprovalEntry]) -> String {
+    var names: [String] = []
+    for entry in entries where !names.contains(entry.worker.label) { names.append(entry.worker.label) }
+    let who: String
+    switch names.count {
+    case 0, 1: who = names.first ?? "Worker"
+    case 2: who = names.joined(separator: " and ")
+    default: who = "\(names[0]) and \(names.count - 1) others"
+    }
+    return "\(who) · \(entries.count) approval" + (entries.count == 1 ? "" : "s")
+  }
+
+  var body: some View {
+    HStack(spacing: 8) {
+      ActivityDot(.needsYou)
+      Text(verbatim: Self.title(state.pinned)).font(.chat(12, medium: true)).foregroundStyle(glass.primary)
+        .lineLimit(1).truncationMode(.tail)
+      Spacer(minLength: 0)
+      Button("Open Full Window", action: open).buttonStyle(ChatActionStyle(.compact)).fixedSize()
+    }.padding(.horizontal, 8).frame(height: 44).glassBox(glass.groupInset)
+  }
+}
