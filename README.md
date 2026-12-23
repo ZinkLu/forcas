@@ -4,7 +4,7 @@ Forcas is a native macOS 14+ companion for Orca Desktop and `orca serve`. The co
 
 ## Build
 
-Use a full Xcode installation with Swift 6 and `swift format`. The scripts set `DEVELOPER_DIR` when necessary. SwiftPM downloads the pinned [libghostty-vt](https://lib.ghostty.org/vt/installing.html) 1.1.0 binary on the first build. The editor bundle and icon fallbacks ship in the repository.
+Use a full Xcode installation with Swift 6 and `swift format`. The scripts set `DEVELOPER_DIR` when necessary. SwiftPM downloads the pinned [libghostty-vt](https://lib.ghostty.org/vt/installing.html) 1.1.0 binary on the first build. The editor bundle, the chat page and icon fallbacks ship in the repository.
 
 ```sh
 make app
@@ -51,6 +51,8 @@ Local discovery uses Orca’s Unix socket. A live terminal upgrades the local co
 | `make check` | Strict lint, warnings-as-errors build and all four test targets |
 | `make render` | Offscreen light and dark PNGs under `/tmp/forcas-v2-verify/` |
 | `make audit-chat ORCA_REPO=../orca-repo` | Read-only comparison of the renderer registry with Orca’s native chat types |
+| `make canvas` | Rebuild the checked-in chat page and its license list with npm in a temporary directory |
+| `make check-canvas` | Compare the chat page with its sources and run its browser tests |
 | `make editor` | Rebuild the checked-in editor and license bundle with npm in a temporary directory |
 | `make tokens` | Generate the colors and icons of Swift and of the web page from `design/elyx` |
 | `make probe` | Opt-in read-only check of a running local Orca runtime |

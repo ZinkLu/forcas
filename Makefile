@@ -1,7 +1,7 @@
 SHELL := /usr/bin/env bash
 VERSION ?= $(shell tr -d '[:space:]' < VERSION)
 
-.PHONY: help format lint build test perf check probe probe-paired probe-isolated hooks clean app dmg render editor tokens audit-chat
+.PHONY: help format lint build test perf check probe probe-paired probe-isolated hooks clean app dmg render editor canvas check-canvas tokens audit-chat
 ORCA_REPO ?= $(if $(wildcard ../orca-repo/src/shared),../orca-repo,$(HOME)/code/opensources/orca-repo)
 
 help:
@@ -15,6 +15,8 @@ help:
 	@echo "  make dmg           Create a disk image"
 	@echo "  make render        Render light and dark views offscreen under /tmp/forcas-v2-verify"
 	@echo "  make editor        Rebuild the offline CodeMirror bundle (npm)"
+	@echo "  make canvas        Rebuild the chat page from Scripts/Canvas (npm)"
+	@echo "  make check-canvas  Rebuild the chat page elsewhere, compare it and test it (npm, elyx)"
 	@echo "  make tokens        Regenerate colors and icons from design/elyx (npm, elyx)"
 	@echo "  make audit-chat    Check chat fields, RPCs and the registry against ORCA_REPO"
 	@echo "  make probe         Read the local runtime inventory over the Unix socket"
@@ -54,6 +56,13 @@ render:
 
 editor:
 	@./Scripts/build-editor.sh
+
+canvas:
+	@./Scripts/build-canvas.sh
+
+check-canvas:
+	@./Scripts/build-canvas.sh --check
+	@cd Scripts/Canvas && npm ci --ignore-scripts --no-audit --no-fund && npm test && npm run --silent contract
 
 tokens:
 	@cd Scripts/Canvas && npm ci --ignore-scripts --no-audit --no-fund && npm run --silent tokens
