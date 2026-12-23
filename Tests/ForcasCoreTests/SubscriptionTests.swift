@@ -258,14 +258,48 @@ final class HostUsageTests: XCTestCase {
     XCTAssertTrue(east.isOffline)
     XCTAssertEqual(center.entries.first { $0.id == shared.id }?.offlineHosts, ["East"])
     XCTAssertEqual(center.entries.first { $0.id == shared.id }?.isOffline, false)
-    XCTAssertEqual(center.offlineHosts.map(\.label), ["East"])
+    XCTAssertEqual(center.silent, [.init(label: "East", isOffline: true, readAt: east.readAt)])
+    XCTAssertEqual(
+      shared.readAt, Date(timeIntervalSince1970: 0.03), "the host's own time, not that of asking")
     XCTAssertEqual(center.entries.map(\.id), places)
 
     try rig.register(rig.west.record())
     await rig.directory.discover()
     await center.refresh(rig.directory)
     XCTAssertEqual(center.entries.count, 3)
-    XCTAssertTrue(center.offlineHosts.isEmpty)
+    XCTAssertTrue(center.silent.isEmpty)
+  }
+
+  func testAHostThatDoesNotAnswerIsNamedAndNothingAtAllIsAFailure() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let refuse: @Sendable ([String: JSONValue]?) throws -> JSONValue = { _ in
+      throw OrcaRpcError.rpcError(code: "internal_error", message: "")
+    }
+    await rig.unix.on("accounts.list", handler: refuse)
+    await rig.east.peer.on("accounts.list", handler: refuse)
+    await rig.west.peer.on("accounts.list", handler: refuse)
+    let center = rig.app.subscriptions
+    XCTAssertFalse(center.hasFailed, "nobody has asked yet")
+    try await rig.start()
+    try await until { center.hostCount == 3 }
+    await center.refresh(rig.directory, manual: true)
+    XCTAssertTrue(center.hasFailed)
+    XCTAssertEqual(center.silent.map(\.label), ["Local", "East", "West"])
+    XCTAssertTrue(center.silent.allSatisfy { !$0.isOffline && $0.readAt == nil })
+    XCTAssertEqual(center.freshness(of: []), "3 hosts unavailable")
+
+    await rig.unix.on("accounts.list") { _ in Self.quota(10, own: "mac@example.test") }
+    await rig.east.peer.on("accounts.list") { _ in Self.quota(20, own: "east@example.test") }
+    await center.refresh(rig.directory, manual: true)
+    XCTAssertFalse(center.hasFailed)
+    XCTAssertEqual(center.entries.count, 3)
+    XCTAssertEqual(center.freshness(of: center.entries), "West unavailable")
+    await rig.unix.on("accounts.list", handler: refuse)
+    await rig.east.peer.on("accounts.list", handler: refuse)
+    await center.refresh(rig.directory, manual: true)
+    XCTAssertEqual(center.entries.count, 3, "the last readings stay")
+    XCTAssertFalse(center.hasFailed)
   }
 
   func testAStreamReplacesAskingAndEndsWhenNobodyLooks() async throws {

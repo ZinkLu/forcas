@@ -9,6 +9,10 @@ public final class SubscriptionCenter: ObservableObject {
   @Published public private(set) var entries: [Subscription] = []
   @Published public private(set) var hostCount = 0
   @Published public private(set) var refreshing = false
+  /// The last refresh brought nothing, and there is no earlier reading to show.
+  @Published public private(set) var hasFailed = false
+  /// Hosts whose numbers are old or missing.
+  @Published public private(set) var silent: [SilentHost] = []
   /// Accounts with an open eye. They appear in both Usage views of the sidebar.
   @Published public private(set) var pinnedIDs: [String]
   /// Show in Notch. It does not depend on the eyes.
@@ -16,15 +20,16 @@ public final class SubscriptionCenter: ObservableObject {
     didSet { preferences.save(showInPill, key: "subscriptions.visible") }
   }
   public var pinned: [Subscription] { entries.filter { pinnedIDs.contains($0.id) } }
-  /// Hosts whose last reading is still shown.
-  public var offlineHosts: [HostQuotas] { ordering.compactMap { snapshots[$0] }.filter { !$0.isOnline } }
 
   private let preferences: any PreferencesStoring
   /// Saved ids of all accounts ever seen, so one that is hidden or offline keeps its place.
   private var order: [String]
   private var snapshots: [String: HostQuotas] = [:]
   private var owners: [String: Data?] = [:]
-  private var ordering: [String] = []
+  /// Every host that Orca lists, connected or not.
+  private var hosts: [(id: String, label: String, isOffline: Bool)] = []
+  /// Connected hosts whose last answer was an error.
+  private var unanswered = Set<String>()
   private var refreshID = UUID()
   private var streams: [String: Task<Void, Never>] = [:]
   /// Hosts whose stream has answered. They are not asked again.
@@ -42,6 +47,9 @@ public final class SubscriptionCenter: ObservableObject {
     order = preferences.stringArray(forKey: "subscriptions.order") ?? pinned
     showInPill = preferences.bool(forKey: "subscriptions.visible")
     hostCount = initial.count
+    silent = initial.filter { !$0.isOnline }.map {
+      .init(label: $0.label, isOffline: true, readAt: $0.newest)
+    }
     if !initial.isEmpty { arrange(Subscription.merge(initial)) }
   }
 
@@ -73,10 +81,14 @@ public final class SubscriptionCenter: ObservableObject {
     known.removeAll()
     snapshots.removeAll()
     owners.removeAll()
+    hosts.removeAll()
+    unanswered.removeAll()
     refreshed.removeAll()
     hostCount = 0
     epochs.removeAll()
     entries = []
+    silent = []
+    hasFailed = false
     refreshing = false
   }
 
@@ -96,7 +108,12 @@ public final class SubscriptionCenter: ObservableObject {
     let ticket = UUID()
     refreshID = ticket
     refreshing = true
-    defer { if ticket == refreshID { refreshing = false } }
+    defer {
+      if ticket == refreshID {
+        refreshing = false
+        if !Task.isCancelled { hasFailed = snapshots.isEmpty }
+      }
+    }
     let connected = follow(directory.sources)
     var quick = Set<String>()
     await withTaskGroup(of: (String, UUID, Int, HostQuotas?).self) { group in
@@ -124,11 +141,16 @@ public final class SubscriptionCenter: ObservableObject {
         }
       }
       for await (id, epoch, version, result) in group {
-        guard ticket == refreshID, !Task.isCancelled, epochs[id] == epoch, let result,
+        guard ticket == refreshID, !Task.isCancelled, epochs[id] == epoch,
           revisions[id, default: 0] == version
         else { continue }
-        if !quick.contains(id) { refreshed[id] = .now }
-        snapshots[id] = result
+        if let result {
+          if !quick.contains(id) { refreshed[id] = .now }
+          snapshots[id] = result
+          unanswered.remove(id)
+        } else {
+          unanswered.insert(id)
+        }
         publish()
       }
     }
@@ -144,11 +166,12 @@ public final class SubscriptionCenter: ObservableObject {
     for id in epochs.keys where live[id] != epochs[id] {
       streams.removeValue(forKey: id)?.cancel()
       streamed.remove(id)
+      unanswered.remove(id)
       known.remove(id)
       refreshed[id] = nil
     }
     epochs = live
-    ordering = sources.map(\.id)
+    hosts = sources.map { ($0.id, Self.label($0), $0.isOffline) }
     // A host that Orca no longer lists is gone. So is one whose id now belongs to another computer.
     let current = Dictionary(uniqueKeysWithValues: sources.map { ($0.id, $0.session.remoteIdentity) })
     snapshots = snapshots.filter { id, _ in current[id].map { $0 == owners[id] ?? nil } ?? false }
@@ -164,6 +187,7 @@ public final class SubscriptionCenter: ObservableObject {
         guard let self, !Task.isCancelled, self.epochs[id] == epoch else { return }
         self.revisions[id, default: 0] += 1
         self.streamed.insert(id)
+        self.unanswered.remove(id)
         self.snapshots[id] = .init(id: id, label: label, accounts: accounts)
         self.publish()
       }
@@ -175,7 +199,14 @@ public final class SubscriptionCenter: ObservableObject {
 
   private func publish() {
     for id in snapshots.keys { snapshots[id]?.isOnline = epochs[id] != nil }
-    arrange(Subscription.merge(ordering.compactMap { snapshots[$0] }))
+    arrange(Subscription.merge(hosts.compactMap { snapshots[$0.id] }))
+    let quiet = hosts.compactMap { host -> SilentHost? in
+      let last = snapshots[host.id]
+      guard host.isOffline || last?.isOnline == false || unanswered.contains(host.id) else { return nil }
+      return SilentHost(label: host.label, isOffline: epochs[host.id] == nil, readAt: last?.newest)
+    }
+    if silent != quiet { silent = quiet }
+    if hasFailed, !snapshots.isEmpty { hasFailed = false }
   }
 
   private func position(of entry: Subscription) -> Int? { order.firstIndex(where: entry.answers(to:)) }

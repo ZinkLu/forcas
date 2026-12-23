@@ -10,8 +10,16 @@ final class RailHover: ObservableObject {
     var anchor: CGRect
   }
 
+  /// An account in Usage.
+  struct Account: Equatable {
+    let id: Subscription.ID
+    var anchor: CGRect
+  }
+
   @Published private(set) var group: Target?
   @Published private(set) var branch: Target?
+  /// The account under the pointer. Its tooltip only tells something, so it goes as soon as the pointer does.
+  @Published private(set) var account: Account?
   var groupPanel: CGRect = .zero
   var branchPanel: CGRect = .zero
 
@@ -20,8 +28,10 @@ final class RailHover: ObservableObject {
   private var childOrigin: CGPoint = .zero
   private var pendingGroup: Target?
   private var pendingBranch: Target?
+  private var pendingAccount: Account?
   private var opening: Task<Void, Never>?
   private var submenu: Task<Void, Never>?
+  private var tip: Task<Void, Never>?
   private var exiting: Task<Void, Never>?
   private var childExit: Task<Void, Never>?
   private var pinned = false
@@ -164,7 +174,7 @@ final class RailHover: ObservableObject {
       exiting?.cancel()
       exiting = nil
     } else if group != nil && exiting == nil {
-      exiting = delayed(.milliseconds(140)) { $0.clear() }
+      exiting = delayed(.milliseconds(140)) { $0.closeGroup() }
     }
   }
 
@@ -190,7 +200,36 @@ final class RailHover: ObservableObject {
     updateGrace()
   }
 
+  func enterAccount(_ id: Subscription.ID, anchor: CGRect) {
+    tip?.cancel()
+    pendingAccount = .init(id: id, anchor: anchor)
+    tip = delayed(.milliseconds(90)) { hover in
+      hover.account = hover.pendingAccount
+      hover.pendingAccount = nil
+    }
+  }
+
+  func moveAccount(_ id: Subscription.ID, to box: CGRect) {
+    if pendingAccount?.id == id { pendingAccount?.anchor = box }
+    if account?.id == id, account?.anchor != box { account?.anchor = box }
+  }
+
+  /// The pointer can reach the next account before it has left this one.
+  func leaveAccount(_ id: Subscription.ID) {
+    if pendingAccount?.id == id {
+      tip?.cancel()
+      pendingAccount = nil
+    }
+    if account?.id == id { account = nil }
+  }
+
   func clear() {
+    if let id = pendingAccount?.id { leaveAccount(id) }
+    if let id = account?.id { leaveAccount(id) }
+    closeGroup()
+  }
+
+  private func closeGroup() {
     opening?.cancel()
     pendingGroup = nil
     if group != nil { group = nil }

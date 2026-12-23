@@ -46,7 +46,10 @@ struct CompanionFrame<Content: View>: View {
     }.frame(width: columns.size.width, height: columns.size.height)
       .font(CompanionType.body.regular).focusEffectDisabled().tint(glass.accent)
       .overlay {
-        if ui.overlay == nil { RailPopovers(ui: ui, store: store, hover: ui.hover) }
+        if ui.overlay == nil {
+          RailPopovers(ui: ui, store: store, hover: ui.hover)
+          UsageHint(ui: ui, center: store.subscriptions, hover: ui.hover)
+        }
       }
       .overlay { OverlayHost(ui: ui, store: store) }
       .overlay(alignment: .bottom) { errors }

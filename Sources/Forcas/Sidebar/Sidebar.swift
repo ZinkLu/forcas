@@ -1,4 +1,3 @@
-import AppKit
 import ForcasChatUI
 import ForcasCore
 import SwiftUI
@@ -24,34 +23,16 @@ struct StandardSidebar: View {
   }
 }
 
-/// A row that the pointer carries. All positions are in the window.
-private struct HeldRow: Equatable {
-  let id: CompanionTarget
-  /// From the top of the row to the pointer.
-  let grab: CGFloat
-  var pointer: CGFloat
-  /// It was let go and glides into its place.
-  var isLanding = false
-}
-
 /// Bots, projects or hosts with everything below them. Dragging a row changes the order.
 // elyx: blocks/sidebar.elyx#sidebarBotsReorder
 private struct SidebarList: View {
   @ObservedObject var store: CompanionStore
   @ObservedObject var ui: CompanionUI
-  @State private var held: HeldRow?
-  /// This press already dropped its row, or Escape gave the row back.
-  @State private var isSpent = false
+  @State private var carrier = RowCarrier<CompanionTarget>()
   @GestureState private var isPressed = false
-  @State private var viewport: CGRect = .zero
-  /// The top of the list, which moves while it scrolls. It only has to redraw the list during a drag.
-  @State private var top: CGFloat = 0
-  @State private var origin = Origin()
   @Environment(\.pauseActivityAnimation) private var paused
   @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
-
-  private final class Origin { var top: CGFloat = 0 }
 
   private var spring: Animation? { reduce ? nil : .sidebar }
 
@@ -59,14 +40,9 @@ private struct SidebarList: View {
     SidebarDrag(id, in: store.groups, folded: store.collapsed)
   }
 
-  /// Where the held row would land now. On its way there it already has that place.
-  private func place(of row: HeldRow, in plan: SidebarDrag) -> Int {
-    row.isLanding ? plan.home : plan.place(at: row.pointer - row.grab - top)
-  }
-
   var body: some View {
-    let plan = held.flatMap { self.plan($0.id) }
-    let place = held.flatMap { row in plan.map { self.place(of: row, in: $0) } }
+    let plan = carrier.held.flatMap { self.plan($0.id) }
+    let place = plan.flatMap(carrier.place(in:))
     ScrollViewReader { reader in
       ScrollView {
         list(plan, place)
@@ -75,16 +51,12 @@ private struct SidebarList: View {
           .animation(spring, value: store.collapsed)
           .animation(spring, value: store.retention.retained)
           .animation(spring, value: place)
-          .frameInCompanion { frame in
-            origin.top = frame.minY
-            if held != nil { top = frame.minY }
-          }
+          .frameInCompanion { carrier.listMoved(to: $0.minY) }
           .padding(.horizontal, 12).padding(.bottom, 8)
       }.scrollIndicators(.never, axes: [.vertical, .horizontal])
         .reclaimEmptyGroupOnBlankClick(ui)
-        .frameInCompanion { viewport = $0 }
         .overlay(alignment: .topLeading) {
-          if let held, let plan, let place { lifted(held, plan, place) }
+          if let held = carrier.held, let plan { lifted(held, plan) }
         }
         .overlayPreferenceValue(SidebarFrameKey.self) { rows in
           if let request = ui.sidebarReveal, !store.minimal {
@@ -96,27 +68,15 @@ private struct SidebarList: View {
           }
         }
         .onChange(of: store.selection) { _, next in
-          guard let next, held == nil else { return }
+          guard let next, carrier.held == nil else { return }
           let row = store.group.flatMap { $0.carries(next) ? $0.id : nil } ?? next
           withAnimation(spring) { reader.scrollTo(row) }
         }
-        .task(id: scrollEdge) {
-          while let edge = scrollEdge {
-            do { try await Task.sleep(for: .milliseconds(160)) } catch { return }
-            guard !Task.isCancelled, let next = neighbor(at: edge) else { return }
-            withAnimation(reduce ? nil : .easeOut(duration: 0.14)) {
-              reader.scrollTo(next, anchor: edge == .top ? .top : .bottom)
-            }
-          }
-        }
+        .carriesRows(
+          carrier, pressed: isPressed, reader: reader, animation: reduce ? nil : .easeOut(duration: 0.14)
+        )
+        .onChange(of: carrier.held?.id) { if $1 != nil { ui.show(nil) } }
     }
-    .onChange(of: isPressed) { _, pressed in
-      guard !pressed else { return }
-      isSpent = false
-      // The list can unload the row that the gesture belongs to. The window then goes on with it.
-      if NSEvent.pressedMouseButtons & 1 == 0 { cancel() }
-    }
-    .onDisappear { letGo() }
   }
 
   @ViewBuilder private func list(_ plan: SidebarDrag?, _ place: Int?) -> some View {
@@ -131,11 +91,11 @@ private struct SidebarList: View {
   }
 
   private func block(_ group: CompanionGroup, _ plan: SidebarDrag?, _ place: Int?) -> some View {
-    let isHeld = held?.id == group.id
+    let isHeld = carrier.held?.id == group.id
     let folded = store.collapsed.contains(group.id)
     return VStack(spacing: SidebarMetrics.gap) {
       GroupHeader(ui: ui, group: group, selected: group.carries(store.selection), folded: folded)
-        .opacity(isHeld ? 0 : 1)
+        .hiddenAtOnce(isHeld)
         .background { if isHeld { DropSlot() } }
         .highPriorityGesture(drag(group.id))
       if !folded && !isHeld {
@@ -152,10 +112,10 @@ private struct SidebarList: View {
   }
 
   @ViewBuilder private func worktree(_ branch: CompanionBranch) -> some View {
-    let isHeld = held?.id == branch.id
+    let isHeld = carrier.held?.id == branch.id
     VStack(spacing: SidebarMetrics.gap) {
       WorktreeCap(ui: ui, branch: branch)
-        .opacity(isHeld ? 0 : 1)
+        .hiddenAtOnce(isHeld)
         .frame(height: isHeld ? SidebarMetrics.row : SidebarMetrics.cap)
         .background { if isHeld { DropSlot() } }
         .highPriorityGesture(drag(branch.id))
@@ -167,12 +127,10 @@ private struct SidebarList: View {
   }
 
   /// The row itself, above the list. It never leaves the list's own space.
-  private func lifted(_ row: HeldRow, _ plan: SidebarDrag, _ place: Int) -> some View {
+  private func lifted(_ row: RowCarrier<CompanionTarget>.Row, _ plan: SidebarDrag) -> some View {
     let group = store.snapshot.parent(row.id)
     let branch = group?.branches.first { $0.id == row.id }
     let height = branch == nil ? SidebarMetrics.header : SidebarMetrics.row
-    let y = row.isLanding ? plan.top(of: place) + top : row.pointer - row.grab
-    let limit = max(0, viewport.height - height)
     return ZStack {
       if let branch {
         WorktreeCap(ui: ui, branch: branch, lifted: true).frame(width: 188)
@@ -181,85 +139,18 @@ private struct SidebarList: View {
       }
     }
     .offset(
-      x: (branch == nil ? 12 : 40) + (row.isLanding ? 0 : 8), y: min(limit, max(0, y - viewport.minY))
+      x: (branch == nil ? 12 : 40) + (row.isLanding ? 0 : 8), y: carrier.offset(in: plan, height: height)
     )
     .allowsHitTesting(false).accessibilityHidden(true)
     .transition(.asymmetric(insertion: .offset(x: -8), removal: .identity))
   }
 
-  // MARK: Dragging
-
   private func drag(_ id: CompanionTarget) -> some Gesture {
-    DragGesture(minimumDistance: 5, coordinateSpace: .named("Companion"))
-      .updating($isPressed) { _, pressed, _ in pressed = true }
-      .onChanged { event in
-        if held == nil || held?.isLanding == true { lift(id, at: event.startLocation.y) }
-        if held?.id == id { move(to: event.location.y) }
-      }
-      .onEnded { _ in drop() }
-  }
-
-  private func lift(_ id: CompanionTarget, at y: CGFloat) {
-    guard !isSpent, let plan = plan(id) else { return }
-    ui.show(nil)
-    top = origin.top
-    withAnimation(spring) { held = HeldRow(id: id, grab: y - top - plan.top(of: plan.home), pointer: y) }
-    if ui.rowDrag == nil { NSCursor.closedHand.push() }
-    ui.rowDrag = .init(move: { move(to: $0) }, drop: { drop() }, cancel: { cancel() })
-  }
-
-  private func move(to y: CGFloat) {
-    if held?.isLanding == false { held?.pointer = y }
-  }
-
-  private func drop() {
-    guard let row = held, !row.isLanding else { return }
-    if let plan = plan(row.id) {
-      let place = place(of: row, in: plan)
-      if place != plan.home { store.reorder(row.id, onto: plan.sibling(at: place)) }
-    }
-    land(row)
-  }
-
-  private func cancel() {
-    if let row = held, !row.isLanding { land(row) }
-  }
-
-  /// The order is settled. The row glides from the pointer to its place, then its group unfolds.
-  private func land(_ row: HeldRow) {
-    letGo()
-    isSpent = isPressed
-    var landing = row
-    landing.isLanding = true
-    guard let spring else {
-      held = nil
-      return
-    }
-    withAnimation(spring, completionCriteria: .logicallyComplete) {
-      held = landing
-    } completion: {
-      if held == landing { withAnimation(spring) { held = nil } }
-    }
-  }
-
-  private func letGo() {
-    guard ui.rowDrag != nil else { return }
-    ui.rowDrag = nil
-    NSCursor.pop()
-  }
-
-  private var scrollEdge: Edge? {
-    guard let held, !held.isLanding, !viewport.isEmpty else { return nil }
-    if held.pointer < viewport.minY + 16 { return .top }
-    if held.pointer > viewport.maxY - 16 { return .bottom }
-    return nil
-  }
-
-  private func neighbor(at edge: Edge) -> CompanionTarget? {
-    guard let held, let plan = plan(held.id) else { return nil }
-    let start = viewport.minY - top
-    return plan.sibling(
-      beyond: start...(start + viewport.height), above: edge == .top, at: place(of: held, in: plan))
+    carrier.gesture(
+      id, pressed: $isPressed,
+      .init(ui: ui, animation: spring, plan: plan) { plan, place in
+        store.reorder(plan.id, onto: plan.sibling(at: place))
+      })
   }
 
   // MARK: Locating the open chat

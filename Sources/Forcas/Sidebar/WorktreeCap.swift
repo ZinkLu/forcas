@@ -68,8 +68,7 @@ struct WorktreeCap: View {
             .frame(minWidth: 4, maxWidth: .infinity).frame(height: 1)
         }.frame(height: SidebarMetrics.cap)
       }.glassControl().help(branch.title)
-      HostTag(title: branch.host).frame(maxWidth: 72, alignment: .trailing)
-        .fixedSize(horizontal: true, vertical: false).layoutPriority(2).help(branch.host)
+      TagWidth(limit: 72) { HostTag(title: branch.host) }.layoutPriority(2).help(branch.host)
     }
   }
 

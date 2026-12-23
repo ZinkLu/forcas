@@ -384,6 +384,73 @@ final class SidebarPolishTests: XCTestCase {
   }
 
   @MainActor
+  func testACardMovesByItsBodyAndItsEyeOnlyHidesIt() async throws {
+    let ui = try await RenderExamples.window(.bots, usage: RenderExamples.quotas(accounts: 4), shown: 4)
+    let center = ui.store.subscriptions
+    ui.show(.subscriptions)
+    try await withWindow(ui, .light, EmptyView()) { view in
+      // Four cards of 72 pt with a rule after each but the last. The first begins 80 pt below the top.
+      XCTAssertEqual(ui.overlayFrame, CGRect(x: 12, y: 152, width: 376, height: 436))
+      let send = try mouse(in: view, x: 150)
+      defer { view.window?.orderOut(nil) }
+      try send(.leftMouseDown, 268)
+      try send(.leftMouseDragged, 282)
+      try send(.leftMouseDragged, 420)
+      try await Task.sleep(for: .milliseconds(330))
+      XCTAssertNotNil(ui.rowDrag)
+      XCTAssertEqual(ui.overlay, .subscriptions, "the panel stays open")
+      XCTAssertEqual(ui.overlayFrame.height, 432, "the card took its rule with it")
+      XCTAssertEqual(center.entries.map(\.percent), [48, 47, 46, 45])
+      try send(.leftMouseUp, 420)
+      try await Task.sleep(for: .milliseconds(60))
+      XCTAssertNil(ui.rowDrag)
+      XCTAssertEqual(center.entries.map(\.percent), [47, 46, 48, 45])
+      try await Task.sleep(for: .milliseconds(420))
+      XCTAssertEqual(ui.overlayFrame.height, 436)
+
+      let press = try mouse(in: view, x: 356)
+      try press(.leftMouseDown, 252)
+      try press(.leftMouseDragged, 300)
+      XCTAssertNil(ui.rowDrag, "the eye does not lift the card")
+      try press(.leftMouseUp, 300)
+      try press(.leftMouseDown, 252)
+      try press(.leftMouseUp, 252)
+      try await Task.sleep(for: .milliseconds(60))
+      XCTAssertEqual(center.pinned.map(\.percent), [46, 48, 45])
+      XCTAssertEqual(center.entries.map(\.percent), [47, 46, 48, 45], "a hidden card keeps its place")
+    }
+  }
+
+  @MainActor
+  func testTheTooltipOfUsageOpensAfterAMomentAndGoesWithThePointer() async throws {
+    let hover = RailHover()
+    let first = CGRect(x: 112, y: 596, width: 28, height: 24)
+    hover.enterAccount("a", anchor: first)
+    XCTAssertNil(hover.account)
+    try await Task.sleep(for: .milliseconds(140))
+    XCTAssertEqual(hover.account, .init(id: "a", anchor: first))
+    // The pointer can reach the next account before it has left this one.
+    hover.enterAccount("b", anchor: first.offsetBy(dx: 40, dy: 0))
+    hover.leaveAccount("a")
+    XCTAssertNil(hover.account)
+    try await Task.sleep(for: .milliseconds(140))
+    XCTAssertEqual(hover.account?.id, "b")
+    hover.moveAccount("b", to: first)
+    XCTAssertEqual(hover.account?.anchor, first)
+    hover.clear()
+    XCTAssertNil(hover.account)
+
+    // The numbers of `usageTooltip` in the sidebar and on the rail.
+    var layout = CompanionLayout(minimal: false, files: false)
+    XCTAssertEqual(UsageHint.corner(for: first, usage: nil, in: layout), CGPoint(x: 104, y: 588))
+    let wide = first.offsetBy(dx: 900, dy: 0)
+    XCTAssertEqual(UsageHint.corner(for: wide, usage: nil, in: layout).x, 656, "it stays in the window")
+    layout.minimal = true
+    let usage = CGRect(x: 4, y: 445, width: 28, height: 103)
+    XCTAssertEqual(UsageHint.corner(for: first, usage: usage, in: layout), CGPoint(x: 40, y: 548))
+  }
+
+  @MainActor
   func testStaleExitCannotCancelNextIconOrOrphanTheChild() async throws {
     let hover = RailHover()
     let first = RenderExamples.projects()[1].id

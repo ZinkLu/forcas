@@ -7,12 +7,14 @@ struct ControlLens<S: InsettableShape>: View {
   let shape: S
   let fill: Color
   let edge: Color
+  /// The light along the upper edge.
+  var rim: Color?
   @Environment(\.glassPalette) private var glass
 
   var body: some View {
     ZStack {
       ShadowOnly(shape: shape, color: glass.sheetShadow, radius: 2, y: 1)
-      shape.fill(fill.shadow(.inner(color: glass.rim, radius: 0.5, y: 1)))
+      shape.fill(fill.shadow(.inner(color: rim ?? glass.rim, radius: 0.5, y: 1)))
       OuterEdge(shape: shape, color: edge)
     }.allowsHitTesting(false)
   }
@@ -81,8 +83,8 @@ extension View {
     modifier(RowSurface(selected: selected, hovered: hovered, radius: radius))
   }
 
-  func controlLens<S: InsettableShape>(_ shape: S, fill: Color, edge: Color) -> some View {
-    background { ControlLens(shape: shape, fill: fill, edge: edge) }
+  func controlLens<S: InsettableShape>(_ shape: S, fill: Color, edge: Color, rim: Color? = nil) -> some View {
+    background { ControlLens(shape: shape, fill: fill, edge: edge, rim: rim) }
   }
 }
 

@@ -130,7 +130,6 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
     XCTAssertEqual(center.hostCount, 4)
     XCTAssertEqual(center.entries.count, 4)
     XCTAssertEqual(center.entries.first?.hosts, ["rzbox", "gpu-01"])
-    XCTAssertEqual(codex.windows.map { SubscriptionRow.label($0) }, ["5h · resets 32m", "7d weekly"])
     center.showInPill = true
     XCTAssertFalse(IndicatorProfile(store).quota)
     for item in center.entries.prefix(2) { center.togglePin(item.id) }
@@ -139,7 +138,7 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
     let ui = CompanionUI(store: store)
     ui.toggle(.subscriptions)
     try await renderWindow(ui, name: "subscriptions")
-    XCTAssertEqual(ui.overlayFrame.size, .init(width: 376, height: 394))
+    XCTAssertEqual(ui.overlayFrame.size, .init(width: 376, height: 436))
     for item in center.pinned { center.togglePin(item.id) }
     XCTAssertFalse(IndicatorProfile(store).quota)
   }

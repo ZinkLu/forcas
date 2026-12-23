@@ -225,20 +225,3 @@ struct JumpTag: View {
     }.help(detail)
   }
 }
-
-/// Offers its content at most `limit` points and keeps the content's own width. A max-width frame
-/// would stretch a short tag to the limit, and a fixed size would let a long one overflow.
-private struct TagWidth: Layout {
-  let limit: CGFloat
-
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    guard let content = subviews.first else { return .zero }
-    return content.sizeThatFits(.init(width: min(proposal.width ?? limit, limit), height: proposal.height))
-  }
-
-  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    subviews.first?.place(
-      at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
-      proposal: .init(width: bounds.width, height: bounds.height))
-  }
-}

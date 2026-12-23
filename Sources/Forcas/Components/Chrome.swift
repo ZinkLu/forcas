@@ -173,6 +173,7 @@ struct PillButton: View {
   }
 }
 
+// elyx: blocks/subscriptions-popover.elyx#subscriptionsPopover.footerToggle.switchPill
 struct GlassSwitch: View {
   @Environment(\.glassPalette) private var glass
   let name: String
@@ -181,56 +182,29 @@ struct GlassSwitch: View {
     Button {
       withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) { value.toggle() }
     } label: {
-      Capsule().fill(value ? glass.accent : glass.strong).frame(width: 32, height: 16)
-        .overlay(alignment: value ? .trailing : .leading) {
-          Circle().fill(value ? glass.inverted : glass.primary).frame(width: 12, height: 12).padding(
-            .horizontal, 2)
-        }
+      Circle().fill(value ? glass.inverted : glass.primary).frame(width: 12, height: 12)
+        .padding(.horizontal, 2).frame(width: 32, height: 16, alignment: value ? .trailing : .leading)
+        .controlLens(
+          Capsule(), fill: value ? glass.inkButton : glass.strong, edge: glass.glassEdge,
+          rim: glass.borderPillEdge)
     }.glassControl().accessibilityLabel(name).accessibilityValue(value ? "On" : "Off")
   }
 }
 
-struct SlidingChoice<Value: Hashable, Label: View>: View {
-  @Environment(\.glassPalette) private var glass
-  @Environment(\.accessibilityReduceMotion) private var reduce
-  @Namespace private var track
-  var values: [Value]
-  var selection: Value
-  var vertical = false
-  var height: CGFloat = 28
-  var segmentWidth: ((Value) -> CGFloat)?
-  let choose: (Value) -> Void
-  @ViewBuilder var label: (Value) -> Label
+/// Offers its content at most `limit` points and keeps the content's own width. A max-width frame
+/// would stretch a short tag to the limit, and a fixed size would let a long one overflow.
+struct TagWidth: Layout {
+  let limit: CGFloat
 
-  var body: some View {
-    let layout = vertical ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
-    layout {
-      ForEach(values, id: \.self) { value in
-        let active = selection == value
-        Button {
-          choose(value)
-        } label: {
-          label(value).foregroundStyle(active ? glass.primary : glass.secondary)
-            .frame(maxWidth: .infinity).frame(width: segmentWidth?(value), height: height)
-            .background {
-              if active {
-                Capsule().fill(glass.thumb)
-                  .overlay {
-                    Capsule().strokeBorder(
-                      LinearGradient(
-                        colors: [glass.rim, .clear], startPoint: .top, endPoint: .center),
-                      lineWidth: CompanionLayout.hairline)
-                  }
-                  .shadow(color: glass.sheetShadow, radius: 2, y: 1)
-                  .matchedGeometryEffect(id: "thumb", in: track)
-              }
-            }.highlightOnHover(radius: height / 2)
-        }.glassControl().accessibilityAddTraits(active ? .isSelected : [])
-      }
-    }.padding(vertical || height == 24 ? 4 : 2).glassBox(
-      glass.track, radius: vertical ? 20 : (height + 4) / 2, stroke: glass.subtle
-    )
-    .animation(reduce ? nil : .spring(response: 0.26, dampingFraction: 0.86), value: selection)
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard let content = subviews.first else { return .zero }
+    return content.sizeThatFits(.init(width: min(proposal.width ?? limit, limit), height: proposal.height))
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    subviews.first?.place(
+      at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
+      proposal: .init(width: bounds.width, height: bounds.height))
   }
 }
 

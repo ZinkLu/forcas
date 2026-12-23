@@ -29,9 +29,17 @@ struct UsageStrip: View {
 
   @ObservedObject var ui: CompanionUI
   @ObservedObject var center: SubscriptionCenter
-  var rail = false
+  @ObservedObject private var hover: RailHover
+  let rail: Bool
   @State private var frame: CGRect = .zero
   @Environment(\.glassPalette) private var glass
+
+  init(ui: CompanionUI, center: SubscriptionCenter, rail: Bool = false) {
+    self.ui = ui
+    self.center = center
+    self.rail = rail
+    hover = ui.hover
+  }
 
   private var isOpen: Bool { ui.overlay == .subscriptions }
 
@@ -64,18 +72,19 @@ struct UsageStrip: View {
   private func items(_ entries: [Subscription]) -> some View {
     let layout = rail ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
     return layout {
-      ForEach(entries) { entry in UsageItem(entry: entry, rail: rail, open: open) }
+      ForEach(entries) { entry in UsageItem(ui: ui, entry: entry, rail: rail, open: open) }
     }.padding(rail ? .vertical : .horizontal, rail ? 6 : 8)
   }
 
-  /// Usage stays one surface. Its panel lights up all of it.
+  /// Usage stays one surface. Its panel and its tooltips light up all of it.
   private func capsule(_ content: some View) -> some View {
     let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+    let isLit = isOpen || hover.account != nil
     return content.frame(width: rail ? 28 : nil, height: rail ? nil : 24).contentShape(shape)
-      .background(isOpen ? glass.active : glass.track, in: shape)
+      .background(isLit ? glass.active : glass.track, in: shape)
       .clipShape(shape)
       .overlay {
-        shape.strokeBorder(isOpen ? glass.focus : glass.hairline, lineWidth: CompanionLayout.hairline)
+        shape.strokeBorder(isLit ? glass.focus : glass.hairline, lineWidth: CompanionLayout.hairline)
           .allowsHitTesting(false)
       }
       .frameInCompanion(place)
@@ -85,25 +94,40 @@ struct UsageStrip: View {
 /// One account: its provider and the percentage of its fullest window.
 // elyx: controls/badge.elyx#usageItem
 private struct UsageItem: View {
+  let ui: CompanionUI
   let entry: Subscription
   let rail: Bool
   let open: () -> Void
+  @State private var box: CGRect = .zero
   @Environment(\.glassPalette) private var glass
 
   var body: some View {
     let layout = rail ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 3))
     Button(action: open) {
       layout {
-        Glyph(entry.account.provider).foregroundStyle(glass.agent)
-        Text(verbatim: String(entry.percent)).font(CompanionType.micro.medium).fixedSize()
-          .foregroundStyle(glass.usage(entry.percent))
+        IdentityGlyph(icon: AgentLabel.icon(entry.account.provider)).foregroundStyle(glass.agent)
+        Text(verbatim: entry.fill.map(String.init) ?? "—").font(CompanionType.micro.medium).fixedSize()
+          .foregroundStyle(glass.usage(entry.fill ?? 0))
           .frame(height: rail ? 11 : 12)
-      }.frame(minWidth: 28).frame(height: rail ? 25 : 24)
-    }.glassControl().help(summary).accessibilityLabel(summary)
+      }.frame(minWidth: 28).frame(height: rail ? 25 : 24).contentShape(Rectangle())
+    }.glassControl().accessibilityLabel(summary)
+      .frameInCompanion { frame in
+        box = frame
+        ui.hover.moveAccount(entry.id, to: frame)
+      }
+      .onHover { inside in
+        if inside, ui.overlay == nil, ui.rowDrag == nil {
+          ui.hover.enterAccount(entry.id, anchor: box)
+        } else {
+          ui.hover.leaveAccount(entry.id)
+        }
+      }
+      .onDisappear { ui.hover.leaveAccount(entry.id) }
   }
 
   private var summary: String {
-    [entry.title, "\(entry.percent)%", entry.hosts.joined(separator: ", ")].joined(separator: " · ")
+    [entry.title, entry.mainLine()?.value, entry.hosts.joined(separator: ", ")].compactMap { $0 }
+      .joined(separator: " · ")
   }
 }
 

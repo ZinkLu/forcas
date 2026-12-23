@@ -20,15 +20,34 @@ public struct HostQuotas: Equatable, Sendable, Identifiable {
     self.readAt = readAt
     self.isOnline = isOnline
   }
+
+  /// When the host itself read these numbers. A failed read keeps the time of the last good one.
+  func readAt(_ usage: OrcaAccountUsage) -> Date {
+    usage.updatedAt > 0 ? Date(timeIntervalSince1970: usage.updatedAt / 1000) : readAt
+  }
+
+  var newest: Date { accounts.map(readAt).max() ?? readAt }
 }
 
 /// One account, with every host it is signed in on.
 public struct Subscription: Equatable, Sendable, Identifiable {
+  public struct Login: Equatable, Sendable, Identifiable {
+    /// The host.
+    public let id: String
+    public let label: String
+    public let isOnline: Bool
+    public let readAt: Date
+    public var isLocal: Bool { label == "Local" }
+  }
+
   public let id: String
   public let account: OrcaAccountUsage
-  public let hosts: [String]
+  public let logins: [Login]
+  public var hosts: [String] { logins.map(\.label) }
   /// Those of `hosts` that can't be asked now.
-  public let offlineHosts: [String]
+  public var offlineHosts: [String] { logins.filter { !$0.isOnline }.map(\.label) }
+  /// When the numbers of `account` were read.
+  public let readAt: Date
   /// How full the fullest window is.
   public let percent: Int
   /// Every host is offline and every window in the last reading has begun again since.
@@ -37,7 +56,9 @@ public struct Subscription: Equatable, Sendable, Identifiable {
   /// of earlier versions.
   let aliases: [String]
 
-  public var isOffline: Bool { offlineHosts.count == hosts.count }
+  public var isOffline: Bool { !logins.contains(where: \.isOnline) }
+  /// Nil when no number says anything, such as for an account that pays as it goes.
+  public var fill: Int? { awaitsReset || account.windows.isEmpty ? nil : percent }
   public var title: String {
     let name =
       ["opencode-go": "OpenCode Go", "minimax": "MiniMax"][account.provider] ?? account.provider.capitalized
@@ -82,17 +103,22 @@ public struct Subscription: Equatable, Sendable, Identifiable {
           ($0.usage.cached ? 0 : 1, $0.usage.updatedAt) < ($1.usage.cached ? 0 : 1, $1.usage.updatedAt)
         })
       else { return nil }
-      var labels: [String] = []
-      for reading in group where !labels.contains(reading.host.label) { labels.append(reading.host.label) }
-      let online = Set(group.filter(\.host.isOnline).map(\.host.label))
-      let current = best.usage.windows.filter { !online.isEmpty || !$0.hasReset(at: now) }
+      var logins: [Login] = []
+      for host in group.map(\.host) where !logins.contains(where: { $0.id == host.id }) {
+        let times = group.filter { $0.host.id == host.id }.map { host.readAt($0.usage) }
+        logins.append(
+          .init(
+            id: host.id, label: host.label, isOnline: host.isOnline, readAt: times.max() ?? host.readAt))
+      }
+      let isOnline = logins.contains(where: \.isOnline)
+      let current = best.usage.windows.filter { isOnline || !$0.hasReset(at: now) }
       var aliases = loose[key].map { [$0] } ?? []
       for reading in group {
         let old = legacyID(reading.usage, host: reading.host.id)
         if old != key, !aliases.contains(old) { aliases.append(old) }
       }
       return Self(
-        id: key, account: best.usage, hosts: labels, offlineHosts: labels.filter { !online.contains($0) },
+        id: key, account: best.usage, logins: logins, readAt: best.host.readAt(best.usage),
         percent: Int((OrcaQuotaWindow.fullest(of: current)?.percent ?? 0).rounded()),
         awaitsReset: current.isEmpty && !best.usage.windows.isEmpty, aliases: aliases)
     }
