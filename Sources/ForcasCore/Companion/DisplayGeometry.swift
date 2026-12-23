@@ -125,4 +125,13 @@ public struct WindowPlace: Equatable, Sendable {
   }
 
   public static func top(of frame: CGRect) -> CGPoint { CGPoint(x: frame.midX, y: frame.maxY) }
+
+  #if DEBUG
+    public mutating func restoreDevFrame(_ frame: CGRect, isEnlarged: Bool, hasCustomSize: Bool) {
+      self.isEnlarged = isEnlarged
+      chosen = hasCustomSize && !isEnlarged ? frame.size : nil
+      anchor = isEnlarged ? nil : Self.top(of: frame)
+      earlier = nil
+    }
+  #endif
 }

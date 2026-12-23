@@ -108,6 +108,10 @@ final class IslandWindowController: NSObject {
   private var rect: CGRect { state.sample.pose.frame }
   private var screens: [DisplayGeometry] { NSScreen.screens.map(\.displayGeometry) }
   private var isReduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+  #if DEBUG
+    var onDevStateChange: (() -> Void)?
+    private var devInitiallyHidden = false
+  #endif
 
   init?(ui: CompanionUI) {
     guard let display = (NSScreen.main ?? NSScreen.screens.first)?.displayGeometry else { return nil }
@@ -189,6 +193,16 @@ final class IslandWindowController: NSObject {
 
   func start() {
     ui.store.start()
+    #if DEBUG
+      if devInitiallyHidden {
+        devInitiallyHidden = false
+        return
+      }
+      if presentation == .notch {
+        panel.orderFront(nil)
+        return
+      }
+    #endif
     panel.makeKeyAndOrderFront(nil)
   }
   func stop() {
@@ -224,6 +238,9 @@ final class IslandWindowController: NSObject {
     NSApp.activate()
     // Arriving at a writable chat puts the keyboard in its composer, unless something else holds it.
     if changed { ui.requestComposerFocus() }
+    #if DEBUG
+      onDevStateChange?()
+    #endif
   }
 
   /// The window grows out of the small panel, from the middle of its upper side.
@@ -256,6 +273,14 @@ final class IslandWindowController: NSObject {
     animate(to: foldedPose())
     panel.makeKeyAndOrderFront(nil)
     NSApp.activate()
+    installOutsideClickMonitor()
+    #if DEBUG
+      onDevStateChange?()
+    #endif
+  }
+
+  private func installOutsideClickMonitor() {
+    guard outsideClick == nil else { return }
     outsideClick = NSEvent.addGlobalMonitorForEvents(matching: [
       .leftMouseDown, .rightMouseDown, .otherMouseDown
     ]) { [weak self] event in
@@ -309,6 +334,9 @@ final class IslandWindowController: NSObject {
     releaseKeyboard()
     ui.store.setVisible(false)
     animate(to: foldedPose())
+    #if DEBUG
+      onDevStateChange?()
+    #endif
   }
   /// The notch never takes typing. `resignKey()` is only AppKit's notification hook and
   /// leaves the panel key, so keystrokes would still reach a hidden composer, terminal or
@@ -328,6 +356,9 @@ final class IslandWindowController: NSObject {
     panel.orderOut(nil)
     ui.store.setVisible(false)
     if let target = animation?.destination { finish(target) }
+    #if DEBUG
+      onDevStateChange?()
+    #endif
   }
   /// Where the window stands, or where it is on its way to.
   private var destination: CGRect { animation?.destination.frame ?? rect }
@@ -338,6 +369,9 @@ final class IslandWindowController: NSObject {
     ui.show(nil)
     place.zoom(from: destination)
     animate(to: expandedPose(), spring: .zoom)
+    #if DEBUG
+      onDevStateChange?()
+    #endif
   }
 
   /// Another display does not know the place that the window had on this one.
@@ -417,6 +451,9 @@ final class IslandWindowController: NSObject {
       ui.store.keepNotch(at: metrics.placement(edge, middle: edge.isVertical ? rest.midY : rest.midX))
     }
     if sticky { collapse() } else { resize() }
+    #if DEBUG
+      onDevStateChange?()
+    #endif
   }
 
   /// Hover, and the cursor at the sides of the window.
@@ -651,6 +688,9 @@ final class IslandWindowController: NSObject {
     guard stretch != nil else { return }
     stretch = nil
     finish(expandedPose())
+    #if DEBUG
+      onDevStateChange?()
+    #endif
   }
 
   private func take(_ frame: CGRect, moving: Bool = false) {
@@ -671,6 +711,9 @@ final class IslandWindowController: NSObject {
     take(frame)
     panel.invalidateShadow()
     settleSize()
+    #if DEBUG
+      onDevStateChange?()
+    #endif
   }
 
   /// The sides come before everything that lies under them.
@@ -847,7 +890,73 @@ final class IslandWindowController: NSObject {
     let dy = target.frame.midY - rect.midY
     let speed = (current.velocity.x * dx + current.velocity.y * dy) / max(64, dx * dx + dy * dy)
     animate(to: target, velocity: speed)
+    #if DEBUG
+      onDevStateChange?()
+    #endif
   }
+
+  #if DEBUG
+    func devWindowSnapshotState() -> (
+      presentation: DevSessionSnapshot.Presentation, frame: CGRect, isEnlarged: Bool, hasCustomSize: Bool
+    ) {
+      let currentPresentation: DevSessionSnapshot.Presentation
+      if !panel.isVisible {
+        currentPresentation = .hidden
+      } else {
+        switch presentation {
+        case .window: currentPresentation = .window
+        case .notch: currentPresentation = .notch
+        case .sticky: currentPresentation = .sticky
+        }
+      }
+      let frame =
+        expanded
+        ? destination : place.frame(minimal: ui.store.minimal, files: ui.store.showingFiles, on: active)
+      return (currentPresentation, frame, place.isEnlarged, place.chosen != nil)
+    }
+
+    func applyDevWindowSnapshot(_ snapshot: DevSessionSnapshot) {
+      if let savedFrame = snapshot.windowFrame?.cgRect {
+        if let display = MagneticSnapEngine.screen(
+          at: CGPoint(x: savedFrame.midX, y: savedFrame.midY), on: screens)
+        {
+          active = display
+        }
+        place.restoreDevFrame(
+          savedFrame, isEnlarged: snapshot.isEnlarged, hasCustomSize: snapshot.hasCustomSize)
+      }
+      devInitiallyHidden = false
+      switch snapshot.presentation {
+      case .window:
+        presentation = .window
+        panel.acceptsKeyboard = true
+        ui.store.setVisible(true)
+        finish(expandedPose())
+      case .notch:
+        presentation = .notch
+        panel.acceptsKeyboard = false
+        ui.store.setVisible(false)
+        finish(foldedPose())
+      case .sticky:
+        presentation = .sticky
+        ui.showsPanel = true
+        panel.acceptsKeyboard = true
+        ui.store.setVisible(true)
+        var next = moor()
+        next.opened = next.rect
+        berth = next
+        opened = ProcessInfo.processInfo.systemUptime
+        finish(foldedPose())
+        installOutsideClickMonitor()
+      case .hidden:
+        presentation = .window
+        panel.acceptsKeyboard = false
+        ui.store.setVisible(false)
+        devInitiallyHidden = true
+        finish(expandedPose())
+      }
+    }
+  #endif
 
   @objc private func resignedKey(_ note: Notification) {
     ui.resignKey()

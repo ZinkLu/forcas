@@ -386,7 +386,7 @@ struct ChatHistory: View {
     self.turn = turn
     self.turn.suppressBotMarkers = false
     self.callbacks = callbacks
-    if !isCompact, let segments, CanvasPage.url != nil {
+    if !isCompact, let segments, CanvasPage.isAvailable {
       canvas = .init(
         segments: segments, rows: rows, turn: turn, heads: threads.heads, queue: queue,
         queueActions: queueActions, callbacks: callbacks)

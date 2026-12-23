@@ -18,6 +18,11 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
   private let ui = CompanionUI(store: .init(primary: ApplicationDelegate.primary()))
   private var controller: IslandWindowController?
   private lazy var hotKey = GlobalHotKey { [weak self] in self?.controller?.toggle() }
+  #if DEBUG
+    private var devHotReload: DevHotReloadCoordinator?
+    private var pendingDevSnapshot: DevSessionSnapshot?
+    private var devReloadExiting = false
+  #endif
 
   /// The window draws the panel of `/resume` and the Agents of the composer. Every other host's store
   /// takes these two from this one.
@@ -32,13 +37,34 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     SidebarArtwork.configureResourceRoots(AppResources.resourceRoots)
     NSApp.mainMenu = menus()
     ui.onQuit = { NSApp.terminate(nil) }
+    #if DEBUG
+      if let coordinator = DevHotReloadCoordinator.fromEnvironment() {
+        devHotReload = coordinator
+        if let snapshot = coordinator.consumeInitialSnapshot() {
+          pendingDevSnapshot = snapshot
+          ui.store.applyDevLayoutSnapshot(snapshot)
+        }
+      }
+    #endif
     startController()
     if !hotKey.install() { ui.store.error = "⌥Space is unavailable" }
   }
   private func startController() {
     guard controller == nil else { return }
-    controller = IslandWindowController(ui: ui)
-    controller?.start()
+    let created = IslandWindowController(ui: ui)
+    controller = created
+    #if DEBUG
+      if let created {
+        let snapshot = pendingDevSnapshot
+        pendingDevSnapshot = nil
+        if let snapshot { created.applyDevWindowSnapshot(snapshot) }
+        devHotReload?.attach(controller: created, ui: ui, pendingSnapshot: snapshot) { [weak self] in
+          self?.devReloadExiting = true
+          NSApp.terminate(nil)
+        }
+      }
+    #endif
+    created?.start()
   }
   func applicationDidChangeScreenParameters(_ notification: Notification) {
     if controller == nil { startController() }
@@ -59,6 +85,12 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
       ui.store.error = "Saving file"
       return .terminateCancel
     }
+    #if DEBUG
+      if devReloadExiting {
+        devHotReload?.saveNow()
+        return .terminateNow
+      }
+    #endif
     if ui.store.files.dirty {
       controller?.expand()
       ui.show(.discardAndQuit)
@@ -67,6 +99,10 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     return .terminateNow
   }
   func applicationWillTerminate(_ notification: Notification) {
+    #if DEBUG
+      devHotReload?.saveNow()
+      devHotReload?.stop()
+    #endif
     hotKey.invalidate()
     controller?.stop()
   }

@@ -427,4 +427,100 @@ final class CanvasTests: XCTestCase {
     bridge.receive(.openImage(key))
     XCTAssertEqual(opened, [.pictures([image], 0)])
   }
+
+  #if DEBUG
+    func testDevCanvasURLValidationAcceptsLoopbackOnly() throws {
+      XCTAssertEqual(
+        CanvasPage.validatedDevURL(from: "http://127.0.0.1:5173")?.absoluteString,
+        "http://127.0.0.1:5173/")
+      XCTAssertEqual(
+        CanvasPage.validatedDevURL(from: "  http://127.0.0.1:5173/  ")?.absoluteString,
+        "http://127.0.0.1:5173/")
+      XCTAssertEqual(
+        CanvasPage.validatedDevURL(from: "http://LOCALHOST:5174/index.html")?.absoluteString,
+        "http://LOCALHOST:5174/index.html")
+
+      let rejected: [String?] = [
+        nil, "", "   ", "https://127.0.0.1:5173", "https://localhost:5173",
+        "http://127.0.0.1", "http://localhost", "http://127.0.0.1:0", "http://127.0.0.1:65536",
+        "http://0.0.0.0:5173", "http://192.168.1.20:5173", "http://example.com:5173",
+        "http://127.0.0.1.evil.test:5173", "http://user@127.0.0.1:5173",
+        "http://user:pass@localhost:5173", "file:///tmp/index.html", "javascript:alert(1)",
+        "ws://127.0.0.1:5173", "http://127.0.0.1:5173/?foo=bar", "http://127.0.0.1:5173/#hash",
+        "http://127.0.0.1:5173/\n"
+      ]
+      for raw in rejected {
+        XCTAssertNil(CanvasPage.validatedDevURL(from: raw), "Should reject \(String(describing: raw))")
+      }
+
+      let target = try XCTUnwrap(CanvasPage.validatedDevURL(from: "http://127.0.0.1:5173"))
+      XCTAssertTrue(CanvasPage.matchesDevOrigin(URL(string: "http://127.0.0.1:5173/"), target: target))
+      XCTAssertTrue(
+        CanvasPage.matchesDevOrigin(URL(string: "http://127.0.0.1:5173/index.html?t=1"), target: target))
+      XCTAssertFalse(CanvasPage.matchesDevOrigin(URL(string: "http://127.0.0.1:5174/"), target: target))
+      XCTAssertFalse(CanvasPage.matchesDevOrigin(URL(string: "http://localhost:5173/"), target: target))
+      XCTAssertFalse(CanvasPage.matchesDevOrigin(URL(string: "https://127.0.0.1:5173/"), target: target))
+      XCTAssertFalse(CanvasPage.matchesDevOrigin(URL(string: "http://example.com:5173/"), target: target))
+
+      // Invalid URL passed to CanvasBridge falls back cleanly to bundled page.
+      let fallback = CanvasBridge(screen: CanvasScreen(), devURL: URL(string: "https://evil.example:5173"))
+      XCTAssertNil(fallback.activeDevURL)
+    }
+
+    func testDevReadyHandshakeReplaysFullStateAfterReload() async throws {
+      _ = NSApplication.shared
+      XCTAssertEqual(CanvasAction(["action": "ready"]), .ready)
+
+      let bridge = CanvasBridge(screen: CanvasScreen(), devURL: nil)
+      let view = bridge.makeView()
+      let window = self.window(around: view)
+      defer {
+        bridge.dismantle(view)
+        window.close()
+      }
+
+      let items = [
+        try message("u1", "Before reload", role: "user"),
+        try item(
+          "a1",
+          [
+            "kind": "message", "role": "assistant", "streaming": true,
+            "blocks": [["type": "text", "text": "Streaming reply stays intact"]]
+          ])
+      ]
+      bridge.show(
+        .init(
+          session: "dev-session", isLoaded: true, source: source(items, working: true),
+          look: .init(isDark: true, hasContrast: true, isSolid: true, isPaused: false),
+          visuals: .init(), details: .init()))
+
+      for _ in 0..<500 where !bridge.isPainted { try await Task.sleep(for: .milliseconds(20)) }
+      XCTAssertTrue(bridge.isPainted)
+
+      // Simulate a Vite HMR full-reload wiping DOM rows and theme flags before sending `ready`.
+      _ = try await view.evaluateJavaScript(
+        """
+        document.documentElement.dataset.theme = 'light';
+        document.documentElement.dataset.contrast = '';
+        document.documentElement.dataset.material = '';
+        window.forcas.apply({ session: 'wiped', rev: 0, ops: [{ op: 'reset', rows: [] }] });
+        """)
+      let clearedText = try await view.evaluateJavaScript("document.body.innerText") as? String ?? ""
+      XCTAssertFalse(clearedText.contains("Before reload"))
+
+      bridge.receive(.ready)
+      for _ in 0..<500 where !bridge.isPainted { try await Task.sleep(for: .milliseconds(20)) }
+      XCTAssertTrue(bridge.isPainted)
+
+      let replayedText = try await view.evaluateJavaScript("document.body.innerText") as? String ?? ""
+      XCTAssertTrue(replayedText.contains("Before reload"))
+      XCTAssertTrue(replayedText.contains("Streaming reply stays intact"))
+      let theme = try await view.evaluateJavaScript("document.documentElement.dataset.theme") as? String
+      let contrast = try await view.evaluateJavaScript("document.documentElement.dataset.contrast") as? String
+      let material = try await view.evaluateJavaScript("document.documentElement.dataset.material") as? String
+      XCTAssertEqual(theme, "dark")
+      XCTAssertEqual(contrast, "more")
+      XCTAssertEqual(material, "solid")
+    }
+  #endif
 }

@@ -38,6 +38,9 @@ enum CanvasAction: Equatable {
   case latest(Bool)
   case painted(session: String)
   case resync(session: String)
+  #if DEBUG
+    case ready
+  #endif
 
   static let longestMessage = 8 * 1_048_576
 
@@ -102,6 +105,9 @@ enum CanvasAction: Equatable {
     case "latest": result = raw["show"]?.boolValue.map { .latest($0) }
     case "painted": result = word("session").map { .painted(session: $0) }
     case "resync": result = word("session").map { .resync(session: $0) }
+    #if DEBUG
+      case "ready": result = .ready
+    #endif
     default: break
     }
     guard let action = result else { return nil }

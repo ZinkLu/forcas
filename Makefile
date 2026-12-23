@@ -1,13 +1,14 @@
 SHELL := /usr/bin/env bash
 VERSION ?= $(shell tr -d '[:space:]' < VERSION)
 
-.PHONY: help format lint build test perf check probe probe-paired probe-isolated hooks clean app dmg render editor canvas check-canvas tokens audit-chat
+.PHONY: help dev format lint build test perf check probe probe-paired probe-isolated hooks clean app dmg render editor canvas check-canvas tokens audit-chat
 ORCA_REPO ?= $(if $(wildcard ../orca-repo/src/shared),../orca-repo,$(HOME)/code/opensources/orca-repo)
 
 help:
 	@echo "Forcas (v$(VERSION)) — macOS companion for Orca"
 	@echo ""
 	@echo "Quality & Verification:"
+	@echo "  make dev           Run Forcas in hot-reload dev mode (Vite HMR + Swift rebuild)"
 	@echo "  make format        Format all Swift sources with swift-format"
 	@echo "  make lint          Run swift-format lint (--strict)"
 	@echo "  make build         Build Forcas and its libraries (-warnings-as-errors)"
@@ -27,6 +28,9 @@ help:
 	@echo "  make probe-paired  Read existing paired hosts and reconnect to them (counts only)"
 	@echo "  make hooks         Install .githooks/pre-commit into local git config"
 	@echo "  make clean         Remove .build/ and dist/"
+
+dev:
+	@./Scripts/dev.sh
 
 format:
 	@./Scripts/format.sh

@@ -32,6 +32,49 @@ enum CanvasPage {
 
   /// Formulas come from `Render/`, next to `Canvas/`.
   static var folder: URL? { url?.deletingLastPathComponent().deletingLastPathComponent() }
+
+  #if DEBUG
+    static let devURLKey = "FORCAS_DEV_CANVAS_URL"
+
+    /// Only loopback HTTP URLs (`http://127.0.0.1:<port>[/path]` or `http://localhost:<port>[/path]`)
+    /// are permitted for the Vite HMR dev server. Anything else returns nil and falls back to the bundle.
+    static func validatedDevURL(from raw: String?) -> URL? {
+      guard let raw,
+        !raw.unicodeScalars.contains(where: { $0.value < 32 || $0.value == 127 })
+      else { return nil }
+      let trimmed = raw.trimmingCharacters(in: .whitespaces)
+      guard !trimmed.isEmpty,
+        !trimmed.unicodeScalars.contains(where: { $0.value <= 32 || $0.value == 127 }),
+        var components = URLComponents(string: trimmed),
+        components.scheme?.lowercased() == "http",
+        components.user == nil, components.password == nil,
+        components.query == nil, components.fragment == nil,
+        let host = components.host?.lowercased(), host == "127.0.0.1" || host == "localhost",
+        let port = components.port, (1...65_535).contains(port)
+      else { return nil }
+      if components.path.isEmpty { components.path = "/" }
+      return components.url
+    }
+
+    static var devURL: URL? {
+      validatedDevURL(from: ProcessInfo.processInfo.environment[devURLKey])
+    }
+
+    static func matchesDevOrigin(_ candidate: URL?, target: URL) -> Bool {
+      guard let candidate,
+        let lhs = URLComponents(url: candidate, resolvingAgainstBaseURL: true),
+        let rhs = URLComponents(url: target, resolvingAgainstBaseURL: true)
+      else { return false }
+      return lhs.scheme?.lowercased() == "http"
+        && lhs.host?.lowercased() == rhs.host?.lowercased()
+        && lhs.port == rhs.port
+        && lhs.user == nil && lhs.password == nil
+    }
+
+    static var isAvailable: Bool { devURL != nil || url != nil }
+  #else
+    static var isAvailable: Bool { url != nil }
+  #endif
 }
 
 final class CanvasWebView: WKWebView {
@@ -114,6 +157,10 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   private var isSending = false
   private var needsFlush = false
   private var failures = 0
+  private var navigationEpoch = 0
+  #if DEBUG
+    private(set) var activeDevURL: URL?
+  #endif
   private var lastSent = ContinuousClock.now - .seconds(1)
   private var timer: Task<Void, Never>?
   private var curtain: Task<Void, Never>?
@@ -130,11 +177,20 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   /// Pictures that a text names, by the keys of the page.
   private var linkedImages: [String: OrcaChatImage] = [:]
 
-  init(screen: CanvasScreen) {
-    self.screen = screen
-    super.init()
-    screen.bridge = self
-  }
+  #if DEBUG
+    init(screen: CanvasScreen, devURL: URL? = CanvasPage.devURL) {
+      self.screen = screen
+      self.activeDevURL = devURL.flatMap { CanvasPage.validatedDevURL(from: $0.absoluteString) }
+      super.init()
+      screen.bridge = self
+    }
+  #else
+    init(screen: CanvasScreen) {
+      self.screen = screen
+      super.init()
+      screen.bridge = self
+    }
+  #endif
 
   private var callbacks: ChatCallbacks? { update?.source.callbacks }
 
@@ -152,6 +208,9 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     view.allowsLinkPreview = false
     view.allowsMagnification = false
     view.clearBackground()
+    #if DEBUG
+      if activeDevURL != nil { view.isInspectable = true }
+    #endif
     // Files that are dropped on the chat belong to the composer.
     view.unregisterDraggedTypes()
     load()
@@ -159,9 +218,19 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   }
 
   private func load() {
+    navigationEpoch &+= 1
     isReady = false
     isSending = false
     sent = nil
+    sentLook = nil
+    #if DEBUG
+      if let devURL = activeDevURL {
+        var request = URLRequest(url: devURL)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        webView?.load(request)
+        return
+      }
+    #endif
     guard let page = CanvasPage.url, let folder = CanvasPage.folder else { return }
     webView?.loadFileURL(page, allowingReadAccessTo: folder)
   }
@@ -293,9 +362,10 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     lastSent = .now
     let isFirst = !isPainted
     let session = token
+    let epoch = navigationEpoch
     Task { [weak self] in
       let isDone = await Self.apply(text, in: webView)
-      guard let self else { return }
+      guard let self, epoch == navigationEpoch else { return }
       isSending = false
       if isDone {
         failures = 0
@@ -475,18 +545,54 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 
   // MARK: - The page to Swift
 
+  private func isAllowedPageURL(_ url: URL?) -> Bool {
+    #if DEBUG
+      if let devURL = activeDevURL {
+        return CanvasPage.matchesDevOrigin(url, target: devURL)
+      }
+    #endif
+    return url?.standardizedFileURL == CanvasPage.url
+  }
+
   func webView(
     _ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
     decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
   ) {
     let isPage =
-      navigationAction.request.url?.standardizedFileURL == CanvasPage.url
+      isAllowedPageURL(navigationAction.request.url)
       && navigationAction.targetFrame?.isMainFrame == true
     decisionHandler(isPage ? .allow : .cancel)
   }
 
+  #if DEBUG
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+      guard activeDevURL != nil, isAllowedPageURL(webView.url) else { return }
+      navigationEpoch &+= 1
+      timer?.cancel()
+      timer = nil
+      isReady = false
+      isSending = false
+      isPainted = false
+      sent = nil
+      sentLook = nil
+      isWaitingForOlder = false
+      waitingImages = []
+    }
+
+    func webView(
+      _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error
+    ) {
+      guard activeDevURL != nil, (error as NSError).code != NSURLErrorCancelled else { return }
+      activeDevURL = nil
+      load()
+    }
+  #endif
+
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-    guard webView.url?.standardizedFileURL == CanvasPage.url else { return }
+    guard isAllowedPageURL(webView.url) else { return }
+    #if DEBUG
+      if activeDevURL != nil, isReady { return }
+    #endif
     isReady = true
     flushSoon()
   }
@@ -501,12 +607,32 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     _ userContentController: WKUserContentController, didReceive message: WKScriptMessage
   ) {
     guard message.webView === webView, message.frameInfo.isMainFrame, message.name == "canvas",
-      message.frameInfo.request.url?.standardizedFileURL == CanvasPage.url,
+      isAllowedPageURL(message.frameInfo.request.url),
       let text = message.body as? String, text.utf8.count <= CanvasAction.longestMessage,
       let raw = try? JSONValue.decode(from: text), let action = CanvasAction(raw)
     else { return }
     receive(action)
   }
+
+  #if DEBUG
+    /// Replays full chat state (rows, streaming state, theme/environment, disclosures) after Vite HMR
+    /// triggers a full page reload and the canvas posts a fresh `ready` handshake.
+    private func handleDevReady() {
+      navigationEpoch &+= 1
+      timer?.cancel()
+      timer = nil
+      curtain?.cancel()
+      isReady = true
+      isSending = false
+      isPainted = false
+      sent = nil
+      sentLook = nil
+      isWaitingForOlder = false
+      waitingImages = []
+      needsFlush = true
+      flushSoon()
+    }
+  #endif
 
   func receive(_ action: CanvasAction) {
     switch action {
@@ -522,6 +648,11 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     case .menu(let isOpen):
       setMenu(open: isOpen)
       return
+    #if DEBUG
+      case .ready:
+        handleDevReady()
+        return
+    #endif
     default: break
     }
     // Until the new chat is drawn, a click still means the old one.
@@ -529,6 +660,9 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     let callbacks = update.source.callbacks
     switch action {
     case .painted, .resync, .menu: break
+    #if DEBUG
+      case .ready: break
+    #endif
     case .latest(let isShown): if screen.isAway != isShown { screen.isAway = isShown }
     case .answerItem(let uid, let id, let answers):
       guard let question = projection.questions[uid], question.eventId == id,
