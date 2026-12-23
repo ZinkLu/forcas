@@ -140,18 +140,19 @@ final class IndicatorsAndShellPolishTests: XCTestCase {
     XCTAssertTrue(ui.routeKey(53, composing: false))
     XCTAssertNil(ui.onNavigate)
     XCTAssertFalse(ui.routeKey(126, composing: false))
-    ui.show(.hosts)
+    ui.launch(.add(.term), beside: .init(x: 160, y: 10, width: 68, height: 24))
+    XCTAssertTrue(ui.hover.isLocked)
     ui.resignKey()
-    XCTAssertNil(ui.overlay)
+    XCTAssertNil(ui.hover.launch)
     ui.show(.addBot)
-    ui.choices.active = "Agent"
+    ui.choices.open("Agent", at: .init(x: 320, y: 268, width: 288, height: 28)) { [] }
     ui.choices.frame = .init(x: 260, y: 300, width: 280, height: 144)
     ui.dismissOutside(.init(x: 304, y: 340))
     XCTAssertEqual(ui.choices.active, "Agent")
     XCTAssertTrue(ui.routeKey(53, composing: false))
     XCTAssertNil(ui.choices.active)
     XCTAssertEqual(ui.overlay, .addBot)
-    ui.choices.active = "Host"
+    ui.choices.open("Host", at: .init(x: 320, y: 196, width: 288, height: 28)) { [] }
     ui.dismissOutside(.init(x: 100, y: 500))
     XCTAssertNil(ui.choices.active)
     ui.show(.discard)
@@ -311,7 +312,7 @@ final class IndicatorsAndShellPolishTests: XCTestCase {
   @MainActor
   func testRenderedPopoverBoundsDrivePointerDismissal() async throws {
     let ui = try await RenderExamples.window(.term)
-    for overlay in [CompanionOverlay.subscriptions, .ports, .hosts, .sessionList] {
+    for overlay in [CompanionOverlay.subscriptions, .ports, .sessionList] {
       ui.overlay = overlay
       _ = try await render(CompanionFrame(ui: ui) { Color.clear }, ui.companion.size, .light)
       let frame = ui.overlayFrame

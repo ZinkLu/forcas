@@ -24,39 +24,30 @@ final class AgentLauncher {
   private var client: any OrcaUnaryRpcTransport
   private(set) var capabilities: OrcaHostCapabilities
   private var epoch: UUID
-  private let live: Bool
   /// Between two looks at a setup that still runs.
   private let pause: Duration
 
   private init(
     _ store: ForcasStore, client: any OrcaUnaryRpcTransport, capabilities: OrcaHostCapabilities,
-    live: Bool, pause: Duration
+    pause: Duration
   ) {
     self.store = store
     self.client = client
     self.capabilities = capabilities
-    self.live = live
     self.pause = pause
     epoch = store.connectionID
   }
 
-  /// - Parameter live: A session that starts can only be shown over a live connection, which this Mac's own
-  ///   Orca has to be asked for. A worktree alone needs none.
-  static func connect(_ store: ForcasStore, live: Bool = true, pause: Duration) async throws
-    -> AgentLauncher
-  {
-    if live, case .liveUnix = store.connectionStatus {
+  /// What starts can only be shown over a live connection, which this Mac's own Orca has to be asked for.
+  static func connect(_ store: ForcasStore, pause: Duration) async throws -> AgentLauncher {
+    if case .liveUnix = store.connectionStatus {
       await store.upgradeLocalToLiveStream(persist: false)
     }
-    guard store.connectionStatus.isConnected, let client = Self.client(of: store, live: live) else {
+    guard store.connectionStatus.isConnected, let client = store.wsClient else {
       throw Problem(text: "Host unavailable")
     }
     let capabilities = try await store.connection.readCapabilities()
-    return AgentLauncher(store, client: client, capabilities: capabilities, live: live, pause: pause)
-  }
-
-  private static func client(of store: ForcasStore, live: Bool) -> (any OrcaUnaryRpcTransport)? {
-    live ? store.wsClient : store.transport
+    return AgentLauncher(store, client: client, capabilities: capabilities, pause: pause)
   }
 
   func start(_ draft: AgentLaunchDraft) async throws -> Started {
@@ -179,7 +170,7 @@ final class AgentLauncher {
     while !Task.isCancelled {
       // A new connection to this Mac's Orca is a new caller there, whose operations it does not compare.
       if store.connectionID != epoch, store.runtimeIsLocal { return false }
-      if store.connectionStatus.isConnected, let next = Self.client(of: store, live: live),
+      if store.connectionStatus.isConnected, let next = store.wsClient,
         let known = try? await store.connection.readCapabilities()
       {
         client = next

@@ -21,6 +21,16 @@ public enum OrcaHostPath {
     return folder.hasSuffix("/") || folder.hasSuffix("\\") ? folder + name : folder + separator + name
   }
 
+  /// The folder a path is in, and what follows its last slash. A path that is still being typed has no more yet.
+  public static func split(_ path: String) -> (folder: String, name: String) {
+    let windows = isWindows(path)
+    guard let cut = path.lastIndex(where: { $0 == "/" || (windows && $0 == "\\") }) else { return ("", path) }
+    let folder = path[..<cut]
+    // The first slash of `/a` and `C:\a` is the folder itself.
+    let isRoot = folder.isEmpty || (windows && folder.count == 2)
+    return (String(isRoot ? path[...cut] : folder), String(path[path.index(after: cut)...]))
+  }
+
   /// Whether both spell one folder. macOS writes accents in two ways, and Windows ignores case.
   public static func isSame(_ left: String, _ right: String) -> Bool { key(left) == key(right) }
 

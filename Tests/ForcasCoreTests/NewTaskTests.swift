@@ -112,9 +112,10 @@ final class NewTaskTests: XCTestCase {
     defer { rig.stop() }
     await rig.east.peer.on("worktree.ps") { _ in ["worktrees": []] }
     await rig.app.source(rig.east.id)?.session.reloadWorkspaces()
+    try await until { rig.rows(rig.east.id).worktrees == 0 }
     let project = CompanionTarget.project(source: rig.east.id, id: "github:team/App")
     var hosts = rig.app.projectHosts(for: project)
-    XCTAssertEqual(hosts.map(\.label), ["East"], "West never said which repository it has")
+    XCTAssertEqual(hosts.map(\.title), ["East"], "West never said which repository it has")
     XCTAssertEqual(hosts.first?.repositories, ["r1"])
     XCTAssertEqual(hosts.first?.availability, .online)
     let far = CompanionTarget.project(source: rig.east.id, id: "repo:notes")
@@ -498,13 +499,11 @@ final class NewTaskTests: XCTestCase {
   func testTheHostSaysWhyAWorktreeWasNotMade() async throws {
     let rig = try await rig()
     defer { rig.stop() }
-    await listWorktree(on: rig)
-    await rig.app.source(rig.east.id)?.session.reloadWorkspaces()
     await rig.east.peer.on("worktree.create") { _ in
       throw OrcaRpcError.rpcError(
         code: "runtime_error", message: "Setup decision required for this repository")
     }
-    let made = await rig.app.newWorktree(from: row(rig), name: "next", base: "main")
+    let made = await rig.app.start(NewTask(.terminal, in: place(rig)))
     XCTAssertNil(made)
     XCTAssertEqual(rig.app.error, "Setup decision required for this repository")
   }

@@ -36,6 +36,25 @@ struct LiftedSurface: View {
   }
 }
 
+/// What a value stands on. While it is typed in, or its list is open, the edge is stronger.
+// elyx: blocks/new-task-panel.elyx#launchPanel.config.modelRow.field
+struct FieldSurface: View {
+  var isActive = false
+  var isWrong = false
+  @Environment(\.glassPalette) private var glass
+
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+    ZStack {
+      ShadowOnly(shape: shape, color: glass.sheetShadow, radius: 2, y: 1)
+      shape.fill(glass.raised.shadow(.inner(color: glass.rim, radius: 0.5, y: 1)))
+      shape.strokeBorder(
+        isWrong ? glass.error : isActive ? glass.borderDropSlot : glass.strong,
+        lineWidth: isWrong || isActive || glass.increased ? 1 : CompanionLayout.hairline)
+    }.allowsHitTesting(false)
+  }
+}
+
 /// Where a held row or card will land.
 // elyx: controls/sidebar-row.elyx#reorderDropSlot
 struct DropSlot: View {
@@ -78,9 +97,9 @@ private struct OuterEdge<S: InsettableShape>: View {
 }
 
 extension View {
-  /// What lies behind a row of the sidebar.
-  func rowSurface(selected: Bool, hovered: Bool, radius: CGFloat = 8) -> some View {
-    modifier(RowSurface(selected: selected, hovered: hovered, radius: radius))
+  /// What lies behind a row of the sidebar, or of a menu on a panel.
+  func rowSurface(selected: Bool, hovered: Bool, radius: CGFloat = 8, inPanel: Bool = false) -> some View {
+    modifier(RowSurface(selected: selected, hovered: hovered, radius: radius, inPanel: inPanel))
   }
 
   func controlLens<S: InsettableShape>(_ shape: S, fill: Color, edge: Color, rim: Color? = nil) -> some View {
@@ -93,13 +112,14 @@ private struct RowSurface: ViewModifier {
   let selected: Bool
   let hovered: Bool
   let radius: CGFloat
+  let inPanel: Bool
   @Environment(\.glassPalette) private var glass
 
   func body(content: Content) -> some View {
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     content.background {
       if selected {
-        ControlLens(shape: shape, fill: glass.selected, edge: glass.subtle)
+        ControlLens(shape: shape, fill: inPanel ? glass.active : glass.selected, edge: glass.subtle)
       } else if hovered {
         shape.fill(glass.hover).allowsHitTesting(false)
       }
@@ -113,22 +133,30 @@ struct RowButton: View {
   let label: String
   let icon: String
   var lit = false
+  /// Its panel is open.
+  var active = false
   let tint: Color
   let action: () -> Void
   @Environment(\.glassPalette) private var glass
 
-  init(_ label: String, _ icon: String, lit: Bool = false, tint: Color, action: @escaping () -> Void) {
+  init(
+    _ label: String, _ icon: String, lit: Bool = false, active: Bool = false, tint: Color,
+    action: @escaping () -> Void
+  ) {
     self.label = label
     self.icon = icon
     self.lit = lit
+    self.active = active
     self.tint = tint
     self.action = action
   }
 
   var body: some View {
     Button(action: action) {
-      Glyph(icon).foregroundStyle(tint).frame(width: 24, height: 24)
-        .glassBox(lit ? glass.selected : .clear, radius: 4)
+      Glyph(icon).foregroundStyle(active ? glass.primary : tint).frame(width: 24, height: 24)
+        .glassBox(
+          active ? glass.active : lit ? glass.selected : .clear, radius: 4,
+          stroke: active ? glass.focus : .clear)
     }.glassControl().help(label).accessibilityLabel(label)
   }
 }

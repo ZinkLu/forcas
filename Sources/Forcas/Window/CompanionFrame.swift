@@ -52,6 +52,7 @@ struct CompanionFrame<Content: View>: View {
         }
       }
       .overlay { OverlayHost(ui: ui, store: store) }
+      .overlay { ChoiceList(choices: ui.choices, store: store, window: columns.size) }
       .overlay(alignment: .bottom) { errors }
       .clipShape(window)
       .overlay {
@@ -64,7 +65,7 @@ struct CompanionFrame<Content: View>: View {
       .onPreferenceChange(SidebarFrameKey.self) { ui.sidebarTargets = $0 }
       .onContinuousHover(coordinateSpace: .named("Companion")) { phase in
         switch phase {
-        case .active(let point): if ui.hover.group != nil || ui.hover.branch != nil { ui.hover.track(point) }
+        case .active(let point): if ui.hover.group != nil || ui.hover.launch != nil { ui.hover.track(point) }
         case .ended: ui.hover.track(.init(x: -100, y: -100))
         }
       }
@@ -111,7 +112,6 @@ private struct OverlayHost: View {
   @ObservedObject var ui: CompanionUI
   @ObservedObject var store: CompanionStore
   @Environment(\.glassPalette) private var glass
-  @State private var pickerHeight: CGFloat = 0
 
   var body: some View {
     if let overlay = ui.overlay {
@@ -126,8 +126,6 @@ private struct OverlayHost: View {
           .frameInCompanion { frame in
             guard ui.overlay == overlay else { return }
             ui.overlayFrame = frame
-            if overlay == .hosts { pickerHeight = frame.height }
-            if case .newSession = overlay { pickerHeight = frame.height }
           }
           .frame(height: base, alignment: .bottom)
           .offset(offset(for: overlay, size: size))
@@ -153,25 +151,16 @@ private struct OverlayHost: View {
   private func offset(for value: CompanionOverlay, size: CGSize) -> CGSize {
     let right = size.width - (store.showingFiles ? CompanionLayout.drawer : 0) - 24
     switch value {
-    case .newSession(let target, _):
-      let row = ui.sidebarTargets[target]
-      return .init(
-        width: store.minimal ? CompanionLayout.rail + 4 : CompanionLayout.sidebar - 8,
-        height: ui.companion.popoverTop(row?.minY ?? 88, height: max(164, pickerHeight)))
     case .subscriptions:
       guard risesFromUsage else { return .init(width: right - 376, height: 52) }
       return .init(width: store.minimal ? CompanionLayout.rail + 4 : 12, height: 0)
     case .ports: return .init(width: right - 344, height: 52)
     case .quickJump: return .init(width: (size.width - 528) / 2, height: 96)
-    case .hosts:
-      guard store.minimal else { return .init(width: 228, height: 12) }
-      // Clamp with the unfiltered list so the field stays put while a search shortens the list.
-      let rows = store.quickJump("", hostsOnly: true).count
-      let height = max(pickerHeight, SSHHostPicker.height(rows: rows))
-      return SSHHostPicker.railOffset(
-        beside: ui.anchors["sidebarAdd"], height: height, in: ui.companion)
-    case .context(_, let point):
-      return .init(width: min(point.x, size.width - 184), height: min(point.y, size.height - 168))
+    case .context(let target, let point):
+      let height = ContextActions.height(for: target)
+      return .init(
+        width: min(point.x, size.width - 8 - ContextActions.width),
+        height: min(point.y, size.height - 8 - height))
     case .sessionList:
       return .init(
         width: ui.companion.leading + (store.mode == .bots ? 88 : 16), height: CompanionLayout.header)
@@ -184,17 +173,19 @@ private struct OverlayHost: View {
     case .subscriptions: SubscriptionsPanel(ui: ui, center: store.subscriptions)
     case .ports: PortPopover(store: store, center: store.forwards)
     case .quickJump: QuickJump(ui: ui, store: store, ports: store.forwards)
-    case .hosts: SSHHostPicker(ui: ui, store: store).onDisappear { pickerHeight = 0 }
     case .context(let target, _): ContextActions(ui: ui, target: target)
     case .sessionList:
       if let group = store.group { SessionList(ui: ui, group: group) }
-    case .newSession(let target, let new):
-      SessionPopup(ui: ui, store: store, target: target, creatingWorktree: new).id(target)
     case .settings, .addBot, .addProject, .discard, .discardAndQuit:
       Group {
         switch value {
         case .settings: PreferencesSheet(ui: ui, store: store, primary: store.primary)
-        case .addBot, .addProject: AddResource(ui: ui, store: store, bot: value == .addBot)
+        case .addBot:
+          if case .bot(let form)? = ui.drafts[.add(.bots)] {
+            CreateBotDialog(ui: ui, store: store, form: form)
+          }
+        case .addProject:
+          if let form = ui.newProject { AddProjectDialog(ui: ui, store: store, form: form) }
         default: DiscardChanges(ui: ui)
         }
       }.frame(width: size.width, height: size.height)
@@ -249,8 +240,8 @@ private struct SessionSurface: View {
     } else if let id = store.shownSession, id == session.activeSessionId {
       SessionChat(ui: ui, session: session, draft: session.activeDraft)
         .id(surface)
-    } else if let group = store.group, let target = store.selection, !target.isLeaf {
-      GroupContext(ui: ui, group: group, target: target)
+    } else if store.group != nil, let target = store.selection, !target.isLeaf {
+      GroupContext(ui: ui, target: target)
     } else if !session.connectionStatus.isConnected {
       HStack(spacing: 8) {
         Text(verbatim: session.connectionStatus.badgeText).font(.system(size: 12)).foregroundStyle(

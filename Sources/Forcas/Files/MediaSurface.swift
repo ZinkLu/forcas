@@ -181,7 +181,7 @@ struct DefaultAppCard: View {
           .glassBox(glass.pill, radius: 8, stroke: glass.strong)
           .highlightOnHover()
       }.glassControl().disabled(opening)
-        .overlay(alignment: .bottom) { if opening { FileLoadingBar().padding(.horizontal, 8) } }
+        .overlay(alignment: .bottom) { if opening { LoadingLine().padding(.horizontal, 8) } }
         .task(id: opening) {
           guard opening else { return }
           defer { opening = false }

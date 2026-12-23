@@ -250,6 +250,33 @@ final class RemoteCreationTests: XCTestCase {
     XCTAssertEqual(calls[1].params, [:])
   }
 
+  func testABranchIsTakenHereOrOnAnyRemote() throws {
+    let found = try OrcaBaseBranches([
+      "refs": ["develop", "origin/feat/login"],
+      "refDetails": [
+        ["refName": "develop", "localBranchName": "develop"],
+        ["refName": "origin/feat/login", "localBranchName": "feat/login"]
+      ]
+    ])
+    for name in ["develop", "feat/login", "origin/feat/login"] { XCTAssertTrue(found.hasBranch(named: name)) }
+    for name in ["login", "Develop", "feat"] { XCTAssertFalse(found.hasBranch(named: name), name) }
+    let older = try OrcaBaseBranches(["refs": ["refs/heads/main"]])
+    XCTAssertTrue(older.hasBranch(named: "main"))
+    XCTAssertThrowsError(try OrcaBaseBranches(["branches": []]))
+  }
+
+  func testABranchNameFollowsGitsRules() {
+    for name in ["main", "feat/login-2", "v1.2", "修复/登录", "a@b", "x.locked"] {
+      XCTAssertTrue(OrcaBranch.isName(name), name)
+    }
+    for name in [
+      "", "@", "HEAD", "-x", "a b", "a..b", "a/", "/a", "a//b", ".a", "a/.b", "a.lock", "a.lock/b", "a.",
+      "a~1", "a^", "a:b", "a?", "a*", "a[b", "a\\b", "a@{1}", "a\u{7F}", "a\n"
+    ] {
+      XCTAssertFalse(OrcaBranch.isName(name), name)
+    }
+  }
+
   // MARK: - Which call starts an Agent
 
   private var modern: OrcaHostCapabilities {
@@ -468,6 +495,15 @@ final class RemoteCreationTests: XCTestCase {
     XCTAssertEqual(sent(.auto, "grok"), .own)
     XCTAssertEqual(sent(.fullAccess, "gemini"), .fullAccess)
     XCTAssertEqual(sent(.fullAccess, "pi"), .own)
+  }
+
+  /// Orca treats a mode that the Agent lacks as "ask", so a form must not offer it.
+  func testWhatAnAgentsChatsCanBeLimitedTo() {
+    XCTAssertEqual(ChatAgentSupport.permissions(of: "claude"), [.ask, .acceptEdits, .auto, .fullAccess])
+    XCTAssertEqual(ChatAgentSupport.permissions(of: "codex"), [.ask, .auto, .fullAccess])
+    XCTAssertEqual(ChatAgentSupport.permissions(of: "hermes"), [.ask, .acceptEdits, .fullAccess])
+    XCTAssertEqual(ChatAgentSupport.permissions(of: "opencode"), [.ask, .fullAccess])
+    XCTAssertEqual(ChatAgentSupport.permissions(of: "pi"), [])
   }
 
   // MARK: - Bots

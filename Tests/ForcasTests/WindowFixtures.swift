@@ -29,8 +29,8 @@ extension WindowSceneTests {
     switch name {
     case "minimal-bot-hover":
       ui.hover.enter(bots[0].id, anchor: CGRect(x: 4, y: 148, width: 28, height: 28), immediate: true)
-    case "project-add": ui.overlay = .newSession(RenderExamples.project, worktree: false)
-    case "bot-add": ui.overlay = .newSession(bots[0].id, worktree: false)
+    case "project-add": ui.launch(.row(RenderExamples.project), beside: Self.add)
+    case "bot-add": ui.launch(.row(bots[0].id), beside: Self.add)
     case "subscriptions": ui.overlay = .subscriptions
     case "ports": ui.overlay = .ports
     case "create-bot": ui.overlay = .addBot
@@ -44,6 +44,9 @@ extension WindowSceneTests {
     }
     return ui
   }
+
+  /// The + of the first row.
+  private static let add = CGRect(x: 200, y: 92, width: 24, height: 24)
 
   private func botGroups(attention: Bool) -> [CompanionGroup] {
     let samples = RenderExamples.bots()

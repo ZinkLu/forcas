@@ -78,7 +78,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
   @objc private func terminal() {
     controller?.expand()
     ui.store.sidebarAction()
-    ui.show(.hosts)
+    ui.launch(.add(.term), beside: ui.anchors["sidebarAdd"])
   }
   @objc private func subscriptions() {
     controller?.expand()

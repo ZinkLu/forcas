@@ -71,10 +71,10 @@ struct SubscriptionsPanel: View {
     VStack(spacing: 8) {
       heading
       if !cards.isEmpty { ages(of: cards) }
-      PanelRule()
+      PanelRule(inset: 8)
       if !cards.isEmpty {
         list(cards)
-        PanelRule()
+        PanelRule(inset: 8)
       }
       if center.hasFailed {
         Text("Refresh failed").font(CompanionType.caption.regular).foregroundStyle(glass.error)
@@ -137,7 +137,7 @@ struct SubscriptionsPanel: View {
         VStack(spacing: 0) {
           ForEach(Array(rows.enumerated()), id: \.element.id) { index, card in
             VStack(spacing: 0) {
-              if SubscriptionMetrics.hasRule(above: index, of: rows.count, slot: slot) { PanelRule() }
+              if SubscriptionMetrics.hasRule(above: index, of: rows.count, slot: slot) { PanelRule(inset: 8) }
               row(card)
             }.transition(.opacity)
           }
@@ -193,17 +193,6 @@ struct SubscriptionsPanel: View {
       .init(ui: ui, animation: spring, plan: { DragPlan($0, in: cards) }) { plan, place in
         center.move(plan.id, before: plan.follower(at: place))
       })
-  }
-}
-
-/// A line across a panel. The gaps of the panel stay the same above and below it.
-private struct PanelRule: View {
-  var inset: CGFloat = 8
-  @Environment(\.glassPalette) private var glass
-
-  var body: some View {
-    Rectangle().fill(glass.strong).frame(height: glass.increased ? 1 : CompanionLayout.hairline)
-      .padding(.horizontal, inset).frame(height: SubscriptionMetrics.rule)
   }
 }
 
@@ -321,7 +310,7 @@ struct UsageTooltip: View {
         Text(verbatim: line.help ?? line.label).lineLimit(1).truncationMode(.tail)
           .frame(maxWidth: .infinity, alignment: .leading).frame(height: 16)
       }
-      PanelRule(inset: 0)
+      PanelRule()
       ForEach(entry.logins) { login in
         HStack(spacing: 8) {
           Glyph(login.isLocal ? "laptop" : "server")

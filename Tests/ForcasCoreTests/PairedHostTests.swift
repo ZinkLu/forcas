@@ -68,7 +68,7 @@ final class PairedHostTests: XCTestCase {
       { await app.select(rig.east.terminal) },
       { await app.createTerminal(in: .host(rig.east.id)) },
       { _ = await app.newChat(in: rig.east.tree) },
-      { _ = await app.newWorktree(from: rig.east.tree, name: "next", base: "main") },
+      { await app.start(NewTask(.terminal, in: .existing(rig.east.tree))) },
       { _ = await app.close(rig.east.terminal) }
     ]
     for action in actions {

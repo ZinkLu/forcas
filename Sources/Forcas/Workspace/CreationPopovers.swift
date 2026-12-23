@@ -1,312 +1,396 @@
 import ForcasChatUI
 import ForcasCore
+import OrcaProtocol
 import SwiftUI
 
-struct CreationHostTag: View {
-  let host: String
-  @Environment(\.glassPalette) private var glass
-
-  var body: some View {
-    HStack(spacing: 4) {
-      Glyph(host == "Local" ? "laptop" : "server", size: 9)
-      Text(verbatim: host).font(CompanionType.micro.mono).lineLimit(1).truncationMode(.tail)
-    }.foregroundStyle(glass.tertiary).padding(.horizontal, 5).frame(height: 16)
-      .glassBox(glass.card, radius: 4, stroke: glass.subtle)
-  }
-}
-
-struct CreationEscape: View {
-  let close: () -> Void
-  @Environment(\.glassPalette) private var glass
-
-  var body: some View {
-    Button(action: close) {
-      Text("Esc").font(CompanionType.micro.regular).foregroundStyle(glass.tertiary)
-        .padding(.horizontal, 4).frame(minWidth: 26).frame(height: 20)
-        .glassBox(glass.card, radius: 4, stroke: glass.subtle).highlightOnHover(radius: 4)
-    }.glassControl().accessibilityLabel("Close").keyboardShortcut(.cancelAction)
-  }
-}
-
-struct CreationHighlight: View {
-  let namespace: Namespace.ID
-  @Environment(\.glassPalette) private var glass
-
-  var body: some View {
-    Color.clear.glassBox(glass.ink(0x15171D, 0xFFFFFF, 0.055, 0.10), stroke: glass.focus)
-      .matchedGeometryEffect(id: "selection", in: namespace)
-      .allowsHitTesting(false)
-  }
-}
-
-struct WorktreeQuickCreate: View {
-  let ui: CompanionUI
-  let branch: CompanionBranch
-  let compact: Bool
-  @Environment(\.glassPalette) private var glass
-  @Environment(\.allowsRuntimeRequests) private var runtime
-  @Environment(\.agentChoices) private var choicesForPreview
-  @Environment(\.accessibilityReduceMotion) private var reduce
-  @Namespace private var highlight
-  @State private var agents: [String] = []
-  @State private var active: Action = .terminal
-  @State private var registry = false
-
-  private enum Action: Hashable {
-    case terminal
-    case agent(String)
-    case registry, back, worktree
-  }
-
-  private var actions: [Action] {
-    if registry { return [.back] + agents.map(Action.agent) }
-    let choices: [String] = ["claude", "codex", "antigravity"].prefix(compact ? 2 : 3).map { (name: String) in
-      agents.first { CommandIcons.agent($0) == name } ?? name
-    }
-    var entries = [Action.terminal] + choices.map(Action.agent)
-    if !compact || agents.contains(where: { !choices.contains($0) }) { entries.append(.registry) }
-    if compact { entries.append(.worktree) }
-    return entries
-  }
-
-  private func available(_ action: Action) -> Bool {
-    switch action {
-    case .agent(let name): agents.contains(name)
-    case .registry: !agents.isEmpty
-    default: true
-    }
-  }
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      HStack(spacing: 8) {
-        if !compact { Circle().fill(glass.rail(branch.rail)).frame(width: 6, height: 6) }
-        Text(verbatim: compact ? branch.title + " · " + branch.host : branch.title)
-          .font(.system(size: 10, weight: compact ? .regular : .medium, design: .monospaced))
-          .foregroundStyle(compact ? glass.tertiary : glass.primary)
-          .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
-        if !compact { CreationHostTag(host: branch.host).frame(maxWidth: 96, alignment: .trailing) }
-      }.padding(.horizontal, 8).frame(height: compact ? 20 : 24)
-      if registry {
-        ScrollViewReader { proxy in
-          ScrollView { rows }.scrollIndicators(.never, axes: [.vertical, .horizontal])
-            .frame(height: min(252, CGFloat(actions.count) * 32 - 4))
-            .onChange(of: active) { _, value in proxy.scrollTo(value) }
-        }
-      } else {
-        rows
-      }
-    }.padding(7).frame(width: compact ? 176 : 222)
-      .panelSurface(radius: compact ? 12 : 16)
-      .animation(reduce ? nil : .spring(response: 0.19, dampingFraction: 0.9), value: active)
-      .task(id: branch.id) {
-        active = .terminal
-        registry = false
-        agents = []
-        let choices = runtime ? await ui.store.availableAgents(for: branch.id) : choicesForPreview
-        if !Task.isCancelled { agents = choices }
-      }
-      .onAppear {
-        guard runtime else { return }
-        ui.onNavigate = { step in
-          let entries = actions.filter(available)
-          let index = entries.firstIndex(of: active) ?? 0
-          active = entries[(index + step + entries.count) % entries.count]
-        }
-      }
-      .onDisappear { if ui.overlay == nil && ui.hover.branch == nil { ui.onNavigate = nil } }
-  }
-
-  private var rows: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      ForEach(actions, id: \.self) { item in
-        if item == .worktree { rule }
-        Button {
-          choose(item)
-        } label: {
-          HStack(spacing: 8) {
-            icon(item).frame(width: 15).foregroundStyle(glass.agent)
-            Text(verbatim: title(item)).font(CompanionType.caption.regular)
-              .foregroundStyle(active == item ? glass.primary : glass.secondary)
-              .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
-            if item == .terminal {
-              Text(compact ? "Default" : "Default ↩").font(CompanionType.micro.regular)
-                .foregroundStyle(active == item ? glass.primary : glass.tertiary)
-            } else if item == .registry || item == .worktree {
-              Glyph("chevron-right", size: 10).foregroundStyle(glass.tertiary)
-            }
-          }.padding(.horizontal, 8).frame(height: item == .terminal && !compact ? 32 : 28)
-            .background { if active == item { CreationHighlight(namespace: highlight) } }
-        }.glassControl()
-          .keyboardShortcut(active == item ? .defaultAction : nil)
-          .disabled(!available(item))
-          .onHover { inside in if inside && available(item) { active = item } }
-          .id(item)
-        if item == .terminal && !compact {
-          rule
-          Text("New Agent Chat").font(CompanionType.micro.regular).foregroundStyle(glass.tertiary)
-            .padding(.horizontal, 8).frame(height: 18)
-        }
-      }
-    }
-  }
-
-  private var rule: some View {
-    Rectangle().fill(glass.subtle).frame(height: 0.5).frame(height: 6)
-  }
-
-  @ViewBuilder private func icon(_ item: Action) -> some View {
-    switch item {
-    case .terminal: Glyph("terminal", size: 13)
-    case .agent(let id): IdentityGlyph(icon: AgentLabel.icon(id), size: 13)
-    case .registry: Image(systemName: "powerplug").font(.system(size: 10)).rotationEffect(.degrees(-90))
-    case .back: Glyph("arrow-left")
-    case .worktree: Glyph("branch")
-    }
-  }
-
-  private func title(_ item: Action) -> String {
-    switch item {
-    case .terminal: compact ? "Terminal" : "New Terminal"
-    case .agent(let id): AgentLabel.name(id, short: compact)
-    case .registry: "More ACP Agents…"
-    case .back: "Back"
-    case .worktree: "New Worktree"
-    }
-  }
-
-  private func choose(_ item: Action) {
-    guard available(item) else { return }
-    switch item {
-    case .terminal:
-      ui.show(nil)
-      Task { await ui.store.createTerminal(in: branch.id) }
-    case .agent(let id): ui.startChat(in: branch.id, agent: id)
-    case .registry:
-      registry = true
-      active = agents.first.map(Action.agent) ?? .back
-    case .back:
-      registry = false
-      active = .registry
-    case .worktree: ui.show(.newSession(branch.id, worktree: true))
-    }
-  }
-}
-
-struct SSHHostPicker: View {
+/// Starts a terminal or an Agent, in a worktree that is there or in a new one.
+// elyx: blocks/new-task-panel.elyx#launchPanel
+struct LaunchPanel: View {
   let ui: CompanionUI
   @ObservedObject var store: CompanionStore
-  @Environment(\.glassPalette) private var glass
+  let form: LaunchForm
+  let place: LaunchPlace
+  /// It was clicked, so it takes the keyboard.
+  let isLocked: Bool
+  @FocusState private var focus: Field?
   @Environment(\.allowsRuntimeRequests) private var runtime
+  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
-  @Namespace private var highlight
-  @FocusState private var focused: Bool
-  @State private var query = ""
-  @State private var selection: QuickDestination.ID?
-  private var matches: [QuickDestination] {
-    store.quickJump(query.trimmingCharacters(in: .whitespacesAndNewlines), hostsOnly: true)
+
+  private enum Field { case branch, base }
+
+  /// What makes the panel longer or shorter.
+  private struct Outline: Equatable {
+    let isNew: Bool
+    let tool: LaunchForm.Tool
+    let hasSetup: Bool
+    let hasIssue: Bool
+    let hasProblem: Bool
+  }
+
+  private var outline: Outline {
+    .init(
+      isNew: form.isNew, tool: form.tool, hasSetup: form.hasSetup, hasIssue: form.issue != nil,
+      hasProblem: form.problem != nil)
   }
 
   var body: some View {
-    let current = matches
-    let active = current.first(where: { $0.id == selection }) ?? current.first
-    let host = store.hosts.first { .start($0.id) == active?.id }
-    let listed = current.count { if case .start = $0.id { true } else { false } }
-    VStack(spacing: 4) {
-      HStack(spacing: 8) {
-        Glyph("search").foregroundStyle(glass.tertiary)
-        TextField("Host", text: $query).glassInput(size: 11).font(CompanionType.caption.mono)
-          .autocorrectionDisabled()
-          .foregroundStyle(glass.primary).focused($focused)
-          .onSubmit { if let active { ui.navigate(active) } }
-        CreationEscape { ui.show(nil) }
-      }.padding(.horizontal, 8).frame(height: 32)
-        .glassBox(glass.card, stroke: focused ? glass.focus : glass.subtle)
-      rule
-      ScrollViewReader { proxy in
-        ScrollView {
-          LazyVStack(spacing: 4) {
-            ForEach(current) { entry in
-              row(entry, active: entry.id == active?.id).id(entry.id)
-            }
-          }
-        }.scrollIndicators(.never, axes: [.vertical, .horizontal])
-          .frame(height: Self.listHeight(rows: current.count))
-          .onChange(of: active?.id) { _, next in
-            if let next { proxy.scrollTo(next) }
-          }
+    VStack(spacing: 8) {
+      destination
+      PanelRule()
+      Segments(
+        values: [LaunchForm.Tool.terminal, .agent], selection: form.tool, width: { _ in 126 },
+        icon: { $0 == .terminal ? "terminal" : "sparkles" }, title: { $0 == .terminal ? "Terminal" : "Agent" }
+      ) { form.tool = $0 }
+      if form.tool == .agent {
+        AgentGrid(pick: form.pick)
+        VStack(spacing: 4) { AgentRows(pick: form.pick) }
       }
-      rule
-      HStack(spacing: 8) {
-        Text(verbatim: "\(listed) of \(store.hosts.count) hosts").fixedSize()
-        Spacer(minLength: 0)
-        Text(verbatim: Self.preview(active, host: host)).monospaced().lineLimit(1).truncationMode(.tail)
-      }.font(CompanionType.micro.regular).foregroundStyle(glass.tertiary)
-        .padding(.horizontal, 8).frame(height: 18)
-    }.padding(7).frame(width: 256).panelSurface(radius: 16)
-      .onChange(of: query) { selection = nil }
-      .animation(reduce ? nil : .spring(response: 0.18, dampingFraction: 0.92), value: selection)
-      .onAppear {
-        guard runtime else { return }
-        focused = true
-        ui.onNavigate = { step in
-          let items = matches
-          guard !items.isEmpty else { return }
-          let index = items.firstIndex { $0.id == selection } ?? 0
-          selection = items[(index + step + items.count) % items.count].id
+      if let problem = form.problem { FormProblem(text: problem) }
+      ActionButton(title: form.isStarting ? "Starting…" : "Start", showsReturn: !form.isStarting) { start() }
+        .disabled(!form.canStart)
+    }.padding(12).frame(width: 288).panelSurface(radius: 16)
+      .animation(reduce ? nil : .sidebar, value: outline)
+      .onAppear { ui.onConfirm = { start() } }
+      .onChange(of: isLocked && form.isNew, initial: true) { _, wanted in
+        if wanted && runtime { focus = .branch }
+      }
+      .onChange(of: focus) { _, next in if next != nil { ui.hover.lock() } }
+      .onChange(of: form.project == nil) { _, isGone in if isGone { ui.hover.cancelLaunch() } }
+      .loadsAgents(of: form.pick)
+      .task(id: form.source) { if runtime { await form.loadBases() } }
+      .task(id: form.setupQuery) { if runtime { await form.loadSetup() } }
+      .task(id: form.branchQuery) { if runtime { await form.checkBranch() } }
+      .task(id: form.revisionQuery) { if runtime { await form.findRevisions() } }
+  }
+
+  private func start() { ui.start(form, at: place) }
+
+  // MARK: - Where
+
+  @ViewBuilder private var destination: some View {
+    if case .worktree = form.scope {
+      WorktreeLabel(tree: form.tree).padding(.horizontal, 4).frame(height: 24)
+    } else {
+      if case .anyProject = form.scope { projectField }
+      Segments(
+        values: [false, true], selection: form.isNew, width: { _ in 126 }, icon: { $0 ? "plus" : nil },
+        isEnabled: { $0 ? form.canMakeNew : !form.trees.isEmpty },
+        title: { $0 ? "New Worktree" : "Existing" },
+        choose: { form.isNew = $0 })
+      if form.isNew {
+        VStack(spacing: 4) { newWorktree }
+      } else {
+        MenuField(name: "Worktree", value: form.tree?.title ?? "None") {
+          trees
+        } content: {
+          WorktreeLabel(tree: form.tree)
         }
       }
-      .onDisappear { if ui.overlay == .hosts { ui.onNavigate = nil } }
-      .task { if runtime { await store.refreshHosts() } }
-  }
-
-  private var rule: some View {
-    Rectangle().fill(glass.subtle).frame(height: 0.5).padding(.horizontal, 4).frame(height: 2)
-  }
-
-  /// The search field's vertical center, below the 7 pt panel padding.
-  static let fieldCenter: CGFloat = 23
-
-  static func listHeight(rows: Int) -> CGFloat { min(284, max(0, CGFloat(rows) * 36 - 4)) }
-
-  /// The search field, two rules, the list and the footer, with the stack spacing and panel padding.
-  static func height(rows: Int) -> CGFloat { 84 + listHeight(rows: rows) }
-
-  /// In the minimal rail the picker opens beside the add button, its search field level with the
-  /// button. It stays inside the companion's top and bottom margins however far down the rail the
-  /// button sits.
-  static func railOffset(
-    beside add: CGRect?, height: CGFloat, in layout: CompanionLayout = .init(minimal: true, files: false)
-  ) -> CGSize {
-    let proposed = add.map { $0.midY - fieldCenter } ?? 140
-    return .init(width: CompanionLayout.rail + 4, height: layout.popoverTop(proposed, height: height))
-  }
-
-  static func preview(_ active: QuickDestination?, host: CompanionHost?) -> String {
-    if let active, case .ssh(let address) = active.id { return address }
-    if let host, host.isSSH {
-      if let alias = host.sshAlias, alias.contains("@") { return alias }
-      if let name = host.hostname, !name.isEmpty, name != host.title { return name }
     }
-    return "user@host"
   }
 
-  private func row(_ item: QuickDestination, active: Bool) -> some View {
-    let host = store.hosts.first { .start($0.id) == item.id }
-    return Button {
-      ui.navigate(item)
-    } label: {
-      HStack(spacing: 8) {
-        IdentityGlyph(icon: item.icon, size: 14).foregroundStyle(active ? glass.primary : glass.tertiary)
-        Text(verbatim: item.title)
-          .font(.system(size: 11, weight: active ? .medium : .regular, design: .monospaced))
+  private var projectField: some View {
+    MenuField(name: "Project", value: form.project?.header.title ?? "None") {
+      projects
+    } content: {
+      if let project = form.project?.header {
+        HStack(spacing: 8) {
+          IdentityGlyph(icon: project.icon).foregroundStyle(project.icon.color ?? glass.secondary)
+            .frame(width: 12)
+          Text(verbatim: project.title).font(CompanionType.caption.medium).foregroundStyle(glass.primary)
+            .lineLimit(1).truncationMode(.tail)
+        }
+      }
+    }
+  }
+
+  private var projects: [ChoiceItem] {
+    let known = form.projects.map { group in
+      ChoiceItem(
+        id: group.id, title: group.header.title, icon: group.header.icon,
+        isSelected: group.id == form.project?.id
+      ) { form.choose(project: group.id) }
+    }
+    let add = ChoiceItem(id: "add", title: "Add Project…", icon: .asset("plus"), isApart: true) {
+      ui.show(.addProject)
+    }
+    return known + [add]
+  }
+
+  private var trees: [ChoiceItem] {
+    let known = form.trees.map { tree in
+      ChoiceItem(
+        id: tree.id, title: tree.title, icon: .asset("branch"), tint: glass.rail(tree.rail, line: true),
+        isMono: true, note: tree.host, isNoteMono: tree.host != "Local", isSelected: tree.id == form.tree?.id
+      ) { form.choose(tree: tree.id) }
+    }
+    guard form.canMakeNew else { return known }
+    return known + [
+      ChoiceItem(id: "new", title: "New Worktree", icon: .asset("plus"), isApart: true) { form.isNew = true }
+    ]
+  }
+
+  // MARK: - New worktree
+
+  @ViewBuilder private var newWorktree: some View {
+    @Bindable var form = form
+    FormRow(label: "Host") {
+      HostField(hosts: form.hosts, host: form.host) { form.choose(host: $0) }
+    }
+    FormRow(label: "Branch") {
+      EntryField(
+        name: "Branch", text: $form.branch, isMono: true, isWrong: form.issue != nil, focus: $focus,
+        id: .branch, submit: start)
+    }
+    if let issue = form.issue {
+      Text(verbatim: issue).font(CompanionType.micro.regular).foregroundStyle(glass.error).lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 56).frame(height: 16)
+    }
+    FormRow(label: "Base") { base }
+    if form.hasSetup {
+      FormRow(label: "Setup") {
+        Segments(
+          values: [OrcaSetupDecision.run, .skip], selection: form.setup, height: 28, width: { _ in 98 },
+          title: { $0 == .run ? "Run" : "Skip" }
+        ) { form.choose(setup: $0) }
+      }
+    }
+  }
+
+  @ViewBuilder private var base: some View {
+    if case .revision(let text) = form.base {
+      EntryField(
+        name: "Base", text: .init(get: { text }, set: { form.choose(base: .revision($0)) }),
+        prompt: "Revision", isMono: true, focus: $focus, id: .base,
+        offers: { form.revisions.map(branch) }, submit: start
+      )
+      .onAppear { if isLocked && runtime && text.isEmpty { focus = .base } }
+      .onChange(of: focus) { _, next in
+        // Left empty, it is the repository's own branch again.
+        if next != .base && text.isEmpty { form.choose(base: .standard) }
+      }
+    } else {
+      ChoiceField(
+        name: "Base", value: form.baseBranch?.label ?? "Default", isMono: form.baseBranch != nil
+      ) {
+        let custom = ChoiceItem(id: "custom", title: "Custom Revision…", icon: .asset("search")) {
+          form.choose(base: .revision(""))
+        }
+        return form.bases.map(branch) + [custom]
+      }
+    }
+  }
+
+  private func branch(_ branch: OrcaBranch) -> ChoiceItem {
+    ChoiceItem(
+      id: branch.ref, title: branch.label, icon: .asset("branch"), isMono: true,
+      isSelected: branch == form.baseBranch
+    ) { form.choose(base: .branch(branch)) }
+  }
+}
+
+/// A worktree with the color of its line and the host it is on.
+// elyx: blocks/new-task-panel.elyx#launchPanel.contextBar
+private struct WorktreeLabel: View {
+  let tree: CompanionBranch?
+  @Environment(\.glassPalette) private var glass
+
+  var body: some View {
+    HStack(spacing: 8) {
+      if let tree {
+        Circle().fill(glass.rail(tree.rail, line: true)).frame(width: 6, height: 6)
+          .frame(width: 12, height: 12)
+        Text(verbatim: tree.title).font(CompanionType.caption.monoBold).foregroundStyle(glass.primary)
           .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
-          .foregroundStyle(active ? glass.primary : glass.secondary)
-        Text(host?.local == true ? "Local" : host?.isSSH == false ? "Orca" : "SSH")
-          .font(CompanionType.micro.mono).foregroundStyle(glass.tertiary)
-        if active { Image(systemName: "return").font(.system(size: 10)).foregroundStyle(glass.primary) }
-      }.padding(.horizontal, 8).frame(height: 32)
-        .background { if active { CreationHighlight(namespace: highlight) } }
-    }.glassControl().onHover { inside in if inside { selection = item.id } }
+        TagWidth(limit: 96) { HostTag(title: tree.host, inPanel: true) }.layoutPriority(1)
+      } else {
+        Text("No worktree").font(CompanionType.caption.regular).foregroundStyle(glass.disabled)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+    }
+  }
+}
+
+/// The hosts something can be made on. One that is away says so and can't be picked.
+// elyx: blocks/new-task-panel.elyx#launchNewWorktreeHosts
+struct HostField: View {
+  let hosts: [LaunchHost]
+  let host: LaunchHost?
+  let choose: (String) -> Void
+
+  var body: some View {
+    ChoiceField(
+      name: "Host", value: host?.title ?? "None", icon: host.map { .host(local: $0.isLocal) },
+      isMono: host?.isLocal == false
+    ) {
+      hosts.map { item in
+        ChoiceItem(
+          id: item.id, title: item.title, icon: .host(local: item.isLocal), isMono: !item.isLocal,
+          note: item.note, isSelected: item.id == host?.id, isEnabled: item.availability.isUsable
+        ) { choose(item.id) }
+      }
+    }
+  }
+}
+
+/// The usual Agents, and a cell with all the others.
+// elyx: blocks/new-task-panel.elyx#launchPanel.agentGrid
+private struct AgentGrid: View {
+  let pick: AgentPick
+  @State private var box: CGRect = .zero
+  @State private var hovered: String?
+  @Environment(\.inlineChoices) private var choices
+
+  private static let more = "More Agents…"
+
+  var body: some View {
+    let quick = pick.quick
+    // Before the host has answered, the last one used can already be known.
+    let other = pick.agent.flatMap { id in quick.contains { $0.id == id } ? nil : id }
+    let cells = quick.map { Optional($0) } + (pick.others.isEmpty && other == nil ? [] : [nil])
+    VStack(spacing: 4) {
+      if cells.isEmpty { MenuRow(title: "No agents", isEnabled: false) }
+      ForEach(Array(stride(from: 0, to: cells.count, by: 2)), id: \.self) { index in
+        HStack(spacing: 4) {
+          cell(cells[index], other: other)
+          if index + 1 < cells.count {
+            cell(cells[index + 1], other: other)
+          } else {
+            Color.clear.frame(height: 28)
+          }
+        }
+      }
+    }.frameInCompanion {
+      // Its list begins where the next part of the panel does.
+      box = .init(x: $0.minX, y: $0.minY, width: $0.width, height: $0.height + 4)
+      choices?.move(Self.more, to: box)
+    }.onDisappear { choices?.close(Self.more) }
+  }
+
+  @ViewBuilder private func cell(_ agent: LaunchAgent?, other: String?) -> some View {
+    if let agent {
+      // Until the host has answered, nothing says that the others are there.
+      let isEnabled = pick.agents == nil ? pick.agent == agent.id : pick.canStart(agent)
+      button(
+        AgentLabel.name(agent.id, short: true), AgentLabel.icon(agent.id), id: agent.id,
+        isActive: pick.agent == agent.id, isEnabled: isEnabled, help: isEnabled ? nil : agent.note
+      ) { pick.choose(agent: agent.id) }
+    } else {
+      button(
+        other.map { AgentLabel.name($0, short: true) } ?? Self.more,
+        other.map { AgentLabel.icon($0) } ?? .asset("plug"), id: Self.more, isActive: other != nil,
+        isEnabled: !pick.others.isEmpty, help: nil
+      ) {
+        if choices?.active == Self.more {
+          choices?.close()
+        } else {
+          choices?.open(Self.more, at: box) { others }
+        }
+      }
+    }
+  }
+
+  private func button(
+    _ title: String, _ icon: CompanionIcon, id: String, isActive: Bool, isEnabled: Bool, help: String?,
+    action: @escaping () -> Void
+  ) -> some View {
+    Button(action: action) {
+      MenuRow(
+        title: title, icon: icon, isActive: isActive, isHovered: hovered == id,
+        isEnabled: isEnabled || isActive)
+    }.buttonStyle(.plain).focusEffectDisabled().allowsHitTesting(isEnabled)
+      .onHover { if $0 { hovered = id } else if hovered == id { hovered = nil } }
+      .help(help ?? "").accessibilityAddTraits(isActive ? .isSelected : [])
+  }
+
+  private var others: [ChoiceItem] {
+    pick.others.map { agent in
+      ChoiceItem(
+        id: agent.id, title: AgentLabel.name(agent.id, short: true), icon: AgentLabel.icon(agent.id),
+        note: agent.note, isSelected: agent.id == pick.agent, isEnabled: pick.canStart(agent)
+      ) { pick.choose(agent: agent.id) }
+    }
+  }
+}
+
+/// How the Agent opens, its model and its effort. What it does not take is dimmed.
+// elyx: blocks/new-task-panel.elyx#launchPanel.config
+struct AgentRows: View {
+  let pick: AgentPick
+  /// A Bot only chats, so its form has no mode.
+  var hasMode = true
+  var column: CGFloat = 56
+
+  var body: some View {
+    if hasMode {
+      FormRow(label: "Mode", column: column) {
+        Segments(
+          values: [AgentSurface.chat, .terminal], selection: pick.surface, height: 28, width: { _ in 98 },
+          isEnabled: { pick.agent == nil || pick.offers($0) }, title: { $0 == .chat ? "Chat" : "TUI" }
+        ) { pick.choose(surface: $0) }
+      }
+    }
+    FormRow(label: "Model", column: column) {
+      ChoiceField(name: "Model", value: pick.takesModel ? pick.modelLabel : "—") { models }
+    }.disabled(!pick.takesModel)
+    FormRow(label: "Effort", column: column) {
+      ChoiceField(name: "Effort", value: pick.takesEffort ? pick.effortLabel : "—") { efforts }
+    }.disabled(!pick.takesEffort)
+  }
+
+  /// Stands in for the lines while there are none.
+  private var empty: ChoiceItem {
+    ChoiceItem(id: "", title: pick.isLoadingModels ? "Loading…" : "Default", isEnabled: false) {}
+  }
+
+  private var models: [ChoiceItem] {
+    let rows = pick.models.map { model in
+      let efforts = pick.surface == .chat ? model.efforts : model.terminalEfforts
+      let note =
+        model.id == pick.lastModel ? "Last used" : model.effortsKnown && efforts.isEmpty ? "No effort" : nil
+      return ChoiceItem(
+        id: model.id, title: model.label, note: note, isSelected: model.id == pick.model?.id
+      ) { pick.choose(model: model.id) }
+    }
+    return rows.isEmpty ? [empty] : rows
+  }
+
+  private var efforts: [ChoiceItem] {
+    let rows = pick.efforts.map { effort in
+      ChoiceItem(id: effort.id, title: effort.label, isSelected: effort.id == pick.effort) {
+        pick.choose(effort: effort.id)
+      }
+    }
+    return rows.isEmpty ? [empty] : rows
+  }
+}
+
+/// Why it did not work, in the host's own words.
+// elyx: blocks/new-task-panel.elyx#addProjectCloneFailed.status
+struct FormProblem: View {
+  let text: String
+  @Environment(\.glassPalette) private var glass
+
+  var body: some View {
+    Text(verbatim: text).font(CompanionType.caption.regular).foregroundStyle(glass.error)
+      .lineLimit(4).fixedSize(horizontal: false, vertical: true)
+      .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+  }
+}
+
+extension View {
+  /// Asks the host about its Agents and their models, and again whenever another answer is needed.
+  func loadsAgents(of pick: AgentPick) -> some View { modifier(AgentLoading(pick: pick)) }
+}
+
+private struct AgentLoading: ViewModifier {
+  let pick: AgentPick
+  @Environment(\.allowsRuntimeRequests) private var runtime
+
+  func body(content: Content) -> some View {
+    content
+      .task(id: pick.agentsQuery) { if runtime { await pick.loadAgents() } }
+      .task(id: pick.modelsQuery) { if runtime { await pick.loadModels() } }
   }
 }

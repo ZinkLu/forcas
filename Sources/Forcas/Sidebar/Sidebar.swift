@@ -202,11 +202,7 @@ struct MinimalSidebar: View {
           ForEach(store.groups) { group in
             RailIcon(ui: ui, group: group, selected: store.group?.id == group.id)
           }
-          LensButton(store.mode == .term ? "New Terminal" : "New " + store.mode.creationLabel, "plus") {
-            ui.add()
-          }
-          // The host picker opens from here. A second click leaves it to the picker's own toggle.
-          .saveAnchor("sidebarAdd", in: ui)
+          RailLaunchButton(ui: ui, store: store)
         }
       }.scrollIndicators(.never, axes: [.vertical, .horizontal])
         .reclaimEmptyGroupOnBlankClick(ui)

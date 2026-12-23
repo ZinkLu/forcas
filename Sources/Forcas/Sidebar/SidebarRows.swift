@@ -20,17 +20,6 @@ extension View {
   }
 }
 
-extension CompanionMode {
-  /// What a group's own + makes, for its tooltip.
-  var addition: String {
-    switch self {
-    case .bots: "New Chat"
-    case .projects: "New Task"
-    case .term: "New Terminal"
-    }
-  }
-}
-
 /// The row of a Bot, a project or a host.
 // elyx: controls/sidebar-row.elyx#sidebarRow
 struct GroupHeader: View {
@@ -101,13 +90,12 @@ struct GroupHeader: View {
           ui.toggle(.context(group.id, CGPoint(x: more.minX, y: more.maxY + 4)), from: more)
         }.frameInCompanion { more = $0 }
       }
-      RowButton(
-        group.id.mode == .term ? "New Terminal" : "New", "plus", lit: hovered,
+      LaunchButton(
+        ui: ui, target: group.id, label: group.id.mode == .term ? "New Terminal" : "New", lit: hovered,
         tint: hovered
           ? glass.primary
-          : selected || activity > .unread || showsTerminals ? glass.secondary : glass.tertiary
-      ) { ui.create(group.id) }
-      .saveAnchor("groupAction", in: ui)
+          : selected || activity > .unread || showsTerminals ? glass.secondary : glass.tertiary,
+        anchorName: "groupAction")
     }.fixedSize()
   }
 

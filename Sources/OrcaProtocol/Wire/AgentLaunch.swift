@@ -8,6 +8,36 @@ public enum OrcaPermissionMode: String, Sendable, CaseIterable {
   case acceptEdits = "accept-edits"
   case auto
   case fullAccess = "full-access"
+
+  /// Orca's own words.
+  public var label: String {
+    switch self {
+    case .own: "Agent’s own"
+    case .ask: "Ask for approval"
+    case .acceptEdits: "Accept edits"
+    case .auto: "Approve for me"
+    case .fullAccess: "Full access"
+    }
+  }
+}
+
+/// What each Agent's chats can be limited to. Orca has no call that says so, and asks for everything when it
+/// gets a mode the Agent lacks.
+public enum ChatAgentSupport {
+  private static let edits: Set<String> = [
+    "claude", "antigravity", "qwen-code", "devin", "codebuddy", "hermes"
+  ]
+  private static let reviews: Set<String> = [
+    "claude", "codex", "copilot", "kimi", "goose", "droid", "antigravity", "qwen-code", "devin", "codebuddy"
+  ]
+  /// These never ask, so there is nothing to choose.
+  private static let unlimited: Set<String> = ["pi", "aug"]
+
+  public static func permissions(of agent: String) -> [OrcaPermissionMode] {
+    guard !unlimited.contains(agent) else { return [] }
+    return [.ask] + (edits.contains(agent) ? [.acceptEdits] : [])
+      + (reviews.contains(agent) ? [.auto] : []) + [.fullAccess]
+  }
 }
 
 /// What each Agent accepts when Orca starts it in a terminal. Orca has no call that says so, and drops a
@@ -69,7 +99,7 @@ public enum TerminalAgentSupport {
   }
 }
 
-public enum AgentSurface: String, Sendable { case chat, terminal }
+public enum AgentSurface: String, Codable, Sendable { case chat, terminal }
 
 /// One Agent to start.
 public struct AgentLaunchDraft: Equatable, Sendable {

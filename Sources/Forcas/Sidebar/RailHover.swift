@@ -1,12 +1,26 @@
 import ForcasCore
 import SwiftUI
 
+/// Where a + stands. What can be made there follows from it.
+enum LaunchPlace: Hashable {
+  /// The sidebar's own +.
+  case add(CompanionMode)
+  /// The + of a Bot, a project or a worktree.
+  case row(CompanionTarget)
+}
+
 /// Mouse positions, icon frames and menu bounds all use Companion coordinates.
 /// Only the current targets are published. Pointer movement does not redraw the list.
 @MainActor
 final class RailHover: ObservableObject {
   struct Target: Equatable {
     let id: CompanionTarget
+    var anchor: CGRect
+  }
+
+  struct Launch: Equatable {
+    let place: LaunchPlace
+    /// The + itself, or the row that a menu opened it for.
     var anchor: CGRect
   }
 
@@ -17,29 +31,33 @@ final class RailHover: ObservableObject {
   }
 
   @Published private(set) var group: Target?
-  @Published private(set) var branch: Target?
+  /// The + whose panel is open.
+  @Published private(set) var launch: Launch?
   /// The account under the pointer. Its tooltip only tells something, so it goes as soon as the pointer does.
   @Published private(set) var account: Account?
   var groupPanel: CGRect = .zero
-  var branchPanel: CGRect = .zero
+  var launchPanel: CGRect = .zero
+  /// A click, or a field somebody types in, keeps the panel wherever the pointer goes.
+  @Published private(set) var isLocked = false
+  /// Runs before a panel shows and after it closed, so its form is there with it.
+  var onLaunch: (LaunchPlace?) -> Void = { _ in }
 
   private var pointer: CGPoint?
   private var origin: CGPoint = .zero
   private var childOrigin: CGPoint = .zero
   private var pendingGroup: Target?
-  private var pendingBranch: Target?
+  private var pendingLaunch: Launch?
   private var pendingAccount: Account?
   private var opening: Task<Void, Never>?
   private var submenu: Task<Void, Never>?
   private var tip: Task<Void, Never>?
   private var exiting: Task<Void, Never>?
   private var childExit: Task<Void, Never>?
-  private var pinned = false
   private var overGroup = false
   private var overChild = false
 
   func enter(_ target: CompanionTarget, anchor: CGRect, immediate: Bool = false) {
-    guard !pinned || immediate else { return }
+    guard !isLocked || immediate else { return }
     opening?.cancel()
     exiting?.cancel()
     exiting = nil
@@ -56,7 +74,7 @@ final class RailHover: ObservableObject {
   private func openGroup() {
     guard let target = pendingGroup else { return }
     pendingGroup = nil
-    cancelBranch()
+    cancelLaunch()
     exiting?.cancel()
     exiting = nil
     // Equal-sized menus clamped to the same edge do not emit another geometry
@@ -88,63 +106,75 @@ final class RailHover: ObservableObject {
     updateGrace()
   }
 
-  func enterBranch(_ target: CompanionTarget, anchor: CGRect, immediate: Bool = false) {
-    guard !pinned || immediate else { return }
+  /// - Parameter immediate: A click. The first one opens the panel or keeps it, the next one closes it.
+  func enterLaunch(_ place: LaunchPlace, anchor: CGRect, immediate: Bool = false) {
+    guard !isLocked || immediate else { return }
     submenu?.cancel()
     childExit?.cancel()
     childExit = nil
     exiting?.cancel()
     exiting = nil
-    pendingBranch = nil
-    if branch?.id == target {
-      if immediate {
-        if pinned { cancelBranch() } else { pinned = true }
-      }
+    pendingLaunch = nil
+    if launch?.place == place {
+      if immediate { if isLocked { cancelLaunch() } else { isLocked = true } }
       return
     }
-    pendingBranch = Target(id: target, anchor: anchor)
+    pendingLaunch = Launch(place: place, anchor: anchor)
     if immediate {
-      openBranch(pinned: true)
+      openLaunch(locked: true)
     } else {
-      submenu = delayed(.milliseconds(90)) { $0.openBranch(pinned: false) }
+      submenu = delayed(.milliseconds(90)) { $0.openLaunch(locked: false) }
     }
   }
 
-  private func openBranch(pinned: Bool) {
-    guard let target = pendingBranch else { return }
-    pendingBranch = nil
-    self.pinned = pinned
+  private func openLaunch(locked: Bool) {
+    guard let next = pendingLaunch else { return }
+    pendingLaunch = nil
+    isLocked = locked
     overChild = false
-    branch = target
-    childOrigin = initialOrigin(in: target.anchor)
+    launchPanel = .zero
+    // The sidebar's + is no part of an open popup.
+    if case .add = next.place { leaveGroup() }
+    onLaunch(next.place)
+    launch = next
+    childOrigin = initialOrigin(in: next.anchor)
   }
 
-  func updateBranchAnchor(_ id: CompanionTarget, to box: CGRect) {
-    if pendingBranch?.id == id { pendingBranch?.anchor = box }
-    if branch?.id == id, branch?.anchor != box {
-      branch?.anchor = box
+  func updateLaunchAnchor(_ place: LaunchPlace, to box: CGRect) {
+    if pendingLaunch?.place == place { pendingLaunch?.anchor = box }
+    if launch?.place == place, launch?.anchor != box {
+      launch?.anchor = box
       childOrigin = initialOrigin(in: box)
     }
   }
 
-  func leaveBranch(_ id: CompanionTarget) {
-    guard pendingBranch?.id == id || branch?.id == id else { return }
-    if pendingBranch?.id == id {
+  func leaveLaunch(_ place: LaunchPlace) {
+    guard pendingLaunch?.place == place || launch?.place == place else { return }
+    if pendingLaunch?.place == place {
       submenu?.cancel()
-      pendingBranch = nil
+      pendingLaunch = nil
     }
     updateGrace()
   }
 
-  func insideChild(_ value: Bool) {
+  func insideLaunch(_ value: Bool) {
     overChild = value
     updateGrace()
+  }
+
+  func lock() {
+    guard launch != nil, !isLocked else { return }
+    isLocked = true
+    childExit?.cancel()
+    childExit = nil
+    exiting?.cancel()
+    exiting = nil
   }
 
   func track(_ point: CGPoint) {
     pointer = point
     if let group, group.anchor.contains(point) { origin = point }
-    if let branch, branch.anchor.contains(point) { childOrigin = point }
+    if let launch, launch.anchor.contains(point) { childOrigin = point }
     updateGrace()
   }
 
@@ -153,24 +183,26 @@ final class RailHover: ObservableObject {
     return CGPoint(x: box.maxX - 4, y: box.midY)
   }
 
-  private func protected(_ target: Target?, from start: CGPoint, to panel: CGRect) -> Bool {
-    guard let target, let pointer else { return false }
-    return target.anchor.contains(pointer) || panel.contains(pointer)
+  private func protected(_ anchor: CGRect?, from start: CGPoint, to panel: CGRect) -> Bool {
+    guard let anchor, let pointer else { return false }
+    return anchor.contains(pointer) || panel.contains(pointer)
       || (!panel.isEmpty && MagneticSnapEngine.inCorridor(origin: start, point: pointer, destination: panel))
   }
 
   // Keep a single grace deadline per level. A diagonal crossing can take arbitrarily
   // long. Outside the triangle continuous motion must not keep restarting the timer.
   private func updateGrace() {
-    guard !pinned else { return }
-    let childSafe = overChild || pendingBranch != nil || protected(branch, from: childOrigin, to: branchPanel)
+    guard !isLocked else { return }
+    let childSafe =
+      overChild || pendingLaunch != nil || protected(launch?.anchor, from: childOrigin, to: launchPanel)
     if childSafe {
       childExit?.cancel()
       childExit = nil
-    } else if branch != nil && childExit == nil {
-      childExit = delayed(.milliseconds(140)) { $0.cancelBranch() }
+    } else if launch != nil && childExit == nil {
+      childExit = delayed(.milliseconds(140)) { $0.cancelLaunch() }
     }
-    if childSafe || overGroup || pendingGroup != nil || protected(group, from: origin, to: groupPanel) {
+    if childSafe || overGroup || pendingGroup != nil || protected(group?.anchor, from: origin, to: groupPanel)
+    {
       exiting?.cancel()
       exiting = nil
     } else if group != nil && exiting == nil {
@@ -188,15 +220,18 @@ final class RailHover: ObservableObject {
     }
   }
 
-  func cancelBranch() {
+  func cancelLaunch() {
     submenu?.cancel()
-    pendingBranch = nil
+    pendingLaunch = nil
     childExit?.cancel()
     childExit = nil
-    if branch != nil { branch = nil }
     overChild = false
-    pinned = false
-    branchPanel = .zero
+    if isLocked { isLocked = false }
+    launchPanel = .zero
+    if launch != nil {
+      launch = nil
+      onLaunch(nil)
+    }
     updateGrace()
   }
 
@@ -230,6 +265,12 @@ final class RailHover: ObservableObject {
   }
 
   private func closeGroup() {
+    leaveGroup()
+    pointer = nil
+    cancelLaunch()
+  }
+
+  private func leaveGroup() {
     opening?.cancel()
     pendingGroup = nil
     if group != nil { group = nil }
@@ -237,7 +278,5 @@ final class RailHover: ObservableObject {
     exiting = nil
     groupPanel = .zero
     overGroup = false
-    pointer = nil
-    cancelBranch()
   }
 }

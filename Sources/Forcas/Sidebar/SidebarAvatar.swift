@@ -2,6 +2,18 @@ import ForcasChatUI
 import ForcasCore
 import SwiftUI
 
+extension CompanionIcon {
+  /// The color a Bot or a project was given in Orca.
+  var color: Color? {
+    switch self {
+    case .bot(let data, let avatar, let color):
+      data != nil || (avatar != nil && avatar != "bot") ? Color(avatarHex: color) : nil
+    case .project(_, let color): Color(avatarHex: color)
+    default: nil
+    }
+  }
+}
+
 /// The picture of a Bot or a project, or the icon of a host.
 // elyx: controls/badge.elyx#avatar
 struct Avatar: View {
@@ -9,15 +21,6 @@ struct Avatar: View {
   var size: CGFloat = 20
   @Environment(\.glassPalette) private var glass
 
-  /// The color a Bot or a project was given in Orca.
-  private var color: Color? {
-    switch row.icon {
-    case .bot(let data, let avatar, let color):
-      data != nil || (avatar != nil && avatar != "bot") ? Color(avatarHex: color) : nil
-    case .project(_, let color): Color(avatarHex: color)
-    default: nil
-    }
-  }
   private var isPhoto: Bool {
     switch row.icon {
     case .bot(.some, _, _), .project(.image, _): true
@@ -26,6 +29,7 @@ struct Avatar: View {
   }
 
   var body: some View {
+    let color = row.icon.color
     IdentityGlyph(icon: row.icon, size: isPhoto ? size : 12)
       .foregroundStyle(color ?? glass.secondary)
       .frame(width: size, height: size)

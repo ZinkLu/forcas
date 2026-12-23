@@ -6,7 +6,6 @@ import SwiftUI
 
 extension EnvironmentValues {
   @Entry var allowsRuntimeRequests = true
-  @Entry var agentChoices: [String] = []
 }
 
 extension CompanionRow {

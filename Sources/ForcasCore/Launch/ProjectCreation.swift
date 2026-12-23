@@ -61,8 +61,17 @@ public final class ProjectClone: Identifiable {
 @MainActor
 @Observable
 public final class NewProject {
-  /// What a clone's check is about.
-  struct Clone: Equatable {
+  /// A folder of the host that goes on with a typed path.
+  public struct Folder: Identifiable, Equatable, Sendable {
+    public var id: String { path }
+    public let name: String
+    /// As it was typed so far, so `~` stays.
+    public let path: String
+    public let isRepository: Bool
+  }
+
+  /// What a clone's check is about. It has to be made again whenever this changes.
+  public struct Clone: Hashable, Sendable {
     let source: String
     let url: String
     let parent: String
@@ -75,15 +84,19 @@ public final class NewProject {
   public var path = ""
   public var url = ""
   /// Where the clone's folder goes. The host suggests one.
-  public var parent = ""
+  var parent = ""
   /// Empty takes the repository's own name.
-  public var folder = ""
+  var folder = ""
+  /// Both as somebody typed them.
+  private var typed: String?
   /// Without Git a host can only add folders.
   public internal(set) var hasGit = true
   /// What the host says about the clone's folder. Nil until it was asked, and on older hosts.
   public internal(set) var target: OrcaCloneTarget?
-  /// The folder that is being looked through.
-  public internal(set) var listing: OrcaServerFolder?
+  /// The folder that was listed last, by what was typed. Nil for its content when the host refused.
+  var listing: (folder: String, content: OrcaServerFolder?)?
+  /// The host's home folder. Orca reads `~` only where it lists folders.
+  var home: String?
   public internal(set) var isChecking = false
   public internal(set) var isAdding = false
   public internal(set) var problem: String?
@@ -94,26 +107,119 @@ public final class NewProject {
 
   public init(source: String) { self.source = source }
 
-  /// Another host has other folders. The URL stays.
+  public convenience init(in store: CompanionStore) {
+    self.init(source: store.preferredHost(among: store.launchHosts())?.id ?? "")
+  }
+
+  /// The form of a clone that went on, or failed, after its own form was closed.
+  public convenience init(resuming clone: ProjectClone) {
+    self.init(source: clone.source)
+    url = clone.url
+    parent = clone.parent
+    folder = clone.folder
+    typed = clone.path
+    self.clone = clone
+  }
+
+  /// Somebody typed something that is not used yet, or has to know how it ended.
+  public var isUnfinished: Bool { clone?.state != .done && !(path.isEmpty && url.isEmpty) }
+
+  /// Another host has other folders. The URL stays, and a clone goes on without this form.
   public func move(to source: String) {
     guard source != self.source else { return }
     self.source = source
     path = ""
-    if parent == suggestedParent { parent = "" }
+    if parent == suggestedParent {
+      parent = ""
+      typed = nil
+    }
     suggestedParent = nil
+    home = nil
     hasGit = true
     target = nil
     listing = nil
     isChecking = false
     problem = nil
+    clone?.opensWhenDone = false
     clone = nil
   }
 
-  var draft: Clone {
+  /// Where the clone goes, as one path. It follows the URL until somebody types another one.
+  public var destination: String {
+    get { typed ?? (parent.isEmpty ? "" : shortened(folderName.isEmpty ? parent : join(parent, folderName))) }
+    set {
+      typed = newValue
+      (parent, folder) = OrcaHostPath.split(newValue.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+  }
+
+  private var folderName: String {
+    if !folder.isEmpty { return folder }
+    let url = url.trimmingCharacters(in: .whitespacesAndNewlines)
+    return url.isEmpty ? "" : target?.folderName ?? CompanionStore.folder(of: url)
+  }
+
+  private func join(_ folder: String, _ name: String) -> String { OrcaHostPath.join(folder, name) }
+
+  /// A path on the host as the form shows it, with `~` for the home folder.
+  public func shortened(_ path: String) -> String {
+    guard let home, !OrcaHostPath.isWindows(home), let inside = OrcaHostPath.relative(path, to: home) else {
+      return path
+    }
+    return inside.isEmpty ? "~" : "~/" + inside
+  }
+
+  private func expanded(_ path: String) -> String {
+    guard let home, path == "~" || path.hasPrefix("~/") || path.hasPrefix("~\\") else { return path }
+    return home + path.dropFirst()
+  }
+
+  /// What the host said about the folder, and a free name beside it.
+  public var conflict: (text: String, suggestion: String?)? {
+    switch target?.conflict {
+    case .otherRepository: ("Another repository is there", target?.suggestion)
+    case .notEmpty: ("The folder isn’t empty", target?.suggestion)
+    case nil: nil
+    }
+  }
+
+  public func rename(to name: String) {
+    folder = name
+    if typed != nil { typed = join(parent, name) }
+  }
+
+  static func parts(of text: String) -> (folder: String, name: String) {
+    text == "~" ? ("~", "") : OrcaHostPath.split(text)
+  }
+
+  /// Listed folders that go on with a typed path. Hidden ones only show once their dot is typed.
+  public func folders(for text: String) -> [Folder] {
+    let (folder, name) = Self.parts(of: text)
+    guard let listing, listing.folder == folder else { return [] }
+    return (listing.content?.entries ?? []).filter {
+      $0.isFolder && $0.name.hasPrefix(".") == name.hasPrefix(".")
+        && (name.isEmpty || $0.name.range(of: name, options: [.anchored, .caseInsensitive]) != nil)
+    }.map {
+      .init(name: $0.name, path: join(folder.isEmpty ? "~" : folder, $0.name), isRepository: $0.isRepository)
+    }
+  }
+
+  /// A repository is what somebody looks for. Any other folder is on the way to one.
+  public func choose(_ folder: Folder) { path = folder.isRepository ? folder.path : join(folder.path, "") }
+
+  /// The clone gets a folder of its own in it.
+  public func cloneInto(_ path: String) { destination = join(path, folderName) }
+
+  public var draft: Clone {
     let name = folder.trimmingCharacters(in: .whitespacesAndNewlines)
     return Clone(
       source: source, url: url.trimmingCharacters(in: .whitespacesAndNewlines),
-      parent: parent.trimmingCharacters(in: .whitespacesAndNewlines), folder: name.isEmpty ? nil : name)
+      parent: expanded(parent.trimmingCharacters(in: .whitespacesAndNewlines)),
+      folder: name.isEmpty ? nil : name)
+  }
+
+  public var canAdd: Bool {
+    !isAdding && !path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
 
   public var canClone: Bool {
@@ -139,10 +245,12 @@ extension CompanionStore {
   public func prepare(_ form: NewProject) async {
     guard let item = source(form.source), let client = try? await projects(on: item) else { return }
     async let git = try? client.hasGit()
+    async let home = try? client.browse("").path
     let parent = try? await client.defaultParent()
-    let hasGit = await git ?? true
+    let (hasGit, base) = await (git ?? true, home)
     guard form.source == item.id, !Task.isCancelled else { return }
     form.hasGit = hasGit
+    form.home = base
     form.suggestedParent = parent
     if form.parent.isEmpty, let parent { form.parent = parent }
   }
@@ -154,10 +262,14 @@ extension CompanionStore {
     form.problem = nil
     form.isChecking = false
     guard let item = source(draft.source), item.isReachable, ProjectClient.isCloneURL(draft.url),
-      ProjectClient.isUsable(draft.parent)
+      !draft.parent.isEmpty
     else { return }
     do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
     guard form.draft == draft else { return }
+    guard ProjectClient.isUsable(draft.parent) else {
+      form.problem = OrcaProjectProblem.relativePath.localizedDescription
+      return
+    }
     form.isChecking = true
     defer { if form.draft == draft { form.isChecking = false } }
     do {
@@ -171,19 +283,15 @@ extension CompanionStore {
     }
   }
 
-  /// Lists one of the host's folders, for picking. Empty is the home folder.
-  public func browse(_ path: String, in form: NewProject) async {
-    guard let item = source(form.source) else { return }
-    let shown = form.listing
-    do {
-      let folder = try await projects(on: item).browse(path)
-      guard form.source == item.id, form.listing == shown, !Task.isCancelled else { return }
-      form.listing = folder
-      form.problem = nil
-    } catch {
-      guard form.source == item.id, form.listing == shown, !Task.isCancelled else { return }
-      form.problem = Self.words(for: error, else: "Couldn’t open this folder.")
-    }
+  /// Lists the folder in which somebody types a path. Call it after every change: it waits until the typing
+  /// pauses. A folder that can't be opened offers nothing, and adding it says why.
+  public func browse(_ text: String, in form: NewProject) async {
+    let folder = NewProject.parts(of: text).folder
+    guard form.listing?.folder != folder, let item = source(form.source) else { return }
+    do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+    let content = try? await projects(on: item).browse(folder)
+    guard form.source == item.id, !Task.isCancelled else { return }
+    form.listing = (folder, content)
   }
 
   /// Adds the form's folder.
@@ -295,7 +403,10 @@ extension CompanionStore {
     } catch {
       guard clone.state == .cloning else { return }
       guard error is CancellationError || (error as? OrcaRpcError)?.leavesOutcomeUnknown == true else {
-        clone.state = .failed(Self.words(for: error, else: "Couldn’t clone the repository"))
+        let reason = Self.words(for: error, else: "Couldn’t clone the repository")
+        clone.state = .failed(reason)
+        // Nobody sees it in the form any more.
+        if !clone.opensWhenDone { self.error = clone.folder + ": " + reason }
         return
       }
       clone.state = .unknown

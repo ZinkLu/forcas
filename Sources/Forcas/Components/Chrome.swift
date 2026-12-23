@@ -15,6 +15,7 @@ enum CompanionType: CGFloat, CaseIterable {
   var regular: Font { .chat(rawValue) }
   var medium: Font { .chat(rawValue, medium: true) }
   var mono: Font { .system(size: rawValue, weight: .regular, design: .monospaced) }
+  var monoBold: Font { .system(size: rawValue, weight: .bold, design: .monospaced) }
 }
 
 struct CompanionLayout: Equatable {
@@ -232,60 +233,5 @@ struct ChoiceRow: View {
         .frame(height: 28).padding(.horizontal, 8).glassBox(selected ? glass.selected : .clear)
         .highlightOnHover()
     }.glassControl()
-  }
-}
-
-@MainActor @Observable
-final class InlineChoices {
-  var active: String?
-  var frame: CGRect = .zero
-}
-
-extension EnvironmentValues {
-  @Entry var inlineChoices: InlineChoices?
-}
-
-struct CustomSelection<Value: Hashable>: View {
-  let label: String
-  let values: [Value]
-  @Binding var selection: Value
-  let title: (Value) -> String
-  @State private var local = InlineChoices()
-  @Environment(\.inlineChoices) private var group
-  @Environment(\.glassPalette) private var glass
-  @Environment(\.accessibilityReduceMotion) private var reduce
-  var body: some View {
-    let choices = group ?? local
-    let expanded = choices.active == label
-    VStack(spacing: 4) {
-      Button {
-        choices.active = expanded ? nil : label
-      } label: {
-        HStack(spacing: 4) {
-          Text(verbatim: title(selection)).lineLimit(1).truncationMode(.tail).font(
-            CompanionType.label.regular)
-          Spacer(minLength: 4)
-          Glyph("chevron-down", size: 12).rotationEffect(.degrees(expanded ? 180 : 0))
-        }.foregroundStyle(glass.secondary).padding(.horizontal, 8).frame(height: 28)
-          .glassBox(glass.pill, stroke: glass.subtle).highlightOnHover()
-      }.glassControl().accessibilityLabel(label)
-      if expanded {
-        ScrollView {
-          VStack(spacing: 0) {
-            ForEach(values, id: \.self) { option in
-              ChoiceRow(title: title(option), selected: selection == option) {
-                selection = option
-                choices.active = nil
-              }
-            }
-          }
-        }.scrollIndicators(.never, axes: [.vertical, .horizontal])
-          .frame(height: min(140, CGFloat(values.count) * 28))
-          .padding(4).glassBox(glass.card)
-      }
-    }.frameInCompanion { frame in
-      if choices.active == label { choices.frame = frame }
-    }
-    .animation(reduce ? nil : .spring(response: 0.22, dampingFraction: 0.86), value: expanded)
   }
 }

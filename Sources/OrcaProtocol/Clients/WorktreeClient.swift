@@ -6,6 +6,18 @@ public struct OrcaBaseBranches: Equatable, Sendable {
   public let refs: [OrcaBranch]
   /// There are more. Ask for a longer query.
   public let isTruncated: Bool
+  /// The same branches without the name of their remote.
+  let names: Set<String>
+
+  init(_ raw: JSONValue) throws {
+    guard let refs = raw["refs"]?.stringArrayValue else { throw OrcaRpcError.invalidResponse }
+    self.refs = refs.map(OrcaBranch.init)
+    isTruncated = raw["truncated"] == true
+    names = Set(raw.entries("refDetails") { $0.nonemptyString("localBranchName") } + self.refs.map(\.label))
+  }
+
+  /// A new branch can't have this name, whether it is taken here or on a remote.
+  public func hasBranch(named name: String) -> Bool { names.contains(name) }
 }
 
 /// What a repository runs after a worktree is made.
@@ -123,8 +135,7 @@ public struct WorktreeClient: Sendable {
     let result = try await client.call(
       method: "repo.searchRefs",
       params: ["repo": .string("id:" + repository), "query": .string(query), "limit": .int(Int64(limit))])
-    guard let refs = result["refs"]?.stringArrayValue else { throw OrcaRpcError.invalidResponse }
-    return OrcaBaseBranches(refs: refs.map(OrcaBranch.init), isTruncated: result["truncated"] == true)
+    return try OrcaBaseBranches(result)
   }
 
   /// - Parameter base: Setup comes from the branch the worktree starts from, not from the open checkout.

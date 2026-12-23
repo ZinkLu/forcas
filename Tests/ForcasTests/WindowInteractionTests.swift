@@ -89,7 +89,7 @@ final class WindowInteractionTests: XCTestCase {
   func testRailDebounceGraceAndChildCorridor() async throws {
     let hover = RailHover()
     let first = RenderExamples.project
-    let second = RenderExamples.branch
+    let second = LaunchPlace.row(RenderExamples.branch)
     let frame = CGRect(x: 11, y: 189, width: 34, height: 34)
     hover.enter(first, anchor: frame)
     hover.leave(first)
@@ -105,20 +105,20 @@ final class WindowInteractionTests: XCTestCase {
     try await Task.sleep(for: .milliseconds(180))
     XCTAssertEqual(hover.group?.id, first)
     hover.inside(true)
-    hover.enterBranch(second, anchor: .init(x: 270, y: 208, width: 20, height: 20))
+    hover.enterLaunch(second, anchor: .init(x: 270, y: 208, width: 20, height: 20))
     try await Task.sleep(for: .milliseconds(130))
-    XCTAssertEqual(hover.branch?.id, second)
-    hover.branchPanel = .init(x: 316, y: 184, width: 176, height: 200)
+    XCTAssertEqual(hover.launch?.place, second)
+    hover.launchPanel = .init(x: 316, y: 184, width: 176, height: 200)
     hover.track(.init(x: 302, y: 283))
-    hover.leaveBranch(second)
+    hover.leaveLaunch(second)
     hover.inside(false)
     try await Task.sleep(for: .milliseconds(180))
-    XCTAssertEqual(hover.branch?.id, second)
-    hover.insideChild(true)
+    XCTAssertEqual(hover.launch?.place, second)
+    hover.insideLaunch(true)
     hover.track(.init(x: 500, y: 500))
-    hover.insideChild(false)
+    hover.insideLaunch(false)
     try await Task.sleep(for: .milliseconds(190))
-    XCTAssertNil(hover.branch)
+    XCTAssertNil(hover.launch)
     XCTAssertNil(hover.group)
   }
 

@@ -150,27 +150,6 @@ final class KeyboardAndFocusPolishTests: XCTestCase {
   }
 
   @MainActor
-  func testMinimalHostPickerOpensBesideTheAddButton() {
-    XCTAssertEqual(SSHHostPicker.height(rows: 0), 84)
-    XCTAssertEqual(SSHHostPicker.height(rows: 4), 224)
-    XCTAssertEqual(SSHHostPicker.height(rows: 20), 368)
-    let rail = CompanionLayout.rail + 4
-    // The search field sits level with the button.
-    let add = CGRect(x: 4, y: 305, width: 28, height: 28)
-    XCTAssertEqual(SSHHostPicker.railOffset(beside: add, height: 224), .init(width: rail, height: 296))
-    // Far down the rail, the picker rises just enough to keep its bottom margin.
-    for height in [SSHHostPicker.height(rows: 4), SSHHostPicker.height(rows: 20)] {
-      let low = SSHHostPicker.railOffset(beside: .init(x: 4, y: 590, width: 28, height: 28), height: height)
-      XCTAssertEqual(low.width, rail)
-      XCTAssertEqual(low.height + height, CompanionLayout.height - 8)
-    }
-    // Near the top it keeps the top margin.
-    let high = SSHHostPicker.railOffset(beside: .init(x: 4, y: 8, width: 28, height: 28), height: 224)
-    XCTAssertEqual(high.height, 8)
-    XCTAssertEqual(SSHHostPicker.railOffset(beside: nil, height: 224), .init(width: rail, height: 140))
-  }
-
-  @MainActor
   func testJumpTagTruncatesInsideItsSlot() {
     _ = NSApplication.shared
     func fitted(_ detail: String, primary: Bool) -> CGSize {

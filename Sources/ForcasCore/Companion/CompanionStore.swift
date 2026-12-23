@@ -68,6 +68,10 @@ public final class CompanionStore: ObservableObject {
   var commandInfo: [String: TerminalForeground] = [:]
   var sshSessions: [String: String] = [:]
   let sshLinks: SSHSessionLinks
+  /// Who has which project. Asking every host's catalog again for each line of a form would take too long.
+  var projectHosts: [WorkspaceProjectGroup.ID: [LaunchHost]] = [:]
+  let launches: LaunchMemory
+  let launchCache = LaunchCache()
   var tabTask: Task<Void, Never>?
   var validationTask: Task<Bool, Never>?
   var routeID = UUID() {
@@ -117,6 +121,7 @@ public final class CompanionStore: ObservableObject {
     forwards = PortForwardCenter(primary.ports)
     self.preferences = preferences
     sshLinks = SSHSessionLinks(preferences)
+    launches = LaunchMemory(preferences)
     directory = primary.directory
     transfers = FileTransferStore(preferences: preferences)
     subscriptions = SubscriptionCenter(preferences: preferences, initial: initialUsage)
@@ -449,15 +454,26 @@ public final class CompanionStore: ObservableObject {
     }
   }
 
+  /// The project of a worktree or of a row in it. The sidebar leaves out a worktree where nothing runs, but
+  /// it can still be open, or have a panel beside it.
+  func project(of target: CompanionTarget) -> CompanionGroup? {
+    if let group = snapshot.projects.first(where: { $0.id == target }) { return group }
+    guard let key = target.groupKey,
+      let owner = catalogBranches.first(where: { $0.value.contains { $0.id.groupKey == key } })?.key
+    else { return nil }
+    return snapshot.projects.first { $0.id == owner }
+  }
+
+  /// Every worktree of a project, also those that the sidebar leaves out.
   public func worktrees(for target: CompanionTarget) -> [CompanionBranch] {
-    if let all = catalogBranches[target] { return all }
-    guard let group = snapshot.parent(target), case .project = group.id else { return [] }
+    guard let group = project(of: target) else { return [] }
     return catalogBranches[group.id] ?? group.branches
   }
 
   /// Where a new session can start.
   public func destinations(for target: CompanionTarget) -> [CompanionBranch] {
-    worktrees(for: target).filter { !isOffline($0.id) }
+    let away = Set(directory.sources.filter(\.isOffline).map(\.id))
+    return worktrees(for: target).filter { !away.contains($0.id.owner) }
   }
 
   /// The hosts that keep `target` from opening. A project opens while any one of its hosts answers.

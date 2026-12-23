@@ -1,7 +1,9 @@
 import ForcasChatUI
 import ForcasCore
+import OrcaProtocol
 import SwiftUI
 
+/// What opens beside a row: the popup of a rail icon, and the panel of a +.
 struct RailPopovers: View {
   let ui: CompanionUI
   @ObservedObject var store: CompanionStore
@@ -9,8 +11,6 @@ struct RailPopovers: View {
   @Environment(\.glassPalette) private var glass
   @Environment(\.allowsRuntimeRequests) private var runtime
   @Environment(\.accessibilityReduceMotion) private var reduce
-  @State private var parentHeight: CGFloat = 212
-  @State private var childHeight: CGFloat = 200
   @State private var listHeight: CGFloat = 0
 
   private var entrance: AnyTransition {
@@ -25,64 +25,81 @@ struct RailPopovers: View {
     return store.groups.first { $0.id == target.id }
   }
 
-  private var activeBranch: CompanionBranch? {
-    guard let target = hover.branch else { return nil }
-    let parent = store.minimal ? activeGroup : store.snapshot.parent(target.id)
-    return parent?.branches.first { $0.id == target.id }
-  }
-
   var body: some View {
+    let layout = ui.companion
     ZStack(alignment: .topLeading) {
       if let target = hover.group, let group = activeGroup {
-        parent(group)
-          .frameInCompanion { frame in
-            guard hover.group?.id == group.id else { return }
-            hover.groupPanel = frame
-          }
-          .onGeometryChange(for: CGFloat.self) {
-            $0.size.height
-          } action: {
-            parentHeight = $0
-          }
-          .onHover(perform: hover.inside)
-          .offset(x: CompanionLayout.rail + 4, y: top(target.anchor.minY - 8, height: parentHeight))
-          .transition(entrance)
-          .task(id: group.id) {
-            if runtime { await store.loadChildren(group.id) }
-          }
+        Beside(corner: .init(x: CompanionLayout.rail + 4, y: target.anchor.minY - 8), layout: layout) {
+          parent(group)
+            .frameInCompanion { frame in
+              guard hover.group?.id == group.id else { return }
+              hover.groupPanel = frame
+            }
+            .onHover(perform: hover.inside)
+        }
+        .transition(entrance)
+        .task(id: group.id) {
+          if runtime { await store.loadChildren(group.id) }
+        }
       }
-      if let target = hover.branch, let branch = activeBranch {
-        // Beside the popup it leaves 4 pt. Beside the sidebar it covers the last 8 pt.
-        let x = target.anchor.maxX + (store.minimal ? 20 : 8)
-        let y = top(target.anchor.minY - (store.minimal ? 8 : 0), height: childHeight)
-        WorktreeQuickCreate(ui: ui, branch: branch, compact: store.minimal)
-          .frameInCompanion { box in
-            guard hover.branch?.id == branch.id else { return }
-            hover.branchPanel = box
-          }
-          .onGeometryChange(for: CGFloat.self) {
-            $0.size.height
-          } action: {
-            childHeight = $0
-          }
-          .onHover(perform: hover.insideChild)
-          .offset(x: x, y: y)
-          .transition(entrance)
+      if let launch = hover.launch, let draft = ui.drafts[launch.place] {
+        Beside(corner: corner(of: launch), layout: layout, room: room(of: draft)) {
+          panel(draft, at: launch.place)
+            .frameInCompanion { box in
+              guard hover.launch?.place == launch.place else { return }
+              hover.launchPanel = box
+            }
+            .onHover(perform: hover.insideLaunch)
+        }
+        .id(launch.place)
+        .transition(entrance)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .animation(reduce ? nil : .sidebar, value: hover.group?.id)
-    .animation(reduce ? nil : .sidebar, value: hover.branch?.id)
+    .animation(reduce ? nil : .sidebar, value: hover.launch?.place)
     .onChange(of: activeGroup?.id) { _, next in
       if next == nil && hover.group != nil { hover.clear() }
     }
-    .onChange(of: activeBranch?.id) { _, next in
-      if next == nil && hover.branch != nil { hover.cancelBranch() }
+    .onChange(of: ui.choices.active) { _, open in
+      // The keyboard can open a list too.
+      if open != nil { hover.lock() }
     }
   }
 
-  private func top(_ proposed: CGFloat, height: CGFloat) -> CGFloat {
-    ui.companion.popoverTop(proposed, height: height)
+  @ViewBuilder private func panel(_ draft: LaunchDraft, at place: LaunchPlace) -> some View {
+    switch draft {
+    case .task(let form):
+      LaunchPanel(ui: ui, store: store, form: form, place: place, isLocked: hover.isLocked)
+    case .session(let menu): SessionPopup(ui: ui, store: store, menu: menu)
+    case .bot(let form): BotCreatePanel(ui: ui, store: store, form: form, isLocked: hover.isLocked)
+    case .host: SSHHostPicker(ui: ui, store: store, isLocked: hover.isLocked)
+    }
+  }
+
+  /// A search shortens the list of hosts, but its field stays where it is.
+  private func room(of draft: LaunchDraft) -> CGFloat {
+    guard case .host = draft else { return 0 }
+    return SSHHostPicker.height(rows: store.quickJump("", hostsOnly: true).count)
+  }
+
+  /// Beside a popup it leaves 4 pt. Beside the sidebar it covers the last 8 pt.
+  private func corner(of launch: RailHover.Launch) -> CGPoint {
+    let anchor = launch.anchor
+    let rail = CompanionLayout.rail + 4
+    switch launch.place {
+    case .add(let mode):
+      // The first control of a panel is level with the + of the rail.
+      guard store.minimal else { return .init(x: CompanionLayout.sidebar - 8, y: 12) }
+      return .init(x: rail, y: anchor.minY - (mode == .term ? 8 : 12))
+    case .row:
+      guard !store.minimal else {
+        return .init(x: hover.group == nil ? rail : hover.groupPanel.maxX + 4, y: anchor.minY - 8)
+      }
+      // The + stands in the middle of its row.
+      let row = ui.sidebarTargets.values.first { $0.contains(.init(x: anchor.midX, y: anchor.midY)) }
+      return .init(x: CompanionLayout.sidebar - 8, y: (row ?? anchor).minY)
+    }
   }
 
   private func parent(_ group: CompanionGroup) -> some View {
@@ -122,6 +139,26 @@ struct RailPopovers: View {
   }
 }
 
+/// Puts a panel at a corner, and keeps it 8 pt inside the window whatever its height.
+private struct Beside: Layout {
+  let corner: CGPoint
+  let layout: CompanionLayout
+  /// It is placed as if it were at least this high.
+  var room: CGFloat = 0
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    layout.size
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    for panel in subviews {
+      let size = panel.sizeThatFits(.unspecified)
+      let top = layout.popoverTop(corner.y, height: max(room, size.height))
+      panel.place(at: .init(x: bounds.minX + corner.x, y: bounds.minY + top), proposal: .init(size))
+    }
+  }
+}
+
 /// The first line of a popup. A Bot's opens its Main Chat.
 // elyx: blocks/icon-rail.elyx#railPopupBotForcass
 struct GroupHeading: View {
@@ -152,13 +189,9 @@ struct GroupHeading: View {
           .foregroundStyle(glass.inkOnGlass)
           .accessibilityLabel(group.count == 1 ? "1 worktree" : "\(group.count) worktrees")
       }
-      Button {
-        ui.create(group.id)
-      } label: {
-        Glyph("plus").foregroundStyle(glass.inkOnGlass).frame(width: 24, height: 24)
-          .glassBox(glass.hover).highlightOnHover()
-      }.glassControl().help(group.id.mode.addition).accessibilityLabel(group.id.mode.addition)
-        .saveAnchor("groupAction", in: ui)
+      LaunchButton(
+        ui: ui, target: group.id, label: group.id.mode.addition, lit: true, tint: glass.inkOnGlass,
+        anchorName: "groupAction")
     }.padding(.leading, isBot ? 8 : 4).padding(.trailing, isBot ? 4 : 0)
       .frame(height: isBot ? 28 : 24)
       .rowSurface(selected: selected, hovered: active || hovered)
@@ -181,7 +214,7 @@ enum AgentLabel {
     case "opencode": "OpenCode"
     case "qwen": "Qwen Code"
     case "copilot": "GitHub Copilot"
-    default: id.capitalized
+    default: OrcaAgentName.label(id)
     }
   }
   static func icon(_ id: String) -> CompanionIcon {

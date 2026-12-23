@@ -6,6 +6,8 @@ import SwiftUI
 // elyx: controls/sidebar-subrow.elyx#worktreeRailCap
 struct HostTag: View {
   let title: String
+  /// On a panel it has more room and no edge.
+  var inPanel = false
   @Environment(\.glassPalette) private var glass
 
   var body: some View {
@@ -14,9 +16,9 @@ struct HostTag: View {
       Glyph(isLocal ? "laptop" : "server")
       Text(verbatim: title).lineLimit(1).truncationMode(.tail)
         .font(isLocal ? CompanionType.micro.regular : CompanionType.micro.mono)
-    }.foregroundStyle(glass.inkGlassCaption).padding(.horizontal, 4).frame(height: 16)
+    }.foregroundStyle(glass.inkGlassCaption).padding(.horizontal, inPanel ? 8 : 4).frame(height: 16)
       .background(glass.hover, in: Capsule())
-      .overlay { Capsule().strokeBorder(isLocal ? .clear : glass.subtle, lineWidth: 0.5) }
+      .overlay { Capsule().strokeBorder(isLocal || inPanel ? .clear : glass.subtle, lineWidth: 0.5) }
   }
 }
 
@@ -30,7 +32,6 @@ struct WorktreeCap: View {
   @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var hovered = false
-  @State private var anchor: CGRect = .zero
   @ObservedObject private var hover: RailHover
 
   init(ui: CompanionUI, branch: CompanionBranch, lifted: Bool = false) {
@@ -44,9 +45,14 @@ struct WorktreeCap: View {
     if lifted {
       name.padding(.horizontal, 8).frame(height: SidebarMetrics.row).background { LiftedSurface() }
     } else {
-      let active = hovered || hover.branch?.id == branch.id
+      let active = hovered || hover.launch?.place == .row(branch.id)
       name.padding(.leading, 8).padding(.trailing, active ? 32 : 8).frame(height: SidebarMetrics.cap)
-        .overlay(alignment: .trailing) { add(active).padding(.trailing, 4) }
+        .overlay(alignment: .trailing) {
+          LaunchButton(
+            ui: ui, target: branch.id, isShown: active, lit: true, tint: glass.primary,
+            anchorName: "worktreeAction"
+          ).padding(.trailing, 4)
+        }
         .animation(reduce ? nil : .spring(duration: 0.2, bounce: 0.08), value: active)
         .opacity(branch.rows.isEmpty && !active ? 0.72 : 1)
         .contentShape(Rectangle())
@@ -70,35 +76,5 @@ struct WorktreeCap: View {
       }.glassControl().help(branch.title)
       TagWidth(limit: 72) { HostTag(title: branch.host) }.layoutPriority(2).help(branch.host)
     }
-  }
-
-  /// Its place is measured before it shows, so a quick first click opens beside the row too.
-  private func add(_ active: Bool) -> some View {
-    ZStack {
-      if active {
-        RowButton("New", "plus", lit: true, tint: glass.primary) {
-          if let retained = ui.store.retention.retained, retained != branch.id.groupKey {
-            ui.store.sidebarAction()
-          }
-          hover.enterBranch(branch.id, anchor: anchor, immediate: true)
-        }.transition(.opacity.combined(with: .scale(scale: 0.8)))
-      }
-    }.frame(width: 24, height: 24)
-      .frameInCompanion { box in
-        anchor = box
-        if active { ui.anchors["worktreeAction"] = box }
-        hover.updateBranchAnchor(branch.id, to: box)
-      }
-      .onChange(of: active) { _, visible in
-        if visible { ui.anchors["worktreeAction"] = anchor }
-      }
-      .contentShape(Rectangle())
-      .onHover { inside in
-        if inside && ui.overlay == nil && ui.rowDrag == nil {
-          hover.enterBranch(branch.id, anchor: anchor)
-        } else {
-          hover.leaveBranch(branch.id)
-        }
-      }
   }
 }

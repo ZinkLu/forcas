@@ -222,8 +222,47 @@ enum RenderExamples {
       mode: mode, selected: selection, initialUsage: try usage ?? quotas())
     for entry in store.subscriptions.entries.prefix(shown) { store.subscriptions.togglePin(entry.id) }
     store.subscriptions.showInPill = true
+    fillLaunches(in: store)
     await store.forwards.refresh()
     return CompanionUI(store: store)
+  }
+
+  /// What these hosts answer about their Agents, and which of them have the first project.
+  private static func fillLaunches(in store: CompanionStore) {
+    let agents = LaunchAgents(
+      chats: OrcaAgentChoices([
+        "defaultAgent": "claude",
+        "newChatAgents": [
+          ["agent": "claude"], ["agent": "codex"], ["agent": "antigravity"], ["agent": "kimi"],
+          ["agent": "goose"]
+        ]
+      ]), installed: ["claude", "codex", "antigravity", "kimi", "gemini"])
+    let efforts: JSONValue = .array(
+      ["Low", "Medium", "High", "Max"].map {
+        ["value": .string($0.lowercased()), "label": .string($0)]
+      })
+    let models = OrcaModelCatalog([
+      "models": [
+        [
+          "id": "opus", "label": "Opus", "isDefault": true, "defaultEffort": "high", "efforts": efforts,
+          "chatEfforts": efforts
+        ], ["id": "sonnet", "label": "Sonnet", "efforts": efforts, "chatEfforts": efforts],
+        ["id": "haiku", "label": "Haiku", "efforts": []]
+      ]
+    ])
+    let hosts = [
+      LaunchHost(
+        id: "desktop", title: "Local", isLocal: true, availability: .online, repositories: ["r1"]),
+      LaunchHost(id: "box", title: "rzbox", isLocal: false, availability: .online, repositories: ["r1"]),
+      LaunchHost(id: "gpu", title: "gpu-01", isLocal: false, availability: .offline, repositories: ["r1"])
+    ]
+    for host in hosts {
+      for repository in [nil, "r1"] {
+        store.launchCache.agents[.init(host: host.id, id: repository)] = .init(agents, on: UUID())
+      }
+      store.launchCache.models[.init(host: host.id, id: "claude")] = .init(models, on: UUID())
+    }
+    store.projectHosts[.init(source: "desktop", project: "forcas")] = hosts
   }
 }
 

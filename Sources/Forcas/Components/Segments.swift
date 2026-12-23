@@ -5,12 +5,15 @@ import SwiftUI
 // elyx: blocks/new-task-panel.elyx#launchPanel.targetSeg
 struct Segments<Value: Hashable>: View {
   let values: [Value]
-  let selection: Value
+  /// Nil while the person still has to choose.
+  let selection: Value?
   /// 32 in a panel, 28 in a row of a form and 24 in a heading.
   var height: CGFloat = 32
   /// Without it the choices share the width.
   var width: ((Value) -> CGFloat)?
   var icon: (Value) -> String? = { _ in nil }
+  /// One that can't be chosen now stays in its place.
+  var isEnabled: (Value) -> Bool = { _ in true }
   let title: (Value) -> String
   let choose: (Value) -> Void
   @Namespace private var track
@@ -41,7 +44,7 @@ struct Segments<Value: Hashable>: View {
       HStack(spacing: 4) {
         if let icon = icon(value) { Glyph(icon) }
         Text(verbatim: title(value)).font(active ? type.medium : type.regular).lineLimit(1)
-      }.foregroundStyle(active ? glass.primary : glass.secondary)
+      }.foregroundStyle(active ? glass.primary : isEnabled(value) ? glass.secondary : glass.disabled)
         .frame(width: width?(value)).frame(maxWidth: width == nil ? .infinity : nil)
         .frame(height: isHeading ? 20 : height - 8)
         .background {
@@ -51,6 +54,7 @@ struct Segments<Value: Hashable>: View {
           }
         }
         .contentShape(Capsule())
-    }.glassControl().accessibilityAddTraits(active ? .isSelected : [])
+    }.glassControl().allowsHitTesting(isEnabled(value))
+      .accessibilityAddTraits(active ? .isSelected : [])
   }
 }

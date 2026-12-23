@@ -34,37 +34,6 @@ final class SidebarPolishTests: XCTestCase {
   }
 
   @MainActor
-  func testRowCreationPopupsStayAnchoredAndEscapeReturnsFromAgentChoice() async throws {
-    for mode in [CompanionMode.bots, .projects] {
-      let ui = try await RenderExamples.window(mode)
-      let target = try XCTUnwrap(ui.store.group?.id)
-      try await withWindow(ui, .light, EmptyView()) { view in
-        let frame = try XCTUnwrap(ui.sidebarTargets[target])
-        try clickCompanion(view, at: .init(x: frame.maxX - 14, y: frame.midY))
-        try await Task.sleep(for: .milliseconds(360))
-        XCTAssertEqual(ui.overlay, .newSession(target, worktree: false))
-        XCTAssertEqual(ui.overlayFrame.size, .init(width: 264, height: 164))
-        XCTAssertEqual(ui.overlayFrame.origin, CGPoint(x: 232, y: frame.minY))
-        XCTAssertEqual(ui.anchors["sheetHeader"]?.height, 44)
-        if mode == .projects {
-          try clickCompanion(view, at: .init(x: ui.overlayFrame.midX, y: ui.overlayFrame.maxY - 23))
-          try await Task.sleep(for: .milliseconds(240))
-          XCTAssertEqual(ui.overlayFrame.size, .init(width: 264, height: 200))
-          XCTAssertTrue(ui.routeKey(ShellKeyCode.escape, composing: false))
-          try await Task.sleep(for: .milliseconds(240))
-          XCTAssertEqual(ui.overlayFrame.size, .init(width: 264, height: 164))
-          try clickCompanion(view, at: .init(x: ui.overlayFrame.midX, y: ui.overlayFrame.minY + 66))
-          try await Task.sleep(for: .milliseconds(240))
-          XCTAssertTrue(ui.routeKey(ShellKeyCode.escape, composing: false))
-          XCTAssertEqual(ui.overlay, .newSession(target, worktree: false))
-        }
-        ui.dismissOutside(.init(x: 600, y: 300))
-        XCTAssertNil(ui.overlay)
-      }
-    }
-  }
-
-  @MainActor
   func testTitleMenuPendingRowsAndSessionRowsHaveSeparateKeyboardTargets() async throws {
     let ui = try await RenderExamples.window(.bots)
     let bot = RenderExamples.bots()[1]
@@ -463,20 +432,21 @@ final class SidebarPolishTests: XCTestCase {
     XCTAssertEqual(hover.group?.id, next)
     hover.groupPanel = CGRect(x: 60, y: 180, width: 248, height: 211)
     let button = CGRect(x: 268, y: 279, width: 20, height: 20)
-    hover.enterBranch(RenderExamples.branch, anchor: button, immediate: true)
+    let plus = LaunchPlace.row(RenderExamples.branch)
+    hover.enterLaunch(plus, anchor: button, immediate: true)
     hover.track(.init(x: 620, y: 400))
-    hover.leaveBranch(RenderExamples.branch)
+    hover.leaveLaunch(plus)
     hover.inside(false)
     try await Task.sleep(for: .milliseconds(175))
-    XCTAssertEqual(hover.branch?.id, RenderExamples.branch)
-    hover.cancelBranch()
+    XCTAssertEqual(hover.launch?.place, plus)
+    hover.cancelLaunch()
     try await Task.sleep(for: .milliseconds(175))
     XCTAssertNil(hover.group)
-    XCTAssertNil(hover.branch)
+    XCTAssertNil(hover.launch)
   }
 
   @MainActor
-  func testLongRetainedCapKeepsQuickCreateAtTheRightEdge() async throws {
+  func testLongRetainedCapKeepsItsPanelAtTheRightEdge() async throws {
     let ui = try await RenderExamples.window(.projects)
     let branch = CompanionBranch(
       RenderExamples.branch, title: "feature/sidebar-a11y-and-very-long-branch",
@@ -486,15 +456,15 @@ final class SidebarPolishTests: XCTestCase {
     let ticket = ui.store.retention.sidebarAction()
     let key = try XCTUnwrap(branch.id.groupKey)
     ui.store.retention.didClose(key, remaining: 0, action: ticket)
-    ui.hover.enterBranch(branch.id, anchor: .init(x: 200, y: 124, width: 24, height: 24), immediate: true)
+    ui.launch(.row(branch.id), beside: .init(x: 200, y: 124, width: 24, height: 24))
     try await withWindow(ui, .light, EmptyView()) { _ in
       XCTAssertEqual(ui.sidebarTargets[branch.id], CGRect(x: 40, y: 124, width: 188, height: 24))
       XCTAssertEqual(ui.anchors["worktreeAction"], CGRect(x: 200, y: 124, width: 24, height: 24))
-      XCTAssertEqual(ui.hover.branchPanel.origin, CGPoint(x: 232, y: 124))
+      XCTAssertEqual(ui.hover.launchPanel, CGRect(x: 232, y: 124, width: 288, height: 308))
       XCTAssertEqual(ui.store.retention.retained, key)
       ui.quickJump()
       XCTAssertNil(ui.store.retention.retained)
-      XCTAssertNil(ui.hover.branch)
+      XCTAssertNil(ui.hover.launch)
     }
   }
 
@@ -555,14 +525,14 @@ final class SidebarPolishTests: XCTestCase {
               let branch = groups[0].branches[1]
               let cap = try XCTUnwrap(ui.sidebarTargets[branch.id])
               ui.hover.inside(true)
-              ui.hover.enterBranch(
-                branch.id, anchor: .init(x: cap.maxX - 28, y: cap.minY, width: 24, height: 24))
+              ui.hover.enterLaunch(
+                .row(branch.id), anchor: .init(x: cap.maxX - 28, y: cap.minY, width: 24, height: 24))
               try await Task.sleep(for: .milliseconds(525))
               // 4 pt beside the first popup.
-              XCTAssertEqual(ui.hover.branchPanel.minX, 292, accuracy: 0.1)
-              XCTAssertEqual(ui.hover.branchPanel.width, 176, accuracy: 0.1)
-              XCTAssertEqual(ui.hover.branch?.anchor, ui.anchors["worktreeAction"])
-              XCTAssertLessThanOrEqual(ui.hover.branchPanel.maxY, CompanionLayout.height - 8)
+              XCTAssertEqual(ui.hover.launchPanel.minX, 292, accuracy: 0.1)
+              XCTAssertEqual(ui.hover.launchPanel.width, 288, accuracy: 0.1)
+              XCTAssertEqual(ui.hover.launch?.anchor, ui.anchors["worktreeAction"])
+              XCTAssertLessThanOrEqual(ui.hover.launchPanel.maxY, CompanionLayout.height - 8)
             }
           } else {
             XCTAssertEqual(ui.anchors["traffic"], CGRect(x: 16, y: 12, width: 60, height: 20))
@@ -601,37 +571,6 @@ final class SidebarPolishTests: XCTestCase {
   }
 
   @MainActor
-  private func withWindow<Content: View>(
-    _ ui: CompanionUI, _ scheme: ColorScheme, _ content: Content,
-    _ check: @MainActor (NSView) async throws -> Void
-  ) async throws {
-    _ = NSApplication.shared
-    let root = CompanionFrame(ui: ui) { content }
-      .environment(\.colorScheme, scheme)
-      .environment(\.allowsRuntimeRequests, false)
-      .environment(\.agentChoices, ["claude", "codex"])
-      .environment(\.locale, Locale(identifier: "en_US"))
-    let bounds = CGRect(origin: .zero, size: ui.companion.size)
-    let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
-    let host = NSHostingView(rootView: root)
-    host.sizingOptions = []
-    window.isReleasedWhenClosed = false
-    window.isOpaque = false
-    window.backgroundColor = .clear
-    window.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)
-    window.contentView = host
-    defer {
-      window.contentView = nil
-      window.close()
-    }
-    host.frame = bounds
-    host.layoutSubtreeIfNeeded()
-    try await Task.sleep(for: .milliseconds(110))
-    host.layoutSubtreeIfNeeded()
-    try await check(host)
-  }
-
-  @MainActor
   private static func capture(_ view: NSView, name: String, scheme: ColorScheme) throws {
     let path = ProcessInfo.processInfo.environment["FORCAS_SIDEBAR_RENDER_DIR"]
     guard path != nil || ProcessInfo.processInfo.environment["FORCAS_RENDER_DIR"] != nil else { return }
@@ -651,6 +590,37 @@ final class SidebarPolishTests: XCTestCase {
     try data.write(
       to: directory.appending(path: name + (scheme == .dark ? "-dark.png" : "-light.png")), options: .atomic)
   }
+}
+
+/// Shows the whole companion in a window that never comes to the screen.
+@MainActor
+func withWindow<Content: View>(
+  _ ui: CompanionUI, _ scheme: ColorScheme, _ content: Content,
+  _ check: @MainActor (NSView) async throws -> Void
+) async throws {
+  _ = NSApplication.shared
+  let root = CompanionFrame(ui: ui) { content }
+    .environment(\.colorScheme, scheme)
+    .environment(\.allowsRuntimeRequests, false)
+    .environment(\.locale, Locale(identifier: "en_US"))
+  let bounds = CGRect(origin: .zero, size: ui.companion.size)
+  let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
+  let host = NSHostingView(rootView: root)
+  host.sizingOptions = []
+  window.isReleasedWhenClosed = false
+  window.isOpaque = false
+  window.backgroundColor = .clear
+  window.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)
+  window.contentView = host
+  defer {
+    window.contentView = nil
+    window.close()
+  }
+  host.frame = bounds
+  host.layoutSubtreeIfNeeded()
+  try await Task.sleep(for: .milliseconds(110))
+  host.layoutSubtreeIfNeeded()
+  try await check(host)
 }
 
 /// Exercise the SwiftUI button through AppKit without making the test window key or visible.

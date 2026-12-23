@@ -62,25 +62,6 @@ private actor CanvasTransport: OrcaTerminalTransport {
 
 @MainActor
 final class TerminalAndCreationPolishTests: XCTestCase {
-  func testNewSessionBaseUsesSelectedRefAndNeverTheWorktreeLabel() {
-    let tree = CompanionBranch(
-      RenderExamples.branch, title: "Named worktree (2)", baseBranch: OrcaBranch("refs/heads/main"),
-      host: "Local", rail: 0, rows: [])
-    var base = WorktreeBaseSelection(tree: tree)
-    XCTAssertEqual(base.text, "main")
-    XCTAssertEqual(base.ref, "refs/heads/main")
-    base.include([OrcaBranch("main"), OrcaBranch("refs/remotes/origin/feature/x")])
-    XCTAssertEqual(base.choices.map(\.label), ["main", "origin/feature/x"])
-    base.select("refs/remotes/origin/feature/x")
-    XCTAssertEqual(base.text, "origin/feature/x")
-    XCTAssertEqual(base.ref, "refs/remotes/origin/feature/x")
-    base.text = "manual/revision"
-    XCTAssertEqual(base.ref, "manual/revision")
-    let detached = CompanionBranch(
-      RenderExamples.branch, title: "Custom", host: "Local", rail: 0, rows: [])
-    XCTAssertEqual(WorktreeBaseSelection(tree: detached).ref, "")
-  }
-
   private func until(timeout: Duration = .seconds(4), _ condition: () async -> Bool) async throws {
     let end = ContinuousClock.now + timeout
     while !(await condition()) {
@@ -596,7 +577,7 @@ final class TerminalAndCreationPolishTests: XCTestCase {
       let term = try await RenderExamples.window(.term)
       let terminal = try RenderExamples.terminalContent()
       try await render("terminal", scheme, CompanionFrame(ui: term) { terminal })
-      term.overlay = .hosts
+      term.launch(.add(.term), beside: .init(x: 160, y: 10, width: 68, height: 24))
       try await render("term-hosts", scheme, CompanionFrame(ui: term) { terminal })
       let gpu: [CompanionHost] = ["gpu-worker-02", "gpu-train-a100", "gpu-eval-01"].map {
         .init(id: $0, source: "desktop", title: $0, connected: false, sshAlias: $0)
@@ -617,19 +598,16 @@ final class TerminalAndCreationPolishTests: XCTestCase {
           title: "main", host: host, rail: 2, rows: [])
       }
       store.catalogBranches[target] = store.worktrees(for: target) + extra
-      project.overlay = .newSession(target, worktree: false)
+      project.create(target)
       let chat = try RenderExamples.chatContent(.projects)
-      try await render("new-session", scheme, CompanionFrame(ui: project) { chat })
-      project.overlay = .newSession(target, worktree: true)
+      try await render("launch-project", scheme, CompanionFrame(ui: project) { chat })
+      project.create(target, worktree: true)
+      // The base comes from a list.
       try await render(
-        "new-worktree", scheme, CompanionFrame(ui: project) { chat },
-        fields: ["feat/file-preview", "origin/main"])
-      project.overlay = nil
-      project.hover.enterBranch(
-        remote.id, anchor: .init(x: 200, y: 250, width: 20, height: 20), immediate: true)
-      try await until { project.hover.branch?.id == remote.id }
-      try await render("quick-create", scheme, CompanionFrame(ui: project) { chat })
-      XCTAssertEqual(project.hover.branchPanel.width, 222, accuracy: 1)
+        "launch-worktree", scheme, CompanionFrame(ui: project) { chat }, fields: ["feat/file-preview"])
+      project.create(remote.id)
+      try await render("launch", scheme, CompanionFrame(ui: project) { chat })
+      XCTAssertEqual(project.hover.launchPanel.width, 288)
       project.hover.clear()
       let empty = try await RenderExamples.window(.projects, empty: true)
       let branch = try XCTUnwrap(empty.store.snapshot.projects.first?.branches.last?.id)
@@ -651,7 +629,6 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     let root = content.frame(width: size.width, height: size.height)
       .environment(\.displayScale, 2)
       .environment(\.colorScheme, scheme).environment(\.allowsRuntimeRequests, false)
-      .environment(\.agentChoices, ["claude", "codex", "antigravity"])
       .environment(\.locale, Locale(identifier: "en_US"))
     let host = NSHostingView(rootView: root)
     host.sizingOptions = []

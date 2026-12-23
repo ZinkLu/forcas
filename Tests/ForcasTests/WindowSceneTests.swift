@@ -66,7 +66,6 @@ final class WindowSceneTests: XCTestCase {
     let bounds = CGRect(origin: .zero, size: size)
     let root = view.frame(width: size.width, height: size.height)
       .environment(\.allowsRuntimeRequests, false)
-      .environment(\.agentChoices, ["claude", "codex", "opencode"])
       .environment(\.glassTier, name.hasSuffix("solid") ? .solid : .supported)
       // NSAppearance alone does not set SwiftUI's read-only colorSchemeContrast on test panels.
       .environment(\._colorSchemeContrast, contrast ? .increased : .standard)

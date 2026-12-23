@@ -37,7 +37,13 @@ extension CompanionStore {
         (source.id, Dictionary(grouping: source.session.sessionStatuses.values, by: \.workspaceId))
       })
     var allBranches: [CompanionTarget: [CompanionBranch]] = [:]
-    let projects = directory.projects.compactMap { project -> CompanionGroup? in
+    let merged = directory.projects
+    projectHosts = Dictionary(
+      uniqueKeysWithValues: merged.map { project in
+        let setups = project.setups.filter { !$0.project.repositories.isEmpty }
+        return (project.id, setups.map { $0.source.launchHost(repositories: $0.project.repositories) })
+      })
+    let projects = merged.compactMap { project -> CompanionGroup? in
       guard let first = project.trees.first else {
         for source in directory.sources where source.isShown {
           if let root = source.session.navigation.catalog?.projects.first(where: {

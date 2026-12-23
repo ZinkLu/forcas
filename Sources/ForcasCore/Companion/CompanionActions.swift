@@ -2,57 +2,6 @@ import Foundation
 import OrcaProtocol
 
 extension CompanionStore {
-  /// What a new worktree can start from, the repository's own default first.
-  public func baseBranches(for target: CompanionTarget) async -> [OrcaBranch] {
-    guard case .worktree(let id, let key, _) = target, let repository = tree(id, key)?.workspace.repoId
-    else { return [] }
-    async let page = bases(of: repository, on: id)
-    let first = await defaultBase(of: repository, on: id)
-    let refs = await page?.refs ?? []
-    return [first].compactMap(\.self) + refs.filter { $0 != first }
-  }
-
-  public func launch(in target: CompanionTarget, agent: String?, branch: String? = nil, base: String = "")
-    async -> Bool
-  {
-    let destination: CompanionTarget
-    if let branch {
-      guard let created = await newWorktree(from: target, name: branch, base: base, agent: agent),
-        !Task.isCancelled,
-        selection == created
-      else { return false }
-      destination = created
-    } else {
-      destination = target
-    }
-    if let agent { return await newChat(in: destination, agent: agent) }
-    await createTerminal(in: destination, reuseInitialShell: branch != nil)
-    return selection?.isTerminal == true && error == nil
-  }
-
-  public func availableAgents(for target: CompanionTarget? = nil, creatingBot: Bool = false) async -> [String]
-  {
-    let owner: WorkspaceSource?
-    switch target {
-    case .bot(let id, _, _), .project(let id, _), .worktree(let id, _, _): owner = source(id)
-    default: owner = source ?? directory.sources.first
-    }
-    guard let client = owner?.session.transport,
-      let inventory = try? await client.call(method: "bots.agentChoices", timeoutSeconds: 14)
-    else { return [] }
-    let rows =
-      (creatingBot ? nil : inventory["newChatAgents"]?.arrayValue?.compactMap { $0["agent"]?.stringValue })
-      ?? inventory["agents"]?.stringArrayValue ?? []
-    let rejected = inventory["unavailable"]?.objectValue ?? [:]
-    var seen = Set<String>()
-    return rows.filter { !$0.isEmpty && rejected[$0] == nil && seen.insert($0).inserted }
-  }
-
-  @discardableResult
-  public func createBot(_ name: String, agent: String? = nil, sourceID: String? = nil) async -> Bool {
-    await createBot(NewOrcaBot(name: name, agent: agent), sourceID: sourceID) != nil
-  }
-
   /// The Bot starts its first turn by itself, so nothing is sent to it.
   /// - Returns: The Bot as its host made it. A taken name gets another one.
   public func createBot(_ draft: NewOrcaBot, sourceID: String? = nil) async -> OrcaBot? {
@@ -98,61 +47,9 @@ extension CompanionStore {
     }
   }
 
-  @discardableResult
-  public func addProject(path: String, sourceID: String? = nil) async -> Bool {
-    guard !busy, canNavigate else { return false }
-    guard let owner = owner(sourceID), owner.isReachable else {
-      error = "Host unavailable"
-      return false
-    }
-    busy = true
-    defer { busy = false }
-    let route = routeID
-    error = nil
-    do {
-      let added = try await add(path, on: owner)
-      await reveal(added.id, on: owner, ifStill: route)
-      return true
-    } catch {
-      self.error = Self.words(for: error, else: "Couldn’t add the project")
-      return false
-    }
-  }
-
   private func owner(_ sourceID: String?) -> WorkspaceSource? {
     if let sourceID { return source(sourceID) }
     return source ?? directory.sources.first
-  }
-
-  public func newWorktree(
-    from target: CompanionTarget, name: String, base: String, agent: String? = nil
-  ) async -> CompanionTarget? {
-    let branch = name.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !busy, canNavigate, !branch.isEmpty, !refuses(target),
-      case .worktree(let id, let key, _) = target, let row = tree(id, key)
-    else { return nil }
-    busy = true
-    defer { busy = false }
-    error = nil
-    do {
-      let launcher = try await AgentLauncher.connect(row.source.session, live: false, pause: setupPause)
-      let made = try await launcher.create(
-        NewOrcaWorktree(
-          repository: row.workspace.repoId ?? "", repositoryHost: row.workspace.id.host, name: branch,
-          base: base.trimmingCharacters(in: .whitespacesAndNewlines), agent: agent))
-      let next = await list(made.id, host: key.host, on: row.source)
-      guard case .worktree(_, let created, _) = next, tree(id, created) != nil else {
-        self.error = "Worktree created. Refresh to open it"
-        return nil
-      }
-      await select(next)
-      return next
-    } catch {
-      self.error =
-        (error as? AgentLauncher.Problem)?.text
-        ?? Self.words(for: error, else: "Couldn’t create the worktree")
-      return nil
-    }
   }
 
   @discardableResult

@@ -1,15 +1,28 @@
 import Foundation
 import OrcaProtocol
 
-/// A host that has a project, for the host picker of a new worktree.
-public struct ProjectHost: Identifiable, Equatable, Sendable {
+/// An Orca that something can be made on. A server that is only an SSH target of one is not among them.
+public struct LaunchHost: Identifiable, Equatable, Sendable {
   /// The workspace source.
   public let id: String
-  public let label: String
+  public let title: String
   public let isLocal: Bool
   public let availability: HostAvailability
-  /// The project's repositories there. Nearly always one.
+  /// The repositories of the project that was asked about. Nearly always one.
   public let repositories: [String]
+
+  /// Why it can't be picked, or else what it is.
+  public var note: String { availability.note ?? (isLocal ? "This Mac" : "Orca") }
+}
+
+extension WorkspaceSource {
+  func launchHost(needing features: [OrcaHostCapabilities.Feature] = [], repositories: [String] = [])
+    -> LaunchHost
+  {
+    LaunchHost(
+      id: id, title: isLocal ? "Local" : label, isLocal: isLocal, availability: availability(for: features),
+      repositories: repositories)
+  }
 }
 
 /// An Agent on one host. One that can't start stays in the list and is dimmed.
@@ -25,6 +38,13 @@ public struct LaunchAgent: Identifiable, Equatable, Sendable {
     case .chat: chat?.isAvailable == true
     case .terminal: runsInTerminal
     }
+  }
+
+  /// How it can open, or why it can't.
+  public var note: String {
+    let ways = [canStart(in: .chat) ? "Chat" : nil, canStart(in: .terminal) ? "TUI" : nil]
+    let text = ways.compactMap(\.self).joined(separator: " · ")
+    return text.isEmpty ? chat?.note ?? "Unavailable" : text
   }
 }
 
@@ -84,21 +104,30 @@ public struct LaunchReport: Equatable, Sendable {
 extension CompanionStore {
   // MARK: - What a form offers
 
-  /// Runtimes that have this project. A server that is only an SSH target of one of them is not among them.
-  public func projectHosts(for target: CompanionTarget) -> [ProjectHost] {
-    let group = directory.projects.first { group in
-      switch target {
-      case .project(let source, let id): group.id == .init(source: source, project: id)
-      case .worktree(let source, let key, _):
-        group.trees.contains { $0.source.id == source && $0.workspace.id == key }
-      default: false
-      }
-    }
-    return (group?.setups ?? []).filter { !$0.project.repositories.isEmpty }.map { setup in
-      ProjectHost(
-        id: setup.source.id, label: setup.source.label, isLocal: setup.source.isLocal,
-        availability: setup.source.availability(), repositories: setup.project.repositories)
-    }
+  /// Every Orca this Mac knows, also one that is away or has to be paired again.
+  public func launchHosts(for features: [OrcaHostCapabilities.Feature] = []) -> [LaunchHost] {
+    directory.sources.map { $0.launchHost(needing: features) }
+  }
+
+  /// Where something new goes until somebody picks another host. The one in use comes first.
+  func preferredHost(among hosts: [LaunchHost]) -> LaunchHost? {
+    let usable = hosts.filter(\.availability.isUsable)
+    return usable.first { $0.id == source?.id } ?? usable.first ?? hosts.first
+  }
+
+  /// Those that have the project, for a new worktree in it.
+  public func projectHosts(for target: CompanionTarget) -> [LaunchHost] {
+    guard case .project(let source, let id) = target else { return [] }
+    return projectHosts[.init(source: source, project: id)] ?? []
+  }
+
+  /// Another one after every reconnect. Nil while the host is away.
+  func connection(of id: String) -> UUID? {
+    source(id).flatMap { $0.isReachable ? $0.session.connectionID : nil }
+  }
+
+  func repository(of key: OrcaWorkspace.Key, on id: String) -> String? {
+    source(id)?.session.navigation.catalog?.workspaces.first { $0.id == key }?.repoId
   }
 
   /// - Returns: Nil when the host did not answer, or is another one by now.
@@ -259,6 +288,15 @@ extension CompanionStore {
     default: break
     }
     throw AgentLauncher.Problem(text: "Workspace unavailable")
+  }
+
+  /// Why nothing can start in the folder of a row now.
+  func launchIssue(at target: CompanionTarget) -> String? {
+    guard source(target.owner)?.isReachable == true else { return "Host unavailable" }
+    do {
+      _ = try folder(of: target)
+      return nil
+    } catch { return (error as? AgentLauncher.Problem)?.text ?? "Workspace unavailable" }
   }
 
   /// What an Agent started here may do without asking. Nil follows the host's own default, like the Bot.

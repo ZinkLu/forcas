@@ -11,6 +11,18 @@ public struct OrcaBranch: Hashable, Sendable {
     }
     return ref
   }
+
+  /// Git's rules for the name of a new branch.
+  public static func isName(_ text: String) -> Bool {
+    let parts = text.split(separator: "/", omittingEmptySubsequences: false)
+    guard !["@", "HEAD"].contains(text), !text.hasPrefix("-"), !text.hasSuffix("."),
+      !text.contains(".."), !text.contains("@{"),
+      parts.allSatisfy({ !$0.isEmpty && !$0.hasPrefix(".") && !$0.hasSuffix(".lock") })
+    else { return false }
+    return !text.unicodeScalars.contains {
+      $0.value <= 32 || $0.value == 127 || "~^:?*[\\".unicodeScalars.contains($0)
+    }
+  }
 }
 
 public struct OrcaWorkspace: Identifiable, Equatable, Sendable {

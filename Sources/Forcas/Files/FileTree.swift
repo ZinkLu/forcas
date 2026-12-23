@@ -120,7 +120,7 @@ struct FileTree: View {
       .overlay(alignment: .bottom) {
         Rectangle().fill(glass.subtle).frame(height: 0.5)
         if remote, let pending {
-          FileLoadingBar().id(pending.id)
+          LoadingLine().id(pending.id)
         }
       }
   }
@@ -245,33 +245,5 @@ private struct FileRow: View {
         }.highlightOnHover()
     }.glassControl().help(remote && cached ? path + " · Cached" : path)
       .accessibilityAddTraits(selected ? .isSelected : [])
-  }
-}
-
-/// Delay the indeterminate indicator so cache hits don't flash a progress bar.
-struct FileLoadingBar: View {
-  @Environment(\.glassPalette) private var glass
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var visible = false
-  @State private var moving = false
-
-  var body: some View {
-    GeometryReader { proxy in
-      let width = proxy.size.width
-      Capsule().fill(glass.track)
-        .overlay(alignment: .leading) {
-          Capsule().fill(glass.tertiary.opacity(0.75))
-            .frame(width: width * 0.35)
-            .offset(x: width * (reduceMotion ? 0.325 : moving ? 1 : -0.35))
-        }.clipped()
-    }.frame(height: 2).opacity(visible ? 1 : 0)
-      .accessibilityLabel("Loading file").allowsHitTesting(false)
-      .task {
-        do { try await Task.sleep(for: .milliseconds(140)) } catch { return }
-        visible = true
-        if !reduceMotion {
-          withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: false)) { moving = true }
-        }
-      }
   }
 }

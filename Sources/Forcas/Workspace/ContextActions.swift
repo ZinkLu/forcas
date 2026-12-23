@@ -3,11 +3,19 @@ import ForcasChatUI
 import ForcasCore
 import SwiftUI
 
+/// What a right click on a row of the sidebar offers.
+// elyx: blocks/sidebar.elyx#rowContextPopover
 struct ContextActions: View {
   let ui: CompanionUI
   let target: CompanionTarget
-  @Environment(\.glassPalette) private var glass
-  private var groupTarget: CompanionTarget {
+
+  static let width: CGFloat = 176
+
+  static func height(for target: CompanionTarget) -> CGFloat {
+    16 + 28 + (target.mode == .projects ? 32 : 0) + (target.isLeaf ? 40 : 0)
+  }
+
+  private var parent: CompanionTarget {
     switch target {
     case .worktree(let source, let key, _): .worktree(source: source, key: key, tab: nil)
     case .bot(let source, let bot, _): .bot(source: source, bot: bot, chat: nil)
@@ -15,29 +23,50 @@ struct ContextActions: View {
     default: target
     }
   }
+
   var body: some View {
-    let parent = groupTarget
+    let parent = parent
     VStack(spacing: 4) {
-      ChoiceRow(
-        title: parent.mode == .bots ? "New Chat" : parent.mode == .projects ? "New Session" : "New Terminal",
-        icon: .asset("plus")
-      ) { ui.create(parent) }
-      if parent.mode == .projects {
-        ChoiceRow(title: "New Worktree", icon: .asset("branch")) {
-          ui.show(.newSession(parent, worktree: true))
-        }
+      switch parent.mode {
+      case .bots: ContextRow(title: "New Chat", icon: "plus", isMain: true) { ui.startChat(in: parent) }
+      case .projects:
+        ContextRow(title: "New Session", icon: "plus", isMain: true) { ui.create(parent) }
+        ContextRow(title: "New Worktree", icon: "branch") { ui.create(parent, worktree: true) }
+      case .term: ContextRow(title: "New Terminal", icon: "plus", isMain: true) { ui.create(parent) }
       }
       if target.isLeaf {
-        Rectangle().fill(glass.hairline).frame(height: 1)
-        ChoiceRow(
-          title: target.isTerminal ? "Close Terminal" : "Close Chat", icon: .asset("x-close"),
-          destructive: true
+        PanelRule(width: 1)
+        ContextRow(
+          title: target.isTerminal ? "Close Terminal" : "Close Chat", icon: "x-close", isDestructive: true
         ) {
           ui.show(nil)
           Task { await ui.store.close(target) }
         }
       }
-    }.padding(8).frame(width: 176).panelSurface()
+    }.padding(8).frame(width: Self.width).panelSurface()
+  }
+}
+
+private struct ContextRow: View {
+  let title: String
+  let icon: String
+  var isMain = false
+  var isDestructive = false
+  let action: () -> Void
+  @State private var hovered = false
+  @Environment(\.glassPalette) private var glass
+
+  var body: some View {
+    let type = CompanionType.caption
+    Button(action: action) {
+      HStack(spacing: 8) {
+        Glyph(icon).foregroundStyle(isDestructive ? glass.error : isMain ? glass.primary : glass.secondary)
+        Text(verbatim: title).font(isMain ? type.medium : type.regular)
+          .foregroundStyle(isDestructive ? glass.error : glass.primary).lineLimit(1)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }.padding(.horizontal, 8).frame(height: 28).contentShape(Rectangle())
+        .rowSurface(selected: hovered, hovered: false)
+    }.glassControl().onHover { hovered = $0 }
   }
 }
 
@@ -246,37 +275,27 @@ struct SessionList: View {
   }
 }
 
+/// A group without an open session has one button. The header says where it is.
+// elyx: screens/companion-new-task.elyx#projectEmptyWorktree.contentCanvas.emptyCanvas
 struct GroupContext: View {
   let ui: CompanionUI
-  let group: CompanionGroup
   let target: CompanionTarget
-  @Environment(\.glassPalette) private var glass
+
+  private var title: String {
+    switch target {
+    case .bot: "New Chat"
+    case .project: "New Session"
+    default: "New Terminal"
+    }
+  }
+
   var body: some View {
-    let branch = group.branches.first { $0.id == target }
-    VStack(spacing: 12) {
-      if let branch {
-        HStack(spacing: 4) {
-          Circle().fill(glass.rail(branch.rail)).frame(width: 6, height: 6)
-          Glyph(branch.host == "Local" ? "laptop" : "server", size: 10).foregroundStyle(glass.tertiary)
-          Text(verbatim: group.header.title + " / " + branch.title + " · " + branch.host)
-            .font(CompanionType.caption.mono).foregroundStyle(glass.secondary)
-            .lineLimit(1).truncationMode(.tail)
-        }.padding(.horizontal, 8).frame(height: 24)
-          .glassBox(glass.sheetSubtle, radius: 12, stroke: glass.subtle)
+    ActionButton(title: title, width: 120) {
+      if case .bot = target {
+        ui.startChat(in: target)
       } else {
-        ContextChip(group: group)
+        ui.create(target, tool: title == "New Terminal" ? .terminal : .agent)
       }
-      if target.groupKey != nil {
-        CreationButton(title: "Terminal", icon: "plus", primary: true) {
-          Task { await ui.store.createTerminal(in: target) }
-        }
-      } else {
-        PillButton(
-          target.mode == .bots ? "New Chat" : "New Session", symbol: "plus", primary: true, height: 32
-        ) {
-          ui.create(target)
-        }
-      }
-    }.frame(maxWidth: .infinity, maxHeight: .infinity).padding(16)
+    }.frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 }

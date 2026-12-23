@@ -300,33 +300,184 @@ final class ProjectCreationTests: XCTestCase {
     let sent = await calls(rig.east, "repo.add")
     XCTAssertEqual(sent.last, ["path": "/home/me/notes", "kind": "folder"])
 
-    // The older form says the same.
+    // An older host can't look at it first.
     await rig.east.peer.on("files.browseServerDir") { _ in
       throw OrcaRpcError.rpcError(code: "method_not_found", message: "")
     }
-    let relative = await rig.app.addProject(path: "notes", sourceID: rig.east.id)
-    XCTAssertFalse(relative)
-    XCTAssertEqual(rig.app.error, "Enter a full path, like /home/me/projects.")
+    form.path = "notes"
+    added = await rig.app.addFolder(form)
+    XCTAssertFalse(added)
+    XCTAssertEqual(form.problem, "Enter a full path, like /home/me/projects.")
   }
 
-  func testTheHostsFoldersCanBeLookedThrough() async throws {
+  func testAPathOffersTheHostsFoldersWhileItIsTyped() async throws {
     let rig = try await rig()
     defer { rig.stop() }
     await rig.east.peer.on("files.browseServerDir") { params in
-      guard params?["path"] != "/root" else {
-        throw OrcaRpcError.rpcError(code: "runtime_error", message: "Permission denied")
+      switch params?["path"]?.stringValue {
+      case "", "~", "~/":
+        return [
+          "resolvedPath": "/home/me",
+          "entries": [
+            ["name": ".config", "isDirectory": true], ["name": "app", "isDirectory": true, "isGitRepo": true],
+            ["name": "Archive", "isDirectory": true], ["name": "a.txt", "isDirectory": false],
+            ["name": "work", "isDirectory": true]
+          ]
+        ]
+      case "~/work":
+        return ["resolvedPath": "/home/me/work", "entries": [["name": "tool", "isDirectory": true]]]
+      default: throw OrcaRpcError.rpcError(code: "runtime_error", message: "Permission denied")
       }
-      return [
-        "resolvedPath": "/home/me",
-        "entries": [["name": "app", "isDirectory": true, "isGitRepo": true]]
-      ]
     }
     let form = NewProject(source: rig.east.id)
-    await rig.app.browse("", in: form)
-    XCTAssertEqual(form.listing?.path, "/home/me")
-    XCTAssertEqual(form.listing?.entries.map(\.isRepository), [true])
-    await rig.app.browse("/root", in: form)
-    XCTAssertEqual(form.problem, "Permission denied")
-    XCTAssertEqual(form.listing?.path, "/home/me")
+    func offered(_ text: String) async -> [String] {
+      await rig.app.browse(text, in: form)
+      return form.folders(for: text).map(\.path)
+    }
+    var paths = await offered("")
+    XCTAssertEqual(paths, ["~/app", "~/Archive", "~/work"])
+    paths = await offered("~/a")
+    XCTAssertEqual(paths, ["~/app", "~/Archive"])
+    paths = await offered("~/.")
+    XCTAssertEqual(paths, ["~/.config"])
+    let asked = await calls(rig.east, "files.browseServerDir").count
+    paths = await offered("~/w")
+    XCTAssertEqual(paths, ["~/work"])
+    let later = await calls(rig.east, "files.browseServerDir").count
+    XCTAssertEqual(asked, later, "the folder is known already")
+
+    form.choose(try XCTUnwrap(form.folders(for: "~/w").first))
+    XCTAssertEqual(form.path, "~/work/", "the next folder is in it")
+    paths = await offered(form.path)
+    XCTAssertEqual(paths, ["~/work/tool"])
+    _ = await offered("~/a")
+    form.choose(try XCTUnwrap(form.folders(for: "~/ap").first))
+    XCTAssertEqual(form.path, "~/app", "a repository is where the path ends")
+    paths = await offered("/root/")
+    XCTAssertEqual(paths, [])
+    XCTAssertNil(form.problem, "adding it says why")
+  }
+
+  func testTheClonesPathFollowsTheURLUntilSomeoneTypesOne() async throws {
+    let rig = try await rig()
+    defer { rig.stop() }
+    await rig.east.peer.on("files.browseServerDir") { _ in ["resolvedPath": "/home/me", "entries": []] }
+    let form = NewProject(source: rig.east.id)
+    XCTAssertEqual(form.destination, "")
+    await rig.app.prepare(form)
+    XCTAssertEqual(form.destination, "~/orca/projects")
+    form.url = url
+    XCTAssertEqual(form.destination, "~/orca/projects/tool")
+    form.url = "git@example.com:acme/site.git"
+    XCTAssertEqual(form.destination, "~/orca/projects/site")
+    XCTAssertEqual(form.draft.parent, "/home/me/orca/projects")
+    XCTAssertNil(form.draft.folder, "the host names it like the repository")
+
+    form.destination = "~/work/"
+    XCTAssertEqual(form.destination, "~/work/", "nothing is put behind the cursor")
+    XCTAssertEqual(form.draft.parent, "/home/me/work")
+    XCTAssertNil(form.draft.folder)
+    form.destination = "~/work/old-site"
+    XCTAssertEqual(form.draft.parent, "/home/me/work")
+    XCTAssertEqual(form.draft.folder, "old-site")
+    await rig.app.check(form)
+    let sent = await calls(rig.east, "repo.checkCloneTarget").last
+    XCTAssertEqual(sent?["destination"], "/home/me/work", "Orca reads ~ only where it lists folders")
+    XCTAssertEqual(sent?["folderName"], "old-site")
+
+    await rig.east.peer.on("repo.checkCloneTarget") { _ in
+      [
+        "target": [
+          "status": "taken", "folderName": "old-site", "reason": "other-repository",
+          "suggestedFolderName": "old-site-2"
+        ]
+      ]
+    }
+    form.destination = "/srv/old-site"
+    await rig.app.check(form)
+    XCTAssertEqual(form.conflict?.text, "Another repository is there")
+    form.rename(to: try XCTUnwrap(form.conflict?.suggestion))
+    XCTAssertEqual(form.destination, "/srv/old-site-2")
+    form.cloneInto("~/work")
+    XCTAssertEqual(form.destination, "~/work/old-site-2", "another folder keeps the name")
+
+    form.destination = "work/site"
+    await rig.app.check(form)
+    XCTAssertEqual(form.problem, "Enter a full path, like /home/me/projects.")
+  }
+
+  func testAFormComesBackWithItsCloneUntilThatIsDone() async throws {
+    let rig = try await rig()
+    defer { rig.stop() }
+    await rig.app.select(rig.west.session)
+    XCTAssertEqual(NewProject(in: rig.app).source, rig.west.id, "the host in use")
+    await rig.app.select(rig.east.session)
+    await rig.east.peer.setDelay(method: "repo.cloneCancellable", duration: .milliseconds(50))
+    await rig.east.peer.on("repo.cloneCancellable") { _ in
+      throw OrcaRpcError.rpcError(code: "runtime_error", message: "Repository not found.")
+    }
+    let form = NewProject(in: rig.app)
+    XCTAssertFalse(form.isUnfinished)
+    await rig.app.prepare(form)
+    form.url = url
+    XCTAssertTrue(form.isUnfinished)
+    await rig.app.check(form)
+    let started = await rig.app.startClone(form)
+    let clone = try XCTUnwrap(started)
+
+    // It was closed meanwhile. The clone went on and brings its form back.
+    let again = NewProject(resuming: clone)
+    XCTAssertEqual(again.source, rig.east.id)
+    XCTAssertEqual(again.url, url)
+    XCTAssertEqual(again.destination, "/home/me/orca/projects/tool")
+    XCTAssertEqual(again.draft.parent, "/home/me/orca/projects")
+    XCTAssertEqual(again.draft.folder, "tool")
+    XCTAssertFalse(again.canClone, "it is still running")
+    XCTAssertTrue(clone.opensWhenDone)
+    try await until { clone.state != .cloning }
+    XCTAssertEqual(again.clone?.note, "Repository not found.")
+    XCTAssertTrue(again.canClone)
+    XCTAssertTrue(again.isUnfinished)
+
+    await rig.east.peer.on("repo.cloneCancellable") { _ in ["repo": Self.made] }
+    await list(on: rig)
+    let retried = await rig.app.startClone(again)
+    let second = try XCTUnwrap(retried)
+    XCTAssertNotIdentical(second, clone)
+    try await until { second.state == .done }
+    XCTAssertFalse(again.isUnfinished)
+  }
+
+  func testAFormThatMovesOnLeavesItsCloneBehind() async throws {
+    let rig = try await rig()
+    defer { rig.stop() }
+    await rig.app.select(rig.east.session)
+    await rig.east.peer.setDelay(method: "repo.cloneCancellable", duration: .milliseconds(80))
+    await rig.east.peer.on("repo.cloneCancellable") { _ in ["repo": Self.made] }
+    let form = try await form(on: rig)
+    await list(on: rig)
+    let started = await rig.app.startClone(form)
+    let clone = try XCTUnwrap(started)
+    form.move(to: rig.west.id)
+    XCTAssertNil(form.clone)
+    XCTAssertEqual(form.url, url)
+    try await until { clone.state == .done }
+    XCTAssertEqual(rig.app.selection, rig.east.session, "somebody was busy with another host")
+  }
+
+  func testACloneThatFailsWithoutItsFormSaysSoInTheWindow() async throws {
+    let rig = try await rig()
+    defer { rig.stop() }
+    await rig.east.peer.setDelay(method: "repo.cloneCancellable", duration: .milliseconds(50))
+    await rig.east.peer.on("repo.cloneCancellable") { _ in
+      throw OrcaRpcError.rpcError(code: "runtime_error", message: "Repository not found.")
+    }
+    let form = try await form(on: rig)
+    let started = await rig.app.startClone(form)
+    let clone = try XCTUnwrap(started)
+    clone.opensWhenDone = false
+    try await until { clone.state != .cloning }
+    XCTAssertEqual(rig.app.error, "tool: Repository not found.")
+    XCTAssertEqual(rig.app.clones.count, 1, "the form shows it again")
   }
 }

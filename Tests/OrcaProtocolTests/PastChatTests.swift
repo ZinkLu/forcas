@@ -262,6 +262,16 @@ final class PastChatTests: XCTestCase {
     XCTAssertEqual(OrcaHostPath.join("C:\\a", "b"), "C:\\a\\b")
   }
 
+  func testAPathThatIsBeingTypedHasAFolderAndABeginning() {
+    for (path, folder, name) in [
+      ("/a/b/c", "/a/b", "c"), ("/a/b/", "/a/b", ""), ("/a", "/", "a"), ("/", "/", ""), ("~/w", "~", "w"),
+      ("~", "", "~"), ("C:\\Dev\\Fo", "C:\\Dev", "Fo"), ("C:\\Dev", "C:\\", "Dev"), ("/a\\b", "/", "a\\b")
+    ] {
+      let parts = OrcaHostPath.split(path)
+      XCTAssertEqual([parts.folder, parts.name], [folder, name], path)
+    }
+  }
+
   func testWhichPathsAreFull() {
     for path in ["/", "/a", "C:\\", "d:/x", "\\\\server\\share"] {
       XCTAssertTrue(OrcaHostPath.isAbsolute(path), path)
