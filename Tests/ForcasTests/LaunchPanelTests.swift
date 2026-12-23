@@ -307,8 +307,16 @@ final class LaunchPanelTests: XCTestCase {
   }
 
   func testABotsPlusOpensItsMenuAndEscapeLeadsBackFromItsAgents() async throws {
-    let ui = try await RenderExamples.window(.bots)
-    let bot = try XCTUnwrap(ui.store.groups.first?.id)
+    // An Agent starts in the Bot's folder, so the Bot needs a host that is connected.
+    let bot = CompanionTarget.bot(source: "primary", bot: "forcass", chat: nil)
+    let header = CompanionRow(bot, title: "forcass", icon: .asset("bot"), agent: "claude")
+    let ui = try await RenderExamples.window(.bots, snapshot: .init(bots: [.init(header: header)]))
+    ui.store.selection = nil
+    let host = ui.store.primary
+    host.connectionStatus = .liveUnix(runtimeId: "fixture")
+    host.bots = [OrcaBot(id: "forcass", name: "forcass", agent: "claude", folderWorkspaceId: "folder")]
+    let cache = ui.store.launchCache
+    cache.agents[.init(host: "primary", id: nil)] = cache.agents[.init(host: "desktop", id: nil)]
     try await withWindow(ui, .light, EmptyView()) { view in
       let row = try XCTUnwrap(ui.sidebarTargets[bot])
       let frame = { ui.hover.launchPanel }

@@ -141,7 +141,9 @@ final class TerminalAppearanceTests: XCTestCase {
   private func check(
     _ image: NSBitmapImageRep, _ x: CGFloat, _ y: CGFloat, _ hex: String, line: UInt = #line
   ) throws {
-    let color = try XCTUnwrap(image.colorAt(x: Int(x), y: Int(y))?.usingColorSpace(.sRGB))
+    // The picture is sRGB. AppKit returns its numbers as they are but calls them Generic RGB, so converting
+    // them to sRGB would change them.
+    let color = try XCTUnwrap(image.colorAt(x: Int(x), y: Int(y)))
     let wanted = try XCTUnwrap(TerminalTint(css: hex))
     for (part, value) in [
       (color.redComponent, wanted.red), (color.greenComponent, wanted.green),

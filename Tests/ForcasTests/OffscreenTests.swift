@@ -204,7 +204,7 @@ final class OffscreenTests: XCTestCase {
     switch name {
     case "minimal-hosts-low":
       // Enough hosts to put the rail's add button near the bottom of the companion.
-      let extra = (1...4).map { index in
+      let extra = (1...6).map { index in
         CompanionGroup(
           header: .init(.host("extra-\(index)"), title: "extra-\(index)", icon: .host(local: false)))
       }

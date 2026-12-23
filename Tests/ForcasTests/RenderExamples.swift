@@ -189,9 +189,12 @@ enum RenderExamples {
   /// `count` accounts on one host, the first at 48 %.
   static func quotas(accounts count: Int) throws -> [HostQuotas] {
     let accounts = try (0..<count).map { index in
-      try XCTUnwrap(
+      let name = "dev\(index)"
+      // Codex logins without an account id all count as one, the login of their host.
+      return try XCTUnwrap(
         OrcaAccountUsage.parse([
-          "status": "ok", "account": ["email": .string("dev\(index)@example.test")],
+          "status": "ok",
+          "account": ["email": .string(name + "@example.test"), "providerAccountId": .string(name)],
           "rateLimits": [
             "provider": "codex", "status": "ok", "planType": "Pro",
             "session": ["usedPercent": .int(Int64(48 - index)), "windowMinutes": 300]
