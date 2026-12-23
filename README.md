@@ -1,6 +1,6 @@
 # Forcas
 
-Forcas is a native macOS 14+ companion for Orca Desktop and `orca serve`. The companion opens chats, project worktrees and live terminals. Fold it into the camera housing or a floating indicator to follow the latest Bot and Agent, pending requests and pinned usage.
+Forcas is a native macOS 14+ companion for Orca Desktop and `orca serve`. The companion opens chats, project worktrees and live terminals. Fold it into the camera housing or a floating indicator to follow the latest Bot and Agent, pending requests and usage.
 
 ## Build
 
@@ -20,18 +20,22 @@ open dist/Forcas.app
 | ⌥Space | Fold the companion into its indicator or bring it back |
 | ⌘M | Fold to the indicator |
 | ⌘K | Search bots, worktrees, sessions, hosts and active ports |
-| ⌃⌘S | Switch between the sidebar and the 56-point icon rail |
+| ⌃⌘S | Switch between the sidebar and the 36-point icon rail |
 | ⌘T | Choose a terminal host |
 | ⌘S | Save the open text file if the disk version still matches |
-| ⌘W | Dismiss a popover, close the open file or hide the companion |
+| ⌘W | Close one thing per press: a menu or panel, the file, the Worker view, then the chat or terminal. With none left, hide the companion |
 | ⌘, | Open Settings for pairing, local connections and launch at login |
 | ⌘Q | Quit Forcas and leave Orca running |
 
-- **Bots** supports drag-to-reorder. The plus button creates a chat on the bot’s runtime. The composer uses the capabilities reported by that session. Use `@`, `$` or `/` for file references, skills or commands.
-- **Projects** groups sessions by worktree. Use the project plus button for a terminal, agent session or worktree. Pin a worktree or host to keep it visible after its final tab closes. Other empty groups remain until the next sidebar action.
-- **Term** lists hosts with open terminals and pinned hosts. Selecting a live PTY requests keyboard and resize control. Input changes the shared session. Closing the terminal ends that PTY.
+- **Window** has the three macOS buttons. Red hides it and yellow folds it to the indicator. Green centers it at 1120 × 760 points and brings it back. It never opens a full screen Space.
+- **Bots** open their Main Chat with a click. A second click folds the Bot’s other chats. The plus button starts a chat with the Bot, or another Agent or a terminal in the Bot’s folder. The composer uses the capabilities reported by that session. Use `@`, `$` or `/` for file references, skills or commands.
+- **Projects** groups sessions by worktree. The plus button of a project or worktree opens one panel for terminals and Agents. An Agent opens as a chat or in a terminal, with a model and an effort. A project can start it in a new worktree on any host that has the project. Empty groups remain until the next sidebar action.
+- **New** at the top of the sidebar adds a folder, clones a repository or creates a Bot on this Mac or on any paired host.
+- **Dragging** a row arranges Bots, projects, worktrees and hosts. The order is saved on this Mac.
+- **Term** lists hosts with open terminals. Selecting a live PTY requests keyboard and resize control. Input changes the shared session. Closing the terminal ends that PTY. A terminal has the colors of its host’s theme for the same appearance, or built-in ones.
 - **Indicator** uses breathing amber for work, solid amber for requests and a neutral mark for unread completions. Select either wing to open that session, or select the count to jump to pending work.
-- **Subscriptions** combines supported account usage from connected servers. Pin quotas and enable Show in Pill to rotate them through a single slot.
+- **Subscriptions** lists every account once with all hosts it is signed in on. Drag the cards to arrange them. The eye chooses what the sidebar shows. Show in Notch rotates accounts through a single slot of the indicator.
+- **Undo** stays for six seconds after a chat is closed and brings it back with its draft.
 - **Ports** lists active forwards. Forcas binds its tunnels to IPv4 loopback. Close these forwards in Forcas and manage existing Orca listeners in Orca.
 - **Files** opens a tree alongside Projects or Term. Text uses an offline CodeMirror 6 editor with line markers. Images, documents and media use native macOS viewers. A conflicting external change prevents an overwrite.
 
@@ -48,6 +52,7 @@ Local discovery uses Orca’s Unix socket. A live terminal upgrades the local co
 | `make render` | Offscreen light and dark PNGs under `/tmp/forcas-v2-verify/` |
 | `make audit-chat ORCA_REPO=../orca-repo` | Read-only comparison of the renderer registry with Orca’s native chat types |
 | `make editor` | Rebuild the checked-in editor and license bundle with npm in a temporary directory |
+| `make tokens` | Generate the colors and icons of Swift and of the web page from `design/elyx` |
 | `make probe` | Opt-in read-only check of a running local Orca runtime |
 | `make probe-isolated` | Local and paired PTYs, encrypted port forwarding, Git worktrees and file edits on a disposable loopback-only `orca serve` instance |
 | `make probe-paired` | Opt-in read-only catalog, history and reconnection checks on existing paired hosts |

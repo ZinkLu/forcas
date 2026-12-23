@@ -4,11 +4,19 @@ All notable changes to Forcas are documented in this file.
 
 ## Unreleased
 
-- Rebuilt the companion with a compact icon rail, draggable magnetic indicator, group pinning, quick jump and a single rolling subscription slot.
+- Rebuilt the companion with a compact icon rail, draggable magnetic indicator, quick jump and a single rolling subscription slot.
 - Added the independent ForcasChatUI library, a native chat protocol manifest and an audit against the Orca sources.
 - Added interactive Ghostty VT terminals, SSH host discovery, loopback port forwards and multi-server account usage.
 - Added a file drawer with a bundled CodeMirror editor, conditional saves, remote caching and native previews.
 - Added strict builds for all four targets and offscreen light and dark rendering tests.
+- Gave every Bot one row that opens its Main Chat and folds its other chats. Workers no longer hang below a Bot, and one that waits no longer marks its Bot in the sidebar or the notch.
+- Added dragging for Bots, projects, worktrees and terminal hosts. Pins are gone, and what was pinned starts at the top.
+- Moved Usage to the bottom of the sidebar and of the 36-point rail, with a tooltip for every account. Subscriptions lists each account once across all hosts.
+- Added one panel that starts terminals and Agents, with a mode, a model and an effort, also in a new worktree on any host of the project. Projects, clones and Bots can be created on paired hosts.
+- Added the green window button. It centers the window at 1120 × 760 points and brings it back.
+- Gave terminals the colors of their host’s theme or of Builtin Tango Light in light mode.
+- Added Undo for closed chats. ⌘W closes one thing per press and hides the window last.
+- Generated the colors and icons of the app from the Elyx design with `make tokens`.
 - Moved the saved pairing from the macOS Keychain to an owner-only `credentials.json` in Application Support, so a rebuilt app no longer asks for the login password. A pairing entered in an earlier build has to be entered once more.
 
 ## [0.1.0] - 2026-12-19
