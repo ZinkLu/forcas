@@ -124,12 +124,12 @@ struct SheetHeader: View {
       HeaderCount(
         label: "Workers", icon: "layers-summary", count: controls.workers, isOpen: ui.overlay == .workers
       ) { ui.toggle(.workers) }
-        .saveAnchor("workers", in: ui)
+      .saveAnchor("workers", in: ui)
     case .ports:
       HeaderCount(
         label: "Ports", icon: "port-globe", count: controls.ports, isOpen: ui.overlay == .ports
       ) { ui.toggle(.ports) }
-        .saveAnchor("ports", in: ui)
+      .saveAnchor("ports", in: ui)
     case .files:
       HeaderAction(
         label: "Files", icon: "panel-right", isOpen: store.showingFiles && controls.canOpenFiles,
@@ -374,7 +374,10 @@ private struct HeaderSegment: ViewModifier {
 
 private extension View {
   func headerSegment(isOpen: Bool = false) -> some View { modifier(HeaderSegment(isOpen: isOpen)) }
+}
 
+extension View {
+  /// The capsule of the header, which the bar of a preview window shares.
   func headerCapsule() -> some View {
     padding(.horizontal, 2).frame(height: 28).glassSurface(.control, in: Capsule())
   }

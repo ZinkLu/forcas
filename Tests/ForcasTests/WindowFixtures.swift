@@ -87,7 +87,7 @@ extension WindowSceneTests {
       "current": ["model": "gpt-5", "effort": "high", "permissionMode": approvals ? "ask" : "auto"]
     ])
     state.contextUsage = .init(percent: main ? 80 : 68)
-    var actions = ChatComposerActions()
+    let actions = ChatComposerActions()
     var turn = ChatTurnIndicator()
     var queue: [OrcaQueueCard] = []
     var queued = QueueActions()

@@ -241,7 +241,7 @@ final class ChatSceneTests: XCTestCase {
       "current": ["model": "gpt-5", "effort": "high", "permissionMode": "ask"]
     ])
     state.contextUsage = .init(percent: 68, tokens: 136_000, window: 200_000)
-    var actions = ChatComposerActions()
+    let actions = ChatComposerActions()
     var turn = ChatTurnIndicator()
     var queue: [OrcaQueueCard] = []
     var queueActions = QueueActions()

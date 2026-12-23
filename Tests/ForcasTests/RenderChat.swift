@@ -142,7 +142,7 @@ extension RenderExamples {
           "blocks": [["type": "text", "text": "验证完灵动岛双翼形态后，顺手测一下 SSH 端口转发关闭逻辑。"]]
         ]
       ]))
-    var actions = ChatComposerActions()
+    let actions = ChatComposerActions()
     var queued = QueueActions()
     queued.editable = { _ in true }
     queued.removable = { _ in true }
