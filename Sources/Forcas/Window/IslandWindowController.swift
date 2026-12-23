@@ -486,9 +486,13 @@ final class IslandWindowController: NSObject {
     }
     let secondary = event.type == .rightMouseDown || event.modifierFlags.contains(.control)
     ui.dismissOutside(local, secondary: secondary)
-    if secondary, !ui.hasPresentation, let row = ui.sidebarTargets.first(where: { $0.value.contains(local) })
-    {
+    guard secondary, !ui.hasPresentation else { return false }
+    if let row = ui.sidebarTargets.first(where: { $0.value.contains(local) }) {
       ui.show(.context(row.key, local))
+      return true
+    }
+    if let place = ui.fileMenu(at: local) {
+      ui.show(.fileMenu(place))
       return true
     }
     return false

@@ -47,7 +47,8 @@ struct ContextActions: View {
   }
 }
 
-private struct ContextRow: View {
+/// One line of a menu at the pointer.
+struct ContextRow: View {
   let title: String
   let icon: String
   var isMain = false

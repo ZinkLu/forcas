@@ -18,9 +18,9 @@ struct HeaderControls: Equatable {
 
   init(
     workers: Int, ports: Int, hasSelection: Bool, isTerminal: Bool = false, isWorker: Bool = false,
-    closes: Bool = false, hasFile: Bool = false, canWrap: Bool = false, hasFiles: Bool = true
+    closes: Bool = false, hasFile: Bool = false, canWrap: Bool = false
   ) {
-    canOpenFiles = hasFiles && hasSelection
+    canOpenFiles = hasSelection
     canOpenMenu = hasSelection
     if hasFile {
       if canWrap { parts.insert(.wrap, at: 0) }
@@ -45,9 +45,7 @@ struct HeaderControls: Equatable {
       workers: store.workers.running, ports: store.forwards.active.count,
       hasSelection: store.selection != nil, isTerminal: store.showsTerminal,
       isWorker: store.workerView != nil, closes: closes, hasFile: document != nil,
-      canWrap: document?.text != nil,
-      // The folder of a Bot has no drawer yet.
-      hasFiles: store.mode != .bots)
+      canWrap: document?.text != nil)
   }
 }
 
@@ -99,8 +97,7 @@ struct SheetHeader: View {
 
   private func fileTitle(_ document: WorkspaceDocument) -> some View {
     HStack(spacing: 4) {
-      Glyph(document.content == .binary ? "file" : document.text == nil ? "file-media" : "file-text")
-        .foregroundStyle(glass.secondary)
+      FileIcon(kind: FileKind(name: document.name))
       Text(verbatim: document.name).font(CompanionType.label.medium).foregroundStyle(glass.primary)
         .lineLimit(1).truncationMode(.middle)
     }.help(document.path.joined(separator: "/"))

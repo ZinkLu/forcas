@@ -1,6 +1,7 @@
 import AppKit
 import ForcasChatUI
 import ForcasCore
+import OrcaProtocol
 import SwiftUI
 
 enum ShellKeyCode {
@@ -23,6 +24,7 @@ enum CompanionOverlay: Equatable {
   case addProject
   case settings
   case context(CompanionTarget, CGPoint)
+  case fileMenu(FileMenuPlace)
   case discard
   case discardAndQuit
   case sessionList
@@ -39,7 +41,7 @@ enum CompanionOverlay: Equatable {
 
   var dim: Bool {
     switch self {
-    case .subscriptions, .workers, .ports, .chatMenu, .context, .sessionList: false
+    case .subscriptions, .workers, .ports, .chatMenu, .context, .fileMenu, .sessionList: false
     default: true
     }
   }
@@ -176,6 +178,14 @@ final class CompanionUI: ObservableObject {
   var rowDrag: RowDrag?
   var anchors: [String: CGRect] = [:]
   var sidebarTargets: [CompanionTarget: CGRect] = [:]
+  /// The rows of the file tree. Nil while it is not on screen.
+  var fileRows: FileRows?
+  var showInFinder: @MainActor (FinderTarget) -> Void = { FinderTarget.show($0) }
+  /// The row whose menu is open.
+  var fileMenuFile: WorkspaceFile? {
+    if case .fileMenu(let place)? = overlay { return place.file }
+    return nil
+  }
   var companion: CompanionLayout {
     .init(minimal: store.minimal, files: store.showingFiles, enlarged: enlarged)
   }
@@ -579,6 +589,14 @@ final class CompanionUI: ObservableObject {
       if let mapping = store.forwards.active.first(where: { $0.local == port }), let url = mapping.url {
         NSWorkspace.shared.open(url)
       }
+    }
+  }
+
+  /// The page of one item in Orca, for everything this window leaves out.
+  func openItem(_ number: Int, of bot: String) {
+    guard let url = OrcaDeepLink.item(number, bot: bot), NSWorkspace.shared.open(url) else {
+      store.error = "Couldn’t open Orca"
+      return
     }
   }
 

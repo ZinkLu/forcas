@@ -2,8 +2,10 @@ import ForcasChatUI
 import ForcasCore
 import SwiftUI
 
+/// A folder icon that opens and closes is all the tree shows for a folder. There are no arrows.
+// elyx: blocks/right-drawer-tree.elyx#rightDrawerFiles
 struct FileTree: View {
-  let ui: CompanionUI
+  @ObservedObject var ui: CompanionUI
   @ObservedObject var store: CompanionStore
   @ObservedObject var explorer: WorkspaceExplorer
   @State private var searching = false
@@ -11,6 +13,10 @@ struct FileTree: View {
   @State private var matches: [WorkspaceFile] = []
   @State private var pending: WorkspaceFile?
   @State private var terminalRoot: (target: CompanionTarget, name: String)?
+  @State private var drop = FileDropTarget()
+  /// The row that is being dragged out.
+  @State private var dragged: [String]?
+  @State private var viewport: CGFloat = 0
   @FocusState private var focused: Bool
   @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -39,23 +45,25 @@ struct FileTree: View {
       listing
       if let issue = explorer.issue {
         HStack(spacing: 4) {
-          Text(verbatim: issue).font(.system(size: 11)).lineLimit(3).foregroundStyle(glass.error)
+          Text(verbatim: issue).font(CompanionType.caption.regular).lineLimit(3)
+            .foregroundStyle(glass.error)
           Spacer(minLength: 0)
           IconAction("Refresh", "refresh", size: 12, svg: true) { Task { await explorer.refresh() } }
-        }.padding(8)
+            .foregroundStyle(glass.secondary)
+        }.padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 8)
       }
-    }.frame(width: CompanionLayout.drawer).background(glass.sheetSubtle)
-      .saveAnchor("drawer", in: ui)
-      .overlay(alignment: .leading) { Rectangle().fill(glass.subtle).frame(width: 0.5) }
-      // The parent interpolates the viewport and window on the same display link.
-      // Keep the tree at its final width and slide it with the trailing window edge.
-      .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing).clipped()
+      TransferStrip(transfers: store.fileTransfers, store: store.transfers) { ui.showInFinder(.item($0)) }
+    }.drawerSurface(ui)
       .onChange(of: store.selection) {
         closeSearch()
         pending = nil
       }
       .onChange(of: focused) { _, active in claimEscape(active) }
-      .onDisappear { if ui.overlay == nil { ui.onEscape = nil } }
+      .onChange(of: rows, initial: true) { _, rows in ui.fileRows = rows }
+      .onDisappear {
+        ui.fileRows = nil
+        if searching, ui.overlay == nil { ui.onEscape = nil }
+      }
       // Opening a preview suspends the terminal. Retain its root only for that terminal.
       .onReceive(store.session.terminal.$selection) { terminal in
         guard let target = store.selection, case .terminal(_, let handle) = target,
@@ -90,11 +98,15 @@ struct FileTree: View {
       }
   }
 
+  // The service sorts siblings folder-first with localizedStandardCompare. Preserve its depth-first
+  // traversal and the relevance order of the separate search results.
+  private var rows: FileRows { FileRows(query.isEmpty ? explorer.visibleFiles : matches) }
+
   private var header: some View {
-    HStack(spacing: 8) {
+    HStack(spacing: 4) {
       if searching {
-        HStack(spacing: 6) {
-          Glyph("search", size: 11).foregroundStyle(glass.tertiary)
+        HStack(spacing: 4) {
+          Glyph("search").foregroundStyle(glass.tertiary)
           TextField("Search files", text: $query).glassInput(size: 11).focused($focused)
             .onSubmit { if let first = matches.first { choose(first) } }
             .onExitCommand(perform: closeSearch)
@@ -104,21 +116,28 @@ struct FileTree: View {
           .onAppear { focused = true }
       } else {
         HStack(spacing: 4) {
-          Glyph(remote ? "server" : "laptop", size: 11).foregroundStyle(glass.tertiary)
-          Text(verbatim: root).font(CompanionType.micro.mono.weight(.semibold))
-            .lineLimit(1).truncationMode(.middle).foregroundStyle(glass.primary).help(root)
+          if BotDrawerTabs.isShown(in: store) {
+            BotDrawerTabs(store: store)
+          } else {
+            Glyph(remote ? "server" : "laptop").foregroundStyle(glass.tertiary)
+            Text(verbatim: root).font(CompanionType.caption.medium)
+              .lineLimit(1).truncationMode(.middle).foregroundStyle(glass.primary).help(root)
+          }
           Spacer(minLength: 0)
         }.frame(maxHeight: .infinity).contentShape(Rectangle()).windowDrag(ui).transition(.opacity)
       }
-      IconAction(
-        searching ? "Close Search" : "Search", searching ? "x-close" : "search", size: 12, svg: true
-      ) {
-        if searching { closeSearch() } else { searching = true }
+      HStack(spacing: 0) {
+        if explorer.isBound, let action = store.fileAccess.header(searching: searching) {
+          IconAction(action.title, action.icon, size: 12, svg: true) { ui.perform(action) }
+        }
+        IconAction(
+          searching ? "Close Search" : "Search", searching ? "x-close" : "search", size: 12, svg: true
+        ) {
+          if searching { closeSearch() } else { searching = true }
+        }
       }.foregroundStyle(glass.secondary)
-    }.padding(.horizontal, 12).frame(height: CompanionLayout.header)
-      .animation(spring, value: searching)
+    }.drawerHeader().animation(spring, value: searching)
       .overlay(alignment: .bottom) {
-        Rectangle().fill(glass.subtle).frame(height: 0.5)
         if remote, let pending {
           LoadingLine().id(pending.id)
         }
@@ -126,26 +145,86 @@ struct FileTree: View {
   }
 
   private var listing: some View {
-    // The service sorts siblings folder-first with localizedStandardCompare. Preserve its
-    // depth-first traversal and the relevance order of the separate search results.
-    let rows = query.isEmpty ? explorer.visibleFiles : matches
+    let rows = rows
+    let access = store.fileAccess
     return ScrollView {
-      LazyVStack(spacing: 1) {
-        ForEach(rows) { file in
-          FileRow(
-            file: file, filtering: !query.isEmpty,
-            expanded: explorer.expanded.contains(file.components),
-            selected: file.components == explorer.document?.path,
-            binary: file.components == explorer.document?.path && explorer.document?.content == .binary,
-            remote: remote,
-            cached: file.components == explorer.document?.path && explorer.document?.url != nil,
-            mark: explorer.status[file.components.joined(separator: "/")]
-          ) { choose(file) }
-          .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: -4)))
+      LazyVStack(spacing: 0) {
+        ForEach(rows.files) { file in
+          row(file, access)
+            .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: -4)))
         }
-      }.padding(8)
+      }.padding(FileRows.inset)
         .animation(query.isEmpty ? spring : nil, value: rows)
+        .frame(minHeight: viewport, alignment: .top)
+        .background(alignment: .top) { dropFolder(in: rows) }
+        .contentShape(Rectangle())
+        .onDrop(of: [.fileURL], delegate: dropDelegate(rows, access))
+        .saveAnchor("fileRows", in: ui)
     }.scrollIndicators(.never, axes: [.vertical, .horizontal])
+      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
+      .background { if drop.folder?.isEmpty == true { dropSurface(radius: 12, opacity: 0.35).padding(4) } }
+      .saveAnchor("fileList", in: ui)
+      .overlay(alignment: .bottom) {
+        if let folder = drop.folder { DropHint(folder: folder.last ?? root).padding(.bottom, 12) }
+      }
+  }
+
+  private func row(_ file: WorkspaceFile, _ access: FileAccess) -> some View {
+    let isShown = file.components == explorer.document?.path
+    return FileRow(
+      file: file, filtering: !query.isEmpty, expanded: explorer.expanded.contains(file.components),
+      selected: isShown, isNew: arrived.contains(file.components),
+      hasMenu: ui.fileMenuFile == file, cached: remote && isShown && explorer.document?.url != nil,
+      mark: explorer.status[file.components.joined(separator: "/")]
+    ) { choose(file) }
+    .opacity(dragged == file.components ? 0.45 : 1)
+    .overlay {
+      if case .server = access {
+        FileDragSource(file: file) {
+          FilePromise(file, in: store)
+        } click: {
+          choose(file)
+        } dragging: {
+          dragged = $0 ? file.components : nil
+        }.accessibilityHidden(true)
+      }
+    }
+    .accessibilityAction(named: "Show Menu") {
+      let index = rows.files.firstIndex(of: file)
+      if let place = ui.fileMenu(for: index) { ui.show(.fileMenu(place)) }
+    }
+  }
+
+  /// What an upload has just added. Its line in the strip leaves after two seconds, and this with it.
+  private var arrived: Set<[String]> {
+    Set(store.fileTransfers.filter { $0.isUpload && $0.state == .done }.flatMap(\.added))
+  }
+
+  /// The folder under the pointer, with everything open inside it.
+  @ViewBuilder private func dropFolder(in rows: FileRows) -> some View {
+    if let folder = drop.folder, !folder.isEmpty {
+      let span = rows.span(of: folder)
+      dropSurface(radius: 8, opacity: 0.8).frame(height: CGFloat(span.count) * FileRows.height)
+        .padding(.horizontal, 8).offset(y: FileRows.inset + CGFloat(span.lowerBound) * FileRows.height)
+    }
+  }
+
+  private func dropSurface(radius: CGFloat, opacity: Double) -> some View {
+    Color.clear.glassBox(
+      glass.selected.opacity(opacity), radius: radius, stroke: glass.accentPrimaryBorder, width: 1
+    ).allowsHitTesting(false)
+  }
+
+  private func dropDelegate(_ rows: FileRows, _ access: FileAccess) -> FileDrop {
+    FileDrop(
+      target: drop, rows: rows, isAllowed: dragged == nil && access.takesDrops(searching: searching),
+      isOpen: { explorer.expanded.contains($0) },
+      toggle: { path in
+        guard let folder = explorer.visibleFiles.first(where: { $0.components == path && $0.isDirectory })
+        else { return }
+        Task { await explorer.select(folder) }
+      },
+      upload: { store.upload($0, to: $1) })
   }
 
   private func closeSearch() {
@@ -179,71 +258,53 @@ struct FileTree: View {
   }
 }
 
-private struct FileRow: View {
+// elyx: blocks/right-drawer-tree.elyx#treeFile
+struct FileRow: View {
   let file: WorkspaceFile
   let filtering: Bool
   let expanded: Bool
   let selected: Bool
-  let binary: Bool
-  let remote: Bool
+  let isNew: Bool
+  let hasMenu: Bool
   let cached: Bool
   let mark: String?
   let choose: () -> Void
+  @State private var hovered = false
   @Environment(\.glassPalette) private var glass
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  private var amber: Color { glass.ink(0xBA6D12, 0xE8A854) }
-  private var nameColor: Color {
-    if selected { return glass.primary }
-    return mark == "M" && !file.isDirectory ? amber : glass.secondary
-  }
-  private var icon: String {
-    if file.isDirectory { return expanded ? "folder-open" : "folder" }
-    if binary { return "file" }
-    switch (file.name as NSString).pathExtension.lowercased() {
-    case "png", "tif", "tiff", "jpg", "jpeg", "heif", "heic", "gif", "webp", "bmp", "icns", "avif", "pdf":
-      return "file-media"
-    case "mov", "mp4", "m4v", "mpg", "webm": return "file-video"
-    case "mp3", "m4a", "wav", "flac", "aac", "aiff", "caf": return "file-audio"
-    case "zip", "gz", "tar", "dmg", "bin", "7z": return "file"
-    default: return "file-text"
-    }
-  }
+
+  /// Names line up at every depth, because a folder has no arrow in front.
+  static func inset(depth: Int) -> CGFloat { 8 + 12 * CGFloat(min(6, max(0, depth))) }
 
   var body: some View {
     let path = file.components.joined(separator: "/")
-    let depth = filtering ? 0 : file.components.count - 1
-    let inset = min(72, CGFloat(depth) * 8 + (depth >= 2 && !file.isDirectory ? 12 : 8))
+    let isActive = selected || hovered || hasMenu
     Button(action: choose) {
-      HStack(spacing: file.isDirectory ? 4 : 8) {
-        if file.isDirectory {
-          Glyph("chevron-right", size: 9).frame(width: 10)
-            .rotationEffect(.degrees(expanded ? 90 : 0))
-            .animation(reduceMotion ? nil : .spring(duration: 0.22, bounce: 0.06), value: expanded)
-        }
-        Glyph(icon, size: 12).foregroundStyle(selected ? glass.primary : glass.tertiary)
-        Text(verbatim: filtering ? path : file.name)
-          .font(selected ? CompanionType.caption.medium : CompanionType.caption.regular)
-          .lineLimit(1).truncationMode(.middle).foregroundStyle(nameColor)
-          .frame(maxWidth: .infinity, alignment: .leading)
-        if !file.isDirectory {
-          if let mark, mark == "M" || mark == "A" {
-            Text(verbatim: mark).font(CompanionType.micro.mono.weight(.semibold))
-              .foregroundStyle(mark == "M" ? amber : glass.secondary)
-              .accessibilityLabel(mark == "M" ? "Modified" : "Added")
-          } else if remote && (cached || icon == "file-media" || icon == "file-audio" || icon == "file-video")
-          {
-            Glyph("server", size: 10).accessibilityLabel(cached ? "Cached" : "Remote file")
+      HStack(spacing: 6) {
+        FileIcon(file, isOpen: expanded)
+        HStack(spacing: 4) {
+          Text(verbatim: file.name).font(CompanionType.caption.regular).truncationMode(.middle)
+            .foregroundStyle(file.isDirectory || isActive ? glass.primary : glass.secondary)
+            .layoutPriority(1)
+          if filtering, file.components.count > 1 {
+            Text(verbatim: file.components.dropLast().joined(separator: "/"))
+              .font(CompanionType.micro.regular).foregroundStyle(glass.tertiary).truncationMode(.head)
           }
+        }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+        if !file.isDirectory, let mark, mark == "M" || mark == "A" {
+          Text(verbatim: mark).font(CompanionType.micro.medium)
+            .foregroundStyle(mark == "M" ? glass.gitMarkModified : glass.gitMarkAdded)
+            .accessibilityLabel(mark == "M" ? "Modified" : "Added")
         }
-      }.foregroundStyle(glass.tertiary)
-        .padding(.leading, inset).padding(.trailing, 8).frame(height: file.isDirectory ? 24 : 28)
-        .background {
-          if selected {
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(glass.selected)
-              .shadow(color: .black.opacity(glass.dark ? 0.08 : 0.04), radius: 2, y: 1)
-          }
-        }.highlightOnHover()
-    }.glassControl().help(remote && cached ? path + " · Cached" : path)
+        if cached {
+          Glyph("server", size: 10).foregroundStyle(glass.secondary).accessibilityLabel("Cached")
+        }
+      }.padding(.leading, Self.inset(depth: filtering ? 0 : file.components.count - 1))
+        .padding(.trailing, 8).frame(height: FileRows.height).contentShape(Rectangle())
+        .glassBox(
+          selected ? glass.selected : isNew ? glass.active : hovered || hasMenu ? glass.hover : .clear,
+          stroke: selected ? glass.subtle : .clear, width: CompanionLayout.hairline)
+    }.glassControl().onHover { hovered = $0 }.help(cached ? path + " · Cached" : path)
       .accessibilityAddTraits(selected ? .isSelected : [])
+      .accessibilityValue(file.isDirectory ? expanded ? "Expanded" : "Collapsed" : "")
   }
 }

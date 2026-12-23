@@ -94,7 +94,7 @@ struct CompanionFrame<Content: View>: View {
           }
       }.frame(maxWidth: .infinity, maxHeight: .infinity)
       if drawerWidth > 0 {
-        FileTree(ui: ui, store: store, explorer: files)
+        RightDrawer(ui: ui, store: store, explorer: files)
           .frame(width: drawerWidth, alignment: .leading).clipped()
       }
     }
@@ -164,6 +164,9 @@ private struct OverlayHost: View {
       return .init(
         width: min(point.x, size.width - 8 - ContextActions.width),
         height: min(point.y, size.height - 8 - height))
+    case .fileMenu(let place):
+      let origin = FileMenu.origin(place, in: size)
+      return .init(width: origin.x, height: origin.y)
     case .sessionList:
       let left = ui.anchors["sessions"]?.minX ?? ui.companion.leading + 16
       return .init(width: min(left, size.width - 8 - SessionList.width), height: top)
@@ -179,6 +182,7 @@ private struct OverlayHost: View {
     case .chatMenu: ChatMenu(ui: ui, store: store)
     case .quickJump: QuickJump(ui: ui, store: store, ports: store.forwards)
     case .context(let target, _): ContextActions(ui: ui, target: target)
+    case .fileMenu(let place): FileMenu(ui: ui, place: place)
     case .sessionList:
       if let group = store.group { SessionList(ui: ui, group: group) }
     case .settings, .addBot, .addProject, .discard, .discardAndQuit:
