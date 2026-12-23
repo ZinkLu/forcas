@@ -293,6 +293,28 @@ final class ComposerFeedTests: XCTestCase {
     XCTAssertTrue(made.isEmpty)
   }
 
+  /// Return can come twice before the panel shows that a chat is opening.
+  func testTwoReturnsOpenAPastChatOnce() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    await rig.east.peer.on("aiVault.listSessions") { _ in Self.scan }
+    await rig.east.peer.on("agentSession.reveal") { _ in ["ok": true] }
+    let store = try await opened(rig)
+    let draft = store.activeDraft
+    draft.text = "/resume"
+    XCTAssertTrue(store.openPastChats(from: draft))
+    let panel = try XCTUnwrap(draft.pastChats)
+    try await until { panel.phase == .ready }
+    let past = panel.rows[0]
+    let first = Task { await store.openPastChat(past, from: draft) }
+    let second = Task { await store.openPastChat(past, from: draft) }
+    await first.value
+    await second.value
+    let reveals = await calls(rig, "agentSession.reveal")
+    XCTAssertEqual(reveals.count, 1)
+    XCTAssertEqual(store.activeSessionId, "shipped-chat")
+  }
+
   func testATerminalChatGoesOnInOneNewChatEvenIfTheAnswerIsLost() async throws {
     let rig = try await Rig()
     defer { rig.stop() }

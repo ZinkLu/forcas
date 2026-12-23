@@ -186,6 +186,7 @@ final class ComposerTests: XCTestCase {
 
     // One at a time.
     desk.state.pastChats?.opening = "b"
+    try await mount.settle()
     try await mount.press(.submit(command: false))
     XCTAssertEqual(opened, ["a", "b"])
 
@@ -296,6 +297,11 @@ final class ComposerTests: XCTestCase {
     /// The text view keeps the keyboard, also while a panel is open.
     func press(_ key: ComposerKey) async throws {
       XCTAssertTrue(try XCTUnwrap(editor.editor).onKey(key))
+      try await settle()
+    }
+
+    /// The text view answers keys with the state of the last update.
+    func settle() async throws {
       try await Task.sleep(for: .milliseconds(60))
       window.contentView?.layoutSubtreeIfNeeded()
     }

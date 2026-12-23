@@ -38,9 +38,12 @@ final class SidebarPolishTests: XCTestCase {
     let ui = try await RenderExamples.window(.bots)
     let bot = RenderExamples.bots()[1]
     ui.store.selection = bot.rows[0].id
-    ui.overlay = .sessionList
-    try await withWindow(ui, .dark, EmptyView()) { _ in
+    try await withWindow(ui, .dark, EmptyView()) { view in
+      // The list hangs from the title, so the title has to be on screen first.
       let title = try XCTUnwrap(ui.anchors["sessions"])
+      ui.overlay = .sessionList
+      try await Task.sleep(for: .milliseconds(110))
+      view.layoutSubtreeIfNeeded()
       XCTAssertEqual(ui.overlayFrame.minX, title.minX, accuracy: 0.5)
       XCTAssertEqual(ui.overlayFrame.minY, 40)
       // Main Chat, and the one chat that waits for an answer. It is listed once, where it always is.
@@ -145,8 +148,9 @@ final class SidebarPolishTests: XCTestCase {
       ui.onResize = { [weak view, weak ui] in
         if let ui { view?.window?.setContentSize(ui.companion.size) }
       }
-      let header = try XCTUnwrap(ui.anchors["sheetHeader"])
-      try clickCompanion(view, at: CGPoint(x: header.maxX - 30, y: header.midY))
+      // The first part of the title finds its row. More has the same command.
+      let context = try XCTUnwrap(ui.anchors["headerContext"])
+      try clickCompanion(view, at: CGPoint(x: context.midX, y: context.midY))
       XCTAssertEqual(ui.sidebarReveal?.target, selected)
       try await Task.sleep(for: .milliseconds(480))
       view.layoutSubtreeIfNeeded()
