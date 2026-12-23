@@ -154,7 +154,7 @@ struct HistoryEdge: ViewModifier {
   private func fallback(_ content: Content) -> some View {
     content.mask {
       VStack(spacing: 0) {
-        Rectangle()
+        Rectangle().fill(.black)
         if bottom > 0 && !following {
           LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
             .frame(height: 24)

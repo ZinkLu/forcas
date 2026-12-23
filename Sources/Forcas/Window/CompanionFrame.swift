@@ -57,7 +57,7 @@ struct CompanionFrame<Content: View>: View {
       .clipShape(window)
       .overlay {
         window.strokeBorder(glass.glassEdge, lineWidth: glass.increased ? 1 : CompanionLayout.hairline)
-          .mask { Rectangle().padding(.leading, columns.leading) }
+          .mask { Rectangle().fill(.black).padding(.leading, columns.leading) }
           .allowsHitTesting(false)
       }
       .environment(\.inlineChoices, ui.choices)

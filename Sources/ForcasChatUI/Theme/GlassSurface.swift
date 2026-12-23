@@ -165,7 +165,8 @@ private struct GlassBackplate<S: InsettableShape>: View {
       }
       rim.opacity(activation == .inactive && !glass.increased ? 0.56 : 1)
         .mask {
-          Rectangle().padding(.top, role == .notch ? 1 : 0).padding(.trailing, role == .sidebar ? 1 : 0)
+          Rectangle().fill(.black)
+            .padding(.top, role == .notch ? 1 : 0).padding(.trailing, role == .sidebar ? 1 : 0)
         }
     }
   }
