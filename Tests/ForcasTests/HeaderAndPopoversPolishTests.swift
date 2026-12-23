@@ -42,7 +42,7 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
       let controls = HeaderControls(ui.store)
       XCTAssertEqual(controls.parts, [.ports, .files, .more])
       XCTAssertEqual(controls.ports, "2")
-      XCTAssertEqual(controls.canOpenFiles, mode != .bots)
+      XCTAssertTrue(controls.canOpenFiles, "a Bot has a folder too")
       let actions = try XCTUnwrap(ui.anchors["headerActions"])
       XCTAssertEqual(actions.height, 28)
       XCTAssertEqual(actions.midY, 22)
