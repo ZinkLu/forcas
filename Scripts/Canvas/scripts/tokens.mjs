@@ -15,11 +15,19 @@ const temp = mkdtempSync(join(tmpdir(), "tokens-")), css = {};
 const generator = new ElyxTokenStylesheetGenerator({
   prefix: "elyx", appearanceSelector: a => `[data-theme='${a}']`,
 });
-for (const file of ["colors", "lengths", "numbers"]) {
+for (const file of ["colors", "file-icons", "lengths", "numbers"]) {
   await generator.generate(`${design}/tokens/${file}.elyx`, join(temp, file));
   css[file] = readFileSync(join(temp, file), "utf8");
 }
 rmSync(temp, { recursive: true });
+// The colors of file icons are in a file of their own. The page gets them in the same blocks as all others.
+const block = /([^{}]*)\{([^{}]*)\}/g, parts = [...css["file-icons"].matchAll(block)];
+const colorSheet = css.colors.replace(block, (_, selector, body) => {
+  const part = parts.shift();
+  if (part?.[1].trim() !== selector.trim()) throw Error(`file-icons.elyx has no block for ${selector.trim()}`);
+  const own = part[2].match(/^ *--elyx-[\w-]+: (?:rgb|var)\(.*;$/gm), end = body.trimEnd();
+  return `${selector}{${end}\n${own.join("\n")}${body.slice(end.length)}}`;
+});
 const plain = /^(\s*--elyx-[\w-]+): (-?[\d.]+);$/gm;
 const number = Object.fromEntries([...css.numbers.matchAll(plain)].map(m => [m[1].trim().slice(7), +m[2]]));
 // type size -> line height
@@ -33,7 +41,7 @@ const type = [
 ];
 const lengths = css.lengths.replace(plain, "$1: $2px;");
 const root = `:root {\n  ${type.join("\n  ")}\n}`;
-writeFileSync(join(out, "tokens.css"), `/* ${note} */\n${css.colors}\n${lengths}\n${root}\n`);
+writeFileSync(join(out, "tokens.css"), `/* ${note} */\n${colorSheet}\n${lengths}\n${root}\n`);
 
 // Icons. The page gets inline shapes in `currentColor`, Swift the same shapes one by one.
 const attributes = svg => svg.replace(/([a-z])-([a-z])(?=[a-z]*=)/g, (_, a, b) => a + b.toUpperCase());
