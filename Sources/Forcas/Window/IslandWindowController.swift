@@ -99,9 +99,9 @@ final class IslandWindowController: NSObject {
   var expanded: Bool { presentation == .window }
   var sticky: Bool { presentation == .sticky }
   private var outsideClick: Any?
+  /// When the small panel opened, in the time of events.
+  private var opened: TimeInterval = 0
   private let ink = MenuBarInk()
-  /// The pointer is where a lowered island comes up.
-  private var isPointed = false
   /// Nothing gets shorter while the pointer is on it, and for a moment after.
   private var keepsLength = false
   private var leaving: Task<Void, Never>?
@@ -252,17 +252,33 @@ final class IslandWindowController: NSObject {
     } else {
       ui.requestComposerFocus()
     }
+    opened = ProcessInfo.processInfo.systemUptime
     animate(to: foldedPose())
     panel.makeKeyAndOrderFront(nil)
     NSApp.activate()
     outsideClick = NSEvent.addGlobalMonitorForEvents(matching: [
       .leftMouseDown, .rightMouseDown, .otherMouseDown
-    ]) { [weak self] _ in
-      MainActor.assumeIsolated {
-        guard let self, self.sticky else { return }
-        self.collapse()
-      }
+    ]) { [weak self] event in
+      let time = event.timestamp
+      MainActor.assumeIsolated { self?.clickedOutside(at: NSEvent.mouseLocation, time: time) }
     }
+  }
+
+  /// The click that opened the panel does not close it, and neither does one on the panel itself.
+  func clickedOutside(at point: CGPoint, time: TimeInterval) {
+    guard sticky, time > opened, !shows(point) else { return }
+    collapse()
+  }
+
+  /// The same click also brings Forcas to the front. While that goes on, the keyboard can leave the panel
+  /// for a moment, and that is not the person going somewhere else.
+  static func isSettling(since opened: TimeInterval, at time: TimeInterval) -> Bool { time - opened < 0.5 }
+
+  /// Whether something is drawn at this point of the display.
+  private func shows(_ point: CGPoint) -> Bool {
+    let sample = state.sample
+    let local = CGPoint(x: point.x - sample.canvas.minX, y: sample.canvas.maxY - point.y)
+    return sample.pose.contains(local, in: sample.canvas)
   }
 
   private func leaveSticky() {
@@ -403,21 +419,12 @@ final class IslandWindowController: NSObject {
     if sticky { collapse() } else { resize() }
   }
 
-  /// Hover, and on macOS 27 whether the island comes up from under the menu bar.
+  /// Hover, and the cursor at the sides of the window.
   private func trackPointer() {
-    let sample = state.sample
     let mouse = NSEvent.mouseLocation
     trackGrip(at: mouse)
-    let point = CGPoint(x: mouse.x - sample.canvas.minX, y: sample.canvas.maxY - mouse.y)
     let isInside =
-      presentation == .notch && drag == nil && panel.isVisible && sample.isNotch
-      && sample.pose.contains(point, in: sample.canvas)
-    let housing = berth?.metrics.display.notch
-    let isRight = isInside && mouse.x >= (housing?.minX ?? -.infinity)
-    if isRight != isPointed {
-      isPointed = isRight
-      settleLevel()
-    }
+      presentation == .notch && drag == nil && panel.isVisible && state.sample.isNotch && shows(mouse)
     guard isInside != state.look.isHovered else { return }
     state.look.isHovered = isInside
     leaving?.cancel()
@@ -440,8 +447,7 @@ final class IslandWindowController: NSObject {
     if expanded {
       next = .floating
     } else if let berth, !sticky {
-      next = .notch(
-        on: berth.host, bar: berth.metrics.bar, macOS: MenuBar.macOS, isPointed: isPointed)
+      next = .notch(on: berth.host)
     } else {
       next = .aboveMenuBar
     }
@@ -845,7 +851,16 @@ final class IslandWindowController: NSObject {
 
   @objc private func resignedKey(_ note: Notification) {
     ui.resignKey()
-    if sticky { collapse() }
+    guard sticky else { return }
+    guard Self.isSettling(since: opened, at: ProcessInfo.processInfo.systemUptime) else {
+      collapse()
+      return
+    }
+    Task { [weak self] in
+      await Task.yield()
+      guard let self, sticky, panel.isVisible, !panel.isKeyWindow else { return }
+      panel.makeKeyAndOrderFront(nil)
+    }
   }
 
   private func updateFocus(from old: CompanionOverlay?, to next: CompanionOverlay?) {

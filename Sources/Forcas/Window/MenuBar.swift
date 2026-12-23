@@ -72,20 +72,12 @@ extension NSScreen {
 
 extension NSWindow.Level {
   static let aboveMenuBar = Self(rawValue: NSWindow.Level.statusBar.rawValue + 1)
-  static let belowMenuBar = Self(rawValue: NSWindow.Level.mainMenu.rawValue - 1)
 
-  /// - Parameters:
-  ///   - host: What the notch rests on.
-  ///   - isPointed: The pointer is on the housing or right of it.
-  static func notch(
-    on host: DockHost, bar: MenuBarState, macOS: Int, isPointed: Bool
-  ) -> Self {
+  /// At the top edge the notch is always above the menu bar. Below it, the menu bar takes every click and
+  /// the pointer too, so the notch could neither open nor find out that it has to come up.
+  static func notch(on host: DockHost) -> Self {
     switch host {
-    case .hardware:
-      // From macOS 27 on, items that find no room unfold over the left wing. Under a clear menu bar the
-      // island looks the same, and those items stay visible and take their clicks.
-      macOS >= 27 && bar == .clear && !isPointed ? .belowMenuBar : .aboveMenuBar
-    case .menuBar, .glass(.top): .aboveMenuBar
+    case .hardware, .menuBar, .glass(.top): .aboveMenuBar
     // The Dock and Notification Center go over it.
     case .glass: .floating
     }

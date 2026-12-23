@@ -155,6 +155,22 @@ final class CompanionStateTests: XCTestCase {
     XCTAssertFalse(place.isEnlarged)
   }
 
+  func testAWindowThatTouchesTheMenuBarGoesIntoIt() throws {
+    let metrics = DockMetrics(retina, bar: .clear)
+    let initial = retina.companion(minimal: false, files: false)
+    // Held in the middle of its 44 pt header, away from the camera.
+    let start = CGPoint(x: 300, y: initial.maxY - 22)
+    func placement(gap: CGFloat) -> DockPlacement? {
+      let pointer = CGPoint(x: 300, y: retina.visible.maxY - gap - 22)
+      return MagneticSnapEngine.drag(
+        initial: initial, start: start, pointer: pointer, velocity: .zero, on: metrics,
+        extent: NotchExtent(avatars: 2)
+      ).placement
+    }
+    XCTAssertEqual(placement(gap: 0)?.edge, .top)
+    XCTAssertNil(placement(gap: 12), "Near the menu bar a window can still stand")
+  }
+
   func testTheWindowGoesBackIntoTheTopEdgeWhereThePointerIs() throws {
     let initial = retina.companion(minimal: false, files: false)
     let extent = NotchExtent(avatars: 3, workers: 3, page: .workers)

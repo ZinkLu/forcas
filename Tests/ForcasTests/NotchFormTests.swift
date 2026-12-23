@@ -264,20 +264,13 @@ final class NotchFormTests: XCTestCase {
   func testTheLevelFollowsTheFormAndTheSystem() {
     typealias Level = NSWindow.Level
     XCTAssertGreaterThan(Level.aboveMenuBar.rawValue, Level.mainMenu.rawValue)
-    XCTAssertLessThan(Level.belowMenuBar.rawValue, Level.mainMenu.rawValue)
-    for macOS in [14, 26] {
-      for pointed in [false, true] {
-        XCTAssertEqual(
-          Level.notch(on: .hardware, bar: .clear, macOS: macOS, isPointed: pointed), .aboveMenuBar)
-      }
+    XCTAssertGreaterThan(Level.aboveMenuBar.rawValue, Level.statusBar.rawValue)
+    // Below the menu bar the notch would get neither a click nor the pointer.
+    for host in [DockHost.hardware, .menuBar, .glass(.top)] {
+      XCTAssertEqual(Level.notch(on: host), .aboveMenuBar, "\(host)")
     }
-    XCTAssertEqual(Level.notch(on: .hardware, bar: .clear, macOS: 27, isPointed: false), .belowMenuBar)
-    XCTAssertEqual(Level.notch(on: .hardware, bar: .clear, macOS: 27, isPointed: true), .aboveMenuBar)
-    XCTAssertEqual(Level.notch(on: .hardware, bar: .opaque, macOS: 27, isPointed: false), .aboveMenuBar)
-    XCTAssertEqual(Level.notch(on: .menuBar, bar: .opaque, macOS: 15, isPointed: false), .aboveMenuBar)
-    XCTAssertEqual(Level.notch(on: .glass(.top), bar: .clear, macOS: 27, isPointed: false), .aboveMenuBar)
     for edge in [DockEdge.left, .right, .bottom] {
-      XCTAssertEqual(Level.notch(on: .glass(edge), bar: .clear, macOS: 27, isPointed: false), .floating)
+      XCTAssertEqual(Level.notch(on: .glass(edge)), .floating)
     }
   }
 
@@ -313,6 +306,81 @@ final class NotchFormTests: XCTestCase {
       XCTAssertEqual(preferences.arrays[DockPlacement.key]?.first, edge.rawValue)
     }
     XCTAssertFalse(controller.panel.isVisible)
+  }
+
+  func testTheSystemDoesNotPushTheNotchOutOfTheMenuBar() throws {
+    let screen = try XCTUnwrap(NSScreen.screens.first)
+    let top = CGRect(x: screen.frame.midX - 60, y: screen.frame.maxY - 28, width: 120, height: 28)
+    let panel = IslandPanel(rect: top)
+    defer { panel.close() }
+    XCTAssertEqual(panel.constrainFrameRect(top, to: screen), top)
+    panel.setFrame(top, display: false)
+    XCTAssertEqual(panel.frame.maxY, screen.frame.maxY)
+    for part in [NSWindow.CollectionBehavior.canJoinAllSpaces, .fullScreenAuxiliary, .stationary] {
+      XCTAssertTrue(panel.collectionBehavior.contains(part))
+    }
+  }
+
+  /// The whole way on a real panel: into the top edge, open with one click, closed by one outside.
+  func testOneClickOnTheFoldedNotchOpensThePanelAndItStaysOpen() async throws {
+    let ui = try await RenderExamples.window(.bots)
+    let controller = try XCTUnwrap(IslandWindowController(ui: ui))
+    defer { controller.stop() }
+    let panel = controller.panel
+    ui.onMinimize()
+    XCTAssertEqual(controller.presentation, .notch)
+    let screen = try XCTUnwrap(NSScreen.screens.first)
+    XCTAssertEqual(panel.frame.maxY, screen.frame.maxY, "In the menu bar, not below it")
+    XCTAssertGreaterThan(panel.level.rawValue, NSWindow.Level.mainMenu.rawValue)
+    XCTAssertTrue(controller.host.acceptsFirstMouse(for: nil), "The first click counts in any app")
+    XCTAssertFalse(panel.styleMask.contains(.resizable), "Only the window can be resized")
+
+    panel.alphaValue = 0
+    panel.orderFrontRegardless()
+    controller.host.layoutSubtreeIfNeeded()
+    try await Task.sleep(for: .milliseconds(120))
+    let folded = panel.frame
+    // On a camera housing the middle has nothing to see, but it takes the click as well.
+    for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+      let event = try XCTUnwrap(
+        NSEvent.mouseEvent(
+          with: kind, location: CGPoint(x: folded.width / 2, y: folded.height / 2), modifierFlags: [],
+          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil,
+          eventNumber: 1, clickCount: 1, pressure: 1))
+      panel.sendEvent(event)
+    }
+    let opened = ProcessInfo.processInfo.systemUptime
+    try await Task.sleep(for: .milliseconds(20))
+    XCTAssertEqual(controller.presentation, .sticky)
+
+    // What the same click brings along: Forcas comes to the front and the keyboard moves for a moment.
+    NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: panel)
+    controller.clickedOutside(at: CGPoint(x: folded.midX, y: folded.midY), time: opened - 1)
+    XCTAssertEqual(controller.presentation, .sticky)
+    try await Task.sleep(for: .milliseconds(900))
+    XCTAssertEqual(controller.presentation, .sticky)
+    XCTAssertEqual(controller.state.sample.pose.panel, 1)
+    XCTAssertEqual(controller.state.sample.pose.panelSize.height, 400)
+    XCTAssertFalse(panel.styleMask.contains(.resizable))
+
+    let now = ProcessInfo.processInfo.systemUptime
+    let small = controller.state.sample.pose.frame
+    controller.clickedOutside(at: CGPoint(x: small.midX, y: small.midY), time: now)
+    XCTAssertEqual(controller.presentation, .sticky, "A click on the panel itself")
+    controller.clickedOutside(at: CGPoint(x: small.midX, y: small.minY - 40), time: now)
+    XCTAssertEqual(controller.presentation, .notch)
+
+    ui.onExpand()
+    XCTAssertEqual(controller.presentation, .window)
+    ui.onToggle()
+    XCTAssertEqual(controller.presentation, .notch, "⌥Space folds the window")
+    ui.onToggle()
+    XCTAssertEqual(controller.presentation, .window, "and brings it back")
+  }
+
+  func testOnlyTheFirstMomentForgivesALostKeyboard() {
+    XCTAssertTrue(IslandWindowController.isSettling(since: 100, at: 100.2))
+    XCTAssertFalse(IslandWindowController.isSettling(since: 100, at: 100.6))
   }
 
   // MARK: - Dragging and the small panel

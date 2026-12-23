@@ -30,7 +30,9 @@ public enum MagneticSnapEngine {
     let projectedX = pointer.x + max(-56, min(56, velocity.x * 0.04))
     let projectedY = pointer.y + max(-32, min(32, velocity.y * 0.04))
     let nearHousing = screen.notch.map { abs(projectedX - $0.midX) <= $0.width / 2 + 104 } ?? false
-    let zone = nearHousing ? 96.0 : 64.0
+    // A window that touches the menu bar from below is held by its header, up to 24 pt further down.
+    let reach = max(nearHousing ? 64 : 40, screen.barHeight + 24)
+    let zone = max(nearHousing ? 96 : 64, reach + 24)
     let vertical = max(0, screen.frame.maxY - projectedY)
     let isOpen = metrics.accepts(.top, at: pointer)
     let strength: CGFloat = isOpen ? pow(max(0, 1 - vertical / zone), 2) : 0
@@ -41,7 +43,7 @@ public enum MagneticSnapEngine {
     let centerPull = (target.midX - free.midX) * strength * 0.38
     let rise = (target.maxY - free.maxY) * strength * 0.48
     let preview = free.offsetBy(dx: screen.pixel(centerPull), dy: screen.pixel(rise))
-    let capture = isOpen && vertical < (nearHousing ? 64 : 40) && velocity.y > -550
+    let capture = isOpen && vertical < reach && velocity.y > -550
     return Sample(
       frame: preview, target: capture ? target : nil,
       placement: capture ? metrics.placement(.top, middle: target.midX, onHousing: nearHousing) : nil,

@@ -155,7 +155,7 @@ public struct DockMetrics: Equatable, Sendable {
   }
 
   /// Whether an edge takes the notch at this point. The Dock keeps the middle of its edge, and where two
-  /// displays meet the pointer has to get through.
+  /// displays meet the pointer has to get through. A menu bar takes it also below another display.
   func accepts(_ edge: DockEdge, at point: CGPoint) -> Bool {
     let all = bounds(edge)
     let along = min(all.high - 1, max(all.low + 1, edge.isVertical ? point.y : point.x))
@@ -163,6 +163,7 @@ public struct DockMetrics: Equatable, Sendable {
       let quarter = all.length / 4
       if along > all.low + quarter, along < all.high - quarter { return false }
     }
+    if edge == .top, display.barHeight > 0 { return true }
     let beyond: CGPoint
     switch edge {
     case .top: beyond = .init(x: along, y: frame.maxY + 1)

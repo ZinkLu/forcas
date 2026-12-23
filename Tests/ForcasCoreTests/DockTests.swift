@@ -173,6 +173,15 @@ final class DockTests: XCTestCase {
     XCTAssertTrue(metrics.accepts(.left, at: CGPoint(x: 5, y: 600)))
   }
 
+  func testAMenuBarTakesTheNotchAlsoBelowAnotherDisplay() {
+    let above = CGRect(x: 0, y: plain.frame.maxY, width: 1280, height: 800)
+    let point = CGPoint(x: 640, y: 790)
+    XCTAssertGreaterThan(plain.barHeight, 0)
+    XCTAssertTrue(DockMetrics(plain, bar: .clear, others: [above]).accepts(.top, at: point))
+    let bare = DisplayGeometry(id: "bare", frame: plain.frame, visible: plain.frame, scale: 1)
+    XCTAssertFalse(DockMetrics(bare, bar: .hidden, others: [above]).accepts(.top, at: point))
+  }
+
   func testPlacesSurviveARestartAndAnUnpluggedDisplay() throws {
     let place = DockPlacement(edge: .right, position: 0.3, display: "desk")
     XCTAssertEqual(DockPlacement(stored: place.stored), place)
