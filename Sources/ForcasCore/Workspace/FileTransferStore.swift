@@ -137,7 +137,7 @@ public final class FileTransferStore {
   @ObservationIgnored private let timing: Timing
   @ObservationIgnored private let leftovers: TransferLeftovers
   @ObservationIgnored private var hosts: [String: TransferHost] = [:]
-  @ObservationIgnored private var jobs: [UUID: (job: any TransferJob, place: TransferPlace)] = [:]
+  @ObservationIgnored private(set) var jobs: [UUID: (job: any TransferJob, place: TransferPlace)] = [:]
   @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
   @ObservationIgnored private var leaving: [UUID: Task<Void, Never>] = [:]
   /// The pointer rests on these.

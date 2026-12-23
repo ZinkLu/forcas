@@ -30,7 +30,6 @@ actor RemoteDisk {
   private(set) var dialed = 0
   private(set) var addresses: [String] = []
   private(set) var open = Set<Int>()
-  private(set) var mostSaves = 0
   private var saves: [String: Save] = [:]
   private var stamps: [String: Int64] = [:]
   private var faults: [String: [(skip: Int, fault: Fault)]] = [:]
@@ -177,7 +176,6 @@ actor RemoteDisk {
       guard saves.values.filter({ $0.line == line }).count < 2 else { throw refusal("staged_save_limit") }
       let id = UUID().uuidString
       saves[id] = Save(line: line, path: path, total: params["totalBytes"]?.intValue ?? 0)
-      mostSaves = max(mostSaves, saves.count)
       return ["saveId": .string(id)]
     case "files.saveChunk":
       guard let id = params["saveId"]?.stringValue, let save = saves[id], save.line == line, let bytes,

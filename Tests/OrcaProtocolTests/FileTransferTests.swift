@@ -14,6 +14,8 @@ private actor FileHost: OrcaUnaryRpcTransport {
   private var shortReads = false
   private(set) var reading = 0
   private(set) var mostReading = 0
+  private var company = 1
+  private var isCut = false
 
   init(_ files: [String: Data] = [:]) { self.files = files }
 
@@ -22,6 +24,10 @@ private actor FileHost: OrcaUnaryRpcTransport {
   func loseAnswer(_ method: String) { finishesUnheard.insert(method) }
   func change(_ path: String) { stamps[path, default: 1] += 1 }
   func readShort() { shortReads = true }
+  /// Reads wait until so many have come at once, but not forever.
+  func gather(_ count: Int) { company = count }
+  /// No read gets an answer until this is taken back.
+  func cut(_ isCut: Bool) { self.isCut = isCut }
   func count(_ method: String) -> Int { calls.filter { $0.method == method }.count }
   func params(_ method: String) -> [[String: JSONValue]] {
     calls.filter { $0.method == method }.map(\.params)
@@ -35,8 +41,13 @@ private actor FileHost: OrcaUnaryRpcTransport {
     if method == "files.readChunk" {
       reading += 1
       mostReading = max(mostReading, reading)
-      try? await Task.sleep(for: .milliseconds(3))
+      var patience = 1000
+      repeat {
+        try? await Task.sleep(for: .milliseconds(3))
+        patience -= 1
+      } while mostReading < company && patience > 0
       reading -= 1
+      if isCut { throw OrcaRpcError.closed }
     }
     if failures[method]?.isEmpty == false, let error = failures[method]?.removeFirst() { throw error }
     let result = try answer(method, params)
@@ -157,6 +168,7 @@ final class FileTransferTests: XCTestCase {
   func testADownloadPutsEveryPieceInItsPlaceTwoAtATime() async throws {
     let bytes = noise(OrcaFileTransfer.downloadPiece * 3 + 77)
     let host = FileHost(["a/b.bin": bytes])
+    await host.gather(2)
     let landing = Landing(bytes.count)
     let seen = Seen()
     try await OrcaDownload(["a", "b.bin"]).run(
@@ -199,44 +211,41 @@ final class FileTransferTests: XCTestCase {
   func testAChangedFileStopsTheDownload() async throws {
     let host = FileHost(["f": noise(OrcaFileTransfer.downloadPiece * 4)])
     do {
+      // At most two pieces are on their way by then. The others come from the new version.
       try await OrcaDownload(["f"]).run(
-        with: transfer(host), write: { _, offset in if offset == 0 { await host.change("f") } },
-        progress: { _, _ in })
+        with: transfer(host), write: { _, _ in await host.change("f") }, progress: { _, _ in })
       XCTFail("the pieces are from two versions")
     } catch { XCTAssertEqual(error as? OrcaTransferProblem, .changed) }
   }
 
   func testADownloadGoesOnAfterALostConnection() async throws {
-    let bytes = noise(OrcaFileTransfer.downloadPiece * 4)
+    let piece = OrcaFileTransfer.downloadPiece
+    let bytes = noise(piece * 4)
     let host = FileHost(["f": bytes])
     let landing = Landing(bytes.count)
     let download = OrcaDownload(["f"])
-    let write: @Sendable (Data, Int64) async throws -> Void = { data, offset in
-      await landing.write(data, at: offset)
-      if offset == 524_288 { await host.fail("files.readChunk", .closed, .closed) }
-    }
     do {
-      try await download.run(with: transfer(host), write: write, progress: { _, _ in })
+      try await download.run(
+        with: transfer(host),
+        write: {
+          await landing.write($0, at: $1)
+          await host.cut(true)
+        }, progress: { _, _ in })
       XCTFail("the connection was lost")
     } catch { XCTAssertEqual(error as? OrcaTransferProblem, .disconnected) }
-    await host.fail("files.readChunk")
+    await host.cut(false)
+    let kept = await download.received
+    XCTAssertGreaterThan(kept, 0)
     let before = await host.count("files.readChunk")
     let seen = Seen()
-    // The other lost answer may still be waiting, so allow one more try.
-    do {
-      try await download.run(
-        with: transfer(host), write: { await landing.write($0, at: $1) },
-        progress: { bytes, _ in seen.add(bytes) })
-    } catch {
-      try await download.run(
-        with: transfer(host), write: { await landing.write($0, at: $1) },
-        progress: { bytes, _ in seen.add(bytes) })
-    }
+    try await download.run(
+      with: transfer(host), write: { await landing.write($0, at: $1) },
+      progress: { bytes, _ in seen.add(bytes) })
     let data = await landing.data
     XCTAssertEqual(data, bytes)
-    XCTAssertGreaterThan(seen.values.first ?? 0, 0, "it starts from what it has")
+    XCTAssertEqual(seen.values.first, kept, "it starts from what it has")
     let after = await host.count("files.readChunk")
-    XCTAssertLessThan(after - before, 5, "finished pieces are not fetched again")
+    XCTAssertEqual(after - before, 4 - Int(kept) / piece, "finished pieces are not fetched again")
   }
 
   func testWhatIsKnownIsNotAskedAgain() async throws {

@@ -66,14 +66,14 @@ final class FileTransferStoreTests: XCTestCase {
     try Data(contentsOf: target.appendingPathComponent(path))
   }
 
-  /// Where an unfinished download keeps something of this name on this disk.
-  private func stages(of name: String) -> [String] {
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("TemporaryItems")
-    let all = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-    return all.filter {
-      FileManager.default.fileExists(atPath: folder.appendingPathComponent($0 + "/" + name).path)
-    }
+  /// Where a download keeps its files until they are complete. Only the job can say. macOS can refuse to
+  /// list the folder around it, and then a search there finds nothing even if something was left behind.
+  private func stage(of row: FileTransfer, in store: FileTransferStore) throws -> URL {
+    let job = try XCTUnwrap(store.jobs[row.id]?.job as? DownloadJob)
+    return try XCTUnwrap(job.stage)
   }
+
+  private func isThere(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
 
   private func end(_ row: FileTransfer) async throws { try await until { !row.isActive } }
 
@@ -243,21 +243,47 @@ final class FileTransferStoreTests: XCTestCase {
   }
 
   func testACancelledDownloadLeavesNothingBehind() async throws {
-    let name = "s-" + UUID().uuidString
-    let disk = RemoteDisk([name + "/a": noise(1000), name + "/b": noise(1000)], folders: [name])
+    let disk = RemoteDisk(["s/a": noise(1000), "s/b": noise(1000)], folders: ["s"])
     await disk.hold("files.readChunk")
     let store = makeStore()
-    let row = store.download([name], isFolder: true, from: place(disk), to: .folder(target))
-    try await until { await disk.waits("files.readChunk") > 0 }
+    let row = store.download(["s"], isFolder: true, from: place(disk), to: .folder(target))
+    try await until { await disk.waits("files.readChunk") == 2 }
     XCTAssertEqual(row.state, .running)
-    XCTAssertEqual(stages(of: name).count, 1)
+    let stage = try stage(of: row, in: store)
+    let unfinished = try FileManager.default.subpathsOfDirectory(atPath: stage.path)
+    XCTAssertEqual(unfinished.sorted(), ["s", "s/a", "s/b"])
+    XCTAssertEqual(try arrived(), [], "nothing half finished shows up")
     store.cancel(row)
     XCTAssertEqual(row.state, .cancelled)
     XCTAssertTrue(store.rows.isEmpty)
-    try await until { stages(of: name).isEmpty }
+    try await until { !isThere(stage) }
     XCTAssertEqual(try arrived(), [])
     try await until { await disk.open.isEmpty }
     XCTAssertEqual(row.state, .cancelled)
+  }
+
+  func testUnfinishedFilesStayOnlyWhileTheyAreOfUse() async throws {
+    let disk = RemoteDisk(["a": noise(1000)])
+    let store = makeStore()
+    await disk.hold("files.readChunk")
+    let first = store.download(["a"], isFolder: false, from: place(disk), to: .folder(target))
+    try await until { await disk.waits("files.readChunk") == 1 }
+    let used = try stage(of: first, in: store)
+    XCTAssertTrue(isThere(used.appendingPathComponent("a")))
+    await disk.release("files.readChunk")
+    try await end(first)
+    XCTAssertEqual(first.state, .done)
+    try await until { !isThere(used) }
+
+    await disk.fail("files.readChunk", .refuse("EIO: i/o error"))
+    let second = store.download(["a"], isFolder: false, from: place(disk), to: .folder(target))
+    try await end(second)
+    XCTAssertTrue(second.canRetry)
+    let kept = try stage(of: second, in: store)
+    XCTAssertTrue(isThere(kept.appendingPathComponent("a")), "Retry goes on with it")
+    store.dismiss(second)
+    try await until { !isThere(kept) }
+    XCTAssertEqual(try arrived(), ["a"])
   }
 
   func testADragGetsItsFileOrTheReason() async throws {
@@ -331,13 +357,16 @@ final class FileTransferStoreTests: XCTestCase {
   func testTwoFilesMoveAtOnceWhenNobodyElseWaits() async throws {
     let disk = RemoteDisk()
     let urls = try (0..<5).map { try file("f\($0)", noise(100_000)) }
+    await disk.hold("files.saveChunk")
     let row = makeStore().upload(urls, to: [], in: place(disk))
     XCTAssertEqual(row.title, "5 files")
+    try await until { await disk.waits("files.saveChunk") == 2 }
+    await disk.release("files.saveChunk")
     try await end(row)
-    let most = await disk.mostSaves
-    XCTAssertEqual(most, 2)
     let files = await disk.files.count
     XCTAssertEqual(files, 5)
+    let begun = await disk.count("files.uploadBegin")
+    XCTAssertEqual(begun, 5, "the host refuses a third one at a time, and it would be tried again")
     let dialed = await disk.dialed
     XCTAssertEqual(dialed, 1)
   }
@@ -626,13 +655,17 @@ final class FileTransferStoreTests: XCTestCase {
     let folder = store.download(["s"], isFolder: true, from: place(disk), to: .folder(target))
     try await until { await disk.waits("files.readChunk") == 2 }
     let single = store.download(["z"], isFolder: false, from: place(disk), to: .folder(target))
-    try await until { single.state == .queued }
+    XCTAssertEqual(single.state, .queued)
+    // Every file begins with this question, so the next two stop there.
+    await disk.hold("files.stat")
     await disk.release("files.readChunk")
+    try await until { await disk.waits("files.stat") == 2 }
+    let asked = await disk.paths("files.stat")
+    XCTAssertEqual(Set(asked.dropFirst(2)), ["s/f2", "z"], "it does not wait for the whole folder")
+    await disk.release("files.stat")
     try await end(single)
     try await end(folder)
     XCTAssertEqual([folder.state, single.state], [.done, .done])
-    let order = await disk.paths("files.readChunk")
-    XCTAssertLessThan(try XCTUnwrap(order.firstIndex(of: "z")), 5, "it does not wait for the whole folder")
   }
 
   func testEachStateCanBeCancelledButTheLast() async throws {

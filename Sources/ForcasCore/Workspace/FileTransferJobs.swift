@@ -235,7 +235,8 @@ final class DownloadJob: TransferJob {
   private let host: TransferHost
   private var nodes: [Node] = []
   private var links = 0
-  private var stage: URL?
+  /// Where unfinished files lie. macOS chooses the place, and can refuse to list the folder around it.
+  private(set) var stage: URL?
   private var parts: [Int: Part] = [:]
   private var fractions: [Int: Double] = [:]
   private var complete = Set<Int>()
