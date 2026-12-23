@@ -5,6 +5,7 @@ import SwiftUI
 // elyx: blocks/file-drawer.elyx#fileLoadingBar
 struct LoadingLine: View {
   var label = "Loading file"
+  var height: CGFloat = 2
   @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var visible = false
@@ -19,7 +20,7 @@ struct LoadingLine: View {
             .frame(width: width * 0.35)
             .offset(x: width * (reduceMotion ? 0.325 : moving ? 1 : -0.35))
         }.clipped()
-    }.frame(height: 2).opacity(visible ? 1 : 0)
+    }.frame(height: height).opacity(visible ? 1 : 0)
       .accessibilityLabel(label).allowsHitTesting(false)
       .task {
         do { try await Task.sleep(for: .milliseconds(140)) } catch { return }

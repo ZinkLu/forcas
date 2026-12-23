@@ -44,6 +44,11 @@ final class VisualPresenter {
   }
 
   func open(_ target: VisualTarget) {
+    if let open = target.callbacks.openPreview {
+      hover = nil
+      open(target.file, target.title)
+      return
+    }
     guard popup == nil else { return }
     hover = nil
     popup = target

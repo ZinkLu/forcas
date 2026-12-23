@@ -124,6 +124,10 @@ enum ChatDocumentHTML {
     svg {display:block; margin:auto; max-width:100%; height:auto; max-height:246px}</style>
     """
   }
+  private static let wide = """
+    <style>body {padding:24px}
+    svg {width:100%; max-width:none!important; height:calc(100vh - 48px); max-height:none}</style>
+    """
   static func math(_ fragments: [MathFragments], display: Bool, dark: Bool) -> String {
     let content = fragments.map { fragment in
       switch fragment {
@@ -141,8 +145,9 @@ enum ChatDocumentHTML {
       </script>
       """
   }
-  static func diagram(_ source: String, dark: Bool) -> String {
-    style(dark) + "<pre id=chart>" + escaped(source) + "</pre>" + """
+  /// `fills`: the diagram is as large as its window.
+  static func diagram(_ source: String, dark: Bool, fills: Bool = false) -> String {
+    style(dark) + (fills ? wide : "") + "<pre id=chart>" + escaped(source) + "</pre>" + """
       <script>\(ChatRenderScripts.mermaid)</script>
       <script>
       mermaid.initialize({startOnLoad:false, securityLevel:"strict",maxTextSize:49152,

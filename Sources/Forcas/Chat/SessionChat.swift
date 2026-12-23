@@ -285,11 +285,7 @@ private struct SessionTranscriptPane: View {
         requestRewind(request)
       }
     }
-    output.copy = { value in
-      let board = NSPasteboard.general
-      board.clearContents()
-      board.setString(value, forType: .string)
-    }
+    output.copy = ExternalLink.copy
     if session.canLoadEarlier {
       output.earlier = { [session, draft] in _ = await session.loadEarlier(for: draft) }
       output.loadEarlier = { [session, draft] in await session.loadEarlier(for: draft) }
@@ -300,12 +296,29 @@ private struct SessionTranscriptPane: View {
         Task { await ui.store.openFile(path) }
       }
     }
-    output.openURL = { url in
-      if let scheme = url.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme) {
-        NSWorkspace.shared.open(url)
-      }
-    }
+    output.openURL = ExternalLink.open
+    if runtime { addPreviews(to: &output) }
     return output
+  }
+
+  /// A preview has a window of its own, which stays when another chat is shown.
+  private func addPreviews(to output: inout ChatCallbacks) {
+    // Only what the window needs. The rest belongs to this chat.
+    var kept = ChatCallbacks()
+    kept.loadImage = output.loadImage
+    kept.copy = output.copy
+    kept.openURL = output.openURL
+    kept.openOrca = output.openOrca
+    output.openContent = { [weak ui, kept] in ui?.previews.open(.content($0, callbacks: kept)) }
+    guard let id = session.activeSessionId else { return }
+    let source = ui.store.source
+    let host = source?.isLocal == false ? source?.label ?? "Orca" : "Orca"
+    output.openPreview = { [weak ui, weak session, kept] file, title in
+      ui?.previews.open(
+        .page(file, title: title, session: id, host: host, callbacks: kept) { [weak session] in
+          await session?.visualPage(file, session: id) ?? .failed
+        })
+    }
   }
 }
 

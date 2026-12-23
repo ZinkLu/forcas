@@ -245,6 +245,8 @@ private struct WorkerMenuRow: View {
 // elyx: blocks/sheet-header.elyx#chatMenu
 struct ChatMenu: View {
   enum Item: Hashable {
+    /// The open file, when a preview window can show it.
+    case openInWindow
     case reveal, openInOrca
     case close(CompanionTarget)
   }
@@ -258,6 +260,9 @@ struct ChatMenu: View {
   /// A Main Chat stays for as long as its Bot does, and Close in a Worker would stop it.
   static func items(in store: CompanionStore) -> [Item] {
     var items: [Item] = [.reveal, .openInOrca]
+    if let document = store.files.document, PreviewItem.Phase(document) != nil {
+      items.insert(.openInWindow, at: 0)
+    }
     if store.workerView == nil, let target = store.selection, store.canClose(target) {
       items.append(.close(target))
     }
@@ -266,6 +271,7 @@ struct ChatMenu: View {
 
   static func title(of item: Item) -> String {
     switch item {
+    case .openInWindow: "Open in Window"
     case .reveal: "Reveal in Sidebar"
     case .openInOrca: "Open in Orca"
     case .close(let target): target.isTerminal ? "Close Terminal" : "Close Chat"
@@ -275,7 +281,7 @@ struct ChatMenu: View {
   private func keys(of item: Item) -> String? {
     switch item {
     case .reveal: "⇧⌘L"
-    case .openInOrca: nil
+    case .openInWindow, .openInOrca: nil
     // With a file open, the same keys close that first.
     case .close: store.closeStep == .file ? nil : "⌘W"
     }
@@ -308,6 +314,7 @@ struct ChatMenu: View {
   private func pick(_ item: Item) {
     ui.show(nil)
     switch item {
+    case .openInWindow: if let item = ui.filePreview { ui.previews.open(item) }
     case .reveal: ui.locateInSidebar()
     case .openInOrca: ui.openOrca()
     case .close(let target): ui.close(target)

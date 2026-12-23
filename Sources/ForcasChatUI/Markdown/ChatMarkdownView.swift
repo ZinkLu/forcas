@@ -244,6 +244,10 @@ struct ChatCode: View {
       HStack(spacing: 8) {
         Text(verbatim: language).font(.chat(10)).lineLimit(1).truncationMode(.tail)
         Spacer(minLength: 0)
+        if showing, let open = callbacks.openContent {
+          Button("Open in Window") { open(diagram ? .diagram(source) : .page(source)) }
+            .glassControl().font(.chat(10, medium: true))
+        }
         if previewable {
           Button(showing ? "Code" : "Preview") { preview = !showing }
             .glassControl().font(.chat(10, medium: true))

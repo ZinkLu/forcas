@@ -73,16 +73,20 @@ extension ForcasStore {
   }
 
   public func readVisual(_ name: String, session: String) async -> String? {
-    guard session == activeSessionId, let client = transport, !transcriptOnly, chatReady,
-      name.hasSuffix(".html"), !name.contains("/"), !name.contains("\\"), !name.contains("..")
-    else { return nil }
+    guard session == activeSessionId, !transcriptOnly, chatReady else { return nil }
     let ticket = selectionID
-    let response = try? await client.call(
+    let page = await visualPage(name, session: session)
+    return selectionID == ticket ? page.html : nil
+  }
+
+  /// For a window that stays when another chat is shown. It names the chat by itself.
+  public func visualPage(_ name: String, session: String) async -> OrcaVisualPage {
+    guard name.hasSuffix(".html"), !name.contains("/"), !name.contains("\\"), !name.contains("..")
+    else { return .missing }
+    guard let client = transport else { return .failed }
+    let answer = try? await client.call(
       method: "agentSession.readVisual",
       params: ["sessionId": .string(session), "file": .string(name)])
-    guard selectionID == ticket, response?["ok"] == true,
-      let html = response?["html"]?.stringValue, html.utf8.count <= 524_288
-    else { return nil }
-    return html
+    return OrcaVisualPage(answer)
   }
 }

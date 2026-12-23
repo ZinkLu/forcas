@@ -76,6 +76,7 @@ final class IslandWindowController: NSObject {
     host.frame = CGRect(origin: .zero, size: frame.size)
     panel.contentView = host
     panel.route = { [weak self] event in self?.handle(event) ?? false }
+    ui.previews.companion = { [weak self] in self?.rect }
     ui.onClose = { [weak self] in self?.hide() }
     ui.onMinimize = { [weak self] in self?.collapse() }
     ui.onZoom = { [weak self] in self?.zoom() }
@@ -125,6 +126,7 @@ final class IslandWindowController: NSObject {
     NotificationCenter.default.removeObserver(self)
     NSWorkspace.shared.notificationCenter.removeObserver(self)
     panel.route = nil
+    ui.previews.closeAll()
     panel.orderOut(nil)
     ui.store.stop()
   }

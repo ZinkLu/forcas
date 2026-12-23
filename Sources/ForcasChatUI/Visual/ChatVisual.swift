@@ -15,7 +15,7 @@ struct ChatGallery: View {
         ForEach(images.indices, id: \.self) { index in
           let image = images[index]
           Button {
-            selection = index
+            if let open = callbacks.openContent { open(.pictures(images, index)) } else { selection = index }
           } label: {
             ChatPicture(image: image, callbacks: callbacks, maxPixels: 512)
               .frame(width: images.count == 1 ? 224 : 116, height: images.count == 1 ? 140 : 92)
@@ -83,6 +83,8 @@ private struct ChatPicture: View {
 struct ImageLightbox: View {
   let images: [OrcaChatImage]
   let callbacks: ChatCallbacks
+  /// A window has its own size and its own way to close.
+  var fillsWindow = false
   @State var index: Int
   @State private var scale: CGFloat = 1
   @State private var offset = CGSize.zero
@@ -123,11 +125,13 @@ struct ImageLightbox: View {
         } label: {
           Image(systemName: "plus")
         }.disabled(scale >= 8)
-        Button {
-          dismiss()
-        } label: {
-          Image(systemName: "xmark")
-        }.keyboardShortcut(.cancelAction)
+        if !fillsWindow {
+          Button {
+            dismiss()
+          } label: {
+            Image(systemName: "xmark")
+          }.keyboardShortcut(.cancelAction)
+        }
       }.glassControl().font(.system(size: 12)).foregroundStyle(glass.secondary)
       GeometryReader { geometry in
         let size = geometry.size
@@ -147,7 +151,8 @@ struct ImageLightbox: View {
           )
           .onTapGesture(count: 2) { adjust(scale == 1 ? 2 : 1) }
       }
-    }.padding(16).frame(width: 680, height: 480).background(glass.sheet)
+    }.padding(16)
+      .frame(width: fillsWindow ? nil : 680, height: fillsWindow ? nil : 480).background(glass.sheet)
   }
 
   private func bounded(_ translation: CGSize, in size: CGSize) -> CGSize {
@@ -176,6 +181,10 @@ struct VisualFrame: NSViewRepresentable {
   @MainActor static let sharedDataStore = WKWebsiteDataStore.nonPersistent()
 
   let html: String
+  /// A pinch makes the page larger.
+  var zooms = false
+  /// Called each time a page is on screen.
+  var ready: (@MainActor () -> Void)?
   func makeCoordinator() -> Policy { Policy() }
   func makeNSView(context: Context) -> WKWebView {
     let config = WKWebViewConfiguration()
@@ -184,11 +193,12 @@ struct VisualFrame: NSViewRepresentable {
     config.mediaTypesRequiringUserActionForPlayback = .all
     let web = WKWebView(frame: .zero, configuration: config)
     web.navigationDelegate = context.coordinator
-    web.allowsMagnification = false
+    web.allowsMagnification = zooms
     return web
   }
 
   func updateNSView(_ web: WKWebView, context: Context) {
+    context.coordinator.ready = ready
     guard context.coordinator.document != html else { return }
     context.coordinator.document = html
     context.coordinator.beginRender()
@@ -239,11 +249,13 @@ struct VisualFrame: NSViewRepresentable {
   }
   static func dismantleNSView(_ view: WKWebView, coordinator: Policy) {
     coordinator.endRender()
+    coordinator.ready = nil
     view.stopLoading()
     view.navigationDelegate = nil
   }
   final class Policy: NSObject, WKNavigationDelegate {
     var document: String?
+    var ready: (@MainActor () -> Void)?
     private var renderInterval: ForcasSignposts.Interval?
 
     func beginRender() {
@@ -260,6 +272,7 @@ struct VisualFrame: NSViewRepresentable {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
       endRender()
+      ready?()
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {

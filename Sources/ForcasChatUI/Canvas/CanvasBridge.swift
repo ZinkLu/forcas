@@ -542,7 +542,10 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         update.visuals.open(VisualTarget(id: UUID(), file: file, title: title, callbacks: callbacks))
       }
     case .openImage(let key):
-      if let picture = projection.pictures[key] {
+      guard let picture = projection.pictures[key] else { return }
+      if let open = callbacks.openContent {
+        open(.pictures(picture.images, picture.index))
+      } else {
         screen.lightbox = .init(images: picture.images, index: picture.index)
       }
     case .openFile(let key): if let path = projection.files[key] { callbacks.openFile?(path) }

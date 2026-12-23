@@ -42,6 +42,9 @@ public struct ChatCallbacks {
   public var openURL: ((URL) -> Void)?
   /// Opens a page the Agent drew, by its file name and title. Nil: it opens over the chat.
   public var openPreview: ((String, String) -> Void)?
+  /// Opens what the message itself holds: its pictures, a diagram or a page. Nil: pictures open over the
+  /// chat, and the others stay in their block.
+  public var openContent: ((PreviewContent) -> Void)?
   /// Supplied only by hosts with the corresponding command. A child stop
   /// must never fall through to cancellation of the parent turn.
   public var workerIcon: ((String, CGFloat) async -> Image?)?

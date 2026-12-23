@@ -40,6 +40,33 @@ final class InlineVisualTests: XCTestCase {
   }
 
   @MainActor
+  func testAHostWithWindowsGetsThePageInsteadOfThePopup() {
+    let presenter = VisualPresenter()
+    var opened: [String] = []
+    var callbacks = ChatCallbacks()
+    callbacks.openPreview = { opened = [$0, $1] }
+    callbacks.visualEscape = { _ in XCTFail("The chat has nothing to close") }
+    let target = VisualTarget(id: UUID(), file: "plot.html", title: "Plot", callbacks: callbacks)
+    presenter.preview(target)
+    presenter.open(target)
+    XCTAssertEqual(opened, ["plot.html", "Plot"])
+    XCTAssertNil(presenter.popup)
+    XCTAssertNil(presenter.hover)
+  }
+
+  @MainActor
+  func testOnlyPagesAndDiagramsHaveHTML() throws {
+    XCTAssertEqual(PreviewContent.page("<p>").html(isDark: true), "<p>")
+    let source = "flowchart LR\nA --> B"
+    let diagram = try XCTUnwrap(PreviewContent.diagram(source).html(isDark: false))
+    XCTAssertTrue(diagram.contains("A --&gt; B"))
+    XCTAssertTrue(diagram.contains("max-height:none"))
+    XCTAssertFalse(ChatDocumentHTML.diagram(source, dark: false).contains("max-height:none"))
+    XCTAssertNil(PreviewContent.markdown("# A").html(isDark: false))
+    XCTAssertNil(PreviewContent.pictures([], 0).html(isDark: false))
+  }
+
+  @MainActor
   func testDocumentReadIsDeferredLocalAndSizeLimited() async {
     var requests: [String] = []
     var callbacks = ChatCallbacks()

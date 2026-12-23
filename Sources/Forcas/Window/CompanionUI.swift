@@ -96,6 +96,7 @@ final class CompanionUI: ObservableObject {
   let store: CompanionStore
   let hover = RailHover()
   let choices = InlineChoices()
+  let previews = PreviewWindows()
   /// What was typed at a + comes back when its panel closed before it was used. New Bot is the same form in
   /// the sidebar's dialog and in the panel of the rail.
   private(set) var drafts: [LaunchPlace: LaunchDraft] = [:]
@@ -182,6 +183,7 @@ final class CompanionUI: ObservableObject {
   init(store: CompanionStore) {
     self.store = store
     hover.onLaunch = { [weak self] in self?.prepare($0) }
+    previews.report = { [weak store] in store?.error = $0 }
   }
 
   /// An overlay and the panel of a + bring their own. A search field behind them keeps its Escape.
@@ -348,6 +350,15 @@ final class CompanionUI: ObservableObject {
       show(nil)
     }
   }
+  /// The open file as a window can show it. Nil: only the editor or another app can.
+  var filePreview: PreviewItem? {
+    guard let document = store.files.document else { return nil }
+    var callbacks = ChatCallbacks()
+    callbacks.openURL = ExternalLink.open
+    callbacks.copy = ExternalLink.copy
+    return PreviewItem.document(document, of: store.selection, in: store.files, callbacks: callbacks)
+  }
+
   func dismissFile() {
     if store.files.dirty { show(.discard) } else { store.files.close() }
   }

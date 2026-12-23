@@ -27,14 +27,28 @@ struct TrafficLights: View {
   private func light(
     _ color: Color, _ label: String, _ icon: String, action: @escaping () -> Void
   ) -> some View {
+    TrafficLight(color: color, label: label, icon: icon, showsIcon: hovered, action: action)
+  }
+}
+
+struct TrafficLight: View {
+  let color: Color
+  let label: String
+  let icon: String
+  var help: String?
+  let showsIcon: Bool
+  let action: () -> Void
+  @Environment(\.glassPalette) private var glass
+
+  var body: some View {
     Button(action: action) {
       Circle().fill(color).strokeBorder(glass.chromeTrafficStroke, lineWidth: CompanionLayout.hairline)
         .frame(width: 12, height: 12)
         .overlay {
-          if hovered { Glyph(icon).foregroundStyle(.black.opacity(0.62)) }
+          if showsIcon { Glyph(icon).foregroundStyle(.black.opacity(0.62)) }
         }
         .frame(width: 20, height: 20)
-    }.glassControl().accessibilityLabel(label).help(label)
+    }.glassControl().accessibilityLabel(label).help(help ?? label)
   }
 }
 

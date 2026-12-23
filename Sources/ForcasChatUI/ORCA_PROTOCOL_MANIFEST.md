@@ -51,7 +51,7 @@ See `src/shared/native-chat/native-chat-types.ts` (NativeChatRole and NativeChat
 | `subagent` | Name, state, role, model, effort, token total, live operation and latest message. The live strip keeps the latest state per child ID. |
 | `background-task` | Provider label, state, token total, summary and error. Background tasks never add to the child-agent count. |
 
-ChatMarkdown parses inline Markdown, code fences, lists, block quotes and GFM tables. Only assistant prose admits standalone visual and webhook directives from `src/shared/native-chat/visuals/native-chat-visual-directive.ts`. An incomplete streaming tail stays hidden. A visual must be a valid basename. At most eight 512 KiB visuals mount per message. `agentSession.readVisual` supplies the HTML to an isolated sandbox with no native bridge, local files, persistent storage or network loads. A webhook directive carries a hook reference only.
+ChatMarkdown parses inline Markdown, code fences, lists, block quotes and GFM tables. Only assistant prose admits standalone visual and webhook directives from `src/shared/native-chat/visuals/native-chat-visual-directive.ts`. An incomplete streaming tail stays hidden. A visual must be a valid basename. At most eight 512 KiB visuals mount per message. `agentSession.readVisual` supplies the HTML to an isolated sandbox with no native bridge, local files, persistent storage or network loads. Its `error` tells a missing page (`not_found`, `not_a_file`, `outside_folder`, `session_not_found`) from one that is `too_large`; everything else can be tried again (`OrcaVisualPage`). A webhook directive carries a hook reference only.
 
 ## Bot cards
 

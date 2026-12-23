@@ -120,7 +120,13 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
       controller.hide()
     }
   }
-  @objc private func minimize() { controller?.collapse() }
+  @objc private func minimize() {
+    if let preview = NSApp.keyWindow as? PreviewWindow {
+      preview.miniaturize(nil)
+    } else {
+      controller?.collapse()
+    }
+  }
   @objc private func save() {
     if ui.store.files.document?.text != nil { ui.store.files.saveRequest &+= 1 }
   }
