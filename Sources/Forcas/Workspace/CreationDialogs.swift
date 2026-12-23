@@ -50,10 +50,7 @@ struct CreateBotDialog: View {
         .disabled(!form.canCreate)
     }.animation(reduce ? nil : .sidebar, value: form.pick.agent)
       .animation(reduce ? nil : .sidebar, value: form.problem)
-      .onAppear {
-        ui.onConfirm = { ui.create(form) }
-        if runtime { focus = .name }
-      }
+      .onAppear { if runtime { focus = .name } }
       .loadsAgents(of: form.pick)
   }
 }
@@ -64,7 +61,6 @@ struct AddProjectDialog: View {
   let ui: CompanionUI
   @ObservedObject var store: CompanionStore
   @Bindable var form: NewProject
-  @State private var clones: Bool
   @FocusState private var focus: Field?
   @Environment(\.glassPalette) private var glass
   @Environment(\.allowsRuntimeRequests) private var runtime
@@ -90,10 +86,10 @@ struct AddProjectDialog: View {
     self.ui = ui
     self.store = store
     self.form = form
-    _clones = State(initialValue: form.path.isEmpty && !form.url.isEmpty)
   }
 
   private var host: LaunchHost? { store.launchHosts().first { $0.id == form.source } }
+  private var clones: Bool { form.clones }
   private var isCloning: Bool { form.clone?.state == .cloning }
   /// The clone of this form runs. Another project can be added meanwhile.
   private var isBusy: Bool { clones && isCloning }
@@ -122,14 +118,13 @@ struct AddProjectDialog: View {
         Segments(
           values: [false, true], selection: clones, width: { _ in 170 },
           isEnabled: { !$0 || form.hasGit }, title: { $0 ? "Clone URL" : "Existing Path" }
-        ) { clones = $0 }
+        ) { form.clones = $0 }
         if clones { clone.modifier(Held(isHeld: isBusy)) } else { path }
       }
       status
     } actions: {
       actions
     }.animation(reduce ? nil : .sidebar, value: outline)
-      .onAppear { ui.onConfirm = { confirm() } }
       .onChange(of: clones, initial: true) { _, next in if runtime { focus = next ? .url : .path } }
       .onChange(of: isBusy) { _, next in if next { focus = nil } }
       .onChange(of: form.clone?.state) { _, next in if next == .done { ui.finish(form) } }
@@ -243,13 +238,7 @@ struct AddProjectDialog: View {
     }
   }
 
-  private func confirm() {
-    if !clones {
-      ui.addFolder(form)
-    } else if form.canClone {
-      Task { await store.startClone(form) }
-    }
-  }
+  private func confirm() { ui.submit(form) }
 }
 
 /// A clone runs with what is in these fields, so they wait.

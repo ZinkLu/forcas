@@ -83,6 +83,8 @@ public final class NewProject {
   /// A folder that is already there. It can start with `~`.
   public var path = ""
   public var url = ""
+  /// The page with the URL is open, and not the one with the path.
+  public var clones = false
   /// Where the clone's folder goes. The host suggests one.
   var parent = ""
   /// Empty takes the repository's own name.
@@ -123,6 +125,9 @@ public final class NewProject {
 
   /// Somebody typed something that is not used yet, or has to know how it ended.
   public var isUnfinished: Bool { clone?.state != .done && !(path.isEmpty && url.isEmpty) }
+
+  /// A form that comes back opens on the page somebody typed in.
+  public func reopen() { clones = path.isEmpty && !url.isEmpty }
 
   /// Another host has other folders. The URL stays, and a clone goes on without this form.
   public func move(to source: String) {

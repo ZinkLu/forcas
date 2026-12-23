@@ -121,12 +121,17 @@ final class CompanionUI: ObservableObject {
         opening += 1
         cancelComposerFocus()
       }
+      // Return works from the start, also when SwiftUI keeps the view of the dialog that was just closed.
+      if overlay == .addBot || overlay == .addProject {
+        onConfirm = { [weak self] in self?.submitDialog() }
+      }
       onOverlayChange(oldValue, overlay)
     }
   }
-  /// Counts what was opened over the window. SwiftUI can miss a close when the next opening follows at
-  /// once. The dialog would then keep its old page, and Return would do nothing.
-  private(set) var opening = 0
+  /// Counts what was opened over the window, so each opening gets a fresh view. SwiftUI can still miss a
+  /// close when the next opening follows at once. What a dialog shows and what Return does there must not
+  /// wait for that view: the page is in the form, and `onConfirm` is set together with `overlay`.
+  @Published private(set) var opening = 0
   @Published var pendingPairing: String?
   /// The keyboard goes to the composer when the user arrives at a chat. See `requestComposerFocus()`.
   @Published private(set) var composerFocus: ChatFocusRequest?
@@ -221,6 +226,7 @@ final class CompanionUI: ObservableObject {
     if newProject?.isUnfinished != true {
       newProject = store.clones.last.map(NewProject.init(resuming:)) ?? NewProject(in: store)
     }
+    newProject?.reopen()
     newProject?.clone?.opensWhenDone = true
   }
 
@@ -239,7 +245,20 @@ final class CompanionUI: ObservableObject {
     show(nil)
   }
 
-  func addFolder(_ form: NewProject) {
+  private func submitDialog() {
+    if overlay == .addBot, case .bot(let form)? = drafts[.add(.bots)] { create(form) }
+    if overlay == .addProject, let newProject { submit(newProject) }
+  }
+
+  func submit(_ form: NewProject) {
+    if !form.clones {
+      addFolder(form)
+    } else if form.canClone {
+      Task { await store.startClone(form) }
+    }
+  }
+
+  private func addFolder(_ form: NewProject) {
     guard form.canAdd else { return }
     Task {
       if await store.addFolder(form) {

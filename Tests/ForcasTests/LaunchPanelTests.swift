@@ -199,6 +199,31 @@ final class LaunchPanelTests: XCTestCase {
     XCTAssertEqual(ui.newProject?.path, "")
   }
 
+  /// No window here, so nothing in this test can come from a view that SwiftUI builds.
+  func testADialogHasItsPageAndReturnAsSoonAsItOpens() async throws {
+    let ui = try await RenderExamples.window(.projects)
+    ui.show(.addBot)
+    XCTAssertTrue(press(ShellKeyCode.returnKey, in: ui))
+    ui.show(.addProject)
+    let form = try XCTUnwrap(ui.newProject)
+    XCTAssertFalse(form.clones)
+    XCTAssertTrue(press(ShellKeyCode.returnKey, in: ui))
+    XCTAssertEqual(ui.overlay, .addProject, "nothing was typed, so nothing is added")
+
+    form.url = "https://git.example.com/fireside.git"
+    ui.show(nil)
+    XCTAssertNil(ui.onConfirm)
+    ui.show(.addProject)
+    XCTAssertIdentical(ui.newProject, form)
+    XCTAssertTrue(form.clones, "it comes back on the page with the URL")
+    XCTAssertNotNil(ui.onConfirm)
+
+    form.path = "~/work"
+    ui.show(nil)
+    ui.show(.addProject)
+    XCTAssertFalse(form.clones)
+  }
+
   func testNewBotIsOneFormInTheDialogAndOnTheRail() async throws {
     let ui = try await RenderExamples.window(.bots)
     ui.show(.addBot)
