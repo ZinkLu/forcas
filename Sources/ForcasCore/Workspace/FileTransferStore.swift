@@ -140,6 +140,8 @@ public final class FileTransferStore {
   @ObservationIgnored private var jobs: [UUID: (job: any TransferJob, place: TransferPlace)] = [:]
   @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
   @ObservationIgnored private var leaving: [UUID: Task<Void, Never>] = [:]
+  /// The pointer rests on these.
+  @ObservationIgnored private var held = Set<UUID>()
 
   init(preferences: any PreferencesStoring, timing: Timing = Timing()) {
     self.timing = timing
@@ -186,10 +188,16 @@ public final class FileTransferStore {
     if !row.isActive { remove(row) }
   }
 
-  /// A finished row stays for as long as the pointer rests on it.
+  /// A finished row stays for as long as the pointer rests on it, also when the pointer was there first.
   public func hold(_ row: FileTransfer, _ isHeld: Bool) {
+    guard rows.contains(where: { $0 === row }) else { return }
     leaving.removeValue(forKey: row.id)?.cancel()
-    if !isHeld { leave(row) }
+    if isHeld {
+      held.insert(row.id)
+    } else {
+      held.remove(row.id)
+      leave(row)
+    }
   }
 
   // MARK: - Hosts
@@ -245,6 +253,7 @@ public final class FileTransferStore {
 
   private func remove(_ row: FileTransfer) {
     leaving.removeValue(forKey: row.id)?.cancel()
+    held.remove(row.id)
     rows.removeAll { $0 === row }
     let work = jobs.removeValue(forKey: row.id)
     if row.state != .done { row.state = .cancelled }
@@ -280,7 +289,7 @@ public final class FileTransferStore {
   }
 
   private func leave(_ row: FileTransfer) {
-    guard row.state == .done else { return }
+    guard row.state == .done, !held.contains(row.id) else { return }
     let time = row.isUpload && row.note == nil ? timing.doneUpload : timing.doneDownload
     leaving[row.id] = Task { [weak self] in
       try? await Task.sleep(for: time)

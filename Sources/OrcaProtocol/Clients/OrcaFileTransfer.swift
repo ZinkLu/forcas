@@ -425,7 +425,7 @@ public actor OrcaDownload {
   /// - Parameters:
   ///   - known: What `item(at:)` just said about the file. Without it, this asks.
   ///   - write: Gets each piece with its place in the file. The pieces come in any order.
-  ///   - progress: Bytes written so far and the size of the file.
+  ///   - progress: Bytes written so far and the size of the file. The bytes never go down.
   public func run(
     with transfer: OrcaFileTransfer, known: OrcaRemoteItem? = nil,
     write: @escaping @Sendable (Data, Int64) async throws -> Void,
@@ -446,7 +446,7 @@ public actor OrcaDownload {
         group.addTask {
           let data = try await self.fetch(offset, count, of: item.size, with: transfer)
           try await write(data, offset)
-          progress(await self.finish(offset, count), item.size)
+          await self.finish(offset, count, of: item.size, progress)
         }
       }
       next()
@@ -477,8 +477,11 @@ public actor OrcaDownload {
     return data
   }
 
-  private func finish(_ offset: Int64, _ count: Int) -> Int64 {
+  /// Reports from in here. Two pieces that did so on their own could swap places on the way.
+  private func finish(
+    _ offset: Int64, _ count: Int, of size: Int64, _ progress: @Sendable (Int64, Int64) -> Void
+  ) {
     if done.insert(offset).inserted { received += Int64(count) }
-    return received
+    progress(received, size)
   }
 }

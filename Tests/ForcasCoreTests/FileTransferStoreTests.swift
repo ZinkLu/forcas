@@ -676,13 +676,18 @@ final class FileTransferStoreTests: XCTestCase {
     let first = store.upload([try file("b")], to: [], in: place(disk))
     try await until { store.rows.isEmpty }
     XCTAssertEqual(first.state, .done)
-    let second = store.download(["a"], isFolder: false, from: place(disk), to: .folder(target))
-    try await end(second)
-    store.hold(second, true)
-    try await Task.sleep(for: .milliseconds(80))
-    XCTAssertEqual(store.rows.count, 1)
-    store.hold(second, false)
-    try await until { store.rows.isEmpty }
+    // The pointer comes right after the end, or was there before.
+    for isEarly in [false, true] {
+      let row = store.download(["a"], isFolder: false, from: place(disk), to: .folder(target))
+      if isEarly { store.hold(row, true) }
+      // Comes back at once. `end` looks only now and then, and by then the row can be gone.
+      _ = try await row.finished()
+      if !isEarly { store.hold(row, true) }
+      try await Task.sleep(for: .milliseconds(80))
+      XCTAssertEqual(store.rows.count, 1, "early: \(isEarly)")
+      store.hold(row, false)
+      try await until { store.rows.isEmpty }
+    }
     // A failure stays until somebody takes it away.
     let third = store.download(["none"], isFolder: false, from: place(disk), to: .folder(target))
     try await end(third)

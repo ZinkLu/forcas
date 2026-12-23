@@ -164,8 +164,9 @@ final class FileTransferTests: XCTestCase {
       progress: { bytes, _ in seen.add(bytes) })
     let data = await landing.data
     XCTAssertEqual(data, bytes)
-    XCTAssertEqual(seen.values.max(), Int64(bytes.count))
     XCTAssertEqual(seen.values.count, 5, "a start, then one step for each piece")
+    XCTAssertEqual(seen.values, seen.values.sorted(), "the bar never goes back")
+    XCTAssertEqual(seen.values.last, Int64(bytes.count))
     let most = await host.mostReading
     XCTAssertEqual(most, 2)
     let first = await host.params("files.readChunk")[0]
