@@ -17,12 +17,6 @@ enum CompanionType: CGFloat, CaseIterable {
   var mono: Font { .system(size: rawValue, weight: .regular, design: .monospaced) }
 }
 
-extension ForcasChatUI.Glass {
-  var shellHighlight: Color { .white.opacity(dark ? 0.18 : 0.92) }
-  var paperShadow: Color { ink(0x0F172A, 0, 0.05, 0.30) }
-  var floatingShadow: Color { ink(0x0F172A, 0, 0.14, 0.45) }
-}
-
 struct CompanionLayout: Equatable {
   static let height: CGFloat = 632
   static let header: CGFloat = 44
@@ -221,10 +215,10 @@ struct SlidingChoice<Value: Hashable, Label: View>: View {
                   .overlay {
                     Capsule().strokeBorder(
                       LinearGradient(
-                        colors: [glass.shellHighlight, .clear], startPoint: .top, endPoint: .center),
+                        colors: [glass.rim, .clear], startPoint: .top, endPoint: .center),
                       lineWidth: CompanionLayout.hairline)
                   }
-                  .shadow(color: glass.paperShadow, radius: 2, y: 1)
+                  .shadow(color: glass.sheetShadow, radius: 2, y: 1)
                   .matchedGeometryEffect(id: "thumb", in: track)
               }
             }.highlightOnHover(radius: height / 2)

@@ -184,7 +184,9 @@ struct ComposerChoices: View {
                   Image(systemName: "checkmark").font(.system(size: 11, weight: .medium))
                 }
               }.padding(.horizontal, 8).frame(height: 28).foregroundStyle(glass.primary)
-                .glassBox(modelIndex == index ? glass.track : .clear, radius: 6)
+                .glassBox(
+                  modelIndex == index ? glass.active : .clear, radius: 6,
+                  stroke: modelIndex == index ? glass.subtle : .clear)
             }.composerControl().disabled(!state.changeModel).id(index)
               .onHover { if $0 { modelIndex = index } }
           }
@@ -313,8 +315,8 @@ struct ComposerChoices: View {
         if selected { Image(systemName: "checkmark").font(.system(size: 10, weight: .medium)) }
       }.font(.chat(12, medium: selected)).foregroundStyle(glass.primary)
         .padding(.horizontal, 8).frame(height: 28).glassBox(
-          hover == title ? glass.hover : selected ? glass.track : .clear,
-          radius: 6)
+          hover == title ? glass.hover : selected ? glass.active : .clear,
+          radius: 6, stroke: selected && hover != title ? glass.subtle : .clear)
     }.composerControl().disabled(!enabled).onHover { hover = $0 ? title : nil }
       .accessibilityAddTraits(selected ? .isSelected : [])
   }

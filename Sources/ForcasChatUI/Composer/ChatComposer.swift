@@ -226,7 +226,7 @@ public struct ChatComposer: View {
         Text(verbatim: label).font(.chatMono(10))
         if remove != nil { Image(systemName: "xmark").font(.system(size: 9)) }
       }.foregroundStyle(glass.primary).padding(.horizontal, 8).frame(height: 24)
-        .glassBox(glass.track, radius: 4, stroke: glass.subtle)
+        .glassBox(glass.accentPrimarySoft, radius: 4, stroke: glass.subtle)
     }.composerControl().fixedSize().disabled(!state.changeOptions || remove == nil)
       .help(detail).accessibilityLabel(remove == nil ? label : "Remove " + label)
       .transition(.opacity.combined(with: .scale(scale: 0.86, anchor: .leading)))
@@ -257,7 +257,7 @@ public struct ChatComposer: View {
       }.foregroundStyle(glass.secondary)
         .padding(.horizontal, compact ? 4 : 8).frame(height: 24)
         .glassBox(
-          item == .permission ? glass.track : .clear, radius: 8,
+          item == .permission ? glass.accentPrimarySoft : .clear, radius: 8,
           stroke: menu == item || hover == item ? glass.focus : .clear)
     }.composerControl().help(title).accessibilityLabel(item.title).accessibilityValue(title)
       .onHover { track(item, over: $0) }
@@ -269,7 +269,7 @@ public struct ChatComposer: View {
     Button(action: action) {
       Image(systemName: symbol).font(.system(size: 14, weight: .regular))
         .foregroundStyle(active ? glass.accent : glass.secondary)
-        .frame(width: 28, height: 28).glassBox(active ? glass.track : .clear, radius: 8)
+        .frame(width: 28, height: 28).glassBox(active ? glass.active : .clear, radius: 8)
     }.composerControl().fixedSize().help(title).accessibilityLabel(title)
   }
 
@@ -478,7 +478,8 @@ struct ComposerSuggestions: View {
                 }
               }.padding(.horizontal, 8).frame(height: 28).font(.system(size: 12))
                 .foregroundStyle(glass.secondary).glassBox(
-                  index == highlighted ? glass.track : .clear, radius: 6)
+                  index == highlighted ? glass.active : .clear, radius: 6,
+                  stroke: index == highlighted ? glass.subtle : .clear)
             }.composerControl().disabled(!item.isAvailable).help(item.unavailableReason ?? "")
               .onHover { if $0, item.isAvailable { highlighted = index } }.id(index)
           }

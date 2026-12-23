@@ -103,7 +103,7 @@ struct SheetHeader: View {
           wrapGlyph.frame(width: 28, height: 28).highlightOnHover()
         }.glassControl()
           .foregroundStyle(ui.wrapLines ? glass.accent : glass.secondary)
-          .glassBox(ui.wrapLines ? glass.track : .clear, stroke: ui.wrapLines ? glass.focus : .clear)
+          .glassBox(ui.wrapLines ? glass.active : .clear, stroke: ui.wrapLines ? glass.focus : .clear)
           .accessibilityLabel(action.rawValue).accessibilityValue(ui.wrapLines ? "On" : "Off")
           .help(action.rawValue)
       }

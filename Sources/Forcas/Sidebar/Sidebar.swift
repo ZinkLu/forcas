@@ -170,7 +170,7 @@ struct StandardSidebar: View {
       }
     }
     .glassBox(moving ? glass.overlay : .clear, radius: 10, stroke: moving ? glass.subtle : .clear)
-    .shadow(color: moving ? glass.floatingShadow : .clear, radius: 8, y: 4)
+    .shadow(color: moving ? glass.panelShadow : .clear, radius: 8, y: 4)
     .offset(y: offset)
     .animation(moving ? nil : spring, value: destination)
     .background {

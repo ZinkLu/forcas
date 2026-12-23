@@ -58,7 +58,7 @@ extension Color {
 }
 
 /// Render the vector representation directly, before AppKit can cache an intrinsic-size bitmap.
-/// Both ACP and bundled artwork retain the same four samples per point at every glyph size.
+/// The design's icons, ACP and bundled artwork retain the same four samples per point at every size.
 @MainActor
 enum GlyphCache {
   static let scale: CGFloat = 4
@@ -72,10 +72,11 @@ enum GlyphCache {
   static func image(named name: String, size: CGFloat = 12) -> NSImage? {
     let key = "asset.\(name).\(size)" as NSString
     if let existing = images.object(forKey: key) { return existing }
-    guard !name.isEmpty, name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }),
-      let source = AppResources.url(name, extension: "svg"), let vector = NSImage(contentsOf: source)
-    else { return nil }
-    return rasterize(vector, size: size, key: key)
+    guard !name.isEmpty, name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }) else { return nil }
+    let vector =
+      DesignGlyph.shapes[name].flatMap { NSImage(data: Data(DesignGlyph.frame($0).utf8)) }
+      ?? AppResources.url(name, extension: "svg").flatMap { NSImage(contentsOf: $0) }
+    return vector.flatMap { rasterize($0, size: size, key: key) }
   }
 
   static func official(_ name: String, size: CGFloat, registry: AgentIconRegistry = .shared) async -> NSImage?

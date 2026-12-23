@@ -111,7 +111,7 @@ public struct QueueStrip: View {
         }
       }.fixedSize()
     }.padding(.horizontal, 12).frame(height: 40)
-      .background(destination == row.id ? glass.track : .clear)
+      .background(destination == row.id ? glass.groupInset : .clear)
     if movable {
       content.dropDestination(for: QueueDrag.self) { items, point in
         guard items.count == 1, let source = items.first?.source(in: cards, scope: scope, target: row)
@@ -145,7 +145,7 @@ public struct QueueStrip: View {
       Text(verbatim: first ? "\(title) · \(cards.count)" : title)
       if expandable { Image(systemName: expanded ? "chevron.down" : "chevron.right").font(.system(size: 9)) }
     }.font(.chat(10)).foregroundStyle(row.failed ? glass.error : glass.primary)
-      .padding(.horizontal, 8).frame(height: 20).glassBox(glass.track, radius: 8)
+      .padding(.horizontal, 8).frame(height: 20).glassBox(glass.accentPrimarySoft, radius: 8)
       .fixedSize()
     if expandable {
       Button {
@@ -185,7 +185,7 @@ public struct QueueStrip: View {
         }
       }.foregroundStyle(label == nil ? glass.secondary : glass.primary)
         .padding(.horizontal, label == nil ? 0 : 8).frame(minWidth: 24, minHeight: 24)
-        .glassBox(label == nil ? .clear : glass.track, radius: 8)
+        .glassBox(label == nil ? .clear : glass.accentPrimarySoft, radius: 8)
     }.composerControl().accessibilityLabel(name).help(name)
   }
 }

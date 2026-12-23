@@ -54,19 +54,19 @@ public enum GlassSurface: Equatable, Sendable {
   var edgeWidth: CGFloat { self == .composer(focused: true) ? 1 : 0.5 }
 
   func fill(_ glass: Glass, solid: Bool) -> Color {
-    func tint(_ light: UInt32, _ dark: UInt32, _ day: Double, _ night: Double) -> Color {
-      let base = solid ? 1.0 : glass.increased ? 0.90 : 0
-      return glass.ink(light, dark, max(day, base), max(night, base))
-    }
+    let colors = glass.atLeast(solid ? 1 : glass.increased ? 0.9 : 0)
     switch self {
-    case .sidebar: return tint(0xEBF2FC, 0x212630, 0.76, 0.82)
-    case .notch: return tint(0xFBFCFF, 0x1C1E25, 0.3936, 0.4032)
-    case .panel, .compactPanel, .hover: return tint(0xFCFDFE, 0x1E2128, 0.84, 0.88)
-    case .composer(false): return tint(0xF0F5FC, 0x262B36, 0.78, 0.84)
-    case .composer(true): return tint(0xFAFCFF, 0x2B303D, 0.87, 0.90)
+    case .sidebar: return colors.surfaceSidebar
+    case .notch: return colors.ink(0xFBFCFF, 0x1C1E25, 0.3936, 0.4032)
+    case .panel, .compactPanel, .hover: return colors.surfacePopover
+    case .composer(false): return colors.surfaceComposer
+    case .composer(true): return colors.surfaceComposerFocus
     case .control: return solid || glass.increased ? glass.sheetHover : glass.lens
     }
   }
+
+  /// A popover can open over a dark terminal, so it keeps its own fill on every tier.
+  var isPopover: Bool { self == .panel || self == .compactPanel || self == .hover }
 
   var shadow: (radius: CGFloat, y: CGFloat, inset: CGFloat) {
     switch self {
@@ -187,6 +187,7 @@ private struct GlassBackplate<S: InsettableShape>: View {
     if role == .sidebar {
       return glass.ink(0xD2DDEC, 0x10131B, glass.increased ? 0.46 : 0.32, glass.increased ? 0.52 : 0.72)
     }
+    if role.isPopover { return role.fill(glass, solid: false) }
     return role.fill(glass, solid: true).opacity(glass.increased ? 0.34 : external ? 0.26 : 0.1)
   }
 

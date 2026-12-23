@@ -1,4 +1,5 @@
 import AppKit
+import ForcasChatUI
 import ForcasCore
 import SwiftUI
 import XCTest
@@ -182,12 +183,11 @@ final class WindowInteractionTests: XCTestCase {
     }
     let unknown = await registry.icon(for: "unknown-agent")
     XCTAssertNil(unknown)
-    let directory = try XCTUnwrap(AppResources.url("terminal", extension: "svg")).deletingLastPathComponent()
-    let icons = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-      .filter { $0.pathExtension == "svg" }
-    XCTAssertGreaterThan(icons.count, 70)
-    for icon in icons {
-      let symbol = icon.deletingPathExtension().lastPathComponent
+    let directory = try XCTUnwrap(AppResources.url("codex", extension: "svg")).deletingLastPathComponent()
+    let bundled = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+      .filter { $0.pathExtension == "svg" }.map { $0.deletingPathExtension().lastPathComponent }
+    XCTAssertTrue(Set(bundled).isDisjoint(with: DesignGlyph.shapes.keys), "The design draws these icons")
+    for symbol in bundled + DesignGlyph.shapes.keys {
       let glyph = try XCTUnwrap(GlyphCache.image(named: symbol), symbol)
       XCTAssertTrue(glyph.isTemplate)
       XCTAssertGreaterThan(glyph.size.width, 0)

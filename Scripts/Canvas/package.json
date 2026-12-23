@@ -1,0 +1,12 @@
+{
+  "name": "forcas-canvas",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "tokens": "node scripts/tokens.mjs ../../design/elyx src ../../Sources/ForcasChatUI/Theme bot,check,chevron-right,copy,edit,external-open,file-text,fold-vertical,list-checks,message-square-text,plug,port-globe,search,sparkles,terminal activity,arrow-left,branch,chart,chat-bubble,chevron-down,diff-file,eye,eye-off,flag,grip-vertical,history,laptop,minus,more-dots,move-diagonal,panel-right,paperclip,plus,refresh,repo,send-up,server,shield,sidebar-toggle,x-close"
+  },
+  "devDependencies": {
+    "@elyx-design/vite-plugin-tokens": "1.0.2",
+    "vite": "8.4.5"
+  }
+}
