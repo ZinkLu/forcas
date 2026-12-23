@@ -43,6 +43,23 @@ final class CloseTests: XCTestCase {
     XCTAssertEqual(ui.store.selection, RenderExamples.agent)
   }
 
+  func testACardOfTheCanvasNeverTakesTheWayToCloseAMenuAway() async throws {
+    let ui = try await RenderExamples.window(.projects)
+    var closed: [String] = []
+    ui.pageMenuChanged { closed.append("card") }
+    ui.closeNext()
+    XCTAssertEqual(closed, ["card"])
+    XCTAssertNil(ui.closeMenu)
+    ui.pageMenuChanged { closed.append("card") }
+    ui.pageMenuChanged(nil)
+    XCTAssertNil(ui.closeMenu)
+    ui.closeMenu = { closed.append("menu") }
+    ui.pageMenuChanged { closed.append("card") }
+    ui.pageMenuChanged(nil)
+    ui.closeNext()
+    XCTAssertEqual(closed, ["card", "menu"])
+  }
+
   func testCommandWClosesTheFileThenTheWorkerThenTheChatAndTheWindowLast() async throws {
     let ui = try await RenderExamples.window(.projects)
     let files = ui.store.files
