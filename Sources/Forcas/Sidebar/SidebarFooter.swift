@@ -177,7 +177,7 @@ private struct FadingScroll<Content: View>: View {
         let layout = isRow ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
         layout {
           fade(leading, hidden.before, from: isRow ? .leading : .top, to: isRow ? .trailing : .bottom)
-          Rectangle()
+          Rectangle().fill(.black)
           fade(trailing, hidden.after, from: isRow ? .trailing : .bottom, to: isRow ? .leading : .top)
         }
       }

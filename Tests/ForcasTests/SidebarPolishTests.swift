@@ -546,8 +546,11 @@ final class SidebarPolishTests: XCTestCase {
             XCTAssertEqual(ui.anchors["sidebarRail"]?.minX, mode == .projects ? 29 : 29.5)
             XCTAssertEqual(ui.anchors["groupAction"]?.midX, 212)
             XCTAssertEqual(ui.anchors["status"]?.midX, mode == .term ? nil : 212)
+            // A drag works out where a row lands from these heights, so the list has to have them too.
+            var top: CGFloat = 88
             for group in groups {
-              XCTAssertEqual(ui.sidebarTargets[group.id]?.size, CGSize(width: 216, height: 32))
+              XCTAssertEqual(ui.sidebarTargets[group.id], CGRect(x: 12, y: top, width: 216, height: 32))
+              top += SidebarMetrics.height(of: group, folded: false) + SidebarMetrics.gap
               for row in group.leaves {
                 let frame = try XCTUnwrap(ui.sidebarTargets[row.id])
                 XCTAssertEqual(frame.minX, 40)

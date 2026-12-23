@@ -64,7 +64,8 @@ struct SidebarAvatar: View {
     Avatar(row: row, size: size)
       .overlay {
         if hole > 0 {
-          Circle().frame(width: hole, height: hole).position(corner).blendMode(.destinationOut)
+          // Without a fill it has the color of the text, which is not opaque and leaves a shade behind.
+          Circle().fill(.black).frame(width: hole, height: hole).position(corner).blendMode(.destinationOut)
         }
       }
       .compositingGroup()

@@ -93,12 +93,14 @@ private struct SidebarList: View {
   private func block(_ group: CompanionGroup, _ plan: SidebarDrag?, _ place: Int?) -> some View {
     let isHeld = carrier.held?.id == group.id
     let folded = store.collapsed.contains(group.id)
+    // An empty list would still take the gap above it, which `SidebarMetrics` does not count.
+    let showsRows = !folded && !isHeld && !(group.rows.isEmpty && group.branches.isEmpty)
     return VStack(spacing: SidebarMetrics.gap) {
       GroupHeader(ui: ui, group: group, selected: group.carries(store.selection), folded: folded)
         .hiddenAtOnce(isHeld)
         .background { if isHeld { DropSlot() } }
         .highPriorityGesture(drag(group.id))
-      if !folded && !isHeld {
+      if showsRows {
         VStack(spacing: SidebarMetrics.gap) {
           if !group.rows.isEmpty {
             SidebarLeaves(ui: ui, rows: group.rows, selected: store.selection)
