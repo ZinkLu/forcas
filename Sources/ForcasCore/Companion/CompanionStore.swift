@@ -53,8 +53,7 @@ public final class CompanionStore: ObservableObject {
   public var groups: [CompanionGroup] { snapshot.groups(mode) }
   public var ports: PortOverview { primary.ports }
   public var retainedContext: CompanionTarget? {
-    guard let selection, !selection.isLeaf, let key = selection.groupKey,
-      retention.retained == key || retention.pinned.contains(key)
+    guard let selection, !selection.isLeaf, let key = selection.groupKey, retention.retained == key
     else { return nil }
     return selection
   }
@@ -516,19 +515,5 @@ public final class CompanionStore: ObservableObject {
       if selection?.groupKey == prior, selection?.isLeaf == false { selection = nil }
       rebuild()
     }
-  }
-
-  public func togglePin(_ target: CompanionTarget) {
-    guard let key = target.groupKey else { return }
-    let parent = snapshot.parent(target)
-    let count =
-      parent?.branches.first(where: { $0.id.groupKey == key })?.rows.count ?? parent?.rows.count ?? 0
-    let prior = retention.retained
-    retention.toggle(key, count: count)
-    if let prior, prior != key, selection?.groupKey == prior, selection?.isLeaf == false { selection = nil }
-    // A pin lasts until Forcas quits. The place it gives does not.
-    let siblings = target.level == .hosts ? snapshot.terminals.map(\.id) : parent?.branches.map(\.id) ?? []
-    if retention.pinned.contains(key), let first = siblings.first { reorder(target, onto: first) }
-    rebuild()
   }
 }

@@ -33,10 +33,17 @@ public struct DisplayGeometry: Equatable, Sendable {
       y: pixel(max(bounds.minY, min(rect.minY, bounds.maxY - size.height))), width: size.width,
       height: size.height)
   }
-  public func companion(minimal: Bool, files: Bool, anchor: CGPoint? = nil) -> CGRect {
-    let width: CGFloat = (minimal ? 720 : 864) + (files ? 216 : 0)
-    let top = anchor ?? CGPoint(x: visible.midX, y: visible.midY + 316)
-    return constrained(CGRect(x: top.x - width / 2, y: top.y - 632, width: width, height: 632))
+  /// - Parameter anchor: The middle of the top edge. The window goes to the middle of the display without it.
+  public func companion(minimal: Bool, files: Bool, enlarged: Bool = false, anchor: CGPoint? = nil) -> CGRect
+  {
+    // An enlarged window has one size. The sidebar and the file drawer take their room from the chat.
+    let size =
+      enlarged
+      ? CGSize(width: min(1120, visible.width - 48), height: min(760, visible.height - 48))
+      : CGSize(width: (minimal ? 720 : 864) + (files ? 216 : 0), height: 632)
+    let top = anchor ?? CGPoint(x: visible.midX, y: visible.midY + size.height / 2)
+    return constrained(
+      CGRect(x: top.x - size.width / 2, y: top.y - size.height, width: size.width, height: size.height))
   }
   /// Keep the top edge flush. A physical camera occupies the center of the menu bar,
   /// so use the nearest free segment instead of widening the lens around the housing.
@@ -63,4 +70,51 @@ public struct DisplayGeometry: Equatable, Sendable {
     if let notch, chat.intersects(notch) { chat.origin.y = notch.minY - chat.height }
     return chat
   }
+}
+
+/// Where the window stands. The green button enlarges it in the middle of its display and brings it back
+/// to where it was, unless the person moved it meanwhile.
+public struct WindowPlace: Equatable, Sendable {
+  public private(set) var isEnlarged = false
+  /// The middle of the top edge. Nil stands for the middle of the display.
+  public private(set) var anchor: CGPoint?
+  private var earlier: CGPoint?
+
+  public init() {}
+
+  public func frame(minimal: Bool, files: Bool, on display: DisplayGeometry) -> CGRect {
+    display.companion(minimal: minimal, files: files, enlarged: isEnlarged, anchor: anchor)
+  }
+
+  public mutating func zoom(from frame: CGRect) {
+    isEnlarged.toggle()
+    if isEnlarged {
+      earlier = Self.top(of: frame)
+      anchor = nil
+    } else {
+      anchor = earlier ?? Self.top(of: frame)
+      earlier = nil
+    }
+  }
+
+  /// It keeps this place while it is folded or hidden.
+  public mutating func keep(_ frame: CGRect) { anchor = Self.top(of: frame) }
+
+  public mutating func drop(at point: CGPoint) {
+    anchor = point
+    earlier = nil
+  }
+
+  /// Dragged out of the notch, it always opens at its standard size.
+  public mutating func open(at point: CGPoint) {
+    isEnlarged = false
+    drop(at: point)
+  }
+
+  public mutating func changeDisplay() {
+    anchor = nil
+    earlier = nil
+  }
+
+  private static func top(of frame: CGRect) -> CGPoint { CGPoint(x: frame.midX, y: frame.maxY) }
 }

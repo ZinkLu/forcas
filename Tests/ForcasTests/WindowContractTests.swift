@@ -11,8 +11,8 @@ import XCTest
 final class WindowContractTests: XCTestCase {
   func testFullBleedWindowAndDrawerColumns() {
     let expected: [(Bool, Bool, CGFloat, CGFloat, CGFloat)] = [
-      (false, false, 864, 240, 624), (true, false, 720, 44, 676),
-      (false, true, 1080, 240, 632), (true, true, 936, 44, 684)
+      (false, false, 864, 240, 624), (true, false, 720, 36, 684),
+      (false, true, 1080, 240, 632), (true, true, 936, 36, 692)
     ]
     let display = DisplayGeometry(
       frame: .init(x: 0, y: 0, width: 1500, height: 900),
@@ -26,7 +26,6 @@ final class WindowContractTests: XCTestCase {
       XCTAssertEqual(CompanionViewport(layout).drawer, files ? 208 : 0)
       XCTAssertEqual(layout.size.height - CompanionLayout.header, 588)
     }
-    XCTAssertEqual(CompanionLayout.railPopoverTop(186, height: 464), 148)
   }
 
   func testClickTogglesStickyChatAndOnlyVisibleShapesInterceptMouseEvents() throws {
@@ -169,16 +168,6 @@ final class WindowContractTests: XCTestCase {
         XCTAssertFalse(row.visibleActivity().emphasized)
       }
     }
-  }
-
-  func testWorkerSummaryCountsFailuresOnceAndOpenReplacesTimeOnlyOnInteraction() {
-    let tree = WindowSceneTests.tree()
-    XCTAssertEqual(SidebarWorkerDisclosure.summary(tree), "6 running · 2 done · 1 failed")
-    XCTAssertEqual(tree.runningTotal + tree.finishedTotal, 9)
-    XCTAssertFalse(SidebarWorkerRow.showsOpen(hover: false, focused: false))
-    XCTAssertTrue(SidebarWorkerRow.showsOpen(hover: true, focused: false))
-    XCTAssertTrue(SidebarWorkerRow.showsOpen(hover: false, focused: true))
-    XCTAssertTrue(SidebarWorkerRow.showsOpen(hover: true, focused: true))
   }
 
   func testPendingDestinationsUseChatIdentityAndRepeatRequests() async throws {

@@ -34,7 +34,7 @@ struct SubscriptionTrigger: View {
     let entry = center.pinned.first ?? center.entries.first
     let value = entry.map { "\($0.percent)%" } ?? "—"
     Button {
-      ui.toggle(.subscriptions)
+      ui.toggle(.subscriptions, from: ui.anchors["subscriptions"])
     } label: {
       HStack(spacing: 4) {
         QuotaRing(entry: entry)

@@ -24,8 +24,10 @@ final class PairedHostTests: XCTestCase {
       XCTAssertEqual(shown.row(server.chat)?.activity, .needsYou)
       XCTAssertEqual(shown.row(server.session)?.activity, .working)
       XCTAssertEqual(shown.row(server.terminal)?.activity, .idle)
-      let targets = [server.bot, server.chat, server.tree, server.session, server.terminal]
+      let targets = [server.bot, server.tree, server.session, server.terminal]
       XCTAssertTrue(found.isSuperset(of: targets.map(QuickDestination.ID.show) + [.start(server.id)]))
+      // The Bot opens it, so it has no entry of its own.
+      XCTAssertFalse(found.contains(.show(server.chat)))
     }
     try await until { rig.app.subscriptions.hostCount == 3 }
   }
@@ -297,7 +299,7 @@ final class PairedHostTests: XCTestCase {
     let app = rig.app
     let mac = CompanionTarget.bot(source: "primary", bot: "bot", chat: nil)
     XCTAssertEqual(app.snapshot.bots.map(\.id), [rig.east.bot, mac, rig.west.bot])
-    app.reorderBot(rig.west.bot, before: rig.east.bot)
+    app.reorder(rig.west.bot, onto: rig.east.bot)
     XCTAssertEqual(app.snapshot.bots.map(\.id), [rig.west.bot, rig.east.bot, mac])
     app.reorder(.host(rig.west.id), onto: .host("primary"))
     XCTAssertEqual(

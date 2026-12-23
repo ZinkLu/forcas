@@ -60,6 +60,72 @@ final class CompanionStateTests: XCTestCase {
           anchor: .init(x: 1024, y: 60))))
   }
 
+  func testTheGreenButtonEnlargesInTheMiddleAndGoesBack() {
+    var place = WindowPlace()
+    place.drop(at: CGPoint(x: 700, y: 900))
+    let before = place.frame(minimal: false, files: false, on: retina)
+    XCTAssertEqual(before, CGRect(x: 268, y: 268, width: 864, height: 632))
+
+    // It stands between the menu bar and the Dock of the display it is on.
+    place.zoom(from: before)
+    let large = place.frame(minimal: false, files: false, on: retina)
+    XCTAssertEqual(large.size, CGSize(width: 1120, height: 760))
+    XCTAssertEqual(CGPoint(x: large.midX, y: large.midY), CGPoint(x: 756, y: 505))
+    // Neither the sidebar nor the file drawer changes its frame.
+    for (minimal, files) in [(true, false), (false, true), (true, true)] {
+      XCTAssertEqual(place.frame(minimal: minimal, files: files, on: retina), large)
+    }
+    place.zoom(from: large)
+    XCTAssertFalse(place.isEnlarged)
+    XCTAssertEqual(place.frame(minimal: false, files: false, on: retina), before)
+  }
+
+  func testAnEnlargedWindowThatMovedStaysWhereItIsWhenItShrinks() {
+    var place = WindowPlace()
+    place.zoom(from: monitor.companion(minimal: false, files: false))
+    place.drop(at: CGPoint(x: -1300, y: 1300))
+    let moved = place.frame(minimal: false, files: false, on: monitor)
+    XCTAssertEqual(moved.size, CGSize(width: 1120, height: 760))
+    XCTAssertEqual(CGPoint(x: moved.midX, y: moved.maxY), CGPoint(x: -1300, y: 1300))
+    place.zoom(from: moved)
+    let small = place.frame(minimal: false, files: false, on: monitor)
+    XCTAssertEqual(CGPoint(x: small.midX, y: small.maxY), CGPoint(x: -1300, y: 1300))
+    XCTAssertEqual(small.size, CGSize(width: 864, height: 632))
+  }
+
+  func testFoldingKeepsTheEnlargedWindowAndTheNotchOpensTheStandardOne() {
+    var place = WindowPlace()
+    let start = monitor.companion(minimal: false, files: false, anchor: CGPoint(x: -1000, y: 1200))
+    place.zoom(from: start)
+    let large = place.frame(minimal: false, files: false, on: monitor)
+    place.keep(large)
+    XCTAssertEqual(place.frame(minimal: false, files: false, on: monitor), large)
+    place.zoom(from: large)
+    XCTAssertEqual(place.frame(minimal: false, files: false, on: monitor), start)
+
+    place.zoom(from: start)
+    place.open(at: CGPoint(x: -900, y: 1250))
+    XCTAssertFalse(place.isEnlarged)
+    XCTAssertEqual(
+      place.frame(minimal: false, files: false, on: monitor),
+      CGRect(x: -1332, y: 618, width: 864, height: 632))
+
+    // Its place on a display that is gone means nothing on the next one.
+    place.zoom(from: start)
+    place.changeDisplay()
+    XCTAssertTrue(place.isEnlarged)
+    XCTAssertEqual(place.frame(minimal: false, files: false, on: retina).midX, retina.visible.midX)
+  }
+
+  func testAnEnlargedWindowLeavesRoomOnASmallDisplay() {
+    let small = DisplayGeometry(
+      frame: CGRect(x: 0, y: 0, width: 1024, height: 700),
+      visible: CGRect(x: 0, y: 40, width: 1024, height: 636), scale: 1)
+    XCTAssertEqual(
+      small.companion(minimal: false, files: false, enlarged: true),
+      small.visible.insetBy(dx: 24, dy: 24))
+  }
+
   func testCaptureRespondsToVelocityAndMenuBarOffset() {
     let initial = retina.companion(minimal: false, files: false)
     func sample(_ x: CGFloat, _ y: CGFloat, velocity: CGFloat = 0) -> MagneticSnapEngine.Sample {
@@ -136,15 +202,6 @@ final class CompanionStateTests: XCTestCase {
       let next = groups.sidebarAction()
       groups.didClose(key, remaining: 1, action: next)
       XCTAssertNil(groups.retained)
-      groups.toggle(key, count: 1)
-      groups.didClose(key, remaining: 0, action: groups.generation)
-      XCTAssertNil(groups.retained)
-      groups.sidebarAction()
-      XCTAssertTrue(groups.visible(key, count: 0))
-      groups.toggle(key, count: 0)
-      XCTAssertEqual(groups.retained, key)
-      groups.sidebarAction()
-      XCTAssertFalse(groups.visible(key, count: 0))
       XCTAssertEqual(try JSONDecoder().decode(GroupRetention.Key.self, from: JSONEncoder().encode(key)), key)
     }
   }
@@ -180,7 +237,6 @@ final class CompanionStateTests: XCTestCase {
     XCTAssertEqual(app.order.ids(.worktrees), ["a\u{1f}local\u{1f}main"])
     XCTAssertEqual(app.order.ids(.bots), ["a\u{1f}two"])
     XCTAssertEqual(app.directAliases.map(\.alias), ["me@box"], "a typed address is still offered")
-    XCTAssertTrue(app.retention.pinned.isEmpty)
     XCTAssertEqual(preferences.lists["companion.pins"], [])
     let again = CompanionStore(preferences: preferences)
     XCTAssertEqual(again.order, app.order)

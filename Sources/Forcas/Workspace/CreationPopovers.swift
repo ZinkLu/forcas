@@ -55,7 +55,7 @@ struct WorktreeQuickCreate: View {
   private enum Action: Hashable {
     case terminal
     case agent(String)
-    case registry, back, pin, worktree
+    case registry, back, worktree
   }
 
   private var actions: [Action] {
@@ -65,7 +65,7 @@ struct WorktreeQuickCreate: View {
     }
     var entries = [Action.terminal] + choices.map(Action.agent)
     if !compact || agents.contains(where: { !choices.contains($0) }) { entries.append(.registry) }
-    if compact { entries += [.pin, .worktree] }
+    if compact { entries.append(.worktree) }
     return entries
   }
 
@@ -120,7 +120,7 @@ struct WorktreeQuickCreate: View {
   private var rows: some View {
     VStack(alignment: .leading, spacing: 4) {
       ForEach(actions, id: \.self) { item in
-        if item == .pin { rule }
+        if item == .worktree { rule }
         Button {
           choose(item)
         } label: {
@@ -161,7 +161,6 @@ struct WorktreeQuickCreate: View {
     case .agent(let id): IdentityGlyph(icon: AgentLabel.icon(id), size: 13)
     case .registry: Image(systemName: "powerplug").font(.system(size: 10)).rotationEffect(.degrees(-90))
     case .back: Glyph("arrow-left")
-    case .pin: Glyph(branch.pinned ? "pin-off" : "pin")
     case .worktree: Glyph("branch")
     }
   }
@@ -172,7 +171,6 @@ struct WorktreeQuickCreate: View {
     case .agent(let id): AgentLabel.name(id, short: compact)
     case .registry: "More ACP Agents…"
     case .back: "Back"
-    case .pin: branch.pinned ? "Unpin Group" : "Pin Group"
     case .worktree: "New Worktree"
     }
   }
@@ -190,9 +188,6 @@ struct WorktreeQuickCreate: View {
     case .back:
       registry = false
       active = .registry
-    case .pin:
-      ui.show(nil)
-      ui.store.togglePin(branch.id)
     case .worktree: ui.show(.newSession(branch.id, worktree: true))
     }
   }
@@ -283,7 +278,8 @@ struct SSHHostPicker: View {
   static func railOffset(beside add: CGRect?, height: CGFloat) -> CGSize {
     let proposed = add.map { $0.midY - fieldCenter } ?? 140
     return .init(
-      width: CompanionLayout.rail + 4, height: CompanionLayout.railPopoverTop(proposed, height: height))
+      width: CompanionLayout.rail + 4,
+      height: CompanionLayout(minimal: true, files: false).popoverTop(proposed, height: height))
   }
 
   static func preview(_ active: QuickDestination?, host: CompanionHost?) -> String {

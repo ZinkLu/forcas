@@ -10,25 +10,25 @@ import XCTest
 extension WindowSceneTests {
   func window(_ name: String) async throws -> CompanionUI {
     let minimal = name.hasPrefix("minimal-")
-    let workers = ["minimal-bot-hover", "bot-workers"].contains(name)
     let mode: CompanionMode =
       name.hasPrefix("terminal")
       ? .term : name.hasPrefix("project-") || name.hasSuffix("files") ? .projects : .bots
     let bots = botGroups(
-      workers: workers,
-      attention: ["approvals", "unfocused", "high-contrast", "solid", "high-contrast-solid"].contains(name)
-        || workers || name == "bot-sessions")
+      attention: [
+        "approvals", "unfocused", "high-contrast", "solid", "high-contrast-solid", "bot-workers",
+        "bot-sessions", "minimal-bot-hover"
+      ].contains(name))
     let terminal = CompanionGroup(
       header: .init(.host("box"), title: "lab-1", icon: .host(local: false)),
-      rows: [.init(RenderExamples.terminal, title: "swift test", icon: .asset("swift"))], pinned: true)
+      rows: [.init(RenderExamples.terminal, title: "swift test", icon: .asset("swift"))])
     let ui = try await RenderExamples.window(
       mode, minimal: minimal,
       snapshot: .init(
-        bots: name == "bot-workers" ? [bots[0]] : bots, projects: RenderExamples.projects(),
-        terminals: [terminal], hosts: RenderExamples.hosts))
+        bots: bots, projects: RenderExamples.projects(), terminals: [terminal],
+        hosts: RenderExamples.hosts))
     switch name {
     case "minimal-bot-hover":
-      ui.hover.enter(bots[0].id, anchor: CGRect(x: 4, y: 192, width: 36, height: 36), immediate: true)
+      ui.hover.enter(bots[0].id, anchor: CGRect(x: 4, y: 148, width: 28, height: 28), immediate: true)
     case "project-add": ui.overlay = .newSession(RenderExamples.project, worktree: false)
     case "bot-add": ui.overlay = .newSession(bots[0].id, worktree: false)
     case "subscriptions": ui.overlay = .subscriptions
@@ -45,59 +45,31 @@ extension WindowSceneTests {
     return ui
   }
 
-  private func botGroups(workers: Bool, attention: Bool) -> [CompanionGroup] {
+  private func botGroups(attention: Bool) -> [CompanionGroup] {
     let samples = RenderExamples.bots()
-    var reads = ReadMarkers()
-    let tree = SidebarWorkers(tree: Self.tree(), key: "sample", reads: &reads, viewing: false)
     let row = CompanionRow(
-      RenderExamples.chat, title: workers ? "Forcas v2 protocol" : "Transcript speed",
-      icon: .asset("chat-bubble"), activity: attention ? .needsYou : .working,
-      updated: 8, agent: "claude", workers: workers ? tree : nil)
-    let chats = [row, samples[0].rows[1]]
+      RenderExamples.chat, title: "Transcript speed", icon: .asset("chat-bubble"),
+      activity: attention ? .needsYou : .working, updated: 8, agent: "claude")
     let secondary = CompanionRow(
       samples[1].rows[0].id, title: "Story Table merge", icon: .asset("chat-bubble"), activity: .needsYou)
     let first = CompanionRow(
       samples[0].id, title: "forcass", icon: samples[0].header.icon, activity: row.activity, updated: 8)
     let unread = CompanionRow(samples[2].id, title: "puzle-bot", icon: .asset("layers"), activity: .unread)
+    let working = CompanionRow(
+      samples[3].id, title: samples[3].header.title, icon: samples[3].header.icon, activity: .working)
     return [
-      CompanionGroup(header: first, rows: chats),
-      CompanionGroup(header: samples[1].header, rows: [secondary]),
-      CompanionGroup(header: unread),
-      CompanionGroup(
-        header: .init(
-          samples[3].id, title: samples[3].header.title, icon: samples[3].header.icon, activity: .working))
-    ] + (workers ? [] : [samples[4]])
-  }
-
-  static func tree() -> BotChatWorkers {
-    let now = Date().timeIntervalSince1970 * 1000
-    let examples: [(String, String, String, Double)] = [
-      ("Mira", "needs-you", "Allow writing snapshots?", 252),
-      ("Iris", "needs-you", "Which branch should I use?", 222),
-      ("Atlas", "running", "Checking scroll anchors", 188), ("Leo", "running", "Profiling list updates", 136),
-      ("Nova", "running", "Replaying the transcript", 54), ("Sage", "running", "Reviewing shortcuts", 35),
-      ("Vale", "failed", "Failed · Build timed out", 48), ("Quinn", "done", "Done · 24 tests passed", 66),
-      ("Finn", "done", "Completed", 121)
+      CompanionGroup(header: first, main: samples[0].main, rows: [row, samples[0].rows[1]]),
+      CompanionGroup(header: samples[1].header, main: samples[1].main, rows: [secondary]),
+      CompanionGroup(header: unread, main: samples[2].main),
+      CompanionGroup(header: working, main: samples[3].main), samples[4]
     ]
-    let data: [JSONValue] = examples.enumerated().map { i, row in
-      let finish = now - Double(i) * 1000
-      return [
-        "key": .string(row.0), "dispatchId": .string(row.0), "title": .string(row.0), "state": .string(row.1),
-        "summary": .string(row.2), "startedAt": .double(finish - row.3 * 1000),
-        "settledAt": i < 6 ? .null : .double(finish)
-      ]
-    }
-    return BotChatWorkers(
-      chatId: "sample",
-      raw: [
-        "running": .array(Array(data.prefix(6))), "finished": .array(Array(data.suffix(3))),
-        "runningTotal": 6, "finishedTotal": 3, "failedTotal": 1
-      ])
   }
 
   func conversation(_ name: String) throws -> some View {
-    let approvals = ["bot-workers", "approvals", "unfocused", "high-contrast", "solid", "high-contrast-solid"]
-      .contains(name)
+    let approvals = [
+      "bot-workers", "approvals", "unfocused", "high-contrast", "solid", "high-contrast-solid"
+    ]
+    .contains(name)
     let main = name == "main" || approvals
     var state = ChatComposerState()
     state.agent = "codex"
@@ -188,7 +160,9 @@ extension WindowSceneTests {
             OrcaQueueCard([
               "messageId": .string("queued-\(i)"), "position": .int(Int64(i + 1)),
               "state": "waiting",
-              "body": ["kind": "message", "role": "user", "blocks": [["type": "text", "text": .string(text)]]]
+              "body": [
+                "kind": "message", "role": "user", "blocks": [["type": "text", "text": .string(text)]]
+              ]
             ])))
       }
     }
@@ -208,7 +182,8 @@ extension WindowSceneTests {
           "input": [
             "todos": [
               ["content": "Collect traces", "status": "completed"],
-              ["content": "Verify scroll restoration", "status": "in_progress"], ["content": "Review results"]
+              ["content": "Verify scroll restoration", "status": "in_progress"],
+              ["content": "Review results"]
             ]
           ]
         ]))

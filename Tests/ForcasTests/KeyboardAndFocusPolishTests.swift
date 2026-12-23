@@ -140,13 +140,13 @@ final class KeyboardAndFocusPolishTests: XCTestCase {
     XCTAssertNotNil(ui.composerFocus)
   }
 
-  func testRailPopoversStayOnTheGridInsideTheCompanion() {
-    XCTAssertEqual(CompanionLayout.railPopoverTop(200, height: 188), 200)
-    XCTAssertEqual(CompanionLayout.railPopoverTop(203, height: 188), 200)
-    XCTAssertEqual(CompanionLayout.railPopoverTop(4, height: 188), 12)
-    XCTAssertEqual(CompanionLayout.railPopoverTop(600, height: 224), 396)
-    XCTAssertEqual(CompanionLayout.railPopoverTop(600, height: 213.5), 404)
-    XCTAssertEqual(CompanionLayout.railPopoverTop(300, height: 700), 12)
+  func testPopoversStayInsideTheCompanion() {
+    let layout = CompanionLayout(minimal: true, files: false)
+    XCTAssertEqual(layout.popoverTop(140, height: 188), 140)
+    XCTAssertEqual(layout.popoverTop(4, height: 188), 8)
+    XCTAssertEqual(layout.popoverTop(600, height: 224), 400)
+    XCTAssertEqual(layout.popoverTop(600, height: 213.5), 410)
+    XCTAssertEqual(layout.popoverTop(300, height: 700), 8)
   }
 
   @MainActor
@@ -156,18 +156,17 @@ final class KeyboardAndFocusPolishTests: XCTestCase {
     XCTAssertEqual(SSHHostPicker.height(rows: 20), 368)
     let rail = CompanionLayout.rail + 4
     // The search field sits level with the button.
-    let add = CGRect(x: 12, y: 305, width: 32, height: 32)
+    let add = CGRect(x: 4, y: 305, width: 28, height: 28)
     XCTAssertEqual(SSHHostPicker.railOffset(beside: add, height: 224), .init(width: rail, height: 296))
     // Far down the rail, the picker rises just enough to keep its bottom margin.
     for height in [SSHHostPicker.height(rows: 4), SSHHostPicker.height(rows: 20)] {
-      let low = SSHHostPicker.railOffset(beside: .init(x: 12, y: 590, width: 32, height: 32), height: height)
+      let low = SSHHostPicker.railOffset(beside: .init(x: 4, y: 590, width: 28, height: 28), height: height)
       XCTAssertEqual(low.width, rail)
-      XCTAssertLessThanOrEqual(low.height + height, CompanionLayout.height - 12)
-      XCTAssertGreaterThan(low.height + height, CompanionLayout.height - 16)
+      XCTAssertEqual(low.height + height, CompanionLayout.height - 8)
     }
     // Near the top it keeps the top margin.
-    let high = SSHHostPicker.railOffset(beside: .init(x: 12, y: 8, width: 32, height: 32), height: 224)
-    XCTAssertEqual(high.height, 12)
+    let high = SSHHostPicker.railOffset(beside: .init(x: 4, y: 8, width: 28, height: 28), height: 224)
+    XCTAssertEqual(high.height, 8)
     XCTAssertEqual(SSHHostPicker.railOffset(beside: nil, height: 224), .init(width: rail, height: 140))
   }
 

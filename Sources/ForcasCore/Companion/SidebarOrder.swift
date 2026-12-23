@@ -55,9 +55,10 @@ public struct SidebarOrder: Equatable, Sendable {
   mutating func adoptPins(from preferences: any PreferencesStoring) {
     let key = "companion.pins"
     guard let saved = preferences.stringArray(forKey: key), !saved.isEmpty else { return }
-    let pins = GroupRetention(
-      pinned: saved.compactMap { try? JSONDecoder().decode(GroupRetention.Key.self, from: Data($0.utf8)) }
-    ).pinned
+    var seen = Set<GroupRetention.Key>()
+    let pins = saved.compactMap {
+      try? JSONDecoder().decode(GroupRetention.Key.self, from: Data($0.utf8))
+    }.filter { seen.insert($0).inserted }
     for (level, ids) in [
       (Level.worktrees, pins.compactMap { if case .worktree = $0 { $0.orderKey } else { nil } }),
       (.hosts, pins.compactMap { if case .host = $0 { $0.orderKey } else { nil } })
@@ -123,10 +124,5 @@ extension CompanionStore {
     order = next
     order.save(level, to: preferences)
     rebuild()
-  }
-
-  public func reorderBot(_ source: CompanionTarget, before destination: CompanionTarget) {
-    guard source.mode == .bots, destination.mode == .bots else { return }
-    reorder(source, onto: destination)
   }
 }

@@ -19,7 +19,7 @@ struct BotRequest: Identifiable, Equatable {
     guard group.id.mode == .bots else { return [] }
     let session = store.session
     var requests: [Self] = []
-    for row in group.leaves {
+    for row in group.entries {
       let count = requests.count
       if store.detailTarget == row.id, let chat = row.id.session, session.activeSessionId == chat {
         for entry in session.chat.workerFeeds?.approvals.pinned ?? [] {

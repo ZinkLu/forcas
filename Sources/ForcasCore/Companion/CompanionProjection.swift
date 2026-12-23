@@ -10,22 +10,27 @@ extension CompanionStore {
       let bot = value.bot
       let id = CompanionTarget.bot(source: value.source.id, bot: bot.id, chat: nil)
       guard value.source.isShown, bot.hostId == "local" else { continue }
-      let chats = (store.outline.chats[bot.id] ?? []).filter { !$0.closed }
-      let names = WorkspaceTitles.chats(chats)
-      let rows = chats.map { row in
+      let open = (store.outline.chats[bot.id] ?? []).filter { !$0.closed }
+      let home = store.mainChat(of: bot.id)
+      let side = open.filter { $0.sessionID != home }
+      let names = WorkspaceTitles.chats(side)
+      func row(_ chat: OrcaBotChatRow, _ title: String) -> CompanionRow {
         chatRow(
-          .bot(source: value.source.id, bot: bot.id, chat: row.sessionID), chat: row, source: value.source,
-          title: names[row.id] ?? row.displayTitle, icon: .symbol("bubble.left"))
+          .bot(source: value.source.id, bot: bot.id, chat: chat.sessionID), chat: chat, source: value.source,
+          title: title, icon: .asset("chat-bubble"))
       }
+      let main = open.first { $0.sessionID == home }.map { row($0, "Main Chat") }
+      let rows = side.map { row($0, names[$0.id] ?? $0.displayTitle) }
+      let entries = (main.map { [$0] } ?? []) + rows
       let count = value.source.isReachable ? store.needsYouCounts[bot.id] ?? 0 : 0
-      let mark = count > 0 ? CompanionActivity.needsYou : rows.map(\.activity).max() ?? .idle
+      let mark = count > 0 ? CompanionActivity.needsYou : entries.map(\.activity).max() ?? .idle
       let icon = CompanionIcon.bot(
         data: store.botAvatarData[bot.id], avatar: bot.avatar, color: bot.avatarColor)
       let header = CompanionRow(
-        id, title: bot.name, icon: icon, activity: mark, updated: rows.map(\.updated).max() ?? 0,
+        id, title: bot.name, icon: icon, activity: mark, updated: entries.map(\.updated).max() ?? 0,
         agent: bot.agent)
       waiting[id] = count
-      groups.append(.init(header: header, rows: rows))
+      groups.append(.init(header: header, main: main, rows: rows))
     }
     let statuses = Dictionary(
       uniqueKeysWithValues: directory.sources.filter { !$0.session.drivesSidebar }.map { source in
@@ -82,7 +87,7 @@ extension CompanionStore {
           agent: nil, worktree: path)
       }
       let header = CompanionRow(.host(host.id), title: host.title, icon: .host(local: host.local))
-      return .init(header: header, rows: rows, pinned: retention.pinned.contains(key))
+      return .init(header: header, rows: rows)
     }
     let next = CompanionSnapshot(
       bots: order.arranged(groups, .bots, id: \.id.orderKey),
@@ -135,7 +140,7 @@ extension CompanionStore {
     let rows = tabs.compactMap { tab -> CompanionRow? in
       let route = CompanionTarget.worktree(source: source.id, key: key, tab: tab.id)
       if let chat = tab.chat {
-        let icon = CommandIcons.agent(chat.agent).map(CompanionIcon.asset) ?? .symbol("bubble.left")
+        let icon = CompanionIcon.asset(CommandIcons.agent(chat.agent) ?? "chat-bubble")
         return chatRow(
           route, chat: summaries[chat.id] ?? chat, source: source, title: names[tab.id] ?? tab.title,
           icon: icon)
@@ -148,11 +153,9 @@ extension CompanionStore {
       }
       return nil
     }
-    let pinned = identity.groupKey.map { retention.pinned.contains($0) } ?? false
-    let label = hostLabel(for: key.host, source: source)
     return .init(
       identity, title: tree.title, baseBranch: tree.baseBranch,
-      host: label, rail: index % 3, pinned: pinned, rows: rows)
+      host: hostLabel(for: key.host, source: source), rail: index % 3, rows: rows)
   }
 
   func inferredTabs(in tree: WorkspaceProjectGroup.Tree) -> [OrcaWorkspaceTab] {
@@ -190,12 +193,8 @@ extension CompanionStore {
     let mark = CompanionActivity(
       status: status.status,
       unread: !viewing && reads.unread(key, at: readStamp, hostUnseen: chat.unread || chat.unseen))
-    let workers =
-      id.mode == .bots && !chat.workers.isEmpty
-      ? SidebarWorkers(tree: chat.workers, key: key, reads: &reads, viewing: viewing) : nil
     return .init(
-      id, title: title, icon: icon, activity: max(mark, workers?.activity ?? .idle),
-      updated: updated, agent: chat.agent ?? status.agent, workers: workers)
+      id, title: title, icon: icon, activity: mark, updated: updated, agent: chat.agent ?? status.agent)
   }
 
   private func terminalRow(

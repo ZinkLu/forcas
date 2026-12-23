@@ -6,9 +6,8 @@ extension ForcasStore {
   /// row, but an old journal read cannot keep a background Unix chat working.
   func sidebarStatus(_ chat: OrcaBotChatRow, workspace: String) -> OrcaSessionStatus {
     let stamp = max(chat.lastActivityAt, chat.completedAt ?? 0)
-    let independentGate =
-      chat.workerAttention
-      || (chat.home && chat.activity == .attention && chat.completedAt != nil)
+    // A Worker that waits says nothing about the chat it belongs to.
+    let independentGate = chat.home && chat.activity == .attention && chat.completedAt != nil
     let summary = OrcaSessionStatus(
       sessionId: chat.sessionID, workspaceId: workspace, agent: chat.agent ?? "",
       status: independentGate ? .attention : chat.activity ?? .idle,

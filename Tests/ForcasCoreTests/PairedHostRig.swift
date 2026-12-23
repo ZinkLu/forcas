@@ -217,7 +217,7 @@ final class Rig {
     let leaves = shown.projects.flatMap(\.leaves).filter { $0.id.owner == owner }
     return Rows(
       bots: shown.bots.filter { $0.id.owner == owner }.count,
-      chats: shown.bots.flatMap(\.rows).filter { $0.id.owner == owner }.count,
+      chats: shown.bots.flatMap(\.entries).filter { $0.id.owner == owner }.count,
       projects: shown.projects.filter { group in
         group.id.owner == owner || group.branches.contains { $0.id.owner == owner }
       }.count,

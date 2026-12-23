@@ -27,13 +27,6 @@ struct ContextActions: View {
           ui.show(.newSession(parent, worktree: true))
         }
       }
-      if let key = parent.groupKey {
-        let pinned = ui.store.retention.pinned.contains(key)
-        ChoiceRow(title: pinned ? "Unpin Group" : "Pin Group", icon: .asset(pinned ? "pin-off" : "pin")) {
-          ui.show(nil)
-          ui.store.togglePin(parent)
-        }
-      }
       if target.isLeaf {
         Rectangle().fill(glass.hairline).frame(height: 1)
         ChoiceRow(
@@ -80,19 +73,17 @@ struct SessionList: View {
   @State private var keyboardPointer: CGPoint?
 
   /// Read through the store, so the keys follow sessions that open or close while the list is up.
-  private var targets: [CompanionTarget] { (ui.store.group?.leaves ?? group.leaves).map(\.id) }
+  private var targets: [CompanionTarget] { (ui.store.group ?? group).entries.map(\.id) }
 
   var body: some View {
     let rows = group.leaves
     let pending = requests
-    let active = cursor.current(in: rows.map(\.id), selected: ui.store.selection)
+    let active = cursor.current(in: group.entries.map(\.id), selected: ui.store.selection)
     VStack(spacing: 4) {
-      HStack(spacing: 8) {
-        IdentityGlyph(icon: group.header.icon, size: 14)
-        Text(verbatim: group.header.title).font(CompanionType.label.medium).lineLimit(1).truncationMode(.tail)
-        Spacer(minLength: 0)
-        GroupTools(ui: ui, group: group, compact: true)
-      }.foregroundStyle(glass.primary).padding(.horizontal, 8).frame(height: 28)
+      GroupHeading(
+        ui: ui, group: group, selected: group.main.map { $0.id == ui.store.selection } ?? false,
+        active: group.main.map { $0.id == active } ?? false
+      ).frame(height: 28)
       if !pending.isEmpty {
         Button {
           pendingOnly.toggle()
@@ -262,7 +253,6 @@ struct GroupContext: View {
   @Environment(\.glassPalette) private var glass
   var body: some View {
     let branch = group.branches.first { $0.id == target }
-    let pinned = branch?.pinned ?? group.pinned
     VStack(spacing: 12) {
       if let branch {
         HStack(spacing: 4) {
@@ -276,20 +266,15 @@ struct GroupContext: View {
       } else {
         ContextChip(group: group)
       }
-      HStack(spacing: 8) {
-        if target.groupKey != nil {
-          CreationButton(title: "Terminal", icon: "plus", primary: true) {
-            Task { await ui.store.createTerminal(in: target) }
-          }
-          CreationButton(title: pinned ? "Unpin" : "Pin", icon: pinned ? "pin-off" : "pin") {
-            ui.store.togglePin(target)
-          }
-        } else {
-          PillButton(
-            target.mode == .bots ? "New Chat" : "New Session", symbol: "plus", primary: true, height: 32
-          ) {
-            ui.create(target)
-          }
+      if target.groupKey != nil {
+        CreationButton(title: "Terminal", icon: "plus", primary: true) {
+          Task { await ui.store.createTerminal(in: target) }
+        }
+      } else {
+        PillButton(
+          target.mode == .bots ? "New Chat" : "New Session", symbol: "plus", primary: true, height: 32
+        ) {
+          ui.create(target)
         }
       }
     }.frame(maxWidth: .infinity, maxHeight: .infinity).padding(16)

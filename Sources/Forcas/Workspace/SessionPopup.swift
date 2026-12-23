@@ -135,7 +135,7 @@ struct SessionPopup: View {
   @ViewBuilder private var actions: some View {
     if bot, let group {
       HStack(spacing: 8) {
-        Avatar(row: group.header, pip: false)
+        Avatar(row: group.header)
         Text(verbatim: group.header.title).font(.chat(12, medium: true))
         Spacer(minLength: 4)
         if let hostLabel { Text(verbatim: hostLabel).font(.chat(10)).foregroundStyle(glass.tertiary) }

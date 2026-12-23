@@ -459,6 +459,11 @@ final class IslandWindowController: NSObject {
       // Keep tracking even when the SwiftUI view that began the gesture changes form.
       trackDrag()
     }
+    let local = CGPoint(x: event.locationInWindow.x, y: panel.frame.height - event.locationInWindow.y)
+    if let row = ui.rowDrag {
+      if event.type == .leftMouseDragged { row.move(local.y) }
+      if event.type == .leftMouseUp { row.drop() }
+    }
     if sticky, event.type == .keyDown, event.keyCode == ShellKeyCode.escape,
       (panel.firstResponder as? any NSTextInputClient)?.hasMarkedText() != true
     {
@@ -473,8 +478,6 @@ final class IslandWindowController: NSObject {
     guard animation == nil, event.type == .rightMouseDown || event.type == .leftMouseDown else {
       return false
     }
-    let p = event.locationInWindow
-    let local = CGPoint(x: p.x, y: panel.frame.height - p.y)
     let secondary = event.type == .rightMouseDown || event.modifierFlags.contains(.control)
     ui.dismissOutside(local, secondary: secondary)
     if secondary, !ui.hasPresentation, let row = ui.sidebarTargets.first(where: { $0.value.contains(local) })

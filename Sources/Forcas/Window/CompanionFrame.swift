@@ -113,27 +113,38 @@ private struct OverlayHost: View {
   var body: some View {
     if let overlay = ui.overlay {
       let size = ui.companion.size
+      let base = base(of: overlay, size: size)
       ZStack(alignment: .topLeading) {
         if overlay.dim {
           Rectangle().fill(glass.scrim).contentShape(Rectangle())
             .onTapGesture { ui.show(nil) }
         }
         panel(overlay, size: size)
-
           .frameInCompanion { frame in
             guard ui.overlay == overlay else { return }
             ui.overlayFrame = frame
             if overlay == .hosts { pickerHeight = frame.height }
             if case .newSession = overlay { pickerHeight = frame.height }
           }
+          .frame(height: base, alignment: .bottom)
           .offset(offset(for: overlay, size: size))
           .transition(
             .asymmetric(
-              insertion: .scale(scale: 0.98, anchor: .top).combined(with: .opacity),
+              insertion: .scale(scale: 0.98, anchor: base == nil ? .top : .bottomLeading)
+                .combined(with: .opacity),
               removal: .identity))
       }.frame(width: size.width, height: size.height, alignment: .topLeading)
         .tint(glass.accent).focusEffectDisabled()
     }
+  }
+
+  /// Subscriptions grow upwards from Usage. They hang from the header only when its button opened them.
+  private var risesFromUsage: Bool { (ui.opener?.minX ?? 0) < ui.companion.leading }
+
+  /// The lower edge of a panel that grows upwards.
+  private func base(of value: CompanionOverlay, size: CGSize) -> CGFloat? {
+    guard value == .subscriptions, risesFromUsage else { return nil }
+    return size.height - (store.minimal ? 12 : CompanionLayout.footer)
   }
 
   private func offset(for value: CompanionOverlay, size: CGSize) -> CGSize {
@@ -141,11 +152,12 @@ private struct OverlayHost: View {
     switch value {
     case .newSession(let target, _):
       let row = ui.sidebarTargets[target]
-      let top = min((row?.midY ?? 112) - 24, CompanionLayout.height - 12 - max(164, pickerHeight))
       return .init(
-        width: store.minimal ? CompanionLayout.rail + 4 : CompanionLayout.sidebar - 16,
-        height: max(12, floor(top / 4) * 4))
-    case .subscriptions: return .init(width: right - 376, height: 52)
+        width: store.minimal ? CompanionLayout.rail + 4 : CompanionLayout.sidebar - 8,
+        height: ui.companion.popoverTop(row?.minY ?? 88, height: max(164, pickerHeight)))
+    case .subscriptions:
+      guard risesFromUsage else { return .init(width: right - 376, height: 52) }
+      return .init(width: store.minimal ? CompanionLayout.rail + 4 : 12, height: 0)
     case .ports: return .init(width: right - 344, height: 52)
     case .quickJump: return .init(width: (size.width - 528) / 2, height: 96)
     case .hosts:

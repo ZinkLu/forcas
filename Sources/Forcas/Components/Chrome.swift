@@ -20,8 +20,10 @@ enum CompanionType: CGFloat, CaseIterable {
 struct CompanionLayout: Equatable {
   static let height: CGFloat = 632
   static let header: CGFloat = 44
+  /// The bottom of the sidebar with its two buttons and Usage.
+  static let footer: CGFloat = 44
   static let drawerExpansion: CGFloat = 216
-  static let rail: CGFloat = 44
+  static let rail: CGFloat = 36
   static let sidebar: CGFloat = 240
   static let drawer: CGFloat = 208
   static let hairline: CGFloat = 0.5
@@ -35,11 +37,9 @@ struct CompanionLayout: Equatable {
   var leading: CGFloat { minimal ? Self.rail : Self.sidebar }
   var center: CGFloat { size.width - leading - (files ? Self.drawer : 0) }
 
-  /// The top of a popover beside the rail: on the 4 pt grid and at least 12 pt inside the
-  /// companion's top and bottom edges, whatever its height.
-  static func railPopoverTop(_ proposed: CGFloat, height: CGFloat) -> CGFloat {
-    let lowest = floor((Self.height - height - (height >= 464 ? 20 : 12)) / 4) * 4
-    return max(12, min(lowest, floor(proposed / 4) * 4))
+  /// The top of a popover beside a row. It stays 8 pt inside the window, whatever its height.
+  func popoverTop(_ proposed: CGFloat, height: CGFloat) -> CGFloat {
+    floor(max(8, min(size.height - 8 - height, proposed)))
   }
 }
 

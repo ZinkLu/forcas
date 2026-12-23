@@ -81,4 +81,36 @@ final class BotChatWorkerTests: XCTestCase {
     XCTAssertEqual(merged.first?.title, "Newest")
     XCTAssertNil(BotChatTreeWorker(["key": "row", "title": "A", "state": "unknown", "startedAt": 1]))
   }
+
+  func testEarlierWorkersAreAskedForAfterTheLastOneShown() async throws {
+    let tree = BotChatWorkers(
+      chatId: "root",
+      raw: [
+        "finished": [["key": "one", "state": "done", "title": "A", "startedAt": 3, "settledAt": 7]],
+        "finishedTotal": 3
+      ])
+    let page: JSONValue = [
+      "chatId": "root",
+      "finished": [
+        ["key": "two", "state": "done", "title": "B", "startedAt": 1, "settledAt": 4],
+        ["key": "three", "state": "failed", "title": "C", "startedAt": 0, "settledAt": 2]
+      ]
+    ]
+    let host = CompanionRPCFixture([
+      "bots.chatTree": [
+        ["botId": "bot", "chats": [["chatId": "other", "finished": []], page]],
+        ["botId": "another", "chats": [page]]
+      ]
+    ])
+    let earlier = try await tree.readEarlier(botId: "bot", after: tree.finished.last, on: host)
+    XCTAssertEqual(tree.mergedFinished(earlier).map(\.key), ["one", "two", "three"])
+    let sent = await host.calls.map(\.params)
+    XCTAssertEqual(
+      sent, [["botId": "bot", "chatId": "root", "finishedAfter": ["at": .double(7), "key": "one"]]])
+    // An answer about another Bot is no answer.
+    do {
+      _ = try await tree.readEarlier(botId: "bot", after: nil, on: host)
+      XCTFail("It took another Bot's workers")
+    } catch {}
+  }
 }

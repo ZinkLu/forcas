@@ -1858,17 +1858,13 @@ extension ForcasStoreTests {
     XCTAssertNotNil(app.snapshot.row(other))
     app.rebuild()
     XCTAssertNotNil(app.snapshot.parent(branch))
-    app.togglePin(branch)
-    XCTAssertEqual(app.retainedContext, branch)
-    XCTAssertTrue(app.retention.pinned.contains(try XCTUnwrap(branch.groupKey)))
     await app.select(other)
+    XCTAssertNil(app.snapshot.parent(branch)?.branches.first { $0.id == branch }, "an empty group goes")
     XCTAssertTrue(app.session === west.session)
     let restored = CompanionStore(primary: root, preferences: prefs)
     restored.rebuild()
     XCTAssertNil(prefs.lists["companion.pins"])
     XCTAssertNil(restored.snapshot.parent(branch))
-    app.togglePin(branch)
-    XCTAssertNil(app.snapshot.parent(branch)?.branches.first(where: { $0.pinned }))
     XCTAssertTrue(restored.quickJump("main").contains { $0.id == .show(branch) })
     let eastRequests = await factory.first.calls.filter { $0.method == "session.tabs.close" }
     let westRequests = await factory.second.calls.filter { $0.method == "session.tabs.close" }
@@ -2155,14 +2151,15 @@ extension ForcasStoreTests {
     defer { app.stop() }
     app.start()
     try await eventually {
-      guard app.snapshot.bots.first?.rows.count == 2, app.snapshot.terminals.first?.rows.count == 1,
+      guard app.snapshot.bots.first?.entries.count == 2, app.snapshot.terminals.first?.rows.count == 1,
         app.primary.navigation.catalog != nil
       else { return false }
       return await ws.calls.contains { $0.method == "accounts.list" }
     }
     await app.prefetchAll()
     let bot = try XCTUnwrap(app.snapshot.bots.first)
-    XCTAssertEqual(bot.rows.map(\.activity), [.unread, .working])
+    XCTAssertEqual(bot.main?.activity, .unread)
+    XCTAssertEqual(bot.rows.map(\.activity), [.working])
     XCTAssertEqual(bot.header.activity, .working)
     XCTAssertEqual(app.primary.workingRows.first?.activeSessionId, "other")
     XCTAssertEqual(app.snapshot.terminals.first?.rows.first?.activity, .idle)
@@ -2220,7 +2217,7 @@ extension ForcasStoreTests {
       ]
     }
     app.start()
-    try await eventually { app.snapshot.bots.first?.rows.count == 2 }
+    try await eventually { app.snapshot.bots.first?.entries.count == 2 }
     let home = CompanionTarget.bot(source: "primary", bot: "same", chat: "sid")
     let second = CompanionTarget.bot(source: "primary", bot: "same", chat: "other")
     await app.select(home)
@@ -2275,7 +2272,7 @@ extension ForcasStoreTests {
     defer { app.stop() }
     app.start()
     try await eventually {
-      guard app.snapshot.bots.first?.rows.count == 2 else { return false }
+      guard app.snapshot.bots.first?.entries.count == 2 else { return false }
       return await ws.subscribedMethods.contains("runtime.clientEvents.subscribe")
     }
     let home = CompanionTarget.bot(source: "primary", bot: "same", chat: "sid")
@@ -2294,7 +2291,7 @@ extension ForcasStoreTests {
         ]
       ])
     try await eventually { app.snapshot.row(second)?.activity == .needsYou }
-    XCTAssertEqual(app.snapshot.bots.first?.rows.count, 2)
+    XCTAssertEqual(app.snapshot.bots.first?.entries.count, 2)
     XCTAssertEqual(app.selected?.activity, .idle)
     await ws.emit(
       method: "agentSession.subscribeStatus",
@@ -2427,7 +2424,7 @@ extension ForcasStoreTests {
     defer { app.stop() }
     app.start()
     try await eventually {
-      guard app.snapshot.bots.first?.rows.count == 2, app.primary.navigation.catalog != nil else {
+      guard app.snapshot.bots.first?.entries.count == 2, app.primary.navigation.catalog != nil else {
         return false
       }
       return await ws.subscribedMethods.contains("runtime.clientEvents.subscribe")
@@ -2768,7 +2765,7 @@ extension ForcasStoreTests {
       ["page": ["sessionId": params?["sessionId"] ?? .null, "items": [], "working": false, "fence": 2]]
     }
     app.start()
-    try await eventually { app.snapshot.bots.first?.rows.count == 2 }
+    try await eventually { app.snapshot.bots.first?.entries.count == 2 }
     await app.select(.bot(source: "primary", bot: "same", chat: "sid"))
     let store = app.session
     XCTAssertEqual(store.activeSessionId, "sid")

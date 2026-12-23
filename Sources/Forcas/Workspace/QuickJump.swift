@@ -188,7 +188,7 @@ struct QuickJump: View {
     } label: {
       HStack(spacing: 8) {
         if let row = identity.avatar {
-          Avatar(row: row, size: 18, highlighted: active, pip: false).frame(width: 16, height: 16)
+          Avatar(row: row, size: 16)
         } else {
           IdentityGlyph(icon: identity.icon, size: 16).foregroundStyle(
             active ? glass.primary : glass.secondary)

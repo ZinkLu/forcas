@@ -128,17 +128,17 @@ final class OffscreenTests: XCTestCase {
             mode == .bots ? "bots" : "projects", scheme: scheme, size: ui.companion.size,
             CompanionFrame(ui: ui) { conversation })
         }
-        XCTAssertEqual(ui.anchors["traffic"]?.midY, 30)
+        XCTAssertEqual(ui.anchors["traffic"]?.midY, 22)
         XCTAssertEqual(ui.anchors["subscriptions"]?.midY, 22)
-        XCTAssertEqual(ui.anchors["avatar"]?.midX, 32)
-        XCTAssertEqual(ui.anchors["groupAction"]?.midX, 210)
-        XCTAssertEqual(ui.anchors["groupAction"]?.size, .init(width: 20, height: 20))
-        if mode != .term { XCTAssertEqual(ui.anchors["status"]?.midX, 210) }
+        XCTAssertEqual(ui.anchors["avatar"]?.midX, 30)
+        XCTAssertEqual(ui.anchors["groupAction"]?.midX, 212)
+        XCTAssertEqual(ui.anchors["groupAction"]?.size, .init(width: 24, height: 24))
+        if mode != .term { XCTAssertEqual(ui.anchors["status"]?.midX, 212) }
         let row = try XCTUnwrap(ui.store.selection.flatMap { ui.sidebarTargets[$0] })
         XCTAssertEqual(row.minX, 40)
         XCTAssertEqual(row.width, 188)
         XCTAssertEqual(row.height, 28)
-        XCTAssertEqual(row.minY, mode == .projects ? 154 : 132)
+        XCTAssertEqual(row.minY, mode == .projects ? 152 : 124)
       }
     }
   }
@@ -163,13 +163,13 @@ final class OffscreenTests: XCTestCase {
       ui.overlay = overlay
       if name == "cascade" {
         ui.hover.enter(
-          RenderExamples.project, anchor: .init(x: 11, y: 189, width: 34, height: 34), immediate: true)
+          RenderExamples.project, anchor: .init(x: 4, y: 148, width: 28, height: 28), immediate: true)
         await Task.yield()
       }
       if name == "cascade" || name == "quick-create" {
         let position =
           minimal
-          ? CGRect(x: 268, y: 200, width: 20, height: 20) : CGRect(x: 200, y: 132, width: 20, height: 20)
+          ? CGRect(x: 248, y: 196, width: 24, height: 24) : CGRect(x: 200, y: 124, width: 24, height: 24)
         ui.hover.enterBranch(RenderExamples.branch, anchor: position, immediate: true)
         await Task.yield()
       }
@@ -181,7 +181,7 @@ final class OffscreenTests: XCTestCase {
           let chat = try RenderExamples.chatContent(mode, approval: name == "approval")
           try await render(name, scheme: scheme, size: ui.companion.size, CompanionFrame(ui: ui) { chat })
         }
-        if name == "quick-create" { XCTAssertEqual(ui.anchors["worktreeAction"]?.midX, 210) }
+        if name == "quick-create" { XCTAssertEqual(ui.anchors["worktreeAction"]?.midX, 212) }
         if name.hasPrefix("minimal-hosts") { try checkRailHostPicker(ui, low: name.hasSuffix("low")) }
       }
       ui.hover.clear()
@@ -221,8 +221,8 @@ final class OffscreenTests: XCTestCase {
     XCTAssertEqual(picker.origin.x, CompanionLayout.rail + 4, accuracy: 0.5)
     XCTAssertEqual(
       picker.origin.y, SSHHostPicker.railOffset(beside: add, height: height).height, accuracy: 0.5)
-    XCTAssertGreaterThanOrEqual(picker.minY, 12)
-    XCTAssertLessThanOrEqual(picker.maxY, CompanionLayout.height - 12 + 0.5)
+    XCTAssertGreaterThanOrEqual(picker.minY, 8)
+    XCTAssertLessThanOrEqual(picker.maxY, CompanionLayout.height - 8 + 0.5)
     XCTAssertTrue((picker.minY...picker.maxY).contains(add.midY))
     if low {
       XCTAssertGreaterThan(add.midY - SSHHostPicker.fieldCenter, picker.minY + 8)

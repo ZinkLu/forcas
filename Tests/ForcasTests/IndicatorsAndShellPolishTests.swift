@@ -121,8 +121,7 @@ final class IndicatorsAndShellPolishTests: XCTestCase {
   func testDismissalLeavesUnownedKeysAndIMEAlone() throws {
     let ui = try indicator(needs: 2, quota: false)
     XCTAssertFalse(ui.routeKey(53, composing: false))
-    ui.show(.subscriptions)
-    ui.anchors["subscriptions"] = .init(x: 600, y: 16, width: 52, height: 28)
+    ui.toggle(.subscriptions, from: .init(x: 600, y: 16, width: 52, height: 28))
     ui.overlayFrame = .init(x: 440, y: 52, width: 376, height: 300)
     ui.dismissOutside(.init(x: 512, y: 200))
     ui.dismissOutside(.init(x: 620, y: 34))
@@ -275,7 +274,7 @@ final class IndicatorsAndShellPolishTests: XCTestCase {
       let view = CompanionFrame(ui: ui) { content }
       for scheme in [ColorScheme.light, .dark] {
         _ = try await render(view, ui.companion.size, scheme, name)
-        if !minimal { XCTAssertEqual(ui.anchors["traffic"]?.midY, 30) }
+        XCTAssertEqual(ui.anchors["traffic"]?.minY, 12)
         if files { XCTAssertEqual(ui.anchors["drawer"]?.maxX, 1080) }
       }
     }

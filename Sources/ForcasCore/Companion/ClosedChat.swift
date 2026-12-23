@@ -98,7 +98,11 @@ extension CompanionStore {
 }
 
 extension ForcasStore {
+  /// The Bot's Main Chat, under the ID that its journal has now. A `/clear` changes that one.
   func mainChat(of bot: String) -> String? {
-    bots.first { $0.id == bot }?.chatSessionId ?? outline.chats[bot]?.first { $0.home }?.sessionID
+    let known = bots.first { $0.id == bot }?.chatSessionId
+    let open = (outline.chats[bot] ?? []).filter { !$0.closed }
+    let row = open.first(where: \.home) ?? open.first { $0.id == known || $0.sessionID == known }
+    return row?.sessionID ?? known
   }
 }

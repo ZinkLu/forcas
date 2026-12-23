@@ -47,8 +47,12 @@ enum RenderExamples {
     {
       let id = CompanionTarget.bot(source: "desktop", bot: name, chat: nil)
       let icon = CompanionIcon.bot(data: nil, avatar: name == "firebuddy" ? "bot" : nil, color: "#E07B00")
+      let main = CompanionRow(
+        .bot(source: "desktop", bot: name, chat: name + "-home"), title: "Main Chat",
+        icon: .asset("chat-bubble"), agent: "claude")
       return .init(
-        header: .init(id, title: name, icon: icon, activity: activity, agent: "claude"), rows: rows)
+        header: .init(id, title: name, icon: icon, activity: activity, agent: "claude"), main: main,
+        rows: rows)
     }
     return [
       bot(
@@ -88,8 +92,7 @@ enum RenderExamples {
       }
       return .init(
         id, title: label, baseBranch: OrcaBranch("refs/heads/" + label),
-        host: remote ? "rzbox" : "Local", rail: remote ? 1 : 0,
-        pinned: !remote, rows: tasks)
+        host: remote ? "rzbox" : "Local", rail: remote ? 1 : 0, rows: tasks)
     }
     func repo(_ name: String, _ count: Int, _ branches: [CompanionBranch] = []) -> CompanionGroup {
       .init(
@@ -145,7 +148,7 @@ enum RenderExamples {
         header: .init(.host(item.id), title: item.title, icon: .host(local: item.local)),
         rows: rows.map { handle, title, icon in
           .init(.terminal(host: item.id, handle: handle), title: title, icon: .asset(icon))
-        }, pinned: index < 2)
+        })
     }
     return [
       host(0, [("a", "htop", "activity"), ("b", "nvidia-smi", "activity")]),
@@ -183,9 +186,24 @@ enum RenderExamples {
     ]
   }
 
+  /// `count` accounts on one host, the first at 48 %.
+  static func quotas(accounts count: Int) throws -> [HostQuotas] {
+    let accounts = try (0..<count).map { index in
+      try XCTUnwrap(
+        OrcaAccountUsage.parse([
+          "status": "ok", "account": ["email": .string("dev\(index)@example.test")],
+          "rateLimits": [
+            "provider": "codex", "status": "ok", "planType": "Pro",
+            "session": ["usedPercent": .int(Int64(48 - index)), "windowMinutes": 300]
+          ]
+        ])?.first)
+    }
+    return [.init(id: "local", label: "Local", accounts: accounts)]
+  }
+
   static func window(
     _ mode: CompanionMode, minimal: Bool = false, empty: Bool = false,
-    snapshot custom: CompanionSnapshot? = nil
+    snapshot custom: CompanionSnapshot? = nil, usage: [HostQuotas]? = nil, shown: Int = 2
   ) async throws -> CompanionUI {
     let prefs = WindowPreferences()
     prefs.save(minimal, key: "companion.minimal")
@@ -201,8 +219,8 @@ enum RenderExamples {
       }
     let store = CompanionStore(
       primary: ForcasStore(portInventory: SamplePorts()), preferences: prefs, preview: snapshot,
-      mode: mode, selected: selection, initialUsage: try quotas())
-    for entry in store.subscriptions.entries.prefix(2) { store.subscriptions.togglePin(entry.id) }
+      mode: mode, selected: selection, initialUsage: try usage ?? quotas())
+    for entry in store.subscriptions.entries.prefix(shown) { store.subscriptions.togglePin(entry.id) }
     store.subscriptions.showInPill = true
     await store.forwards.refresh()
     return CompanionUI(store: store)

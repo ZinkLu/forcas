@@ -20,142 +20,116 @@ extension View {
   }
 }
 
-/// Keep the rail's hit area independent of the cropped artwork.
-struct SidebarAvatar: View {
-  let row: CompanionRow
-  var rail = false
-  var selected = false
-  @Environment(\.glassPalette) private var glass
-
-  var artworkSize: CGFloat { 24 }
-  var tileSize: CGFloat { rail ? 36 : artworkSize }
-
-  var body: some View {
-    Avatar(row: row, size: artworkSize, highlighted: selected, pip: false)
-      .overlay(alignment: .bottomTrailing) {
-        if row.visibleActivity() != .idle {
-          ActivityDot(row.visibleActivity().mark).background(glass.shell.opacity(0.72), in: Circle()).offset(
-            x: 3, y: 3)
-        }
-      }
-      .frame(width: tileSize, height: tileSize)
-      .glassBox(
-        rail && selected ? glass.selected : .clear, radius: 10,
-        stroke: rail && selected ? glass.subtle : .clear)
-  }
-}
-
-struct GroupTools: View {
-  let ui: CompanionUI
-  let group: CompanionGroup
-  var hovered = false
-  var compact = false
-  @Environment(\.glassPalette) private var glass
-  @Environment(\.accessibilityReduceMotion) private var reduce
-
-  var body: some View {
-    HStack(spacing: compact ? 8 : 4) {
-      if group.id.mode == .projects {
-        HStack(spacing: 4) {
-          Glyph("branch", size: 10).foregroundStyle(glass.tertiary)
-          Text(verbatim: String(group.count)).font(CompanionType.micro.regular)
-            .foregroundStyle(compact ? glass.tertiary : glass.secondary)
-        }
-        .padding(.horizontal, compact ? 8 : 4).frame(height: 20)
-        .glassBox(glass.hover, radius: compact ? 10 : 4, stroke: compact ? .clear : glass.subtle)
-        .accessibilityLabel("\(group.count) worktrees")
-      }
-      if group.id.mode == .term && (group.pinned || hovered || compact) {
-        PinAction(ui: ui, target: group.id, pinned: group.pinned, side: compact ? 20 : 16)
-          .transition(.opacity.combined(with: .scale(scale: 0.8)))
-      }
-      IconAction(
-        group.id.mode == .term ? "New Terminal" : group.id.mode == .bots ? "New Chat" : "New Session",
-        "plus", side: compact ? 24 : 20, size: 12, svg: true
-      ) { ui.create(group.id) }
-      .foregroundStyle(hovered || compact ? glass.secondary : glass.tertiary)
-      .glassBox(compact ? glass.hover : .clear, radius: 12)
-      .saveAnchor("groupAction", in: ui)
+extension CompanionMode {
+  /// What a group's own + makes, for its tooltip.
+  var addition: String {
+    switch self {
+    case .bots: "New Chat"
+    case .projects: "New Task"
+    case .term: "New Terminal"
     }
-    .fixedSize()
-    .animation(reduce ? nil : .spring(duration: 0.2, bounce: 0.08), value: hovered)
   }
 }
 
-struct PinAction: View {
-  let ui: CompanionUI
-  let target: CompanionTarget
-  let pinned: Bool
-  var side: CGFloat = 16
-  @Environment(\.glassPalette) private var glass
-  @Environment(\.accessibilityReduceMotion) private var reduce
-
-  var body: some View {
-    IconAction(pinned ? "Unpin Group" : "Pin Group", "pin", side: side, size: 10, svg: true) {
-      ui.show(nil)
-      withAnimation(reduce ? nil : .spring(duration: 0.24, bounce: 0.08)) {
-        ui.store.togglePin(target)
-      }
-    }
-    .foregroundStyle(glass.tertiary)
-    .glassBox(pinned ? .clear : glass.hover, radius: 4)
-  }
-}
-
+/// The row of a Bot, a project or a host.
+// elyx: controls/sidebar-row.elyx#sidebarRow
 struct GroupHeader: View {
   let ui: CompanionUI
   let group: CompanionGroup
-  let collapsed: Bool
-  var reorder: AnyGesture<DragGesture.Value>?
+  let selected: Bool
+  let folded: Bool
+  /// It floats under the pointer. Its place in the list is a slot meanwhile.
+  var lifted = false
   @State private var hovered = false
+  @State private var more: CGRect = .zero
   @Environment(\.glassPalette) private var glass
 
+  private var activity: CompanionActivity { group.header.visibleActivity() }
+
   var body: some View {
-    let selected = ui.store.selection == group.id
-    let emptyHost = group.id.mode == .term && group.rows.isEmpty && !group.pinned
-    HStack(spacing: 8) {
-      if let reorder {
-        disclosure.highPriorityGesture(reorder)
-      } else {
-        disclosure
-      }
-      GroupTools(ui: ui, group: group, hovered: hovered)
+    if lifted {
+      row.background { LiftedSurface() }
+    } else {
+      row.rowSurface(selected: selected, hovered: hovered)
+        .opacity(group.id.mode == .term && group.rows.isEmpty && !hovered ? 0.72 : 1)
+        .contentShape(Rectangle())
+        .onHover { hovered = $0 }
+        .sidebarAnchor(group.id)
     }
-    .padding(.horizontal, 8).frame(height: 32)
-    .glassBox(selected && !emptyHost ? glass.selected : hovered ? glass.hover : .clear)
-    .opacity(emptyHost && !hovered ? 0.72 : 1)
-    .contentShape(Rectangle())
-    .onHover { hovered = $0 }
-    .sidebarAnchor(group.id)
   }
 
-  private var disclosure: some View {
-    let selected = ui.store.selection == group.id
-    let strong = selected || (collapsed && group.header.activity == .unread)
-    let expandable = !group.rows.isEmpty || !group.branches.isEmpty
-    return Button {
-      if expandable {
-        ui.hover.clear()
-        Task { await ui.store.toggle(group.id) }
-      } else {
-        ui.selectSidebarGroup(group.id)
+  private var row: some View {
+    HStack(spacing: 8) {
+      Button {
+        ui.openRow(of: group)
+      } label: {
+        HStack(spacing: 8) {
+          // Unread stands at the end of the row, where it does not hide a part of the picture.
+          SidebarAvatar(row: group.header, mark: activity == .unread ? .idle : activity.mark)
+            .saveAnchor("avatar", in: ui)
+          Text(verbatim: group.header.title)
+            .font(
+              selected || activity == .unread ? CompanionType.label.medium : CompanionType.label.regular
+            )
+            .foregroundStyle(glass.primary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }.lineLimit(1).truncationMode(.tail).frame(height: SidebarMetrics.header)
+      }.glassControl()
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityValue(spoken)
+      tools
+    }.padding(.leading, 8).padding(.trailing, 4).frame(height: SidebarMetrics.header)
+  }
+
+  private var tools: some View {
+    HStack(spacing: 4) {
+      if activity == .unread {
+        ActivityDot(.unread).frame(width: 8, height: 8)
       }
-    } label: {
-      HStack(spacing: 8) {
-        SidebarAvatar(row: group.header, selected: selected)
-          .saveAnchor("avatar", in: ui)
-        Text(verbatim: group.header.title)
-          .font(strong ? CompanionType.label.medium : CompanionType.label.regular).lineLimit(1)
-          .truncationMode(.tail)
-          .foregroundStyle(glass.primary)
-          .frame(maxWidth: .infinity, alignment: .leading)
-      }.frame(height: 32)
-    }.glassControl()
-      .accessibilityValue(expandable ? (collapsed ? "Collapsed" : "Expanded") : "")
+      if group.id.mode == .projects {
+        Text(verbatim: String(group.count)).font(CompanionType.micro.regular)
+          .foregroundStyle(glass.inkGlassCaption)
+          .accessibilityLabel(group.count == 1 ? "1 worktree" : "\(group.count) worktrees")
+      }
+      if hovered, group.id.mode == .bots {
+        if let host = ui.store.remoteHost(of: group.id) {
+          Text(verbatim: host).font(CompanionType.micro.mono).foregroundStyle(glass.inkGlassCaption)
+            .lineLimit(1).truncationMode(.tail)
+            .frame(maxWidth: 72, alignment: .trailing).fixedSize(horizontal: true, vertical: false)
+        }
+        RowButton("More", "more-dots", tint: glass.secondary) {
+          ui.toggle(.context(group.id, CGPoint(x: more.minX, y: more.maxY + 4)), from: more)
+        }.frameInCompanion { more = $0 }
+      }
+      RowButton(
+        group.id.mode == .term ? "New Terminal" : "New", "plus", lit: hovered,
+        tint: hovered
+          ? glass.primary
+          : selected || activity > .unread || showsTerminals ? glass.secondary : glass.tertiary
+      ) { ui.create(group.id) }
+      .saveAnchor("groupAction", in: ui)
+    }.fixedSize()
+  }
+
+  private var showsTerminals: Bool { group.id.mode == .term && !group.rows.isEmpty }
+
+  private var spoken: String {
+    let folds = !group.rows.isEmpty || !group.branches.isEmpty
+    return [activity.label, folds ? folded ? "Collapsed" : "Expanded" : nil].compactMap { $0 }
+      .joined(separator: ", ")
   }
 }
 
 extension CompanionUI {
+  func openRow(of group: CompanionGroup) {
+    switch store.click(on: group) {
+    case .open(let target): selectSidebarGroup(target)
+    case .fold:
+      hover.clear()
+      Task { await store.toggle(group.id) }
+    }
+  }
+
   func selectSidebarGroup(_ target: CompanionTarget) {
     // Revisiting the retained group itself must not reclaim it.
     if let key = target.groupKey, key == store.retention.retained {
@@ -167,23 +141,26 @@ extension CompanionUI {
   }
 }
 
+/// A chat or a terminal.
+// elyx: controls/sidebar-subrow.elyx#botChatRow
 struct SidebarLeaf: View {
   let ui: CompanionUI
   let row: CompanionRow
   let selected: Bool
   @Environment(\.glassPalette) private var glass
-  @State private var hover = false
+  @State private var hovered = false
 
   var body: some View {
     let activity = row.visibleActivity(selected: selected)
-    let strong = activity.emphasized
     HStack(spacing: 8) {
       Button {
         ui.select(row.id)
       } label: {
         HStack(spacing: 8) {
           if row.id.mode == .bots {
-            Glyph("chat-bubble").foregroundStyle(selected ? glass.primary : glass.tertiary)
+            Glyph("chat-bubble")
+              .foregroundStyle(
+                selected ? glass.accent : activity == .unread ? glass.secondary : glass.tertiary)
           } else {
             IdentityGlyph(icon: row.icon).foregroundStyle(glass.agent)
           }
@@ -191,81 +168,60 @@ struct SidebarLeaf: View {
             .font(
               row.id.isTerminal
                 ? CompanionType.caption.mono
-                : strong ? CompanionType.caption.medium : CompanionType.caption.regular
+                : activity.emphasized ? CompanionType.caption.medium : CompanionType.caption.regular
             )
-            .lineLimit(1).truncationMode(.tail)
+            .foregroundStyle(selected || activity != .idle ? glass.primary : glass.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
-        }.frame(height: 28).foregroundStyle(selected || strong ? glass.primary : glass.secondary)
+        }.lineLimit(1).truncationMode(.tail).frame(height: SidebarMetrics.row)
       }.glassControl().accessibilityAddTraits(selected ? .isSelected : [])
       ZStack {
-        if hover {
-          IconAction(
-            row.id.isTerminal ? "Close Terminal" : "Close Chat", "x-close", side: 20, size: 12, svg: true
+        if hovered {
+          RowButton(
+            row.id.isTerminal ? "Close Terminal" : "Close Chat", "x-close", tint: glass.secondary
           ) {
             Task { await ui.store.close(row.id) }
-          }.foregroundStyle(glass.secondary).disabled(ui.store.busy)
+          }.disabled(ui.store.busy)
         } else if activity != .idle {
           ActivityDot(activity.mark).saveAnchor("status", in: ui)
         }
-      }.frame(width: 20, height: 20)
-    }.padding(.horizontal, 8).frame(height: 28)
-      .glassBox(selected ? glass.selected : hover ? glass.hover : .clear)
-      .contentShape(Rectangle()).onHover { hover = $0 }.sidebarAnchor(row.id)
+      }.frame(width: 24, height: 24)
+    }.padding(.leading, 8).padding(.trailing, 4).frame(height: SidebarMetrics.row)
+      .rowSurface(selected: selected, hovered: hovered)
+      .contentShape(Rectangle()).onHover { hovered = $0 }.sidebarAnchor(row.id)
   }
 }
 
-struct GroupChildren: View {
+struct SidebarLeaves: View {
   let ui: CompanionUI
-  let group: CompanionGroup
+  let rows: [CompanionRow]
   let selected: CompanionTarget?
-  var compact = false
-  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    VStack(spacing: compact ? 12 : 8) {
-      if !group.rows.isEmpty {
-        if compact {
-          rows(group.rows)
-        } else {
-          rows(group.rows).padding(.leading, 8)
-            .overlay(alignment: .leading) { rail(glass.subtle) }
-            .padding(.leading, 20)
-        }
-      }
-      ForEach(group.branches) { branch in
-        VStack(spacing: 2) {
-          WorktreeCap(ui: ui, branch: branch).id(branch.id)
-          if !branch.rows.isEmpty { rows(branch.rows) }
-        }
-        .padding(.leading, compact ? 9 : 8)
-        .overlay(alignment: .leading) { rail(glass.rail(branch.rail)) }
-        .padding(.leading, compact ? 4 : 20)
-      }
-    }
-    .padding(.bottom, compact ? (group.branches.isEmpty ? 0 : 2) : 4)
-  }
-
-  private func rows(_ items: [CompanionRow]) -> some View {
-    VStack(spacing: 4) {
-      if group.id.mode == .bots {
-        ForEach(items) { row in
-          if let workers = row.workers, case .bot(let source, _, _) = row.id {
-            SidebarWorkerParent(
-              ui: ui, row: row, workers: workers, source: source, selected: selected == row.id)
-          } else {
-            SidebarLeaf(ui: ui, row: row, selected: selected == row.id).id(row.id)
-          }
-        }
-      } else {
-        ForEach(items) { row in
-          SidebarLeaf(ui: ui, row: row, selected: selected == row.id).id(row.id)
-        }
+    VStack(spacing: SidebarMetrics.gap) {
+      ForEach(rows) { row in
+        SidebarLeaf(ui: ui, row: row, selected: selected == row.id).id(row.id)
       }
     }
   }
+}
 
-  private func rail(_ color: Color) -> some View {
-    Capsule().fill(color).frame(width: 1).allowsHitTesting(false)
-      .saveAnchor("sidebarRail", in: ui)
+/// The line that holds the rows of a group together.
+struct RailLine: View {
+  let ui: CompanionUI
+  let color: Color
+  let width: CGFloat
+
+  var body: some View {
+    RoundedRectangle(cornerRadius: 1).fill(color).frame(width: width)
+      .saveAnchor("sidebarRail", in: ui).allowsHitTesting(false)
+  }
+}
+
+extension View {
+  /// The rows of a group, with their line below the middle of the avatar.
+  func sidebarRail(_ color: Color, width: CGFloat, in ui: CompanionUI) -> some View {
+    padding(.leading, 28)
+      .overlay(alignment: .leading) { RailLine(ui: ui, color: color, width: width).frame(width: 36) }
+      .padding(.bottom, SidebarMetrics.gap)
   }
 }

@@ -3,6 +3,7 @@ import OrcaProtocol
 
 extension CompanionStore {
   /// Reveal the existing route without suspending its session or reclaiming its retained empty group.
+  /// - Returns: The row to scroll to. That is the Bot's own one for its Main Chat, folded or not.
   public func revealSelectionInSidebar() -> CompanionTarget? {
     guard let selection, let group else { return nil }
     if minimal {
@@ -10,6 +11,7 @@ extension CompanionStore {
       preferences.save(false, key: "companion.minimal")
     }
     if mode != selection.mode { mode = selection.mode }
+    if group.carries(selection) { return group.id }
     if collapsed.contains(group.id) { collapsed.remove(group.id) }
     if case .worktree(let source, let key, _) = selection {
       let branch = CompanionTarget.worktree(source: source, key: key, tab: nil)
@@ -48,7 +50,7 @@ extension CompanionStore {
     if let last = previous[next], snapshot.row(last) != nil, !isOffline(last) {
       await select(last, sidebar: false)
     } else if let first = snapshot.groups(next).first(where: { !isOffline($0.id) }) {
-      let target = first.leaves.first { !isOffline($0.id) }?.id ?? first.id
+      let target = first.entries.first { !isOffline($0.id) }?.id ?? first.id
       await select(target, sidebar: false)
     }
     if next == .term { await refreshTerminals(includeHosts: true) }
@@ -144,21 +146,27 @@ extension CompanionStore {
     session.cancelCreation()
     selection = target
     previous[mode] = target
-    if let parent { collapsed.remove(parent.id) }
+    // A Bot's row carries the selection of its Main Chat, folded or not.
+    if let parent, target.mode != .bots || !parent.carries(target) { collapsed.remove(parent.id) }
     terminalSelection = nil
     var actual = target
     switch target {
-    case .bot(let sourceID, let id, let chat):
+    case .bot(let sourceID, let id, let wanted):
       guard let item = source(sourceID), let bot = item.session.bots.first(where: { $0.id == id }) else {
         return
       }
       let store = item.session
       store.outline.reveal(.bot(id))
-      if let chat, store.outline.chats[id]?.contains(where: { $0.sessionID == chat }) != true {
+      func listed(_ chat: String?) -> Bool {
+        store.outline.chats[id]?.contains { $0.sessionID == chat } == true
+      }
+      if !listed(wanted ?? store.mainChat(of: id)) {
         _ = await validate { await store.loadBotChats(bot, replacing: true) != nil }
       }
       guard request == routeID, !Task.isCancelled else { return }
-      guard chat == nil || store.outline.chats[id]?.contains(where: { $0.sessionID == chat }) == true else {
+      // The Bot itself stands for its Main Chat. An old host may not say which one that is.
+      let chat = wanted ?? store.mainChat(of: id).flatMap { listed($0) ? $0 : nil }
+      guard chat == nil || listed(chat) else {
         selection = nil
         previous[mode] = nil
         error = "Chat no longer available"

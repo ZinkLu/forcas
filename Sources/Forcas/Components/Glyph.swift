@@ -19,6 +19,15 @@ extension CompanionRow {
 
 extension CompanionActivity {
   var emphasized: Bool { self == .unread || self == .needsYou }
+  /// Spoken, and shown where there is only a mark to go by.
+  var label: String? {
+    switch self {
+    case .idle: nil
+    case .unread: "Unread"
+    case .working: "Working"
+    case .needsYou: "Needs You"
+    }
+  }
   var mark: ActivityMark {
     switch self {
     case .idle: .idle
@@ -247,40 +256,5 @@ struct IdentityGlyph: View {
     } else {
       Glyph("repo", size: min(14, size))
     }
-  }
-}
-
-struct Avatar: View {
-  let row: CompanionRow
-  var size: CGFloat = 24
-  var highlighted = false
-  var pip = true
-  @Environment(\.glassPalette) private var glass
-  private var color: Color? {
-    switch row.icon {
-    case .bot(let data, let avatar, let color):
-      data != nil || (avatar != nil && avatar != "bot") ? Color(avatarHex: color) : nil
-    case .project(_, let color): Color(avatarHex: color)
-    default: nil
-    }
-  }
-  private var photo: Bool {
-    switch row.icon {
-    case .bot(.some, _, _), .project(.image, _): true
-    default: false
-    }
-  }
-  var body: some View {
-    let fill = color?.opacity(glass.dark ? 0.23 : 0.2) ?? glass.hover
-    let foreground = color ?? (highlighted ? glass.primary : glass.secondary)
-    IdentityGlyph(icon: row.icon, size: photo ? size : min(14, size - 6))
-      .foregroundStyle(foreground)
-      .frame(width: size, height: size)
-      .glassBox(fill, radius: 6, stroke: photo ? .clear : color?.opacity(0.24) ?? glass.strong)
-      .overlay(alignment: .bottomTrailing) {
-        if pip, row.visibleActivity() != .idle {
-          ActivityDot(row.visibleActivity().mark).background(glass.shell, in: Circle()).offset(x: 2, y: 2)
-        }
-      }
   }
 }

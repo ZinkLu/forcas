@@ -28,7 +28,6 @@ enum CompanionOverlay: Equatable {
 
   var trigger: String? {
     switch self {
-    case .subscriptions: "subscriptions"
     case .ports: "ports"
     case .sessionList: "sessions"
     case .hosts: "sidebarAdd"
@@ -52,6 +51,13 @@ struct SidebarReveal: Identifiable, Equatable {
 /// Window-level presentation state. RPCs and ownership stay in CompanionStore.
 @MainActor
 final class CompanionUI: ObservableObject {
+  /// A row of the sidebar that the pointer carries. The heights are in the window.
+  struct RowDrag {
+    let move: (CGFloat) -> Void
+    let drop: () -> Void
+    let cancel: () -> Void
+  }
+
   let store: CompanionStore
   let hover = RailHover()
   let choices = InlineChoices()
@@ -92,6 +98,10 @@ final class CompanionUI: ObservableObject {
   var onEscape: (@MainActor () -> Bool)?
   var onOverlayChange: (CompanionOverlay?, CompanionOverlay?) -> Void = { _, _ in }
   var overlayFrame: CGRect = .zero
+  /// The control that opened the overlay, when one control among several can.
+  private(set) var opener: CGRect?
+  /// The window goes on with it when the list unloads the row on the way.
+  var rowDrag: RowDrag?
   var anchors: [String: CGRect] = [:]
   var sidebarTargets: [CompanionTarget: CGRect] = [:]
   var companion: CompanionLayout { .init(minimal: store.minimal, files: store.showingFiles) }
@@ -100,13 +110,14 @@ final class CompanionUI: ObservableObject {
     self.store = store
   }
 
-  func show(_ next: CompanionOverlay?) {
+  func show(_ next: CompanionOverlay?, from opener: CGRect? = nil) {
     hover.clear()
     if case .newSession = next, !store.canNavigate {
       overlay = nil
       return
     }
     guard next != overlay else { return }
+    self.opener = opener
     let animate = next != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     withAnimation(animate ? .spring(response: 0.24, dampingFraction: 0.88) : nil) { overlay = next }
   }
@@ -124,7 +135,8 @@ final class CompanionUI: ObservableObject {
       {
         return
       }
-      if !secondary, let key = overlay.trigger, anchors[key]?.contains(point) == true { return }
+      let trigger = overlay.trigger.flatMap { anchors[$0] } ?? opener
+      if !secondary, trigger?.contains(point) == true { return }
       show(nil)
       return
     }
@@ -143,6 +155,10 @@ final class CompanionUI: ObservableObject {
 
   func routeKey(_ key: UInt16, composing: Bool) -> Bool {
     guard !composing else { return false }
+    if key == ShellKeyCode.escape, let rowDrag {
+      rowDrag.cancel()
+      return true
+    }
     // A focused field or an open menu that owns Escape takes it before the presentation around it.
     if key == ShellKeyCode.escape, choices.active == nil, onEscape?() == true { return true }
     guard hasPresentation else { return false }
@@ -162,8 +178,8 @@ final class CompanionUI: ObservableObject {
     }
     return false
   }
-  func toggle(_ item: CompanionOverlay) {
-    show(overlay == item ? nil : item)
+  func toggle(_ item: CompanionOverlay, from opener: CGRect? = nil) {
+    show(overlay == item ? nil : item, from: opener)
   }
   /// Escape closes the innermost presentation: an inline menu, a rail hover panel, then a popover or
   /// sheet. It never closes a document and never folds the island. ⌘W and the traffic lights do that.
