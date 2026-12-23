@@ -227,6 +227,32 @@ struct TerminalBackdrop<Content: View>: View {
   }
 }
 
+/// A terminal that somebody else may be using. It keeps its own size, so the part around the cursor shows.
+private struct WatchedTerminal: View {
+  let screen: TerminalScreen
+  let layout: TerminalLayout
+  let claim: () -> Void
+
+  var body: some View {
+    let size = screen.viewport
+    let hidden = TerminalLayout.hiddenRows(
+      of: size.rows, showing: layout.viewport.rows, cursor: screen.inputCursor.row,
+      isFullScreen: screen.alternate)
+    Color.clear
+      .overlay(alignment: .topLeading) {
+        TerminalCanvas(screen: screen, focused: false)
+          .frame(
+            width: ceil(CGFloat(size.columns) * TerminalLayout.cellWidth),
+            height: CGFloat(size.rows) * TerminalLayout.row
+          )
+          .offset(y: -CGFloat(hidden) * TerminalLayout.row)
+          .allowsHitTesting(false)
+      }
+      .clipped().contentShape(Rectangle()).onTapGesture(perform: claim).help("Click to Type")
+      .accessibilityAction(named: "Take Control", claim)
+  }
+}
+
 /// Draws the header above a terminal as part of it.
 // elyx: screens/companion-terminal.elyx#companionTerminal.projectTitle
 struct TerminalHeader: ViewModifier {
@@ -246,6 +272,10 @@ struct LiveTerminal: View {
   var openLink: @MainActor (TerminalLink) -> Void = TerminalLinkOpener.open
   /// Its context menu opened, with what closes it. Nil: it is closed.
   var menuChanged: ((@MainActor () -> Void)?) -> Void = { _ in }
+  /// Only looks on until the person clicks into it. Control would give the terminal the size of this view.
+  var watches = false
+  @State private var isClaimed = false
+  private var takesControl: Bool { !watches || isClaimed || terminal.controlling }
   private var selection: Binding<TerminalSelection?> {
     Binding(get: { terminal.textSelection }, set: { terminal.selectText($0) })
   }
@@ -325,12 +355,17 @@ struct LiveTerminal: View {
         let attachment = Attachment(
           viewport: layout.fitsMinimum ? layout.viewport : nil,
           cellSize: layout.cellSize,
-          ready: terminal.canControl && !terminal.controlling)
+          ready: takesControl && terminal.canControl && !terminal.controlling)
         ZStack {
           if let screen = terminal.screen {
-            surface(screen, layout: layout)
-            corner
-            TerminalMenuView(menu: $menu)
+            if takesControl {
+              surface(screen, layout: layout)
+              corner
+              TerminalMenuView(menu: $menu)
+            } else {
+              WatchedTerminal(screen: screen, layout: layout) { isClaimed = true }
+              corner
+            }
           } else if let last = terminal.finalFrame {
             TerminalCanvas(screen: last, focused: false).allowsHitTesting(false)
             corner
@@ -347,6 +382,10 @@ struct LiveTerminal: View {
     }
     .onChange(of: menu != nil) { _, isOpen in
       if isOpen { menuChanged { menu = nil } } else { menuChanged(nil) }
+    }
+    // Whoever loses control looks on again. A folding panel must not take it back.
+    .onChange(of: terminal.controlling) { _, isControlling in
+      if !isControlling { isClaimed = false }
     }
     .onDisappear { menuChanged(nil) }
   }

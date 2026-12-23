@@ -140,6 +140,8 @@ final class CompanionUI: ObservableObject {
   @Published var wrapLines = false
   @Published var chatReveal: ChatReveal?
   @Published var sidebarReveal: SidebarReveal?
+  /// The chat is in the small panel, where an open file does not cover it.
+  var showsPanel = false
   /// The size of the window while the green button has it centered.
   @Published var enlarged: CGSize?
   var onClose: () -> Void = {}
@@ -147,6 +149,7 @@ final class CompanionUI: ObservableObject {
   var onZoom: () -> Void = {}
   var onToggle: () -> Void = {}
   var onSticky: () -> Void = {}
+  var onMove: (DockEdge) -> Void = { _ in }
   var onExpand: () -> Void = {}
   var onQuit: () -> Void = {}
   var onDrag: () -> Void = {}
@@ -562,7 +565,8 @@ final class CompanionUI: ObservableObject {
   /// chooses one. The composer takes it only from no one and only while the chat is writable (see
   /// `ChatFocusRequest`). Popovers, sheets, an open document and terminals never get a request.
   func requestComposerFocus() {
-    guard !takesKeys, hover.group == nil, store.files.document == nil, store.selection?.session != nil
+    guard !takesKeys, hover.group == nil, showsPanel || store.files.document == nil,
+      store.selection?.session != nil
     else {
       cancelComposerFocus()
       return
@@ -634,9 +638,10 @@ final class CompanionUI: ObservableObject {
 }
 
 extension View {
-  func windowDrag(_ ui: CompanionUI) -> some View {
+  /// - Parameter distance: Up to here a press is still a click.
+  func windowDrag(_ ui: CompanionUI, from distance: CGFloat = 3) -> some View {
     highPriorityGesture(
-      DragGesture(minimumDistance: 3, coordinateSpace: .global)
+      DragGesture(minimumDistance: distance, coordinateSpace: .global)
         .onChanged { _ in ui.onDrag() }
         .onEnded { _ in ui.onRelease() })
   }

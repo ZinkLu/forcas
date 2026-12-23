@@ -30,6 +30,13 @@ struct TerminalLayout: Sendable, Equatable {
   }
   var fitsMinimum: Bool { size.width >= column * 20 && size.height >= Self.row * 8 }
 
+  /// How many rows are above the visible part of a terminal that is higher than its view. A program that
+  /// fills the screen has its input at the bottom. A shell shows the row with the cursor.
+  static func hiddenRows(of rows: Int, showing visible: Int, cursor: Int, isFullScreen: Bool) -> Int {
+    let last = isFullScreen ? rows : min(rows, cursor + 1)
+    return max(0, last - max(1, visible))
+  }
+
   func pixel(_ coordinate: CGFloat) -> CGFloat { (coordinate * scale).rounded() / scale }
 
   func cell(_ point: CGPoint) -> TerminalCell {

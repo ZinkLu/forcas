@@ -9,6 +9,10 @@ struct SessionChat: View {
   @ObservedObject var ui: CompanionUI
   @ObservedObject var session: ForcasStore
   let draft: ChatDraft
+  /// The small panel. It has the same chat with one line to answer.
+  var isCompact = false
+  /// The composer waits until the panel has unfolded before it takes the keyboard.
+  var isReady = true
   @Environment(\.allowsRuntimeRequests) private var runtime
   @Environment(\.controlActiveState) private var activation
 
@@ -67,12 +71,20 @@ struct SessionChat: View {
     let tailReady = session.chatReady || !session.presentedRows.isEmpty
 
     VStack(spacing: 0) {
-      SessionGoalBanner(draft: draft)
+      if !isCompact { SessionGoalBanner(draft: draft) }
       SessionTranscriptPane(
-        ui: ui, session: session, draft: draft, rows: rows, taskItem: taskItem,
-        promptOwnsFocus: promptOwnsFocus,
-        transcriptID: transcriptID, tailReady: tailReady, requestRewind: { rewindRequest = $0 }
-      )
+        ui: ui, session: session, draft: draft, rows: rows, taskItem: isCompact ? nil : taskItem,
+        isCompact: isCompact, transcriptID: transcriptID, tailReady: tailReady,
+        requestRewind: { rewindRequest = $0 }
+      ) {
+        if isCompact {
+          QuickDock(
+            ui: ui, session: session, draft: draft, promptOwnsFocus: promptOwnsFocus, isReady: isReady)
+        } else {
+          SessionComposerDock(
+            ui: ui, session: session, draft: draft, taskItem: taskItem, promptOwnsFocus: promptOwnsFocus)
+        }
+      }
     }
     .environment(\.chatReveal, ui.chatReveal)
     .environment(\.glassTier, runtime ? tier : .solid)
@@ -127,16 +139,17 @@ private struct SessionGoalBanner: View {
 }
 
 /// Observes only transcript inputs. Keystrokes on `draft.text` never invalidate this subtree.
-private struct SessionTranscriptPane: View {
+private struct SessionTranscriptPane<Dock: View>: View {
   let ui: CompanionUI
   @ObservedObject var session: ForcasStore
   @Bindable var draft: ChatDraft
   let rows: [ChatRow]
   let taskItem: OrcaChatItem?
-  let promptOwnsFocus: Bool
+  let isCompact: Bool
   let transcriptID: String
   let tailReady: Bool
   let requestRewind: (ChatRewindRequest) -> Void
+  @ViewBuilder let dock: () -> Dock
   @Environment(\.allowsRuntimeRequests) private var runtime
   /// `defaults write ai.forcas.app chatCanvas -bool NO` brings the native list back, to compare the two.
   @AppStorage("chatCanvas") private var drawsCanvas = true
@@ -147,12 +160,8 @@ private struct SessionTranscriptPane: View {
     ChatTranscript(
       rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: taskItem?.id,
       queue: presentation, queueActions: .chat(session: session, draft: draft),
-      segments: runtime && drawsCanvas ? session.segments : nil
-    ).composerDock(transcriptID: transcriptID, tailReady: tailReady) {
-      SessionComposerDock(
-        ui: ui, session: session, draft: draft, taskItem: taskItem,
-        promptOwnsFocus: promptOwnsFocus)
-    }
+      segments: isCompact || (runtime && drawsCanvas) ? session.segments : nil, isCompact: isCompact
+    ).composerDock(transcriptID: transcriptID, tailReady: tailReady, content: dock)
   }
 
   private var turn: ChatTurnIndicator {
@@ -240,6 +249,7 @@ private struct SessionTranscriptPane: View {
     output.dockHeight = { [weak ui] in ui?.dock.height = $0 }
     output.menuChanged = { [weak ui] in ui?.pageMenuChanged($0) }
     output.openOrca = ui.openOrca
+    output.openWindow = { [weak ui] in ui?.onExpand() }
     output.workerIcon = GlyphCache.agentIcons(official: runtime)
     if let feeds = session.chat.workerFeeds {
       if let source = ui.store.source, source.session === session {
@@ -363,10 +373,9 @@ struct SessionComposerDock: View {
   }
 
   private var composer: ChatComposerState {
-    var state = ChatComposerState()
+    var state = session.quickState(of: draft)
     // The words of the control and what its panel chooses from belong to the Agent of the next message.
     let menu = session.shownModels
-    let actions = session.replyActions
     let isStaged = session.nextAgent != nil
     state.agent = session.followUpAgent
     state.catalog = draft.models.catalog
@@ -376,20 +385,12 @@ struct SessionComposerDock: View {
     state.modelLabel = menu.modelLabel
     state.effortLabel = menu.effort == nil ? nil : menu.effortLabel
     state.customSelection = menu.choice != nil
-    state.editable = draft === session.activeDraft && session.chatGate.editable
     state.changeOptions = session.canEditModel && !draft.changingOption
     state.changeModel = (isStaged ? session.canSwitchAgent : state.changeOptions) && menu.canChoose
-    state.working = session.isActiveSessionWorking
     state.stopping = draft.stopping || session.activeSessionStatus?.stopping == true
-    state.waiting = session.waitingForAction
     state.canStop = session.canStopTurn
     state.canAttach = session.acceptsImages && !draft.attachments.busy
     state.supportsCompact = session.supportsCompact
-    state.canSend = !state.working && session.canSubmit(.message)
-    state.canQueue = session.canSubmit(.queue)
-    state.canSteer = session.canSubmit(.steer)
-    state.offersQueue = actions.queue
-    state.offersSteer = actions.steer
     state.commands = draft.commands
     state.commandsLoading = draft.commandsLoading
     state.pastChats = draft.pastChats.map(Self.pastChats)

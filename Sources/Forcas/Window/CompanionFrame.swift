@@ -224,32 +224,14 @@ private struct SessionSurface: View {
   let ui: CompanionUI
   @ObservedObject var store: CompanionStore
   @ObservedObject var session: ForcasStore
-  @State private var retry = UUID()
   @Environment(\.glassPalette) private var glass
 
-  private struct SurfaceID: Hashable {
-    let target: CompanionTarget?
-    let worker: WorkerLink?
-  }
-  private var surface: SurfaceID { .init(target: store.selection, worker: store.workerView?.link) }
-
-  private struct TerminalID: Hashable {
-    let identity: String?
-    let visible: Bool
-    let attempt: UUID
-  }
   var body: some View {
     if store.showsTerminal {
-      LiveTerminal(terminal: session.terminal, menuChanged: { [ui] in ui.closeMenu = $0 }) {
-        retry = UUID()
-        Task { await store.reopenShown() }
-      }.id(surface)
-        .task(id: TerminalID(identity: store.terminalIdentity, visible: store.visible, attempt: retry)) {
-          await store.observeSelection()
-        }
+      ShownTerminal(ui: ui, store: store, session: session)
     } else if let id = store.shownSession, id == session.activeSessionId {
       SessionChat(ui: ui, session: session, draft: session.activeDraft)
-        .id(surface)
+        .id(SurfaceID(store))
     } else if store.group != nil, let target = store.selection, !target.isLeaf {
       GroupContext(ui: ui, target: target)
     } else if !session.connectionStatus.isConnected {
@@ -266,5 +248,44 @@ private struct SessionSurface: View {
     } else if let problem = session.lastErrorMessage {
       Text(verbatim: problem).foregroundStyle(glass.error).font(.system(size: 11)).padding(16)
     }
+  }
+}
+
+/// What is on screen: a chat or a terminal, or a Worker in its place.
+struct SurfaceID: Hashable {
+  let target: CompanionTarget?
+  let worker: WorkerLink?
+
+  @MainActor init(_ store: CompanionStore) {
+    target = store.selection
+    worker = store.workerView?.link
+  }
+}
+
+/// The selected terminal, connected for as long as it is on screen.
+struct ShownTerminal: View {
+  let ui: CompanionUI
+  @ObservedObject var store: CompanionStore
+  @ObservedObject var session: ForcasStore
+  var watches = false
+  @State private var retry = UUID()
+
+  private struct TerminalID: Hashable {
+    let identity: String?
+    let visible: Bool
+    let attempt: UUID
+  }
+
+  var body: some View {
+    LiveTerminal(
+      terminal: session.terminal, menuChanged: { [ui] in ui.closeMenu = $0 }, watches: watches,
+      retry: {
+        retry = UUID()
+        Task { await store.reopenShown() }
+      }
+    ).id(SurfaceID(store))
+      .task(id: TerminalID(identity: store.terminalIdentity, visible: store.visible, attempt: retry)) {
+        await store.observeSelection()
+      }
   }
 }

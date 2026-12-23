@@ -3,23 +3,44 @@ import ForcasCore
 import OrcaProtocol
 import SwiftUI
 
+/// Neutral, amber from 80 % and red from 90 %. It has no number.
+// elyx: blocks/notch-dock.elyx#usageRing
 struct QuotaRing: View {
+  enum Level: Equatable {
+    case fine, high, critical
+
+    init(_ percent: Int) { self = percent >= 90 ? .critical : percent >= 80 ? .high : .fine }
+  }
+
   let entry: Subscription?
   var size: CGFloat = 16
+  /// Beside the camera housing. No light comes through black, so its colors are stronger.
+  var onBlack = false
   @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  private var tint: Color {
+    switch Level(entry?.percent ?? 0) {
+    case .fine: glass.ink(0x3E4554, 0xE1E6F0)
+    case .high: onBlack ? glass.ink(0xF5A12A, 0xF5A12A) : glass.ink(0xAD5E08, 0xF7AA3B)
+    case .critical: onBlack ? glass.ink(0xF87171, 0xF87171) : glass.accentQuotaCritical
+    }
+  }
 
   var body: some View {
     let value = entry?.percent ?? 0
     ZStack {
-      Circle().strokeBorder(glass.quota, lineWidth: 1.5)
-      Circle().inset(by: 0.75).trim(from: 0, to: CGFloat(value) / 100)
-        .stroke(value >= 80 ? glass.warning : glass.secondary, style: .init(lineWidth: 1.5, lineCap: .round))
-        .rotationEffect(.degrees(-90))
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: value)
+      Circle().strokeBorder(onBlack ? .white.opacity(0.18) : glass.quota, lineWidth: 1.5)
+      // The round ends of an empty arc would leave a dot.
+      if value > 0 {
+        Circle().inset(by: 0.75).trim(from: 0, to: min(1, CGFloat(value) / 100))
+          .stroke(tint, style: .init(lineWidth: 1.5, lineCap: .round))
+          .rotationEffect(.degrees(-90))
+          .opacity(Level(value) == .fine ? (onBlack ? 0.8 : 0.72) : 1)
+          .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: value)
+      }
       if let entry {
-        IdentityGlyph(icon: AgentLabel.icon(entry.account.provider), size: size * 0.5)
-          .foregroundStyle(glass.agent)
+        IdentityGlyph(icon: AgentLabel.icon(entry.account.provider), size: 9).foregroundStyle(glass.agent)
       }
     }.frame(width: size, height: size)
   }
@@ -64,7 +85,7 @@ struct SubscriptionsPanel: View {
         Spacer(minLength: 0)
         GlassSwitch(name: "Show in Notch", value: $center.showInPill)
       }.padding(.horizontal, 8).frame(height: 24)
-        .help("Cycle accounts in the notch independently of sidebar visibility")
+        .help("Up to four accounts, whether the sidebar shows them or not")
     }.padding(12).frame(width: Self.width).panelSurface(radius: 16)
       .task {
         if runtime, !center.refreshing { await center.refresh(ui.store.directory) }

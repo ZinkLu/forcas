@@ -14,7 +14,7 @@ enum ForcasApp {
 }
 
 @MainActor
-final class ApplicationDelegate: NSObject, NSApplicationDelegate {
+final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
   private let ui = CompanionUI(store: .init(primary: ApplicationDelegate.primary()))
   private var controller: IslandWindowController?
   private lazy var hotKey = GlobalHotKey { [weak self] in self?.controller?.toggle() }
@@ -112,12 +112,10 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     }
     // Forcas can still be active after its window was hidden. Nobody would see what closes then.
     guard controller.panel.isVisible else { return }
-    if controller.expanded {
-      ui.closeNext()
-    } else if controller.sticky {
-      controller.collapse()
-    } else {
-      controller.hide()
+    switch controller.presentation.closing {
+    case .content: ui.closeNext()
+    case .panel: controller.collapse()
+    case .notch: controller.hide()
     }
   }
   @objc private func minimize() {
@@ -126,6 +124,20 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     } else {
       controller?.collapse()
     }
+  }
+  @objc private func openWindow() { controller?.expand() }
+  @objc private func moveNotch(_ sender: NSMenuItem) {
+    if let edge = DockEdge.allCases.first(where: { $0.title == sender.title }) {
+      controller?.moveNotch(to: edge)
+    }
+  }
+  func validateMenuItem(_ item: NSMenuItem) -> Bool {
+    if item.action == #selector(moveNotch) {
+      item.state = item.title == controller?.notchEdge.title ? .on : .off
+    }
+    // In the window there is nothing left to expand.
+    if item.action == #selector(openWindow) { return controller?.expanded != true }
+    return true
   }
   @objc private func save() {
     if ui.store.files.document?.text != nil { ui.store.files.saveRequest &+= 1 }
@@ -174,10 +186,18 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     command(edit, "Paste", #selector(NSText.paste(_:)), "v")
     command(edit, "Select All", #selector(NSText.selectAll(_:)), "a")
     let view = section("View")
+    command(view, "Expand", #selector(openWindow), "o", target: self)
     command(view, "Minimize to Notch", #selector(minimize), "m", target: self)
     command(view, "Reveal in Sidebar", #selector(reveal), "l", [.command, .shift], target: self)
     command(view, "Subscriptions", #selector(subscriptions), target: self)
     command(view, "Ports", #selector(ports), target: self)
+    view.addItem(.separator())
+    let position = view.addItem(withTitle: "Notch Position", action: nil, keyEquivalent: "")
+    let edges = NSMenu(title: position.title)
+    for edge in [DockEdge.top, .left, .right, .bottom] {
+      command(edges, edge.title, #selector(moveNotch), target: self)
+    }
+    position.submenu = edges
     return bar
   }
 }

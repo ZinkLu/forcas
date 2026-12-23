@@ -2,177 +2,290 @@ import ForcasChatUI
 import ForcasCore
 import SwiftUI
 
-struct DynamicIslandShape: Shape {
-  var top: CGFloat
-  var bottom: CGFloat
-  var animatableData: AnimatablePair<CGFloat, CGFloat> {
-    get { .init(top, bottom) }
-    set {
-      top = newValue.first
-      bottom = newValue.second
-    }
-  }
-
-  func path(in rect: CGRect) -> Path {
-    let limit = min(rect.width, rect.height) / 2
-    let upper = min(limit, max(0, top))
-    let lower = min(limit, max(0, bottom))
-    return Path(
-      roundedRect: rect,
-      cornerRadii: .init(
-        topLeading: upper, bottomLeading: lower,
-        bottomTrailing: lower, topTrailing: upper), style: .continuous)
-  }
+/// What the notch takes from the place it is in.
+struct NotchLook: Equatable {
+  /// The width of the camera housing.
+  var housing: CGFloat = 0
+  /// How far the content goes up to stand in line with the words of a clear menu bar.
+  var rise: CGFloat = 0
+  /// The wallpaper decides about the ink in a menu bar, not the appearance of the app.
+  var bar: ColorScheme?
+  var isHovered = false
 }
 
-struct IndicatorProfile: Equatable {
-  let idle: Bool
-  let quota: Bool
-  let attention: Bool
-  let unread: Int
-
-  @MainActor init(_ store: CompanionStore) {
-    let state = store.snapshot.indicator
-    attention = state.waitingCount > 0
-    quota = !attention && store.subscriptions.showInPill && !store.subscriptions.pinned.isEmpty
-    idle = state.isIdle && !quota
-    unread = state.finished.count
-  }
-
-  func rect(on screen: DisplayGeometry) -> CGRect {
-    screen.indicator(idle: idle, quota: quota, needsYou: attention, unread: unread)
-  }
-}
-
-struct IslandIndicator: View {
+/// Avatars, and beside them the slot. No name is ever drawn here. Only VoiceOver speaks them.
+struct NotchView: View {
   let ui: CompanionUI
   @ObservedObject var store: CompanionStore
   @ObservedObject var subscriptions: SubscriptionCenter
-  @Environment(\.glassPalette) private var glass
-  @State private var hovering = false
-  let backed: Bool
+  /// Nil while it is off the edges.
+  let host: DockHost?
+  let look: NotchLook
+  /// The small panel hangs below this part of the menu bar.
+  let isOpen: Bool
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.accessibilityReduceMotion) private var reduce
 
-  init(ui: CompanionUI, backed: Bool = true) {
+  init(ui: CompanionUI, host: DockHost?, look: NotchLook = .init(), isOpen: Bool = false) {
     self.ui = ui
-    self.backed = backed
+    self.host = host
+    self.look = look
+    self.isOpen = isOpen
     store = ui.store
     subscriptions = ui.store.subscriptions
   }
 
-  private var state: IndicatorSnapshot { store.snapshot.indicator }
-
-  private var split: some View {
-    Rectangle().fill(glass.strong).frame(width: 1, height: 12)
-  }
-
-  private func identity(for profile: IndicatorProfile) -> CompanionRow? {
-    if !profile.quota, let target = state.next(after: nil) {
-      return target.mode == .bots ? store.snapshot.parent(target)?.header : store.snapshot.row(target)
+  private var ink: ColorScheme {
+    switch host {
+    case .hardware: .dark
+    case .menuBar: look.bar ?? scheme
+    case .glass, nil: scheme
     }
-    let recent = [state.bot, state.agent].compactMap { $0 }
-    return recent.filter { $0.activity == .working }.max { $0.updated < $1.updated }
-      ?? recent.max { $0.updated < $1.updated }
   }
 
   var body: some View {
-    let profile = IndicatorProfile(store)
-    let row = identity(for: profile)
-    let count = profile.attention ? state.waitingCount : profile.unread
-    let mark: ActivityMark = profile.attention ? .needsYou : count > 0 ? .unread : .working
-    let name =
-      row?.agent.flatMap { row?.id.mode == .projects ? AgentLabel.name($0, short: true) : nil } ?? row?.title
-      ?? "Forcas"
-    HStack(spacing: 8) {
-      if profile.idle {
-        IdentityGlyph(icon: state.bot?.icon ?? .asset("bot"), size: 16)
-        split
-        IdentityGlyph(icon: state.agent?.icon ?? .asset("sparkles"), size: 16)
-      } else {
-        IdentityGlyph(icon: row?.icon ?? .asset("bot"), size: 16)
-        Text(verbatim: name).font(.chat(11, medium: profile.attention))
-          .foregroundStyle(glass.primary).lineLimit(1).truncationMode(.tail)
-        if profile.quota {
-          split
-          SubscriptionTicker(items: subscriptions.pinned, paused: hovering) {
-            ui.onExpand()
-            ui.show(.subscriptions)
-          }.fixedSize()
-        } else {
-          HStack(spacing: 4) {
-            ActivityDot(mark)
-            if count > 0 {
-              Text(verbatim: count > 99 ? "99+" : String(count)).font(.chat(11, medium: profile.attention))
-                .foregroundStyle(profile.attention ? glass.amber : glass.secondary)
-            }
-          }.fixedSize()
-        }
+    let content = store.notch
+    let isVertical = host?.edge.isVertical == true
+    ZStack {
+      NotchItems(content: content, host: host, look: look, isOpen: isOpen)
+        .id(isVertical)
+        .transition(.opacity)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .animation(reduce ? nil : .easeOut(duration: 0.11), value: isVertical)
+    .environment(\.colorScheme, ink)
+    .contentShape(Rectangle())
+    .onTapGesture { ui.onSticky() }
+    .windowDrag(ui, from: 4)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Text(verbatim: NotchSpeech.label(content, inChats: store.fleet.inChats)))
+    .accessibilityAddTraits(.isButton)
+    .accessibilityAction { ui.onSticky() }
+    .accessibilityActions {
+      Button("Open Chat") { ui.onSticky() }
+      Button("Open Window") { ui.onExpand() }
+      if content.canTurn, let page = content.page {
+        Button(page == .workers ? "Show Usage" : "Show Workers") { store.turnSlot() }
       }
-    }.foregroundStyle(glass.agent)
-      .padding(.horizontal, 8)
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background { if backed { Color.clear.glassSurface(.notch) } }
-      .contentShape(DynamicIslandShape(top: 0, bottom: 12))
-      .onTapGesture { ui.onSticky() }
-      .accessibilityAction { ui.onSticky() }
-      .onHover { hovering = $0 }
-      .windowDrag(ui)
+      ForEach(DockEdge.allCases, id: \.self) { edge in
+        Button("Move to " + edge.title) { ui.onMove(edge) }
+      }
+    }
   }
 }
 
-struct SubscriptionTicker: View {
-  let items: [Subscription]
-  var paused: Bool
-  let open: () -> Void
-  @Environment(\.glassPalette) private var glass
-  @Environment(\.accessibilityReduceMotion) private var reduce
-  @Environment(\.allowsRuntimeRequests) private var runtime
-  @State private var selectedID: String?
-
-  static func slotWidth(percentages: [Int]) -> CGFloat {
-    percentages.contains(where: { $0 >= 100 }) ? 50 : 43
+/// What VoiceOver says about the notch.
+enum NotchSpeech {
+  static func label(_ content: NotchContent, inChats: Int) -> String {
+    let bots = content.avatars.filter { $0.id.mode == .bots }.count
+    var parts = bots > 0 ? [bots == 1 ? "1 Bot" : "\(bots) Bots"] : []
+    parts += content.avatars.filter { $0.activity == .needsYou }.map { $0.title + " needs you" }
+    if content.workers > 0 { parts.append(workers(content.workers, inChats: inChats)) }
+    if content.page == .usage { parts += content.rings.map { "\($0.title) \($0.percent)%" } }
+    return parts.isEmpty ? "Forcas" : parts.joined(separator: ", ")
   }
 
-  struct Cycle: Equatable {
-    let ids: [String]
-    let paused: Bool
+  static func workers(_ count: Int, inChats: Int) -> String {
+    let total = count == 1 ? "1 Worker running" : "\(count) Workers running"
+    let chats = min(count, inChats)
+    guard chats > 0, chats < count else { return total }
+    return total + ", \(count - chats) terminal and \(chats) chat"
+  }
+}
 
-    func next(after id: String?) -> String? {
-      guard !ids.isEmpty else { return nil }
-      let index = id.flatMap(ids.firstIndex(of:)) ?? 0
-      return ids[paused ? index : (index + 1) % ids.count]
-    }
+private struct NotchItems: View {
+  let content: NotchContent
+  let host: DockHost?
+  let look: NotchLook
+  let isOpen: Bool
+
+  /// The capsule is 112 pt wide. A longer slot stays away until the notch is on an edge again.
+  private var showsSlot: Bool {
+    content.page != nil && (host != nil || NotchExtent(content).length(isVertical: false) <= 88)
   }
 
   var body: some View {
-    let current = items.first { $0.id == selectedID } ?? items.first
-    let width = Self.slotWidth(percentages: items.map(\.percent))
-    let cycle = Cycle(ids: items.map(\.id), paused: paused || !runtime)
-    Button(action: open) {
-      ZStack(alignment: .leading) {
-        if let entry = current {
-          HStack(spacing: 4) {
-            QuotaRing(entry: entry)
-            Text(verbatim: "\(entry.percent)%")
-              .font(CompanionType.micro.regular).fixedSize()
-              .foregroundStyle(entry.percent >= 80 ? glass.amber : glass.secondary)
-          }.frame(height: 16).id(entry.id)
-            .transition(
-              .asymmetric(
-                insertion: .offset(y: 18).combined(with: .opacity),
-                removal: .offset(y: -18).combined(with: .opacity)))
+    let isHovered = look.isHovered && content.canTurn
+    switch host {
+    case .hardware:
+      // Both wings are equally wide, so the camera stays in the middle.
+      HStack(spacing: 0) {
+        NotchAvatars(rows: content.avatars, isVertical: false).padding(.leading, 12)
+        Spacer(minLength: look.housing)
+        if showsSlot { NotchSlot(content: content, isVertical: false, onBlack: true) }
+      }.padding(.trailing, 12)
+        .overlay(alignment: .trailing) { dots(isHovered).padding(.trailing, 4.5) }
+    case .glass(let edge) where edge.isVertical:
+      VStack(spacing: 8) {
+        NotchAvatars(rows: content.avatars, isVertical: true)
+        if showsSlot {
+          NotchRule(isVertical: true)
+          NotchSlot(content: content, isVertical: true, onBlack: false)
+            .frame(width: DockMetrics.thickness)
+            .overlay(alignment: edge.alignment) { dots(isHovered).padding(edge.side, 1.5) }
         }
-      }.frame(width: width, height: 18, alignment: .leading).clipped().padding(.vertical, 5)
-    }.glassControl().accessibilityLabel("Subscriptions")
-      .accessibilityValue(current.map { "\($0.title) \($0.percent)%" } ?? "")
-      .task(id: cycle) {
-        guard cycle.ids.count > 1, !cycle.paused else { return }
-        while !Task.isCancelled {
-          do { try await Task.sleep(for: .milliseconds(3800)) } catch { return }
-          guard !Task.isCancelled else { return }
-          withAnimation(reduce ? nil : .spring(response: 0.42, dampingFraction: 0.88)) {
-            selectedID = cycle.next(after: selectedID)
-          }
+      }.padding(.vertical, 12).frame(maxHeight: .infinity, alignment: .top)
+    case .menuBar, .glass, nil:
+      HStack(spacing: 8) {
+        NotchAvatars(rows: content.avatars, isVertical: false)
+        if showsSlot {
+          NotchRule(isVertical: false)
+          NotchSlot(content: content, isVertical: false, onBlack: false)
         }
+      }.padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, alignment: host == nil ? .center : .leading)
+        .overlay(alignment: .trailing) { dots(isHovered).padding(.trailing, 4.5) }
+        .background { if isOpen { NotchHighlight() } }
+        .offset(y: host == .glass(.top) ? -look.rise : 0)
+    }
+  }
+
+  @ViewBuilder private func dots(_ isShown: Bool) -> some View {
+    if isShown, let page = content.page { PageDots(page: page) }
+  }
+}
+
+/// Like any other item of the menu bar that is open.
+private struct NotchHighlight: View {
+  @Environment(\.glassPalette) private var glass
+
+  var body: some View {
+    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(glass.strong).frame(height: 20)
+  }
+}
+
+private struct NotchRule: View {
+  let isVertical: Bool
+  @Environment(\.glassPalette) private var glass
+
+  var body: some View {
+    Rectangle().fill(glass.increased ? glass.secondary : glass.strong)
+      .frame(width: isVertical ? 12 : 1, height: isVertical ? 1 : 12)
+  }
+}
+
+/// Each one lies 4 pt under the one before it.
+// elyx: blocks/notch-dock.elyx#botStack
+struct NotchAvatars: View {
+  let rows: [CompanionRow]
+  let isVertical: Bool
+  @Environment(\.accessibilityReduceMotion) private var reduce
+
+  var body: some View {
+    let layout = isVertical ? AnyLayout(VStackLayout(spacing: -4)) : AnyLayout(HStackLayout(spacing: -4))
+    layout {
+      ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+        NotchAvatar(row: row, front: index > 0 ? rows[index - 1] : nil, isVertical: isVertical)
+          .zIndex(Double(-index))
       }
+    }.animation(reduce ? nil : .sidebar, value: rows.map(\.id))
+  }
+}
+
+/// The avatar in front and both marks are cut out, so the material behind the notch shows around them.
+private struct NotchAvatar: View {
+  let row: CompanionRow
+  let front: CompanionRow?
+  let isVertical: Bool
+
+  /// The middle of a mark lies 2 pt inside the corner.
+  private static let corner = CGPoint(x: 14, y: 14)
+
+  var body: some View {
+    let mark = row.activity.mark
+    let step = isVertical ? CGSize(width: 0, height: -12) : CGSize(width: -12, height: 0)
+    Avatar(row: row, size: 16)
+      .overlay {
+        ZStack {
+          if let front {
+            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.black)
+              .frame(width: 20, height: 20).offset(step)
+            hole(front.activity.mark).offset(step)
+          }
+          hole(mark)
+        }.frame(width: 16, height: 16).blendMode(.destinationOut)
+      }
+      .compositingGroup()
+      .overlay {
+        if mark != .idle { ActivityDot(mark).position(Self.corner) }
+      }
+  }
+
+  @ViewBuilder private func hole(_ mark: ActivityMark) -> some View {
+    let size = SidebarAvatar.cutout(mark)
+    if size > 0 { Circle().fill(.black).frame(width: size, height: size).position(Self.corner) }
+  }
+}
+
+/// One place with two pages. A turn rolls it by the thickness of the notch.
+private struct NotchSlot: View {
+  let content: NotchContent
+  let isVertical: Bool
+  let onBlack: Bool
+  @Environment(\.accessibilityReduceMotion) private var reduce
+
+  private var roll: AnyTransition {
+    guard !reduce else { return .opacity }
+    let way = DockMetrics.thickness
+    func shift(_ sign: CGFloat) -> AnyTransition {
+      .offset(x: isVertical ? sign * way : 0, y: isVertical ? 0 : sign * way).combined(with: .opacity)
+    }
+    return .asymmetric(insertion: shift(1), removal: shift(-1))
+  }
+
+  var body: some View {
+    ZStack(alignment: onBlack ? .trailing : isVertical ? .top : .leading) {
+      switch content.page {
+      case .workers: WorkerSlot(count: content.workers, isVertical: isVertical).transition(roll)
+      case .usage: rings.transition(roll)
+      case nil: EmptyView()
+      }
+    }
+    // The notch grows first, or its end would cut the last ring.
+    .animation(
+      reduce ? .linear(duration: 0.16) : .spring(response: 0.28, dampingFraction: 0.86).delay(0.06),
+      value: content.page)
+  }
+
+  private var rings: some View {
+    let layout = isVertical ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+    return layout {
+      ForEach(content.rings) { entry in
+        QuotaRing(entry: entry, onBlack: onBlack).help(Text(verbatim: "\(entry.title) · \(entry.percent)%"))
+      }
+    }
+  }
+}
+
+// elyx: blocks/notch-dock.elyx#workerSlot
+private struct WorkerSlot: View {
+  let count: Int
+  let isVertical: Bool
+  @Environment(\.glassPalette) private var glass
+
+  var body: some View {
+    let layout = isVertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 4))
+    layout {
+      Glyph("layers-summary").foregroundStyle(glass.inkOnGlass)
+      Text(verbatim: NotchExtent.workerLabel(count)).font(CompanionType.micro.medium).fixedSize()
+        .foregroundStyle(glass.primary).frame(height: isVertical ? 11 : 16)
+    }
+  }
+}
+
+// elyx: blocks/notch-dock.elyx#pageDots
+private struct PageDots: View {
+  let page: SlotPage
+  @Environment(\.glassPalette) private var glass
+
+  var body: some View {
+    VStack(spacing: 3) {
+      dot(page == .workers)
+      dot(page == .usage)
+    }.allowsHitTesting(false)
+  }
+
+  private func dot(_ isOn: Bool) -> some View {
+    Circle().fill(glass.secondary).opacity(isOn ? 1 : 0.36).frame(width: 3, height: 3)
   }
 }

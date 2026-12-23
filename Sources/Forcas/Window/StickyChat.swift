@@ -3,176 +3,210 @@ import ForcasCore
 import OrcaProtocol
 import SwiftUI
 
-/// The small and full composers use the same session-owned draft and delivery gate.
+/// The small panel that unfolds from the notch: the rail, one chat and one line to answer. Everything else
+/// is behind Expand.
+// elyx: blocks/notch-dock.elyx#stickyPanel
 struct StickyChat: View {
+  /// The black strip beside the camera housing. It has the title and Expand in place of the header.
+  struct Band: Equatable {
+    let height: CGFloat
+    let housing: CGFloat
+  }
+
   let ui: CompanionUI
   @ObservedObject var store: CompanionStore
   @ObservedObject var session: ForcasStore
-  @Environment(\.glassPalette) private var glass
-  @Environment(\.allowsRuntimeRequests) private var runtime
-  @FocusState private var focused: Bool
+  var band: Band?
+  /// The panel stands still. Until then nothing here takes the keyboard.
   var ready = true
-
-  private var current: Bool {
-    store.detailTarget != nil && store.shownSession != nil && store.shownSession == session.activeSessionId
-  }
-
-  private var currentID: String? { current && ready ? session.activeSessionId : nil }
-
-  private var editable: Bool {
-    current && session.chatGate.editable && session.activeDraft.attachments.items.isEmpty
-      && session.activeDraft.textAttachments.isEmpty && !session.activeDraft.attachments.busy
-  }
-
-  private var canSend: Bool {
-    guard editable, let action = session.replyActions.primary, session.canSubmit(action) else { return false }
-    return !session.activeDraft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-  }
-
-  private func submit() {
-    guard canSend else { return }
-    let draft = session.activeDraft
-    Task { await session.submit(draft) }
-  }
+  @Environment(\.glassPalette) private var glass
+  @Environment(\.effectiveGlassTier) private var tier
+  @Environment(\.colorScheme) private var scheme
 
   var body: some View {
     VStack(spacing: 0) {
-      header
-      VStack(spacing: 0) {
-        if current {
-          StickyHistory(items: session.presentedRows.suffix(48).map(\.item))
-        } else {
-          Spacer()
+      if let band { StickyBand(ui: ui, store: store, band: band) }
+      HStack(spacing: 0) {
+        StickyRail(ui: ui, store: store)
+        VStack(spacing: 0) {
+          if band == nil {
+            StickyHeader(ui: ui, store: store)
+              .modifier(TerminalHeader(terminal: session.terminal, isOn: store.showsTerminal))
+          }
+          content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .top) { problem }
         }
-        if store.snapshot.indicator.waitingCount > 0 || (current && session.waitingForAction) {
-          Button {
-            let target = store.snapshot.indicator.needs.first
-            ui.onExpand()
-            if let target, store.selection != target { ui.select(target) }
-          } label: {
-            HStack(spacing: 6) {
-              ActivityDot(.needsYou)
-              Text("Needs You").font(.chat(12, medium: true))
-              Text(verbatim: String(max(1, store.snapshot.indicator.waitingCount))).font(.chat(11))
-              Spacer()
-              Glyph("chevron-right")
-            }.foregroundStyle(glass.primary).padding(.horizontal, 10).frame(height: 32)
-              .glassBox(glass.amber.opacity(0.12))
-          }.glassControl().padding(.horizontal, 12).padding(.bottom, 4)
+        .background(tier == .solid ? glass.ink(0xFFFFFF, 0x13151A) : glass.sheet)
+        .overlay(alignment: .leading) {
+          Rectangle().fill(glass.sheetEdge).frame(width: glass.increased ? 1 : CompanionLayout.hairline)
+            .allowsHitTesting(false)
         }
-        if current, let error = session.activeDraft.failedSubmission ?? session.activeDraft.deliveryWarning {
-          Text(verbatim: error).font(.chat(11)).foregroundStyle(glass.error).lineLimit(2).padding(
-            .horizontal, 12)
-        }
-      }.frame(height: 232)
-      input
-    }
-    .frame(width: 384, height: 336)
-    .glassSurface(.panel)
-    .task(id: editable ? currentID : nil) {
-      guard runtime, currentID != nil, editable else { return }
-      await Task.yield()
-      if !Task.isCancelled { focused = true }
-    }
-    .task(id: session.activeDraft.awaitingDispatch) {
-      if runtime, current, session.activeDraft.awaitingDispatch {
-        await session.limitPendingDispatch(for: session.activeDraft)
       }
     }
-    .task(id: session.chatReady ? currentID : nil) {
-      if runtime, let id = currentID, session.chatReady {
-        let draft = session.activeDraft
-        if store.mode == .bots {
-          await session.markViewedBotChat(session: id, focused: true)
-        }
-        if !Task.isCancelled, draft === session.activeDraft { await session.prepareComposer(draft) }
-      }
+    .font(CompanionType.body.regular).focusEffectDisabled().tint(glass.accent)
+    .onChange(of: scheme, initial: true) { store.terminalMode = scheme == .dark ? .dark : .light }
+  }
+
+  @ViewBuilder private var content: some View {
+    if store.showsTerminal {
+      ShownTerminal(ui: ui, store: store, session: session, watches: true)
+    } else if let id = store.shownSession, id == session.activeSessionId {
+      SessionChat(ui: ui, session: session, draft: session.activeDraft, isCompact: true, isReady: ready)
+        .id(SurfaceID(store))
+    } else if !session.connectionStatus.isConnected {
+      note(session.connectionStatus.badgeText)
+    } else if let problem = session.lastErrorMessage {
+      note(problem)
+    } else if store.selection?.isLeaf != true {
+      note("No Chat Selected")
     }
   }
 
-  private var header: some View {
-    HStack(spacing: 16) {
-      let state = store.snapshot.indicator
-      if current, store.mode == .bots, let row = store.selected, let group = store.group {
-        target(row, title: group.header.title, icon: group.header.icon)
-      } else if let bot = state.bot {
-        target(bot, title: bot.title)
-      }
-      if let agent = current && store.mode == .projects ? store.selected : state.agent {
-        target(agent, title: agent.agent.map { AgentLabel.name($0, short: true) } ?? agent.title)
-      }
-      Spacer(minLength: 0)
-      if current && session.isActiveSessionWorking {
-        HStack(spacing: 4) {
-          ActivityDot(.working)
-          Text("Working").font(.chat(11))
-        }.fixedSize()
-      }
-      IconAction("Open Window", "arrow.up.left.and.arrow.down.right", action: ui.onExpand)
-    }.padding(.horizontal, 16).frame(height: 48).foregroundStyle(glass.secondary)
+  private func note(_ text: String) -> some View {
+    Text(verbatim: text).font(CompanionType.label.regular).foregroundStyle(glass.secondary)
+      .multilineTextAlignment(.center).lineLimit(3).padding(16)
   }
 
-  private func target(_ row: CompanionRow, title: String, icon: CompanionIcon? = nil) -> some View {
-    Button {
-      if store.selection == row.id { ui.onExpand() } else { ui.select(row.id) }
-    } label: {
-      HStack(spacing: 4) {
-        IdentityGlyph(icon: icon ?? row.icon, size: 16)
-        Text(verbatim: title).font(.chat(12, medium: true)).lineLimit(1).truncationMode(.tail)
-        Glyph("chevron-right")
-      }.frame(height: 32).highlightOnHover()
-    }.glassControl()
-  }
-
-  @ViewBuilder private var input: some View {
-    @Bindable var draft = session.activeDraft
-    HStack(spacing: 4) {
-      if current && draft.attachments.items.isEmpty && draft.textAttachments.isEmpty {
-        TextField("Message…", text: $draft.text).glassInput(size: 13)
-          .focused($focused).disabled(!editable).onSubmit(submit)
-        Button(action: submit) {
-          Image(systemName: session.isActiveSessionWorking ? "text.badge.plus" : "arrow.up")
-            .font(.system(size: 16, weight: .medium)).foregroundStyle(glass.inverted)
-            .frame(width: 32, height: 32).background(glass.accent, in: Circle())
-        }.glassControl().disabled(!canSend).accessibilityLabel(
-          session.isActiveSessionWorking ? "Queue" : "Send")
-      } else {
-        Button("Open Window", action: ui.onExpand).glassControl().frame(maxWidth: .infinity)
-      }
-    }.padding(.leading, 12).padding(.trailing, 4).frame(width: 360, height: 40)
-      .glassBox(
-        glass.raised, radius: 16, stroke: focused ? glass.focus : glass.subtle, width: focused ? 1 : 0.5
-      )
-      .padding(.top, 4).padding(.bottom, 12)
+  @ViewBuilder private var problem: some View {
+    if let issue = store.error {
+      HStack(spacing: 8) {
+        Text(verbatim: issue).font(CompanionType.caption.regular).foregroundStyle(glass.primary).lineLimit(2)
+        IconAction("Dismiss", "x-close", side: 20, size: 12, svg: true) { store.error = nil }
+      }.padding(.horizontal, 12).frame(minHeight: 32).panelSurface().padding(8)
+    }
   }
 }
 
-struct StickyHistory: View {
-  let items: [OrcaChatItem]
+/// The chat's title. It never names a Bot or a project.
+struct PanelTitle: View {
+  @ObservedObject var store: CompanionStore
   @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    ScrollView {
-      LazyVStack(alignment: .leading, spacing: 16) {
-        ForEach(items) { item in
-          switch item.kind {
-          case .userMessage(let text):
-            Text(verbatim: text).font(.chat(13)).padding(.horizontal, 12).padding(.vertical, 8)
-              .glassBox(glass.groupInset, radius: 16).frame(maxWidth: .infinity, alignment: .trailing)
-          case .assistantMessage(let text, _):
-            HStack(alignment: .top, spacing: 8) {
-              Glyph("sparkles", size: 16)
-              Text(verbatim: text).font(.chat(13)).lineSpacing(3)
-            }
-          case .toolCall(let name, _, let input, _):
-            HStack(spacing: 8) {
-              Glyph("terminal", size: 16)
-              Text(verbatim: input ?? name).font(.chatMono(11)).lineLimit(1).truncationMode(.tail)
-            }.foregroundStyle(glass.secondary)
-          default: EmptyView()
+    HStack(spacing: 8) {
+      if let agent = store.panelAgent {
+        IdentityGlyph(icon: AgentLabel.icon(agent)).foregroundStyle(glass.agent)
+      }
+      Text(verbatim: store.panelTitle).font(CompanionType.label.medium).foregroundStyle(glass.secondary)
+        .lineLimit(1).truncationMode(.tail)
+    }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+  }
+}
+
+/// Leaves the Worker for the chat that started it. There is only room for the arrow.
+private struct StickyBack: View {
+  let store: CompanionStore
+
+  var body: some View {
+    IconAction("Back to Chat", "arrow-left", side: 20, size: 12, svg: true) {
+      Task { await store.closeWorker() }
+    }
+  }
+}
+
+// elyx: blocks/notch-dock.elyx#stickyHeader
+private struct StickyHeader: View {
+  let ui: CompanionUI
+  @ObservedObject var store: CompanionStore
+  @Environment(\.glassPalette) private var glass
+
+  var body: some View {
+    HStack(spacing: 12) {
+      HStack(spacing: 4) {
+        if store.workerView != nil { StickyBack(store: store) }
+        PanelTitle(store: store)
+      }.frame(maxWidth: .infinity, alignment: .leading)
+      ExpandButton(ui: ui)
+    }.padding(.leading, store.workerView == nil ? 16 : 8).padding(.trailing, 8).frame(height: 40)
+      .overlay(alignment: .bottom) {
+        Rectangle().fill(glass.subtle).frame(height: CompanionLayout.hairline)
+      }
+  }
+}
+
+/// Always dark, like the housing. A click beside the title and the button folds the panel.
+// elyx: blocks/notch-dock.elyx#stickyHardware
+private struct StickyBand: View {
+  let ui: CompanionUI
+  @ObservedObject var store: CompanionStore
+  let band: StickyChat.Band
+
+  var body: some View {
+    HStack(spacing: 0) {
+      HStack(spacing: 4) {
+        if store.workerView != nil { StickyBack(store: store) }
+        PanelTitle(store: store)
+      }.padding(.leading, 12).padding(.trailing, 8).frame(maxWidth: .infinity, alignment: .leading)
+      Color.clear.frame(width: band.housing)
+      ExpandButton(ui: ui, onBlack: true).padding(.trailing, 12).padding(.leading, 8)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }.frame(height: band.height).contentShape(Rectangle()).onTapGesture { ui.onSticky() }
+      .environment(\.colorScheme, .dark)
+  }
+}
+
+/// Opens the window on the same chat.
+// elyx: blocks/notch-dock.elyx#expandButton
+struct ExpandButton: View {
+  let ui: CompanionUI
+  var onBlack = false
+  @Environment(\.glassPalette) private var glass
+
+  var body: some View {
+    Button {
+      ui.onExpand()
+    } label: {
+      let content = HStack(spacing: 4) {
+        Glyph("move-diagonal")
+        Text("Expand").font(CompanionType.caption.medium).fixedSize()
+      }.foregroundStyle(glass.primary).padding(.leading, 8).padding(.trailing, 10)
+      if onBlack {
+        content.frame(height: 20).background(.white.opacity(0.12), in: Capsule())
+      } else {
+        content.frame(height: 24).glassSurface(.control, in: Capsule())
+      }
+    }.glassControl().fixedSize().help("Open Window ⌘O").accessibilityLabel("Expand")
+  }
+}
+
+/// The three modes and their avatars. A name would cover the chat, so only VoiceOver has them.
+// elyx: blocks/notch-dock.elyx#stickyRail
+private struct StickyRail: View {
+  let ui: CompanionUI
+  @ObservedObject var store: CompanionStore
+  @Environment(\.glassPalette) private var glass
+
+  var body: some View {
+    VStack(spacing: 0) {
+      ModeStrip(ui: ui, mode: store.mode, rail: true)
+      Rectangle().fill(glass.strong).frame(width: 28, height: 1).frame(height: 8)
+      FadingScroll(axis: .vertical, leading: 18, trailing: 18) {
+        VStack(spacing: 4) {
+          ForEach(store.snapshot.railGroups(store.mode)) { group in
+            StickyRailItem(ui: ui, group: group, selected: store.group?.id == group.id)
           }
-        }
-      }.foregroundStyle(glass.primary).padding(16)
-    }.defaultScrollAnchor(.bottom).scrollIndicators(.never)
+        }.frame(width: CompanionLayout.rail).padding(.bottom, 8)
+      }
+    }.padding(.top, 8).frame(width: CompanionLayout.rail).frame(maxHeight: .infinity, alignment: .top)
+  }
+}
+
+private struct StickyRailItem: View {
+  let ui: CompanionUI
+  let group: CompanionGroup
+  let selected: Bool
+  @State private var hovered = false
+
+  var body: some View {
+    let activity = group.header.visibleActivity()
+    let name = [group.header.title, activity.label].compactMap { $0 }.joined(separator: " · ")
+    Button {
+      ui.select(ui.store.snapshot.railTarget(group))
+    } label: {
+      SidebarAvatar(row: group.header, size: 18, mark: activity.mark)
+        .frame(width: 28, height: 28).rowSurface(selected: selected, hovered: hovered)
+        .contentShape(Rectangle())
+    }.glassControl().onHover { hovered = $0 }
+      .accessibilityLabel(Text(verbatim: name)).accessibilityAddTraits(selected ? .isSelected : [])
   }
 }
