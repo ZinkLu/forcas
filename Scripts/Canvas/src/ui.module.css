@@ -1,12 +1,14 @@
 .button {
-  position: relative; display: inline-grid; place-items: center; flex: none; height: 28px; min-width: 48px;
-  padding: 0 12px; border-radius: 999px; background: var(--elyx-surface-lens-raised);
+  position: relative; display: inline-grid; place-items: center; flex: none; min-height: 28px; min-width: 48px;
+  max-width: 100%; padding: 4px 12px; border-radius: 999px; background: var(--elyx-surface-lens-raised);
   box-shadow: inset 0 0 0 .5px var(--elyx-border-glass-edge), 0 1px 4px var(--elyx-chrome-shadow-sheet);
   font-weight: 500; font-size: var(--elyx-typeSize-label); line-height: var(--fx-line-label);
-  color: var(--elyx-ink-primary); white-space: nowrap; transition: transform .12s, opacity .12s;
+  color: var(--elyx-ink-primary); text-align: center; transition: transform .12s, opacity .12s;
+  /* Wraps only when it alone is wider than its line. What a button allows must stay readable. */
+  overflow-wrap: anywhere;
 }
 .button[data-small] {
-  height: 24px; min-width: 24px; padding: 0 8px; font-size: var(--elyx-typeSize-caption);
+  min-height: 24px; min-width: 24px; padding: 2px 8px; font-size: var(--elyx-typeSize-caption);
   line-height: var(--fx-line-caption);
 }
 .button[data-primary] { background: var(--elyx-surface-lens-tint); color: var(--elyx-ink-on-accent); }
@@ -15,7 +17,7 @@
   background: var(--elyx-surface-sheet-subtle); box-shadow: inset 0 0 0 .5px var(--elyx-border-subtle);
   color: var(--elyx-ink-disabled); opacity: .92; transform: none;
 }
-.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.buttons { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .icon {
   display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 999px;
 }
@@ -36,6 +38,7 @@
 @media (prefers-reduced-motion: reduce) { .ring { animation: none; } }
 
 .status {
+  max-width: 50%; overflow: hidden; white-space: nowrap;
   display: inline-flex; align-items: center; flex: none; gap: 4px; height: var(--elyx-size-chip-h); padding: 0 8px;
   border-radius: 8px; background: var(--elyx-surface-group-inset); font-weight: 500;
   font-size: var(--elyx-typeSize-micro); line-height: var(--fx-line-micro); color: var(--elyx-ink-secondary);
@@ -55,7 +58,7 @@
 .avatar i { width: var(--elyx-size-icon); height: var(--elyx-size-icon); background: var(--elyx-ink-agent-icon); }
 
 .banner {
-  display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; column-gap: 8px;
+  display: grid; grid-template-columns: 12px minmax(0, 1fr) fit-content(60%); align-items: center; column-gap: 8px;
   padding: 12px; border-radius: 12px; background: var(--elyx-surface-sheet);
   box-shadow: inset 0 0 0 1px var(--elyx-accent-needs-you-border); font-size: var(--elyx-typeSize-label);
   line-height: var(--fx-line-label);

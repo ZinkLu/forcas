@@ -32,6 +32,9 @@ export function math(source: string) {
 declare global { interface Window { katex?: { render(tex: string, at: HTMLElement, options: object): void } } }
 const options = { output: "mathml", trust: false, throwOnError: false, maxExpand: 500, maxSize: 12 };
 
+/** A formula up to here fits into every line. */
+const SHORT = 16, lines = "p, li, td, th, h1, h2, h3, h4, h5, h6, [data-row]";
+
 /** MathML needs no fonts and no stylesheet. The source stays readable until the script is in. */
 export function Formula({ tex, display = false }: { tex: string; display?: boolean }) {
   const at = useRef<HTMLSpanElement>(null), [ready, setReady] = useState(!!window.katex);
@@ -40,6 +43,15 @@ export function Formula({ tex, display = false }: { tex: string; display?: boole
   }, [ready]);
   useLayoutEffect(() => {
     if (ready) window.katex!.render(tex, at.current!, { ...options, displayMode: display });
+  }, [ready, tex, display]);
+  useLayoutEffect(() => {
+    const e = at.current!, line = e.closest(lines), inner = e.firstElementChild;
+    if (!ready || display || tex.length < SHORT || !line || !inner) return;
+    const size = new ResizeObserver(() => {
+      e.toggleAttribute("data-wide", inner.getBoundingClientRect().width > line.clientWidth);
+    });
+    size.observe(line);
+    return () => size.disconnect();
   }, [ready, tex, display]);
   const state = ready ? "math" : "tex"; // another key, so KaTeX never writes into a node React owns
   return (

@@ -1,7 +1,7 @@
 .images { display: flex; flex-wrap: wrap; gap: 8px; }
 .tile {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-  width: 116px; height: 92px; overflow: hidden; border-radius: 8px; background: var(--elyx-surface-sheet-subtle);
+  width: 116px; max-width: 100%; height: 92px; overflow: hidden; border-radius: 8px; background: var(--elyx-surface-sheet-subtle);
 }
 .images[data-one] .tile { width: 224px; height: 140px; border-radius: 12px; }
 /* Above the picture, which would cover an inset shadow. */

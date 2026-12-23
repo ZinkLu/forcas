@@ -8,10 +8,12 @@
 .strip:hover { background: var(--elyx-surface-sheet-hover); }
 .strip:focus-visible { outline: 2px solid var(--elyx-accent-primary-border); outline-offset: 1px; }
 .steps, .tail, .now { display: inline-flex; align-items: center; }
-.steps { position: relative; }
+.steps { position: relative; flex: none; }
 .tail { gap: 8px; min-width: 0; font-variant-numeric: tabular-nums; }
 .now { gap: 4px; min-width: 0; color: var(--elyx-ink-primary); }
-.now b { font-weight: 500; }
+.now b { flex: none; font-weight: 500; }
+.tail > span:not([class]) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tail > small, .tail > b, .chevron { flex: none; }
 .now code {
   font-weight: 400; font-size: var(--elyx-typeSize-caption); line-height: var(--fx-line-caption);
   font-family: var(--fx-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -39,7 +41,7 @@
 .strip[aria-expanded="true"] .chevron { rotate: 90deg; }
 
 .card {
-  display: grid; gap: 2px; max-width: 320px; padding: 6px 12px; border-radius: var(--elyx-radius-card);
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; max-width: min(320px, 100vw - 32px); padding: 6px 12px; border-radius: var(--elyx-radius-card);
   background: var(--fx-popover); box-shadow: 0 0 0 .5px var(--elyx-border-glass-edge), var(--fx-pop-shadow);
   pointer-events: none; font-size: var(--elyx-typeSize-label); line-height: var(--fx-line-label);
 }
@@ -73,11 +75,12 @@
 .line:focus-visible, .open:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: -1px; border-radius: 4px; }
 .line[aria-expanded="true"] .result > svg:last-child { rotate: 90deg; }
 .line em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--elyx-ink-secondary); }
-.result { display: flex; align-items: center; flex: none; gap: 8px; }
+.result { display: flex; align-items: center; flex: none; gap: 8px; max-width: 60%; }
+.result > small { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .result .add { color: var(--elyx-accent-diff-add-ink); }
 .result .del { color: var(--elyx-accent-diff-del-ink); }
 .event:has(> div > .line:enabled:hover) { background: var(--elyx-surface-shell-hover); }
-.line .now > span { color: var(--elyx-ink-secondary); }
+.line .now > span { flex: none; color: var(--elyx-ink-secondary); }
 .event[data-state="running"] .now > span { color: var(--elyx-ink-primary); }
 .event[data-state="running"] .rail > svg { color: var(--elyx-accent-running); }
 .event[data-state="failed"] .rail > svg, .event[data-state="failed"] .result > small {
@@ -104,8 +107,8 @@
 .line + .words { color: var(--elyx-ink-secondary); }
 .words:first-child { padding: 6px 0; color: var(--elyx-ink-primary); }
 .pictures { padding: 4px 0 8px; }
-.tasks { display: grid; gap: 4px; margin: 0; padding: 0 0 8px; list-style: none; }
-.tasks li { display: flex; align-items: center; gap: 8px; min-height: 20px; }
+.tasks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0 0 8px; list-style: none; }
+.tasks li { overflow-wrap: anywhere; display: flex; align-items: center; gap: 8px; min-height: 20px; }
 .tasks i { flex: none; width: 8px; height: 8px; margin: 2px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--elyx-ink-tertiary); }
 .tasks [data-state="now"] { color: var(--elyx-ink-primary); }
 .tasks [data-state="now"] i { box-shadow: inset 0 0 0 2px var(--elyx-accent-running); }

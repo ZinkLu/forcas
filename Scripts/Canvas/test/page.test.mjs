@@ -135,6 +135,76 @@ describe("messages from Swift", { concurrency: 6 }, () => {
   });
 });
 
+describe("width", { concurrency: 6 }, () => {
+  const url = `https://example.com/${"a-path-without-a-space/".repeat(12)}`, word = "W".repeat(300);
+  const sum = Array.from({ length: 60 }, (_, i) => `x_{${i}}`).join("+");
+  const cells = (n, text) => `| ${Array.from({ length: n }, () => text).join(" | ")} |`;
+  const table = `${cells(14, "Column")}\n|${" --- |".repeat(14)}\n${cells(14, "avalueofmanyletters")}`;
+  const nested = `1. a\n   - b\n\n     \`\`\`\n     ${word}\n     \`\`\`\n\n     ${table.replaceAll("\n", "\n     ")}`;
+  const free = /^(text|title|target|detail|prompt|label|name|code|strong|reply|ask|summary|totals|subject|note|path|file)$/;
+  /** Everything an Agent or a person can write gets very long. Badges and times are words of ours. */
+  const stretch = (v, key = "") => {
+    if (typeof v === "string") return free.test(key) ? url : v;
+    if (Array.isArray(v)) return v.map(x => stretch(x, key));
+    if (!v || typeof v !== "object") return v;
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "badge" ? x : stretch(x, k)]));
+  };
+  const wide = [
+    ...rows, ...rows.map(r => ({ ...stretch(r), id: `long-${r.id}` })),
+    stack("running", { live: true, steps: [...steps, { id: "now", kind: "run", verb: "Running", target: url, state: "running" }] }),
+    ...[url, word, `# ${word}`, `- [ ] ${url}`, `> ${url}`, `[${url}](${url})`, `> [!NOTE]\n> ${url}`, `\`${word}\``, nested]
+      .map((markdown, i) => text(`md${i}`, markdown)),
+    text("table", table), text("code", `\`\`\`swift\n${word}\n\`\`\``), text("block", `$$\n${sum}\n$$`),
+    text("inline", `in $${sum}$ line`), text("short", "in $x$ line"), text("diagram", "```mermaid\ngraph LR; A-->B\n```"),
+  ];
+  const open = ["k1", "step:s1", "step:s2", "step:s3", "step:s4", "step:s6", "c1", "o1", "d1", "w1", "running"]
+    .flatMap(id => [id, `long-${id}`]);
+  const widest = page => page.evaluate(() => {
+    const view = document.querySelector("#scroll"), edge = view.getBoundingClientRect().left + view.clientWidth;
+    const over = [...view.querySelectorAll("[data-id]")].filter(row => row.scrollWidth > row.clientWidth);
+    return {
+      over: over.map(row => row.dataset.id), fits: view.scrollWidth <= view.clientWidth,
+      page: document.documentElement.scrollWidth <= innerWidth, edge,
+    };
+  });
+  for (const width of [360, 480, 624, 900, 1200]) {
+    on(`nothing is wider than a page of ${width}, and no bar is drawn`, async page => {
+      await page.reset(wide, { open, older: true });
+      await page.waitForFunction(() => window.sent.some(a => a.kind === "mermaid"));
+      await page.waitForFunction(() => document.querySelector("[data-id=inline] math"));
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="300"/>';
+      const src = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+      const drawn = (await page.taken("asset")).filter(a => a.kind === "mermaid");
+      await page.apply(...drawn.map(a => ({ op: "asset", key: a.key, src, width: 1600, height: 300 })));
+      await settle(page);
+      assert.deepEqual(await widest(page), { over: [], fits: true, page: true, edge: width });
+
+      const parts = ["#scroll", "[data-id=code] pre", "[data-id=table] table", "[data-id=block] [data-display]", "[data-id=inline] [data-wide]"];
+      const inside = await page.evaluate(all => all.map(name => {
+        const e = document.querySelector(name), box = e.tagName === "TABLE" ? e.parentElement : e, look = getComputedStyle(box);
+        return [name, box.scrollWidth > box.clientWidth, look.overflowX, look.scrollbarWidth];
+      }), parts);
+      assert.deepEqual(inside, parts.map((name, i) => [name, i > 0, i > 0 ? "auto" : "hidden", "none"]));
+      assert.equal(await page.locator("[data-id=short] [data-wide]").count(), 0, "a short formula keeps its baseline");
+      assert.ok(await page.$eval("[data-id=diagram] img", e => e.width) <= width - 32);
+    }, { width });
+  }
+  on("the wheel goes up and down, never sideways, also after the window got narrower", async page => {
+    await page.reset(wide, { open });
+    await page.setViewportSize({ width: 360, height: 500 });
+    await settle(page);
+    assert.deepEqual(await widest(page), { over: [], fits: true, page: true, edge: 360 });
+    await page.mouse.move(180, 250);
+    const at = () => page.$eval("#scroll", e => [e.scrollLeft, e.scrollTop]);
+    const [, before] = await at();
+    await page.mouse.wheel(300, -400);
+    await settle(page);
+    const [left, after] = await at();
+    assert.equal(left, 0);
+    assert.ok(after < before);
+  }, { width: 1200 });
+});
+
 describe("text", { concurrency: 6 }, () => {
   on("HTML is only text, prices stay prices, and nothing is loaded from the net", async page => {
     await page.reset([text("x", `${answer}\n\n<script>window.bad = 1</script> <b>bold</b> costs $5 or $6 and $HOME\n\n![p](https://example.com/p.png)`)]);

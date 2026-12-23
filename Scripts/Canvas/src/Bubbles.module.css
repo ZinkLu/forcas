@@ -1,12 +1,14 @@
-.mine { display: grid; justify-items: end; gap: 4px; }
+.mine { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: end; gap: 4px; }
 .user {
-  position: relative; display: grid; justify-items: start; gap: 8px; width: fit-content; max-width: 456px;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px;
+  width: fit-content; max-width: min(456px, 100% - 92px); /* The tools need 92 px beside it. */
   padding: 8px 12px; border-radius: 12px; background: var(--elyx-surface-sheet-hover);
 }
 .words { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
 .words[data-cut] { max-height: 160px; overflow: hidden; }
-.refs { display: flex; flex-wrap: wrap; gap: 4px; }
+.refs { display: flex; flex-wrap: wrap; gap: 4px; max-width: 100%; }
 .refs em {
+  min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   height: 16px; padding: 0 8px; border-radius: 8px; background: var(--elyx-accent-primary-soft);
   font-size: var(--elyx-typeSize-micro); line-height: 16px; font-family: var(--fx-mono);
 }
@@ -22,28 +24,37 @@
   opacity: 0; transition: opacity 120ms linear; white-space: nowrap;
 }
 .mine:hover .tools, .tools:focus-within { opacity: 1; }
+.problem { overflow-wrap: anywhere; }
 .tools small, .problem {
   margin-right: 4px; font-size: var(--elyx-typeSize-caption); line-height: var(--fx-line-caption);
   color: var(--elyx-ink-secondary); font-variant-numeric: tabular-nums;
 }
 
 .dispatch {
-  display: grid; gap: 4px; padding: 8px 12px 12px; border-radius: var(--elyx-radius-card);
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 8px 12px 12px; border-radius: var(--elyx-radius-card);
   background: var(--elyx-surface-sheet-subtle); font-size: var(--elyx-typeSize-label);
   line-height: var(--fx-line-label);
 }
 .dispatch > header, .older > header { display: flex; align-items: center; gap: 8px; height: 24px; }
+.dispatch header > span:not([class]), .older header > span:not([class]) {
+  min-width: 0; max-width: 22%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .dispatch header span, .older header span { flex: none; color: var(--elyx-ink-secondary); }
 .dispatch header b, .report header b, .older header b, .agent b {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500;
 }
 .dispatch header em {
-  flex: none; height: 16px; padding: 0 8px; border-radius: 8px; background: var(--elyx-surface-group-inset);
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  height: 16px; padding: 0 8px; border-radius: 8px; background: var(--elyx-surface-group-inset);
   font-size: var(--elyx-typeSize-micro); line-height: 16px; color: var(--elyx-ink-secondary);
 }
 .dispatch header > i, .agent > i { flex: 1; }
 .dispatch small, .older small, .agent small, .agent span {
   font-size: var(--elyx-typeSize-caption); line-height: var(--fx-line-caption); color: var(--elyx-ink-secondary);
+}
+.dispatch > small, .older small { overflow-wrap: anywhere; }
+.dispatch header small, .agent small {
+  min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .toggle { display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin-right: -6px; border-radius: 999px; }
 .toggle:hover { background: var(--elyx-surface-sheet-hover); }
@@ -52,7 +63,7 @@
   outline: 2px solid var(--fx-focus); outline-offset: 1px;
 }
 
-.said { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.said { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .said b { font-weight: 500; }
 .said > div { font-size: var(--elyx-typeSize-label); line-height: var(--fx-line-label); }
 .said p {
@@ -65,22 +76,24 @@
   font-size: var(--elyx-typeSize-caption); line-height: var(--fx-line-caption); font-family: var(--fx-mono);
   white-space: pre-wrap;
 }
-.older { display: grid; gap: 4px; padding-top: 8px; box-shadow: inset 0 .5px var(--elyx-border-strong); }
+.older { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding-top: 8px; box-shadow: inset 0 .5px var(--elyx-border-strong); }
 
 .worker { display: flex; justify-content: flex-end; gap: 8px; }
 .worker > :last-child {
   background: var(--elyx-surface-lens); box-shadow: inset 0 0 0 .5px var(--elyx-accent-primary-border);
 }
 .report {
-  display: grid; gap: 8px; min-width: 0; max-width: 428px; padding: 8px 12px 12px; border-radius: 12px;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; max-width: 428px; padding: 8px 12px 12px; border-radius: 12px;
   background: var(--elyx-surface-lens); box-shadow: inset 0 0 0 .5px var(--elyx-accent-primary-border);
   font-size: var(--elyx-typeSize-label); line-height: var(--fx-line-label);
 }
 /* `syntax.block` would not stand out on the bubble. */
 .report { --elyx-syntax-block: var(--elyx-syntax-bg); }
 .report > header { display: flex; align-items: center; gap: 8px; height: 20px; }
+.report > header > b { flex-shrink: 8; }
 .report > header > small {
-  flex: 1 0 auto; font-size: var(--elyx-typeSize-micro); line-height: var(--fx-line-micro);
+  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--elyx-typeSize-micro); line-height: var(--fx-line-micro);
   color: var(--elyx-ink-secondary);
 }
 .file {
@@ -90,8 +103,8 @@
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--elyx-typeSize-caption);
   line-height: var(--fx-line-caption); font-family: var(--fx-mono);
 }
-.more { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-.queue { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; }
+.more { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.queue { min-width: 0; display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; }
 .queue[data-busy] > :first-child { opacity: .45; }
 .queue small {
   font-size: var(--elyx-typeSize-caption); line-height: var(--fx-line-caption); color: var(--elyx-ink-secondary);
@@ -112,6 +125,8 @@
   line-height: var(--fx-line-label);
 }
 .preview b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.preview small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.glance header > * { min-width: 0; overflow-wrap: anywhere; }
 .preview small, .glance small {
   font-size: var(--elyx-typeSize-micro); line-height: var(--fx-line-micro); color: var(--elyx-ink-secondary);
 }

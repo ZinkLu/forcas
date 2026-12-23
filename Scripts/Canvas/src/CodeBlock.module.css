@@ -7,7 +7,8 @@
   box-shadow: inset 0 -.5px var(--elyx-border-strong); font-weight: 400; font-size: var(--elyx-typeSize-micro);
   line-height: var(--fx-line-micro); font-family: var(--fx-mono); color: var(--elyx-ink-secondary);
 }
-.box figcaption button { margin-right: -6px; }
+.box figcaption span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.box figcaption button { flex: none; margin-right: -6px; }
 /* 16 px lines 4 px apart, so the padding gives 2 px back */
 .box pre {
   margin: 0; padding: 10px 12px; overflow-x: auto; font-weight: 400; font-size: var(--elyx-typeSize-caption);
