@@ -26,21 +26,26 @@ extension ForcasStore {
     _ = await deliver(content, clearing: draft, delivery: delivery)
   }
 
-  /// An unanswered dispatch must never lock a composer indefinitely. No retry.
+  /// A dispatch that nobody answers must not show “waiting” forever. The message stays with Orca. No retry.
   public func limitPendingDispatch(for draft: ChatDraft) async {
-    guard draft === activeDraft, draft.awaitingDispatch, let id = draft.lastOperation else { return }
     let selection = selectionID
-    do { try await Task.sleep(for: .seconds(30)) } catch { return }
-    guard !Task.isCancelled, selection == selectionID, draft === activeDraft,
-      draft.lastOperation == id, !draft.submitting, draft.awaitingDispatch
-    else { return }
-    draft.releaseDispatch()
-    if !draft.pendingOnHost {
-      let key = "orca:" + id
-      if let echo = draft.submissions.echoes[key] {
-        draft.submissions.echo(echo, problem: "Delivery unconfirmed")
-        submissionProblems[key] = "Delivery unconfirmed"
+    while selection == selectionID, draft === activeDraft, draft.awaitingDispatch,
+      let id = draft.lastOperation
+    {
+      do { try await Task.sleep(for: .seconds(30)) } catch { return }
+      guard !Task.isCancelled, selection == selectionID, draft === activeDraft else { return }
+      // Another message can go out meanwhile. It gets its own time.
+      guard draft.lastOperation == id, !draft.submitting else { continue }
+      guard draft.awaitingDispatch else { return }
+      draft.releaseDispatch()
+      if !draft.pendingOnHost {
+        let key = "orca:" + id
+        if let echo = draft.submissions.echoes[key] {
+          draft.submissions.echo(echo, problem: "Delivery unconfirmed")
+          submissionProblems[key] = "Delivery unconfirmed"
+        }
       }
+      return
     }
   }
 
@@ -67,8 +72,6 @@ extension ForcasStore {
     let selection = selectionID
     let draft = activeDraft
     let epoch = connectionID
-    let turnID = liveTurn.turnID
-    let turnUser = liveTurn.latestUser
     let fence = currentFence
     let next = nextAgent?.target.agent
     let pick = delivery == .steer ? nil : ownChoice
@@ -81,8 +84,9 @@ extension ForcasStore {
       draft.submitting = false
       if selection == selectionID { isSendingMessage = false }
     }
-    let operation = CanonicalFingerprint.makeOperationId()
-    let tempID = "orca:\(operation)"
+    var operation = CanonicalFingerprint.makeOperationId()
+    var tempID: String { "orca:\(operation)" }
+    var repeats = false
     var handedOff = false
     do {
       // A choice that is still on its way decides which Agent answers.
@@ -110,10 +114,15 @@ extension ForcasStore {
         fields["body"] = delivery.fields(text, attachments: references)["body"]
       }
       if pick != nil || delivery != .message || !images.isEmpty {
-        // Recheck after discovery. The host may have moved to another turn or runtime fence.
-        let snapshot = try await client.call(
-          method: "agentSession.history",
-          params: ["sessionId": .string(sessionId), "direction": "tail", "limit": 1], timeoutSeconds: 5)
+        // Recheck after discovery. What was picked or attached for a new turn needs an idle chat on the same
+        // runtime fence. Orca itself decides what a steer or a queued message means once the turn is over,
+        // but an Agent that compacts turns a steer down.
+        var page: JSONValue?
+        switch delivery {
+        case .message: page = try await newestPage(of: sessionId, on: client)
+        case .steer: page = try? await newestPage(of: sessionId, on: client)
+        case .queue: break
+        }
         guard selection == selectionID, epoch == connectionID, draft === activeDraft,
           navigation.surface == surface, allowsChatActions, !waitingForAction, !draft.stopping,
           activeSessionStatus?.stopping != true,
@@ -121,27 +130,19 @@ extension ForcasStore {
             || (ownChoice == pick && draft.models.request == modelRequest && !draft.models.invalid),
           !Task.isCancelled
         else { return false }
-        guard let page = snapshot["page"], page["sessionId"]?.stringValue == sessionId,
-          page["fence"]?.intValue == fence, currentFence == fence,
-          (page["actionablePromptIds"]?.arrayValue ?? []).isEmpty
-            || onlyNewerPrompts(Set(page["actionablePromptIds"]?.stringArrayValue ?? []))
-        else { throw ChatConfigurationError.changed }
         if delivery == .message {
+          guard let page, page["sessionId"]?.stringValue == sessionId,
+            page["fence"]?.intValue == fence, currentFence == fence,
+            (page["actionablePromptIds"]?.arrayValue ?? []).isEmpty
+              || onlyNewerPrompts(Set(page["actionablePromptIds"]?.stringArrayValue ?? []))
+          else { throw ChatConfigurationError.changed }
           guard page["working"]?.boolValue != true, !isActiveSessionWorking else {
             throw ChatConfigurationError.busy
           }
-        } else {
-          let latest = page["latestTurn"]?["turn"]
-          guard liveTurn.working, page["working"]?.boolValue == true,
-            liveTurn.turnID == turnID, liveTurn.latestUser == turnUser,
-            turnID == nil || latest?["turnId"]?.stringValue == turnID,
-            turnUser == nil || latest?["userItemId"]?.stringValue == turnUser,
-            page["queuePause"] == nil || page["queuePause"] == .null,
-            delivery == .queue
-              ? replyActions.queue
-              : (replyActions.steer
-                && page["activity"]?["text"]?.stringValue != "Compacting the conversation")
-          else { throw ChatConfigurationError.changed }
+        } else if delivery == .steer,
+          compacting || page?["activity"]?["text"]?.stringValue == "Compacting the conversation"
+        {
+          throw ChatConfigurationError.compacting
         }
       }
       try Task.checkCancellation()
@@ -165,22 +166,21 @@ extension ForcasStore {
       OrcaSendTarget.name(
         in: &fields, agent: activeSessionStatus?.publishedAgent, target: nextAgent?.target,
         capabilities: capabilities)
+      // Older hosts give no word on what they do with an ID they have seen before.
+      if capabilities.answersRepeats, let earlier = draft.operation(repeating: fields) {
+        operation = earlier
+        repeats = true
+      }
       let params = OrcaChatMutation.parameters(
         method: "agentSession.send", session: sessionId, fence: currentFence,
         operation: operation, fields: fields)
       // Orca journals this same key. The authoritative row replaces the temporary one.
       let nextSeq = (chatItems.last?.sequence ?? 0) + 1
-      draft.restoredAfterUncertainty = nil
       if let composer, composer.messageText == text {
         composer.clearText()
         composer.attachments.replace([])
       }
-      draft.observedOperation = nil
-      draft.dispatchConfirmed = false
-      draft.lastOperation = operation
-      draft.lastText = text
-      draft.lastImages = images
-      draft.originalSelection = pick
+      draft.begin(operation, fields: fields, text: text, images: images, pick: pick)
       draft.pendingResponse = delivery == .message
       if delivery != .steer {
         draft.models.accepted = nil
@@ -194,6 +194,7 @@ extension ForcasStore {
       {
         draft.submissions.echo(echo, problem: "Sending…")
         submissionProblems[tempID] = "Sending…"
+        if repeats { chatItems.removeAll { $0.id == tempID && $0.revision == -1 } }
         chatItems.append(echo)
       }
       handedOff = true
@@ -205,7 +206,7 @@ extension ForcasStore {
       {
         throw OrcaRpcError.rpcError(code: code, message: message)
       }
-      if let refusal = OrcaSendRefusal(reply) {
+      if let refusal = OrcaSendRefusal(reply, agent: next ?? chatModelContext.agent) {
         // The draft comes back with the reason next to the Agent that was picked.
         if next != nil, let reason = OrcaSwitchRefusal(reply) {
           draft.agentMenu.report(.refused(reason), for: next)
@@ -231,7 +232,7 @@ extension ForcasStore {
           chatItems = draft.submissions.includingEchoes(chatItems)
         }
         try draft.recordAdmission(record)
-        if draft.awaitingDispatch {
+        if draft.pendingOnHost {
           if !current { draft.releaseDispatch() }
         } else {
           draft.confirmed()
@@ -261,7 +262,7 @@ extension ForcasStore {
         case .withdrawn:
           throw ChatDispatchRefusal(["rejection": ["kind": "cancelled"]])
         case .dispatched:
-          draft.awaitingDispatch = true
+          draft.hold(starting: true)
           if !current { draft.releaseDispatch() }
         }
       }
@@ -270,6 +271,17 @@ extension ForcasStore {
       }
       return draft.dispatchConfirmed
     } catch {
+      let isRefused = isDefinitiveRefusal(error, repeats: repeats)
+      var isUnasked = false
+      if handedOff, !isRefused, draft.observedOperation != operation, !draft.pendingOnHost {
+        // The answer got lost, or it proves nothing. Orca knows whether it has the message.
+        let answer = await isRecorded(operation, in: sessionId)
+        isUnasked = answer == nil
+        // The journal may have shown the message meanwhile.
+        if answer == true, draft.observedOperation != operation, !draft.pendingOnHost {
+          keepRecorded(operation, of: draft)
+        }
+      }
       if handedOff && draft.observedOperation == operation { return draft.dispatchConfirmed }
       if handedOff && draft.pendingOnHost {
         if draft !== activeDraft || epoch != connectionID { draft.releaseDispatch() }
@@ -278,43 +290,105 @@ extension ForcasStore {
       if handedOff {
         draft.pendingResponse = false
         draft.awaitingDispatch = false
-        if isDefinitiveRefusal(error) {
+        if isRefused {
           if composer != nil && (error as? ChatDispatchRefusal)?.keptInQueue != true { draft.recoverDraft() }
           draft.lastOperation = nil
         } else {
           draft.uncertain()
+          if isUnasked { draft.unasked = operation }
+          // The host knows a repeated ID and still can’t say how it ended. Asking once more changes nothing.
+          if (error as? OrcaSendRefusal)?.idIsSpent == true || (repeats && error is ChatConfigurationError) {
+            draft.spendOperation()
+          }
+        }
+        // The chat may be out of sight by now. Its row must not say “Sending…” when it comes back.
+        if let echo = draft.submissions.echoes[tempID] {
+          if (error as? ChatDispatchRefusal)?.keptInQueue == true {
+            draft.submissions.remove(tempID)
+            if draft === activeDraft { chatItems.removeAll { $0.id == tempID && $0.revision == -1 } }
+          } else {
+            draft.submissions.echo(echo, problem: isRefused ? "Not sent" : "Delivery unconfirmed")
+          }
+          if draft === activeDraft { submissionProblems = draft.submissions.problems }
         }
       }
       guard selection == selectionID else { return false }
-      if handedOff, let echo = draft.submissions.echoes[tempID] {
-        if (error as? ChatDispatchRefusal)?.keptInQueue == true {
-          draft.submissions.remove(tempID)
-          chatItems.removeAll { $0.id == tempID && $0.revision == -1 }
-        } else {
-          draft.submissions.echo(
-            echo, problem: isDefinitiveRefusal(error) ? "Not sent" : "Delivery unconfirmed")
-        }
-        submissionProblems = draft.submissions.problems
-      }
+      let neverLeft = (error as? OrcaRpcError)?.neverLeft == true
       if let failure = error as? OrcaChatUpload.Failure {
         lastErrorMessage = failure.localizedDescription
-      } else if !handedOff && pick != nil {
+      } else if !handedOff && pick != nil && !neverLeft {
         draft.models.error = ChatConfigurationError.display(error)
-      } else {
-        lastErrorMessage = draft.deliveryWarning ?? error.localizedDescription
+      } else if draft.deliveryWarning == nil {
+        // A warning is taken back once Orca turns out to have the message. A copy of it here would stay.
+        lastErrorMessage = neverLeft ? "Not sent. This host isn’t connected." : error.localizedDescription
       }
       return false
     }
   }
 
-  func isDefinitiveRefusal(_ error: any Error) -> Bool {
-    if error is ChatDispatchRefusal { return true }
-    if let refusal = error as? OrcaSendRefusal { return !refusal.uncertain }
-    if case OrcaRpcError.rpcError(let code, _, _) = error {
-      return [
-        "method_not_found", "method_not_supported", "invalid_argument", "unauthorized"
-      ].contains(code)
+  /// The newest page with a single row. What the chat is doing right now stands beside the rows.
+  private func newestPage(
+    of session: String, on client: any OrcaUnaryRpcTransport
+  ) async throws -> JSONValue? {
+    try await client.call(
+      method: "agentSession.history",
+      params: ["sessionId": .string(session), "direction": "tail", "limit": 1], timeoutSeconds: 5)["page"]
+  }
+
+  /// Ask Orca whether it has a message whose answer was lost. Only `true` proves anything: the message can
+  /// still be on its way. Nil when the question got no answer either.
+  private func isRecorded(_ operation: String, in session: String) async -> Bool? {
+    guard let client = transport else { return nil }
+    do {
+      let capabilities = try await modelService.capabilities(client, epoch: connectionID)
+      guard capabilities.sendRecorded else { return false }
+      let reply = try await client.call(
+        method: "agentSession.sendRecorded",
+        params: ["sessionId": .string(session), "clientMessageId": .string(operation)], timeoutSeconds: 10)
+      return reply["recorded"]?.boolValue == true
+    } catch {
+      return (error as? OrcaRpcError)?.code == nil ? nil : false
     }
-    return false
+  }
+
+  private func keepRecorded(_ operation: String, of draft: ChatDraft) {
+    draft.hold(starting: false)
+    let key = "orca:" + operation
+    if let echo = draft.submissions.echoes[key] { draft.submissions.echo(echo, problem: nil) }
+    if draft === activeDraft { submissionProblems = draft.submissions.problems }
+  }
+
+  /// A lost connection took both the answer and the chance to ask for it. The chat is back now. If its page
+  /// doesn’t show the message, ask once.
+  func settleLostAnswer(in session: String) {
+    let draft = activeDraft
+    guard let operation = draft.unasked, draft.lastOperation == operation, !draft.submitting else { return }
+    draft.unasked = nil
+    let epoch = connectionID
+    Task { [weak self] in
+      let answer = await self?.isRecorded(operation, in: session)
+      guard let self, draft.lastOperation == operation, draft.observedOperation != operation,
+        !draft.pendingOnHost, !draft.submitting
+      else { return }
+      if answer == true {
+        self.keepRecorded(operation, of: draft)
+      } else if answer == nil, epoch != self.connectionID {
+        draft.unasked = operation
+      }
+    }
+  }
+
+  /// Whether an error proves that Orca doesn’t have the message.
+  /// - Parameter repeats: The same ID went out before, and its answer was lost. Then only an answer about
+  ///   this ID settles both tries.
+  func isDefinitiveRefusal(_ error: any Error, repeats: Bool = false) -> Bool {
+    if error is ChatDispatchRefusal { return true }
+    if let refusal = error as? OrcaSendRefusal {
+      return repeats ? refusal.settlesEarlierTries : !refusal.uncertain
+    }
+    guard !repeats, let error = error as? OrcaRpcError else { return false }
+    // The host turns these codes away before it runs anything. Any other error may follow the write.
+    return error.neverLeft
+      || ["method_not_found", "method_not_supported", "invalid_argument", "unauthorized"].contains(error.code)
   }
 }

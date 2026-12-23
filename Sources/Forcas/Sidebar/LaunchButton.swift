@@ -88,7 +88,9 @@ struct RailLaunchButton: View {
 
   private var place: LaunchPlace { .add(store.mode) }
   /// Without a project there is nothing to start in yet.
-  private var opensDialog: Bool { store.mode == .projects && store.snapshot.projects.isEmpty }
+  private var opensDialog: Bool {
+    store.mode == .projects && !store.snapshot.projects.contains { $0.id.mode == .projects }
+  }
 
   var body: some View {
     LensButton(store.mode.railAddition, "plus", active: hover.launch?.place == place) {

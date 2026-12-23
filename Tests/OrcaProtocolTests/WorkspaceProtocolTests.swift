@@ -99,4 +99,31 @@ final class WorkspaceProtocolTests: XCTestCase {
     }
     XCTAssertNil(OrcaTerminal(["handle": "h", "worktreeId": "w", "orphaned": true]))
   }
+
+  func testATerminalStaysTheSameProcessWithoutItsTab() throws {
+    var raw: [String: JSONValue] = [
+      "handle": "h", "ptyId": "p", "incarnationId": "i", "executionHostId": "local", "worktreeId": "w",
+      "connected": true, "writable": true, "tabId": "tab", "leafId": "leaf"
+    ]
+    let tabbed = try XCTUnwrap(OrcaTerminal(.object(raw)))
+    XCTAssertEqual(tabbed.paneKey, "tab:leaf")
+    raw["orphaned"] = true
+    raw["tabId"] = "pty:p"
+    raw["leafId"] = "pty:p"
+    let orphan = try XCTUnwrap(OrcaTerminal(.object(raw)))
+    XCTAssertNil(orphan.paneKey, "`pty:` names no tab")
+    XCTAssertTrue(orphan.isSameProcess(as: tabbed))
+    XCTAssertTrue(tabbed.isSameProcess(as: orphan))
+    raw["recordedPaneKey"] = "tab:leaf"
+    let recorded = try XCTUnwrap(OrcaTerminal(.object(raw)))
+    XCTAssertEqual(recorded.paneKey, tabbed.paneKey)
+    XCTAssertTrue(recorded.isSameProcess(as: tabbed))
+    raw["recordedPaneKey"] = "tab:other"
+    let elsewhere = try XCTUnwrap(OrcaTerminal(.object(raw)))
+    XCTAssertFalse(elsewhere.isSameProcess(as: tabbed))
+    raw["recordedPaneKey"] = nil
+    raw["incarnationId"] = "next"
+    let next = try XCTUnwrap(OrcaTerminal(.object(raw)))
+    XCTAssertFalse(next.isSameProcess(as: tabbed))
+  }
 }

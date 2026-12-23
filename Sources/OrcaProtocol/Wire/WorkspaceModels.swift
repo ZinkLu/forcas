@@ -29,6 +29,8 @@ public struct OrcaWorkspace: Identifiable, Equatable, Sendable {
   public struct Key: Hashable, Sendable {
     public let host: String
     public let worktree: String
+    /// A folder without Git, such as a Bot's.
+    public var isFolder: Bool { worktree.hasPrefix("folder:") }
     public init(host: String, worktree: String) {
       self.host = host
       self.worktree = worktree
@@ -244,6 +246,7 @@ public struct OrcaTerminal: Identifiable, Equatable, Sendable {
   public let id: String
   public let incarnation: String?
   public let ptyID: String?
+  /// The tab and the pane it is in, or was in before Orca let go of them.
   public let tabID: String?
   public let leafID: String?
   public var paneKey: String? {
@@ -260,15 +263,24 @@ public struct OrcaTerminal: Identifiable, Equatable, Sendable {
   public let unverifiable: Bool
   public let connected: Bool
   public let writable: Bool
+  /// No tab of Orca holds it. It runs all the same, and takes input.
+  public let orphaned: Bool
 
   public init?(_ raw: JSONValue) {
     guard let handle = raw["handle"]?.stringValue, !handle.isEmpty,
-      let worktree = raw["worktreeId"]?.stringValue, raw["orphaned"]?.boolValue != true
+      let worktree = raw["worktreeId"]?.stringValue
     else { return nil }
     id = handle
     workspace = .init(host: raw["executionHostId"]?.stringValue ?? "unknown", worktree: worktree)
-    tabID = raw["tabId"]?.stringValue?.nonEmpty
-    leafID = raw["leafId"]?.stringValue?.nonEmpty
+    orphaned = raw["orphaned"] == true
+    // The tab of an orphan is called `pty:…`, which says nothing. The pane it started in comes separately.
+    let origin = raw["recordedPaneKey"]?.stringValue?.split(separator: ":") ?? []
+    func place(_ field: String, _ index: Int) -> String? {
+      if let id = raw[field]?.stringValue?.nonEmpty, !id.hasPrefix("pty:") { return id }
+      return origin.count == 2 ? String(origin[index]) : nil
+    }
+    tabID = place("tabId", 0)
+    leafID = place("leafId", 1)
     ptyID = raw["ptyId"]?.stringValue?.nonEmpty
     incarnation = raw["incarnationId"]?.stringValue?.nonEmpty ?? ptyID
     title = raw["paneTitle"]?.stringValue?.nonEmpty ?? raw["title"]?.stringValue?.nonEmpty ?? "Terminal"
@@ -281,6 +293,7 @@ public struct OrcaTerminal: Identifiable, Equatable, Sendable {
       && raw["exited"] != true && raw["exitedAt"]?.doubleValue == nil && raw["exitCode"]?.intValue == nil
       && raw["status"] != "exited" && raw["status"] != "closed" && raw["hasLivePty"] != false
     writable = raw["writable"]?.boolValue == true && connected && !unverifiable
+    guard connected || !orphaned else { return nil }
   }
 
   /// terminal.list only carries the worktree root. Enrich a copy for display, preserving PTY identity.
@@ -292,10 +305,11 @@ public struct OrcaTerminal: Identifiable, Equatable, Sendable {
     return copy
   }
 
+  /// The pane counts only while both sides know it. A terminal can lose its tab and run on.
   public func isSameProcess(as other: Self) -> Bool {
     id == other.id && workspace == other.workspace && ptyID != nil && ptyID == other.ptyID
       && incarnation != nil && incarnation == other.incarnation
-      && tabID == other.tabID && leafID == other.leafID
+      && (paneKey == nil || other.paneKey == nil || paneKey == other.paneKey)
   }
 }
 

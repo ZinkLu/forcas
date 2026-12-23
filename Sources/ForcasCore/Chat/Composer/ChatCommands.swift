@@ -14,8 +14,8 @@ extension ForcasStore {
   func run(_ command: ChatCommand, draft: ChatDraft) async {
     let text = draft.text
     guard draft === activeDraft, let source = activeSessionId, let agent = followUpAgent,
-      let client = transport, !isActiveSessionWorking, !draft.pendingResponse, !draft.submitting,
-      !waitingForAction, draft.action == nil, allowsChatActions, draft.queue.cards.isEmpty,
+      let client = transport, !expectsReply, !draft.submitting, !waitingForAction,
+      draft.action == nil, allowsChatActions, draft.queue.cards.isEmpty,
       draft.attachments.items.isEmpty, draft.textAttachments.isEmpty,
       text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == command.rawValue
     else {

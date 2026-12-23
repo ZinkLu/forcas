@@ -56,19 +56,10 @@ extension CompanionStore {
     lastInventory[item.id] = .now
     rebuild()
     reconcileRoute()
-    guard visible, mode == .term || mode == .projects else { return }
+    guard visible else { return }
     let selected = source?.id == item.id ? shownTerminal : nil
     let visibleRows = instances.filter { tty in
-      if selected?.isSameProcess(as: tty) == true { return true }
-      if minimal { return false }
-      if mode == .term { return !collapsed.contains(.host(hostFor(tty, source: item.id))) }
-      return snapshot.projects.contains { group in
-        !collapsed.contains(group.id)
-          && group.branches.contains { branch in
-            branch.id == .worktree(source: item.id, key: tty.workspace, tab: nil)
-              && !collapsed.contains(branch.id)
-          }
-      }
+      selected?.isSameProcess(as: tty) == true || (!minimal && isOnPage(tty, of: item.id))
     }
     let batch = item.session.terminal.inspectionBatch(visibleRows, priority: selected)
     var changed = false
@@ -90,6 +81,17 @@ extension CompanionStore {
       }
     }
     if changed { rebuild() }
+  }
+
+  /// Whether the page on screen has a row for it that is not folded away.
+  private func isOnPage(_ tty: OrcaTerminal, of source: String) -> Bool {
+    let row = CompanionTarget.terminal(host: hostFor(tty, source: source), handle: tty.id)
+    let branch = CompanionTarget.worktree(source: source, key: tty.workspace, tab: nil)
+    return groups.contains { group in
+      guard !collapsed.contains(group.id) else { return false }
+      return group.rows.contains { $0.id == row }
+        || (!collapsed.contains(branch) && group.branches.contains { $0.id == branch })
+    }
   }
 
   public var terminalIdentity: String? {
@@ -166,30 +168,35 @@ extension CompanionStore {
       else { return nil }
       item = host
       scope = folder
+    case .host(let place) where target.isInFolder, .terminal(let place, _) where target.isInFolder:
+      // A terminal that runs there says which folder it is.
+      guard let host = server(at: place),
+        let other = inventories[host.id]?.first(where: { hostFor($0, source: host.id) == place })
+      else {
+        error = "Terminal unavailable"
+        return nil
+      }
+      item = host
+      scope = other.workspace
     case .host(let id), .terminal(let id, _):
       guard let host = hosts.first(where: { $0.id == id }), let server = source(host.source) else {
         return nil
       }
       item = server
+      scope = .floating
       alias = host.sshAlias
       if let alias, !server.isLocal || !SSHHost.isSafeAlias(alias) {
         error = "Invalid SSH host"
         return nil
       }
       if host.executionHost != "local" {
-        if let workspace = server.session.navigation.catalog?.workspaces.first(where: {
-          $0.id.host == host.executionHost
-        }) {
-          scope = workspace.id
-        } else if server.isLocal, host.executionHost.hasPrefix("ssh:"), !aliases.isEmpty {
-          registeredTarget = String(host.executionHost.dropFirst(4))
-          scope = .floating
-        } else {
-          error = "Open a workspace on this host in Orca"
+        // Orca reaches this host only through its worktrees, and nobody asked for one of them. This Mac can
+        // reach it too if its own SSH configuration has the host.
+        guard server.isLocal, host.executionHost.hasPrefix("ssh:"), !aliases.isEmpty else {
+          error = Self.unknownSSHHost
           return nil
         }
-      } else {
-        scope = .floating
+        registeredTarget = String(host.executionHost.dropFirst(4))
       }
     default: return nil
     }
@@ -206,7 +213,7 @@ extension CompanionStore {
         let link = try? await CompanionRPC(client).sshConfiguration(for: registeredTarget),
         let match = aliases.first(where: { $0.matches(link) })
       else {
-        if request == routeID { error = "Open a workspace on this host in Orca" }
+        if request == routeID { error = Self.unknownSSHHost }
         return nil
       }
       guard epoch == store.connectionID, request == routeID, !Task.isCancelled else { return nil }
@@ -248,7 +255,7 @@ extension CompanionStore {
         sshSessions[terminalKey(terminal, source: item.id)] = alias
         sshLinks.record(terminal, runtime: store.localRuntimeID, alias: alias)
       }
-      let row = await install(terminal, on: item, asTab: fromProject)
+      let row = await install(terminal, on: item)
       if request == routeID { await select(row, sidebar: false) }
       return row
     } catch {
@@ -258,9 +265,12 @@ extension CompanionStore {
     }
   }
 
+  private static let unknownSSHHost =
+    "Add this host to ~/.ssh/config, or open a terminal in one of its worktrees"
+
   /// Lists a terminal that was just started here, ahead of the next poll.
-  /// - Parameter asTab: It belongs to a project, so its worktree's row shows it when there is one.
-  func install(_ terminal: OrcaTerminal, on item: WorkspaceSource, asTab: Bool) async -> CompanionTarget {
+  /// - Returns: Its row, in its worktree where it has one.
+  func install(_ terminal: OrcaTerminal, on item: WorkspaceSource) async -> CompanionTarget {
     let store = item.session
     let epoch = store.connectionID
     inventoryTickets[item.id] = nil
@@ -274,8 +284,8 @@ extension CompanionStore {
       _ = await store.loadProjectTabs(origin.workspace, replacing: true)
     }
     rebuild()
-    if asTab,
-      let tab = store.outline.tabs[scope]?.first(where: { $0.terminal?.isSameProcess(as: terminal) == true })
+    if let origin = tree(item.id, scope),
+      let tab = tabs(in: origin).first(where: { $0.terminal?.isSameProcess(as: terminal) == true })
     {
       return .worktree(source: item.id, key: scope, tab: tab.id)
     }
@@ -289,19 +299,18 @@ extension CompanionStore {
 
   func instance(_ target: CompanionTarget) -> (WorkspaceSource, OrcaTerminal)? {
     switch target {
-    case .terminal(let host, let handle):
-      guard let link = hosts.first(where: { $0.id == host }), let item = source(link.source),
+    case .terminal(let place, let handle):
+      guard let item = server(at: place),
         let tty = inventories[item.id]?.first(where: {
-          $0.id == handle && hostFor($0, source: item.id) == host
+          $0.id == handle && hostFor($0, source: item.id) == place
         })
       else { return nil }
       return (item, tty)
     case .worktree(let id, let key, let tab?):
-      guard let item = source(id), let origin = tree(id, key),
-        let tty = (item.session.outline.tabs[key] ?? inferredTabs(in: origin)).first(where: { $0.id == tab })?
-          .terminal
+      guard let origin = tree(id, key),
+        let tty = tabs(in: origin).first(where: { $0.id == tab })?.terminal
       else { return nil }
-      return (item, tty)
+      return (origin.source, tty)
     default: return nil
     }
   }
@@ -321,6 +330,8 @@ extension CompanionStore {
         if let ssh = SSHFileTransport(alias: alias) {
           service = .init(transport: ssh, host: "ssh:" + alias, root: "~")
         }
+      } else if let bot = source.session.bots.first(where: { $0.folderKey == tty.workspace }) {
+        service = source.session.explorer(for: bot, source: source.id)
       } else if let workspace = source.session.navigation.catalog?.workspaces.first(where: {
         $0.id == tty.workspace
       }) {

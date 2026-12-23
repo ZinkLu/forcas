@@ -203,7 +203,7 @@ final class ChatPresentationTests: XCTestCase {
     XCTAssertNil(draft.models.accepted)
     XCTAssertEqual(
       draft.deliveryWarning,
-      "The agent couldn’t start. Check the copy in Orca’s queue before resending.")
+      "The agent stopped before it got your message. Check the copy in Orca’s queue before resending.")
     XCTAssertNil(store.lastErrorMessage)
     draft.acknowledgeDeliveryWarning()
     draft.text = "edited"
@@ -228,7 +228,7 @@ final class ChatPresentationTests: XCTestCase {
     ]
     store.installChatPage(unqueued, items: [], polling: true)
     XCTAssertEqual(draft.text, "recover me")
-    XCTAssertEqual(store.lastErrorMessage, "The agent couldn’t start.")
+    XCTAssertEqual(store.lastErrorMessage, "The agent stopped before it got your message. Send it again.")
     XCTAssertNil(draft.deliveryWarning)
   }
 
@@ -238,7 +238,7 @@ final class ChatPresentationTests: XCTestCase {
       "dispatchState": "rejected", "rejection": ["kind": "modelUnavailable", "detail": "private"]
     ]
     XCTAssertThrowsError(try draft.recordAdmission(record)) { error in
-      XCTAssertEqual(error.localizedDescription, "Choose an available model.")
+      XCTAssertEqual(error.localizedDescription, "Choose an available model. Then send it again.")
     }
     XCTAssertNil(draft.deliveryWarning)
   }

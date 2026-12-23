@@ -87,6 +87,7 @@ extension ForcasStore {
       switch rpc {
       case .timeout: code = "timeout"
       case .closed: code = "closed"
+      case .notSent: code = "notSent"
       case .invalidResponse: code = "invalidResponse"
       default: code = "unknown"
       }

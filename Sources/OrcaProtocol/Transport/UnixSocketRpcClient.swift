@@ -538,6 +538,12 @@ private actor UnixSocketEngine {
     op.sourceGroup.notify(queue: ioQueue) {
       Darwin.close(fd)
     }
-    op.continuation?.resume(throwing: error)
+    // The host runs a request only once its whole line has arrived.
+    let cutOff = op.bytesWritten < op.requestData.count
+    if cutOff, (error as? OrcaRpcError)?.leavesOutcomeUnknown == true {
+      op.continuation?.resume(throwing: OrcaRpcError.notSent)
+    } else {
+      op.continuation?.resume(throwing: error)
+    }
   }
 }

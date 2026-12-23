@@ -18,7 +18,8 @@ struct ChatSubmissions {
     switch row["dispatchState"]?.stringValue {
     case "pending": return "Sending…"
     case "rejected", "failed", "refused", "cancelled": return "Not sent"
-    case "accepted": return nil
+    // Orca has an `unknown` message too. The Agent just hasn’t repeated it yet.
+    case "accepted", "unknown": return nil
     default: return "Delivery unconfirmed"
     }
   }

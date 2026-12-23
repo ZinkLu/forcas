@@ -73,9 +73,13 @@ final class HostCapabilityTests: XCTestCase {
   func testOnlyALostReplyLeavesTheOutcomeOpen() {
     for error in [OrcaRpcError.closed, .timeout, .readFailed(0), .writeFailed(0), .invalidResponse] {
       XCTAssertTrue(error.leavesOutcomeUnknown, "\(error)")
+      XCTAssertFalse(error.neverLeft, "\(error)")
     }
-    for error in [OrcaRpcError.connectFailed(0), .invalidSocketPath, .socketCreationFailed(0)] {
+    for error in [OrcaRpcError.notSent, .connectFailed(0), .invalidSocketPath, .socketCreationFailed(0)] {
       XCTAssertFalse(error.leavesOutcomeUnknown, "\(error)")
+      XCTAssertTrue(error.neverLeft, "\(error)")
     }
+    // The host answered. That may have been after it had done the work.
+    XCTAssertFalse(OrcaRpcError.rpcError(code: "runtime_error", message: "").neverLeft)
   }
 }

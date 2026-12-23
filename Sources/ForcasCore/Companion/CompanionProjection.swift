@@ -5,6 +5,7 @@ extension CompanionStore {
   func rebuild() {
     var waiting: [CompanionTarget: Int] = [:]
     var groups: [CompanionGroup] = []
+    let places = terminalPlaces()
     for value in directory.allBots {
       let store = value.source.session
       let bot = value.bot
@@ -30,7 +31,9 @@ extension CompanionStore {
         id, title: bot.name, icon: icon, activity: mark, updated: entries.map(\.updated).max() ?? 0,
         agent: bot.agent)
       waiting[id] = count
-      groups.append(.init(header: header, main: main, rows: rows))
+      let place = CompanionTarget.place(bot: bot.id, on: value.source.id)
+      let terminals = terminalRows(places[place] ?? [], at: place)
+      groups.append(.init(header: header, main: main, rows: rows + terminals))
     }
     let statuses = Dictionary(
       uniqueKeysWithValues: directory.sources.filter { !$0.session.drivesSidebar }.map { source in
@@ -81,23 +84,15 @@ extension CompanionStore {
     let hosts = shown.filter { reachable.contains($0.source) }
     let terminals = shown.compactMap { host -> CompanionGroup? in
       let key = GroupRetention.Key.host(host.id)
-      let instances = (inventories[host.source] ?? []).filter {
-        $0.connected && hostFor($0, source: host.source) == host.id
-      }
+      // A terminal of a worktree stands with its project, and only there.
+      let instances = (places[host.id] ?? []).filter { $0.workspace == .floating }
       guard retention.visible(key, count: instances.count) else { return nil }
-      let catalog = source(host.source)?.session.navigation.catalog
-      let rows = instances.map { tty in
-        let path = catalog?.workspaces.first { $0.id == tty.workspace }?.path
-        return terminalRow(
-          .terminal(host: host.id, handle: tty.id), tty: tty, source: host.source,
-          agent: nil, worktree: path)
-      }
       let header = CompanionRow(.host(host.id), title: host.title, icon: .host(local: host.local))
-      return .init(header: header, rows: rows)
+      return .init(header: header, rows: terminalRows(instances, at: host.id, source: host.source))
     }
     let next = CompanionSnapshot(
       bots: order.arranged(groups, .bots, id: \.id.orderKey),
-      projects: order.arranged(projects, .projects, id: \.id.orderKey),
+      projects: order.arranged(projects + folders(places), .projects, id: \.id.orderKey),
       terminals: order.arranged(terminals, .hosts, id: \.id.orderKey), hosts: hosts, waiting: waiting)
     if snapshot != next { snapshot = next }
     followItems()
@@ -110,18 +105,7 @@ extension CompanionStore {
     let key = tree.workspace.id
     let source = tree.source
     let identity = CompanionTarget.worktree(source: source.id, key: key, tab: nil)
-    let cached = source.session.outline.tabs[key]
-    var tabs = cached ?? inferredTabs(in: tree)
-    if cached != nil, let inventory = inventories[source.id] {
-      let keys = Set(tabs.map(\.id))
-      let handles = Set(tabs.compactMap { $0.terminal?.id })
-      let added = inventory.filter { $0.workspace == key && !handles.contains($0.id) }
-      if !added.isEmpty {
-        tabs += tree.workspace.tabs(snapshot: nil, agents: nil, terminals: added).filter {
-          !keys.contains($0.id)
-        }
-      }
-    }
+    var tabs = self.tabs(in: tree)
     // A chat can start in Orca while the companion is folded and the tab list is asleep.
     // Surface live and newly completed rows immediately. Selection still verifies the tab.
     if !source.session.drivesSidebar, source.session.wsClient == nil, source.session.outline.tabs[key] == nil,
@@ -164,9 +148,61 @@ extension CompanionStore {
       host: hostLabel(for: key.host, source: source), rail: index % 3, rows: rows)
   }
 
-  func inferredTabs(in tree: WorkspaceProjectGroup.Tree) -> [OrcaWorkspaceTab] {
-    tree.workspace.sessions.map { OrcaWorkspaceTab(chat: $0) }
-      + tree.workspace.tabs(snapshot: nil, agents: nil, terminals: inventories[tree.source.id] ?? [])
+  /// The tabs of a worktree. A terminal can run there before its tab is listed, or without any.
+  func tabs(in tree: WorkspaceProjectGroup.Tree) -> [OrcaWorkspaceTab] {
+    let inventory = inventories[tree.source.id] ?? []
+    guard let listed = tree.source.session.outline.tabs[tree.workspace.id] else {
+      return tree.workspace.sessions.map { OrcaWorkspaceTab(chat: $0) }
+        + tree.workspace.tabs(snapshot: nil, agents: nil, terminals: inventory)
+    }
+    let handles = Set(listed.compactMap { $0.terminal?.id })
+    let added = inventory.filter { $0.workspace == tree.workspace.id && !handles.contains($0.id) }
+    guard !added.isEmpty else { return listed }
+    return listed
+      + tree.workspace.tabs(snapshot: nil, agents: nil, terminals: added, besides: Set(listed.map(\.id)))
+  }
+
+  /// Every running terminal, by the place that lists it.
+  private func terminalPlaces() -> [String: [OrcaTerminal]] {
+    var places: [String: [OrcaTerminal]] = [:]
+    for source in directory.sources where source.isShown {
+      for tty in inventories[source.id] ?? [] where tty.connected {
+        places[hostFor(tty, source: source.id), default: []].append(tty)
+      }
+    }
+    return places
+  }
+
+  /// Folders that are neither a worktree nor a Bot's. The sidebar has no row for one until a terminal runs
+  /// there. Its name comes with the workspaces, and by then the host has listed its Bots as well.
+  private func folders(_ places: [String: [OrcaTerminal]]) -> [CompanionGroup] {
+    places.compactMap { place, terminals -> CompanionGroup? in
+      let id = CompanionTarget.host(place)
+      guard id.page == .projects, let first = terminals.first,
+        let catalog = source(id.owner)?.session.navigation.catalog
+      else { return nil }
+      let name =
+        catalog.workspaces.first { $0.id == first.workspace }?.name
+        ?? first.worktreePath.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "Folder"
+      return .init(
+        header: .init(id, title: name, icon: .asset("folder")), rows: terminalRows(terminals, at: place))
+    }.sorted {
+      let names = $0.header.title.localizedStandardCompare($1.header.title)
+      return names == .orderedSame ? $0.id.orderKey < $1.id.orderKey : names == .orderedAscending
+    }
+  }
+
+  /// - Parameter source: Nil for a folder, whose ID begins with it.
+  private func terminalRows(_ terminals: [OrcaTerminal], at place: String, source: String? = nil)
+    -> [CompanionRow]
+  {
+    let source = source ?? CompanionTarget.host(place).owner
+    let catalog = self.source(source)?.session.navigation.catalog
+    return terminals.map { tty in
+      terminalRow(
+        .terminal(host: place, handle: tty.id), tty: tty, source: source, agent: nil,
+        worktree: catalog?.workspaces.first { $0.id == tty.workspace }?.path)
+    }
   }
 
   private func chatRow(
@@ -221,9 +257,21 @@ extension CompanionStore {
   func terminalKey(_ terminal: OrcaTerminal, source: String) -> String {
     [source, terminal.workspace.host, terminal.id, terminal.incarnation ?? ""].joined(separator: "\u{1f}")
   }
+  /// The place that lists a terminal, unless that is a worktree: a host, a Bot or a folder.
   func hostFor(_ terminal: OrcaTerminal, source: String) -> String {
     if let alias = sshSessions[terminalKey(terminal, source: source)] { return "alias:" + alias.lowercased() }
-    return terminal.workspace.host == "local" ? source : source + "|" + terminal.workspace.host
+    let key = terminal.workspace
+    guard key.isFolder else { return key.host == "local" ? source : source + "|" + key.host }
+    // The sidebar shows no Bots of a host behind this one.
+    let bot = self.source(source)?.session.bots.first { $0.hostId == "local" && $0.folderKey == key }
+    return bot.map { CompanionTarget.place(bot: $0.id, on: source) }
+      ?? CompanionTarget.place(folder: key, on: source)
+  }
+  /// The server behind such a place. Nil while it is away.
+  func server(at place: String) -> WorkspaceSource? {
+    let target = CompanionTarget.host(place)
+    guard target.isInFolder else { return hosts.first { $0.id == place }.flatMap { source($0.source) } }
+    return source(target.owner).flatMap { $0.isReachable ? $0 : nil }
   }
   func hostLabel(for host: String, source: WorkspaceSource) -> String {
     if host == "local" { return source.isLocal ? "Local" : source.label }

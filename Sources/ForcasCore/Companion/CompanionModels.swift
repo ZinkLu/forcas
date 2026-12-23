@@ -25,9 +25,12 @@ public enum CompanionTarget: Hashable, Sendable {
   case bot(source: String, bot: String, chat: String?)
   case project(source: String, id: String)
   case worktree(source: String, key: OrcaWorkspace.Key, tab: OrcaWorkspaceTab.Key?)
+  /// Also a folder that has nothing but terminals.
   case host(String)
+  /// `host` is the place that lists it: a host, a Bot or a folder.
   case terminal(host: String, handle: String)
 
+  /// How it works. `page` says where it stands.
   public var mode: CompanionMode {
     switch self {
     case .bot: .bots
@@ -39,7 +42,7 @@ public enum CompanionTarget: Hashable, Sendable {
   public var groupKey: GroupRetention.Key? {
     switch self {
     case .worktree(let source, let key, _): .worktree(source: source, host: key.host, id: key.worktree)
-    case .host(let id), .terminal(let id, _): .host(id)
+    case .host(let id), .terminal(let id, _): isInFolder ? nil : .host(id)
     default: nil
     }
   }
@@ -74,6 +77,30 @@ public enum CompanionTarget: Hashable, Sendable {
     case .host(let id), .terminal(let id, _): String(id.prefix { $0 != "|" })
     }
   }
+}
+
+/// A Bot's folder is no worktree, and neither is one that was opened without Git. The ID of such a place is
+/// built like the one of a host behind a source: `source|bot:id` or `source|folder:id`.
+extension CompanionTarget {
+  static func place(bot: String, on source: String) -> String { source + "|bot:" + bot }
+
+  static func place(folder key: OrcaWorkspace.Key, on source: String) -> String {
+    source + "|" + key.worktree + (key.host == "local" ? "" : "|" + key.host)
+  }
+
+  /// The page that lists it. A folder with terminals works like a host, but stands with the projects, and
+  /// the terminals of a Bot stand below the Bot.
+  var page: CompanionMode {
+    switch self {
+    case .host(let place), .terminal(let place, _):
+      let rest = place.drop { $0 != "|" }.dropFirst()
+      return rest.hasPrefix("bot:") ? .bots : rest.hasPrefix("folder:") ? .projects : .term
+    default: return mode
+    }
+  }
+
+  /// Whether it is such a folder, or a terminal in one or in a Bot's.
+  var isInFolder: Bool { page != mode }
 }
 
 public struct CompanionRow: Identifiable, Equatable, Sendable {
@@ -188,14 +215,15 @@ public struct IndicatorSnapshot: Equatable, Sendable {
     var done: [CompanionTarget] = []
     for group in bots {
       let header = group.header
-      let latest = group.entries.max(by: { $0.updated < $1.updated })
+      let rows = group.entries.filter { !$0.id.isTerminal }
+      let latest = rows.max(by: { $0.updated < $1.updated })
       let newest = latest.map { $0.updated >= header.updated ? $0 : header } ?? header
       let key = newest.id
       botEntries.append(
         .init(
           key, title: header.title, icon: header.icon, activity: header.activity,
           updated: max(newest.updated, header.updated), agent: header.agent))
-      let asking = group.entries.filter { $0.activity == .needsYou }
+      let asking = rows.filter { $0.activity == .needsYou }
       faces.append(
         .init(
           asking.max(by: { $0.updated < $1.updated })?.id ?? header.id, title: header.title,
@@ -205,7 +233,7 @@ public struct IndicatorSnapshot: Equatable, Sendable {
       targets.append(contentsOf: needs)
       if header.activity == .needsYou, needs.isEmpty { targets.append(header.id) }
       extra += max(0, (waiting[header.id] ?? 0) - max(needs.count, header.activity == .needsYou ? 1 : 0))
-      done += group.entries.filter { $0.activity == .unread }.map(\.id)
+      done += rows.filter { $0.activity == .unread }.map(\.id)
     }
     func chats(_ project: CompanionGroup) -> [CompanionRow] {
       project.leaves.filter { !$0.id.isTerminal && $0.id.session != nil }
@@ -270,7 +298,7 @@ public struct CompanionSnapshot: Equatable, Sendable {
     }
   }
   public func parent(_ item: CompanionTarget) -> CompanionGroup? {
-    groups(item.mode).first { group in
+    groups(item.page).first { group in
       group.id == item || group.entries.contains(where: { $0.id == item })
         || group.branches.contains(where: { $0.id == item })
     }

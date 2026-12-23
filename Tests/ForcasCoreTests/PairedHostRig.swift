@@ -18,7 +18,10 @@ struct PairedServer: Sendable {
   var chat: CompanionTarget { .bot(source: id, bot: "bot", chat: "daily") }
   var tree: CompanionTarget { target(nil) }
   var session: CompanionTarget { target(.chat("review-chat")) }
-  var terminal: CompanionTarget { .terminal(host: id, handle: "tty") }
+  var terminal: CompanionTarget { .terminal(host: id, handle: "shell") }
+
+  /// A terminal in the Bot's folder, which stands below the Bot.
+  func botTerminal(_ handle: String) -> CompanionTarget { .terminal(host: id + "|bot:bot", handle: handle) }
 
   func target(_ tab: OrcaWorkspaceTab.Key?) -> CompanionTarget {
     .worktree(source: id, key: .init(host: "local", worktree: "main"), tab: tab)
@@ -56,8 +59,9 @@ struct PairedFactory: OrcaTransportCreating {
   }
 }
 
-/// A runtime with one waiting bot, one busy chat in a project, and one terminal. Every runtime here
-/// issues the same IDs, as real ones may, so a row under the wrong owner shows up.
+/// A runtime with one waiting bot, one busy chat in a project, a terminal beside it, and another terminal
+/// that belongs to no project. Every runtime here issues the same IDs, as real ones may, so a row under the
+/// wrong owner shows up.
 func pairedAnswers(_ name: String, project: String) -> [String: JSONValue] {
   let bot: JSONValue = [
     "id": "bot", "name": .string(name + " bot"), "agent": "claude", "folderWorkspaceId": "home"
@@ -86,13 +90,17 @@ func pairedAnswers(_ name: String, project: String) -> [String: JSONValue] {
     "handle": "tty", "ptyId": "pty", "worktreeId": "main", "executionHostId": "local",
     "connected": true, "worktreePath": "/srv/app"
   ]
+  let shell: JSONValue = [
+    "handle": "shell", "ptyId": "pty-shell", "worktreeId": "global-floating-terminal",
+    "executionHostId": "local", "connected": true, "worktreePath": "/srv"
+  ]
   return [
     "status.get": ["runtimeId": .string(name)],
     "bots.list": ["bots": [bot], "needsYou": ["bot": 1]],
     "bots.chatTree": ["botId": "bot", "chats": [chat]],
     "project.list": ["projects": projects],
     "worktree.ps": ["worktrees": [tree]],
-    "terminal.list": ["terminals": [terminal]],
+    "terminal.list": ["terminals": [terminal, shell]],
     "accounts.list": ["rateLimits": [:]],
     "session.tabs.list": ["worktree": "main", "hostId": "local", "tabs": [tab]],
     "agentSession.history": [

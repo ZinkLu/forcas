@@ -40,9 +40,8 @@ public final class ChatQueueEditor: Identifiable {
 extension ForcasStore {
   private var actionsReady: Bool {
     guard activeSessionId != nil, chatReady, allowsChatActions, navigation.surface == .gui,
-      !isLoadingChat, !isSendingMessage, !activeDraft.submitting, !activeDraft.awaitingDispatch,
-      activeDraft.action == nil, !activeDraft.stopping, activeSessionStatus?.stopping != true,
-      !Task.isCancelled
+      !isLoadingChat, !isSendingMessage, !activeDraft.submitting, activeDraft.action == nil,
+      !activeDraft.stopping, activeSessionStatus?.stopping != true, !Task.isCancelled
     else { return false }
     return true
   }
@@ -55,7 +54,7 @@ extension ForcasStore {
   public func canCompact(_ input: ChatCompactInput? = nil, delivery: OrcaChatDelivery? = nil) -> Bool {
     guard supportsCompact, actionsReady, !compacting, !waitingForAction,
       activeDraft.deliveryWarning == nil, activeDraft.editor == nil,
-      !activeDraft.pendingResponse || liveTurn.working,
+      !(activeDraft.pendingResponse || activeDraft.awaitingDispatch) || liveTurn.working,
       input?.instructions == nil || activeDraft.models.catalog?.compactInstructions == true,
       (input?.instructions?.utf8.count ?? 0) <= 256 * 1024, activeDraft.queue.pause == nil
     else { return false }
@@ -254,8 +253,10 @@ extension ForcasStore {
       case .submission(let record):
         if stillHere() { updateQueue(.null, submissions: ["submissions": .array([record])]) }
         switch record["dispatchState"]?.stringValue {
-        case "refused", "rejected", "failed", "cancelled": throw ChatDispatchRefusal(record)
+        case "refused", "rejected", "failed", "cancelled":
+          throw ChatDispatchRefusal(record, agent: draft.followUpAgent)
         case "pending", "accepted": break
+        case "unknown" where !ChatSubmissions.ambiguous(record): break
         default: throw OrcaChatAction.Failure.unconfirmed
         }
       }

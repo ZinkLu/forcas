@@ -86,7 +86,8 @@ public final class LaunchForm {
 
   // MARK: - Project
 
-  public var projects: [CompanionGroup] { store.snapshot.projects }
+  /// A folder with terminals stands among them in the sidebar, but has no worktree to start in.
+  public var projects: [CompanionGroup] { store.snapshot.projects.filter { $0.id.mode == .projects } }
 
   public var project: CompanionGroup? {
     switch scope {

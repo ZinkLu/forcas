@@ -130,13 +130,19 @@ final class SidebarIndexTests: XCTestCase {
     XCTAssertTrue(try XCTUnwrap(OrcaTerminal(.object(terminal))).connected)
     for (field, value) in [
       "connected": JSONValue.bool(false), "closed": true, "exitCode": 0,
-      "exitedAt": 1, "status": "exited", "hasLivePty": false, "orphaned": true
+      "exitedAt": 1, "status": "exited", "hasLivePty": false
     ] {
       var raw = terminal
       raw[field] = value
       let item = OrcaTerminal(.object(raw))
       XCTAssertNotEqual(item?.connected, true)
       XCTAssertNotEqual(item?.writable, true)
+      raw["orphaned"] = true
+      XCTAssertNil(OrcaTerminal(.object(raw)), field)
     }
+    var orphan = terminal
+    orphan["orphaned"] = true
+    let running = try XCTUnwrap(OrcaTerminal(.object(orphan)), "it only lost its tab")
+    XCTAssertTrue(running.connected && running.writable && running.orphaned)
   }
 }

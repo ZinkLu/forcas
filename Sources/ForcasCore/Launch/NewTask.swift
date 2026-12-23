@@ -388,7 +388,7 @@ extension CompanionStore {
       if delay > .zero { try? await Task.sleep(for: delay) }
       guard let client = item.session.transport else { return nil }
       guard let terminal = try? await CompanionRPC(client).terminals(handle: handle).first else { continue }
-      return await install(terminal, on: item, asTab: place.mode == .projects)
+      return await install(terminal, on: item)
     }
     return nil
   }
