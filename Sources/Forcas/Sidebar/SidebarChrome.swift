@@ -5,7 +5,7 @@ import SwiftUI
 /// The window's own buttons. The rail has no room for a green one.
 // elyx: controls/traffic-lights.elyx#trafficLights
 struct TrafficLights: View {
-  let ui: CompanionUI
+  @ObservedObject var ui: CompanionUI
   var rail = false
   @State private var hovered = false
   @Environment(\.glassPalette) private var glass
@@ -13,14 +13,20 @@ struct TrafficLights: View {
   var body: some View {
     let layout = rail ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
     layout {
-      light(glass.chromeTrafficRed, "Hide Window", "x-close", ui.onClose)
-      light(glass.chromeTrafficYellow, "Minimize to Notch", "minus", ui.onMinimize)
+      light(glass.chromeTrafficRed, "Hide Window", "x-close") { ui.onClose() }
+      light(glass.chromeTrafficYellow, "Minimize to Notch", "minus") { ui.onMinimize() }
+      if !rail {
+        light(
+          glass.chromeTrafficGreen, ui.enlarged == nil ? "Center and Enlarge" : "Restore Size",
+          "move-diagonal"
+        ) { ui.onZoom() }
+      }
     }.onHover { hovered = $0 }.saveAnchor("traffic", in: ui)
   }
 
-  private func light(_ color: Color, _ label: String, _ icon: String, _ action: @escaping () -> Void)
-    -> some View
-  {
+  private func light(
+    _ color: Color, _ label: String, _ icon: String, action: @escaping () -> Void
+  ) -> some View {
     Button(action: action) {
       Circle().fill(color).strokeBorder(glass.chromeTrafficStroke, lineWidth: CompanionLayout.hairline)
         .frame(width: 12, height: 12)

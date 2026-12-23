@@ -165,7 +165,8 @@ private struct OverlayHost: View {
       // Clamp with the unfiltered list so the field stays put while a search shortens the list.
       let rows = store.quickJump("", hostsOnly: true).count
       let height = max(pickerHeight, SSHHostPicker.height(rows: rows))
-      return SSHHostPicker.railOffset(beside: ui.anchors["sidebarAdd"], height: height)
+      return SSHHostPicker.railOffset(
+        beside: ui.anchors["sidebarAdd"], height: height, in: ui.companion)
     case .context(_, let point):
       return .init(width: min(point.x, size.width - 184), height: min(point.y, size.height - 168))
     case .sessionList:

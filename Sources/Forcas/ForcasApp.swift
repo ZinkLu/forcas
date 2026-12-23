@@ -128,7 +128,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     command(app, "Settings…", #selector(showSettings), ",", target: self)
     app.addItem(.separator())
     command(app, "Quick Jump…", #selector(jump), "k", target: self)
-    command(app, "Toggle Minimal Rail", #selector(minimal), "s", [.control, .command], target: self)
+    command(app, "Toggle Sidebar", #selector(minimal), "s", [.control, .command], target: self)
     command(app, "Show/Hide Companion", #selector(toggle), " ", [.option], target: self)
     command(app, "Open in Orca", #selector(openOrca), target: self)
     app.addItem(.separator())
@@ -147,7 +147,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     command(edit, "Paste", #selector(NSText.paste(_:)), "v")
     command(edit, "Select All", #selector(NSText.selectAll(_:)), "a")
     let view = section("View")
-    command(view, "Minimize to Indicator", #selector(minimize), "m", target: self)
+    command(view, "Minimize to Notch", #selector(minimize), "m", target: self)
     command(view, "Subscriptions", #selector(subscriptions), target: self)
     command(view, "Ports", #selector(ports), target: self)
     return bar

@@ -30,9 +30,12 @@ struct CompanionLayout: Equatable {
   static let windowRadius: CGFloat = 24
   var minimal: Bool
   var files: Bool
+  /// The size of the centered window. Its columns take their room from each other.
+  var enlarged: CGSize?
 
   var size: CGSize {
-    .init(width: (minimal ? 720 : 864) + (files ? Self.drawerExpansion : 0), height: Self.height)
+    enlarged
+      ?? .init(width: (minimal ? 720 : 864) + (files ? Self.drawerExpansion : 0), height: Self.height)
   }
   var leading: CGFloat { minimal ? Self.rail : Self.sidebar }
   var center: CGFloat { size.width - leading - (files ? Self.drawer : 0) }

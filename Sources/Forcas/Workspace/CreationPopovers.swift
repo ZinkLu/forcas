@@ -275,11 +275,11 @@ struct SSHHostPicker: View {
   /// In the minimal rail the picker opens beside the add button, its search field level with the
   /// button. It stays inside the companion's top and bottom margins however far down the rail the
   /// button sits.
-  static func railOffset(beside add: CGRect?, height: CGFloat) -> CGSize {
+  static func railOffset(
+    beside add: CGRect?, height: CGFloat, in layout: CompanionLayout = .init(minimal: true, files: false)
+  ) -> CGSize {
     let proposed = add.map { $0.midY - fieldCenter } ?? 140
-    return .init(
-      width: CompanionLayout.rail + 4,
-      height: CompanionLayout(minimal: true, files: false).popoverTop(proposed, height: height))
+    return .init(width: CompanionLayout.rail + 4, height: layout.popoverTop(proposed, height: height))
   }
 
   static func preview(_ active: QuickDestination?, host: CompanionHost?) -> String {

@@ -81,8 +81,11 @@ final class CompanionUI: ObservableObject {
   @Published var wrapLines = false
   @Published var chatReveal: ChatReveal?
   @Published var sidebarReveal: SidebarReveal?
+  /// The size of the window while the green button has it centered.
+  @Published var enlarged: CGSize?
   var onClose: () -> Void = {}
   var onMinimize: () -> Void = {}
+  var onZoom: () -> Void = {}
   var onToggle: () -> Void = {}
   var onSticky: () -> Void = {}
   var onExpand: () -> Void = {}
@@ -104,7 +107,9 @@ final class CompanionUI: ObservableObject {
   var rowDrag: RowDrag?
   var anchors: [String: CGRect] = [:]
   var sidebarTargets: [CompanionTarget: CGRect] = [:]
-  var companion: CompanionLayout { .init(minimal: store.minimal, files: store.showingFiles) }
+  var companion: CompanionLayout {
+    .init(minimal: store.minimal, files: store.showingFiles, enlarged: enlarged)
+  }
 
   init(store: CompanionStore) {
     self.store = store

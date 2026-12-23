@@ -8,22 +8,27 @@ import XCTest
 
 final class SidebarPolishTests: XCTestCase {
   @MainActor
-  func testTrafficLightsHideAndFoldInBothLayouts() async throws {
+  func testTheRailHasTwoOfTheThreeWindowButtons() async throws {
     for minimal in [false, true] {
       let ui = try await RenderExamples.window(.bots, minimal: minimal)
       var actions: [String] = []
       ui.onClose = { actions.append("hide") }
       ui.onMinimize = { actions.append("fold") }
+      ui.onZoom = { actions.append("zoom") }
       try await withWindow(ui, .light, EmptyView()) { view in
         let lights = try XCTUnwrap(ui.anchors["traffic"])
         XCTAssertEqual(
           lights,
-          minimal ? CGRect(x: 8, y: 12, width: 20, height: 40) : .init(x: 16, y: 12, width: 40, height: 20))
-        let first = CGPoint(x: lights.minX + 10, y: lights.minY + 10)
-        let last = CGPoint(x: lights.maxX - 10, y: lights.maxY - 10)
-        try clickCompanion(view, at: first)
-        try clickCompanion(view, at: last)
-        XCTAssertEqual(actions, ["hide", "fold"])
+          minimal ? CGRect(x: 8, y: 12, width: 20, height: 40) : .init(x: 16, y: 12, width: 60, height: 20))
+        for index in 0..<(minimal ? 2 : 3) {
+          let step = CGFloat(index) * 20 + 10
+          try clickCompanion(
+            view,
+            at: minimal
+              ? CGPoint(x: lights.midX, y: lights.minY + step)
+              : CGPoint(x: lights.minX + step, y: lights.midY))
+        }
+        XCTAssertEqual(actions, minimal ? ["hide", "fold"] : ["hide", "fold", "zoom"])
       }
     }
   }
@@ -493,7 +498,7 @@ final class SidebarPolishTests: XCTestCase {
               XCTAssertLessThanOrEqual(ui.hover.branchPanel.maxY, CompanionLayout.height - 8)
             }
           } else {
-            XCTAssertEqual(ui.anchors["traffic"], CGRect(x: 16, y: 12, width: 40, height: 20))
+            XCTAssertEqual(ui.anchors["traffic"], CGRect(x: 16, y: 12, width: 60, height: 20))
             let add = try XCTUnwrap(ui.anchors["sidebarAdd"])
             XCTAssertEqual(add.maxX, 228)
             XCTAssertEqual(add.midY, 22)

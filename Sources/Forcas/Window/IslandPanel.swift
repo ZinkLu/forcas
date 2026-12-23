@@ -76,10 +76,17 @@ struct IslandPose: Equatable {
 }
 
 struct IslandTransition {
+  struct Spring: Equatable {
+    var response: Double
+    var damping = 0.86
+    /// The way to the middle of the display and back is the longest one.
+    static let zoom = Self(response: 0.42, damping: 0.88)
+  }
+
   let start: IslandPose
   let destination: IslandPose
   let began: CFTimeInterval
-  let response: Double
+  let spring: Spring
   let velocity: Double
   let display: DisplayGeometry
   let canvas: CGRect
@@ -88,7 +95,7 @@ struct IslandTransition {
 
   init(
     from start: IslandPose, to destination: IslandPose, began: CFTimeInterval, velocity: Double,
-    display: DisplayGeometry, reduced: Bool = false
+    display: DisplayGeometry, spring: Spring? = nil, reduced: Bool = false
   ) {
     self.reduced = reduced
     self.start = start
@@ -96,7 +103,7 @@ struct IslandTransition {
     self.began = began
     self.velocity = max(-2, min(8, velocity))
     self.display = display
-    response = start.companion == destination.companion ? 0.28 : 0.34
+    self.spring = spring ?? Spring(response: start.companion == destination.companion ? 0.28 : 0.34)
     // Reserve the excursion of all four edges before presenting the first expansion frame.
     let union = start.footprint.union(destination.footprint)
     let margin = max(24, ceil(max(union.width, union.height) * 0.04))
@@ -106,9 +113,9 @@ struct IslandTransition {
   func pose(at time: CFTimeInterval) -> IslandPose? {
     let elapsed = max(0, time - began)
     if reduced { return elapsed < 0.16 ? destination : nil }
-    guard elapsed < response * 1.65 else { return nil }
+    guard elapsed < spring.response * 1.65 else { return nil }
     let position = MagneticSnapEngine.progress(
-      elapsed: elapsed, response: response, damping: 0.86, initialVelocity: velocity)
+      elapsed: elapsed, response: spring.response, damping: spring.damping, initialVelocity: velocity)
     return start.interpolated(to: destination, progress: position, screen: display)
   }
 }

@@ -44,7 +44,7 @@ final class IslandWindowController: NSObject {
   let panel: IslandPanel
   let host: IslandHost
   private var active: DisplayGeometry
-  private var anchor: CGPoint?
+  private var place = WindowPlace()
   private var link: CADisplayLink?
   private var animation: IslandTransition?
   private var transitionSignpost: ForcasSignposts.Interval?
@@ -66,7 +66,7 @@ final class IslandWindowController: NSObject {
     guard let display = (NSScreen.main ?? NSScreen.screens.first)?.displayGeometry else { return nil }
     self.ui = ui
     active = display
-    let frame = display.companion(minimal: ui.store.minimal, files: ui.store.showingFiles)
+    let frame = place.frame(minimal: ui.store.minimal, files: ui.store.showingFiles, on: display)
     state = CanvasState(.expanded(frame, layout: ui.companion))
     panel = IslandPanel(rect: frame)
     host = IslandHost(rootView: PanelCanvas(state: state, files: ui.store.files, ui: ui))
@@ -78,6 +78,7 @@ final class IslandWindowController: NSObject {
     panel.route = { [weak self] event in self?.handle(event) ?? false }
     ui.onClose = { [weak self] in self?.hide() }
     ui.onMinimize = { [weak self] in self?.collapse() }
+    ui.onZoom = { [weak self] in self?.zoom() }
     ui.onSticky = { [weak self] in self?.toggleSticky() }
     ui.onExpand = { [weak self] in self?.expand() }
     ui.onToggle = { [weak self] in self?.toggle() }
@@ -184,7 +185,7 @@ final class IslandWindowController: NSObject {
     drag = nil
     ui.show(nil)
     ui.cancelComposerFocus()
-    if expanded { rememberAnchor() }
+    if expanded { place.keep(destination) }
     leaveSticky()
     presentation = .notch
     releaseKeyboard()
@@ -203,20 +204,29 @@ final class IslandWindowController: NSObject {
     drag = nil
     ui.show(nil)
     ui.cancelComposerFocus()
-    if expanded { rememberAnchor() }
+    if expanded { place.keep(destination) }
     leaveSticky()
     panel.orderOut(nil)
     ui.store.setVisible(false)
     if let target = animation?.destination { finish(target) }
   }
-  private func rememberAnchor() {
-    let source = animation?.destination.frame ?? rect
-    anchor = .init(x: source.midX, y: source.maxY)
+  /// Where the window stands, or where it is on its way to.
+  private var destination: CGRect { animation?.destination.frame ?? rect }
+
+  /// The green button. The window never becomes a full screen Space of its own.
+  private func zoom() {
+    guard expanded, drag == nil else { return }
+    ui.show(nil)
+    place.zoom(from: destination)
+    animate(to: expandedPose(), spring: .zoom)
   }
+
+  /// The columns are laid out for the size that the window gets.
   private func expandedPose() -> IslandPose {
-    .expanded(
-      active.companion(minimal: ui.store.minimal, files: ui.store.showingFiles, anchor: anchor),
-      layout: ui.companion)
+    let frame = place.frame(minimal: ui.store.minimal, files: ui.store.showingFiles, on: active)
+    let size = place.isEnlarged ? frame.size : nil
+    if ui.enlarged != size { ui.enlarged = size }
+    return .expanded(frame, layout: ui.companion)
   }
 
   private func indicatorPose() -> IslandPose {
@@ -254,16 +264,14 @@ final class IslandWindowController: NSObject {
       return
     }
     if drag != nil { drag = nil }
-    if next.frame != active.frame {
-      anchor = nil
-    }
+    if next.frame != active.frame { place.changeDisplay() }
     active = next
     // Screen removals must clamp immediately, before re-enabling pointer interaction.
     let target = expanded ? expandedPose() : indicatorPose()
     if !active.frame.intersects(rect) { finish(target) } else { resize() }
   }
 
-  private func animate(to target: IslandPose, velocity: Double = 0) {
+  private func animate(to target: IslandPose, velocity: Double = 0, spring: IslandTransition.Spring? = nil) {
     let origin = state.sample.pose
     if target.companion == 0 { panel.level = .init(rawValue: NSWindow.Level.statusBar.rawValue + 1) }
     if target == origin || !panel.isVisible {
@@ -272,7 +280,7 @@ final class IslandWindowController: NSObject {
     }
     let transition = IslandTransition(
       from: origin, to: target, began: CACurrentMediaTime(), velocity: velocity, display: active,
-      reduced: isReduced)
+      spring: spring, reduced: isReduced)
     animation = transition
     if let previous = transitionSignpost { ForcasSignposts.end(previous) }
     transitionSignpost = ForcasSignposts.begin("panel.transition")
@@ -380,12 +388,10 @@ final class IslandWindowController: NSObject {
     guard let current = drag, let sample = current.sample else { return }
     drag = nil
     let changedScreen = active.frame != current.display.frame
-    if changedScreen {
-      anchor = nil
-    }
+    if changedScreen { place.changeDisplay() }
     active = current.display
     if sample.release == .openWindow {
-      anchor = .init(x: current.last.x, y: current.last.y + 6)
+      place.open(at: .init(x: current.last.x, y: current.last.y + 6))
       ui.store.prepareFullWindow()
       expand()
       return
@@ -393,9 +399,7 @@ final class IslandWindowController: NSObject {
     let target: IslandPose
     if sample.release == .returnToNotch {
       if expanded {
-        if !changedScreen {
-          anchor = .init(x: current.initial.frame.midX, y: current.initial.frame.maxY)
-        }
+        if !changedScreen { place.keep(current.initial.frame) }
         ui.show(nil)
         presentation = .notch
         releaseKeyboard()
@@ -404,7 +408,7 @@ final class IslandWindowController: NSObject {
       target = indicatorPose()
     } else if expanded {
       let frame = active.constrained(sample.free)
-      anchor = .init(x: frame.midX, y: frame.maxY)
+      place.drop(at: .init(x: frame.midX, y: frame.maxY))
       target = expandedPose()
     } else {
       target = indicatorPose()

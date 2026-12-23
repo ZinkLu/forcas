@@ -28,6 +28,71 @@ final class WindowContractTests: XCTestCase {
     }
   }
 
+  func testColumnsShareTheWidthOfACenteredWindow() {
+    let large = CGSize(width: 1120, height: 760)
+    for (minimal, files, center) in [
+      (false, false, 880), (true, false, 1084), (false, true, 672), (true, true, 876)
+    ] {
+      let layout = CompanionLayout(minimal: minimal, files: files, enlarged: large)
+      XCTAssertEqual(layout.size, large)
+      XCTAssertEqual(layout.center, CGFloat(center))
+      XCTAssertEqual(CompanionViewport(layout).drawer, files ? 208 : 0)
+      // Popups may use the additional height.
+      XCTAssertEqual(layout.popoverTop(700, height: 200), 552)
+    }
+  }
+
+  func testTheGreenButtonCentersTheWindowOnItsDisplayAndBringsItBack() async throws {
+    let ui = try await RenderExamples.window(.bots)
+    let controller = try XCTUnwrap(IslandWindowController(ui: ui))
+    defer { controller.stop() }
+    // The panel stays hidden, so every change is immediate.
+    XCTAssertFalse(controller.panel.isVisible)
+    let display = try XCTUnwrap(NSScreen.main ?? NSScreen.screens.first).visibleFrame
+    let before = controller.panel.frame
+    XCTAssertEqual(before.size, CGSize(width: 864, height: 632))
+    ui.onZoom()
+    let large = controller.panel.frame
+    XCTAssertEqual(
+      large.size, CGSize(width: min(1120, display.width - 48), height: min(760, display.height - 48)))
+    XCTAssertEqual(large.midX, display.midX, accuracy: 1)
+    XCTAssertEqual(large.midY, display.midY, accuracy: 1)
+    XCTAssertEqual(ui.companion.size, large.size)
+    ui.toggleMinimal()
+    XCTAssertEqual(ui.companion.size, large.size)
+    XCTAssertEqual(ui.companion.leading, 36)
+    ui.toggleMinimal()
+    ui.onZoom()
+    XCTAssertEqual(controller.panel.frame, before)
+    XCTAssertNil(ui.enlarged)
+  }
+
+  func testTheWayToTheMiddleHasASpringOfItsOwn() throws {
+    let display = DisplayGeometry(
+      frame: .init(x: 0, y: 0, width: 1512, height: 982),
+      visible: .init(x: 0, y: 60, width: 1512, height: 890), scale: 2)
+    var place = WindowPlace()
+    place.drop(at: .init(x: 500, y: 900))
+    let small = place.frame(minimal: false, files: false, on: display)
+    place.zoom(from: small)
+    let large = place.frame(minimal: false, files: false, on: display)
+    let layout = CompanionLayout(minimal: false, files: false, enlarged: large.size)
+    let start = IslandPose.expanded(small, layout: .init(minimal: false, files: false))
+    let end = IslandPose.expanded(large, layout: layout)
+    let move = IslandTransition(
+      from: start, to: end, began: 0, velocity: 0, display: display, spring: .zoom)
+    XCTAssertEqual(move.spring, .init(response: 0.42, damping: 0.88))
+    for step in 0...40 {
+      guard let pose = move.pose(at: Double(step) / 60) else { break }
+      XCTAssertTrue(move.canvas.contains(pose.frame))
+      XCTAssertEqual(pose.viewport?.leading, 240)
+      XCTAssertEqual(pose.viewport?.size, pose.frame.size)
+    }
+    XCTAssertNil(move.pose(at: 0.7))
+    let other = IslandTransition(from: start, to: end, began: 0, velocity: 0, display: display)
+    XCTAssertEqual(other.spring, .init(response: 0.28, damping: 0.86))
+  }
+
   func testClickTogglesStickyChatAndOnlyVisibleShapesInterceptMouseEvents() throws {
     let display = DisplayGeometry(
       frame: .init(x: -1380, y: 150, width: 1380, height: 900),
