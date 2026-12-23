@@ -106,8 +106,10 @@ struct PreviewItem {
       key: .file(target, document.path), title: document.name, kind: kind,
       fileName: document.name, callbacks: callbacks,
       read: { [weak files] in
-        guard let latest = files?.document, latest.path == document.path else { return first }
-        return Phase(latest) ?? first
+        var phase = first
+        if let latest = files?.document, latest.path == document.path { phase = Phase(latest) ?? first }
+        guard case .shown(.page(let html)) = phase, let files else { return phase }
+        return .shown(.page(await files.filled(html, at: document.path)))
       })
   }
 }

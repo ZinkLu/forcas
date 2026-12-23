@@ -1,4 +1,5 @@
 import AppKit
+import OrcaProtocol
 import SwiftUI
 import XCTest
 
@@ -72,7 +73,7 @@ final class InlineVisualTests: XCTestCase {
     var callbacks = ChatCallbacks()
     callbacks.readVisual = { file in
       requests.append(file)
-      return String(repeating: "a", count: 524_289)
+      return String(repeating: "a", count: OrcaVisualImages.longestPage + 1)
     }
     let invalid = VisualTarget(id: UUID(), file: "../a.html", title: "Plot", callbacks: callbacks)
     let bad = await invalid.load()

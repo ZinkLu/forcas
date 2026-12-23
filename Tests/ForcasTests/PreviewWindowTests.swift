@@ -294,4 +294,31 @@ final class PreviewWindowTests: XCTestCase {
     XCTAssertFalse(ChatMenu.items(in: ui.store).contains(.openInWindow))
     XCTAssertEqual(ChatMenu.title(of: .openInWindow), "Open in Window")
   }
+
+  private struct PageFiles: WorkspaceFileTransport {
+    let content = Data([0x89, 0x50, 0x4E, 0x47])
+    func list(_ path: [String]) -> [OrcaFileEntry] { [] }
+    func stat(_ path: [String]) throws -> OrcaFileInfo {
+      try .init(["size": .int(Int64(content.count)), "mtime": 1, "isDirectory": false])
+    }
+    func data(_ path: [String], size: Int) -> Data { content }
+    func status() -> [String: String] { [:] }
+    func original(_ path: [String]) -> String? { nil }
+    func save(_ path: [String], baseline: String, content: String) throws {
+      throw OrcaFileProblem.unsupported
+    }
+  }
+
+  /// The window draws the page in a sandbox, which can read none of its pictures.
+  func testThePageOfAFileComesWithItsPictures() async throws {
+    let files = WorkspaceExplorer()
+    let service = WorkspaceExplorerService(
+      transport: PageFiles(), host: "sample", root: "/work", cache: .init(directory: root))
+    await files.bind(service, listing: false)
+    let page = document("report.html", .text("<img src=\"plot.png\">", markers: [:]))
+    let item = try XCTUnwrap(PreviewItem.document(page, of: nil, in: files, callbacks: .init()))
+    let phase = await item.read()
+    let address = "data:image/png;base64," + PageFiles().content.base64EncodedString()
+    XCTAssertEqual(phase, .shown(.page("<img src=\"\(address)\">")))
+  }
 }

@@ -173,6 +173,45 @@ public struct WorkspaceExplorerService: Sendable {
       revision: info.revision, isReadOnly: isReadOnly(path))
   }
 
+  /// A picture that a page of this folder names. Nothing outside of the folder is read.
+  func picture(
+    _ source: String, beside page: [String], limit: Int
+  ) async throws -> OrcaVisualImages.Picture {
+    typealias Failure = OrcaVisualImages.Failure
+    var name = OrcaVisualImages.plain(source)
+    name = name.removingPercentEncoding ?? name
+    if name.lowercased().hasPrefix("file://") { name = String(name.dropFirst(7)) }
+    var path = Array(page.dropLast())
+    if OrcaHostPath.isAbsolute(name) {
+      guard let inside = OrcaHostPath.relative(name, to: root) else { throw Failure.missing }
+      path = inside.split(separator: "/").map(String.init)
+    } else {
+      for part in name.split(separator: "/") where part != "." {
+        if part != ".." {
+          path.append(String(part))
+        } else if path.popLast() == nil {
+          throw Failure.missing
+        }
+      }
+    }
+    do {
+      guard !path.isEmpty, path.allSatisfy(OrcaFileClient.valid) else { throw Failure.missing }
+      guard try await transport.stat(path).size <= limit else { throw Failure.tooLarge }
+      let document = try await read(path, status: nil)
+      let suffix = document.suffix
+      let type = suffix == "svg" ? "svg+xml" : suffix == "jpg" ? "jpeg" : suffix
+      if let url = document.url {
+        return .init(type: "image/" + type, data: try Data(contentsOf: url, options: .mappedIfSafe))
+      }
+      guard let text = document.text else { throw Failure.unavailable }
+      return .init(type: "image/" + type, data: Data(text.utf8))
+    } catch OrcaRpcError.rpcError(_, _, _) {
+      throw Failure.missing
+    } catch let error where error is OrcaFileProblem || error is WorkspaceFileError {
+      throw Failure.missing
+    }
+  }
+
   func save(_ doc: WorkspaceDocument, text: String, status: String? = nil) async throws -> WorkspaceDocument {
     guard let baseline = doc.text, !doc.isReadOnly else { throw OrcaFileProblem.unsupported }
     guard text.utf8.count <= 8_388_608 else { throw OrcaFileProblem.large }
@@ -284,6 +323,14 @@ public final class WorkspaceExplorer: ObservableObject {
   public func fullPath(of path: [String]) -> String? {
     guard let root = service?.root, OrcaHostPath.isAbsolute(root) || root == "~" else { return nil }
     return path.reduce(root, OrcaHostPath.join)
+  }
+
+  /// A page of these files with the pictures it names, for a view that can read none of them.
+  public func filled(_ html: String, at path: [String]) async -> String {
+    guard let service else { return html }
+    return await OrcaVisualImages.fill(html, climbs: true) { source, limit in
+      try await service.picture(source, beside: path, limit: limit)
+    }
   }
 
   public func changed(_ state: Bool, in documentID: UUID) {

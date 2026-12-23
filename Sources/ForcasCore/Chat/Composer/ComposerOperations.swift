@@ -79,7 +79,8 @@ extension ForcasStore {
     return selectionID == ticket ? page.html : nil
   }
 
-  /// For a window that stays when another chat is shown. It names the chat by itself.
+  /// For a window that stays when another chat is shown. It names the chat by itself. The pictures that the
+  /// page names are in it, because the sandbox that shows it can read none.
   public func visualPage(_ name: String, session: String) async -> OrcaVisualPage {
     guard name.hasSuffix(".html"), !name.contains("/"), !name.contains("\\"), !name.contains("..")
     else { return .missing }
@@ -87,6 +88,17 @@ extension ForcasStore {
     let answer = try? await client.call(
       method: "agentSession.readVisual",
       params: ["sessionId": .string(session), "file": .string(name)])
-    return OrcaVisualPage(answer)
+    let page = OrcaVisualPage(answer)
+    guard case .page(let html) = page else { return page }
+    let connection = connectionID
+    let filled = await OrcaVisualImages.fill(html) { source, limit in
+      let key = VisualImageCache.Key(connection: connection, session: session, source: source)
+      let known = await VisualImageCache.shared.picture(for: key)
+      let picture = try await OrcaVisualImages.read(
+        source, session: session, limit: limit, known: known, from: client)
+      await VisualImageCache.shared.keep(picture, for: key)
+      return picture
+    }
+    return .page(filled)
   }
 }

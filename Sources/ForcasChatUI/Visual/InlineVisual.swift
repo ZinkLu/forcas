@@ -1,3 +1,4 @@
+import OrcaProtocol
 import SwiftUI
 
 enum VisualGeometry {
@@ -21,7 +22,7 @@ struct VisualTarget: Identifiable {
 
   @MainActor func load() async -> String? {
     guard ChatMarkdown.validVisualFile(file), let page = await callbacks.readVisual(file),
-      !Task.isCancelled, page.utf8.count <= 524_288
+      !Task.isCancelled, page.utf8.count <= OrcaVisualImages.longestPage
     else { return nil }
     return page
   }
