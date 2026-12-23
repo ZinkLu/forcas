@@ -14,6 +14,7 @@ Forcas enforces a strict four-target Swift 6 architecture (zero third-party SPM 
 - Single version source of truth: root `VERSION` file (and `Package.swift` for minimum macOS version).
 - Run `make format` to format all Swift code per `.swift-format`.
 - Colors and icons come from `design/elyx`. After a change there, run `make tokens` and commit what it writes (`DesignTokens.swift`, `DesignGlyphs.swift`, `tokens.css`, `glyphs.tsx`). Never edit those files by hand.
+- The chat page lives in `Scripts/Canvas`. After a change there, run `make canvas`, then `make check-canvas`, and commit `Sources/ForcasChatUI/Resources/Canvas`. Never edit those files by hand. The page gets rows and sends actions. Tokens, host addresses and paths stay in Swift.
 - Run `make check` before pushing: enforces `swift format lint --strict`, automated architecture import & sensitive-file checks (`Scripts/check-architecture.sh`), Swift 6 strict concurrency with `-warnings-as-errors`, `OrcaProtocolTests`, `ForcasCoreTests`, `ForcasChatUITests`, and `ForcasTests`.
 - Run `make perf` to execute release-mode XCTest benchmarks in `ForcasPerformanceTests`.
 - Run `make probe` to verify live local Orca Unix RPC discovery against a running Orca / `orca serve` instance.
