@@ -41,14 +41,22 @@ public struct DisplayGeometry: Equatable, Sendable {
       y: pixel(max(bounds.minY, min(rect.minY, bounds.maxY - size.height))), width: size.width,
       height: size.height)
   }
-  /// - Parameter anchor: The middle of the top edge. The window goes to the middle of the display without it.
-  public func companion(minimal: Bool, files: Bool, enlarged: Bool = false, anchor: CGPoint? = nil) -> CGRect
-  {
-    // An enlarged window has one size. The sidebar and the file drawer take their room from the chat.
-    let size =
-      enlarged
-      ? CGSize(width: min(1120, visible.width - 48), height: min(760, visible.height - 48))
-      : CGSize(width: (minimal ? 720 : 864) + (files ? 216 : 0), height: 632)
+  /// - Parameters:
+  ///   - chosen: The size that the person pulled the window to.
+  ///   - anchor: The middle of the top edge. The window goes to the middle of the display without it.
+  public func companion(
+    minimal: Bool, files: Bool, enlarged: Bool = false, chosen: CGSize? = nil, anchor: CGPoint? = nil
+  ) -> CGRect {
+    // An enlarged or a chosen size stays. The sidebar and the file drawer take their room from the chat.
+    let size: CGSize
+    if enlarged {
+      size = CGSize(width: min(1120, visible.width - 48), height: min(760, visible.height - 48))
+    } else if let chosen {
+      let least = WindowPlace.smallest(minimal: minimal, files: files)
+      size = CGSize(width: max(least.width, chosen.width), height: max(least.height, chosen.height))
+    } else {
+      size = CGSize(width: (minimal ? 720 : 864) + (files ? 216 : 0), height: 632)
+    }
     let top = anchor ?? CGPoint(x: visible.midX, y: visible.midY + size.height / 2)
     return constrained(
       CGRect(x: top.x - size.width / 2, y: top.y - size.height, width: size.width, height: size.height))
@@ -62,11 +70,28 @@ public struct WindowPlace: Equatable, Sendable {
   /// The middle of the top edge. Nil stands for the middle of the display.
   public private(set) var anchor: CGPoint?
   private var earlier: CGPoint?
+  /// Nil until the person pulls a side of the window.
+  public private(set) var chosen: CGSize?
+  /// The columns share this size. Otherwise the size follows the columns.
+  public var hasOwnSize: Bool { isEnlarged || chosen != nil }
 
   public init() {}
 
   public func frame(minimal: Bool, files: Bool, on display: DisplayGeometry) -> CGRect {
-    display.companion(minimal: minimal, files: files, enlarged: isEnlarged, anchor: anchor)
+    display.companion(
+      minimal: minimal, files: files, enlarged: isEnlarged, chosen: chosen, anchor: anchor)
+  }
+
+  /// The chat keeps 360 pt beside the sidebar and the drawer, and Quick Jump fits in as well.
+  public static func smallest(minimal: Bool, files: Bool) -> CGSize {
+    CGSize(width: max(560, (minimal ? 36 : 240) + 360 + (files ? 208 : 0)), height: 480)
+  }
+
+  /// A side or a corner was pulled. The green button enlarges the window again from here.
+  public mutating func resize(to frame: CGRect) {
+    isEnlarged = false
+    chosen = frame.size
+    drop(at: Self.top(of: frame))
   }
 
   public mutating func zoom(from frame: CGRect) {
@@ -88,7 +113,7 @@ public struct WindowPlace: Equatable, Sendable {
     earlier = nil
   }
 
-  /// Dragged out of the notch, it always opens at its standard size.
+  /// Dragged out of the notch, it opens at its standard size, or at the one that the person chose.
   public mutating func open(at point: CGPoint) {
     isEnlarged = false
     drop(at: point)
@@ -99,5 +124,5 @@ public struct WindowPlace: Equatable, Sendable {
     earlier = nil
   }
 
-  private static func top(of frame: CGRect) -> CGPoint { CGPoint(x: frame.midX, y: frame.maxY) }
+  public static func top(of frame: CGRect) -> CGPoint { CGPoint(x: frame.midX, y: frame.maxY) }
 }

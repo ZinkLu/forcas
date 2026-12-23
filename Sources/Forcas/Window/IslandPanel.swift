@@ -506,4 +506,22 @@ final class IslandPanel: NSPanel {
     collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
     title = "Forcas"
   }
+
+  /// Nil takes the resizing away. The notch and the small panel have sizes of their own.
+  func allowSizes(from smallest: CGSize?, to largest: CGSize) {
+    if (smallest != nil) != styleMask.contains(.resizable) {
+      let responder = firstResponder
+      if smallest != nil { styleMask.insert(.resizable) } else { styleMask.remove(.resizable) }
+      if let responder, firstResponder !== responder { makeFirstResponder(responder) }
+    }
+    guard let smallest else {
+      let free = CGFloat.greatestFiniteMagnitude
+      minSize = .zero
+      maxSize = CGSize(width: free, height: free)
+      return
+    }
+    minSize = CGSize(
+      width: min(smallest.width, largest.width), height: min(smallest.height, largest.height))
+    maxSize = largest
+  }
 }

@@ -17,7 +17,7 @@ struct TrafficLights: View {
       light(glass.chromeTrafficYellow, "Minimize to Notch", "minus") { ui.onMinimize() }
       if !rail {
         light(
-          glass.chromeTrafficGreen, ui.enlarged == nil ? "Center and Enlarge" : "Restore Size",
+          glass.chromeTrafficGreen, !ui.isCentered ? "Center and Enlarge" : "Restore Size",
           "move-diagonal"
         ) { ui.onZoom() }
       }

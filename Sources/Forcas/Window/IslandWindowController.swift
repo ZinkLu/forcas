@@ -67,6 +67,13 @@ final class IslandWindowController: NSObject {
     var opened: CGRect?
   }
 
+  /// One pull at a side or a corner of the window.
+  private struct Stretch {
+    let grip: WindowGrip
+    let start: CGPoint
+    let initial: CGRect
+  }
+
   let ui: CompanionUI
   let state: CanvasState
   let panel: IslandPanel
@@ -79,6 +86,11 @@ final class IslandWindowController: NSObject {
   private var animation: IslandTransition?
   private var transitionSignpost: ForcasSignposts.Interval?
   private var drag: Drag?
+  private var stretch: Stretch?
+  /// The grip under the pointer.
+  private var hoveredGrip: WindowGrip?
+  /// The panel moves because this controller moves it.
+  private var isPresenting = false
   private var press: (point: CGPoint, time: CFTimeInterval)?
   private weak var previousResponder: NSView?
   private var observers = Set<AnyCancellable>()
@@ -126,11 +138,15 @@ final class IslandWindowController: NSObject {
     host.onPointer = { [weak self] in self?.trackPointer() }
     host.onTurn = { [weak self] in self?.ui.store.turnSlot() }
     ink.onChange = { [weak self] in self?.scheduleReflow() }
+    settleSize()
     observe()
   }
 
   private func observe() {
     let center = NotificationCenter.default
+    for name in [NSWindow.didResizeNotification, NSWindow.didMoveNotification] {
+      center.addObserver(self, selector: #selector(frameChanged), name: name, object: panel)
+    }
     center.addObserver(
       self, selector: #selector(resignedKey), name: NSWindow.didResignKeyNotification, object: panel)
     ui.store.$snapshot.removeDuplicates().map { _ in () }
@@ -302,7 +318,7 @@ final class IslandWindowController: NSObject {
 
   /// The green button. The window never becomes a full screen Space of its own.
   private func zoom() {
-    guard expanded, drag == nil else { return }
+    guard expanded, drag == nil, stretch == nil else { return }
     ui.show(nil)
     place.zoom(from: destination)
     animate(to: expandedPose(), spring: .zoom)
@@ -317,8 +333,9 @@ final class IslandWindowController: NSObject {
   /// The columns are laid out for the size that the window gets.
   private func expandedPose() -> IslandPose {
     let frame = place.frame(minimal: ui.store.minimal, files: ui.store.showingFiles, on: active)
-    let size = place.isEnlarged ? frame.size : nil
+    let size = place.hasOwnSize ? frame.size : nil
     if ui.enlarged != size { ui.enlarged = size }
+    if ui.isCentered != place.isEnlarged { ui.isCentered = place.isEnlarged }
     return .expanded(frame, layout: ui.companion)
   }
 
@@ -390,6 +407,7 @@ final class IslandWindowController: NSObject {
   private func trackPointer() {
     let sample = state.sample
     let mouse = NSEvent.mouseLocation
+    trackGrip(at: mouse)
     let point = CGPoint(x: mouse.x - sample.canvas.minX, y: sample.canvas.maxY - mouse.y)
     let isInside =
       presentation == .notch && drag == nil && panel.isVisible && sample.isNotch
@@ -443,7 +461,7 @@ final class IslandWindowController: NSObject {
     }
   }
   func resize() {
-    guard panel.isVisible, drag == nil else { return }
+    guard panel.isVisible, drag == nil, stretch == nil else { return }
     let target = expanded ? expandedPose() : foldedPose()
     guard animation?.destination != target, animation != nil || state.sample.pose != target else {
       settleLevel()
@@ -488,6 +506,7 @@ final class IslandWindowController: NSObject {
 
   private func animate(to target: IslandPose, velocity: Double = 0, spring: IslandTransition.Spring? = nil) {
     let origin = state.sample.pose
+    if !expanded { settleSize() }
     if target == origin || !panel.isVisible {
       finish(target)
       return
@@ -560,6 +579,7 @@ final class IslandWindowController: NSObject {
     panel.hasShadow = casts(destination)
     panel.invalidateShadow()
     settleLevel()
+    settleSize()
     trackPointer()
   }
 
@@ -568,7 +588,11 @@ final class IslandWindowController: NSObject {
     // layer animation may lag behind the display link, including on a mid-flight reversal.
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    defer { CATransaction.commit() }
+    isPresenting = true
+    defer {
+      isPresenting = false
+      CATransaction.commit()
+    }
     if panel.frame.size != sample.canvas.size {
       panel.setFrame(sample.canvas, display: false)
     } else if panel.frame.origin != sample.canvas.origin {
@@ -576,6 +600,86 @@ final class IslandWindowController: NSObject {
     }
     state.sample = sample
     host.layoutSubtreeIfNeeded()
+  }
+
+  // MARK: - The size of the window
+
+  /// The system draws the cursors at the sides and lets tiling apps in only for a window that can change.
+  private func settleSize() {
+    let smallest = WindowPlace.smallest(minimal: ui.store.minimal, files: ui.store.showingFiles)
+    panel.allowSizes(from: expanded ? smallest : nil, to: active.visible.size)
+  }
+
+  private func findGrip(at point: CGPoint) -> WindowGrip? {
+    guard expanded, panel.isVisible, animation == nil, drag == nil else { return nil }
+    return WindowGrip(at: point, of: rect, radius: CompanionLayout.windowRadius)
+  }
+
+  private func trackGrip(at point: CGPoint) {
+    let next = stretch?.grip ?? findGrip(at: point)
+    // The views under the pointer set theirs too, so it is set again with every move.
+    if let next { next.cursor.set() } else if hoveredGrip != nil { NSCursor.arrow.set() }
+    hoveredGrip = next
+  }
+
+  /// - Returns: Whether the press is on a side or a corner. Nothing under it gets the click then.
+  func beginStretch(at point: CGPoint) -> Bool {
+    guard stretch == nil, let grip = findGrip(at: point) else { return false }
+    // Their places come from the size. A dialog stays in the middle.
+    if ui.overlay?.dim != true { ui.show(nil) }
+    stretch = Stretch(grip: grip, start: point, initial: rect)
+    grip.cursor.set()
+    return true
+  }
+
+  func pull(to point: CGPoint) {
+    guard let stretch else { return }
+    let frame = stretch.grip.pull(
+      stretch.initial, by: CGVector(dx: point.x - stretch.start.x, dy: point.y - stretch.start.y),
+      smallest: WindowPlace.smallest(minimal: ui.store.minimal, files: ui.store.showingFiles), on: active)
+    stretch.grip.cursor.set()
+    if frame != rect { take(frame, moving: true) }
+  }
+
+  func endStretch() {
+    guard stretch != nil else { return }
+    stretch = nil
+    finish(expandedPose())
+  }
+
+  private func take(_ frame: CGRect, moving: Bool = false) {
+    if frame.size == rect.size { place.drop(at: WindowPlace.top(of: frame)) } else { place.resize(to: frame) }
+    let pose = expandedPose()
+    present(.init(pose: pose, canvas: pose.footprint, moving: moving))
+  }
+
+  /// macOS or another app arranged the window. Without this the next change would put it back.
+  @objc private func frameChanged(_ note: Notification) {
+    guard !isPresenting, expanded, animation == nil, drag == nil, stretch == nil, panel.frame != rect else {
+      return
+    }
+    let frame = panel.frame
+    if let screen = MagneticSnapEngine.screen(at: .init(x: frame.midX, y: frame.midY), on: screens) {
+      show(on: screen)
+    }
+    take(frame)
+    panel.invalidateShadow()
+    settleSize()
+  }
+
+  /// The sides come before everything that lies under them.
+  private func stretches(_ event: NSEvent) -> Bool {
+    switch event.type {
+    case .leftMouseDown:
+      guard beginStretch(at: panel.convertPoint(toScreen: event.locationInWindow)) else { return false }
+      if !panel.isKeyWindow { panel.makeKeyAndOrderFront(nil) }
+    case .leftMouseDragged where stretch != nil: pull(to: NSEvent.mouseLocation)
+    case .leftMouseUp where stretch != nil:
+      pull(to: NSEvent.mouseLocation)
+      endStretch()
+    default: return false
+    }
+    return true
   }
 
   // MARK: - Drags
@@ -600,6 +704,10 @@ final class IslandWindowController: NSObject {
   }
 
   private func cancelDrag() {
+    if stretch != nil {
+      stretch = nil
+      state.sample.moving = false
+    }
     guard let drag else { return }
     ForcasSignposts.end(drag.signpost)
     self.drag = nil
@@ -609,7 +717,7 @@ final class IslandWindowController: NSObject {
   }
 
   private func trackDrag() {
-    guard animation == nil, !sticky, let press else { return }
+    guard animation == nil, stretch == nil, !sticky, let press else { return }
     let now = CACurrentMediaTime()
     let mouse = NSEvent.mouseLocation
     let screen = MagneticSnapEngine.screen(at: mouse, on: screens) ?? active
@@ -761,6 +869,7 @@ final class IslandWindowController: NSObject {
   }
 
   private func handle(_ event: NSEvent) -> Bool {
+    if stretches(event) { return true }
     // A click or Tab says where the user wants the keyboard. Typing doesn't, so it keeps a request.
     if event.type == .leftMouseDown || event.type == .rightMouseDown
       || (event.type == .keyDown && event.keyCode == ShellKeyCode.tab)

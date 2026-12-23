@@ -67,6 +67,71 @@ final class WindowContractTests: XCTestCase {
     XCTAssertNil(ui.enlarged)
   }
 
+  func testEverySideAndCornerOfTheWindowChangesItsSize() async throws {
+    let ui = try await RenderExamples.window(.bots)
+    let controller = try XCTUnwrap(IslandWindowController(ui: ui))
+    defer { controller.stop() }
+    let panel = controller.panel
+    XCTAssertTrue(panel.styleMask.contains(.resizable))
+    XCTAssertGreaterThan(panel.maxSize.width, panel.minSize.width)
+    XCTAssertGreaterThan(panel.maxSize.height, panel.minSize.height)
+    XCTAssertEqual(controller.host.sizingOptions, [], "The content does not hold the window")
+    panel.alphaValue = 0
+    panel.orderFrontRegardless()
+    let first = panel.frame
+
+    // The lower right corner, pulled inwards. The upper left one stays.
+    let corner = CGPoint(x: first.maxX - 8, y: first.minY + 8)
+    XCTAssertTrue(controller.beginStretch(at: corner))
+    controller.pull(to: CGPoint(x: corner.x - 100, y: corner.y + 60))
+    XCTAssertEqual(panel.frame.size, CGSize(width: first.width - 100, height: first.height - 60))
+    controller.endStretch()
+    let smaller = panel.frame
+    XCTAssertEqual(smaller.minX, first.minX)
+    XCTAssertEqual(smaller.maxY, first.maxY)
+    XCTAssertEqual(ui.companion.size, smaller.size, "The columns follow")
+    XCTAssertEqual(ui.companion.center, smaller.width - 240)
+    XCTAssertEqual(controller.state.sample.pose.viewport?.size, smaller.size)
+    ui.onResize()
+    XCTAssertEqual(panel.frame, smaller, "Nothing puts the old size back")
+
+    // The left side.
+    XCTAssertTrue(controller.beginStretch(at: CGPoint(x: smaller.minX + 1, y: smaller.midY)))
+    controller.pull(to: CGPoint(x: smaller.minX + 21, y: smaller.midY + 50))
+    controller.endStretch()
+    XCTAssertEqual(panel.frame.width, smaller.width - 20)
+    XCTAssertEqual(panel.frame.maxX, smaller.maxX)
+    XCTAssertEqual(panel.frame.height, smaller.height)
+    XCTAssertFalse(controller.beginStretch(at: CGPoint(x: smaller.midX, y: smaller.midY)))
+
+    // Another app, or macOS itself, arranges the window.
+    let other = panel.frame.insetBy(dx: 15, dy: 10)
+    panel.setFrame(other, display: false)
+    XCTAssertEqual(ui.companion.size, other.size)
+    ui.onResize()
+    XCTAssertEqual(panel.frame, other)
+    XCTAssertFalse(ui.isCentered)
+  }
+
+  func testTheGreenButtonGoesBackToTheSizeThatThePersonChose() async throws {
+    let ui = try await RenderExamples.window(.bots)
+    let controller = try XCTUnwrap(IslandWindowController(ui: ui))
+    defer { controller.stop() }
+    let own = controller.panel.frame.insetBy(dx: 40, dy: 30)
+    controller.panel.setFrame(own, display: false)
+    XCTAssertEqual(ui.companion.size, own.size)
+    ui.onZoom()
+    XCTAssertTrue(ui.isCentered)
+    XCTAssertGreaterThan(controller.panel.frame.width, own.width)
+    ui.onZoom()
+    XCTAssertFalse(ui.isCentered)
+    XCTAssertEqual(controller.panel.frame, own)
+    ui.onMinimize()
+    ui.onExpand()
+    controller.panel.orderOut(nil)
+    XCTAssertEqual(ui.companion.size, own.size, "The notch gives the same window back")
+  }
+
   func testTheWayToTheMiddleHasASpringOfItsOwn() throws {
     let display = DisplayGeometry(
       frame: .init(x: 0, y: 0, width: 1512, height: 982),

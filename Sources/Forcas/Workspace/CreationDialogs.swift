@@ -25,7 +25,7 @@ struct CreationDialog<Form: View, Actions: View>: View {
       form
       HStack(spacing: 8) { actions }.frame(maxWidth: .infinity, alignment: .trailing)
     }.padding(16).frame(width: 384).panelSurface(radius: 16).saveAnchor("dialog", in: ui)
-      .padding(.top, top + (ui.companion.size.height - CompanionLayout.height) / 2)
+      .padding(.top, max(16, top + (ui.companion.size.height - CompanionLayout.height) / 2))
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
   }
 }

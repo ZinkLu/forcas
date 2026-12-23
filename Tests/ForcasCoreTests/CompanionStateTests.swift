@@ -103,6 +103,58 @@ final class CompanionStateTests: XCTestCase {
       small.visible.insetBy(dx: 24, dy: 24))
   }
 
+  func testEverySideAndRoundCornerOfTheWindowCanBeHeld() {
+    let frame = CGRect(x: 100, y: 100, width: 800, height: 600)
+    func grip(_ x: CGFloat, _ y: CGFloat) -> WindowGrip? {
+      WindowGrip(at: CGPoint(x: x, y: y), of: frame, radius: 24)
+    }
+    XCTAssertEqual(grip(101, 400), WindowGrip(x: .low, y: nil))
+    XCTAssertEqual(grip(899, 400), WindowGrip(x: .high, y: nil))
+    XCTAssertEqual(grip(500, 101), WindowGrip(x: nil, y: .low))
+    XCTAssertEqual(grip(500, 699), WindowGrip(x: nil, y: .high))
+    // On the curve, where the straight sides are 8 pt away.
+    XCTAssertEqual(grip(108, 108), WindowGrip(x: .low, y: .low))
+    XCTAssertEqual(grip(892, 692), WindowGrip(x: .high, y: .high))
+    XCTAssertEqual(grip(108, 692), WindowGrip(x: .low, y: .high))
+    XCTAssertEqual(grip(897, 104), WindowGrip(x: .high, y: .low))
+    XCTAssertNil(grip(500, 400))
+    XCTAssertNil(grip(116, 684), "The red button")
+    XCTAssertNil(grip(90, 400))
+    XCTAssertNil(WindowGrip(x: nil, y: nil))
+  }
+
+  func testAPulledSideStopsAtTheSmallestWindowAndAtTheDisplay() throws {
+    let start = retina.companion(minimal: false, files: false)
+    let smallest = WindowPlace.smallest(minimal: false, files: false)
+    XCTAssertEqual(smallest, CGSize(width: 600, height: 480))
+    XCTAssertEqual(WindowPlace.smallest(minimal: true, files: false).width, 560)
+    XCTAssertEqual(WindowPlace.smallest(minimal: false, files: true).width, 808)
+    let left = try XCTUnwrap(WindowGrip(x: .low, y: nil))
+    let corner = try XCTUnwrap(WindowGrip(x: .high, y: .high))
+    let narrow = left.pull(start, by: CGVector(dx: 5000, dy: 9), smallest: smallest, on: retina)
+    XCTAssertEqual(narrow.size, CGSize(width: 600, height: start.height))
+    XCTAssertEqual(narrow.maxX, start.maxX)
+    let large = corner.pull(start, by: CGVector(dx: 5000, dy: 5000), smallest: smallest, on: retina)
+    XCTAssertEqual(large.origin, start.origin)
+    XCTAssertEqual(large.maxX, retina.visible.maxX)
+    XCTAssertEqual(large.maxY, retina.visible.maxY)
+
+    var place = WindowPlace()
+    place.resize(to: narrow)
+    XCTAssertTrue(place.hasOwnSize)
+    XCTAssertEqual(place.frame(minimal: false, files: false, on: retina), narrow)
+    XCTAssertEqual(place.frame(minimal: true, files: false, on: retina).size, narrow.size)
+    XCTAssertEqual(place.frame(minimal: false, files: true, on: retina).width, 808, "The chat keeps its room")
+    place.zoom(from: narrow)
+    XCTAssertEqual(
+      place.frame(minimal: false, files: false, on: retina).size, CGSize(width: 1120, height: 760))
+    place.zoom(from: large)
+    XCTAssertEqual(place.frame(minimal: false, files: false, on: retina), narrow)
+    place.zoom(from: narrow)
+    place.resize(to: large)
+    XCTAssertFalse(place.isEnlarged)
+  }
+
   func testTheWindowGoesBackIntoTheTopEdgeWhereThePointerIs() throws {
     let initial = retina.companion(minimal: false, files: false)
     let extent = NotchExtent(avatars: 3, workers: 3, page: .workers)

@@ -31,7 +31,8 @@ struct CompanionLayout: Equatable {
   static let windowRadius: CGFloat = 24
   var minimal: Bool
   var files: Bool
-  /// The size of the centered window. Its columns take their room from each other.
+  /// The size of a centered window, or of one that the person pulled. Its columns take their room from
+  /// each other.
   var enlarged: CGSize?
 
   var size: CGSize {

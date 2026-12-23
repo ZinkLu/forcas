@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 import ForcasCore
 
 /// The window under the pointer. Near the top edge it leans towards the notch it would become.
@@ -35,5 +35,26 @@ struct WindowDragSample {
     } else {
       pose = moving
     }
+  }
+}
+
+extension WindowGrip {
+  @MainActor var cursor: NSCursor {
+    if #available(macOS 15, *) {
+      let position: NSCursor.FrameResizePosition =
+        switch (x, y) {
+        case (.low, .high): .topLeft
+        case (.high, .high): .topRight
+        case (.low, .low): .bottomLeft
+        case (.high, .low): .bottomRight
+        case (.low, nil): .left
+        case (.high, nil): .right
+        case (nil, .high): .top
+        case (nil, _): .bottom
+        }
+      return .frameResize(position: position, directions: [.inward, .outward])
+    }
+    // There is no public cursor for a corner before that.
+    return x == nil ? .resizeUpDown : .resizeLeftRight
   }
 }
