@@ -141,19 +141,29 @@ struct BezelFillet: Shape {
 // elyx: blocks/notch-dock.elyx#landingSlot
 struct LandingSlot: View {
   let edge: DockEdge
+  var isHardware = false
   @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-    // It runs past the edge of the display like the glass does, so the flat side stays open.
-    Color.clear
-      .overlay {
-        shape.fill(glass.groupInset)
-          .overlay {
-            shape.strokeBorder(glass.borderDropSlot, style: .init(lineWidth: 1, dash: [4, 3]))
-          }
-          .padding(edge.side, -20)
-      }
-      .clipped().allowsHitTesting(false).accessibilityHidden(true)
+    if isHardware {
+      let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+      // On the physical camera housing, the slot meets the top bezel flush.
+      Color.clear
+        .overlay {
+          shape.fill(glass.groupInset)
+            .overlay {
+              shape.strokeBorder(glass.borderDropSlot, style: .init(lineWidth: 1, dash: [4, 3]))
+            }
+            .padding(edge.side, -20)
+        }
+        .clipped().allowsHitTesting(false).accessibilityHidden(true)
+    } else {
+      let shape = Capsule(style: .continuous)
+      shape.fill(glass.groupInset)
+        .overlay {
+          shape.strokeBorder(glass.borderDropSlot, style: .init(lineWidth: 1, dash: [4, 3]))
+        }
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
   }
 }

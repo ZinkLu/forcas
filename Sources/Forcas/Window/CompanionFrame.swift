@@ -9,17 +9,26 @@ struct CompanionFrame<Content: View>: View {
   @ObservedObject var store: CompanionStore
   @ObservedObject var ui: CompanionUI
   @ObservedObject var files: WorkspaceExplorer
+  @ObservedObject private var session: ForcasStore
   @Environment(\.effectiveGlassTier) private var tier
   let content: Content
   let viewport: CompanionViewport?
   @Environment(\.glassPalette) private var glass
+  @State private var headerHeight: CGFloat = CompanionLayout.header
 
   init(ui: CompanionUI, viewport: CompanionViewport? = nil, @ViewBuilder content: () -> Content) {
     self.ui = ui
     store = ui.store
+    session = ui.store.session
     files = ui.store.files
     self.content = content()
     self.viewport = viewport
+  }
+
+  /// Only the chat canvas runs underneath the floating header; terminals, files and empty states
+  /// keep their top edge right below it.
+  private var overlaysHeader: Bool {
+    files.document == nil && showsChatSurface(store, session)
   }
 
   var body: some View {
@@ -75,22 +84,35 @@ struct CompanionFrame<Content: View>: View {
 
   @ViewBuilder private func sheet(drawerWidth: CGFloat) -> some View {
     HStack(spacing: 0) {
-      VStack(spacing: 0) {
-        SheetHeader(ui: ui, store: store, files: files)
-          .modifier(
-            TerminalHeader(
-              terminal: store.session.terminal, isOn: store.showsTerminal && files.document == nil))
+      ZStack(alignment: .top) {
         Group {
           if let document = files.document {
             DocumentSurface(document: document, explorer: files, wrapLines: ui.wrapLines)
           } else {
             content
           }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity)
-          .overlay(alignment: .bottomTrailing) {
-            ClosedChatNotice(
-              ui: ui, closed: store.closedChat,
-              hasComposer: files.document == nil && !store.showsTerminal && store.shownSession != nil)
+        }
+        .padding(.top, overlaysHeader ? 0 : headerHeight)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .environment(\.canvasTopChromeInset, overlaysHeader ? headerHeight : 0)
+        .overlay(alignment: .bottomTrailing) {
+          ClosedChatNotice(
+            ui: ui, closed: store.closedChat,
+            hasComposer: files.document == nil && !store.showsTerminal && store.shownSession != nil)
+        }
+
+        // Floating header above the full-bleed chat canvas.
+        SheetHeader(ui: ui, store: store, files: files)
+          .modifier(
+            TerminalHeader(
+              terminal: store.session.terminal, isOn: store.showsTerminal && files.document == nil,
+              surfaceID: SurfaceID(store), connectionID: store.session.connectionID,
+              hasNavigationError: store.error != nil, cache: .shared)
+          )
+          .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+          } action: {
+            headerHeight = $0
           }
       }.frame(maxWidth: .infinity, maxHeight: .infinity)
       if drawerWidth > 0 {
@@ -229,9 +251,10 @@ private struct SessionSurface: View {
   var body: some View {
     if store.showsTerminal {
       ShownTerminal(ui: ui, store: store, session: session)
-    } else if let id = store.shownSession, id == session.activeSessionId {
+    } else if showsChatSurface(store, session) {
+      // SessionChat keys its own composer by draft and observes session changes itself; keeping it
+      // mounted through async selection handoffs preserves the live WebView stack across switches.
       SessionChat(ui: ui, session: session, draft: session.activeDraft)
-        .id(SurfaceID(store))
     } else if store.group != nil, let target = store.selection, !target.isLeaf {
       GroupContext(ui: ui, target: target)
     } else if !session.connectionStatus.isConnected {
@@ -248,6 +271,21 @@ private struct SessionSurface: View {
     } else if let problem = session.lastErrorMessage {
       Text(verbatim: problem).foregroundStyle(glass.error).font(.system(size: 11)).padding(16)
     }
+  }
+}
+
+/// Selection changes first, then `activeSessionId` once the target chat opens. Keeping the chat surface
+/// (and its header overlap) mounted across that handoff avoids an intermediate empty pane and a pane
+/// resize that would reflow the WebView mid-switch.
+@MainActor private func showsChatSurface(_ store: CompanionStore, _ session: ForcasStore) -> Bool {
+  guard !store.showsTerminal else { return false }
+  if store.shownSession != nil { return true }
+  guard session.activeSessionId != nil, let target = store.selection, !target.isTerminal else {
+    return false
+  }
+  switch target {
+  case .bot, .worktree(_, _, .chat): return true
+  default: return false
   }
 }
 
@@ -277,15 +315,20 @@ struct ShownTerminal: View {
   }
 
   var body: some View {
+    // Keep LiveTerminal mounted across terminal switches (like CodeEditor for files) so switching
+    // terminals never destroys its responder or flashes an empty backdrop during attach.
     LiveTerminal(
       terminal: session.terminal, menuChanged: { [ui] in ui.closeMenu = $0 }, watches: watches,
+      surfaceID: SurfaceID(store), connectionID: session.connectionID,
+      hasTerminalIdentity: store.terminalIdentity != nil, hasNavigationError: store.error != nil,
+      cache: .shared,
       retry: {
         retry = UUID()
         Task { await store.reopenShown() }
       }
-    ).id(SurfaceID(store))
-      .task(id: TerminalID(identity: store.terminalIdentity, visible: store.visible, attempt: retry)) {
-        await store.observeSelection()
-      }
+    )
+    .task(id: TerminalID(identity: store.terminalIdentity, visible: store.visible, attempt: retry)) {
+      await store.observeSelection()
+    }
   }
 }

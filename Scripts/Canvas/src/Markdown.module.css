@@ -1,36 +1,68 @@
-.md { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; overflow-wrap: anywhere; }
-.md > * { margin: 0; min-width: 0; }
-.md > ul, .md > ol {
-  padding-left: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: var(--elyx-typeSize-label);
-  line-height: var(--fx-line-label);
+.md {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;
+  min-width: 0; max-width: 100%; overflow-wrap: anywhere;
 }
-.md > :global(.contains-task-list) { padding-left: 0; list-style: none; }
-.md > h1, .md > h2, .md > h3 {
-  font-size: var(--elyx-typeSize-heading); line-height: var(--fx-line-heading); font-weight: 500;
-}
+.md > * { min-width: 0; }
+.md :where(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, figure, pre, hr) { margin: 0; }
+.md :is(h1, h2, h3, h4, h5, h6) { font-weight: 600; line-height: 1.4; }
+.md h1 { font-size: 1.29em; }
+.md h2 { font-size: 1.15em; }
+.md h3 { font-size: 1.08em; }
+.md h4 { font-size: 1em; }
+.md h5, .md h6 { font-size: .93em; }
+.md h6 { color: var(--elyx-ink-secondary); }
+.md > * + :is(h1, h2, h3, h4, h5, h6) { margin-top: 4px; }
 .md strong { font-weight: 600; }
+.md em { font-style: italic; }
+
+/* Keep native markers and hanging indents at every depth, including inside quotes. */
+.md ul { padding-inline-start: 1.4em; }
+.md ol { padding-inline-start: 1.5em; }
+.md li + li { margin-top: 3px; }
+.md li > :is(p, blockquote, figure, .table, hr):not(:first-child) { margin-top: 6px; }
+.md li > :is(ul, ol) { margin-top: 3px; }
+.md li :is(ul, ol) { padding-inline-start: 1.3em; }
+.md li::marker { color: var(--elyx-ink-secondary); font-variant-numeric: tabular-nums; }
+
+/* GFM places the checkbox directly in tight items and inside a paragraph in loose ones. */
+.md :global(.task-list-item) { list-style: none; }
+.md :global(.task-list-item) input[type="checkbox"] {
+  width: 1em; height: 1em; margin-inline-start: -1.3em; vertical-align: -.14em;
+  accent-color: var(--elyx-accent-primary); pointer-events: none;
+}
+
 .md blockquote {
-  padding: 4px 12px; box-shadow: inset 2px 0 var(--elyx-accent-primary-border);
+  padding: 2px 0 2px 12px; border-inline-start: 3px solid var(--elyx-accent-primary-border);
   color: var(--elyx-ink-secondary);
 }
-.md blockquote p { margin: 0; }
+.md blockquote > * + * { margin-top: 8px; }
+.md hr { border: 0; border-top: 1px solid var(--elyx-border-strong); }
 .md :not(pre) > code {
-  padding: 1px 4px; border-radius: 4px; box-shadow: inset 0 0 0 99px var(--elyx-surface-sheet-code);
-  font-weight: 400; font-size: 12px; font-family: var(--fx-mono);
+  padding: 1px 4px; border: 1px solid var(--elyx-border-subtle); border-radius: var(--elyx-radius-xs);
+  background: var(--elyx-surface-sheet-code); font-family: var(--fx-mono); font-size: .92em;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
 }
+.md figure {
+  max-width: 100%; border: 1px solid var(--elyx-border-strong); border-radius: var(--elyx-radius-sm);
+}
+.md figure pre {
+  max-width: 100%; overflow-x: auto; padding: 12px; white-space: pre; overflow-wrap: normal;
+  font-size: var(--elyx-typeSize-label); line-height: var(--fx-line-body);
+}
+.md pre code { font: inherit; }
+
 .table {
-  overflow-x: auto; outline: .5px solid var(--elyx-border-strong); outline-offset: -.5px;
-  border-radius: var(--elyx-radius-sm);
+  min-width: 0; max-width: 100%; overflow-x: auto;
+  border: 1px solid var(--elyx-border-strong); border-radius: var(--elyx-radius-sm);
 }
-.table table {
-  width: 100%; border-collapse: collapse; font-size: var(--elyx-typeSize-label);
-  line-height: var(--fx-line-label);
+.table table { width: 100%; border-collapse: collapse; font-size: .93em; line-height: 1.5; }
+/* Keep narrow columns readable and let the wrapper scroll when the table cannot fit. */
+.table :is(th, td) {
+  min-width: 72px; overflow-wrap: break-word; padding: 6px 10px; text-align: start; vertical-align: top;
 }
-/* A word stays whole and the table scrolls. `anywhere` would squeeze every column to one letter. */
-.table th, .table td { overflow-wrap: break-word; height: 32px; padding: 0 12px; text-align: left; }
-.table thead tr { background: var(--elyx-surface-sheet-hover); }
-.table th { font-weight: 500; }
-.table tbody tr { box-shadow: inset 0 .5px var(--elyx-border-strong); }
+.table th { font-weight: 600; background: var(--elyx-surface-sheet-hover); }
+.table tr > * + * { border-inline-start: 1px solid var(--elyx-border-subtle); }
+.table tbody tr { border-top: 1px solid var(--elyx-border-subtle); }
 .callout {
   display: flex; gap: 8px; padding: 12px; border-radius: 8px; background: var(--elyx-surface-sheet-subtle);
   font-size: var(--elyx-typeSize-label); line-height: var(--fx-line-label); color: var(--elyx-ink-secondary);
@@ -56,3 +88,13 @@
 }
 .md:not([data-live]) .bead { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .bead { display: none; } }
+
+/* Mentions (`bot:`, `bot-chat:`, `orca-mention:`) wear Orca's quiet inline accent chip. */
+.mention {
+  border-radius: var(--elyx-radius-xs); padding: 0 4px; font-weight: 500;
+  background: var(--elyx-accent-primary-soft); color: var(--elyx-ink-primary);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.mentionLink { cursor: pointer; }
+.mentionLink:hover { background: var(--elyx-accent-primary-border); }
+.mentionLink:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 1px; }

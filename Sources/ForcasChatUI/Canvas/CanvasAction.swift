@@ -24,6 +24,10 @@ enum CanvasAction: Equatable {
   case openImage(String)
   case openFile(String)
   case openLink(URL)
+  /// A Bot item's page by its number, from an `item:<n>` link in a message.
+  case openItem(number: Int)
+  /// A custom jump link (`bot:`, `bot-chat:`, `conversation:` or `orca:`) that is neither web nor file.
+  case openCustomLink(URL)
   /// A file by the path that a message links, with its line if there is one.
   case openPath(String)
   case openOrca
@@ -79,11 +83,20 @@ enum CanvasAction: Equatable {
     case "openFile": result = word("path").map { .openFile($0) }
     case "openLink":
       if let text = word("url", most: 16_384) {
-        if let url = URL(string: text), Self.opens(url) {
+        if let number = Self.itemNumber(text) {
+          result = .openItem(number: number)
+        } else if Self.opensCustom(text) {
+          result = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines))
+            .map { .openCustomLink($0) }
+        } else if let url = URL(string: text), Self.opens(url) {
           result = .openLink(url)
         } else {
           result = Self.path(text).map { .openPath($0) }
         }
+      }
+    case "openItem":
+      if let number = raw["number"]?.intValue, Self.isItemNumber(number) {
+        result = .openItem(number: number)
       }
     case "openOrca": result = .openOrca
     case "copy": result = word("text", most: Self.longestMessage).map { .copy($0) }
@@ -119,6 +132,34 @@ enum CanvasAction: Equatable {
     return scheme == "mailto" || ["http", "https"].contains(scheme) && url.host?.isEmpty == false
   }
 
+  /// The number in Orca's `item:<number>` link target (`/^item:([1-9]\d{0,9})$/`), else nil.
+  static func itemNumber(_ link: String) -> Int? {
+    let text = link.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard text.hasPrefix("item:") else { return nil }
+    let digits = text.dropFirst(5)
+    guard (1...10).contains(digits.count), digits.first != "0",
+      digits.utf8.allSatisfy({ (48...57).contains($0) }), let number = Int(digits),
+      isItemNumber(number)
+    else { return nil }
+    return number
+  }
+
+  static func isItemNumber(_ number: Int) -> Bool { (1..<10_000_000_000).contains(number) }
+
+  /// Custom schemes the host can route: Bot mentions, another chat of a Bot, or Orca deep links.
+  static func opensCustom(_ link: String) -> Bool {
+    let text = link.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !text.isEmpty, text.utf8.count <= 2_048,
+      !text.unicodeScalars.contains(where: { $0.value <= 32 || $0.value == 127 }),
+      let url = URL(string: text), let scheme = url.scheme?.lowercased()
+    else { return false }
+    switch scheme {
+    case "bot", "bot-chat", "conversation": return true
+    case "orca": return url.host?.isEmpty == false
+    default: return false
+    }
+  }
+
   /// The file that a link leads to: `Sources/A.swift:12`, `/srv/a.md` or `file:///srv/a.md`. Nil for the
   /// addresses of other apps and for parts of a page.
   static func path(_ link: String) -> String? {
@@ -134,6 +175,10 @@ enum CanvasAction: Equatable {
     }
     guard !path.isEmpty, path.utf8.count <= 4096, !path.hasPrefix("#"), !path.contains("://"),
       !path.unicodeScalars.contains(where: { $0.value < 32 || $0.value == 127 })
+    else { return nil }
+    // App link schemes are never files, even when digits follow their colon (`item:3`, `bot:12`).
+    let lower = path.lowercased()
+    guard !["item:", "bot:", "bot-chat:", "conversation:", "orca:"].contains(where: { lower.hasPrefix($0) })
     else { return nil }
     if OrcaHostPath.isWindows(path) { return path.hasPrefix("/") || path.hasPrefix("\\") ? nil : path }
     // `A.swift:12` is a place in a file, `mail:me` belongs to an app.

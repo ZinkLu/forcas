@@ -41,8 +41,8 @@ struct FileTree: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      header
       listing
+        .floatingGlassBar(edge: .top, spacing: 0) { header }
       if let issue = explorer.issue {
         HStack(spacing: 4) {
           Text(verbatim: issue).font(CompanionType.caption.regular).lineLimit(3)
@@ -103,45 +103,55 @@ struct FileTree: View {
   private var rows: FileRows { FileRows(query.isEmpty ? explorer.visibleFiles : matches) }
 
   private var header: some View {
-    HStack(spacing: 4) {
+    HStack(spacing: 6) {
       if searching {
         HStack(spacing: 4) {
           Glyph("search").foregroundStyle(glass.tertiary)
           TextField("Search files", text: $query).glassInput(size: 11).focused($focused)
             .onSubmit { if let first = matches.first { choose(first) } }
             .onExitCommand(perform: closeSearch)
-        }.padding(.horizontal, 8).frame(height: 28)
-          .glassBox(glass.sheet, stroke: glass.strong)
+        }.padding(.horizontal, 10).frame(height: 28)
+          .liquidGlass(in: Capsule(), interactive: false, focused: focused)
           .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .trailing)))
           .onAppear { focused = true }
+        GlassIconButton("Close Search", "x-close", side: 28, iconSize: 12, action: closeSearch)
       } else {
         HStack(spacing: 4) {
           if BotDrawerTabs.isShown(in: store) {
             BotDrawerTabs(store: store)
           } else {
-            Glyph(remote ? "server" : "laptop").foregroundStyle(glass.tertiary)
-            Text(verbatim: root).font(CompanionType.caption.medium)
-              .lineLimit(1).truncationMode(.middle).foregroundStyle(glass.primary).help(root)
+            HStack(spacing: 4) {
+              Glyph(remote ? "server" : "laptop").foregroundStyle(glass.tertiary)
+              Text(verbatim: root).font(CompanionType.caption.medium)
+                .lineLimit(1).truncationMode(.middle).foregroundStyle(glass.primary).help(root)
+            }.padding(.horizontal, 10).frame(height: 28)
+              .liquidGlass(in: Capsule(), interactive: false)
           }
           Spacer(minLength: 0)
         }.frame(maxHeight: .infinity).contentShape(Rectangle()).windowDrag(ui).transition(.opacity)
+        drawerActions
       }
+    }
+    .glassGroup(spacing: 6)
+    .drawerHeader().animation(spring, value: searching)
+    .overlay(alignment: .bottom) {
+      if remote, let pending {
+        LoadingLine().id(pending.id)
+      }
+    }
+  }
+
+  @ViewBuilder private var drawerActions: some View {
+    if explorer.isBound, let action = store.fileAccess.header(searching: false) {
       HStack(spacing: 0) {
-        if explorer.isBound, let action = store.fileAccess.header(searching: searching) {
-          IconAction(action.title, action.icon, size: 12, svg: true) { ui.perform(action) }
-        }
-        IconAction(
-          searching ? "Close Search" : "Search", searching ? "x-close" : "search", size: 12, svg: true
-        ) {
-          if searching { closeSearch() } else { searching = true }
-        }
-      }.foregroundStyle(glass.secondary)
-    }.drawerHeader().animation(spring, value: searching)
-      .overlay(alignment: .bottom) {
-        if remote, let pending {
-          LoadingLine().id(pending.id)
-        }
+        DrawerCapsuleButton(action.title, action.icon) { ui.perform(action) }
+        DrawerCapsuleButton("Search", "search") { searching = true }
       }
+      .padding(.horizontal, 2).frame(height: 28)
+      .liquidGlass(in: Capsule(), interactive: true)
+    } else {
+      GlassIconButton("Search", "search", side: 28, iconSize: 12) { searching = true }
+    }
   }
 
   private var listing: some View {
@@ -155,12 +165,13 @@ struct FileTree: View {
         }
       }.padding(FileRows.inset)
         .animation(query.isEmpty ? spring : nil, value: rows)
-        .frame(minHeight: viewport, alignment: .top)
+        .frame(minHeight: max(0, viewport - CompanionLayout.header), alignment: .top)
         .background(alignment: .top) { dropFolder(in: rows) }
         .contentShape(Rectangle())
         .onDrop(of: [.fileURL], delegate: dropDelegate(rows, access))
         .saveAnchor("fileRows", in: ui)
     }.scrollIndicators(.never, axes: [.vertical, .horizontal])
+      .softScrollEdges(.top)
       .onGeometryChange(for: CGFloat.self) {
         $0.size.height
       } action: {
@@ -310,5 +321,29 @@ struct FileRow: View {
     }.glassControl().onHover { hovered = $0 }.help(cached ? path + " · Cached" : path)
       .accessibilityAddTraits(selected ? .isSelected : [])
       .accessibilityValue(file.isDirectory ? expanded ? "Expanded" : "Collapsed" : "")
+  }
+}
+
+private struct DrawerCapsuleButton: View {
+  let label: String
+  let icon: String
+  let action: () -> Void
+  @State private var hovered = false
+  @Environment(\.glassPalette) private var glass
+
+  init(_ label: String, _ icon: String, action: @escaping () -> Void) {
+    self.label = label
+    self.icon = icon
+    self.action = action
+  }
+
+  var body: some View {
+    Button(action: action) {
+      Glyph(icon, size: 12)
+        .foregroundStyle(hovered ? glass.primary : glass.secondary)
+        .frame(width: 24, height: 24)
+        .background(hovered ? glass.glassSegmentHover : .clear, in: Capsule())
+        .contentShape(Capsule())
+    }.glassControl().onHover { hovered = $0 }.help(label).accessibilityLabel(label)
   }
 }

@@ -6,8 +6,9 @@ import { Glyph } from "./glyph";
 import { Images } from "./Images";
 import { Markdown } from "./Markdown";
 import { Clock } from "./Notes";
-import { StepGlyph } from "./StepGlyph";
-import { icon, type Body, type Step, type Strip } from "./steps";
+import type { Entry, Timeline } from "./activity";
+import { EventGlyph, StepGlyph } from "./StepGlyph";
+import type { Body, Step, Strip } from "./steps";
 import s from "./ActivityStack.module.css";
 
 const MAX = 10;
@@ -16,62 +17,54 @@ const MAX = 10;
 export function spoken({ steps, summary, totals }: Strip) {
   const last = steps.at(-1);
   const now = last?.state === "running" ? `${last.verb} ${last.target ?? ""}`.trim() : summary;
-  return `${now}. ${totals}`;
+  return totals.startsWith(now) ? totals : `${now}. ${totals}`;
 }
 
-/** The step that just left, kept while it fades. Only text that turned out to be the answer ever leaves.
- *  `back` outlives the glyph, or the label would come in a second time. */
-function useLeaving(steps: Step[]) {
+/** The step that just left, kept while it fades. Only text that turned out to be the answer ever leaves. */
+function useLeaving(steps: Entry[]) {
   const [seen, setSeen] = useState(steps);
-  const [gone, setGone] = useState<Step>(), [back, setBack] = useState(false);
+  const [gone, setGone] = useState<Entry>();
   if (steps !== seen) {
     const last = seen.at(-1);
     const left = last && !steps.some(x => x.id === last.id) ? last : undefined;
     setSeen(steps);
     setGone(left);
-    setBack(!!left);
   }
   useEffect(() => {
     if (!gone) return;
     const t = setTimeout(() => setGone(undefined), 180);
     return () => clearTimeout(t);
   }, [gone]);
-  return { gone, back };
+  return gone;
 }
 
-/** The glyphs and the label. `base` is how many steps history brought along; only later ones animate. */
-export function StripBody({ strip, base }: { strip: Strip; base: number }) {
-  const { steps } = strip, last = steps.at(-1), { gone, back } = useLeaving(steps);
+export function Mark({ x, leaving }: { x: Entry; leaving?: boolean }) {
+  return x.glyph ? <EventGlyph name={x.glyph} running={!leaving && x.state === "running"}
+    tone={x.state === "failed" ? "accent-error" : undefined} /> : <StepGlyph step={x} leaving={leaving} />;
+}
+
+export function StripBody({ strip, base }: { strip: Timeline; base: number }) {
+  const { steps } = strip, gone = useLeaving(steps);
   const hidden = Math.max(0, steps.length - MAX), failed = steps.filter(x => x.state === "failed").length;
-  const active = last?.state === "running" ? last : undefined;
   return (
     <>
       <span className={s.steps}>
         {hidden > 0 && <span className={s.more}>+{hidden}</span>}
         {steps.slice(hidden).map((x, i) => (
           <span
-            key={x.id} className={s.step} data-step={x.id} data-state={x.state}
+            key={x.id} className={s.step} data-linked={!!x.row && !x.folded || undefined} data-step={x.id} data-state={x.state}
             data-enter={i + hidden >= base || undefined}
           >
-            <StepGlyph kind={x.kind} state={x.state} />
+            <Mark x={x} />
           </span>
         ))}
         {gone && (
           <span key={gone.id} className={`${s.step} ${s.gone}`} aria-hidden>
-            <StepGlyph kind={gone.kind} state={undefined} />
+            <Mark x={gone} leaving />
           </span>
         )}
       </span>
-      <span key={steps.length} className={s.tail} data-enter={back ? "back" : steps.length > base || undefined}>
-        {failed > 0 && <b className={s.failed}>{failed} failed</b>}
-        {active ? (
-          <>
-            <span className={s.now}><b>{active.verb}</b>{active.target && <code>{active.target}</code>}</span>
-            <Clock ms={strip.ms ?? 0} />
-          </>
-        ) : <span>{strip.summary}</span>}
-        <span className={s.chevron}><Glyph name="chevron-right" tone="ink-tertiary" /></span>
-      </span>
+      {failed > 0 && <span className={s.failed}>{failed} failed</span>}
     </>
   );
 }
@@ -130,7 +123,7 @@ function Detail({ body, failed }: { body: Body; failed?: boolean }) {
 }
 
 /** One step. A failed command shows its output at once, everything else waits for a click. */
-const Event = memo(function Event({ x, ms }: { x: Step; ms?: number }) {
+export const Event = memo(function Event({ x, ms }: { x: Step; ms?: number }) {
   const key = `step:${x.id}`, failed = x.state === "failed", note = x.body?.type === "text";
   const [chosen, setOpen] = useState<boolean | undefined>(() => store.isOpen(key) || undefined);
   const open = chosen ?? (failed && x.body?.type === "output");
@@ -145,7 +138,7 @@ const Event = memo(function Event({ x, ms }: { x: Step; ms?: number }) {
   };
   return (
     <div className={s.event} data-state={x.state}>
-      <span className={s.rail}><Glyph name={icon[x.kind]} /></span>
+      <span className={s.rail}><StepGlyph step={x} /></span>
       <div>
         {!note && (
           <button

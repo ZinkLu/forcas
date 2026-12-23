@@ -72,6 +72,14 @@ public struct Glass: Sendable {
   public var strong: Color { increased ? primary.opacity(0.45) : borderStrong }
   public var glassEdge: Color { increased ? strong : borderGlassEdge }
   public var focus: Color { increased ? primary : accentPrimaryBorder }
+  /// Selected segment highlight inside a native Liquid Glass capsule (readable in Clear and Tinted modes).
+  public var glassSegmentSelected: Color {
+    dark ? .white.opacity(increased ? 0.24 : 0.16) : .black.opacity(increased ? 0.16 : 0.085)
+  }
+  /// Subtle hover sheen inside a native Liquid Glass capsule.
+  public var glassSegmentHover: Color {
+    dark ? .white.opacity(increased ? 0.12 : 0.08) : .black.opacity(increased ? 0.08 : 0.045)
+  }
   public var quota: Color { accentQuotaTrack }
   public var sheetShadow: Color { chromeShadowSheet }
   public var panelShadow: Color { chromeShadowPill }
@@ -103,6 +111,25 @@ public struct GlassButtonStyle: ButtonStyle {
   }
 }
 
+/// Button style for standalone Liquid Glass controls. On macOS 26+ `.liquid` tier, lets native
+/// `.glassEffect(.regular.interactive())` drive press response without double-scaling or dimming.
+public struct LiquidGlassButtonStyle: ButtonStyle {
+  @Environment(\.effectiveGlassTier) private var tier
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  @Environment(\.isEnabled) private var enabled
+  private let disabled: Double
+
+  public init(disabled: Double = 0.45) { self.disabled = disabled }
+
+  public func makeBody(configuration: Configuration) -> some View {
+    let fallback = tier != .liquid
+    configuration.label
+      .scaleEffect(fallback && !reduce && configuration.isPressed ? 0.96 : 1)
+      .opacity(enabled ? (fallback && configuration.isPressed ? 0.78 : 1) : disabled)
+      .animation(fallback && !reduce ? .easeOut(duration: 0.12) : nil, value: configuration.isPressed)
+  }
+}
+
 public extension View {
   func glassBox(_ color: Color, radius: CGFloat = 8, stroke: Color = .clear, width: CGFloat = 0.5)
     -> some View
@@ -115,6 +142,10 @@ public extension View {
 
   func glassControl(disabled: Double = 0.45) -> some View {
     buttonStyle(GlassButtonStyle(disabled: disabled)).focusEffectDisabled()
+  }
+
+  func liquidGlassControl(disabled: Double = 0.45) -> some View {
+    buttonStyle(LiquidGlassButtonStyle(disabled: disabled)).focusEffectDisabled()
   }
 
   func glassInput(size: CGFloat = 12) -> some View {

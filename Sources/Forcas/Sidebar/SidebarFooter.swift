@@ -9,23 +9,27 @@ struct SidebarFooter: View {
   let ui: CompanionUI
 
   var body: some View {
-    HStack(spacing: 4) {
-      LensButton("Collapse Sidebar", "sidebar-toggle", side: 24, action: ui.toggleMinimal)
-        .saveAnchor("sidebarToggle", in: ui)
-      LensButton("Quick Jump ⌘K", "search", side: 24, action: ui.quickJump)
-        .saveAnchor("search", in: ui)
-      Spacer(minLength: 4)
+    HStack(spacing: 0) {
+      HStack(spacing: 8) {
+        GlassIconButton("Collapse Sidebar", "sidebar-toggle", side: 28, action: ui.toggleMinimal)
+          .saveAnchor("sidebarToggle", in: ui)
+        GlassIconButton("Quick Jump ⌘K", "search", side: 28, action: ui.quickJump)
+          .saveAnchor("search", in: ui)
+      }
+      Spacer(minLength: 8)
       // Usage is asked for its width before the space between them.
       UsageStrip(ui: ui, center: ui.store.subscriptions).layoutPriority(1)
-    }.padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 12)
-      .frame(height: CompanionLayout.footer)
+    }
+    .glassGroup(spacing: 0)
+    .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 8)
+    .frame(height: CompanionLayout.footer)
   }
 }
 
 /// How full every shown account is. It hugs its accounts up to a limit and scrolls beyond.
 // elyx: blocks/sidebar.elyx#sidebarFooterOverflow
 struct UsageStrip: View {
-  static let widest: CGFloat = 152
+  static let widest: CGFloat = 144
 
   @ObservedObject var ui: CompanionUI
   @ObservedObject var center: SubscriptionCenter
@@ -49,7 +53,7 @@ struct UsageStrip: View {
   var body: some View {
     let entries = center.pinned
     if entries.isEmpty {
-      LensButton("Subscriptions", "chart", side: rail ? 28 : 24, active: isOpen, action: open)
+      GlassIconButton("Subscriptions", "chart", side: 28, active: isOpen, action: open)
         .frameInCompanion(place)
     } else if rail {
       capsule(FadingScroll(axis: .vertical, leading: 18, trailing: 18) { items(entries) })
@@ -76,17 +80,18 @@ struct UsageStrip: View {
     }.padding(rail ? .vertical : .horizontal, rail ? 6 : 8)
   }
 
-  /// Usage stays one surface. Its panel and its tooltips light up all of it.
+  /// Usage stays one floating Liquid Glass surface. Its panel and its tooltips light up all of it.
   private func capsule(_ content: some View) -> some View {
-    let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
     let isLit = isOpen || hover.account != nil
-    return content.frame(width: rail ? 28 : nil, height: rail ? nil : 24).contentShape(shape)
-      .background(isLit ? glass.active : glass.track, in: shape)
-      .clipShape(shape)
-      .overlay {
-        shape.strokeBorder(isLit ? glass.focus : glass.hairline, lineWidth: CompanionLayout.hairline)
-          .allowsHitTesting(false)
-      }
+    return
+      content
+      .frame(width: rail ? 28 : nil, height: rail ? nil : 28)
+      .clipShape(Capsule())
+      .contentShape(Capsule())
+      .liquidGlass(
+        in: Capsule(), interactive: true, tint: isLit ? glass.accent.opacity(0.14) : nil,
+        focused: isOpen
+      )
       .frameInCompanion(place)
   }
 }
@@ -109,7 +114,7 @@ private struct UsageItem: View {
         Text(verbatim: entry.fill.map(String.init) ?? "—").font(CompanionType.micro.medium).fixedSize()
           .foregroundStyle(glass.usage(entry.fill ?? 0))
           .frame(height: rail ? 11 : 12)
-      }.frame(minWidth: 28).frame(height: rail ? 25 : 24).contentShape(Rectangle())
+      }.frame(minWidth: 28).frame(height: rail ? 25 : 28).contentShape(Rectangle())
     }.glassControl().accessibilityLabel(summary)
       .frameInCompanion { frame in
         box = frame

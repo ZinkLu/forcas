@@ -18,6 +18,7 @@ struct ItemDetail: View {
   @State private var showsAllLinks = false
   /// The question that got the last answer from here.
   @State private var answered: BotItemQuestion?
+  @State private var hoveredBack = false
   @Environment(\.glassPalette) private var glass
 
   private var items: BotItemsStore { source.session.botItems }
@@ -25,28 +26,27 @@ struct ItemDetail: View {
   var body: some View {
     let page = items.page(of: uid)
     let item = page?.item ?? items.board(of: bot.id)?.all.first { $0.id == uid }?.item
-    VStack(spacing: 0) {
-      header(item)
-      ScrollView {
-        VStack(alignment: .leading, spacing: 16) {
-          if let item { summary(item) }
-          if let page { question(page) }
-          if let goal = item?.doneMeans { block("Done means") { goalText(goal) } }
-          if let page {
-            if !page.chips.isEmpty { block("Links") { links(page) } }
-            if !page.activity.isEmpty { block("Activity") { activity(page) } }
-          }
-          if case .failed(let reason) = items.readingPage(of: uid) {
-            ItemProblem(text: reason ?? "Couldn’t load this item", retry: { items.retry() })
-          }
-        }.frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal, 8).padding(.top, 12).padding(.bottom, 16)
-      }.scrollIndicators(.never, axes: [.vertical, .horizontal])
-    }
-    .onAppear(perform: claimEscape)
-    // Every overlay takes Escape for itself and leaves nothing behind.
-    .onChange(of: ui.overlay == nil) { _, isClear in if isClear { claimEscape() } }
-    .onDisappear { if ui.overlay == nil { ui.onEscape = nil } }
+    ScrollView {
+      VStack(alignment: .leading, spacing: 16) {
+        if let item { summary(item) }
+        if let page { question(page) }
+        if let goal = item?.doneMeans { block("Done means") { goalText(goal) } }
+        if let page {
+          if !page.chips.isEmpty { block("Links") { links(page) } }
+          if !page.activity.isEmpty { block("Activity") { activity(page) } }
+        }
+        if case .failed(let reason) = items.readingPage(of: uid) {
+          ItemProblem(text: reason ?? "Couldn’t load this item", retry: { items.retry() })
+        }
+      }.frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 8).padding(.top, 12).padding(.bottom, 16)
+    }.scrollIndicators(.never, axes: [.vertical, .horizontal])
+      .softScrollEdges(.top)
+      .floatingGlassBar(edge: .top, spacing: 0) { header(item) }
+      .onAppear(perform: claimEscape)
+      // Every overlay takes Escape for itself and leaves nothing behind.
+      .onChange(of: ui.overlay == nil) { _, isClear in if isClear { claimEscape() } }
+      .onDisappear { if ui.overlay == nil { ui.onEscape = nil } }
   }
 
   /// A field keeps its own Escape, the composer beside the drawer included.
@@ -59,21 +59,26 @@ struct ItemDetail: View {
   }
 
   private func header(_ item: BotItem?) -> some View {
-    HStack(spacing: 0) {
+    HStack(spacing: 6) {
       Button(action: back) {
         HStack(spacing: 4) {
-          Glyph("arrow-left").foregroundStyle(glass.secondary)
+          Glyph("arrow-left").foregroundStyle(hoveredBack ? glass.primary : glass.secondary)
           Text("Items").font(CompanionType.label.medium).foregroundStyle(glass.primary)
-        }.padding(.leading, 4).padding(.trailing, 8).frame(height: 24).highlightOnHover(radius: 12)
-      }.glassControl().help("Back to Items").accessibilityLabel("Back to Items")
-      Spacer(minLength: 8)
+        }.padding(.leading, 8).padding(.trailing, 10).frame(height: 28).contentShape(Capsule())
+      }.liquidGlassControl()
+        .liquidGlass(in: Capsule(), interactive: true)
+        .onHover { hoveredBack = $0 }
+        .help("Back to Items").accessibilityLabel("Back to Items")
+      Spacer(minLength: 4)
       if let item { ItemPill(status: item.status) }
-    }.frame(maxHeight: .infinity).contentShape(Rectangle()).windowDrag(ui).drawerHeader()
-      .overlay(alignment: .bottom) {
-        if items.readingPage(of: uid) == .loading, items.page(of: uid) == nil {
-          LoadingLine(label: "Loading item")
-        }
+    }
+    .glassGroup(spacing: 6)
+    .frame(maxHeight: .infinity).contentShape(Rectangle()).windowDrag(ui).drawerHeader()
+    .overlay(alignment: .bottom) {
+      if items.readingPage(of: uid) == .loading, items.page(of: uid) == nil {
+        LoadingLine(label: "Loading item")
       }
+    }
   }
 
   private func summary(_ item: BotItem) -> some View {

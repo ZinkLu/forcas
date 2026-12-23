@@ -87,11 +87,11 @@ export const Avatar = memo(function Avatar({ agent, bare }: { agent?: string; ba
 });
 
 /** Title, one line below it, and what can be done. */
-export const Banner = ({ tone, title, detail, children }: {
-  tone: "needs" | "error"; title: string; detail?: string; children?: ReactNode;
+export const Banner = ({ tone, title, detail, children, icon }: {
+  icon?: ReactNode; tone: "needs" | "error"; title: string; detail?: string; children?: ReactNode;
 }) => (
   <div className={s.banner} data-tone={tone}>
-    <Dot mark={tone === "error" ? "failed" : "needsYou"} />
+    {icon ?? <Dot mark={tone === "error" ? "failed" : "needsYou"} />}
     <div><b>{title}</b>{detail && <small>{detail}</small>}</div>
     {children}
   </div>

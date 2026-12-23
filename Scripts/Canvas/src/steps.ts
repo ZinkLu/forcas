@@ -1,8 +1,8 @@
 import type { ImageRef } from "./types";
 
 export const icon = {
-  thought: "sparkles", read: "file-text", search: "search", edit: "edit", run: "terminal", web: "port-globe",
-  mcp: "plug", subagent: "bot", tasks: "list-checks", text: "message-square-text", compaction: "fold-vertical",
+  thought: "sparkles", read: "file-text", search: "search", edit: "pen-line", run: "terminal", web: "port-globe",
+  mcp: "plug", subagent: "network", tasks: "list-checks", text: "message-square-text", compaction: "fold-vertical",
 } as const;
 export type Body =
   | { type: "output" | "thought"; text: string }

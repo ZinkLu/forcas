@@ -3,15 +3,17 @@ import "./base.css";
 import { memo, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { runs, timeline } from "./activity";
+import { isAgentMail } from "./activityPolicy";
 import { ActivityStack } from "./ActivityStack";
-import { apply, post, store } from "./bridge";
+import { apply, loadOlderAtTop, post, store } from "./bridge";
 import { DispatchCard, PreviewTrigger, SubagentRow, UserBubble, WorkerReport } from "./Bubbles";
 import { ApprovalCard, QuestionCard, ReceiptLine, TaskItemCard } from "./DecisionCard";
 import { tail } from "./fold";
 import { follow } from "./follow";
 import { Images } from "./Images";
 import { Markdown } from "./Markdown";
-import { AttentionCard, CardLine, ChangesStrip, DividerLine, Earlier, NoticeLine, WorkingLine } from "./Notes";
+import { AttentionCard, CardLine, ChangesStrip, DividerLine, NoticeLine, WorkingLine } from "./Notes";
 import type { Batch, Row } from "./types";
 
 function body(r: Row): ReactNode {
@@ -31,7 +33,12 @@ function body(r: Row): ReactNode {
     case "divider": return <DividerLine m={r} />;
     case "changes": return <ChangesStrip id={r.id} m={r} />;
     case "notice": return <NoticeLine m={r} />;
-    case "card": return <CardLine id={r.id} m={r} />;
+    case "card":
+      if (isAgentMail(r)) return <WorkerReport id={r.id} m={{
+        label: "Agent mail", name: r.title.split(" · ").slice(1).join(" · ") || "Agent",
+        text: r.lines.join("\n"), badge: r.state, chips: [], older: [],
+      }} />;
+      return <CardLine id={r.id} m={r} />;
     case "attention": return <AttentionCard id={r.id} m={r} />;
     case "images": return <Images images={r.images} />;
     case "working": return <WorkingLine m={r} />;
@@ -39,13 +46,19 @@ function body(r: Row): ReactNode {
 }
 const View = memo(({ r }: { r: Row }) => <div className="row" data-row data-id={r.id} data-kind={r.kind}>{body(r)}</div>);
 
+const Run = memo(function Run({ rows }: { rows: Row[] }) {
+  const first = rows[0]!;
+  if (rows.length === 1 && first.kind === "stack") return <ActivityStack strip={first} live={first.live} />;
+  return <ActivityStack strip={timeline(rows)} live={first.live} renderRow={body} />;
+}, (a, b) => a.rows.length === b.rows.length && a.rows.every((r, i) => r === b.rows[i]));
+
 let end: ReturnType<typeof follow>;
 function App() {
-  const { rows, waiting, older, said } = useSyncExternalStore(store.sub, store.get);
+  const { rows, waiting, said } = useSyncExternalStore(store.sub, store.get);
   const box = useRef<HTMLDivElement>(null), stream = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
-    end = follow(box.current!, stream.current!, show => post({ action: "latest", show }));
+    end = follow(box.current!, stream.current!, show => post({ action: "latest", show }), loadOlderAtTop);
     tail.stop = end.stop;
     return end.dispose;
   }, []);
@@ -53,8 +66,8 @@ function App() {
     <>
       <div id="scroll" ref={box}>
         <div id="stream" ref={stream}>
-          {waiting === 0 && <Earlier state={older} />}
-          {(waiting ? rows.slice(waiting) : rows).map(r => <View key={r.id} r={r} />)}
+          {runs(waiting ? rows.slice(waiting) : rows).map(r => "rows" in r
+            ? <Run key={r.rows[0]!.id} {...r} /> : <View key={r.id} r={r} />)}
         </div>
       </div>
       <div id="said" role="status" aria-live="polite">{said}</div>

@@ -84,6 +84,7 @@ public struct DockDrag: Equatable, Sendable {
 
   private let extent: NotchExtent
   private let origin: DockEdge
+  private let originOnHousing: Bool
   /// Half the thickness the notch had when it was pressed.
   private let half: CGFloat
   private let home: CGRect
@@ -99,6 +100,7 @@ public struct DockDrag: Equatable, Sendable {
   ) {
     self.extent = extent
     origin = placement.edge
+    originOnHousing = placement.host(on: metrics.display, bar: metrics.bar) == .hardware
     half = (origin.isVertical ? rect.width : rect.height) / 2
     home = metrics.display.frame
     screen = home
@@ -115,10 +117,11 @@ public struct DockDrag: Equatable, Sendable {
       if let edge = stage.edge { leave(for: .capsule(landing: edge)) }
     }
     var center = self.center(pointer)
+    let fromHardware = originOnHousing && !isFree && screen == home
     var lifts: [DockEdge: CGFloat] = [:]
     for edge in DockEdge.allCases where stage == .attached(edge) || metrics.accepts(edge, at: center) {
       let rest = edge == origin && screen == home ? half : DockMetrics.thickness / 2
-      lifts[edge] = max(0, DockEngine.lift(edge, center, in: display.frame, half: rest))
+      lifts[edge] = max(0, metrics.lift(edge, center: center, half: rest, fromHardware: fromHardware))
     }
     let next = DockEngine.advance(stage, lifts: lifts)
     if next != stage { leave(for: next) }
@@ -171,9 +174,7 @@ public struct DockDrag: Equatable, Sendable {
     _ edge: DockEdge, _ center: CGPoint, lift: CGFloat, on metrics: DockMetrics
   ) -> Sample {
     let placement = landing(edge, center, on: metrics)
-    // Away from its place there is no menu bar to borrow from.
-    let resting = placement.host(on: metrics.display, bar: metrics.bar)
-    let host = resting == .menuBar ? .glass(.top) : resting
+    let host = placement.host(on: metrics.display, bar: metrics.bar)
     let share = min(1, lift / DockEngine.detach)
     let stretch = share * share
     var size = metrics.size(extent, on: host)
@@ -192,7 +193,7 @@ public struct DockDrag: Equatable, Sendable {
         metrics.middle(of: placement), length: edge.isVertical ? size.height : size.width, on: edge)
     }
     return Sample(
-      stage: stage, frame: metrics.attach(size, to: edge, middle: middle), host: host, landing: nil,
+      stage: stage, frame: metrics.attach(size, on: host, middle: middle), host: host, landing: nil,
       release: .dock(placement))
   }
 

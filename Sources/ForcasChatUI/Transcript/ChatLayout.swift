@@ -1,5 +1,10 @@
 import SwiftUI
 
+public extension EnvironmentValues {
+  /// Bottom edge of the floating header (and any top banner) inside the chat's own coordinate space.
+  @Entry var canvasTopChromeInset: CGFloat = 0
+}
+
 /// Keeps a readable tail while decisions of Workers wait above the composer.
 struct ChatDockMetrics: Equatable {
   let approvals: CGFloat
@@ -9,16 +14,30 @@ struct ChatDockMetrics: Equatable {
   }
 }
 
+private let latestButtonSize: CGFloat = 28
+
 struct ChatLayout<Composer: View>: View {
   let history: ChatHistory
   let transcriptID: String?
   let tailReady: Bool
+  var canvasKey: String? = nil
   let composer: Composer
   @Environment(\.visualPresenter) private var parentVisuals
   @State private var localVisuals = VisualPresenter()
   @State private var presenter = WorkerPanelPresenter()
   @State private var composerHeight: CGFloat = 0
+  @State private var barHeight: CGFloat = 0
+  @Environment(\.canvasPagePool) private var injectedPool
+  @Environment(\.canvasTopChromeInset) private var topChromeInset
+  @Environment(\.glassPalette) private var glass
+  @Environment(\.accessibilityReduceMotion) private var reduce
   private var hasComposer: Bool { Composer.self != EmptyView.self }
+  /// One shared bottom inset, measured from the pane's bottom edge, drives both the page's
+  /// `padding-bottom` and the "Latest message" button so the two can never disagree.
+  private var bottomInset: CGFloat { max(0, (barHeight + 16).rounded()) }
+  private var insetAnimation: Animation? {
+    reduce ? nil : .timingCurve(0.22, 1, 0.36, 1, duration: 0.23)
+  }
 
   var body: some View {
     let visuals = parentVisuals ?? localVisuals
@@ -29,20 +48,51 @@ struct ChatLayout<Composer: View>: View {
       let requests = history.isCompact ? 0 : state.pinned.count
       let limits = ChatDockMetrics(
         height: proxy.size.height, composer: composerHeight, requests: requests)
-      VStack(spacing: 0) {
-        if let source = history.canvas {
-          ChatCanvas(source: source, session: transcriptID, isLoaded: tailReady, details: presenter)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+      if let source = history.canvas {
+        let pool = injectedPool ?? .shared
+        let key = canvasKey ?? transcriptID ?? "chat-canvas"
+        let entry = pool.entry(forKey: key)
+        let screen = entry.screen
+        // The web view fills the whole pane from top to bottom. The bottom dock and the "Latest" button
+        // float above it; the page pads its own stream from the measured dock height.
+        ZStack(alignment: .bottom) {
+          ChatCanvas(
+            source: source, session: key, isLoaded: tailReady,
+            insets: CanvasBridge.Insets(
+              top: Double(max(0, topChromeInset + 8).rounded()), bottom: Double(bottomInset)),
+            entry: entry, details: presenter)
           bar(state, limits)
-        } else {
-          ZStack {
-            if tailReady {
-              history.id(transcriptID).transition(.identity)
-            } else {
-              Color.clear
+
+          if screen.isAway {
+            Button {
+              screen.bridge?.jumpToLatest()
+            } label: {
+              Image(systemName: "arrow.down").font(.system(size: 12, weight: .medium))
+                .foregroundStyle(glass.secondary).frame(width: 28, height: 28)
+                .glassSurface(.control, in: Circle())
             }
+            .glassControl().accessibilityLabel("Latest message").help("Latest message")
+            .frame(width: latestButtonSize, height: latestButtonSize)
+            // Bottom-aligned in the same ZStack: its bottom edge lands at `bottomInset` above the pane
+            // bottom — the exact line of the web stream's bottom padding, and 16 pt above `bar`.
+            .padding(.bottom, bottomInset)
+            .animation(insetAnimation, value: bottomInset)
+            .transition(.opacity.combined(with: .scale(scale: 0.92)))
           }
-          .modifier(HistoryBar { bar(state, limits) })
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(reduce ? nil : .easeOut(duration: 0.16), value: screen.isAway)
+      } else {
+        ZStack {
+          if tailReady {
+            history.id(transcriptID).transition(.identity)
+          } else {
+            Color.clear
+          }
+        }
+        .modifier(HistoryBar { bar(state, limits) })
+        .safeAreaInset(edge: .top, spacing: 0) {
+          Color.clear.frame(height: topChromeInset).allowsHitTesting(false)
         }
       }
     }
@@ -50,6 +100,7 @@ struct ChatLayout<Composer: View>: View {
     .accessibilityHidden(presenter.detail != nil)
     .overlay {
       WorkerDetails(presenter: presenter, turn: turn, threads: history.threads, callbacks: history.callbacks)
+        .padding(.top, topChromeInset)
     }
     .environment(\.showWorkerDetail, presenter)
     .modifier(VisualOverlays(presenter: visuals))
@@ -64,7 +115,10 @@ struct ChatLayout<Composer: View>: View {
         history.callbacks.visualEscape(nil)
       }
     }
-    .onChange(of: transcriptID) { _, _ in visuals.dismiss() }
+    .onChange(of: transcriptID) { _, _ in
+      visuals.dismiss()
+      presenter.close()
+    }
     .onChange(of: state.visit) { _, _ in
       visuals.dismiss()
       presenter.close()
@@ -96,6 +150,7 @@ struct ChatLayout<Composer: View>: View {
     .onGeometryChange(for: CGFloat.self) {
       $0.size.height
     } action: {
+      if history.canvas != nil { barHeight = $0 }
       history.callbacks.dockHeight($0)
     }
   }

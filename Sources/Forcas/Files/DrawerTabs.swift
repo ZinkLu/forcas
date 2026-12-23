@@ -43,6 +43,7 @@ struct DrawerTabs: View {
   let needsYou: Int
   let choose: (BotItemsStore.Pane) -> Void
   @Namespace private var track
+  @State private var hovered: BotItemsStore.Pane?
   @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -56,28 +57,33 @@ struct DrawerTabs: View {
       tab(.items, "Items").help(Self.hint(needsYou: needsYou))
         .accessibilityValue(needsYou > 0 ? Self.hint(needsYou: needsYou) : "")
     }.padding(2).frame(width: 120, height: 28)
-      .background(glass.track, in: Capsule())
+      .liquidGlass(in: Capsule(), interactive: true)
       .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.86), value: pane)
   }
 
   private func tab(_ value: BotItemsStore.Pane, _ title: String) -> some View {
     let isActive = value == pane
+    let isHovered = hovered == value
     return Button {
       if !isActive { choose(value) }
     } label: {
       HStack(spacing: 4) {
         Text(verbatim: title)
           .font(isActive ? CompanionType.caption.medium : CompanionType.caption.regular)
-          .foregroundStyle(isActive ? glass.primary : glass.secondary)
+          .foregroundStyle(isActive || isHovered ? glass.primary : glass.secondary)
         if value == .items, needsYou > 0 { Circle().fill(glass.amber).frame(width: 6, height: 6) }
       }.frame(maxWidth: .infinity).frame(height: 24)
         .background {
           if isActive {
-            ControlLens(shape: Capsule(), fill: glass.thumb, edge: glass.glassEdge)
+            Capsule().fill(glass.glassSegmentSelected)
               .matchedGeometryEffect(id: "thumb", in: track)
+          } else if isHovered {
+            Capsule().fill(glass.glassSegmentHover)
           }
         }.contentShape(Capsule())
-    }.glassControl().accessibilityAddTraits(isActive ? .isSelected : [])
+    }.glassControl().onHover { inside in
+      if inside { hovered = value } else if hovered == value { hovered = nil }
+    }.accessibilityAddTraits(isActive ? .isSelected : [])
   }
 }
 
@@ -104,12 +110,7 @@ private struct DrawerSurface: ViewModifier {
 }
 
 private struct DrawerHeader: ViewModifier {
-  @Environment(\.glassPalette) private var glass
-
   func body(content: Content) -> some View {
     content.padding(.horizontal, 12).frame(height: CompanionLayout.header)
-      .overlay(alignment: .bottom) {
-        Rectangle().fill(glass.subtle).frame(height: CompanionLayout.hairline).allowsHitTesting(false)
-      }
   }
 }

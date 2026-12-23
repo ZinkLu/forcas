@@ -84,30 +84,35 @@ struct SheetHeader: View {
       }.frame(maxWidth: .infinity, alignment: .leading)
       actions(controls).fixedSize()
     }
+    .glassGroup(spacing: 8)
     .padding(.horizontal, 16)
     .frame(height: CompanionLayout.header)
     .contentShape(Rectangle()).windowDrag(ui)
     .overlay(alignment: .bottom) {
-      let isTerminal = store.showsTerminal && !previewing && !glass.increased
-      Rectangle().fill(isTerminal ? glass.terminalHeaderLine : glass.subtle)
-        .frame(height: CompanionLayout.hairline).allowsHitTesting(false)
+      if store.showsTerminal && !previewing {
+        Rectangle().fill(glass.increased ? glass.subtle : glass.terminalHeaderLine)
+          .frame(height: CompanionLayout.hairline).allowsHitTesting(false)
+      }
     }
     .saveAnchor("sheetHeader", in: ui)
   }
 
   private func fileTitle(_ document: WorkspaceDocument) -> some View {
-    HStack(spacing: 4) {
+    HStack(spacing: 6) {
       FileIcon(kind: FileKind(name: document.name))
       Text(verbatim: document.name).font(CompanionType.label.medium).foregroundStyle(glass.primary)
         .lineLimit(1).truncationMode(.middle)
-    }.help(document.path.joined(separator: "/"))
+    }
+    .padding(.horizontal, 10)
+    .headerCapsule(interactive: false)
+    .help(document.path.joined(separator: "/"))
   }
 
   // elyx: controls/header-group.elyx#headerActions
   private func actions(_ controls: HeaderControls) -> some View {
     HStack(spacing: 0) {
       ForEach(controls.parts, id: \.self) { part in segment(part, controls) }
-    }.headerCapsule().saveAnchor("headerActions", in: ui)
+    }.headerCapsule(interactive: true).saveAnchor("headerActions", in: ui)
   }
 
   @ViewBuilder private func segment(_ part: HeaderControls.Part, _ controls: HeaderControls) -> some View {
@@ -171,9 +176,10 @@ struct HeaderTitle: View {
         sessions(group)
       } else {
         Text(verbatim: store.mode.rawValue).font(CompanionType.label.medium)
-          .foregroundStyle(glass.primary).padding(.horizontal, 12)
+          .foregroundStyle(glass.primary).padding(.horizontal, 10)
       }
-    }.lineLimit(1).truncationMode(.tail).headerCapsule()
+    }.lineLimit(1).truncationMode(.tail)
+      .headerCapsule(interactive: store.group != nil || store.workerView != nil)
   }
 
   private var leaf: CompanionRow? {
@@ -283,8 +289,10 @@ struct HeaderBack: View {
         Glyph("arrow-left").foregroundStyle(hovered ? glass.primary : glass.secondary)
         Text("Back").font(CompanionType.label.medium).foregroundStyle(glass.primary).fixedSize()
       }.padding(.leading, 8).padding(.trailing, 12).frame(height: 28)
-        .glassSurface(.control, in: Capsule())
-    }.glassControl().onHover { hovered = $0 }.help(help).fixedSize()
+        .contentShape(Capsule())
+    }.liquidGlassControl()
+      .liquidGlass(in: Capsule(), interactive: true)
+      .onHover { hovered = $0 }.help(help).fixedSize()
   }
 }
 
@@ -355,7 +363,7 @@ struct KeepOpenButton: View {
   }
 }
 
-/// The fill of one part of a capsule. The capsule itself never changes.
+/// The fill of one part of a capsule. The capsule itself stays pure native Liquid Glass.
 private struct HeaderSegment: ViewModifier {
   let isOpen: Bool
   @State private var hovered = false
@@ -364,7 +372,10 @@ private struct HeaderSegment: ViewModifier {
 
   func body(content: Content) -> some View {
     content.frame(height: 24).contentShape(Capsule())
-      .background(isOpen ? glass.active : hovered && isEnabled ? glass.hover : .clear, in: Capsule())
+      .background(
+        isOpen ? glass.glassSegmentSelected : hovered && isEnabled ? glass.glassSegmentHover : .clear,
+        in: Capsule()
+      )
       .onHover { hovered = $0 }
   }
 }
@@ -374,8 +385,9 @@ private extension View {
 }
 
 extension View {
-  /// The capsule of the header, which the bar of a preview window shares.
-  func headerCapsule() -> some View {
-    padding(.horizontal, 2).frame(height: 28).glassSurface(.control, in: Capsule())
+  /// Floating Liquid Glass capsule of the header, shared with the preview window bar.
+  func headerCapsule(interactive: Bool = true) -> some View {
+    padding(.horizontal, 2).frame(height: 28)
+      .liquidGlass(in: Capsule(), interactive: interactive)
   }
 }

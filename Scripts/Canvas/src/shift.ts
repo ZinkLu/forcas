@@ -36,6 +36,8 @@ export function hold(update: () => void) {
   const box = document.querySelector("#scroll")!;
   const row = [...box.querySelectorAll("[data-row]")].find(r => r.getBoundingClientRect().bottom > 0);
   const top = row?.getBoundingClientRect().top ?? 0;
+  const before = box.scrollTop;
   flushSync(update);
-  if (row?.isConnected) box.scrollTop += row.getBoundingClientRect().top - top;
+  // One exact compensation from the pre-insert offset: the anchor row lands on the very same pixel.
+  if (row?.isConnected) box.scrollTop = before + (row.getBoundingClientRect().top - top);
 }

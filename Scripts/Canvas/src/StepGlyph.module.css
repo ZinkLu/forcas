@@ -1,67 +1,162 @@
-/* Every part is its own <svg>, so the motion is opacity and transform on a layer.
-   It keeps 60 fps while text is parsed. */
-.still { display: grid; transition: opacity 180ms linear; }
-.live {
-  position: absolute !important; inset: 0; display: grid; place-items: center; border-radius: inherit;
-  color: var(--elyx-accent-running); transition: opacity 180ms linear;
+svg.live {
+  color: var(--elyx-accent-running);
+  overflow: visible;
+  --spring: cubic-bezier(.22, 1.4, .36, 1);
+  --snap: cubic-bezier(.34, 1.56, .64, 1);
 }
-.live::before {
-  content: ""; position: absolute; inset: 0; border-radius: inherit;
-  background: var(--elyx-accent-needs-you-soft);
+.live > g {
+  transform-box: view-box;
+  transform-origin: center;
+  animation-duration: 1.85s;
+  animation-timing-function: cubic-bezier(.32, 0, .22, 1);
+  animation-iteration-count: infinite;
 }
-.live > svg {
-  position: relative; grid-area: 1 / 1; width: var(--elyx-size-icon); height: var(--elyx-size-icon);
-}
-[data-state="running"] > .still, :not([data-state="running"]) > .live { opacity: 0; }
+.live > .star { animation-name: star; animation-duration: 2.16s; }
+.live > .pop, .live > .hop, .live > .turn { transform-box: fill-box; }
+.pop { animation-name: pop; }
+.hop { animation-name: hop; }
+.turn { animation-name: turn; }
+.live > .corner { transform-origin: 58% 33%; animation-name: corner; }
+.scan { animation-name: scan; }
+.live > .probe { transform-origin: 80% 80%; animation-name: probe; }
+.live > .focus { transform-origin: 80% 80%; animation-name: focus; }
+.live > .pen { transform-origin: 16% 82%; animation-name: pen; }
+.live > .ink { transform-origin: 50% 83%; animation-name: ink; }
+.push { animation-name: thrust; --dx: 2px; }
+.pull { animation-name: thrust; --dx: -2px; }
+.live > .tap { transform-box: fill-box; animation-name: tap; }
+.meridian { animation-name: meridian; }
+.ripple { animation-name: ripple; }
+.pin { animation-name: pin; }
+.seat { animation-name: seat; }
+.live > .tick { transform-box: fill-box; animation-name: tick; }
+.live > .line { transform-origin: 32% 50%; animation-name: line; }
+.down { animation-name: press; --dy: 2px; }
+.up { animation-name: press; --dy: -2px; }
+.squeeze { animation-name: squeeze; }
+.launch { animation-name: launch; }
+.hand { animation-name: hand; }
+.live > .wave { transform-origin: 17% 90%; animation-name: wave; }
+.live > .flap { transform-box: fill-box; transform-origin: top; animation-name: flap; }
 
-.live:not([data-parts])::before { animation: breathe 1.5s ease-in-out infinite alternate; }
-.live[data-kind="thought"] > :nth-child(2) { animation: twinkle 1.6s ease-in-out infinite alternate; }
-.live[data-kind="thought"] > :nth-child(3) { animation: dim .8s ease-in-out infinite alternate; }
-.live[data-kind="thought"] > :nth-child(4) { animation: dim .8s ease-in-out -.8s infinite alternate; }
-.live[data-kind="read"] > :nth-child(n + 2) { animation: scan 1.35s ease-in-out infinite; }
-.live[data-kind="read"] > :nth-child(3), .live[data-kind="text"] > :nth-child(3) { animation-delay: .2s; }
-.live[data-kind="read"] > :nth-child(4), .live[data-kind="text"] > :nth-child(4) { animation-delay: .4s; }
-.live[data-kind="search"] > :nth-child(2) { animation: orbit 1.6s linear infinite; }
-.live[data-kind="edit"] > :nth-child(2) {
-  transform-origin: 12% 88%; animation: write .9s ease-in-out infinite alternate;
+@keyframes star {
+  10% { transform: rotate(-10deg) scale(.81); animation-timing-function: var(--snap); }
+  28% { transform: rotate(9deg) scale(1.05); }
+  44% { transform: rotate(-3deg) scale(.97); }
+  62%, 100% { transform: none; }
 }
-.live[data-kind="run"] > :nth-child(2) { animation: cursor 1.2s ease-in-out infinite; }
-.live[data-kind="text"] > :nth-child(n + 2) {
-  transform-origin: 29% 50%; animation: line 1.8s cubic-bezier(.33, 1, .68, 1) infinite backwards;
+@keyframes pop {
+  11% { transform: scale(.55); opacity: .42; animation-timing-function: var(--snap); }
+  29% { transform: scale(1.14); opacity: 1; }
+  47%, 100% { transform: none; }
 }
-.live[data-kind="compaction"] > :nth-child(2) { animation: press .8s ease-in-out infinite alternate; }
-.live[data-kind="compaction"] > :nth-child(3) { animation: press .8s ease-in-out infinite alternate; --to: -1; }
-
-@keyframes breathe { to { opacity: .35; } }
-@keyframes twinkle { from { transform: rotate(-9deg) scale(.88); } to { transform: rotate(9deg) scale(1); } }
-@keyframes dim { to { opacity: .2; } }
-@keyframes scan { 0%, 60%, 100% { opacity: .3; } 25% { opacity: 1; } }
-@keyframes orbit {
-  from { transform: rotate(0deg) translateX(1px) rotate(0deg); }
-  to { transform: rotate(360deg) translateX(1px) rotate(-360deg); }
+@keyframes hop {
+  9% { transform: translateY(.6px) scaleY(.9); animation-timing-function: var(--spring); }
+  23% { transform: translateY(-1.7px) scaleY(1.06); }
+  36% { transform: translateY(.4px); animation-timing-function: var(--spring); }
+  52%, 100% { transform: none; }
 }
-@keyframes write {
-  from { transform: translate(-.5px, .5px) rotate(-5deg); }
-  to { transform: translate(.75px, -.25px) rotate(4deg); }
+@keyframes turn {
+  8% { transform: rotate(-6deg); animation-timing-function: var(--snap); }
+  24% { transform: rotate(12deg); animation-timing-function: var(--spring); }
+  51%, 100% { transform: none; }
 }
-@keyframes cursor { 0%, 45%, 100% { opacity: 1; } 70%, 80% { opacity: .1; } }
+@keyframes corner {
+  15% { transform: skewY(-13deg) scale(.82); animation-timing-function: var(--snap); }
+  40%, 100% { transform: none; }
+}
+@keyframes scan {
+  9% { opacity: .38; transform: translateY(-.65px); animation-timing-function: var(--spring); }
+  24% { opacity: 1; transform: translateY(.55px); }
+  43%, 100% { transform: none; }
+}
+@keyframes probe {
+  10% { transform: rotate(-5deg) scale(.94); animation-timing-function: var(--spring); }
+  29% { transform: rotate(6deg) scale(1.04); }
+  46% { transform: rotate(-2deg); animation-timing-function: var(--snap); }
+  66%, 100% { transform: none; }
+}
+@keyframes focus {
+  10% { transform: rotate(-5deg) scale(.94); animation-timing-function: var(--spring); }
+  29% { transform: rotate(6deg) scale(1.04); opacity: .72; }
+  46% { transform: rotate(-2deg) scale(.96); animation-timing-function: var(--snap); }
+  66%, 100% { transform: none; opacity: 1; }
+}
+@keyframes pen {
+  10% { transform: translateY(-1.6px) rotate(-6deg); }
+  18% { transform: translateY(.3px) rotate(3deg); animation-timing-function: var(--spring); }
+  37% { transform: translate(1.6px,-.8px) rotate(5deg); }
+  58%, 100% { transform: none; }
+}
+@keyframes ink {
+  9% { transform: scaleX(.14); opacity: .4; animation-timing-function: var(--spring); }
+  36%, 100% { transform: none; opacity: 1; }
+}
+@keyframes thrust {
+  9% { transform: translateX(calc(var(--dx) * -.4)); animation-timing-function: var(--snap); }
+  24% { transform: translateX(var(--dx)); animation-timing-function: var(--spring); }
+  48%, 100% { transform: none; }
+}
+@keyframes tap {
+  9%, 32% { transform: translateY(.85px) scaleX(.68); opacity: .48; animation-timing-function: var(--snap); }
+  22%, 48%, 100% { transform: none; opacity: 1; }
+}
+@keyframes meridian {
+  16% { transform: scaleX(.38); animation-timing-function: var(--spring); }
+  39% { transform: scaleX(1.24); }
+  62%, 100% { transform: none; }
+}
+@keyframes ripple {
+  8% { transform: scale(.9); opacity: .6; animation-timing-function: var(--spring); }
+  27% { transform: scale(1.06); opacity: 1; }
+  54%, 100% { transform: none; }
+}
+@keyframes pin {
+  12% { transform: translateY(1.6px); opacity: .48; animation-timing-function: var(--snap); }
+  36%, 100% { transform: none; opacity: 1; }
+}
+@keyframes seat {
+  14% { transform: translateY(-1px) scaleY(.92); animation-timing-function: var(--spring); }
+  37%, 100% { transform: none; }
+}
+@keyframes tick {
+  10% { transform: rotate(-15deg) scale(.42); opacity: .32; animation-timing-function: var(--snap); }
+  31%, 100% { transform: none; opacity: 1; }
+}
 @keyframes line {
-  from { transform: scaleX(0); opacity: 0; }
-  35%, 75% { transform: none; opacity: 1; }
-  to { transform: none; opacity: 0; }
+  10% { transform: scaleX(.54); opacity: .4; animation-timing-function: var(--spring); }
+  38%, 100% { transform: none; opacity: 1; }
 }
 @keyframes press {
-  from { transform: translateY(calc(-.5px * var(--to, 1))); }
-  to { transform: translateY(calc(1.25px * var(--to, 1))); }
+  11% { transform: translateY(calc(var(--dy) * -.35)); animation-timing-function: var(--spring); }
+  26% { transform: translateY(var(--dy)); animation-timing-function: var(--snap); }
+  52%, 100% { transform: none; }
+}
+@keyframes squeeze {
+  16% { transform: scaleX(.79); animation-timing-function: var(--snap); }
+  44%, 100% { transform: none; }
+}
+@keyframes launch {
+  10% { transform: translate(-1px,1px); animation-timing-function: var(--spring); }
+  29% { transform: translate(1.5px,-1.5px); }
+  53%, 100% { transform: none; }
+}
+@keyframes hand {
+  9% { transform: rotate(-12deg); animation-timing-function: var(--snap); }
+  30% { transform: rotate(48deg); animation-timing-function: var(--spring); }
+  62%, 100% { transform: none; }
+}
+@keyframes wave {
+  12% { transform: skewX(6deg); animation-timing-function: var(--snap); }
+  33% { transform: skewX(-4deg); }
+  58%, 100% { transform: none; }
+}
+@keyframes flap {
+  18% { transform: scaleY(.35); animation-timing-function: var(--snap); }
+  44%, 100% { transform: none; }
 }
 
-/* Off screen, or the window is hidden (Swift sets data-motion="off").
-   The `animation` shorthands above would win without !important. */
-.live[data-away]::before, .live[data-away] > svg, :global([data-motion="off"]) .live::before,
-:global([data-motion="off"]) .live > svg {
-  animation-play-state: paused !important;
-}
+.live[data-away] > g, :global([data-motion="off"]) .live > g { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
-  .still, .live { transition: none; }
-  .live::before, .live > svg { animation: none; }
+  .live > g { animation: none !important; }
 }

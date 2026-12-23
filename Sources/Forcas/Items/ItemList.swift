@@ -45,17 +45,19 @@ private struct ItemList: View {
 
   var body: some View {
     let isFirstRead = items.board(of: bot) == nil && items.reading(bot) == .loading
-    VStack(spacing: 0) {
+    // The ages move on while the list is open.
+    TimelineView(.periodic(from: .now, by: 60)) { time in
+      content(at: time.date)
+    }
+    .floatingGlassBar(edge: .top, spacing: 0) {
       HStack(spacing: 0) {
         BotDrawerTabs(store: store)
         Spacer(minLength: 0)
-      }.frame(maxHeight: .infinity).contentShape(Rectangle()).windowDrag(ui).drawerHeader()
-        .overlay(alignment: .bottom) {
-          if isFirstRead { LoadingLine(label: "Loading items") }
-        }
-      // The ages move on while the list is open.
-      TimelineView(.periodic(from: .now, by: 60)) { time in
-        content(at: time.date)
+      }
+      .glassGroup(spacing: 6)
+      .frame(maxHeight: .infinity).contentShape(Rectangle()).windowDrag(ui).drawerHeader()
+      .overlay(alignment: .bottom) {
+        if isFirstRead { LoadingLine(label: "Loading items") }
       }
     }
   }
@@ -63,25 +65,25 @@ private struct ItemList: View {
   private func content(at now: Date) -> some View {
     let board = items.board(of: bot, at: now)
     let rows = (showsAll ? board?.all : board?.open) ?? []
-    return VStack(spacing: 0) {
-      HStack(spacing: 12) {
-        filter("Open", count: board?.open.count, all: false)
-        filter("All", count: board?.total, all: true)
-        Spacer(minLength: 0)
-      }.padding(.horizontal, 16).padding(.top, 4).frame(height: 32)
-      ScrollView {
-        LazyVStack(spacing: 0) {
-          ForEach(rows) { row in
-            ItemRow(row: row, now: now) { choose(row.id) }
-          }
-          if board != nil, rows.isEmpty { note(showsAll ? "No items" : "No open items") }
-          if showsAll, board?.hasMoreClosed == true { more }
-          if case .failed(let reason) = items.reading(bot) {
-            ItemProblem(text: reason ?? "Couldn’t load items", retry: { items.retry() })
-          }
-        }.padding(.horizontal, 8).padding(.bottom, 8)
-      }.scrollIndicators(.never, axes: [.vertical, .horizontal])
-    }.frame(maxHeight: .infinity, alignment: .top)
+    return ScrollView {
+      LazyVStack(spacing: 0) {
+        HStack(spacing: 12) {
+          filter("Open", count: board?.open.count, all: false)
+          filter("All", count: board?.total, all: true)
+          Spacer(minLength: 0)
+        }.padding(.horizontal, 8).padding(.top, 4).frame(height: 32)
+        ForEach(rows) { row in
+          ItemRow(row: row, now: now) { choose(row.id) }
+        }
+        if board != nil, rows.isEmpty { note(showsAll ? "No items" : "No open items") }
+        if showsAll, board?.hasMoreClosed == true { more }
+        if case .failed(let reason) = items.reading(bot) {
+          ItemProblem(text: reason ?? "Couldn’t load items", retry: { items.retry() })
+        }
+      }.padding(.horizontal, 8).padding(.bottom, 8)
+    }.scrollIndicators(.never, axes: [.vertical, .horizontal])
+      .softScrollEdges(.top)
+      .frame(maxHeight: .infinity, alignment: .top)
   }
 
   /// Weight and ink alone say which one is on, so the switch above stays the only control with a shape.

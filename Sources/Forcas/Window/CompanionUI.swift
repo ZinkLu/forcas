@@ -291,7 +291,7 @@ final class CompanionUI: ObservableObject {
 
   var hasPresentation: Bool { overlay != nil || hover.group != nil || hover.launch != nil }
   /// A panel that only the pointer keeps open takes no keys from the chat or the terminal behind it.
-  private var takesKeys: Bool { overlay != nil || hover.isLocked }
+  private var takesKeys: Bool { overlay != nil || hover.isLocked || hover.isGroupPinned }
 
   /// Non-modal popovers are dismissed before dispatch. The original mouse event still goes to the
   /// clicked control. Leave the opener alone so its own toggle can close the panel exactly once.

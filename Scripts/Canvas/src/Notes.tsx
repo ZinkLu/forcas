@@ -1,7 +1,9 @@
 import { memo, useEffect, useReducer, useRef, useState } from "react";
 import { post, store, type State } from "./bridge";
+import { isFailedCard, isItemUpdate } from "./activityPolicy";
 import { fold } from "./fold";
 import { Glyph } from "./glyph";
+import { EventGlyph, cardIcon } from "./StepGlyph";
 import type { Attention, Card, Changes, Divider, Notice, Working } from "./types";
 import { Avatar, Banner, Button, Buttons, OpenInOrca, Ring, Status } from "./ui";
 import s from "./Notes.module.css";
@@ -26,7 +28,7 @@ export function Clock({ ms }: { ms: number }) {
 
 // elyx: blocks/message-cards.elyx#turnWorking
 export const WorkingLine = memo(({ m }: { m: Working }) => (
-  <div className={s.working}><Ring /><b>{m.label}</b><Clock ms={m.ms} />{m.tokens && <small>{m.tokens}</small>}</div>
+  <div className={s.working}><EventGlyph name="radio" running /><b>{m.label}</b><Clock ms={m.ms} />{m.tokens && <small>{m.tokens}</small>}</div>
 ));
 
 // elyx: blocks/message-cards.elyx#earlierMessages, #historyLoading, #historyFailure
@@ -52,18 +54,26 @@ export function Earlier({ state }: { state: State["older"] }) {
 }
 
 // elyx: blocks/message-cards.elyx#harnessSwitchedDivider, #forkedFromDivider, #contextClearedDivider
-export const DividerLine = memo(({ m }: { m: Divider }) => (
-  <div className={s.divider} role="separator" aria-label={m.text}>
-    <span>{m.agent ? <Avatar agent={m.agent} bare /> : m.icon && <Glyph name={m.icon} />}{m.text}</span>
-  </div>
-));
+export const DividerLine = memo(({ m }: { m: Divider }) => {
+  const icon = !m.running && m.icon === "fold-vertical"
+    ? (m.text === "Compaction skipped" ? "skip-forward" : "panels-top-left") : m.icon;
+  return (
+    <div className={s.divider} role="separator" aria-label={m.text}>
+      <span>{m.agent ? <Avatar agent={m.agent} bare /> : icon && <EventGlyph name={icon} running={m.running} />}{m.text}</span>
+    </div>
+  );
+});
 
 // elyx: blocks/message-cards.elyx#turnReceipt, #turnStopped, #turnInterrupted
-export const NoticeLine = memo(({ m }: { m: Notice }) => (
-  <div className={s.notice} data-failed={m.failed || undefined}>
-    {m.icon && <Glyph name={m.icon} tone={m.failed ? "accent-error" : undefined} />}<span>{m.text}</span>
-  </div>
-));
+export const NoticeLine = memo(({ m }: { m: Notice }) => {
+  const icon = m.icon === "minus" ? "circle-stop" : m.icon === "check" ? "app-window"
+    : m.icon === "alert-circle" && !m.failed ? "triangle-alert" : m.icon;
+  return (
+    <div className={s.notice} data-failed={m.failed || undefined}>
+      {icon && <EventGlyph name={icon} tone={m.failed ? "accent-error" : undefined} />}<span>{m.text}</span>
+    </div>
+  );
+});
 
 const Count = ({ add, del }: { add?: number; del?: number }) => (
   <>
@@ -94,15 +104,58 @@ export const ChangesStrip = memo(({ id, m }: { id: string; m: Changes }) => {
 });
 
 // elyx: blocks/message-cards.elyx#processEvent, #processEventExpanded, #connectorOfferCard, #pullRequestCard
+// ChatCardContent joins entry fields with middots. Keep unknown formats intact.
+const itemLine = /^(#\d+) · (.+?) · (needs_you|working|waiting|planned|done|canceled)(?: · ([\s\S]*))?$/;
+function parseItemLine(text: string) {
+  const match = itemLine.exec(text);
+  if (!match) return;
+  const [, number, title, status = "", comment] = match;
+  const label = status === "needs_you" ? "Needs You" : status === "working" ? "In Progress"
+    : status.charAt(0).toUpperCase() + status.slice(1);
+  return { number, title, label, comment };
+}
+
+function ItemLine({ text }: { text: string }) {
+  const entry = parseItemLine(text);
+  if (!entry) return <p>{text}</p>;
+  const { number, title, label, comment } = entry;
+  return (
+    <section>
+      <div><small>{number}</small><b>{title}</b><Status badge={{ label, mark: "idle" }} /></div>
+      {comment && <p>{comment}</p>}
+    </section>
+  );
+}
+
+function ItemUpdate({ m, open, toggle }: { m: Card; open: boolean; toggle: () => void }) {
+  const lines = m.lines.filter(line => line.trim() && line !== m.title);
+  const first = parseItemLine(lines[0] ?? "");
+  const title = first && !open ? `${first.number} · ${first.title}` : m.title;
+  const state = m.state ?? (first && !open ? { label: first.label, mark: "idle" as const } : undefined);
+  return (
+    <div className={s.update}>
+      <button type="button" className={`${s.title} chrome`} aria-expanded={open} onClick={toggle}>
+        <EventGlyph name="notebook-pen" running={m.state?.mark === "working"} />
+        {state && <Status badge={state} />}
+        <b>{title}</b>
+        <Glyph name="chevron-right" tone="ink-tertiary" />
+      </button>
+      {open && lines.map((line, i) => <ItemLine key={i} text={line} />)}
+    </div>
+  );
+}
+
 export const CardLine = memo(({ id, m }: { id: string; m: Card }) => {
-  const [open, setOpen] = useState(() => store.isOpen(id)), more = m.lines.length > 0;
+  const failed = isFailedCard(m);
+  const [open, setOpen] = useState(() => (failed && !isItemUpdate(m)) || store.isOpen(id)), more = m.lines.length > 0;
   const toggle = () => { store.open(id, !open); fold(() => setOpen(!open)); };
+  if (isItemUpdate(m)) return <ItemUpdate m={m} open={open} toggle={toggle} />;
   return (
     <div className={s.card} data-host={m.host || undefined}>
       <div>
         <button type="button" className={`${s.title} chrome`} disabled={!more} aria-expanded={more ? open : undefined}
           onClick={toggle}>
-          <Glyph name={m.icon} /><span>{m.title}</span>
+          <EventGlyph name={cardIcon(m)} running={m.state?.mark === "working"} /><span>{m.title}</span>
           {m.state && <Status badge={m.state} plain />}
           {more && <Glyph name="chevron-right" tone="ink-tertiary" />}
         </button>
@@ -116,7 +169,9 @@ export const CardLine = memo(({ id, m }: { id: string; m: Card }) => {
 // elyx: blocks/message-cards.elyx#recoveryCard, #failureRecoveryCard, #usageResume, #interruptedResume, #unknownCard
 /** Something has to be done before the chat goes on. The main button stands last, on the far right. */
 export const AttentionCard = memo(({ id, m }: { id: string; m: Attention }) => (
-  <Banner tone={m.tone} title={m.title} detail={m.detail}>
+  <Banner tone={m.tone} title={m.title} detail={m.detail}
+    icon={m.title.split(" · ", 1)[0] === "Sign in required" ? <EventGlyph name="lock-keyhole" />
+      : m.title.split(" · ", 1)[0] === "Rate limit reached" ? <EventGlyph name="gauge" /> : undefined}>
     <Buttons small choices={m.buttons} onChoose={choice => post({ action: "choose", itemId: id, choice })} />
   </Banner>
 ));

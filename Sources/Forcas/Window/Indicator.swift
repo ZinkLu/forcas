@@ -38,8 +38,7 @@ struct NotchView: View {
   private var ink: ColorScheme {
     switch host {
     case .hardware: .dark
-    case .menuBar: look.bar ?? scheme
-    case .glass, nil: scheme
+    case .menuBar, .glass, nil: scheme
     }
   }
 
@@ -135,22 +134,11 @@ private struct NotchItems: View {
       }.padding(.horizontal, 12)
         .frame(maxWidth: .infinity, alignment: host == nil ? .center : .leading)
         .overlay(alignment: .trailing) { dots(isHovered).padding(.trailing, 4.5) }
-        .background { if isOpen { NotchHighlight() } }
-        .offset(y: host == .glass(.top) ? -look.rise : 0)
     }
   }
 
   @ViewBuilder private func dots(_ isShown: Bool) -> some View {
     if isShown, let page = content.page { PageDots(page: page) }
-  }
-}
-
-/// Like any other item of the menu bar that is open.
-private struct NotchHighlight: View {
-  @Environment(\.glassPalette) private var glass
-
-  var body: some View {
-    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(glass.strong).frame(height: 20)
   }
 }
 

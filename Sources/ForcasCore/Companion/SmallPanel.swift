@@ -56,12 +56,13 @@ extension ChatDraft {
 }
 
 extension CompanionStore {
-  /// The chat the small panel opens with. An unsent draft and an open Worker keep their place, unless
-  /// somebody waits for the person.
+  /// The chat the small panel opens with. Keeps the user's current chat across reopenings, unless
+  /// another chat actively waits for the person.
   public var panelTarget: CompanionTarget? {
+    let hasCurrentChat = selection?.session != nil && snapshot.row(selection) != nil
     let hasDraft = shownSession == session.activeSessionId && session.activeDraft.isStarted
-    let isBusy = selection?.session != nil && (workerView != nil || hasDraft)
-    return snapshot.panelTarget(keeping: isBusy ? selection : nil)
+    let keepsCurrent = hasCurrentChat || (selection?.session != nil && (workerView != nil || hasDraft))
+    return snapshot.panelTarget(keeping: keepsCurrent ? selection : nil)
   }
 
   /// The title of the small panel. It never names a Bot or a project.

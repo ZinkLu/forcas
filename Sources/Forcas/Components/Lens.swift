@@ -198,3 +198,41 @@ struct LensButton: View {
     }.glassControl().onHover { hovered = $0 }.help(label).accessibilityLabel(label)
   }
 }
+
+/// Floating circular system-native Liquid Glass icon button for toolbars, sidebar footer, and rail.
+struct GlassIconButton: View {
+  let label: String
+  let icon: String
+  var side: CGFloat = 28
+  var iconSize: CGFloat = 14
+  var active = false
+  let action: () -> Void
+  @State private var hovered = false
+  @Environment(\.glassPalette) private var glass
+
+  init(
+    _ label: String, _ icon: String, side: CGFloat = 28, iconSize: CGFloat = 14, active: Bool = false,
+    action: @escaping () -> Void
+  ) {
+    self.label = label
+    self.icon = icon
+    self.side = side
+    self.iconSize = iconSize
+    self.active = active
+    self.action = action
+  }
+
+  var body: some View {
+    Button(action: action) {
+      Glyph(icon, size: iconSize)
+        .foregroundStyle(active ? glass.accent : hovered ? glass.primary : glass.inkOnGlass)
+        .frame(width: side, height: side)
+        .contentShape(Circle())
+    }
+    .liquidGlassControl()
+    .liquidGlass(in: Circle(), interactive: true, tint: active ? glass.accent.opacity(0.14) : nil)
+    .onHover { hovered = $0 }
+    .help(label)
+    .accessibilityLabel(label)
+  }
+}

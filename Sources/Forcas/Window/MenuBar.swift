@@ -73,13 +73,13 @@ extension NSScreen {
 extension NSWindow.Level {
   static let aboveMenuBar = Self(rawValue: NSWindow.Level.statusBar.rawValue + 1)
 
-  /// At the top edge the notch is always above the menu bar. Below it, the menu bar takes every click and
-  /// the pointer too, so the notch could neither open nor find out that it has to come up.
+  /// Only the hardware-notch host overlaps the physical camera housing above the Menu Bar.
+  /// Menu Bar and edge capsules sit below `visibleFrame.maxY` as floating Liquid Glass pills so
+  /// they stay above app windows without ever conflicting with Menu Bar icons or system dropdowns.
   static func notch(on host: DockHost) -> Self {
     switch host {
-    case .hardware, .menuBar, .glass(.top): .aboveMenuBar
-    // The Dock and Notification Center go over it.
-    case .glass: .floating
+    case .hardware: .aboveMenuBar
+    case .menuBar, .glass: .floating
     }
   }
 }

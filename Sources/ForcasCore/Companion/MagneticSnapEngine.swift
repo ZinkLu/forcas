@@ -30,10 +30,14 @@ public enum MagneticSnapEngine {
     let projectedX = pointer.x + max(-56, min(56, velocity.x * 0.04))
     let projectedY = pointer.y + max(-32, min(32, velocity.y * 0.04))
     let nearHousing = screen.notch.map { abs(projectedX - $0.midX) <= $0.width / 2 + 104 } ?? false
-    // A window that touches the menu bar from below is held by its header, up to 24 pt further down.
-    let reach = max(nearHousing ? 64 : 40, screen.barHeight + 24)
-    let zone = max(nearHousing ? 96 : 64, reach + 24)
-    let vertical = max(0, screen.frame.maxY - projectedY)
+    // Near the physical housing, snap around the camera bezel at screen.frame.maxY. Elsewhere along the
+    // top edge, snap around the real macOS Menu Bar lower edge (visibleFrame.maxY) so docking feels
+    // immediate and natural without forcing the pointer past the Menu Bar.
+    let dockReferenceY =
+      nearHousing ? screen.frame.maxY : (metrics.hasMenuBar ? screen.visible.maxY : screen.frame.maxY)
+    let reach = nearHousing ? max(64, screen.barHeight + 24) : 44
+    let zone = nearHousing ? max(96, reach + 24) : 80
+    let vertical = max(0, dockReferenceY - projectedY)
     let isOpen = metrics.accepts(.top, at: pointer)
     let strength: CGFloat = isOpen ? pow(max(0, 1 - vertical / zone), 2) : 0
     let free = initial.offsetBy(dx: pointer.x - start.x, dy: pointer.y - start.y)

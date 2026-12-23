@@ -20,6 +20,8 @@ export type State = {
 };
 let state: State = { rows: [], waiting: 0, older: "none", said: "", theme: "light" };
 let session = "", rev = -1, opened = new Set<string>();
+let backgrounded = false, motionPaused = false;
+let lastOlderAttemptAt = 0;
 let assets = new Map<string, Asset>(), wanted = new Set<string>();
 const subs = new Set<() => void>();
 const wake = () => subs.forEach(f => f());
@@ -43,10 +45,28 @@ export const store = {
   },
   loadOlder: () => {
     if (state.older === "loading") return;
+    lastOlderAttemptAt = Date.now();
     set({ older: "loading" });
     post({ action: "loadOlder", session });
   },
 };
+
+/** Commits every row still held back by progressive fill so an in-page jump can find and land on it. */
+export function revealWaitingRows() {
+  if (!state.waiting) return;
+  clearTimeout(idle);
+  flushSync(() => set({ waiting: 0 }));
+}
+
+/** Automatic infinite scroll near the top, silent and guarded. A failed load never retries in a loop:
+ *  it needs both a fresh approach to the top (handled by follow) and a cooldown. */
+export function loadOlderAtTop() {
+  if (backgrounded || state.older === "loading") return;
+  if (state.older === "failed") {
+    if (Date.now() - lastOlderAttemptAt < 15_000) return;
+  } else if (state.older !== "more") return;
+  store.loadOlder();
+}
 
 /** How many rows stand before the last `turns` turns. */
 const TURNS = 10;
@@ -88,7 +108,11 @@ const news = (old: Row[], next: Row[]) => {
   return said.join("\n");
 };
 
-type Tail = { snap(): void; jump(): void; stop(): void };
+type Tail = {
+  snap(): void; jump(): void; stop(): void;
+  insets?(top: number, bottom: number, instant?: boolean): void;
+  suspend?(): void; resume?(): void; snapToEnd?(): void;
+};
 /** Swift owns the order. A gap in `rev`, or text of another length, asks for a full reset instead of guessing.
  *  `tail` is what follow() returns. */
 export function apply(m: Batch, tail: Tail) {
@@ -99,6 +123,9 @@ export function apply(m: Batch, tail: Tail) {
   if (!reset && (m.session !== session || m.rev !== rev + 1)) return resync();
 
   let next = state.rows, { waiting, older, theme } = state;
+  let inset: { top: number; bottom: number } | undefined;
+  let nextBackground: boolean | undefined;
+  let prependRows = false;
   const pictures = new Map<string, Asset>();
   for (const o of m.ops) {
     if (o.op === "reset") {
@@ -106,6 +133,7 @@ export function apply(m: Batch, tail: Tail) {
       waiting = before(next);
       older = o.older ? "more" : "none";
     } else if (o.op === "prepend") {
+      if (o.rows.length) prependRows = true;
       next = [...o.rows, ...next];
       waiting = waiting ? waiting + o.rows.length : before(next, o.rows.length);
       older = o.failed ? "failed" : o.older ? "more" : "none";
@@ -126,10 +154,19 @@ export function apply(m: Batch, tail: Tail) {
     } else if (o.op === "environment") {
       const { contrast, solid, paused } = o;
       theme = o.theme;
-      const flags = { contrast: contrast ? "more" : "", material: solid ? "solid" : "", motion: paused ? "off" : "" };
+      motionPaused = paused;
+      const flags = { contrast: contrast ? "more" : "", material: solid ? "solid" : "", motion: (paused || backgrounded) ? "off" : "" };
       Object.assign(document.documentElement.dataset, { theme, ...flags });
+    } else if (o.op === "insets") {
+      if (Number.isFinite(o.top) && Number.isFinite(o.bottom))
+        inset = { top: Math.max(0, o.top), bottom: Math.max(0, o.bottom) };
+    } else if (o.op === "background") {
+      if (typeof o.hidden === "boolean") nextBackground = o.hidden;
     } else if (o.op === "closeMenu") closeMenu();
   }
+  // Insets land before rows are committed. On a reset (or right after one) they apply without a CSS
+  // transition, so the stream is already at its true height when its scroll position is chosen.
+  if (inset) tail.insets?.(inset.top, inset.bottom, !!reset);
   if (reset) {
     opened = new Set(reset.open);
     if (m.session !== session) [assets, wanted] = [new Map(), new Set()];
@@ -145,9 +182,12 @@ export function apply(m: Batch, tail: Tail) {
   const notify = () => set({ rows: next, waiting, older, theme, said: said || state.said });
   const { rows } = state;
   const changed = next !== rows || older !== state.older || theme !== state.theme || pictures.size > 0;
-  if (target) flushSync(notify);                             // it is looked for right below
-  else if (reset) notify();
-  else if (has("prepend") || waiting !== state.waiting) hold(notify);
+  if (reset || target) flushSync(notify);                 // committed in DOM before we position it
+  else if (has("prepend") || waiting !== state.waiting) {
+    // Older rows arrive above the reader: stop chasing the tail and compensate the scroll offset.
+    if (prependRows) tail.stop();
+    hold(notify);
+  } else if (nextBackground === false && changed) flushSync(notify);
   else if (has("remove") || m.ops.some(o => o.op === "upsert" && folding.has(o.row.kind))) shift(notify);
   else if (changed) notify();
   if (target && "id" in target) {
@@ -157,7 +197,37 @@ export function apply(m: Batch, tail: Tail) {
       row?.scrollIntoView({ block: "center" });
     } else row?.querySelector<HTMLElement>("form")?.focus({ preventScroll: true });
   }
+  if (nextBackground !== undefined && nextBackground !== backgrounded) {
+    backgrounded = nextBackground;
+    document.documentElement.dataset.motion = backgrounded || motionPaused ? "off" : "";
+    if (backgrounded) {
+      clearTimeout(idle);
+      idle = 0;
+      tail.suspend?.();
+    } else {
+      tail.resume?.();
+    }
+  } else if (reset && !target) tail.snapToEnd?.();
   if (has("latest")) tail.jump();
-  fill();
-  requestAnimationFrame(() => post({ action: "painted", session, rev }));
+  if (!backgrounded) {
+    fill();
+    const atSession = session, atRev = rev, isTarget = !!target;
+    if (reset) {
+      // Ready-and-positioned handshake: two frames after commit, still at the target place and not superseded.
+      requestAnimationFrame(() => {
+        if (backgrounded || session !== atSession || rev !== atRev) return;
+        if (!isTarget) tail.snapToEnd?.();
+        requestAnimationFrame(() => {
+          if (backgrounded || session !== atSession || rev !== atRev) return;
+          if (!isTarget) tail.snapToEnd?.();
+          post({ action: "painted", session: atSession, rev: atRev });
+        });
+      });
+    } else {
+      requestAnimationFrame(() => {
+        if (backgrounded || session !== atSession) return;
+        post({ action: "painted", session: atSession, rev: atRev });
+      });
+    }
+  }
 }

@@ -316,9 +316,12 @@ public struct ChatTranscript: View {
   /// Only the scroll view changes identity as history loads or the host switches session.
   /// The editor retains its first responder, selection and undo state.
   public func composerDock<Content: View>(
-    transcriptID: String? = nil, tailReady: Bool = true, @ViewBuilder content: () -> Content
+    transcriptID: String? = nil, tailReady: Bool = true, canvasKey: String? = nil,
+    @ViewBuilder content: () -> Content
   ) -> some View {
-    ChatLayout(history: history, transcriptID: transcriptID, tailReady: tailReady, composer: content())
+    ChatLayout(
+      history: history, transcriptID: transcriptID, tailReady: tailReady, canvasKey: canvasKey,
+      composer: content())
   }
 }
 

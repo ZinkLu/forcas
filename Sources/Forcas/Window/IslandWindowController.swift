@@ -101,7 +101,6 @@ final class IslandWindowController: NSObject {
   private var outsideClick: Any?
   /// When the small panel opened, in the time of events.
   private var opened: TimeInterval = 0
-  private let ink = MenuBarInk()
   /// Nothing gets shorter while the pointer is on it, and for a moment after.
   private var keepsLength = false
   private var leaving: Task<Void, Never>?
@@ -141,7 +140,6 @@ final class IslandWindowController: NSObject {
     ui.onOverlayChange = { [weak self] old, next in self?.updateFocus(from: old, to: next) }
     host.onPointer = { [weak self] in self?.trackPointer() }
     host.onTurn = { [weak self] in self?.ui.store.turnSlot() }
-    ink.onChange = { [weak self] in self?.scheduleReflow() }
     settleSize()
     observe()
   }
@@ -214,7 +212,6 @@ final class IslandWindowController: NSObject {
     observers.removeAll()
     reflow?.cancel()
     leaving?.cancel()
-    ink.follow(false)
     NotificationCenter.default.removeObserver(self)
     NSWorkspace.shared.notificationCenter.removeObserver(self)
     panel.route = nil
@@ -307,7 +304,10 @@ final class IslandWindowController: NSObject {
   }
 
   private func leaveSticky() {
-    if sticky { presentation = .notch }
+    if sticky {
+      ui.show(nil)
+      presentation = .notch
+    }
     ui.showsPanel = false
     berth?.opened = nil
     if let outsideClick {
@@ -417,16 +417,15 @@ final class IslandWindowController: NSObject {
         lead: DockMetrics.lead(of: rect, on: placement.edge), rect: rect)
     }
     berth = next
-    ink.follow(host == .menuBar && panel.isVisible)
-    updateLook(display, bar: metrics.bar)
+    updateLook(display)
     return next
   }
 
-  private func updateLook(_ display: DisplayGeometry, bar: MenuBarState) {
+  private func updateLook(_ display: DisplayGeometry) {
     var look = state.look
     look.housing = display.notch?.width ?? 0
-    look.rise = bar == .clear ? min(4, max(-4, (DockMetrics.thickness - display.barHeight) / 2)) : 0
-    look.bar = ink.scheme
+    look.rise = 0
+    look.bar = nil
     if look != state.look { state.look = look }
   }
 
@@ -477,16 +476,17 @@ final class IslandWindowController: NSObject {
     }
   }
 
-  /// The level and the shadow at rest. In motion everything is above the menu bar.
+  /// The level and the shadow at rest. Only hardware-notch hosting sits above the Menu Bar; Menu Bar and
+  /// edge capsules/panels float below the Menu Bar so system menus and status icons remain unobstructed.
   private func settleLevel() {
     guard animation == nil, drag == nil else { return }
     let next: NSWindow.Level
     if expanded {
       next = .floating
-    } else if let berth, !sticky {
-      next = .notch(on: berth.host)
+    } else if let berth {
+      next = berth.host == .hardware ? .aboveMenuBar : .notch(on: berth.host)
     } else {
-      next = .aboveMenuBar
+      next = .floating
     }
     if panel.level != next { panel.level = next }
   }
@@ -554,7 +554,9 @@ final class IslandWindowController: NSObject {
       finish(target)
       return
     }
-    if target.companion == 0 { panel.level = .aboveMenuBar }
+    if target.companion == 0, origin.host == .hardware || target.host == .hardware {
+      panel.level = .aboveMenuBar
+    }
     if !casts(target) { panel.hasShadow = false }
     let transition = IslandTransition(
       from: origin, to: target, began: CACurrentMediaTime(), velocity: velocity,
@@ -837,8 +839,14 @@ final class IslandWindowController: NSObject {
           startClock()
         }
       }
+      let isHardwareLanding: Bool = {
+        if case .dock(let placement) = sample.release {
+          return placement.host(on: current.display, bar: measure(current.display).bar) == .hardware
+        }
+        return false
+      }()
       let landing = sample.landing.flatMap { frame in
-        sample.stage.edge.map { CanvasState.Landing(frame: frame, edge: $0) }
+        sample.stage.edge.map { CanvasState.Landing(frame: frame, edge: $0, isHardware: isHardwareLanding) }
       }
       let whole = landing.map { pose.footprint.union($0.frame) } ?? pose.footprint
       // A panel on two displays shows on one of them only.
@@ -985,7 +993,7 @@ final class IslandWindowController: NSObject {
     Task { @MainActor [weak self, weak previousResponder, weak departing] in
       await Task.yield()
       guard let self, let previousResponder, previousResponder.window === panel,
-        expanded, panel.isKeyWindow, ui.overlay == nil,
+        expanded || sticky, panel.isKeyWindow, ui.overlay == nil,
         panel.firstResponder === departing || panel.firstResponder === panel || panel.firstResponder == nil
       else { return }
       panel.makeFirstResponder(previousResponder)
@@ -1018,24 +1026,34 @@ final class IslandWindowController: NSObject {
       if event.type == .leftMouseUp { row.drop() }
     }
     // A click beside the visible shapes reaches the panel only where the system does not pass it on.
-    if sticky, event.type == .leftMouseDown || event.type == .rightMouseDown,
-      !state.sample.pose.contains(local, in: state.sample.canvas)
-    {
-      collapse()
-      return true
-    }
-    if sticky, event.type == .keyDown, event.keyCode == ShellKeyCode.escape,
-      (panel.firstResponder as? any NSTextInputClient)?.hasMarkedText() != true
-    {
-      // A program in a terminal needs Escape itself once the person has clicked into it.
-      if ui.store.showsTerminal, ui.store.session.terminal.controlling { return false }
-      if let dismiss = ui.closeMenu {
-        ui.closeMenu = nil
-        dismiss()
-      } else {
+    if sticky, event.type == .leftMouseDown || event.type == .rightMouseDown {
+      if !state.sample.pose.contains(local, in: state.sample.canvas) {
         collapse()
+        return true
       }
-      return true
+      if animation == nil {
+        let origin = state.sample.pose.local(in: state.sample.canvas).origin
+        let inSticky = CGPoint(x: local.x - origin.x, y: local.y - origin.y)
+        let secondary = event.type == .rightMouseDown || event.modifierFlags.contains(.control)
+        ui.dismissOutside(inSticky, secondary: secondary)
+      }
+      return false
+    }
+    if sticky, event.type == .keyDown {
+      let composing = (panel.firstResponder as? any NSTextInputClient)?.hasMarkedText() == true
+      if ui.routeKey(event.keyCode, composing: composing) { return true }
+      if event.keyCode == ShellKeyCode.escape, !composing {
+        // A program in a terminal needs Escape itself once the person has clicked into it.
+        if ui.store.showsTerminal, ui.store.session.terminal.controlling { return false }
+        if let dismiss = ui.closeMenu {
+          ui.closeMenu = nil
+          dismiss()
+        } else {
+          collapse()
+        }
+        return true
+      }
+      return false
     }
     guard expanded else { return false }
     if event.type == .keyDown {

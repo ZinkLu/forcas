@@ -259,11 +259,70 @@ struct TerminalHeader: ViewModifier {
   @ObservedObject var terminal: TerminalSession
   /// The header can also belong to a chat or a file.
   let isOn: Bool
+  var surfaceID: SurfaceID? = nil
+  var connectionID: UUID? = nil
+  var hasNavigationError = false
+  var cache: TerminalSurfaceCache? = nil
+  @State private var heldBackground: TerminalColor?
   @Environment(\.colorScheme) private var window
 
+  private var paletteMode: TerminalPalette.Mode { window == .dark ? .dark : .light }
+
+  private var cachedBackground: TerminalColor? {
+    guard let cache, let surfaceID, let connectionID else { return nil }
+    return cache.screen(for: surfaceID, connectionID: connectionID, mode: paletteMode)?.background
+  }
+
+  private var canHoldPlaceholder: Bool {
+    isOn && surfaceID != nil && terminal.finalFrame == nil && terminal.issue == nil
+      && terminal.listError == nil && !hasNavigationError
+  }
+
+  private var background: TerminalColor {
+    if let live = terminal.screen { return live.background }
+    if let last = terminal.finalFrame { return last.background }
+    if canHoldPlaceholder {
+      if let cached = cachedBackground { return cached }
+      if let held = heldBackground { return held }
+    }
+    return terminal.background
+  }
+
+  private struct Snapshot: Equatable {
+    let isOn: Bool
+    let surfaceID: SurfaceID?
+    let fill: TerminalColor
+    let canHold: Bool
+    let recordable: Bool
+  }
+
+  private struct ColdHandoff: Equatable {
+    let surfaceID: SurfaceID?
+    let waiting: Bool
+  }
+
   func body(content: Content) -> some View {
-    content.background { if isOn { terminal.background.color } }
-      .environment(\.colorScheme, isOn ? terminal.background.scheme : window)
+    let fill = background
+    let cached = cachedBackground
+    let canHold = canHoldPlaceholder
+    let snapshot = Snapshot(
+      isOn: isOn, surfaceID: surfaceID, fill: fill, canHold: canHold,
+      recordable: isOn && (terminal.screen != nil || (canHold && cached != nil)))
+    let waiting = canHold && terminal.screen == nil && cached == nil && heldBackground != nil
+    content.background { if isOn { fill.color } }
+      .environment(\.colorScheme, isOn ? fill.scheme : window)
+      .onChange(of: snapshot, initial: true) { _, next in
+        if !next.isOn || !next.canHold {
+          heldBackground = nil
+        } else if next.recordable {
+          heldBackground = next.fill
+        }
+      }
+      .task(id: ColdHandoff(surfaceID: surfaceID, waiting: waiting)) {
+        guard waiting else { return }
+        do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+        heldBackground = nil
+      }
   }
 }
 
@@ -274,8 +333,17 @@ struct LiveTerminal: View {
   var menuChanged: ((@MainActor () -> Void)?) -> Void = { _ in }
   /// Only looks on until the person clicks into it. Control would give the terminal the size of this view.
   var watches = false
+  /// Identifies the active terminal target so switching terminals reuses this view in place instead
+  /// of destroying and rebuilding it across the unbind/attach handoff.
+  var surfaceID: SurfaceID? = nil
+  var connectionID: UUID? = nil
+  var hasTerminalIdentity = false
+  var hasNavigationError = false
+  var cache: TerminalSurfaceCache? = nil
   @State private var isClaimed = false
+  @State private var heldScreen: TerminalScreen?
   private var takesControl: Bool { !watches || isClaimed || terminal.controlling }
+  private var isSurfaceAligned: Bool { hasTerminalIdentity && terminal.selection != nil }
   private var selection: Binding<TerminalSelection?> {
     Binding(get: { terminal.textSelection }, set: { terminal.selectText($0) })
   }
@@ -289,12 +357,63 @@ struct LiveTerminal: View {
   @State private var markedSelection = NSRange(location: 0, length: 0)
   @State private var focused = false
   @Environment(\.displayScale) private var scale
+  @Environment(\.colorScheme) private var scheme
   let retry: () -> Void
 
   private struct Attachment: Equatable {
+    let session: ObjectIdentifier
     let viewport: TerminalViewport?
     let cellSize: TerminalCellSize
     let ready: Bool
+  }
+
+  private struct ColdHandoff: Equatable {
+    let surfaceID: SurfaceID?
+    let waiting: Bool
+  }
+
+  private var paletteMode: TerminalPalette.Mode { scheme == .dark ? .dark : .light }
+
+  private var cachedScreen: TerminalScreen? {
+    guard let cache, let surfaceID, let connectionID else { return nil }
+    return cache.screen(for: surfaceID, connectionID: connectionID, mode: paletteMode)
+  }
+
+  private var canHoldPlaceholder: Bool {
+    surfaceID != nil && terminal.finalFrame == nil && terminal.issue == nil
+      && terminal.listError == nil && !hasNavigationError
+  }
+
+  private var displayedScreen: TerminalScreen? {
+    if let live = terminal.screen { return live }
+    guard canHoldPlaceholder else { return nil }
+    if let cached = cachedScreen { return cached }
+    return heldScreen
+  }
+
+  private var displayedBackground: TerminalColor {
+    if let screen = displayedScreen { return screen.background }
+    return terminal.background
+  }
+
+  private func syncCacheAndHeld() {
+    if let live = terminal.screen {
+      if isSurfaceAligned, let cache, let surfaceID, let connectionID {
+        cache.store(live, for: surfaceID, connectionID: connectionID, mode: paletteMode)
+      }
+      if heldScreen != live { heldScreen = live }
+      return
+    }
+    if !canHoldPlaceholder {
+      if heldScreen != nil { heldScreen = nil }
+      if let cache, let surfaceID, terminal.issue == .ended || terminal.issue == .mismatch {
+        cache.remove(surfaceID)
+      }
+      return
+    }
+    if let cached = cachedScreen, heldScreen != cached {
+      heldScreen = cached
+    }
   }
 
   private func find() {
@@ -315,11 +434,15 @@ struct LiveTerminal: View {
   }
 
   @ViewBuilder private func surface(_ screen: TerminalScreen, layout: TerminalLayout) -> some View {
+    let isLive = terminal.screen != nil
     let cancel: (() -> Void)? = searching ? { closeFind() } : nil
     TerminalCanvas(
-      screen: screen, selection: terminal.textSelection, matches: matches, hoveredLink: hoveredLink,
-      composition: composition,
-      markedSelection: markedSelection,
+      screen: screen,
+      selection: isLive ? terminal.textSelection : nil,
+      matches: isLive ? matches : nil,
+      hoveredLink: isLive ? hoveredLink : nil,
+      composition: isLive ? composition : "",
+      markedSelection: isLive ? markedSelection : NSRange(location: 0, length: 0),
       focused: focused
     )
     .allowsHitTesting(false)
@@ -327,10 +450,10 @@ struct LiveTerminal: View {
       terminal: terminal, screen: screen, layout: layout, selection: selection,
       composition: $composition, focused: $focused, markedSelection: $markedSelection, menu: $menu,
       onFind: { find() }, closeFind: cancel, focusRequest: terminalFocus, hoveredLink: $hoveredLink,
-      openLink: openLink
+      openLink: openLink, surfaceID: surfaceID
     )
     .padding(-TerminalLayout.padding)
-    if let hoveredLink { TerminalLinkLine(link: hoveredLink, screen: screen, layout: layout) }
+    if isLive, let hoveredLink { TerminalLinkLine(link: hoveredLink, screen: screen, layout: layout) }
   }
 
   /// They share the corner, 12 pt below the header.
@@ -343,21 +466,27 @@ struct LiveTerminal: View {
         )
         .onChange(of: query) { _, value in terminal.find(value) }
       }
-      if let notice = terminal.notice { TerminalNoticeView(notice: notice, retry: retry) }
+      if let notice = terminal.notice {
+        TerminalNoticeView(notice: notice, retry: retry).id(surfaceID)
+      }
     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
       .offset(y: 12 - TerminalLayout.padding)
   }
 
   var body: some View {
-    TerminalBackdrop(background: terminal.background) {
+    let screen = displayedScreen
+    let waitingForColdFrame =
+      canHoldPlaceholder && terminal.screen == nil && cachedScreen == nil && heldScreen != nil
+    TerminalBackdrop(background: displayedBackground) {
       GeometryReader { geometry in
         let layout = TerminalLayout(column: TerminalLayout.cellWidth, size: geometry.size, scale: scale)
         let attachment = Attachment(
+          session: ObjectIdentifier(terminal),
           viewport: layout.fitsMinimum ? layout.viewport : nil,
           cellSize: layout.cellSize,
           ready: takesControl && terminal.canControl && !terminal.controlling)
         ZStack {
-          if let screen = terminal.screen {
+          if let screen {
             if takesControl {
               surface(screen, layout: layout)
               corner
@@ -370,7 +499,7 @@ struct LiveTerminal: View {
             TerminalCanvas(screen: last, focused: false).allowsHitTesting(false)
             corner
           } else if let notice = terminal.notice {
-            TerminalNoticeView(notice: notice, hasFrame: false, retry: retry)
+            TerminalNoticeView(notice: notice, hasFrame: false, retry: retry).id(surfaceID)
           }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
           .onChange(of: attachment, initial: true) { _, value in
@@ -379,6 +508,30 @@ struct LiveTerminal: View {
             if value.ready && !terminal.controlling { terminal.setControl(true) }
           }
       }
+    }
+    .onChange(of: surfaceID, initial: true) { old, next in
+      if old != next {
+        isClaimed = false
+        menu = nil
+        hoveredLink = nil
+        if searching {
+          searching = false
+          query = ""
+        }
+        composition = ""
+        markedSelection = NSRange(location: 0, length: 0)
+      }
+      syncCacheAndHeld()
+    }
+    .onChange(of: terminal.screen, initial: true) { _, _ in syncCacheAndHeld() }
+    .onChange(of: isSurfaceAligned) { _, _ in syncCacheAndHeld() }
+    .onChange(of: canHoldPlaceholder) { _, _ in syncCacheAndHeld() }
+    .onChange(of: connectionID) { _, _ in syncCacheAndHeld() }
+    .onChange(of: scheme) { _, _ in syncCacheAndHeld() }
+    .task(id: ColdHandoff(surfaceID: surfaceID, waiting: waitingForColdFrame)) {
+      guard waitingForColdFrame else { return }
+      do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+      heldScreen = nil
     }
     .onChange(of: menu != nil) { _, isOpen in
       if isOpen { menuChanged { menu = nil } } else { menuChanged(nil) }

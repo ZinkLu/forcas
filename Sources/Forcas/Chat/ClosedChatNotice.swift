@@ -37,5 +37,6 @@ struct ClosedChatNotice: View {
     }.animation(reduce ? nil : .easeOut(duration: 0.14), value: closed?.id)
       .padding(.trailing, 16)
       .padding(.bottom, Self.inset(above: hasComposer ? ui.dock.height : 0))
+      .animation(reduce ? nil : .smooth(duration: 0.22, extraBounce: 0), value: ui.dock.height)
   }
 }

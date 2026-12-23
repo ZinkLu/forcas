@@ -93,9 +93,24 @@ public enum GlassSurface: Equatable, Sendable {
 }
 
 public extension View {
-  /// A single empty backplate. Content never passes through the glass filter.
+  /// System-native macOS 26+ Liquid Glass for floating controls, pills, toolbars, and composers.
+  /// Responds automatically to system Liquid Glass settings (Clear/Tinted), Reduce Transparency,
+  /// Increase Contrast, and Dark/Light mode, with frost/solid fallbacks on earlier macOS versions.
+  func liquidGlass<S: InsettableShape>(
+    in shape: S = Capsule(),
+    interactive: Bool = true,
+    tint: Color? = nil,
+    focused: Bool = false,
+    fallback: GlassSurface = .control
+  ) -> some View {
+    modifier(
+      LiquidGlassModifier(
+        shape: shape, interactive: interactive, tint: tint, focused: focused, fallback: fallback))
+  }
+
+  /// Surface material for chrome backplates, popovers, notch, sidebar backdrop, and controls.
   func glassSurface<S: InsettableShape>(_ role: GlassSurface, in shape: S) -> some View {
-    background { GlassBackplate(role: role, shape: shape).allowsHitTesting(false) }
+    modifier(GlassSurfaceModifier(role: role, shape: shape))
   }
 
   func glassSurface(_ role: GlassSurface) -> some View {
@@ -110,6 +125,95 @@ public extension View {
 
   func glassGroup(spacing: CGFloat = 4) -> some View {
     modifier(GlassGroup(spacing: spacing))
+  }
+
+  /// Floats a glass control bar over scrolling content using macOS 26+ `safeAreaBar`, falling back
+  /// to `safeAreaInset` on earlier macOS versions.
+  func floatingGlassBar<Bar: View>(
+    edge: VerticalEdge, spacing: CGFloat = 0, @ViewBuilder content: @escaping () -> Bar
+  ) -> some View {
+    modifier(FloatingGlassBar(edge: edge, spacing: spacing, bar: content))
+  }
+
+  /// Softens scroll content edges beneath floating Liquid Glass bars on macOS 26+.
+  func softScrollEdges(_ edges: Edge.Set = [.top, .bottom]) -> some View {
+    modifier(SoftScrollEdges(edges: edges))
+  }
+}
+
+private struct LiquidGlassModifier<S: InsettableShape>: ViewModifier {
+  @Environment(\.effectiveGlassTier) private var tier
+  @Environment(\.glassPalette) private var glass
+  let shape: S
+  let interactive: Bool
+  let tint: Color?
+  let focused: Bool
+  let fallback: GlassSurface
+
+  func body(content: Content) -> some View {
+    #if compiler(>=6.2)
+      if #available(macOS 26, *), tier == .liquid {
+        let base: SwiftUI.Glass = .regular
+        let tinted = tint.map { base.tint($0) } ?? base
+        let effect = interactive ? tinted.interactive() : tinted
+        content
+          .glassEffect(effect, in: shape)
+          .overlay {
+            if focused || glass.increased {
+              shape.strokeBorder(focused ? glass.focus : glass.strong, lineWidth: 1)
+                .allowsHitTesting(false)
+            }
+          }
+      } else {
+        fallbackView(content)
+      }
+    #else
+      fallbackView(content)
+    #endif
+  }
+
+  private func fallbackView(_ content: Content) -> some View {
+    content.background {
+      ZStack {
+        GlassBackplate(role: fallback, shape: shape)
+        if let tint { shape.fill(tint) }
+      }
+      .allowsHitTesting(false)
+    }
+  }
+}
+
+private struct GlassSurfaceModifier<S: InsettableShape>: ViewModifier {
+  @Environment(\.effectiveGlassTier) private var tier
+  @Environment(\.glassPalette) private var glass
+  let role: GlassSurface
+  let shape: S
+
+  private var isNativeFloatingGlass: Bool {
+    if role == .control { return true }
+    if case .composer = role { return true }
+    return false
+  }
+
+  private var isFocusedComposer: Bool { role == .composer(focused: true) }
+
+  func body(content: Content) -> some View {
+    #if compiler(>=6.2)
+      if #available(macOS 26, *), tier == .liquid, isNativeFloatingGlass {
+        content
+          .glassEffect(.regular, in: shape)
+          .overlay {
+            if isFocusedComposer || glass.increased {
+              shape.strokeBorder(isFocusedComposer ? glass.focus : glass.strong, lineWidth: 1)
+                .allowsHitTesting(false)
+            }
+          }
+      } else {
+        content.background { GlassBackplate(role: role, shape: shape).allowsHitTesting(false) }
+      }
+    #else
+      content.background { GlassBackplate(role: role, shape: shape).allowsHitTesting(false) }
+    #endif
   }
 }
 
@@ -129,16 +233,53 @@ private struct GlassGroup: ViewModifier {
   }
 }
 
+private struct FloatingGlassBar<Bar: View>: ViewModifier {
+  let edge: VerticalEdge
+  let spacing: CGFloat
+  @ViewBuilder let bar: () -> Bar
+
+  func body(content: Content) -> some View {
+    #if compiler(>=6.2)
+      if #available(macOS 26, *) {
+        content.safeAreaBar(edge: edge, spacing: spacing, content: bar)
+      } else {
+        content.safeAreaInset(edge: edge, spacing: spacing, content: bar)
+      }
+    #else
+      content.safeAreaInset(edge: edge, spacing: spacing, content: bar)
+    #endif
+  }
+}
+
+private struct SoftScrollEdges: ViewModifier {
+  let edges: Edge.Set
+
+  func body(content: Content) -> some View {
+    #if compiler(>=6.2)
+      if #available(macOS 26, *) {
+        content.scrollEdgeEffectStyle(.soft, for: edges)
+      } else {
+        content
+      }
+    #else
+      content
+    #endif
+  }
+}
+
 private struct WindowFrost: NSViewRepresentable {
   let behind: Bool
+  var material: NSVisualEffectView.Material?
   func makeNSView(context: Context) -> NSVisualEffectView {
     let view = NSVisualEffectView()
     view.blendingMode = behind ? .behindWindow : .withinWindow
-    view.material = behind ? .underWindowBackground : .popover
+    view.material = material ?? (behind ? .underWindowBackground : .popover)
     view.state = .active
     return view
   }
   func updateNSView(_ view: NSVisualEffectView, context: Context) {
+    let target = material ?? (behind ? .underWindowBackground : .popover)
+    if view.material != target { view.material = target }
     view.appearance = NSAppearance(named: context.environment.colorScheme == .dark ? .darkAqua : .aqua)
   }
 }
@@ -163,12 +304,6 @@ private struct GlassBackplate<S: InsettableShape>: View {
           .compositingGroup()
       }
       surface
-      if role == .sidebar, tier != .solid, !glass.increased {
-        shape.fill(
-          LinearGradient(
-            colors: [glass.rim.opacity(0.18), .clear, glass.lens.opacity(0.14)], startPoint: .topLeading,
-            endPoint: .bottomTrailing))
-      }
       rim.opacity(activation == .inactive && !glass.increased ? 0.56 : 1)
         .mask { Rectangle().fill(.black).padding(.trailing, role == .sidebar ? 1 : 0) }
     }
@@ -177,27 +312,40 @@ private struct GlassBackplate<S: InsettableShape>: View {
   private var external: Bool { [.sidebar, .notch, .menuBar].contains(role) }
 
   @ViewBuilder private var surface: some View {
-    #if compiler(>=6.2)
-      if #available(macOS 26, *), tier == .liquid, role != .menuBar {
-        if external {
-          WindowFrost(behind: true).clipShape(shape)
-        }
-        Color.clear.glassEffect(role == .notch ? .clear : .regular, in: shape)
-          .overlay {
-            shape.fill(liquidTint)
-          }
+    if role == .sidebar {
+      // Sidebar uses a clean native macOS sidebar backdrop, never Liquid Glass on the full slab,
+      // so floating Liquid Glass controls above it stand out cleanly without glass-on-glass mud.
+      if tier == .solid {
+        shape.fill(role.fill(glass, solid: true))
       } else {
-        fallback
+        WindowFrost(behind: true, material: .sidebar).clipShape(shape)
+        shape.fill(sidebarBackdropTint)
       }
-    #else
-      fallback
-    #endif
+    } else {
+      #if compiler(>=6.2)
+        if #available(macOS 26, *), tier == .liquid, role != .menuBar {
+          if external {
+            WindowFrost(behind: true).clipShape(shape)
+          }
+          Color.clear.glassEffect(role == .notch ? .clear : .regular, in: shape)
+            .overlay {
+              shape.fill(liquidTint)
+            }
+        } else {
+          fallback
+        }
+      #else
+        fallback
+      #endif
+    }
+  }
+
+  private var sidebarBackdropTint: Color {
+    if glass.increased { return role.fill(glass, solid: false) }
+    return glass.surfaceSidebar.opacity(glass.dark ? 0.28 : 0.34)
   }
 
   private var liquidTint: Color {
-    if role == .sidebar {
-      return glass.ink(0xD2DDEC, 0x10131B, glass.increased ? 0.46 : 0.32, glass.increased ? 0.52 : 0.72)
-    }
     if role.isPopover { return role.fill(glass, solid: false) }
     return role.fill(glass, solid: true).opacity(glass.increased ? 0.34 : external ? 0.26 : 0.1)
   }
@@ -216,13 +364,16 @@ private struct GlassBackplate<S: InsettableShape>: View {
     if role == .menuBar {
       // A line of its own would show where the bar ends and the notch begins.
       if glass.increased { shape.strokeBorder(glass.inkSecondary, lineWidth: 1) }
+    } else if role == .sidebar {
+      shape.strokeBorder(
+        glass.increased ? glass.strong : glass.glassEdge, lineWidth: glass.increased ? 1 : 0.5)
     } else if glass.increased {
       shape.strokeBorder(focused ? glass.primary : glass.strong, lineWidth: 1)
     } else {
       let angle = Angle.degrees(325).radians
       let start = UnitPoint(x: 0.5 + sin(angle) / 2, y: 0.5 - cos(angle) / 2)
       let peak = role.light * (glass.dark ? 0.45 : 1)
-      if role != .sidebar && role != .notch && !isComposer {
+      if role != .notch && !isComposer {
         shape.inset(by: -0.5).strokeBorder(role.edge(glass), lineWidth: 0.5)
       }
       shape.strokeBorder(

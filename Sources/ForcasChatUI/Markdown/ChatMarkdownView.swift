@@ -68,8 +68,17 @@ struct ChatMarkdownView: View, Equatable {
       .environment(
         \.openURL,
         OpenURLAction { url in
+          let raw = url.absoluteString
+          if let number = CanvasAction.itemNumber(raw) {
+            activeCallbacks.openItem?(number)
+            return .handled
+          }
+          if CanvasAction.opensCustom(raw) {
+            activeCallbacks.openCustomLink?(url)
+            return .handled
+          }
           guard let scheme = url.scheme?.lowercased(), ["https", "http", "mailto"].contains(scheme) else {
-            guard let open = activeCallbacks.openPath, let path = CanvasAction.path(url.absoluteString) else {
+            guard let open = activeCallbacks.openPath, let path = CanvasAction.path(raw) else {
               return .discarded
             }
             open(path)

@@ -714,7 +714,7 @@ export motionStreamingKit = frame {
         }
 
         detail {
-          contents: "180 ms · Scale 0.8 to 1 · Label slides 20 pt"
+          contents: "180 ms · Scale 0.8 to 1 · Tight icon stack"
         }
       }
 

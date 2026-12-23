@@ -48,9 +48,14 @@ public struct NotchExtent: Equatable, Sendable {
 /// Sizes and places of the notch and the small panel on one display. The coordinates are AppKit's.
 public struct DockMetrics: Equatable, Sendable {
   public static let thickness: CGFloat = 28
-  /// How far the notch of a menu bar reaches below it.
+  /// Breathing space below the macOS Menu Bar so the floating Liquid Glass pill hugs its track cleanly
+  /// without overlapping Menu Bar icons or clipping its specular rim.
+  public static let menuBarGap: CGFloat = 4
+  /// Inset from a bare screen edge so floating Liquid Glass capsules keep their full continuous outline.
+  public static let edgeInset: CGFloat = 4
+  /// How far the legacy menu bar chin reached below it. Kept for API compatibility.
   public static let chin: CGFloat = 4
-  /// Beside the chin, where its outline runs into the menu bar.
+  /// Beside the chin. Kept for API compatibility.
   public static let shoulder: CGFloat = 12
   public static let panelSize = CGSize(width: 420, height: 400)
   /// Hot corners, the Apple menu and the corners of windows stay free.
@@ -70,6 +75,36 @@ public struct DockMetrics: Equatable, Sendable {
   }
 
   private var frame: CGRect { display.frame }
+  /// Whether this display currently presents a visible macOS Menu Bar.
+  public var hasMenuBar: Bool { bar != .hidden && display.barHeight > 0 }
+  /// The upper Y coordinate where a Menu Bar-docked capsule and its StickyChat panel anchor.
+  /// Derived directly from `screen.frame.maxY - screen.visibleFrame.maxY` (`display.barHeight`).
+  public var menuBarDockTop: CGFloat {
+    display.pixel(frame.maxY - display.barHeight - Self.menuBarGap)
+  }
+
+  /// Distance away from the resting track on `edge`. On `.top`, uses the real Menu Bar track when a
+  /// Menu Bar is shown, while preserving exact hardware-notch detach when starting from `.hardware`.
+  func lift(_ edge: DockEdge, center: CGPoint, half: CGFloat, fromHardware: Bool = false) -> CGFloat {
+    switch edge {
+    case .top:
+      let anchorTop: CGFloat
+      if fromHardware, meansHousing(center.x), display.notch != nil {
+        anchorTop = frame.maxY
+      } else if hasMenuBar {
+        anchorTop = menuBarDockTop
+      } else {
+        anchorTop = frame.maxY - Self.edgeInset
+      }
+      return anchorTop - half - center.y
+    case .bottom:
+      return center.y - (frame.minY + Self.edgeInset) - half
+    case .left:
+      return center.x - (frame.minX + Self.edgeInset) - half
+    case .right:
+      return (frame.maxX - Self.edgeInset) - half - center.x
+    }
+  }
 
   // MARK: - Size
 
@@ -82,7 +117,7 @@ public struct DockMetrics: Equatable, Sendable {
       guard let notch = display.notch else { return CGSize(width: own, height: Self.thickness) }
       return CGSize(width: notch.width + 2 * Self.wing(extent), height: notch.height)
     case .menuBar:
-      return CGSize(width: own + 2 * Self.shoulder, height: display.barHeight + Self.chin)
+      return CGSize(width: own, height: Self.thickness)
     case .glass:
       return isVertical
         ? CGSize(width: Self.thickness, height: own) : CGSize(width: own, height: Self.thickness)
@@ -202,7 +237,7 @@ public struct DockMetrics: Equatable, Sendable {
     let isVertical = placement.edge.isVertical
     let length = isVertical ? size.height : size.width
     let wanted = lead.map { isVertical ? $0 - length / 2 : $0 + length / 2 } ?? middle(of: placement)
-    return attach(size, to: placement.edge, middle: settle(wanted, length: length, on: placement.edge))
+    return attach(size, on: host, middle: settle(wanted, length: length, on: placement.edge))
   }
 
   /// The end with the Bots: the left one of a row, the upper one of a column.
@@ -210,23 +245,34 @@ public struct DockMetrics: Equatable, Sendable {
     edge.isVertical ? rect.maxY : rect.minX
   }
 
-  /// Flush with the edge.
-  func attach(_ size: CGSize, to edge: DockEdge, middle: CGFloat) -> CGRect {
+  /// Anchors the capsule to its host track: hardware bezel flush at top, Menu Bar capsule tucked cleanly
+  /// beneath the real Menu Bar bottom (`visibleFrame.maxY`), or floating 4 pt inside a bare screen edge.
+  func attach(_ size: CGSize, on host: DockHost, middle: CGFloat) -> CGRect {
     let x = display.pixel(middle - size.width / 2)
     let y = display.pixel(middle - size.height / 2)
-    switch edge {
-    case .top: return CGRect(x: x, y: frame.maxY - size.height, width: size.width, height: size.height)
-    case .bottom: return CGRect(x: x, y: frame.minY, width: size.width, height: size.height)
-    case .left: return CGRect(x: frame.minX, y: y, width: size.width, height: size.height)
-    case .right:
-      return CGRect(x: frame.maxX - size.width, y: y, width: size.width, height: size.height)
+    switch host {
+    case .hardware:
+      return CGRect(x: x, y: frame.maxY - size.height, width: size.width, height: size.height)
+    case .menuBar:
+      return CGRect(x: x, y: menuBarDockTop - size.height, width: size.width, height: size.height)
+    case .glass(.top):
+      return CGRect(
+        x: x, y: frame.maxY - Self.edgeInset - size.height, width: size.width, height: size.height)
+    case .glass(.bottom):
+      return CGRect(x: x, y: frame.minY + Self.edgeInset, width: size.width, height: size.height)
+    case .glass(.left):
+      return CGRect(x: frame.minX + Self.edgeInset, y: y, width: size.width, height: size.height)
+    case .glass(.right):
+      return CGRect(
+        x: frame.maxX - Self.edgeInset - size.width, y: y, width: size.width, height: size.height)
     }
   }
 
   // MARK: - The small panel
 
-  /// The panel grows out of the notch: flush with the same edge, and centered on it. A menu bar stays
-  /// visible, so from the top edge the panel goes down to the lower side of the bar.
+  /// The panel grows out of the notch: aligned to the same host track and centered on it. On a Menu Bar
+  /// it unfolds straight down from `menuBarDockTop` with zero vertical jump; on a hardware notch it fuses
+  /// with the physical camera housing.
   public func panel(from notch: CGRect, on host: DockHost) -> CGRect {
     if host == .hardware, let housing = display.notch {
       let width = min(frame.width, max(Self.panelSize.width, housing.width + 2 * 96))
@@ -240,16 +286,21 @@ public struct DockMetrics: Equatable, Sendable {
     let x = inside(notch.midX - width / 2, width, frame.minX, frame.maxX)
     // Without a menu bar only the camera can be in the way of the header.
     let isUnderCamera = display.notch.map { x < $0.maxX && $0.minX < x + width } ?? false
-    let ceiling = bar == .hidden && !isUnderCamera ? frame.maxY : frame.maxY - display.barHeight
-    let room = host.edge == .bottom ? frame.height : ceiling - frame.minY
-    let size = CGSize(width: width, height: min(Self.panelSize.height, room - Self.gap))
-    let y = inside(notch.midY - size.height / 2, size.height, frame.minY, ceiling)
-    switch host.edge {
-    case .top: return CGRect(x: x, y: ceiling - size.height, width: size.width, height: size.height)
-    case .bottom: return CGRect(x: x, y: frame.minY, width: size.width, height: size.height)
-    case .left: return CGRect(x: frame.minX, y: y, width: size.width, height: size.height)
-    case .right:
-      return CGRect(x: frame.maxX - size.width, y: y, width: size.width, height: size.height)
+    let ceiling =
+      hasMenuBar || isUnderCamera ? menuBarDockTop : frame.maxY - Self.edgeInset
+    let floorY = frame.minY + Self.edgeInset
+    let room = ceiling - floorY
+    let size = CGSize(width: width, height: min(Self.panelSize.height, max(200, room - Self.gap)))
+    let y = inside(notch.midY - size.height / 2, size.height, floorY, ceiling)
+    switch host {
+    case .hardware, .menuBar, .glass(.top):
+      return CGRect(x: x, y: ceiling - size.height, width: size.width, height: size.height)
+    case .glass(.bottom):
+      return CGRect(x: x, y: floorY, width: size.width, height: size.height)
+    case .glass(.left):
+      return CGRect(x: frame.minX + Self.edgeInset, y: y, width: size.width, height: size.height)
+    case .glass(.right):
+      return CGRect(x: frame.maxX - Self.edgeInset - size.width, y: y, width: size.width, height: size.height)
     }
   }
 }

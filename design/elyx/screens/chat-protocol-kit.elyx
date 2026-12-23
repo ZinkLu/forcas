@@ -88,6 +88,7 @@ export protocolProcessCards = frame {
     failed,
     stopped,
     long,
+    linked,
     open,
     mainActivity
   ],
@@ -126,6 +127,11 @@ export protocolProcessCards = frame {
 
   long = frame : activity.activityStackLong {
     doc: .nil
+  }
+
+  linked = frame : activity.activityStackLinked {
+    doc: .nil,
+    width: 100%
   }
 
   open = frame : activity.activityStackOpen {

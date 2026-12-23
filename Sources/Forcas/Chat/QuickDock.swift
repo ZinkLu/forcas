@@ -57,7 +57,11 @@ struct QuickDock: View {
               await session.submit(draft, delivery: delivery)
               // `/resume` asks which chat, and only the window has that list.
               if draft.pastChats != nil { ui.onExpand() }
-            }, escape: { [ui] in ui.onMinimize() }, focusHandled: { [ui] in ui.composerFocusHandled($0) })
+            },
+            escape: { [ui] in
+              if ui.hasPresentation { ui.show(nil) } else { ui.onMinimize() }
+            },
+            focusHandled: { [ui] in ui.composerFocusHandled($0) })
         }
       }
     }.padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 12)

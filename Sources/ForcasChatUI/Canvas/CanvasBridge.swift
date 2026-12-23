@@ -1,6 +1,7 @@
 import AppKit
 import ImageIO
 import OrcaProtocol
+import QuartzCore
 import SwiftUI
 import WebKit
 
@@ -15,6 +16,9 @@ final class CanvasScreen {
 
   /// The reader has moved away from the newest message.
   var isAway = false
+  /// The page has loaded, committed its rows and settled at its position without animation.
+  /// Cached pages that already revealed stay revealed, so returning to one never shows a veil.
+  var isRevealed = false
   var lightbox: Lightbox?
   @ObservationIgnored weak var bridge: CanvasBridge?
 }
@@ -119,6 +123,16 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     }
   }
 
+  /// Safe area the floating header and bottom dock leave for the page, in points.
+  struct Insets: Equatable {
+    var top: Double = 0
+    var bottom: Double = 0
+
+    var op: JSONValue {
+      ["op": "insets", "top": .double(top), "bottom": .double(bottom)]
+    }
+  }
+
   struct Update {
     /// Nil for a chat that has no id yet.
     let session: String?
@@ -128,6 +142,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     let look: Look
     let visuals: VisualPresenter
     let details: WorkerPanelPresenter
+    var insets: Insets = .init()
   }
 
   private struct ItemKey: Equatable {
@@ -140,6 +155,10 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   static let patience = Duration.milliseconds(300)
 
   let screen: CanvasScreen
+  /// When a pool owns visibility, `painted()` only marks the screen revealed and calls `onReveal`;
+  /// the pool chooses when and how the page's opacity rises.
+  var externalAlphaControl = false
+  var onReveal: (@MainActor () -> Void)?
   private(set) weak var webView: CanvasWebView?
   private(set) var projection: CanvasProjection?
   /// The page has drawn this chat.
@@ -152,10 +171,13 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   /// What the page has. Nil until it was sent as a whole.
   private var sent: [CanvasRow]?
   private var sentLook: Look?
+  private var sentInsets: Insets?
   private var sentOlder = false
   private var isReady = false
   private var isSending = false
   private var needsFlush = false
+  private var immediateFlush = false
+  private(set) var isBackgrounded = false
   private var failures = 0
   private var navigationEpoch = 0
   #if DEBUG
@@ -207,6 +229,8 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     view.focusRingType = .none
     view.allowsLinkPreview = false
     view.allowsMagnification = false
+    // Hidden until the page says its first rows are drawn and scrolled into place.
+    view.alphaValue = 0
     view.clearBackground()
     #if DEBUG
       if activeDevURL != nil { view.isInspectable = true }
@@ -219,10 +243,23 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 
   private func load() {
     navigationEpoch &+= 1
+    timer?.cancel()
+    timer = nil
+    curtain?.cancel()
+    curtain = nil
     isReady = false
     isSending = false
+    immediateFlush = false
+    needsFlush = true
+    isPainted = false
+    webView?.alphaValue = 0
     sent = nil
     sentLook = nil
+    sentInsets = nil
+    if isBackgrounded { queueBackground(true) }
+    if screen.isRevealed {
+      Task { [weak self] in self?.screen.isRevealed = false }
+    }
     #if DEBUG
       if let devURL = activeDevURL {
         var request = URLRequest(url: devURL)
@@ -235,15 +272,42 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     webView?.loadFileURL(page, allowingReadAccessTo: folder)
   }
 
+  /// Final teardown, on LRU eviction or when a standalone bridge is done. Parking a page in the pool
+  /// never calls this, so a cached WebView keeps its handlers, DOM and scroll position.
   func dismantle(_ view: CanvasWebView) {
     timer?.cancel()
+    timer = nil
     curtain?.cancel()
+    curtain = nil
     setMenu(open: false)
+    navigationEpoch &+= 1
+    token = ""
     view.stopLoading()
     view.configuration.userContentController.removeScriptMessageHandler(forName: "canvas")
+    view.configuration.userContentController.removeAllScriptMessageHandlers()
     view.navigationDelegate = nil
     isReady = false
+    isSending = false
+    needsFlush = false
+    immediateFlush = false
+    isBackgrounded = false
     update = nil
+    projection = nil
+    sent = nil
+    sentLook = nil
+    sentInsets = nil
+    extra = []
+    waitingImages = []
+    linkedImages = [:]
+    readItems = [:]
+    readOutputs = [:]
+    offered = []
+    memory = .init()
+    isPainted = false
+    onReveal = nil
+    view.alphaValue = 0
+    view.isHidden = true
+    if webView === view { webView = nil }
   }
 
   // MARK: - Swift to the page
@@ -264,6 +328,8 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     token = UUID().uuidString
     memory = .init()
     sent = nil
+    sentLook = nil
+    sentInsets = nil
     projection = nil
     extra = []
     offered = []
@@ -273,25 +339,53 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     linkedImages = [:]
     isWaitingForOlder = false
     isPainted = false
+    webView?.alphaValue = 0
     reveal = nil
+    curtain?.cancel()
+    curtain = nil
     // The state of SwiftUI must not change while it asks for this view.
     Task { [weak self] in
       guard let self else { return }
       setMenu(open: false)
       if screen.isAway { screen.isAway = false }
-    }
-    // The old chat stays for a moment, so a quick change shows no empty frame.
-    curtain?.cancel()
-    curtain = Task { [weak self] in
-      try? await Task.sleep(for: Self.patience)
-      guard !Task.isCancelled, let self, !isPainted, sent == nil else { return }
-      webView?.alphaValue = 0
+      if !isPainted { screen.isRevealed = false }
     }
   }
 
-  private func flushSoon() {
+  /// Parks (or wakes) this bridge's page in the pool. A parked page stops row flushes and rAF loops and
+  /// drops to background state in one batch with the latest rows on wake.
+  func setBackgrounded(_ hidden: Bool) {
+    guard isBackgrounded != hidden else { return }
+    isBackgrounded = hidden
+    queueBackground(hidden)
+    if hidden {
+      timer?.cancel()
+      timer = nil
+      curtain?.cancel()
+      curtain = nil
+      if isMenuOpen { closeMenu() }
+      flushSoon(immediate: true)
+    } else {
+      immediateFlush = true
+      flushSoon(immediate: true)
+      if !isPainted, isReady { lift(after: Self.patience) }
+    }
+  }
+
+  private func queueBackground(_ hidden: Bool) {
+    extra.removeAll { $0["op"]?.stringValue == "background" }
+    extra.append(["op": "background", "hidden": .bool(hidden)])
+  }
+
+  private func flushSoon(immediate: Bool = false) {
     needsFlush = true
-    guard isReady, !isSending, timer == nil else { return }
+    guard isReady, !isSending else { return }
+    if immediate || immediateFlush {
+      timer?.cancel()
+      timer = Task { [weak self] in self?.flush() }
+      return
+    }
+    guard timer == nil else { return }
     let wait = Self.pace - (ContinuousClock.now - lastSent)
     guard wait > .zero else {
       // Not within the update of SwiftUI that brought the change.
@@ -309,45 +403,57 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 
   private func flush() {
     timer = nil
-    guard isReady, !isSending, needsFlush, let update, update.isLoaded else { return }
+    guard isReady, !isSending, needsFlush, let update else { return }
+    immediateFlush = false
     needsFlush = false
-    let next = CanvasProjection(update.source, memory)
-    projection = next
     let now = Date().timeIntervalSince1970 * 1000
     var ops: [JSONValue] = []
-    if let sent {
-      ops = CanvasDiff.ops(from: sent, to: next.rows, older: canLoadOlder, now: now)
-      let hasPrepended = ops.contains { $0["op"] == "prepend" }
-      if hasPrepended { isWaitingForOlder = false }
-      if !hasPrepended, !isWaitingForOlder, sentOlder != canLoadOlder {
-        ops.append(["op": "prepend", "rows": [], "older": .bool(canLoadOlder)])
+    let sendsRows = update.isLoaded && !isBackgrounded
+    // The page only knows our session token and revision once a `reset` has been applied. Before that,
+    // or while parked before first load, never send bare control batches that would trigger resync loops.
+    guard sendsRows || sent != nil else { return }
+    if sendsRows {
+      let next = CanvasProjection(update.source, memory)
+      projection = next
+      if let sent {
+        ops = CanvasDiff.ops(from: sent, to: next.rows, older: canLoadOlder, now: now)
+        let hasPrepended = ops.contains { $0["op"] == "prepend" }
+        if hasPrepended { isWaitingForOlder = false }
+        if !hasPrepended, !isWaitingForOlder, sentOlder != canLoadOlder {
+          ops.append(["op": "prepend", "rows": [], "older": .bool(canLoadOlder)])
+        }
+      } else {
+        let open = (update.source.callbacks.disclosures?.wrappedValue ?? [:]).filter(\.value).keys.sorted()
+        let rows = next.rows.map { $0.json(now: now) }
+        ops.append([
+          "op": "reset", "rows": .array(rows), "open": .array(open.map(JSONValue.string)),
+          "older": .bool(canLoadOlder)
+        ])
+        sentLook = nil
+        sentInsets = nil
+        isWaitingForOlder = false
       }
-    } else {
-      let open = (update.source.callbacks.disclosures?.wrappedValue ?? [:]).filter(\.value).keys.sorted()
-      let rows = next.rows.map { $0.json(now: now) }
-      ops.append([
-        "op": "reset", "rows": .array(rows), "open": .array(open.map(JSONValue.string)),
-        "older": .bool(canLoadOlder)
-      ])
-      sentLook = nil
-      isWaitingForOlder = false
+      if !isWaitingForOlder { sentOlder = canLoadOlder }
+      if let reveal, let row = next.places[reveal] {
+        ops.append(["op": "reveal", "id": .string(row)])
+        self.reveal = nil
+      }
+      if let id = next.keyboard, offered.insert(id).inserted, takesKeyboard() {
+        ops.append(["op": "focus", "id": .string(id)])
+      }
+      sent = next.rows
+      readMissing(next)
     }
-    if !isWaitingForOlder { sentOlder = canLoadOlder }
     if sentLook != update.look {
       sentLook = update.look
       ops.append(update.look.op)
     }
+    if sentInsets != update.insets {
+      sentInsets = update.insets
+      ops.append(update.insets.op)
+    }
     ops += extra
     extra = []
-    if let reveal, let row = next.places[reveal] {
-      ops.append(["op": "reveal", "id": .string(row)])
-      self.reveal = nil
-    }
-    if let id = next.keyboard, offered.insert(id).inserted, takesKeyboard() {
-      ops.append(["op": "focus", "id": .string(id)])
-    }
-    sent = next.rows
-    readMissing(next)
     guard !ops.isEmpty else { return }
     send(ops)
   }
@@ -369,7 +475,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       isSending = false
       if isDone {
         failures = 0
-        if isFirst, session == token { lift(after: Self.patience) }
+        if isFirst, session == token, !isBackgrounded { lift(after: Self.patience) }
         if needsFlush { flushSoon() }
       } else {
         recover()
@@ -413,8 +519,20 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 
   private func painted() {
     curtain?.cancel()
+    curtain = nil
+    guard !isBackgrounded, isReady else { return }
     isPainted = true
-    webView?.alphaValue = 1
+    screen.isRevealed = true
+    if externalAlphaControl {
+      onReveal?()
+      return
+    }
+    guard let webView else { return }
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = 0.16
+      context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      webView.animator().alphaValue = 1
+    }
   }
 
   /// A question may take the keyboard from an empty composer, never from words that are being written.
@@ -573,8 +691,11 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       isReady = false
       isSending = false
       isPainted = false
+      screen.isRevealed = false
+      self.webView?.alphaValue = 0
       sent = nil
       sentLook = nil
+      sentInsets = nil
       isWaitingForOlder = false
       waitingImages = []
     }
@@ -625,12 +746,16 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       isReady = true
       isSending = false
       isPainted = false
+      screen.isRevealed = false
+      webView?.alphaValue = 0
       sent = nil
       sentLook = nil
+      sentInsets = nil
       isWaitingForOlder = false
       waitingImages = []
       needsFlush = true
-      flushSoon()
+      flushSoon(immediate: true)
+      if !isBackgrounded { lift(after: Self.patience) }
     }
   #endif
 
@@ -646,7 +771,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       }
       return
     case .menu(let isOpen):
-      setMenu(open: isOpen)
+      if !isBackgrounded { setMenu(open: isOpen) }
       return
     #if DEBUG
       case .ready:
@@ -656,7 +781,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     default: break
     }
     // Until the new chat is drawn, a click still means the old one.
-    guard isPainted, let update, let projection else { return }
+    guard isPainted, !isBackgrounded, let update, let projection else { return }
     let callbacks = update.source.callbacks
     switch action {
     case .painted, .resync, .menu: break
@@ -714,6 +839,10 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       }
     case .openFile(let key): if let path = projection.files[key] { callbacks.openFile?(path) }
     case .openLink(let url): callbacks.openURL?(url)
+    case .openItem(let number):
+      if let open = callbacks.openItem { open(number) }
+    case .openCustomLink(let url):
+      if let open = callbacks.openCustomLink { open(url) } else { callbacks.openURL?(url) }
     case .openPath(let path): callbacks.openPath?(path)
     case .openOrca: callbacks.openOrca()
     case .copy(let text): callbacks.copy(text)
@@ -781,7 +910,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   }
 
   private func loadOlder(_ callbacks: ChatCallbacks) {
-    guard !isWaitingForOlder, canLoadOlder else { return }
+    guard !isWaitingForOlder, canLoadOlder, !isBackgrounded else { return }
     isWaitingForOlder = true
     let session = token
     Task { [weak self] in

@@ -14,12 +14,16 @@ struct StandardSidebar: View {
   @ObservedObject var ui: CompanionUI
 
   var body: some View {
-    VStack(spacing: 0) {
-      SidebarChrome(ui: ui, mode: store.mode)
-      // Every mode has its own list, so a row that is still held never lands in another one.
-      SidebarList(store: store, ui: ui).id(store.mode)
-      SidebarFooter(ui: ui)
-    }.frame(width: CompanionLayout.sidebar)
+    // Every mode has its own list, so a row that is still held never lands in another one.
+    // Top chrome and bottom footer float over the scroll view so rows refract through Liquid Glass.
+    SidebarList(store: store, ui: ui).id(store.mode)
+      .floatingGlassBar(edge: .top, spacing: 0) {
+        SidebarChrome(ui: ui, mode: store.mode)
+      }
+      .floatingGlassBar(edge: .bottom, spacing: 0) {
+        SidebarFooter(ui: ui)
+      }
+      .frame(width: CompanionLayout.sidebar)
   }
 }
 
@@ -52,8 +56,9 @@ private struct SidebarList: View {
           .animation(spring, value: store.retention.retained)
           .animation(spring, value: place)
           .frameInCompanion { carrier.listMoved(to: $0.minY) }
-          .padding(.horizontal, 12).padding(.bottom, 8)
+          .padding(.horizontal, 12).padding(.top, 2).padding(.bottom, 8)
       }.scrollIndicators(.never, axes: [.vertical, .horizontal])
+        .softScrollEdges([.top, .bottom])
         .reclaimEmptyGroupOnBlankClick(ui)
         .overlay(alignment: .topLeading) {
           if let held = carrier.held, let plan { lifted(held, plan) }
@@ -191,37 +196,42 @@ private struct SidebarList: View {
 struct MinimalSidebar: View {
   @ObservedObject var store: CompanionStore
   let ui: CompanionUI
-  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
 
   var body: some View {
-    VStack(spacing: 0) {
-      TrafficLights(ui: ui, rail: true).padding(.bottom, 4)
-      ModeStrip(ui: ui, mode: store.mode, rail: true)
-      rule(28, height: 1, room: 8)
-      ScrollView {
-        LazyVStack(spacing: 4) {
-          ForEach(store.groups) { group in
-            RailIcon(ui: ui, group: group, selected: store.group?.id == group.id)
-          }
-          RailLaunchButton(ui: ui, store: store)
+    ScrollView {
+      LazyVStack(spacing: 4) {
+        ForEach(store.groups) { group in
+          RailIcon(ui: ui, group: group, selected: store.group?.id == group.id)
         }
-      }.scrollIndicators(.never, axes: [.vertical, .horizontal])
-        .reclaimEmptyGroupOnBlankClick(ui)
-        .animation(reduce ? nil : .sidebar, value: store.retention.retained)
-      rule(28, height: 1, room: 8)
-      UsageStrip(ui: ui, center: store.subscriptions, rail: true).padding(.bottom, 4)
-      rule(16, height: CompanionLayout.hairline, room: 4).padding(.bottom, 4)
-      LensButton("Quick Jump ⌘K", "search", action: ui.quickJump).saveAnchor("search", in: ui)
-        .padding(.bottom, 4)
-      LensButton("Expand Sidebar", "sidebar-toggle", action: ui.toggleMinimal)
-        .saveAnchor("sidebarToggle", in: ui)
-    }.padding(.vertical, 12).padding(.horizontal, 4)
-      .frame(width: CompanionLayout.rail)
-  }
-
-  private func rule(_ width: CGFloat, height: CGFloat, room: CGFloat) -> some View {
-    Rectangle().fill(glass.strong).frame(width: width, height: height).frame(height: room)
+        RailLaunchButton(ui: ui, store: store)
+      }.padding(.vertical, 6)
+    }
+    .scrollIndicators(.never, axes: [.vertical, .horizontal])
+    .softScrollEdges([.top, .bottom])
+    .reclaimEmptyGroupOnBlankClick(ui)
+    .animation(reduce ? nil : .sidebar, value: store.retention.retained)
+    .floatingGlassBar(edge: .top, spacing: 0) {
+      VStack(spacing: 4) {
+        TrafficLights(ui: ui, rail: true)
+        ModeStrip(ui: ui, mode: store.mode, rail: true)
+      }.padding(.top, 12).padding(.bottom, 6)
+        .glassGroup(spacing: 6)
+    }
+    .floatingGlassBar(edge: .bottom, spacing: 0) {
+      VStack(spacing: 12) {
+        UsageStrip(ui: ui, center: store.subscriptions, rail: true)
+        VStack(spacing: 8) {
+          GlassIconButton("Quick Jump ⌘K", "search", side: 28, action: ui.quickJump)
+            .saveAnchor("search", in: ui)
+          GlassIconButton("Expand Sidebar", "sidebar-toggle", side: 28, action: ui.toggleMinimal)
+            .saveAnchor("sidebarToggle", in: ui)
+        }
+      }.padding(.top, 8).padding(.bottom, 12)
+        .glassGroup(spacing: 0)
+    }
+    .padding(.horizontal, 4)
+    .frame(width: CompanionLayout.rail)
   }
 }
 

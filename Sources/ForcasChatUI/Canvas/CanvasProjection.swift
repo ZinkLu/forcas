@@ -427,6 +427,7 @@ struct CanvasProjection {
       id, "card",
       [
         "icon": "list-checks", "title": .string("#\(entry.number) · \(entry.title)"),
+        "number": .int(Int64(entry.number)),
         "state": ["label": .string(status), "mark": "idle"],
         "lines": .array(text.map { [JSONValue.string($0)] } ?? [])
       ])
@@ -454,7 +455,7 @@ struct CanvasProjection {
         id, "receipt",
         [
           "icon": .string(icon), "lead": .string(entry.title), "strong": .string(word), "time": time(item),
-          "lines": .list(lines)
+          "number": .int(Int64(entry.number)), "lines": .list(lines)
         ])
     }
     switch state.outcome(of: asked) {

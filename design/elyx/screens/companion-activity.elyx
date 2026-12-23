@@ -171,3 +171,48 @@ export companionActivityLive = frame : main.companionMainChat {
     width: 100%
   }
 }
+
+export companionActivityLinked = frame : main.companionMain {
+  doc: "Collapsed icon stack with a linked edit card below. Click the stack to unfold and merge the card back into order.",
+  left: 5120px,
+  top: 80px,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      composerDock {
+        personal {
+          display: .none
+        }
+      }
+
+      conversationStream {
+        overrides: [
+          insert(
+            linked,
+            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trail
+          ),
+          remove(
+            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workerResult
+          ),
+          remove(
+            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.inlineVisual
+          ),
+          remove(
+            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trailAfter
+          )
+        ],
+
+        trail {
+          display: .none
+        }
+      }
+    }
+  }
+
+  linked = frame : activity.activityStackLinked {
+    doc: .nil,
+    width: 100%,
+    connections[0].label: "Click stack",
+    connections[0].target: companionActivityOpen
+  }
+}

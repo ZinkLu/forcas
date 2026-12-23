@@ -17,8 +17,11 @@ struct SessionChat: View {
   @Environment(\.controlActiveState) private var activation
 
   @Environment(\.effectiveGlassTier) private var tier
+  @Environment(\.canvasTopChromeInset) private var headerInset
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var workerVisit = UUID()
   @State private var rewindRequest: ChatRewindRequest?
+  @State private var topFloatingBottom: CGFloat = 0
 
   private struct WorkerVisitKey: Equatable {
     let epoch: UUID
@@ -68,24 +71,58 @@ struct SessionChat: View {
     let taskItem = ChatRow.dockedTaskItem(in: rows)
     let promptOwnsFocus = rows.contains { ChatPrompt.ownsFocus($0) }
     let transcriptID = (ui.store.source?.id ?? "local") + "\u{1f}" + (session.activeSessionId ?? "")
-    let tailReady = session.chatReady || !session.presentedRows.isEmpty
+    // Key the pooled page by the selected target session (shownSession updates on click, before the
+    // store retires the outgoing session and reloads history). Only trust rows once activeSessionId
+    // matches it, so a cached page is never fed another chat's rows mid-handoff.
+    let targetSession = ui.store.shownSession ?? session.activeSessionId
+    let sessionAligned = targetSession == session.activeSessionId
+    let tailReady = sessionAligned && (session.chatReady || !session.presentedRows.isEmpty)
+    let sourceID = ui.store.source?.id ?? "local"
+    let pageSession = targetSession ?? "draft:\(String(describing: ObjectIdentifier(draft)))"
+    let canvasKey = session.connectionID.uuidString + "\u{1f}" + sourceID + "\u{1f}" + pageSession
 
-    VStack(spacing: 0) {
-      if !isCompact { SessionGoalBanner(draft: draft) }
+    ZStack(alignment: .top) {
       SessionTranscriptPane(
         ui: ui, session: session, draft: draft, rows: rows, taskItem: isCompact ? nil : taskItem,
-        isCompact: isCompact, transcriptID: transcriptID, tailReady: tailReady,
+        isCompact: isCompact, transcriptID: transcriptID, canvasKey: canvasKey, tailReady: tailReady,
         requestRewind: { rewindRequest = $0 }
       ) {
+        // Only the composer resets its identity per draft. Keeping the transcript and its pooled
+        // WebView container above this boundary avoids tearing the view down on session switches.
         if isCompact {
           QuickDock(
-            ui: ui, session: session, draft: draft, promptOwnsFocus: promptOwnsFocus, isReady: isReady)
+            ui: ui, session: session, draft: draft, promptOwnsFocus: promptOwnsFocus,
+            isReady: isReady
+          )
+          .id(ObjectIdentifier(draft))
         } else {
           SessionComposerDock(
-            ui: ui, session: session, draft: draft, taskItem: taskItem, promptOwnsFocus: promptOwnsFocus)
+            ui: ui, session: session, draft: draft, taskItem: taskItem,
+            promptOwnsFocus: promptOwnsFocus
+          )
+          .id(ObjectIdentifier(draft))
         }
       }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .environment(
+        \.canvasTopChromeInset, isCompact ? 0 : max(headerInset, topFloatingBottom))
+
+      if !isCompact {
+        // Top notices float over the canvas right below the floating header. Their measured bottom
+        // tells the web view how much padding-top to leave.
+        SessionGoalBanner(draft: draft)
+          .padding(.top, headerInset)
+          .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+          } action: {
+            topFloatingBottom = $0
+          }
+          .animation(
+            reduceMotion ? nil : .snappy(duration: 0.24, extraBounce: 0),
+            value: draft.models.catalog?.options.goal != nil)
+      }
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
     .environment(\.chatReveal, ui.chatReveal)
     .environment(\.glassTier, runtime ? tier : .solid)
     .overlay {
@@ -96,7 +133,6 @@ struct SessionChat: View {
         }
       }
     }
-    .id(ObjectIdentifier(draft))
     .onChange(of: rewindRequest != nil) { _, isAsking in
       ui.closeMenu = nil
       if isAsking { ui.closeMenu = { rewindRequest = nil } }
@@ -134,6 +170,7 @@ private struct SessionGoalBanner: View {
   var body: some View {
     if let goal = draft.models.catalog?.options.goal {
       GoalBanner(text: goal).padding(.horizontal, 16).padding(.top, 12)
+        .transition(.opacity.combined(with: .move(edge: .top)))
     }
   }
 }
@@ -147,6 +184,7 @@ private struct SessionTranscriptPane<Dock: View>: View {
   let taskItem: OrcaChatItem?
   let isCompact: Bool
   let transcriptID: String
+  let canvasKey: String
   let tailReady: Bool
   let requestRewind: (ChatRewindRequest) -> Void
   @ViewBuilder let dock: () -> Dock
@@ -161,7 +199,8 @@ private struct SessionTranscriptPane<Dock: View>: View {
       rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: taskItem?.id,
       queue: presentation, queueActions: .chat(session: session, draft: draft),
       segments: isCompact || (runtime && drawsCanvas) ? session.segments : nil, isCompact: isCompact
-    ).composerDock(transcriptID: transcriptID, tailReady: tailReady, content: dock)
+    ).composerDock(
+      transcriptID: transcriptID, tailReady: tailReady, canvasKey: canvasKey, content: dock)
   }
 
   private var turn: ChatTurnIndicator {
@@ -312,6 +351,12 @@ private struct SessionTranscriptPane<Dock: View>: View {
       Task { await ui.store.openPath(path) }
     }
     output.openURL = ExternalLink.open
+    output.openItem = { [weak ui] number in
+      ui?.openItemFromLink(number)
+    }
+    output.openCustomLink = { [weak ui] url in
+      ui?.openCustomLinkFromChat(url)
+    }
     if runtime { addPreviews(to: &output) }
     return output
   }
@@ -347,6 +392,15 @@ struct SessionComposerDock: View {
   let taskItem: OrcaChatItem?
   let promptOwnsFocus: Bool
   @Environment(\.allowsRuntimeRequests) private var runtime
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  private struct SummaryShape: Equatable {
+    let summaries: Bool
+    let feedback: Bool
+    let task: String?
+    let queueCount: Int
+    let editing: Bool
+  }
 
   private var working: Bool {
     session.isActiveSessionWorking && !session.waitingForAction
@@ -376,6 +430,11 @@ struct SessionComposerDock: View {
       }
     }
     .padding(.horizontal, 16).padding(.bottom, session.transcriptOnly ? (hasSummaries ? 16 : 0) : 12)
+    .animation(
+      reduceMotion ? nil : .snappy(duration: 0.24, extraBounce: 0),
+      value: SummaryShape(
+        summaries: hasSummaries, feedback: feedback != nil, task: taskItem?.id,
+        queueCount: presentation.composer.count, editing: draft.editor != nil))
   }
 
   private var composer: ChatComposerState {

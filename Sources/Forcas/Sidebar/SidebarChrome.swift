@@ -59,6 +59,7 @@ struct ModeStrip: View {
   let mode: CompanionMode
   var rail = false
   @Namespace private var track
+  @State private var hovered: CompanionMode?
   @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
 
@@ -66,38 +67,41 @@ struct ModeStrip: View {
     let layout = rail ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 4))
     layout {
       ForEach(CompanionMode.allCases, id: \.self) { item in tab(item) }
-    }.padding(rail ? 0 : 4)
-      .background(glass.track, in: Capsule())
-      .overlay {
-        Capsule().strokeBorder(rail ? glass.hairline : glass.subtle, lineWidth: CompanionLayout.hairline)
-          .allowsHitTesting(false)
-      }
-      .animation(reduce ? nil : .spring(response: 0.26, dampingFraction: 0.86), value: mode)
-      .saveAnchor("modes", in: ui)
+    }
+    .padding(rail ? 0 : 4)
+    .liquidGlass(in: Capsule(), interactive: true)
+    .animation(reduce ? nil : .spring(response: 0.26, dampingFraction: 0.86), value: mode)
+    .saveAnchor("modes", in: ui)
   }
 
   private func tab(_ item: CompanionMode) -> some View {
     let active = item == mode
+    let isHovered = hovered == item
     return Button {
       ui.mode(item)
     } label: {
       HStack(spacing: 4) {
-        Glyph(item.glyph).foregroundStyle(active ? glass.primary : rail ? glass.secondary : glass.tertiary)
+        Glyph(item.glyph).foregroundStyle(active || isHovered ? glass.primary : glass.secondary)
         if !rail {
           Text(verbatim: item.rawValue).fixedSize()
             .font(active ? CompanionType.caption.medium : CompanionType.caption.regular)
-            .foregroundStyle(active ? glass.primary : glass.secondary)
+            .foregroundStyle(active || isHovered ? glass.primary : glass.secondary)
         }
       }.frame(width: rail ? 28 : item == .projects ? 72 : 64, height: rail ? 28 : 24)
         .background {
           if active {
-            ControlLens(shape: Capsule(), fill: glass.thumb, edge: glass.glassEdge)
+            Capsule().fill(glass.glassSegmentSelected)
               .padding(rail ? 2 : 0)
               .matchedGeometryEffect(id: "thumb", in: track)
+          } else if isHovered {
+            Capsule().fill(glass.glassSegmentHover)
+              .padding(rail ? 2 : 0)
           }
         }
-        .highlightOnHover(radius: 14)
-    }.glassControl().accessibilityLabel(item.rawValue).help(item.rawValue)
+        .contentShape(Capsule())
+    }.glassControl().onHover { inside in
+      if inside { hovered = item } else if hovered == item { hovered = nil }
+    }.accessibilityLabel(item.rawValue).help(item.rawValue)
       .accessibilityAddTraits(active ? .isSelected : [])
   }
 }
@@ -106,6 +110,7 @@ struct ModeStrip: View {
 struct SidebarChrome: View {
   let ui: CompanionUI
   let mode: CompanionMode
+  @State private var hoveredAdd = false
   @Environment(\.glassPalette) private var glass
 
   var body: some View {
@@ -117,14 +122,17 @@ struct SidebarChrome: View {
           HStack(spacing: 4) {
             Glyph("plus")
             Text(verbatim: mode.creationLabel).font(CompanionType.micro.medium)
-          }.foregroundStyle(glass.inkOnGlass).padding(.horizontal, 8).frame(minWidth: 68).frame(height: 24)
-            .highlightOnHover(radius: 12)
-            .controlLens(Capsule(), fill: glass.raised, edge: glass.glassEdge)
-        }.glassControl().accessibilityLabel("New " + mode.creationLabel)
+          }.foregroundStyle(hoveredAdd ? glass.primary : glass.inkOnGlass)
+            .padding(.horizontal, 9).frame(minWidth: 68).frame(height: 26)
+            .contentShape(Capsule())
+        }.liquidGlassControl()
+          .liquidGlass(in: Capsule(), interactive: true)
+          .onHover { hoveredAdd = $0 }
+          .accessibilityLabel("New " + mode.creationLabel)
           .saveAnchor("sidebarAdd", in: ui)
       }.padding(.leading, 16).padding(.trailing, 12).frame(height: CompanionLayout.header)
         .contentShape(Rectangle()).windowDrag(ui)
       ModeStrip(ui: ui, mode: mode).padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 8)
-    }
+    }.glassGroup(spacing: 8)
   }
 }

@@ -1,44 +1,74 @@
-.row { position: relative; }
+.row { position: relative; min-width: 0; }
 .strip {
-  position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; max-width: 100%;
-  height: var(--elyx-size-subrow-h); padding: 0 8px 0 4px; border-radius: var(--elyx-radius-sm);
+  position: relative; z-index: 1; display: flex; align-items: center; gap: 4px; max-width: 100%; width: fit-content;
+  height: var(--elyx-size-subrow-h); padding: 0 4px; border-radius: var(--elyx-radius-pill);
+  box-shadow: inset 0 0 0 .5px var(--elyx-border-hairline);
   background: var(--elyx-surface-sheet-subtle); font-size: var(--elyx-typeSize-label);
   line-height: var(--fx-line-label); color: var(--elyx-ink-secondary);
 }
 .strip:hover { background: var(--elyx-surface-sheet-hover); }
 .strip:focus-visible { outline: 2px solid var(--elyx-accent-primary-border); outline-offset: 1px; }
-.steps, .tail, .now { display: inline-flex; align-items: center; }
+.steps, .now { display: inline-flex; align-items: center; }
 .steps { position: relative; flex: none; }
-.tail { gap: 8px; min-width: 0; font-variant-numeric: tabular-nums; }
 .now { gap: 4px; min-width: 0; color: var(--elyx-ink-primary); }
 .now b { flex: none; font-weight: 500; }
-.tail > span:not([class]) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tail > small, .tail > b, .chevron { flex: none; }
 .now code {
   font-weight: 400; font-size: var(--elyx-typeSize-caption); line-height: var(--fx-line-caption);
   font-family: var(--fx-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.row small, .card small {
+.event small, .card small {
   display: inline-flex; gap: 8px; font-size: var(--elyx-typeSize-caption); line-height: var(--fx-line-caption);
   color: var(--elyx-ink-secondary);
 }
 .more {
-  display: grid; align-items: center; height: 20px; padding: 0 4px; line-height: var(--fx-line-caption);
+  display: grid; align-items: center; height: 20px; padding: 0 9px 0 4px; line-height: var(--fx-line-caption);
   font-weight: 500; font-size: var(--elyx-typeSize-caption);
 }
-.failed { font-weight: 500; color: var(--elyx-accent-error); }
+.failed {
+  padding-right: 4px; font-size: var(--elyx-typeSize-micro); font-weight: 400; line-height: 1.6;
+  color: var(--elyx-accent-error); opacity: .48; white-space: nowrap;
+}
 .step {
   position: relative; display: grid; place-items: center; width: 20px; height: 20px;
-  border-radius: var(--elyx-radius-avatar);
+  border-radius: var(--elyx-radius-pill); background: var(--elyx-surface-sheet);
+  box-shadow: inset 0 0 0 .5px var(--edge, var(--elyx-border-strong));
 }
-.step:hover { background: var(--elyx-surface-sheet-hover); }
+.steps > * + .step { margin-left: -5px; }
+.step[data-linked], .step:hover { --edge: var(--elyx-border-glass-edge); }
+.step:is([data-linked], :hover):not([data-state]) > svg { color: var(--elyx-ink-primary); }
+.step[data-state="running"] { --edge: var(--elyx-accent-needs-you-border); --wash: var(--elyx-accent-needs-you-soft); }
+.step[data-state="failed"] {
+  --edge: color-mix(in srgb, var(--elyx-accent-error) 20%, transparent);
+  --wash: var(--elyx-accent-error-soft);
+}
+.step[data-state="failed"] > svg { opacity: .68; }
+.step:hover { z-index: 1; --wash: var(--elyx-surface-lens-active); }
+.step::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--wash); }
 .step > * { position: relative; }
 .step[data-enter] { animation: step-in var(--fx-append) var(--fx-out); }
-.tail[data-enter] { animation: slide-in var(--fx-append) var(--fx-out); }
-.tail[data-enter="back"] { animation: fade 120ms linear 60ms backwards; }
 .step.gone { position: absolute; left: 100%; animation: leave 90ms linear forwards; }
-.chevron { display: grid; }
-.strip[aria-expanded="true"] .chevron { rotate: 90deg; }
+
+/* Keep the card edge at x=32 in both layouts. The spine ends at the last elbow. */
+.timeline { --wire: color-mix(in srgb, var(--elyx-ink-tertiary) 36%, transparent); }
+.slot { position: relative; padding: 8px 8px 0 32px; }
+.timeline[data-open="false"] .slot::before, .timeline[data-open="false"] .slot:not(:last-child)::after {
+  content: ""; position: absolute; left: 14px; border-left: 1px solid var(--wire); pointer-events: none;
+}
+.timeline[data-open="false"] .slot::before {
+  top: 0; width: 18px; height: 22px; box-sizing: border-box;
+  border-bottom: 1px solid var(--wire); border-bottom-left-radius: 8px;
+}
+.timeline[data-open="false"] .slot:not(:last-child)::after { top: 14px; bottom: 0; }
+.timeline[data-open="true"] { padding-top: 4px; }
+.timeline[data-open="true"] .slot { padding-block: 4px; min-height: 28px; }
+.slot > .rail { position: absolute; inset: 0 auto 0 4px; width: 20px; }
+.slot:last-child > .rail::after { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .timeline > .event, .slot > .rail { animation: card-in var(--fx-shift) var(--fx-out); }
+  .timeline[data-open="false"] .slot::before, .timeline[data-open="false"] .slot::after {
+    animation: fade var(--fx-shift) linear;
+  }
+}
 
 .card {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; max-width: min(320px, 100vw - 32px); padding: 6px 12px; border-radius: var(--elyx-radius-card);
@@ -67,7 +97,7 @@
 .rail::after {
   content: ""; position: absolute; top: 22px; bottom: -6px; width: 1px; background: var(--elyx-border-strong);
 }
-.event:last-child .rail::after { display: none; }
+.event:last-child > .rail::after { display: none; }
 .line {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   width: 100%; height: var(--elyx-size-subrow-h); text-align: left;
@@ -114,7 +144,6 @@
 .tasks [data-state="now"] i { box-shadow: inset 0 0 0 2px var(--elyx-accent-running); }
 
 @keyframes step-in { from { opacity: 0; transform: scale(.8); } }
-@keyframes slide-in { from { transform: translateX(-20px); } }
 @keyframes leave { to { opacity: 0; } }
 @keyframes card-in { from { opacity: 0; transform: translateY(4px); } }
 @keyframes clip-in { from { transform: translateY(-100%); } }
@@ -123,7 +152,6 @@
 @keyframes counter-out { to { transform: translateY(100%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .step[data-enter] { animation: fade 120ms linear; }
-  .tail[data-enter] { animation: none; }
   .step.gone { display: none; }
   .events[data-state], .events[data-state] > .rows { animation: none; }
   .card[data-state="open"] { animation: fade 120ms linear; }

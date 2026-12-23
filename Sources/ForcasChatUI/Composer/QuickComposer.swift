@@ -71,8 +71,11 @@ public struct QuickComposer: View {
       }.glassControl(disabled: 1).disabled(delivery == nil).padding(.vertical, 6)
         .help(label).accessibilityLabel(Text(verbatim: label))
     }.padding(.leading, 12).padding(.trailing, 6)
-      .glassSurface(
-        .composer(focused: isFocused), in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+      .liquidGlass(
+        in: RoundedRectangle(cornerRadius: 16, style: .continuous),
+        interactive: false,
+        focused: isFocused,
+        fallback: .composer(focused: isFocused)
       )
       .task(id: focusKey) { await claimFocus() }
   }

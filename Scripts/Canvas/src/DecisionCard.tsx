@@ -3,15 +3,16 @@ import { post } from "./bridge";
 import { fold } from "./fold";
 import { Form, forget } from "./Form";
 import { Glyph } from "./glyph";
+import { EventGlyph, type EventIcon } from "./StepGlyph";
 import type { Approval, Question, Receipt, TaskItem } from "./types";
 import { Buttons, Button, Dot, OpenInOrca } from "./ui";
 import s from "./DecisionCard.module.css";
 
 const Head = ({ icon, title, number, busy }: {
-  icon: Approval["icon"]; title: string; number?: string; busy?: boolean;
+  icon: EventIcon; title: string; number?: string; busy?: boolean;
 }) => (
   <header className={s.head}>
-    <Glyph name={icon} tone="ink-primary" /><b>{title}</b>{number && <small>{number}</small>}
+    <EventGlyph running={busy} name={icon} tone="ink-primary" /><b>{title}</b>{number && <small>{number}</small>}
     <span className={s.status}><Dot mark={busy ? "working" : "needsYou"} />{busy ? "Submitting…" : "Needs You"}</span>
   </header>
 );
@@ -24,7 +25,7 @@ export const TaskItemCard = memo(function TaskItemCard({ id, m }: { id: string; 
     return (
       <div className={s.card}>
         <div className={s.heading}>
-          <Head icon="list-checks" title={m.title} number={`#${m.number}`} />
+          <Head icon="clipboard-list" title={m.title} number={`#${m.number}`} />
           <p className={s.prompt}>{m.asks[0]?.prompt}</p>
         </div>
         <footer className={s.foot}><small>{m.note}</small><OpenInOrca itemId={id} /></footer>
@@ -34,7 +35,7 @@ export const TaskItemCard = memo(function TaskItemCard({ id, m }: { id: string; 
   const draft = `${m.uid}:${m.questionId}`;
   return (
     <Form
-      key={draft} draft={draft} icon="list-checks" title={m.title} number={`#${m.number}`} asks={m.asks}
+      key={draft} draft={draft} icon="clipboard-list" title={m.title} number={`#${m.number}`} asks={m.asks}
       phase={m.phase} note={m.note} waiting={m.waiting}
       onSubmit={answers => post({ action: "answerItem", uid: m.uid, questionId: m.questionId, answers })}
     />
@@ -47,7 +48,7 @@ export const QuestionCard = memo(function QuestionCard({ id, m }: { id: string; 
   if (m.phase === "host" || !first) {
     return (
       <div className={s.card}>
-        <Head icon="list-checks" title={first?.prompt ?? "Question"} />
+        <Head icon="circle-help" title={first?.prompt ?? "Question"} />
         <footer className={s.foot}><small>{m.note}</small><OpenInOrca itemId={id} /></footer>
       </div>
     );
@@ -59,7 +60,7 @@ function Asked({ id, m }: { id: string; m: Question }) {
   const one = m.asks.length === 1 ? m.asks[0]!.prompt : m.asks[0]!.header ?? "Questions";
   return (
     <Form
-      draft={id} icon="chat-bubble" title={one} asks={m.asks} phase={m.phase} note={m.note}
+      draft={id} icon="circle-help" title={one} asks={m.asks} phase={m.phase} note={m.note}
       extra={m.cancel && <Button label="Cancel" disabled={m.phase === "submitting"} onClick={() => post({ action: "cancelPrompt", itemId: id })} />}
       onSubmit={answers => post({ action: "answerQuestion", itemId: id, answers })}
     />
@@ -69,10 +70,11 @@ function Asked({ id, m }: { id: string; m: Question }) {
 // elyx: blocks/decision-cards.elyx#approvalCard, #planApprovalCard, #approvalSubmitting
 export const ApprovalCard = memo(({ id, m }: { id: string; m: Approval }) => {
   const busy = m.phase === "submitting";
+  const icon = m.icon === "list-checks" ? "clipboard-check" : m.icon === "shield" ? "shield-check" : m.icon;
   return (
     <div className={s.card} data-busy={busy || undefined}>
       <div className={s.heading}>
-        <Head icon={m.icon} title={m.title} busy={busy} />
+        <Head icon={icon} title={m.title} busy={busy} />
         {m.prompt && <p className={s.why}>{m.prompt}</p>}
       </div>
       {m.code.map((c, i) => <pre key={i} className={s.code} data-mono={c.mono || undefined}>{c.text}</pre>)}
@@ -108,10 +110,22 @@ export const ReceiptLine = memo(({ id, m, live }: { id: string; m: Receipt; live
         type="button" ref={line} className={`${s.receipt} ${live ? s.fold : ""}`} aria-expanded={many ? open : undefined}
         onClick={() => many && fold(() => setOpen(!open))}
       >
-        <Glyph name={m.icon} /><span>{m.lead}</span>{m.strong && <b>{m.strong}</b>}{m.code && <code>{m.code}</code>}
+        <EventGlyph name={receiptIcon(m)} /><span>{m.lead}</span>{m.strong && <b>{m.strong}</b>}{m.code && <code>{m.code}</code>}
         {m.time && <small>{m.time}</small>}{many && <Glyph name="chevron-right" />}
       </button>
       {open && m.lines!.map((l, i) => <p key={i} className={s.pair}><span>{l.ask}</span><b>{l.reply}</b></p>)}
     </div>
   );
 });
+
+export function receiptIcon(m: Receipt): EventIcon {
+  if (m.icon === "minus") {
+    if (m.strong === "Replaced by a newer question") return "replace";
+    if (m.strong === "Closed") return "circle-slash";
+  }
+  if (m.icon === "check") {
+    if (m.lead === "Answered" || m.lines?.length) return "message-square-reply";
+    if (m.lead === "Approved") return "square-check-big";
+  }
+  return m.icon;
+}

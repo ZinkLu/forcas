@@ -19,10 +19,11 @@ import "resources/assets/fold-vertical.svg" as compaction
 import "resources/assets/copy.svg" as copyGlyph
 import "resources/assets/chevron-right.svg" as closed
 import "resources/assets/chevron-down.svg" as opened
+import "resources/assets/item-cancelled.svg" as cancelled
 
-// Everything an Agent does between two messages shares one strip. Each step appends one glyph in order.
-// Thought, tool call, text between tool calls and compaction all stack. Decisions, dispatches, reports,
-// previews and answers never do. They end the strip above, and the next step starts a new one.
+// Everything an Agent does between two messages shares one tight pure-icon strip.
+// Each step appends one circular glyph badge in order; cards surfaced by default tether below
+// via a slender connector line and return to their chronological slot when the stack opens.
 @variants(activityStepHover, activityStepActive, activityStepFailed)
 export activityStep = frame {
   doc: "Thought sparkles, Read file, Search magnifier, Edit pencil, Run prompt, Web globe, MCP plug, Subagent bot, Tasks checklist, Text bubble, Compaction fold.",
@@ -35,7 +36,9 @@ export activityStep = frame {
   width: 20px,
   height: 20px,
   layout: {stack: {justify-content: .center, align-items: .center}},
-  corner-radius: l.radius.avatar,
+  fill: [c.surface.sheet, {color: c.surface.sheet, visible: .false}],
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: l.radius.pill,
   children: glyph,
 
   glyph = asset {
@@ -50,7 +53,9 @@ export activityStepHover = frame : activityStep {
   doc: .nil,
   left: 464px,
   top: 80px,
-  fill[0].color: c.surface.lens-active,
+  border[0].color: c.border.glass-edge,
+  fill[1].color: c.surface.lens-active,
+  fill[1].visible: .true,
 
   glyph {
     fill[0].color: c.ink.primary,
@@ -75,7 +80,9 @@ export activityStepActive = frame : activityStep {
   },
   left: 848px,
   top: 80px,
-  fill[0].color: c.accent.needs-you-soft,
+  border[0].color: c.accent.needs-you-border,
+  fill[1].color: c.accent.needs-you-soft,
+  fill[1].visible: .true,
 
   glyph {
     fill[0].color: c.accent.running,
@@ -87,14 +94,17 @@ export activityStepFailed = frame : activityStep {
   doc: .nil,
   left: 1024px,
   top: 80px,
+  border[0].color: opacity(c.accent.error, 20%),
+  fill[1].color: c.accent.error-soft,
+  fill[1].visible: .true,
 
   glyph {
-    fill[0].color: c.accent.error,
+    fill[0].color: opacity(c.accent.error, 68%),
     contents: run
   }
 }
 
-// The strip hugs its glyphs, so it reads as a footnote beside full-width text.
+// The collapsed strip shows tightly stacked icons only, so it stays quiet beside the conversation.
 @variants(
   activityStackHover,
   activityStackRunning,
@@ -106,7 +116,7 @@ export activityStepFailed = frame : activityStep {
   activityStackLong
 )
 export activityStack = frame {
-  doc: "Collapsed. Click anywhere on the strip to open the events in place. Hover shows the totals, and hover on a glyph shows that step.",
+  doc: "Collapsed pure-icon stack. Tightly overlapped glyphs keep the header quiet; hover shows totals, click unfolds all steps in place.",
   meta: {
     height: 28,
     identity: "first step id",
@@ -116,30 +126,31 @@ export activityStack = frame {
   left: 320px,
   top: 240px,
   height: l.size.subrow-h,
-  layout: {stack: {align-items: .center, item-gap: 8px}},
+  layout: {stack: {align-items: .center, item-gap: 4px}},
   fill: c.surface.sheet-subtle,
-  corner-radius: l.radius.sm,
-  padding: [0px, 8px, 0px, 4px],
+  border: {color: c.border.hairline, width: l.size.hairline},
+  corner-radius: l.radius.pill,
+  padding: [0px, 4px],
   children: [steps, failure, now, summary, chevron],
 
   steps = frame {
-    layout: {stack: {align-items: .center}},
+    layout: {stack: {align-items: .center, item-gap: -5px}},
     children: [earlier, s1, s2, s3, s4, s5, s6, s7, s8],
 
     earlier = frame {
       height: 20px,
       display: .none,
       layout: {stack: {align-items: .center}},
-      padding: [0px, 4px],
+      padding: [0px, 9px, 0px, 4px],
       children: count,
 
       count = text {
-        fill: c.ink.secondary,
+        fill: c.ink.tertiary,
         contents: "+14",
-        font-size: n.typeSize.caption,
+        font-size: n.typeSize.micro,
         font-family: f.family.ui,
         font-style: "Medium",
-        line-height: n.lineHeight.caption,
+        line-height: n.lineHeight.micro,
         font-features: .tabular-figures,
         vertical-align: .center
       }
@@ -192,12 +203,12 @@ export activityStack = frame {
 
   failure = text {
     display: .none,
-    fill: c.accent.error,
+    fill: opacity(c.accent.error, 48%),
     contents: "1 failed",
-    font-size: n.typeSize.label,
+    font-size: n.typeSize.micro,
     font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.label,
+    font-style: "Regular",
+    line-height: n.lineHeight.micro,
     font-features: .tabular-figures,
     vertical-align: .center
   }
@@ -245,6 +256,7 @@ export activityStack = frame {
   }
 
   summary = text {
+    display: .none,
     fill: c.ink.secondary,
     contents: "8 steps · 42s",
     font-size: n.typeSize.label,
@@ -258,6 +270,7 @@ export activityStack = frame {
   chevron = asset {
     width: l.size.icon,
     height: l.size.icon,
+    display: .none,
     fill: c.ink.tertiary,
     contents: closed
   }
@@ -267,53 +280,29 @@ export activityStackHover = frame : activityStack {
   doc: .nil,
   left: 1200px,
   top: 240px,
+  padding-right: 6px,
   fill[0].color: c.surface.sheet-hover,
 
-  summary {
-    fill[0].color: c.ink.primary
-  }
-
   chevron {
-    fill[0].color: c.ink.primary
+    fill[0].color: c.ink.secondary,
+    display: .visible
   }
 }
 
 export activityStackThinking = frame : activityStack {
-  doc: "The first step of a turn. The label becomes the summary once the thought ends.",
+  doc: "First step of a turn. A single warm animated glyph until the next step appends.",
   left: 2080px,
   top: 240px,
 
-  summary {
-    display: .none
-  }
-
-  now {
-    words {
-      target {
-        display: .none
-      }
-
-      verb {
-        contents: "Thinking"
-      }
-    }
-
-    elapsed {
-      contents: "0:08"
-    }
-
-    display: .visible
-  }
-
   steps {
     overrides: [
+      remove(activityStack.steps.s8),
+      remove(activityStack.steps.s7),
       remove(activityStack.steps.s6),
       remove(activityStack.steps.s4),
-      remove(activityStack.steps.s3),
-      remove(activityStack.steps.s7),
       remove(activityStack.steps.s5),
-      remove(activityStack.steps.s2),
-      remove(activityStack.steps.s8)
+      remove(activityStack.steps.s3),
+      remove(activityStack.steps.s2)
     ],
 
     @with-variant(activityStepActive)
@@ -326,28 +315,20 @@ export activityStackThinking = frame : activityStack {
 }
 
 export activityStackRunning = frame : activityStack {
-  doc: "A new step fades and scales in from 0.8 over 180 ms, and the label slides right with it. The strip never wraps. Only the last glyph is warm. Transform and opacity only, at 60 fps.",
+  doc: "A new step fades and scales into the tight stack over 180 ms. Only the newest glyph is warm.",
   meta: {
     fps: 60,
-    motion: "append 180 ms ease-out, label translate-x 20 pt",
+    motion: "append 180 ms ease-out, scale 0.8 to 1",
     reduceMotion: "opacity 120 ms"
   },
   left: 320px,
   top: 400px,
 
-  summary {
-    display: .none
-  }
-
-  now {
-    display: .visible
-  }
-
   steps {
     overrides: [
-      remove(activityStack.steps.s6),
+      remove(activityStack.steps.s8),
       remove(activityStack.steps.s7),
-      remove(activityStack.steps.s8)
+      remove(activityStack.steps.s6)
     ],
 
     @with-variant(activityStepActive)
@@ -356,34 +337,10 @@ export activityStackRunning = frame : activityStack {
 }
 
 export activityStackWriting = frame : activityStack {
-  doc: "Text is arriving right under the strip. It becomes a step once another step follows. If the turn ends first, that text is the answer, the glyph fades out and the totals return.",
-  meta: {
-    end: "glyph fades out in 90 ms, then the totals fade in, 180 ms in all"
-  },
+  doc: "Text arriving directly under the strip appends a warm text glyph; if the turn ends first, it fades out quietly.",
+  meta: {end: "glyph fades out in 90 ms"},
   left: 2080px,
   top: 560px,
-
-  summary {
-    display: .none
-  }
-
-  now {
-    words {
-      target {
-        display: .none
-      }
-
-      verb {
-        contents: "Writing"
-      }
-    }
-
-    elapsed {
-      contents: "0:05"
-    }
-
-    display: .visible
-  }
 
   steps {
     overrides: [insert(s9, after = activityStack.steps.s8)]
@@ -399,9 +356,10 @@ export activityStackWriting = frame : activityStack {
 }
 
 export activityStackFailed = frame : activityStack {
-  doc: "A failure the Agent did not recover from stays on the closed strip.",
+  doc: "Unrecovered failure stays visible on the strip as micro, low-opacity text that never competes with chat copy.",
   left: 1200px,
   top: 400px,
+  padding-right: 8px,
 
   failure {
     display: .visible
@@ -414,20 +372,19 @@ export activityStackFailed = frame : activityStack {
 }
 
 export activityStackStopped = frame : activityStack {
-  doc: "Stopped by the person. No warning color.",
+  doc: "Stopped by the user. Ends with a quiet neutral cancelled glyph and no warning color.",
   left: 2080px,
   top: 400px,
 
-  summary {
-    contents: "Stopped · 5 steps · 12s"
-  }
-
   steps {
-    overrides: [
-      remove(activityStack.steps.s6),
-      remove(activityStack.steps.s7),
-      remove(activityStack.steps.s8)
-    ]
+    overrides: [remove(activityStack.steps.s8), remove(activityStack.steps.s7)],
+
+    s6 {
+      glyph {
+        fill[0].color: c.ink.tertiary,
+        contents: cancelled
+      }
+    }
   }
 }
 
@@ -442,12 +399,12 @@ export activityStackShort = frame : activityStack {
 
   steps {
     overrides: [
+      remove(activityStack.steps.s8),
+      remove(activityStack.steps.s7),
       remove(activityStack.steps.s6),
       remove(activityStack.steps.s4),
-      remove(activityStack.steps.s3),
-      remove(activityStack.steps.s7),
       remove(activityStack.steps.s5),
-      remove(activityStack.steps.s8)
+      remove(activityStack.steps.s3)
     ],
 
     s2 {
@@ -497,6 +454,12 @@ export activityStackLong = frame : activityStack {
     s4 {
       glyph {
         contents: web
+      }
+    }
+
+    s5 {
+      glyph {
+        contents: read
       }
     }
 
@@ -1475,10 +1438,263 @@ export activityOutputFailed = frame : activityOutput {
   }
 }
 
+// Self-contained cards pulled out by default under a collapsed stack.
+// Connected to the icon stack above via a slender hairline; they rejoin the timeline when expanded.
+export activityExposedDiff = frame {
+  doc: "Default-surfaced edit card. Shows the file header and diff preview while the rest of the stack stays collapsed.",
+  left: 320px,
+  top: 1544px,
+  width: 552px,
+  layout: {stack: {direction: .column, align-items: .stretch}},
+  fill: c.surface.sheet-subtle,
+  border: {color: c.border.subtle, width: l.size.hairline},
+  corner-radius: l.radius.sm,
+  overflow: .clip,
+  children: [header, diff],
+
+  header = frame {
+    width: 100%,
+    height: l.size.subrow-h,
+    layout: {
+      grid: {
+        columns: [12px, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    border: {color: c.border.hairline, width: l.size.hairline, sides: .bottom},
+    padding: [0px, 12px],
+    children: [glyph, title, metrics],
+
+    glyph = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.secondary,
+      contents: edit
+    }
+
+    title = frame {
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [verb, target],
+
+      verb = text {
+        fill: c.ink.secondary,
+        contents: "Edited",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+
+      target = text {
+        fill: c.ink.primary,
+        contents: "ChatTranscript.swift",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    metrics = frame {
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [added, removed],
+
+      added = text {
+        fill: c.accent.diff-add-ink,
+        contents: "+18",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      removed = text {
+        fill: c.accent.diff-del-ink,
+        contents: "−6",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+    }
+  }
+
+  diff = frame : activityDiff {
+    doc: .nil,
+    width: 100%,
+    corner-radius: 0px,
+    fill[0].visible: .false
+  }
+}
+
+export activityExposedFailed = frame {
+  doc: "Default-surfaced failure card. Surfaces the failing command lines while keeping the header error copy quiet.",
+  left: 1240px,
+  top: 1544px,
+  width: 552px,
+  layout: {stack: {direction: .column, align-items: .stretch}},
+  fill: c.surface.sheet-subtle,
+  border: {color: c.border.subtle, width: l.size.hairline},
+  corner-radius: l.radius.sm,
+  overflow: .clip,
+  children: [header, output],
+
+  header = frame {
+    width: 100%,
+    height: l.size.subrow-h,
+    layout: {
+      grid: {
+        columns: [12px, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    border: {color: c.border.hairline, width: l.size.hairline, sides: .bottom},
+    padding: [0px, 12px],
+    children: [glyph, title, status],
+
+    glyph = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: opacity(c.accent.error, 68%),
+      contents: run
+    }
+
+    title = frame {
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [verb, target],
+
+      verb = text {
+        fill: c.ink.secondary,
+        contents: "Ran",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+
+      target = text {
+        fill: c.ink.primary,
+        contents: "swift test --filter TranscriptTests",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    status = text {
+      fill: opacity(c.accent.error, 52%),
+      contents: "1 of 48 failed",
+      font-size: n.typeSize.micro,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
+  }
+
+  output = frame : activityOutputFailed {
+    doc: .nil,
+    width: 100%,
+    corner-radius: 0px,
+    fill[0].visible: .false
+  }
+}
+
+// State flow · 1: Collapsed pure icons -> 2: Collapsed + linked default card -> 3: Expanded merged in original order.
+export activityStackCollapsedState = frame {
+  doc: "1 · Collapsed (icons only). Tightly overlapped step glyphs with no header copy or surfaced cards.",
+  left: 320px,
+  top: 1800px,
+  width: 592px,
+  layout: {stack: {direction: .column}},
+  connections: {target: activityStackLinked, label: "Default card surfaced"},
+  children: strip,
+
+  strip = frame : activityStack {
+    doc: .nil
+  }
+}
+
+export activityStackLinked = frame {
+  doc: "2 · Collapsed + linked card. A slender hairline connects the default-surfaced edit card directly to the icon stack above.",
+  left: 1240px,
+  top: 1800px,
+  width: 592px,
+  layout: {stack: {direction: .column}},
+  connections: {target: activityStackOpen, label: "Click stack"},
+  children: [strip, branch],
+
+  strip = frame : activityStack {
+    doc: .nil,
+
+    steps {
+      s5 {
+        border[0].color: c.border.glass-edge,
+
+        glyph {
+          fill[0].color: c.ink.primary
+        }
+      }
+    }
+  }
+
+  branch = frame {
+    width: 100%,
+    layout: {grid: {columns: [28px, 1fr], rows: 1fr}},
+    padding: [0px, 8px, 0px, 4px],
+    children: [connector, cardSlot],
+
+    connector = frame {
+      width: 28px,
+      height: 100%,
+      children: elbow,
+
+      elbow = frame {
+        left: 10px,
+        top: 0px,
+        width: 18px,
+        height: 22px,
+        border: {
+          color: opacity(c.ink.tertiary, 36%),
+          width: l.size.rule,
+          sides: [.bottom, .left]
+        },
+        corner-radius: [0px, 0px, 0px, 8px]
+      }
+    }
+
+    cardSlot = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, align-items: .stretch}},
+      padding: [8px, 0px, 0px],
+      children: card,
+
+      card = frame : activityExposedDiff {
+        doc: .nil,
+        width: 100%
+      }
+    }
+  }
+}
+
 // The strip becomes the header of the open list and does not move. The next click closes it.
 @variants(activityStackLive, activityStackFailedOpen)
 export activityStackOpen = frame {
-  doc: "Open. Events unfold under the strip in 220 ms. The list clips open while its rows fade in, and the history below moves by transform. The strip under the pointer never moves. Closing reverses it. 60 fps, or an instant swap under Reduce Motion.",
+  doc: "3 · Expanded in original order. Clicking the stack unfolds all steps on the same rail; step 5 returns in place with no duplicate card below.",
   meta: {
     fps: 60,
     motion: "220 ms ease-out, clip and translate-y",
@@ -1486,22 +1702,20 @@ export activityStackOpen = frame {
     state: "kept per strip while the chat stays open",
     web: "Scripts/Canvas/src/Strip.tsx#Events (new)"
   },
-  left: 320px,
-  top: 1520px,
+  left: 2160px,
+  top: 1800px,
   width: 592px,
   layout: {stack: {direction: .column, item-gap: 4px}},
   children: [strip, events],
 
   strip = frame : activityStack {
     doc: .nil,
-
-    summary {
-      fill[0].color: c.ink.primary
-    }
+    padding-right: 6px,
 
     chevron {
       fill[0].color: c.ink.secondary,
-      contents: opened
+      contents: opened,
+      display: .visible
     }
   }
 
@@ -1653,15 +1867,123 @@ export activityStackOpen = frame {
   }
 }
 
+export activityStackLinkedMulti = frame {
+  doc: "Collapsed + multiple linked cards. One continuous spine branches to each default-surfaced card while stack error copy stays quiet.",
+  left: 320px,
+  top: 2320px,
+  width: 592px,
+  layout: {stack: {direction: .column}},
+  connections: {target: activityStackFailedOpen, label: "Click stack"},
+  children: [strip, first, second],
+
+  strip = frame : activityStackFailed {
+    doc: .nil,
+
+    steps {
+      s5 {
+        border[0].color: c.border.glass-edge,
+
+        glyph {
+          fill[0].color: c.ink.primary
+        }
+      }
+    }
+  }
+
+  first = frame {
+    width: 100%,
+    layout: {grid: {columns: [28px, 1fr], rows: 1fr}},
+    padding: [0px, 8px, 0px, 4px],
+    children: [connector, cardSlot],
+
+    connector = frame {
+      width: 28px,
+      height: 100%,
+      children: [spine, elbow],
+
+      spine = frame {
+        left: 10px,
+        top: 14px,
+        bottom: 0px,
+        width: l.size.rule,
+        fill: opacity(c.ink.tertiary, 36%)
+      }
+
+      elbow = frame {
+        left: 10px,
+        top: 0px,
+        width: 18px,
+        height: 22px,
+        border: {
+          color: opacity(c.ink.tertiary, 36%),
+          width: l.size.rule,
+          sides: [.bottom, .left]
+        },
+        corner-radius: [0px, 0px, 0px, 8px]
+      }
+    }
+
+    cardSlot = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, align-items: .stretch}},
+      padding: [8px, 0px, 0px],
+      children: card,
+
+      card = frame : activityExposedDiff {
+        doc: .nil,
+        width: 100%
+      }
+    }
+  }
+
+  second = frame {
+    width: 100%,
+    layout: {grid: {columns: [28px, 1fr], rows: 1fr}},
+    padding: [0px, 8px, 0px, 4px],
+    children: [connector, cardSlot],
+
+    connector = frame {
+      width: 28px,
+      height: 100%,
+      children: elbow,
+
+      elbow = frame {
+        left: 10px,
+        top: 0px,
+        width: 18px,
+        height: 22px,
+        border: {
+          color: opacity(c.ink.tertiary, 36%),
+          width: l.size.rule,
+          sides: [.bottom, .left]
+        },
+        corner-radius: [0px, 0px, 0px, 8px]
+      }
+    }
+
+    cardSlot = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, align-items: .stretch}},
+      padding: [8px, 0px, 0px],
+      children: card,
+
+      card = frame : activityExposedFailed {
+        doc: .nil,
+        width: 100%
+      }
+    }
+  }
+}
+
 export activityStackLive = frame : activityStackOpen {
   doc: "Open while running. New rows join at the end, and the newest shows its last output. Rows above never move.",
-  left: 1200px,
-  top: 1520px,
+  left: 2160px,
+  top: 2320px,
 
   events {
     overrides: [
-      remove(activityStackOpen.events.words),
-      remove(activityStackOpen.events.check)
+      remove(activityStackOpen.events.check),
+      remove(activityStackOpen.events.words)
     ],
 
     build {
@@ -1707,32 +2029,10 @@ export activityStackLive = frame : activityStackOpen {
   }
 
   strip {
-    summary {
-      display: .none
-    }
-
-    now {
-      elapsed {
-        contents: "0:31"
-      }
-
-      words {
-        target {
-          contents: "swift build"
-        }
-
-        verb {
-          contents: "Running"
-        }
-      }
-
-      display: .visible
-    }
-
     steps {
       overrides: [
-        remove(activityStack.steps.s7),
-        remove(activityStack.steps.s8)
+        remove(activityStack.steps.s8),
+        remove(activityStack.steps.s7)
       ],
 
       @with-variant(activityStepActive)
@@ -1747,9 +2047,9 @@ export activityStackLive = frame : activityStackOpen {
 }
 
 export activityStackFailedOpen = frame : activityStackOpen {
-  doc: "A failed command opens with the lines that explain it.",
-  left: 2080px,
-  top: 1520px,
+  doc: "Expanded with multiple cards restored in order. Both the edit diff (step 5) and failed test output (step 8) sit back in their true slots.",
+  left: 1240px,
+  top: 2320px,
 
   events {
     @with-variant(activityEventFailed)
@@ -1770,12 +2070,11 @@ export activityStackFailedOpen = frame : activityStackOpen {
         }
       }
     }
-
-    @with-variant(activityEdit)
-    change {}
   }
 
   strip {
+    padding-right: 8px,
+
     failure {
       display: .visible
     }

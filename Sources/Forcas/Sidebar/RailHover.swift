@@ -39,6 +39,8 @@ final class RailHover: ObservableObject {
   var launchPanel: CGRect = .zero
   /// A click, or a field somebody types in, keeps the panel wherever the pointer goes.
   @Published private(set) var isLocked = false
+  /// A click on a rail icon pins its group popover until dismissed or another chat is chosen.
+  @Published private(set) var isGroupPinned = false
   /// Runs before a panel shows and after it closed, so its form is there with it.
   var onLaunch: (LaunchPlace?) -> Void = { _ in }
 
@@ -57,7 +59,7 @@ final class RailHover: ObservableObject {
   private var overChild = false
 
   func enter(_ target: CompanionTarget, anchor: CGRect, immediate: Bool = false) {
-    guard !isLocked || immediate else { return }
+    guard (!isLocked && !isGroupPinned) || immediate else { return }
     opening?.cancel()
     exiting?.cancel()
     exiting = nil
@@ -69,6 +71,24 @@ final class RailHover: ObservableObject {
     } else {
       opening = delayed(.milliseconds(90)) { $0.openGroup() }
     }
+  }
+
+  /// Opens the group's popover immediately and pins it so clicks work without hover timing;
+  /// clicking the same pinned icon again toggles it closed.
+  func togglePinned(_ target: CompanionTarget, anchor: CGRect) {
+    if group?.id == target, isGroupPinned {
+      closeGroup()
+      return
+    }
+    opening?.cancel()
+    exiting?.cancel()
+    exiting = nil
+    pendingGroup = nil
+    cancelLaunch()
+    isGroupPinned = true
+    overGroup = false
+    group = Target(id: target, anchor: anchor)
+    origin = initialOrigin(in: anchor)
   }
 
   private func openGroup() {
@@ -201,7 +221,8 @@ final class RailHover: ObservableObject {
     } else if launch != nil && childExit == nil {
       childExit = delayed(.milliseconds(140)) { $0.cancelLaunch() }
     }
-    if childSafe || overGroup || pendingGroup != nil || protected(group?.anchor, from: origin, to: groupPanel)
+    if isGroupPinned || childSafe || overGroup || pendingGroup != nil
+      || protected(group?.anchor, from: origin, to: groupPanel)
     {
       exiting?.cancel()
       exiting = nil
@@ -273,6 +294,7 @@ final class RailHover: ObservableObject {
   private func leaveGroup() {
     opening?.cancel()
     pendingGroup = nil
+    isGroupPinned = false
     if group != nil { group = nil }
     exiting?.cancel()
     exiting = nil

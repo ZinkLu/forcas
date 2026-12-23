@@ -12,9 +12,9 @@ public enum DockEdge: String, CaseIterable, Sendable {
 public enum DockHost: Equatable, Sendable {
   /// The camera housing of a MacBook.
   case hardware
-  /// A menu bar with a background of its own.
+  /// Docked beneath the macOS Menu Bar on displays without a notch or away from the camera housing.
   case menuBar
-  /// The bare edge. The notch brings its own glass.
+  /// A bare screen edge (left, right, bottom, or top when the Menu Bar is hidden).
   case glass(DockEdge)
 
   public var edge: DockEdge {
@@ -70,7 +70,7 @@ public struct DockPlacement: Equatable, Sendable {
   public func host(on display: DisplayGeometry, bar: MenuBarState) -> DockHost {
     guard edge == .top else { return .glass(edge) }
     if onHousing, display.notch != nil { return .hardware }
-    return bar == .opaque ? .menuBar : .glass(.top)
+    return bar != .hidden && display.barHeight > 0 ? .menuBar : .glass(.top)
   }
 
   /// While the display of this place is away, the same place on another one stands in for it. The stored

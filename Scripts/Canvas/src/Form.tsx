@@ -1,7 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { fold } from "./fold";
 import { Glyph } from "./glyph";
-import type { Ask, Glyphs, Phase, Pick } from "./types";
+import { EventGlyph, type EventIcon } from "./StepGlyph";
+import type { Ask, Phase, Pick } from "./types";
 import { Button, Dot, Ring } from "./ui";
 import s from "./DecisionCard.module.css";
 
@@ -19,7 +20,7 @@ export const composing = (e: { nativeEvent: KeyboardEvent; keyCode: number }) =>
   e.nativeEvent.isComposing || e.keyCode === 229;
 
 type Props = {
-  draft: string; icon: Glyphs; title: ReactNode; number?: string; asks: Ask[]; phase: Phase; note?: string;
+  draft: string; icon: EventIcon; title: ReactNode; number?: string; asks: Ask[]; phase: Phase; note?: string;
   waiting?: boolean; extra?: ReactNode; onSubmit: (picks: Pick[]) => void;
 };
 /** One question after the other, with replies to choose and a line for own words.
@@ -92,7 +93,7 @@ export function Form({ draft, icon, title, number, asks, phase, note, waiting, e
     >
       <div className={s.heading}>
         <header className={s.head}>
-          <Glyph name={icon} tone="ink-primary" />
+          <EventGlyph running={busy} name={icon} tone="ink-primary" />
           <b id={id}>{title}</b>{number && <small>{number}</small>}
           <span className={s.status}><Dot mark={busy ? "working" : "needsYou"} />{busy ? "Submitting…" : "Needs You"}</span>
         </header>

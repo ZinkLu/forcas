@@ -44,6 +44,10 @@ public struct ChatCallbacks {
   public var openFile: ((String) -> Void)?
   public var viewDetails: ((OrcaChatItem) async -> OrcaChatItem?)?
   public var openURL: ((URL) -> Void)?
+  /// Opens a Bot item's page by its number (`item:<n>` Markdown links) in the host's Items view.
+  public var openItem: ((Int) -> Void)?
+  /// Opens a Bot, one of its chats or an Orca deep link (`bot:`, `bot-chat:`, `conversation:`, `orca:`).
+  public var openCustomLink: ((URL) -> Void)?
   /// Opens a file by the path that a message links. The host decides whether it may be shown.
   public var openPath: ((String) -> Void)?
   /// Opens a page the Agent drew, by its file name and title. Nil: it opens over the chat.

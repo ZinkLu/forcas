@@ -1,16 +1,92 @@
 import type { ReactNode } from "react";
 import { post } from "./bridge";
+import { jumpToItemInStream } from "./itemJump";
+import s from "./Markdown.module.css";
 
 const web = /^(https?:\/\/[^/]|mailto:.)/i;
+/** Orca's item link target (`bot-item-references.ts` in Orca): `item:` plus 1–10 digits and no leading zero. */
+const itemTarget = /^item:([1-9]\d{0,9})$/;
+const botMention = /^bot:([A-Za-z0-9_-]{1,128})$/;
+const botChatMention = /^bot-chat:([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})$/;
+/** Schemes that jump inside Orca or Forcas, never paths on a disk (`item:3` would otherwise pass `:\d+`). */
+const appScheme = /^(?:item|bot|bot-chat|conversation|orca|orca-mention|orca-paste|orca-image):/i;
+
+/** The Bot item number an `item:<n>` link target names, or null (`item:0`, `item:01`, `item://3` are not links). */
+export const itemNumber = (url: string): number | null => {
+  const match = itemTarget.exec(url.trim());
+  const digits = match?.[1];
+  return digits ? Number(digits) : null;
+};
+
 /** `Sources/A.swift:12`, `/srv/a.md`, `C:\\a.md` or `file:///srv/a.md`. Swift decides again, and the host has the last word. */
 export const isPath = (url: string) =>
   /^file:\/\/[^/]*\/./i.test(url) || /^[a-z]:([\\/]|%5C)/i.test(url)
-  || (!!url && !/^(#|\/\/|\\\\)/.test(url) && !/^[^/]*:(?![\d:]+(#|$))/.test(url));
+  || (!!url && !appScheme.test(url) && !/^(#|\/\/|\\\\)/.test(url) && !/^[^/]*:(?![\d:]+(#|$))/.test(url));
+
+function plainWords(children: ReactNode): string | null {
+  if (typeof children === "string") return children;
+  if (Array.isArray(children) && children.every(c => typeof c === "string")) return children.join("");
+  return null;
+}
+
+function ActionLink({ title, onOpen, children }: { title: string; onOpen: () => void; children?: ReactNode }) {
+  return (
+    <a
+      role="link" tabIndex={0} title={title}
+      onClick={e => { e.preventDefault(); e.stopPropagation(); onOpen(); }}
+      onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); onOpen(); } }}
+    >{children}</a>
+  );
+}
+
+function MentionChip({ title, onOpen, children }: { title?: string; onOpen?: () => void; children?: ReactNode }) {
+  if (!onOpen) return <span className={s.mention} title={title}>{children}</span>;
+  return (
+    <span
+      role="link" tabIndex={0} title={title} className={`${s.mention} ${s.mentionLink}`}
+      onClick={e => { e.preventDefault(); e.stopPropagation(); onOpen(); }}
+      onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); onOpen(); } }}
+    >{children}</span>
+  );
+}
 
 /** What leads nowhere is not drawn as a link. */
 export function Link({ url, children }: { url: string; children?: ReactNode }) {
   const open = () => post({ action: "openLink", url });
+  const trimmedUrl = url.trim();
+
+  // `[Title](item:123)`: jumps to the item's Needs You bubble in this stream first. Only when the stream
+  // has no bubble for that number does it ask Swift to open the Items drawer. Other `item:` stays text.
+  if (/^item:/i.test(trimmedUrl)) {
+    const number = itemNumber(trimmedUrl);
+    if (number === null) return <>{children}</>;
+    const jump = () => { if (!jumpToItemInStream(number)) open(); };
+    return <ActionLink title={`Go to item #${number}`} onOpen={jump}>{children}</ActionLink>;
+  }
+  // Slack mention tokens render as plain mention chips, as in Orca.
+  if (trimmedUrl.toLowerCase() === "orca-mention:") return <MentionChip>{children}</MentionChip>;
+  // `[Bot: Name](bot-chat:<botId>/<chatId>)`: an accent mention chip that opens that chat of the Bot.
+  const chatPick = botChatMention.exec(trimmedUrl);
+  if (chatPick) {
+    const name = plainWords(children);
+    const chatId = chatPick[2] ?? "";
+    const label = name !== null ? `@${name.startsWith("Bot: ") ? name.slice(5) : name} › chat ${chatId.slice(0, 6)}` : children;
+    return <MentionChip title="Open chat" onOpen={open}>{label}</MentionChip>;
+  }
+  // `[Bot: Name](bot:<botId>)`: a mention chip that opens the Bot on this host.
+  const botPick = botMention.exec(trimmedUrl);
+  if (botPick) {
+    const name = plainWords(children);
+    const label = name !== null ? `@${name.startsWith("Bot: ") ? name.slice(5) : name}` : children;
+    return <MentionChip title="Open bot" onOpen={open}>{label}</MentionChip>;
+  }
+  // Bot tokens bound to another paired host stay quiet chips; Forcas cannot open them on this host.
+  if (/^bot:/i.test(trimmedUrl)) return <MentionChip>{children}</MentionChip>;
+
   if (web.test(url)) return <a href={url} title={url} onClick={e => { e.preventDefault(); open(); }}>{children}</a>;
+  if (/^(?:conversation|orca):/i.test(trimmedUrl)) {
+    return <ActionLink title={decoded(trimmedUrl)} onOpen={open}>{children}</ActionLink>;
+  }
   if (!isPath(url)) return <>{children}</>;
   // Without `href`, which WebKit would complete with the place of this page inside the app.
   return (
