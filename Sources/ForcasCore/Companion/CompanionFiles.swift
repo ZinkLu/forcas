@@ -22,18 +22,31 @@ extension CompanionStore {
 
   /// Starts one row for everything that was chosen or dropped together.
   /// - Parameter folder: From the root of the files on screen.
-  public func upload(_ urls: [URL], to folder: [String] = []) {
-    guard !urls.isEmpty, fileAccess.takesDrops(), let place = files.place else { return }
-    transfers.upload(urls, to: folder, in: place)
-  }
+  public func upload(_ urls: [URL], to folder: [String] = []) { uploader(to: folder)?(urls) }
 
   /// - Returns: Nil when these files can't be fetched.
   @discardableResult
   public func download(
     _ file: WorkspaceFile, to destination: DownloadDestination = .downloads
   ) -> FileTransfer? {
-    files.place.map {
-      transfers.download(file.components, isFolder: file.isDirectory, from: $0, to: destination)
+    downloader(of: file)?(destination)
+  }
+
+  /// An upload that waits for a panel. It stays with these files, whatever is on screen by then.
+  public func uploader(to folder: [String]) -> (@MainActor @Sendable ([URL]) -> Void)? {
+    guard fileAccess.takesDrops(), let place = files.place else { return nil }
+    return { [transfers] urls in
+      if !urls.isEmpty { transfers.upload(urls, to: folder, in: place) }
+    }
+  }
+
+  /// A download that waits for a panel or for the end of a drag. It stays with this file.
+  public func downloader(
+    of file: WorkspaceFile
+  ) -> (@MainActor @Sendable (DownloadDestination) -> FileTransfer)? {
+    guard let place = files.place else { return nil }
+    return { [transfers] destination in
+      transfers.download(file.components, isFolder: file.isDirectory, from: place, to: destination)
     }
   }
 

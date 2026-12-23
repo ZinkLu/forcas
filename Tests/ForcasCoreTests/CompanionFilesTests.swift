@@ -81,6 +81,26 @@ final class CompanionFilesTests: XCTestCase {
     XCTAssertEqual(other, 0)
   }
 
+  func testAPanelKeepsTheServerItWasOpenedFor() async throws {
+    let rig = try await rig()
+    defer { rig.stop() }
+    await rig.app.select(rig.east.session)
+    await rig.app.toggleFiles()
+    let item = WorkspaceFile(components: ["a.md"], isDirectory: false, canOpen: true)
+    let download = try XCTUnwrap(rig.app.downloader(of: item))
+    let upload = try XCTUnwrap(rig.app.uploader(to: ["docs"]))
+    await rig.app.select(rig.west.session)
+
+    let target = folder.appendingPathComponent("dropped.md")
+    let landed = try await download(.file(target, replacing: false)).finished()
+    XCTAssertEqual(landed.lastPathComponent, "dropped.md")
+    XCTAssertEqual(try Data(contentsOf: landed), Data("East".utf8))
+    upload([try file("b.md", "new")])
+    try await until { await rig.east.disk.files["docs/b.md"] != nil }
+    let other = await rig.west.disk.dialed
+    XCTAssertEqual(other, 0)
+  }
+
   func testATransferOutlivesTheScreenItStartedOn() async throws {
     let rig = try await rig()
     defer { rig.stop() }

@@ -275,6 +275,12 @@ final class BotItemsTests: XCTestCase {
       ])
   }
 
+  func testStatusesReadAsOrcaWritesThem() {
+    XCTAssertEqual(
+      BotItemStatus.allCases.map(\.label),
+      ["Needs You", "In Progress", "Waiting", "Planned", "Done", "Canceled"])
+  }
+
   func testAnsweringNeedsAPairedConnectionAndANewEnoughHost() {
     func access(_ flags: [JSONValue], paired: Bool = true) -> BotItemAccess {
       BotItemAccess(OrcaHostCapabilities(status: ["capabilities": .array(flags)]), paired: paired)

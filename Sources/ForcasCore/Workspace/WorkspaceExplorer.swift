@@ -264,7 +264,7 @@ public final class WorkspaceExplorer: ObservableObject {
 
   public init() {}
 
-  var isBound: Bool { service != nil }
+  public var isBound: Bool { service != nil }
   var place: TransferPlace? { service?.place }
   /// Finder only ever gets paths of these.
   var isOnThisMac: Bool { service?.localScope != nil }

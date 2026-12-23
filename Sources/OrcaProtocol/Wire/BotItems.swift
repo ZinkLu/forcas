@@ -25,7 +25,7 @@ public enum BotItemStatus: String, Sendable, CaseIterable {
     case .waiting: "Waiting"
     case .planned: "Planned"
     case .done: "Done"
-    case .canceled: "Cancelled"
+    case .canceled: "Canceled"
     }
   }
 }
