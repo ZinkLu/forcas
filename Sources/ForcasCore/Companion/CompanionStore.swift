@@ -28,6 +28,8 @@ public final class CompanionStore: ObservableObject {
   @Published public private(set) var visible = true
   /// The page of the notch's slot that the person turned to.
   @Published public private(set) var slotPage: SlotPage
+  /// Where the person put the notch. Nil until it was moved for the first time.
+  @Published public private(set) var notchPlace: DockPlacement?
   /// The host whose chat or terminal is on screen. For a Worker that can be another one than its parent's.
   public var session: ForcasStore { directory.active?.session ?? primary }
   /// A Worker in place of the selected chat. `selection` stays on that chat.
@@ -127,6 +129,7 @@ public final class CompanionStore: ObservableObject {
     subscriptions = SubscriptionCenter(preferences: preferences, initial: initialUsage)
     minimal = preferences.bool(forKey: "companion.minimal")
     slotPage = preferences.bool(forKey: "notch.usage") ? .usage : .workers
+    notchPlace = preferences.stringArray(forKey: DockPlacement.key).flatMap(DockPlacement.init(stored:))
     var order = SidebarOrder(preferences)
     order.adoptPins(from: preferences)
     self.order = order
@@ -195,6 +198,12 @@ public final class CompanionStore: ObservableObject {
     guard notch.canTurn else { return }
     slotPage = slotPage.other
     preferences.save(slotPage == .usage, key: "notch.usage")
+  }
+
+  public func keepNotch(at place: DockPlacement) {
+    guard place != notchPlace else { return }
+    notchPlace = place
+    preferences.save(place.stored, key: DockPlacement.key)
   }
 
   public func stop() {

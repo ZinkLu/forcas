@@ -15,9 +15,9 @@ public final class FleetWorkerCenter {
   }
 
   /// In terminals and in chats.
-  public private(set) var running = 0
+  public internal(set) var running = 0
   /// Those in chats. Only VoiceOver tells them apart.
-  public private(set) var inChats = 0
+  public internal(set) var inChats = 0
 
   @ObservationIgnored private var hosts: [String: HostFleet] = [:]
   @ObservationIgnored private var order: [String] = []

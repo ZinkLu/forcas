@@ -14,30 +14,7 @@ final class CompanionStateTests: XCTestCase {
     leftArea: CGRect(x: 0, y: 950, width: 700, height: 32),
     rightArea: CGRect(x: 812, y: 950, width: 700, height: 32))
 
-  func testTopEdgeCameraClearanceAndStickyFootprint() throws {
-    let camera = try XCTUnwrap(retina.notch)
-    for display in [retina, monitor] {
-      let frames = [
-        display.indicator(idle: true, quota: false),
-        display.indicator(idle: false, quota: false),
-        display.indicator(idle: false, quota: false, needsYou: true),
-        display.indicator(idle: false, quota: false, unread: 99),
-        display.indicator(idle: false, quota: false, unread: 100),
-        display.indicator(idle: false, quota: true)
-      ]
-      XCTAssertEqual(frames.map(\.width), [72, 104, 120, 112, 128, 144])
-      XCTAssertEqual(frames.map(\.height), [24, 28, 28, 28, 28, 28])
-      for frame in frames {
-        XCTAssertEqual(frame.maxY, display.frame.maxY)
-        XCTAssertFalse(frame.intersects(camera))
-        if display.notch == nil { XCTAssertEqual(frame.midX, display.frame.midX) }
-        let chat = display.stickyChat(below: frame)
-        XCTAssertEqual(chat.size, CGSize(width: 384, height: 336))
-        XCTAssertFalse(chat.intersects(camera))
-        XCTAssertEqual(frame.minY - chat.maxY, display.notch != nil && frame.height == 24 ? 8 : 4)
-        XCTAssertEqual(frame.midX, chat.midX)
-      }
-    }
+  func testPixelsFollowTheScaleOfTheDisplay() {
     XCTAssertEqual(retina.pixel(10.26), 10.5)
     XCTAssertEqual(monitor.pixel(10.26), 10)
   }
@@ -126,41 +103,33 @@ final class CompanionStateTests: XCTestCase {
       small.visible.insetBy(dx: 24, dy: 24))
   }
 
-  func testCaptureRespondsToVelocityAndMenuBarOffset() {
+  func testTheWindowGoesBackIntoTheTopEdgeWhereThePointerIs() throws {
     let initial = retina.companion(minimal: false, files: false)
+    let extent = NotchExtent(avatars: 3, workers: 3, page: .workers)
+    let metrics = DockMetrics(retina, bar: .clear)
     func sample(_ x: CGFloat, _ y: CGFloat, velocity: CGFloat = 0) -> MagneticSnapEngine.Sample {
       MagneticSnapEngine.drag(
         initial: initial, start: .init(x: 750, y: 610), pointer: .init(x: x, y: y),
-        velocity: .init(x: 0, y: velocity), screen: retina, docked: false, idle: false, quota: false)
+        velocity: .init(x: 0, y: velocity), on: metrics, extent: extent)
     }
+    let island = metrics.rest(extent, at: .first(on: retina))
     XCTAssertNil(sample(756, 890).target)
-    XCTAssertEqual(sample(756, 890, velocity: 820).target, retina.indicator(idle: false, quota: false))
+    XCTAssertNil(sample(756, 890).placement)
+    XCTAssertEqual(sample(756, 890, velocity: 820).target, island)
+    XCTAssertEqual(sample(756, 890, velocity: 820).placement?.onHousing, true)
     XCTAssertGreaterThan(sample(756, 976).attraction, sample(756, 918).attraction)
     XCTAssertNil(sample(756, 978, velocity: -560).target)
-    for x in [5, 210, 1500] {
-      XCTAssertEqual(sample(CGFloat(x), 970).target, retina.indicator(idle: false, quota: false))
+    // Away from the camera it stands under the pointer, but never in a corner.
+    for (x, middle): (CGFloat, CGFloat) in [(5, 100), (210, 210), (1500, 1412)] {
+      let drop = sample(x, 970)
+      XCTAssertEqual(drop.target?.midX, middle)
+      let place = try XCTUnwrap(drop.placement)
+      XCTAssertFalse(place.onHousing)
+      XCTAssertEqual(metrics.rest(extent, at: place), drop.target)
     }
-  }
-
-  func testDampedDetachmentMovesFreelyAfterThreshold() {
-    let initial = retina.indicator(idle: false, quota: true)
-    let start = CGPoint(x: initial.midX, y: initial.midY)
-    func sample(_ distance: CGFloat) -> MagneticSnapEngine.Sample {
-      MagneticSnapEngine.drag(
-        initial: initial, start: start, pointer: CGPoint(x: start.x, y: start.y - distance),
-        velocity: .zero, screen: retina, docked: true, idle: false, quota: true)
-    }
-    let held = sample(20)
-    XCTAssertEqual(held.target, initial)
-    XCTAssertFalse(held.detached)
-    XCTAssertLessThan(initial.minY - held.frame.minY, 10)
-    XCTAssertGreaterThan(initial.minY - held.frame.minY, 0)
-    let detached = sample(120)
-    XCTAssertTrue(detached.detached)
-    XCTAssertNil(detached.target)
-    XCTAssertEqual(detached.frame.width, 144)
-    XCTAssertEqual(detached.frame.midY, start.y - 120)
-    XCTAssertEqual(detached.attraction, 0)
+    // The other three edges belong to the tiling of macOS.
+    XCTAssertNil(sample(2, 400).target)
+    XCTAssertNil(sample(756, 2).target)
   }
 
   func testSpringTimingAndMenuCorridor() {

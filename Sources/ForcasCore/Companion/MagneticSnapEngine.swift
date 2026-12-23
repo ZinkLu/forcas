@@ -4,9 +4,10 @@ import Foundation
 public enum MagneticSnapEngine {
   public struct Sample: Sendable, Equatable {
     public let frame: CGRect
+    /// Where the window becomes the notch when it is let go.
     public let target: CGRect?
+    public let placement: DockPlacement?
     public let attraction: CGFloat
-    public let detached: Bool
   }
 
   public static func screen(at point: CGPoint, on displays: [DisplayGeometry]) -> DisplayGeometry? {
@@ -19,38 +20,32 @@ public enum MagneticSnapEngine {
     return displays.min { distance($0.frame) < distance($1.frame) }
   }
 
+  /// The main window on its way back into the notch. Only the top edge takes it. macOS tiles windows at the
+  /// other three.
   public static func drag(
-    initial: CGRect, start: CGPoint, pointer: CGPoint, velocity: CGPoint,
-    screen: DisplayGeometry, docked: Bool, idle: Bool, quota: Bool, needsYou: Bool = false
+    initial: CGRect, start: CGPoint, pointer: CGPoint, velocity: CGPoint, on metrics: DockMetrics,
+    extent: NotchExtent
   ) -> Sample {
-    let dx = pointer.x - start.x
-    let dy = pointer.y - start.y
-    let distance = hypot(dx, dy)
-    if docked && distance < 32 {
-      let resistance = 0.5 / (1 + distance / 16)
-      return Sample(
-        frame: initial.offsetBy(dx: screen.pixel(dx * resistance), dy: screen.pixel(min(0, dy) * resistance)),
-        target: initial, attraction: 1 - distance / 40, detached: false)
-    }
-    let notch = screen.notch
+    let screen = metrics.display
     let projectedX = pointer.x + max(-56, min(56, velocity.x * 0.04))
     let projectedY = pointer.y + max(-32, min(32, velocity.y * 0.04))
-    let nearNotch = notch.map { abs(projectedX - $0.midX) <= $0.width / 2 + 104 } ?? false
-    let zone = nearNotch ? 96.0 : 64.0
+    let nearHousing = screen.notch.map { abs(projectedX - $0.midX) <= $0.width / 2 + 104 } ?? false
+    let zone = nearHousing ? 96.0 : 64.0
     let vertical = max(0, screen.frame.maxY - projectedY)
-    let strength = pow(max(0, 1 - vertical / zone), 2)
-    var free = initial.offsetBy(dx: dx, dy: dy)
-    let target = screen.indicator(idle: idle, quota: quota, needsYou: needsYou)
-    if docked {
-      free = CGRect(
-        x: pointer.x - target.width / 2, y: pointer.y - target.height / 2,
-        width: target.width, height: target.height)
-    }
+    let isOpen = metrics.accepts(.top, at: pointer)
+    let strength: CGFloat = isOpen ? pow(max(0, 1 - vertical / zone), 2) : 0
+    let free = initial.offsetBy(dx: pointer.x - start.x, dy: pointer.y - start.y)
+    let placement =
+      nearHousing ? DockPlacement.first(on: screen) : metrics.placement(.top, middle: pointer.x)
+    let target = metrics.rest(extent, at: placement)
     let centerPull = (target.midX - free.midX) * strength * 0.38
     let rise = (target.maxY - free.maxY) * strength * 0.48
     let preview = free.offsetBy(dx: screen.pixel(centerPull), dy: screen.pixel(rise))
-    let capture = vertical < (nearNotch ? 64 : 40) && velocity.y > -550
-    return Sample(frame: preview, target: capture ? target : nil, attraction: strength, detached: true)
+    let capture = isOpen && vertical < (nearHousing ? 64 : 40) && velocity.y > -550
+    return Sample(
+      frame: preview, target: capture ? target : nil,
+      placement: capture ? metrics.placement(.top, middle: target.midX, onHousing: nearHousing) : nil,
+      attraction: strength)
   }
 
   /// Closed-form, under-damped spring in real seconds. Frame rate does not change travel or settling time.
