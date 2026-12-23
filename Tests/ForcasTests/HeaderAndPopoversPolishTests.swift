@@ -135,16 +135,21 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
     XCTAssertEqual(center.entries.count, 4)
     XCTAssertEqual(center.entries.first?.hosts, ["rzbox", "gpu-01"])
     center.showInPill = true
-    XCTAssertFalse(IndicatorProfile(store).quota)
+    // The eyes are about the sidebar. The notch has every account in the order of the cards.
+    let cards = center.entries.map(\.id)
+    XCTAssertEqual(store.notch.rings.map(\.id), cards)
     for item in center.entries.prefix(2) { center.togglePin(item.id) }
-    XCTAssertTrue(IndicatorProfile(store).attention)
-    XCTAssertFalse(IndicatorProfile(store).quota)
+    XCTAssertEqual(store.notch.rings.map(\.id), cards)
+    XCTAssertEqual(store.notch.page, .usage)
     let ui = CompanionUI(store: store)
     ui.toggle(.subscriptions)
     try await renderWindow(ui, name: "subscriptions")
     XCTAssertEqual(ui.overlayFrame.size, .init(width: 376, height: 436))
     for item in center.pinned { center.togglePin(item.id) }
-    XCTAssertFalse(IndicatorProfile(store).quota)
+    XCTAssertEqual(store.notch.rings.map(\.id), cards)
+    center.showInPill = false
+    XCTAssertEqual(store.notch.rings, [])
+    XCTAssertNil(store.notch.page)
   }
 
   @MainActor

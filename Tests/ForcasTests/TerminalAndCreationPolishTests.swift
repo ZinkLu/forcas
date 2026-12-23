@@ -112,9 +112,11 @@ final class TerminalAndCreationPolishTests: XCTestCase {
   }
 
   private func canvasWindow(
-    _ session: TerminalSession, openLink: @escaping @MainActor (TerminalLink) -> Void = { _ in }
+    _ session: TerminalSession, watches: Bool = false,
+    openLink: @escaping @MainActor (TerminalLink) -> Void = { _ in }
   ) -> (NSWindow, NSView) {
-    let host = NSHostingView(rootView: LiveTerminal(terminal: session, openLink: openLink) {})
+    let root = LiveTerminal(terminal: session, openLink: openLink, watches: watches, retry: {})
+    let host = NSHostingView(rootView: root)
     host.sizingOptions = []
     let bounds = CGRect(x: 0, y: 0, width: 624, height: 588)
     let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
@@ -290,6 +292,54 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     }
     XCTAssertTrue(gestures.first?.hasPrefix("\u{1b}[<66;") == true)
     XCTAssertTrue(gestures.last?.hasPrefix("\u{1b}[<67;") == true)
+  }
+
+  func testTheSmallPanelOnlyWatchesATerminalUntilTheFirstClick() async throws {
+    _ = NSApplication.shared
+    let session = TerminalSession()
+    let client = CanvasTransport()
+    let binding = Task {
+      await session.bind(
+        workspace: .init(host: "local", worktree: "worktree"), runtime: "test", client: client)
+    }
+    defer {
+      binding.cancel()
+      session.unbind()
+    }
+    let (window, host) = canvasWindow(session, watches: true)
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    try await until { !session.terminals.isEmpty }
+    session.select(try XCTUnwrap(session.terminals.first))
+    try await until { session.canControl }
+    try await Task.sleep(for: .milliseconds(120))
+    host.layoutSubtreeIfNeeded()
+    XCTAssertFalse(session.controlling)
+    XCTAssertTrue(find(TerminalResponder.InputView.self, in: host).isEmpty, "Nothing takes the keyboard")
+    XCTAssertEqual(session.screen?.viewport, .init(columns: 80, rows: 24), "Its size belongs to others")
+    let quiet = await client.frames.filter { $0.opcode == .input }
+    XCTAssertTrue(quiet.isEmpty)
+
+    try clickCompanion(host, at: CGPoint(x: 120, y: 120))
+    try await until { session.controlling }
+    try await until { !find(TerminalResponder.InputView.self, in: host).isEmpty }
+    // What folding the panel does. The view must not take the terminal back while it fades.
+    session.setControl(false)
+    try await until { session.canControl }
+    try await Task.sleep(for: .milliseconds(120))
+    XCTAssertFalse(session.controlling)
+  }
+
+  func testAWatchedTerminalShowsTheRowsAroundItsCursor() {
+    func hidden(_ visible: Int, cursor: Int, full: Bool = false) -> Int {
+      TerminalLayout.hiddenRows(of: 24, showing: visible, cursor: cursor, isFullScreen: full)
+    }
+    XCTAssertEqual(hidden(10, cursor: 5), 0)
+    XCTAssertEqual(hidden(10, cursor: 20), 11)
+    XCTAssertEqual(hidden(10, cursor: 2, full: true), 14)
+    XCTAssertEqual(hidden(30, cursor: 23, full: true), 0)
   }
 
   func testCommandHoverAndClickResolveOnlyTheCurrentLinkAndJumpToPrompts() async throws {

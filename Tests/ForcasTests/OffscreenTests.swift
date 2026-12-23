@@ -252,13 +252,21 @@ final class OffscreenTests: XCTestCase {
       ("idle", idle), ("quota", active), ("needs", active), ("done", finished), ("working", running)
     ] {
       ui.store.subscriptions.showInPill = name == "quota"
-      let profile = IndicatorProfile(ui.store)
-      let size = profile.rect(on: display).size
-      for scheme in [ColorScheme.light, .dark] {
-        let indicator = IslandIndicator(ui: ui)
-          .frame(width: size.width, height: size.height)
-          .clipShape(DynamicIslandShape(top: 0, bottom: 12))
-        try await render("notch-" + name, scheme: scheme, size: size, indicator)
+      let forms: [(String, DockPlacement?, MenuBarState)] = [
+        ("notch-", nil, .clear),
+        ("menu-bar-", DockPlacement(edge: .top, position: 0.2, display: ""), .opaque),
+        ("edge-top-", DockPlacement(edge: .top, position: 0.2, display: ""), .clear),
+        ("edge-left-", DockPlacement(edge: .left, display: ""), .clear),
+        ("edge-right-", DockPlacement(edge: .right, display: ""), .clear),
+        ("edge-bottom-", DockPlacement(edge: .bottom, position: 0.1, display: ""), .clear)
+      ]
+      for (form, place, bar) in forms {
+        let state = RenderExamples.notch(ui, on: display, at: place, bar: bar)
+        for scheme in [ColorScheme.light, .dark] {
+          try await render(
+            form + name, scheme: scheme, size: state.sample.canvas.size,
+            PanelCanvas(state: state, files: ui.store.files, ui: ui))
+        }
       }
     }
   }

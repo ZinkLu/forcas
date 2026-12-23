@@ -44,12 +44,12 @@ final class WindowInteractionTests: XCTestCase {
       frame: .init(x: -1728, y: 0, width: 1728, height: 1117),
       visible: .init(x: -1728, y: 52, width: 1728, height: 1033), scale: 2)
     let companion = IslandPose.expanded(display.companion(minimal: false, files: true))
-    let camera = IslandPose.indicator(CGRect(x: -1096, y: 1081, width: 464, height: 36))
-    let pill = IslandPose.indicator(display.indicator(idle: true, quota: false))
-    XCTAssertEqual(companion.top, 24)
-    XCTAssertEqual(camera.top, 0)
-    XCTAssertEqual(camera.bottom, 12)
-    XCTAssertEqual(pill.top, 0)
+    let camera = IslandPose.notch(CGRect(x: -1096, y: 1081, width: 464, height: 36), on: .hardware)
+    let metrics = DockMetrics(display, bar: .clear)
+    let pill = IslandPose.notch(metrics.rest(.init(avatars: 1), at: .first(on: display)), on: .glass(.top))
+    XCTAssertEqual(companion.corners, .all(24))
+    XCTAssertEqual(camera.corners, .flat(.top, radius: 12))
+    XCTAssertEqual(pill.corners, .flat(.top, radius: 16))
     for (from, to) in [
       (companion, camera), (camera, companion), (companion, pill), (pill, companion), (pill, camera)
     ] {
@@ -75,12 +75,12 @@ final class WindowInteractionTests: XCTestCase {
 
   func testTransparentPaddingAndClippedCornersOutsideContentShape() {
     let frame = CGRect(x: 24, y: 32, width: 225, height: 36)
-    let path = DynamicIslandShape(top: 18, bottom: 18).path(in: frame)
+    let path = DynamicIslandShape(corners: .all(18)).path(in: frame)
     XCTAssertFalse(path.contains(.zero))
     XCTAssertFalse(path.contains(.init(x: 25, y: 33)))
     XCTAssertTrue(path.contains(.init(x: frame.midX, y: frame.midY)))
     XCTAssertTrue(path.contains(.init(x: frame.maxX - 4, y: frame.midY)))
-    let flush = DynamicIslandShape(top: 0, bottom: 16).path(in: frame)
+    let flush = DynamicIslandShape(corners: .flat(.top, radius: 16)).path(in: frame)
     XCTAssertTrue(flush.contains(.init(x: 25, y: 33)))
     XCTAssertFalse(flush.contains(.init(x: 25, y: frame.maxY - 1)))
   }

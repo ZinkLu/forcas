@@ -17,6 +17,8 @@ All notable changes to Forcas are documented in this file.
 - Gave terminals the colors of their host’s theme or of Builtin Tango Light in light mode.
 - Added Undo for closed chats. ⌘W closes one thing per press and hides the window last.
 - Generated the colors and icons of the app from the Elyx design with `make tokens`.
+- Rebuilt the notch. It sits on the camera housing, anywhere in the menu bar, or on the left, right or bottom edge, and can be dragged between them. It shows up to three avatars without names and one slot that a scroll turns between running Workers and up to four usage rings.
+- Rebuilt the small panel. It unfolds from the notch's own edge with a 36-point rail, the chat and one line to answer. Terminals in it are view only until a click.
 - Drew the messages of the main window in a transparent web view with a bundled React page. The composer, the header and the panels stay native, and `defaults write ai.forcas.app chatCanvas -bool NO` brings the native list back.
 - Moved the saved pairing from the macOS Keychain to an owner-only `credentials.json` in Application Support, so a rebuilt app no longer asks for the login password. A pairing entered in an earlier build has to be entered once more.
 

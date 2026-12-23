@@ -1,6 +1,6 @@
 # Forcas
 
-Forcas is a native macOS 14+ companion for Orca Desktop and `orca serve`. The companion opens chats, project worktrees and live terminals. Fold it into the camera housing or a floating indicator to follow the latest Bot and Agent, pending requests and usage.
+Forcas is a native macOS 14+ companion for Orca Desktop and `orca serve`. The companion opens chats, project worktrees and live terminals. Fold it into the notch, on the camera housing or on any edge of a display, to follow Bots, pending requests, running Workers and usage.
 
 ## Build
 
@@ -17,24 +17,26 @@ open dist/Forcas.app
 
 | Shortcut | Action |
 | --- | --- |
-| ⌥Space | Fold the companion into its indicator or bring it back |
-| ⌘M | Fold to the indicator |
+| ⌥Space | Fold the companion into the notch or bring it back. The small panel grows into the window |
+| ⌘M | Fold to the notch |
+| ⌘O | Expand the notch or the small panel to the window |
 | ⌘K | Search bots, worktrees, sessions, hosts and active ports |
 | ⌃⌘S | Switch between the sidebar and the 36-point icon rail |
 | ⌘T | Choose a terminal host |
 | ⌘S | Save the open text file if the disk version still matches |
-| ⌘W | Close one thing per press: a menu or panel, the file, the Worker view, then the chat or terminal. With none left, hide the companion |
+| ⌘W | Close one thing per press: a menu or panel, the file, the Worker view, then the chat or terminal. With none left, hide the companion. The small panel folds |
 | ⌘, | Open Settings for pairing, local connections and launch at login |
 | ⌘Q | Quit Forcas and leave Orca running |
 
-- **Window** has the three macOS buttons. Red hides it and yellow folds it to the indicator. Green centers it at 1120 × 760 points and brings it back. It never opens a full screen Space.
+- **Window** has the three macOS buttons. Red hides it and yellow folds it to the notch. Green centers it at 1120 × 760 points and brings it back. It never opens a full screen Space.
 - **Bots** open their Main Chat with a click. A second click folds the Bot’s other chats. The plus button starts a chat with the Bot, or another Agent or a terminal in the Bot’s folder. The composer uses the capabilities reported by that session. Use `@`, `$` or `/` for file references, skills or commands.
 - **Projects** groups sessions by worktree. The plus button of a project or worktree opens one panel for terminals and Agents. An Agent opens as a chat or in a terminal, with a model and an effort. A project can start it in a new worktree on any host that has the project. Empty groups remain until the next sidebar action.
 - **New** at the top of the sidebar adds a folder, clones a repository or creates a Bot on this Mac or on any paired host.
 - **Dragging** a row arranges Bots, projects, worktrees and hosts. The order is saved on this Mac.
 - **Term** lists hosts with open terminals. Selecting a live PTY requests keyboard and resize control. Input changes the shared session. Closing the terminal ends that PTY. A terminal has the colors of its host’s theme for the same appearance, or built-in ones.
-- **Indicator** uses breathing amber for work, solid amber for requests and a neutral mark for unread completions. Select either wing to open that session, or select the count to jump to pending work.
-- **Subscriptions** lists every account once with all hosts it is signed in on. Drag the cards to arrange them. The eye chooses what the sidebar shows. Show in Notch rotates accounts through a single slot of the indicator.
+- **Notch** sits on the camera housing, anywhere in the menu bar, or on the left, right or bottom edge. Drag it along an edge or to another one, or use View > Notch Position. Pulled further out, it opens the window. It shows up to three avatars and never a name. Breathing amber means work, solid amber a request. Chats in projects appear only while they need you. Scroll on it to turn between running Workers and usage.
+- **Small panel** unfolds from the notch with a click and folds with a click outside, ⌘W or Escape. It has the rail, the chat and one line to answer. A terminal in it is view only until you click into it, and folding the panel releases it. Expand opens the window on the same chat with the same draft.
+- **Subscriptions** lists every account once with all hosts it is signed in on. Drag the cards to arrange them. The eye chooses what the sidebar shows. Show in Notch adds a ring for up to four accounts to the notch. An account further down that is at 80% or more takes the fourth place, unless the one there is fuller.
 - **Undo** stays for six seconds after a chat is closed and brings it back with its draft.
 - **Ports** lists active forwards. Forcas binds its tunnels to IPv4 loopback. Close these forwards in Forcas and manage existing Orca listeners in Orca.
 - **Files** opens a tree alongside Projects or Term. Text uses an offline CodeMirror 6 editor with line markers. Images, documents and media use native macOS viewers. A conflicting external change prevents an overwrite.

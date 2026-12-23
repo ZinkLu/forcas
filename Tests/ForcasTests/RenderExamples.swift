@@ -285,4 +285,22 @@ extension RenderExamples {
       preferences: WindowPreferences(), preview: .init(bots: [bot], projects: [group]))
     return CompanionUI(store: store)
   }
+
+  /// The resting notch as the panel shows it, or the small panel that unfolded from it.
+  static func notch(
+    _ ui: CompanionUI, on display: DisplayGeometry, at place: DockPlacement? = nil,
+    bar: MenuBarState = .clear, opened: Bool = false
+  ) -> CanvasState {
+    let metrics = DockMetrics(display, bar: bar)
+    let placement = place ?? DockPlacement.first(on: display)
+    let host = placement.host(on: display, bar: bar)
+    let rect = metrics.rest(NotchExtent(ui.store.notch), at: placement)
+    let pose =
+      opened
+      ? IslandPose.small(metrics.panel(from: rect, on: host), from: rect, on: host)
+      : IslandPose.notch(rect, on: host)
+    let state = CanvasState(pose)
+    state.look.housing = display.notch?.width ?? 0
+    return state
+  }
 }

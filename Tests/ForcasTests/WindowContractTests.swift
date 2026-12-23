@@ -93,30 +93,36 @@ final class WindowContractTests: XCTestCase {
     XCTAssertEqual(other.spring, .init(response: 0.28, damping: 0.86))
   }
 
-  func testClickTogglesStickyChatAndOnlyVisibleShapesInterceptMouseEvents() throws {
+  func testClickUnfoldsThePanelAndOnlyVisibleShapesInterceptMouseEvents() throws {
     let display = DisplayGeometry(
       frame: .init(x: -1380, y: 150, width: 1380, height: 900),
       visible: .init(x: -1380, y: 150, width: 1380, height: 875), scale: 2)
-    let island = display.indicator(idle: false, quota: false)
-    let folded = IslandPose.indicator(island)
-    let sticky = IslandPose.indicator(island, sticky: display.stickyChat(below: island))
+    let metrics = DockMetrics(display, bar: .opaque)
+    let rest = metrics.rest(.init(avatars: 3, workers: 3, page: .workers), at: .first(on: display))
+    let folded = IslandPose.notch(rest, on: .menuBar)
+    let sticky = IslandPose.small(metrics.panel(from: rest, on: .menuBar), from: rest, on: .menuBar)
     XCTAssertEqual(IslandPresentation.notch.tappingNotch, .sticky)
     XCTAssertEqual(IslandPresentation.sticky.tappingNotch, .notch)
     XCTAssertEqual(IslandPresentation.window.tappingNotch, .window)
     let animation = IslandTransition(from: folded, to: sticky, began: 0, velocity: 0, display: display)
     XCTAssertTrue(animation.canvas.contains(sticky.footprint))
+    XCTAssertEqual(animation.spring, .init(response: 0.34, damping: 0.86))
     let sample = try XCTUnwrap(animation.pose(at: 0.05))
-    XCTAssertTrue((0.01...0.99).contains(sample.reveal))
-    let rect = sticky.local(in: animation.canvas)
-    let chat = try XCTUnwrap(sticky.stickyLocal(in: animation.canvas))
-    XCTAssertEqual(chat.size, .init(width: 384, height: 336))
-    XCTAssertEqual(chat.minY - rect.maxY, 4)
-    for point in [CGPoint(x: chat.midX, y: chat.midY), CGPoint(x: rect.midX, y: rect.minY + 1)] {
+    XCTAssertTrue((0.01...0.99).contains(sample.panel))
+    let chat = sticky.local(in: animation.canvas)
+    let bar = IslandPose.local(try XCTUnwrap(sticky.anchor), in: animation.canvas)
+    XCTAssertEqual(chat.size, .init(width: 420, height: 400))
+    XCTAssertEqual(chat.minY, bar.maxY, "It hangs from the menu bar without a gap")
+    XCTAssertEqual(chat.midX, bar.midX, accuracy: 0.5)
+    for point in [
+      CGPoint(x: chat.midX, y: chat.midY), CGPoint(x: bar.midX, y: bar.minY + 1),
+      CGPoint(x: chat.minX + 1, y: chat.minY + 1)
+    ] {
       XCTAssertTrue(sticky.contains(point, in: animation.canvas))
     }
     for point in [
-      CGPoint.zero, CGPoint(x: rect.midX, y: rect.maxY + 2), CGPoint(x: chat.minX + 1, y: chat.minY + 1),
-      CGPoint(x: rect.minX + 1, y: rect.maxY - 1), CGPoint(x: rect.minX - 3, y: rect.midY)
+      CGPoint.zero, CGPoint(x: bar.minX - 3, y: bar.midY), CGPoint(x: chat.minX - 2, y: chat.midY),
+      CGPoint(x: chat.minX + 1, y: chat.maxY - 1), CGPoint(x: chat.midX, y: chat.maxY + 2)
     ] {
       XCTAssertFalse(sticky.contains(point, in: animation.canvas))
     }
@@ -126,17 +132,17 @@ final class WindowContractTests: XCTestCase {
     XCTAssertNil(reduced.pose(at: 0.17))
   }
 
-  func testNativeNotchClickAndQuotaShortcut() async throws {
+  func testAClickAnywhereOnTheNotchUnfoldsAndFoldsThePanel() async throws {
     _ = NSApplication.shared
     let quota = try await RenderExamples.window(.bots, snapshot: .init(bots: [RenderExamples.bots()[0]]))
+    XCTAssertEqual(quota.store.notch.page, .usage)
     for ui in [RenderExamples.indicator(.working), quota] {
       var presentation = IslandPresentation.notch
       ui.onSticky = { presentation = presentation.tappingNotch }
       ui.onExpand = { presentation = .window }
-      let isQuota = ui === quota
-      XCTAssertEqual(IndicatorProfile(ui.store).quota, isQuota)
-      let bounds = CGRect(x: 0, y: 0, width: isQuota ? 144 : 104, height: 28)
-      let root = IslandIndicator(ui: ui).frame(width: bounds.width, height: bounds.height)
+      let length = NotchExtent(ui.store.notch).length(isVertical: false) + 24
+      let bounds = CGRect(x: 0, y: 0, width: length, height: 28)
+      let root = NotchView(ui: ui, host: .glass(.top)).frame(width: bounds.width, height: bounds.height)
         .environment(\.allowsRuntimeRequests, false)
       let host = NSHostingView(rootView: root)
       let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
@@ -151,44 +157,13 @@ final class WindowContractTests: XCTestCase {
       host.layoutSubtreeIfNeeded()
       try await Task.sleep(for: .milliseconds(110))
       host.layoutSubtreeIfNeeded()
-      if isQuota {
-        try clickCompanion(host, at: CGPoint(x: 114, y: 14))
-        XCTAssertEqual(presentation, .window)
-        XCTAssertEqual(ui.overlay, .subscriptions)
-      } else {
-        let point = CGPoint(x: bounds.midX, y: bounds.midY)
-        try clickCompanion(host, at: point)
-        XCTAssertEqual(presentation, .sticky)
-        try clickCompanion(host, at: point)
-        XCTAssertEqual(presentation, .notch)
-      }
+      // The first avatar, then the far end: a ring opens the chat like everything else.
+      try clickCompanion(host, at: CGPoint(x: 20, y: 14))
+      XCTAssertEqual(presentation, .sticky)
+      try clickCompanion(host, at: CGPoint(x: bounds.width - 16, y: 14))
+      XCTAssertEqual(presentation, .notch)
+      XCTAssertNil(ui.overlay)
     }
-  }
-
-  func testDragGeometryAndHandoffUseIndependentProgress() {
-    let display = DisplayGeometry(
-      frame: .init(x: 0, y: 0, width: 1440, height: 900),
-      visible: .init(x: 0, y: 0, width: 1440, height: 875), scale: 2)
-    let ui = RenderExamples.indicator(.working)
-    let profile = IndicatorProfile(ui.store)
-    let island = IslandPose.indicator(profile.rect(on: display))
-    let start = CGPoint(x: island.frame.midX, y: island.frame.midY)
-    func sample(_ distance: CGFloat, reduced: Bool = false) -> IslandDragSample {
-      .init(
-        initial: island, docked: true, start: start, pointer: .init(x: start.x, y: start.y - distance),
-        velocity: .zero, display: display, profile: profile, reduceMotion: reduced)
-    }
-    XCTAssertEqual(sample(20).pose.frame.size, .init(width: 112, height: 36))
-    XCTAssertEqual(sample(32).pose.frame.size, .init(width: 128, height: 48))
-    XCTAssertEqual(sample(36).pose.frame.size, .init(width: 176, height: 64))
-    XCTAssertEqual(sample(60).pose.frame.size, .init(width: 336, height: 156))
-    XCTAssertEqual(sample(60).release, .returnToNotch)
-    XCTAssertEqual(sample(98, reduced: true).pose, island)
-    XCTAssertEqual(sample(98, reduced: true).release, .openWindow)
-    XCTAssertEqual(IslandHandoff(ui: ui, progress: 0.16).glyphOpacity, 0.6, accuracy: 0.001)
-    XCTAssertEqual(IslandHandoff(ui: ui, progress: 0.4).glyphOpacity, 0)
-    XCTAssertEqual(IslandHandoff(ui: ui, progress: 0.4).previewProgress, 0)
-    XCTAssertEqual(IslandHandoff(ui: ui, progress: 1).previewProgress, 1)
   }
 
   func testStickyAndFullWindowKeepTheSameDraftAndRestoreChatFromTerminal() async throws {

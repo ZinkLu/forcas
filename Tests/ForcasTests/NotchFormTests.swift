@@ -1,0 +1,378 @@
+import AppKit
+import ForcasChatUI
+import OrcaProtocol
+import SwiftUI
+import XCTest
+
+@testable import Forcas
+@testable import ForcasCore
+
+/// The notch at every place, and the small panel that unfolds from it. No window comes to the front here.
+@MainActor
+final class NotchFormTests: XCTestCase {
+  private let laptop = DisplayGeometry(
+    id: "laptop", frame: .init(x: 0, y: 0, width: 1512, height: 982),
+    visible: .init(x: 0, y: 0, width: 1512, height: 950), scale: 2, safeTop: 32,
+    leftArea: .init(x: 0, y: 950, width: 664, height: 32),
+    rightArea: .init(x: 848, y: 950, width: 664, height: 32))
+  private let three = NotchExtent(avatars: 3, workers: 3, page: .workers)
+
+  private struct Form {
+    let name: String
+    let place: DockPlacement
+    let bar: MenuBarState
+  }
+
+  private var forms: [Form] {
+    let beside = DockPlacement(edge: .top, position: 0.2, display: "laptop")
+    var all = [
+      Form(name: "island", place: .first(on: laptop), bar: .clear),
+      Form(name: "bar", place: beside, bar: .opaque), Form(name: "top", place: beside, bar: .clear)
+    ]
+    for edge in [DockEdge.left, .right, .bottom] {
+      all.append(Form(name: edge.rawValue, place: .init(edge: edge, display: "laptop"), bar: .clear))
+    }
+    return all
+  }
+
+  /// One Bot at work and one that waits.
+  private func bots(named names: [String]) -> CompanionUI {
+    let groups = names.enumerated().map { index, name in
+      CompanionGroup(
+        header: .init(
+          .bot(source: "local", bot: "\(index)", chat: nil), title: name, icon: .asset("bot"),
+          activity: index == 0 ? .needsYou : .working, updated: Double(index)))
+    }
+    let store = CompanionStore(preferences: WindowPreferences(), preview: .init(bots: groups))
+    store.fleet.running = 3
+    return CompanionUI(store: store)
+  }
+
+  private func render(_ state: CanvasState, _ ui: CompanionUI) async throws -> NSBitmapImageRep {
+    _ = NSApplication.shared
+    let size = state.sample.canvas.size
+    let bounds = CGRect(origin: .zero, size: size)
+    let root = PanelCanvas(state: state, files: ui.store.files, ui: ui)
+      .environment(\.colorScheme, .light).environment(\.displayScale, 2)
+      .environment(\.allowsRuntimeRequests, false).environment(\.locale, Locale(identifier: "en_US"))
+    let host = NSHostingView(rootView: root)
+    host.sizingOptions = []
+    let holder = IslandPanel(rect: bounds)
+    holder.appearance = NSAppearance(named: .aqua)
+    holder.contentView = host
+    defer {
+      holder.contentView = nil
+      holder.close()
+    }
+    host.frame = bounds
+    host.layoutSubtreeIfNeeded()
+    try await Task.sleep(for: .milliseconds(80))
+    host.layoutSubtreeIfNeeded()
+    let bitmap = try XCTUnwrap(
+      NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2,
+        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+        bytesPerRow: 0, bitsPerPixel: 0))
+    bitmap.size = size
+    host.cacheDisplay(in: bounds, to: bitmap)
+    return bitmap
+  }
+
+  // MARK: - Content
+
+  func testNoFormDrawsTheNameOfABot() async throws {
+    let short = bots(named: ["a", "b"])
+    let long = bots(named: ["firebuddy with a long name", "forcass"])
+    for form in forms {
+      let one = RenderExamples.notch(short, on: laptop, at: form.place, bar: form.bar)
+      let other = RenderExamples.notch(long, on: laptop, at: form.place, bar: form.bar)
+      XCTAssertEqual(one.sample, other.sample, form.name)
+      let first = try await render(one, short).representation(using: .png, properties: [:])
+      let second = try await render(other, long).representation(using: .png, properties: [:])
+      XCTAssertNotNil(first)
+      XCTAssertEqual(first, second, "\(form.name) looks the same whatever the Bots are called")
+    }
+  }
+
+  func testAProjectChatShowsOnlyWhileItNeedsThePerson() {
+    for (mark, count) in [(CompanionActivity.needsYou, 2), (.working, 1), (.unread, 1)] {
+      let content = RenderExamples.indicator(mark).store.notch
+      XCTAssertEqual(content.avatars.filter { $0.id.mode == .projects }.count, count - 1, "\(mark)")
+      XCTAssertEqual(content.avatars.count, count, "\(mark)")
+    }
+  }
+
+  func testOnlyVoiceOverSaysNames() throws {
+    let ui = bots(named: ["firebuddy", "forcass"])
+    let content = ui.store.notch
+    XCTAssertEqual(
+      NotchSpeech.label(content, inChats: 1),
+      "2 Bots, firebuddy needs you, 3 Workers running, 2 terminal and 1 chat")
+    XCTAssertEqual(NotchSpeech.workers(1, inChats: 0), "1 Worker running")
+    XCTAssertEqual(NotchSpeech.workers(2, inChats: 2), "2 Workers running")
+    let empty = NotchContent(avatars: [], workers: 0, usage: [], showsUsage: true, preferred: .usage)
+    XCTAssertEqual(NotchSpeech.label(empty, inChats: 0), "Forcas")
+
+    let cards = try Subscription.merge(RenderExamples.quotas(accounts: 2))
+    let usage = NotchContent(avatars: [], workers: 0, usage: cards, showsUsage: true, preferred: .usage)
+    let label = NotchSpeech.label(usage, inChats: 0)
+    XCTAssertTrue(label.contains("48%"), label)
+    XCTAssertTrue(label.contains("47%"), label)
+  }
+
+  func testRingsTurnAmberAt80AndRedAt90() {
+    XCTAssertEqual([0, 79].map(QuotaRing.Level.init), [.fine, .fine])
+    XCTAssertEqual([80, 89].map(QuotaRing.Level.init), [.high, .high])
+    XCTAssertEqual([90, 100, 140].map(QuotaRing.Level.init), [.critical, .critical, .critical])
+  }
+
+  func testAScrollOverTheNotchTurnsItsSlot() throws {
+    XCTAssertEqual(SlotPager.Phase(phase: .began, momentum: []), .began)
+    XCTAssertEqual(SlotPager.Phase(phase: .changed, momentum: []), .changed)
+    XCTAssertEqual(SlotPager.Phase(phase: .ended, momentum: []), .ended)
+    XCTAssertEqual(SlotPager.Phase(phase: .cancelled, momentum: []), .ended)
+    XCTAssertEqual(SlotPager.Phase(phase: [], momentum: .changed), .momentum)
+    XCTAssertEqual(SlotPager.Phase(phase: [], momentum: []), .unphased, "The wheel of a mouse")
+
+    let usage = try RenderExamples.quotas(accounts: 4)
+    let store = CompanionStore(preferences: WindowPreferences(), preview: .init(), initialUsage: usage)
+    store.subscriptions.showInPill = true
+    store.fleet.running = 2
+    XCTAssertEqual(store.notch.page, .workers)
+    let row = NotchExtent(store.notch).length(isVertical: false)
+    store.turnSlot()
+    XCTAssertEqual(store.notch.page, .usage)
+    XCTAssertEqual(store.notch.rings.count, 4)
+    XCTAssertGreaterThan(NotchExtent(store.notch).length(isVertical: false), row)
+    store.turnSlot()
+    XCTAssertEqual(store.notch.page, .workers)
+
+    // The panel and the window keep their scrolling, and so does a drag.
+    let state = RenderExamples.notch(CompanionUI(store: store), on: laptop)
+    XCTAssertTrue(state.sample.isNotch)
+    state.sample.moving = true
+    XCTAssertFalse(state.sample.isNotch)
+    let opened = RenderExamples.notch(CompanionUI(store: store), on: laptop, opened: true)
+    XCTAssertFalse(opened.sample.isNotch)
+  }
+
+  // MARK: - Shape
+
+  func testEveryFormIsFlatOnItsEdgeAndTakesNoClicksBesideIt() {
+    for form in forms {
+      let metrics = DockMetrics(laptop, bar: form.bar)
+      let host = form.place.host(on: laptop, bar: form.bar)
+      let rect = metrics.rest(three, at: form.place)
+      let pose = IslandPose.notch(rect, on: host)
+      let canvas = pose.footprint.insetBy(dx: -20, dy: -20)
+      let local = IslandPose.local(rect, in: canvas)
+      XCTAssertEqual(pose.openness, 0)
+      XCTAssertTrue(pose.contains(.init(x: local.midX, y: local.midY), in: canvas), form.name)
+      XCTAssertFalse(pose.contains(.zero, in: canvas), form.name)
+      let ends: [(DockEdge, CGPoint)] = [
+        (.top, .init(x: local.midX, y: local.minY + 0.5)),
+        (.bottom, .init(x: local.midX, y: local.maxY - 0.5)),
+        (.left, .init(x: local.minX + 0.5, y: local.midY)),
+        (.right, .init(x: local.maxX - 0.5, y: local.midY))
+      ]
+      for (edge, point) in ends where edge == host.edge {
+        XCTAssertTrue(pose.contains(point, in: canvas), "\(form.name) reaches its edge")
+      }
+      guard case .glass(let edge) = host else { continue }
+      let corners = [
+        (CGPoint(x: local.minX + 1, y: local.minY + 1), edge == .top || edge == .left),
+        (CGPoint(x: local.maxX - 1, y: local.minY + 1), edge == .top || edge == .right),
+        (CGPoint(x: local.minX + 1, y: local.maxY - 1), edge == .bottom || edge == .left),
+        (CGPoint(x: local.maxX - 1, y: local.maxY - 1), edge == .bottom || edge == .right)
+      ]
+      for (point, isSquare) in corners {
+        XCTAssertEqual(pose.contains(point, in: canvas), isSquare, form.name)
+      }
+    }
+  }
+
+  func testTheIslandIsBlackAndItsSpreadingFootTakesNoClicks() {
+    let rect = DockMetrics(laptop, bar: .clear).rest(three, at: .first(on: laptop))
+    let pose = IslandPose.notch(rect, on: .hardware)
+    XCTAssertEqual(pose.black, 1)
+    XCTAssertEqual(pose.band, 32)
+    XCTAssertEqual(pose.footprint, rect.insetBy(dx: -4, dy: 0))
+    XCTAssertFalse(pose.contains(.init(x: 2, y: 1), in: pose.footprint))
+    XCTAssertTrue(pose.contains(.init(x: 5, y: 1), in: pose.footprint))
+  }
+
+  func testInAMenuBarOnlyTheChinHasAnOutline() {
+    let place = DockPlacement(edge: .top, position: 0.2, display: "laptop")
+    let rect = DockMetrics(laptop, bar: .opaque).rest(three, at: place)
+    XCTAssertEqual(rect.size, CGSize(width: 128, height: 36))
+    let pose = IslandPose.notch(rect, on: .menuBar)
+    XCTAssertEqual(pose.frame, CGRect(x: rect.minX, y: 946, width: 128, height: 4))
+    XCTAssertEqual(pose.anchor, CGRect(x: rect.minX + 12, y: 950, width: 104, height: 32))
+    XCTAssertEqual(pose.footprint, rect)
+    XCTAssertTrue(pose.contains(.init(x: 64, y: 16), in: rect), "Its content")
+    XCTAssertTrue(pose.contains(.init(x: 64, y: 34), in: rect), "The chin")
+    XCTAssertFalse(pose.contains(.init(x: 4, y: 16), in: rect), "The menu bar beside it")
+    XCTAssertFalse(pose.contains(.init(x: 1, y: 35), in: rect), "Under its shoulder")
+  }
+
+  func testCornersNeverGetLargerThanTheirSide() {
+    XCTAssertEqual(RectangleCornerRadii.all(24).fitted(to: .init(width: 200, height: 100)), .all(24))
+    XCTAssertEqual(RectangleCornerRadii.all(24).fitted(to: .init(width: 200, height: 24)), .all(12))
+    let left = RectangleCornerRadii.flat(.left, radius: 16)
+    XCTAssertEqual(left.fitted(to: .init(width: 28, height: 40)), left)
+    XCTAssertEqual(left.topLeading, 0)
+    XCTAssertEqual(left.bottomTrailing, 16)
+    let half = RectangleCornerRadii.flat(.top, radius: 12).interpolated(to: .all(24), progress: 0.5)
+    XCTAssertEqual(half.topLeading, 12)
+    XCTAssertEqual(half.bottomLeading, 18)
+  }
+
+  // MARK: - Window
+
+  func testTheLevelFollowsTheFormAndTheSystem() {
+    typealias Level = NSWindow.Level
+    XCTAssertGreaterThan(Level.aboveMenuBar.rawValue, Level.mainMenu.rawValue)
+    XCTAssertLessThan(Level.belowMenuBar.rawValue, Level.mainMenu.rawValue)
+    for macOS in [14, 26] {
+      for pointed in [false, true] {
+        XCTAssertEqual(
+          Level.notch(on: .hardware, bar: .clear, macOS: macOS, isPointed: pointed), .aboveMenuBar)
+      }
+    }
+    XCTAssertEqual(Level.notch(on: .hardware, bar: .clear, macOS: 27, isPointed: false), .belowMenuBar)
+    XCTAssertEqual(Level.notch(on: .hardware, bar: .clear, macOS: 27, isPointed: true), .aboveMenuBar)
+    XCTAssertEqual(Level.notch(on: .hardware, bar: .opaque, macOS: 27, isPointed: false), .aboveMenuBar)
+    XCTAssertEqual(Level.notch(on: .menuBar, bar: .opaque, macOS: 15, isPointed: false), .aboveMenuBar)
+    XCTAssertEqual(Level.notch(on: .glass(.top), bar: .clear, macOS: 27, isPointed: false), .aboveMenuBar)
+    for edge in [DockEdge.left, .right, .bottom] {
+      XCTAssertEqual(Level.notch(on: .glass(edge), bar: .clear, macOS: 27, isPointed: false), .floating)
+    }
+  }
+
+  func testShortcutsOpenAndCloseOneThing() {
+    XCTAssertEqual(IslandPresentation.notch.toggled, .window)
+    XCTAssertEqual(IslandPresentation.sticky.toggled, .window, "⌥Space expands the small panel")
+    XCTAssertEqual(IslandPresentation.window.toggled, .notch)
+    XCTAssertEqual(IslandPresentation.sticky.closing, .panel)
+    XCTAssertEqual(IslandPresentation.window.closing, .content)
+    XCTAssertEqual(IslandPresentation.notch.closing, .notch)
+  }
+
+  func testAPullIsFeltWhenAnEdgeLetsGoAndWhenOneTakesIt() {
+    func taps(_ last: DragStage, _ next: DragStage) -> Bool {
+      IslandWindowController.taps(from: last, to: next)
+    }
+    XCTAssertTrue(taps(.attached(.top), .capsule(landing: .top)))
+    XCTAssertTrue(taps(.capsule(landing: .left), .attached(.left)))
+    XCTAssertTrue(taps(.attached(.top), .attached(.left)))
+    XCTAssertFalse(taps(.attached(.top), .attached(.top)))
+    XCTAssertFalse(taps(.capsule(landing: .top), .preview))
+    XCTAssertFalse(taps(.preview, .capsule(landing: .top)))
+  }
+
+  func testTheMenuMovesTheNotchAndItsPlaceIsKept() throws {
+    let preferences = WindowPreferences()
+    let ui = CompanionUI(store: CompanionStore(preferences: preferences, preview: .init()))
+    let controller = try XCTUnwrap(IslandWindowController(ui: ui))
+    defer { controller.stop() }
+    for edge in [DockEdge.left, .right, .bottom, .top] {
+      ui.onMove(edge)
+      XCTAssertEqual(controller.notchEdge, edge)
+      XCTAssertEqual(preferences.arrays[DockPlacement.key]?.first, edge.rawValue)
+    }
+    XCTAssertFalse(controller.panel.isVisible)
+  }
+
+  // MARK: - Dragging and the small panel
+
+  func testADragGoesThroughOneOutline() throws {
+    let metrics = DockMetrics(laptop, bar: .opaque)
+    let place = DockPlacement(edge: .top, position: 0.2, display: "laptop")
+    let rect = metrics.rest(three, at: place)
+    let start = CGPoint(x: rect.midX, y: rect.midY)
+    var drag = DockDrag(rect, at: place, extent: three, on: metrics, pressed: start)
+    func pull(_ lift: CGFloat) -> IslandPose {
+      .dragged(drag.move(to: .init(x: start.x, y: start.y - lift), on: metrics))
+    }
+    let held = pull(8)
+    XCTAssertEqual(held.host, .glass(.top), "Its own glass from the first point on")
+    XCTAssertEqual(held.borrowed, 0)
+    XCTAssertNil(held.anchor)
+    let capsule = pull(44)
+    XCTAssertNil(capsule.host)
+    XCTAssertEqual(capsule.frame.size, DockDrag.capsule)
+    XCTAssertEqual(capsule.corners, .all(18))
+    let preview = pull(120)
+    XCTAssertEqual(preview.preview, 1)
+    XCTAssertEqual(preview.openness, 1)
+    XCTAssertEqual(preview.corners, .all(CompanionLayout.windowRadius))
+  }
+
+  func testThePanelUnfoldsFromEveryFormWithoutLeavingItsEdge() throws {
+    for form in forms {
+      let metrics = DockMetrics(laptop, bar: form.bar)
+      let host = form.place.host(on: laptop, bar: form.bar)
+      let rect = metrics.rest(three, at: form.place)
+      let folded = IslandPose.notch(rect, on: host)
+      let opened = IslandPose.small(metrics.panel(from: rect, on: host), from: rect, on: host)
+      XCTAssertEqual(opened.panelSize, .init(width: 420, height: 400), form.name)
+      let motion = IslandTransition(from: folded, to: opened, began: 0, velocity: 0, display: laptop)
+      XCTAssertEqual(motion.spring.response, 0.34)
+      XCTAssertFalse(motion.includesCompanion)
+      for tick in 1...60 {
+        guard let pose = motion.pose(at: Double(tick) / 120) else { break }
+        XCTAssertTrue(motion.canvas.contains(pose.footprint), form.name)
+        XCTAssertEqual(pose.host, host)
+        XCTAssertEqual(pose.panelSize, opened.panelSize, "Its content never changes its layout")
+        switch host {
+        case .hardware, .glass(.top):
+          XCTAssertEqual(pose.frame.maxY, folded.frame.maxY, accuracy: 0.5, form.name)
+        case .glass(.bottom): XCTAssertEqual(pose.frame.minY, 0, accuracy: 0.5)
+        case .glass(.left): XCTAssertEqual(pose.frame.minX, 0, accuracy: 0.5)
+        case .glass(.right): XCTAssertEqual(pose.frame.maxX, 1512, accuracy: 0.5)
+        case .menuBar: XCTAssertEqual(pose.anchor, folded.anchor)
+        }
+      }
+    }
+  }
+
+  func testTheSmallPanelHasA36PointRailWithoutNames() async throws {
+    XCTAssertEqual(CompanionLayout.rail, 36)
+    let ui = try await RenderExamples.window(.bots)
+    let session = ui.store.session
+    session.activeSessionId = RenderExamples.chat.session
+    session.connectionStatus = .liveUnix(runtimeId: "fixture")
+    session.chatReady = true
+    session.chatItems = [
+      .init(itemId: "a", sequence: 1, kind: .userMessage(text: "Check the shortcuts.")),
+      .init(itemId: "b", sequence: 2, kind: .assistantMessage(text: "All of them work.", isStreaming: false))
+    ]
+    for form in forms {
+      let state = RenderExamples.notch(ui, on: laptop, at: form.place, bar: form.bar, opened: true)
+      let image = try await render(state, ui)
+      let pose = state.sample.pose
+      let rect = pose.local(in: state.sample.canvas)
+      func alpha(_ x: CGFloat, _ y: CGFloat) throws -> CGFloat {
+        try XCTUnwrap(image.colorAt(x: Int(2 * x), y: Int(2 * y))).alphaComponent
+      }
+      XCTAssertGreaterThan(try alpha(rect.midX, rect.midY), 0.2, form.name)
+      // The two corners away from the edge are round.
+      let isLow = pose.host?.edge == .bottom
+      let isRight = pose.host?.edge == .right
+      let y = isLow ? rect.minY + 1 : rect.maxY - 1
+      XCTAssertEqual(try alpha(isRight ? rect.minX + 1 : rect.maxX - 1, y), 0, form.name)
+    }
+    XCTAssertNil(ui.hover.group, "The rail opens no card with names")
+  }
+
+  func testTheWindowKeepsTheDraftOfThePanel() async throws {
+    let ui = try await RenderExamples.window(.bots, snapshot: .init(bots: [RenderExamples.bots()[0]]))
+    ui.store.session.activeSessionId = RenderExamples.chat.session
+    let draft = ui.store.session.activeDraft
+    draft.text = "Only half of the answer"
+    XCTAssertEqual(ui.store.panelTarget, RenderExamples.chat, "An unsent draft keeps its chat")
+    XCTAssertFalse(ui.store.session.quickState(of: draft).canSend, "There is no host in this test")
+    ui.store.prepareFullWindow()
+    XCTAssertTrue(ui.store.session.activeDraft === draft)
+  }
+}

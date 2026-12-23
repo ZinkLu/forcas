@@ -339,13 +339,19 @@ extension WindowSceneTests {
       RenderExamples.indicator(.idle), RenderExamples.indicator(.working),
       RenderExamples.indicator(.needsYou), unread, quota
     ]
+    let places: [(edge: DockEdge, bar: MenuBarState)] = [(.top, .opaque), (.top, .clear), (.bottom, .clear)]
     return VStack(spacing: 8) {
       ForEach(cases.indices, id: \.self) { i in
         let ui = cases[i]
-        let box = IndicatorProfile(ui.store).rect(on: Self.display)
-        IslandIndicator(ui: ui).frame(width: box.width, height: box.height)
-          .frame(maxWidth: .infinity).frame(height: 60, alignment: .top)
-          .background { self.menuBackground }
+        HStack(spacing: 0) {
+          ForEach(places.indices, id: \.self) { n in
+            let place = places[n]
+            let state = RenderExamples.notch(
+              ui, on: Self.display, at: DockPlacement(edge: place.edge, display: ""), bar: place.bar)
+            PanelCanvas(state: state, files: ui.store.files, ui: ui)
+              .frame(maxWidth: .infinity).frame(height: 60, alignment: place.edge.alignment)
+          }
+        }.background { self.menuBackground }
       }
     }.background(Color(nsColor: .windowBackgroundColor))
   }
@@ -384,9 +390,8 @@ extension WindowSceneTests {
           outputPreview: nil))
     ]
     session.activeDraft.text = "Include the search shortcuts."
-    let notch = IndicatorProfile(ui.store).rect(on: Self.display)
-    let pose = IslandPose.indicator(notch, sticky: Self.display.stickyChat(below: notch))
-    return PanelCanvas(state: CanvasState(pose), files: ui.store.files, ui: ui)
+    let state = RenderExamples.notch(ui, on: Self.display, bar: .opaque, opened: true)
+    return PanelCanvas(state: state, files: ui.store.files, ui: ui)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
       .background { self.menuBackground }
   }
