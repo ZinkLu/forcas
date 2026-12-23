@@ -1,0 +1,71 @@
+.working {
+  display: flex; align-items: center; gap: 8px; height: 28px; font-size: var(--elyx-typeSize-label);
+  line-height: var(--fx-line-label); color: var(--elyx-ink-secondary);
+}
+.working b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.working small, .earlier small {
+  flex: none; font-size: var(--elyx-typeSize-caption); line-height: var(--fx-line-caption);
+  font-variant-numeric: tabular-nums; color: var(--elyx-ink-secondary);
+}
+.earlier { display: flex; align-items: center; justify-content: center; gap: 4px; height: 24px; }
+.earlier button {
+  height: 24px; padding: 0 8px; border-radius: 8px; background: var(--elyx-accent-primary-soft); font-weight: 500;
+  font-size: var(--elyx-typeSize-caption); line-height: var(--fx-line-caption);
+}
+.earlier button:hover { background: var(--elyx-surface-sheet-hover); }
+.divider {
+  display: grid; grid-template-columns: minmax(8px, 1fr) auto minmax(8px, 1fr); align-items: center; column-gap: 8px;
+  min-height: 24px; font-size: var(--elyx-typeSize-caption); line-height: var(--fx-line-caption);
+  color: var(--elyx-ink-secondary);
+}
+.divider::before, .divider::after { content: ""; height: .5px; background: var(--elyx-border-strong); }
+.divider span { display: flex; align-items: center; gap: 4px; }
+.notice {
+  display: flex; align-items: flex-start; gap: 4px; min-height: 24px; padding: 4px 0;
+  font-size: var(--elyx-typeSize-caption); line-height: var(--fx-line-caption); color: var(--elyx-ink-secondary);
+}
+.notice svg { margin-top: 2px; }
+.notice span { overflow-wrap: anywhere; white-space: pre-wrap; }
+
+.changes { display: grid; justify-items: start; gap: 4px; }
+.strip, .changed {
+  display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: var(--elyx-radius-sm);
+  font-size: var(--elyx-typeSize-label); line-height: var(--fx-line-label); color: var(--elyx-ink-secondary);
+}
+.strip { background: var(--elyx-surface-sheet-subtle); }
+.strip:hover, .changed:hover { background: var(--elyx-surface-sheet-hover); }
+.strip[aria-expanded="true"] { color: var(--elyx-ink-primary); }
+.strip[aria-expanded="true"] > :last-child { rotate: 90deg; }
+.changed { position: relative; width: 100%; padding-left: 4px; text-align: left; }
+.changed + .changed { margin-top: -4px; }
+.changed i { flex: 1; }
+.changed code {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--elyx-ink-primary);
+  font-size: var(--elyx-typeSize-caption); font-family: var(--fx-mono);
+}
+.rail { position: relative; display: grid; place-items: center; flex: none; width: 20px; height: 28px; }
+.changed:not(:last-child) .rail::after {
+  content: ""; position: absolute; top: 22px; bottom: -6px; width: 1px; background: var(--elyx-border-strong);
+}
+.add, .del { font-size: var(--elyx-typeSize-caption); line-height: var(--fx-line-caption); }
+.add { color: var(--elyx-accent-diff-add-ink); }
+.del { color: var(--elyx-accent-diff-del-ink); }
+
+.card {
+  width: fit-content; max-width: 100%; border-radius: 8px; background: var(--elyx-surface-sheet-subtle);
+  font-size: var(--elyx-typeSize-label); line-height: var(--fx-line-label); color: var(--elyx-ink-secondary);
+}
+.card > div { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 8px; }
+.card[data-host] { width: 100%; }
+.card[data-host] > div { justify-content: space-between; min-height: 36px; padding: 0 8px 0 12px; }
+.title { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 28px; text-align: left; }
+.title > span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title[aria-expanded="true"] > :last-child { rotate: 90deg; }
+.card p {
+  margin: 0; padding: 0 12px 8px 28px; font-size: var(--elyx-typeSize-caption); line-height: var(--fx-line-caption);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.card[data-host] p { padding-left: 32px; }
+.strip:focus-visible, .changed:focus-visible, .title:focus-visible, .earlier button:focus-visible {
+  outline: 2px solid var(--fx-focus); outline-offset: 1px;
+}

@@ -1,0 +1,67 @@
+import "./tokens.css";
+import "./base.css";
+import { memo, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { ActivityStack } from "./ActivityStack";
+import { apply, post, store } from "./bridge";
+import { DispatchCard, PreviewTrigger, SubagentRow, UserBubble, WorkerReport } from "./Bubbles";
+import { ApprovalCard, QuestionCard, ReceiptLine, TaskItemCard } from "./DecisionCard";
+import { tail } from "./fold";
+import { follow } from "./follow";
+import { Images } from "./Images";
+import { Markdown } from "./Markdown";
+import { AttentionCard, CardLine, ChangesStrip, DividerLine, Earlier, NoticeLine, WorkingLine } from "./Notes";
+import type { Batch, Row } from "./types";
+
+function body(r: Row): ReactNode {
+  switch (r.kind) {
+    case "user": return <UserBubble id={r.id} m={r} />;
+    case "answer":
+      return <><Markdown source={r.markdown} streaming={r.streaming} />{!!r.images?.length && <Images images={r.images} />}</>;
+    case "stack": return <ActivityStack strip={r} live={r.live} />;
+    case "taskItem": return <TaskItemCard id={r.id} m={r} />;
+    case "approval": return <ApprovalCard id={r.id} m={r} />;
+    case "question": return <QuestionCard id={r.id} m={r} />;
+    case "receipt": return <ReceiptLine id={r.id} m={r} live={r.live} />;
+    case "dispatch": return <DispatchCard id={r.id} m={r} />;
+    case "report": return <WorkerReport id={r.id} m={r} />;
+    case "subagent": return <SubagentRow m={r} />;
+    case "visual": return <PreviewTrigger p={r} />;
+    case "divider": return <DividerLine m={r} />;
+    case "changes": return <ChangesStrip id={r.id} m={r} />;
+    case "notice": return <NoticeLine m={r} />;
+    case "card": return <CardLine id={r.id} m={r} />;
+    case "attention": return <AttentionCard id={r.id} m={r} />;
+    case "images": return <Images images={r.images} />;
+    case "working": return <WorkingLine m={r} />;
+  }
+}
+const View = memo(({ r }: { r: Row }) => <div className="row" data-row data-id={r.id} data-kind={r.kind}>{body(r)}</div>);
+
+let end: ReturnType<typeof follow>;
+function App() {
+  const { rows, waiting, older, said } = useSyncExternalStore(store.sub, store.get);
+  const box = useRef<HTMLDivElement>(null), stream = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    end = follow(box.current!, stream.current!, show => post({ action: "latest", show }));
+    tail.stop = end.stop;
+    return end.dispose;
+  }, []);
+  return (
+    <>
+      <div id="scroll" ref={box}>
+        <div id="stream" ref={stream}>
+          {waiting === 0 && <Earlier state={older} />}
+          {(waiting ? rows.slice(waiting) : rows).map(r => <View key={r.id} r={r} />)}
+        </div>
+      </div>
+      <div id="said" role="status" aria-live="polite">{said}</div>
+    </>
+  );
+}
+
+// Drawn at once, so `end` exists before Swift can call apply().
+flushSync(() => createRoot(document.getElementById("root")!).render(<App />));
+Object.assign(window, { forcas: { apply: (m: Batch) => apply(m, end) } });

@@ -1,0 +1,371 @@
+/** What the page promises to Swift, and what it does under the hands of a person. */
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { environment, start } from "./browser.mjs";
+import { answer, ask, item, rows, stack, steps } from "./fixture.mjs";
+
+let run;
+before(async () => { run = await start(); });
+after(() => run.stop());
+/** Every test has a page of its own, so they can run side by side. */
+const on = (name, body, options) => test(name, { concurrency: true }, async () => {
+  const page = await run.open(options);
+  try {
+    await body(page);
+    assert.deepEqual(page.problems, []);
+  } finally { await page.close(); }
+});
+const user = (id, text = id) => ({ kind: "user", id, text });
+const text = (id, markdown, more = {}) => ({ kind: "answer", id, markdown, ...more });
+const ids = page => page.$$eval("[data-id]", all => all.map(e => e.dataset.id));
+const turns = (n, from = 0) => Array.from({ length: n }, (_, i) => [
+  user(`u${from + i}`), text(`a${from + i}`, `Answer ${from + i}\n\nwith a second paragraph.`)]).flat();
+const gap = page => page.$eval("#scroll", e => e.scrollHeight - e.clientHeight - e.scrollTop);
+const settle = page => page.waitForTimeout(450);
+
+describe("messages from Swift", { concurrency: 6 }, () => {
+  on("every kind of row is drawn, in both themes, without an error", async page => {
+    await page.apply({ op: "reset", rows, older: true }, environment("dark", { contrast: true, solid: true }));
+    assert.deepEqual(await ids(page), rows.map(r => r.id));
+    const flags = await page.evaluate(() => ({ ...document.documentElement.dataset }));
+    assert.deepEqual(flags, { theme: "dark", contrast: "more", material: "solid", motion: "" });
+    await page.waitForFunction(() => window.sent.some(a => a.action === "painted" && a.rev === 0));
+  });
+  on("an old batch is dropped, a gap asks for everything again", async page => {
+    await page.reset([user("a")]);
+    await page.raw({ session: "s", rev: 0, ops: [{ op: "remove", id: "a" }] });
+    assert.deepEqual(await ids(page), ["a"]);
+    assert.equal((await page.taken("resync")).length, 0);
+    await page.raw({ session: "s", rev: 5, ops: [{ op: "remove", id: "a" }] });
+    await page.raw({ session: "other", rev: 1, ops: [{ op: "remove", id: "a" }] });
+    assert.deepEqual((await page.taken("resync")).map(a => a.session), ["s", "other"]);
+    assert.deepEqual(await ids(page), ["a"]);
+    await page.raw({ session: "s", rev: 40, ops: [{ op: "reset", rows: [user("b")] }] });
+    await page.raw({ session: "s", rev: 41, ops: [{ op: "upsert", row: user("c") }] });
+    assert.deepEqual(await ids(page), ["b", "c"]);
+  });
+  on("text goes on only at the right length, counted in UTF-16", async page => {
+    await page.reset([text("x", "好👍", { streaming: true })]);
+    await page.apply({ op: "append", id: "x", base: 3, text: "，对" });
+    assert.match(await page.innerText("[data-id=x]"), /好👍，对/);
+    await page.apply({ op: "append", id: "x", base: 4, text: "no" });
+    assert.equal((await page.taken("resync")).length, 1);
+    assert.match(await page.innerText("[data-id=x]"), /对$/);
+  });
+  on("rows go where Swift says and keep their element", async page => {
+    await page.reset([user("a"), user("c")]);
+    await page.$eval("[data-id=c]", e => { e.mark = 1; });
+    await page.apply({ op: "upsert", row: user("b"), after: "a" }, { op: "upsert", row: user("c", "new") });
+    assert.deepEqual(await ids(page), ["a", "b", "c"]);
+    assert.equal(await page.$eval("[data-id=c]", e => e.mark), 1);
+    await page.apply({ op: "remove", id: "b" });
+    assert.deepEqual(await ids(page), ["a", "c"]);
+  });
+  on("the last ten turns come first, older ones when nothing else happens, and nothing moves", async page => {
+    await page.evaluate(async m => {
+      window.forcas.apply(m);
+      await new Promise(requestAnimationFrame);
+      window.first = document.querySelectorAll("[data-id]").length;
+    }, { session: "s", rev: 0, ops: [{ op: "reset", rows: turns(35) }] });
+    page.sync("s", 1);
+    assert.equal(await page.evaluate(() => window.first), 20);
+    const top = () => page.$eval("[data-id=a30]", e => e.getBoundingClientRect().top);
+    const was = await top();
+    await page.waitForFunction(() => document.querySelectorAll("[data-id]").length === 70);
+    assert.equal(await top(), was);
+  });
+  on("earlier messages come in above the reader, and a failure can be tried again", async page => {
+    await page.reset(turns(12, 20), { older: true });
+    await page.waitForFunction(() => document.querySelectorAll("[data-id]").length === 24);
+    await page.evaluate(() => { document.querySelector("#scroll").scrollTop = 0; });
+    await page.click("text=Earlier messages");
+    assert.deepEqual(await page.taken("loadOlder"), [{ action: "loadOlder", session: "s" }]);
+    await page.waitForSelector("text=Loading earlier messages…");
+    await page.apply({ op: "prepend", rows: [], older: true, failed: true });
+    await page.click("text=Retry");
+    assert.equal((await page.taken("loadOlder")).length, 1);
+    const top = () => page.$eval("[data-id=u20]", e => e.getBoundingClientRect().top);
+    const was = await top();
+    await page.apply({ op: "prepend", rows: turns(20), older: false });
+    assert.ok(Math.abs(await top() - was) < 1);
+    await page.waitForFunction(() => document.querySelectorAll("[data-id]").length === 64);
+    assert.ok(Math.abs(await top() - was) < 1);
+    assert.equal(await page.$("text=Earlier messages"), null);
+  });
+  on("a picture is asked for once, takes its place, and can fail", async page => {
+    const images = [{ key: "i1", alt: "Before" }, { key: "i2", alt: "After" }];
+    await page.reset([{ ...user("a"), images }, { kind: "images", id: "b", images: [images[0]] }]);
+    await page.waitForFunction(() => window.sent.filter(a => a.action === "asset").length === 2);
+    const asked = await page.taken("asset");
+    assert.deepEqual(asked.map(a => [a.kind, a.key]).sort(), [["image", "i1"], ["image", "i2"]]);
+    const src = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+    await page.apply({ op: "asset", key: "i1", src, width: 1, height: 1 }, { op: "asset", key: "i2", src: null });
+    assert.equal(await page.locator("img").count(), 2);
+    assert.equal(await page.locator("text=Unavailable").count(), 1);
+    await page.locator("[data-id=a] button[title=Before]").click();
+    assert.deepEqual(await page.taken("openImage"), [{ action: "openImage", key: "i1" }]);
+  });
+  on("a diagram is drawn by Swift, and stays text when it can't be", async page => {
+    await page.reset([text("x", "```mermaid\ngraph TD; A-->B\n```\n\n```mermaid\nnonsense\n```")]);
+    await page.waitForFunction(() => window.sent.filter(a => a.action === "asset").length === 2);
+    const [bad, good] = (await page.taken("asset")).sort((a, b) => b.text.localeCompare(a.text));
+    assert.equal(good.text, "graph TD; A-->B");
+    assert.ok(good.key.startsWith("mermaid:light:") && good.width > 0);
+    const src = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+    await page.apply({ op: "asset", key: good.key, src, width: 200, height: 90 }, { op: "asset", key: bad.key, src: null });
+    assert.equal(await page.$eval("img", e => e.width), 200);
+    assert.match(await page.innerText("[data-id=x]"), /nonsense/);
+  });
+  on("a wish to see one message leaves the end", async page => {
+    await page.reset(turns(40));
+    await page.apply({ op: "reveal", id: "u3" });
+    const box = await page.$eval("[data-id=u3]", e => e.getBoundingClientRect().toJSON());
+    assert.ok(box.top > 0 && box.bottom < 700);
+    await page.waitForFunction(() => window.sent.some(a => a.action === "latest" && a.show));
+    await page.apply({ op: "latest" });
+    await page.waitForFunction(() => {
+      const e = document.querySelector("#scroll");
+      return e.scrollHeight - e.clientHeight - e.scrollTop < 1;
+    });
+  });
+});
+
+describe("text", { concurrency: 6 }, () => {
+  on("HTML is only text, prices stay prices, and nothing is loaded from the net", async page => {
+    await page.reset([text("x", `${answer}\n\n<script>window.bad = 1</script> <b>bold</b> costs $5 or $6 and $HOME\n\n![p](https://example.com/p.png)`)]);
+    const seen = await page.innerText("[data-id=x]");
+    for (const part of ["Array<String>", "<script>", "<b>bold</b>", "$5 or $6 and $HOME"]) assert.ok(seen.includes(part), part);
+    assert.equal(await page.evaluate(() => window.bad), undefined);
+    await page.waitForSelector("math");
+    await page.waitForSelector("[data-syntax=keyword]");
+    await page.click("text=the notes");
+    assert.deepEqual(await page.taken("openLink"), [{ action: "openLink", url: "https://example.com" }]);
+    assert.ok(page.url().startsWith("file:"));
+  });
+  on("streaming never rebuilds a finished paragraph and is read aloud once, at the end", async page => {
+    let all = "First paragraph.\n\n";
+    await page.reset([text("x", all, { streaming: true })]);
+    await page.$eval("[data-id=x] p", e => { e.mark = 1; });
+    for (const part of ["Second **bo", "ld** one", " and `co", "de`."]) {
+      await page.apply({ op: "append", id: "x", base: all.length, text: part });
+      all += part;
+      assert.ok(!(await page.innerText("[data-id=x]")).includes("*"));
+    }
+    assert.equal(await page.innerText("#said"), "");
+    await page.apply({ op: "upsert", row: text("x", all, { streaming: false }) });
+    assert.equal(await page.$eval("[data-id=x] p", e => e.mark), 1);
+    assert.match(await page.textContent("#said"), /Second/);
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator("[data-id=x] span").count(), 0);
+  });
+  on("one selection can run across messages, and buttons are not part of it", async page => {
+    await page.reset([user("a", "Question"), stack("k"), text("b", "Answer one"), text("c", "Answer two")]);
+    const copied = await page.evaluate(() => {
+      const range = document.createRange();
+      range.setStart(document.querySelector("[data-id=b] p").firstChild, 0);
+      range.setEnd(document.querySelector("[data-id=c] p").firstChild, 10);
+      getSelection().addRange(range);
+      return getSelection().toString();
+    });
+    assert.equal(copied.replace(/\s+/g, " "), "Answer one Answer two");
+  });
+  on("the view follows new text until the reader scrolls up", async page => {
+    let all = "Start.\n\n";
+    await page.reset([...turns(12), text("x", all, { streaming: true })]);
+    const write = async n => {
+      for (let i = 0; i < n; i++) {
+        const part = `Line ${i}.\n\n`;
+        await page.apply({ op: "append", id: "x", base: all.length, text: part });
+        all += part;
+        await page.waitForTimeout(30);
+      }
+    };
+    await settle(page);
+    await write(12);
+    await page.waitForTimeout(700);
+    assert.ok(await gap(page) < 1);
+    await page.mouse.move(300, 300);
+    await page.mouse.wheel(0, -300);
+    await page.waitForTimeout(100);
+    const at = await page.$eval("#scroll", e => e.scrollTop);
+    await write(5);
+    assert.equal(await page.$eval("#scroll", e => e.scrollTop), at);
+    assert.equal((await page.taken("latest")).at(-1).show, true);
+  });
+});
+
+describe("activity", { concurrency: 6 }, () => {
+  on("a strip opens, its steps open, and Swift hears about both", async page => {
+    await page.reset([stack("k")]);
+    await page.click("[data-id=k] button[aria-expanded=false]");
+    await settle(page);
+    assert.match(await page.innerText("[data-id=k]"), /error: expected 0, got 4/); // failed, so it shows at once
+    assert.match(await page.innerText("[data-id=k]"), /Now I run the tests/);
+    await page.click("text=ChatTranscript.swift >> nth=0");
+    const sent = await page.taken();
+    assert.ok(sent.some(a => a.action === "disclosure" && a.key === "k" && a.open));
+    assert.ok(sent.some(a => a.action === "disclosure" && a.key === "step:s2" && a.open));
+    assert.deepEqual(sent.filter(a => a.action === "detail"), [{ action: "detail", itemId: "s2" }]);
+    const full = steps.map(s => (s.id === "s2" ? { ...s, more: false, body: { type: "output", text: "whole file" } } : s));
+    await page.apply({ op: "upsert", row: stack("k", { steps: full }) });
+    assert.match(await page.innerText("[data-id=k]"), /whole file/);
+    await page.click("text=Edited");
+    assert.match(await page.innerText("[data-id=k]"), /12 of 24 lines/);
+    await page.click("text=Show All");
+    assert.match(await page.innerText("[data-id=k]"), /line 19/);
+    await page.click("text=Open File");
+    assert.deepEqual(await page.taken("openFile"), [{ action: "openFile", path: "Sources/ChatTranscript.swift" }]);
+  });
+  on("what was open is open again after another chat", async page => {
+    await page.reset([stack("k"), rows.find(r => r.id === "c1")], { open: ["k", "step:s1", "c1"] });
+    const seen = await page.innerText("#stream");
+    for (const part of ["has to follow", "A.swift", "Now I run the tests"]) assert.ok(seen.includes(part), part);
+  });
+  on("only the newest step moves, and it comes to rest", async page => {
+    const running = [...steps.slice(0, 2), { id: "s7", kind: "run", verb: "Running", target: "swift test", state: "running" }];
+    await page.reset([stack("k", { steps: running, summary: "Running swift test", ms: 8000 })]);
+    const moving = () => page.evaluate(() => new Set(document.getAnimations().filter(a => a.effect.getTiming().iterations === Infinity)
+      .map(a => a.effect.target.closest("[data-step]")?.dataset.step)).size);
+    assert.equal(await moving(), 1);
+    assert.match(await page.innerText("[data-id=k]"), /Running\s*swift test\s*0:0[89]/);
+    await page.apply(environment("light", { paused: true }));
+    assert.equal(await page.evaluate(() => document.getAnimations().filter(a =>
+      a.effect.getTiming().iterations === Infinity && a.playState === "running").length), 0);
+    await page.apply(environment(), { op: "upsert", row: stack("k") });
+    await page.waitForTimeout(400);
+    assert.equal(await moving(), 0);
+  });
+  on("“Writing” leaves the strip when the text was the answer", async page => {
+    const writing = [...steps.slice(0, 2), { id: "x", kind: "text", verb: "Writing", state: "running" }];
+    await page.reset([stack("k", { steps: writing, summary: "Writing" }), text("x", "So", { streaming: true })]);
+    assert.match(await page.innerText("[data-id=k]"), /Writing/);
+    const top = () => page.$eval("[data-id=x]", e => e.getBoundingClientRect().top);
+    const was = await top();
+    await page.apply({ op: "upsert", row: stack("k", { steps: steps.slice(0, 2), summary: "2 steps · 9s" }) },
+      { op: "upsert", row: text("x", "So it is.") });
+    assert.match(await page.innerText("[data-id=k]"), /2 steps · 9s/);
+    assert.equal(await top(), was);
+  });
+  on("⌘W can close an open card: Swift knows of it and closes it", async page => {
+    await page.reset([user("a"), stack("k"), rows.find(r => r.kind === "visual")]);
+    await page.hover("[data-id=k] button");
+    await page.waitForSelector("[data-radix-popper-content-wrapper]");
+    assert.match(await page.innerText("[data-radix-popper-content-wrapper]"), /Thought|Ran/);
+    assert.deepEqual(await page.taken("menu"), [{ action: "menu", open: true }]);
+    await page.apply({ op: "closeMenu" });
+    await page.waitForFunction(() => !document.querySelector("[data-radix-popper-content-wrapper]"));
+    await page.mouse.move(600, 690);
+    await page.waitForTimeout(200);
+    await page.taken();
+    await page.hover("[data-id=v1] button");
+    await page.waitForSelector("text=Click to open");
+    await page.click("[data-id=v1] button");
+    const sent = await page.taken();
+    assert.deepEqual(sent.filter(a => a.action === "menu").map(a => a.open), [true, false]);
+    assert.deepEqual(sent.find(a => a.action === "openPreview"), { action: "openPreview", file: "timings.html", title: "Open times" });
+  });
+});
+
+describe("decisions", { concurrency: 6 }, () => {
+  const two = { ...item, asks: [ask, { id: "b", prompt: "And who tells the team?", text: true, options: [], skippable: true }] };
+  on("one question: a digit chooses, Return sends, own words win", async page => {
+    await page.reset([item]);
+    await page.apply({ op: "focus", id: "t1" });
+    assert.equal(await page.locator("button:text('Submit')").isDisabled(), true); // nothing is chosen ahead
+    await page.keyboard.press("2");
+    await page.keyboard.press("Enter");
+    const sent = await page.taken("answerItem");
+    assert.deepEqual(sent, [{ action: "answerItem", uid: "u1", questionId: "e41", answers: [{ picks: [1] }] }]);
+    await page.fill("textarea", "Tomorrow, 2 at once");
+    assert.equal(await page.locator("input:checked").count(), 0);
+    await page.keyboard.press("Enter");
+    assert.deepEqual((await page.taken("answerItem"))[0].answers, [{ picks: [], reply: "Tomorrow, 2 at once" }]);
+  });
+  on("several questions: Next, Back, Skip, and one answer for all", async page => {
+    await page.reset([two]);
+    await page.click("text=Scroll fix only");
+    await page.click("button:text('Next')");
+    assert.match(await page.innerText("[data-id=t1]"), /2 of 2/);
+    await page.click("button:text('Back')");
+    assert.equal(await page.locator("input:checked").count(), 1);
+    await page.click("button:text('Next')");
+    await page.click("button:text('Skip')");
+    assert.deepEqual((await page.taken("answerItem"))[0].answers, [{ picks: [0] }, { picks: [] }]);
+  });
+  on("sending locks the card, a new question starts over, the answer takes its place", async page => {
+    await page.reset([item, text("x", "Below")]);
+    await page.click("text=Scroll fix only");
+    await page.apply({ op: "upsert", row: { ...item, phase: "submitting" } });
+    assert.match(await page.innerText("[data-id=t1]"), /Submitting…/);
+    assert.equal(await page.locator("fieldset[disabled]").count(), 1);
+    await page.apply({ op: "upsert", row: { ...item, questionId: "e50", note: "The question changed. Choose again." } });
+    assert.equal(await page.locator("input:checked").count(), 0);
+    assert.match(await page.innerText("[data-id=t1]"), /The question changed/);
+    await page.apply({ op: "upsert", row: { kind: "receipt", id: "t1", icon: "check", lead: item.title, strong: "Scroll fix only" } });
+    await settle(page);
+    assert.equal(await page.locator("form").count(), 0);
+    assert.match(await page.innerText("[data-id=t1]"), /Ship the scroll fix\s*Scroll fix only/);
+  });
+  on("a choice survives another chat", async page => {
+    await page.reset([item]);
+    await page.click("text=Wait until Monday");
+    await page.raw({ session: "other", rev: 0, ops: [{ op: "reset", rows: [user("z")] }] });
+    await page.raw({ session: "s", rev: 0, ops: [{ op: "reset", rows: [item] }] });
+    assert.equal(await page.locator("input:checked").count(), 1);
+  });
+  on("own words grow the field, and a Return that ends a Chinese word sends nothing", async page => {
+    await page.reset([item]);
+    await page.focus("textarea");
+    const high = () => page.$eval("textarea", e => e.clientHeight);
+    assert.equal(await high(), 16);
+    await page.fill("textarea", "一\n二\n三");
+    assert.equal(await high(), 48);
+    await page.evaluate(() => document.activeElement.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true, cancelable: true })));
+    assert.equal((await page.taken("answerItem")).length, 0);
+  });
+  on("Permission and questions send only the ids Swift gave", async page => {
+    await page.reset(rows.filter(r => ["approval", "question"].includes(r.kind)));
+    await page.click("text=Always Allow");
+    assert.deepEqual(await page.taken("decide"), [{ action: "decide", itemId: "p1", optionId: "b" }]);
+    await page.click("[data-id=q1] >> text=Keyboard");
+    await page.click("[data-id=q1] >> text=Scroll");
+    await page.click("button:text('Next')");
+    await page.click("text=On the Mac");
+    await page.click("button:text('Submit')");
+    assert.deepEqual(await page.taken("answerQuestion"),
+      [{ action: "answerQuestion", itemId: "q1", answers: [{ picks: [0, 1] }, { picks: [1] }] }]);
+  });
+  on("Workers, mail, recovery and old hosts lead back to Swift", async page => {
+    await page.reset(rows);
+    await page.click("[data-id=d1] button[aria-label='Open Worker']");
+    await page.click("text=timings.md");
+    await page.click("text=Focus review");
+    await page.click("button:text('Steer')");
+    assert.equal(await page.locator("[data-id=w2] fieldset[disabled]").count(), 1);
+    await page.click("[data-id=e1] >> text=Retry");
+    await page.click("[data-id=t2] >> text=Open in Orca");
+    await page.hover("[data-id=m1] [data-row], [data-id=m1] >> nth=0");
+    await page.click("[data-id=m1] button[aria-label=Rewind]");
+    const sent = (await page.taken()).filter(a => !["latest", "painted", "asset"].includes(a.action));
+    assert.deepEqual(sent, [
+      { action: "openWorker", address: "dispatch:d1" }, { action: "openReport", dispatchId: "d1" },
+      { action: "openAgent", agentId: "g1" }, { action: "choose", itemId: "w2", choice: "send" },
+      { action: "choose", itemId: "e1", choice: "retry" }, { action: "openOrca", itemId: "t2" },
+      { action: "rewind", itemId: "m1" },
+    ]);
+    assert.equal(await page.locator("[data-id=e1] button").count(), 1); // Retry alone, no way out to Orca
+  });
+  on("a short message hugs its words, a long one wraps and folds", async page => {
+    await page.reset([user("a", "Hi"), user("b", "word ".repeat(400))]);
+    const wide = id => page.$eval(`[data-id=${id}] > div > div`, e => e.getBoundingClientRect().width);
+    assert.ok(await wide("a") < 50);
+    assert.equal(await wide("b"), 456);
+    const high = () => page.$eval("[data-id=b]", e => e.getBoundingClientRect().height);
+    const was = await high();
+    await page.click("text=Show More");
+    await settle(page);
+    assert.ok(await high() > was + 100);
+    assert.deepEqual(await page.taken("disclosure"), [{ action: "disclosure", key: "user-message:b", open: true }]);
+  });
+});

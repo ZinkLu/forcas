@@ -1,0 +1,67 @@
+/* Every part is its own <svg>, so the motion is opacity and transform on a layer.
+   It keeps 60 fps while text is parsed. */
+.still { display: grid; transition: opacity 180ms linear; }
+.live {
+  position: absolute !important; inset: 0; display: grid; place-items: center; border-radius: inherit;
+  color: var(--elyx-accent-running); transition: opacity 180ms linear;
+}
+.live::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: var(--elyx-accent-needs-you-soft);
+}
+.live > svg {
+  position: relative; grid-area: 1 / 1; width: var(--elyx-size-icon); height: var(--elyx-size-icon);
+}
+[data-state="running"] > .still, :not([data-state="running"]) > .live { opacity: 0; }
+
+.live:not([data-parts])::before { animation: breathe 1.5s ease-in-out infinite alternate; }
+.live[data-kind="thought"] > :nth-child(2) { animation: twinkle 1.6s ease-in-out infinite alternate; }
+.live[data-kind="thought"] > :nth-child(3) { animation: dim .8s ease-in-out infinite alternate; }
+.live[data-kind="thought"] > :nth-child(4) { animation: dim .8s ease-in-out -.8s infinite alternate; }
+.live[data-kind="read"] > :nth-child(n + 2) { animation: scan 1.35s ease-in-out infinite; }
+.live[data-kind="read"] > :nth-child(3), .live[data-kind="text"] > :nth-child(3) { animation-delay: .2s; }
+.live[data-kind="read"] > :nth-child(4), .live[data-kind="text"] > :nth-child(4) { animation-delay: .4s; }
+.live[data-kind="search"] > :nth-child(2) { animation: orbit 1.6s linear infinite; }
+.live[data-kind="edit"] > :nth-child(2) {
+  transform-origin: 12% 88%; animation: write .9s ease-in-out infinite alternate;
+}
+.live[data-kind="run"] > :nth-child(2) { animation: cursor 1.2s ease-in-out infinite; }
+.live[data-kind="text"] > :nth-child(n + 2) {
+  transform-origin: 29% 50%; animation: line 1.8s cubic-bezier(.33, 1, .68, 1) infinite backwards;
+}
+.live[data-kind="compaction"] > :nth-child(2) { animation: press .8s ease-in-out infinite alternate; }
+.live[data-kind="compaction"] > :nth-child(3) { animation: press .8s ease-in-out infinite alternate; --to: -1; }
+
+@keyframes breathe { to { opacity: .35; } }
+@keyframes twinkle { from { transform: rotate(-9deg) scale(.88); } to { transform: rotate(9deg) scale(1); } }
+@keyframes dim { to { opacity: .2; } }
+@keyframes scan { 0%, 60%, 100% { opacity: .3; } 25% { opacity: 1; } }
+@keyframes orbit {
+  from { transform: rotate(0deg) translateX(1px) rotate(0deg); }
+  to { transform: rotate(360deg) translateX(1px) rotate(-360deg); }
+}
+@keyframes write {
+  from { transform: translate(-.5px, .5px) rotate(-5deg); }
+  to { transform: translate(.75px, -.25px) rotate(4deg); }
+}
+@keyframes cursor { 0%, 45%, 100% { opacity: 1; } 70%, 80% { opacity: .1; } }
+@keyframes line {
+  from { transform: scaleX(0); opacity: 0; }
+  35%, 75% { transform: none; opacity: 1; }
+  to { transform: none; opacity: 0; }
+}
+@keyframes press {
+  from { transform: translateY(calc(-.5px * var(--to, 1))); }
+  to { transform: translateY(calc(1.25px * var(--to, 1))); }
+}
+
+/* Off screen, or the window is hidden (Swift sets data-motion="off").
+   The `animation` shorthands above would win without !important. */
+.live[data-away]::before, .live[data-away] > svg, :global([data-motion="off"]) .live::before,
+:global([data-motion="off"]) .live > svg {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .still, .live { transition: none; }
+  .live::before, .live > svg { animation: none; }
+}
