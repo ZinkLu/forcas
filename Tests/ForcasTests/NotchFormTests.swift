@@ -27,7 +27,8 @@ final class NotchFormTests: XCTestCase {
     let beside = DockPlacement(edge: .top, position: 0.2, display: "laptop")
     var all = [
       Form(name: "island", place: .first(on: laptop), bar: .clear),
-      Form(name: "bar", place: beside, bar: .opaque), Form(name: "top", place: beside, bar: .clear)
+      Form(name: "bar", place: beside, bar: .opaque), Form(name: "top", place: beside, bar: .clear),
+      Form(name: "hidden", place: beside, bar: .hidden)
     ]
     for edge in [DockEdge.left, .right, .bottom] {
       all.append(Form(name: edge.rawValue, place: .init(edge: edge, display: "laptop"), bar: .clear))
@@ -48,13 +49,41 @@ final class NotchFormTests: XCTestCase {
     return CompanionUI(store: store)
   }
 
-  private func render(_ state: CanvasState, _ ui: CompanionUI) async throws -> NSBitmapImageRep {
+  /// The share of pixels that a person could tell apart. Noise in a material stays below the limit.
+  private func difference(_ one: NSBitmapImageRep, _ other: NSBitmapImageRep) throws -> Double {
+    XCTAssertEqual(one.pixelsWide, other.pixelsWide)
+    XCTAssertEqual(one.pixelsHigh, other.pixelsHigh)
+    XCTAssertEqual(one.bytesPerRow, other.bytesPerRow)
+    let first = try XCTUnwrap(one.bitmapData)
+    let second = try XCTUnwrap(other.bitmapData)
+    var count = 0
+    for y in 0..<min(one.pixelsHigh, other.pixelsHigh) {
+      for x in 0..<min(one.pixelsWide, other.pixelsWide) {
+        let start = y * one.bytesPerRow + x * 4
+        let differs = (start..<start + 4).contains { abs(Int(first[$0]) - Int(second[$0])) > 12 }
+        if differs { count += 1 }
+      }
+    }
+    return Double(count) / Double(max(1, one.pixelsWide * one.pixelsHigh))
+  }
+
+  /// - Parameter label: Drawn over the notch, to show that a comparison would find it.
+  private func render(_ state: CanvasState, _ ui: CompanionUI, label: String? = nil) async throws
+    -> NSBitmapImageRep
+  {
     _ = NSApplication.shared
     let size = state.sample.canvas.size
     let bounds = CGRect(origin: .zero, size: size)
     let root = PanelCanvas(state: state, files: ui.store.files, ui: ui)
+      .overlay {
+        if let label {
+          Text(verbatim: label).font(.system(size: 10)).foregroundStyle(.red).lineLimit(1)
+        }
+      }
       .environment(\.colorScheme, .light).environment(\.displayScale, 2)
       .environment(\.allowsRuntimeRequests, false).environment(\.locale, Locale(identifier: "en_US"))
+      // The mark of a Bot at work breathes, so no two pictures of it would be the same.
+      .environment(\.pauseActivityAnimation, true)
     let host = NSHostingView(rootView: root)
     host.sizingOptions = []
     let holder = IslandPanel(rect: bounds)
@@ -87,10 +116,13 @@ final class NotchFormTests: XCTestCase {
       let one = RenderExamples.notch(short, on: laptop, at: form.place, bar: form.bar)
       let other = RenderExamples.notch(long, on: laptop, at: form.place, bar: form.bar)
       XCTAssertEqual(one.sample, other.sample, form.name)
-      let first = try await render(one, short).representation(using: .png, properties: [:])
-      let second = try await render(other, long).representation(using: .png, properties: [:])
-      XCTAssertNotNil(first)
-      XCTAssertEqual(first, second, "\(form.name) looks the same whatever the Bots are called")
+      let first = try await render(one, short)
+      let second = try await render(other, long)
+      let same = try difference(first, second)
+      XCTAssertLessThan(same, 0.002, "\(form.name) looks the same whatever the Bots are called")
+      let named = try await render(other, long, label: "forcass")
+      let found = try difference(first, named)
+      XCTAssertGreaterThan(found, 0.002, "\(form.name): a name would be found")
     }
   }
 
@@ -319,14 +351,22 @@ final class NotchFormTests: XCTestCase {
       let motion = IslandTransition(from: folded, to: opened, began: 0, velocity: 0, display: laptop)
       XCTAssertEqual(motion.spring.response, 0.34)
       XCTAssertFalse(motion.includesCompanion)
+      // A menu bar without a background stays visible too, and the panel hangs from its lower side.
+      let ceiling: CGFloat = host == .glass(.top) && form.bar != .hidden ? 950 : 982
+      if host.edge == .top { XCTAssertEqual(opened.frame.maxY, host == .menuBar ? 950 : ceiling, form.name) }
+      var top = folded.frame.maxY
       for tick in 1...60 {
         guard let pose = motion.pose(at: Double(tick) / 120) else { break }
         XCTAssertTrue(motion.canvas.contains(pose.footprint), form.name)
         XCTAssertEqual(pose.host, host)
         XCTAssertEqual(pose.panelSize, opened.panelSize, "Its content never changes its layout")
         switch host {
-        case .hardware, .glass(.top):
-          XCTAssertEqual(pose.frame.maxY, folded.frame.maxY, accuracy: 0.5, form.name)
+        case .hardware: XCTAssertEqual(pose.frame.maxY, 982, accuracy: 0.5)
+        case .glass(.top):
+          // Straight to its place: never back up, and never past it.
+          XCTAssertLessThanOrEqual(pose.frame.maxY, top + 0.5, form.name)
+          XCTAssertGreaterThanOrEqual(pose.frame.maxY, ceiling - 0.5, form.name)
+          top = pose.frame.maxY
         case .glass(.bottom): XCTAssertEqual(pose.frame.minY, 0, accuracy: 0.5)
         case .glass(.left): XCTAssertEqual(pose.frame.minX, 0, accuracy: 0.5)
         case .glass(.right): XCTAssertEqual(pose.frame.maxX, 1512, accuracy: 0.5)
