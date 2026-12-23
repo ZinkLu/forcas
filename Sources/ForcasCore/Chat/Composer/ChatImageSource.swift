@@ -44,7 +44,13 @@ public struct ChatImageSource: Sendable {
   }
 
   public func bytes(for reference: OrcaChatImage) async throws -> Data {
-    let request = try OrcaChatImageRead(reference, worktree: scope.workspace, root: scope.root)
+    var image = reference
+    // The text of a message names a picture from the folder of its chat.
+    if case .path(let path) = reference.source, let root = scope.root, !OrcaHostPath.isAbsolute(path) {
+      let name = path.hasPrefix("./") ? String(path.dropFirst(2)) : path
+      image = OrcaChatImage(path: OrcaHostPath.join(root, name), alt: reference.alt, origin: .reference)
+    }
+    let request = try OrcaChatImageRead(image, worktree: scope.workspace, root: scope.root)
     var paged = false
     if case .stored = request {
       let capabilities = try await service.capabilities(client, epoch: scope.epoch)

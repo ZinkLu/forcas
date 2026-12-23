@@ -35,10 +35,14 @@ enum CanvasPage {
 }
 
 final class CanvasWebView: WKWebView {
+  /// The companion floats above other apps. WebKit would use up the first click to bring it forward, so
+  /// a link would need two.
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
   /// WebKit offers to reload the page or to open pictures in windows. Only what fits text stays.
   private static let kept: Set<String> = [
-    "WKMenuItemIdentifierCopy", "WKMenuItemIdentifierLookUp", "WKMenuItemIdentifierTranslate",
-    "WKMenuItemIdentifierShareMenu", "WKMenuItemIdentifierSpeechMenu"
+    "WKMenuItemIdentifierCopy", "WKMenuItemIdentifierCopyLink", "WKMenuItemIdentifierLookUp",
+    "WKMenuItemIdentifierTranslate", "WKMenuItemIdentifierShareMenu", "WKMenuItemIdentifierSpeechMenu"
   ]
 
   override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
@@ -121,6 +125,10 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   private var readItems: [String: ItemKey] = [:]
   private var readOutputs: [String: OrcaChatItem] = [:]
   private var icons: [String: String] = [:]
+  /// Pictures that the page asked for before the chat was connected.
+  private var waitingImages: [(key: String, text: String?)] = []
+  /// Pictures that a text names, by the keys of the page.
+  private var linkedImages: [String: OrcaChatImage] = [:]
 
   init(screen: CanvasScreen) {
     self.screen = screen
@@ -175,6 +183,11 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     let isOther = update.map { $0.session != next.session } ?? true
     update = next
     if isOther { begin() }
+    if next.source.callbacks.canLoadImages, !waitingImages.isEmpty {
+      let waiting = waitingImages
+      waitingImages = []
+      for (key, text) in waiting { loadAsset(key, .image, text: text, width: 0) }
+    }
     flushSoon()
   }
 
@@ -187,6 +200,8 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     offered = []
     readItems = [:]
     readOutputs = [:]
+    waitingImages = []
+    linkedImages = [:]
     isWaitingForOlder = false
     isPainted = false
     reveal = nil
@@ -411,7 +426,11 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     guard let callbacks else { return }
     let session = token
     let isDark = update?.look.isDark == true
-    let image = projection?.pictures[key].map { $0.images[$0.index] }
+    if kind == .image, !callbacks.canLoadImages {
+      waitingImages.append((key, text))
+      return
+    }
+    let image = kind == .image ? wantedImage(key, text: text) : nil
     Task { [weak self] in
       var picture: CanvasPicture?
       switch kind {
@@ -430,6 +449,15 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       guard let self, session == token else { return }
       deliver(key, picture)
     }
+  }
+
+  /// A picture of a message, or one that its text names. The host reads neither outside of the workspace.
+  private func wantedImage(_ key: String, text: String?) -> OrcaChatImage? {
+    if let known = projection?.pictures[key] { return known.images[known.index] }
+    guard let text, let path = CanvasAction.path(text) else { return nil }
+    let image = OrcaChatImage(path: path)
+    linkedImages[key] = image
+    return image
   }
 
   private func icon(_ agent: String, _ callbacks: ChatCallbacks) async -> CanvasPicture? {
@@ -543,7 +571,8 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       }
     case .openDiagram(let source): callbacks.openContent?(.diagram(source))
     case .openImage(let key):
-      guard let picture = projection.pictures[key] else { return }
+      let linked = linkedImages[key].map { (images: [$0], index: 0) }
+      guard let picture = projection.pictures[key] ?? linked else { return }
       if let open = callbacks.openContent {
         open(.pictures(picture.images, picture.index))
       } else {
@@ -551,6 +580,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       }
     case .openFile(let key): if let path = projection.files[key] { callbacks.openFile?(path) }
     case .openLink(let url): callbacks.openURL?(url)
+    case .openPath(let path): callbacks.openPath?(path)
     case .openOrca: callbacks.openOrca()
     case .copy(let text): callbacks.copy(text)
     case .loadOlder(let session): if session == token { loadOlder(callbacks) }

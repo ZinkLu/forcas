@@ -9,7 +9,6 @@
   font-size: var(--elyx-typeSize-heading); line-height: var(--fx-line-heading); font-weight: 500;
 }
 .md strong { font-weight: 600; }
-.md a { color: var(--elyx-accent-link, var(--elyx-ink-primary)); text-underline-offset: 2px; }
 .md blockquote {
   padding: 4px 12px; box-shadow: inset 2px 0 var(--elyx-accent-primary-border);
   color: var(--elyx-ink-secondary);

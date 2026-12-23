@@ -138,7 +138,8 @@ final class CanvasTests: XCTestCase {
     XCTAssertNil(CanvasAction("decide"))
     XCTAssertNotNil(CanvasAction(["action": "openLink", "url": "https://example.com/a"]))
     let refused = [
-      "file:///etc/passwd", "javascript:alert(1)", "data:text/html,a", "forcas://pair", "https://"
+      "javascript:alert(1)", "data:text/html,a", "forcas://pair", "https://", "#part", "file://", "a:b",
+      "a\nb"
     ]
     for url in refused {
       XCTAssertNil(CanvasAction(["action": "openLink", "url": .string(url)]), url)
@@ -159,6 +160,19 @@ final class CanvasTests: XCTestCase {
     ]
     for answers in bad {
       XCTAssertNil(CanvasAction(["action": "answerQuestion", "itemId": "q", "answers": answers]))
+    }
+  }
+
+  /// Agents link files in many ways. The store decides later which of them may be shown.
+  func testALinkToAFileIsAPathAndNeverAnAddress() {
+    let paths = [
+      "Sources/A.swift": "Sources/A.swift", "Sources/A.swift:12": "Sources/A.swift:12",
+      "A.swift:12:3": "A.swift:12:3", "./docs/a%20b.md": "./docs/a b.md", "docs/a.md#part": "docs/a.md",
+      "/srv/a.md": "/srv/a.md", "file:///srv/a.md": "/srv/a.md", "file://localhost/srv/a.md": "/srv/a.md",
+      "C:/work/a.md": "C:/work/a.md", "C:\\work\\a.md": "C:\\work\\a.md"
+    ]
+    for (link, path) in paths {
+      XCTAssertEqual(CanvasAction(["action": "openLink", "url": .string(link)]), .openPath(path), link)
     }
   }
 
@@ -298,5 +312,119 @@ final class CanvasTests: XCTestCase {
     XCTAssertNotNil(close)
     bridge.receive(.menu(false))
     XCTAssertEqual(menus, [true, false])
+  }
+
+  private func window(around view: NSView) -> NSWindow {
+    let window = NSWindow(
+      contentRect: .init(x: 0, y: 0, width: 640, height: 480), styleMask: .borderless, backing: .buffered,
+      defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = view
+    return window
+  }
+
+  /// Every link of a message can be reached with the pointer, and its click arrives in Swift.
+  func testLinksInThePageAreHitAndOpen() async throws {
+    _ = NSApplication.shared
+    var links: [String] = []
+    var paths: [String] = []
+    var callbacks = ChatCallbacks()
+    callbacks.openURL = { links.append($0.absoluteString) }
+    callbacks.openPath = { paths.append($0) }
+    let bridge = CanvasBridge(screen: CanvasScreen())
+    let view = bridge.makeView()
+    let window = self.window(around: view)
+    defer {
+      bridge.dismantle(view)
+      window.close()
+    }
+    XCTAssertTrue(view.acceptsFirstMouse(for: nil), "the first click must not only wake the window")
+    let items = [
+      try message("u", "Look at https://example.com/user", role: "user"),
+      try message(
+        "a", "[web](https://example.com/a) [near](Sources/A.swift:12) [file](file:///srv/work/a.md)")
+    ]
+    bridge.show(
+      .init(
+        session: "one", isLoaded: true, source: source(items, callbacks: callbacks),
+        look: .init(isDark: false), visuals: .init(), details: .init()))
+    for _ in 0..<500 where !bridge.isPainted { try await Task.sleep(for: .milliseconds(20)) }
+    XCTAssertTrue(bridge.isPainted)
+    let script = """
+      JSON.stringify([...document.querySelectorAll('[data-id] a')].map(a => {
+        const r = a.getClientRects()[0], x = r.x + r.width / 2, y = r.y + r.height / 2;
+        const hit = document.elementFromPoint(x, y);
+        if (a.contains(hit)) hit.click();
+        return [a.contains(hit), getComputedStyle(a).cursor, x, y];
+      }))
+      """
+    let answer = try await view.evaluateJavaScript(script) as? String
+    let found = try JSONValue.decode(from: try XCTUnwrap(answer)).arrayValue ?? []
+    XCTAssertEqual(found.count, 4)
+    for link in found {
+      let place = try XCTUnwrap(link.arrayValue)
+      XCTAssertEqual(place[0], true, "something lies over the link")
+      XCTAssertEqual(place[1], "pointer")
+      let (x, y) = (try XCTUnwrap(place[2].doubleValue), try XCTUnwrap(place[3].doubleValue))
+      let point = NSPoint(x: x, y: view.isFlipped ? y : view.bounds.height - y)
+      let native = view.hitTest(view.convert(point, to: view.superview))
+      XCTAssertTrue(native?.isDescendant(of: view) == true, "the click must reach the page")
+    }
+    for _ in 0..<200 where links.count + paths.count < 4 { try await Task.sleep(for: .milliseconds(10)) }
+    XCTAssertEqual(links, ["https://example.com/user", "https://example.com/a"])
+    XCTAssertEqual(paths, ["Sources/A.swift:12", "/srv/work/a.md"])
+  }
+
+  /// The page asks for each picture once. It often does so before the chat is connected.
+  func testAPictureThatWasAskedForTooEarlyArrivesLater() async throws {
+    _ = NSApplication.shared
+    let bitmap = try XCTUnwrap(
+      NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: 40, pixelsHigh: 30, bitsPerSample: 8, samplesPerPixel: 4,
+        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+    let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+    var asked: [OrcaChatImage] = []
+    var opened: [PreviewContent] = []
+    var callbacks = ChatCallbacks()
+    callbacks.canLoadImages = false
+    callbacks.loadImage = { image in
+      asked.append(image)
+      return png
+    }
+    callbacks.openContent = { opened.append($0) }
+    let bridge = CanvasBridge(screen: CanvasScreen())
+    let view = bridge.makeView()
+    let window = self.window(around: view)
+    defer {
+      bridge.dismantle(view)
+      window.close()
+    }
+    let items = [try message("a", "![Plot](shots/plot.png)")]
+    func show() {
+      bridge.show(
+        .init(
+          session: "one", isLoaded: true, source: source(items, callbacks: callbacks),
+          look: .init(isDark: false), visuals: .init(), details: .init()))
+    }
+    show()
+    for _ in 0..<500 where !bridge.isPainted { try await Task.sleep(for: .milliseconds(20)) }
+    // The page asks when a picture comes near. In a window that is not on screen it may never do so.
+    let key = "named:shots/plot.png"
+    bridge.receive(.asset(key: key, kind: .image, text: "shots/plot.png", width: 0))
+    try await Task.sleep(for: .milliseconds(50))
+    XCTAssertEqual(asked, [])
+
+    callbacks.canLoadImages = true
+    show()
+    var width = 0
+    for _ in 0..<200 where width == 0 {
+      try await Task.sleep(for: .milliseconds(20))
+      width = try await view.evaluateJavaScript("document.images[0]?.naturalWidth ?? 0") as? Int ?? 0
+    }
+    XCTAssertEqual(width, 40)
+    let image = OrcaChatImage(path: "shots/plot.png")
+    XCTAssertEqual(Set(asked), [image])
+    bridge.receive(.openImage(key))
+    XCTAssertEqual(opened, [.pictures([image], 0)])
   }
 }

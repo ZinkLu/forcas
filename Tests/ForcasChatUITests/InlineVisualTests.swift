@@ -1,6 +1,7 @@
 import AppKit
 import OrcaProtocol
 import SwiftUI
+import WebKit
 import XCTest
 
 @testable import ForcasChatUI
@@ -144,5 +145,142 @@ final class InlineVisualTests: XCTestCase {
     scroll.contentView.scroll(to: .zero)
     reader.presentingVisual(false)
     XCTAssertEqual(scroll.contentView.bounds.origin, start)
+  }
+
+  // MARK: - The real sandbox
+
+  /// Loads a page into the sandbox of the app and waits until it says `ready`.
+  @MainActor
+  private func load(
+    _ html: String, policy: VisualFrame.Policy
+  ) async throws -> (view: VisualWebView, window: NSWindow) {
+    _ = NSApplication.shared
+    let configuration = WKWebViewConfiguration()
+    configuration.websiteDataStore = .nonPersistent()
+    let frame = CGRect(x: 0, y: 0, width: 320, height: 240)
+    let view = VisualWebView(frame: frame, configuration: configuration)
+    view.navigationDelegate = policy
+    let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = view
+    let check = "<script>onmessage=e=>{if(e.origin==='null')document.title=e.data}</script>"
+    view.loadHTMLString(VisualFrame.sandbox(html) + check, baseURL: nil)
+    try await wait(for: "ready", in: view)
+    return (view, window)
+  }
+
+  @MainActor
+  private func wait(for title: String, in view: WKWebView, line: UInt = #line) async throws {
+    for _ in 0..<150 {
+      if try await view.evaluateJavaScript("document.title") as? String == title { return }
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    XCTFail("The page never said \(title)", line: line)
+  }
+
+  /// How many pixels of the view are red. The colors of a snapshot depend on the display, so this is loose.
+  @MainActor
+  private func redPixels(of view: WKWebView) async throws -> Int {
+    let shot = try await view.takeSnapshot(configuration: nil)
+    let image = try XCTUnwrap(shot.cgImage(forProposedRect: nil, context: nil, hints: nil))
+    let (width, height) = (320, 240)
+    let context = try XCTUnwrap(
+      CGContext(
+        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+    let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+    return stride(from: 0, to: width * height * 4, by: 4).filter {
+      bytes[$0] > 170 && bytes[$0 + 1] < 100 && bytes[$0 + 2] < 100
+    }.count
+  }
+
+  /// The page of an Agent names its picture by path. It was a blank window.
+  @MainActor
+  func testAPageDrawsThePictureThatItNames() async throws {
+    let bitmap = try XCTUnwrap(
+      NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: 120, pixelsHigh: 80, bitsPerSample: 8, samplesPerPixel: 4,
+        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+    NSColor(deviceRed: 1, green: 0, blue: 0, alpha: 1).setFill()
+    NSRect(x: 0, y: 0, width: 120, height: 80).fill()
+    NSGraphicsContext.restoreGraphicsState()
+    let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+    let probe = """
+      <script>const all = [...document.images], timer = setInterval(() => {
+        if (!all.every(i => i.complete)) return;
+        clearInterval(timer);
+        parent.postMessage(all.map(i => i.naturalWidth).join() === '120,320' ? 'ready' : 'empty', '*');
+      }, 20)</script>
+      """
+    let html = "<!doctype html><img src=\"shot.png\"><img src=\"https://example.com/a.png\">" + probe
+    let filled = await OrcaVisualImages.fill(html) { _, _ in .init(type: "image/png", data: png) }
+    let policy = VisualFrame.Policy()
+    defer { withExtendedLifetime(policy) {} }
+    let (view, window) = try await load(filled, policy: policy)
+    defer { window.close() }
+    let red = try await redPixels(of: view)
+    XCTAssertGreaterThan(red, 4000, "the picture must be on screen, not only in the page")
+  }
+
+  @MainActor
+  func testALinkOfAPageOpensOnlyWhenAPersonClickedIt() async throws {
+    var opened: [String] = []
+    let policy = VisualFrame.Policy()
+    policy.openLink = { opened.append($0.absoluteString) }
+    defer { withExtendedLifetime(policy) {} }
+    let html = """
+      <a id="web" href="https://example.com/a">a</a>
+      <a id="file" href="file:///etc/hosts">b</a><a id="part" href="#end">c</a>
+      <div style="height:3000px"></div><p id="end">d</p>
+      <script>
+      const say = word => parent.postMessage(word, '*');
+      onmessage = e => {
+        document.getElementById(e.data).click();
+        setTimeout(() => say('done ' + e.data), 200);
+      };
+      onscroll = () => say('moved');
+      say('ready');
+      </script>
+      """
+    let (view, window) = try await load(html, policy: policy)
+    defer { window.close() }
+    func click(_ id: String) async throws {
+      _ = try await view.evaluateJavaScript("frames[0].postMessage('\(id)', '*'); true")
+    }
+    try await click("web")
+    try await wait(for: "done web", in: view)
+    XCTAssertEqual(opened, [], "the page clicked it by itself")
+
+    view.clicked = ProcessInfo.processInfo.systemUptime
+    try await click("web")
+    for _ in 0..<100 where opened.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+    XCTAssertEqual(opened, ["https://example.com/a"])
+
+    view.clicked = ProcessInfo.processInfo.systemUptime
+    try await click("file")
+    try await wait(for: "done file", in: view)
+    XCTAssertEqual(opened, ["https://example.com/a"])
+    try await click("part")
+    for _ in 0..<100 {
+      if try await view.evaluateJavaScript("document.title") as? String != "done file" { break }
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    let title = try await view.evaluateJavaScript("document.title") as? String
+    XCTAssertTrue(["moved", "done part"].contains(title), "a part of the page stays in the page")
+    XCTAssertEqual(opened, ["https://example.com/a"])
+  }
+
+  @MainActor
+  func testALinkCannotCarryThePageAway() throws {
+    let short = try XCTUnwrap(URL(string: "https://example.com/a?b=c"))
+    XCTAssertTrue(VisualFrame.Policy.opens(short))
+    XCTAssertTrue(VisualFrame.Policy.opens(try XCTUnwrap(URL(string: "mailto:a@example.com"))))
+    let long = "https://example.com/?a=" + String(repeating: "a", count: 2048)
+    for link in ["file:///etc/hosts", "forcas://pair", "javascript:alert(1)", long] {
+      XCTAssertFalse(VisualFrame.Policy.opens(try XCTUnwrap(URL(string: link))), link)
+    }
   }
 }

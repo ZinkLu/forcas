@@ -35,9 +35,12 @@ public struct PreviewSurface: View {
   public var body: some View {
     switch content {
     case .page, .diagram:
-      VisualFrame(html: content.html(isDark: glass.dark) ?? "", zooms: true, ready: { isReady = true })
-        .opacity(isReady ? 1 : 0)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: isReady)
+      VisualFrame(
+        html: content.html(isDark: glass.dark) ?? "", zooms: true, ready: { isReady = true },
+        openLink: callbacks.openURL
+      )
+      .opacity(isReady ? 1 : 0)
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: isReady)
     case .markdown(let text):
       ScrollView {
         ChatMarkdownView(text: text, assistant: false, streaming: false, callbacks: callbacks)

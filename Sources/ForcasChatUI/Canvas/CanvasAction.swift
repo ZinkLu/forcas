@@ -24,6 +24,8 @@ enum CanvasAction: Equatable {
   case openImage(String)
   case openFile(String)
   case openLink(URL)
+  /// A file by the path that a message links, with its line if there is one.
+  case openPath(String)
   case openOrca
   case copy(String)
   case loadOlder(session: String)
@@ -73,8 +75,12 @@ enum CanvasAction: Equatable {
     case "openImage": result = word("key").map { .openImage($0) }
     case "openFile": result = word("path").map { .openFile($0) }
     case "openLink":
-      if let url = word("url", most: 16_384).flatMap({ URL(string: $0) }), Self.opens(url) {
-        result = .openLink(url)
+      if let text = word("url", most: 16_384) {
+        if let url = URL(string: text), Self.opens(url) {
+          result = .openLink(url)
+        } else {
+          result = Self.path(text).map { .openPath($0) }
+        }
       }
     case "openOrca": result = .openOrca
     case "copy": result = word("text", most: Self.longestMessage).map { .copy($0) }
@@ -105,6 +111,31 @@ enum CanvasAction: Equatable {
   static func opens(_ url: URL) -> Bool {
     guard let scheme = url.scheme?.lowercased() else { return false }
     return scheme == "mailto" || ["http", "https"].contains(scheme) && url.host?.isEmpty == false
+  }
+
+  /// The file that a link leads to: `Sources/A.swift:12`, `/srv/a.md` or `file:///srv/a.md`. Nil for the
+  /// addresses of other apps and for parts of a page.
+  static func path(_ link: String) -> String? {
+    var path = link
+    if link.lowercased().hasPrefix("file://") {
+      // What stands before the path is a host, as in `file://localhost/srv`.
+      guard let slash = link.dropFirst(7).firstIndex(of: "/") else { return nil }
+      path = String(link[slash...])
+    }
+    path = path.removingPercentEncoding ?? path
+    if let mark = path.lastIndex(of: "#"), mark > path.startIndex, !path[mark...].contains("/") {
+      path = String(path[..<mark])
+    }
+    guard !path.isEmpty, path.utf8.count <= 4096, !path.hasPrefix("#"), !path.contains("://"),
+      !path.unicodeScalars.contains(where: { $0.value < 32 || $0.value == 127 })
+    else { return nil }
+    if OrcaHostPath.isWindows(path) { return path.hasPrefix("/") || path.hasPrefix("\\") ? nil : path }
+    // `A.swift:12` is a place in a file, `mail:me` belongs to an app.
+    if let colon = path.firstIndex(of: ":"), !path[..<colon].contains("/") {
+      let rest = path[path.index(after: colon)...]
+      guard !rest.isEmpty, rest.utf8.allSatisfy({ (48...58).contains($0) }) else { return nil }
+    }
+    return path
   }
 
   private static func picks(_ raw: JSONValue?) -> [Pick]? {

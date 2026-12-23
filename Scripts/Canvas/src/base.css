@@ -51,6 +51,13 @@ body::after {
   width: 100%; max-width: 880px; margin: 0 auto; padding: 12px 16px 28px; display: flex; flex-direction: column; gap: 12px;
 }
 em { font-style: normal; }
+/* WebKit gives the hand only to a link with an address of its own, and files have none here. */
+a {
+  color: var(--elyx-accent-link, var(--elyx-ink-primary)); cursor: pointer; text-decoration: underline;
+  text-decoration-thickness: 1px; text-underline-offset: 2px;
+}
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 1px; border-radius: 2px; }
 .chrome { user-select: none; -webkit-user-select: none; }
 .g {
   flex: none; width: var(--elyx-size-icon); height: var(--elyx-size-icon); color: var(--elyx-ink-secondary);

@@ -266,7 +266,7 @@ private struct VisualDocument: View {
   var body: some View {
     ZStack {
       if let page {
-        VisualFrame(html: page)
+        VisualFrame(html: page, openLink: target.callbacks.openURL)
       } else if loaded {
         VStack(spacing: 8) {
           Image(systemName: "exclamationmark.circle").font(.system(size: 20))

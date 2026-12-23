@@ -14,4 +14,6 @@
   max-width: 100%; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: var(--elyx-typeSize-caption); line-height: var(--fx-line-caption); color: var(--elyx-ink-secondary);
 }
-.tile:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 1px; }
+.named { display: inline-block; max-width: 100%; border-radius: var(--elyx-radius-sm); overflow: hidden; vertical-align: bottom; }
+.named img { display: block; max-width: 100%; max-height: 360px; }
+.tile:focus-visible, .named:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 1px; }

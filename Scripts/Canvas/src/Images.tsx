@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import { post } from "./bridge";
 import { Glyph } from "./glyph";
 import type { ImageRef } from "./types";
@@ -15,6 +15,20 @@ function Picture({ image }: { image: ImageRef }) {
       {asset
         ? <img src={asset.src} alt="" draggable={false} />
         : <><Glyph name="file-text" /><small>{asset === null ? "Unavailable" : name}</small></>}
+    </button>
+  );
+}
+
+/** A picture that a text names by its path. `children` stand for it until it is there, and when it can't be shown. */
+export function NamedImage({ path, alt, children }: { path: string; alt?: string; children: ReactNode }) {
+  const key = `named:${path}`, { at, asset } = useAsset(key, "image", path);
+  if (!asset) return <span ref={e => { at.current = e; }}>{children}</span>;
+  return (
+    <button
+      type="button" className={`${s.named} chrome`} aria-label={alt || "Image"} title={alt || undefined}
+      onClick={() => post({ action: "openImage", key })}
+    >
+      <img src={asset.src} alt="" draggable={false} />
     </button>
   );
 }

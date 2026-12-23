@@ -5,9 +5,10 @@ import remarkCjk from "remark-cjk-friendly";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import remend from "remend";
-import { post } from "./bridge";
 import { CodeBlock, Diagram } from "./CodeBlock";
+import { NamedImage } from "./Images";
 import { FLUSH_MS, INK_MS, InkLedger } from "./ink";
+import { addresses, isPath, Link } from "./links";
 import { Formula, math } from "./math";
 import s from "./Markdown.module.css";
 
@@ -32,7 +33,7 @@ const callouts = () => (tree: Node) => {
   }
 };
 const plugins = [
-  remarkGfm, remarkCjk, [remarkMath, { singleDollarTextMath: false }], callouts,
+  remarkGfm, addresses, remarkCjk, [remarkMath, { singleDollarTextMath: false }], callouts,
 ] as Options["remarkPlugins"];
 
 /** Raw HTML shows as text, so `Array<String>` stays whole and nothing runs. Only `<br>` keeps its meaning. */
@@ -106,16 +107,20 @@ function useLinger(on: boolean, ms: number) {
   return on || late;
 }
 
-const Link = ({ url, children }: { url: string; children?: ReactNode }) => (
-  <a href={url} onClick={e => { e.preventDefault(); if (url) post({ action: "openLink", url }); }}>{children}</a>
-);
+const picture = /\.(png|jpe?g|gif|webp|avif|heic|bmp|tiff?)$/i;
 const components: Components = {
   a: ({ href, children }) => <Link url={href ?? ""}>{children}</Link>,
-  img: ({ src, alt }) => <Link url={String(src)}>{alt || String(src)}</Link>, // a remote image is never fetched
+  // A picture from the web is never fetched. One from the folder of the chat comes through Swift.
+  img: ({ src, alt }) => {
+    const url = String(src ?? ""), link = <Link url={url}>{alt || url}</Link>;
+    return isPath(url) && picture.test(url) ? <NamedImage path={url} alt={alt}>{link}</NamedImage> : link;
+  },
   aside: ({ title, children }) => <aside className={s.callout}><b>{title}</b><div>{children}</div></aside>,
   table: ({ children }) => <div className={s.table}><table>{children}</table></div>,
   code: ({ node, className, children }) =>
-    className?.includes("math-inline") ? <Formula tex={text(node as Node)} /> : <code>{children}</code>,
+    className?.includes("math-inline") ? <Formula tex={text(node as Node)} />
+      : /^https?:\/\/\S+$/i.test(text(node as Node)) ? <Link url={text(node as Node)}><code>{children}</code></Link>
+      : <code>{children}</code>,
   pre: ({ node }) => {
     const code = node?.children[0] as Node | undefined, names = (code?.properties?.className ?? []) as string[];
     if (names.includes("math-display")) return <Formula tex={text(code!)} display />;
@@ -129,10 +134,12 @@ const components: Components = {
   },
 };
 
+/** `Link` decides what an address may do. The usual filter would empty those of files. */
+const keep = (url: string) => url;
 const Block = memo(({ source, tail, ledger }: { source: string; tail: boolean; ledger: InkLedger }) => {
   const rehype = useMemo(() => (tail ? [literal, ink(ledger)] : [literal]), [tail, ledger]);
   return (
-    <ReactMarkdown remarkPlugins={plugins} rehypePlugins={rehype} components={components}>
+    <ReactMarkdown remarkPlugins={plugins} rehypePlugins={rehype} components={components} urlTransform={keep}>
       {tail ? remend(source, { htmlTags: false }) : source}
     </ReactMarkdown>
   );

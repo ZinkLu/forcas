@@ -23,6 +23,8 @@ public struct ChatCallbacks {
   public var decide: (OrcaChatItem, OrcaPromptOption) async -> Void = { _, _ in }
   public var answer: (OrcaChatItem, [OrcaQuestionAnswer]) async -> Void = { _, _ in }
   public var loadImage: (OrcaChatImage) async -> Data? = { _ in nil }
+  /// False while the chat has no connection for pictures. Whoever waits for one asks again once it has.
+  public var canLoadImages = true
   public var readVisual: (String) async -> String? = { _ in nil }
   /// Let a window that routes key equivalents before SwiftUI close the topmost visual or panel first.
   public var visualEscape: ((@MainActor () -> Bool)?) -> Void = { _ in }
@@ -42,6 +44,8 @@ public struct ChatCallbacks {
   public var openFile: ((String) -> Void)?
   public var viewDetails: ((OrcaChatItem) async -> OrcaChatItem?)?
   public var openURL: ((URL) -> Void)?
+  /// Opens a file by the path that a message links. The host decides whether it may be shown.
+  public var openPath: ((String) -> Void)?
   /// Opens a page the Agent drew, by its file name and title. Nil: it opens over the chat.
   public var openPreview: ((String, String) -> Void)?
   /// Opens what the message itself holds: its pictures, a diagram or a page. Nil: pictures open over the

@@ -128,6 +128,25 @@ extension CompanionStore {
     return true
   }
 
+  /// Opens what a message links. An Agent writes whole paths too, and adds the line.
+  public func openPath(_ path: String) async {
+    guard drawerBot == nil else {
+      await openFile(path)
+      return
+    }
+    let inside: String? =
+      switch BotItemPath(path) {
+      case .inside(let names): names.joined(separator: "/")
+      case .ask(let whole): session.focusedWorkspace?.path.flatMap { OrcaHostPath.relative(whole, to: $0) }
+      case .outside: nil
+      }
+    guard let inside, !inside.isEmpty else {
+      error = "This file is outside the folder"
+      return
+    }
+    await openFile(inside)
+  }
+
   public func openFile(_ path: String) async {
     if drawerBot != nil {
       if let problem = await openLinkedFile(path).problem { error = problem }

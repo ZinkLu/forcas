@@ -4,6 +4,7 @@ import { post, store } from "./bridge";
 import { fold } from "./fold";
 import { Glyph } from "./glyph";
 import { Images } from "./Images";
+import { Linked } from "./links";
 import { Markdown } from "./Markdown";
 import { menu } from "./menus";
 import type { Dispatch, Mail, Report, Subagent, User, Visual } from "./types";
@@ -34,7 +35,7 @@ export const UserBubble = memo(({ id, m }: { id: string; m: User }) => {
             {m.refs.map((r, i) => <em key={i} data-skill={r.skill || undefined}>{r.label}</em>)}
           </span>
         )}
-        {m.text && <div ref={words} className={s.words} data-cut={(long && !open) || undefined}>{m.text}</div>}
+        {m.text && <div ref={words} className={s.words} data-cut={(long && !open) || undefined}><Linked text={m.text} /></div>}
         {long && (
           <div className={s.long}>
             <button type="button" className="chrome" aria-expanded={open} onClick={toggle}>
@@ -61,8 +62,8 @@ function Words({ m, open }: { m: Mail; open: boolean }) {
   return (
     <div className={s.said}>
       {m.subject && <b>{m.subject}</b>}
-      {m.text && (open ? <Markdown source={m.text} /> : <p>{m.text}</p>)}
-      {open && m.payload && <pre>{m.payload}</pre>}
+      {m.text && (open ? <Markdown source={m.text} /> : <p><Linked text={m.text} /></p>)}
+      {open && m.payload && <pre><Linked text={m.payload} /></pre>}
     </div>
   );
 }

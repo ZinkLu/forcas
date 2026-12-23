@@ -69,7 +69,11 @@ struct ChatMarkdownView: View, Equatable {
         \.openURL,
         OpenURLAction { url in
           guard let scheme = url.scheme?.lowercased(), ["https", "http", "mailto"].contains(scheme) else {
-            return .discarded
+            guard let open = activeCallbacks.openPath, let path = CanvasAction.path(url.absoluteString) else {
+              return .discarded
+            }
+            open(path)
+            return .handled
           }
           guard let open = activeCallbacks.openURL else { return .systemAction }
           open(url)
@@ -281,7 +285,7 @@ struct ChatCode: View {
         if diagram {
           RenderedBlock.diagram(source, dark: glass.dark).equatable()
         } else {
-          VisualFrame(html: source).frame(height: 300)
+          VisualFrame(html: source, openLink: callbacks.openURL).frame(height: 300)
         }
       } else {
         ScrollView(.horizontal) {

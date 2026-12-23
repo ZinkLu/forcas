@@ -20,6 +20,8 @@ All notable changes to Forcas are documented in this file.
 - Rebuilt the notch. It sits on the camera housing, anywhere in the menu bar, or on the left, right or bottom edge, and can be dragged between them. It shows up to three avatars without names and one slot that a scroll turns between running Workers and up to four usage rings.
 - Rebuilt the small panel. It unfolds from the notch's own edge with a 36-point rail, the chat and one line to answer. Terminals in it are view only until a click.
 - Drew the messages of the main window in a transparent web view with a bundled React page. The composer, the header and the panels stay native, and `defaults write ai.forcas.app chatCanvas -bool NO` brings the native list back.
+- Let every side and corner of the window change its size, and kept the notch above the menu bar so that a click opens it.
+- Drew the pictures that a page or a message names by path, and opened links to files in the file drawer.
 - Moved the saved pairing from the macOS Keychain to an owner-only `credentials.json` in Application Support, so a rebuilt app no longer asks for the login password. A pairing entered in an earlier build has to be entered once more.
 
 ## [0.1.0] - 2026-12-19

@@ -135,6 +135,81 @@ describe("messages from Swift", { concurrency: 6 }, () => {
   });
 });
 
+describe("links", { concurrency: 6 }, () => {
+  /** Presses the real mouse in the middle of the link, and says what was under it. */
+  const press = async (page, link) => {
+    await link.scrollIntoViewIfNeeded();
+    const place = await link.evaluate(e => {
+      const r = e.getClientRects()[0], x = r.x + r.width / 2, y = r.y + r.height / 2;
+      return { x, y, hit: e.contains(document.elementFromPoint(x, y)), cursor: getComputedStyle(e).cursor };
+    });
+    assert.ok(place.hit, "something lies over the link");
+    assert.equal(place.cursor, "pointer");
+    await page.mouse.click(place.x, place.y);
+    return (await page.taken("openLink")).map(a => a.url);
+  };
+  on("every address and path of an answer is under the pointer and reaches Swift", async page => {
+    const links = [
+      ["web", "https://example.com/a"], ["mail", "mailto:a@example.com"], ["near", "Sources/A.swift"],
+      ["line", "Sources/A.swift:12"], ["dot", "./docs/a.md"], ["whole", "/srv/work/a.md"],
+      ["file", "file:///srv/work/a.md"], ["drive", "C:/work/a.md"],
+    ];
+    const markdown = [
+      ...links.map(([name, url]) => `[${name}](${url})`), "- [list](https://example.com/list)",
+      "| a |\n| --- |\n| [cell](https://example.com/cell) |", "> [!NOTE]\n> [note](https://example.com/note)",
+    ].join("\n\n");
+    for (const streaming of [true, false]) {
+      await page.reset([text("x", markdown, { streaming })]);
+      await settle(page);
+      for (const [name, url] of [...links, ...["list", "cell", "note"].map(n => [n, `https://example.com/${n}`])]) {
+        assert.deepEqual(await press(page, page.locator("a", { hasText: new RegExp(`^${name}$`) })), [url], name);
+      }
+    }
+  });
+  on("an address in plain text and in code is a link too", async page => {
+    const words = "Look at https://example.com/a(b), then (https://example.com/c). 看https://example.com/d，好";
+    await page.reset([
+      user("u", words), { ...rows.find(r => r.kind === "report"), id: "w", text: "See https://example.com/w." },
+      text("x", "Run `https://example.com/x` 看 https://example.com/y，然后"),
+    ]);
+    const found = await page.$$eval("a", all => all.map(e => e.getAttribute("href")));
+    assert.deepEqual(found, ["a(b)", "c", "d", "w", "x", "y"].map(n => `https://example.com/${n}`));
+    assert.equal(await page.locator("[data-id=u] a").first().evaluate(e => e.closest("div").textContent), words);
+    assert.match(await page.innerText("[data-id=x]"), /y，然后/);
+    for (const [i, url] of found.entries()) assert.deepEqual(await press(page, page.locator("a").nth(i)), [url]);
+  });
+  on("what leads nowhere does not look like a link", async page => {
+    await page.reset([text("x", "[a](javascript:alert(1)) [b](#part) [c](forcas://pair) [d](data:text/html,a) [e]()")]);
+    assert.equal(await page.locator("a").count(), 0);
+    assert.match(await page.innerText("[data-id=x]"), /a b c d e/);
+  });
+  on("a link to a file works with the keyboard and names no place inside the app", async page => {
+    await page.reset([text("x", "[a](docs/a.md)")]);
+    const link = page.locator("a");
+    assert.equal(await link.getAttribute("href"), null);
+    await link.focus();
+    await page.keyboard.press("Enter");
+    assert.deepEqual((await page.taken("openLink")).map(a => a.url), ["docs/a.md"]);
+  });
+  on("a picture that a text names comes from Swift, one from the web is never asked for", async page => {
+    await page.reset([text("x", "![Plot](shots/plot.png)\n\n![Gone](gone.png)\n\n![Web](https://example.com/p.png)")]);
+    await page.waitForFunction(() => window.sent.filter(a => a.action === "asset").length === 2);
+    const asked = await page.taken("asset");
+    assert.deepEqual(asked.map(a => [a.kind, a.key, a.text]).sort(), [
+      ["image", "named:gone.png", "gone.png"], ["image", "named:shots/plot.png", "shots/plot.png"]]);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="60"/>';
+    const src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+    await page.apply(
+      { op: "asset", key: "named:shots/plot.png", src },
+      { op: "asset", key: "named:gone.png", src: null });
+    const image = page.locator("[data-id=x] img");
+    assert.deepEqual(await image.evaluate(e => [e.naturalWidth > 0, e.width, e.height]), [true, 90, 60]);
+    assert.deepEqual(await page.$$eval("a", all => all.map(e => e.textContent)), ["Gone", "Web"]);
+    await image.click();
+    assert.deepEqual(await page.taken("openImage"), [{ action: "openImage", key: "named:shots/plot.png" }]);
+  });
+});
+
 describe("width", { concurrency: 6 }, () => {
   const url = `https://example.com/${"a-path-without-a-space/".repeat(12)}`, word = "W".repeat(300);
   const sum = Array.from({ length: 60 }, (_, i) => `x_{${i}}`).join("+");

@@ -235,6 +235,7 @@ private struct SessionTranscriptPane<Dock: View>: View {
       guard session.activeDraft === draft else { return }
       await session.answer(item, answers: answers)
     }
+    output.canLoadImages = source != nil
     output.loadImage = { image in try? await source?.bytes(for: image) }
     output.viewDetails = { item in await source?.details(for: item) }
     output.readVisual = { [session] name in
@@ -306,6 +307,10 @@ private struct SessionTranscriptPane<Dock: View>: View {
         Task { await ui.store.openFile(path) }
       }
     }
+    output.openPath = { [ui, session, draft] path in
+      guard session.activeDraft === draft else { return }
+      Task { await ui.store.openPath(path) }
+    }
     output.openURL = ExternalLink.open
     if runtime { addPreviews(to: &output) }
     return output
@@ -316,6 +321,7 @@ private struct SessionTranscriptPane<Dock: View>: View {
     // Only what the window needs. The rest belongs to this chat.
     var kept = ChatCallbacks()
     kept.loadImage = output.loadImage
+    kept.canLoadImages = output.canLoadImages
     kept.copy = output.copy
     kept.openURL = output.openURL
     kept.openOrca = output.openOrca

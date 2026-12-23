@@ -181,4 +181,32 @@ final class BotDrawerTests: XCTestCase {
     let local = await rig.unix.calls.filter { $0.method.hasPrefix("bots.items.owner") }
     XCTAssertTrue(local.isEmpty)
   }
+
+  /// Agents link files by whole paths, by paths of the project, and with a line.
+  func testAPathInAMessageOpensFromTheFolderOfItsChat() async throws {
+    let rig = try await rig()
+    defer { rig.stop() }
+    await rig.app.select(rig.east.session)
+    for path in ["/etc/hosts", "../secrets", "/srv/application/a.md", "/srv/app"] {
+      await rig.app.openPath(path)
+      XCTAssertEqual(rig.app.error, "This file is outside the folder", path)
+      XCTAssertNil(rig.app.files.document, path)
+      rig.app.error = nil
+    }
+    for path in ["/srv/app/Sources/App.swift:12", "Sources/App.swift", "./Sources/App.swift:3:4"] {
+      await rig.app.openPath(path)
+      XCTAssertNil(rig.app.error, path)
+      XCTAssertEqual(rig.app.files.document?.path, ["Sources", "App.swift"], path)
+      rig.app.dismissPreview()
+    }
+
+    // In the chat of a Bot, only the host says what lies in the folder of the Bot.
+    await rig.east.peer.on("files.resolveTerminalPath") { _ in
+      ["worktree": .null, "relativePath": .null, "exists": true, "isDirectory": false]
+    }
+    await rig.app.select(rig.east.chat)
+    await rig.app.openPath("/etc/hosts")
+    XCTAssertNotNil(rig.app.error)
+    XCTAssertNil(rig.app.files.document)
+  }
 }
