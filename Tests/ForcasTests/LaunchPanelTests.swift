@@ -349,6 +349,7 @@ final class LaunchPanelTests: XCTestCase {
       // It comes back with its URL, so it opens on that page.
       ui.show(.addProject)
       try await settle(dialog(184, 260), frame, "addProjectClone")
+      XCTAssertNotNil(ui.onConfirm, "Return works in it again")
     }
   }
 

@@ -109,10 +109,16 @@ final class CompanionUI: ObservableObject {
       overlayFrame = .zero
       releaseKeys()
       onEscape = nil
-      if overlay != nil { cancelComposerFocus() }
+      if overlay != nil {
+        opening += 1
+        cancelComposerFocus()
+      }
       onOverlayChange(oldValue, overlay)
     }
   }
+  /// Counts what was opened over the window. SwiftUI can miss a close when the next opening follows at
+  /// once. The dialog would then keep its old page, and Return would do nothing.
+  private(set) var opening = 0
   @Published var pendingPairing: String?
   /// The keyboard goes to the composer when the user arrives at a chat. See `requestComposerFocus()`.
   @Published private(set) var composerFocus: ChatFocusRequest?

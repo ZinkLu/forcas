@@ -192,7 +192,7 @@ private struct OverlayHost: View {
           if let form = ui.newProject { AddProjectDialog(ui: ui, store: store, form: form) }
         default: DiscardChanges(ui: ui)
         }
-      }.frame(width: size.width, height: size.height)
+      }.frame(width: size.width, height: size.height).id(ui.opening)
     }
   }
 }
