@@ -73,6 +73,7 @@ for source in "$ROOT_DIR"/Sources/Forcas/Resources/Assets/BotMascots/*.webp; do
   cmp "$source" "$mascots/$(basename "$source")"
 done
 test -s "$APP_DIR/Contents/Resources/Assets/LUCIDE-LICENSE.txt"
+test -s "$APP_DIR/Contents/Resources/Assets/MATERIAL-ICON-THEME-LICENSE.txt"
 chmod +x "$APP_DIR/Contents/MacOS/Forcas"
 swift -swift-version 6 -warnings-as-errors "$ROOT_DIR/Resources/generate-icon.swift" \
   "$APP_DIR/Contents/Resources/AppIcon.icns"

@@ -46,12 +46,32 @@ const shapes = name => {
   if (own !== style || !root.includes('viewBox="0 0 24 24"')) throw Error(`${name}.svg has another frame`);
   return svg.slice(end + 1, svg.lastIndexOf("</svg>")).trim();
 };
-const web = icons.split(",").sort(), all = [...web, ...native.split(",")].sort();
+const only = native.split(","), web = icons.split(",").sort(), all = [...web, ...only].sort();
 const tsx = web.map(name => `  ${JSON.stringify(name)}: <>${attributes(shapes(name))}</>,`);
 writeFileSync(join(out, "glyphs.tsx"), `// ${note}\nexport const glyphs = {\n${tsx.join("\n")}\n};\n`);
 const inked = style.replace("#000000", "black"); // `"#` would end the raw string
+// Icons that only Swift draws may be filled, or have another line or view box. Each shape then says so.
+const adapted = name => {
+  const svg = readFileSync(`${design}/resources/assets/${name}.svg`, "utf8").replace(/\s+/g, " ");
+  const start = svg.indexOf("<svg"), end = svg.indexOf(">", start), root = svg.slice(start, end);
+  const value = key => root.match(new RegExp(` ${key}="([^"]*)"`))?.[1];
+  const [x, y, width, height] = value("viewBox").split(" ").map(Number);
+  if (width !== height) throw Error(`${name}.svg is not square`);
+  const scale = +(24 / width).toFixed(6), extra = [];
+  if (x || y) extra.push(`translate(${-x * scale} ${-y * scale})`);
+  if (scale !== 1) extra.push(`scale(${scale})`);
+  const place = extra.length ? ` transform="${extra.join(" ")}"` : "";
+  const isLine = value("stroke") !== undefined, line = value("stroke-width");
+  if (isLine && place) throw Error(`${name}.svg has lines in another view box`);
+  const own = isLine ? (line === "1.85" ? "" : ` stroke-width="${line}"`) : `${place} fill="black" stroke="none"`;
+  const parts = svg.slice(end + 1, svg.lastIndexOf("</svg>")).match(/<[^>]+>/g);
+  // Without a line, a shape that inherits `fill="none"` only marks the view box.
+  return parts.filter(part => isLine || value("fill") !== "none" || part.includes(' fill="'))
+    .map(part => (isLine ? part : part.replace(/ fill="[^"]*"/, "")).replace(/^<\w+/, tag => tag + own));
+};
 const cases = all.map(name => {
-  return `    "${name}": [\n${shapes(name).match(/<[^>]+>/g).map(s => `      #"${s}"#,\n`).join("")}    ],`;
+  const parts = only.includes(name) ? adapted(name) : shapes(name).match(/<[^>]+>/g);
+  return `    "${name}": [\n${parts.map(s => `      #"${s}"#,\n`).join("")}    ],`;
 });
 writeFileSync(join(swift, "DesignGlyphs.swift"), `// ${note}
 // swift-format-ignore-file
@@ -70,11 +90,11 @@ ${cases.join("\n")}
 `);
 
 // Swift. `ink(light, dark, alpha, darkAlpha)` is the helper that Glass.swift already has.
-const list = execFileSync("elyx", ["tokens", `${design}/tokens/colors.elyx`], {
+const read = file => JSON.parse(execFileSync("elyx", ["tokens", `${design}/tokens/${file}.elyx`], {
   encoding: "utf8", maxBuffer: 1e8,
-});
+})).tokens;
 const colors = { light: new Map(), dark: new Map() }, name = t => `${t.rootScope[0]}.${t.name}`;
-for (const t of JSON.parse(list).tokens) {
+for (const t of [...read("colors"), ...read("file-icons")]) {
   if (t.type === "color") colors[t.context?.appearance ?? "light"].set(name(t), t);
 }
 const hex = v => Math.round(v).toString(16).padStart(2, "0").toUpperCase();

@@ -114,6 +114,38 @@ extension Glass {
   public var chromeTrafficStroke: Color { ink(0x000000, 0x000000, 0.12) }
   /// `chrome.traffic-yellow`
   public var chromeTrafficYellow: Color { ink(0xFEBC2E, 0xFEBC2E) }
+  /// `fileTint.elyx`
+  public var fileTintElyx: Color { ink(0x826CA4, 0xAF9BCD) }
+  /// `fileTint.folder`
+  public var fileTintFolder: Color { ink(0x7F8694, 0x7C8393) }
+  /// `fileTint.folder-open`
+  public var fileTintFolderOpen: Color { ink(0x686F7E, 0xAAB1C0) }
+  /// `fileTint.image`
+  public var fileTintImage: Color { ink(0x50866A, 0x84B399) }
+  /// `fileTint.javascript`
+  public var fileTintJavascript: Color { ink(0x857941, 0xB1A777) }
+  /// `fileTint.json`
+  public var fileTintJson: Color { ink(0x83794C, 0xAFA780) }
+  /// `fileTint.markdown`
+  public var fileTintMarkdown: Color { ink(0x667A97, 0x96A7C2) }
+  /// `fileTint.media`
+  public var fileTintMedia: Color { ink(0x976882, 0xC298AF) }
+  /// `fileTint.neutral`
+  public var fileTintNeutral: Color { ink(0x727985, 0xA0A6B1) }
+  /// `fileTint.pdf`
+  public var fileTintPdf: Color { ink(0xA86262, 0xD39392) }
+  /// `fileTint.react`
+  public var fileTintReact: Color { ink(0x388594, 0x74B2BE) }
+  /// `fileTint.shell`
+  public var fileTintShell: Color { ink(0x687F74, 0x97ACA2) }
+  /// `fileTint.swift`
+  public var fileTintSwift: Color { ink(0xAA6350, 0xD49483) }
+  /// `fileTint.typescript`
+  public var fileTintTypescript: Color { ink(0x517BAE, 0x84A9D7) }
+  /// `gitMark.added`
+  public var gitMarkAdded: Color { ink(0x197B35, 0x3FB950) }
+  /// `gitMark.modified`
+  public var gitMarkModified: Color { ink(0x926200, 0xD29922) }
   /// `ink.agent-icon`
   public var inkAgentIcon: Color { ink(0x585F6E, 0xB9C0CE) }
   /// `ink.disabled`

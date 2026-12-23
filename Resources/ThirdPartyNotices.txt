@@ -207,6 +207,11 @@ https://lucide.dev/
 The in-app glyphs, including the terminal glyph, are
 distributed with their ISC and MIT terms in Assets/LUCIDE-LICENSE.txt.
 
+Material Icon Theme
+https://github.com/material-extensions/vscode-material-icon-theme
+Most file type icons are distributed with their MIT terms in
+Assets/MATERIAL-ICON-THEME-LICENSE.txt.
+
 Simple Icons
 https://simpleicons.org/
 The command marks are sourced from Simple Icons (CC0 1.0).
