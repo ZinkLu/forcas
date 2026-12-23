@@ -1,5 +1,6 @@
 import AVKit
 import AppKit
+import ForcasChatUI
 import OrcaProtocol
 import PDFKit
 import SwiftUI
@@ -256,7 +257,8 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
       ("Info.plist", #"<plist version="1.0"><true/></plist>"#),
       ("edit.diff", "@@ -1 +1 @@\n-old\n+new")
     ]
-    let minimumColors = ["swift": 6, "ts": 4, "json": 3, "py": 4, "md": 4]
+    // GitHub gives the names and the numbers of JSON the same blue.
+    let minimumColors = ["swift": 6, "ts": 4, "json": 2, "py": 4, "md": 4]
     let probe = #"""
       (() => {
         const content = document.querySelector(".cm-content")
@@ -290,6 +292,38 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
       "String([...document.scripts, ...performance.getEntriesByType('resource')].every(x => (x.src || x.name).startsWith('file:')))"
     )
     XCTAssertEqual(local, "true")
+  }
+
+  /// The page can't read the tokens, so it repeats them. A token that changes has to change there too.
+  @MainActor
+  func testEditorPageRepeatsTheSyntaxTokens() throws {
+    let file = try XCTUnwrap(AppResources.url("index", extension: "html", folder: "Editor"))
+    let page = try String(contentsOf: file, encoding: .utf8)
+    let parts = page.components(separatedBy: ":root[data-theme=dark]")
+    XCTAssertEqual(parts.count, 2)
+    for (text, scheme) in zip(parts, [ColorScheme.light, .dark]) {
+      let glass = ForcasChatUI.Glass(scheme)
+      let tokens: [(String, Color)] = [
+        ("bg", glass.syntaxBg), ("active", glass.syntaxActive), ("ink", glass.syntaxInk),
+        ("gutter", glass.syntaxGutter), ("comment", glass.syntaxComment), ("keyword", glass.syntaxKeyword),
+        ("string", glass.syntaxString), ("number", glass.syntaxNumber), ("function", glass.syntaxFunction),
+        ("type-name", glass.syntaxTypeName), ("definition", glass.syntaxDefinition),
+        ("property", glass.syntaxProperty), ("tag", glass.syntaxTag), ("added", glass.syntaxAdded),
+        ("modified", glass.syntaxModified)
+      ]
+      for (name, color) in tokens {
+        let value = try XCTUnwrap(NSColor(color).usingColorSpace(.sRGB))
+        let channels = [value.redComponent, value.greenComponent, value.blueComponent]
+        let hex = channels.map { String(format: "%02x", Int(($0 * 255).rounded())) }.joined()
+        XCTAssertTrue(text.contains("--\(name): #\(hex);"), "\(name) in \(scheme): #\(hex)")
+      }
+      let selection = try XCTUnwrap(NSColor(glass.syntaxSelection).usingColorSpace(.sRGB))
+      XCTAssertEqual(selection.alphaComponent, 0.4, accuracy: 0.01)
+      XCTAssertTrue(
+        text.contains(
+          scheme == .light
+            ? "--selection: rgb(84 174 255 / 40%);" : "--selection: rgb(56 139 253 / 40%);"))
+    }
   }
 
   @MainActor

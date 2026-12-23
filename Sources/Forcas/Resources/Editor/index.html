@@ -4,45 +4,48 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; base-uri 'none'">
   <style>
+    /* GitHub Light and GitHub Dark: `syntax.*` in design/elyx. A test compares them with DesignTokens. */
     :root {
       color-scheme: light;
-      --paper: #f3f5f9;
-      --ink: #242832;
-      --muted: #747e90;
-      --comment: #606f82;
-      --keyword: #883b82;
-      --type: #076970;
-      --name: #46577f;
-      --function: #235bab;
-      --string: #a13d32;
-      --number: #8b5117;
-      --inserted: #20694a;
-      --modify: #d69848;
-      --add: #58a18a;
-      --active: rgb(15 23 42 / 4.5%);
-      --selection: rgb(87 127 184 / 19%);
+      --bg: #ffffff;
+      --active: #f6f8fa;
+      --ink: #1f2328;
+      --gutter: #59636e;
+      --comment: #59636e;
+      --keyword: #cf222e;
+      --string: #0a3069;
+      --number: #0550ae;
+      --function: #6639ba;
+      --type-name: #953800;
+      --definition: #953800;
+      --property: #0550ae;
+      --tag: #0550ae;
+      --added: #1a7f37;
+      --modified: #9a6700;
+      --selection: rgb(84 174 255 / 40%);
       --row: 24px;
       --inset: 12px;
     }
     :root[data-theme=dark] {
       color-scheme: dark;
-      --paper: #101216;
-      --ink: #e2e6ef;
-      --muted: #8590a3;
-      --comment: #93a0b4;
-      --keyword: #d59bd4;
-      --type: #79c9c3;
-      --name: #b7c9e7;
-      --function: #90bdff;
-      --string: #efa896;
-      --number: #e5bb82;
-      --inserted: #81c5a2;
-      --modify: #d5a059;
-      --add: #64ad91;
-      --active: rgb(255 255 255 / 5.5%);
-      --selection: rgb(126 163 223 / 25%);
+      --bg: #0d1117;
+      --active: #151b23;
+      --ink: #f0f6fc;
+      --gutter: #9198a1;
+      --comment: #9198a1;
+      --keyword: #ff7b72;
+      --string: #a5d6ff;
+      --number: #79c0ff;
+      --function: #d2a8ff;
+      --type-name: #ffa657;
+      --definition: #ffa657;
+      --property: #79c0ff;
+      --tag: #7ee787;
+      --added: #3fb950;
+      --modified: #d29922;
+      --selection: rgb(56 139 253 / 40%);
     }
-    html, body { height: 100%; margin: 0; background: var(--paper); overflow: hidden }
+    html, body { height: 100%; margin: 0; background: var(--bg); overflow: hidden }
     html, body, .cm-editor, .cm-scroller, * { scrollbar-width: none !important }
     html::-webkit-scrollbar, body::-webkit-scrollbar, .cm-editor::-webkit-scrollbar,
     .cm-scroller::-webkit-scrollbar, *::-webkit-scrollbar {
@@ -50,7 +53,7 @@
       width: 0 !important;
       height: 0 !important;
     }
-    .cm-editor { height: 100%; color: var(--ink); background: var(--paper) }
+    .cm-editor { height: 100%; color: var(--ink); background: var(--bg) }
     body .cm-editor.cm-focused { outline: none }
     body .cm-editor .cm-scroller {
       overflow: auto;
@@ -72,8 +75,8 @@
       margin: 0;
       padding: 0;
       border: 0;
-      background: var(--paper);
-      color: var(--muted);
+      background: var(--bg);
+      color: var(--gutter);
     }
     body .cm-editor .cm-gutters .cm-activeLineGutter {
       color: var(--ink);
@@ -91,8 +94,8 @@
       width: 2px;
       padding: 0;
     }
-    body .cm-editor .cm-stripes .added { background: var(--add) }
-    body .cm-editor .cm-stripes .modified { background: var(--modify) }
+    body .cm-editor .cm-stripes .added { background: var(--added) }
+    body .cm-editor .cm-stripes .modified { background: var(--modified) }
     .cm-cursor { border-left-color: var(--ink) }
     .cm-content ::selection { background: var(--selection) }
   </style>

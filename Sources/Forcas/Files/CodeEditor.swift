@@ -25,7 +25,7 @@ struct CodeEditor: NSViewRepresentable {
     context.coordinator.makeView()
   }
   func updateNSView(_ view: WKWebView, context: Context) {
-    view.underPageBackgroundColor = NSColor(context.environment.glassPalette.code)
+    view.underPageBackgroundColor = NSColor(context.environment.glassPalette.syntaxBg)
     context.coordinator.update(
       document, dark: scheme == .dark, saveRequest: saveRequest, wrapLines: wrapLines)
   }

@@ -18,7 +18,7 @@ struct DocumentSurface: View {
             document: document, explorer: explorer, saveRequest: explorer.saveRequest, wrapLines: wrapLines
           )
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background(glass.code)
+          .background(glass.syntaxBg)
           EditorStatus(document: document, explorer: explorer).id(document.id)
         }
       } else {

@@ -23,6 +23,8 @@ struct ModalControls<Content: View>: View {
 }
 
 struct PreferencesSheet: View {
+  enum CacheState { case kept, clearing, cleared }
+
   let ui: CompanionUI
   @ObservedObject var store: CompanionStore
   @ObservedObject var primary: ForcasStore
@@ -32,6 +34,7 @@ struct PreferencesSheet: View {
   @State private var active = false
   @State private var confirming = false
   @State private var issue: String?
+  @State private var cache = CacheState.kept
   @Environment(\.glassPalette) private var glass
   @Environment(\.allowsRuntimeRequests) private var runtime
 
@@ -66,6 +69,15 @@ struct PreferencesSheet: View {
               } catch { issue = "Couldn’t update login settings" }
             })
         ).disabled(login == .unavailable)
+      }
+      HStack {
+        Text("File Cache")
+        Spacer(minLength: 4)
+        if cache == .cleared {
+          Text("Cleared").font(CompanionType.micro.regular).foregroundStyle(glass.secondary)
+        }
+        PillButton("Clear Cache", height: 24, action: clearCache).disabled(cache == .clearing)
+          .help("Remove the copies of remote files on this Mac")
       }
       Rectangle().fill(glass.subtle).frame(height: 0.5)
       HStack {
@@ -121,6 +133,15 @@ struct PreferencesSheet: View {
     case .offline: "Offline"
     case .liveUnix: "Local"
     case .liveWebSocket: primary.runtimeIsLocal ? "Local · Live" : "Paired"
+    }
+  }
+
+  /// Only the copies go. The files on their hosts and unsaved edits stay.
+  private func clearCache() {
+    cache = .clearing
+    Task {
+      await store.clearFileCache()
+      cache = .cleared
     }
   }
 
