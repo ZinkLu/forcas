@@ -12,7 +12,7 @@ import XCTest
 
 private actor DrawerTransport: WorkspaceFileTransport, OrcaUnaryRpcTransport {
   static let terminal: JSONValue = [
-    "handle": "a", "worktreeId": "main", "executionHostId": "rzbox", "ptyId": "demo",
+    "handle": "a", "worktreeId": "main", "executionHostId": "lab-1", "ptyId": "demo",
     "cwd": "/work/Forcas", "connected": true
   ]
   static let source = """
@@ -145,7 +145,7 @@ private final class ArchitecturePage: NSView {
     NSColor(srgbRed: 0.96, green: 0.97, blue: 0.98, alpha: 1).setFill()
     NSBezierPath(roundedRect: .init(x: 28, y: 138, width: 344, height: 144), xRadius: 8, yRadius: 8).fill()
     for (x, name, detail) in [
-      (CGFloat(44), "rzbox (SSH)", "Git status"),
+      (CGFloat(44), "lab-1 (SSH)", "Git status"),
       (CGFloat(218), "Local cache", "PDFKit / AVKit")
     ] {
       let panel = NSBezierPath(
@@ -604,7 +604,7 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
       let transport = DrawerTransport(pdf: pdf)
       let files = ui.store.files
       await files.bind(
-        .init(transport: transport, host: "rzbox", root: "/work/Forcas", cache: .init(directory: folder)))
+        .init(transport: transport, host: "lab-1", root: "/work/Forcas", cache: .init(directory: folder)))
       XCTAssertEqual(
         files.visibleFiles.map(\.name), ["Docs", "Sources", "build.zip", "Package.swift", "README.md"])
       for entry in ["Docs", "Sources", "Companion", "Transport"] {

@@ -607,7 +607,7 @@ final class TerminalAndCreationPolishTests: XCTestCase {
   func testHostSearchKeepsSourceAndDirectSSHDestination() throws {
     let data = CompanionSnapshot(hosts: RenderExamples.hosts)
     let local = QuickDestination.search("lcl", in: data, ports: [], hostsOnly: true)
-    let alias = QuickDestination.search("ubjm", in: data, ports: [], hostsOnly: true)
+    let alias = QuickDestination.search("sdo1", in: data, ports: [], hostsOnly: true)
     let paired = QuickDestination.search("gp1", in: data, ports: [], hostsOnly: true)
     let direct = QuickDestination.search("dev@build", in: data, ports: [], hostsOnly: true)
     XCTAssertEqual(local.first?.id, .start("desktop"))
@@ -641,8 +641,8 @@ final class TerminalAndCreationPolishTests: XCTestCase {
       let store = project.store
       let target = RenderExamples.project
       let remote = try XCTUnwrap(store.snapshot.parent(target)?.branches.last)
-      let extra = ["rzbox", "gpu"].map { host in
-        let key = OrcaWorkspace.Key(host: "ssh:" + (host == "rzbox" ? "box" : "gpu"), worktree: "main")
+      let extra = ["lab-1", "gpu"].map { host in
+        let key = OrcaWorkspace.Key(host: "ssh:" + (host == "lab-1" ? "box" : "gpu"), worktree: "main")
         return CompanionBranch(
           .worktree(source: "desktop", key: key, tab: nil),
           title: "main", host: host, rail: 2, rows: [])

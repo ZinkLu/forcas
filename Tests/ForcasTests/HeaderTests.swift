@@ -204,8 +204,8 @@ final class HeaderTests: XCTestCase {
 
   func testATakenPortOffersTheNextFreeOne() {
     let mappings = [
-      PortMapping(id: "app", host: "rzbox", local: 4187, remote: 4187, managed: true),
-      PortMapping(id: "next", host: "rzbox", local: 4188, remote: 80, managed: true)
+      PortMapping(id: "app", host: "lab-1", local: 4187, remote: 4187, managed: true),
+      PortMapping(id: "next", host: "lab-1", local: 4188, remote: 80, managed: true)
     ]
     let remote = RenderExamples.hosts[0]
     XCTAssertNil(PortInput(remote: "3000").suggestion(host: remote, mappings: mappings))
@@ -213,8 +213,8 @@ final class HeaderTests: XCTestCase {
     XCTAssertNil(PortInput(remote: "65535").suggestion(host: RenderExamples.hosts[1], mappings: []))
     // A port of this Mac needs another number here.
     XCTAssertEqual(PortInput(remote: "3000").suggestion(host: RenderExamples.hosts[1], mappings: []), 3001)
-    XCTAssertEqual(PortForwardRow.service(of: mappings[0]), "rzbox")
-    XCTAssertNotEqual(PortForwardRow.service(of: mappings[1]), "rzbox")
+    XCTAssertEqual(PortForwardRow.service(of: mappings[0]), "lab-1")
+    XCTAssertNotEqual(PortForwardRow.service(of: mappings[1]), "lab-1")
   }
 
   func testEveryDropdownHangsFromTheCapsuleAndCommandWClosesIt() async throws {

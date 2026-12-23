@@ -116,12 +116,12 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
       ]
       return try XCTUnwrap(OrcaAccountUsage.parse(value)?.first)
     }
-    let codex = try usage("codex", "Pro", "zink", 84, 52)
+    let codex = try usage("codex", "Pro", "dev", 84, 52)
     let claude = try usage("claude", "Max", "personal", 68, 41)
-    let antigravity = try usage("antigravity", "", "zinklu", 24, 9)
+    let antigravity = try usage("antigravity", "", "sample", 24, 9)
     let all: [HostQuotas] = [
       .init(id: "local", label: "Local", accounts: [claude, antigravity]),
-      .init(id: "box", label: "rzbox", accounts: [codex, claude, antigravity]),
+      .init(id: "box", label: "lab-1", accounts: [codex, claude, antigravity]),
       .init(id: "gpu", label: "gpu-01", accounts: [codex, try usage("claude", "Team", "ops", 19, 12)]),
       .init(id: "jump", label: "jump", accounts: [antigravity])
     ]
@@ -133,7 +133,7 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
     let center = store.subscriptions
     XCTAssertEqual(center.hostCount, 4)
     XCTAssertEqual(center.entries.count, 4)
-    XCTAssertEqual(center.entries.first?.hosts, ["rzbox", "gpu-01"])
+    XCTAssertEqual(center.entries.first?.hosts, ["lab-1", "gpu-01"])
     center.showInPill = true
     // The eyes are about the sidebar. The notch has every account in the order of the cards.
     let cards = center.entries.map(\.id)
@@ -155,8 +155,8 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
   @MainActor
   func testPortInputAndOwnership() async throws {
     let mappings = [
-      PortMapping(id: "app", host: "rzbox", local: 4187, remote: 4187, managed: true),
-      PortMapping(id: "orca", host: "rzbox", local: 8080, remote: 8000, managed: false)
+      PortMapping(id: "app", host: "lab-1", local: 4187, remote: 4187, managed: true),
+      PortMapping(id: "orca", host: "lab-1", local: 8080, remote: 8000, managed: false)
     ]
     let hosts = RenderExamples.hosts
     var input = PortInput(remote: ":5432")

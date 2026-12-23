@@ -40,14 +40,14 @@ final class SubscriptionTests: XCTestCase {
     let separate = try sample("dev@example.test", org: "other", usage: 25)
     let hosts: [HostQuotas] = [
       .init(id: "local", label: "Local", accounts: [local, local]),
-      .init(id: "peer", label: "rzbox", accounts: [peer]),
+      .init(id: "peer", label: "lab-1", accounts: [peer]),
       .init(id: "gpu", label: "gpu-01", accounts: [stale, separate])
     ]
     let merged = Subscription.merge(hosts)
     XCTAssertEqual(merged.count, 2)
     XCTAssertEqual(merged.first?.title, "Claude Pro")
     XCTAssertEqual(merged.first?.percent, 84)
-    XCTAssertEqual(merged.first?.hosts, ["Local", "rzbox", "gpu-01"])
+    XCTAssertEqual(merged.first?.hosts, ["Local", "lab-1", "gpu-01"])
     XCTAssertEqual(merged.last?.hosts, ["gpu-01"])
     XCTAssertEqual(merged.first?.id, Subscription.merge(hosts.reversed()).first?.id)
     XCTAssertFalse(try XCTUnwrap(merged.first?.id).contains("dev"))
@@ -74,9 +74,9 @@ final class SubscriptionTests: XCTestCase {
     let named = try sample("dev@example.test", org: "team", usage: 40)
     let silent = try sample("dev@example.test", usage: 60, updated: 20)
     let joined = Subscription.merge([
-      .init(id: "a", label: "Local", accounts: [silent]), .init(id: "b", label: "rzbox", accounts: [named])
+      .init(id: "a", label: "Local", accounts: [silent]), .init(id: "b", label: "lab-1", accounts: [named])
     ])
-    XCTAssertEqual(joined.map(\.hosts), [["Local", "rzbox"]])
+    XCTAssertEqual(joined.map(\.hosts), [["Local", "lab-1"]])
     XCTAssertEqual(joined.first?.percent, 60)
     let alone = Subscription.merge([.init(id: "a", label: "Local", accounts: [silent])])
     XCTAssertTrue(try XCTUnwrap(joined.first).answers(to: try XCTUnwrap(alone.first).id))
@@ -84,9 +84,9 @@ final class SubscriptionTests: XCTestCase {
     let other = try sample("dev@example.test", org: "other", usage: 10)
     let split = Subscription.merge([
       .init(id: "a", label: "Local", accounts: [silent]),
-      .init(id: "b", label: "rzbox", accounts: [named, other])
+      .init(id: "b", label: "lab-1", accounts: [named, other])
     ])
-    XCTAssertEqual(split.map(\.hosts), [["Local"], ["rzbox"], ["rzbox"]])
+    XCTAssertEqual(split.map(\.hosts), [["Local"], ["lab-1"], ["lab-1"]])
   }
 
   func testTheFullestWindowCountsAndAFailedReadNeverWins() throws {

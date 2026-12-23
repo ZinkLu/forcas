@@ -448,7 +448,7 @@ extension ChatStreamPolishTests {
       }
 
       let approval = try item([
-        "kind": "approval", "title": "Run shell command on rzbox",
+        "kind": "approval", "title": "Run shell command on lab-1",
         "detail":
           "git checkout main && git merge --ff-only feat/story-table-glass\npnpm run preview --host 127.0.0.1 --port 4187",
         "options": [

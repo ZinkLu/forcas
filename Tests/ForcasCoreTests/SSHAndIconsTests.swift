@@ -100,7 +100,7 @@ final class SSHAndIconsTests: XCTestCase {
   }
 
   func testTerminalLabelsPreferLiveCommandsAndOnlyTheCurrentFolder() throws {
-    let prompt = "dev@rzbox: ~/orca/workspaces/Fireside/tavern-card-design-v2"
+    let prompt = "dev@lab-1: ~/orca/workspaces/Fireside/tavern-card-design-v2"
     let tty = try XCTUnwrap(
       OrcaTerminal([
         "handle": "t", "worktreeId": "w", "title": .string(prompt), "worktreePath": "/tmp/other"
@@ -114,7 +114,7 @@ final class SSHAndIconsTests: XCTestCase {
     ] {
       XCTAssertEqual(CommandIcons.title(tty, process: "-zsh", cwd: cwd), title)
     }
-    XCTAssertEqual(CommandIcons.title(tty, process: "/usr/bin/ssh user@rzbox"), "ssh")
+    XCTAssertEqual(CommandIcons.title(tty, process: "/usr/bin/ssh user@lab-1"), "ssh")
     XCTAssertEqual(CommandIcons.title(tty, process: "/usr/bin/swift test --filter Foo"), "swift")
     XCTAssertEqual(CommandIcons.title(tty, process: #""/Tool Chain/bin/node" /tmp/run.js"#), "node")
     let local = try XCTUnwrap(

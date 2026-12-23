@@ -21,7 +21,7 @@ struct SamplePorts: PortInventoryReading {
     PortSnapshot.merge(
       [
         .init(
-          id: "box", name: "rzbox", kind: .environment, connection: .online,
+          id: "box", name: "lab-1", kind: .environment, connection: .online,
           entries: [
             ["localPort": 4187, "remoteHost": "127.0.0.1", "remotePort": 4187],
             ["localPort": 8080, "remoteHost": "127.0.0.1", "remotePort": 8000]
@@ -92,7 +92,7 @@ enum RenderExamples {
       }
       return .init(
         id, title: label, baseBranch: OrcaBranch("refs/heads/" + label),
-        host: remote ? "rzbox" : "Local", rail: remote ? 1 : 0, rows: tasks)
+        host: remote ? "lab-1" : "Local", rail: remote ? 1 : 0, rows: tasks)
     }
     func repo(_ name: String, _ count: Int, _ branches: [CompanionBranch] = []) -> CompanionGroup {
       .init(
@@ -134,10 +134,9 @@ enum RenderExamples {
   }
 
   static let hosts: [CompanionHost] = [
-    .init(id: "box", source: "box", title: "rzbox", connected: true),
+    .init(id: "box", source: "box", title: "lab-1", connected: true),
     .init(id: "desktop", source: "desktop", title: "Local", connected: true, local: true),
-    .init(
-      id: "dev", source: "desktop", title: "myUbuntuAmdJump", connected: true, sshAlias: "myUbuntuAmdJump"),
+    .init(id: "dev", source: "desktop", title: "studio-1", connected: true, sshAlias: "studio-1"),
     .init(id: "gpu", source: "gpu", title: "gpu-01", connected: false)
   ]
 
@@ -181,7 +180,7 @@ enum RenderExamples {
     let codex = try account("codex", "Pro", 48, 31)
     return [
       .init(id: "local", label: "Local", accounts: [claude, codex]),
-      .init(id: "box", label: "rzbox", accounts: [claude]),
+      .init(id: "box", label: "lab-1", accounts: [claude]),
       .init(id: "gpu", label: "gpu-01", accounts: [try account("antigravity", "Pro", 32, 28, true)])
     ]
   }
@@ -256,7 +255,7 @@ enum RenderExamples {
     let hosts = [
       LaunchHost(
         id: "desktop", title: "Local", isLocal: true, availability: .online, repositories: ["r1"]),
-      LaunchHost(id: "box", title: "rzbox", isLocal: false, availability: .online, repositories: ["r1"]),
+      LaunchHost(id: "box", title: "lab-1", isLocal: false, availability: .online, repositories: ["r1"]),
       LaunchHost(id: "gpu", title: "gpu-01", isLocal: false, availability: .offline, repositories: ["r1"])
     ]
     for host in hosts {

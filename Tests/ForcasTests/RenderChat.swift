@@ -159,15 +159,15 @@ extension RenderExamples {
     let palette = TerminalPalette.builtin(scheme == .dark ? .dark : .light)
     ui.store.session.terminal.use(palette)
     let output = [
-      "zinklu@rzbox ~/scratch $ nvidia-smi --query-gpu=name,memory.used,utilization.gpu --format=csv",
+      "dev@lab-1 ~/scratch $ nvidia-smi --query-gpu=name,memory.used,utilization.gpu --format=csv",
       "\u{1B}[2mname, memory.used [MiB], utilization.gpu [%]\u{1B}[0m",
       "\u{1B}[38;2;8;173;125mNVIDIA RTX 4090, 14820 MiB, 64 %\u{1B}[0m", "",
-      "zinklu@rzbox ~/scratch $ ss -tlnp | grep -E '4187|8080'",
+      "dev@lab-1 ~/scratch $ ss -tlnp | grep -E '4187|8080'",
       "\u{1B}[38;2;33;142;238mLISTEN 0 511 127.0.0.1:4187  0.0.0.0:*  users:((\"node\",pid=19304))\u{1B}[0m",
       "\u{1B}[38;2;255;178;0mLISTEN 0 128 127.0.0.1:8080  0.0.0.0:*  users:((\"python3\",pid=24011))\u{1B}[0m",
       "",
-      "\u{1B}[2mzinklu@rzbox ~/scratch $ tail -n 1 /var/log/preview.log -> [21:24:12] 200 GET /__shots/\u{1B}[0m",
-      "", "\u{1B}[38;2;8;173;125mzinklu@rzbox ~/scratch $ \u{1B}[0mhtop "
+      "\u{1B}[2mdev@lab-1 ~/scratch $ tail -n 1 /var/log/preview.log -> [21:24:12] 200 GET /__shots/\u{1B}[0m",
+      "", "\u{1B}[38;2;8;173;125mdev@lab-1 ~/scratch $ \u{1B}[0mhtop "
     ].joined(separator: "\r\n")
     let columns = Int(552 / TerminalLayout.cellWidth)
     let screen = try TerminalScreen.decode(
