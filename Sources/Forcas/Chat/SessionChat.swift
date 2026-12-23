@@ -85,6 +85,10 @@ struct SessionChat: View {
       }
     }
     .id(ObjectIdentifier(draft))
+    .onChange(of: rewindRequest != nil) { _, isAsking in
+      ui.closeMenu = nil
+      if isAsking { ui.closeMenu = { rewindRequest = nil } }
+    }
     .onChange(of: session.chatGate, initial: true) { _, _ in
       if runtime && draft === session.activeDraft { session.logChatGate() }
     }
@@ -224,7 +228,12 @@ private struct SessionTranscriptPane: View {
       guard let id else { return nil }
       return await session.readVisual(name, session: id)
     }
-    output.visualEscape = { [weak ui] close in ui?.onEscape = close }
+    output.visualEscape = { [weak ui] close in
+      ui?.onEscape = close
+      ui?.closeMenu = nil
+      if let close { ui?.closeMenu = { _ = close() } }
+    }
+    output.dockHeight = { [weak ui] in ui?.dock.height = $0 }
     output.openOrca = ui.openOrca
     output.workerIcon = { [runtime] agent, size in
       guard let name = CommandIcons.agent(agent) else { return nil }
@@ -428,6 +437,7 @@ struct SessionComposerDock: View {
       return await session.searchFiles(query)
     }
     output.compact = { [session, draft] in await session.compact(draft) }
+    output.menuChanged = { [ui] in ui.closeMenu = $0 }
     output.focusHandled = { [ui] in ui.composerFocusHandled($0) }
     return output
   }

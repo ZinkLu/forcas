@@ -40,7 +40,7 @@ struct ContextActions: View {
           title: target.isTerminal ? "Close Terminal" : "Close Chat", icon: "x-close", isDestructive: true
         ) {
           ui.show(nil)
-          Task { await ui.store.close(target) }
+          ui.close(target)
         }
       }
     }.padding(8).frame(width: Self.width).panelSurface()
@@ -252,7 +252,7 @@ struct SessionList: View {
       }.glassControl().accessibilityAddTraits(selected ? .isSelected : [])
       if pointer {
         IconAction(row.id.isTerminal ? "Close Terminal" : "Close Chat", "x", side: 20, size: 12, svg: true) {
-          Task { await ui.store.close(row.id) }
+          ui.close(row.id)
         }.foregroundStyle(glass.secondary).disabled(ui.store.busy)
       } else if !row.id.isTerminal {
         ActivityDot(activity.mark).frame(width: 20)

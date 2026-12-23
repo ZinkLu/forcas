@@ -87,6 +87,11 @@ struct CompanionFrame<Content: View>: View {
             content
           }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
+          .overlay(alignment: .bottomTrailing) {
+            ClosedChatNotice(
+              ui: ui, closed: store.closedChat,
+              hasComposer: files.document == nil && !store.showsTerminal && store.shownSession != nil)
+          }
       }.frame(maxWidth: .infinity, maxHeight: .infinity)
       if drawerWidth > 0 {
         FileTree(ui: ui, store: store, explorer: files)
@@ -230,7 +235,7 @@ private struct SessionSurface: View {
   }
   var body: some View {
     if store.showsTerminal {
-      LiveTerminal(terminal: session.terminal) {
+      LiveTerminal(terminal: session.terminal, menuChanged: { [ui] in ui.closeMenu = $0 }) {
         retry = UUID()
         Task { await store.reopenShown() }
       }.id(surface)

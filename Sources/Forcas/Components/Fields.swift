@@ -140,6 +140,8 @@ struct EntryField<Focus: Hashable>: View {
 struct ActionButton: View {
   let title: String
   var isMain = true
+  /// Beside the words of a notice.
+  var isSmall = false
   /// Return does the same.
   var showsReturn = false
   /// Without it the button takes the whole width.
@@ -148,13 +150,14 @@ struct ActionButton: View {
 
   var body: some View {
     Button(title, action: action)
-      .buttonStyle(ActionStyle(isMain: isMain, showsReturn: showsReturn, width: width))
+      .buttonStyle(ActionStyle(isMain: isMain, isSmall: isSmall, showsReturn: showsReturn, width: width))
       .focusEffectDisabled()
   }
 }
 
 private struct ActionStyle: ButtonStyle {
   let isMain: Bool
+  let isSmall: Bool
   let showsReturn: Bool
   let width: CGFloat?
   @Environment(\.isEnabled) private var isEnabled
@@ -162,13 +165,14 @@ private struct ActionStyle: ButtonStyle {
   @Environment(\.accessibilityReduceMotion) private var reduce
 
   func makeBody(configuration: Configuration) -> some View {
+    let type = isSmall ? CompanionType.caption : CompanionType.label
     HStack(spacing: 4) {
-      configuration.label.font(CompanionType.label.medium).lineLimit(1)
+      configuration.label.font(type.medium).lineLimit(1)
       if showsReturn && isEnabled {
         Text(verbatim: "↩").font(CompanionType.label.regular).accessibilityHidden(true)
       }
     }.foregroundStyle(!isEnabled ? glass.disabled : isMain ? glass.inverted : glass.primary)
-      .frame(maxWidth: width == nil ? .infinity : nil).frame(width: width, height: 32)
+      .frame(maxWidth: width == nil ? .infinity : nil).frame(width: width, height: isSmall ? 24 : 32)
       .background {
         if !isEnabled {
           Capsule().fill(glass.sheetSubtle).strokeBorder(glass.subtle, lineWidth: CompanionLayout.hairline)

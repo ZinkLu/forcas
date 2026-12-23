@@ -141,6 +141,9 @@ final class CompanionUI: ObservableObject {
   /// A focused field or open menu that owns Escape closes before anything around it. Return true
   /// when it closed something. False passes Escape on, so it never folds the island by itself.
   var onEscape: (@MainActor () -> Bool)?
+  /// Closes the menu or the panel that is open inside the chat or the terminal.
+  var closeMenu: (@MainActor () -> Void)?
+  let dock = DockRoom()
   var onOverlayChange: (CompanionOverlay?, CompanionOverlay?) -> Void = { _, _ in }
   var overlayFrame: CGRect = .zero
   /// The control that opened the overlay, when one control among several can.
@@ -324,6 +327,44 @@ final class CompanionUI: ObservableObject {
   }
   func dismissFile() {
     if store.files.dirty { show(.discard) } else { store.files.close() }
+  }
+
+  /// ⌘W closes one thing at a time: a menu or a panel, the file, the Worker, then the chat or the terminal.
+  /// With none of them left it hides the window.
+  func closeNext() {
+    if choices.active != nil {
+      choices.close()
+    } else if hasPresentation {
+      dismissPresentation()
+    } else if let dismiss = closeMenu {
+      closeMenu = nil
+      dismiss()
+    } else {
+      switch store.closeStep {
+      case .file: dismissFile()
+      case .worker: Task { await store.closeWorker() }
+      case .tab(let target): close(target)
+      case .window: onClose()
+      }
+    }
+  }
+
+  func close(_ target: CompanionTarget) {
+    follow { [store] in await store.close(target) }
+  }
+
+  func undoClose() {
+    follow { [store] in await store.undoClose() }
+  }
+
+  /// Closing a chat or bringing it back can put another one on screen. That one gets the keyboard.
+  private func follow(_ change: @escaping @MainActor () async -> Void) {
+    let origin = store.selection
+    let epoch = beginArrival()
+    Task {
+      await change()
+      if store.selection != origin { finishArrival(epoch) }
+    }
   }
 
   func toggleMinimal() {

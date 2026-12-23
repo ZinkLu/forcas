@@ -314,7 +314,6 @@ extension CompanionStore {
   @discardableResult
   public func close(_ target: CompanionTarget) async -> Bool {
     guard !busy, canNavigate, canClose(target), !refuses(target) else { return false }
-    let captured = instance(target)
     let original = snapshot.parent(target)
     let before = selection
     let retained: CompanionTarget?
@@ -327,58 +326,8 @@ extension CompanionStore {
     }
     let generation = retention.sidebarAction()
     busy = true
-    defer { busy = false }
-    error = nil
-    var canUndo = false
-    do {
-      if let (item, terminal) = captured, let client = item.session.transport {
-        let epoch = item.session.connectionID
-        try await CompanionRPC(client).close(terminal)
-        guard item.session.connectionID == epoch else { return false }
-        inventoryTickets[item.id] = nil
-        sshLinks.forget(terminal, runtime: item.session.localRuntimeID)
-        inventories[item.id]?.removeAll { $0.isSameProcess(as: terminal) }
-        let key = terminalKey(terminal, source: item.id)
-        sshSessions[key] = nil
-        commandInfo[key] = nil
-        if let current = terminalSelection, current.isSameProcess(as: terminal), item.session === session {
-          item.session.terminal.unbind()
-          terminalSelection = nil
-        }
-        if let rows = item.session.outline.tabs[terminal.workspace] {
-          item.session.outline.install(
-            rows.filter { $0.terminal?.isSameProcess(as: terminal) != true }, tree: terminal.workspace)
-        }
-      } else if let chat = target.session {
-        switch target {
-        case .bot(let sourceID, let id, _):
-          guard let store = source(sourceID)?.session, let client = store.transport,
-            let rows = store.outline.chats[id], rows.contains(where: { $0.sessionID == chat })
-          else { return false }
-          let epoch = store.connectionID
-          let folder = store.bots.first { $0.id == id }?.folderKey
-          canUndo = try await CompanionRPC(client).closeBotChat(chat, in: folder)
-          guard epoch == store.connectionID else { return false }
-          store.sessionStatuses.removeValue(forKey: chat)
-          store.outline.install((store.outline.chats[id] ?? []).filter { $0.sessionID != chat }, botID: id)
-          store.activeBotChats.removeAll { $0.sessionID == chat }
-        case .worktree(let id, let key, _):
-          guard let row = tree(id, key), let client = row.source.session.transport else { return false }
-          let store = row.source.session
-          let epoch = store.connectionID
-          canUndo = try await CompanionRPC(client).closeChat(chat, in: row.workspace)
-          guard epoch == store.connectionID else { return false }
-          if store.sessionStatuses[chat]?.workspaceId == key.worktree {
-            store.sessionStatuses.removeValue(forKey: chat)
-          }
-          store.outline.install((store.outline.tabs[key] ?? []).filter { $0.id != target.tabKey }, tree: key)
-        default: return false
-        }
-      } else {
-        return false
-      }
-    } catch {
-      self.error = target.isTerminal ? "Couldn’t close this terminal" : "Couldn’t close this chat"
+    guard let canUndo = await shut(target) else {
+      busy = false
       return false
     }
     if let key = target.groupKey {
@@ -389,6 +338,8 @@ extension CompanionStore {
     let wasOpen = before == target && selection == target
     let notice = ClosedChat(target, canUndo: canUndo, wasOpen: wasOpen)
     announce(notice)
+    // Undo need not wait until the next chat is open.
+    busy = false
     if wasOpen {
       routeID = UUID()
       opening = nil
@@ -414,6 +365,65 @@ extension CompanionStore {
       if closedChat?.id == notice.id { closedChat?.successor = selection }
     }
     return true
+  }
+
+  /// Closes it on its host.
+  /// - Returns: Whether Orca can bring it back. Nil when it is still there.
+  private func shut(_ target: CompanionTarget) async -> Bool? {
+    error = nil
+    var canUndo = false
+    do {
+      if let (item, terminal) = instance(target), let client = item.session.transport {
+        let epoch = item.session.connectionID
+        try await CompanionRPC(client).close(terminal)
+        guard item.session.connectionID == epoch else { return nil }
+        inventoryTickets[item.id] = nil
+        sshLinks.forget(terminal, runtime: item.session.localRuntimeID)
+        inventories[item.id]?.removeAll { $0.isSameProcess(as: terminal) }
+        let key = terminalKey(terminal, source: item.id)
+        sshSessions[key] = nil
+        commandInfo[key] = nil
+        if let current = terminalSelection, current.isSameProcess(as: terminal), item.session === session {
+          item.session.terminal.unbind()
+          terminalSelection = nil
+        }
+        if let rows = item.session.outline.tabs[terminal.workspace] {
+          item.session.outline.install(
+            rows.filter { $0.terminal?.isSameProcess(as: terminal) != true }, tree: terminal.workspace)
+        }
+      } else if let chat = target.session {
+        switch target {
+        case .bot(let sourceID, let id, _):
+          guard let store = source(sourceID)?.session, let client = store.transport,
+            let rows = store.outline.chats[id], rows.contains(where: { $0.sessionID == chat })
+          else { return nil }
+          let epoch = store.connectionID
+          let folder = store.bots.first { $0.id == id }?.folderKey
+          canUndo = try await CompanionRPC(client).closeBotChat(chat, in: folder)
+          guard epoch == store.connectionID else { return nil }
+          store.sessionStatuses.removeValue(forKey: chat)
+          store.outline.install((store.outline.chats[id] ?? []).filter { $0.sessionID != chat }, botID: id)
+          store.activeBotChats.removeAll { $0.sessionID == chat }
+        case .worktree(let id, let key, _):
+          guard let row = tree(id, key), let client = row.source.session.transport else { return nil }
+          let store = row.source.session
+          let epoch = store.connectionID
+          canUndo = try await CompanionRPC(client).closeChat(chat, in: row.workspace)
+          guard epoch == store.connectionID else { return nil }
+          if store.sessionStatuses[chat]?.workspaceId == key.worktree {
+            store.sessionStatuses.removeValue(forKey: chat)
+          }
+          store.outline.install((store.outline.tabs[key] ?? []).filter { $0.id != target.tabKey }, tree: key)
+        default: return nil
+        }
+      } else {
+        return nil
+      }
+    } catch {
+      self.error = target.isTerminal ? "Couldn’t close this terminal" : "Couldn’t close this chat"
+      return nil
+    }
+    return canUndo
   }
 }
 

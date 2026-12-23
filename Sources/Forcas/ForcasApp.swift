@@ -89,14 +89,22 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     ui.toggle(.ports)
   }
   @objc private func closeWindow() {
-    if ui.overlay != nil {
-      ui.show(nil)
-    } else if ui.store.files.document != nil {
-      ui.dismissFile()
-    } else if ui.store.workerView != nil {
-      Task { await ui.store.closeWorker() }
+    // Holding the keys down is still one press.
+    if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
+    guard let controller else { return }
+    if let front = NSApp.keyWindow, front !== controller.panel {
+      // The dialog that attaches files, for example. The chat behind it stays.
+      front.performClose(nil)
+      return
+    }
+    // Forcas can still be active after its window was hidden. Nobody would see what closes then.
+    guard controller.panel.isVisible else { return }
+    if controller.expanded {
+      ui.closeNext()
+    } else if controller.sticky {
+      controller.collapse()
     } else {
-      controller?.hide()
+      controller.hide()
     }
   }
   @objc private func minimize() { controller?.collapse() }

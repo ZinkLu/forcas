@@ -68,6 +68,11 @@ struct ChatLayout<Composer: View>: View {
               }
             }
             .padding(.bottom, !hasComposer && limits.approvals > 0 ? 16 : 0)
+            .onGeometryChange(for: CGFloat.self) {
+              $0.size.height
+            } action: {
+              history.callbacks.dockHeight($0)
+            }
           })
       }
     }
@@ -78,6 +83,17 @@ struct ChatLayout<Composer: View>: View {
     }
     .environment(\.showWorkerDetail, presenter)
     .modifier(VisualOverlays(presenter: visuals))
+    .onChange(of: presenter.detail != nil && visuals.popup == nil) { _, isFront in
+      // A visual in the panel has said itself how it closes.
+      if isFront {
+        history.callbacks.visualEscape { [presenter] in
+          presenter.close()
+          return true
+        }
+      } else if presenter.detail == nil {
+        history.callbacks.visualEscape(nil)
+      }
+    }
     .onChange(of: transcriptID) { _, _ in visuals.dismiss() }
     .onChange(of: state.visit) { _, _ in
       visuals.dismiss()

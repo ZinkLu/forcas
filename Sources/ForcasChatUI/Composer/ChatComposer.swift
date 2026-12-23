@@ -146,9 +146,10 @@ public struct ChatComposer: View {
   }
 
   public var body: some View {
+    let isListing = !suggestions.isEmpty
     content
       .animation(spring, value: menu)
-      .animation(spring, value: suggestions.isEmpty)
+      .animation(spring, value: isListing)
       .animation(spring, value: attached)
       .animation(spring, value: state.currentOptions.interaction)
       .animation(spring, value: state.currentOptions.goal)
@@ -159,6 +160,11 @@ public struct ChatComposer: View {
         }
       }
       .onChange(of: text) { close() }
+      // What the pointer alone holds open goes with it.
+      .onChange(of: isListing || (menu != nil && !contextPreview)) { _, isOpen in
+        if isOpen { actions.menuChanged { dismissAll() } } else { actions.menuChanged(nil) }
+      }
+      .onDisappear { actions.menuChanged(nil) }
       .onChange(of: state.contextUsage == nil) { _, hidden in
         // The ring leaves with its reading. Don't strand its panel or a hover it can no longer end.
         guard hidden else { return }

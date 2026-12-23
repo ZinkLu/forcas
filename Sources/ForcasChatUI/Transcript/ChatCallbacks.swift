@@ -22,8 +22,10 @@ public struct ChatCallbacks {
   public var answer: (OrcaChatItem, [OrcaQuestionAnswer]) async -> Void = { _, _ in }
   public var loadImage: (OrcaChatImage) async -> Data? = { _ in nil }
   public var readVisual: (String) async -> String? = { _ in nil }
-  /// Let a window that routes key equivalents before SwiftUI close the topmost visual first.
+  /// Let a window that routes key equivalents before SwiftUI close the topmost visual or panel first.
   public var visualEscape: ((@MainActor () -> Bool)?) -> Void = { _ in }
+  /// How much room the composer takes at the bottom, with what is stacked above it.
+  public var dockHeight: (CGFloat) -> Void = { _ in }
   public var openOrca: () -> Void = {}
   public var copy: (String) -> Void = { _ in }
   public var disclosures: Binding<[String: Bool]>?

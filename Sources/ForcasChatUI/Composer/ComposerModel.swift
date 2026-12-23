@@ -191,6 +191,8 @@ public struct ChatComposerActions {
   public var openPastChats: () -> Void = {}
   public var files: (String) async -> [OrcaComposerCommand] = { _ in [] }
   public var compact: () async -> Void = {}
+  /// A menu opened above the composer, with what closes it. Nil: it is closed.
+  public var menuChanged: ((@MainActor () -> Void)?) -> Void = { _ in }
   /// The composer took or declined a focus request. Clear it so it never applies twice.
   public var focusHandled: (ChatFocusRequest) -> Void = { _ in }
   public init() {}

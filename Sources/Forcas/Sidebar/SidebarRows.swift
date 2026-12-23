@@ -167,7 +167,7 @@ struct SidebarLeaf: View {
           RowButton(
             row.id.isTerminal ? "Close Terminal" : "Close Chat", "x-close", tint: glass.secondary
           ) {
-            Task { await ui.store.close(row.id) }
+            ui.close(row.id)
           }.disabled(ui.store.busy)
         } else if activity != .idle {
           ActivityDot(activity.mark).saveAnchor("status", in: ui)

@@ -516,3 +516,45 @@ extension ChatComposerPolishTests {
     XCTAssertTrue(try panel().isEmpty, "A new reading must not reopen a panel nobody asked for")
   }
 }
+
+extension ChatComposerPolishTests {
+  /// ⌘W closes what is open above the composer before it closes the chat.
+  @MainActor
+  func testTheComposerTellsHowItsOpenListCloses() async throws {
+    _ = NSApplication.shared
+    var dismiss: (@MainActor () -> Void)?
+    var state = sample(working: false)
+    state.commands = [.init(.skill, name: "elyx", description: "Inspect the design")]
+    var actions = ChatComposerActions()
+    actions.menuChanged = { dismiss = $0 }
+    let bounds = NSRect(x: 0, y: 0, width: 584, height: 242)
+    let host = NSHostingView(
+      rootView: ChatComposer(text: .constant("Use $"), state: state, actions: actions)
+        .frame(width: 584, height: 242, alignment: .bottom))
+    host.sizingOptions = []
+    let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = host
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    host.frame = bounds
+    host.layoutSubtreeIfNeeded()
+    XCTAssertNil(dismiss)
+    let field = try XCTUnwrap(editor(in: host))
+    XCTAssertTrue(window.makeFirstResponder(field))
+    field.setSelectedRange(.init(location: field.string.utf16.count, length: 0))
+    func wait(for condition: () -> Bool) async throws {
+      for _ in 0..<100 where !condition() {
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(20))
+      }
+    }
+    try await wait { dismiss != nil }
+    let close = try XCTUnwrap(dismiss, "The list of skills is open")
+    close()
+    try await wait { dismiss == nil }
+    XCTAssertNil(dismiss)
+  }
+}

@@ -76,6 +76,7 @@ final class ClosedChatTests: XCTestCase {
     await rig.app.loadChildren(rig.east.tree)
     await rig.app.select(rig.east.session)
     XCTAssertEqual(rig.app.closeStep, .tab(rig.east.session))
+    try rig.store(rig.east).activeDraft.text = "Half a sentence"
     let closed = await rig.app.close(rig.east.session)
     XCTAssertTrue(closed)
     let sent = await calls(rig, "session.tabs.close")
@@ -84,6 +85,7 @@ final class ClosedChatTests: XCTestCase {
     XCTAssertEqual(rig.app.closedChat?.canUndo, true)
     XCTAssertEqual(rig.app.selection, rig.east.target(.chat("second-chat")))
     XCTAssertFalse(rig.app.snapshot.row(rig.east.session) != nil)
+    XCTAssertEqual(try rig.store(rig.east).activeDraft.text, "")
 
     await rig.app.undoClose()
     let undone = await calls(rig, "session.tabs.reopenClosed")
@@ -91,6 +93,33 @@ final class ClosedChatTests: XCTestCase {
     XCTAssertNil(rig.app.closedChat)
     XCTAssertNil(rig.app.error)
     XCTAssertEqual(rig.app.selection, rig.east.session)
+    XCTAssertEqual(try rig.store(rig.east).activeSessionId, "review-chat")
+    XCTAssertEqual(try rig.store(rig.east).activeDraft.text, "Half a sentence")
+  }
+
+  /// The notice is there at once, while a slow host still answers for the chat that comes next.
+  func testUndoNeedNotWaitForTheNextChat() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let tabs = Tabs("review-chat", "second-chat")
+    await serve(tabs, in: "main", on: rig)
+    await rig.east.peer.setDelay(sessionID: "second-chat", duration: .seconds(3))
+    rig.app.start()
+    try await until { rig.isLive(rig.east) && rig.rows(rig.east.id).tabs == 1 }
+    await rig.app.loadChildren(rig.east.tree)
+    await rig.app.select(rig.east.session)
+    let closing = Task { await rig.app.close(rig.east.session) }
+    try await until { rig.app.closedChat != nil }
+    XCTAssertEqual(rig.app.selection, rig.east.target(.chat("second-chat")))
+    XCTAssertFalse(rig.app.busy)
+
+    await rig.app.undoClose()
+    XCTAssertNil(rig.app.error)
+    XCTAssertEqual(rig.app.selection, rig.east.session)
+    let closed = await closing.value
+    XCTAssertTrue(closed)
+    XCTAssertNil(rig.app.closedChat)
+    XCTAssertEqual(rig.app.selection, rig.east.session, "the next chat comes too late")
     XCTAssertEqual(try rig.store(rig.east).activeSessionId, "review-chat")
   }
 

@@ -244,6 +244,8 @@ struct TerminalHeader: ViewModifier {
 struct LiveTerminal: View {
   @ObservedObject var terminal: TerminalSession
   var openLink: @MainActor (TerminalLink) -> Void = TerminalLinkOpener.open
+  /// Its context menu opened, with what closes it. Nil: it is closed.
+  var menuChanged: ((@MainActor () -> Void)?) -> Void = { _ in }
   private var selection: Binding<TerminalSelection?> {
     Binding(get: { terminal.textSelection }, set: { terminal.selectText($0) })
   }
@@ -343,5 +345,9 @@ struct LiveTerminal: View {
           }
       }
     }
+    .onChange(of: menu != nil) { _, isOpen in
+      if isOpen { menuChanged { menu = nil } } else { menuChanged(nil) }
+    }
+    .onDisappear { menuChanged(nil) }
   }
 }
