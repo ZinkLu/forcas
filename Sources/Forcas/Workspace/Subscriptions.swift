@@ -25,27 +25,6 @@ struct QuotaRing: View {
   }
 }
 
-struct SubscriptionTrigger: View {
-  @ObservedObject var center: SubscriptionCenter
-  @ObservedObject var ui: CompanionUI
-  @Environment(\.glassPalette) private var glass
-
-  var body: some View {
-    let entry = center.pinned.first ?? center.entries.first
-    let value = entry.map { "\($0.percent)%" } ?? "—"
-    Button {
-      ui.toggle(.subscriptions, from: ui.anchors["subscriptions"])
-    } label: {
-      HStack(spacing: 4) {
-        QuotaRing(entry: entry)
-        Text(verbatim: value).font(CompanionType.micro.regular)
-          .foregroundStyle(glass.secondary).contentTransition(.numericText())
-      }.frame(minWidth: 42).headerCapsule(glass, active: ui.overlay == .subscriptions)
-    }.glassControl().saveAnchor("subscriptions", in: ui)
-      .help("Subscriptions").accessibilityLabel("Subscriptions").accessibilityValue(value)
-  }
-}
-
 /// Every account on every host. The order of the cards is that of Usage.
 // elyx: blocks/subscriptions-popover.elyx#subscriptionsPopover
 struct SubscriptionsPanel: View {

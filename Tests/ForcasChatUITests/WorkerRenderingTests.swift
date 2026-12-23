@@ -325,13 +325,11 @@ extension WorkerRenderingTests {
     XCTAssertEqual(state.receipts.map(\.id), [second.id])
   }
 
-  func testRosterAndApprovalsShareAvailableHeight() {
-    let roster = ChatDockMetrics(height: 588, composer: 92, workers: true, expanded: true, requests: 0)
-    XCTAssertEqual(roster.roster, 280)
-    XCTAssertEqual(roster.approvals, 0)
-    let both = ChatDockMetrics(height: 588, composer: 180, workers: true, expanded: true, requests: 6)
-    XCTAssertLessThanOrEqual(both.roster + both.approvals, 588 - 180 - 40 - 80)
-    XCTAssertLessThan(both.approvals, 196)
+  func testDecisionsOfWorkersLeaveTheTailReadable() {
+    XCTAssertEqual(ChatDockMetrics(height: 588, composer: 92, requests: 0).approvals, 0)
+    XCTAssertEqual(ChatDockMetrics(height: 588, composer: 180, requests: 6).approvals, 196)
+    XCTAssertEqual(ChatDockMetrics(height: 380, composer: 180, requests: 1).approvals, 120)
+    XCTAssertEqual(ChatDockMetrics(height: 200, composer: 180, requests: 1).approvals, 48)
   }
 
   func testSubagentsCannotInflateWorkerDock() throws {

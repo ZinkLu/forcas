@@ -14,7 +14,10 @@ enum ShellKeyCode {
 
 enum CompanionOverlay: Equatable {
   case subscriptions
+  case workers
   case ports
+  /// What More offers for the shown chat or terminal.
+  case chatMenu
   case quickJump
   case addBot
   case addProject
@@ -26,7 +29,9 @@ enum CompanionOverlay: Equatable {
 
   var trigger: String? {
     switch self {
+    case .workers: "workers"
     case .ports: "ports"
+    case .chatMenu: "more"
     case .sessionList: "sessions"
     default: nil
     }
@@ -34,7 +39,7 @@ enum CompanionOverlay: Equatable {
 
   var dim: Bool {
     switch self {
-    case .subscriptions, .ports, .context, .sessionList: false
+    case .subscriptions, .workers, .ports, .chatMenu, .context, .sessionList: false
     default: true
     }
   }

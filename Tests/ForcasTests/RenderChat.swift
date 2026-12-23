@@ -143,7 +143,6 @@ extension RenderExamples {
         ]
       ]))
     var actions = ChatComposerActions()
-    actions.dictate = {}
     var queued = QueueActions()
     queued.editable = { _ in true }
     queued.removable = { _ in true }

@@ -1,15 +1,11 @@
 import SwiftUI
 
-/// Keep a readable tail when both the roster and the decision list are open.
+/// Keeps a readable tail while decisions of Workers wait above the composer.
 struct ChatDockMetrics: Equatable {
-  let roster: CGFloat
   let approvals: CGFloat
 
-  init(height: CGFloat, composer: CGFloat, workers: Bool, expanded: Bool, requests: Int) {
-    let room = max(0, height - composer - (workers ? 40 : 0) - 80)
-    let shared = expanded && workers && requests > 0
-    approvals = requests == 0 ? 0 : min(196, max(48, shared ? room * 0.55 : room))
-    roster = min(280, max(48, room - approvals))
+  init(height: CGFloat, composer: CGFloat, requests: Int) {
+    approvals = requests == 0 ? 0 : min(196, max(48, height - composer - 80))
   }
 }
 
@@ -21,32 +17,17 @@ struct ChatLayout<Composer: View>: View {
   @Environment(\.visualPresenter) private var parentVisuals
   @State private var localVisuals = VisualPresenter()
   @State private var presenter = WorkerPanelPresenter()
-  @State private var localExpansion = false
   @State private var composerHeight: CGFloat = 0
   private var hasComposer: Bool { Composer.self != EmptyView.self }
-
-  private var expansion: Binding<Bool> {
-    guard let disclosures = history.callbacks.disclosures else { return $localExpansion }
-    return Binding(
-      get: { disclosures.wrappedValue["workerDock"] ?? false },
-      set: { disclosures.wrappedValue["workerDock"] = $0 })
-  }
 
   var body: some View {
     let visuals = parentVisuals ?? localVisuals
     let turn = history.turn
     let state = turn.workerState
-    let roster = WorkerRoster(turn)
     GeometryReader { proxy in
       let limits = ChatDockMetrics(
-        height: proxy.size.height, composer: composerHeight, workers: roster.visible,
-        expanded: expansion.wrappedValue, requests: state.pinned.count)
+        height: proxy.size.height, composer: composerHeight, requests: state.pinned.count)
       VStack(spacing: 0) {
-        if roster.visible {
-          WorkerDock(
-            roster: roster, state: state, callbacks: history.callbacks,
-            limit: limits.roster, expanded: expansion)
-        }
         if let source = history.canvas {
           ChatCanvas(source: source, session: transcriptID, isLoaded: tailReady, details: presenter)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -85,9 +66,7 @@ struct ChatLayout<Composer: View>: View {
     .onChange(of: state.visit) { _, _ in
       visuals.dismiss()
       presenter.close()
-      localExpansion = false
     }
-    .onChange(of: roster.visible) { _, visible in if !visible { expansion.wrappedValue = false } }
   }
 
   /// What stays below the messages, down to the composer.

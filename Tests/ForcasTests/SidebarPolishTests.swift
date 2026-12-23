@@ -34,17 +34,17 @@ final class SidebarPolishTests: XCTestCase {
   }
 
   @MainActor
-  func testTitleMenuPendingRowsAndSessionRowsHaveSeparateKeyboardTargets() async throws {
+  func testTheSessionListHasTheRowsOfTheSidebarAndNothingAboveThem() async throws {
     let ui = try await RenderExamples.window(.bots)
     let bot = RenderExamples.bots()[1]
     ui.store.selection = bot.rows[0].id
     ui.overlay = .sessionList
-    try await withWindow(ui, .dark, EmptyView()) { view in
-      XCTAssertEqual(ui.overlayFrame.origin, .init(x: 328, y: 44))
-      XCTAssertEqual(ui.overlayFrame.size, .init(width: 268, height: 108))
-      try clickCompanion(view, at: .init(x: ui.overlayFrame.midX, y: ui.overlayFrame.minY + 52))
-      try await Task.sleep(for: .milliseconds(120))
-      XCTAssertEqual(ui.overlayFrame.size, .init(width: 268, height: 160))
+    try await withWindow(ui, .dark, EmptyView()) { _ in
+      let title = try XCTUnwrap(ui.anchors["sessions"])
+      XCTAssertEqual(ui.overlayFrame.minX, title.minX, accuracy: 0.5)
+      XCTAssertEqual(ui.overlayFrame.minY, 40)
+      // Main Chat, and the one chat that waits for an answer. It is listed once, where it always is.
+      XCTAssertEqual(ui.overlayFrame.size, .init(width: 240, height: 76))
       XCTAssertTrue(ui.routeKey(ShellKeyCode.downArrow, composing: false))
       XCTAssertTrue(ui.routeKey(ShellKeyCode.returnKey, composing: false))
       XCTAssertNil(ui.overlay)
@@ -330,24 +330,19 @@ final class SidebarPolishTests: XCTestCase {
   }
 
   @MainActor
-  func testSubscriptionsRiseFromUsageUnlessTheHeaderOpenedThem() async throws {
+  func testSubscriptionsRiseFromUsage() async throws {
     for minimal in [false, true] {
       let ui = try await RenderExamples.window(.bots, minimal: minimal)
-      ui.show(.subscriptions)
+      let usage = CGRect(x: 140, y: 596, width: 88, height: 24)
+      ui.show(.subscriptions, from: usage)
       try await withWindow(ui, .light, EmptyView()) { _ in
         XCTAssertEqual(ui.overlayFrame.minX, minimal ? 40 : 12)
         XCTAssertEqual(ui.overlayFrame.maxY, minimal ? 620 : 588)
       }
-      ui.show(nil)
-      let header = CGRect(x: 600, y: 8, width: 52, height: 28)
-      ui.show(.subscriptions, from: header)
-      try await withWindow(ui, .light, EmptyView()) { _ in
-        XCTAssertEqual(ui.overlayFrame.origin, CGPoint(x: ui.companion.size.width - 400, y: 52))
-      }
       // A click on the control that opened them is left to its own toggle.
-      ui.dismissOutside(CGPoint(x: header.midX, y: header.midY))
+      ui.dismissOutside(CGPoint(x: usage.midX, y: usage.midY))
       XCTAssertEqual(ui.overlay, .subscriptions)
-      ui.dismissOutside(CGPoint(x: 300, y: 400))
+      ui.dismissOutside(CGPoint(x: 600, y: 100))
       XCTAssertNil(ui.overlay)
     }
   }

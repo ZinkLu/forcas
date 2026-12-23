@@ -70,7 +70,7 @@ final class ChatSceneTests: XCTestCase {
   }
 
   private enum Scene: String, CaseIterable {
-    case main, running, roster, approvals, short, hover, popup
+    case main, running, approvals, short, hover, popup
   }
 
   @MainActor private func render(
@@ -81,7 +81,6 @@ final class ChatSceneTests: XCTestCase {
     let size = CGSize(width: 624, height: 588)
     let bounds = CGRect(origin: .zero, size: size)
     var callbacks = WorkerFixtures.callbacks()
-    callbacks.disclosures = .constant(["workerDock": scene == .roster])
     callbacks.readVisual = { _ in Self.chart }
     let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
       .deletingLastPathComponent().deletingLastPathComponent()
@@ -243,14 +242,12 @@ final class ChatSceneTests: XCTestCase {
     ])
     state.contextUsage = .init(percent: 68, tokens: 136_000, window: 200_000)
     var actions = ChatComposerActions()
-    actions.dictate = {}
     var turn = ChatTurnIndicator()
     var queue: [OrcaQueueCard] = []
     var queueActions = QueueActions()
     queueActions.editable = { _ in true }
     queueActions.removable = { _ in true }
     queueActions.sendable = { _ in true }
-    queueActions.pause = {}
     let request = ChatRow(
       item: .init(
         itemId: "request", sequence: 1,
@@ -314,7 +311,7 @@ final class ChatSceneTests: XCTestCase {
       } else {
         rows.append(ChatRow(item: approval.item, actionable: true))
       }
-    } else if scene == .roster || scene == .approvals {
+    } else if scene == .approvals {
       turn = try WorkerFixtures.turn()
       turn.workerState.dock += [
         try WorkerFixtures.entry("d", state: "waiting", name: "Iris", task: "Review trace"),
@@ -328,35 +325,29 @@ final class ChatSceneTests: XCTestCase {
             kind: .assistantMessage(
               text: "The test plan is ready. Mira needs permission to proceed.", isStreaming: false)))
       ]
-      if scene == .roster {
-        turn.workerState.approvals = []
-        turn.workerState.dock = try Self.dock()
-      }
-      if scene == .approvals {
-        turn.workerState.approvals = [
-          try WorkerFixtures.approval(
-            "a", agent: "claude", task: "Test scroll restoration",
-            summary: [
-              "title": "Run the UI tests on this Mac to verify the restored scroll position.",
-              "tool": "Shell", "detail": "swift test --filter ScrollRestorationTests"
-            ]),
-          try WorkerFixtures.approval(
-            "b", name: "Atlas", task: "Compare history loading",
-            summary: ["title": "Write file", "detail": "Reports/history.trace"])
-        ]
-        rows.append(
-          try AgentFixtures.row(
-            [
-              "kind": "tool-call", "state": "completed", "name": "TodoWrite",
-              "input": [
-                "todos": [
-                  ["content": "Collect traces", "status": "completed"],
-                  ["content": "Verify scroll restoration", "status": "in_progress"],
-                  ["content": "Review results"]
-                ]
+      turn.workerState.approvals = [
+        try WorkerFixtures.approval(
+          "a", agent: "claude", task: "Test scroll restoration",
+          summary: [
+            "title": "Run the UI tests on this Mac to verify the restored scroll position.",
+            "tool": "Shell", "detail": "swift test --filter ScrollRestorationTests"
+          ]),
+        try WorkerFixtures.approval(
+          "b", name: "Atlas", task: "Compare history loading",
+          summary: ["title": "Write file", "detail": "Reports/history.trace"])
+      ]
+      rows.append(
+        try AgentFixtures.row(
+          [
+            "kind": "tool-call", "state": "completed", "name": "TodoWrite",
+            "input": [
+              "todos": [
+                ["content": "Collect traces", "status": "completed"],
+                ["content": "Verify scroll restoration", "status": "in_progress"],
+                ["content": "Review results"]
               ]
-            ], "tasks"))
-      }
+            ]
+          ], "tasks"))
     }
     if scene == .approvals || scene == .running {
       for (offset, text) in ["Attach the report to the pull request.", "Check the build log."].enumerated() {
@@ -379,32 +370,6 @@ final class ChatSceneTests: XCTestCase {
           : scene == .running ? "Include the keyboard test results." : ""),
       composer: state, actions: actions, queue: queue, queueActions: queueActions
     ) { EmptyView() }
-  }
-
-  private static func dock() throws -> [WorkerDockEntry] {
-    let now = Date().timeIntervalSince1970 * 1_000
-    let examples: [(String, String, String, String, String, Double)] = [
-      ("Mira", "claude", "needs-you", "Test scroll restoration", "Can I run the UI tests on this Mac?", 68),
-      ("Atlas", "codex", "needs-you", "Profile history loading", "Can I save the trace to Reports/?", 116),
-      ("Reed", "claude", "running", "Test navigation", "Checking keyboard focus", 102),
-      ("Leo", "codex", "waiting", "Check remote builds", "Waiting on the build host", 132),
-      ("Finn", "codex", "failed", "Check the release build", "Build exited with code 1", 54)
-    ]
-    return try examples.enumerated().map { index, row in
-      let (name, agent, state, task, note, duration) = row
-      var value: [String: JSONValue] = [
-        "id": .string("dock-\(index)"), "dispatchId": .string("run-\(index)"), "source": "source",
-        "state": .string(state), "title": .string(task), "name": .string(name), "agent": .string(agent),
-        "startedAt": .double(now - duration * 1_000), "stoppable": .bool(state == "running"),
-        state == "needs-you" || state == "failed" ? "reason" : "progressNote": .string(note)
-      ]
-      if state == "failed" {
-        value["settlement"] = "settled"
-        value["changedAt"] = .double(now)
-        value["resultId"] = "report"
-      }
-      return try XCTUnwrap(WorkerDockEntry(.object(value)))
-    }
   }
 
   private static let chart = """

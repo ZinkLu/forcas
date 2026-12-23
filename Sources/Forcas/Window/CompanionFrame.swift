@@ -143,22 +143,21 @@ private struct OverlayHost: View {
     }
   }
 
-  /// Subscriptions grow upwards from Usage. They hang from the header only when its button opened them.
-  private var risesFromUsage: Bool { (ui.opener?.minX ?? 0) < ui.companion.leading }
-
-  /// The lower edge of a panel that grows upwards.
+  /// The lower edge of a panel that grows upwards. Subscriptions do, from Usage.
   private func base(of value: CompanionOverlay, size: CGSize) -> CGFloat? {
-    guard value == .subscriptions, risesFromUsage else { return nil }
+    guard value == .subscriptions else { return nil }
     return size.height - (store.minimal ? 12 : CompanionLayout.footer)
   }
 
+  /// A dropdown of the header hangs 4 pt below its capsule.
   private func offset(for value: CompanionOverlay, size: CGSize) -> CGSize {
-    let right = size.width - (store.showingFiles ? CompanionLayout.drawer : 0) - 24
+    let top: CGFloat = 40
+    let right = size.width - (store.showingFiles ? CompanionLayout.drawer : 0) - 16
     switch value {
-    case .subscriptions:
-      guard risesFromUsage else { return .init(width: right - 376, height: 52) }
-      return .init(width: store.minimal ? CompanionLayout.rail + 4 : 12, height: 0)
-    case .ports: return .init(width: right - 344, height: 52)
+    case .subscriptions: return .init(width: store.minimal ? CompanionLayout.rail + 4 : 12, height: 0)
+    case .workers: return .init(width: right - WorkersMenu.width, height: top)
+    case .ports: return .init(width: right - PortPanel.width, height: top)
+    case .chatMenu: return .init(width: right - ChatMenu.width, height: top)
     case .quickJump: return .init(width: (size.width - 528) / 2, height: 96)
     case .context(let target, let point):
       let height = ContextActions.height(for: target)
@@ -166,8 +165,8 @@ private struct OverlayHost: View {
         width: min(point.x, size.width - 8 - ContextActions.width),
         height: min(point.y, size.height - 8 - height))
     case .sessionList:
-      return .init(
-        width: ui.companion.leading + (store.mode == .bots ? 88 : 16), height: CompanionLayout.header)
+      let left = ui.anchors["sessions"]?.minX ?? ui.companion.leading + 16
+      return .init(width: min(left, size.width - 8 - SessionList.width), height: top)
     default: return .zero
     }
   }
@@ -175,7 +174,9 @@ private struct OverlayHost: View {
   @ViewBuilder private func panel(_ value: CompanionOverlay, size: CGSize) -> some View {
     switch value {
     case .subscriptions: SubscriptionsPanel(ui: ui, center: store.subscriptions)
-    case .ports: PortPopover(store: store, center: store.forwards)
+    case .workers: WorkersMenu(ui: ui, store: store)
+    case .ports: PortPopover(ui: ui, store: store, center: store.forwards)
+    case .chatMenu: ChatMenu(ui: ui, store: store)
     case .quickJump: QuickJump(ui: ui, store: store, ports: store.forwards)
     case .context(let target, _): ContextActions(ui: ui, target: target)
     case .sessionList:

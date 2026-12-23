@@ -1,56 +1,6 @@
 import OrcaProtocol
 import SwiftUI
 
-struct WorkerDockChip: View {
-  let roster: WorkerRoster
-  let expanded: Bool
-  let toggle: () -> Void
-  @Environment(\.glassPalette) private var glass
-
-  var body: some View {
-    Button(action: toggle) {
-      HStack(spacing: 4) {
-        Image(systemName: "square.3.layers.3d").font(.system(size: 14)).frame(width: 16)
-          .foregroundStyle(glass.agent)
-        if roster.label.hasPrefix("Workers · ") {
-          Text("Workers").font(.chat(12, medium: true))
-          ActivityDot(roster.mark)
-          Text(verbatim: String(roster.label.dropFirst("Workers · ".count)))
-            .font(.chat(11)).foregroundStyle(glass.secondary)
-        } else {
-          if roster.mark != .idle { ActivityDot(roster.mark) }
-          Text(verbatim: roster.label).font(.chat(12, medium: true))
-        }
-        ChatChevron(expanded: expanded)
-      }.lineLimit(1).truncationMode(.tail)
-        .padding(.horizontal, 12).frame(height: 28).foregroundStyle(glass.primary)
-        .glassSurface(.control, in: Capsule(style: .continuous))
-    }.glassControl().accessibilityLabel(roster.label)
-      .accessibilityValue(expanded ? "Expanded" : "Collapsed")
-  }
-}
-
-struct WorkerDock: View {
-  let roster: WorkerRoster
-  let state: ChatWorkerState
-  let callbacks: ChatCallbacks
-  var limit: CGFloat
-  @Binding var expanded: Bool
-  @Environment(\.accessibilityReduceMotion) private var reduce
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      WorkerDockChip(roster: roster, expanded: expanded) {
-        withAnimation(reduce ? nil : disclosureSpring) { expanded.toggle() }
-      }.frame(height: 36)
-      if expanded {
-        WorkerDockRoster(roster: roster, state: state, callbacks: callbacks, limit: limit)
-          .transition(.opacity)
-      }
-    }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16)
-  }
-}
-
 struct WorkerDockRoster: View {
   let roster: WorkerRoster
   let state: ChatWorkerState

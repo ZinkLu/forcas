@@ -88,6 +88,10 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     controller?.expand()
     ui.toggle(.ports)
   }
+  @objc private func reveal() {
+    controller?.expand()
+    ui.locateInSidebar()
+  }
   @objc private func closeWindow() {
     // Holding the keys down is still one press.
     if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
@@ -156,6 +160,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     command(edit, "Select All", #selector(NSText.selectAll(_:)), "a")
     let view = section("View")
     command(view, "Minimize to Notch", #selector(minimize), "m", target: self)
+    command(view, "Reveal in Sidebar", #selector(reveal), "l", [.command, .shift], target: self)
     command(view, "Subscriptions", #selector(subscriptions), target: self)
     command(view, "Ports", #selector(ports), target: self)
     return bar

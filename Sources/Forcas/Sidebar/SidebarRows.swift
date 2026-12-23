@@ -10,11 +10,13 @@ struct SidebarFrameKey: PreferenceKey {
 }
 
 extension View {
-  func sidebarAnchor(_ target: CompanionTarget) -> some View {
+  /// - Parameter target: Nil for a row that only looks like one of the sidebar.
+  func sidebarAnchor(_ target: CompanionTarget?) -> some View {
     background {
       GeometryReader { proxy in
         Color.clear.preference(
-          key: SidebarFrameKey.self, value: [target: proxy.frame(in: .named("Companion"))])
+          key: SidebarFrameKey.self,
+          value: target.map { [$0: proxy.frame(in: .named("Companion"))] } ?? [:])
       }.allowsHitTesting(false)
     }
   }
@@ -135,6 +137,8 @@ struct SidebarLeaf: View {
   let ui: CompanionUI
   let row: CompanionRow
   let selected: Bool
+  /// In a list with a keyboard cursor, whether that is on it. The sidebar has none.
+  var active: Bool?
   @Environment(\.glassPalette) private var glass
   @State private var hovered = false
 
@@ -174,8 +178,8 @@ struct SidebarLeaf: View {
         }
       }.frame(width: 24, height: 24)
     }.padding(.leading, 8).padding(.trailing, 4).frame(height: SidebarMetrics.row)
-      .rowSurface(selected: selected, hovered: hovered)
-      .contentShape(Rectangle()).onHover { hovered = $0 }.sidebarAnchor(row.id)
+      .rowSurface(selected: selected, hovered: active ?? hovered)
+      .contentShape(Rectangle()).onHover { hovered = $0 }.sidebarAnchor(active == nil ? row.id : nil)
   }
 }
 

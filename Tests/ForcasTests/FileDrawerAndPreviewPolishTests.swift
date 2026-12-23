@@ -651,8 +651,8 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
       try await Task.sleep(for: .milliseconds(120))
       try export(host, scene: scene, scheme: scheme)
       // Exercise the live header, CompanionFrame and editor together, including the reverse toggle.
-      let actions = try XCTUnwrap(ui.anchors["fileActions"])
-      let wrap = CGPoint(x: actions.minX + 14, y: actions.midY)
+      let actions = try XCTUnwrap(ui.anchors["headerActions"])
+      let wrap = CGPoint(x: actions.minX + 16, y: actions.midY)
       let isWrapped = "String(!!document.querySelector('.cm-lineWrapping'))"
       let initial = try await OffscreenTests.inspect(web, isWrapped)
       XCTAssertEqual(initial, "false")

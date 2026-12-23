@@ -234,22 +234,4 @@ final class WindowContractTests: XCTestCase {
       }
     }
   }
-
-  func testPendingDestinationsUseChatIdentityAndRepeatRequests() async throws {
-    let ui = try await RenderExamples.window(.bots)
-    let group = RenderExamples.bots()[1]
-    let requests = BotRequest.list(for: group, in: ui.store)
-    XCTAssertEqual(requests.map(\.id.chat), [group.rows[0].id])
-    XCTAssertTrue(BotRequest.list(for: RenderExamples.projects()[0], in: ui.store).isEmpty)
-    ui.store.session.activeSessionId = RenderExamples.chat.session
-    let prompt = BotRequest(
-      id: .init(chat: RenderExamples.chat, item: .message("prompt")), title: "Which branch?")
-    ui.overlay = .sessionList
-    prompt.open(in: ui)
-    let first = try XCTUnwrap(ui.chatReveal)
-    XCTAssertNil(ui.overlay)
-    XCTAssertEqual(first.destination, .message("prompt"))
-    prompt.open(in: ui)
-    XCTAssertNotEqual(first, ui.chatReveal)
-  }
 }

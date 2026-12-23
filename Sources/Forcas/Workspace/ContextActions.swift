@@ -90,15 +90,14 @@ struct SessionCursor: Equatable {
   }
 }
 
+/// The chats or terminals of the open group, in the rows and the order of the sidebar.
+// elyx: blocks/sheet-header.elyx#sessionListPopover
 struct SessionList: View {
+  static let width: CGFloat = 240
+
   let ui: CompanionUI
   let group: CompanionGroup
-  @Environment(\.glassPalette) private var glass
-  @State private var hovered: CompanionTarget?
   @State private var cursor = SessionCursor()
-  @State private var pendingOnly = false
-  @State private var pendingIndex = 0
-  private var requests: [BotRequest] { BotRequest.list(for: ui.store.group ?? group, in: ui.store) }
   @State private var keyboardPointer: CGPoint?
 
   /// Read through the store, so the keys follow sessions that open or close while the list is up.
@@ -106,57 +105,41 @@ struct SessionList: View {
 
   var body: some View {
     let rows = group.leaves
-    let pending = requests
-    let active = cursor.current(in: group.entries.map(\.id), selected: ui.store.selection)
-    VStack(spacing: 4) {
+    let selection = ui.store.selection
+    let active = cursor.current(in: group.entries.map(\.id), selected: selection)
+    VStack(spacing: SidebarMetrics.gap) {
       GroupHeading(
-        ui: ui, group: group, selected: group.main.map { $0.id == ui.store.selection } ?? false,
+        ui: ui, group: group, selected: group.main.map { $0.id == selection } ?? false,
         active: group.main.map { $0.id == active } ?? false
       ).frame(height: 28)
-      if !pending.isEmpty {
-        Button {
-          pendingOnly.toggle()
-          pendingIndex = 0
-        } label: {
-          HStack(spacing: 8) {
-            ActivityDot(.needsYou)
-            Text("Needs You").font(.chat(12, medium: true))
-            Spacer()
-            Text(verbatim: String(pending.count)).font(.chat(12))
-            Glyph(pendingOnly ? "chevron-down" : "chevron-right")
-          }.foregroundStyle(glass.primary).padding(.horizontal, 8).frame(height: 28).highlightOnHover()
-        }.glassControl().accessibilityValue(pendingOnly ? "Expanded" : "Collapsed")
-      }
-      if pendingOnly && !pending.isEmpty {
-        pendingList(pending)
-        PillButton("Open in Orca", symbol: "arrow.up.right.square") {
-          ui.show(nil)
-          ui.openOrca()
-        }.frame(maxWidth: .infinity, alignment: .leading).frame(height: 32)
-      } else if !rows.isEmpty {
+      if !rows.isEmpty {
         ScrollViewReader { proxy in
           ScrollView {
-            LazyVStack(spacing: 4) {
+            LazyVStack(spacing: SidebarMetrics.gap) {
               ForEach(rows) { row in
-                session(row, selected: ui.store.selection == row.id, active: active == row.id).id(row.id)
+                SidebarLeaf(ui: ui, row: row, selected: selection == row.id, active: active == row.id)
+                  .id(row.id)
+                  .onContinuousHover(coordinateSpace: .global) { phase in
+                    guard case .active = phase, keyboardPointer != NSEvent.mouseLocation,
+                      cursor.id != row.id
+                    else { return }
+                    keyboardPointer = nil
+                    cursor.id = row.id
+                  }
               }
             }
           }.scrollIndicators(.never, axes: [.vertical, .horizontal])
-            .frame(height: min(350, CGFloat(rows.count) * 32 - 4))
+            .frame(height: min(348, CGFloat(rows.count) * 32 - 4))
             .onAppear {
-              if let selected = ui.store.selection { proxy.scrollTo(selected) }
+              if let selection { proxy.scrollTo(selection) }
             }
             .onChange(of: cursor) { _, next in
               if keyboardPointer != nil, let id = next.id { proxy.scrollTo(id) }
             }
         }
       }
-    }.padding(8).frame(width: 268).panelSurface(radius: 16)
+    }.padding(8).frame(width: Self.width).panelSurface(radius: 16)
       .onAppear { installKeys() }
-      .onChange(of: pending.map(\.id)) { _, ids in
-        if ids.isEmpty { pendingOnly = false }
-        pendingIndex = min(pendingIndex, max(0, ids.count - 1))
-      }
       .onDisappear {
         guard ui.overlay == .sessionList else { return }
         ui.onNavigate = nil
@@ -170,108 +153,11 @@ struct SessionList: View {
     ui.onNavigate = { step in
       // Scrolling a keyboard selection under a stationary pointer must not reselect that row.
       keyboardPointer = NSEvent.mouseLocation
-      let count = requests.count
-      if pendingOnly, count > 0 {
-        pendingIndex = (pendingIndex + count + step % count) % count
-      } else {
-        cursor.move(step, in: targets, selected: ui.store.selection)
-      }
+      cursor.move(step, in: targets, selected: ui.store.selection)
     }
     ui.onConfirm = {
-      let pending = requests
-      if pendingOnly && !pending.isEmpty {
-        if pending.indices.contains(pendingIndex) { pending[pendingIndex].open(in: ui) }
-      } else if let target = cursor.current(in: targets, selected: ui.store.selection) {
-        ui.select(target)
-      }
+      if let target = cursor.current(in: targets, selected: ui.store.selection) { ui.select(target) }
     }
-  }
-
-  private func pendingList(_ items: [BotRequest]) -> some View {
-    func group(_ i: Int) -> String? {
-      i > 0 && items[i - 1].section == items[i].section ? nil : items[i].section
-    }
-    let headers = items.indices.compactMap(group).count
-    return ScrollViewReader { proxy in
-      ScrollView {
-        LazyVStack(alignment: .leading, spacing: 0) {
-          ForEach(Array(items.enumerated()), id: \.element.id) { index, request in
-            if let heading = group(index) {
-              Text(verbatim: heading).lineLimit(1).truncationMode(.tail)
-                .font(.chat(11)).foregroundStyle(glass.secondary).frame(height: 24).padding(.horizontal, 8)
-            }
-            Button {
-              request.open(in: ui)
-            } label: {
-              HStack(spacing: 8) {
-                Glyph(request.symbol, size: 16)
-                VStack(alignment: .leading, spacing: 0) {
-                  if let heading = request.heading {
-                    Text(verbatim: heading).font(.chat(12, medium: true)).foregroundStyle(glass.primary)
-                      .frame(height: 16)
-                  }
-                  Text(verbatim: request.title).font(.chat(request.heading == nil ? 12 : 11)).frame(
-                    height: 16)
-                }.lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
-                Glyph("chevron-right")
-              }.padding(.horizontal, 8).frame(height: 44).foregroundStyle(glass.secondary)
-                .glassBox(index == pendingIndex ? glass.hover : .clear)
-            }.glassControl().id(index)
-              .onContinuousHover { phase in
-                if case .active = phase, keyboardPointer != NSEvent.mouseLocation {
-                  keyboardPointer = nil
-                  pendingIndex = index
-                }
-              }
-          }
-        }
-      }.scrollIndicators(.never).frame(height: min(350, CGFloat(items.count * 44 + headers * 24)))
-        .onChange(of: pendingIndex) { _, index in proxy.scrollTo(index) }
-    }
-  }
-
-  private func session(_ row: CompanionRow, selected: Bool, active: Bool) -> some View {
-    let pointer = hovered == row.id
-    let activity = row.visibleActivity(selected: selected)
-    return HStack(spacing: 4) {
-      Button {
-        ui.select(row.id)
-      } label: {
-        HStack(spacing: 8) {
-          IdentityGlyph(icon: row.agent.map { AgentLabel.icon($0) } ?? row.icon)
-          Text(verbatim: row.title).lineLimit(1).truncationMode(.tail)
-            .font(
-              row.id.isTerminal
-                ? CompanionType.label.mono
-                : activity.emphasized ? CompanionType.label.medium : CompanionType.label.regular
-            )
-            .frame(maxWidth: .infinity, alignment: .leading)
-          if selected { Image(systemName: "checkmark").font(CompanionType.micro.medium) }
-        }.frame(height: 28).foregroundStyle(
-          selected || activity.emphasized ? glass.primary : glass.secondary)
-      }.glassControl().accessibilityAddTraits(selected ? .isSelected : [])
-      if pointer {
-        IconAction(row.id.isTerminal ? "Close Terminal" : "Close Chat", "x", side: 20, size: 12, svg: true) {
-          ui.close(row.id)
-        }.foregroundStyle(glass.secondary).disabled(ui.store.busy)
-      } else if !row.id.isTerminal {
-        ActivityDot(activity.mark).frame(width: 20)
-      } else {
-        Color.clear.frame(width: 20)
-      }
-    }.padding(.leading, 8).padding(.trailing, 4)
-      .glassBox(selected ? glass.selected : active ? glass.hover : .clear)
-      .contentShape(Rectangle())
-      .onHover { over in
-        if over { hovered = row.id } else if pointer { hovered = nil }
-      }
-      .onContinuousHover(coordinateSpace: .global) { phase in
-        guard case .active = phase, keyboardPointer != NSEvent.mouseLocation, cursor.id != row.id else {
-          return
-        }
-        keyboardPointer = nil
-        cursor.id = row.id
-      }
   }
 }
 

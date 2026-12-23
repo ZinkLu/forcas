@@ -128,7 +128,7 @@ final class OffscreenTests: XCTestCase {
             CompanionFrame(ui: ui) { conversation })
         }
         XCTAssertEqual(ui.anchors["traffic"]?.midY, 22)
-        XCTAssertEqual(ui.anchors["subscriptions"]?.midY, 22)
+        XCTAssertEqual(ui.anchors["headerActions"]?.midY, 22)
         XCTAssertEqual(ui.anchors["avatar"]?.midX, 30)
         XCTAssertEqual(ui.anchors["groupAction"]?.midX, 212)
         XCTAssertEqual(ui.anchors["groupAction"]?.size, .init(width: 24, height: 24))

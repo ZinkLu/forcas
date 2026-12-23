@@ -88,16 +88,13 @@ extension WindowSceneTests {
     ])
     state.contextUsage = .init(percent: main ? 80 : 68)
     var actions = ChatComposerActions()
-    actions.dictate = {}
     var turn = ChatTurnIndicator()
     var queue: [OrcaQueueCard] = []
     var queued = QueueActions()
     queued.editable = { _ in true }
     queued.removable = { _ in true }
     queued.sendable = { _ in true }
-    queued.pause = {}
     var callbacks = ChatCallbacks()
-    callbacks.disclosures = .constant(["workerDock": false])
     callbacks.answerWorker = { _, _ in }
     callbacks.openWorker = { _ in }
     callbacks.workerIcon = { agent, _ in GlyphCache.image(named: agent).map { Image(nsImage: $0) } }

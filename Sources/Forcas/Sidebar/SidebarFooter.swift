@@ -139,7 +139,7 @@ extension ForcasChatUI.Glass {
 }
 
 /// A scroller without bars. An edge fades while there is more behind it.
-private struct FadingScroll<Content: View>: View {
+struct FadingScroll<Content: View>: View {
   let axis: Axis
   let leading: CGFloat
   let trailing: CGFloat
@@ -186,7 +186,7 @@ private struct FadingScroll<Content: View>: View {
   private func fade(_ size: CGFloat, _ hidden: CGFloat, from start: UnitPoint, to end: UnitPoint) -> some View
   {
     LinearGradient(
-      colors: [.black.opacity(1 - min(1, hidden / size)), .black], startPoint: start, endPoint: end
+      colors: [.black.opacity(1 - min(1, hidden / max(1, size))), .black], startPoint: start, endPoint: end
     ).frame(width: axis == .horizontal ? size : nil, height: axis == .horizontal ? nil : size)
   }
 }

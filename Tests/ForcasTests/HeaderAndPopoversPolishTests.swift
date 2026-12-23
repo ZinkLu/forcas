@@ -39,23 +39,26 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
       let ui = try await RenderExamples.window(mode)
       let name = mode == .bots ? "bots" : mode == .projects ? "projects" : "terminal"
       try await renderWindow(ui, name: name)
-      let header = SheetHeader(ui: ui, store: ui.store, files: ui.store.files)
-      let labels = header.actions.map(\.rawValue)
-      let expected = mode == .bots ? ["Locate in sidebar"] : ["Toggle File Drawer", "Locate in sidebar"]
-      XCTAssertEqual(labels, expected)
-      XCTAssertTrue(labels.allSatisfy { !$0.hasPrefix("Close") && $0 != "Open in Orca" })
-      let ports = try XCTUnwrap(ui.anchors["ports"])
+      let controls = HeaderControls(ui.store)
+      XCTAssertEqual(controls.parts, [.ports, .files, .more])
+      XCTAssertEqual(controls.ports, "2")
+      XCTAssertEqual(controls.canOpenFiles, mode != .bots)
+      let actions = try XCTUnwrap(ui.anchors["headerActions"])
+      XCTAssertEqual(actions.height, 28)
+      XCTAssertEqual(actions.midY, 22)
       let right = try XCTUnwrap(ui.anchors["sheetHeader"]).maxX
-      XCTAssertEqual(right - ports.maxX, 16 + 36 * CGFloat(labels.count), accuracy: 0.5)
-      for key in ["subscriptions", "ports", "sessions"] {
+      XCTAssertEqual(right - actions.maxX, 16, accuracy: 0.5)
+      let ports = try XCTUnwrap(ui.anchors["ports"])
+      XCTAssertEqual(actions.maxX - ports.maxX, 2 + 28 * 2, accuracy: 0.5)
+      for key in ["headerContext", "sessions", "ports", "more"] {
         let frame = try XCTUnwrap(ui.anchors[key])
         XCTAssertEqual(frame.midY, 22)
-        XCTAssertEqual(frame.height, 28)
+        XCTAssertEqual(frame.height, 24)
       }
       if mode == .bots {
         ui.toggle(.sessionList)
         try await renderWindow(ui, name: "sessions")
-        XCTAssertEqual(ui.overlayFrame.width, 268)
+        XCTAssertEqual(ui.overlayFrame.width, 240)
         ui.toggle(.sessionList)
         XCTAssertNil(ui.overlay)
         ui.store.snapshot = try jumpSample()
@@ -67,7 +70,9 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
       } else if mode == .term {
         ui.toggle(.ports)
         try await renderWindow(ui, name: "ports")
-        XCTAssertEqual(ui.overlayFrame.size, .init(width: 344, height: 145))
+        XCTAssertEqual(ui.overlayFrame.size, .init(width: 240, height: 116))
+        XCTAssertEqual(ui.overlayFrame.maxX, ui.companion.size.width - 16)
+        XCTAssertEqual(ui.overlayFrame.minY, 40)
       }
     }
   }
@@ -86,12 +91,11 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
     await files.select(try XCTUnwrap(files.visibleFiles.first { $0.name == "NotchIsland.swift" }))
     XCTAssertEqual(files.document?.name, "NotchIsland.swift")
     try await renderWindow(ui, name: "file")
-    XCTAssertNil(ui.anchors["subscriptions"])
+    XCTAssertNil(ui.anchors["workers"])
     XCTAssertNil(ui.anchors["ports"])
     XCTAssertNil(ui.anchors["sessions"])
-    let header = SheetHeader(ui: ui, store: ui.store, files: files)
-    XCTAssertEqual(header.actions.map(\.rawValue), ["Toggle line wrap", "Toggle File Drawer"])
-    XCTAssertEqual(ui.anchors["fileActions"], CGRect(x: 800, y: 8, width: 60, height: 28))
+    XCTAssertEqual(HeaderControls(ui.store).parts, [.wrap, .files, .more])
+    XCTAssertEqual(ui.anchors["headerActions"], CGRect(x: 768, y: 8, width: 88, height: 28))
     ui.dismissFile()
     XCTAssertNil(files.document)
   }
@@ -164,7 +168,7 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
       mappings: mappings, hosts: hosts, currentHost: "box", starting: false,
       issue: .constant(nil), add: { _, _, _ in XCTFail() }, close: { _ in XCTFail() })
     for scheme in [ColorScheme.light, .dark] {
-      try await capture("port-owners", scheme: scheme, size: CGSize(width: 408, height: 209), view: panel)
+      try await capture("port-owners", scheme: scheme, size: CGSize(width: 304, height: 180), view: panel)
     }
   }
 
@@ -276,8 +280,8 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
     XCTAssertGreaterThan(data.count, 1024)
     try OffscreenTests.export(data, name: "header-" + name, scheme: scheme, scale: 2)
     if let preview {
-      let actions = try XCTUnwrap(preview.anchors["fileActions"])
-      let wrap = CGPoint(x: actions.minX + 14, y: actions.midY)
+      let actions = try XCTUnwrap(preview.anchors["headerActions"])
+      let wrap = CGPoint(x: actions.minX + 16, y: actions.midY)
       XCTAssertFalse(preview.wrapLines)
       try clickCompanion(host, at: wrap)
       XCTAssertTrue(preview.wrapLines)
