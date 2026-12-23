@@ -81,12 +81,12 @@ export const ChangesStrip = memo(({ id, m }: { id: string; m: Changes }) => {
         <Glyph name="diff-file" /><span>{m.summary}</span><Count add={m.add} del={m.del} />
         <Glyph name="chevron-right" tone="ink-tertiary" />
       </button>
-      {open && m.files.map(f => (
-        <button key={f.path} type="button" className={`${s.changed} chrome`} title={f.name}
+      {open && m.files.map((f, i) => (
+        <button key={i} type="button" className={`${s.changed} chrome`} title={f.name} disabled={!f.path}
           onClick={() => post({ action: "openFile", path: f.path })}>
           <span className={s.rail}><Glyph name="edit" /></span>
           <span>Edited</span><code>{f.name}</code><i /><Count add={f.add} del={f.del} />
-          <Glyph name="chevron-right" tone="ink-tertiary" />
+          {f.path && <Glyph name="chevron-right" tone="ink-tertiary" />}
         </button>
       ))}
     </div>
