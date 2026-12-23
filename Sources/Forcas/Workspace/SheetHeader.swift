@@ -56,16 +56,11 @@ struct SheetHeader: View {
     .padding(.leading, previewing ? 14 : 16)
     .padding(.trailing, previewing ? 12 : 16)
     .frame(height: CompanionLayout.header)
-    .background {
-      if !previewing, store.showsTerminal {
-        TerminalHeaderBackground(terminal: store.session.terminal)
-      }
-    }
     .contentShape(Rectangle()).windowDrag(ui)
     .overlay(alignment: .bottom) {
-      if previewing || !store.showsTerminal {
-        Rectangle().fill(glass.subtle).frame(height: CompanionLayout.hairline).allowsHitTesting(false)
-      }
+      let isTerminal = store.showsTerminal && !previewing && !glass.increased
+      Rectangle().fill(isTerminal ? glass.terminalHeaderLine : glass.subtle)
+        .frame(height: CompanionLayout.hairline).allowsHitTesting(false)
     }
     .saveAnchor("sheetHeader", in: ui)
   }

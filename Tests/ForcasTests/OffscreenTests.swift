@@ -118,7 +118,7 @@ final class OffscreenTests: XCTestCase {
       XCTAssertEqual(ui.store.forwards.active.count, 2)
       for scheme in [ColorScheme.light, .dark] {
         if mode == .term {
-          let terminal = try RenderExamples.terminalContent()
+          let terminal = try RenderExamples.terminalContent(ui, scheme)
           try await render(
             "terminal", scheme: scheme, size: ui.companion.size, CompanionFrame(ui: ui) { terminal })
         } else {
@@ -185,7 +185,7 @@ final class OffscreenTests: XCTestCase {
       }
       for scheme in [ColorScheme.light, .dark] {
         if mode == .term {
-          let terminal = try RenderExamples.terminalContent()
+          let terminal = try RenderExamples.terminalContent(ui, scheme)
           try await render(name, scheme: scheme, size: ui.companion.size, CompanionFrame(ui: ui) { terminal })
         } else {
           let chat = try RenderExamples.chatContent(mode, approval: name == "approval")

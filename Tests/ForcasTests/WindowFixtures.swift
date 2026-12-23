@@ -245,7 +245,9 @@ extension WindowSceneTests {
     ) { EmptyView() }
   }
 
-  func grid(noMatch: Bool) throws -> some View {
+  func grid(_ ui: CompanionUI, _ scheme: ColorScheme, noMatch: Bool) throws -> some View {
+    let palette = TerminalPalette.builtin(scheme == .dark ? .dark : .light)
+    ui.store.session.terminal.use(palette)
     let prompt = "\u{1B}[94mForcas \u{1B}[92mgit:(main) $ \u{1B}[0m"
     let tests = [
       "ReconnectBackoffTests", "WorkspaceExplorerTests", "TerminalLayoutTests",
@@ -281,12 +283,12 @@ extension WindowSceneTests {
     }
     let screen = try TerminalScreen.decode(
       Data(lines.joined(separator: "\r\n").utf8),
-      viewport: .init(columns: Int(592 / TerminalLayout.cellWidth), rows: 34))
+      viewport: .init(columns: Int(592 / TerminalLayout.cellWidth), rows: 34), palette: palette)
     let query = noMatch ? "Failed" : "Passed"
     let matches = TerminalMatches(
       query: query, count: noMatch ? 0 : 8, position: noMatch ? 0 : 2,
       current: noMatch ? nil : ranges[1], visible: noMatch ? [] : ranges)
-    return TerminalBackdrop(screen: screen) {
+    return TerminalBackdrop(background: screen.background) {
       TerminalCanvas(screen: screen, matches: matches)
         .overlay(alignment: .topTrailing) {
           TerminalFindBar(query: .constant(query), matches: matches, focus: 1, step: { _ in }, close: {})

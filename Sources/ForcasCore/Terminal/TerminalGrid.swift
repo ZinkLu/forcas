@@ -25,6 +25,14 @@ public struct TerminalColor: Equatable, Sendable {
     green = rgb.g
     blue = rgb.b
   }
+
+  public init(_ tint: TerminalTint) {
+    red = tint.red
+    green = tint.green
+    blue = tint.blue
+  }
+
+  public var tint: TerminalTint { TerminalTint(red: red, green: green, blue: blue) }
 }
 
 private extension GhosttyColorRgb {
@@ -67,7 +75,10 @@ public struct TerminalScreen: Equatable, Sendable {
   public let matches: TerminalMatches?
   let selectionID: UUID?
   let selectedRange: TerminalSelection?
+  public let foreground: TerminalColor
   public let background: TerminalColor
+  public let selectionBackground: TerminalColor
+  public let selectionForeground: TerminalColor
   public let cursor: TerminalCursor?
   /// Composition remains anchored to the PTY even when a TUI hides the painted cursor.
   public let inputCursor: TerminalCell
@@ -85,8 +96,10 @@ public struct TerminalScreen: Equatable, Sendable {
   public var title: String? { state.title }
   public var workingDirectory: String? { state.workingDirectory }
 
-  public static func decode(_ bytes: Data, viewport: TerminalViewport) throws -> Self {
-    let grid = try TerminalGrid(viewport)
+  public static func decode(
+    _ bytes: Data, viewport: TerminalViewport, palette: TerminalPalette = .dark
+  ) throws -> Self {
+    let grid = try TerminalGrid(viewport, palette: palette)
     grid.write(bytes)
     return try grid.screen()
   }
@@ -490,11 +503,17 @@ final class TerminalGrid {
     ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_CURSOR_Y, &inputY)
     var flags: GhosttyKittyKeyFlags = 0
     ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_KITTY_KEYBOARD_FLAGS, &flags)
+    // A program can change both colours, so the selection is mixed from the ones on screen.
+    let foreground = TerminalColor(colors.foreground)
+    let background = TerminalColor(colors.background)
+    let selection = palette.selection.over(background.tint)
+    let selected = palette.text(palette.selectionText ?? foreground.tint, on: selection)
     return TerminalScreen(
       viewport: viewport, rows: cachedRows, wrappedRows: wrappedRows,
       matches: search.snapshot(in: self, offset: Int(clamping: bar.offset)),
       selectionID: selectionID, selectedRange: selectionID == nil ? nil : selectedRange,
-      background: TerminalColor(colors.background), cursor: caret,
+      foreground: foreground, background: background, selectionBackground: TerminalColor(selection),
+      selectionForeground: TerminalColor(selected), cursor: caret,
       inputCursor: .init(column: Int(inputX), row: Int(inputY)),
       scrollOffset: Int(clamping: bar.offset), totalRows: Int(clamping: bar.total),
       applicationCursor: mode(1), kittyKeyboardFlags: flags, bracketedPaste: mode(2004),

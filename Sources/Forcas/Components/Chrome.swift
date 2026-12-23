@@ -78,10 +78,14 @@ struct CompanionViewport: Equatable {
 
 extension View {
   func panelSurface(radius: CGFloat = 12) -> some View {
+    panelSurface(radius == 12 ? .compactPanel : .panel, radius: radius)
+  }
+
+  func panelSurface(_ role: GlassSurface, radius: CGFloat) -> some View {
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     return clipShape(shape).contentShape(shape)
       .background { Color.clear.contentShape(shape).onTapGesture {} }
-      .glassSurface(radius == 12 ? .compactPanel : .panel, in: shape)
+      .glassSurface(role, in: shape)
       .focusEffectDisabled()
   }
 

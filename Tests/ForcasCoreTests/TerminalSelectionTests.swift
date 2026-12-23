@@ -32,6 +32,39 @@ final class TerminalSelectionTests: XCTestCase {
     XCTAssertNil(grid.copySelection())
   }
 
+  func testMarksFollowTheScrollPositionFromBackToFront() throws {
+    let grid = try TerminalGrid(.init(columns: 20, rows: 4))
+    for line in 0..<12 { grid.write(Data("line \(line) end\r\n".utf8)) }
+    grid.scroll(to: 3)
+    let screen = try grid.screen()
+    func cells(_ from: Int, _ to: Int, row: Int, end: Int? = nil) -> TerminalSelection {
+      .init(.init(column: from, row: row), .init(column: to, row: end ?? row))
+    }
+    let current = cells(0, 3, row: 5)
+    let matches = TerminalMatches(
+      query: "line", count: 12, position: 2, current: current,
+      visible: [cells(0, 3, row: 3), current, cells(0, 3, row: 6)])
+    // It starts above the screen and ends in its third row.
+    let marks = screen.marks(selection: cells(5, 6, row: 1, end: 5), matches: matches)
+    XCTAssertEqual(marks.map(\.kind), [.match, .match, .selection, .selection, .selection, .currentMatch])
+    XCTAssertEqual(marks.map(\.row), [0, 3, 0, 1, 2, 2])
+    XCTAssertEqual(marks.map(\.columns), [0..<4, 0..<4, 0..<20, 0..<20, 0..<7, 0..<4])
+    XCTAssertTrue(screen.marks(selection: cells(0, 9, row: 0), matches: nil).isEmpty, "above the screen")
+    XCTAssertTrue(screen.marks(selection: nil, matches: nil).isEmpty)
+  }
+
+  /// Marked text is drawn again in another colour, so every run that reaches into the cells is needed.
+  func testAMarkFindsTheRunsThatReachIntoIt() throws {
+    let screen = try TerminalScreen.decode(
+      Data("ab\u{1b}[31mcdef\u{1b}[0mg 中文".utf8), viewport: .init(columns: 20, rows: 4))
+    XCTAssertEqual(screen.runs(in: 0, 3..<5).map(\.text), ["cdef"])
+    XCTAssertEqual(screen.runs(in: 0, 1..<7).map(\.text), ["ab", "cdef", "g "])
+    XCTAssertEqual(screen.runs(in: 0, 9..<10).map(\.text), ["中"], "the second half of a wide character")
+    XCTAssertTrue(screen.runs(in: 0, 14..<20).isEmpty)
+    XCTAssertTrue(screen.runs(in: 1, 0..<20).isEmpty)
+    XCTAssertTrue(screen.runs(in: 9, 0..<20).isEmpty)
+  }
+
   func testSmartSelectionHandlesStyledWordsWideGraphemesAndWholeLogicalLines() throws {
     let grid = try TerminalGrid(.init(columns: 20, rows: 8))
     grid.write(Data("  (de\u{1b}[31mploy\u{1b}[0m) 你好  \r\n     012345678901234567890    ".utf8))

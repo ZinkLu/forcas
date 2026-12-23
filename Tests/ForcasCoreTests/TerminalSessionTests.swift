@@ -153,6 +153,7 @@ final class TerminalSessionTests: XCTestCase {
     try await until { session.issue == .unavailable }
     XCTAssertEqual(session.screen, before)
     XCTAssertTrue(session.reconnecting)
+    XCTAssertEqual(session.notice, .reconnecting)
     XCTAssertFalse(session.canControl)
     session.type("lost")
     try await until { session.controlling && session.screen?.visibleText.hasPrefix("shell中文🦊!+gap") == true }
@@ -164,6 +165,7 @@ final class TerminalSessionTests: XCTestCase {
     XCTAssertEqual(writes.filter { $0.opcode == .input }.map(\.payload), [Data("once".utf8)])
     await client.interrupt(resumable: false, deferCommit: true)
     try await until { session.syncingSnapshot }
+    XCTAssertEqual(session.notice, .syncing)
     let latest = await client.cursors.last
     XCTAssertEqual(latest, ["streamToken": "token-2", "units": 4])
     XCTAssertFalse(session.canControl)
@@ -171,6 +173,7 @@ final class TerminalSessionTests: XCTestCase {
     await client.commit()
     try await until { session.controlling && session.screen?.visibleText.hasPrefix("replacement") == true }
     XCTAssertFalse(session.syncingSnapshot)
+    XCTAssertNil(session.notice)
     try await until { await client.writes.count >= 7 }
     let latestWrites = await client.writes
     XCTAssertEqual(latestWrites.filter { $0.opcode == .input }.count, 1)
@@ -197,6 +200,7 @@ final class TerminalSessionTests: XCTestCase {
     try await until { session.issue == .ended }
     XCTAssertNil(session.screen)
     XCTAssertEqual(session.finalFrame, last)
+    XCTAssertEqual(session.notice, .exited)
     XCTAssertFalse(session.canControl)
     try await Task.sleep(for: .milliseconds(410))
     let count = await client.subscriptions
@@ -210,7 +214,80 @@ final class TerminalSessionTests: XCTestCase {
     XCTAssertEqual(final, 3)
     XCTAssertNil(session.finalFrame)
     XCTAssertNil(session.screen)
+    XCTAssertEqual(session.notice, .changed)
     XCTAssertFalse(session.canControl)
+  }
+
+  func testAnEndedTerminalChangesItsColoursToo() async throws {
+    let session = TerminalSession()
+    let client = PTYTransport()
+    let binding = Task { await session.bind(workspace: key, runtime: "A", client: client) }
+    defer {
+      binding.cancel()
+      session.unbind()
+    }
+    XCTAssertEqual(session.background.tint, TerminalPalette.dark.background)
+    session.use(.light)
+    XCTAssertEqual(session.background.tint, TerminalPalette.light.background, "before the first frame")
+    session.use(.dark)
+    try await until { !session.terminals.isEmpty }
+    session.select(try XCTUnwrap(session.terminals.first))
+    XCTAssertEqual(session.notice, .connecting)
+    try await until { session.canControl }
+    XCTAssertNil(session.notice)
+    await client.end("exited")
+    try await until { session.issue == .ended }
+    let text = session.finalFrame?.visibleText
+    session.use(.light)
+    // What is behind the text only changes together with the text.
+    XCTAssertEqual(session.background.tint, TerminalPalette.dark.background)
+    try await until { session.background.tint == TerminalPalette.light.background }
+    XCTAssertEqual(session.finalFrame?.visibleText, text)
+    XCTAssertEqual(session.finalFrame?.foreground.tint, TerminalPalette.light.foreground)
+    XCTAssertNil(session.screen)
+    XCTAssertEqual(session.notice, .exited)
+  }
+
+  /// Without a frame there is nothing to show, so the person can try again at once.
+  func testAFirstConnectionThatFailsOffersToReconnect() async throws {
+    let session = TerminalSession()
+    let client = PTYTransport()
+    let binding = Task { await session.bind(workspace: key, runtime: "A", client: client) }
+    defer {
+      binding.cancel()
+      session.unbind()
+    }
+    try await until { !session.terminals.isEmpty }
+    let chosen = try XCTUnwrap(session.terminals.first)
+    await client.refuseListing()
+    session.select(chosen)
+    try await until { session.issue == .unavailable }
+    XCTAssertTrue(session.reconnecting)
+    XCTAssertEqual(session.notice, .lost)
+  }
+
+  func testAReadOnlyTerminalSaysWhetherItsOutputGoesOn() async throws {
+    let session = TerminalSession()
+    let client = PTYTransport()
+    let binding = Task { await session.bind(workspace: key, runtime: "A", client: client) }
+    defer {
+      binding.cancel()
+      session.unbind()
+    }
+    try await until { !session.terminals.isEmpty }
+    session.select(try XCTUnwrap(session.terminals.first))
+    try await until { session.canControl }
+    session.updateViewport(.init(columns: 64, rows: 20))
+    session.setControl(true)
+    await client.withdrawControl()
+    await session.refresh()
+    XCTAssertEqual(session.issue, .readOnly)
+    XCTAssertEqual(session.notice, .readOnly(isLive: false))
+    let chosen = try XCTUnwrap(session.terminals.first)
+    session.select(chosen)
+    try await until { session.screen != nil && !session.isConnecting }
+    XCTAssertEqual(session.notice, .readOnly(isLive: true))
+    XCTAssertEqual(session.notice?.reason, "Live output")
   }
 
   func testSocketRebindUsesOnlyMatchingRuntimeAndIncarnation() async throws {

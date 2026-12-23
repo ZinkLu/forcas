@@ -562,7 +562,7 @@ final class SidebarPolishTests: XCTestCase {
           try Self.capture(view, name: name, scheme: scheme)
         }
         if mode == .term {
-          try await withWindow(ui, scheme, RenderExamples.terminalContent(), check)
+          try await withWindow(ui, scheme, RenderExamples.terminalContent(ui, scheme), check)
         } else {
           try await withWindow(ui, scheme, RenderExamples.chatContent(mode), check)
         }

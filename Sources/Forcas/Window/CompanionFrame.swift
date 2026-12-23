@@ -77,10 +77,9 @@ struct CompanionFrame<Content: View>: View {
     HStack(spacing: 0) {
       VStack(spacing: 0) {
         SheetHeader(ui: ui, store: store, files: files)
-          .environment(
-            \.colorScheme,
-            store.showsTerminal && files.document == nil
-              ? .dark : (glass.dark ? .dark : .light))
+          .modifier(
+            TerminalHeader(
+              terminal: store.session.terminal, isOn: store.showsTerminal && files.document == nil))
         Group {
           if let document = files.document {
             DocumentSurface(document: document, explorer: files, wrapLines: ui.wrapLines)
@@ -197,6 +196,7 @@ struct CompanionScene: View {
   @ObservedObject var ui: CompanionUI
   @ObservedObject var store: CompanionStore
   let viewport: CompanionViewport?
+  @Environment(\.colorScheme) private var scheme
   init(ui: CompanionUI, viewport: CompanionViewport? = nil) {
     self.ui = ui
     self.viewport = viewport
@@ -206,7 +206,7 @@ struct CompanionScene: View {
   var body: some View {
     CompanionFrame(ui: ui, viewport: viewport) {
       SessionSurface(ui: ui, store: store, session: store.session)
-    }
+    }.onChange(of: scheme, initial: true) { store.terminalMode = scheme == .dark ? .dark : .light }
   }
 }
 

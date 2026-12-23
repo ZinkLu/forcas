@@ -31,12 +31,14 @@ public extension EnvironmentValues {
 /// Independent materials. Inside a lens, use flat ink, raised or selection fills.
 public enum GlassSurface: Equatable, Sendable {
   case sidebar, notch, panel, compactPanel, hover, control
+  /// A panel that belongs to a terminal and takes its colors.
+  case terminal
   case composer(focused: Bool)
 
   public var radius: CGFloat {
     switch self {
     case .sidebar: 24
-    case .notch, .compactPanel: 12
+    case .notch, .compactPanel, .terminal: 12
     case .panel, .hover, .composer: 16
     case .control: 1000
     }
@@ -45,7 +47,7 @@ public enum GlassSurface: Equatable, Sendable {
   var light: Double {
     switch self {
     case .sidebar: 0.26
-    case .panel, .compactPanel, .hover: 0.32
+    case .panel, .compactPanel, .hover, .terminal: 0.32
     case .notch, .composer(false): 0.36
     case .control, .composer(true): 0.42
     }
@@ -59,6 +61,7 @@ public enum GlassSurface: Equatable, Sendable {
     case .sidebar: return colors.surfaceSidebar
     case .notch: return colors.ink(0xFBFCFF, 0x1C1E25, 0.3936, 0.4032)
     case .panel, .compactPanel, .hover: return colors.surfacePopover
+    case .terminal: return colors.terminalOverlay
     case .composer(false): return colors.surfaceComposer
     case .composer(true): return colors.surfaceComposerFocus
     case .control: return solid || glass.increased ? glass.sheetHover : glass.lens
@@ -66,13 +69,17 @@ public enum GlassSurface: Equatable, Sendable {
   }
 
   /// A popover can open over a dark terminal, so it keeps its own fill on every tier.
-  var isPopover: Bool { self == .panel || self == .compactPanel || self == .hover }
+  var isPopover: Bool { [.panel, .compactPanel, .hover, .terminal].contains(self) }
+
+  func edge(_ glass: Glass) -> Color {
+    self == .terminal && !glass.increased ? glass.terminalOverlayEdge : glass.glassEdge
+  }
 
   var shadow: (radius: CGFloat, y: CGFloat, inset: CGFloat) {
     switch self {
     case .sidebar: (0, 0, 0)
     case .notch: (4, 4, 0)
-    case .panel, .compactPanel, .hover: (10, 8, 4)
+    case .panel, .compactPanel, .hover, .terminal: (10, 8, 4)
     case .composer(let focused): (focused ? 8 : 6, 4, 4)
     case .control: (2, 1, 0)
     }
@@ -209,7 +216,7 @@ private struct GlassBackplate<S: InsettableShape>: View {
       let start = UnitPoint(x: 0.5 + sin(angle) / 2, y: 0.5 - cos(angle) / 2)
       let peak = role.light * (glass.dark ? 0.45 : 1)
       if role != .sidebar && role != .notch && !isComposer {
-        shape.inset(by: -0.5).strokeBorder(glass.glassEdge, lineWidth: 0.5)
+        shape.inset(by: -0.5).strokeBorder(role.edge(glass), lineWidth: 0.5)
       }
       shape.strokeBorder(
         focused ? glass.focus : isComposer ? glass.subtle : glass.rim, lineWidth: role.edgeWidth)

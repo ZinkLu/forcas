@@ -76,6 +76,9 @@ public struct TerminalTint: Hashable, Sendable {
     return (max(a, b) + 0.05) / (min(a, b) + 0.05)
   }
 
+  /// Whether white can be read on it better than black.
+  public var isDark: Bool { contrast(with: Self(0xFFFFFF)) > contrast(with: Self(0)) }
+
   /// The same text colour, moved just far enough to be read on `background`. The steps are the ones
   /// Orca's terminal takes, so both show one colour.
   public func readable(on background: Self, floor: Double) -> Self {
@@ -111,6 +114,8 @@ public struct TerminalPalette: Equatable, Sendable {
   public let background: TerminalTint
   public let cursor: TerminalTint
   public let selection: TerminalTint
+  /// Selected text, when a theme has a colour of its own for it.
+  public let selectionText: TerminalTint?
   /// The sixteen ANSI colours, as blocks. Text goes through `text(_:on:)`.
   public let ansi: [TerminalTint]
   /// Text below this contrast is moved. A block of colour never is.
@@ -118,18 +123,18 @@ public struct TerminalPalette: Equatable, Sendable {
 
   init(
     mode: Mode, foreground: TerminalTint, background: TerminalTint, cursor: TerminalTint,
-    selection: TerminalTint, ansi: [TerminalTint], minimumContrast: Double? = nil
+    selection: TerminalTint, selectionText: TerminalTint? = nil, ansi: [TerminalTint],
+    minimumContrast: Double? = nil
   ) {
     self.mode = mode
     self.foreground = foreground
     self.background = background
     self.cursor = cursor
     self.selection = selection
+    self.selectionText = selectionText
     self.ansi = ansi
     // The background decides, not the mode: a dark theme can sit in the light slot.
-    let black = background.contrast(with: TerminalTint(0))
-    let isLight = black >= background.contrast(with: TerminalTint(0xFFFFFF))
-    self.minimumContrast = minimumContrast ?? (isLight ? 4.5 : 3)
+    self.minimumContrast = minimumContrast ?? (background.isDark ? 3 : 4.5)
   }
 
   /// Builtin Tango Light, with Orca's own corrections.
@@ -172,6 +177,7 @@ public struct TerminalPalette: Equatable, Sendable {
       mode: mode, foreground: foreground, background: background,
       cursor: color("cursor")?.over(background) ?? foreground,
       selection: color("selectionBackground") ?? base.selection,
+      selectionText: color("selectionForeground"),
       ansi: zip(Self.names, base.ansi).map { color($0) ?? $1 },
       minimumContrast: contrast.map { min(21, max(1, $0)) })
   }

@@ -120,6 +120,36 @@ final class TerminalGridTests: XCTestCase {
     XCTAssertEqual(end.cursor?.color.red, 255)
   }
 
+  func testSelectedTextIsReadableOnEveryBackground() throws {
+    let faint = try XCTUnwrap(
+      TerminalPalette([
+        "mode": "light", "theme": ["selectionBackground": "#ffee88", "selectionForeground": "#eedd77"]
+      ]))
+    for palette in [TerminalPalette.light, .dark, faint] {
+      let screen = try TerminalGrid(.init(columns: 24, rows: 8), palette: palette).screen()
+      XCTAssertEqual(tint(screen.foreground), palette.foreground)
+      XCTAssertEqual(tint(screen.selectionBackground), palette.selection.over(palette.background))
+      XCTAssertGreaterThanOrEqual(
+        tint(screen.selectionForeground).contrast(with: tint(screen.selectionBackground)),
+        palette.minimumContrast)
+    }
+    let light = try TerminalGrid(.init(columns: 24, rows: 8), palette: .light).screen()
+    XCTAssertEqual(tint(light.selectionBackground).hex, "#accef7")
+    XCTAssertEqual(light.selectionForeground, light.foreground)
+  }
+
+  /// `OSC 10` and `OSC 11`. Editors and theme scripts use them.
+  func testTheSelectionIsMixedFromTheColoursAProgramChose() throws {
+    let grid = try TerminalGrid(.init(columns: 24, rows: 8), palette: .dark)
+    grid.write(Data("\u{1b}]10;#fdf6e3\u{7}\u{1b}]11;#002b36\u{7}".utf8))
+    let screen = try grid.screen()
+    XCTAssertEqual(tint(screen.foreground).hex, "#fdf6e3")
+    XCTAssertEqual(tint(screen.background).hex, "#002b36")
+    XCTAssertEqual(
+      tint(screen.selectionBackground), TerminalPalette.dark.selection.over(tint(screen.background)))
+    XCTAssertEqual(screen.selectionForeground, screen.foreground)
+  }
+
   func testAProgramHearsWhetherTheTerminalIsLightOrDark() throws {
     let grid = try TerminalGrid(.init(columns: 24, rows: 8))
     let ask = Data("\u{1b}[?996n".utf8)
@@ -147,7 +177,5 @@ final class TerminalGridTests: XCTestCase {
     XCTAssertEqual(screen.map { tint($0.background) }, TerminalPalette.light.background)
   }
 
-  private func tint(_ color: TerminalColor) -> TerminalTint {
-    TerminalTint(red: color.red, green: color.green, blue: color.blue)
-  }
+  private func tint(_ color: TerminalColor) -> TerminalTint { color.tint }
 }

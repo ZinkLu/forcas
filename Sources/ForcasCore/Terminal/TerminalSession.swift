@@ -59,10 +59,11 @@ public final class TerminalSession: ObservableObject {
   var activeMultiplexSlot: UInt32? { subscription?.slot }
   private var streamID: UInt32?
   private var decoder: TerminalDecoder?
+  /// Draws the final frame. It gets no more output, only new colours.
+  private var finalDecoder: TerminalDecoder?
   private var viewport: TerminalViewport?
   private var cellSize = TerminalCellSize.fallback
-  /// The colours on screen.
-  public private(set) var palette = TerminalPalette.dark
+  @Published public private(set) var palette = TerminalPalette.dark
   private var recolor: Task<Void, Never>?
   private var reflow: Task<Void, Never>?
   private var output: Task<Void, Never>?
@@ -483,12 +484,15 @@ public final class TerminalSession: ObservableObject {
 
   private func repaint() {
     recolor?.cancel()
-    guard let decoder else { return }
+    guard let decoder = decoder ?? finalDecoder else { return }
     let next = palette
     recolor = Task { [weak self] in
-      guard let result = try? await decoder.use(next), let self, self.decoder === decoder,
-        !Task.isCancelled
-      else { return }
+      guard let result = try? await decoder.use(next), let self, !Task.isCancelled else { return }
+      if self.finalDecoder === decoder {
+        self.finalFrame = result.screen
+        return
+      }
+      guard self.decoder === decoder else { return }
       // Only the one who types answers for the terminal.
       if !result.notice.isEmpty, self.controlling { self.send(.input, bytes: result.notice, reply: true) }
       if self.screen != nil { self.present(result.screen) }
@@ -706,9 +710,11 @@ public final class TerminalSession: ObservableObject {
     guard problem.retryable, let chosen = selection, transport != nil else {
       let previous = selection
       let last = problem == .ended || problem == .readOnly ? screen : nil
+      let painter = last == nil ? nil : decoder
       retire(remember: false)
       selection = previous
       finalFrame = last
+      finalDecoder = painter
       issue = problem
       return
     }
@@ -790,6 +796,7 @@ public final class TerminalSession: ObservableObject {
     }
     liveState = TerminalLiveState()
     decoder = nil
+    finalDecoder = nil
     finalFrame = nil
     screen = nil
     issue = nil

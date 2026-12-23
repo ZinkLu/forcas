@@ -70,6 +70,26 @@ final class TerminalPaletteTests: XCTestCase {
     XCTAssertNil(TerminalPalette(nil))
   }
 
+  /// The scheme of everything drawn over a terminal comes from this.
+  func testABackgroundIsDarkWhenWhiteReadsBetterOnIt() {
+    for dark in [0x07080B, 0x282C34, 0x002B36, 0x5A7898] as [UInt32] {
+      XCTAssertTrue(TerminalTint(dark).isDark, String(dark, radix: 16))
+    }
+    for light in [0xFFFFFF, 0xFAFAFA, 0xFDF6E3, 0x8A8A8A] as [UInt32] {
+      XCTAssertFalse(TerminalTint(light).isDark, String(light, radix: 16))
+    }
+  }
+
+  func testAThemesOwnColourForSelectedTextIsRead() {
+    let host = TerminalPalette([
+      "mode": "dark", "theme": ["selectionBackground": "#5a7898", "selectionForeground": "#ffffff"]
+    ])
+    XCTAssertEqual(host?.selection.hex, "#5a7898")
+    XCTAssertEqual(host?.selectionText?.hex, "#ffffff")
+    XCTAssertNil(TerminalPalette(["mode": "dark", "theme": ["background": "#101010"]])?.selectionText)
+    XCTAssertNil(TerminalPalette.light.selectionText, "the built-in palettes write it in the text colour")
+  }
+
   func testATerminalRowCarriesItsColours() throws {
     let tree = try XCTUnwrap(OrcaWorkspace(["worktreeId": "w", "hostId": "local"]))
     let tabs = tree.tabs(

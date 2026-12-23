@@ -222,7 +222,7 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
     for scheme in [ColorScheme.light, .dark] {
       let size = ui.companion.size
       if ui.store.mode == .term {
-        let content = try RenderExamples.terminalContent()
+        let content = try RenderExamples.terminalContent(ui, scheme)
         try await capture(name, scheme: scheme, size: size, view: CompanionFrame(ui: ui) { content })
       } else {
         let content = try RenderExamples.chatContent(ui.store.mode)

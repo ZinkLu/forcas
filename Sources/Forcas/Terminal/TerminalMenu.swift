@@ -44,33 +44,45 @@ struct TerminalMenu {
   }
 }
 
+// elyx: blocks/terminal-follow.elyx#terminalContextMenu
 struct TerminalMenuView: View {
   @Binding var menu: TerminalMenu?
+  @Environment(\.glassPalette) private var glass
+
+  /// Keeps the menu inside the terminal. In a very low one its rows get lower too.
+  static func placed(at origin: CGPoint, in room: CGSize) -> (row: CGFloat, frame: CGRect) {
+    let count = CGFloat(TerminalMenu.Command.allCases.count)
+    let gaps = (count - 1) * 4 + 16
+    let row = max(20, min(28, (room.height - gaps) / count))
+    let size = CGSize(width: min(192, room.width), height: row * count + gaps)
+    let corner = CGPoint(
+      x: max(0, min(origin.x, room.width - size.width)), y: max(0, min(origin.y, room.height - size.height)))
+    return (row, CGRect(origin: corner, size: size))
+  }
 
   var body: some View {
     if let menu {
       GeometryReader { geometry in
-        let width = min(170, geometry.size.width)
-        let row = max(20, min(28, (geometry.size.height - 12) / CGFloat(TerminalMenu.Command.allCases.count)))
-        let height = row * CGFloat(TerminalMenu.Command.allCases.count) + 12
+        let place = Self.placed(at: menu.origin, in: geometry.size)
         Color.clear.contentShape(Rectangle()).onTapGesture { self.menu = nil }
-        VStack(spacing: 0) {
+        VStack(spacing: 4) {
           ForEach(TerminalMenu.Command.allCases, id: \.self) { command in
             let enabled = menu.enabled(command)
             Button {
               self.menu = nil
               menu.perform(command)
             } label: {
-              HStack {
-                Text(verbatim: command.rawValue)
-                Spacer(minLength: 4)
-                Text(verbatim: command.shortcut).foregroundStyle(.white.opacity(0.57))
+              HStack(spacing: 8) {
+                Text(verbatim: command.rawValue).font(CompanionType.label.regular)
+                  .foregroundStyle(enabled ? glass.primary : glass.disabled)
+                Spacer(minLength: 0)
+                Text(verbatim: command.shortcut).font(CompanionType.caption.regular)
+                  .foregroundStyle(enabled ? glass.secondary : glass.disabled)
               }
-              .font(.system(size: 12)).foregroundStyle(.white)
-              .opacity(enabled ? 1 : 0.4).padding(.horizontal, 9).frame(height: row)
-              .glassBox(menu.active == command ? .white.opacity(0.13) : .clear, radius: 6)
+              .lineLimit(1).padding(.horizontal, 8).frame(height: place.row)
+              .glassBox(menu.active == command ? glass.hover : .clear)
             }
-            .glassControl().disabled(!enabled)
+            .glassControl(disabled: 1).disabled(!enabled)
             .onHover { over in
               if over && enabled {
                 self.menu?.active = command
@@ -80,11 +92,9 @@ struct TerminalMenuView: View {
             }
           }
         }
-        .padding(6).frame(width: width, height: height)
-        .panelSurface().environment(\.colorScheme, .dark)
-        .offset(
-          x: max(0, min(menu.origin.x, geometry.size.width - width)),
-          y: max(0, min(menu.origin.y, geometry.size.height - height)))
+        .padding(8).frame(width: place.frame.width, height: place.frame.height)
+        .panelSurface(radius: 16)
+        .offset(x: place.frame.minX, y: place.frame.minY)
       }
     }
   }

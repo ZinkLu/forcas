@@ -313,7 +313,7 @@ private struct TerminalQueryOrder {
   }
 }
 
-public enum TerminalIssue: Error, LocalizedError, Sendable {
+public enum TerminalIssue: Error, Sendable {
   case readOnly
   case noStream
   case mismatch
@@ -343,18 +343,6 @@ public enum TerminalIssue: Error, LocalizedError, Sendable {
     case "terminal_not_found", "pty_not_found", "terminal_exited", "no_connected_pty": .ended
     case "terminal_incarnation_mismatch", "terminal_handle_stale": .mismatch
     default: .unavailable
-    }
-  }
-
-  public var errorDescription: String? {
-    switch self {
-    case .readOnly: return "Orca refused terminal input."
-    case .noStream: return "Connect to the live stream to view this PTY."
-    case .mismatch: return "This terminal changed. Select it again."
-    case .ended: return "Terminal closed"
-    case .overloaded: return "Output interrupted. Reconnect for a fresh screen."
-    case .timedOut: return "Terminal connection timed out."
-    case .unavailable: return "Couldn’t connect to the terminal."
     }
   }
 }

@@ -39,7 +39,7 @@ final class WindowSceneTests: XCTestCase {
         } else {
           let ui = try await window(name)
           if name.hasPrefix("terminal") {
-            let grid = try grid(noMatch: name == "terminal-empty")
+            let grid = try grid(ui, scheme, noMatch: name == "terminal-empty")
             try await capture(
               CompanionFrame(ui: ui) { grid }, scheme: scheme, name: name, size: ui.companion.size, url: url)
           } else {

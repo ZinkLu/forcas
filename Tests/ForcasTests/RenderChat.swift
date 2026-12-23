@@ -155,7 +155,10 @@ extension RenderExamples {
     ) { EmptyView() }
   }
 
-  static func terminalContent() throws -> some View {
+  /// Output in the colors of one appearance, which the header above it takes too.
+  static func terminalContent(_ ui: CompanionUI, _ scheme: ColorScheme) throws -> some View {
+    let palette = TerminalPalette.builtin(scheme == .dark ? .dark : .light)
+    ui.store.session.terminal.use(palette)
     let output = [
       "zinklu@rzbox ~/scratch $ nvidia-smi --query-gpu=name,memory.used,utilization.gpu --format=csv",
       "\u{1B}[2mname, memory.used [MiB], utilization.gpu [%]\u{1B}[0m",
@@ -168,7 +171,8 @@ extension RenderExamples {
       "", "\u{1B}[38;2;8;173;125mzinklu@rzbox ~/scratch $ \u{1B}[0mhtop "
     ].joined(separator: "\r\n")
     let columns = Int(552 / TerminalLayout.cellWidth)
-    let screen = try TerminalScreen.decode(Data(output.utf8), viewport: .init(columns: columns, rows: 32))
-    return TerminalBackdrop(screen: screen) { TerminalCanvas(screen: screen) }
+    let screen = try TerminalScreen.decode(
+      Data(output.utf8), viewport: .init(columns: columns, rows: 32), palette: palette)
+    return TerminalBackdrop(background: screen.background) { TerminalCanvas(screen: screen) }
   }
 }

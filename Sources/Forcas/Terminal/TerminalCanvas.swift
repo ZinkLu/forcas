@@ -5,10 +5,12 @@ import ForcasCore
 import OrcaProtocol
 import SwiftUI
 
-private extension TerminalColor {
+extension TerminalColor {
   var color: Color {
     Color(.sRGB, red: Double(red) / 255, green: Double(green) / 255, blue: Double(blue) / 255)
   }
+
+  var scheme: ColorScheme { tint.isDark ? .dark : .light }
 
   func ink(alpha: CGFloat = 1) -> NSColor {
     NSColor(srgbRed: CGFloat(red) / 255, green: CGFloat(green) / 255, blue: CGFloat(blue) / 255, alpha: alpha)
@@ -18,7 +20,7 @@ private extension TerminalColor {
 /// Use the same SF Mono metrics as the responder. Core Text handles fallback fonts for CJK and emoji.
 /// A VT run is already positioned, so never kern, wrap, or substitute ligatures across grid cells.
 @MainActor
-private enum TerminalInk {
+enum TerminalInk {
   private struct LineKey: Hashable {
     let text: String
     let red: UInt8
@@ -119,6 +121,7 @@ struct TerminalCanvas: View {
   var markedSelection = NSRange(location: 0, length: 0)
   var focused = true
   @Environment(\.displayScale) private var scale
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
     GeometryReader { geometry in
@@ -129,22 +132,9 @@ struct TerminalCanvas: View {
           TerminalRow(runs: screen.rows[index], background: screen.background, layout: layout).equatable()
         }
       }
-      if let matches { TerminalMatchHighlights(matches: matches, layout: layout, screen: screen) }
-      if let hoveredLink {
-        TerminalLinkUnderline(range: hoveredLink.range, offset: screen.scrollOffset, layout: layout)
-      }
-      if let selection {
-        Canvas { context, _ in
-          for row in 0..<count {
-            if let selected = selection.columns(in: row + screen.scrollOffset, width: screen.viewport.columns)
-            {
-              let area = layout.frame(.init(column: selected.lowerBound, row: row), width: selected.count)
-              context.fill(
-                Path(area), with: .color(Color(.sRGB, red: 0.39, green: 0.65, blue: 1, opacity: 0.32)))
-            }
-          }
-        }
-      }
+      let marks = screen.marks(selection: selection, matches: matches)
+      if !marks.isEmpty { TerminalMarks(marks: marks, screen: screen, layout: layout) }
+      if let hoveredLink { TerminalLinkUnderline(range: hoveredLink.range, screen: screen, layout: layout) }
       if !composition.isEmpty {
         markedText(layout)
       } else if let cursor = screen.cursor, screen.atBottom, cursor.row < count {
@@ -164,13 +154,14 @@ struct TerminalCanvas: View {
     let limit = composition.utf16.count
     let start = layout.pixel(line.x(at: min(markedSelection.location, limit)))
     let end = layout.pixel(line.x(at: min(NSMaxRange(markedSelection), limit)))
+    let ink = screen.foreground.color
     return ZStack(alignment: .topLeading) {
       Rectangle().fill(screen.background.color)
-      Rectangle().fill(Color.white.opacity(0.2))
+      Rectangle().fill(glass.terminalComposing)
         .frame(width: max(0, end - start)).offset(x: start - line.frame.minX)
-      Text(verbatim: composition).font(Font(TerminalLayout.font)).underline().foregroundStyle(.white)
+      Text(verbatim: composition).font(Font(TerminalLayout.font)).underline().foregroundStyle(ink)
         .fixedSize().frame(height: TerminalLayout.row)
-      Rectangle().fill(.white).frame(width: 1).offset(x: end - line.frame.minX)
+      Rectangle().fill(ink).frame(width: 1).offset(x: end - line.frame.minX)
     }.frame(width: line.frame.width, height: line.frame.height).offset(x: line.frame.minX, y: line.frame.minY)
   }
 }
@@ -181,24 +172,15 @@ private struct TerminalCaret: View {
   let layout: TerminalLayout
   let background: TerminalColor
   let run: TerminalRun?
-  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var dimmed = false
-
-  private var tint: Color {
-    let color = cursor.color
-    if color.red == 245 && color.green == 247 && color.blue == 250 {
-      return glass.ink(0x0BA16A, 0x30D158)
-    }
-    return color.color
-  }
 
   var body: some View {
     let cell = TerminalCell(column: cursor.column, row: cursor.row)
     let rect = layout.frame(cell, width: run?.width == 2 && run?.text.count == 1 ? 2 : 1)
     let blink = focused && cursor.blinks && !reduce
     Canvas { context, _ in
-      let ink = GraphicsContext.Shading.color(tint)
+      let ink = GraphicsContext.Shading.color(cursor.color.color)
       switch focused ? cursor.shape : .hollow {
       case .hollow:
         context.stroke(
@@ -231,25 +213,31 @@ private struct TerminalCaret: View {
   }
 }
 
-private extension Optional where Wrapped == TerminalScreen {
-  var terminalBackground: Color {
-    self?.background.color ?? Color(.sRGB, red: 7 / 255, green: 8 / 255, blue: 11 / 255)
-  }
-}
-
-struct TerminalHeaderBackground: View {
-  @ObservedObject var terminal: TerminalSession
-  var body: some View { (terminal.screen ?? terminal.finalFrame).terminalBackground }
-}
-
+/// A terminal in its own appearance. What lies on it follows the background on screen, not the window:
+/// a host can use a dark theme in light mode, and a program can change the background.
 struct TerminalBackdrop<Content: View>: View {
-  let screen: TerminalScreen?
+  let background: TerminalColor
   @ViewBuilder var content: () -> Content
   var body: some View {
     content().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(
       TerminalLayout.padding
     )
-    .background(screen.terminalBackground).clipped()
+    .background(background.color).clipped()
+    .environment(\.colorScheme, background.scheme)
+  }
+}
+
+/// Draws the header above a terminal as part of it.
+// elyx: screens/companion-terminal.elyx#companionTerminal.projectTitle
+struct TerminalHeader: ViewModifier {
+  @ObservedObject var terminal: TerminalSession
+  /// The header can also belong to a chat or a file.
+  let isOn: Bool
+  @Environment(\.colorScheme) private var window
+
+  func body(content: Content) -> some View {
+    content.background { if isOn { terminal.background.color } }
+      .environment(\.colorScheme, isOn ? terminal.background.scheme : window)
   }
 }
 
@@ -290,9 +278,12 @@ struct LiveTerminal: View {
     terminalFocus += 1
   }
 
+  private var matches: TerminalMatches? {
+    searching && terminal.screen?.matches?.query == query ? terminal.screen?.matches : nil
+  }
+
   @ViewBuilder private func surface(_ screen: TerminalScreen, layout: TerminalLayout) -> some View {
     let cancel: (() -> Void)? = searching ? { closeFind() } : nil
-    let matches: TerminalMatches? = searching && screen.matches?.query == query ? screen.matches : nil
     TerminalCanvas(
       screen: screen, selection: terminal.textSelection, matches: matches, hoveredLink: hoveredLink,
       composition: composition,
@@ -307,27 +298,26 @@ struct LiveTerminal: View {
       openLink: openLink
     )
     .padding(-TerminalLayout.padding)
-    if searching {
-      TerminalFindBar(
-        query: $query, matches: matches, focus: searchFocus,
-        step: { terminal.find(query, step: $0) }, close: closeFind
-      )
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-      .offset(y: -4)
-      .onChange(of: query) { _, value in terminal.find(value) }
-    }
-    if let hoveredLink {
-      Text(verbatim: hoveredLink.url.isFileURL ? hoveredLink.url.path : hoveredLink.url.absoluteString)
-        .font(.chatMono(11)).lineLimit(1).truncationMode(.middle)
-        .padding(.horizontal, 12).frame(height: 28).panelSurface()
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-        .allowsHitTesting(false)
-    }
-    TerminalMenuView(menu: $menu)
+    if let hoveredLink { TerminalLinkLine(link: hoveredLink, screen: screen, layout: layout) }
+  }
+
+  /// They share the corner, 12 pt below the header.
+  private var corner: some View {
+    VStack(alignment: .trailing, spacing: 8) {
+      if searching, terminal.screen != nil {
+        TerminalFindBar(
+          query: $query, matches: matches, focus: searchFocus,
+          step: { terminal.find(query, step: $0) }, close: closeFind
+        )
+        .onChange(of: query) { _, value in terminal.find(value) }
+      }
+      if let notice = terminal.notice { TerminalNoticeView(notice: notice, retry: retry) }
+    }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+      .offset(y: 12 - TerminalLayout.padding)
   }
 
   var body: some View {
-    TerminalBackdrop(screen: terminal.screen ?? terminal.finalFrame) {
+    TerminalBackdrop(background: terminal.background) {
       GeometryReader { geometry in
         let layout = TerminalLayout(column: TerminalLayout.cellWidth, size: geometry.size, scale: scale)
         let attachment = Attachment(
@@ -337,20 +327,13 @@ struct LiveTerminal: View {
         ZStack {
           if let screen = terminal.screen {
             surface(screen, layout: layout)
-          }
-          if let last = terminal.finalFrame, terminal.screen == nil {
+            corner
+            TerminalMenuView(menu: $menu)
+          } else if let last = terminal.finalFrame {
             TerminalCanvas(screen: last, focused: false).allowsHitTesting(false)
-          }
-          if let status {
-            HStack(spacing: 8) {
-              Text(verbatim: status).font(.chat(11)).foregroundStyle(.white.opacity(0.86)).lineLimit(1)
-              if terminal.issue != nil && !terminal.reconnecting && terminal.issue != .ended
-                && terminal.issue != .readOnly
-              {
-                Button("Reconnect", action: retry).buttonStyle(ChatActionStyle(.compact))
-              }
-            }.padding(.horizontal, 12).frame(height: 32).panelSurface()
-              .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            corner
+          } else if let notice = terminal.notice {
+            TerminalNoticeView(notice: notice, hasFrame: false, retry: retry)
           }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
           .onChange(of: attachment, initial: true) { _, value in
@@ -360,14 +343,5 @@ struct LiveTerminal: View {
           }
       }
     }
-    .environment(\.colorScheme, .dark)
-  }
-
-  private var status: String? {
-    if terminal.syncingSnapshot { return "Snapshot sync" }
-    if terminal.reconnecting { return "Reconnecting…" }
-    if terminal.issue == .ended { return "Process exited" }
-    if terminal.issue == .readOnly || terminal.selection?.writable == false { return "Read-only" }
-    return terminal.issue?.errorDescription ?? terminal.listError
   }
 }

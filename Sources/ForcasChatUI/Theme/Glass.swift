@@ -89,12 +89,16 @@ public struct Glass: Sendable {
 public struct GlassButtonStyle: ButtonStyle {
   @Environment(\.accessibilityReduceMotion) private var reduce
   @Environment(\.isEnabled) private var enabled
-  public init() {}
+  private let disabled: Double
+
+  /// - Parameter disabled: How strong the label stays while the button is disabled.
+  public init(disabled: Double = 0.45) { self.disabled = disabled }
+
   public func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .contentShape(Rectangle())
       .scaleEffect(!reduce && configuration.isPressed ? 0.96 : 1)
-      .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
+      .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : disabled)
       .animation(reduce ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
   }
 }
@@ -109,8 +113,8 @@ public extension View {
     }
   }
 
-  func glassControl() -> some View {
-    buttonStyle(GlassButtonStyle()).focusEffectDisabled()
+  func glassControl(disabled: Double = 0.45) -> some View {
+    buttonStyle(GlassButtonStyle(disabled: disabled)).focusEffectDisabled()
   }
 
   func glassInput(size: CGFloat = 12) -> some View {

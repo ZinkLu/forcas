@@ -575,7 +575,7 @@ final class TerminalAndCreationPolishTests: XCTestCase {
   func testCompanionTerminalAndCreationRetinaRenders() async throws {
     for scheme in [ColorScheme.light, .dark] {
       let term = try await RenderExamples.window(.term)
-      let terminal = try RenderExamples.terminalContent()
+      let terminal = try RenderExamples.terminalContent(term, scheme)
       try await render("terminal", scheme, CompanionFrame(ui: term) { terminal })
       term.launch(.add(.term), beside: .init(x: 160, y: 10, width: 68, height: 24))
       try await render("term-hosts", scheme, CompanionFrame(ui: term) { terminal })
