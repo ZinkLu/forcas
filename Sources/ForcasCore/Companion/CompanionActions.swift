@@ -216,11 +216,12 @@ public struct QuickDestination: Identifiable, Equatable, Sendable {
               icon: group.header.icon, activity: group.header.activity))
         }
         for row in group.rows {
-          let label = group.id.mode == .bots ? "\(group.header.title) · \(row.title)" : row.title
+          let isBot = group.id.mode == .bots
           append(
             .init(
-              id: .show(row.id), title: label, detail: group.header.title,
-              icon: group.id.mode == .bots ? group.header.icon : row.icon, activity: row.activity))
+              id: .show(row.id), title: isBot ? "\(group.header.title) · \(row.title)" : row.title,
+              detail: group.header.title,
+              icon: isBot && !row.id.isTerminal ? group.header.icon : row.icon, activity: row.activity))
         }
         for branch in allBranches[group.id] ?? group.branches {
           let context = group.header.title + " · " + branch.title

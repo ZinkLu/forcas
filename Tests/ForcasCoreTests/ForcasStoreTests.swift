@@ -541,6 +541,20 @@ final class ForcasStoreTests: XCTestCase {
     XCTAssertNotNil(draft.deliveryWarning)
     XCTAssertFalse(store.canSubmit(.steer))
     draft.acknowledgeDeliveryWarning()
+    // An Agent that compacts turns a steer down. Once the turn is another one, Orca decides what it means.
+    await ws.on("agentSession.history") { _ in
+      [
+        "page": [
+          "sessionId": "s", "fence": 3, "working": true,
+          "activity": ["text": "Compacting the conversation"]
+        ]
+      ]
+    }
+    await store.submit(draft, delivery: .steer)
+    let held = await ws.calls.filter { $0.method == "agentSession.send" }
+    XCTAssertEqual(held.count, 3)
+    XCTAssertEqual(draft.text, "keep this")
+    XCTAssertEqual(store.lastErrorMessage, ChatConfigurationError.compacting.localizedDescription)
     await ws.on("agentSession.history") { _ in
       [
         "page": [
@@ -551,7 +565,7 @@ final class ForcasStoreTests: XCTestCase {
     }
     await store.submit(draft, delivery: .steer)
     let after = await ws.calls.filter { $0.method == "agentSession.send" }
-    XCTAssertEqual(after.count, 3)
+    XCTAssertEqual(after.count, 4)
     XCTAssertEqual(draft.text, "keep this")
   }
 
@@ -1932,6 +1946,69 @@ extension ForcasStoreTests {
     XCTAssertEqual(app.snapshot.terminals.flatMap(\.rows).first?.title, "scratch")
   }
 
+  func testATerminalOnAnSSHHostTakesThisMacsAliasAndNeverAWorktree() async throws {
+    let unix = MockUnixTransport()
+    let live = MockWebSocketTransport()
+    let store = peerRoot(.init(unix: unix, first: live, second: MockWebSocketTransport()))
+    defer { store.stop() }
+    let shell: JSONValue = [
+      "handle": "tty", "executionHostId": "local", "worktreeId": "global-floating-terminal",
+      "connected": true, "writable": true, "ptyId": "pty", "incarnationId": "i"
+    ]
+    let answers: [String: JSONValue] = [
+      "status.get": ["runtimeId": "local-rt"], "bots.list": ["bots": []],
+      "project.list": ["projects": [["id": "p", "displayName": "App"]]],
+      "worktree.ps": [
+        "worktrees": [["worktreeId": "far", "hostId": "ssh:box", "projectId": "p", "displayName": "main"]]
+      ],
+      "ssh.listTargetSummaries": ["targets": [["id": "box", "label": "Box", "connected": true]]],
+      "terminal.list": ["terminals": []]
+    ]
+    for (method, answer) in answers {
+      await unix.on(method) { _ in answer }
+      await live.on(method) { _ in answer }
+    }
+    await live.on("terminal.list") { _ in ["terminals": [shell]] }
+    await live.on("terminal.create") { _ in ["terminal": shell] }
+    let code = try JSONEncoder().encode(sampleOffer).base64EncodedString()
+      .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+      .replacingOccurrences(of: "=", with: "")
+    await unix.on("pairing.createOffer") { _ in
+      ["available": true, "pairingUrl": .string("orca://pair?code=" + code)]
+    }
+    await store.connectBestAvailable()
+    await store.reloadWorkspaces()
+    let app = CompanionStore(primary: store, preferences: TestPreferences())
+    let source = try XCTUnwrap(app.source)
+    await app.refreshTerminals(on: source, includeHosts: true)
+    let host = source.id + "|ssh:box"
+    XCTAssertTrue(app.hosts.contains { $0.id == host })
+    XCTAssertNotNil(app.tree(source.id, .init(host: "ssh:box", worktree: "far")))
+
+    // Without an alias of its own this Mac can't reach it, and nobody asked for the worktree.
+    for aliases in [[], [SSHHost(alias: "other")]] {
+      app.aliases = aliases
+      app.error = nil
+      await app.createTerminal(in: .host(host))
+      XCTAssertEqual(
+        app.error, "Add this host to ~/.ssh/config, or open a terminal in one of its worktrees")
+      XCTAssertNil(app.selection)
+    }
+    let early = await unix.calls.map(\.method) + live.calls.map(\.method)
+    XCTAssertFalse(early.contains("terminal.create"))
+
+    await unix.on("ssh.listEditableTargets") { _ in
+      ["targets": [["id": "box", "configHost": "box", "host": "box.example", "port": 22, "username": "me"]]]
+    }
+    app.aliases = [SSHHost(alias: "box", hostname: "box.example", user: "me")]
+    await app.createTerminal(in: .host(host))
+    XCTAssertNil(app.error)
+    XCTAssertEqual(app.selection, .terminal(host: "alias:box", handle: "tty"))
+    let made = await live.calls.filter { $0.method == "terminal.create" }
+    XCTAssertEqual(made.map { $0.params?["worktree"] }, ["id:global-floating-terminal"])
+    XCTAssertEqual(made.map { $0.params?["command"] }, ["exec /usr/bin/ssh -- box"])
+  }
+
   func testCompanionCreatedTerminalStaysOnSelectedServerAndRetainsLastHost() async throws {
     let factory = RoutedFactory(
       unix: MockUnixTransport(), first: MockWebSocketTransport(), second: MockWebSocketTransport())
@@ -2133,6 +2210,10 @@ extension ForcasStoreTests {
           [
             "handle": "retired", "ptyId": "b", "worktreeId": "main", "executionHostId": "local",
             "connected": true, "exitCode": 0
+          ],
+          [
+            "handle": "shell", "ptyId": "c", "worktreeId": "global-floating-terminal",
+            "executionHostId": "local", "connected": true, "worktreePath": "/tmp"
           ]
         ]
       ]

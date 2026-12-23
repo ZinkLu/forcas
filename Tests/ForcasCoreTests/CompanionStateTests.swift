@@ -243,6 +243,24 @@ final class CompanionStateTests: XCTestCase {
     }
   }
 
+  func testAPlaceSaysWhichPageListsItsTerminals() {
+    let notes = CompanionTarget.place(folder: .init(host: "local", worktree: "folder:n"), on: "mac")
+    let far = CompanionTarget.place(folder: .init(host: "ssh:box", worktree: "folder:n"), on: "mac")
+    XCTAssertNotEqual(notes, far)
+    let pages: [String: CompanionMode] = [
+      "mac": .term, "mac|ssh:box": .term, "alias:me@box": .term, notes: .projects, far: .projects,
+      CompanionTarget.place(bot: "luna", on: "mac"): .bots
+    ]
+    for (place, page) in pages {
+      let row = CompanionTarget.terminal(host: place, handle: "h")
+      XCTAssertEqual(row.page, page, place)
+      XCTAssertEqual(row.isInFolder, page != .term, place)
+      XCTAssertEqual(CompanionTarget.host(place).page, page, place)
+      XCTAssertEqual(row.mode, .term, "it works like any other terminal")
+      XCTAssertEqual(row.owner, place.hasPrefix("alias:") ? place : "mac")
+    }
+  }
+
   func testDraggingDealsOutOnlyThePlacesOnScreen() {
     var order = SidebarOrder()
     func shown(_ ids: [String]) -> [String] { order.arranged(ids, .projects, id: { $0 }) }
@@ -346,6 +364,13 @@ final class CompanionStateTests: XCTestCase {
     XCTAssertTrue(terminalOnly.isIdle)
     XCTAssertNil(terminalOnly.next(after: nil))
     XCTAssertEqual(terminalOnly.waitingCount, 0)
+    // A terminal in the Bot's folder says nothing about the Bot.
+    let shell = row(.terminal(host: "r|bot:b", handle: "h"), .needsYou, 100)
+    let beside = IndicatorSnapshot(
+      bots: [.init(header: row(bot, .idle, 2), rows: [row(chat, .idle, 4), shell])], projects: [])
+    XCTAssertTrue(beside.isIdle)
+    XCTAssertEqual(beside.bot?.id, chat)
+    XCTAssertEqual(beside.waitingCount, 0)
     XCTAssertEqual(value.bot?.id, chat)
     XCTAssertEqual(value.agent?.id, finished)
     XCTAssertEqual(value.waitingCount, 4)

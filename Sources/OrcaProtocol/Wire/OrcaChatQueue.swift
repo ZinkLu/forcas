@@ -196,16 +196,31 @@ public enum OrcaSendReceipt: Equatable, Sendable {
 /// this operation's single attempt usually proves it was not recorded.
 public struct OrcaSendRefusal: LocalizedError, Sendable {
   public let uncertain: Bool
+  /// The host turned down the ID, not the message. Only a new ID can get this message through.
+  public let idIsSpent: Bool
+  /// It also proves that an earlier try with the same ID left nothing behind.
+  public let settlesEarlierTries: Bool
   public let errorDescription: String?
 
-  public init?(_ reply: JSONValue) {
+  /// - Parameter agent: The Agent the message was for.
+  public init?(_ reply: JSONValue, agent: String? = nil) {
     guard reply["ok"]?.boolValue == false else { return nil }
     let refusal = reply["refusal"] ?? reply["error"]
     let code = refusal?["code"]?.stringValue
+    let reason = refusal?["details"]?["reason"]?.stringValue
+    // An open rewind stops a message before it is written, although the host uses its doubtful code here.
+    let awaitsRewind = code == "agent_session_operation_unknown" && reason == "rewindUnconfirmed"
+    let doubtful: [String?] = [nil, "agent_session_operation_unknown", "durable_send_submission_missing"]
+    let turnedAway: [String?] = [
+      "method_not_found", "method_not_supported", "invalid_argument", "unauthorized"
+    ]
     uncertain =
-      code == nil || code == "agent_session_operation_unknown" || code == "durable_send_submission_missing"
-      || (reply["refusal"] == nil
-        && !["method_not_found", "method_not_supported", "invalid_argument", "unauthorized"].contains(code))
+      !awaitsRewind && (doubtful.contains(code) || (reply["refusal"] == nil && !turnedAway.contains(code)))
+    idIsSpent =
+      ["agent_session_operation_expired", "agent_session_operation_conflict"].contains(code)
+      || reason == "messageIdReused"
+    settlesEarlierTries =
+      !uncertain && !idIsSpent && reply["refusal"] != nil && reason != "sessionNotAttached"
     errorDescription =
       switch code {
       case "agent_session_checkpoint_stale", "agent_session_conflict":
@@ -214,6 +229,10 @@ public struct OrcaSendRefusal: LocalizedError, Sendable {
         "Sending is unavailable in this chat."
       case "unauthorized", "agent_session_identity_required":
         "This host denied the send."
+      case "agent_session_operation_unknown" where awaitsRewind:
+        "The last rewind isn’t confirmed yet. Check the chat, then send again."
+      case "agent_session_operation_invalid":
+        OrcaRejection(kind: reason, agent: agent)?.explanation ?? "Orca didn’t accept this message."
       default: "Orca didn’t accept this message."
       }
   }

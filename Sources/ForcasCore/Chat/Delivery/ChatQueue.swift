@@ -155,8 +155,7 @@ extension ForcasStore {
 
   public func canSubmit(_ delivery: OrcaChatDelivery) -> Bool {
     guard activeSessionId != nil, allowsChatActions, !isLoadingChat, !isSendingMessage,
-      !activeDraft.submitting, !activeDraft.changingOption, !activeDraft.awaitingDispatch,
-      activeDraft.deliveryWarning == nil,
+      !activeDraft.submitting, !activeDraft.changingOption, activeDraft.deliveryWarning == nil,
       activeDraft.action == nil, activeDraft.editor == nil, activeDraft.attachments.ready,
       activeDraft.attachments.items.isEmpty || acceptsImages,
       !activeDraft.stopping, activeSessionStatus?.stopping != true, !waitingForAction,

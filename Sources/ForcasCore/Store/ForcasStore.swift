@@ -282,9 +282,7 @@ public final class ForcasStore: ObservableObject {
   public var canEditModel: Bool {
     activeSessionId != nil && allowsChatActions && !isLoadingChat && !isSendingMessage
       && activeDraft.action == nil && !isActiveSessionWorking && !activeDraft.submitting
-      && !activeDraft.pendingResponse
-      && !waitingForAction && !activeDraft.stopping && !activeDraft.awaitingDispatch
-      && chatReady
+      && !activeDraft.pendingResponse && !waitingForAction && !activeDraft.stopping && chatReady
   }
   public var canSubmitDraft: Bool {
     replyActions.primary.map(canSubmit) ?? false
@@ -676,6 +674,7 @@ public final class ForcasStore: ObservableObject {
     case is CancellationError: return "cancelled"
     case OrcaRpcError.timeout: return "timeout"
     case OrcaRpcError.closed: return "closed"
+    case OrcaRpcError.notSent: return "not_sent"
     case OrcaRpcError.rpcError(let code, _, _): return code
     case let error as URLError: return "network \(error.code.rawValue)"
     default: return String(describing: type(of: error))
@@ -876,7 +875,7 @@ public final class ForcasStore: ObservableObject {
   }
 
   /// A socket can outlive its peer while this Mac sleeps. Any answer proves the host is there.
-  /// Silence drops the socket now instead of two heartbeats later.
+  /// Silence drops the socket now instead of when its heartbeat gives up.
   func verifyConnection() async {
     guard let client = wsClient else { return }
     let epoch = connectionID
@@ -1296,6 +1295,7 @@ public final class ForcasStore: ObservableObject {
       if transcriptOnly { transcriptOnly = false }
       if transcriptLimited { transcriptLimited = false }
       installChatPage(pageVal, items: items, polling: !isLoadingChat)
+      settleLostAnswer(in: sessionId)
       if wsClient == nil {
         var status = BotStatusReducer.deriveStatusFromPage(
           sessionId: sessionId,
@@ -1490,7 +1490,7 @@ public final class ForcasStore: ObservableObject {
   private var fallbackInterval: Int {
     if transcriptOnly { return selectedBot?.paused == true ? 12_000 : 2_000 }
     if historyProblem != nil { return 5_000 }
-    return isActiveSessionWorking || activeDraft.pendingResponse ? 220 : 1_500
+    return expectsReply ? 220 : 1_500
   }
 
   private func canResumeLiveChat(_ sessionId: String) -> Bool {
@@ -1591,7 +1591,7 @@ public final class ForcasStore: ObservableObject {
         let intervalMs: UInt64 = {
           guard let self else { return 2500 }
           if !self.workspaceSuspended, self.activeSessionId != nil {
-            if self.isActiveSessionWorking || self.activeDraft.pendingResponse {
+            if self.expectsReply {
               // Stay responsive during active output, but ease off slightly when consecutive polls are identical.
               return unchangedPolls >= 4 ? 500 : (unchangedPolls >= 2 ? 340 : 220)
             }

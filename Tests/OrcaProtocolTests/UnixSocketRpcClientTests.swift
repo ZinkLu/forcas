@@ -12,7 +12,8 @@ final class UnixSocketRpcClientTests: XCTestCase {
     private let stopped = OSAllocatedUnfairLock(initialState: false)
     private let directory: URL
 
-    init(handler: @escaping @Sendable (JSONValue, Int32) -> Void) throws {
+    /// - Parameter reading: Without it, clients connect and nobody takes what they write.
+    init(reading: Bool = true, handler: @escaping @Sendable (JSONValue, Int32) -> Void) throws {
       let shortId = String(UUID().uuidString.prefix(8)).lowercased()
       self.directory = URL(fileURLWithPath: "/private/tmp/ForcasUnix.\(shortId)", isDirectory: true)
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
@@ -52,6 +53,7 @@ final class UnixSocketRpcClientTests: XCTestCase {
         throw NSError(domain: NSPOSIXErrorDomain, code: Int(err))
       }
 
+      guard reading else { return }
       queue.async { [weak self] in
         while let self, !self.stopped.withLock({ $0 }) {
           let clientFD = Darwin.accept(self.listenFD, nil, nil)
@@ -218,6 +220,21 @@ final class UnixSocketRpcClientTests: XCTestCase {
       XCTFail("Expected OrcaRpcError.closed")
     } catch let error as OrcaRpcError {
       XCTAssertEqual(error, .closed)
+    }
+  }
+
+  /// Orca runs a request once its whole line has arrived.
+  func testARequestThatIsCutOffWasNeverSent() async throws {
+    let server = try LocalUnixMockServer(reading: false) { _, _ in }
+    defer { server.stop() }
+    let client = UnixSocketRpcClient(socketPath: server.socketPath, authToken: "tok")
+    let text = String(repeating: "a", count: 1 << 20)
+    do {
+      _ = try await client.call(
+        method: "agentSession.send", params: ["text": .string(text)], timeoutSeconds: 0.25)
+      XCTFail("Nobody read the request")
+    } catch let error as OrcaRpcError {
+      XCTAssertEqual(error, .notSent)
     }
   }
 

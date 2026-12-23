@@ -7,6 +7,8 @@ public enum OrcaRpcError: Error, LocalizedError, Equatable, Sendable {
   case writeFailed(Int32)
   case readFailed(Int32)
   case closed
+  /// The connection was missing or ended before the whole request was out, so the host never ran it.
+  case notSent
   case invalidResponse
   case timeout
   /// `refusal` keeps Orca's typed agent-session refusal from the error's `data`.
@@ -26,6 +28,8 @@ public enum OrcaRpcError: Error, LocalizedError, Equatable, Sendable {
       return "Socket read failed (errno \(code))"
     case .closed:
       return "Orca connection closed"
+    case .notSent:
+      return "This host isn’t connected"
     case .invalidResponse:
       return "Invalid JSON-RPC response from Orca"
     case .timeout:
@@ -49,7 +53,16 @@ public enum OrcaRpcError: Error, LocalizedError, Equatable, Sendable {
   public var leavesOutcomeUnknown: Bool {
     switch self {
     case .closed, .timeout, .readFailed, .writeFailed, .invalidResponse: true
-    case .socketCreationFailed, .invalidSocketPath, .connectFailed, .rpcError: false
+    case .socketCreationFailed, .invalidSocketPath, .connectFailed, .notSent, .rpcError: false
+    }
+  }
+
+  /// The request never reached the host, so sending it again can’t run it twice. An answer from the
+  /// host is no such proof: it may have failed after the work was done.
+  public var neverLeft: Bool {
+    switch self {
+    case .notSent, .socketCreationFailed, .invalidSocketPath, .connectFailed: true
+    case .closed, .timeout, .readFailed, .writeFailed, .invalidResponse, .rpcError: false
     }
   }
 

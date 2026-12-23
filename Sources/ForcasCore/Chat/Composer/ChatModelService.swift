@@ -6,8 +6,8 @@ private extension String {
 }
 
 enum ChatConfigurationError: LocalizedError {
-  case unavailable, permission, readOnly, unsupported, stale, changed, busy, ambiguous, reused, failed,
-    loading
+  case unavailable, permission, readOnly, unsupported, stale, changed, busy, compacting, ambiguous, reused,
+    failed, loading
   var errorDescription: String? {
     switch self {
     case .unavailable: "No models listed by Orca."
@@ -17,6 +17,7 @@ enum ChatConfigurationError: LocalizedError {
     case .stale: "The selected model or effort is unavailable. Choose again or use the chat default."
     case .changed: "Chat changed. Check your draft before sending."
     case .busy: "Wait for the current turn to finish."
+    case .compacting: "The agent is compacting this chat. Queue your message or send it again shortly."
     case .ambiguous: "Orca couldn’t confirm delivery. Check the chat before retrying."
     case .reused: "Orca reused an existing chat. Its draft and model were kept."
     case .failed: "Couldn’t load models. Try refreshing."

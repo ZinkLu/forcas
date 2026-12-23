@@ -135,6 +135,71 @@ final class MuteSocketTests: XCTestCase {
     XCTAssertEqual(state, .failed("Heartbeat timed out"))
   }
 
+  /// On a slow line the answer to a ping waits behind everything else that the host sends.
+  func testAHostThatKeepsSendingOutlivesUnansweredPings() async throws {
+    let host = try LoopbackHost()
+    defer { host.stop() }
+    let client = WebSocketRpcClient(
+      offer: host.offer, heartbeat: .milliseconds(200), openSocket: { WebSocketConnection(url: $0) })
+    try await client.connect()
+    let end = ContinuousClock.now + .milliseconds(1_200)
+    while ContinuousClock.now < end {
+      _ = try await client.call(method: "status.get")
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    let state = await client.state
+    XCTAssertEqual(state, .connected)
+    await client.disconnect(failureReason: nil)
+  }
+
+  func testOnlyARequestThatWasOnItsWayHasAnUnknownEnd() async throws {
+    let host = try LoopbackHost()
+    defer { host.stop() }
+    let isStuck = OSAllocatedUnfairLock(initialState: false)
+    let client = WebSocketRpcClient(offer: host.offer, openSocket: { Self.line(to: $0, isStuck: isStuck) })
+    let early = WatchedAttempt { _ = try await client.call(method: "test.early") }
+    let unconnected = try await failure(of: early)
+    XCTAssertEqual(unconnected as? OrcaRpcError, .notSent)
+
+    try await client.connect()
+    isStuck.withLock { $0 = true }
+    let first = WatchedAttempt { _ = try await client.call(method: "test.first") }
+    try await Task.sleep(for: .milliseconds(100))
+    let second = WatchedAttempt { _ = try await client.call(method: "test.second") }
+    try await Task.sleep(for: .milliseconds(100))
+    await client.disconnect(failureReason: nil)
+    let lost = try await failure(of: first)
+    let waiting = try await failure(of: second)
+    XCTAssertEqual(lost as? OrcaRpcError, .closed)
+    XCTAssertEqual(waiting as? OrcaRpcError, .notSent, "It stood behind the first one")
+  }
+
+  /// A real socket. Once it is stuck, a frame that goes in is never reported.
+  private static func line(to url: URL, isStuck: OSAllocatedUnfairLock<Bool>) -> WebSocketConnection {
+    let socket = WebSocketConnection(url: url)
+    return WebSocketConnection(
+      .init(
+        send: { message, report in
+          guard case .string(let frame) = message, !isStuck.withLock({ $0 }) else { return }
+          Task {
+            do {
+              try await socket.send(.string(frame))
+              report(nil)
+            } catch { report(error) }
+          }
+        },
+        receive: { report in
+          Task {
+            do {
+              let message = try await socket.receive()
+              report(.success(message))
+            } catch { report(.failure(error)) }
+          }
+        },
+        ping: { _ in },
+        close: { socket.retire(OrcaRpcError.closed, code: $0) }))
+  }
+
   private func failure(of attempt: WatchedAttempt) async throws -> (any Error)? {
     switch try await attempt.outcome() {
     case .failure(let error): return error

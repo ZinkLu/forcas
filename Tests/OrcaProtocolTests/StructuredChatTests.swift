@@ -83,6 +83,66 @@ final class StructuredChatTests: XCTestCase {
         .uncertain)
   }
 
+  func testARefusalTellsTheMessageFromItsID() throws {
+    let rewind = try XCTUnwrap(
+      OrcaSendRefusal([
+        "ok": false,
+        "refusal": ["code": "agent_session_operation_unknown", "details": ["reason": "rewindUnconfirmed"]]
+      ]))
+    XCTAssertFalse(rewind.uncertain, "Orca wrote nothing")
+    XCTAssertTrue(rewind.settlesEarlierTries)
+    let spent: [JSONValue] = [
+      ["code": "agent_session_operation_expired"], ["code": "agent_session_operation_conflict"],
+      ["code": "agent_session_operation_invalid", "details": ["reason": "messageIdReused"]]
+    ]
+    for refusal in spent {
+      let refused = try XCTUnwrap(OrcaSendRefusal(["ok": false, "refusal": refusal]))
+      XCTAssertTrue(refused.idIsSpent, "\(refusal)")
+      XCTAssertFalse(refused.uncertain, "\(refusal)")
+      XCTAssertFalse(refused.settlesEarlierTries, "\(refusal)")
+    }
+    let full = try XCTUnwrap(
+      OrcaSendRefusal([
+        "ok": false,
+        "refusal": ["code": "agent_session_operation_invalid", "details": ["reason": "queueFull"]]
+      ]))
+    XCTAssertFalse(full.idIsSpent)
+    XCTAssertEqual(full.errorDescription, "The chat queue is full. Send it again in a moment.")
+  }
+
+  func testARejectedMessageSaysWhyAndWhatHelps() {
+    func words(_ rejection: JSONValue, reason: JSONValue = .null, agent: String? = "codex") -> String {
+      OrcaRejection(["rejection": rejection, "reason": reason], agent: agent).explanation
+    }
+    XCTAssertEqual(words(["kind": "notDelivered"]), "Your message didn’t reach the agent. Send it again.")
+    XCTAssertEqual(words(["kind": "cancelled"]), "Delivery was cancelled.")
+    XCTAssertEqual(
+      words(["kind": "notSignedIn"]), "Sign in to the agent on this host. Then send it again.")
+    let google = words(["kind": "notSignedIn"], agent: "antigravity")
+    XCTAssertTrue(google.contains("couldn’t reach Google"), google)
+    XCTAssertEqual(
+      OrcaRejection(
+        ["rejection": ["kind": "notSignedIn"], "targetSelection": ["agent": "antigravity"]], agent: "codex"
+      ).explanation, google, "A message for another Agent names it")
+
+    // Only what is meant for people is shown, never a marker or a provider's log.
+    XCTAssertEqual(words(["kind": "new"], reason: "The disk is full."), "The disk is full.")
+    XCTAssertEqual(
+      words(["kind": "new"], reason: "provider_write_failed"), "Orca couldn’t deliver the message.")
+    let limit: JSONValue = ["audience": "person", "text": "Usage limit\n reached"]
+    XCTAssertEqual(
+      words(["kind": "providerRejected", "detail": limit]),
+      "The agent refused the message: Usage limit reached.")
+    XCTAssertEqual(
+      words(["kind": "providerRejected", "detail": ["audience": "log", "text": "panic: 0x0"]]),
+      "The agent refused the message.")
+
+    // The same start fails again until a setting changes.
+    let final: JSONValue = ["kind": "startFailed", "startFinal": true]
+    XCTAssertEqual(words(final), "The agent couldn’t start. Check the agent’s settings in Orca first.")
+    XCTAssertEqual(words(final, reason: "Turn off sandbox mode."), "Turn off sandbox mode.")
+  }
+
   func testEverySendNamesItsAgentAndOnlyOnHostsThatTakeIt() {
     let host = OrcaModelCapabilities(status: ["capabilities": ["agent-session.switch-provider.v2"]])
     let older = OrcaModelCapabilities(status: ["capabilities": ["agent-session.send-selection.v1"]])

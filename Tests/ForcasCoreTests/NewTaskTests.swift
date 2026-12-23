@@ -296,7 +296,7 @@ final class NewTaskTests: XCTestCase {
     let bot = NewTask.Place.existing(rig.east.bot)
     for agent in ["codex", "cursor"] {
       let report = await rig.app.start(NewTask(.agent(agent, .terminal, .init(model: "m")), in: bot))
-      XCTAssertEqual(report?.target, .terminal(host: rig.east.id, handle: "tty2"))
+      XCTAssertEqual(report?.target, rig.east.botTerminal("tty2"))
     }
     let sent = await calls(rig, "agent.launch")
     XCTAssertEqual(sent.map { $0["target"]?["worktree"] }, ["folder:home", "folder:home"])
@@ -424,7 +424,7 @@ final class NewTaskTests: XCTestCase {
 
     await listTerminal("tty3", in: "folder:home", on: rig)
     report = await rig.app.start(NewTask(.terminal, in: .existing(rig.east.bot)))
-    XCTAssertEqual(report?.target, .terminal(host: rig.east.id, handle: "tty3"))
+    XCTAssertEqual(report?.target, rig.east.botTerminal("tty3"))
     made = await calls(rig, "terminal.create")
     XCTAssertEqual(made.map { $0["worktree"] }, ["folder:home"])
   }

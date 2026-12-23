@@ -26,12 +26,14 @@ final class SSHSessionLinks {
     }
   }
 
-  private static func identity(_ tty: OrcaTerminal, runtime: String?) -> String? {
+  /// - Parameter withPane: As earlier versions saved it. A terminal can lose its pane and run on, so the
+  ///   pane is no part of the name any more.
+  private static func identity(_ tty: OrcaTerminal, runtime: String?, withPane: Bool = false) -> String? {
     guard tty.workspace == .floating, tty.connected, let runtime, !runtime.isEmpty, let pty = tty.ptyID,
       let instance = tty.incarnation
     else { return nil }
-    let components = [runtime, tty.id, pty, instance, tty.tabID ?? "", tty.leafID ?? ""]
-    let material = components.map { "\($0.utf8.count):\($0)" }.joined()
+    let pane = withPane ? [tty.tabID ?? "", tty.leafID ?? ""] : []
+    let material = ([runtime, tty.id, pty, instance] + pane).map { "\($0.utf8.count):\($0)" }.joined()
     return Data(SHA256.hash(data: Data(material.utf8))).base64EncodedString()
   }
 
@@ -56,16 +58,17 @@ final class SSHSessionLinks {
   func restore(_ inventory: [OrcaTerminal], runtime: String?) -> [String: String] {
     guard let runtime, !runtime.isEmpty, !saved.isEmpty else { return [:] }
     var aliases: [String: String] = [:]
-    var active = Set<String>()
+    var active: [String: Link] = [:]
     for tty in inventory {
-      guard let process = Self.identity(tty, runtime: runtime),
-        let link = saved.first(where: { $0.process == process })
-      else { continue }
-      active.insert(process)
+      guard let process = Self.identity(tty, runtime: runtime) else { continue }
+      let names = [process, Self.identity(tty, runtime: runtime, withPane: true)]
+      guard let link = saved.first(where: { names.contains($0.process) }) else { continue }
+      active[link.process] = .init(process: process, alias: link.alias)
       aliases[tty.id] = link.alias
     }
-    if saved.count != active.count {
-      saved.removeAll { !active.contains($0.process) }
+    let kept = saved.compactMap { active[$0.process] }
+    if kept != saved {
+      saved = kept
       persist()
     }
     return aliases

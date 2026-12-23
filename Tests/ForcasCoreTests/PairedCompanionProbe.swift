@@ -102,7 +102,7 @@ final class PairedCompanionProbe: XCTestCase {
     let catalog = WorkspaceCatalog(projects: projects, processes: trees, repositories: repositories)
     return Listing(
       bots: bots.filter { $0.hostId == "local" }.count, projects: catalog.projects.count,
-      terminals: try await CompanionRPC(client).terminals().count)
+      terminals: try await CompanionRPC(client).terminals().filter { $0.workspace == .floating }.count)
   }
 
   /// Sessions start and end while this runs, so compare until both sides agree. The sidebar reads its
@@ -120,7 +120,9 @@ final class PairedCompanionProbe: XCTestCase {
     }
     print("Paired companion \(stage): took \(began.duration(to: .now))")
     XCTAssertTrue(agreed, "\(stage): the servers list \(expected)")
-    XCTAssertEqual(app.snapshot.projects.count, app.directory.projects.count)
+    // A folder with terminals stands among them, but is none.
+    let projects = app.snapshot.projects.filter { $0.id.mode == .projects }
+    XCTAssertEqual(projects.count, app.directory.projects.count)
   }
 
   private func reached(

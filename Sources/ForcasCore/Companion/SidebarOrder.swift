@@ -85,7 +85,7 @@ extension CompanionTarget {
     case .bot: .bots
     case .project: .projects
     case .worktree: .worktrees
-    case .host, .terminal: .hosts
+    case .host, .terminal: isInFolder ? .projects : .hosts
     }
   }
 
@@ -98,7 +98,8 @@ extension CompanionTarget {
       case .shared(let project): project
       case .scoped(let source, let project): source + "\u{1f}" + project
       }
-    case .worktree, .host, .terminal: groupKey?.orderKey ?? ""
+    case .worktree: groupKey?.orderKey ?? ""
+    case .host(let id), .terminal(let id, _): id
     }
   }
 }

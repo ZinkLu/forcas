@@ -179,7 +179,7 @@ final class IntegrationAuditTests: XCTestCase {
       ["submissions": [["clientMessageId": "child", "queuedMessageId": "q", "dispatchState": "unknown"]]],
       items: [], floor: nil)
     XCTAssertEqual(records.includingEchoes([]).map(\.id), ["orca:child"])
-    XCTAssertEqual(records.problems, ["orca:child": "Delivery unconfirmed"])
+    XCTAssertTrue(records.problems.isEmpty, "Orca has it. The Agent just hasn’t repeated it yet")
     let store = ForcasStore(credentialStore: SessionCredentials())
     defer { store.stop() }
     for code in [
@@ -190,6 +190,11 @@ final class IntegrationAuditTests: XCTestCase {
     for code in ["invalid_argument", "method_not_found", "method_not_supported", "unauthorized"] {
       XCTAssertTrue(store.isDefinitiveRefusal(OrcaRpcError.rpcError(code: code, message: "")))
     }
+    for error in [OrcaRpcError.notSent, .connectFailed(0)] {
+      XCTAssertTrue(store.isDefinitiveRefusal(error))
+      XCTAssertFalse(store.isDefinitiveRefusal(error, repeats: true), "The first try may have arrived")
+    }
+    for error in [OrcaRpcError.closed, .timeout] { XCTAssertFalse(store.isDefinitiveRefusal(error)) }
     for reason in ["durable_send_submission_missing", "agent_session_operation_unknown"] {
       XCTAssertEqual(
         ChatSubmissions.status(["dispatchState": "accepted", "reason": .string(reason)]),

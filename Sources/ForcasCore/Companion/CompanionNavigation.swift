@@ -10,7 +10,7 @@ extension CompanionStore {
       minimal = false
       preferences.save(false, key: "companion.minimal")
     }
-    if mode != selection.mode { mode = selection.mode }
+    if mode != selection.page { mode = selection.page }
     if group.carries(selection) { return group.id }
     if collapsed.contains(group.id) { collapsed.remove(group.id) }
     if case .worktree(let source, let key, _) = selection {
@@ -139,8 +139,8 @@ extension CompanionStore {
     previewReturn = nil
     leaveWorker()
     session.suspendWorkspace()
-    if mode != target.mode { showingFiles = false }
-    mode = target.mode
+    if mode != target.page { showingFiles = false }
+    mode = target.page
     files.unbind()
     error = nil
     session.cancelCreation()
@@ -292,9 +292,9 @@ extension CompanionStore {
       } else {
         retired = true
       }
-    case .terminal(let host, _):
-      guard let item = hosts.first(where: { $0.id == host }), let source = source(item.source),
-        inventoryEpochs[item.source] == source.session.connectionID, let chosen = terminalSelection
+    case .terminal(let place, _):
+      guard let item = server(at: place), inventoryEpochs[item.id] == item.session.connectionID,
+        let chosen = terminalSelection
       else { return }
       retired = instance(target)?.1.isSameProcess(as: chosen) != true
     case .project, .host: retired = false
@@ -318,7 +318,9 @@ extension CompanionStore {
     let before = selection
     let retained: CompanionTarget?
     switch target {
-    case .terminal(let host, _): retained = .host(host)
+    case .terminal where target.page == .bots: retained = original.map { $0.main?.id ?? $0.id }
+    // The sidebar has no row for a folder where nothing runs.
+    case .terminal(let place, _): retained = target.isInFolder ? nil : .host(place)
     case .worktree(let id, let key, _): retained = .worktree(source: id, key: key, tab: nil)
     case .bot(let id, let bot, _):
       retained = .bot(source: id, bot: bot, chat: source(id)?.session.mainChat(of: bot))
@@ -352,14 +354,12 @@ extension CompanionStore {
       showingFiles = false
       if generation == retention.generation {
         let siblings = original?.leaves.filter { $0.id != target && $0.id.groupKey == target.groupKey } ?? []
-        if case .bot = target, let retained {
+        if target.page == .bots, let retained {
           await select(retained, sidebar: false)
         } else if let first = siblings.first {
           await select(first.id, sidebar: false)
         } else if let retained {
           selection = retained
-        } else if let parent = original?.id {
-          selection = parent
         }
       }
       if closedChat?.id == notice.id { closedChat?.successor = selection }

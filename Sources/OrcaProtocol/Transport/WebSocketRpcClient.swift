@@ -8,6 +8,8 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
   private struct PendingCall {
     let continuation: CheckedContinuation<JSONValue, any Error>
     let timeoutTask: Task<Void, Never>
+    /// Its frame is sealed, so it is on its way. Until then the host can’t have seen it.
+    var mayHaveLeft = false
   }
 
   private static let logger = Logger(subsystem: "ai.forcas.app", category: "websocket-rpc")
@@ -23,7 +25,8 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
   private var e2ee: E2EEv2ClientSession?
   private var receiveLoopTask: Task<Void, Never>?
   private var heartbeatTask: Task<Void, Never>?
-  private var awaitingPong = false
+  /// When the host last sent anything. Time asleep doesn’t count as silence.
+  private var lastHeard = SuspendingClock.Instant.now
   private var sendChain: Task<Void, Never>?
 
   private var pendingCalls: [String: PendingCall] = [:]
@@ -45,7 +48,7 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
   init(
     offer: OrcaPairingOffer, capabilities: [String]? = nil,
     otherBinary: (@Sendable (Data) -> Void)? = nil, handshakeTimeout: Duration = .seconds(10),
-    heartbeat: Duration = .seconds(15), openSocket: @escaping @Sendable (URL) -> WebSocketConnection
+    heartbeat: Duration = .seconds(10), openSocket: @escaping @Sendable (URL) -> WebSocketConnection
   ) {
     self.offer = offer
     self.capabilities = capabilities
@@ -139,7 +142,6 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
     receiveLoopTask = nil
     heartbeatTask?.cancel()
     heartbeatTask = nil
-    awaitingPong = false
     sendChain?.cancel()
     sendChain = nil
     connection?.retire(OrcaRpcError.closed)
@@ -150,7 +152,7 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
     pendingCalls.removeAll()
     for (_, call) in pending {
       call.timeoutTask.cancel()
-      call.continuation.resume(throwing: OrcaRpcError.closed)
+      call.continuation.resume(throwing: call.mayHaveLeft ? OrcaRpcError.closed : OrcaRpcError.notSent)
     }
     for id in terminalRoutes.requests {
       streamHandlers[id]?(.init(id: id, ok: false, errorCode: "connection_closed"))
@@ -171,7 +173,7 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
     timeoutSeconds: TimeInterval = 15
   ) async throws -> JSONValue {
     guard state == .connected, let socket = connection, e2ee != nil else {
-      throw OrcaRpcError.closed
+      throw OrcaRpcError.notSent
     }
     let interval = ForcasSignposts.beginRPC(method: method)
     defer { ForcasSignposts.end(interval) }
@@ -303,6 +305,7 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
     guard connection === socket, var currentE2EE = e2ee else { throw OrcaRpcError.closed }
     let sealed = try currentE2EE.sealText(plaintext)
     self.e2ee = currentE2EE
+    if let pendingID { pendingCalls[pendingID]?.mayHaveLeft = true }
     return sealed
   }
 
@@ -369,9 +372,12 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
   // MARK: - Internals
 
   private func failPendingCall(id: String, error: any Error) {
-    if let pending = pendingCalls.removeValue(forKey: id) {
-      pending.timeoutTask.cancel()
+    guard let pending = pendingCalls.removeValue(forKey: id) else { return }
+    pending.timeoutTask.cancel()
+    if pending.mayHaveLeft || error is CancellationError {
       pending.continuation.resume(throwing: error)
+    } else {
+      pending.continuation.resume(throwing: OrcaRpcError.notSent)
     }
   }
 
@@ -383,30 +389,36 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
 
   private func startHeartbeatLoop(_ socket: WebSocketConnection) {
     heartbeatTask?.cancel()
+    lastHeard = .now
     heartbeatTask = Task { [weak self, heartbeat] in
+      var pause = heartbeat
       while !Task.isCancelled {
-        do { try await Task.sleep(for: heartbeat) } catch { break }
-        guard !Task.isCancelled, await self?.sendHeartbeat(socket) == true else { break }
+        do { try await Task.sleep(for: pause, clock: .suspending) } catch { break }
+        guard !Task.isCancelled, let next = await self?.sendHeartbeat(socket) else { break }
+        pause = next
       }
     }
   }
 
-  private func sendHeartbeat(_ socket: WebSocketConnection) -> Bool {
-    guard connection === socket else { return false }
-    if awaitingPong {
+  /// Anything the host sends shows that it is there, not only its answer to a ping: that one waits
+  /// behind a long page on a slow line. Two and a half beats of silence end the connection, as in Orca.
+  /// Returns the wait until the next beat, or nil once this connection is over.
+  private func sendHeartbeat(_ socket: WebSocketConnection) -> Duration? {
+    guard connection === socket else { return nil }
+    let left = heartbeat * 2.5 - lastHeard.duration(to: .now)
+    guard left > .zero else {
       failCurrent(socket, reason: "Heartbeat timed out")
-      return false
+      return nil
     }
-    awaitingPong = true
     socket.ping { [weak self] failed in
       Task { await self?.receivePong(socket, failed: failed) }
     }
-    return true
+    return min(heartbeat, left)
   }
 
   private func receivePong(_ socket: WebSocketConnection, failed: Bool) {
     guard connection === socket else { return }
-    if failed { failCurrent(socket, reason: "Heartbeat failed") } else { awaitingPong = false }
+    if failed { failCurrent(socket, reason: "Heartbeat failed") } else { lastHeard = .now }
   }
 
   private func startReceiveLoop(_ socket: WebSocketConnection) {
@@ -430,6 +442,7 @@ public actor WebSocketRpcClient: OrcaTerminalMultiplexTransport {
 
   private func receive(_ message: WebSocketConnection.Message, on socket: WebSocketConnection) throws {
     guard connection === socket, !Task.isCancelled else { return }
+    lastHeard = .now
     switch message {
     case .string(let sealedFrame): try handleIncomingTextFrame(sealedFrame)
     case .data(let data): try consumeBinaryFrame(data)
