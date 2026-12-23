@@ -224,23 +224,24 @@ public struct DockMetrics: Equatable, Sendable {
 
   // MARK: - The small panel
 
-  /// The panel grows out of the notch: flush with the same edge, and centered on it.
+  /// The panel grows out of the notch: flush with the same edge, and centered on it. A menu bar stays
+  /// visible, so from the top edge the panel goes down to the lower side of the bar.
   public func panel(from notch: CGRect, on host: DockHost) -> CGRect {
-    let isBarShown = bar != .hidden || display.notch != nil
-    let ceiling = isBarShown ? frame.maxY - display.barHeight : frame.maxY
     if host == .hardware, let housing = display.notch {
       let width = min(frame.width, max(Self.panelSize.width, housing.width + 2 * 96))
       let height = min(Self.panelSize.height, frame.height - Self.gap)
       return CGRect(x: housing.midX - width / 2, y: frame.maxY - height, width: width, height: height)
     }
-    let room = host.edge == .bottom ? frame.height : ceiling - frame.minY
-    let size = CGSize(
-      width: min(Self.panelSize.width, frame.width - Self.gap),
-      height: min(Self.panelSize.height, room - Self.gap))
     func inside(_ start: CGFloat, _ length: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
       display.pixel(max(low + 8, min(start, high - 8 - length)))
     }
-    let x = inside(notch.midX - size.width / 2, size.width, frame.minX, frame.maxX)
+    let width = min(Self.panelSize.width, frame.width - Self.gap)
+    let x = inside(notch.midX - width / 2, width, frame.minX, frame.maxX)
+    // Without a menu bar only the camera can be in the way of the header.
+    let isUnderCamera = display.notch.map { x < $0.maxX && $0.minX < x + width } ?? false
+    let ceiling = bar == .hidden && !isUnderCamera ? frame.maxY : frame.maxY - display.barHeight
+    let room = host.edge == .bottom ? frame.height : ceiling - frame.minY
+    let size = CGSize(width: width, height: min(Self.panelSize.height, room - Self.gap))
     let y = inside(notch.midY - size.height / 2, size.height, frame.minY, ceiling)
     switch host.edge {
     case .top: return CGRect(x: x, y: ceiling - size.height, width: size.width, height: size.height)

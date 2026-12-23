@@ -213,9 +213,12 @@ final class DockTests: XCTestCase {
     XCTAssertEqual(panel(corner, plain, .clear), CGRect(x: 852, y: 0, width: 420, height: 400))
     XCTAssertEqual(
       panel(.first(on: laptop), laptop, .clear), CGRect(x: 546, y: 582, width: 420, height: 400))
-    // Beside the camera the header must not end up behind it, menu bar or not.
+    // Without a menu bar the panel hugs the display, unless its header would end up behind the camera.
     let beside = DockPlacement(edge: .top, position: 0.25, display: "laptop")
-    XCTAssertEqual(panel(beside, laptop, .hidden).maxY, 948)
+    XCTAssertEqual(panel(beside, laptop, .clear).maxY, 948)
+    XCTAssertEqual(panel(beside, laptop, .hidden), CGRect(x: 168, y: 582, width: 420, height: 400))
+    let near = DockPlacement(edge: .top, position: 0.35, display: "laptop")
+    XCTAssertEqual(panel(near, laptop, .hidden).maxY, 948)
 
     let low = DisplayGeometry(
       frame: CGRect(x: 0, y: 0, width: 640, height: 360),
