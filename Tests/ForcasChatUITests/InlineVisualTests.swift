@@ -152,11 +152,11 @@ final class InlineVisualTests: XCTestCase {
   /// Loads a page into the sandbox of the app and waits until it says `ready`.
   @MainActor
   private func load(
-    _ html: String, policy: VisualFrame.Policy
+    _ html: String, policy: VisualFrame.Policy, scriptsOpenWindows: Bool = false
   ) async throws -> (view: VisualWebView, window: NSWindow) {
     _ = NSApplication.shared
-    let configuration = WKWebViewConfiguration()
-    configuration.websiteDataStore = .nonPersistent()
+    let configuration = VisualFrame.configuration()
+    if scriptsOpenWindows { configuration.preferences.javaScriptCanOpenWindowsAutomatically = true }
     let frame = CGRect(x: 0, y: 0, width: 320, height: 240)
     let view = VisualWebView(frame: frame, configuration: configuration)
     view.navigationDelegate = policy
@@ -225,51 +225,94 @@ final class InlineVisualTests: XCTestCase {
     XCTAssertGreaterThan(red, 4000, "the picture must be on screen, not only in the page")
   }
 
+  /// Presses and releases the mouse, `x` and `y` points from the top left corner of the page.
   @MainActor
-  func testALinkOfAPageOpensOnlyWhenAPersonClickedIt() async throws {
+  private func click(x: CGFloat, y: CGFloat, in view: VisualWebView) throws {
+    let window = try XCTUnwrap(view.window)
+    for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+      let event = try XCTUnwrap(
+        NSEvent.mouseEvent(
+          with: kind, location: CGPoint(x: x, y: view.bounds.height - y), modifierFlags: [],
+          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+          eventNumber: 1, clickCount: 1, pressure: kind == .leftMouseDown ? 1 : 0))
+      window.sendEvent(event)
+    }
+  }
+
+  /// A real click, with the settings of the app. WebKit drops some links before it asks the app, and a click
+  /// from a script would not show it.
+  @MainActor
+  func testALinkOfAPageOpensWhenAPersonClicksIt() async throws {
     var opened: [String] = []
     let policy = VisualFrame.Policy()
     policy.openLink = { opened.append($0.absoluteString) }
     defer { withExtendedLifetime(policy) {} }
     let html = """
-      <a id="web" href="https://example.com/a">a</a>
-      <a id="file" href="file:///etc/hosts">b</a><a id="part" href="#end">c</a>
-      <div style="height:3000px"></div><p id="end">d</p>
+      <style>a { position: fixed; left: 0; width: 200px; height: 30px }</style>
+      <a id="plain" style="top: 0" href="https://example.com/plain">a</a>
+      <a id="blank" style="top: 40px" href="https://example.com/blank" target="_blank">b</a>
+      <a id="self" style="top: 80px" href="https://example.com/self" target="_self"><b>c</b></a>
+      <a id="file" style="top: 120px" href="file:///etc/hosts">d</a>
+      <a id="part" style="top: 160px" href="#end" target="_blank">e</a>
+      <div style="height: 3000px"></div><p id="end">f</p>
       <script>
       const say = word => parent.postMessage(word, '*');
-      onmessage = e => {
-        document.getElementById(e.data).click();
-        setTimeout(() => say('done ' + e.data), 200);
-      };
-      onscroll = () => say('moved');
+      addEventListener('click', e => {
+        const id = e.target.closest('a').id;
+        setTimeout(() => say(id + (scrollY > 0 ? ' below' : ' on top')), 300);
+      });
       say('ready');
       </script>
       """
     let (view, window) = try await load(html, policy: policy)
     defer { window.close() }
-    func click(_ id: String) async throws {
-      _ = try await view.evaluateJavaScript("frames[0].postMessage('\(id)', '*'); true")
-    }
-    try await click("web")
-    try await wait(for: "done web", in: view)
-    XCTAssertEqual(opened, [], "the page clicked it by itself")
+    window.alphaValue = 0
+    window.orderFrontRegardless()
 
-    view.clicked = ProcessInfo.processInfo.systemUptime
-    try await click("web")
-    for _ in 0..<100 where opened.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
-    XCTAssertEqual(opened, ["https://example.com/a"])
-
-    view.clicked = ProcessInfo.processInfo.systemUptime
-    try await click("file")
-    try await wait(for: "done file", in: view)
-    XCTAssertEqual(opened, ["https://example.com/a"])
-    try await click("part")
-    for _ in 0..<100 {
-      if try await view.evaluateJavaScript("document.title") as? String != "done file" { break }
-      try await Task.sleep(for: .milliseconds(20))
+    var expected: [String] = []
+    for (id, y) in [("plain", 15), ("blank", 55), ("self", 95)] {
+      try click(x: 4, y: CGFloat(y), in: view)
+      try await wait(for: id + " on top", in: view)
+      expected.append("https://example.com/" + id)
+      XCTAssertEqual(opened, expected, "one click opens \(id) once")
     }
-    let title = try await view.evaluateJavaScript("document.title") as? String
-    XCTAssertTrue(["moved", "done part"].contains(title), "a part of the page stays in the page")
+    try click(x: 4, y: 135, in: view)
+    try await wait(for: "file on top", in: view)
+    XCTAssertEqual(opened, expected, "a page opens no files")
+    try click(x: 4, y: 175, in: view)
+    try await wait(for: "part below", in: view)
+    XCTAssertEqual(opened, expected, "a part of the page stays in the page")
+  }
+
+  /// Scripts of this page may open windows, so that their clicks get as far as the policy.
+  @MainActor
+  func testAPageCannotClickItsOwnLinks() async throws {
+    var opened: [String] = []
+    let policy = VisualFrame.Policy()
+    policy.openLink = { opened.append($0.absoluteString) }
+    defer { withExtendedLifetime(policy) {} }
+    let html = """
+      <a id="web" href="https://example.com/a" target="_blank">a</a>
+      <script>
+      let count = 0;
+      onmessage = () => {
+        document.getElementById('web').click();
+        setTimeout(() => parent.postMessage('done ' + ++count, '*'), 300);
+      };
+      parent.postMessage('ready', '*');
+      </script>
+      """
+    let (view, window) = try await load(html, policy: policy, scriptsOpenWindows: true)
+    defer { window.close() }
+    let click = "frames[0].postMessage('click', '*'); true"
+    _ = try await view.evaluateJavaScript(click)
+    try await wait(for: "done 1", in: view)
+    XCTAssertEqual(opened, [])
+
+    // The same click right after one of a person does open, so the policy was asked before.
+    view.clicked = ProcessInfo.processInfo.systemUptime
+    _ = try await view.evaluateJavaScript(click)
+    try await wait(for: "done 2", in: view)
     XCTAssertEqual(opened, ["https://example.com/a"])
   }
 

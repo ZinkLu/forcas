@@ -217,12 +217,16 @@ struct VisualFrame: NSViewRepresentable {
   var ready: (@MainActor () -> Void)?
   var openLink: ((URL) -> Void)?
   func makeCoordinator() -> Policy { Policy() }
-  func makeNSView(context: Context) -> VisualWebView {
+  static func configuration() -> WKWebViewConfiguration {
     let config = WKWebViewConfiguration()
-    config.websiteDataStore = Self.sharedDataStore
+    config.websiteDataStore = sharedDataStore
     config.preferences.javaScriptCanOpenWindowsAutomatically = false
     config.mediaTypesRequiringUserActionForPlayback = .all
-    let web = VisualWebView(frame: .zero, configuration: config)
+    return config
+  }
+
+  func makeNSView(context: Context) -> VisualWebView {
+    let web = VisualWebView(frame: .zero, configuration: Self.configuration())
     web.navigationDelegate = context.coordinator
     web.allowsMagnification = zooms
     return web
@@ -235,6 +239,18 @@ struct VisualFrame: NSViewRepresentable {
     context.coordinator.show(html, in: web)
   }
 
+  /// WebKit holds a link that stays in the frame against `frame-src` and drops it before it asks `Policy`.
+  /// It asks about a new window, so a link that a person clicks wants one. `#part` stays in the page.
+  private static let linkScript = """
+    <script>addEventListener('click', e => {
+      const a = e.isTrusted && e.composedPath().find(n => n.localName === 'a' || n.localName === 'area');
+      if (!a) return;
+      const href = a.getAttribute('href') ?? a.getAttribute('xlink:href') ?? '';
+      if (href.trim().startsWith('#')) a.removeAttribute('target');
+      else a.setAttribute('target', '_blank');
+    }, true); document.currentScript.remove()</script>
+    """
+
   static func sandbox(_ html: String) -> String {
     // The sandbox has a separate style tree. Keep overflow scrollable in both documents.
     let scrollStyle = """
@@ -242,7 +258,7 @@ struct VisualFrame: NSViewRepresentable {
       """
     // Without a base of its own, `#part` would lead out of the page. A page can't set another one.
     let base = #"<base href="about:srcdoc">"#
-    let content = escapeAttribute(base + html + scrollStyle)
+    let content = escapeAttribute(base + linkScript + html + scrollStyle)
     return """
       <!doctype html><meta charset="utf-8">
       <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src about:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data: blob:; base-uri about:; form-action 'none'">
