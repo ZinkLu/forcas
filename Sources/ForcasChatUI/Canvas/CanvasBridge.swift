@@ -581,7 +581,6 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     case "delete": if actions.removable(card) { Task { await actions.remove(card) } }
     case "edit": if actions.editable(card) { actions.edit(card) }
     case "send": if actions.sendable(card) { Task { await actions.send(card) } }
-    case "openOrca": actions.openOrca()
     default: break
     }
   }

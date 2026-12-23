@@ -42,13 +42,36 @@ struct ChatDispatchRefusal: LocalizedError {
 public final class ChatDraft {
   /// Everything the `/` menu lists.
   public private(set) var commands: [OrcaComposerCommand] = []
+  /// More commands may come: the first list is on its way, or the Agent still loads.
+  public private(set) var commandsLoading = false
   @ObservationIgnored var commandState = ComposerCommandState()
   func installCommands() {
     let next = commandState.entries
     if commands != next { commands = next }
+    showCommandProgress()
+  }
+  /// - Parameter isFirst: Nothing was ever listed, and the first read has begun.
+  func showCommandProgress(isFirst: Bool = false) {
+    let next = commandState.isPending || isFirst
+    if commandsLoading != next { commandsLoading = next }
   }
   /// Set while the panel of `/resume` is open.
   public internal(set) var pastChats: ChatResume?
+  private static let resume = "/resume "
+  /// What the composer shows. While past chats are open that is the command, and what follows it searches
+  /// them. Any other text closes them. The draft itself stays empty, so no Agent gets the command.
+  public var composerText: String {
+    get { pastChats.map { Self.resume + $0.query } ?? text }
+    set {
+      if let pastChats, newValue.hasPrefix(Self.resume) {
+        let query = String(newValue.dropFirst(Self.resume.count))
+        if pastChats.query != query { pastChats.query = query }
+        return
+      }
+      pastChats = nil
+      text = newValue
+    }
+  }
   public internal(set) var changingOption = false
   @ObservationIgnored public private(set) var chosenSkills: [OrcaComposerCommand] = []
   public func selectSkill(_ command: OrcaComposerCommand) {

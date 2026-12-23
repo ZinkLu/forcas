@@ -59,26 +59,22 @@ struct WaitingAgentMail: View {
           ChatGallery(images: preview.images, callbacks: callbacks).frame(maxWidth: 456)
         }
         HStack(spacing: 8) {
+          if let delivery = QueueDelivery(card, working: turn.working, actions: actions) {
+            WorkerAction(title: delivery.title, prominent: true) { perform { await actions.send(card) } }
+          }
           if resume, let action = actions.resume {
             WorkerAction(title: "Resume") { perform { await action() } }
-          }
-          if actions.removable(card) {
-            WorkerAction(title: "Delete", destructive: true) { perform { await actions.remove(card) } }
           }
           if actions.editable(card) {
             WorkerAction(title: "Edit") { actions.edit(card) }
           }
-          if actions.sendable(card) {
-            WorkerAction(title: turn.working ? "Steer" : "Send", prominent: true) {
-              perform { await actions.send(card) }
-            }
-          } else if !actions.removable(card) && !actions.editable(card) {
-            WorkerAction(title: "Open in Orca", action: actions.openOrca)
+          if actions.removable(card) {
+            WorkerAction(title: "Delete", destructive: true) { perform { await actions.remove(card) } }
           }
         }.disabled(pending)
       }
       .frame(maxWidth: .infinity, alignment: .trailing)
-      .opacity(pending ? 0.65 : 1)
+      .opacity(pending ? 0.45 : 1)
     }
   }
 

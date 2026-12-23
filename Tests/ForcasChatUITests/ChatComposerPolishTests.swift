@@ -318,7 +318,6 @@ final class ChatComposerPolishTests: XCTestCase {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     _ = NSApplication.shared
     var actions = ChatComposerActions()
-    actions.dictate = {}
     actions.clearGoal = {}
     actions.removeTextAttachment = { _ in }
     var queue = QueueActions()
@@ -347,7 +346,6 @@ final class ChatComposerPolishTests: XCTestCase {
       }
       var activeQueue = queue
       activeQueue.resume = nil
-      activeQueue.pause = {}
       activeQueue.sendable = { _ in true }
       var active = sample(working: true, planning: true)
       active.catalog = .init([
@@ -378,7 +376,7 @@ final class ChatComposerPolishTests: XCTestCase {
         ChatComposer(text: .constant("Compare the two layouts."), state: images, actions: actions)
       }
       for (name, menu, height) in [
-        ("model", ComposerMenu.model, 432), ("permission", .permission, 340), ("context", .context, 342)
+        ("harness", ComposerMenu.harness, 432), ("permission", .permission, 340), ("context", .context, 342)
       ] {
         try await render(name, height: height, scheme: scheme, folder: folder) {
           ChatComposer(

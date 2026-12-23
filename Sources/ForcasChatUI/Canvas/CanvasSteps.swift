@@ -375,15 +375,13 @@ extension CanvasProjection {
     func button(_ id: String, _ label: String, primary: Bool = false) {
       buttons.append(.record(["id": .string(id), "label": .string(label), "primary": .flag(primary)]))
     }
+    if let delivery = QueueDelivery(card, working: source.turn.working, actions: actions) {
+      button("send", delivery.title, primary: true)
+    }
     let isHead = source.queue.composer.isEmpty && source.queue.mail.first?.id == card.id
     if isHead, actions.resume != nil { button("resume", "Resume") }
-    if actions.removable(card) { button("delete", "Delete") }
     if actions.editable(card) { button("edit", "Edit") }
-    if actions.sendable(card) {
-      button("send", source.turn.working ? "Steer" : "Send", primary: true)
-    } else if !actions.removable(card), !actions.editable(card) {
-      button("openOrca", "Open in Orca")
-    }
+    if actions.removable(card) { button("delete", "Delete") }
     let row = ChatRow(item: preview.item, images: preview.images)
     let parts = AgentMessagePart.parts(preview.item, workers: source.turn.workerState.sessions)
     guard let message = self.message(parts, row: row, waiting: (preview.images, buttons)) else { return }

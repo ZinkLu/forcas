@@ -15,9 +15,18 @@ enum ForcasApp {
 
 @MainActor
 final class ApplicationDelegate: NSObject, NSApplicationDelegate {
-  private let ui = CompanionUI(store: .init())
+  private let ui = CompanionUI(store: .init(primary: ApplicationDelegate.primary()))
   private var controller: IslandWindowController?
   private lazy var hotKey = GlobalHotKey { [weak self] in self?.controller?.toggle() }
+
+  /// The window draws the panel of `/resume` and the Agents of the composer. Every other host's store
+  /// takes these two from this one.
+  static func primary() -> ForcasStore {
+    let store = ForcasStore()
+    store.drawsPastChats = true
+    store.drawsAgentMenu = true
+    return store
+  }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     SidebarArtwork.configureResourceRoots(AppResources.resourceRoots)

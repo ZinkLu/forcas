@@ -3,6 +3,8 @@ import OrcaProtocol
 import SwiftUI
 
 struct ComposerPressStyle: ButtonStyle {
+  /// How strong the label stays while the button is disabled.
+  var disabled = 0.48
   @Environment(\.accessibilityReduceMotion) private var reduce
   @Environment(\.isEnabled) private var enabled
   @State private var hover = false
@@ -14,7 +16,7 @@ struct ComposerPressStyle: ButtonStyle {
         RoundedRectangle(cornerRadius: 8, style: .continuous)
           .fill(hover && enabled ? Color.primary.opacity(0.045) : Color.clear).allowsHitTesting(false)
       }
-      .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.48)
+      .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : disabled)
       .scaleEffect(!reduce && configuration.isPressed ? 0.94 : 1)
       .animation(reduce ? nil : .spring(duration: 0.18, bounce: 0.22), value: configuration.isPressed)
       .onHover { hover = $0 }
@@ -22,7 +24,9 @@ struct ComposerPressStyle: ButtonStyle {
 }
 
 extension View {
-  func composerControl() -> some View { buttonStyle(ComposerPressStyle()).focusEffectDisabled() }
+  func composerControl(disabled: Double = 0.48) -> some View {
+    buttonStyle(ComposerPressStyle(disabled: disabled)).focusEffectDisabled()
+  }
 
   func composerPopup() -> some View {
     padding(8).glassSurface(.compactPanel)
@@ -90,8 +94,7 @@ struct ComposerDeliveryControls: View {
         Button {
           submit(.message)
         } label: {
-          Image(systemName: "arrow.up").font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(ready ? glass.inverted : glass.tertiary)
+          DesignIcon("send-up").foregroundStyle(ready ? glass.inverted : glass.tertiary)
             .frame(width: 28, height: 28)
             .background(ready ? glass.inkButton : glass.strong, in: Circle())
             .overlay { Circle().strokeBorder(ready ? .clear : glass.subtle, lineWidth: 0.5) }

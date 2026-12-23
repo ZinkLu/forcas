@@ -1,9 +1,9 @@
 import Foundation
-import OrcaProtocol
 import XCTest
 import os
 
 @testable import ForcasCore
+@testable import OrcaProtocol
 
 /// What the `/` menu lists and how it stays fresh, and the past chats that `/resume` opens.
 @MainActor
@@ -64,6 +64,7 @@ final class ComposerFeedTests: XCTestCase {
     await store.loadCommands(for: draft)
     XCTAssertEqual(tokens(store), ["/compact", "$release-notes"])
     XCTAssertTrue(draft.commandState.isPending)
+    XCTAssertTrue(draft.commandsLoading, "The menu says that more may come")
     var scans = await calls(rig, "skills.discover")
     XCTAssertEqual(scans.first?["worktreeId"], "main")
     XCTAssertEqual(scans.first?["agent"], "codex")
@@ -81,6 +82,7 @@ final class ComposerFeedTests: XCTestCase {
     await store.loadCommands(for: draft)
     XCTAssertEqual(tokens(store), ["$deploy"])
     XCTAssertFalse(draft.commandState.isPending)
+    XCTAssertFalse(draft.commandsLoading)
     let after = await calls(rig, "skills.discover")
     XCTAssertEqual(after.count, scans.count)
   }
@@ -218,6 +220,56 @@ final class ComposerFeedTests: XCTestCase {
     XCTAssertEqual(lists[1]["afterFingerprint"]?.stringValue?.count, 64)
     let sent = await calls(rig, "agentSession.send")
     XCTAssertTrue(sent.isEmpty)
+  }
+
+  /// While the panel is open, what follows the command in the composer searches it.
+  func testTheComposerSearchesPastChatsAndAnyOtherTextClosesThem() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    await rig.east.peer.on("aiVault.listSessions") { _ in Self.scan }
+    let store = try await opened(rig)
+    let draft = store.activeDraft
+    draft.composerText = "/resume"
+    XCTAssertEqual(draft.text, "/resume")
+    store.openPastChats(from: draft)
+    let panel = try XCTUnwrap(draft.pastChats)
+    try await until { panel.phase == .ready }
+    XCTAssertEqual(draft.composerText, "/resume ")
+    draft.composerText = "/resume scroll "
+    XCTAssertEqual(draft.composerText, "/resume scroll ", "A space at the end is still being typed")
+    XCTAssertEqual(panel.rows.map(\.title), ["Fix the scroll jump"])
+    XCTAssertEqual(draft.text, "")
+
+    draft.composerText = "/resum"
+    XCTAssertNil(draft.pastChats)
+    XCTAssertEqual(draft.text, "/resum")
+
+    draft.text = "/resume"
+    store.openPastChats(from: draft)
+    store.closePastChats(of: draft)
+    XCTAssertEqual(draft.composerText, "")
+  }
+
+  func testPastChatsSayWhenTheyWereUsed() throws {
+    var utc = Calendar(identifier: .gregorian)
+    utc.timeZone = .gmt
+    let calendar = utc
+    let now = try Date.ISO8601FormatStyle().parse("2026-12-22T09:30:00Z")
+    func age(_ date: String) -> String? {
+      OrcaPastChat(
+        [
+          "agent": "codex", "sessionId": "p", "updatedAt": .string(date),
+          "structuredSession": ["sessionId": "s"]
+        ], workspace: "/srv/app", capabilities: OrcaHostCapabilities(status: [:])
+      )?.age(at: now, in: calendar)
+    }
+    XCTAssertEqual(age("2026-12-22T09:29:40Z"), "now")
+    XCTAssertEqual(age("2026-12-22T09:18:00Z"), "12m")
+    XCTAssertEqual(age("2026-12-22T07:10:00Z"), "2h")
+    XCTAssertEqual(age("2026-12-21T23:50:00Z"), "Yesterday")
+    XCTAssertEqual(age("2026-12-18T12:00:00Z"), "Dec 18")
+    XCTAssertEqual(age("2025-12-31T12:00:00Z"), "Dec 2025")
+    XCTAssertEqual(age("2026-12-22T09:31:00Z"), "now", "A host's clock can be ahead")
   }
 
   func testAChatOrcaStillHasIsRevealedWithoutMovingItsWindow() async throws {

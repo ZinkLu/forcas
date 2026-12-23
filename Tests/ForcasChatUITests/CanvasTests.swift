@@ -35,13 +35,33 @@ final class CanvasTests: XCTestCase {
 
   private func source(
     _ items: [OrcaChatItem], working: Bool = false, actionable: Bool = false,
-    callbacks: ChatCallbacks = .init()
+    callbacks: ChatCallbacks = .init(), queue: [OrcaQueueCard] = [], queueActions: QueueActions = .init()
   ) -> CanvasProjection.Source {
     let parts = items.flatMap(\.fragments)
     return .init(
       segments: ActivitySegment.segments(parts, working: working),
       rows: parts.map { ChatRow(item: $0, actionable: actionable) }, turn: .init(working: working),
-      heads: [:], queue: .init([], transcript: true), queueActions: .init(), callbacks: callbacks)
+      heads: [:], queue: .init(queue, transcript: true), queueActions: queueActions, callbacks: callbacks)
+  }
+
+  /// A waiting message goes out in one way only: into the turn, or as the next one.
+  func testWaitingMailOffersOneWayToSendIt() throws {
+    let mail = try AgentFixtures.queued("mail")
+    var actions = QueueActions()
+    actions.sendable = { _ in true }
+    actions.editable = { _ in true }
+    actions.removable = { _ in true }
+    func labels(working: Bool) -> [String] {
+      let projection = CanvasProjection(source([], working: working, queue: [mail], queueActions: actions))
+      let buttons = projection.rows.first { $0.fields["queue"] != nil }?.fields["queue"]
+      return (buttons?.arrayValue ?? []).compactMap { $0["label"]?.stringValue }
+    }
+    XCTAssertEqual(labels(working: true), ["Steer", "Edit", "Delete"])
+    XCTAssertEqual(labels(working: false), ["Send", "Edit", "Delete"])
+    actions.resume = {}
+    XCTAssertEqual(labels(working: false), ["Send", "Resume", "Edit", "Delete"])
+    actions = QueueActions()
+    XCTAssertEqual(labels(working: true), [], "Nothing to do here is no reason to leave for Orca")
   }
 
   // MARK: - Differences

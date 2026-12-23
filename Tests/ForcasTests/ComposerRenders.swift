@@ -14,8 +14,9 @@ extension OffscreenTests {
     let start: (Int, Int)
     switch name {
     case "composer-permissions": start = (264, 256)
-    case "composer-models": start = (600, 92)
-    default: start = (640, 324)
+    // These two stand on their controls, in the middle of the toolbar.
+    case "composer-harness": start = (452, 140)
+    default: start = (584, 324)
     }
     func ink(_ y: Range<Int>) -> Int {
       var count = 0
@@ -27,7 +28,7 @@ extension OffscreenTests {
       }
       return count
     }
-    XCTAssertGreaterThan(ink(start.1..<(start.1 + 24)), 20, "Menu title must be above the draft")
+    XCTAssertGreaterThan(ink(start.1..<(start.1 + 24)), 20, "The first line must be above the draft")
     XCTAssertGreaterThan(ink(348..<408), 20, "Menu choices must be above the draft")
     XCTAssertEqual(ink(417..<423), 0, "Leave a gap between the menu and draft")
   }
@@ -62,7 +63,7 @@ extension OffscreenTests {
     composer.images = [.init(id: UUID(), title: "Light.png"), .init(id: UUID(), title: "Dark.png")]
     let draft = "Review these changes.\n1. Window sizes\n2. Typography\n3. Toolbar\n4. Dialogs\n5. Files"
     for (label, menu) in [
-      ("models", ComposerMenu.model), ("permissions", .permission), ("context", .context)
+      ("harness", ComposerMenu.harness), ("permissions", .permission), ("context", .context)
     ] {
       for scheme in [ColorScheme.light, .dark] {
         let view = CompanionFrame(ui: ui) {

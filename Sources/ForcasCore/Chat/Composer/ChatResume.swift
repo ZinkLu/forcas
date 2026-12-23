@@ -60,6 +60,22 @@ public final class ChatResume {
   func settle(_ past: OrcaPastChat) { attempts[past.id] = nil }
 }
 
+public extension OrcaPastChat {
+  /// When it was last used: `now`, `12m` or `2h` today, then `Yesterday`, `Dec 18`, or `Dec 2025`.
+  func age(at now: Date = .now, in calendar: Calendar = .current) -> String? {
+    guard let date = updatedAt else { return nil }
+    if date > now || calendar.isDate(date, inSameDayAs: now) { return BotItemRow.age(date, at: now) }
+    if let day = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: day) {
+      return "Yesterday"
+    }
+    let style = Date.FormatStyle(
+      locale: Locale(identifier: "en_US"), calendar: calendar, timeZone: calendar.timeZone
+    ).month(.abbreviated)
+    let isThisYear = calendar.isDate(date, equalTo: now, toGranularity: .year)
+    return date.formatted(isThisYear ? style.day() : style.year())
+  }
+}
+
 /// The last scan of each folder. A host's first one can take minutes.
 struct PastChatScans {
   private var epoch: UUID?

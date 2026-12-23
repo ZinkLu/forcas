@@ -97,6 +97,17 @@ enum GlyphCache {
     return rasterize(vector, size: size, key: key)
   }
 
+  /// The artwork of an Agent for the chat, which has no files of its own.
+  /// - Parameter official: Also asks the registry, which needs the network.
+  static func agentIcons(official: Bool) -> (String, CGFloat) async -> Image? {
+    { agent, size in
+      guard let name = CommandIcons.agent(agent) else { return nil }
+      let bundled = GlyphCache.image(named: name, size: size)
+      let artwork = official ? await GlyphCache.official(name, size: size) ?? bundled : bundled
+      return artwork.map { Image(nsImage: $0) }
+    }
+  }
+
   private static func rasterize(_ vector: NSImage, size: CGFloat, key: NSString) -> NSImage? {
     guard size.isFinite, (1...128).contains(size), let source = vector.representations.first,
       source.size.width > 0, source.size.height > 0

@@ -74,6 +74,7 @@ extension ForcasStore {
       await reading.value
       return
     }
+    draft.showCommandProgress(isFirst: draft.commandState.reported == nil && draft.commands.isEmpty)
     // Closing the menu must not cancel a read that somebody else waits for.
     let task = Task { [weak self] in
       repeat {
@@ -81,6 +82,7 @@ extension ForcasStore {
         await self?.readCommands(for: draft)
       } while draft.commandState.isStale && self?.activeDraft === draft
       draft.commandState.reading = nil
+      draft.showCommandProgress()
     }
     draft.commandState.reading = task
     await task.value
