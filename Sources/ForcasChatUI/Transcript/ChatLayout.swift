@@ -47,33 +47,20 @@ struct ChatLayout<Composer: View>: View {
             roster: roster, state: state, callbacks: history.callbacks,
             limit: limits.roster, expanded: expansion)
         }
-        ZStack {
-          if tailReady {
-            history.id(transcriptID).transition(.identity)
-          } else {
-            Color.clear
+        if let source = history.canvas {
+          ChatCanvas(source: source, session: transcriptID, isLoaded: tailReady, details: presenter)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+          bar(state, limits)
+        } else {
+          ZStack {
+            if tailReady {
+              history.id(transcriptID).transition(.identity)
+            } else {
+              Color.clear
+            }
           }
+          .modifier(HistoryBar { bar(state, limits) })
         }
-        .modifier(
-          HistoryBar {
-            VStack(spacing: 8) {
-              if limits.approvals > 0 {
-                WorkerApprovalStack(state: state, callbacks: history.callbacks, limit: limits.approvals)
-                  .id(state.visit).padding(.horizontal, 16)
-              }
-              composer.onGeometryChange(for: CGFloat.self) {
-                $0.size.height
-              } action: {
-                composerHeight = $0
-              }
-            }
-            .padding(.bottom, !hasComposer && limits.approvals > 0 ? 16 : 0)
-            .onGeometryChange(for: CGFloat.self) {
-              $0.size.height
-            } action: {
-              history.callbacks.dockHeight($0)
-            }
-          })
       }
     }
     .disabled(presenter.detail != nil)
@@ -101,6 +88,32 @@ struct ChatLayout<Composer: View>: View {
       localExpansion = false
     }
     .onChange(of: roster.visible) { _, visible in if !visible { expansion.wrappedValue = false } }
+  }
+
+  /// What stays below the messages, down to the composer.
+  private func bar(_ state: ChatWorkerState, _ limits: ChatDockMetrics) -> some View {
+    let tasks = WorkerRoster(history.turn, source: .provider)
+    return VStack(spacing: 8) {
+      // The native list shows these after the last message.
+      if history.canvas != nil, tasks.visible {
+        ProviderTasks(roster: tasks, state: state, callbacks: history.callbacks).padding(.horizontal, 16)
+      }
+      if limits.approvals > 0 {
+        WorkerApprovalStack(state: state, callbacks: history.callbacks, limit: limits.approvals)
+          .id(state.visit).padding(.horizontal, 16)
+      }
+      composer.onGeometryChange(for: CGFloat.self) {
+        $0.size.height
+      } action: {
+        composerHeight = $0
+      }
+    }
+    .padding(.bottom, !hasComposer && limits.approvals > 0 ? 16 : 0)
+    .onGeometryChange(for: CGFloat.self) {
+      $0.size.height
+    } action: {
+      history.callbacks.dockHeight($0)
+    }
   }
 }
 

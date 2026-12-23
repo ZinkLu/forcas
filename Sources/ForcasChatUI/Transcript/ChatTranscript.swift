@@ -215,14 +215,16 @@ enum ChatTranscriptMetrics {
 public struct ChatTranscript: View {
   private let history: ChatHistory
 
+  /// - Parameter segments: The same records as strips of steps. With them the chat page draws the messages,
+  ///   without them the native list does.
   public init(
     rows: [ChatRow], turn: ChatTurnIndicator = .init(), callbacks: ChatCallbacks = .init(),
     dockedTaskID: String? = nil, queue: QueuePresentation = .init([], transcript: false),
-    queueActions: QueueActions = .init()
+    queueActions: QueueActions = .init(), segments: [ActivitySegment]? = nil
   ) {
     history = ChatHistory(
       rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: dockedTaskID,
-      queue: queue, queueActions: queueActions)
+      queue: queue, queueActions: queueActions, segments: segments)
   }
 
   public var body: some View {
@@ -250,6 +252,8 @@ struct ChatHistory: View {
   private let queueActions: QueueActions
   var turn: ChatTurnIndicator
   let callbacks: ChatCallbacks
+  /// Nil: this list draws the messages itself.
+  let canvas: CanvasProjection.Source?
   @State private var disclosures: [String: Bool] = [:]
   @State private var anchor = TranscriptAnchor()
   @Environment(\.chatReveal) private var reveal
@@ -266,7 +270,7 @@ struct ChatHistory: View {
   public init(
     rows: [ChatRow], turn: ChatTurnIndicator = .init(), callbacks: ChatCallbacks = .init(),
     dockedTaskID: String? = nil, queue: QueuePresentation = .init([], transcript: false),
-    queueActions: QueueActions = .init()
+    queueActions: QueueActions = .init(), segments: [ActivitySegment]? = nil
   ) {
     self.queue = queue
     self.queueActions = queueActions
@@ -281,6 +285,13 @@ struct ChatHistory: View {
     self.turn = turn
     self.turn.suppressBotMarkers = false
     self.callbacks = callbacks
+    if let segments, CanvasPage.url != nil {
+      canvas = .init(
+        segments: segments, rows: rows, turn: turn, heads: threads.heads, queue: queue,
+        queueActions: queueActions, callbacks: callbacks)
+    } else {
+      canvas = nil
+    }
   }
 
   private func earlier(height: CGFloat, automatic: Bool) {
@@ -647,7 +658,7 @@ public struct ChatMessage: View, Equatable {
     guard case .systemNote(let text) = row.item.kind else { return "" }
     return text
   }
-  private static func browserTitle(_ text: String) -> String? {
+  static func browserTitle(_ text: String) -> String? {
     let prefix = "::browser-complete{title=\""
     guard text.utf8.count < 512, text.hasPrefix(prefix), text.hasSuffix("\"}"), !text.contains("\n") else {
       return nil

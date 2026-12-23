@@ -142,7 +142,19 @@ final class CompanionUI: ObservableObject {
   /// when it closed something. False passes Escape on, so it never folds the island by itself.
   var onEscape: (@MainActor () -> Bool)?
   /// Closes the menu or the panel that is open inside the chat or the terminal.
-  var closeMenu: (@MainActor () -> Void)?
+  var closeMenu: (@MainActor () -> Void)? { didSet { isPageMenu = false } }
+  private var isPageMenu = false
+  /// A card in the canvas opens under the pointer. It never takes the place of a menu opened by a click,
+  /// and when it goes, only its own way to close goes with it.
+  func pageMenuChanged(_ close: (@MainActor () -> Void)?) {
+    if let close {
+      guard closeMenu == nil || isPageMenu else { return }
+      closeMenu = close
+      isPageMenu = true
+    } else if isPageMenu {
+      closeMenu = nil
+    }
+  }
   let dock = DockRoom()
   var onOverlayChange: (CompanionOverlay?, CompanionOverlay?) -> Void = { _, _ in }
   var overlayFrame: CGRect = .zero

@@ -80,7 +80,7 @@ private struct ChatPicture: View {
   }
 }
 
-private struct ImageLightbox: View {
+struct ImageLightbox: View {
   let images: [OrcaChatImage]
   let callbacks: ChatCallbacks
   @State var index: Int

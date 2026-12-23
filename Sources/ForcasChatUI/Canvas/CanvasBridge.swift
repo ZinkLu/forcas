@@ -1,0 +1,695 @@
+import AppKit
+import ImageIO
+import OrcaProtocol
+import SwiftUI
+import WebKit
+
+/// The parts of the chat page that stand outside of it.
+@MainActor @Observable
+final class CanvasScreen {
+  struct Lightbox: Identifiable {
+    let id = UUID()
+    let images: [OrcaChatImage]
+    let index: Int
+  }
+
+  /// The reader has moved away from the newest message.
+  var isAway = false
+  var lightbox: Lightbox?
+  @ObservationIgnored weak var bridge: CanvasBridge?
+}
+
+/// The bundled page. Nothing else is ever loaded into the canvas.
+enum CanvasPage {
+  /// Packaged apps have `Canvas/` in `Contents/Resources`, debug and test runs in the module's bundle.
+  static let url: URL? = {
+    let isApp = Bundle.main.bundleIdentifier == "ai.forcas.app"
+    let bundles = isApp ? [Bundle.main] : [Bundle.module, Bundle.main]
+    return bundles.lazy.compactMap {
+      $0.url(forResource: "index", withExtension: "html", subdirectory: "Canvas")
+    }.first?.standardizedFileURL
+  }()
+
+  /// Formulas come from `Render/`, next to `Canvas/`.
+  static var folder: URL? { url?.deletingLastPathComponent().deletingLastPathComponent() }
+}
+
+final class CanvasWebView: WKWebView {
+  /// WebKit offers to reload the page or to open pictures in windows. Only what fits text stays.
+  private static let kept: Set<String> = [
+    "WKMenuItemIdentifierCopy", "WKMenuItemIdentifierLookUp", "WKMenuItemIdentifierTranslate",
+    "WKMenuItemIdentifierShareMenu", "WKMenuItemIdentifierSpeechMenu"
+  ]
+
+  override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
+    super.willOpenMenu(menu, with: event)
+    menu.items.removeAll { !Self.kept.contains($0.identifier?.rawValue ?? "") }
+  }
+
+  /// WebKit has no public way to leave out the background of a `WKWebView`. This is the only place that
+  /// uses the private one, and without it the page is only less transparent.
+  func clearBackground() {
+    guard responds(to: NSSelectorFromString("_setDrawsBackground:")) else { return }
+    setValue(false, forKey: "drawsBackground")
+  }
+}
+
+/// Keeps the page equal to the chat, and turns clicks in the page into the callbacks of the native list.
+/// Rows go in and actions come out. Tokens, host addresses and paths stay on this side.
+@MainActor
+final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+  struct Look: Equatable {
+    var isDark = false
+    var hasContrast = false
+    var isSolid = false
+    var isPaused = false
+
+    var op: JSONValue {
+      [
+        "op": "environment", "theme": .string(isDark ? "dark" : "light"), "contrast": .bool(hasContrast),
+        "solid": .bool(isSolid), "paused": .bool(isPaused)
+      ]
+    }
+  }
+
+  struct Update {
+    /// Nil for a chat that has no id yet.
+    let session: String?
+    /// The history of this chat is here.
+    let isLoaded: Bool
+    let source: CanvasProjection.Source
+    let look: Look
+    let visuals: VisualPresenter
+    let details: WorkerPanelPresenter
+  }
+
+  private struct ItemKey: Equatable {
+    let visit: UUID?
+    let generation: Int
+  }
+
+  /// Text that arrives in between waits, so the page draws one larger piece instead of many small ones.
+  static let pace = Duration.milliseconds(60)
+  static let patience = Duration.milliseconds(300)
+
+  let screen: CanvasScreen
+  private(set) weak var webView: CanvasWebView?
+  private(set) var projection: CanvasProjection?
+  /// The page has drawn this chat.
+  private(set) var isPainted = false
+  private var update: Update?
+  private var memory = CanvasProjection.Memory()
+  /// Stands for the chat in the page. The real id stays here.
+  private var token = UUID().uuidString
+  private var revision = 0
+  /// What the page has. Nil until it was sent as a whole.
+  private var sent: [CanvasRow]?
+  private var sentLook: Look?
+  private var sentOlder = false
+  private var isReady = false
+  private var isSending = false
+  private var needsFlush = false
+  private var failures = 0
+  private var lastSent = ContinuousClock.now - .seconds(1)
+  private var timer: Task<Void, Never>?
+  private var curtain: Task<Void, Never>?
+  private var extra: [JSONValue] = []
+  private var isWaitingForOlder = false
+  private var isMenuOpen = false
+  private var reveal: String?
+  private var offered: Set<String> = []
+  private var readItems: [String: ItemKey] = [:]
+  private var readOutputs: [String: OrcaChatItem] = [:]
+  private var icons: [String: String] = [:]
+
+  init(screen: CanvasScreen) {
+    self.screen = screen
+    super.init()
+    screen.bridge = self
+  }
+
+  private var callbacks: ChatCallbacks? { update?.source.callbacks }
+
+  // MARK: - The view
+
+  func makeView() -> CanvasWebView {
+    let configuration = WKWebViewConfiguration()
+    configuration.websiteDataStore = .nonPersistent()
+    configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+    configuration.userContentController.add(self, name: "canvas")
+    let view = CanvasWebView(frame: .zero, configuration: configuration)
+    webView = view
+    view.navigationDelegate = self
+    view.focusRingType = .none
+    view.allowsLinkPreview = false
+    view.allowsMagnification = false
+    view.clearBackground()
+    // Files that are dropped on the chat belong to the composer.
+    view.unregisterDraggedTypes()
+    load()
+    return view
+  }
+
+  private func load() {
+    isReady = false
+    isSending = false
+    sent = nil
+    guard let page = CanvasPage.url, let folder = CanvasPage.folder else { return }
+    webView?.loadFileURL(page, allowingReadAccessTo: folder)
+  }
+
+  func dismantle(_ view: CanvasWebView) {
+    timer?.cancel()
+    curtain?.cancel()
+    setMenu(open: false)
+    view.stopLoading()
+    view.configuration.userContentController.removeScriptMessageHandler(forName: "canvas")
+    view.navigationDelegate = nil
+    isReady = false
+    update = nil
+  }
+
+  // MARK: - Swift to the page
+
+  func show(_ next: Update) {
+    let isOther = update.map { $0.session != next.session } ?? true
+    update = next
+    if isOther { begin() }
+    flushSoon()
+  }
+
+  private func begin() {
+    token = UUID().uuidString
+    memory = .init()
+    sent = nil
+    projection = nil
+    extra = []
+    offered = []
+    readItems = [:]
+    readOutputs = [:]
+    isWaitingForOlder = false
+    isPainted = false
+    reveal = nil
+    // The state of SwiftUI must not change while it asks for this view.
+    Task { [weak self] in
+      guard let self else { return }
+      setMenu(open: false)
+      if screen.isAway { screen.isAway = false }
+    }
+    // The old chat stays for a moment, so a quick change shows no empty frame.
+    curtain?.cancel()
+    curtain = Task { [weak self] in
+      try? await Task.sleep(for: Self.patience)
+      guard !Task.isCancelled, let self, !isPainted, sent == nil else { return }
+      webView?.alphaValue = 0
+    }
+  }
+
+  private func flushSoon() {
+    needsFlush = true
+    guard isReady, !isSending, timer == nil else { return }
+    let wait = Self.pace - (ContinuousClock.now - lastSent)
+    guard wait > .zero else {
+      // Not within the update of SwiftUI that brought the change.
+      timer = Task { [weak self] in self?.flush() }
+      return
+    }
+    timer = Task { [weak self] in
+      try? await Task.sleep(for: wait)
+      guard !Task.isCancelled else { return }
+      self?.flush()
+    }
+  }
+
+  private var canLoadOlder: Bool { callbacks?.loadEarlier != nil || callbacks?.earlier != nil }
+
+  private func flush() {
+    timer = nil
+    guard isReady, !isSending, needsFlush, let update, update.isLoaded else { return }
+    needsFlush = false
+    let next = CanvasProjection(update.source, memory)
+    projection = next
+    let now = Date().timeIntervalSince1970 * 1000
+    var ops: [JSONValue] = []
+    if let sent {
+      ops = CanvasDiff.ops(from: sent, to: next.rows, older: canLoadOlder, now: now)
+      let hasPrepended = ops.contains { $0["op"] == "prepend" }
+      if hasPrepended { isWaitingForOlder = false }
+      if !hasPrepended, !isWaitingForOlder, sentOlder != canLoadOlder {
+        ops.append(["op": "prepend", "rows": [], "older": .bool(canLoadOlder)])
+      }
+    } else {
+      let open = (update.source.callbacks.disclosures?.wrappedValue ?? [:]).filter(\.value).keys.sorted()
+      let rows = next.rows.map { $0.json(now: now) }
+      ops.append([
+        "op": "reset", "rows": .array(rows), "open": .array(open.map(JSONValue.string)),
+        "older": .bool(canLoadOlder)
+      ])
+      sentLook = nil
+      isWaitingForOlder = false
+    }
+    if !isWaitingForOlder { sentOlder = canLoadOlder }
+    if sentLook != update.look {
+      sentLook = update.look
+      ops.append(update.look.op)
+    }
+    ops += extra
+    extra = []
+    if let reveal, let row = next.places[reveal] {
+      ops.append(["op": "reveal", "id": .string(row)])
+      self.reveal = nil
+    }
+    if let id = next.keyboard, offered.insert(id).inserted, takesKeyboard() {
+      ops.append(["op": "focus", "id": .string(id)])
+    }
+    sent = next.rows
+    readMissing(next)
+    guard !ops.isEmpty else { return }
+    send(ops)
+  }
+
+  private func send(_ ops: [JSONValue]) {
+    revision += 1
+    let batch: JSONValue = [
+      "session": .string(token), "rev": .int(Int64(revision)), "ops": .array(ops)
+    ]
+    guard let webView, let text = try? batch.encodeToString() else { return }
+    isSending = true
+    lastSent = .now
+    let isFirst = !isPainted
+    let session = token
+    Task { [weak self] in
+      let isDone = await Self.apply(text, in: webView)
+      guard let self else { return }
+      isSending = false
+      if isDone {
+        failures = 0
+        if isFirst, session == token { lift(after: Self.patience) }
+        if needsFlush { flushSoon() }
+      } else {
+        recover()
+      }
+    }
+  }
+
+  /// The text is an argument, never a part of the script.
+  private static func apply(_ batch: String, in view: WKWebView) async -> Bool {
+    do {
+      _ = try await view.callAsyncJavaScript(
+        "window.forcas.apply(JSON.parse(batch));", arguments: ["batch": batch], in: nil, contentWorld: .page)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  private func recover() {
+    guard isReady else { return }
+    failures += 1
+    sent = nil
+    if failures > 2 {
+      failures = 0
+      load()
+    } else {
+      flushSoon()
+    }
+  }
+
+  /// A hidden window draws nothing and so never says that it did.
+  private func lift(after delay: Duration) {
+    let session = token
+    curtain?.cancel()
+    curtain = Task { [weak self] in
+      try? await Task.sleep(for: delay)
+      guard !Task.isCancelled, let self, session == token else { return }
+      painted()
+    }
+  }
+
+  private func painted() {
+    curtain?.cancel()
+    isPainted = true
+    webView?.alphaValue = 1
+  }
+
+  /// A question may take the keyboard from an empty composer, never from words that are being written.
+  private func takesKeyboard() -> Bool {
+    guard let webView, let window = webView.window, window.isKeyWindow else { return false }
+    if let text = window.firstResponder as? NSText, !text.string.isEmpty { return false }
+    return window.firstResponder === webView || window.makeFirstResponder(webView)
+  }
+
+  func jumpToLatest() {
+    extra.append(["op": "latest"])
+    flushSoon()
+  }
+
+  func jump(to message: String) {
+    reveal = message
+    flushSoon()
+  }
+
+  private func closeMenu() {
+    isMenuOpen = false
+    extra.append(["op": "closeMenu"])
+    flushSoon()
+  }
+
+  // MARK: - Reads the page waits for
+
+  private func readMissing(_ next: CanvasProjection) {
+    let session = token
+    if let read = callbacks?.viewDetails {
+      for item in next.wanted where readOutputs[item.id] != item {
+        readOutputs[item.id] = item
+        Task { [weak self] in
+          let result = await read(item)
+          let detail = ToolDetail(result, for: item)
+          guard let self, session == token else { return }
+          if let detail, detail.output != nil {
+            memory.outputs[item.id] = .loaded(detail)
+          } else {
+            memory.outputs[item.id] = .failed(item)
+          }
+          flushSoon()
+        }
+      }
+    }
+    guard let read = callbacks?.botQuestion, let state = update?.source.turn.workerState else { return }
+    let key = ItemKey(visit: state.visit, generation: state.questionGeneration)
+    for uid in next.items where readItems[uid] != key {
+      readItems[uid] = key
+      Task { [weak self] in
+        let result = await read(uid)
+        guard let self, session == token, readItems[uid] == key else { return }
+        if let result, result.uid == uid {
+          memory.questions[uid] = .known(result)
+        } else if memory.questions[uid] == nil {
+          memory.questions[uid] = .unavailable
+        }
+        flushSoon()
+      }
+    }
+  }
+
+  private func deliver(_ key: String, _ picture: CanvasPicture?) {
+    guard let picture else {
+      extra.append(["op": "asset", "key": .string(key), "src": .null])
+      flushSoon()
+      return
+    }
+    extra.append(
+      .record([
+        "op": "asset", "key": .string(key), "src": .string(picture.source),
+        "width": .number(picture.size.map { Int($0.width.rounded()) }),
+        "height": .number(picture.size.map { Int($0.height.rounded()) })
+      ]))
+    flushSoon()
+  }
+
+  private func loadAsset(_ key: String, _ kind: CanvasAction.Asset, text: String?, width: Double) {
+    guard let callbacks else { return }
+    let session = token
+    let isDark = update?.look.isDark == true
+    let image = projection?.pictures[key].map { $0.images[$0.index] }
+    Task { [weak self] in
+      var picture: CanvasPicture?
+      switch kind {
+      case .image:
+        if let image, let data = await callbacks.loadImage(image) {
+          picture = await CanvasPicture.thumbnail(data)
+        }
+      case .mermaid:
+        let snapshot = VisualSnapshotKey(kind: .diagram(text ?? ""), dark: isDark, width: width)
+        if let drawn = await ChatVisualRenderer.shared.render(snapshot) {
+          picture = await CanvasPicture.png(drawn.image, size: drawn.size)
+        }
+      case .icon:
+        if let text { picture = await self?.icon(text, callbacks) }
+      }
+      guard let self, session == token else { return }
+      deliver(key, picture)
+    }
+  }
+
+  private func icon(_ agent: String, _ callbacks: ChatCallbacks) async -> CanvasPicture? {
+    if let known = icons[agent] { return CanvasPicture(source: known) }
+    guard let icon = await callbacks.workerIcon?(agent, 16) else { return nil }
+    // The page uses it as a mask, so only its shape matters.
+    let renderer = ImageRenderer(
+      content: icon.resizable().renderingMode(.template).interpolation(.high).scaledToFit()
+        .frame(width: 16, height: 16).foregroundStyle(.black))
+    renderer.scale = 3
+    guard let image = renderer.cgImage, let picture = await CanvasPicture.png(image) else { return nil }
+    icons[agent] = picture.source
+    return picture
+  }
+
+  // MARK: - The page to Swift
+
+  func webView(
+    _ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+    decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
+  ) {
+    let isPage =
+      navigationAction.request.url?.standardizedFileURL == CanvasPage.url
+      && navigationAction.targetFrame?.isMainFrame == true
+    decisionHandler(isPage ? .allow : .cancel)
+  }
+
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    guard webView.url?.standardizedFileURL == CanvasPage.url else { return }
+    isReady = true
+    flushSoon()
+  }
+
+  func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+    timer?.cancel()
+    timer = nil
+    load()
+  }
+
+  func userContentController(
+    _ userContentController: WKUserContentController, didReceive message: WKScriptMessage
+  ) {
+    guard message.webView === webView, message.frameInfo.isMainFrame, message.name == "canvas",
+      message.frameInfo.request.url?.standardizedFileURL == CanvasPage.url,
+      let text = message.body as? String, text.utf8.count <= CanvasAction.longestMessage,
+      let raw = try? JSONValue.decode(from: text), let action = CanvasAction(raw)
+    else { return }
+    receive(action)
+  }
+
+  func receive(_ action: CanvasAction) {
+    switch action {
+    case .painted(let session):
+      if session == token { painted() }
+      return
+    case .resync(let session):
+      if session == token {
+        sent = nil
+        flushSoon()
+      }
+      return
+    case .menu(let isOpen):
+      setMenu(open: isOpen)
+      return
+    default: break
+    }
+    // Until the new chat is drawn, a click still means the old one.
+    guard isPainted, let update, let projection else { return }
+    let callbacks = update.source.callbacks
+    switch action {
+    case .painted, .resync, .menu: break
+    case .latest(let isShown): if screen.isAway != isShown { screen.isAway = isShown }
+    case .answerItem(let uid, let id, let answers):
+      guard let question = projection.questions[uid], question.eventId == id,
+        answers.count == max(1, question.decisions.count),
+        BotItemAnswer(question, picks: answers.itemPicks) != nil, let send = callbacks.answerItem
+      else { return }
+      Task { [weak self] in
+        await send(uid, question, answers.itemPicks)
+        self?.flushSoon()
+      }
+    case .decide(let id, let option):
+      guard let row = projection.prompts[id], case .approval(_, _, let options, _, _) = row.item.kind,
+        let choice = options.first(where: { $0.id == option })
+      else { return }
+      attempt(row, choice) { await callbacks.decide(row.item, choice) }
+    case .answerQuestion(let id, let picks):
+      guard let row = projection.prompts[id], let answers = picks.answers(to: row.item.detail.questions)
+      else { return }
+      attempt(row, nil) { await callbacks.answer(row.item, answers) }
+    case .cancelPrompt(let id):
+      guard let row = projection.prompts[id], let cancel = callbacks.cancelPrompt,
+        callbacks.canCancelPrompt(row.item)
+      else { return }
+      Task { await cancel(row.item) }
+    case .openWorker(let link):
+      if let open = callbacks.openWorker { open(link) } else { callbacks.openOrca() }
+    case .openReport(let dispatch):
+      if let dispatch, callbacks.workerResult != nil {
+        update.details(.report(dispatch))
+      } else {
+        callbacks.openOrca()
+      }
+    case .openAgent(let id):
+      if projection.agents.contains(id) { update.details(.subagent(id)) }
+    case .openPreview(let file, let title):
+      if let open = callbacks.openPreview {
+        open(file, title)
+      } else {
+        update.visuals.open(VisualTarget(id: UUID(), file: file, title: title, callbacks: callbacks))
+      }
+    case .openImage(let key):
+      if let picture = projection.pictures[key] {
+        screen.lightbox = .init(images: picture.images, index: picture.index)
+      }
+    case .openFile(let key): if let path = projection.files[key] { callbacks.openFile?(path) }
+    case .openLink(let url): callbacks.openURL?(url)
+    case .openOrca: callbacks.openOrca()
+    case .copy(let text): callbacks.copy(text)
+    case .loadOlder(let session): if session == token { loadOlder(callbacks) }
+    case .asset(let key, let kind, let text, let width): loadAsset(key, kind, text: text, width: width)
+    case .detail(let step):
+      memory.asked.insert(step)
+      flushSoon()
+    case .rewind(let id):
+      if let row = projection.messages[id], UserBubble.canRewind(row, callbacks) {
+        UserBubble.rewind(row, callbacks)
+      }
+    case .choose(let id, let choice): choose(choice, for: id, projection, update.source)
+    case .disclosure(let key, let isOpen): callbacks.disclosures?.wrappedValue[key] = isOpen
+    }
+  }
+
+  private func choose(
+    _ choice: String, for id: String, _ projection: CanvasProjection, _ source: CanvasProjection.Source
+  ) {
+    let actions = source.queueActions
+    let callbacks = source.callbacks
+    guard let card = projection.mail[id] else {
+      if choice == "retry", let row = projection.prompts[id], let option = memory.attempts[id]?.option {
+        attempt(row, option) { await callbacks.decide(row.item, option) }
+      } else if choice == "openOrca" {
+        callbacks.openOrca()
+      }
+      return
+    }
+    switch choice {
+    case "resume": if let resume = actions.resume { Task { await resume() } }
+    case "delete": if actions.removable(card) { Task { await actions.remove(card) } }
+    case "edit": if actions.editable(card) { actions.edit(card) }
+    case "send": if actions.sendable(card) { Task { await actions.send(card) } }
+    case "openOrca": actions.openOrca()
+    default: break
+    }
+  }
+
+  /// Locks the card while the answer is on its way. Whether it was taken shows in the journal, or in the
+  /// card that can be answered again.
+  private func attempt(
+    _ row: ChatRow, _ option: OrcaPromptOption?, _ send: @escaping @MainActor () async -> Void
+  ) {
+    guard row.actionable, memory.attempts[row.id]?.state != .sending else { return }
+    let session = token
+    memory.attempts[row.id] = .init(item: row.item, option: option)
+    flushSoon()
+    Task { [weak self] in
+      await send()
+      // The next update of the view says whether the card can be answered again.
+      try? await Task.sleep(for: Self.pace)
+      self?.advance(row, to: .sent, in: session)
+      try? await Task.sleep(for: .seconds(10))
+      self?.advance(row, to: .overdue, in: session)
+    }
+  }
+
+  private func advance(_ row: ChatRow, to state: CanvasProjection.Attempt.State, in session: String) {
+    guard session == token, let attempt = memory.attempts[row.id], attempt.item == row.item,
+      state == .sent || attempt.state == .sent
+    else { return }
+    memory.attempts[row.id]?.state = state
+    flushSoon()
+  }
+
+  private func loadOlder(_ callbacks: ChatCallbacks) {
+    guard !isWaitingForOlder, canLoadOlder else { return }
+    isWaitingForOlder = true
+    let session = token
+    Task { [weak self] in
+      var isLoaded = true
+      if let load = callbacks.loadEarlier { isLoaded = await load() } else { await callbacks.earlier?() }
+      // Rows that arrived reach the page with the next update of the view, and answer it themselves.
+      try? await Task.sleep(for: Self.pace * 2)
+      guard let self, session == token, isWaitingForOlder else { return }
+      isWaitingForOlder = false
+      sentOlder = canLoadOlder
+      // Reaching the first message is no failure.
+      let hasFailed = !isLoaded && canLoadOlder
+      extra.append([
+        "op": "prepend", "rows": [], "older": .bool(canLoadOlder), "failed": .bool(hasFailed)
+      ])
+      flushSoon()
+    }
+  }
+
+  /// ⌘W closes a card of the page before it closes the chat.
+  private func setMenu(open isOpen: Bool) {
+    guard isOpen != isMenuOpen else { return }
+    isMenuOpen = isOpen
+    guard isOpen else {
+      callbacks?.menuChanged(nil)
+      return
+    }
+    callbacks?.menuChanged { [weak self] in self?.closeMenu() }
+  }
+}
+
+/// A picture as the page takes it: a `data:` address, because the page may load nothing.
+struct CanvasPicture: Sendable {
+  let source: String
+  var size: CGSize?
+
+  /// Twice the widest place a picture has in the chat.
+  static let mostPixels = 800
+
+  static func thumbnail(_ data: Data) async -> Self? {
+    await Task.detached(priority: .utility) { () -> CanvasPicture? in
+      guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+      let options: [CFString: CFTypeRef] = [
+        kCGImageSourceCreateThumbnailFromImageAlways: kCFBooleanTrue,
+        kCGImageSourceThumbnailMaxPixelSize: mostPixels as CFNumber,
+        kCGImageSourceCreateThumbnailWithTransform: kCFBooleanTrue,
+        kCGImageSourceShouldCacheImmediately: kCFBooleanTrue
+      ]
+      guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+        return nil
+      }
+      let plain: [CGImageAlphaInfo] = [.none, .noneSkipFirst, .noneSkipLast]
+      let isOpaque = plain.contains(image.alphaInfo)
+      return encode(image, as: isOpaque ? "jpeg" : "png", size: nil)
+    }.value
+  }
+
+  static func png(_ image: CGImage, size: CGSize? = nil) async -> Self? {
+    await Task.detached(priority: .utility) { () -> CanvasPicture? in
+      encode(image, as: "png", size: size)
+    }.value
+  }
+
+  private static func encode(_ image: CGImage, as type: String, size: CGSize?) -> Self? {
+    let data = NSMutableData()
+    let kind = "public.\(type)" as CFString
+    guard let file = CGImageDestinationCreateWithData(data as CFMutableData, kind, 1, nil) else {
+      return nil
+    }
+    let quality = 0.85
+    let options: [CFString: CFTypeRef] = [
+      kCGImageDestinationLossyCompressionQuality: quality as CFNumber
+    ]
+    CGImageDestinationAddImage(file, image, options as CFDictionary)
+    guard CGImageDestinationFinalize(file) else { return nil }
+    return Self(source: "data:image/\(type);base64," + (data as Data).base64EncodedString(), size: size)
+  }
+}

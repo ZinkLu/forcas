@@ -13,7 +13,7 @@ struct UserBubble: View {
   @State private var hovering = false
   @State private var copied = false
 
-  private var rewindable: Bool {
+  static func canRewind(_ row: ChatRow, _ callbacks: ChatCallbacks) -> Bool {
     let item = row.item
     return callbacks.submissionProblems[item.origin] == nil && item.scope.agent == nil
       && item.detail.sender == nil && item.detail.userOrigin == nil
@@ -23,6 +23,7 @@ struct UserBubble: View {
         return false
       }
   }
+  private var rewindable: Bool { Self.canRewind(row, callbacks) }
 
   var body: some View {
     let references = ChatReferences(text, editing: false)
@@ -104,11 +105,19 @@ struct UserBubble: View {
       }
       .frame(maxWidth: .infinity, alignment: .trailing)
   }
-  private var hasRewind: Bool {
+  private static func hasRewind(_ row: ChatRow, _ callbacks: ChatCallbacks) -> Bool {
     callbacks.rewind != nil && callbacks.rewindableItems?.contains(row.item.origin) != false
   }
-  private var rewindTitle: String { hasRewind ? "Rewind…" : "Rewind in Orca ↗" }
-  private func rewind() {
-    if hasRewind, let action = callbacks.rewind { action(row.item) } else { callbacks.openOrca() }
+  static func rewindTitle(_ callbacks: ChatCallbacks, for row: ChatRow) -> String {
+    hasRewind(row, callbacks) ? "Rewind…" : "Rewind in Orca ↗"
   }
+  static func rewind(_ row: ChatRow, _ callbacks: ChatCallbacks) {
+    if hasRewind(row, callbacks), let action = callbacks.rewind {
+      action(row.item)
+    } else {
+      callbacks.openOrca()
+    }
+  }
+  private var rewindTitle: String { Self.rewindTitle(callbacks, for: row) }
+  private func rewind() { Self.rewind(row, callbacks) }
 }

@@ -18,6 +18,8 @@ final class ChatCallbackBox {
 public struct ChatCallbacks {
   public var cancelPrompt: ((OrcaChatItem) async -> Void)?
   public var canCancelPrompt: (OrcaChatItem) -> Bool = { _ in false }
+  /// Whether a prompt can be answered here at this very moment. Nil: what its row says.
+  public var canAnswer: ((OrcaChatItem) -> Bool)?
   public var decide: (OrcaChatItem, OrcaPromptOption) async -> Void = { _, _ in }
   public var answer: (OrcaChatItem, [OrcaQuestionAnswer]) async -> Void = { _, _ in }
   public var loadImage: (OrcaChatImage) async -> Data? = { _ in nil }
@@ -31,9 +33,15 @@ public struct ChatCallbacks {
   public var disclosures: Binding<[String: Bool]>?
   public var submissionProblems: [String: String] = [:]
   public var earlier: (() async -> Void)?
+  /// The same for the canvas, which offers to try again itself. False: nothing could be read.
+  public var loadEarlier: (() async -> Bool)?
+  /// Takes what closes the menu or card that is open in the canvas, and nil once it is closed.
+  public var menuChanged: ((@MainActor () -> Void)?) -> Void = { _ in }
   public var openFile: ((String) -> Void)?
   public var viewDetails: ((OrcaChatItem) async -> OrcaChatItem?)?
   public var openURL: ((URL) -> Void)?
+  /// Opens a page the Agent drew, by its file name and title. Nil: it opens over the chat.
+  public var openPreview: ((String, String) -> Void)?
   /// Supplied only by hosts with the corresponding command. A child stop
   /// must never fall through to cancellation of the parent turn.
   public var workerIcon: ((String, CGFloat) async -> Image?)?

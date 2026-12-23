@@ -138,13 +138,16 @@ private struct SessionTranscriptPane: View {
   let tailReady: Bool
   let requestRewind: (ChatRewindRequest) -> Void
   @Environment(\.allowsRuntimeRequests) private var runtime
+  /// `defaults write ai.forcas.app chatCanvas -bool NO` brings the native list back, to compare the two.
+  @AppStorage("chatCanvas") private var drawsCanvas = true
 
   var body: some View {
     let presentation = QueuePresentation(
       draft.queue.cards, editing: draft.editor?.card.id, transcript: tailReady)
     ChatTranscript(
       rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: taskItem?.id,
-      queue: presentation, queueActions: .chat(session: session, draft: draft, ui: ui)
+      queue: presentation, queueActions: .chat(session: session, draft: draft, ui: ui),
+      segments: runtime && drawsCanvas ? session.segments : nil
     ).composerDock(transcriptID: transcriptID, tailReady: tailReady) {
       SessionComposerDock(
         ui: ui, session: session, draft: draft, taskItem: taskItem,
@@ -206,6 +209,7 @@ private struct SessionTranscriptPane: View {
     output.submissionProblems = session.submissionProblems
     let source = session.chatImageSource
     let id = session.activeSessionId
+    output.canAnswer = session.canAnswer
     output.canCancelPrompt = session.canCancelPrompt
     output.cancelPrompt = { [session, draft] item in
       guard session.activeDraft === draft else { return }
@@ -234,6 +238,7 @@ private struct SessionTranscriptPane: View {
       if let close { ui?.closeMenu = { _ = close() } }
     }
     output.dockHeight = { [weak ui] in ui?.dock.height = $0 }
+    output.menuChanged = { [weak ui] in ui?.pageMenuChanged($0) }
     output.openOrca = ui.openOrca
     output.workerIcon = { [runtime] agent, size in
       guard let name = CommandIcons.agent(agent) else { return nil }
@@ -292,6 +297,7 @@ private struct SessionTranscriptPane: View {
     }
     if session.canLoadEarlier {
       output.earlier = { [session, draft] in _ = await session.loadEarlier(for: draft) }
+      output.loadEarlier = { [session, draft] in await session.loadEarlier(for: draft) }
     }
     if ui.store.mode == .projects {
       output.openFile = { [ui, session, draft] path in

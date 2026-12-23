@@ -1,0 +1,481 @@
+import Foundation
+import OrcaProtocol
+
+/// Strips, mail and quiet lines of the chat page.
+extension CanvasProjection {
+  // MARK: - Strips
+
+  mutating func add(_ stack: ActivityStack, id: String) {
+    for step in stack.steps {
+      places[step.id] = id
+      places[step.item.id] = id
+    }
+    let failed = Set(stack.failures.map(\.id))
+    var steps = stack.steps.map { step($0, failed: failed.contains($0.id)) }
+    var since: Double?
+    if let last = stack.steps.last, last.state == .running { since = last.item.observedAt }
+    switch stack.transient {
+    case .writing(let item):
+      steps.append(["id": .string(item.id), "kind": "text", "verb": "Writing", "state": "running"])
+      since = item.observedAt
+    case .compacting:
+      steps.append(["id": "compacting", "kind": "compaction", "verb": "Compacting", "state": "running"])
+    case nil: break
+    }
+    append(
+      CanvasRow(
+        id, "stack", since: since,
+        [
+          "steps": .array(steps), "summary": .string(Self.summary(stack)), "totals": .string(stack.totals)
+        ]))
+  }
+
+  /// The page writes how many steps failed in front of this by itself, in red.
+  static func summary(_ stack: ActivityStack) -> String {
+    guard !stack.isRunning, !stack.stopped, !stack.failures.isEmpty else { return stack.summary }
+    let count = "\(stack.steps.count) step" + (stack.steps.count == 1 ? "" : "s")
+    return [count, ActivityStack.time(stack.elapsed)].compactMap { $0 }.joined(separator: " · ")
+  }
+
+  static func verb(_ kind: ActivityStep.Kind, running: Bool) -> String {
+    switch kind {
+    case .thought: running ? "Thinking" : "Thought"
+    case .read: running ? "Reading" : "Read"
+    case .search: running ? "Searching" : "Searched"
+    case .edit: running ? "Editing" : "Edited"
+    case .run: running ? "Running" : "Ran"
+    case .web: running ? "Browsing" : "Browsed"
+    case .mcp: running ? "Using" : "Used"
+    case .subagent: "Subagent"
+    case .tasks: "Tasks"
+    case .text: running ? "Writing" : "Note"
+    case .compaction: running ? "Compacting" : "Compacted"
+    }
+  }
+
+  private mutating func step(_ step: ActivityStep, failed: Bool) -> JSONValue {
+    let item = step.item
+    let isRunning = step.state == .running
+    var target = step.subject
+    var results: [String] = []
+    let content: StepContent
+    var agent: String?
+    switch step.kind {
+    case .thought:
+      if case .reasoning(let text, _) = item.kind {
+        target = Self.line(text)
+        content = text.isEmpty ? .init() : .init(["type": "thought", "text": .string(text)])
+      } else {
+        content = .init()
+      }
+    case .text:
+      target = nil
+      content = .init(["type": "text", "text": .string(Self.words(item))], always: true)
+    case .tasks:
+      let tasks = item.acceptedTasks
+      if let tasks, !tasks.entries.isEmpty { results.append("\(tasks.completed)/\(tasks.entries.count)") }
+      content = .init(tasks.map { Self.tasks($0) })
+    case .edit: content = patches(step)
+    case .compaction:
+      target = nil
+      content = .init()
+    case .subagent:
+      if let card = item.card {
+        let id = card.body["id"]?.stringValue
+        agent = id.flatMap { source.heads[$0] == nil ? nil : $0 }
+        target = SubagentEntry(card.body)?.label ?? card.title
+        content = .init()
+      } else {
+        content = output(of: item)
+      }
+    case .read, .search, .run, .web, .mcp: content = output(of: item)
+    }
+    if let agent { agents.insert(agent) }
+
+    if case .tool(let tool) = item.annotation, let exit = tool.exitCode, exit != 0 {
+      results.append("Exit \(exit)")
+    }
+    if let short = Self.shortResult(item) { results.append(short) }
+    if step.state == .stopped { results.append("Stopped") }
+    if let time = ActivityStack.time(step.duration) { results.append(time) }
+
+    let isOpen =
+      failed || memory.asked.contains(step.id)
+      || source.callbacks.disclosures?.wrappedValue["step:" + step.id] == true
+    if isOpen, !failed || memory.asked.contains(step.id) { wanted += content.missing }
+    let images = step.details.compactMap { detail -> OrcaChatImage? in
+      guard case .image(let image) = detail.annotation else { return nil }
+      return image
+    }
+    let changes = step.changes
+    return .record([
+      "id": .string(step.id), "kind": .string(step.kind.rawValue),
+      "verb": .string(Self.verb(step.kind, running: isRunning)),
+      "target": .words(target.map { String($0.prefix(400)) }),
+      "detail": .words(results.joined(separator: " · ")),
+      "add": .number(changes?.added), "del": .number(changes?.removed),
+      "state": .words(isRunning ? "running" : failed ? "failed" : nil),
+      "body": isOpen || content.always ? content.body : nil,
+      "more": .flag(!content.missing.isEmpty || content.body != nil && !isOpen && !content.always),
+      "images": .list(gallery(images, of: step.id)),
+      "path": file(step), "agentId": .words(agent)
+    ])
+  }
+
+  /// What a step shows when it is opened. Closed steps only say that there is more, which keeps the first
+  /// message to the page small.
+  struct StepContent {
+    var body: JSONValue?
+    /// Shown without a click.
+    var always = false
+    /// The host sent only the beginning of these.
+    var missing: [OrcaChatItem] = []
+
+    init(_ body: JSONValue? = nil, always: Bool = false, missing: [OrcaChatItem] = []) {
+      self.body = body
+      self.always = always
+      self.missing = missing
+    }
+  }
+
+  private static func words(_ item: OrcaChatItem) -> String {
+    switch item.kind {
+    case .assistantMessage(let text, _), .systemNote(let text): text
+    default: ""
+    }
+  }
+
+  private static func tasks(_ list: OrcaTaskList) -> JSONValue {
+    let entries = list.entries.map { entry -> JSONValue in
+      let state = entry.state == .completed ? "done" : entry.state == .active ? "now" : "next"
+      return ["title": .string(entry.title), "state": .string(state)]
+    }
+    return ["type": "tasks", "tasks": .array(entries)]
+  }
+
+  /// `312 lines` or `48 passed`, when that is all a tool said.
+  private static func shortResult(_ item: OrcaChatItem) -> String? {
+    guard case .toolCall(_, _, _, let preview?) = item.kind, preview.count <= 24,
+      preview.first?.isNumber == true, !preview.contains(where: \.isNewline),
+      [" lines", " passed", " failed", " matches"].contains(where: preview.hasSuffix)
+    else { return nil }
+    return preview
+  }
+
+  /// The text of a tool call as far as it is known, and whether the host has more.
+  private func text(of item: OrcaChatItem) -> (text: String?, isWhole: Bool) {
+    guard case .toolCall(_, _, _, let preview) = item.kind else { return (nil, true) }
+    switch memory.outputs[item.id] {
+    case .loaded(let detail) where detail.item == item: return (detail.output ?? preview, true)
+    case .failed(let asked) where asked == item: return (preview ?? "Couldn’t load the output.", true)
+    default: break
+    }
+    guard case .tool(let tool) = item.annotation else { return (preview, true) }
+    return (preview, tool.detailID == nil)
+  }
+
+  private func output(of item: OrcaChatItem) -> StepContent {
+    let (text, isWhole) = self.text(of: item)
+    var body: JSONValue?
+    if let text, !text.isEmpty, Self.shortResult(item) == nil || !isWhole {
+      body = ["type": "output", "text": .string(String(text.suffix(Self.longestOutput)))]
+    }
+    return StepContent(body, missing: isWhole ? [] : [item])
+  }
+
+  private func patches(_ step: ActivityStep) -> StepContent {
+    var files: [JSONValue] = []
+    var missing: [OrcaChatItem] = []
+    for item in [step.item] + step.details {
+      guard case .toolCall(name: "Diff", _, let paths, _) = item.kind else { continue }
+      let (patch, isWhole) = self.text(of: item)
+      if !isWhole { missing.append(item) }
+      guard let text = patch, !text.isEmpty else { continue }
+      files.append([
+        "path": .string(Self.names(paths)), "patch": .string(String(text.prefix(Self.longestOutput)))
+      ])
+    }
+    if files.isEmpty, missing.isEmpty, step.state == .failed { return output(of: step.item) }
+    guard !files.isEmpty else { return StepContent(missing: missing) }
+    return StepContent(["type": "diff", "files": .array(files)], missing: missing)
+  }
+
+  private static func names(_ paths: String?) -> String {
+    (paths ?? "").split(whereSeparator: \.isNewline).map { name(String($0)) }.joined(separator: ", ")
+  }
+
+  static func name(_ path: String) -> String {
+    path.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last.map(String.init) ?? path
+  }
+
+  /// The page gets a key. The path stays here.
+  private mutating func file(_ step: ActivityStep) -> JSONValue? {
+    guard source.callbacks.openFile != nil, step.kind == .read || step.kind == .edit,
+      let path = Edits.path(step)
+    else { return nil }
+    let key = "file:" + step.id
+    files[key] = path
+    return .string(key)
+  }
+
+  // MARK: - Files a turn changed
+
+  struct Edits {
+    struct File {
+      let path: String
+      var added: Int
+      var removed: Int
+    }
+    private(set) var id: String?
+    private(set) var files: [File] = []
+
+    static func path(_ step: ActivityStep) -> String? {
+      for item in [step.item] + step.details {
+        let known: String?
+        switch item.kind {
+        case .toolCall(_, _, let input, _): known = input
+        case .diff(let file): known = file
+        default: known = nil
+        }
+        guard let path = known, !path.isEmpty, path.utf8.count <= 4096, !path.contains(where: \.isNewline) else {
+          continue
+        }
+        return path
+      }
+      return nil
+    }
+
+    mutating func add(_ stack: ActivityStack) {
+      for step in stack.steps where step.kind == .edit && step.state == .completed {
+        guard let changes = step.changes, let path = Self.path(step) else { continue }
+        if id == nil { id = step.id }
+        // One path can be absolute and the other start at the workspace.
+        let index = files.firstIndex {
+          $0.path == path || path.hasSuffix("/" + $0.path) || $0.path.hasSuffix("/" + path)
+        }
+        if let index {
+          files[index].added += changes.added
+          files[index].removed += changes.removed
+        } else {
+          files.append(File(path: path, added: changes.added, removed: changes.removed))
+        }
+      }
+    }
+
+    mutating func take() -> Self {
+      defer { self = Self() }
+      return self
+    }
+  }
+
+  mutating func add(_ edits: Edits) {
+    guard let id = edits.id, !edits.files.isEmpty else { return }
+    let canOpen = source.callbacks.openFile != nil
+    let list = edits.files.enumerated().map { index, file -> JSONValue in
+      let key = "changed:\(index):\(id)"
+      if canOpen { files[key] = file.path }
+      return .record([
+        "path": .string(canOpen ? key : ""), "name": .string(Self.name(file.path)),
+        "add": .number(file.added), "del": .number(file.removed)
+      ])
+    }
+    let count = edits.files.count
+    let added = edits.files.reduce(0) { $0 + $1.added }
+    let removed = edits.files.reduce(0) { $0 + $1.removed }
+    append(
+      CanvasRow(
+        "changes:" + id, "changes",
+        [
+          "summary": .string("\(count) file" + (count == 1 ? "" : "s") + " changed"),
+          "add": .number(added), "del": .number(removed), "files": .array(list)
+        ]))
+  }
+
+  // MARK: - Agents and mail
+
+  static func badge(_ badge: WorkerBadge?) -> JSONValue? {
+    guard let badge else { return nil }
+    let mark: String
+    if badge.failure {
+      mark = "failed"
+    } else if badge.completed {
+      mark = "done"
+    } else {
+      mark = badge.mark == .working ? "working" : badge.mark == .needsYou ? "needsYou" : "idle"
+    }
+    return ["label": .string(badge.label), "mark": .string(mark)]
+  }
+
+  static func tokens(_ count: Int?) -> String? {
+    guard let count, count > 0 else { return nil }
+    return count > 999 ? String(format: "%.1fk tok", Double(count) / 1000) : "\(count) tok"
+  }
+
+  mutating func add(_ head: SubagentHead, id: String) {
+    agents.insert(head.id)
+    let entry = head.entry
+    append(
+      CanvasRow(
+        id, "subagent",
+        [
+          "agentId": .string(head.id), "title": .string(head.title),
+          "agent": .words(entry?.agentType),
+          "detail": .words(entry?.state == .working ? entry?.operation?.toolName : nil),
+          "badge": Self.badge(entry.map { .subagent($0.state) }), "tokens": .words(Self.tokens(entry?.tokens))
+        ]))
+  }
+
+  private func fields(
+    _ part: AgentMessagePart, items: [BotItemNote.Entry], time: JSONValue?, badge: WorkerBadge?
+  ) -> KeyValuePairs<String, JSONValue?> {
+    let link = part.link.map { link -> JSONValue in
+      JSONValue.record([
+        "address": .string(link.address), "messageIds": .list(link.messageIds.map(JSONValue.string))
+      ])
+    }
+    var report: JSONValue?
+    if part.report != nil || part.reportName != nil {
+      report = .record(["dispatchId": .words(part.report), "name": .words(part.reportName)])
+    }
+    return [
+      "label": .string(part.sourceLabel(items: items)), "name": .string(part.name),
+      "agent": .words(part.agent), "badge": Self.badge(badge), "subject": .words(part.subject),
+      "text": .words(part.body), "payload": .words(part.payload), "time": time,
+      "link": source.callbacks.openWorker == nil ? nil : link, "report": report,
+      "shortened": .flag(part.shortened)
+    ]
+  }
+
+  mutating func message(
+    _ parts: [AgentMessagePart], row: ChatRow, waiting: (images: [OrcaChatImage], buttons: [JSONValue])? = nil
+  ) -> CanvasRow? {
+    guard let latest = parts.last else { return nil }
+    let items = row.agentItems
+    let older = parts.dropLast().reversed().map { part in
+      JSONValue.record(fields(part, items: items, time: nil, badge: part.start ? nil : part.badge))
+    }
+    let queued = WorkerBadge(label: "Awaiting delivery", mark: .needsYou)
+    var values = JSONValue.fields(
+      fields(latest, items: items, time: time(row.item), badge: waiting == nil ? latest.badge : queued))
+    values["chips"] = .array(
+      items.map { ["number": .int(Int64($0.number)), "title": .string($0.title)] })
+    values["older"] = .array(older)
+    if !latest.start {
+      values["queue"] = waiting.map { .array($0.buttons) }
+      values["images"] = .list(gallery(waiting?.images ?? row.images, of: row.id))
+    }
+    return CanvasRow(row.id, latest.start ? "dispatch" : "report", values: values)
+  }
+
+  /// A message to the Agent that waits until the turn is over.
+  mutating func add(_ card: OrcaQueueCard) {
+    guard let preview = WaitingAgentMail.preview(card) else { return }
+    let actions = source.queueActions
+    var buttons: [JSONValue] = []
+    func button(_ id: String, _ label: String, primary: Bool = false) {
+      buttons.append(.record(["id": .string(id), "label": .string(label), "primary": .flag(primary)]))
+    }
+    let isHead = source.queue.composer.isEmpty && source.queue.mail.first?.id == card.id
+    if isHead, actions.resume != nil { button("resume", "Resume") }
+    if actions.removable(card) { button("delete", "Delete") }
+    if actions.editable(card) { button("edit", "Edit") }
+    if actions.sendable(card) {
+      button("send", source.turn.working ? "Steer" : "Send", primary: true)
+    } else if !actions.removable(card), !actions.editable(card) {
+      button("openOrca", "Open in Orca")
+    }
+    let row = ChatRow(item: preview.item, images: preview.images)
+    let parts = AgentMessagePart.parts(preview.item, workers: source.turn.workerState.sessions)
+    guard let message = self.message(parts, row: row, waiting: (preview.images, buttons)) else { return }
+    mail[row.id] = card
+    append(message)
+  }
+
+  // MARK: - Quiet lines
+
+  /// Below everything, unless a strip or an answer already shows that work goes on.
+  mutating func addWorking() {
+    if let last = rows.last {
+      if last.kind == "stack", last.since != nil { return }
+      if last.kind == "answer", last.fields["streaming"] != nil { return }
+    }
+    let label = ["Working", source.turn.activity].compactMap { $0 }.joined(separator: " · ")
+    append(
+      CanvasRow(
+        "\u{1f}working", "working", since: source.turn.start.map { $0.timeIntervalSince1970 * 1000 },
+        ["label": .string(label), "ms": 0, "tokens": .words(Self.tokens(source.turn.tokens))]))
+  }
+
+  func notice(_ item: OrcaChatItem, id: String) -> CanvasRow? {
+    guard case .systemNote(let text) = item.kind else { return nil }
+    if let change = item.detail.chatSwitch {
+      return CanvasRow(
+        id, "divider",
+        ["text": .string(change.title), "agent": .words(change.changesAgent ? change.toAgent : nil)])
+    }
+    var kind = OrcaChatNotice.information
+    if case .notice(let value) = item.annotation { kind = value }
+    func line(_ icon: JSONValue?, _ fallback: String, failed: Bool = false) -> CanvasRow {
+      CanvasRow(
+        id, "notice",
+        ["icon": icon, "text": .string(text.isEmpty ? fallback : text), "failed": .flag(failed)])
+    }
+    func divider(_ icon: JSONValue, _ fallback: String) -> CanvasRow {
+      CanvasRow(id, "divider", ["icon": icon, "text": .string(text.isEmpty ? fallback : text)])
+    }
+    switch kind {
+    case .cleared: return divider("refresh", "Context cleared")
+    case .compacted: return divider("fold-vertical", "Context compacted")
+    case .skipped: return divider("fold-vertical", "Compaction skipped")
+    case .stopped:
+      let time = item.detail.workedSeconds.flatMap { ActivityStack.time(.seconds($0)) }
+      return line("minus", ["Stopped", time].compactMap { $0 }.joined(separator: " after "))
+    case .failure: return line("alert-circle", "Turn failed", failed: true)
+    case .warning: return line("alert-circle", "")
+    case .progress, .information: return text.isEmpty ? nil : line(nil, "")
+    }
+  }
+
+  func card(_ card: ChatCardContent, id: String) -> CanvasRow {
+    let name = card.descriptor.name
+    if name == "forkedFrom" {
+      return CanvasRow(id, "divider", ["icon": "branch", "text": .string(card.forkLabel)])
+    }
+    if name == "usageLimit" || name == "auth" {
+      return CanvasRow(
+        id, "attention",
+        [
+          "tone": "needs", "title": .string(card.title),
+          "detail": .words(card.lines.joined(separator: " · ")),
+          "buttons": [["id": "openOrca", "label": "Open in Orca", "primary": true]]
+        ])
+    }
+    let state = card.state.map { state -> JSONValue in
+      let hasFailed = state == "failed" || state.hasPrefix("exit ") && state != "exit 0"
+      let isWorking = ["running", "in_progress", "working"].contains(state)
+      let label = state.replacingOccurrences(of: "_", with: " ").capitalized
+      let mark = hasFailed ? "failed" : isWorking ? "working" : "idle"
+      return ["label": .string(label), "mark": .string(mark)]
+    }
+    let opensHost = card.descriptor.opensHost || name == "background-task"
+    return CanvasRow(
+      id, "card",
+      [
+        "icon": .string(Self.glyphs[name] ?? "activity"), "title": .string(card.title), "state": state,
+        "lines": .array(card.lines.map(JSONValue.string)), "host": .flag(opensHost)
+      ])
+  }
+
+  /// Names of `Scripts/Canvas/src/glyphs.tsx`.
+  static let glyphs = [
+    "memoryUpdated": "sparkles", "tidyUp": "sparkles", "connectorOffer": "plug", "googleSetup": "plug",
+    "composioSetup": "plug", "toolAdded": "plug", "webhook": "plug", "importPlan": "list-checks",
+    "importDone": "check", "botRequest": "message-square-text", "sentSessionRequest": "external-open",
+    "createOffer": "bot", "agent-start": "bot", "agent-handoff": "bot", "subagent": "bot",
+    "subagent-group": "bot", "automation-saved": "history", "automationRun": "history",
+    "automationResult": "history", "wait-ended": "history", "automation-run-not-started": "alert-circle",
+    "bot-item-note": "list-checks", "tasks": "list-checks", "threadGoal": "flag", "botContext": "file-text",
+    "tookOver": "repo", "background-task": "terminal", "pullRequest": "branch",
+    "mail": "message-square-text"
+  ]
+}
