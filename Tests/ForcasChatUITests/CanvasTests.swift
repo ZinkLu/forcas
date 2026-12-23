@@ -144,6 +144,12 @@ final class CanvasTests: XCTestCase {
       XCTAssertNil(CanvasAction(["action": "openLink", "url": .string(url)]), url)
     }
     XCTAssertNil(CanvasAction(["action": "openPreview", "file": "../a.html", "title": "A"]))
+    XCTAssertEqual(
+      CanvasAction(["action": "openDiagram", "text": "graph TD; A-->B"]), .openDiagram("graph TD; A-->B"))
+    XCTAssertNil(CanvasAction(["action": "openDiagram"]))
+    XCTAssertNil(CanvasAction(["action": "openDiagram", "text": ""]))
+    let long = String(repeating: "a", count: 49_153)
+    XCTAssertNil(CanvasAction(["action": "openDiagram", "text": .string(long)]))
     let picks: JSONValue = [["picks": [0, 2], "reply": "Own words"]]
     XCTAssertEqual(
       CanvasAction(["action": "answerQuestion", "itemId": "q", "answers": picks]),
@@ -225,10 +231,12 @@ final class CanvasTests: XCTestCase {
   func testTheBridgeDrawsRowsInATransparentPageAndTakesClicks() async throws {
     _ = NSApplication.shared
     var decided: [String] = []
+    var opened: [PreviewContent] = []
     var menus: [Bool] = []
     var close: (@MainActor () -> Void)?
     var callbacks = ChatCallbacks()
     callbacks.decide = { _, option in decided.append(option.id) }
+    callbacks.openContent = { opened.append($0) }
     callbacks.menuChanged = {
       close = $0
       menus.append($0 != nil)
@@ -280,6 +288,9 @@ final class CanvasTests: XCTestCase {
     bridge.receive(.decide(item: "ask", option: "yes"))
     for _ in 0..<100 where decided.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
     XCTAssertEqual(decided, ["yes"], "the card locks with the first click")
+
+    bridge.receive(.openDiagram("graph TD; A-->B"))
+    XCTAssertEqual(opened, [.diagram("graph TD; A-->B")])
 
     bridge.receive(.latest(true))
     XCTAssertTrue(screen.isAway)

@@ -20,6 +20,7 @@ enum CanvasAction: Equatable {
   case openReport(dispatch: String?)
   case openAgent(String)
   case openPreview(file: String, title: String)
+  case openDiagram(String)
   case openImage(String)
   case openFile(String)
   case openLink(URL)
@@ -67,6 +68,8 @@ enum CanvasAction: Equatable {
       if let file = word("file"), ChatMarkdown.validVisualFile(file) {
         result = .openPreview(file: file, title: word("title") ?? file)
       }
+    // As long as Mermaid takes it.
+    case "openDiagram": result = word("text", most: 49_152).map { .openDiagram($0) }
     case "openImage": result = word("key").map { .openImage($0) }
     case "openFile": result = word("path").map { .openFile($0) }
     case "openLink":

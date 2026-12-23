@@ -541,6 +541,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       } else {
         update.visuals.open(VisualTarget(id: UUID(), file: file, title: title, callbacks: callbacks))
       }
+    case .openDiagram(let source): callbacks.openContent?(.diagram(source))
     case .openImage(let key):
       guard let picture = projection.pictures[key] else { return }
       if let open = callbacks.openContent {

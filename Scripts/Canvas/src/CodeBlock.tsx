@@ -1,5 +1,5 @@
 import { memo, useEffect, useState, useSyncExternalStore } from "react";
-import { store } from "./bridge";
+import { post, store } from "./bridge";
 import { script } from "./script";
 import { CopyButton, useAsset } from "./ui";
 import s from "./CodeBlock.module.css";
@@ -23,7 +23,14 @@ export function Diagram({ code }: { code: string }) {
   return (
     <div ref={e => { at.current = e; }}>
       {asset
-        ? <img className={s.diagram} src={asset.src} width={asset.width} height={asset.height} alt="Diagram" />
+        ? (
+          <button
+            type="button" className={`${s.diagram} chrome`} title="Open in Window" aria-label="Open diagram in window"
+            onClick={() => post({ action: "openDiagram", text: code })}
+          >
+            <img src={asset.src} width={asset.width} height={asset.height} alt="" draggable={false} />
+          </button>
+        )
         : <CodeBlock code={code} lang="mermaid" />}
     </div>
   );

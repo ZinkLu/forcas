@@ -115,6 +115,8 @@ export type Action =
   | { action: "openReport"; dispatchId?: string }
   | { action: "openAgent"; agentId: string }
   | { action: "openPreview"; file: string; title: string }
+  /** A drawn diagram in a window of its own. */
+  | { action: "openDiagram"; text: string }
   /** One picture large, with the others of its row beside it. */
   | { action: "openImage"; key: string }
   | { action: "openFile"; path: string; line?: number }

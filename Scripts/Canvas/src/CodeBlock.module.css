@@ -13,4 +13,7 @@
   margin: 0; padding: 10px 12px; overflow-x: auto; font-weight: 400; font-size: var(--elyx-typeSize-caption);
   line-height: 20px; font-family: var(--fx-mono); tab-size: 4;
 }
-.diagram { display: block; max-width: 100%; height: auto; }
+.diagram { display: block; width: fit-content; max-width: 100%; border-radius: var(--elyx-radius-sm); cursor: pointer; }
+.diagram img { display: block; max-width: 100%; height: auto; }
+.diagram:hover { background: var(--elyx-surface-sheet-hover); }
+.diagram:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 1px; }

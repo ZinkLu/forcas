@@ -115,6 +115,11 @@ describe("messages from Swift", { concurrency: 6 }, () => {
     await page.apply({ op: "asset", key: good.key, src, width: 200, height: 90 }, { op: "asset", key: bad.key, src: null });
     assert.equal(await page.$eval("img", e => e.width), 200);
     assert.match(await page.innerText("[data-id=x]"), /nonsense/);
+    const open = page.locator("[data-id=x] button[title='Open in Window']");
+    assert.equal(await open.count(), 1, "text that can't be drawn has nothing to open");
+    assert.equal(await open.evaluate(e => e.getBoundingClientRect().width), 200);
+    await open.click();
+    assert.deepEqual(await page.taken("openDiagram"), [{ action: "openDiagram", text: "graph TD; A-->B" }]);
   });
   on("a wish to see one message leaves the end", async page => {
     await page.reset(turns(40));
