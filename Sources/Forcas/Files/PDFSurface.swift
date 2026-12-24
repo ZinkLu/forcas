@@ -54,7 +54,7 @@ private struct PDFCanvas: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .onChange(of: proxy.size, initial: true) { _, size in reader.resize(to: size) }
       }
-      PreviewControls(scale: Binding(get: { reader.zoom }, set: reader.setZoom), bytes: bytes) {
+      PreviewControls(scale: Binding(get: { reader.zoom }, set: { reader.setZoom($0) }), bytes: bytes) {
         HStack(spacing: 2) {
           IconAction("Previous Page", "chevron.left", side: 22, size: 10) { reader.go(-1) }
             .disabled(reader.index == 0)
