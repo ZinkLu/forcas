@@ -328,8 +328,13 @@ final class NotchFormTests: XCTestCase {
     ui.onMinimize()
     XCTAssertEqual(controller.presentation, .notch)
     let screen = try XCTUnwrap(NSScreen.screens.first)
-    XCTAssertEqual(panel.frame.maxY, screen.frame.maxY, "In the menu bar, not below it")
-    XCTAssertGreaterThan(panel.level.rawValue, NSWindow.Level.mainMenu.rawValue)
+    if screen.displayGeometry.notch != nil {
+      XCTAssertEqual(panel.frame.maxY, screen.frame.maxY)
+      XCTAssertGreaterThan(panel.level.rawValue, NSWindow.Level.mainMenu.rawValue)
+    } else {
+      XCTAssertEqual(panel.frame.maxY, screen.visibleFrame.maxY)
+      XCTAssertEqual(panel.level, .floating)
+    }
     XCTAssertTrue(controller.host.acceptsFirstMouse(for: nil), "The first click counts in any app")
     XCTAssertFalse(panel.styleMask.contains(.resizable), "Only the window can be resized")
 

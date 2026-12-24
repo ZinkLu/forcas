@@ -324,8 +324,15 @@ final class SidebarPolishTests: XCTestCase {
             XCTAssertEqual(search, CGRect(x: 48, y: 596, width: 28, height: 28))
             XCTAssertEqual(usage.maxX, 228)
             XCTAssertEqual(usage.minY, 596)
-            // Two digits fit into the 28 pt of an account in every version of the system font so far.
-            XCTAssertEqual(usage.width, CGFloat(width), accuracy: 1.5)
+            XCTAssertGreaterThanOrEqual(usage.minX, search.maxX + 8)
+            if count == 3 {
+              // Each fixed-size two-digit label can add one point to its 28 pt minimum.
+              XCTAssertGreaterThanOrEqual(usage.width, CGFloat(width))
+              XCTAssertLessThanOrEqual(usage.width, CGFloat(width + count))
+              XCTAssertLessThan(usage.width, UsageStrip.widest)
+            } else {
+              XCTAssertEqual(usage.width, CGFloat(width), accuracy: 1.5)
+            }
             XCTAssertEqual(usage.height, 28)
           }
         }

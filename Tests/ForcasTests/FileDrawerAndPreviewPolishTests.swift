@@ -364,22 +364,41 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
       """#
     let overflowing = try await OffscreenTests.inspect(web, edit)
     XCTAssertEqual(overflowing, "true")
-    let scroll = #"""
+    let select = #"""
       (() => {
         const content = document.querySelector(".cm-content")
-        const scroller = document.querySelector(".cm-scroller")
         document.hasFocus = () => true
         content.focus()
         const token = content.querySelectorAll(".cm-line")[7].querySelector("span")
         document.getSelection().collapse(token.firstChild, 2)
         document.dispatchEvent(new Event("selectionchange"))
         delete document.hasFocus
-        scroller.scrollTo(40, 108)
-        return String(scroller.scrollLeft === 40 && scroller.scrollTop === 108)
+        return String(document.getSelection().anchorOffset)
       })()
       """#
-    let didScroll = try await OffscreenTests.inspect(web, scroll)
-    XCTAssertEqual(didScroll, "true")
+    let offset = try await OffscreenTests.inspect(web, select)
+    XCTAssertEqual(offset, "2")
+    // WebKit may reveal the caret after selectionchange. Establish the initial scroll position
+    // across separate event-loop turns before testing wrap. Never scroll again during the test.
+    let position = #"""
+      (() => {
+        const lines = document.querySelectorAll(".cm-content .cm-line")
+        const scroller = document.querySelector(".cm-scroller")
+        if (!lines[7].classList.contains("cm-activeLine")) return "pending"
+        const delta = lines[4].getBoundingClientRect().top - scroller.getBoundingClientRect().top
+        if (delta === 0 && scroller.scrollLeft === 40) return "ready"
+        scroller.scrollTo(40, scroller.scrollTop + delta)
+        return "positioning"
+      })()
+      """#
+    var stable = 0
+    for _ in 0..<80 {
+      let result = try await OffscreenTests.inspect(web, position)
+      stable = result == "ready" ? stable + 1 : 0
+      if stable == 3 { break }
+      try await Task.sleep(for: .milliseconds(25))
+    }
+    XCTAssertEqual(stable, 3, "The selected line and scroll position must settle before wrapping")
     let inspect = #"""
       (() => {
         const content = document.querySelector(".cm-content")
@@ -395,7 +414,7 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
           cursor: active === lines[7] && active.contains(selection.anchorNode) && selection.anchorOffset === 2,
           stripe: rect(bar).top === rect(active).top && rect(bar).height === rect(active).height,
           tall: rect(active).height > 24,
-          anchor: rect(lines[4]).top,
+          anchor: rect(lines[4]).top - rect(scroller).top,
           left: scroller.scrollLeft,
           fits: scroller.scrollWidth === scroller.clientWidth,
           hidden: scroller.offsetWidth === scroller.clientWidth && scroller.offsetHeight === scroller.clientHeight &&
