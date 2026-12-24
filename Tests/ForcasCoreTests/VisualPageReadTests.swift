@@ -9,7 +9,8 @@ final class VisualPageReadTests: XCTestCase {
   func testAPageIsReadForItsOwnChat() async {
     let client = MockWebSocketTransport()
     await client.on("agentSession.readVisual") { params in
-      params?["sessionId"] == "a" ? ["ok": true, "html": "<p>Plot</p>"] : ["ok": false, "error": "not_found"]
+      params?["sessionId"] == "a"
+        ? ["ok": true, "html": "<p>Plot</p>"] : ["ok": false, "error": "not_found"]
     }
     let store = ForcasStore(credentialStore: SessionCredentials())
     store.connectionStatus = .liveWebSocket(endpoint: "wss://localhost")

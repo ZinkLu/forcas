@@ -45,7 +45,7 @@ final class SidebarPolishTests: XCTestCase {
       try await Task.sleep(for: .milliseconds(110))
       view.layoutSubtreeIfNeeded()
       XCTAssertEqual(ui.overlayFrame.minX, title.minX, accuracy: 0.5)
-      XCTAssertEqual(ui.overlayFrame.minY, 40)
+      XCTAssertEqual(ui.overlayFrame.minY, title.maxY + 4)
       // Main Chat, and the one chat that waits for an answer. It is listed once, where it always is.
       XCTAssertEqual(ui.overlayFrame.size, .init(width: 240, height: 76))
       XCTAssertTrue(ui.routeKey(ShellKeyCode.downArrow, composing: false))
@@ -209,7 +209,7 @@ final class SidebarPolishTests: XCTestCase {
     try await withWindow(ui, .light, EmptyView()) { view in
       let send = try mouse(in: view)
       defer { view.window?.orderOut(nil) }
-      XCTAssertEqual(ui.sidebarTargets[first], CGRect(x: 12, y: 88, width: 216, height: 32))
+      XCTAssertEqual(ui.sidebarTargets[first], CGRect(x: 12, y: 90, width: 216, height: 32))
       XCTAssertNil(ui.sidebarTargets[main])
       @MainActor func click(_ target: CompanionTarget) async throws {
         let y = try XCTUnwrap(ui.sidebarTargets[target]).midY
@@ -236,7 +236,7 @@ final class SidebarPolishTests: XCTestCase {
       XCTAssertNil(ui.rowDrag)
       try send(.leftMouseDragged, end + 4)
       try await Task.sleep(for: .milliseconds(420))
-      XCTAssertEqual(try XCTUnwrap(ui.sidebarTargets[first]).midY, 104, accuracy: 0.1)
+      XCTAssertEqual(try XCTUnwrap(ui.sidebarTargets[first]).midY, 106, accuracy: 0.1)
       try send(.leftMouseUp, end + 4)
       try await Task.sleep(for: .milliseconds(60))
       XCTAssertTrue(ui.store.order.ids(.bots).isEmpty)
@@ -262,16 +262,16 @@ final class SidebarPolishTests: XCTestCase {
     try await withWindow(ui, .light, EmptyView()) { view in
       let send = try mouse(in: view)
       defer { view.window?.orderOut(nil) }
-      XCTAssertEqual(ui.sidebarTargets[trees[0]], CGRect(x: 40, y: 124, width: 188, height: 24))
-      XCTAssertEqual(ui.sidebarTargets[trees[1]], CGRect(x: 40, y: 252, width: 188, height: 24))
+      XCTAssertEqual(ui.sidebarTargets[trees[0]], CGRect(x: 40, y: 126, width: 188, height: 24))
+      XCTAssertEqual(ui.sidebarTargets[trees[1]], CGRect(x: 40, y: 254, width: 188, height: 24))
       try send(.leftMouseDown, 264)
       try send(.leftMouseDragged, 250)
       try send(.leftMouseDragged, 136)
       try await Task.sleep(for: .milliseconds(330))
       // Its sessions fold while it is held. The slot is 28 pt high, and the other worktree moved below it.
-      XCTAssertEqual(ui.sidebarTargets[trees[0]]?.minY, 160)
+      XCTAssertEqual(ui.sidebarTargets[trees[0]]?.minY, 162)
       XCTAssertNil(ui.sidebarTargets[project.branches[1].rows[0].id])
-      XCTAssertEqual(ui.sidebarTargets[project.id]?.minY, 88)
+      XCTAssertEqual(ui.sidebarTargets[project.id]?.minY, 90)
       try send(.leftMouseUp, 136)
       try await Task.sleep(for: .milliseconds(60))
       XCTAssertEqual(ui.store.order.ids(.worktrees), trees.reversed().map(\.orderKey))
@@ -306,7 +306,7 @@ final class SidebarPolishTests: XCTestCase {
   @MainActor
   func testTheFooterKeepsItsButtonsWhateverUsageShows() async throws {
     // The widths and heights of `sidebarFooter` and the Usage capsules of `icon-rail.elyx`.
-    for (count, width, height) in [(0, 24, 28), (1, 48, 37), (3, 124, 103), (4, 152, 120), (10, 152, 120)] {
+    for (count, width, height) in [(0, 28, 28), (1, 48, 37), (3, 124, 103), (4, 144, 120), (10, 144, 120)] {
       for minimal in [false, true] {
         let ui = try await RenderExamples.window(
           .bots, minimal: minimal, usage: RenderExamples.quotas(accounts: 10), shown: count)
@@ -316,17 +316,17 @@ final class SidebarPolishTests: XCTestCase {
           let usage = try XCTUnwrap(ui.anchors["usage"])
           if minimal {
             XCTAssertEqual(toggle, CGRect(x: 4, y: 592, width: 28, height: 28))
-            XCTAssertEqual(search, CGRect(x: 4, y: 560, width: 28, height: 28))
-            XCTAssertEqual(usage.maxY, 548)
+            XCTAssertEqual(search, CGRect(x: 4, y: 556, width: 28, height: 28))
+            XCTAssertEqual(usage.maxY, 544)
             XCTAssertEqual(usage.size, CGSize(width: 28, height: CGFloat(height)))
           } else {
-            XCTAssertEqual(toggle, CGRect(x: 12, y: 596, width: 24, height: 24))
-            XCTAssertEqual(search, CGRect(x: 40, y: 596, width: 24, height: 24))
+            XCTAssertEqual(toggle, CGRect(x: 12, y: 596, width: 28, height: 28))
+            XCTAssertEqual(search, CGRect(x: 48, y: 596, width: 28, height: 28))
             XCTAssertEqual(usage.maxX, 228)
             XCTAssertEqual(usage.minY, 596)
             // Two digits fit into the 28 pt of an account in every version of the system font so far.
             XCTAssertEqual(usage.width, CGFloat(width), accuracy: 1.5)
-            XCTAssertEqual(usage.height, 24)
+            XCTAssertEqual(usage.height, 28)
           }
         }
       }
@@ -455,11 +455,11 @@ final class SidebarPolishTests: XCTestCase {
     let ticket = ui.store.retention.sidebarAction()
     let key = try XCTUnwrap(branch.id.groupKey)
     ui.store.retention.didClose(key, remaining: 0, action: ticket)
-    ui.launch(.row(branch.id), beside: .init(x: 200, y: 124, width: 24, height: 24))
+    ui.launch(.row(branch.id), beside: .init(x: 200, y: 126, width: 24, height: 24))
     try await withWindow(ui, .light, EmptyView()) { _ in
-      XCTAssertEqual(ui.sidebarTargets[branch.id], CGRect(x: 40, y: 124, width: 188, height: 24))
-      XCTAssertEqual(ui.anchors["worktreeAction"], CGRect(x: 200, y: 124, width: 24, height: 24))
-      XCTAssertEqual(ui.hover.launchPanel, CGRect(x: 232, y: 124, width: 288, height: 308))
+      XCTAssertEqual(ui.sidebarTargets[branch.id], CGRect(x: 40, y: 126, width: 188, height: 24))
+      XCTAssertEqual(ui.anchors["worktreeAction"], CGRect(x: 200, y: 126, width: 24, height: 24))
+      XCTAssertEqual(ui.hover.launchPanel, CGRect(x: 232, y: 126, width: 288, height: 308))
       XCTAssertEqual(ui.store.retention.retained, key)
       ui.quickJump()
       XCTAssertNil(ui.store.retention.retained)
@@ -477,19 +477,19 @@ final class SidebarPolishTests: XCTestCase {
     for (mode, size) in sizes {
       let ui = try await RenderExamples.window(mode, minimal: true)
       let group = try XCTUnwrap(ui.store.groups.first)
-      ui.hover.enter(group.id, anchor: .init(x: 4, y: 148, width: 28, height: 28), immediate: true)
+      ui.hover.enter(group.id, anchor: .init(x: 4, y: 152, width: 28, height: 28), immediate: true)
       try await withWindow(ui, .light, EmptyView()) { _ in
-        XCTAssertEqual(ui.hover.groupPanel, CGRect(origin: .init(x: 40, y: 140), size: size))
+        XCTAssertEqual(ui.hover.groupPanel, CGRect(origin: .init(x: 40, y: 144), size: size))
         XCTAssertNil(group.main.flatMap { ui.sidebarTargets[$0.id] })
         let row = try XCTUnwrap(ui.sidebarTargets[group.leaves[0].id])
         switch mode {
-        case .bots: XCTAssertEqual(row, CGRect(x: 52, y: 200, width: 200, height: 28))
+        case .bots: XCTAssertEqual(row, CGRect(x: 52, y: 204, width: 200, height: 28))
         case .projects:
-          XCTAssertEqual(row, CGRect(x: 64, y: 224, width: 212, height: 28))
+          XCTAssertEqual(row, CGRect(x: 64, y: 228, width: 212, height: 28))
           XCTAssertEqual(
-            ui.sidebarTargets[group.branches[1].id], CGRect(x: 64, y: 324, width: 212, height: 24))
+            ui.sidebarTargets[group.branches[1].id], CGRect(x: 64, y: 328, width: 212, height: 24))
         case .term:
-          XCTAssertEqual(row, CGRect(x: 52, y: 196, width: 200, height: 28))
+          XCTAssertEqual(row, CGRect(x: 52, y: 200, width: 200, height: 28))
           XCTAssertNil(ui.anchors["status"])
         }
       }
@@ -511,7 +511,7 @@ final class SidebarPolishTests: XCTestCase {
           let groups = ui.store.groups
           if minimal {
             let icon = try XCTUnwrap(ui.sidebarTargets[groups[0].id])
-            XCTAssertEqual(icon, CGRect(x: 4, y: 148, width: 28, height: 28))
+            XCTAssertEqual(icon, CGRect(x: 4, y: 152, width: 28, height: 28))
             XCTAssertEqual(ui.anchors["traffic"], CGRect(x: 8, y: 12, width: 20, height: 40))
             XCTAssertEqual(ui.anchors["modes"], CGRect(x: 4, y: 56, width: 28, height: 84))
             XCTAssertEqual(ui.sidebarTargets.count, groups.count)
@@ -519,7 +519,7 @@ final class SidebarPolishTests: XCTestCase {
               ui.hover.enter(groups[0].id, anchor: icon)
               try await Task.sleep(for: .milliseconds(525))
               XCTAssertEqual(ui.hover.groupPanel.minX, 40, accuracy: 0.1)
-              XCTAssertEqual(ui.hover.groupPanel.minY, 140, accuracy: 0.1)
+              XCTAssertEqual(ui.hover.groupPanel.minY, 144, accuracy: 0.1)
               XCTAssertEqual(ui.hover.groupPanel.width, 248, accuracy: 0.1)
               let branch = groups[0].branches[1]
               let cap = try XCTUnwrap(ui.sidebarTargets[branch.id])
@@ -538,7 +538,7 @@ final class SidebarPolishTests: XCTestCase {
             let add = try XCTUnwrap(ui.anchors["sidebarAdd"])
             XCTAssertEqual(add.maxX, 228)
             XCTAssertEqual(add.midY, 22)
-            XCTAssertEqual(add.height, 24)
+            XCTAssertEqual(add.height, 26)
             XCTAssertEqual(ui.anchors["modes"], CGRect(x: 12, y: 48, width: 216, height: 32))
             XCTAssertEqual(ui.anchors["avatar"]?.midX, 30)
             // 2 pt beside worktrees and 1 pt beside chats and terminals.
@@ -546,7 +546,7 @@ final class SidebarPolishTests: XCTestCase {
             XCTAssertEqual(ui.anchors["groupAction"]?.midX, 212)
             XCTAssertEqual(ui.anchors["status"]?.midX, mode == .term ? nil : 212)
             // A drag works out where a row lands from these heights, so the list has to have them too.
-            var top: CGFloat = 88
+            var top: CGFloat = 90
             for group in groups {
               XCTAssertEqual(ui.sidebarTargets[group.id], CGRect(x: 12, y: top, width: 216, height: 32))
               top += SidebarMetrics.height(of: group, folded: false) + SidebarMetrics.gap
@@ -557,8 +557,8 @@ final class SidebarPolishTests: XCTestCase {
               }
             }
             if mode == .projects {
-              XCTAssertEqual(ui.sidebarTargets[groups[0].branches[1].id]?.minY, 252)
-              XCTAssertEqual(ui.sidebarTargets[groups[1].id]?.minY, 348)
+              XCTAssertEqual(ui.sidebarTargets[groups[0].branches[1].id]?.minY, 254)
+              XCTAssertEqual(ui.sidebarTargets[groups[1].id]?.minY, 350)
             }
           }
           try Self.capture(view, name: name, scheme: scheme)

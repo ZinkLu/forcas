@@ -25,7 +25,7 @@ final class DockTests: XCTestCase {
 
   func testEveryEdgeAndMenuBarGetsItsOwnMaterial() throws {
     for state in MenuBarState.allCases {
-      let own: DockHost = state == .opaque ? .menuBar : .glass(.top)
+      let own: DockHost = state != .hidden ? .menuBar : .glass(.top)
       XCTAssertEqual(DockPlacement.first(on: plain).host(on: plain, bar: state), own)
       XCTAssertEqual(DockPlacement.first(on: laptop).host(on: laptop, bar: state), .hardware)
       let beside = DockPlacement(edge: .top, position: 0.2, display: "laptop")
@@ -85,7 +85,7 @@ final class DockTests: XCTestCase {
       for edge in [DockEdge.left, .right] {
         XCTAssertEqual(menu.size(extent, on: .glass(edge)), CGSize(width: 28, height: column))
       }
-      XCTAssertEqual(menu.size(extent, on: .menuBar), CGSize(width: row + 24, height: 28))
+      XCTAssertEqual(menu.size(extent, on: .menuBar), CGSize(width: row, height: 28))
       XCTAssertEqual(island.size(extent, on: .hardware), CGSize(width: wide, height: 34))
     }
     XCTAssertEqual(NotchExtent.workerLabel(99), "99")
@@ -99,18 +99,18 @@ final class DockTests: XCTestCase {
     func rest(_ edge: DockEdge, _ position: Double) -> CGRect {
       metrics.rest(three, at: .init(edge: edge, position: position, display: "plain"))
     }
-    XCTAssertEqual(rest(.top, 0.5), CGRect(x: 588, y: 772, width: 104, height: 28))
+    XCTAssertEqual(rest(.top, 0.5), CGRect(x: 588, y: 748, width: 104, height: 28))
     XCTAssertEqual(rest(.bottom, 0.5), CGRect(x: 588, y: 0, width: 104, height: 28))
     XCTAssertEqual(rest(.left, 0.25), CGRect(x: 0, y: 548, width: 28, height: 104))
     XCTAssertEqual(rest(.right, 0.25), CGRect(x: 1252, y: 548, width: 28, height: 104))
     // The Apple menu, hot corners and window corners stay free.
-    XCTAssertEqual(rest(.top, 0).minX, 48)
-    XCTAssertEqual(rest(.top, 1).maxX, 1232)
-    XCTAssertEqual(rest(.left, 0).maxY, 752)
-    XCTAssertEqual(rest(.right, 1).minY, 48)
+    XCTAssertEqual(rest(.top, 0).minX, 56)
+    XCTAssertEqual(rest(.top, 1).maxX, 1224)
+    XCTAssertEqual(rest(.left, 0).maxY, 744)
+    XCTAssertEqual(rest(.right, 1).minY, 56)
 
     let bar = DockMetrics(plain, bar: .opaque).rest(three, at: .first(on: plain))
-    XCTAssertEqual(bar, CGRect(x: 576, y: 772, width: 128, height: 28), "4 pt below a 24 pt menu bar")
+    XCTAssertEqual(bar, rest(.top, 0.5), "Both menu bar styles dock below the bar")
     let hidden = DockMetrics(display(plain.frame), bar: .hidden)
     XCTAssertEqual(
       hidden.rest(three, at: .init(edge: .top, display: "d")),
@@ -135,16 +135,16 @@ final class DockTests: XCTestCase {
     // At the end of the edge there is no room left, so the whole notch moves back.
     let last = DockPlacement(edge: .top, position: 1, display: "plain")
     let lead = DockMetrics.lead(of: metrics.rest(three, at: last), on: .top)
-    XCTAssertEqual(metrics.rest(four, at: last, lead: lead).maxX, 1232)
+    XCTAssertEqual(metrics.rest(four, at: last, lead: lead).maxX, 1224)
   }
 
   func testItKeepsAwayFromTheIslandAndFromTheDock() {
     let island = DockMetrics(laptop, bar: .clear)
-    // 92 + 64 around the middle of the camera mean the housing, and 16 more stay empty.
+    // 92 + 64 around the middle of the camera mean the housing, and 24 more stay empty.
     XCTAssertTrue(island.meansHousing(756 + 156))
     XCTAssertFalse(island.meansHousing(756 + 157))
     let beside = island.rest(three, at: island.placement(.top, middle: 756 + 160))
-    XCTAssertEqual(beside.minX, 756 + 172)
+    XCTAssertEqual(beside.minX, 756 + 180)
 
     let docks: [(DockEdge, CGRect)] = [
       (.bottom, CGRect(x: 0, y: 70, width: 1280, height: 706)),
@@ -158,7 +158,7 @@ final class DockTests: XCTestCase {
       XCTAssertTrue(metrics.accepts(edge, at: CGPoint(x: 200, y: 150)))
       // The Dock came later. The notch moves to the nearest place beside it.
       let rect = metrics.rest(three, at: .init(edge: edge, position: 0.4, display: "d"))
-      if edge.isVertical { XCTAssertEqual(rect.minY, 616) } else { XCTAssertEqual(rect.maxX, 304) }
+      if edge.isVertical { XCTAssertEqual(rect.minY, 624) } else { XCTAssertEqual(rect.maxX, 296) }
     }
     let quiet = DockMetrics(display(CGRect(x: 0, y: 4, width: 1280, height: 772)), bar: .clear)
     XCTAssertNil(quiet.dockEdge, "A hidden Dock can still take a few points")
@@ -221,7 +221,7 @@ final class DockTests: XCTestCase {
     let corner = DockPlacement(edge: .bottom, position: 1, display: "plain")
     XCTAssertEqual(panel(corner, plain, .clear), CGRect(x: 852, y: 0, width: 420, height: 400))
     XCTAssertEqual(
-      panel(.first(on: laptop), laptop, .clear), CGRect(x: 546, y: 582, width: 420, height: 400))
+      panel(.first(on: laptop), laptop, .clear), CGRect(x: 546, y: 548, width: 420, height: 400))
     // Without a menu bar the panel hugs the display, unless its header would end up behind the camera.
     let beside = DockPlacement(edge: .top, position: 0.25, display: "laptop")
     XCTAssertEqual(panel(beside, laptop, .clear).maxY, 948)
@@ -238,7 +238,7 @@ final class DockTests: XCTestCase {
       visible: CGRect(x: 0, y: 0, width: 1512, height: 948), scale: 2, safeTop: 32,
       leftArea: CGRect(x: 0, y: 950, width: 630, height: 32),
       rightArea: CGRect(x: 882, y: 950, width: 630, height: 32))
-    XCTAssertEqual(panel(.first(on: wide), wide, .clear).width, 444, "Both wings need 96")
+    XCTAssertEqual(panel(.first(on: wide), wide, .clear).width, 420, "The panel opens below the camera")
   }
 }
 
@@ -302,7 +302,7 @@ extension DockTests {
       }
       let held = pull(16)
       XCTAssertEqual(held.stage, .attached(edge))
-      XCTAssertEqual(held.host, .glass(edge))
+      XCTAssertEqual(held.host, edge == .top ? .menuBar : .glass(edge))
       XCTAssertEqual(edge.isVertical ? held.frame.width : held.frame.height, 33, "28 + 20 × ¼")
       XCTAssertEqual(edge.isVertical ? held.frame.height : held.frame.width, 106)
       XCTAssertNil(held.landing)
@@ -334,11 +334,11 @@ extension DockTests {
     let start = press.start
     let moved = drag.move(to: CGPoint(x: start.x + 200, y: start.y - 6), on: metrics)
     XCTAssertEqual(moved.stage, .attached(.top))
-    XCTAssertEqual(moved.host, .glass(.top), "Off its place it cannot borrow the menu bar")
+    XCTAssertEqual(moved.host, .menuBar)
     XCTAssertEqual(moved.frame.midX, start.x + 200, accuracy: 0.5)
     let far = drag.move(to: CGPoint(x: 1275, y: start.y), on: metrics)
-    XCTAssertEqual(far.frame.midX, 1168, accuracy: 0.5)
-    XCTAssertEqual(far.release, .dock(metrics.placement(.top, middle: 1168)))
+    XCTAssertEqual(far.frame.midX, 1172, accuracy: 0.5)
+    XCTAssertEqual(far.release, .dock(metrics.placement(.top, middle: 1172)))
   }
 
   func testNearTheCameraItBecomesTheIslandAndHoldsStill() {
@@ -353,8 +353,8 @@ extension DockTests {
     let nearer = drag.move(to: CGPoint(x: 756 - 100, y: start.y), on: metrics)
     XCTAssertEqual(nearer.frame, near.frame)
     let beside = drag.move(to: CGPoint(x: 756 - 170, y: start.y), on: metrics)
-    XCTAssertEqual(beside.host, .glass(.top))
-    XCTAssertEqual(beside.frame.maxX, 756 - 172, accuracy: 0.5)
+    XCTAssertEqual(beside.host, .menuBar)
+    XCTAssertEqual(beside.frame.maxX, 756 - 180, accuracy: 0.5)
   }
 
   func testAnEdgeDrawsTheCapsuleButNotBackToTheOneItLeft() {
@@ -444,21 +444,38 @@ final class SmallPanelTests: XCTestCase {
       rows: rows)
   }
 
-  func testWhoeverWaitsComesBeforeADraftAndTheFrontBot() {
-    let quiet = CompanionSnapshot(
-      bots: [bot("atlas", .working, 9, [chat("atlas", "a", .working, 9)]), bot("reed", .idle, 3)],
-      projects: [project("site", [work("s", .working, 50)])])
-    let draft = chat("reed", "r1", .idle, 1).id
-    XCTAssertEqual(quiet.panelTarget(keeping: draft), draft)
-    XCTAssertEqual(quiet.panelTarget(keeping: nil), chat("atlas", "atlas-main", .idle, 0).id)
-
-    let asks = CompanionSnapshot(
-      bots: [bot("reed", .needsYou, 3, [chat("reed", "old", .needsYou, 2)]), bot("atlas", .working, 9)],
+  func testPanelKeepsTheSelectedChatEvenWhenAnotherChatIsWaiting() {
+    let selected = chat("reed", "r1", .idle, 1)
+    let snapshot = CompanionSnapshot(
+      bots: [bot("reed", .idle, 3, [selected])],
       projects: [project("site", [work("s", .needsYou, 5)])])
-    XCTAssertEqual(asks.panelTarget(keeping: draft), work("s", .needsYou, 5).id)
-    let item = CompanionSnapshot(bots: [bot("reed", .needsYou, 3)])
-    XCTAssertEqual(item.panelTarget(keeping: draft), chat("reed", "reed-main", .idle, 0).id)
-    XCTAssertNil(CompanionSnapshot().panelTarget(keeping: nil))
+    let store = CompanionStore(
+      preferences: TestPreferences(), preview: snapshot, mode: .bots, selected: selected.id)
+    XCTAssertEqual(store.panelTarget, selected.id)
+    XCTAssertNil(CompanionStore(preferences: TestPreferences(), preview: .init()).panelTarget)
+  }
+
+  func testOnlyANewReplyWhileFoldedOverridesTheRememberedPage() {
+    let selected = work("review", .idle, 1)
+    let reply = chat("reed", "r1", .unread, 2)
+    let group = bot("reed", .unread, 2, [reply])
+    let snapshot = CompanionSnapshot(bots: [group], projects: [project("site", [selected])])
+    let store = CompanionStore(
+      preferences: TestPreferences(), preview: snapshot, mode: .projects, selected: selected.id)
+    func signals(_ stamp: Double) -> [StickyDockMemory.BotGroupSignal] {
+      [
+        .init(
+          bot: group.id, mainChat: group.main?.id, needsYouCount: 0,
+          chats: [.init(bot: group.id, chat: reply.id, activity: .unread, updated: stamp)])
+      ]
+    }
+    store.stickyMemory.enterNotch(currentPage: selected.id, bots: signals(2), connectedSources: ["r"])
+    XCTAssertFalse(store.stickyMemory.observe(bots: signals(2), connectedSources: ["r"]))
+    XCTAssertEqual(store.panelTarget, selected.id)
+    XCTAssertTrue(store.stickyMemory.observe(bots: signals(3), connectedSources: ["r"]))
+    XCTAssertEqual(store.panelTarget, reply.id)
+    store.stickyMemory.leaveNotch(currentPage: selected.id)
+    XCTAssertEqual(store.panelTarget, selected.id)
   }
 
   func testTheRailListsOnlyWhatOpensAndPrefersAWaitingChat() {

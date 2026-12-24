@@ -334,7 +334,8 @@ extension CanvasProjection {
           "agentId": .string(head.id), "title": .string(head.title),
           "agent": .words(primary), "fallbackAgent": .words(fallback),
           "detail": .words(entry?.state == .working ? entry?.operation?.toolName : nil),
-          "badge": Self.badge(entry.map { .subagent($0.state) }), "tokens": .words(Self.tokens(entry?.tokens))
+          "badge": Self.badge(entry.map { .subagent($0.state) }),
+          "tokens": .words(Self.tokens(entry?.tokens))
         ]))
   }
 

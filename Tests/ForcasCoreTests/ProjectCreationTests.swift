@@ -319,7 +319,8 @@ final class ProjectCreationTests: XCTestCase {
         return [
           "resolvedPath": "/home/me",
           "entries": [
-            ["name": ".config", "isDirectory": true], ["name": "app", "isDirectory": true, "isGitRepo": true],
+            ["name": ".config", "isDirectory": true],
+            ["name": "app", "isDirectory": true, "isGitRepo": true],
             ["name": "Archive", "isDirectory": true], ["name": "a.txt", "isDirectory": false],
             ["name": "work", "isDirectory": true]
           ]

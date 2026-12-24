@@ -126,7 +126,9 @@ final class LaunchPanelTests: XCTestCase {
     func line(_ id: String, isSelected: Bool = false, isEnabled: Bool = true) -> ChoiceItem {
       ChoiceItem(id: id, title: id, isSelected: isSelected, isEnabled: isEnabled) { picked.append(id) }
     }
-    choices.open("Model", at: .zero) { [line("a"), line("b", isEnabled: false), line("c", isSelected: true)] }
+    choices.open("Model", at: .zero) {
+      [line("a"), line("b", isEnabled: false), line("c", isSelected: true)]
+    }
     XCTAssertEqual(choices.cursor, AnyHashable("c"), "it starts on the chosen one")
     choices.step(1)
     XCTAssertEqual(choices.cursor, AnyHashable("a"))
@@ -296,21 +298,21 @@ final class LaunchPanelTests: XCTestCase {
       }
       let frame = { ui.hover.launchPanel }
       ui.create(RenderExamples.branch)
-      try await settle(panel(124, 308), frame, "launchPanel")
+      try await settle(panel(126, 308), frame, "launchPanel")
       try task(ui, at: worktree).tool = .terminal
-      try await settle(panel(124, 140), frame, "launchTerminal")
+      try await settle(panel(126, 140), frame, "launchTerminal")
 
       ui.create(RenderExamples.project)
-      try await settle(panel(88, 352), frame, "launchProject")
+      try await settle(panel(90, 352), frame, "launchProject")
       // The field, then its list: two worktrees, a line and New Worktree.
       try clickCompanion(view, at: .init(x: 376, y: 154))
-      try await settle(.init(x: 244, y: 172, width: 264, height: 96), { ui.choices.frame }, "worktreeMenu")
+      try await settle(.init(x: 244, y: 174, width: 264, height: 96), { ui.choices.frame }, "worktreeMenu")
       XCTAssertTrue(press(ShellKeyCode.escape, in: ui))
       // The other half of the switch above it.
       try clickCompanion(view, at: .init(x: 441, y: 116))
-      try await settle(panel(88, 416), frame, "launchNewWorktree")
+      try await settle(panel(90, 416), frame, "launchNewWorktree")
       try clickCompanion(view, at: .init(x: 404, y: 154))
-      try await settle(.init(x: 300, y: 172, width: 208, height: 92), { ui.choices.frame }, "hostMenu")
+      try await settle(.init(x: 300, y: 174, width: 208, height: 92), { ui.choices.frame }, "hostMenu")
       XCTAssertEqual(ui.choices.items.map(\.isEnabled), [true, true, false], "gpu-01 is away")
     }
   }
@@ -382,7 +384,8 @@ final class LaunchPanelTests: XCTestCase {
     let ui = try await RenderExamples.window(.projects, empty: true)
     let tree = try XCTUnwrap(ui.store.snapshot.projects.first?.branches.last?.id)
     try await withWindow(ui, .light, GroupContext(ui: ui, target: tree)) { view in
-      try clickCompanion(view, at: .init(x: 552, y: 338))
+      try clickCompanion(
+        view, at: .init(x: ui.companion.leading + ui.companion.center / 2, y: view.bounds.midY))
       XCTAssertEqual(ui.hover.launch?.place, .row(tree))
       XCTAssertEqual(try task(ui, at: .row(tree)).tool, .terminal)
     }

@@ -227,38 +227,6 @@ final class WorkerRenderingTests: XCTestCase {
   }
 }
 
-extension ChatStreamPolishTests {
-  @MainActor
-  func testRenderWorkerDockAndApprovals() async throws {
-    guard let folder = ProcessInfo.processInfo.environment["FORCAS_CHAT_STREAM_RENDER_DIR"] else { return }
-    _ = NSApplication.shared
-    let directory = URL(fileURLWithPath: folder, isDirectory: true)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    let turn = try WorkerFixtures.turn()
-    let callbacks = WorkerFixtures.callbacks()
-    let entry = try XCTUnwrap(turn.workerState.approvals.first)
-    let receipt = try WorkerFixtures.approval("a", closed: true)
-    for scheme in [ColorScheme.light, .dark] {
-      try await capture("worker-dock", scheme: scheme, in: directory, spacing: 10) {
-        LiveStrip(turn: turn)
-        WorkerDockRoster(roster: WorkerRoster(turn), state: turn.workerState, callbacks: callbacks)
-        WorkerApprovalReceipt(entry: receipt, callbacks: callbacks)
-        WorkerApprovalCard(entry: entry, state: turn.workerState, callbacks: callbacks)
-      }
-      try await capture("worker-idle", scheme: scheme, in: directory) {
-        ChatTranscript(
-          rows: [
-            ChatRow(
-              item: .init(
-                itemId: "answer", sequence: 1,
-                kind: .assistantMessage(text: "Tests completed.", isStreaming: false)))
-          ], turn: turn, callbacks: callbacks
-        ).frame(height: 380)
-      }
-    }
-  }
-}
-
 extension WorkerRenderingTests {
   func testOnlyWorkersAtWorkAreCounted() throws {
     let rows = [

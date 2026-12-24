@@ -30,7 +30,7 @@ final class NotchFormTests: XCTestCase {
       Form(name: "bar", place: beside, bar: .opaque), Form(name: "top", place: beside, bar: .clear),
       Form(name: "hidden", place: beside, bar: .hidden)
     ]
-    for edge in [DockEdge.left, .right, .bottom] {
+    for edge in [DockEdge.top, .left, .right, .bottom] {
       all.append(Form(name: edge.rawValue, place: .init(edge: edge, display: "laptop"), bar: .clear))
     }
     return all
@@ -227,24 +227,23 @@ final class NotchFormTests: XCTestCase {
     let rect = DockMetrics(laptop, bar: .clear).rest(three, at: .first(on: laptop))
     let pose = IslandPose.notch(rect, on: .hardware)
     XCTAssertEqual(pose.black, 1)
-    XCTAssertEqual(pose.band, 32)
+    XCTAssertEqual(pose.band, rect.height)
     XCTAssertEqual(pose.footprint, rect.insetBy(dx: -4, dy: 0))
     XCTAssertFalse(pose.contains(.init(x: 2, y: 1), in: pose.footprint))
     XCTAssertTrue(pose.contains(.init(x: 5, y: 1), in: pose.footprint))
   }
 
-  func testInAMenuBarOnlyTheChinHasAnOutline() {
+  func testMenuBarDockSitsBelowTheBarWithTransparentShoulders() {
     let place = DockPlacement(edge: .top, position: 0.2, display: "laptop")
     let rect = DockMetrics(laptop, bar: .opaque).rest(three, at: place)
-    XCTAssertEqual(rect.size, CGSize(width: 128, height: 36))
+    XCTAssertEqual(rect.size, CGSize(width: 104, height: 28))
+    XCTAssertEqual(rect.maxY, laptop.visible.maxY)
     let pose = IslandPose.notch(rect, on: .menuBar)
-    XCTAssertEqual(pose.frame, CGRect(x: rect.minX, y: 946, width: 128, height: 4))
-    XCTAssertEqual(pose.anchor, CGRect(x: rect.minX + 12, y: 950, width: 104, height: 32))
-    XCTAssertEqual(pose.footprint, rect)
-    XCTAssertTrue(pose.contains(.init(x: 64, y: 16), in: rect), "Its content")
-    XCTAssertTrue(pose.contains(.init(x: 64, y: 34), in: rect), "The chin")
-    XCTAssertFalse(pose.contains(.init(x: 4, y: 16), in: rect), "The menu bar beside it")
-    XCTAssertFalse(pose.contains(.init(x: 1, y: 35), in: rect), "Under its shoulder")
+    XCTAssertEqual(pose.frame, rect)
+    XCTAssertNil(pose.anchor)
+    XCTAssertEqual(pose.footprint, rect.insetBy(dx: -8, dy: 0))
+    XCTAssertTrue(pose.contains(.init(x: 60, y: 16), in: pose.footprint))
+    XCTAssertFalse(pose.contains(.init(x: 1, y: 24), in: pose.footprint))
   }
 
   func testCornersNeverGetLargerThanTheirSide() {
@@ -265,11 +264,10 @@ final class NotchFormTests: XCTestCase {
     typealias Level = NSWindow.Level
     XCTAssertGreaterThan(Level.aboveMenuBar.rawValue, Level.mainMenu.rawValue)
     XCTAssertGreaterThan(Level.aboveMenuBar.rawValue, Level.statusBar.rawValue)
-    // Below the menu bar the notch would get neither a click nor the pointer.
-    for host in [DockHost.hardware, .menuBar, .glass(.top)] {
-      XCTAssertEqual(Level.notch(on: host), .aboveMenuBar, "\(host)")
-    }
-    for edge in [DockEdge.left, .right, .bottom] {
+    // Only the physical notch overlaps the system menu bar.
+    XCTAssertEqual(Level.notch(on: .hardware), .aboveMenuBar)
+    XCTAssertEqual(Level.notch(on: .menuBar), .floating)
+    for edge in [DockEdge.top, .left, .right, .bottom] {
       XCTAssertEqual(Level.notch(on: .glass(edge)), .floating)
     }
   }
@@ -395,8 +393,8 @@ final class NotchFormTests: XCTestCase {
       .dragged(drag.move(to: .init(x: start.x, y: start.y - lift), on: metrics))
     }
     let held = pull(8)
-    XCTAssertEqual(held.host, .glass(.top), "Its own glass from the first point on")
-    XCTAssertEqual(held.borrowed, 0)
+    XCTAssertEqual(held.host, .menuBar)
+    XCTAssertEqual(held.borrowed, 1)
     XCTAssertNil(held.anchor)
     let capsule = pull(44)
     XCTAssertNil(capsule.host)
@@ -420,8 +418,8 @@ final class NotchFormTests: XCTestCase {
       XCTAssertEqual(motion.spring.response, 0.34)
       XCTAssertFalse(motion.includesCompanion)
       // A menu bar without a background stays visible too, and the panel hangs from its lower side.
-      let ceiling: CGFloat = host == .glass(.top) && form.bar != .hidden ? 950 : 982
-      if host.edge == .top { XCTAssertEqual(opened.frame.maxY, host == .menuBar ? 950 : ceiling, form.name) }
+      let ceiling: CGFloat = form.bar == .hidden && host != .hardware ? 982 : 950
+      if host.edge == .top { XCTAssertEqual(opened.frame.maxY, ceiling, form.name) }
       var top = folded.frame.maxY
       for tick in 1...60 {
         guard let pose = motion.pose(at: Double(tick) / 120) else { break }
@@ -429,8 +427,7 @@ final class NotchFormTests: XCTestCase {
         XCTAssertEqual(pose.host, host)
         XCTAssertEqual(pose.panelSize, opened.panelSize, "Its content never changes its layout")
         switch host {
-        case .hardware: XCTAssertEqual(pose.frame.maxY, 982, accuracy: 0.5)
-        case .glass(.top):
+        case .hardware, .glass(.top):
           // Straight to its place: never back up, and never past it.
           XCTAssertLessThanOrEqual(pose.frame.maxY, top + 0.5, form.name)
           XCTAssertGreaterThanOrEqual(pose.frame.maxY, ceiling - 0.5, form.name)
@@ -438,7 +435,7 @@ final class NotchFormTests: XCTestCase {
         case .glass(.bottom): XCTAssertEqual(pose.frame.minY, 0, accuracy: 0.5)
         case .glass(.left): XCTAssertEqual(pose.frame.minX, 0, accuracy: 0.5)
         case .glass(.right): XCTAssertEqual(pose.frame.maxX, 1512, accuracy: 0.5)
-        case .menuBar: XCTAssertEqual(pose.anchor, folded.anchor)
+        case .menuBar: XCTAssertEqual(pose.anchor, rect)
         }
       }
     }

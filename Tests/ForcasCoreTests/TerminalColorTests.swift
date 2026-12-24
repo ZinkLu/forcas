@@ -13,7 +13,8 @@ final class TerminalColorTests: XCTestCase {
     try await rig.start()
     let app = rig.app
     let store = try rig.store(rig.east)
-    await app.select(rig.east.terminal)
+    // The project tab has its own theme. The floating shell belongs to another workspace.
+    await app.select(.terminal(host: rig.east.id, handle: "tty"))
     XCTAssertEqual(store.terminal.palette, .dark)
     app.terminalMode = .light
     XCTAssertEqual(store.terminal.palette, .light)

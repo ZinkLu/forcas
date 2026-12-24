@@ -137,7 +137,7 @@ final class OffscreenTests: XCTestCase {
         XCTAssertEqual(row.minX, 40)
         XCTAssertEqual(row.width, 188)
         XCTAssertEqual(row.height, 28)
-        XCTAssertEqual(row.minY, mode == .projects ? 152 : 124)
+        XCTAssertEqual(row.minY, mode == .projects ? 154 : 126)
       }
     }
   }

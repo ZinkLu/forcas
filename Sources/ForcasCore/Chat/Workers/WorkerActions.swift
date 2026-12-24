@@ -148,7 +148,8 @@ extension ForcasStore {
         params: [
           "sessionId": .string(feeds.session), "childWorkId": .string(invocation.childWorkId),
           "invocation": [
-            "invocationId": .string(invocation.invocationId), "generation": .int(Int64(invocation.generation))
+            "invocationId": .string(invocation.invocationId),
+            "generation": .int(Int64(invocation.generation))
           ]
         ], timeoutSeconds: 10),
       ContinuousClock.now < cutoff, generation == feeds.commandGeneration,

@@ -168,7 +168,8 @@ final class CompanionStateTests: XCTestCase {
       ).placement
     }
     XCTAssertEqual(placement(gap: 0)?.edge, .top)
-    XCTAssertNil(placement(gap: 12), "Near the menu bar a window can still stand")
+    XCTAssertEqual(placement(gap: 21)?.edge, .top)
+    XCTAssertNil(placement(gap: 22), "Capture stops 44 points below the menu bar")
   }
 
   func testTheWindowGoesBackIntoTheTopEdgeWhereThePointerIs() throws {
@@ -188,7 +189,7 @@ final class CompanionStateTests: XCTestCase {
     XCTAssertGreaterThan(sample(756, 976).attraction, sample(756, 918).attraction)
     XCTAssertNil(sample(756, 978, velocity: -560).target)
     // Away from the camera it stands under the pointer, but never in a corner.
-    for (x, middle): (CGFloat, CGFloat) in [(5, 100), (210, 210), (1500, 1412)] {
+    for (x, middle): (CGFloat, CGFloat) in [(5, 108), (210, 210), (1500, 1404)] {
       let drop = sample(x, 970)
       XCTAssertEqual(drop.target?.midX, middle)
       let place = try XCTUnwrap(drop.placement)

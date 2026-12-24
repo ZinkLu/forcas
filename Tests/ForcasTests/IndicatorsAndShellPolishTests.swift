@@ -84,10 +84,10 @@ final class IndicatorsAndShellPolishTests: XCTestCase {
     XCTAssertEqual(try approach(.init(x: 760, y: 980), reduced: true).pose.companion, 1)
     XCTAssertNil(try approach(.init(x: 760, y: 978), velocity: .init(x: 0, y: -600)).target)
     let external = try XCTUnwrap(approach(.init(x: -1880, y: 1270)).target)
-    XCTAssertEqual(external.frame.maxY, monitor.frame.maxY)
-    XCTAssertEqual(external.frame.minX, monitor.frame.minX + 48, "The Apple menu stays free")
-    XCTAssertEqual(external.host, .glass(.top))
-    XCTAssertEqual(try approach(.init(x: 180, y: 980)).target?.frame.maxY, laptop.frame.maxY)
+    XCTAssertEqual(external.frame.maxY, monitor.visible.maxY)
+    XCTAssertEqual(external.frame.minX, monitor.frame.minX + 56, "The Apple menu stays free")
+    XCTAssertEqual(external.host, .menuBar)
+    XCTAssertEqual(try approach(.init(x: 180, y: 980)).target?.frame.maxY, laptop.visible.maxY)
     // macOS tiles windows at the other edges.
     for point in [CGPoint(x: 1508, y: 500), CGPoint(x: 700, y: 3)] {
       let side = try approach(point)

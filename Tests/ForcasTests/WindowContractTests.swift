@@ -177,7 +177,7 @@ final class WindowContractTests: XCTestCase {
     let chat = sticky.local(in: animation.canvas)
     let bar = IslandPose.local(try XCTUnwrap(sticky.anchor), in: animation.canvas)
     XCTAssertEqual(chat.size, .init(width: 420, height: 400))
-    XCTAssertEqual(chat.minY, bar.maxY, "It hangs from the menu bar without a gap")
+    XCTAssertEqual(chat.minY, bar.minY, "It hangs from the menu bar without a gap")
     XCTAssertEqual(chat.midX, bar.midX, accuracy: 0.5)
     for point in [
       CGPoint(x: chat.midX, y: chat.midY), CGPoint(x: bar.midX, y: bar.minY + 1),
@@ -186,7 +186,7 @@ final class WindowContractTests: XCTestCase {
       XCTAssertTrue(sticky.contains(point, in: animation.canvas))
     }
     for point in [
-      CGPoint.zero, CGPoint(x: bar.minX - 3, y: bar.midY), CGPoint(x: chat.minX - 2, y: chat.midY),
+      CGPoint.zero, CGPoint(x: chat.minX - 3, y: bar.midY), CGPoint(x: chat.minX - 2, y: chat.midY),
       CGPoint(x: chat.minX + 1, y: chat.maxY - 1), CGPoint(x: chat.midX, y: chat.maxY + 2)
     ] {
       XCTAssertFalse(sticky.contains(point, in: animation.canvas))
