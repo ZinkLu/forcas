@@ -218,6 +218,6 @@ enum AgentLabel {
     }
   }
   static func icon(_ id: String) -> CompanionIcon {
-    CommandIcons.agent(id).map(CompanionIcon.asset) ?? .asset("chat-bubble")
+    .harness(id)
   }
 }

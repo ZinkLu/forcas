@@ -89,28 +89,52 @@ enum GlyphCache {
 
   static func official(_ name: String, size: CGFloat, registry: AgentIconRegistry = .shared) async -> NSImage?
   {
+    if let local = CommandIcons.agent(name), let image = image(named: local, size: size) { return image }
     let key = "registry.\(name).\(size)" as NSString
     if let cached = images.object(forKey: key) { return cached }
     guard let data = await registry.icon(for: name), !Task.isCancelled, let vector = NSImage(data: data)
     else { return nil }
     if let cached = images.object(forKey: key) { return cached }
-    return rasterize(vector, size: size, key: key)
+    return rasterize(vector, size: size, key: key, external: true)
   }
 
   /// The artwork of an Agent for the chat, which has no files of its own.
   /// - Parameter official: Also asks the registry, which needs the network.
   static func agentIcons(official: Bool) -> (String, CGFloat) async -> Image? {
     { agent, size in
-      guard let name = CommandIcons.agent(agent) else { return nil }
-      let bundled = GlyphCache.image(named: name, size: size)
-      let artwork = official ? await GlyphCache.official(name, size: size) ?? bundled : bundled
-      return artwork.map { Image(nsImage: $0) }
+      if let name = CommandIcons.agent(agent), let local = image(named: name, size: size) {
+        return Image(nsImage: local)
+      }
+      guard official, let remote = await GlyphCache.official(agent, size: size) else { return nil }
+      return Image(nsImage: remote)
     }
   }
 
-  private static func rasterize(_ vector: NSImage, size: CGFloat, key: NSString) -> NSImage? {
+  // Templates only use alpha. Reject blank or solid registry artwork, including
+  // padded background tiles whose transparent margins conceal an opaque interior.
+  private static func hasDetail(_ bitmap: NSBitmapImageRep) -> Bool {
+    guard let bytes = bitmap.bitmapData else { return false }
+    var bounds = CGRect.null
+    var ink = 0
+    var covered = 0
+    for y in 0..<bitmap.pixelsHigh {
+      for x in 0..<bitmap.pixelsWide {
+        let alpha = Int(bytes[y * bitmap.bytesPerRow + 4 * x + 3])
+        if alpha < 32 { continue }
+        covered += 1
+        ink += alpha
+        bounds = bounds.union(CGRect(x: x, y: y, width: 1, height: 1))
+      }
+    }
+    let area = bounds.width * bounds.height
+    return ink > bitmap.pixelsWide * bitmap.pixelsHigh * 5 && CGFloat(covered) < area * 0.86
+  }
+
+  private static func rasterize(_ vector: NSImage, size: CGFloat, key: NSString, external: Bool = false)
+    -> NSImage?
+  {
     guard size.isFinite, (1...128).contains(size), let source = vector.representations.first,
-      source.size.width > 0, source.size.height > 0
+      source.size.width > 0, source.size.height > 0, source.size.width.isFinite, source.size.height.isFinite
     else { return nil }
     let pixels = Int((size * scale).rounded(.up))
     guard
@@ -133,7 +157,7 @@ enum GlyphCache {
     context.cgContext.clear(.init(x: 0, y: 0, width: side, height: side))
     context.shouldAntialias = true
     context.imageInterpolation = .high
-    guard source.draw(in: target) else { return nil }
+    guard source.draw(in: target), !external || hasDetail(bitmap) else { return nil }
     bitmap.size = NSSize(width: size, height: size)
     let image = NSImage(size: bitmap.size)
     image.cacheMode = .never
@@ -159,22 +183,25 @@ struct Glyph: View {
   private let name: String
   private let size: CGFloat
   private let fallback: String
+  private let registryAgent: String?
   @Environment(\.allowsRuntimeRequests) private var runtime
   @Environment(\.displayScale) private var displayScale
   private struct Request: Equatable {
     let name: String
+    let registryAgent: String?
     let size: CGFloat
   }
   @State private var upstream: (Request, NSImage)?
 
-  init(_ name: String, size: CGFloat = 12, fallback: String = "square.dashed") {
+  init(_ name: String, size: CGFloat = 12, fallback: String = "square.dashed", registryAgent: String? = nil) {
+    self.registryAgent = registryAgent
     self.name = name
     self.size = size
     self.fallback = fallback
   }
   var body: some View {
     let side = (size * displayScale).rounded(.up) / displayScale
-    let request = Request(name: name, size: side)
+    let request = Request(name: name, registryAgent: runtime ? registryAgent : nil, size: side)
     Group {
       if let artwork = (upstream?.0 == request ? upstream?.1 : nil)
         ?? GlyphCache.image(named: name, size: side),
@@ -188,8 +215,8 @@ struct Glyph: View {
       }
     }.frame(width: size, height: size).accessibilityHidden(true)
       .task(id: request) {
-        guard runtime, CommandIcons.agents[name] != nil,
-          let image = await GlyphCache.official(name, size: side), !Task.isCancelled
+        guard let agent = request.registryAgent,
+          let image = await GlyphCache.official(agent, size: side), !Task.isCancelled
         else { return }
         upstream = (request, image)
       }
@@ -209,6 +236,9 @@ struct IdentityGlyph: View {
   var body: some View {
     Group {
       switch icon {
+      case .registryAgent(let id):
+        Glyph("chat-bubble", size: size, fallback: "bubble.left", registryAgent: id).foregroundStyle(
+          glass.agent)
       case .asset(let name):
         if CommandIcons.agents[name] != nil {
           Glyph(name, size: size, fallback: "bubble.left").foregroundStyle(glass.agent)

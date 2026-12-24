@@ -19,6 +19,7 @@ extension CompanionIcon {
 struct Avatar: View {
   let row: CompanionRow
   var size: CGFloat = 20
+  var prominent = false
   @Environment(\.glassPalette) private var glass
 
   private var isPhoto: Bool {
@@ -31,7 +32,7 @@ struct Avatar: View {
   var body: some View {
     let color = row.icon.color
     IdentityGlyph(icon: row.icon, size: isPhoto ? size : 12)
-      .foregroundStyle(color ?? glass.secondary)
+      .foregroundStyle(color ?? (prominent ? glass.primary : glass.secondary))
       .frame(width: size, height: size)
       .glassBox(
         color?.opacity(0.2) ?? glass.hover, radius: 6,

@@ -6,8 +6,6 @@ import SwiftUI
 struct NotchLook: Equatable {
   /// The width of the camera housing.
   var housing: CGFloat = 0
-  /// How far the content goes up to stand in line with the words of a clear menu bar.
-  var rise: CGFloat = 0
   /// The wallpaper decides about the ink in a menu bar, not the appearance of the app.
   var bar: ColorScheme?
   var isHovered = false
@@ -21,15 +19,20 @@ struct NotchView: View {
   /// Nil while it is off the edges.
   let host: DockHost?
   let look: NotchLook
+  let outline: DynamicIslandShape
   /// The small panel hangs below this part of the menu bar.
   let isOpen: Bool
   @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceMotion) private var reduce
 
-  init(ui: CompanionUI, host: DockHost?, look: NotchLook = .init(), isOpen: Bool = false) {
+  init(
+    ui: CompanionUI, host: DockHost?, look: NotchLook = .init(),
+    outline: DynamicIslandShape = .init(corners: .all(0)), isOpen: Bool = false
+  ) {
     self.ui = ui
     self.host = host
     self.look = look
+    self.outline = outline
     self.isOpen = isOpen
     store = ui.store
     subscriptions = ui.store.subscriptions
@@ -42,18 +45,27 @@ struct NotchView: View {
     }
   }
 
+  /// A tight halo around the ink keeps the marks distinct on detailed wallpaper.
+  private var inkShadow: Color {
+    if host == .hardware { return .clear }
+    return ink == .dark ? .black.opacity(0.48) : .white.opacity(0.54)
+  }
+
   var body: some View {
     let content = store.notch
     let isVertical = host?.edge.isVertical == true
     ZStack {
       NotchItems(content: content, host: host, look: look, isOpen: isOpen)
+        .compositingGroup()
+        .shadow(color: inkShadow, radius: 0.85, y: 0.25)
         .id(isVertical)
         .transition(.opacity)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .padding(outline.edge?.isVertical == true ? .vertical : .horizontal, outline.shoulder)
     .animation(reduce ? nil : .easeOut(duration: 0.11), value: isVertical)
     .environment(\.colorScheme, ink)
-    .contentShape(Rectangle())
+    .contentShape(outline)
     .onTapGesture { ui.onSticky() }
     .windowDrag(ui, from: 4)
     .accessibilityElement(children: .ignore)
@@ -182,7 +194,7 @@ private struct NotchAvatar: View {
   var body: some View {
     let mark = row.activity.mark
     let step = isVertical ? CGSize(width: 0, height: -12) : CGSize(width: -12, height: 0)
-    Avatar(row: row, size: 16)
+    Avatar(row: row, size: 16, prominent: true)
       .overlay {
         ZStack {
           if let front {
@@ -254,7 +266,7 @@ private struct WorkerSlot: View {
   var body: some View {
     let layout = isVertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 4))
     layout {
-      Glyph("layers-summary").foregroundStyle(glass.inkOnGlass)
+      Glyph("layers-summary").foregroundStyle(glass.primary)
       Text(verbatim: NotchExtent.workerLabel(count)).font(CompanionType.micro.medium).fixedSize()
         .foregroundStyle(glass.primary).frame(height: isVertical ? 11 : 16)
     }
@@ -274,6 +286,6 @@ private struct PageDots: View {
   }
 
   private func dot(_ isOn: Bool) -> some View {
-    Circle().fill(glass.secondary).opacity(isOn ? 1 : 0.36).frame(width: 3, height: 3)
+    Circle().fill(glass.primary).opacity(isOn ? 1 : 0.36).frame(width: 3, height: 3)
   }
 }

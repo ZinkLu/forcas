@@ -78,6 +78,7 @@ final class IslandWindowController: NSObject {
   let state: CanvasState
   let panel: IslandPanel
   let host: IslandHost
+  private let barInk = MenuBarInk()
   /// The display of the window. The notch can be on another one.
   private var active: DisplayGeometry
   private var place = WindowPlace()
@@ -126,6 +127,10 @@ final class IslandWindowController: NSObject {
     host.frame = CGRect(origin: .zero, size: frame.size)
     panel.contentView = host
     panel.route = { [weak self] event in self?.handle(event) ?? false }
+    barInk.onChange = { [weak self] in
+      guard let self else { return }
+      state.look.bar = barInk.scheme
+    }
     ui.previews.companion = { [weak self] in self?.rect }
     ui.onClose = { [weak self] in self?.hide() }
     ui.onMinimize = { [weak self] in self?.collapse() }
@@ -206,6 +211,7 @@ final class IslandWindowController: NSObject {
   func stop() {
     leaveSticky()
     cancelDrag()
+    barInk.follow(false)
     link?.invalidate()
     link = nil
     endSignpost()
@@ -422,18 +428,17 @@ final class IslandWindowController: NSObject {
   }
 
   private func updateLook(_ display: DisplayGeometry) {
-    var look = state.look
-    look.housing = display.notch?.width ?? 0
-    look.rise = 0
-    look.bar = nil
-    if look != state.look { state.look = look }
+    let width = display.notch?.width ?? 0
+    if state.look.housing != width { state.look.housing = width }
   }
 
   private func foldedPose() -> IslandPose {
     let berth = moor()
     guard sticky else { return .notch(berth.rect, on: berth.host) }
-    let small = berth.metrics.panel(from: berth.opened ?? berth.rect, on: berth.host)
-    return .small(small, from: berth.rect, on: berth.host)
+    // Changes to the folded length must not restart an open chat or its switcher.
+    let anchor = berth.opened ?? berth.rect
+    let small = berth.metrics.panel(from: anchor, on: berth.host)
+    return .small(small, from: anchor, on: berth.host)
   }
 
   var notchEdge: DockEdge { moor().placement.edge }
@@ -476,8 +481,7 @@ final class IslandWindowController: NSObject {
     }
   }
 
-  /// The level and the shadow at rest. Only hardware-notch hosting sits above the Menu Bar; Menu Bar and
-  /// edge capsules/panels float below the Menu Bar so system menus and status icons remain unobstructed.
+  /// Only the physical housing sits above the menu bar.
   private func settleLevel() {
     guard animation == nil, drag == nil else { return }
     let next: NSWindow.Level
@@ -491,8 +495,8 @@ final class IslandWindowController: NSObject {
     if panel.level != next { panel.level = next }
   }
 
-  /// The system would draw a shadow around every avatar in the menu bar, and a gray line around the black.
-  private func casts(_ pose: IslandPose) -> Bool { pose.black < 1 && pose.borrowed < 1 }
+  /// A window shadow also traces the attached edge and leaves a dark seam across the join.
+  private func casts(_ pose: IslandPose) -> Bool { pose.outline.edge == nil }
 
   private func scheduleReflow() {
     guard reflow == nil else { return }
@@ -557,6 +561,7 @@ final class IslandWindowController: NSObject {
     if target.companion == 0, origin.host == .hardware || target.host == .hardware {
       panel.level = .aboveMenuBar
     }
+    if target.host == .menuBar { barInk.follow(true) }
     if !casts(target) { panel.hasShadow = false }
     let transition = IslandTransition(
       from: origin, to: target, began: CACurrentMediaTime(), velocity: velocity,
@@ -620,6 +625,7 @@ final class IslandWindowController: NSObject {
     stopClock()
     animation = nil
     endSignpost()
+    barInk.follow(destination.host == .menuBar)
     present(.init(pose: destination, canvas: destination.footprint))
     panel.hasShadow = casts(destination)
     panel.invalidateShadow()
@@ -785,8 +791,11 @@ final class IslandWindowController: NSObject {
     switch current.subject {
     case .notch(var notch, let last):
       let sample = notch.move(to: mouse, on: metrics, isReduced: isReduced)
-      // From the menu bar it takes glass of its own with the first point.
-      if last?.stage != sample.stage || last?.host != sample.host {
+      // Sliding along the same edge tracks the pointer directly, including on the first drag event.
+      let changed =
+        last.map { $0.stage != sample.stage || $0.host != sample.host }
+        ?? (sample.host != state.sample.pose.host)
+      if changed {
         current.morph = Drag.Morph(from: state.sample.pose, pointer: mouse, began: now)
         if last.map({ Self.taps(from: $0.stage, to: sample.stage) }) ?? false { tap() }
       }
@@ -839,16 +848,16 @@ final class IslandWindowController: NSObject {
           startClock()
         }
       }
-      let isHardwareLanding: Bool = {
-        if case .dock(let placement) = sample.release {
-          return placement.host(on: current.display, bar: measure(current.display).bar) == .hardware
-        }
-        return false
-      }()
-      let landing = sample.landing.flatMap { frame in
-        sample.stage.edge.map { CanvasState.Landing(frame: frame, edge: $0, isHardware: isHardwareLanding) }
+      if pose.host == .menuBar { barInk.follow(true) }
+      updateLook(current.display)
+      let landing: IslandPose?
+      if let frame = sample.landing, case .dock(let placement) = sample.release {
+        let host = placement.host(on: current.display, bar: measure(current.display).bar)
+        landing = .notch(frame, on: host)
+      } else {
+        landing = nil
       }
-      let whole = landing.map { pose.footprint.union($0.frame) } ?? pose.footprint
+      let whole = landing.map { pose.footprint.union($0.footprint) } ?? pose.footprint
       // A panel on two displays shows on one of them only.
       let canvas = whole.insetBy(dx: -12, dy: -12).intersection(current.display.frame).integral
       panel.hasShadow = casts(pose)

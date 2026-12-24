@@ -149,7 +149,7 @@ struct SidebarLeaf: View {
         ui.select(row.id)
       } label: {
         HStack(spacing: 8) {
-          if row.id.mode == .bots {
+          if row.id.mode == .bots && row.icon == .asset("chat-bubble") {
             Glyph("chat-bubble")
               .foregroundStyle(
                 selected ? glass.accent : activity == .unread ? glass.secondary : glass.tertiary)

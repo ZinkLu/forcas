@@ -7,9 +7,10 @@ import WebKit
 /// Everything that one frame of the panel needs. The notch, the small panel and the window are the same
 /// outline in different sizes.
 struct IslandPose: Equatable {
-  /// What is drawn and what takes clicks.
+  /// The content box in display coordinates. The shoulders extend outside it.
   var frame: CGRect
-  var corners: RectangleCornerRadii
+  var outline: DynamicIslandShape
+  var corners: RectangleCornerRadii { outline.corners }
   /// 1 is the main window.
   var companion: CGFloat = 0
   /// 1 is the small panel.
@@ -22,20 +23,15 @@ struct IslandPose: Equatable {
   var host: DockHost?
   /// 1 is the black around the camera housing.
   var black: CGFloat = 0
-  /// 1 is a notch in a menu bar. Only its lower edge has a material.
+  /// How much of the menu bar's translucency to keep as the notch unfolds.
   var borrowed: CGFloat = 0
-  /// The content of a notch in a menu bar. It stays there while its panel hangs below it.
+  /// The notch's content stays here while its panel unfolds along the edge.
   var anchor: CGRect?
   /// The black strip beside the camera, above the small panel.
   var band: CGFloat = 0
   var viewport: CompanionViewport?
 
-  var outline: DynamicIslandShape { .init(corners: corners, isChin: borrowed == 1) }
-
-  var footprint: CGRect {
-    let whole = anchor.map { frame.union($0) } ?? frame
-    return host == .hardware ? whole.insetBy(dx: -BezelFillet.radius, dy: 0) : whole
-  }
+  var footprint: CGRect { outline.footprint(around: frame) }
 
   /// How far the content of the notch reaches into the display.
   var depth: CGFloat { host == .hardware ? band : DockMetrics.thickness }
@@ -44,7 +40,7 @@ struct IslandPose: Equatable {
 
   static func expanded(_ rect: CGRect, layout: CompanionLayout? = nil) -> Self {
     Self(
-      frame: rect, corners: .all(CompanionLayout.windowRadius), companion: 1,
+      frame: rect, outline: .init(corners: .all(CompanionLayout.windowRadius)), companion: 1,
       viewport: layout.map { CompanionViewport($0, size: rect.size) })
   }
 
@@ -52,29 +48,26 @@ struct IslandPose: Equatable {
     switch host {
     case .hardware:
       return Self(
-        frame: rect, corners: .flat(.top, radius: 12), host: host, black: 1, band: rect.height)
+        frame: rect, outline: .attached(to: host, radius: 12), host: host, black: 1, band: rect.height)
     case .menuBar, .glass:
-      let pillRadius = min(rect.width, rect.height) / 2
-      return Self(frame: rect, corners: .all(pillRadius), host: host)
+      return Self(
+        frame: rect, outline: .attached(to: host, radius: 16), host: host, borrowed: host == .menuBar ? 1 : 0)
     }
   }
 
   /// - Parameter notch: Where the notch rests that this panel unfolds from.
   static func small(_ rect: CGRect, from notch: CGRect, on host: DockHost) -> Self {
-    let rest = Self.notch(notch, on: host)
-    let corners: RectangleCornerRadii =
-      host == .hardware
-      ? .flat(.top, radius: CompanionLayout.windowRadius)
-      : .all(CompanionLayout.windowRadius)
-    return Self(
-      frame: rect, corners: corners, panel: 1, panelSize: rect.size, host: host, band: rest.band)
+    Self(
+      frame: rect, outline: .attached(to: host, radius: CompanionLayout.windowRadius), panel: 1,
+      panelSize: rect.size, host: host, anchor: notch, band: host == .hardware ? notch.height : 0)
   }
 
   static func dragged(_ sample: DockDrag.Sample) -> Self {
     switch sample.stage {
     case .attached(let edge): .notch(sample.frame, on: sample.host ?? .glass(edge))
-    case .capsule: Self(frame: sample.frame, corners: .all(sample.frame.height / 2))
-    case .preview: Self(frame: sample.frame, corners: .all(CompanionLayout.windowRadius), preview: 1)
+    case .capsule: Self(frame: sample.frame, outline: .init(corners: .all(sample.frame.height / 2)))
+    case .preview:
+      Self(frame: sample.frame, outline: .init(corners: .all(CompanionLayout.windowRadius)), preview: 1)
     }
   }
 
@@ -104,17 +97,20 @@ struct IslandPose: Equatable {
     }
     // On the way to the window the notch fades out where it was.
     let opens = next.companion > 0
+    // The number of avatars or rings may have changed while the chat was open.
+    let pinned = panel > 0 && next.openness == 0 ? next.frame : next.anchor
     return .init(
-      frame: rect, corners: corners.interpolated(to: next.corners, progress: unit),
+      frame: rect, outline: outline.interpolated(to: next.outline, progress: unit),
       companion: mix(\.companion), panel: mix(\.panel),
       panelSize: next.panel > 0 ? next.panelSize : panelSize, preview: mix(\.preview),
       host: next.host ?? (opens ? host : nil), black: mix(\.black), borrowed: mix(\.borrowed),
-      anchor: next.anchor ?? (opens ? anchor : nil), band: max(band, next.band), viewport: columns)
+      anchor: pinned, band: max(band, next.band), viewport: columns)
   }
 
   func contains(_ point: CGPoint, in canvas: CGRect) -> Bool {
-    if let anchor, Self.local(anchor, in: canvas).contains(point) { return true }
-    return outline.path(in: local(in: canvas)).contains(point)
+    // The black fillets next to the physical housing stay clear of system menu items.
+    if host == .hardware, !local(in: canvas).contains(point) { return false }
+    return outline.path(in: Self.local(footprint, in: canvas)).contains(point)
   }
 
   func local(in canvas: CGRect) -> CGRect { Self.local(frame, in: canvas) }
@@ -172,12 +168,6 @@ struct IslandTransition {
 
 @MainActor
 final class CanvasState: ObservableObject {
-  /// The dashed place on the nearest edge.
-  struct Landing: Equatable {
-    let frame: CGRect
-    let edge: DockEdge
-    var isHardware = false
-  }
   struct Sample: Equatable {
     var pose: IslandPose
     var canvas: CGRect
@@ -186,7 +176,7 @@ final class CanvasState: ObservableObject {
     var moving = false
     var transition = false
     var includesCompanion = false
-    var landing: Landing?
+    var landing: IslandPose?
 
     /// The notch at its place, also while its length changes.
     var isNotch: Bool { pose.openness == 0 && !moving && !includesCompanion }
@@ -200,6 +190,9 @@ struct PanelCanvas: View {
   @ObservedObject var state: CanvasState
   @ObservedObject var files: WorkspaceExplorer
   @ObservedObject private var store: CompanionStore
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.colorSchemeContrast) private var contrast
+  @Environment(\.displayScale) private var scale
   let ui: CompanionUI
 
   init(state: CanvasState, files: WorkspaceExplorer, ui: CompanionUI) {
@@ -212,19 +205,32 @@ struct PanelCanvas: View {
   var body: some View {
     let sample = state.sample
     let pose = sample.pose
-    let rect = pose.local(in: sample.canvas)
-    let shape = UnevenRoundedRectangle(cornerRadii: pose.corners.fitted(to: rect.size), style: .continuous)
+    let rect = IslandPose.local(pose.footprint, in: sample.canvas)
+    let ink = pose.host == .menuBar ? state.look.bar ?? scheme : scheme
+    let glass = ForcasChatUI.Glass(ink, contrast: contrast)
+    let windowOpacity = fade((pose.companion - 0.40) / 0.60)
     ZStack(alignment: .topLeading) {
       if let landing = sample.landing {
-        let slot = IslandPose.local(landing.frame, in: sample.canvas)
-        LandingSlot(edge: landing.edge, isHardware: landing.isHardware)
+        let slot = IslandPose.local(landing.footprint, in: sample.canvas)
+        LandingSlot(outline: landing.outline)
           .frame(width: slot.width, height: slot.height)
           .offset(x: slot.minX, y: slot.minY)
       }
-      if pose.host == .hardware { fillets(beside: rect, opacity: max(pose.black, pose.panel)) }
+      // Keep the AppKit backdrop outside the glass group. Changing tiers for the window's controls
+      // must never replace the notch material while the display link is running.
+      if pose.companion < 1, pose.black < 1 {
+        IslandFrost(pose: pose)
+          .frame(width: rect.width, height: rect.height)
+          .environment(\.colorScheme, ink)
+          .opacity(1 - windowOpacity)
+          .offset(x: rect.minX, y: rect.minY)
+          .allowsHitTesting(false).accessibilityHidden(true)
+      }
       ZStack(alignment: .top) {
         if pose.companion < 1 {
-          shell(sample, rect: rect, shape: shape)
+          shell(sample, size: rect.size)
+            .environment(\.colorScheme, ink)
+            .opacity(1 - windowOpacity)
         }
         // Below 0.42 the scene is under 1% opaque. Unmounting there hands its web view to the page
         // pool (DOM and scroll kept, rendering suspended) instead of holding it alive invisibly.
@@ -232,91 +238,79 @@ struct PanelCanvas: View {
         if pose.companion > 0.42 || files.dirty || files.saving {
           // During a fold the scene keeps its natural, unwarped layout and fades by opacity alone:
           // blur and scale on a live WKWebView force offscreen compositing on every spring frame.
-          let opacity = fade((pose.companion - 0.40) / 0.60)
           CompanionScene(ui: ui, viewport: pose.viewport ?? CompanionViewport(ui.companion))
-            .opacity(opacity)
+            .opacity(windowOpacity)
             .allowsHitTesting(!sample.transition && pose.companion == 1)
             .accessibilityHidden(pose.companion < 1)
-            .clipShape(pose.outline)
         }
       }
       .frame(width: rect.width, height: rect.height)
+      .glassGroup(spacing: 8)
+      .environment(\.glassTier, sample.transition && sample.includesCompanion ? .frost : .supported)
       .overlay {
-        if sample.pull > 0 {
-          pose.outline.stroke(.white.opacity(0.68 * sample.pull), lineWidth: 2)
+        if pose.host != .hardware, windowOpacity < 1 || sample.pull > 0 {
+          let rim = pose.outline.exposed(in: CGRect(origin: .zero, size: rect.size))
+          let sheen = glass.increased ? 0 : pose.borrowed
+          rim.stroke(glass.glassEdge, lineWidth: glass.increased ? 2 : 2 / scale)
+            .opacity((1 - windowOpacity) * (1 - 0.55 * sheen))
+            .overlay {
+              if sheen > 0 {
+                rim.stroke(
+                  LinearGradient(
+                    colors: [.white.opacity(0.16), .clear, .white.opacity(0.10)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2 / scale
+                ).opacity(sheen * (1 - windowOpacity))
+              }
+              if sample.pull > 0 { rim.stroke(glass.focus.opacity(sample.pull * 0.5), lineWidth: 2) }
+            }
             .allowsHitTesting(false)
         }
       }
+      .clipShape(pose.outline)
       .offset(x: rect.minX, y: rect.minY)
     }
-    .glassGroup(spacing: 8)
-    .environment(\.glassTier, sample.transition && sample.includesCompanion ? .frost : .supported)
     .opacity(sample.opacity)
     .frame(width: sample.canvas.width, height: sample.canvas.height, alignment: .topLeading)
   }
 
-  /// Renders the resting capsule, dragged capsule, drag preview, and expanded StickyChat shell.
-  /// Physical hardware notch fuses with the black camera bezel; every other state uses pure
-  /// system-native macOS Liquid Glass (`.liquidGlass(...)`) inside the shared `GlassEffectContainer`.
-  @ViewBuilder
-  private func shell(
-    _ sample: CanvasState.Sample, rect: CGRect, shape: UnevenRoundedRectangle
-  ) -> some View {
+  private func shell(_ sample: CanvasState.Sample, size: CGSize) -> some View {
     let pose = sample.pose
-    let isLarge = pose.panel > 0 || pose.preview > 0
-    let shellOpacity = pose.companion > 0.40 ? 1 - fade((pose.companion - 0.40) / 0.60) : 1
-    let isInteractiveCapsule = !isLarge && pose.black == 0 && !sample.transition
-    let content = ZStack(alignment: .top) {
+    return ZStack {
       if pose.black > 0 {
         // Off the housing it turns into glass early, while the shape is still changing.
         Color.black.opacity(pose.panel > 0 ? pose.black : max(0, (pose.black - 0.6) / 0.4))
-          .clipShape(pose.outline)
           .allowsHitTesting(false)
       }
       if pose.panel > 0, pose.host == .hardware {
-        Color.black.frame(height: pose.band)
-          .clipShape(pose.outline)
+        Color.black.frame(height: pose.band).frame(maxHeight: .infinity, alignment: .top)
           .allowsHitTesting(false)
       }
       if pose.panel > 0 {
-        smallPanel(sample, rect.size)
-          .clipShape(pose.outline)
+        smallPanel(sample, pose.frame.size)
       }
       if pose.preview > 0 {
         let opacity = fade((pose.preview - 0.40) / 0.60)
         IslandPreview(store: store, session: store.session)
           .scaleEffect(0.96 + 0.04 * opacity).opacity(opacity)
-          .clipShape(pose.outline)
       }
       if pose.openness < 1 {
-        notch(sample, rect.size)
+        notch(sample)
       }
     }
-    .frame(width: rect.width, height: rect.height)
-
-    if pose.black < 1 {
-      content
-        .liquidGlass(
-          in: shape,
-          interactive: isInteractiveCapsule,
-          fallback: isLarge ? .sidebar : .notch
-        )
-        .opacity(shellOpacity)
-    } else {
-      content
-        .opacity(shellOpacity)
-    }
+    .frame(width: size.width, height: size.height)
   }
 
   /// It is gone before anything else appears.
-  private func notch(_ sample: CanvasState.Sample, _ size: CGSize) -> some View {
+  private func notch(_ sample: CanvasState.Sample) -> some View {
     let pose = sample.pose
     let isVertical = pose.host?.edge.isVertical == true
-    // The outline grows away from the edge. The content stays on it.
+    let anchor = pose.anchor ?? pose.frame
+    let size = pose.outline.footprint(around: anchor).size
     let depth = pose.openness > 0 && pose.host != nil ? pose.depth : nil
-    return NotchView(ui: ui, host: pose.host, look: state.look)
+    return NotchView(ui: ui, host: pose.host, look: state.look, outline: pose.outline)
       .frame(width: isVertical ? depth : nil, height: isVertical ? nil : depth)
       .frame(width: size.width, height: size.height, alignment: pose.host?.edge.alignment ?? .center)
+      .offset(x: anchor.midX - pose.frame.midX, y: pose.frame.midY - anchor.midY)
       .opacity(fade(1 - pose.openness / 0.40))
       .allowsHitTesting(!sample.transition && pose.openness == 0)
       .accessibilityHidden(pose.openness > 0)
@@ -335,15 +329,6 @@ struct PanelCanvas: View {
     .scaleEffect(0.96 + 0.04 * opacity)
     .frame(width: size.width, height: size.height, alignment: pose.host?.edge.alignment ?? .center)
     .opacity(opacity).allowsHitTesting(isReady).accessibilityHidden(!isReady)
-  }
-
-  private func fillets(beside rect: CGRect, opacity: CGFloat) -> some View {
-    let side = BezelFillet.radius
-    return ZStack(alignment: .topLeading) {
-      BezelFillet().fill(.black).frame(width: side, height: side).offset(x: rect.minX - side, y: rect.minY)
-      BezelFillet().fill(.black).frame(width: side, height: side).scaleEffect(x: -1)
-        .offset(x: rect.maxX, y: rect.minY)
-    }.opacity(opacity).allowsHitTesting(false)
   }
 
   private func fade(_ amount: CGFloat) -> CGFloat {

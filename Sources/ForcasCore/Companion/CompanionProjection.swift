@@ -18,7 +18,7 @@ extension CompanionStore {
       func row(_ chat: OrcaBotChatRow, _ title: String) -> CompanionRow {
         chatRow(
           .bot(source: value.source.id, bot: bot.id, chat: chat.sessionID), chat: chat, source: value.source,
-          title: title, icon: .asset("chat-bubble"))
+          title: title, fallbackAgent: bot.agent)
       }
       let main = open.first { $0.sessionID == home }.map { row($0, "Main Chat") }
       let rows = side.map { row($0, names[$0.id] ?? $0.displayTitle) }
@@ -130,10 +130,9 @@ extension CompanionStore {
     let rows = tabs.compactMap { tab -> CompanionRow? in
       let route = CompanionTarget.worktree(source: source.id, key: key, tab: tab.id)
       if let chat = tab.chat {
-        let icon = CompanionIcon.asset(CommandIcons.agent(chat.agent) ?? "chat-bubble")
         return chatRow(
           route, chat: summaries[chat.id] ?? chat, source: source, title: names[tab.id] ?? tab.title,
-          icon: icon)
+          fallbackAgent: chat.agent)
       }
       if let tty = tab.terminal, tty.connected {
         let current = inventories[source.id]?.first { $0.isSameProcess(as: tty) }
@@ -207,10 +206,11 @@ extension CompanionStore {
 
   private func chatRow(
     _ id: CompanionTarget, chat: OrcaBotChatRow, source: WorkspaceSource, title: String,
-    icon: CompanionIcon
+    fallbackAgent: String?
   ) -> CompanionRow {
+    let agent = chat.agent ?? fallbackAgent
     // An offline host says nothing about what runs or waits there, and is never the latest.
-    guard source.isReachable else { return .init(id, title: title, icon: icon, agent: chat.agent) }
+    guard source.isReachable else { return .init(id, title: title, icon: .harness(agent), agent: agent) }
     let store = source.session
     let key = (store.currentIdentity ?? source.id) + "\u{1f}" + chat.sessionID
     let workspace: String
@@ -236,7 +236,8 @@ extension CompanionStore {
       status: status.status,
       unread: !viewing && reads.unread(key, at: readStamp, hostUnseen: chat.unread || chat.unseen))
     return .init(
-      id, title: title, icon: icon, activity: mark, updated: updated, agent: chat.agent ?? status.agent)
+      id, title: title, icon: .harness(agent ?? status.agent), activity: mark, updated: updated,
+      agent: agent ?? status.agent)
   }
 
   private func terminalRow(

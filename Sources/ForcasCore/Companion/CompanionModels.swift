@@ -15,6 +15,14 @@ public enum CompanionActivity: Int, Comparable, Sendable {
 
 public enum CompanionIcon: Sendable, Equatable {
   case asset(String)
+  case registryAgent(String)
+
+  public static func harness(_ id: String?) -> Self {
+    if let name = CommandIcons.agent(id) { return .asset(name) }
+    if let id, let key = CommandIcons.registryID(id) { return .registryAgent(key) }
+    return .asset("chat-bubble")
+  }
+
   case symbol(String)
   case bot(data: Data?, avatar: String?, color: String)
   case project(icon: OrcaProjectIcon?, color: String?)

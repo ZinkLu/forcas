@@ -35,6 +35,7 @@ final class MenuBarInk {
       if let item { NSStatusBar.system.removeStatusItem(item) }
       item = nil
       scheme = nil
+      onChange()
       return
     }
     let next = NSStatusBar.system.statusItem(withLength: 0)
@@ -73,9 +74,7 @@ extension NSScreen {
 extension NSWindow.Level {
   static let aboveMenuBar = Self(rawValue: NSWindow.Level.statusBar.rawValue + 1)
 
-  /// Only the hardware-notch host overlaps the physical camera housing above the Menu Bar.
-  /// Menu Bar and edge capsules sit below `visibleFrame.maxY` as floating Liquid Glass pills so
-  /// they stay above app windows without ever conflicting with Menu Bar icons or system dropdowns.
+  /// Only the hardware notch can overlap the menu bar. Other joins stay below system menus.
   static func notch(on host: DockHost) -> Self {
     switch host {
     case .hardware: .aboveMenuBar

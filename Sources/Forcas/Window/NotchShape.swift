@@ -69,70 +69,88 @@ extension DockEdge {
   }
 }
 
-/// The one outline that the notch, the small panel and the window share.
-struct DynamicIslandShape: Shape {
+/// The material, its exposed rim, the landing slot and hit testing share this outline.
+/// The input rectangle includes both shoulders. The content keeps its original size between them.
+struct DynamicIslandShape: Shape, Equatable {
   var corners: RectangleCornerRadii
-  /// At rest in a menu bar only the part below the bar has an outline.
-  var isChin = false
+  var edge: DockEdge?
+  var shoulder: CGFloat = 0
 
-  func path(in rect: CGRect) -> Path {
-    if isChin { return MenuBarChin().path(in: rect) }
-    return Path(roundedRect: rect, cornerRadii: corners.fitted(to: rect.size), style: .continuous)
-  }
-}
-
-/// It runs into the lower edge of the menu bar with two arcs of 10 pt on each side.
-// elyx: blocks/notch-dock.elyx#menuBarNotch
-struct MenuBarChin: InsettableShape {
-  private var amount: CGFloat = 0
-
-  init() {}
-
-  func inset(by amount: CGFloat) -> Self {
-    var copy = self
-    copy.amount += amount
-    return copy
+  static func attached(to host: DockHost, radius: CGFloat) -> Self {
+    Self(
+      corners: .flat(host.edge, radius: radius), edge: host.edge,
+      shoulder: host == .hardware ? 4 : DockMetrics.shoulder)
   }
 
+  func footprint(around body: CGRect) -> CGRect {
+    edge?.isVertical == true
+      ? body.insetBy(dx: 0, dy: -shoulder) : body.insetBy(dx: -shoulder, dy: 0)
+  }
+
+  func interpolated(to next: Self, progress: CGFloat) -> Self {
+    if edge == next.edge {
+      return Self(
+        corners: corners.interpolated(to: next.corners, progress: progress), edge: edge,
+        shoulder: shoulder + (next.shoulder - shoulder) * progress)
+    }
+    // A concave corner passes through a flat join before it can round in the opposite direction.
+    let leave: CGFloat = edge == nil ? 0 : 0.2
+    let arrive: CGFloat = next.edge == nil ? 1 : 0.8
+    if progress < leave {
+      return Self(corners: corners, edge: edge, shoulder: shoulder * (1 - progress / leave))
+    }
+    if progress > arrive {
+      return Self(
+        corners: next.corners, edge: next.edge, shoulder: next.shoulder * (progress - arrive) / (1 - arrive))
+    }
+    let amount = (progress - leave) / (arrive - leave)
+    return Self(corners: corners.interpolated(to: next.corners, progress: amount))
+  }
+
+  var radius: CGFloat {
+    max(corners.topLeading, corners.topTrailing, corners.bottomLeading, corners.bottomTrailing)
+  }
+
   func path(in rect: CGRect) -> Path {
-    let box = rect.insetBy(dx: amount, dy: amount)
-    guard box.width >= 24, box.height > 0 else { return Path() }
-    let width = box.width
+    var path = exposed(in: rect)
+    if edge != nil { path.closeSubpath() }
+    return path
+  }
+
+  /// Trace from one shoulder tip to the other, leaving the seam with the host unstroked.
+  func exposed(in rect: CGRect) -> Path {
+    guard let edge else {
+      return Path(roundedRect: rect, cornerRadii: corners.fitted(to: rect.size), style: .continuous)
+    }
+    let length = edge.isVertical ? rect.height : rect.width
+    let depth = edge.isVertical ? rect.width : rect.height
+    let s = min(shoulder, length / 2, depth)
+    let r = min(radius, length / 2 - s, depth - s)
+    // In local coordinates x runs along the edge and y points into the display.
+    func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+      switch edge {
+      case .top: .init(x: rect.minX + x, y: rect.minY + y)
+      case .bottom: .init(x: rect.minX + x, y: rect.maxY - y)
+      case .left: .init(x: rect.minX + y, y: rect.minY + x)
+      case .right: .init(x: rect.maxX - y, y: rect.minY + x)
+      }
+    }
+    // Slightly longer tangents than a quarter circle ease both curves into the straight sides.
+    let ear = s * 0.62
+    let arc = r * 0.62
     var path = Path()
-    path.move(to: .zero)
-    path.addArc(
-      center: .init(x: 0, y: 10), radius: 10, startAngle: .degrees(-90), endAngle: .degrees(-53.13),
-      clockwise: false)
-    path.addArc(
-      center: .init(x: 12, y: -6), radius: 10, startAngle: .degrees(126.87), endAngle: .degrees(90),
-      clockwise: true)
-    path.addLine(to: .init(x: width - 12, y: 4))
-    path.addArc(
-      center: .init(x: width - 12, y: -6), radius: 10, startAngle: .degrees(90), endAngle: .degrees(53.13),
-      clockwise: true)
-    path.addArc(
-      center: .init(x: width, y: 10), radius: 10, startAngle: .degrees(-126.87), endAngle: .degrees(-90),
-      clockwise: false)
-    path.closeSubpath()
-    return path.applying(
-      CGAffineTransform(translationX: box.minX, y: box.minY).scaledBy(x: 1, y: box.height / 4))
-  }
-}
-
-/// Beside the camera housing the black spreads along the edge of the display. It takes no clicks.
-// elyx: blocks/notch-dock.elyx#bezelFillet
-struct BezelFillet: Shape {
-  static let radius: CGFloat = 4
-
-  func path(in rect: CGRect) -> Path {
-    var path = Path()
-    path.move(to: .init(x: rect.minX, y: rect.minY))
-    path.addLine(to: .init(x: rect.maxX, y: rect.minY))
-    path.addLine(to: .init(x: rect.maxX, y: rect.maxY))
-    path.addArc(
-      center: .init(x: rect.minX, y: rect.maxY), radius: rect.width, startAngle: .degrees(0),
-      endAngle: .degrees(-90), clockwise: true)
-    path.closeSubpath()
+    path.move(to: point(0, 0))
+    path.addCurve(to: point(s, s), control1: point(ear, 0), control2: point(s, s - ear))
+    path.addLine(to: point(s, depth - r))
+    path.addCurve(
+      to: point(s + r, depth), control1: point(s, depth - r + arc), control2: point(s + r - arc, depth))
+    path.addLine(to: point(length - s - r, depth))
+    path.addCurve(
+      to: point(length - s, depth - r), control1: point(length - s - r + arc, depth),
+      control2: point(length - s, depth - r + arc))
+    path.addLine(to: point(length - s, s))
+    path.addCurve(
+      to: point(length, 0), control1: point(length - s, s - ear), control2: point(length - ear, 0))
     return path
   }
 }
@@ -140,30 +158,17 @@ struct BezelFillet: Shape {
 /// Where letting go puts the notch.
 // elyx: blocks/notch-dock.elyx#landingSlot
 struct LandingSlot: View {
-  let edge: DockEdge
-  var isHardware = false
+  let outline: DynamicIslandShape
   @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    if isHardware {
-      let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-      // On the physical camera housing, the slot meets the top bezel flush.
-      Color.clear
-        .overlay {
-          shape.fill(glass.groupInset)
-            .overlay {
-              shape.strokeBorder(glass.borderDropSlot, style: .init(lineWidth: 1, dash: [4, 3]))
-            }
-            .padding(edge.side, -20)
+    outline.fill(glass.groupInset)
+      .overlay {
+        GeometryReader { proxy in
+          outline.exposed(in: CGRect(origin: .zero, size: proxy.size))
+            .stroke(glass.borderDropSlot, style: .init(lineWidth: 1, dash: [4, 3]))
         }
-        .clipped().allowsHitTesting(false).accessibilityHidden(true)
-    } else {
-      let shape = Capsule(style: .continuous)
-      shape.fill(glass.groupInset)
-        .overlay {
-          shape.strokeBorder(glass.borderDropSlot, style: .init(lineWidth: 1, dash: [4, 3]))
-        }
-        .allowsHitTesting(false).accessibilityHidden(true)
-    }
+      }
+      .allowsHitTesting(false).accessibilityHidden(true)
   }
 }

@@ -223,6 +223,88 @@ https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json
 Agent artwork is sourced from the corresponding registry entries for
 identification. Agent names, marks and the Orca mark belong to their owners.
 
+Bundled agent marks (Assets/*.svg)
+Monochrome, cropped and centered for template rendering. Some marks have
+been converted to vector outlines from raster icons or SVG text.
+Orca sources refer to revision ba3f86f21470a73809b4c7c845aa66892d8aabc5
+(see Orca MIT notice below). The glyph module is under
+src/renderer/src/components/agent/icons/. OpenCode v2 and legacy Kimi
+share artwork with OpenCode and Kimi Code respectively.
+
+aider  Orca agent-icon-glyphs.tsx / aider.chat/assets/icons/safari-pinned-tab.svg
+amazon-q  https://raw.githubusercontent.com/aws/aws-toolkit-vscode/8ce9fbeb32a92370800297f675b994594b878401/packages/core/resources/icons/aws/amazonq/q-squid-ink.svg
+amp  https://cdn.agentclientprotocol.com/registry/v1/latest/amp-acp.svg
+ante  Orca src/shared/agent-icons/ante.png (monochrome vectorization)
+antigravity  https://cdn.agentclientprotocol.com/registry/v1/latest/antigravity-acp.svg
+augment  https://cdn.agentclientprotocol.com/registry/v1/latest/auggie.svg
+autohand  https://cdn.agentclientprotocol.com/registry/v1/latest/autohand.svg
+blackbox  https://www.blackbox.ai/favicon.ico (monochrome vectorization)
+bob  https://cdn.agentclientprotocol.com/registry/v1/latest/bob.svg
+claude  https://cdn.agentclientprotocol.com/registry/v1/latest/claude-acp.svg
+cline  https://cdn.agentclientprotocol.com/registry/v1/latest/cline.svg
+codebuddy  https://cdn.agentclientprotocol.com/registry/v1/latest/codebuddy-code.svg
+codebuff  Orca src/shared/agent-icons/codebuff.png (monochrome vectorization)
+codex  https://cdn.agentclientprotocol.com/registry/v1/latest/codex-acp.svg
+command-code  Orca src/shared/agent-icons/command-code.png (monochrome vectorization)
+continue  Orca src/shared/agent-icons/continue.png (monochrome vectorization)
+copilot  https://cdn.agentclientprotocol.com/registry/v1/latest/github-copilot-cli.svg
+cortex-code  https://cdn.agentclientprotocol.com/registry/v1/latest/cortex-code.svg
+corust-agent  https://cdn.agentclientprotocol.com/registry/v1/latest/corust-agent.svg
+crow-cli  https://cdn.agentclientprotocol.com/registry/v1/latest/crow-cli.svg
+crush  Orca src/shared/agent-icons/crush.png (monochrome vectorization)
+cursor  https://cdn.agentclientprotocol.com/registry/v1/latest/cursor.svg
+deepagents  https://cdn.agentclientprotocol.com/registry/v1/latest/deepagents.svg
+devin  https://cdn.agentclientprotocol.com/registry/v1/latest/devin.svg
+dimcode  https://cdn.agentclientprotocol.com/registry/v1/latest/dimcode.svg
+dirac  https://cdn.agentclientprotocol.com/registry/v1/latest/dirac.svg
+droid  https://cdn.agentclientprotocol.com/registry/v1/latest/factory-droid.svg
+dsh  https://github.com/simple-icons/simple-icons/blob/16.41.0/icons/deepseek.svg
+fast-agent  https://cdn.agentclientprotocol.com/registry/v1/latest/fast-agent.svg
+freebuff  Orca src/shared/agent-icons/freebuff.png (monochrome vectorization)
+gemini  https://cdn.agentclientprotocol.com/registry/v1/latest/gemini.svg
+gitlab-duo  https://cdn.agentclientprotocol.com/registry/v1/latest/gitlab-duo.svg
+glm-acp-agent  https://cdn.agentclientprotocol.com/registry/v1/latest/glm-acp-agent.svg
+goose  https://cdn.agentclientprotocol.com/registry/v1/latest/goose.svg
+grok  https://cdn.agentclientprotocol.com/registry/v1/latest/grok-build.svg
+harn  https://cdn.agentclientprotocol.com/registry/v1/latest/harn.svg
+hermes  Orca src/shared/agent-icons/hermes.png (monochrome vectorization)
+jcode  Orca src/shared/agent-icons/jcode.png (monochrome vectorization)
+junie  https://cdn.agentclientprotocol.com/registry/v1/latest/junie.svg
+kilo  https://cdn.agentclientprotocol.com/registry/v1/latest/kilo.svg
+kimchi  https://cdn.agentclientprotocol.com/registry/v1/latest/kimchi.svg
+kimi  https://cdn.agentclientprotocol.com/registry/v1/latest/kimi-code.svg
+kiro  https://cdn.agentclientprotocol.com/registry/v1/latest/kiro.svg
+mimo-code  Orca src/shared/agent-icons/mimo-code.png (monochrome vectorization)
+minimax-code  https://cdn.agentclientprotocol.com/registry/v1/latest/minimax-code.svg
+minion-code  https://cdn.agentclientprotocol.com/registry/v1/latest/minion-code.svg
+mistral-vibe  https://cdn.agentclientprotocol.com/registry/v1/latest/mistral-vibe.svg
+muse  https://cdn.agentclientprotocol.com/registry/v1/latest/muse-code.svg
+nova  https://cdn.agentclientprotocol.com/registry/v1/latest/nova.svg
+omp  Orca agent-icon-glyphs.tsx / omp.sh homepage
+openclaude  Orca src/shared/agent-icons/openclaude.png (monochrome vectorization)
+openclaw  https://openclaw.ai/favicon.svg
+opencode  https://cdn.agentclientprotocol.com/registry/v1/latest/opencode.svg
+openhands  https://raw.githubusercontent.com/OpenHands/OpenHands/c7815b7b0e35dc63bbd06a5812d14b1ff29e4a3b/public/favicon.svg
+pi  https://cdn.agentclientprotocol.com/registry/v1/latest/pi-acp.svg
+plandex  https://raw.githubusercontent.com/plandex-ai/plandex/e2d772072efadbe41d2946d97d79be55532dbab5/docs/static/img/favicon.ico (monochrome vectorization)
+poolside  https://cdn.agentclientprotocol.com/registry/v1/latest/poolside.svg
+prime-agent  Orca src/shared/agent-icons/prime-agent.png (monochrome vectorization)
+qoder  https://cdn.agentclientprotocol.com/registry/v1/latest/qoder.svg
+qwen  https://cdn.agentclientprotocol.com/registry/v1/latest/qwen-code.svg
+roo  https://raw.githubusercontent.com/RooCodeInc/Roo-Code/b867ec9145750d0ae1ff7f02d35406e9bf2a0b16/src/assets/images/roo-logo.svg
+rovo  https://github.com/simple-icons/simple-icons/blob/16.41.0/icons/atlassian.svg
+sigit  https://cdn.agentclientprotocol.com/registry/v1/latest/sigit.svg
+stakpak  https://cdn.agentclientprotocol.com/registry/v1/latest/stakpak.svg
+sweep  https://media.githubusercontent.com/media/sweepai/sweep/HEAD/docs/public/logo.png (monochrome vectorization)
+tabby  https://raw.githubusercontent.com/TabbyML/tabby/21b29048d7bcf6b94f9f482f2d0fd05efadfd19f/clients/intellij/src/main/resources/META-INF/pluginIcon.svg
+trae  https://github.com/simple-icons/simple-icons/blob/16.41.0/icons/trae.svg
+v0  https://github.com/simple-icons/simple-icons/blob/16.41.0/icons/v0.svg
+vtcode  https://cdn.agentclientprotocol.com/registry/v1/latest/vtcode.svg
+warp  https://github.com/simple-icons/simple-icons/blob/16.41.0/icons/warp.svg
+windsurf  https://github.com/simple-icons/simple-icons/blob/16.41.0/icons/windsurf.svg
+zcode  https://zcode.z.ai/favicon-192x192.png?v=20260707-transparent (monochrome vectorization)
+zed  https://github.com/simple-icons/simple-icons/blob/16.41.0/icons/zedindustries.svg
+
 CodeMirror 6, Lezer and dependencies
 https://codemirror.net/
 The local browser bundle includes open-source components. The per-package

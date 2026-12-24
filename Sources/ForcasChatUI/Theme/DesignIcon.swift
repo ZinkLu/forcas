@@ -57,6 +57,8 @@ struct AgentIcon: View {
       }
     }.frame(width: size, height: size).foregroundStyle(glass.agent).accessibilityHidden(true)
       .task(id: agent) {
+        image = nil
+        isMissing = false
         let next = await load?(agent, size)
         guard !Task.isCancelled else { return }
         image = next
