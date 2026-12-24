@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import OrcaProtocol
+import os
 
 public enum OrcaConnectionStatus: Equatable, Sendable {
   case connecting(String)
@@ -44,6 +45,8 @@ public final class ForcasStore: ObservableObject {
   public let roster = BotRoster()
   public let chat = ChatSession()
   public let outline = WorkspaceOutline()
+  /// The items of this host's Bots. Read only while something shows them.
+  public private(set) lazy var botItems = BotItemsStore { [weak self] in await self?.itemsLink() }
   public let ports: PortOverview
   public let terminal = TerminalSession()
   public let avatarScope = UUID().uuidString
@@ -101,12 +104,17 @@ public final class ForcasStore: ObservableObject {
   }
 
   func makeAdditionalStore(_ registration: RegisteredRuntime?) -> ForcasStore {
+    var backoff = connection.reconnectBackoff
+    backoff.reset()
     let child = ForcasStore(
       credentialStore: SessionCredentials(), runtimeDiscoverer: runtimeDiscoverer,
-      transportFactory: transportFactory)
+      transportFactory: transportFactory, reconnectBackoff: backoff)
+    child.connection.attemptLimit = connection.attemptLimit
     child.registration = registration
     child.isAdditional = true
     child.drivesSidebar = drivesSidebar
+    child.drawsPastChats = drawsPastChats
+    child.drawsAgentMenu = drawsAgentMenu
     child.workspaceSuspended = true
     return child
   }
@@ -115,9 +123,10 @@ public final class ForcasStore: ObservableObject {
     guard isAdditional, let current = registration, current.id == next.id,
       current.identity == next.identity, next.offer != nil
     else { return }
-    _ = beginConnection()
+    connection.abandonAttempt()
     invalidateTransport()
     registration = next
+    connection.accessRevoked = false
     connectionStatus = .connecting("Connecting…")
   }
 
@@ -173,13 +182,20 @@ public final class ForcasStore: ObservableObject {
   func portTunnel(onFailure: @escaping @Sendable () -> Void) -> PairedPortTunnel? {
     connection.portTunnel(onFailure: onFailure)
   }
+  func transferDial() -> (@MainActor () -> any OrcaStreamingRpcTransport)? {
+    connection.transferDial(transportFactory)
+  }
+  /// What transfers and cached files know this host by. Nil for this Mac.
+  var transferHost: String? { remoteIdentity?.base64EncodedString() }
 
-  var chatRestriction: ChatRestriction? { workspaceGate ?? (transcriptOnly ? .transcript : nil) }
+  var chatRestriction: ChatRestriction? {
+    workspaceGate ?? (guest?.record != nil ? .closedWorker : transcriptOnly ? .transcript : nil)
+  }
   public var readOnlyReason: String? { chatRestriction?.message }
   public var canRetryHistory: Bool {
     switch workspaceGate {
     case .botStatusUnavailable: true
-    case nil: historyProblem != nil || transcriptOnly
+    case nil: (historyProblem != nil || transcriptOnly) && guest?.record == nil
     default: false
     }
   }
@@ -257,7 +273,7 @@ public final class ForcasStore: ObservableObject {
       }
     }
   }
-  let modelService = ChatModelService()
+  let modelService: ChatModelService
   var drafts: ChatDraftCache {
     get { chat.drafts }
     set { chat.drafts = newValue }
@@ -266,15 +282,26 @@ public final class ForcasStore: ObservableObject {
   public var canEditModel: Bool {
     activeSessionId != nil && allowsChatActions && !isLoadingChat && !isSendingMessage
       && activeDraft.action == nil && !isActiveSessionWorking && !activeDraft.submitting
-      && !activeDraft.pendingResponse
-      && !waitingForAction && !activeDraft.stopping && !activeDraft.awaitingDispatch
-      && chatReady
+      && !activeDraft.pendingResponse && !waitingForAction && !activeDraft.stopping && chatReady
   }
   public var canSubmitDraft: Bool {
     replyActions.primary.map(canSubmit) ?? false
   }
   /// Only explicit forks and host-confirmed successors may redirect the companion selection.
   let chatRedirects = PassthroughSubject<(from: String, to: String), Never>()
+  /// Something about the Workers of this host changed. It names the chat that dispatched them, if one did.
+  let workersChanged = PassthroughSubject<String?, Never>()
+  /// The host's list of projects changed. It does not say how, or whose clone it was.
+  let repositoriesChanged = PassthroughSubject<Void, Never>()
+  /// Set while a Worker's chat is on screen. It has no row, so no list can say that it is gone.
+  @Published private(set) var guest: GuestChat?
+  /// Set once the window can draw the panel of `/resume`. Until then no menu offers it.
+  public var drawsPastChats = false
+  /// Set once the composer shows which Agent comes next. Until then every message names the chat's own
+  /// Agent, whatever another client staged.
+  public var drawsAgentMenu = false
+  @Published var hostAgents: HostAgents?
+  var pastChatScans = PastChatScans()
   public var activeSessionId: String? {
     get { chat.activeSessionId }
     set { chat.activeSessionId = newValue }
@@ -287,6 +314,7 @@ public final class ForcasStore: ObservableObject {
     set { chat.chatItems = newValue }
   }
   public var presentedRows: [ChatPresentation.Row] { chat.presentedRows }
+  public var segments: [ActivitySegment] { chat.segments(compacting: compacting) }
   var lastInstalledPage: ChatPageFingerprint? {
     get { chat.lastInstalledPage }
     set { chat.lastInstalledPage = newValue }
@@ -413,14 +441,16 @@ public final class ForcasStore: ObservableObject {
   }
 
   public init(
-    credentialStore: any CredentialStoring = KeychainCredentialStore(),
+    credentialStore: any CredentialStoring = FileCredentialStore(),
     runtimeDiscoverer: any LocalRuntimeDiscovering = SystemLocalRuntimeDiscoverer(),
     transportFactory: any OrcaTransportCreating = LiveOrcaTransportFactory(),
     serveManager: any ServeProcessManaging = ServeProcessManager(),
     portInventory: (any PortInventoryReading)? = nil,
     reconnectBackoff: ReconnectBackoff = ReconnectBackoff()
   ) {
-    self.connection = HostConnection(reconnectBackoff: reconnectBackoff)
+    let connection = HostConnection(reconnectBackoff: reconnectBackoff)
+    self.connection = connection
+    self.modelService = ChatModelService(hosts: connection.capabilityCache)
     self.credentialStore = credentialStore
     self.runtimeDiscoverer = runtimeDiscoverer
     self.transportFactory = transportFactory
@@ -492,7 +522,7 @@ public final class ForcasStore: ObservableObject {
 
   private func invalidateTransport() {
     creation = nil
-    outline.invalidate()
+    outline.invalidate(keepingRows: registration != nil)
     chat.clearTransientForDisconnect()
     ports.setLocalSession(nil)
     terminal.unbind()
@@ -511,7 +541,18 @@ public final class ForcasStore: ObservableObject {
     artworkTask = nil
     repoArtworkTask = nil
     roster.invalidateTransient()
+    botItems.disconnected()
     navigation.loading = false
+  }
+
+  /// Orca takes whoever uses its local socket for an Agent, and an Agent may not read the owner's items.
+  private func itemsLink() async -> BotItemsStore.Link? {
+    guard let client = wsClient else { return nil }
+    let epoch = connectionID
+    guard let capabilities = try? await connection.readCapabilities(), epoch == connectionID else {
+      return nil
+    }
+    return .init(client: client, access: BotItemAccess(capabilities, paired: true))
   }
 
   private func beginConnection() -> UUID {
@@ -526,6 +567,7 @@ public final class ForcasStore: ObservableObject {
       navigation = WorkspaceNavigation()
       repoIcons = [:]
       roster.resetForIdentityChange()
+      botItems.forget()
     }
     currentIdentity = identity
   }
@@ -547,8 +589,13 @@ public final class ForcasStore: ObservableObject {
     discoverer.discoverLocal()
   }
 
-  public func connectBestAvailable() async {
-    let attempt = beginConnection()
+  public func connectBestAvailable() async { await connect(automatic: false) }
+
+  private func connect(automatic: Bool) async {
+    // A task cancelled before it ran must not drop a live session or revive a stopped store.
+    guard !Task.isCancelled else { return }
+    let attempt = connection.beginAttempt(automatic: automatic)
+    defer { settle(attempt) }
     invalidateTransport()
     if let registration {
       connectionStatus = .connecting("Connecting…")
@@ -556,9 +603,9 @@ public final class ForcasStore: ObservableObject {
         guard let offer = registration.offer else { throw OrcaRpcError.invalidResponse }
         try await connectWebSocket(offer: offer, persist: false, attempt: attempt)
       } catch {
-        guard attemptID == attempt, !Task.isCancelled else { return }
-        connectionStatus = .offline("Paired host unavailable")
-        scheduleDiscoveryRetry()
+        if attempt == attemptID {
+          AppLogger.transport.warning("Paired host unavailable (\(Self.failureKind(error)))")
+        }
       }
       // A paired endpoint must never resolve through this Mac’s credentials or Unix socket.
       return
@@ -594,6 +641,14 @@ public final class ForcasStore: ObservableObject {
         remoteIdentity = nil
         connectionStatus = .liveUnix(runtimeId: local.metadata.runtimeId)
         connection.resetBackoff()
+        lastErrorMessage = nil
+        // Reconnecting to the same runtime keeps the Bot selection without going through select().
+        // Restore its temporary owner connection before the transcript can request items again.
+        if selectedBotId != nil {
+          await upgradeLocalToLiveStream(client, persist: false, attempt: attempt)
+          guard attempt == attemptID, wsClient == nil, !Task.isCancelled else { return }
+          await botItems.prepare()
+        }
         await refreshBots()
         guard attempt == attemptID, wsClient == nil, unixClient != nil else { return }
         startAdaptiveUnixPolling()
@@ -607,8 +662,30 @@ public final class ForcasStore: ObservableObject {
         lastErrorMessage = error.localizedDescription
       }
     }
-    connectionStatus = .offline("No running Orca or `orca serve` found")
-    scheduleDiscoveryRetry()
+  }
+
+  /// Every attempt that is still current ends either live, or offline with a retry on its timer.
+  /// Cancelling the task that ran it is no exception: nobody else would ask this host again.
+  private func settle(_ attempt: UUID) {
+    guard connection.endAttempt(attempt), !connectionStatus.isConnected else { return }
+    if case .connecting = connectionStatus {
+      connectionStatus = .offline(
+        registration == nil ? "No running Orca or `orca serve` found" : "Paired host unavailable")
+    }
+    if connection.reconnectTask == nil { scheduleDiscoveryRetry() }
+  }
+
+  /// Enough to tell a dead tunnel from a refused pairing, without the address, token or reply.
+  private static func failureKind(_ error: any Error) -> String {
+    switch error {
+    case is CancellationError: return "cancelled"
+    case OrcaRpcError.timeout: return "timeout"
+    case OrcaRpcError.closed: return "closed"
+    case OrcaRpcError.notSent: return "not_sent"
+    case OrcaRpcError.rpcError(let code, _, _): return code
+    case let error as URLError: return "network \(error.code.rawValue)"
+    default: return String(describing: type(of: error))
+    }
   }
 
   public nonisolated static func pairingURLString(from urls: [URL]) -> String? {
@@ -637,6 +714,7 @@ public final class ForcasStore: ObservableObject {
     do {
       let offer = try OrcaPairingParser.parse(rawInput)
       let attempt = beginConnection()
+      defer { settle(attempt) }
       try await connectWebSocket(offer: offer, persist: true, attempt: attempt)
     } catch {
       AppLogger.transport.error("Pairing failed")
@@ -650,6 +728,13 @@ public final class ForcasStore: ObservableObject {
       return
     }
     let attempt = beginConnection()
+    defer { settle(attempt) }
+    await upgradeLocalToLiveStream(unix, persist: persist, attempt: attempt)
+  }
+
+  private func upgradeLocalToLiveStream(
+    _ unix: any OrcaUnaryRpcTransport, persist: Bool, attempt: UUID
+  ) async {
     do {
       let res = try await unix.call(
         method: "pairing.createOffer",
@@ -690,6 +775,7 @@ public final class ForcasStore: ObservableObject {
       AppLogger.process.error("launchLocalOrcaServe failed")
       lastErrorMessage = error.localizedDescription
       connectionStatus = .offline(error.localizedDescription)
+      if connection.reconnectTask == nil { scheduleDiscoveryRetry() }
     }
   }
 
@@ -701,7 +787,7 @@ public final class ForcasStore: ObservableObject {
       await RemoteFileCache.shared.removeHost(priorHost)
     }
     hasSavedPairingCredential = false
-    AppLogger.credentials.info("Cleared saved Keychain pairing credential")
+    AppLogger.credentials.info("Cleared saved pairing credential")
     if let ws = wsClient {
       await ws.disconnect()
       wsClient = nil
@@ -720,15 +806,14 @@ public final class ForcasStore: ObservableObject {
     guard attempt == attemptID, !Task.isCancelled else { throw CancellationError() }
     let client = transportFactory.makeWebSocketClient(offer: offer)
     let epoch = UUID()
+    let failed = OSAllocatedUnfairLock(initialState: false)
     candidate = client
     await client.setStateHandler { [weak self] state in
+      guard case .failed = state else { return }
+      failed.withLock { $0 = true }
       Task { @MainActor [weak self] in
-        guard let self, epoch == self.connectionID, case .failed = state else { return }
-        // Clear the failed socket *before* discovery. Otherwise callRPC and the poll loop
-        // keep choosing it after a failed WS retry, even if the Unix probe succeeded.
-        self.invalidateTransport()
-        self.connectionStatus = .offline("Orca disconnected")
-        self.scheduleDiscoveryRetry()
+        guard let self, epoch == self.connectionID else { return }
+        self.dropTransport("Orca disconnected")
       }
     }
     let status: JSONValue
@@ -736,12 +821,18 @@ public final class ForcasStore: ObservableObject {
       try await client.connect()
       status = try await client.call(method: "status.get", params: ["probe": .bool(true)], timeoutSeconds: 5)
       guard attempt == attemptID, !Task.isCancelled else { throw CancellationError() }
+      // The handler ignores a socket that is not current yet, so ask before it becomes current.
+      guard !failed.withLock({ $0 }) else { throw OrcaRpcError.closed }
     } catch {
-      if attempt == attemptID { candidate = nil }
+      if attempt == attemptID {
+        candidate = nil
+        connection.accessRevoked = HostAvailability.isRevoked(error)
+      }
       await client.disconnect()
       throw error
     }
     candidate = nil
+    connection.accessRevoked = false
     invalidateTransport()
     connectionID = epoch
     if let local, let sock = local.metadata.unixSocketPath, let token = local.metadata.authToken {
@@ -759,6 +850,7 @@ public final class ForcasStore: ObservableObject {
     }
     connectionStatus = .liveWebSocket(endpoint: offer.endpoint)
     connection.resetBackoff()
+    lastErrorMessage = nil
 
     if persist {
       do {
@@ -775,6 +867,8 @@ public final class ForcasStore: ObservableObject {
     await refreshBots()
     await feeds
     guard connectionID == epoch else { return }
+    // Notices arrive from here on, so nothing falls between this read and the next one.
+    botItems.connected()
     if isAdditional && !drivesSidebar { await reloadWorkspaces() }
     guard connectionID == epoch else { return }
     if !workspaceSuspended, let sessionId = activeSessionId, chatStreamId == nil {
@@ -782,6 +876,28 @@ public final class ForcasStore: ObservableObject {
       await reloadActiveChatHistory(sessionId: sessionId)
       guard selection == selectionID else { return }
       await subscribeActiveChat(sessionId: sessionId)
+    }
+  }
+
+  /// Clear the failed transport *before* discovery. Otherwise callRPC and the poll loop keep
+  /// choosing it after a failed retry, even if the Unix probe succeeded.
+  private func dropTransport(_ reason: String) {
+    invalidateTransport()
+    connectionStatus = .offline(reason)
+    scheduleDiscoveryRetry()
+  }
+
+  /// A socket can outlive its peer while this Mac sleeps. Any answer proves the host is there.
+  /// Silence drops the socket now instead of when its heartbeat gives up.
+  func verifyConnection() async {
+    guard let client = wsClient else { return }
+    let epoch = connectionID
+    do {
+      _ = try await client.call(method: "status.get", params: ["probe": .bool(true)], timeoutSeconds: 5)
+    } catch {
+      if case OrcaRpcError.rpcError = error { return }
+      guard epoch == connectionID, !Task.isCancelled else { return }
+      dropTransport("Orca disconnected")
     }
   }
 
@@ -803,9 +919,7 @@ public final class ForcasStore: ObservableObject {
       }
       guard let self, self.connectionID == epoch, !Task.isCancelled else { return }
       // A dropped delta invalidates a snapshot. Re-establish the feeds with a fresh baseline.
-      self.invalidateTransport()
-      self.connectionStatus = .offline("Orca stream interrupted")
-      self.scheduleDiscoveryRetry()
+      self.dropTransport("Orca stream interrupted")
     }
     usesCompletionFeed = true
     for feed in LiveFeed.allCases {
@@ -844,6 +958,10 @@ public final class ForcasStore: ObservableObject {
       default: break
       }
     }
+    if type == "reposChanged" { repositoriesChanged.send() }
+    if type == "agentOrchestrationChanged" || type == "orchestrationSessionWorkersChanged" {
+      workersChanged.send(frame.result?["sessionId"]?.stringValue)
+    }
     if type == "orchestrationSessionWorkersChanged", let session = frame.result?["sessionId"]?.stringValue {
       if session == activeSessionId { chat.workerFeeds?.sessionWorkers.refresh() }
       var affected = Set(
@@ -855,7 +973,11 @@ public final class ForcasStore: ObservableObject {
       }
       if !affected.isEmpty { scheduleBotRefresh(ids: Array(affected)) }
     } else if type == "botsChanged" || type == "botItemsChanged" {
-      if let event = frame.result { chat.workerFeeds?.questions.changed(event) }
+      if let event = frame.result {
+        let change = OrcaBotChange(event)
+        chat.workerFeeds?.questions.changed(change)
+        botItems.changed(change)
+      }
       if let counts = frame.result?["needsYou"] { applyCounts(counts) }
       scheduleBotRefresh(ids: frame.result?["botIds"]?.stringArrayValue)
     } else if drivesSidebar {
@@ -1023,6 +1145,7 @@ public final class ForcasStore: ObservableObject {
 
   private func retireChat() {
     stopChatObservation()
+    guest = nil
     chat.retire { [weak self] in self?.currentFence = 1 }
     lastErrorMessage = nil
   }
@@ -1054,8 +1177,20 @@ public final class ForcasStore: ObservableObject {
     navigation.terminalTab = nil
     navigation.terminalIssue = nil
     retireChat()
-    let selection = selectionID
     rememberSession(sessionId)
+    await showChat(sessionId)
+  }
+
+  /// Opens a Worker's chat, or what is left of it. The chat that dispatched it keeps its draft.
+  func visit(_ chat: GuestChat) async {
+    prepareWorkspaceSelection()
+    closeChatView()
+    guest = chat
+    await showChat(chat.session)
+  }
+
+  private func showChat(_ sessionId: String) async {
+    let selection = selectionID
     activeSessionId = sessionId
     isLoadingChat = true
     defer { if selection == selectionID { isLoadingChat = false } }
@@ -1135,6 +1270,11 @@ public final class ForcasStore: ObservableObject {
   }
 
   private func readActiveTail(sessionId: String, request: UUID) async {
+    if let record = guest?.record {
+      transcriptOnly = true
+      installChatPage(["working": false, "actionablePromptIds": []], items: record, polling: false)
+      return
+    }
     if legacyHistory {
       await loadTranscript(sessionId: sessionId, request: request)
       return
@@ -1168,12 +1308,16 @@ public final class ForcasStore: ObservableObject {
       if transcriptOnly { transcriptOnly = false }
       if transcriptLimited { transcriptLimited = false }
       installChatPage(pageVal, items: items, polling: !isLoadingChat)
+      settleLostAnswer(in: sessionId)
       if wsClient == nil {
-        let status = BotStatusReducer.deriveStatusFromPage(
+        var status = BotStatusReducer.deriveStatusFromPage(
           sessionId: sessionId,
           workspaceId: selectedBot?.folderWorkspaceId ?? navigation.worktreeID?.worktree ?? "",
           agent: chatModelContext.agent ?? "", page: pageVal, items: items
         )
+        // The page names no Agent. Keep what the host's own listing said about this chat.
+        status.publishedAgent = sessionStatuses[sessionId]?.publishedAgent
+        status.stagedPick = sessionStatuses[sessionId]?.stagedPick
         if sessionStatuses[sessionId] != status,
           status.updatedAt >= (sessionStatuses[sessionId]?.updatedAt ?? 0) || !drivesSidebar
         {
@@ -1234,7 +1378,7 @@ public final class ForcasStore: ObservableObject {
 
   private func subscribeActiveChat(sessionId: String, wholeOnly: Bool = false) async {
     guard let ws = wsClient, activeSessionId == sessionId, chatStreamId == nil, !workspaceSuspended,
-      pendingSubscription == nil
+      pendingSubscription == nil, guest?.record == nil
     else { return }
     if transcriptOnly {
       // The host has no live structured stream for this chat. Refreshes probe for one.
@@ -1270,6 +1414,7 @@ public final class ForcasStore: ObservableObject {
         return
       }
       chatStreamId = stream
+      activeDraft.contextLedger.withdraw()
       // A live stream replaces any refresh loop that was waiting for it.
       subscriptionTask?.cancel()
       subscriptionTask = Task { [weak self] in
@@ -1358,7 +1503,7 @@ public final class ForcasStore: ObservableObject {
   private var fallbackInterval: Int {
     if transcriptOnly { return selectedBot?.paused == true ? 12_000 : 2_000 }
     if historyProblem != nil { return 5_000 }
-    return isActiveSessionWorking || activeDraft.pendingResponse ? 220 : 1_500
+    return expectsReply ? 220 : 1_500
   }
 
   private func canResumeLiveChat(_ sessionId: String) -> Bool {
@@ -1371,10 +1516,12 @@ public final class ForcasStore: ObservableObject {
       result["sessionId"]?.stringValue == nil || result["sessionId"]?.stringValue == expectedSessionId,
       let type = result["type"]?.stringValue
     else { return }
+    applyCommands(result)
 
     switch type {
     case "snapshot", "reset":
       if let fence = result["fence"]?.intValue { self.currentFence = fence }
+      if type == "reset" { activeDraft.contextLedger.withdraw() }
       if let pageVal = result["page"],
         pageVal["sessionId"]?.stringValue == nil || pageVal["sessionId"]?.stringValue == expectedSessionId
       {
@@ -1457,7 +1604,7 @@ public final class ForcasStore: ObservableObject {
         let intervalMs: UInt64 = {
           guard let self else { return 2500 }
           if !self.workspaceSuspended, self.activeSessionId != nil {
-            if self.isActiveSessionWorking || self.activeDraft.pendingResponse {
+            if self.expectsReply {
               // Stay responsive during active output, but ease off slightly when consecutive polls are identical.
               return unchangedPolls >= 4 ? 500 : (unchangedPolls >= 2 ? 340 : 220)
             }
@@ -1505,9 +1652,7 @@ public final class ForcasStore: ObservableObject {
       await statuses
     } catch {
       guard connectionID == epoch, !Task.isCancelled else { return }
-      invalidateTransport()
-      connectionStatus = .offline("Lost connection to local Orca")
-      scheduleDiscoveryRetry()
+      dropTransport("Lost connection to local Orca")
     }
   }
 
@@ -1532,7 +1677,7 @@ public final class ForcasStore: ObservableObject {
 
   private func scheduleDiscoveryRetry() {
     connection.scheduleReconnect { [weak self] in
-      await self?.connectBestAvailable()
+      await self?.connect(automatic: true)
     }
   }
 }

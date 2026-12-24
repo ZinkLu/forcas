@@ -1,0 +1,985 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/glass.elyx" as glass
+import "controls/action-button.elyx" as buttons
+import "blocks/new-task-panel.elyx" as launch
+import "resources/assets/claude.svg" as claudeIcon
+import "resources/assets/codex.svg" as codexIcon
+import "resources/assets/antigravity.svg" as antigravityIcon
+import "resources/assets/chevron-down.svg" as downIcon
+import "resources/assets/chevron-right.svg" as rightIcon
+import "resources/assets/gemini.svg" as geminiIcon
+import "resources/assets/goose.svg" as gooseIcon
+import "resources/assets/opencode.svg" as opencodeIcon
+import "resources/assets/plug.svg" as plugIcon
+
+// One Composer control names the Agent, model and effort of the next message.
+// The Agent glyph is the official ACP registry artwork in one ink. The model truncates before the effort does.
+@variants(
+  harnessControlHover,
+  harnessControlOpen,
+  harnessControlStaged,
+  harnessControlFixed,
+  harnessControlClaude
+)
+export harnessControl = frame {
+  doc: "Agent glyph, model and effort. Click opens the switcher above the control.",
+  meta: {
+    code: "Sources/ForcasChatUI/Composer/HarnessSwitcher.swift#HarnessControl (new)",
+    read: "agentSession.options",
+    send: "agentSession.send carries targetSelection every time, even when nothing changed"
+  },
+  left: 320px,
+  top: 80px,
+  height: l.size.slot,
+  max-width: 200px,
+  layout: {stack: {align-items: .center, item-gap: 4px}},
+  corner-radius: l.radius.sm,
+  padding: [0px, 8px],
+  children: [agent, target, words, chev],
+
+  agent = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.agent-icon,
+    contents: codexIcon
+  }
+
+  target = frame {
+    display: .none,
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [arrow, glyph],
+
+    arrow = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.secondary,
+      contents: rightIcon
+    }
+
+    glyph = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.agent-icon,
+      contents: claudeIcon
+    }
+  }
+
+  words = text {
+    meta: {lineLimit: 1, truncation: "tail"},
+    fill: c.ink.primary,
+    contents: "GPT-5 · High",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+
+  chev = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: downIcon
+  }
+}
+
+export harnessControlHover = frame : harnessControl {
+  doc: .nil,
+  left: 768px,
+  top: 80px,
+  fill[0].color: c.accent.primary-soft
+}
+
+export harnessControlOpen = frame : harnessControl {
+  doc: .nil,
+  left: 1216px,
+  top: 80px,
+  fill[0].color: c.surface.lens-active,
+
+  chev {
+    fill[0].color: c.ink.primary,
+    transform: [-1, 0, 0, 0, -1, 0]
+  }
+}
+
+export harnessControlStaged = frame : harnessControl {
+  doc: "Codex runs this chat and Claude takes the next message. The mark clears once that message starts.",
+  meta: {read: "stagedTargetSelection"},
+  left: 1664px,
+  top: 80px,
+
+  words {
+    contents: "Sonnet · High"
+  }
+
+  target {
+    display: .visible
+  }
+}
+
+export harnessControlFixed = frame : harnessControl {
+  doc: "Read-only chats and hosts that cannot change options keep the words and lose the chevron.",
+  left: 2112px,
+  top: 80px,
+
+  words {
+    fill[0].color: c.ink.secondary
+  }
+
+  chev {
+    display: .none
+  }
+}
+
+export harnessControlClaude = frame : harnessControl {
+  doc: .nil,
+  left: 2560px,
+  top: 80px,
+
+  agent {
+    contents: claudeIcon
+  }
+
+  words {
+    contents: "Sonnet · High"
+  }
+}
+
+@variants(effortLevelOn)
+effortLevel = frame {
+  left: 320px,
+  top: 224px,
+  width: 60px,
+  height: 20px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  children: [thumb, txt],
+
+  thumb = frame : glass.thumb {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    display: .none,
+    ignore-stack: .true,
+    filter[0].visible: .false
+  }
+
+  txt = text {
+    fill: c.ink.secondary,
+    contents: "Low",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+}
+
+effortLevelOn = frame : effortLevel {
+  left: 448px,
+  top: 224px,
+
+  txt {
+    fill[0].color: c.ink.primary,
+    font-style: "Medium"
+  }
+
+  thumb {
+    display: .visible
+  }
+}
+
+// Fast Mode shows only when the model supports it. The knob sits at the end while it is on.
+@variants(fastSwitchOn)
+fastSwitch = frame {
+  left: 592px,
+  top: 224px,
+  width: 32px,
+  height: 16px,
+  layout: {stack: {align-items: .center}},
+  padding: [0px, 2px],
+  children: [toggleSurface, knob],
+
+  toggleSurface = frame : glass.inkButton {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    fill[0].color: c.border.strong,
+    filter[0].visible: .false
+  }
+
+  knob = shape {
+    width: 12px,
+    height: 12px,
+    fill: c.ink.primary,
+    type: .ellipse
+  }
+}
+
+fastSwitchOn = frame : fastSwitch {
+  left: 720px,
+  top: 224px,
+  layout.stack.justify-content: .end,
+
+  toggleSurface {
+    fill[0].color: c.surface.lens-tint
+  }
+
+  knob {
+    fill[0].color: c.ink.on-accent
+  }
+}
+
+// Agents, then models, then effort. One click stages the choice and the next message carries it.
+// The panel opens 8 pt above the control and grows upward. It keeps one width, so the pointer never loses it.
+@variants(
+  harnessMenuFast,
+  harnessMenuStaged,
+  harnessMenuAgents,
+  harnessMenuOlderHost,
+  harnessMenuPlain
+)
+export harnessMenu = frame {
+  doc: "Opens above the control. Up and Down move, Return picks, Esc closes. The lists come from the host this chat runs on.",
+  meta: {
+    agents: "bots.agentChoices, agentSession.agents",
+    code: "Sources/ForcasChatUI/Composer/HarnessSwitcher.swift#HarnessMenu (new)",
+    models: "agentSession.modelCatalog {agent, sessionId}",
+    pick: "agentSession.setTargetSelection"
+  },
+  left: 320px,
+  top: 320px,
+  width: 288px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+  corner-radius: l.radius.sheet,
+  corner-smoothing: 0.6,
+  padding: 12px,
+  children: [panel, agentGrid, ruleTop, models, ruleBottom, tuning, footer],
+
+  panel = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  agentGrid = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [1fr, 1fr],
+        rows: [28px, 28px],
+        column-gap: 4px,
+        row-gap: 4px
+      }
+    },
+    children: [claude, codex, antigravity, more],
+
+    claude = frame : launch.choiceRow {
+      width: 100%,
+
+      ico {
+        contents: claudeIcon
+      }
+
+      lbl {
+        contents: "Claude"
+      }
+    }
+
+    codex = frame : launch.choiceRow {
+      width: 100%,
+
+      ico {
+        contents: codexIcon
+      }
+
+      lbl {
+        contents: "Codex",
+        font-style: "Medium"
+      }
+
+      highlight {
+        display: .visible
+      }
+    }
+
+    antigravity = frame : launch.choiceRow {
+      width: 100%,
+
+      ico {
+        contents: antigravityIcon
+      }
+
+      lbl {
+        contents: "Antigravity"
+      }
+    }
+
+    more = frame : launch.choiceRow {
+      width: 100%,
+
+      ico {
+        contents: plugIcon
+      }
+
+      lbl {
+        contents: "More Agents…"
+      }
+    }
+  }
+
+  ruleTop = frame {
+    width: 100%,
+    height: 4px,
+    layout: {stack: {align-items: .center}},
+    children: line,
+
+    line = frame {
+      width: 100%,
+      height: l.size.hairline,
+      fill: c.border.strong
+    }
+  }
+
+  models = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    children: [first, second, third],
+
+    first = frame : launch.choiceRow {
+      width: 100%,
+      layout.grid.columns: [1fr, .auto],
+
+      ico {
+        display: .none
+      }
+
+      lbl {
+        contents: "GPT-5",
+        font-style: "Medium"
+      }
+
+      highlight {
+        display: .visible
+      }
+
+      trail {
+        mark {
+          display: .visible
+        }
+      }
+    }
+
+    second = frame : launch.choiceRow {
+      width: 100%,
+      layout.grid.columns: [1fr, .auto],
+
+      ico {
+        display: .none
+      }
+
+      lbl {
+        contents: "GPT-5 Codex"
+      }
+    }
+
+    third = frame : launch.choiceRow {
+      width: 100%,
+      layout.grid.columns: [1fr, .auto],
+
+      ico {
+        display: .none
+      }
+
+      lbl {
+        contents: "GPT-5 mini"
+      }
+    }
+  }
+
+  ruleBottom = frame {
+    width: 100%,
+    height: 4px,
+    layout: {stack: {align-items: .center}},
+    children: line,
+
+    line = frame {
+      width: 100%,
+      height: l.size.hairline,
+      fill: c.border.strong
+    }
+  }
+
+  // The levels are the ones this model lists. Two to five fit one row. A model without levels hides the block.
+  tuning = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+    children: [effortRow, fastRow],
+
+    effortRow = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+      },
+      children: [caption, levels],
+
+      caption = frame {
+        width: 100%,
+        height: 16px,
+        layout: {stack: {align-items: .center}},
+        padding: [0px, 8px],
+        children: lbl,
+
+        lbl = text {
+          fill: c.ink.secondary,
+          contents: "Effort",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption,
+          vertical-align: .center
+        }
+      }
+
+      levels = frame {
+        width: 100%,
+        height: l.size.icon-button,
+        layout: {
+          grid: {
+            columns: [1fr, 1fr, 1fr, 1fr],
+            rows: 1fr,
+            align-items: .stretch
+          }
+        },
+        fill: c.surface.segment-track,
+        border: {color: c.border.hairline, width: l.size.hairline},
+        corner-radius: l.radius.pill,
+        padding: 4px,
+        children: [low, medium, high, max],
+
+        low = frame : effortLevel {
+          width: 100%,
+          height: 100%,
+
+          txt {
+            contents: "Low"
+          }
+        }
+
+        medium = frame : effortLevel {
+          width: 100%,
+          height: 100%,
+
+          txt {
+            contents: "Medium"
+          }
+        }
+
+        high = frame : effortLevelOn {
+          width: 100%,
+          height: 100%,
+
+          txt {
+            contents: "High"
+          }
+        }
+
+        max = frame : effortLevel {
+          width: 100%,
+          height: 100%,
+
+          txt {
+            contents: "Max"
+          }
+        }
+      }
+    }
+
+    fastRow = frame {
+      meta: {when: "supportsFastMode"},
+      width: 100%,
+      height: l.size.subrow-h,
+      display: .none,
+      layout: {
+        grid: {
+          columns: [1fr, .auto],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      padding: [0px, 8px],
+      children: [lbl, toggle],
+
+      lbl = text {
+        fill: c.ink.primary,
+        contents: "Fast Mode",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+
+      toggle = frame : fastSwitch {}
+    }
+  }
+
+  footer = frame {
+    width: 100%,
+    height: 16px,
+    display: .none,
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 8px],
+    children: hint,
+
+    hint = text {
+      fill: c.ink.secondary,
+      contents: "Starts with your next message",
+      font-size: n.typeSize.micro,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      vertical-align: .center
+    }
+  }
+}
+
+export harnessMenuFast = frame : harnessMenu {
+  doc: "Models that support Fast Mode add one row. Turning it on never closes the panel.",
+  left: 896px,
+  top: 320px,
+
+  tuning {
+    fastRow {
+      display: .visible,
+
+      @with-variant(fastSwitchOn)
+      toggle {}
+    }
+  }
+}
+
+@variants(harnessMenuQueued)
+export harnessMenuStaged = frame : harnessMenu {
+  doc: "Claude is picked for the next message. The current Agent stays marked, and picking it again cancels the switch.",
+  meta: {
+    cancel: "targetSelection: null",
+    refusals: "pickUnavailable, pickDropsApprovals"
+  },
+  left: 1472px,
+  top: 320px,
+
+  agentGrid {
+    codex {
+      highlight {
+        display: .none
+      }
+
+      trail {
+        note {
+          contents: "Current",
+          display: .visible
+        }
+      }
+
+      lbl {
+        font-style: "Regular"
+      }
+    }
+
+    claude {
+      lbl {
+        font-style: "Medium"
+      }
+
+      highlight {
+        display: .visible
+      }
+    }
+  }
+
+  models {
+    first {
+      highlight {
+        display: .none
+      }
+
+      trail {
+        mark {
+          display: .none
+        }
+      }
+
+      lbl {
+        contents: "Opus",
+        font-style: "Regular"
+      }
+    }
+
+    second {
+      lbl {
+        contents: "Sonnet",
+        font-style: "Medium"
+      }
+
+      highlight {
+        display: .visible
+      }
+
+      trail {
+        mark {
+          display: .visible
+        }
+      }
+    }
+
+    third {
+      lbl {
+        contents: "Haiku"
+      }
+
+      trail {
+        note {
+          contents: "No effort",
+          display: .visible
+        }
+      }
+    }
+  }
+
+  footer {
+    display: .visible
+  }
+}
+
+export harnessMenuQueued = frame : harnessMenuStaged {
+  doc: "While a turn runs, the message waits in the queue and the switch waits with it. With a Worker or background task still open the line reads “Starts after this task”.",
+  meta: {refusals: "workerTaskOpen, backgroundTasksRunning"},
+  left: 2048px,
+  top: 320px,
+
+  footer {
+    hint {
+      contents: "Starts after this turn"
+    }
+  }
+}
+
+export harnessMenuAgents = frame : harnessMenu {
+  doc: "More Agents lists the rest of this host. An Agent that cannot start stays in place, dimmed, with the reason.",
+  meta: {reasons: "bots.agentChoices newChatAgents[].unavailable"},
+  left: 320px,
+  top: 688px,
+  overrides: [insert(agentMenu, after = harnessMenu.footer)],
+
+  agentGrid {
+    more {
+      fill[0].color: c.surface.shell-hover
+    }
+  }
+
+  agentMenu = frame {
+    left: 12px,
+    top: 76px,
+    width: 264px,
+    ignore-stack: .true,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    corner-radius: l.radius.card,
+    corner-smoothing: 0.6,
+    padding: 4px,
+    children: [lens, opencode, gemini, goose],
+
+    lens = frame : glass.compactPanel {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true
+    }
+
+    opencode = frame : launch.choiceRow {
+      width: 100%,
+
+      ico {
+        contents: opencodeIcon
+      }
+
+      lbl {
+        contents: "OpenCode"
+      }
+    }
+
+    gemini = frame : launch.choiceRow {
+      width: 100%,
+
+      ico {
+        fill[0].color: c.ink.secondary,
+        contents: geminiIcon
+      }
+
+      lbl {
+        fill[0].color: c.ink.secondary,
+        contents: "Gemini"
+      }
+
+      trail {
+        note {
+          display: .visible,
+          contents: "Sign in"
+        }
+      }
+    }
+
+    goose = frame : launch.choiceRow {
+      width: 100%,
+
+      ico {
+        fill[0].color: c.ink.secondary,
+        contents: gooseIcon
+      }
+
+      lbl {
+        fill[0].color: c.ink.secondary,
+        contents: "goose"
+      }
+
+      trail {
+        note {
+          display: .visible,
+          contents: "Not installed"
+        }
+      }
+    }
+  }
+}
+
+export harnessMenuOlderHost = frame : harnessMenu {
+  doc: "The host is too old to switch Agents. Models and effort still work, and the other Agents dim in place.",
+  meta: {
+    needs: "agent-session.switch-provider.v2, agent-session.staged-target-selection.v1"
+  },
+  left: 896px,
+  top: 688px,
+
+  agentGrid {
+    claude {
+      opacity: 0.45
+    }
+
+    antigravity {
+      opacity: 0.45
+    }
+
+    more {
+      opacity: 0.45
+    }
+  }
+
+  footer {
+    hint {
+      contents: "Update Orca on lab-1 to switch Agents"
+    }
+
+    display: .visible
+  }
+}
+
+export harnessMenuPlain = frame : harnessMenu {
+  doc: "Haiku has no effort levels, so the block below the models leaves.",
+  left: 1472px,
+  top: 688px,
+
+  agentGrid {
+    codex {
+      highlight {
+        display: .none
+      }
+
+      lbl {
+        font-style: "Regular"
+      }
+    }
+
+    claude {
+      lbl {
+        font-style: "Medium"
+      }
+
+      highlight {
+        display: .visible
+      }
+    }
+  }
+
+  models {
+    first {
+      highlight {
+        display: .none
+      }
+
+      trail {
+        mark {
+          display: .none
+        }
+      }
+
+      lbl {
+        contents: "Opus",
+        font-style: "Regular"
+      }
+    }
+
+    second {
+      lbl {
+        contents: "Sonnet"
+      }
+    }
+
+    third {
+      lbl {
+        contents: "Haiku",
+        font-style: "Medium"
+      }
+
+      highlight {
+        display: .visible
+      }
+
+      trail {
+        mark {
+          display: .visible
+        }
+      }
+    }
+  }
+
+  ruleBottom {
+    display: .none
+  }
+
+  tuning {
+    display: .none
+  }
+}
+
+// The Main Chat sets the Bot's own Agent, so a different Agent asks once, in the place of the panel.
+// A model or an effort change inside the same Agent never asks. Other Bot chats and project chats never ask.
+export harnessConfirm = frame {
+  doc: "Main Chat only, and only when the Agent changes. Return switches. Esc or Cancel returns to the panel with nothing changed.",
+  meta: {
+    code: "Sources/ForcasChatUI/Composer/HarnessSwitcher.swift#HarnessConfirm (new)",
+    effect: "bot-provider-switch-sync changes the Bot default. Other chats and Slack threads keep theirs",
+    scope: "bot.chatSessionId == sessionId"
+  },
+  left: 2048px,
+  top: 688px,
+  width: 288px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 16px}},
+  corner-radius: l.radius.sheet,
+  corner-smoothing: 0.6,
+  padding: 16px,
+  children: [panel, copy, actions],
+
+  panel = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  copy = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+    children: [swap, title, detail],
+
+    swap = frame {
+      height: 16px,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [from, arrow, to],
+
+      from = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.secondary,
+        contents: codexIcon
+      }
+
+      arrow = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.secondary,
+        contents: rightIcon
+      }
+
+      to = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.primary,
+        contents: claudeIcon
+      }
+    }
+
+    title = text {
+      width: 100%,
+      fill: c.ink.primary,
+      contents: "Switch forcass to Claude?",
+      font-size: n.typeSize.body,
+      font-family: f.family.ui,
+      font-style: "Semibold",
+      line-height: 1.5385,
+      vertical-align: .center
+    }
+
+    detail = text {
+      width: 100%,
+      fill: c.ink.secondary,
+      contents: "Main Chat, new chats and automations will use Claude.",
+      font-size: n.typeSize.label,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.label,
+      vertical-align: .center
+    }
+  }
+
+  actions = frame {
+    width: 100%,
+    layout: {
+      stack: {justify-content: .end, align-items: .center, item-gap: 8px}
+    },
+    children: [cancel, confirm],
+
+    cancel = frame : buttons.secondaryButton {
+      height: 28px,
+      padding-top: 0px,
+      padding-left: 12px,
+      padding-bottom: 0px,
+      padding-right: 12px,
+
+      label {
+        contents: "Cancel"
+      }
+    }
+
+    confirm = frame : buttons.actionButton {
+      height: 28px,
+      padding-top: 0px,
+      padding-left: 12px,
+      padding-bottom: 0px,
+      padding-right: 12px,
+
+      label {
+        contents: "Switch"
+      }
+    }
+  }
+}

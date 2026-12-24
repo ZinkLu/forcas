@@ -30,9 +30,11 @@ public enum OrcaAgentCatalog {
       default: continue
       }
       if let current = rows[id], current.updatedAt >= stamp { continue }
+      let rowAgent = entry.agentIdentifier()
       rows[id] = .init(
-        sessionId: id, workspaceId: workspace, agent: entry["agent"]?.stringValue ?? "",
-        status: status, conversationName: entry["title"]?.stringValue?.nonEmpty, updatedAt: stamp)
+        sessionId: id, workspaceId: workspace, agent: rowAgent ?? "",
+        status: status, conversationName: entry["title"]?.stringValue?.nonEmpty, updatedAt: stamp,
+        publishedAgent: rowAgent)
     }
     return rows
   }

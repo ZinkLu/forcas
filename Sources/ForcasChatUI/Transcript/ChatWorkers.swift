@@ -41,17 +41,24 @@ public struct ChatWorker: Identifiable, Equatable, Sendable {
 
 struct WorkerAvatar: View {
   let agent: String?
+  var fallbackAgent: String?
   let callbacks: ChatCallbacks
   var size: CGFloat = 16
   var tile = false
-  var fallback = "person.crop.circle"
+  var fallback = "bot"
   @State private var image: Image?
   @Environment(\.glassPalette) private var glass
+
+  private var request: String {
+    (agent ?? "") + "\u{1f}" + (fallbackAgent ?? "")
+  }
 
   var body: some View {
     Group {
       if let image {
         image.resizable().renderingMode(.template).interpolation(.high).scaledToFit()
+      } else if fallback == "bot" {
+        DesignIcon("bot", size: size)
       } else {
         Image(systemName: fallback).font(.system(size: size - 1))
       }
@@ -61,10 +68,17 @@ struct WorkerAvatar: View {
       tile ? glass.sheet : .clear, radius: 8, stroke: tile ? glass.subtle : .clear
     )
     .accessibilityHidden(true)
-    .task(id: agent) {
+    .task(id: request) {
       image = nil
-      guard let agent, let icon = await callbacks.workerIcon?(agent, size), !Task.isCancelled else { return }
-      image = icon
+      if let agent, let icon = await callbacks.workerIcon?(agent, size), !Task.isCancelled {
+        image = icon
+        return
+      }
+      if let fallbackAgent, fallbackAgent != agent,
+        let icon = await callbacks.workerIcon?(fallbackAgent, size), !Task.isCancelled
+      {
+        image = icon
+      }
     }
   }
 }
@@ -178,25 +192,6 @@ struct WorkerScroll<Content: View>: View {
     .frame(height: height == 0 ? limit : min(limit, height))
     .scrollIndicators(.never, axes: [.vertical, .horizontal])
     .scrollBounceBehavior(.basedOnSize)
-  }
-}
-
-struct LiveStrip: View {
-  let turn: ChatTurnIndicator
-  @Environment(\.glassPalette) private var glass
-
-  var body: some View {
-    if turn.working {
-      HStack(spacing: 4) {
-        ActivityDot(.working)
-        Text(verbatim: ["Working", turn.activity].compactMap { $0 }.joined(separator: " · "))
-          .font(.chat(12, medium: true)).lineLimit(1).truncationMode(.tail)
-        WorkerDuration(start: turn.start.map { $0.timeIntervalSince1970 * 1000 })
-          .font(.chat(11)).padding(.leading, 16)
-        WorkerTokens(count: turn.tokens)
-        Spacer(minLength: 0)
-      }.frame(height: 28).foregroundStyle(glass.secondary)
-    }
   }
 }
 

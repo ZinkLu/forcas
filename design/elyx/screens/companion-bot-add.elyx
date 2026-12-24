@@ -4,8 +4,10 @@ import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "controls/glass.elyx" as glass
 import "blocks/sidebar.elyx" as sidebar
+import "resources/assets/terminal.svg" as run
 import "blocks/sheet-header.elyx" as headers
 import "blocks/message-cards.elyx" as messages
+import "blocks/activity-stack.elyx" as activity
 import "blocks/composer.elyx" as composer
 import "blocks/new-task-panel.elyx" as add
 
@@ -110,14 +112,15 @@ export companionOverlayBase = frame {
     fill: c.surface.sheet,
     children: [sheetTopBar, conversationStream, composerDock],
 
-    sheetTopBar = frame : headers.sheetHeaderBot {
+    sheetTopBar = frame : headers.sheetHeaderBotQuiet {
+      doc: .nil,
       width: 100%,
 
       titleCluster {
-        sessionTitle {
-          contents: "Window behavior",
-          line-height: 1.4286,
-          vertical-align: .center
+        sessionCluster {
+          sessionTitle {
+            contents: "Window behavior"
+          }
         }
       }
     }
@@ -126,40 +129,29 @@ export companionOverlayBase = frame {
       width: 100%,
       height: 100%,
       layout: {
-        stack: {
-          direction: .column,
-          justify-content: .end,
-          align-items: .stretch,
-          item-gap: 16px
-        }
+        stack: {direction: .column, justify-content: .end, item-gap: 12px}
       },
+      overflow: .clip,
       padding: [12px, 16px, 8px],
-      children: [request, reasoning, changes, reply, followUp, working],
+      children: [request, trail, reply, followUp, working],
 
       request = frame : messages.userMessageRow {
+        doc: .nil,
         width: 100%,
 
         bubble {
-          width: 296px,
-
           pillMeta {
             display: .none
           }
 
           msgText {
-            contents: "Check the sidebar and chat history.",
-            line-height: 1.5385,
-            vertical-align: .center
+            contents: "Check the sidebar and chat history."
           }
         }
       }
 
-      reasoning = frame : messages.reasoningCollapsedStrip {
-        width: 100%
-      }
-
-      changes = frame : messages.executionSummaryExpanded {
-        width: 100%
+      trail = frame : activity.activityStack {
+        doc: .nil
       }
 
       reply = text {
@@ -174,32 +166,44 @@ export companionOverlayBase = frame {
       }
 
       followUp = frame : messages.userMessageRow {
+        doc: .nil,
         width: 100%,
 
         bubble {
-          width: 320px,
-
           pillMeta {
             display: .none
           }
 
           msgText {
-            contents: "Run the window tests in dark mode too.",
-            line-height: 1.5385,
-            vertical-align: .center
+            contents: "Run the window tests in dark mode too."
           }
         }
       }
 
-      working = frame : messages.turnWorking {
-        width: 100%,
+      working = frame : activity.activityStackRunning {
+        doc: .nil,
 
-        workingBar {
-          statusTxt {
-            contents: "Running window tests",
-            font-style: "Regular",
-            line-height: n.lineHeight.label,
-            vertical-align: .center
+        steps {
+          s5 {
+            glyph {
+              contents: run
+            }
+          }
+        }
+
+        now {
+          words {
+            verb {
+              contents: "Running"
+            }
+
+            target {
+              contents: "make test"
+            }
+          }
+
+          elapsed {
+            contents: "0:12"
           }
         }
       }
@@ -209,34 +213,10 @@ export companionOverlayBase = frame {
       width: 100%,
       layout: {stack: {direction: .column, align-items: .stretch}},
       padding: [8px, 16px, 12px],
-      children: idleComposer,
+      children: activeComposer,
 
-      idleComposer = frame : composer.composerIdle {
-        width: 100%,
-
-        inputBox {
-          inputRow {
-            filePill {
-              display: .none
-            }
-
-            caretLine {
-              display: .none
-            }
-          }
-
-          toolbarRow {
-            leftTools {
-              planChip {
-                display: .none
-              }
-            }
-          }
-        }
-
-        tasksDockStrip {
-          display: .none
-        }
+      activeComposer = frame : composer.composerStreamingEmpty {
+        width: 100%
       }
     }
   }
@@ -255,8 +235,8 @@ export companionBotAdd = frame : companionOverlayBase {
           botRow {
             trailingSlot {
               newChatBtn {
-                fill[0].color: c.surface.lens-active,
                 border[0].color: c.accent.primary-border,
+                fill[0].color: c.surface.lens-active,
 
                 plusGlyph {
                   fill[0].color: c.ink.primary
@@ -272,7 +252,7 @@ export companionBotAdd = frame : companionOverlayBase {
   }
 
   addPopover = frame : add.botAddPopover {
-    left: 224px,
+    left: 232px,
     top: 88px,
 
     newAgentChat {
@@ -292,7 +272,7 @@ export companionBotAddAgent = frame : companionBotAdd {
   ],
 
   agentPicker = frame : add.botAddAgentPicker {
-    left: 224px,
+    left: 232px,
     top: 88px,
 
     header {
@@ -303,7 +283,7 @@ export companionBotAddAgent = frame : companionBotAdd {
 }
 
 export companionCreateBot = frame : companionOverlayBase {
-  doc: "Toolbar + Bot creates a separate bot on the selected host.",
+  doc: "Toolbar + Bot creates a separate bot on Local or a paired Orca server.",
   left: 320px,
   top: 944px,
   overrides: [
@@ -331,7 +311,14 @@ export companionCreateBot = frame : companionOverlayBase {
 
   modal = frame : add.createBotModal {
     left: 240px,
-    top: 196px,
+    top: 204px,
+
+    form {
+      hostField {
+        connections[0].target: companionCreateBotHosts,
+        connections[0].label: "Host"
+      }
+    }
 
     actions {
       cancelBtn {
@@ -347,4 +334,27 @@ export companionCreateBot = frame : companionOverlayBase {
       }
     }
   }
+}
+
+export companionCreateBotHosts = frame : companionCreateBot {
+  doc: "The host list holds Local and paired Orca servers. SSH targets without Orca are not offered.",
+  left: 320px,
+  top: 1808px,
+
+  @with-variant(add.createBotHosts)
+  modal {
+    add.createBotHosts.hostMenu {
+      connections[0].target: companionCreateBotRemote,
+      connections[0].label: "lab-1"
+    }
+  }
+}
+
+export companionCreateBotRemote = frame : companionCreateBot {
+  doc: "Changing the host reloads the agents installed on it and keeps the typed name.",
+  left: 1520px,
+  top: 1808px,
+
+  @with-variant(add.createBotRemote)
+  modal {}
 }

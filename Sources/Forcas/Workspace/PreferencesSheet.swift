@@ -6,7 +6,6 @@ import SwiftUI
 struct ModalControls<Content: View>: View {
   let ui: CompanionUI
   let name: String
-  var minHeight: CGFloat? = nil
   @ViewBuilder let content: () -> Content
   @Environment(\.glassPalette) private var glass
 
@@ -19,11 +18,13 @@ struct ModalControls<Content: View>: View {
       }.foregroundStyle(glass.primary)
       content()
     }.font(.system(size: 12)).foregroundStyle(glass.secondary).padding(16)
-      .frame(width: 384).frame(minHeight: minHeight, alignment: .top).panelSurface(radius: 16)
+      .frame(width: 384).panelSurface(radius: 16)
   }
 }
 
 struct PreferencesSheet: View {
+  enum CacheState { case kept, clearing, cleared }
+
   let ui: CompanionUI
   @ObservedObject var store: CompanionStore
   @ObservedObject var primary: ForcasStore
@@ -33,6 +34,7 @@ struct PreferencesSheet: View {
   @State private var active = false
   @State private var confirming = false
   @State private var issue: String?
+  @State private var cache = CacheState.kept
   @Environment(\.glassPalette) private var glass
   @Environment(\.allowsRuntimeRequests) private var runtime
 
@@ -67,6 +69,15 @@ struct PreferencesSheet: View {
               } catch { issue = "Couldn’t update login settings" }
             })
         ).disabled(login == .unavailable)
+      }
+      HStack {
+        Text("File Cache")
+        Spacer(minLength: 4)
+        if cache == .cleared {
+          Text("Cleared").font(CompanionType.micro.regular).foregroundStyle(glass.secondary)
+        }
+        PillButton("Clear Cache", height: 24, action: clearCache).disabled(cache == .clearing)
+          .help("Remove the copies of remote files on this Mac")
       }
       Rectangle().fill(glass.subtle).frame(height: 0.5)
       HStack {
@@ -125,6 +136,15 @@ struct PreferencesSheet: View {
     }
   }
 
+  /// Only the copies go. The files on their hosts and unsaved edits stay.
+  private func clearCache() {
+    cache = .clearing
+    Task {
+      await store.clearFileCache()
+      cache = .cleared
+    }
+  }
+
   private func pair() {
     guard !connection.isEmpty, !active else { return }
     let value = connection
@@ -142,113 +162,6 @@ struct PreferencesSheet: View {
         issue = "Couldn’t connect to Orca"
       }
       active = false
-    }
-  }
-}
-
-struct AddResource: View {
-  let ui: CompanionUI
-  @ObservedObject var store: CompanionStore
-  var bot: Bool
-  @State private var host = ""
-  @State private var agent = ""
-  @State private var agents: [String] = []
-  @State private var value = ""
-  @FocusState private var focused: Bool
-  @Environment(\.allowsRuntimeRequests) private var runtime
-  @Environment(\.glassPalette) private var glass
-  @Environment(\.agentChoices) private var choicesForPreview
-  private var sources: [WorkspaceSource] {
-    store.directory.sources.filter { $0.session.connectionStatus.isConnected }
-  }
-
-  var body: some View {
-    ModalControls(ui: ui, name: bot ? "Create Bot" : "Add Project", minHeight: bot ? 240 : nil) {
-      if bot || sources.count > 1 {
-        HStack(alignment: .top) {
-          Text("Host").frame(height: 28)
-          Spacer()
-          let ids = runtime ? sources.map(\.id) : ["local"]
-          if ids.count > 1 {
-            CustomSelection(label: "Host", values: ids, selection: $host) { hostTitle($0) }.frame(width: 160)
-          } else {
-            Text(verbatim: hostTitle(ids.first ?? "")).lineLimit(1).truncationMode(.tail)
-              .padding(.horizontal, 8).frame(width: 160, height: 28, alignment: .leading).glassBox(
-                glass.pill, stroke: glass.subtle)
-          }
-        }
-      }
-      HStack(spacing: 8) {
-        TextField(bot ? "Name" : "Project path", text: $value).glassInput().focused($focused)
-          .onSubmit(save).padding(.horizontal, 8).frame(height: 32).glassBox(
-            glass.card, stroke: glass.subtle, width: 0.5)
-        if !bot, sources.first(where: { $0.id == host })?.isLocal == true {
-          IconAction("Choose Folder", "folder-open", size: 16, svg: true, action: browse)
-        }
-      }
-      if bot {
-        HStack(alignment: .top) {
-          Text("Agent").frame(height: 28)
-          Spacer()
-          CustomSelection(label: "Agent", values: [""] + agents, selection: $agent) { id in
-            id.isEmpty ? "Default Agent" : AgentLabel.name(id)
-          }.frame(width: 160).disabled(agents.isEmpty)
-        }
-      }
-      if let issue = store.error {
-        Text(verbatim: issue).foregroundStyle(glass.error).font(.system(size: 11))
-      }
-      HStack(spacing: 8) {
-        Spacer(minLength: 4)
-        PillButton("Cancel", height: 32, width: 76) { ui.show(nil) }
-        PillButton(bot ? "Create Bot" : "Add Project", primary: true, height: 32, width: 100, action: save)
-          .disabled(
-            host.isEmpty || value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.busy)
-      }
-    }.onAppear {
-      host = sources.first(where: { $0.id == store.source?.id })?.id ?? sources.first?.id ?? ""
-      if runtime { focused = true }
-    }.task(id: host) {
-      if !runtime {
-        agents = choicesForPreview
-        return
-      }
-      guard bot, !host.isEmpty else { return }
-      agent = ""
-      agents = []
-      let roster = await store.availableAgents(for: .bot(source: host, bot: "", chat: nil), creatingBot: true)
-      if !Task.isCancelled { agents = roster }
-    }
-  }
-
-  private func hostTitle(_ id: String) -> String {
-    if !runtime { return "Local" }
-    guard let item = sources.first(where: { $0.id == id }) else { return "Unavailable" }
-    return item.isLocal ? "Local" : item.label
-  }
-
-  private func browse() {
-    let panel = NSOpenPanel()
-    panel.canChooseDirectories = true
-    panel.canChooseFiles = false
-    panel.allowsMultipleSelection = false
-    panel.prompt = "Choose"
-    // The expanded companion floats above document windows. Never open the panel behind it.
-    panel.level = .modalPanel
-    panel.begin { reply in
-      if reply == .OK, let location = panel.url { value = location.path }
-    }
-  }
-  private func save() {
-    guard !host.isEmpty, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !store.busy else {
-      return
-    }
-    Task {
-      let success =
-        bot
-        ? await store.createBot(value, agent: agent.isEmpty ? nil : agent, sourceID: host)
-        : await store.addProject(path: value, sourceID: host)
-      if success, ui.overlay == (bot ? .addBot : .addProject) { ui.show(nil) }
     }
   }
 }

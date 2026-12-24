@@ -1,0 +1,682 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "controls/badge.elyx" as badges
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "blocks/new-task-panel.elyx" as add
+import "controls/header-group.elyx" as capsule
+import "blocks/subscriptions-popover.elyx" as subs
+import "screens/companion-terminal.elyx" as terminal
+import "blocks/sheet-header.elyx" as headers
+import "blocks/workers-popover.elyx" as workers
+import "blocks/ports-popover.elyx" as ports
+import "screens/companion-workers.elyx" as workerScreens
+
+// Acceptance boards for panels that float over the terminal, white Tango Light in the first row and the dark canvas
+// in the second. The panel fill is 94% opaque, so the terminal cannot shift the text. Each board names its own appearance.
+@with-context(appearance)
+export overTerminalLaunch = frame : terminal.terminalMinimalProjectRunning {
+  doc: "The launch panel opens from + in Projects, over the terminal beside the 36 pt rail.",
+  meta: {contrast: "4.5:1 or higher for every label", panelOpacity: 0.94},
+  left: 320px,
+  top: 80px,
+  connections[0]: .nil,
+  overrides: [insert(create, after = terminal.terminalMinimalProjectIdle.popup)],
+
+  leftRail {
+    level1Stack {
+      addBtn {
+        border[0].color: c.accent.primary-border,
+        fill[0].color: c.surface.lens-active,
+
+        glyph {
+          fill[0].color: c.ink.primary
+        }
+
+        border[0].width: l.size.hairline
+      }
+
+      projOrca {
+        @with-variant(badges.avatarRailWorking)
+        avatarBox {}
+      }
+
+      projFireside {
+        @with-variant(badges.avatarRailUnread)
+        avatarBox {}
+      }
+
+      projForcasHover {
+        @with-variant(badges.avatarRailNeedsYou)
+        avatarBox {}
+      }
+    }
+  }
+
+  popup {
+    display: .none
+  }
+
+  create = frame : add.launchRail {
+    left: 40px,
+    top: 236px,
+    ignore-stack: .true
+  }
+}
+
+@with-context(appearance)
+export overTerminalProjects = frame : terminal.terminalMinimalProjectRunning {
+  doc: "The project list and the worktree launch panel both float over the terminal.",
+  meta: {contrast: "4.5:1 or higher for every label", panelOpacity: 0.94},
+  left: 1380px,
+  top: 80px,
+  connections[0]: .nil,
+  overrides: [insert(create, after = terminal.terminalMinimalProjectIdle.popup)],
+
+  popup {
+    wtNotchBlock {
+      col {
+        rowMotion {
+          statusWrap {
+            display: .visible
+          }
+        }
+      }
+    }
+
+    wtMainBlock {
+      col {
+        rowCodex {
+          statusWrap {
+            display: .visible
+          }
+        }
+
+        rowAgent {
+          statusWrap {
+            display: .visible
+          }
+        }
+      }
+    }
+  }
+
+  leftRail {
+    level1Stack {
+      projOrca {
+        @with-variant(badges.avatarRailWorking)
+        avatarBox {}
+      }
+
+      projFireside {
+        @with-variant(badges.avatarRailUnread)
+        avatarBox {}
+      }
+
+      projForcasHover {
+        @with-variant(badges.avatarRailNeedsYou)
+        avatarBox {}
+      }
+    }
+  }
+
+  create = frame : add.launchPanel {
+    left: 292px,
+    top: 316px,
+    ignore-stack: .true
+  }
+}
+
+@with-context(appearance)
+export overTerminalHosts = frame : terminal.terminalMinimalHostRunning {
+  doc: "The host picker opens from + in Term.",
+  meta: {contrast: "4.5:1 or higher for every label", panelOpacity: 0.94},
+  left: 2440px,
+  top: 80px,
+  connections[0]: .nil,
+  overrides: [insert(create, after = terminal.terminalMinimalHostIdle.popup)],
+
+  leftRail {
+    level1Stack {
+      addBtn {
+        fill[0].color: c.surface.lens-active,
+        border[0].color: c.accent.primary-border,
+
+        glyph {
+          fill[0].color: c.ink.primary
+        }
+
+        border[0].width: l.size.hairline
+      }
+    }
+  }
+
+  popup {
+    display: .none
+  }
+
+  create = frame : add.sshHostPickerPopover {
+    left: 40px,
+    top: 236px,
+    ignore-stack: .true
+  }
+}
+
+@with-context(appearance)
+export overTerminalUsage = frame : terminal.terminalMinimalHostRunning {
+  doc: "The usage tooltip opens beside the usage capsule on the rail.",
+  meta: {contrast: "4.5:1 or higher for every label", panelOpacity: 0.94},
+  left: 3500px,
+  top: 80px,
+  connections[0]: .nil,
+  overrides: [insert(tooltip, after = terminal.terminalMinimalHostIdle.popup)],
+
+  leftRail {
+    bottomActions {
+      usageViewport {
+        fill[0].color: c.surface.lens-active,
+        border[0].color: c.accent.primary-border
+      }
+    }
+  }
+
+  popup {
+    display: .none
+  }
+
+  tooltip = frame : subs.usageTooltip {
+    left: 40px,
+    top: 444px,
+    ignore-stack: .true
+  }
+}
+
+@with-context(appearance)
+export overTerminalWorkers = frame : workerScreens.companionWorkerTerminal {
+  doc: "Workers over a worker’s own terminal. The list still belongs to the parent chat, so another worker opens without going back.",
+  meta: {contrast: "4.5:1 or higher for every label", panelOpacity: 0.94},
+  left: 4560px,
+  top: 80px,
+  overrides: [insert(list, after = workerScreens.companionWorkers.workerSheet)],
+
+  workerSheet {
+    sheetTopBar {
+      actionCluster {
+        @with-variant(capsule.headerCountOpen)
+        workersTrigger {}
+      }
+    }
+  }
+
+  list = frame : workers.workersPopoverCurrent {
+    doc: .nil,
+    top: 40px,
+    right: 16px,
+    ignore-stack: .true
+  }
+}
+
+@with-context(appearance)
+export overTerminalPorts = frame : terminal.companionTerminal {
+  doc: "Ports over a dense table, the hardest case for a small list.",
+  meta: {contrast: "4.5:1 or higher for every label", panelOpacity: 0.94},
+  left: 5760px,
+  top: 80px,
+  overrides: [insert(list, after = terminal.companionTerminal.terminalCanvas)],
+
+  terminalCanvas {
+    @with-variant(headers.sheetHeaderWildTerminalPortsOpen)
+    sheetTopBar {}
+  }
+
+  list = frame : ports.portsPopover {
+    doc: .nil,
+    top: 40px,
+    right: 16px,
+    ignore-stack: .true
+  }
+}
+
+@with-context(appearance="dark")
+export overTerminalLaunchDark = frame : overTerminalLaunch {
+  left: 320px,
+  top: 896px
+}
+
+@with-context(appearance="dark")
+export overTerminalProjectsDark = frame : overTerminalProjects {
+  left: 1380px,
+  top: 896px
+}
+
+@with-context(appearance="dark")
+export overTerminalHostsDark = frame : overTerminalHosts {
+  left: 2440px,
+  top: 896px
+}
+
+@with-context(appearance="dark")
+export overTerminalUsageDark = frame : overTerminalUsage {
+  left: 3500px,
+  top: 896px
+}
+
+@with-context(appearance="dark")
+export overTerminalWorkersDark = frame : overTerminalWorkers {
+  left: 4560px,
+  top: 896px
+}
+
+@with-context(appearance="dark")
+export overTerminalPortsDark = frame : overTerminalPorts {
+  left: 5760px,
+  top: 896px
+}
+
+paletteCell = frame {
+  left: 320px,
+  top: 2032px,
+  width: 88px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  children: [swatch, label],
+
+  swatch = frame {
+    width: 100%,
+    height: 24px,
+    corner-radius: l.radius.xs
+  }
+
+  label = text {
+    fill: c.terminal.ink,
+    contents: "Black",
+    font-size: n.typeSize.caption,
+    font-family: f.family.mono,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+}
+
+// The fallback palette when Orca sends no matching terminalTheme. Swatches keep the palette value. Words use the
+// value after the contrast pass, which only moves green, yellow, bright red and bright magenta on white.
+@with-context(appearance)
+export terminalPalette = frame {
+  doc: "Builtin Tango Light. Normal colors on top, bright ones below. Every word reaches 4.5:1 on white.",
+  meta: {
+    fallback: "Builtin Tango Light",
+    first: "terminalTheme from the Orca terminal row",
+    minimumContrast: 4.5
+  },
+  left: 320px,
+  top: 1712px,
+  width: 864px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 16px}},
+  fill: c.terminal.bg,
+  border: {
+    color: c.border.shell-outer,
+    width: l.size.hairline,
+    position: .outside
+  },
+  corner-radius: l.radius.sheet,
+  corner-smoothing: 0.6,
+  padding: 24px,
+  children: [colors, states],
+
+  colors = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [1fr, 1fr, 1fr, 1fr, 1fr, 1fr, 1fr, 1fr],
+        rows: [.auto, .auto],
+        column-gap: 12px,
+        row-gap: 12px
+      }
+    },
+    children: [
+      nBlack,
+      nRed,
+      nGreen,
+      nYellow,
+      nBlue,
+      nMagenta,
+      nCyan,
+      nWhite,
+      bBlack,
+      bRed,
+      bGreen,
+      bYellow,
+      bBlue,
+      bMagenta,
+      bCyan,
+      bWhite
+    ],
+
+    nBlack = frame : paletteCell {
+      width: 100%,
+
+      swatch {
+        fill[0].color: c.terminal.black
+      }
+
+      label {
+        fill[0].color: c.terminal.black-text,
+        contents: "Black"
+      }
+    }
+
+    nRed = frame : paletteCell {
+      width: 100%,
+
+      swatch {
+        fill[0].color: c.terminal.red
+      }
+
+      label {
+        fill[0].color: c.terminal.red,
+        contents: "Red"
+      }
+    }
+
+    nGreen = frame : paletteCell {
+      width: 100%,
+
+      swatch {
+        fill[0].color: c.terminal.green
+      }
+
+      label {
+        fill[0].color: c.terminal.green-text,
+        contents: "Green"
+      }
+    }
+
+    nYellow = frame : paletteCell {
+      width: 100%,
+
+      swatch {
+        fill[0].color: c.terminal.yellow
+      }
+
+      label {
+        fill[0].color: c.terminal.yellow-text,
+        contents: "Yellow"
+      }
+    }
+
+    nBlue = frame : paletteCell {
+      width: 100%,
+
+      swatch {
+        fill[0].color: c.terminal.blue
+      }
+
+      label {
+        fill[0].color: c.terminal.blue,
+        contents: "Blue"
+      }
+    }
+
+    nMagenta = frame : paletteCell {
+      width: 100%,
+
+      swatch {
+        fill[0].color: c.terminal.magenta
+      }
+
+      label {
+        fill[0].color: c.terminal.magenta,
+        contents: "Magenta"
+      }
+    }
+
+    nCyan = frame : paletteCell {
+      width: 100%,
+
+      swatch {
+        fill[0].color: c.terminal.cyan
+      }
+
+      label {
+        fill[0].color: c.terminal.cyan,
+        contents: "Cyan"
+      }
+    }
+
+    nWhite = frame : paletteCell {
+      width: 100%,
+
+      swatch {
+        fill[0].color: c.terminal.white
+      }
+
+      label {
+        fill[0].color: c.terminal.white,
+        contents: "White"
+      }
+    }
+
+    bBlack = frame : paletteCell {
+      width: 100%,
+
+      swatch {
+        fill[0].color: c.terminal.bright-black
+      }
+
+      label {
+        fill[0].color: c.terminal.bright-black,
+        contents: "Black"
+      }
+    }
+
+    bRed = frame : paletteCell {
+      width: 100%,
+
+      swatch {
+        fill[0].color: c.terminal.bright-red
+      }
+
+      label {
+        fill[0].color: c.terminal.bright-red-text,
+        contents: "Red"
+      }
+    }
+
+    bGreen = frame : paletteCell {
+      width: 100%,
+
+      swatch {
+        fill[0].color: c.terminal.bright-green
+      }
+
+      label {
+        fill[0].color: c.terminal.bright-green,
+        contents: "Green"
+      }
+    }
+
+    bYellow = frame : paletteCell {
+      width: 100%,
+
+      swatch {
+        fill[0].color: c.terminal.bright-yellow
+      }
+
+      label {
+        fill[0].color: c.terminal.bright-yellow,
+        contents: "Yellow"
+      }
+    }
+
+    bBlue = frame : paletteCell {
+      width: 100%,
+
+      swatch {
+        fill[0].color: c.terminal.bright-blue
+      }
+
+      label {
+        fill[0].color: c.terminal.bright-blue,
+        contents: "Blue"
+      }
+    }
+
+    bMagenta = frame : paletteCell {
+      width: 100%,
+
+      swatch {
+        fill[0].color: c.terminal.bright-magenta
+      }
+
+      label {
+        fill[0].color: c.terminal.bright-magenta-text,
+        contents: "Magenta"
+      }
+    }
+
+    bCyan = frame : paletteCell {
+      width: 100%,
+
+      swatch {
+        fill[0].color: c.terminal.bright-cyan
+      }
+
+      label {
+        fill[0].color: c.terminal.bright-cyan,
+        contents: "Cyan"
+      }
+    }
+
+    bWhite = frame : paletteCell {
+      width: 100%,
+
+      swatch {
+        fill[0].color: c.terminal.bright-white
+      }
+
+      label {
+        fill[0].color: c.terminal.bright-white,
+        contents: "White"
+      }
+    }
+  }
+
+  states = frame {
+    width: 100%,
+    layout: {stack: {align-items: .center, item-gap: 12px}},
+    children: [plain, dim, selected, found, current, caret],
+
+    plain = frame {
+      height: 20px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      padding: [0px, 4px],
+      children: words,
+
+      words = text {
+        fill: c.terminal.ink,
+        contents: "swift test",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    dim = frame {
+      height: 20px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      padding: [0px, 4px],
+      children: words,
+
+      words = text {
+        fill: c.terminal.muted,
+        contents: "Building for debugging...",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    selected = frame {
+      height: 20px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: c.terminal.selection,
+      padding: [0px, 4px],
+      children: words,
+
+      words = text {
+        fill: c.terminal.ink,
+        contents: "Package.swift",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    found = frame {
+      height: 20px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: c.terminal.match,
+      padding: [0px, 4px],
+      children: words,
+
+      words = text {
+        fill: c.terminal.match-ink,
+        contents: "Passed",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    current = frame {
+      height: 20px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: c.terminal.match-current,
+      padding: [0px, 4px],
+      children: words,
+
+      words = text {
+        fill: c.terminal.match-current-ink,
+        contents: "Passed",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    caret = frame {
+      height: 20px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: c.terminal.cursor,
+      padding: [0px, 4px],
+      children: words,
+
+      words = text {
+        fill: c.terminal.cursor-ink,
+        contents: "$",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+  }
+}
+
+@with-context(appearance="dark")
+export terminalPaletteDark = frame : terminalPalette {
+  doc: "The dark canvas Forcas already uses. Every word clears 3:1, so black text lifts to gray.",
+  meta: {fallback: "Forcas dark canvas", minimumContrast: 3},
+  left: 1520px,
+  top: 1712px
+}

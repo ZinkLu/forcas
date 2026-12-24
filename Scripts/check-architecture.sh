@@ -61,4 +61,14 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   fi
 fi
 
+# 9. The chat page ships as built files. SwiftPM copies whatever is there, so a missing one would show an empty chat.
+for file in index.html chat.js chat.css code.js Licenses.txt; do
+  if [[ ! -s "Sources/ForcasChatUI/Resources/Canvas/$file" ]]; then
+    fail "Sources/ForcasChatUI/Resources/Canvas/$file is missing. Run 'make canvas'."
+  fi
+done
+if git ls-files | grep -qE '(^|/)node_modules/'; then
+  fail "npm packages are tracked by git."
+fi
+
 echo "Architecture and hygiene checks passed."

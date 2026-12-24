@@ -1,0 +1,355 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/glass.elyx" as glass
+import "controls/status-dot.elyx" as dots
+import "resources/assets/codex.svg" as codex
+import "resources/assets/claude.svg" as claude
+import "resources/assets/gemini.svg" as gemini
+import "resources/assets/opencode.svg" as opencode
+import "resources/assets/chevron-right.svg" as forward
+
+// One line per worker. The Agent, the task, a ring while it works and a chevron. Nothing else.
+// Waiting and finished workers leave the list with the count. Their callback bubbles stay in the history.
+@variants(
+  workerItemHover,
+  workerItemCurrent,
+  workerItemOpening,
+  workerItemUnavailable
+)
+export workerItem = frame {
+  meta: {
+    code: "Sources/ForcasChatUI/Transcript/WorkerDock.swift#WorkerDockRow",
+    height: 28,
+    key: "dispatchId"
+  },
+  left: 320px,
+  top: 80px,
+  width: 224px,
+  height: l.size.subrow-h,
+  layout: {
+    grid: {
+      columns: [12px, 1fr, .auto, 12px],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  corner-radius: l.radius.row,
+  padding: [0px, 8px],
+  children: [agent, task, status, enter],
+
+  agent = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.agent-icon,
+    contents: codex
+  }
+
+  task = text {
+    meta: {lineLimit: 1, truncation: "tail"},
+    fill: c.ink.primary,
+    contents: "Profile history loading",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.label,
+    vertical-align: .center
+  }
+
+  status = frame {
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [note, ring],
+
+    note = text {
+      display: .none,
+      fill: c.ink.secondary,
+      contents: "lab-1",
+      font-size: n.typeSize.micro,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      vertical-align: .center
+    }
+
+    ring = frame : dots.statusDotRunning {
+      doc: .nil
+    }
+  }
+
+  enter = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.tertiary,
+    contents: forward
+  }
+}
+
+export workerItemHover = frame : workerItem {
+  left: 832px,
+  top: 80px,
+  fill[0].color: c.surface.shell-hover,
+
+  enter {
+    fill[0].color: c.ink.primary
+  }
+}
+
+// The worker already open in the middle pane. It keeps its place in the list and drops the chevron.
+export workerItemCurrent = frame : workerItem {
+  left: 1344px,
+  top: 80px,
+  overrides: [insert(selection, after = .nil)],
+
+  enter {
+    opacity: 0
+  }
+
+  selection = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+}
+
+export workerItemOpening = frame : workerItem {
+  doc: "A closed terminal worker starts again before its view appears. The row waits in place.",
+  meta: {rpc: "orchestration.partyOpen", starts: "a real process"},
+  left: 1856px,
+  top: 80px,
+  fill[0].color: c.surface.shell-hover,
+  layout.grid.columns: [12px, 1fr, .auto],
+
+  enter {
+    display: .none
+  }
+
+  task {
+    contents: "Profile history…"
+  }
+
+  status {
+    note {
+      display: .visible,
+      contents: "Opening…"
+    }
+  }
+}
+
+export workerItemUnavailable = frame : workerItem {
+  doc: "Its host is offline. The row stays, without a ring, until the host answers.",
+  left: 2368px,
+  top: 80px,
+  layout.grid.columns: [12px, 1fr, .auto],
+
+  agent {
+    fill[0].color: c.ink.disabled
+  }
+
+  task {
+    fill[0].color: c.ink.secondary
+  }
+
+  status {
+    ring {
+      display: .none
+    }
+
+    note {
+      display: .visible,
+      contents: "lab-1 offline"
+    }
+  }
+
+  enter {
+    display: .none
+  }
+}
+
+// Opens 4 pt under the Workers segment, right edges aligned. Up and Down move focus. Return opens.
+@variants(workersPopoverCurrent, workersPopoverMany)
+export workersPopover = frame {
+  doc: "Click a row to open that worker in the middle pane. Rows keep their start order and never jump. A remote worker names its host.",
+  meta: {
+    code: "Sources/ForcasChatUI/Transcript/WorkerDock.swift#WorkerDockRoster",
+    counts: "kind == worker and state running, starting or stopping",
+    merge: "workerDockSubscribe + sessionWorkers by dispatchId",
+    open: "chatSessionId, then partyLocation, then partyOpen, then workerRead"
+  },
+  left: 320px,
+  top: 208px,
+  width: 240px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  padding: 8px,
+  children: [panel, atlas, mira, leo],
+
+  panel = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  atlas = frame : workerItemHover {
+    meta: {agent: "codex", dispatchId: "profile", state: "running"},
+    width: 100%
+  }
+
+  mira = frame : workerItem {
+    meta: {agent: "claude", dispatchId: "restore", state: "running"},
+    width: 100%,
+
+    agent {
+      contents: claude
+    }
+
+    task {
+      contents: "Test scroll restoration"
+    }
+  }
+
+  leo = frame : workerItem {
+    meta: {agent: "codex", dispatchId: "remote-build", state: "running"},
+    width: 100%,
+
+    task {
+      contents: "Check remote builds"
+    }
+
+    status {
+      note {
+        display: .visible
+      }
+    }
+  }
+}
+
+export workersPopoverCurrent = frame : workersPopover {
+  doc: "The list inside a worker view. It still belongs to the parent chat, with the open worker selected. Another row switches without going back first.",
+  meta: {scope: "parent chat"},
+  left: 832px,
+  top: 208px,
+
+  @with-variant(workerItemHover)
+  mira {}
+
+  @with-variant(workerItemCurrent)
+  atlas {}
+}
+
+export workersPopoverMany = frame : workersPopover {
+  doc: "Seven rows fit. More scroll inside the panel, with a fade only while something continues below.",
+  meta: {maxRows: 7, running: 12},
+  left: 1344px,
+  top: 208px,
+  overrides: [
+    insert(list, after = workersPopover.panel),
+    remove(workersPopover.mira),
+    remove(workersPopover.atlas),
+    remove(workersPopover.leo)
+  ],
+
+  list = frame {
+    width: 100%,
+    height: 220px,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    corner-radius: l.radius.row,
+    overflow: .clip,
+    children: [w1, w2, w3, w4, w5, w6, w7, fade],
+
+    w1 = frame : workerItem {
+      width: 100%
+    }
+
+    w2 = frame : workerItem {
+      width: 100%,
+
+      agent {
+        contents: claude
+      }
+
+      task {
+        contents: "Test scroll restoration"
+      }
+    }
+
+    w3 = frame : workerItem {
+      width: 100%,
+
+      task {
+        contents: "Check remote builds"
+      }
+
+      status {
+        note {
+          display: .visible
+        }
+      }
+    }
+
+    w4 = frame : workerItem {
+      width: 100%,
+
+      agent {
+        contents: gemini
+      }
+
+      task {
+        contents: "Compare log formats"
+      }
+    }
+
+    w5 = frame : workerItem {
+      width: 100%,
+
+      agent {
+        contents: claude
+      }
+
+      task {
+        contents: "Review keyboard focus"
+      }
+    }
+
+    w6 = frame : workerItem {
+      width: 100%,
+
+      agent {
+        contents: opencode
+      }
+
+      task {
+        contents: "Update the changelog"
+      }
+    }
+
+    w7 = frame : workerItem {
+      width: 100%,
+
+      task {
+        contents: "Measure memory use"
+      }
+    }
+
+    fade = frame {
+      left: 0px,
+      bottom: 0px,
+      width: 100%,
+      height: 24px,
+      ignore-stack: .true,
+      fill: {
+        linear-gradient: {
+          angle: 180deg,
+          stops: [
+            stop(0%, opacity(c.surface.popover, 0%)),
+            stop(100%, c.surface.popover)
+          ]
+        }
+      }
+    }
+  }
+}

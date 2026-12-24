@@ -89,7 +89,8 @@ public struct AgentChildWorkView: Identifiable, Sendable, Equatable {
     providerId = raw.nonemptyString("providerId")
     name = raw.nonemptyString("name")
     description = raw.nonemptyString("description")
-    agentType = raw.nonemptyString("agentType")
+    agentType = raw.agentIdentifier(
+      preferring: ["agentType", "agent", "agentKind", "provider", "harness", "backend"])
     model = raw.nonemptyString("model")
     effort = raw.nonemptyString("effort")
     state = raw["state"]?.stringValue.flatMap(BackgroundTask.State.init) ?? .unverifiable
@@ -182,7 +183,8 @@ public struct SubagentEntry: Identifiable, Sendable, Equatable {
     startedAt = raw["startedAt"]?.doubleValue
     settledAt = raw["settledAt"]?.doubleValue
     earlierRunsMs = raw["earlierRunsMs"]?.doubleValue
-    agentType = raw.nonemptyString("agentType")
+    agentType = raw.agentIdentifier(
+      preferring: ["agentType", "agent", "agentKind", "provider", "harness", "backend"])
     model = raw.nonemptyString("model")
     effort = raw.nonemptyString("effort")
     operation = raw["operation"].flatMap(AgentOperation.init)

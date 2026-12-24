@@ -200,9 +200,13 @@ extension ForcasStore {
     }
   }
 
+  /// The Agent works, or Orca is about to give it a message.
+  var expectsReply: Bool {
+    isActiveSessionWorking || activeDraft.pendingResponse || activeDraft.awaitingDispatch
+  }
+
   public var waitingForReply: Bool {
-    guard readOnlyReason == nil, connectionStatus.isConnected,
-      isSendingMessage || isActiveSessionWorking || activeDraft.pendingResponse,
+    guard readOnlyReason == nil, connectionStatus.isConnected, isSendingMessage || expectsReply,
       activeSessionStatus?.status != .attention
     else { return false }
     guard let row = presentedRows.last else { return true }
@@ -216,7 +220,7 @@ extension ForcasStore {
   }
 
   public var interruptedText: String? {
-    guard !isActiveSessionWorking, !isSendingMessage, activeDraft.pendingResponse == false,
+    guard !expectsReply, !isSendingMessage,
       let outcome = liveTurn.outcome ?? activeSessionStatus?.turnOutcome,
       [.failure, .cancellation, .interruption].contains(outcome)
     else { return nil }
@@ -235,13 +239,17 @@ extension ForcasStore {
     let floor = draft.history.floor?.sequence
     draft.submissions.observe(payload, items: items, floor: draft.history.floor?.sequence)
     if submissionProblems != draft.submissions.problems { submissionProblems = draft.submissions.problems }
-    guard let records = payload["submissions"]?.arrayValue, let operation = draft.lastOperation,
-      let record = records.last(where: { row in
+    guard let records = payload["submissions"]?.arrayValue else { return }
+    func latest(_ operation: String) -> JSONValue? {
+      records.last { row in
         if let floor, (row["acceptedSequence"]?.intValue ?? 0) <= floor { return false }
         return row["clientMessageId"]?.stringValue == operation
           || row["queuedMessageId"]?.stringValue == operation
-      })
-    else { return }
+      }
+    }
+    let problem = draft.settleOpenSends { latest($0) }
+    if let problem { lastErrorMessage = problem }
+    guard let operation = draft.lastOperation, let record = latest(operation) else { return }
     if ["accepted", "rejected", "failed", "cancelled", "refused"].contains(
       record["dispatchState"]?.stringValue), !ChatSubmissions.ambiguous(record)
     {
@@ -293,6 +301,7 @@ extension ForcasStore {
         batchWindow.cursor = (epoch, number)
       }
       chat.journalEpoch = raw["epoch"]?.stringValue ?? batchWindow.cursor?.epoch
+      activeDraft.contextLedger.observe(raw, rows: items, epoch: chat.journalEpoch)
       chat.observeWorkers(
         backgroundTasks: raw["backgroundTasks"], roster: raw["subagentRoster"],
         newRow: items.last?.id != chatItems.last?.id)
@@ -301,6 +310,7 @@ extension ForcasStore {
       }
       let priorSubmissionHidden = activeDraft.submissions.hidden
       let priorSubmissionAliases = activeDraft.submissions.aliases
+      let priorTurn = liveTurn.turnID
       var next = ChatLiveTurn()
       next.observe(raw, snapshot: true)
       installingChatPage = true
@@ -328,6 +338,7 @@ extension ForcasStore {
         hasLastOperation: activeDraft.lastOperation != nil,
         hasEchoes: !activeDraft.submissions.echoes.isEmpty
       )
+      if polling, let priorTurn, let turn = next.turnID, turn != priorTurn { recountContext() }
     }
   }
 
@@ -341,6 +352,7 @@ extension ForcasStore {
     }
     let removed = batch["removedItemIds"]?.stringArrayValue ?? []
     let rows = (batch["items"]?.arrayValue ?? []).compactMap(OrcaChatItem.parse)
+    activeDraft.contextLedger.observe(frame, rows: rows)
     chat.observeWorkers(
       backgroundTasks: frame["backgroundTasks"], roster: frame["subagentRoster"],
       newRow: rows.last.map { $0.id != chatItems.last?.id } ?? false)

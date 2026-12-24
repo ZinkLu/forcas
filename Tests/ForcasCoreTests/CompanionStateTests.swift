@@ -14,30 +14,7 @@ final class CompanionStateTests: XCTestCase {
     leftArea: CGRect(x: 0, y: 950, width: 700, height: 32),
     rightArea: CGRect(x: 812, y: 950, width: 700, height: 32))
 
-  func testTopEdgeCameraClearanceAndStickyFootprint() throws {
-    let camera = try XCTUnwrap(retina.notch)
-    for display in [retina, monitor] {
-      let frames = [
-        display.indicator(idle: true, quota: false),
-        display.indicator(idle: false, quota: false),
-        display.indicator(idle: false, quota: false, needsYou: true),
-        display.indicator(idle: false, quota: false, unread: 99),
-        display.indicator(idle: false, quota: false, unread: 100),
-        display.indicator(idle: false, quota: true)
-      ]
-      XCTAssertEqual(frames.map(\.width), [72, 104, 120, 112, 128, 144])
-      XCTAssertEqual(frames.map(\.height), [24, 28, 28, 28, 28, 28])
-      for frame in frames {
-        XCTAssertEqual(frame.maxY, display.frame.maxY)
-        XCTAssertFalse(frame.intersects(camera))
-        if display.notch == nil { XCTAssertEqual(frame.midX, display.frame.midX) }
-        let chat = display.stickyChat(below: frame)
-        XCTAssertEqual(chat.size, CGSize(width: 384, height: 336))
-        XCTAssertFalse(chat.intersects(camera))
-        XCTAssertEqual(frame.minY - chat.maxY, display.notch != nil && frame.height == 24 ? 8 : 4)
-        XCTAssertEqual(frame.midX, chat.midX)
-      }
-    }
+  func testPixelsFollowTheScaleOfTheDisplay() {
     XCTAssertEqual(retina.pixel(10.26), 10.5)
     XCTAssertEqual(monitor.pixel(10.26), 10)
   }
@@ -60,41 +37,168 @@ final class CompanionStateTests: XCTestCase {
           anchor: .init(x: 1024, y: 60))))
   }
 
-  func testCaptureRespondsToVelocityAndMenuBarOffset() {
+  func testTheGreenButtonEnlargesInTheMiddleAndGoesBack() {
+    var place = WindowPlace()
+    place.drop(at: CGPoint(x: 700, y: 900))
+    let before = place.frame(minimal: false, files: false, on: retina)
+    XCTAssertEqual(before, CGRect(x: 268, y: 268, width: 864, height: 632))
+
+    // It stands between the menu bar and the Dock of the display it is on.
+    place.zoom(from: before)
+    let large = place.frame(minimal: false, files: false, on: retina)
+    XCTAssertEqual(large.size, CGSize(width: 1120, height: 760))
+    XCTAssertEqual(CGPoint(x: large.midX, y: large.midY), CGPoint(x: 756, y: 505))
+    // Neither the sidebar nor the file drawer changes its frame.
+    for (minimal, files) in [(true, false), (false, true), (true, true)] {
+      XCTAssertEqual(place.frame(minimal: minimal, files: files, on: retina), large)
+    }
+    place.zoom(from: large)
+    XCTAssertFalse(place.isEnlarged)
+    XCTAssertEqual(place.frame(minimal: false, files: false, on: retina), before)
+  }
+
+  func testAnEnlargedWindowThatMovedStaysWhereItIsWhenItShrinks() {
+    var place = WindowPlace()
+    place.zoom(from: monitor.companion(minimal: false, files: false))
+    place.drop(at: CGPoint(x: -1300, y: 1300))
+    let moved = place.frame(minimal: false, files: false, on: monitor)
+    XCTAssertEqual(moved.size, CGSize(width: 1120, height: 760))
+    XCTAssertEqual(CGPoint(x: moved.midX, y: moved.maxY), CGPoint(x: -1300, y: 1300))
+    place.zoom(from: moved)
+    let small = place.frame(minimal: false, files: false, on: monitor)
+    XCTAssertEqual(CGPoint(x: small.midX, y: small.maxY), CGPoint(x: -1300, y: 1300))
+    XCTAssertEqual(small.size, CGSize(width: 864, height: 632))
+  }
+
+  func testFoldingKeepsTheEnlargedWindowAndTheNotchOpensTheStandardOne() {
+    var place = WindowPlace()
+    let start = monitor.companion(minimal: false, files: false, anchor: CGPoint(x: -1000, y: 1200))
+    place.zoom(from: start)
+    let large = place.frame(minimal: false, files: false, on: monitor)
+    place.keep(large)
+    XCTAssertEqual(place.frame(minimal: false, files: false, on: monitor), large)
+    place.zoom(from: large)
+    XCTAssertEqual(place.frame(minimal: false, files: false, on: monitor), start)
+
+    place.zoom(from: start)
+    place.open(at: CGPoint(x: -900, y: 1250))
+    XCTAssertFalse(place.isEnlarged)
+    XCTAssertEqual(
+      place.frame(minimal: false, files: false, on: monitor),
+      CGRect(x: -1332, y: 618, width: 864, height: 632))
+
+    // Its place on a display that is gone means nothing on the next one.
+    place.zoom(from: start)
+    place.changeDisplay()
+    XCTAssertTrue(place.isEnlarged)
+    XCTAssertEqual(place.frame(minimal: false, files: false, on: retina).midX, retina.visible.midX)
+  }
+
+  func testAnEnlargedWindowLeavesRoomOnASmallDisplay() {
+    let small = DisplayGeometry(
+      frame: CGRect(x: 0, y: 0, width: 1024, height: 700),
+      visible: CGRect(x: 0, y: 40, width: 1024, height: 636), scale: 1)
+    XCTAssertEqual(
+      small.companion(minimal: false, files: false, enlarged: true),
+      small.visible.insetBy(dx: 24, dy: 24))
+  }
+
+  func testEverySideAndRoundCornerOfTheWindowCanBeHeld() {
+    let frame = CGRect(x: 100, y: 100, width: 800, height: 600)
+    func grip(_ x: CGFloat, _ y: CGFloat) -> WindowGrip? {
+      WindowGrip(at: CGPoint(x: x, y: y), of: frame, radius: 24)
+    }
+    XCTAssertEqual(grip(101, 400), WindowGrip(x: .low, y: nil))
+    XCTAssertEqual(grip(899, 400), WindowGrip(x: .high, y: nil))
+    XCTAssertEqual(grip(500, 101), WindowGrip(x: nil, y: .low))
+    XCTAssertEqual(grip(500, 699), WindowGrip(x: nil, y: .high))
+    // On the curve, where the straight sides are 8 pt away.
+    XCTAssertEqual(grip(108, 108), WindowGrip(x: .low, y: .low))
+    XCTAssertEqual(grip(892, 692), WindowGrip(x: .high, y: .high))
+    XCTAssertEqual(grip(108, 692), WindowGrip(x: .low, y: .high))
+    XCTAssertEqual(grip(897, 104), WindowGrip(x: .high, y: .low))
+    XCTAssertNil(grip(500, 400))
+    XCTAssertNil(grip(116, 684), "The red button")
+    XCTAssertNil(grip(90, 400))
+    XCTAssertNil(WindowGrip(x: nil, y: nil))
+  }
+
+  func testAPulledSideStopsAtTheSmallestWindowAndAtTheDisplay() throws {
+    let start = retina.companion(minimal: false, files: false)
+    let smallest = WindowPlace.smallest(minimal: false, files: false)
+    XCTAssertEqual(smallest, CGSize(width: 600, height: 480))
+    XCTAssertEqual(WindowPlace.smallest(minimal: true, files: false).width, 560)
+    XCTAssertEqual(WindowPlace.smallest(minimal: false, files: true).width, 808)
+    let left = try XCTUnwrap(WindowGrip(x: .low, y: nil))
+    let corner = try XCTUnwrap(WindowGrip(x: .high, y: .high))
+    let narrow = left.pull(start, by: CGVector(dx: 5000, dy: 9), smallest: smallest, on: retina)
+    XCTAssertEqual(narrow.size, CGSize(width: 600, height: start.height))
+    XCTAssertEqual(narrow.maxX, start.maxX)
+    let large = corner.pull(start, by: CGVector(dx: 5000, dy: 5000), smallest: smallest, on: retina)
+    XCTAssertEqual(large.origin, start.origin)
+    XCTAssertEqual(large.maxX, retina.visible.maxX)
+    XCTAssertEqual(large.maxY, retina.visible.maxY)
+
+    var place = WindowPlace()
+    place.resize(to: narrow)
+    XCTAssertTrue(place.hasOwnSize)
+    XCTAssertEqual(place.frame(minimal: false, files: false, on: retina), narrow)
+    XCTAssertEqual(place.frame(minimal: true, files: false, on: retina).size, narrow.size)
+    XCTAssertEqual(place.frame(minimal: false, files: true, on: retina).width, 808, "The chat keeps its room")
+    place.zoom(from: narrow)
+    XCTAssertEqual(
+      place.frame(minimal: false, files: false, on: retina).size, CGSize(width: 1120, height: 760))
+    place.zoom(from: large)
+    XCTAssertEqual(place.frame(minimal: false, files: false, on: retina), narrow)
+    place.zoom(from: narrow)
+    place.resize(to: large)
+    XCTAssertFalse(place.isEnlarged)
+  }
+
+  func testAWindowThatTouchesTheMenuBarGoesIntoIt() throws {
+    let metrics = DockMetrics(retina, bar: .clear)
     let initial = retina.companion(minimal: false, files: false)
+    // Held in the middle of its 44 pt header, away from the camera.
+    let start = CGPoint(x: 300, y: initial.maxY - 22)
+    func placement(gap: CGFloat) -> DockPlacement? {
+      let pointer = CGPoint(x: 300, y: retina.visible.maxY - gap - 22)
+      return MagneticSnapEngine.drag(
+        initial: initial, start: start, pointer: pointer, velocity: .zero, on: metrics,
+        extent: NotchExtent(avatars: 2)
+      ).placement
+    }
+    XCTAssertEqual(placement(gap: 0)?.edge, .top)
+    XCTAssertEqual(placement(gap: 21)?.edge, .top)
+    XCTAssertNil(placement(gap: 22), "Capture stops 44 points below the menu bar")
+  }
+
+  func testTheWindowGoesBackIntoTheTopEdgeWhereThePointerIs() throws {
+    let initial = retina.companion(minimal: false, files: false)
+    let extent = NotchExtent(avatars: 3, workers: 3, page: .workers)
+    let metrics = DockMetrics(retina, bar: .clear)
     func sample(_ x: CGFloat, _ y: CGFloat, velocity: CGFloat = 0) -> MagneticSnapEngine.Sample {
       MagneticSnapEngine.drag(
         initial: initial, start: .init(x: 750, y: 610), pointer: .init(x: x, y: y),
-        velocity: .init(x: 0, y: velocity), screen: retina, docked: false, idle: false, quota: false)
+        velocity: .init(x: 0, y: velocity), on: metrics, extent: extent)
     }
+    let island = metrics.rest(extent, at: .first(on: retina))
     XCTAssertNil(sample(756, 890).target)
-    XCTAssertEqual(sample(756, 890, velocity: 820).target, retina.indicator(idle: false, quota: false))
+    XCTAssertNil(sample(756, 890).placement)
+    XCTAssertEqual(sample(756, 890, velocity: 820).target, island)
+    XCTAssertEqual(sample(756, 890, velocity: 820).placement?.onHousing, true)
     XCTAssertGreaterThan(sample(756, 976).attraction, sample(756, 918).attraction)
     XCTAssertNil(sample(756, 978, velocity: -560).target)
-    for x in [5, 210, 1500] {
-      XCTAssertEqual(sample(CGFloat(x), 970).target, retina.indicator(idle: false, quota: false))
+    // Away from the camera it stands under the pointer, but never in a corner.
+    for (x, middle): (CGFloat, CGFloat) in [(5, 108), (210, 210), (1500, 1404)] {
+      let drop = sample(x, 970)
+      XCTAssertEqual(drop.target?.midX, middle)
+      let place = try XCTUnwrap(drop.placement)
+      XCTAssertFalse(place.onHousing)
+      XCTAssertEqual(metrics.rest(extent, at: place), drop.target)
     }
-  }
-
-  func testDampedDetachmentMovesFreelyAfterThreshold() {
-    let initial = retina.indicator(idle: false, quota: true)
-    let start = CGPoint(x: initial.midX, y: initial.midY)
-    func sample(_ distance: CGFloat) -> MagneticSnapEngine.Sample {
-      MagneticSnapEngine.drag(
-        initial: initial, start: start, pointer: CGPoint(x: start.x, y: start.y - distance),
-        velocity: .zero, screen: retina, docked: true, idle: false, quota: true)
-    }
-    let held = sample(20)
-    XCTAssertEqual(held.target, initial)
-    XCTAssertFalse(held.detached)
-    XCTAssertLessThan(initial.minY - held.frame.minY, 10)
-    XCTAssertGreaterThan(initial.minY - held.frame.minY, 0)
-    let detached = sample(120)
-    XCTAssertTrue(detached.detached)
-    XCTAssertNil(detached.target)
-    XCTAssertEqual(detached.frame.width, 144)
-    XCTAssertEqual(detached.frame.midY, start.y - 120)
-    XCTAssertEqual(detached.attraction, 0)
+    // The other three edges belong to the tiling of macOS.
+    XCTAssertNil(sample(2, 400).target)
+    XCTAssertNil(sample(756, 2).target)
   }
 
   func testSpringTimingAndMenuCorridor() {
@@ -136,31 +240,63 @@ final class CompanionStateTests: XCTestCase {
       let next = groups.sidebarAction()
       groups.didClose(key, remaining: 1, action: next)
       XCTAssertNil(groups.retained)
-      groups.toggle(key, count: 1)
-      groups.didClose(key, remaining: 0, action: groups.generation)
-      XCTAssertNil(groups.retained)
-      groups.sidebarAction()
-      XCTAssertTrue(groups.visible(key, count: 0))
-      groups.toggle(key, count: 0)
-      XCTAssertEqual(groups.retained, key)
-      groups.sidebarAction()
-      XCTAssertFalse(groups.visible(key, count: 0))
       XCTAssertEqual(try JSONDecoder().decode(GroupRetention.Key.self, from: JSONEncoder().encode(key)), key)
     }
   }
 
-  func testPinOrderingKeepsStableGroupsAndDistinctRuntimes() {
-    let a = GroupRetention.Key.worktree(source: "a", host: "local", id: "main")
-    let b = GroupRetention.Key.worktree(source: "b", host: "local", id: "main")
-    let c = GroupRetention.Key.host("gpu-01")
-    let d = GroupRetention.Key.host("local")
-    var pins = GroupRetention(pinned: [b, b])
-    XCTAssertEqual(pins.pinned, [b])
-    XCTAssertFalse(pins.visible(a, count: 0))
-    pins.toggle(c, count: 0)
-    XCTAssertEqual(pins.ordered([d, a, b, c], key: { $0 }), [c, b, d, a])
-    pins.toggle(c, count: 1)
-    XCTAssertEqual(pins.ordered([d, a, b, c], key: { $0 }), [b, d, a, c])
+  func testAPlaceSaysWhichPageListsItsTerminals() {
+    let notes = CompanionTarget.place(folder: .init(host: "local", worktree: "folder:n"), on: "mac")
+    let far = CompanionTarget.place(folder: .init(host: "ssh:box", worktree: "folder:n"), on: "mac")
+    XCTAssertNotEqual(notes, far)
+    let pages: [String: CompanionMode] = [
+      "mac": .term, "mac|ssh:box": .term, "alias:me@box": .term, notes: .projects, far: .projects,
+      CompanionTarget.place(bot: "luna", on: "mac"): .bots
+    ]
+    for (place, page) in pages {
+      let row = CompanionTarget.terminal(host: place, handle: "h")
+      XCTAssertEqual(row.page, page, place)
+      XCTAssertEqual(row.isInFolder, page != .term, place)
+      XCTAssertEqual(CompanionTarget.host(place).page, page, place)
+      XCTAssertEqual(row.mode, .term, "it works like any other terminal")
+      XCTAssertEqual(row.owner, place.hasPrefix("alias:") ? place : "mac")
+    }
+  }
+
+  func testDraggingDealsOutOnlyThePlacesOnScreen() {
+    var order = SidebarOrder()
+    func shown(_ ids: [String]) -> [String] { order.arranged(ids, .projects, id: { $0 }) }
+    XCTAssertEqual(shown(["a", "b", "c"]), ["a", "b", "c"])
+    order.move("c", onto: "a", among: ["a", "b", "c"], .projects)
+    XCTAssertEqual(shown(["a", "b", "c"]), ["c", "a", "b"])
+    order.move("c", onto: "a", among: ["c", "a", "b"], .projects)
+    XCTAssertEqual(shown(["a", "b", "c"]), ["a", "c", "b"])
+    // "c" is on an offline host now. It stays between the two that swap.
+    order.move("b", onto: "a", among: ["a", "b"], .projects)
+    XCTAssertEqual(shown(["a", "b", "c"]), ["b", "c", "a"])
+    XCTAssertEqual(shown(["new", "a", "b"]), ["b", "a", "new"], "a new row goes last")
+    order.move("new", onto: "missing", among: ["b", "a", "new"], .projects)
+    XCTAssertEqual(order.ids(.projects), ["b", "c", "a"])
+    XCTAssertTrue(order.ids(.bots).isEmpty)
+  }
+
+  @MainActor
+  func testOldPinsBecomeAnOrderOnce() throws {
+    let preferences = TestPreferences()
+    let tree = GroupRetention.Key.worktree(source: "a", host: "local", id: "main")
+    let hosts: [GroupRetention.Key] = [.host("gpu-01"), .host("alias:me@box")]
+    preferences.lists["companion.pins"] = try (hosts + [tree, tree]).map {
+      String(decoding: try JSONEncoder().encode($0), as: UTF8.self)
+    }
+    preferences.lists["companion.bots"] = ["a\u{1f}two"]
+    let app = CompanionStore(preferences: preferences)
+    XCTAssertEqual(app.order.ids(.hosts), ["gpu-01", "alias:me@box"])
+    XCTAssertEqual(app.order.ids(.worktrees), ["a\u{1f}local\u{1f}main"])
+    XCTAssertEqual(app.order.ids(.bots), ["a\u{1f}two"])
+    XCTAssertEqual(app.directAliases.map(\.alias), ["me@box"], "a typed address is still offered")
+    XCTAssertEqual(preferences.lists["companion.pins"], [])
+    let again = CompanionStore(preferences: preferences)
+    XCTAssertEqual(again.order, app.order)
+    XCTAssertEqual(again.directAliases, app.directAliases)
   }
 
   func testReadMarkersNoticeMissedTurnButNotTitleChangesOrFailedWork() {
@@ -229,6 +365,13 @@ final class CompanionStateTests: XCTestCase {
     XCTAssertTrue(terminalOnly.isIdle)
     XCTAssertNil(terminalOnly.next(after: nil))
     XCTAssertEqual(terminalOnly.waitingCount, 0)
+    // A terminal in the Bot's folder says nothing about the Bot.
+    let shell = row(.terminal(host: "r|bot:b", handle: "h"), .needsYou, 100)
+    let beside = IndicatorSnapshot(
+      bots: [.init(header: row(bot, .idle, 2), rows: [row(chat, .idle, 4), shell])], projects: [])
+    XCTAssertTrue(beside.isIdle)
+    XCTAssertEqual(beside.bot?.id, chat)
+    XCTAssertEqual(beside.waitingCount, 0)
     XCTAssertEqual(value.bot?.id, chat)
     XCTAssertEqual(value.agent?.id, finished)
     XCTAssertEqual(value.waitingCount, 4)

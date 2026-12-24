@@ -2,100 +2,79 @@ import ForcasChatUI
 import ForcasCore
 import SwiftUI
 
+/// Where a worktree lives.
+// elyx: controls/sidebar-subrow.elyx#worktreeRailCap
 struct HostTag: View {
   let title: String
+  /// On a panel it has more room and no edge.
+  var inPanel = false
   @Environment(\.glassPalette) private var glass
 
   var body: some View {
+    let isLocal = title == "Local"
     HStack(spacing: 4) {
-      Glyph(title == "Local" ? "laptop" : "server", size: 10)
+      Glyph(isLocal ? "laptop" : "server")
       Text(verbatim: title).lineLimit(1).truncationMode(.tail)
-        .font(title == "Local" ? CompanionType.micro.regular : CompanionType.micro.mono)
-    }.foregroundStyle(glass.tertiary).padding(.horizontal, 4).frame(height: 16)
+        .font(isLocal ? CompanionType.micro.regular : CompanionType.micro.mono)
+    }.foregroundStyle(glass.inkGlassCaption).padding(.horizontal, inPanel ? 8 : 4).frame(height: 16)
       .background(glass.hover, in: Capsule())
-      .overlay { Capsule().strokeBorder(title == "Local" ? .clear : glass.subtle, lineWidth: 0.5) }
+      .overlay { Capsule().strokeBorder(isLocal || inPanel ? .clear : glass.subtle, lineWidth: 0.5) }
   }
 }
 
+/// The name of a worktree. Its + opens as soon as the pointer rests on it.
+// elyx: controls/sidebar-subrow.elyx#worktreeRailCapRemoteHover
 struct WorktreeCap: View {
   let ui: CompanionUI
   let branch: CompanionBranch
+  /// It floats under the pointer. Its place in the list is a slot meanwhile.
+  var lifted = false
   @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var hovered = false
-  @State private var anchor: CGRect = .zero
   @ObservedObject private var hover: RailHover
 
-  init(ui: CompanionUI, branch: CompanionBranch) {
+  init(ui: CompanionUI, branch: CompanionBranch, lifted: Bool = false) {
     self.ui = ui
     self.branch = branch
+    self.lifted = lifted
     hover = ui.hover
   }
 
   var body: some View {
-    let active = hovered || hover.branch?.id == branch.id
+    if lifted {
+      name.padding(.horizontal, 8).frame(height: SidebarMetrics.row).background { LiftedSurface() }
+    } else {
+      let active = hovered || hover.launch?.place == .row(branch.id)
+      name.padding(.leading, 8).padding(.trailing, active ? 32 : 8).frame(height: SidebarMetrics.cap)
+        .overlay(alignment: .trailing) {
+          LaunchButton(
+            ui: ui, target: branch.id, isShown: active, lit: true, tint: glass.primary,
+            anchorName: "worktreeAction"
+          ).padding(.trailing, 4)
+        }
+        .animation(reduce ? nil : .spring(duration: 0.2, bounce: 0.08), value: active)
+        .opacity(branch.rows.isEmpty && !active ? 0.72 : 1)
+        .contentShape(Rectangle())
+        .onHover { hovered = $0 }
+        .sidebarAnchor(branch.id)
+    }
+  }
+
+  private var name: some View {
     HStack(spacing: 8) {
       Button {
         ui.selectSidebarGroup(branch.rows.first?.id ?? branch.id)
       } label: {
         HStack(spacing: 8) {
           Text(verbatim: branch.title).lineLimit(1).truncationMode(.tail)
-            .font(CompanionType.micro.mono).foregroundStyle(glass.tertiary)
+            .font(CompanionType.micro.mono).foregroundStyle(glass.inkGlassCaption)
             .layoutPriority(1)
-          Rectangle().fill(glass.rail(branch.rail, line: true))
+          Rectangle().fill(glass.rail(branch.rail, line: true)).opacity(lifted ? 0.72 : 0.28)
             .frame(minWidth: 4, maxWidth: .infinity).frame(height: 1)
-        }.frame(height: 20)
+        }.frame(height: SidebarMetrics.cap)
       }.glassControl().help(branch.title)
-      HStack(spacing: 4) {
-        if branch.pinned || active {
-          PinAction(ui: ui, target: branch.id, pinned: branch.pinned)
-            .transition(.opacity.combined(with: .scale(scale: 0.8)))
-        }
-        HostTag(title: branch.host).frame(maxWidth: 72, alignment: .trailing)
-          .fixedSize(horizontal: true, vertical: false).help(branch.host)
-      }.layoutPriority(2)
+      TagWidth(limit: 72) { HostTag(title: branch.host) }.layoutPriority(2).help(branch.host)
     }
-    .lineLimit(1).truncationMode(.tail)
-    .padding(.trailing, active ? 24 : 0)
-    .overlay(alignment: .trailing) {
-      // Measure a stable, unscaled hit target even before hover. A quick first click
-      // must anchor at the cap, never at the origin during the reveal transition.
-      ZStack {
-        if active {
-          IconAction("New Session", "plus", side: 20, size: 10, svg: true) {
-            if let retained = ui.store.retention.retained, retained != branch.id.groupKey {
-              ui.store.sidebarAction()
-            }
-            hover.enterBranch(branch.id, anchor: anchor, immediate: true)
-          }
-          .foregroundStyle(glass.accent)
-          .background(glass.hover, in: Circle()).clipShape(Circle())
-          .overlay { Circle().strokeBorder(glass.focus, lineWidth: 0.5).allowsHitTesting(false) }
-          .transition(.opacity.combined(with: .scale(scale: 0.8)))
-        }
-      }.frame(width: 20, height: 20)
-        .frameInCompanion { box in
-          anchor = box
-          if active { ui.anchors["worktreeAction"] = box }
-          hover.updateBranchAnchor(branch.id, to: box)
-        }
-        .onChange(of: active) { _, visible in
-          if visible { ui.anchors["worktreeAction"] = anchor }
-        }
-        .contentShape(Rectangle())
-        .onHover { value in
-          if value && ui.overlay == nil {
-            hover.enterBranch(branch.id, anchor: anchor)
-          } else {
-            hover.leaveBranch(branch.id)
-          }
-        }
-    }
-    .animation(reduce ? nil : .spring(duration: 0.2, bounce: 0.08), value: active)
-    .padding(.horizontal, 8).frame(height: 20)
-    .opacity(branch.rows.isEmpty && !branch.pinned && !active ? 0.72 : 1)
-    .contentShape(Rectangle())
-    .onHover { hovered = $0 }
-    .sidebarAnchor(branch.id)
   }
 }

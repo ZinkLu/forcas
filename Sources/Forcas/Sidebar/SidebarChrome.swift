@@ -2,114 +2,196 @@ import ForcasChatUI
 import ForcasCore
 import SwiftUI
 
+/// The window's own buttons. The rail has no room for a green one.
+// elyx: controls/traffic-lights.elyx#trafficLights
 struct TrafficLights: View {
-  let ui: CompanionUI
-  @State private var hover = false
+  @ObservedObject var ui: CompanionUI
+  var rail = false
+  @State private var hovered = false
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    VStack(spacing: 0) {
-      lights
-    }.onHover { hover = $0 }.saveAnchor("traffic", in: ui)
+    let layout = rail ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+    layout {
+      light(glass.chromeTrafficRed, "Hide Window", "x-close") { ui.onClose() }
+      light(glass.chromeTrafficYellow, "Minimize to Notch", "minus") { ui.onMinimize() }
+      if !rail {
+        light(
+          glass.chromeTrafficGreen, !ui.isCentered ? "Center and Enlarge" : "Restore Size",
+          "move-diagonal"
+        ) { ui.onZoom() }
+      }
+    }.onHover { hovered = $0 }.saveAnchor("traffic", in: ui)
   }
 
-  @ViewBuilder private var lights: some View {
-    light(0xFF5F57, "Hide", "xmark", ui.onClose)
-    light(0xFEBC2E, "Minimize", "minus", ui.onMinimize)
+  private func light(
+    _ color: Color, _ label: String, _ icon: String, action: @escaping () -> Void
+  ) -> some View {
+    TrafficLight(color: color, label: label, icon: icon, showsIcon: hovered, action: action)
   }
+}
 
-  private func light(_ hex: UInt32, _ label: String, _ symbol: String, _ action: @escaping () -> Void)
-    -> some View
-  {
+struct TrafficLight: View {
+  let color: Color
+  let label: String
+  let icon: String
+  var help: String?
+  let showsIcon: Bool
+  let action: () -> Void
+  @Environment(\.glassPalette) private var glass
+
+  var body: some View {
     Button(action: action) {
-      Circle().fill(ForcasChatUI.Glass(.light).ink(hex, hex)).frame(width: 12, height: 12)
-        .overlay { Circle().strokeBorder(.black.opacity(0.12), lineWidth: 0.5) }
+      Circle().fill(color).strokeBorder(glass.chromeTrafficStroke, lineWidth: CompanionLayout.hairline)
+        .frame(width: 12, height: 12)
         .overlay {
-          if hover {
-            Image(systemName: symbol).font(.system(size: 8, weight: .semibold))
-              .foregroundStyle(.black.opacity(0.58))
-          }
+          if showsIcon { Glyph(icon).foregroundStyle(.black.opacity(0.62)) }
         }
         .frame(width: 20, height: 20)
-    }.glassControl().accessibilityLabel(label).help(label)
+    }.glassControl().accessibilityLabel(label).help(help ?? label)
   }
 }
 
+/// Bots, Projects and Term.
+// elyx: blocks/sidebar.elyx#sidebarTabs
 struct ModeStrip: View {
-  @Environment(\.glassPalette) private var glass
   let ui: CompanionUI
   let mode: CompanionMode
-  var vertical = false
+  var rail = false
+  var compact = false
+  @Namespace private var track
+  @State private var hovered: CompanionMode?
+  @Environment(\.glassPalette) private var glass
+  @Environment(\.accessibilityReduceMotion) private var reduce
+
   var body: some View {
-    SlidingChoice(
-      values: CompanionMode.allCases, selection: mode, vertical: vertical, height: vertical ? 28 : 24,
-      segmentWidth: vertical ? nil : { $0 == .projects ? 72 : 64 }, choose: ui.mode
-    ) {
-      item in
-      HStack(spacing: 4) {
-        Glyph(item.glyph, size: vertical ? 16 : 12)
-          .foregroundStyle(mode == item ? glass.primary : glass.tertiary)
-        if !vertical {
-          Text(verbatim: item.rawValue).font(
-            mode == item ? CompanionType.caption.medium : CompanionType.caption.regular)
+    let layout =
+      rail
+      ? AnyLayout(VStackLayout(spacing: 0))
+      : AnyLayout(ModeStripRowLayout(spacing: compact ? 2 : 4))
+    layout {
+      ForEach(CompanionMode.allCases, id: \.self) { item in tab(item) }
+    }
+    .padding(rail ? 0 : compact ? 3 : 4)
+    .liquidGlass(in: Capsule(), interactive: true)
+    .animation(reduce ? nil : .spring(response: 0.26, dampingFraction: 0.86), value: mode)
+    .saveAnchor("modes", in: ui)
+  }
+
+  private func tab(_ item: CompanionMode) -> some View {
+    let active = item == mode
+    let isHovered = hovered == item
+    return Button {
+      ui.mode(item)
+    } label: {
+      HStack(spacing: compact ? 3 : 4) {
+        Glyph(item.glyph).foregroundStyle(active || isHovered ? glass.primary : glass.secondary)
+        if !rail {
+          Text(verbatim: item.rawValue).lineLimit(1).minimumScaleFactor(0.9).fixedSize()
+            .font(active ? CompanionType.caption.medium : CompanionType.caption.regular)
+            .foregroundStyle(active || isHovered ? glass.primary : glass.secondary)
         }
-      }.lineLimit(1).truncationMode(.tail).fixedSize().accessibilityLabel(item.rawValue).help(item.rawValue)
-    }.frame(width: vertical ? 36 : 216, height: vertical ? 100 : 32)
-      .clipShape(Capsule())
+      }
+      .frame(width: rail ? 28 : nil, height: rail ? 28 : 24)
+      .frame(maxWidth: rail ? nil : .infinity)
+      .background {
+        if active {
+          Capsule().fill(glass.glassSegmentSelected)
+            .padding(rail ? 2 : 0)
+            .matchedGeometryEffect(id: "thumb", in: track)
+        } else if isHovered {
+          Capsule().fill(glass.glassSegmentHover)
+            .padding(rail ? 2 : 0)
+        }
+      }
+      .contentShape(Capsule())
+    }.glassControl().onHover { inside in
+      if inside { hovered = item } else if hovered == item { hovered = nil }
+    }.accessibilityLabel(item.rawValue).help(item.rawValue)
+      .accessibilityAddTraits(active ? .isSelected : [])
   }
 }
 
+/// Preserves the exact 64 / 72 / 64 segment proportions at default width and adapts smoothly down
+/// to the narrowest expanded sidebar without clipping or truncating tab titles.
+private struct ModeStripRowLayout: Layout {
+  let spacing: CGFloat
+  private static let weights: [CGFloat] = [64, 72, 64]
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let fallback = CGFloat(200) + spacing * CGFloat(max(0, subviews.count - 1))
+    let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? fallback
+    return CGSize(width: max(0, width), height: 24)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    guard !subviews.isEmpty else { return }
+    let gap = spacing * CGFloat(max(0, subviews.count - 1))
+    let available = max(0, bounds.width - gap)
+    let widths = segmentWidths(for: subviews, available: available)
+    var x = bounds.minX
+    for (index, subview) in subviews.enumerated() {
+      let width: CGFloat =
+        index == subviews.count - 1 ? max(0, bounds.maxX - x) : floor(widths[index])
+      subview.place(
+        at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading,
+        proposal: ProposedViewSize(width: width, height: bounds.height))
+      x += width + spacing
+    }
+  }
+
+  private func segmentWidths(for subviews: Subviews, available: CGFloat) -> [CGFloat] {
+    let ideals = subviews.map { $0.sizeThatFits(.unspecified).width }
+    let weights = subviews.indices.map { $0 < Self.weights.count ? Self.weights[$0] : 64 }
+    let totalWeight = max(1, weights.reduce(0, +))
+    let proportional = weights.map { available * $0 / totalWeight }
+    if zip(proportional, ideals).allSatisfy({ $0 >= $1 + 4 }) {
+      return proportional
+    }
+    let totalIdeal = ideals.reduce(0, +)
+    if totalIdeal <= available {
+      let share = (available - totalIdeal) / CGFloat(subviews.count)
+      return ideals.map { $0 + share }
+    }
+    guard totalIdeal > 0 else {
+      return Array(repeating: available / CGFloat(subviews.count), count: subviews.count)
+    }
+    return ideals.map { available * $0 / totalIdeal }
+  }
+}
+
+// elyx: controls/traffic-lights.elyx#windowChromeTop
 struct SidebarChrome: View {
   let ui: CompanionUI
   let mode: CompanionMode
+  var width: CGFloat = CompanionLayout.sidebar
+  @State private var hoveredAdd = false
   @Environment(\.glassPalette) private var glass
+
+  private var compact: Bool { width < 212 }
+
   var body: some View {
-    let colors = glass
     VStack(spacing: 0) {
-      HStack(spacing: 12) {
+      HStack(spacing: 8) {
         TrafficLights(ui: ui)
-        IconAction(
-          "Toggle Minimal Rail", "sidebar-toggle", side: 28, size: 16, svg: true, action: ui.toggleMinimal)
         Spacer(minLength: 0)
         Button(action: ui.add) {
           HStack(spacing: 4) {
             Glyph("plus")
-            Text(verbatim: mode.creationLabel).font(CompanionType.micro.medium)
-          }.padding(.horizontal, 8).frame(minWidth: 68).frame(height: 24)
-            .sidebarPill(colors)
-        }.glassControl().accessibilityLabel("Add " + mode.creationLabel)
+            Text(verbatim: mode.creationLabel).font(CompanionType.micro.medium).lineLimit(1).fixedSize()
+          }.foregroundStyle(hoveredAdd ? glass.primary : glass.inkOnGlass)
+            .padding(.horizontal, 9).frame(minWidth: 68).frame(height: 26)
+            .contentShape(Capsule())
+        }.liquidGlassControl()
+          .liquidGlass(in: Capsule(), interactive: true)
+          .fixedSize()
+          .onHover { hoveredAdd = $0 }
+          .accessibilityLabel("New " + mode.creationLabel)
           .saveAnchor("sidebarAdd", in: ui)
-      }.foregroundStyle(colors.secondary).frame(height: 44).padding(.top, 8)
-        .padding(.horizontal, 12)
+      }.padding(.leading, 16).padding(.trailing, 12).frame(height: CompanionLayout.header)
         .contentShape(Rectangle()).windowDrag(ui)
-      ModeStrip(ui: ui, mode: mode).padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 8)
-    }
-  }
-}
-
-struct JumpButton: View {
-  let ui: CompanionUI
-  @Environment(\.glassPalette) private var glass
-  var body: some View {
-    let colors = glass
-    Button(action: ui.quickJump) {
-      HStack(spacing: 8) {
-        Glyph("search", size: 14).frame(width: 16, alignment: .leading)
-        Text("Quick jump…").font(CompanionType.micro.regular)
-        Spacer(minLength: 0)
-        Text("⌘K").font(CompanionType.micro.regular).frame(width: 25, height: 20)
-          .glassBox(colors.card, radius: 4, stroke: colors.subtle)
-      }.padding(.horizontal, 12).frame(height: 32)
-        .foregroundStyle(colors.tertiary).sidebarPill(colors)
-    }.glassControl().accessibilityLabel("Quick Jump").help("Quick Jump (⌘K)")
-      .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 12)
-  }
-}
-
-private extension View {
-  func sidebarPill(_ glass: ForcasChatUI.Glass) -> some View {
-    background(glass.selected, in: Capsule())
-      .highlightOnHover(radius: 16)
-      .clipShape(Capsule())
-      .overlay { Capsule().strokeBorder(glass.subtle, lineWidth: 0.5).allowsHitTesting(false) }
+      ModeStrip(ui: ui, mode: mode, compact: compact)
+        .padding(.horizontal, compact ? 8 : 12).padding(.top, 4).padding(.bottom, 8)
+    }.glassGroup(spacing: 8)
   }
 }

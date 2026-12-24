@@ -71,7 +71,7 @@ public struct BotChatTreeWorker: Equatable, Identifiable, Sendable {
     dispatchId = raw.nonemptyString("dispatchId")
     hostId = raw.nonemptyString("hostId")
     host = raw["host"]?.stringValue.flatMap(SessionWorker.Host.init)
-    agent = raw.nonemptyString("agent")
+    agent = raw.agentIdentifier()
     summary = raw.nonemptyString("summary")
     neverStarted = raw["neverStarted"] == true
     if let job = raw["run"], let automation = job.nonemptyString("automationId"),

@@ -5,7 +5,7 @@ import XCTest
 @testable import ForcasCore
 
 /// Only the dedicated harness creates a fresh, empty test runtime. Never mutate a discovered
-/// desktop runtime, print credentials, use the system keychain or type into a preexisting PTY.
+/// desktop runtime, print credentials, use a saved pairing or type into a preexisting PTY.
 final class IsolatedRuntimeProbe: XCTestCase {
   @MainActor private var scratch: URL?
 
@@ -59,10 +59,7 @@ final class IsolatedRuntimeProbe: XCTestCase {
     let closedTab = await app.close(tab)
     XCTAssertTrue(closedTab)
     XCTAssertEqual(app.retainedContext, project)
-    app.togglePin(project)
-    app.sidebarAction()
     XCTAssertNotNil(app.snapshot.parent(project))
-    app.togglePin(project)
     app.sidebarAction()
     XCTAssertNil(app.snapshot.parent(project))
     try await checkWorktree(in: home, fixture: fixture, parent: project, app: app)
@@ -297,8 +294,11 @@ final class IsolatedRuntimeProbe: XCTestCase {
     guard result["repo"]?["id"]?.stringValue == repo,
       result["repo"]?["worktreeBasePath"]?.stringValue == output.path
     else { return XCTFail("Private worktree output directory could not be verified") }
-    let launched = await app.launch(in: parent, agent: nil, branch: "fixture-probe", base: "main")
-    guard launched, case .worktree(let source, let key, .some) = app.selection,
+    let draft = NewOrcaWorktree(
+      repository: repo, repositoryHost: "local", name: "fixture-probe", branch: "fixture-probe",
+      base: "main")
+    let launched = await app.start(NewTask(.terminal, in: .newWorktree(source: parent.owner, draft)))
+    guard launched != nil, case .worktree(let source, let key, .some) = app.selection,
       source == "primary", key != fixture.id,
       let tree = app.tree(source, key)?.workspace, let path = tree.path, tree.repoId == repo,
       URL(fileURLWithPath: path).resolvingSymlinksInPath().path.hasPrefix(output.path + "/")
@@ -310,9 +310,10 @@ final class IsolatedRuntimeProbe: XCTestCase {
     XCTAssertEqual(shells.count, 1, "Opening a new worktree should not duplicate a host-provided shell")
     XCTAssertTrue(shells.first?.id == app.terminalSelection?.id)
     // An explicit request on an existing worktree must still create a distinct shell.
-    let second = await app.launch(in: .worktree(source: source, key: key, tab: nil), agent: nil)
+    let second = await app.start(
+      NewTask(.terminal, in: .existing(.worktree(source: source, key: key, tab: nil))))
     let active = try await rpc.terminals(workspace: key).filter(\.connected)
-    XCTAssertTrue(second)
+    XCTAssertNotNil(second)
     XCTAssertEqual(active.count, 2)
     XCTAssertTrue(active.contains { $0.id == app.terminalSelection?.id && $0.id != shells.first?.id })
     for shell in active { try await rpc.close(shell) }
@@ -374,7 +375,8 @@ final class IsolatedRuntimeProbe: XCTestCase {
       try String(contentsOf: file, encoding: .utf8) == "let probe = 2\n",
       let transport = store.transport
     else { throw OrcaFileProblem.invalidPath }
-    let repo = try await CompanionRPC(transport).addProject(path: directory.path)
+    let projects = ProjectClient(transport, capabilities: OrcaHostCapabilities(status: [:]), isPaired: false)
+    let repo = try await projects.add(directory.path, isRepository: true).id
     await store.reloadWorkspaces()
     guard let workspace = store.navigation.catalog?.workspaces.first(where: { $0.repoId == repo }),
       let path = workspace.path,

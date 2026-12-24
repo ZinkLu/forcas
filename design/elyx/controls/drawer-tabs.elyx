@@ -1,0 +1,144 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/glass.elyx" as glass
+
+// The sidebar's Bots, Projects and Term switch at header size: 28 pt track, 24 pt thumb, words only.
+@variants(drawerTabsQuiet, drawerTabsItems)
+export drawerTabs = frame {
+  meta: {
+    code: "Sources/Forcas/Files/DrawerTabs.swift (new)",
+    remembers: "last tab per Bot",
+    shownIn: "Bot chats only"
+  },
+  left: 40px,
+  top: 40px,
+  width: 120px,
+  height: l.size.icon-button,
+  layout: {
+    grid: {
+      columns: [52px, 1fr],
+      rows: 1fr,
+      justify-items: .stretch,
+      align-items: .stretch
+    }
+  },
+  fill: c.surface.segment-track,
+  corner-radius: l.radius.pill,
+  padding: 2px,
+  children: [filesTab, itemsTab],
+
+  filesTab = frame {
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    corner-radius: l.radius.pill,
+    children: [thumb, label],
+
+    thumb = frame : glass.thumb {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true
+    }
+
+    label = text {
+      fill: c.ink.primary,
+      contents: "Files",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
+  itemsTab = frame {
+    layout: {
+      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+    },
+    corner-radius: l.radius.pill,
+    children: [thumb, label, needsYou],
+
+    thumb = frame : glass.thumb {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      display: .none,
+      ignore-stack: .true
+    }
+
+    label = text {
+      fill: c.ink.secondary,
+      contents: "Items",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    // The same 6 pt dot as every Needs You. No count: the list has it.
+    needsYou = shape {
+      meta: {
+        help: "1 needs you",
+        source: "needsYou from bots.list and botsChanged"
+      },
+      width: l.size.activity-dot,
+      height: l.size.activity-dot,
+      fill: c.accent.needs-you,
+      type: .ellipse
+    }
+  }
+}
+
+export drawerTabsQuiet = frame : drawerTabs {
+  left: 200px,
+  top: 40px,
+
+  itemsTab {
+    needsYou {
+      display: .none
+    }
+  }
+}
+
+@variants(drawerTabsItemsQuiet)
+export drawerTabsItems = frame : drawerTabs {
+  left: 40px,
+  top: 100px,
+
+  filesTab {
+    label {
+      fill[0].color: c.ink.secondary,
+      font-style: "Regular"
+    }
+
+    thumb {
+      display: .none
+    }
+  }
+
+  itemsTab {
+    label {
+      fill[0].color: c.ink.primary,
+      font-style: "Medium"
+    }
+
+    thumb {
+      display: .visible
+    }
+  }
+}
+
+export drawerTabsItemsQuiet = frame : drawerTabsItems {
+  left: 200px,
+  top: 100px,
+
+  itemsTab {
+    needsYou {
+      display: .none
+    }
+  }
+}

@@ -1,5 +1,5 @@
+import Foundation
 import OrcaProtocol
-import SwiftUI
 
 /// Split only the presentation. The host retains one ordered queue, including its real head,
 /// version, edit lease and hand-off suppression.
@@ -22,14 +22,7 @@ public struct QueuePresentation: Equatable, Sendable {
   }
 }
 
-struct WaitingAgentMail: View {
-  let card: OrcaQueueCard
-  let turn: ChatTurnIndicator
-  let actions: QueueActions
-  let callbacks: ChatCallbacks
-  var resume = false
-  @State private var pending = false
-
+enum WaitingAgentMail {
   static func preview(_ card: OrcaQueueCard) -> (item: OrcaChatItem, images: [OrcaChatImage])? {
     guard card.waitingAgentMail, let body = card.body,
       let parsed = OrcaChatItem.parse([
@@ -47,47 +40,5 @@ struct WaitingAgentMail: View {
       itemId: parsed.id, sequence: 0, observedAt: 0,
       kind: .userMessage(text: text), detail: parsed.detail)
     return (item, images)
-  }
-
-  var body: some View {
-    if let preview = Self.preview(card) {
-      VStack(alignment: .trailing, spacing: 8) {
-        AgentMessageCard(
-          parts: AgentMessagePart.parts(preview.item, workers: turn.workerState.sessions),
-          items: [], callbacks: callbacks, waiting: true)
-        if !preview.images.isEmpty {
-          ChatGallery(images: preview.images, callbacks: callbacks).frame(maxWidth: 456)
-        }
-        HStack(spacing: 8) {
-          if resume, let action = actions.resume {
-            WorkerAction(title: "Resume") { perform { await action() } }
-          }
-          if actions.removable(card) {
-            WorkerAction(title: "Delete", destructive: true) { perform { await actions.remove(card) } }
-          }
-          if actions.editable(card) {
-            WorkerAction(title: "Edit") { actions.edit(card) }
-          }
-          if actions.sendable(card) {
-            WorkerAction(title: turn.working ? "Steer" : "Send", prominent: true) {
-              perform { await actions.send(card) }
-            }
-          } else if !actions.removable(card) && !actions.editable(card) {
-            WorkerAction(title: "Open in Orca", action: actions.openOrca)
-          }
-        }.disabled(pending)
-      }
-      .frame(maxWidth: .infinity, alignment: .trailing)
-      .opacity(pending ? 0.65 : 1)
-    }
-  }
-
-  private func perform(_ action: @escaping @MainActor () async -> Void) {
-    guard !pending else { return }
-    pending = true
-    Task {
-      defer { pending = false }
-      await action()
-    }
   }
 }

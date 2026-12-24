@@ -22,12 +22,16 @@ final class CompanionRPCTests: XCTestCase {
   }
 
   func testCreateWorktreePreservesSelectedRemoteRef() async throws {
-    let origin = try XCTUnwrap(OrcaWorkspace(["worktreeId": "w", "repoId": "r", "displayName": "QA (1)"]))
     let transport = CompanionRPCFixture(["worktree.create": [["worktree": ["id": "new"]]]])
     let branch = OrcaBranch("refs/remotes/origin/feature/x")
-    _ = try await CompanionRPC(transport).createWorktree(from: origin, name: "next", base: branch.ref)
+    _ = try await worktrees(transport).create(
+      NewOrcaWorktree(repository: "r", name: "next", base: branch.ref))
     let calls = await transport.calls
     XCTAssertEqual(calls.first?.params["baseBranch"], "refs/remotes/origin/feature/x")
+  }
+
+  private func worktrees(_ transport: CompanionRPCFixture) -> WorktreeClient {
+    WorktreeClient(transport, capabilities: OrcaHostCapabilities(status: [:]))
   }
 
   private func terminal(_ incarnation: String = "first") -> JSONValue {
@@ -197,7 +201,8 @@ final class CompanionRPCTests: XCTestCase {
   func testBotProjectBranchAndChatOperationsKeepHostScope() async throws {
     let origin = try XCTUnwrap(OrcaWorkspace(["worktreeId": "w", "repoId": "r", "hostId": "ssh:box"]))
     let transport = CompanionRPCFixture([
-      "bots.create": [["bot": ["id": "bot1"]]], "repo.add": [["repo": ["id": "r"]]],
+      "bots.create": [["bot": ["id": "bot1"]]],
+      "repo.add": [["repo": ["id": "r", "path": "/tmp/example"]]],
       "worktree.create": [["worktree": ["id": "tree"]]],
       "session.tabs.list": [
         [
@@ -211,13 +216,17 @@ final class CompanionRPCTests: XCTestCase {
     ])
     let rpc = CompanionRPC(transport)
     let bot = try await rpc.createBot(name: "Test", agent: "codex")
-    let project = try await rpc.addProject(path: "/tmp/example")
-    let tree = try await rpc.createWorktree(from: origin, name: "feature", base: "main", mutationID: "w1")
+    let projects = ProjectClient(transport, capabilities: OrcaHostCapabilities(status: [:]), isPaired: true)
+    let project = try await projects.add("/tmp/example", isRepository: true).id
+    let tree = try await worktrees(transport).create(
+      NewOrcaWorktree(
+        repository: "r", repositoryHost: "ssh:box", name: "feature", base: "main", mutation: "w1")
+    ).id
     try await rpc.closeChat("chat", in: origin)
     try await rpc.closeChat("bot-chat")
     XCTAssertEqual(bot, "bot1")
     XCTAssertEqual(project, "r")
-    XCTAssertEqual(tree, .init(host: "ssh:box", worktree: "tree"))
+    XCTAssertEqual(tree, "tree")
     let calls = await transport.calls
     XCTAssertEqual(calls.count, 6)
     XCTAssertEqual(calls[2].params["repoHostId"], "ssh:box")
@@ -229,10 +238,9 @@ final class CompanionRPCTests: XCTestCase {
   }
 
   func testBackgroundStructuredChatWorktreeLeavesInitialSurfaceToCaller() async throws {
-    let origin = try XCTUnwrap(OrcaWorkspace(["worktreeId": "w", "repoId": "r", "hostId": "local"]))
     let transport = CompanionRPCFixture(["worktree.create": [["worktree": ["id": "new"]]]])
-    _ = try await CompanionRPC(transport).createWorktree(
-      from: origin, name: "branch", base: "main", agent: "codex")
+    _ = try await worktrees(transport).create(
+      NewOrcaWorktree(repository: "r", name: "branch", base: "main", agent: "codex"))
     let calls = await transport.calls
     let request = try XCTUnwrap(calls.first?.params)
     XCTAssertEqual(request["createdWithAgent"], "codex")

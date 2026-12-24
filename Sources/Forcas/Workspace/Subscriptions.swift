@@ -3,236 +3,354 @@ import ForcasCore
 import OrcaProtocol
 import SwiftUI
 
+/// Neutral, amber from 80 % and red from 90 %. It has no number.
+// elyx: blocks/notch-dock.elyx#usageRing
 struct QuotaRing: View {
+  enum Level: Equatable {
+    case fine, high, critical
+
+    init(_ percent: Int) { self = percent >= 90 ? .critical : percent >= 80 ? .high : .fine }
+  }
+
   let entry: Subscription?
   var size: CGFloat = 16
+  /// Beside the camera housing. No light comes through black, so its colors are stronger.
+  var onBlack = false
   @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  private var tint: Color {
+    switch Level(entry?.percent ?? 0) {
+    case .fine: glass.ink(0x3E4554, 0xE1E6F0)
+    case .high: onBlack ? glass.ink(0xF5A12A, 0xF5A12A) : glass.ink(0xAD5E08, 0xF7AA3B)
+    case .critical: onBlack ? glass.ink(0xF87171, 0xF87171) : glass.accentQuotaCritical
+    }
+  }
 
   var body: some View {
     let value = entry?.percent ?? 0
     ZStack {
-      Circle().strokeBorder(glass.quota, lineWidth: 1.5)
-      Circle().inset(by: 0.75).trim(from: 0, to: CGFloat(value) / 100)
-        .stroke(value >= 80 ? glass.warning : glass.secondary, style: .init(lineWidth: 1.5, lineCap: .round))
-        .rotationEffect(.degrees(-90))
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: value)
+      Circle().strokeBorder(onBlack ? .white.opacity(0.18) : glass.quota, lineWidth: 1.5)
+      // The round ends of an empty arc would leave a dot.
+      if value > 0 {
+        Circle().inset(by: 0.75).trim(from: 0, to: min(1, CGFloat(value) / 100))
+          .stroke(tint, style: .init(lineWidth: 1.5, lineCap: .round))
+          .rotationEffect(.degrees(-90))
+          .opacity(Level(value) == .fine ? (onBlack ? 0.8 : 0.72) : 1)
+          .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: value)
+      }
       if let entry {
-        IdentityGlyph(icon: AgentLabel.icon(entry.account.provider), size: size * 0.5)
-          .foregroundStyle(glass.agent)
+        IdentityGlyph(icon: AgentLabel.icon(entry.account.provider), size: 9).foregroundStyle(glass.agent)
       }
     }.frame(width: size, height: size)
   }
 }
 
-struct SubscriptionTrigger: View {
-  @ObservedObject var center: SubscriptionCenter
-  @ObservedObject var ui: CompanionUI
-  @Environment(\.glassPalette) private var glass
-
-  var body: some View {
-    let entry = center.pinned.first ?? center.entries.first
-    let value = entry.map { "\($0.percent)%" } ?? "—"
-    Button {
-      ui.toggle(.subscriptions)
-    } label: {
-      HStack(spacing: 4) {
-        QuotaRing(entry: entry)
-        Text(verbatim: value).font(CompanionType.micro.regular)
-          .foregroundStyle(glass.secondary).contentTransition(.numericText())
-      }.frame(minWidth: 42).headerCapsule(glass, active: ui.overlay == .subscriptions)
-    }.glassControl().saveAnchor("subscriptions", in: ui)
-      .help("Subscriptions").accessibilityLabel("Subscriptions").accessibilityValue(value)
-  }
-}
-
+/// Every account on every host. The order of the cards is that of Usage.
+// elyx: blocks/subscriptions-popover.elyx#subscriptionsPopover
 struct SubscriptionsPanel: View {
-  @ObservedObject private var directory: WorkspaceDirectory
+  static let width: CGFloat = 376
+
+  let ui: CompanionUI
   @ObservedObject var center: SubscriptionCenter
-  @State private var pinnedOnly = false
-  @Namespace private var filter
+  /// Only the accounts with an open eye.
+  @State private var shownOnly = false
+  /// Ages are written in minutes, so the panel does not have to know the time any better.
+  @State private var now = Date.now
+  @State private var carrier = RowCarrier<Subscription.ID>()
+  @GestureState private var isPressed = false
   @Environment(\.glassPalette) private var glass
   @Environment(\.allowsRuntimeRequests) private var runtime
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  private var spring: Animation? { reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.86) }
-  private var hostCount: Int { runtime ? directory.sources.count : center.hostCount }
+  @Environment(\.accessibilityReduceMotion) private var reduce
 
-  init(ui: CompanionUI, center: SubscriptionCenter) {
-    directory = ui.store.directory
-    self.center = center
-  }
+  private var spring: Animation? { reduce ? nil : .sidebar }
+  private var cards: [Subscription] { shownOnly ? center.pinned : center.entries }
 
   var body: some View {
-    let items = pinnedOnly ? center.pinned : center.entries
+    let cards = cards
     VStack(spacing: 8) {
       heading
-      divider
-      if !items.isEmpty {
-        ViewThatFits(in: .vertical) {
-          rows(items).fixedSize(horizontal: false, vertical: true)
-          ScrollView { rows(items) }
-            .scrollIndicators(.never, axes: [.vertical, .horizontal]).frame(height: 424)
-        }.frame(maxHeight: 424)
-        divider
+      if !cards.isEmpty { ages(of: cards) }
+      PanelRule(inset: 8)
+      if !cards.isEmpty {
+        list(cards)
+        PanelRule(inset: 8)
       }
-      HStack(spacing: 4) {
-        Glyph("pin", size: 10).foregroundStyle(glass.tertiary)
-        Text(verbatim: "Show in Notch (\(center.pinned.count))").font(CompanionType.caption.regular)
-          .contentTransition(.numericText())
+      if center.hasFailed {
+        Text("Refresh failed").font(CompanionType.caption.regular).foregroundStyle(glass.error)
+          .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8).frame(height: 16)
+      }
+      HStack(spacing: 8) {
+        Text("Show in Notch").font(CompanionType.caption.regular).foregroundStyle(glass.secondary)
         Spacer(minLength: 0)
         GlassSwitch(name: "Show in Notch", value: $center.showInPill)
-      }.foregroundStyle(glass.secondary).padding(.horizontal, 4).frame(height: 24)
-    }.fixedSize(horizontal: false, vertical: true).padding(12).frame(width: 376)
-      .panelSurface(radius: 16)
+      }.padding(.horizontal, 8).frame(height: 24)
+        .help("Up to four accounts, whether the sidebar shows them or not")
+    }.padding(12).frame(width: Self.width).panelSurface(radius: 16)
       .task {
-        if runtime, !center.refreshing { await center.refresh(directory) }
+        if runtime, !center.refreshing { await center.refresh(ui.store.directory) }
+      }
+      .task {
+        while !Task.isCancelled {
+          now = .now
+          try? await Task.sleep(for: .seconds(30))
+        }
       }
   }
 
   private var heading: some View {
     HStack(spacing: 8) {
       Text("Subscriptions").font(CompanionType.label.medium).foregroundStyle(glass.primary)
-      HStack(spacing: 4) {
-        Glyph("server", size: 10)
-        Text(verbatim: "\(hostCount) " + (hostCount == 1 ? "Host" : "Hosts"))
-          .font(CompanionType.micro.regular)
-      }.padding(.horizontal, 8).frame(height: 20).foregroundStyle(glass.tertiary)
-        .background(glass.hover, in: Capsule())
+        .frame(maxWidth: .infinity, alignment: .leading)
+      Segments(
+        values: [false, true], selection: shownOnly, height: 24, width: { $0 ? 48 : 32 },
+        title: { $0 ? "Shown" : "All" }
+      ) { shown in
+        withAnimation(spring) { shownOnly = shown }
+      }.fixedSize()
+      RowButton("Refresh", "refresh", tint: glass.secondary) {
+        Task { await center.refresh(ui.store.directory, manual: true) }
+      }.highlightOnHover(radius: 4).disabled(center.refreshing)
+    }.padding(.horizontal, 8).frame(height: 24)
+  }
+
+  private func ages(of cards: [Subscription]) -> some View {
+    HStack(spacing: 8) {
+      Text(verbatim: SubscriptionCenter.scope(of: cards)).fixedSize()
       Spacer(minLength: 0)
-      HStack(spacing: 2) {
-        segment(false)
-        segment(true)
-      }.padding(2).background(glass.track, in: Capsule())
-      IconAction("Refresh", "refresh-cw", size: 12, svg: true) {
-        Task { await center.refresh(directory, manual: true) }
-      }.foregroundStyle(glass.tertiary).disabled(center.refreshing)
-    }.padding(.horizontal, 4).frame(height: 24).lineLimit(1).truncationMode(.tail)
+      Text(verbatim: center.freshness(of: cards, at: now)).truncationMode(.middle)
+    }.font(CompanionType.micro.regular).foregroundStyle(glass.secondary).lineLimit(1)
+      .padding(.horizontal, 8).frame(height: 16)
   }
 
-  private func segment(_ pinned: Bool) -> some View {
-    let active = pinnedOnly == pinned
-    return Button {
-      withAnimation(spring) { pinnedOnly = pinned }
-    } label: {
-      Text(pinned ? "Pinned" : "All").font(active ? CompanionType.micro.medium : CompanionType.micro.regular)
-        .foregroundStyle(active ? glass.primary : glass.tertiary)
-        .padding(.horizontal, 8).frame(height: 20)
-        .background {
-          if active {
-            Capsule().fill(glass.thumb).shadow(color: .black.opacity(0.035), radius: 1, y: 1)
-              .matchedGeometryEffect(id: "filter", in: filter)
+  // MARK: Cards
+
+  private func list(_ cards: [Subscription]) -> some View {
+    let plan = carrier.held.flatMap { DragPlan($0.id, in: cards) }
+    let place = plan.flatMap(carrier.place(in:))
+    // On its way to its place the card already has all of its room again, with a rule on both sides.
+    let slot = carrier.held?.isLanding == false ? place : nil
+    let rows = plan.flatMap { plan in place.map { plan.arranged(cards, at: $0) } } ?? cards
+    let height = min(SubscriptionMetrics.longest, SubscriptionMetrics.height(of: cards, isHeld: slot != nil))
+    return ScrollViewReader { reader in
+      ScrollView {
+        VStack(spacing: 0) {
+          ForEach(Array(rows.enumerated()), id: \.element.id) { index, card in
+            VStack(spacing: 0) {
+              if SubscriptionMetrics.hasRule(above: index, of: rows.count, slot: slot) { PanelRule(inset: 8) }
+              row(card)
+            }.transition(.opacity)
           }
-        }.highlightOnHover(radius: 10)
-    }.glassControl().accessibilityAddTraits(active ? .isSelected : [])
-  }
-
-  private var divider: some View {
-    Rectangle().fill(glass.subtle).frame(height: CompanionLayout.hairline).frame(height: 1)
-  }
-
-  private func rows(_ items: [Subscription]) -> some View {
-    VStack(spacing: 0) {
-      ForEach(items) { item in
-        if item.id != items.first?.id { divider.padding(.horizontal, 8).frame(height: 8) }
-        SubscriptionRow(entry: item, pinned: center.pinnedIDs.contains(item.id)) {
-          withAnimation(spring) { center.togglePin(item.id) }
+        }.animation(spring, value: place).animation(spring, value: slot)
+          .frameInCompanion { carrier.listMoved(to: $0.minY) }
+      }.scrollIndicators(.never, axes: [.vertical, .horizontal]).frame(height: height)
+        .overlay(alignment: .topLeading) {
+          if let held = carrier.held, let plan, let card = cards.first(where: { $0.id == held.id }) {
+            lifted(card, isLanding: held.isLanding, plan)
+          }
         }
-      }
+        .carriesRows(
+          carrier, pressed: isPressed, reader: reader, animation: reduce ? nil : .easeOut(duration: 0.14))
     }
+  }
+
+  /// The card moves by everything but its eye.
+  private func row(_ card: Subscription) -> some View {
+    let isHeld = carrier.held?.id == card.id
+    return SubscriptionCard(entry: card, now: now, isShown: isShown(card))
+      .contentShape(Rectangle()).gesture(drag(card.id))
+      .overlay(alignment: .topTrailing) { eye(card).padding(8) }
+      .opacity(card.isOffline ? 0.72 : 1).hiddenAtOnce(isHeld)
+      .background { if isHeld { DropSlot() } }
+  }
+
+  private func lifted(_ card: Subscription, isLanding: Bool, _ plan: DragPlan<Subscription.ID>) -> some View {
+    let height = SubscriptionMetrics.height(of: card)
+    return SubscriptionCard(entry: card, now: now, isShown: isShown(card), isLifted: true)
+      .overlay(alignment: .topTrailing) { eye(card).padding(8) }
+      .opacity(card.isOffline ? 0.72 : 1)
+      .frame(width: isLanding ? 352 : 344, height: height).background { LiftedSurface() }
+      .offset(x: isLanding ? 0 : 4, y: carrier.offset(in: plan, height: height))
+      .allowsHitTesting(false).accessibilityHidden(true)
+      .transition(.asymmetric(insertion: .offset(x: -4), removal: .identity))
+  }
+
+  private func eye(_ card: Subscription) -> some View {
+    let isShown = isShown(card)
+    return RowButton(
+      isShown ? "Hide from Sidebar" : "Show in Sidebar", isShown ? "eye" : "eye-off",
+      tint: isShown ? glass.primary : glass.tertiary
+    ) {
+      withAnimation(spring) { center.togglePin(card.id) }
+    }.highlightOnHover().accessibilityValue(card.title)
+  }
+
+  private func isShown(_ card: Subscription) -> Bool { center.pinnedIDs.contains(card.id) }
+
+  private func drag(_ id: Subscription.ID) -> some Gesture {
+    carrier.gesture(
+      id, pressed: $isPressed,
+      .init(ui: ui, animation: spring, plan: { DragPlan($0, in: cards) }) { plan, place in
+        center.move(plan.id, before: plan.follower(at: place))
+      })
   }
 }
 
-struct SubscriptionRow: View {
+/// One account, where it is signed in and how full its windows are.
+// elyx: blocks/subscriptions-popover.elyx#subscriptionsPopover.subList.cardCodex
+private struct SubscriptionCard: View {
   let entry: Subscription
-  let pinned: Bool
-  let toggle: () -> Void
+  let now: Date
+  let isShown: Bool
+  var isLifted = false
   @Environment(\.glassPalette) private var glass
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
-    let account = entry.account
+    let lines = entry.lines(at: now)
     VStack(spacing: 8) {
-      HStack(spacing: 8) {
-        IdentityGlyph(icon: AgentLabel.icon(account.provider), size: 14)
-          .foregroundStyle(glass.agent).frame(width: 16, alignment: .leading)
-        HStack(spacing: 4) {
-          Text(verbatim: entry.title).font(CompanionType.caption.medium).foregroundStyle(glass.primary)
-            .layoutPriority(1)
-          if let owner = account.email?.split(separator: "@").first.map({ String($0) + "@" })
-            ?? account.displayName
-          {
-            Text(verbatim: owner).font(CompanionType.micro.mono).foregroundStyle(glass.tertiary)
-          }
-        }.lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
-        hostBadge
-        IconAction(pinned ? "Unpin" : "Pin", "pin", side: 20, size: 10, svg: true, action: toggle)
-          .foregroundStyle(pinned ? glass.accent : glass.tertiary)
-          .glassBox(pinned ? glass.subtle : .clear, radius: 4)
-          .accessibilityValue(entry.title)
-      }.frame(height: 20)
-      Grid(horizontalSpacing: 12, verticalSpacing: 8) {
-        ForEach(Array(stride(from: 0, to: account.windows.count, by: 2)), id: \.self) { i in
-          GridRow {
-            let paired = account.windows.indices.contains(i + 1)
-            measure(account.windows[i]).gridCellColumns(paired ? 1 : 2)
-            if paired { measure(account.windows[i + 1]) }
-          }
-        }
+      head
+      ForEach(Array(stride(from: 0, to: lines.count, by: 2)), id: \.self) { index in
+        HStack(spacing: 12) {
+          UsageMeter(line: lines[index])
+          if index + 1 < lines.count { UsageMeter(line: lines[index + 1]) }
+        }.padding(.leading, 16)
       }
-    }.padding(.vertical, 8).padding(.horizontal, 12)
+    }.padding(8).opacity(isShown ? 1 : 0.52)
   }
 
-  private var hostBadge: some View {
-    let label = entry.hosts.joined(separator: " · ")
-    return HStack(spacing: 4) {
-      Glyph(entry.hosts.first == "Local" ? "laptop" : "server", size: 10)
-      Text(verbatim: label).font(CompanionType.micro.regular).lineLimit(1).truncationMode(.tail)
-    }.foregroundStyle(glass.tertiary).padding(.horizontal, 8).frame(height: 16)
-      .background(glass.hover, in: Capsule()).frame(maxWidth: 136, alignment: .trailing).fixedSize()
-      .help(label)
-  }
-
-  private func measure(_ quota: OrcaQuotaWindow) -> some View {
-    let high = quota.percent >= 80
-    return VStack(spacing: 4) {
+  private var head: some View {
+    HStack(spacing: 8) {
       HStack(spacing: 4) {
-        Text(verbatim: Self.label(quota)).font(CompanionType.micro.regular).lineLimit(1).truncationMode(.tail)
-          .foregroundStyle(
-            glass.tertiary)
+        Glyph("grip-vertical").foregroundStyle(isLifted ? glass.secondary : glass.tertiary)
+          .opacity(isLifted ? 0.9 : 0.42)
+        IdentityGlyph(icon: AgentLabel.icon(entry.account.provider)).foregroundStyle(glass.agent)
+      }
+      HStack(spacing: 4) {
+        Text(verbatim: entry.title).font(CompanionType.caption.medium).foregroundStyle(glass.primary)
+          .layoutPriority(1)
+        if let owner {
+          Text(verbatim: owner).font(CompanionType.micro.regular).foregroundStyle(glass.secondary)
+        }
+      }.lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
+      TagWidth(limit: 152) { hosts }.layoutPriority(1)
+      // The eye lies on top, outside of what moves the card.
+      Color.clear.frame(width: 24)
+    }.frame(height: 24)
+  }
+
+  private var owner: String? {
+    entry.account.email?.split(separator: "@").first.map { $0 + "@" } ?? entry.account.displayName
+  }
+
+  private var hosts: some View {
+    HStack(spacing: 4) {
+      Glyph(entry.logins.first?.isLocal == true ? "laptop" : "server")
+      Text(verbatim: entry.hosts.joined(separator: " · ")).font(CompanionType.micro.regular)
+        .lineLimit(1).truncationMode(.tail)
+    }.foregroundStyle(glass.secondary).padding(.horizontal, 8).frame(height: 16)
+      .background(glass.hover, in: Capsule())
+      .help(entry.hosts.joined(separator: ", "))
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("Signed in on " + entry.hosts.joined(separator: ", "))
+  }
+}
+
+/// One window and how much of it is used up.
+private struct UsageMeter: View {
+  let line: UsageLine
+  @Environment(\.glassPalette) private var glass
+  @Environment(\.accessibilityReduceMotion) private var reduce
+
+  var body: some View {
+    let percent = line.percent ?? 0
+    VStack(spacing: 4) {
+      HStack(spacing: 4) {
+        Text(verbatim: line.label).lineLimit(1).truncationMode(.tail).foregroundStyle(glass.secondary)
         Spacer(minLength: 0)
-        Text(verbatim: "\(Int(quota.percent.rounded()))%")
-          .font(CompanionType.micro.regular.weight(high ? .medium : .regular))
-          .foregroundStyle(high ? glass.amber : glass.secondary).contentTransition(.numericText())
-      }.frame(height: 14)
-      GeometryReader { bounds in
-        Capsule().fill(glass.quota).overlay(alignment: .leading) {
-          Capsule().fill(high ? glass.warning : glass.secondary.opacity(0.8))
-            .frame(width: bounds.size.width * CGFloat(min(100, max(0, quota.percent))) / 100)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.32), value: quota.percent)
+        Text(verbatim: line.value).fontWeight(percent >= 80 ? .semibold : .regular).fixedSize()
+          .foregroundStyle(glass.usage(percent)).contentTransition(.numericText())
+      }.font(CompanionType.micro.regular).frame(height: 16)
+      ZStack(alignment: .leading) {
+        if line.percent != nil {
+          Capsule().fill(glass.quota)
+          GeometryReader { track in
+            Capsule().fill(fill(percent)).frame(width: track.size.width * CGFloat(percent) / 100)
+              .animation(reduce ? nil : .easeInOut(duration: 0.32), value: percent)
+          }
         }
       }.frame(height: 4)
-    }.help(Self.resetLabel(quota))
+    }.frame(maxWidth: .infinity).help(line.help ?? "")
+      .accessibilityElement(children: .combine)
   }
 
-  static func label(_ quota: OrcaQuotaWindow) -> String {
-    quota.label == "7d" ? "7d weekly" : resetLabel(quota)
+  private func fill(_ percent: Int) -> Color {
+    percent >= 90 ? glass.error : percent >= 80 ? glass.warning : glass.accentQuotaFill
+  }
+}
+
+/// What stands behind a number in Usage: its window, when that begins again, and the hosts that were read.
+// elyx: blocks/subscriptions-popover.elyx#usageTooltip
+struct UsageTooltip: View {
+  static let width: CGFloat = 200
+
+  let entry: Subscription
+  @Environment(\.glassPalette) private var glass
+
+  var body: some View {
+    let line = entry.mainLine()
+    VStack(spacing: 4) {
+      HStack(spacing: 8) {
+        IdentityGlyph(icon: AgentLabel.icon(entry.account.provider)).foregroundStyle(glass.agent)
+        Text(verbatim: entry.title).font(CompanionType.caption.medium).foregroundStyle(glass.primary)
+          .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
+        Text(verbatim: line?.value ?? "—").font(CompanionType.caption.regular).fontWeight(.semibold)
+          .foregroundStyle(glass.usage(entry.fill ?? 0)).fixedSize()
+      }.frame(height: 20)
+      if let line {
+        Text(verbatim: line.help ?? line.label).lineLimit(1).truncationMode(.tail)
+          .frame(maxWidth: .infinity, alignment: .leading).frame(height: 16)
+      }
+      PanelRule()
+      ForEach(entry.logins) { login in
+        HStack(spacing: 8) {
+          Glyph(login.isLocal ? "laptop" : "server")
+          Text(verbatim: login.label).lineLimit(1).truncationMode(.tail)
+            .frame(maxWidth: .infinity, alignment: .leading)
+          Text(verbatim: Subscription.age(login.readAt)).fixedSize()
+        }.frame(height: 16)
+      }
+    }.font(CompanionType.micro.regular).foregroundStyle(glass.secondary)
+      .padding(.horizontal, 12).padding(.vertical, 8).frame(width: Self.width).panelSurface()
+  }
+}
+
+/// Places the tooltip above its account, or beside Usage on the rail.
+struct UsageHint: View {
+  let ui: CompanionUI
+  @ObservedObject var center: SubscriptionCenter
+  @ObservedObject var hover: RailHover
+  @Environment(\.accessibilityReduceMotion) private var reduce
+
+  var body: some View {
+    let account = hover.account
+    ZStack(alignment: .topLeading) {
+      if let account, let entry = center.entries.first(where: { $0.id == account.id }) {
+        let corner = Self.corner(for: account.anchor, usage: ui.anchors["usage"], in: ui.companion)
+        UsageTooltip(entry: entry).frame(height: corner.y, alignment: .bottom).offset(x: corner.x)
+          .id(entry.id).transition(.opacity)
+      }
+    }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .allowsHitTesting(false).accessibilityHidden(true)
+      .animation(reduce ? nil : .easeOut(duration: 0.12), value: account?.id)
   }
 
-  private static func resetLabel(_ quota: OrcaQuotaWindow) -> String {
-    if let text = quota.resetDescription?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
-      let prefix = text.lowercased().hasPrefix("reset") ? "" : "resets "
-      return quota.label + " · " + prefix + text
+  /// The lower left corner of the tooltip.
+  static func corner(for account: CGRect, usage: CGRect?, in layout: CompanionLayout) -> CGPoint {
+    guard !layout.minimal else {
+      return CGPoint(x: CompanionLayout.rail + 4, y: (usage ?? account).maxY)
     }
-    guard let date = quota.resetsAt else { return quota.label }
-    let minutes = Int(ceil(max(0, min(date.timeIntervalSinceNow, 31_536_000)) / 60))
-    let reset: String
-    if minutes < 60 {
-      reset = "\(minutes)m"
-    } else if minutes < 1440 {
-      reset = "\(minutes/60)h" + (minutes % 60 == 0 ? "" : "\(minutes%60)m")
-    } else {
-      reset = date.formatted(.dateTime.locale(Locale(identifier: "en_US_POSIX")).weekday(.abbreviated))
-    }
-    return quota.label + " · resets " + reset
+    let right = layout.size.width - 8 - UsageTooltip.width
+    return CGPoint(
+      x: min(right, max(8, account.minX - 8)), y: layout.size.height - CompanionLayout.footer)
   }
 }

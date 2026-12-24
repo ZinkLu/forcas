@@ -11,13 +11,14 @@ import "resources/assets/chevron-down.svg" as chevronDownIcon
 import "resources/assets/chevron-right.svg" as chevronRightIcon
 import "resources/assets/server.svg" as serverIcon
 import "resources/assets/shield.svg" as shieldIcon
+import "resources/assets/x-close.svg" as closeIcon
 
 workerApprovalLibrary = frame {
   doc: "Two worker requests with independent decisions, receipts and a separate paired host request.",
   left: 320px,
   top: 80px,
   width: 640px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 32px}},
+  layout: {stack: {direction: .column, item-gap: 32px}},
   fill: c.surface.sheet,
   border: {color: c.border.strong, width: l.size.hairline},
   corner-radius: l.radius.window,
@@ -71,7 +72,7 @@ export workerApproval = frame {
     height: 24px,
     layout: {
       grid: {
-        columns: [16px, .auto, 1fr, .auto, 12px],
+        columns: [12px, .auto, 1fr, .auto, 12px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -80,8 +81,8 @@ export workerApproval = frame {
     children: [avatar, identity, task, status, chevron],
 
     avatar = asset {
-      width: 16px,
-      height: 16px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.agent-icon,
       contents: claudeIcon
     }
@@ -119,13 +120,14 @@ export workerApproval = frame {
         font-family: f.family.ui,
         font-style: "Medium",
         line-height: n.lineHeight.caption,
+        font-features: .tabular-figures,
         vertical-align: .center
       }
     }
 
     chevron = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       fill: c.ink.secondary,
       contents: chevronDownIcon
     }
@@ -142,8 +144,8 @@ export workerApproval = frame {
       children: [shield, name, target],
 
       shield = asset {
-        width: 16px,
-        height: 16px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.secondary,
         contents: shieldIcon
       }
@@ -602,24 +604,17 @@ export workerApprovalReceipt = frame {
     source: "workerApprovals.outcome",
     state: "answered"
   },
-  width: 592px,
-  height: 36px,
-  layout: {
-    grid: {
-      columns: [16px, .auto, 1fr, .auto],
-      rows: 1fr,
-      column-gap: 8px,
-      align-items: .center
-    }
-  },
+  height: 28px,
+  max-width: 592px,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
   fill: c.surface.sheet-subtle,
-  corner-radius: 8px,
-  padding: [0px, 12px],
+  corner-radius: l.radius.sm,
+  padding: [0px, 12px, 0px, 8px],
   children: [mark, worker, scope, time],
 
   mark = asset {
-    width: 16px,
-    height: 16px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: checkIcon
   }
@@ -659,6 +654,10 @@ export workerApprovalReceipt = frame {
 export workerDenialReceipt = frame : workerApprovalReceipt {
   meta: {approvalId: "save-trace", decision: "deny", forSession: .false},
 
+  mark {
+    contents: closeIcon
+  }
+
   worker {
     contents: "Atlas · Codex"
   }
@@ -678,7 +677,7 @@ export pairedServerAsk = frame {
   width: 592px,
   layout: {
     grid: {
-      columns: [16px, 1fr, .auto],
+      columns: [12px, 1fr, .auto],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
@@ -690,8 +689,8 @@ export pairedServerAsk = frame {
   children: [server, body, open],
 
   server = asset {
-    width: 16px,
-    height: 16px,
+    width: l.size.icon,
+    height: l.size.icon,
     fill: c.ink.secondary,
     contents: serverIcon
   }
@@ -703,7 +702,7 @@ export pairedServerAsk = frame {
 
     sender = text {
       fill: c.ink.primary,
-      contents: "Paired server · Mira on build-mac",
+      contents: "Paired server · Mira on lab-1",
       font-size: n.typeSize.label,
       font-family: f.family.ui,
       font-style: "Medium",

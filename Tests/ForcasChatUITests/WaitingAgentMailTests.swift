@@ -46,26 +46,3 @@ final class WaitingAgentMailTests: XCTestCase {
     XCTAssertNil(QueueDrag(scope: scope, message: person.id).source(in: all, scope: scope, target: mail))
   }
 }
-
-extension ChatStreamPolishTests {
-  @MainActor
-  func testRenderQueuedAgentMail() async throws {
-    guard let folder = ProcessInfo.processInfo.environment["FORCAS_CHAT_STREAM_RENDER_DIR"] else { return }
-    _ = NSApplication.shared
-    let directory = URL(fileURLWithPath: folder, isDirectory: true)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    let card = try AgentFixtures.queued("mail")
-    var actions = QueueActions()
-    actions.sendable = { _ in true }
-    actions.editable = { _ in true }
-    actions.removable = { _ in true }
-    actions.resume = {}
-    for scheme in [ColorScheme.light, .dark] {
-      try await capture("queued-mail", scheme: scheme, in: directory) {
-        WaitingAgentMail(
-          card: card, turn: .init(working: true), actions: actions,
-          callbacks: WorkerFixtures.callbacks(), resume: true)
-      }
-    }
-  }
-}

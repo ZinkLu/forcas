@@ -1,136 +1,153 @@
 import SwiftUI
 
-/// Keep a readable tail when both the roster and the decision list are open.
+public extension EnvironmentValues {
+  /// Bottom edge of the floating header (and any top banner) inside the chat's own coordinate space.
+  @Entry var canvasTopChromeInset: CGFloat = 0
+}
+
+/// Keeps a readable tail while decisions of Workers wait above the composer.
 struct ChatDockMetrics: Equatable {
-  let roster: CGFloat
   let approvals: CGFloat
 
-  init(height: CGFloat, composer: CGFloat, workers: Bool, expanded: Bool, requests: Int) {
-    let room = max(0, height - composer - (workers ? 40 : 0) - 80)
-    let shared = expanded && workers && requests > 0
-    approvals = requests == 0 ? 0 : min(196, max(48, shared ? room * 0.55 : room))
-    roster = min(280, max(48, room - approvals))
+  init(height: CGFloat, composer: CGFloat, requests: Int) {
+    approvals = requests == 0 ? 0 : min(196, max(48, height - composer - 80))
   }
 }
 
+private let latestButtonSize: CGFloat = 28
+
 struct ChatLayout<Composer: View>: View {
-  let history: ChatHistory
+  let model: ChatTranscriptModel
   let transcriptID: String?
   let tailReady: Bool
+  var canvasKey: String? = nil
   let composer: Composer
   @Environment(\.visualPresenter) private var parentVisuals
   @State private var localVisuals = VisualPresenter()
   @State private var presenter = WorkerPanelPresenter()
-  @State private var localExpansion = false
   @State private var composerHeight: CGFloat = 0
-  private var hasComposer: Bool { Composer.self != EmptyView.self }
+  @State private var barHeight: CGFloat = 0
+  @Environment(\.canvasPagePool) private var injectedPool
+  @Environment(\.isCanvasSlotActive) private var slotActive
+  @Environment(\.canvasTopChromeInset) private var topChromeInset
+  @Environment(\.glassPalette) private var glass
+  @Environment(\.accessibilityReduceMotion) private var reduce
 
-  private var expansion: Binding<Bool> {
-    guard let disclosures = history.callbacks.disclosures else { return $localExpansion }
-    return Binding(
-      get: { disclosures.wrappedValue["workerDock"] ?? false },
-      set: { disclosures.wrappedValue["workerDock"] = $0 })
+  private var hasComposer: Bool { Composer.self != EmptyView.self }
+  /// One shared bottom inset, measured from the pane's bottom edge, drives both the page's
+  /// `padding-bottom` and the "Latest message" button so the two can never disagree.
+  private var bottomInset: CGFloat { max(0, (barHeight + (model.isCompact ? 12 : 16)).rounded()) }
+  private var insetAnimation: Animation? {
+    reduce ? nil : .timingCurve(0.22, 1, 0.36, 1, duration: 0.23)
   }
 
   var body: some View {
     let visuals = parentVisuals ?? localVisuals
-    let turn = history.turn
+    let turn = model.turn
     let state = turn.workerState
-    let roster = WorkerRoster(turn)
+    let pool = injectedPool ?? .shared
+    let key = canvasKey ?? transcriptID ?? "chat-canvas"
+    let entry = pool.entry(forKey: key)
+    let screen = entry.screen
+    let detailClaimsCanvas = WorkerDetails.claimsCanvas(
+      presenter: presenter, turn: turn, threads: model.threads)
+
     GeometryReader { proxy in
+      // A small panel names the Workers that wait and leaves the answers to the window.
+      let requests = model.isCompact ? 0 : state.pinned.count
       let limits = ChatDockMetrics(
-        height: proxy.size.height, composer: composerHeight, workers: roster.visible,
-        expanded: expansion.wrappedValue, requests: state.pinned.count)
-      VStack(spacing: 0) {
-        if roster.visible {
-          WorkerDock(
-            roster: roster, state: state, callbacks: history.callbacks,
-            limit: limits.roster, expanded: expansion)
-        }
-        ZStack {
-          if tailReady {
-            history.id(transcriptID).transition(.identity)
-          } else {
-            Color.clear
+        height: proxy.size.height, composer: composerHeight, requests: requests)
+      // The web view fills the whole pane from top to bottom. The floating header, bottom dock,
+      // and "Latest" button sit above it; the page pads its own stream from the measured insets.
+      ZStack(alignment: .bottom) {
+        ChatCanvas(
+          source: model.canvas, session: key, isLoaded: tailReady,
+          insets: CanvasBridge.Insets(
+            top: Double(max(0, topChromeInset + (model.isCompact ? 6 : 8)).rounded()),
+            bottom: Double(bottomInset)),
+          isCompact: model.isCompact, isActive: slotActive && !detailClaimsCanvas,
+          entry: entry, details: presenter)
+        bar(state, limits)
+
+        if screen.isAway {
+          Button {
+            screen.bridge?.jumpToLatest()
+          } label: {
+            Image(systemName: "arrow.down").font(.system(size: 12, weight: .medium))
+              .foregroundStyle(glass.secondary).frame(width: 28, height: 28)
+              .glassSurface(.control, in: Circle())
           }
+          .glassControl().accessibilityLabel("Latest message").help("Latest message")
+          .frame(width: latestButtonSize, height: latestButtonSize)
+          // Bottom-aligned in the same ZStack: its bottom edge lands at `bottomInset` above the pane
+          // bottom — the exact line of the web stream's bottom padding.
+          .padding(.bottom, bottomInset)
+          .animation(insetAnimation, value: bottomInset)
+          .transition(.opacity.combined(with: .scale(scale: 0.92)))
         }
-        .modifier(
-          HistoryBar {
-            VStack(spacing: 8) {
-              if limits.approvals > 0 {
-                WorkerApprovalStack(state: state, callbacks: history.callbacks, limit: limits.approvals)
-                  .id(state.visit).padding(.horizontal, 16)
-              }
-              composer.onGeometryChange(for: CGFloat.self) {
-                $0.size.height
-              } action: {
-                composerHeight = $0
-              }
-            }
-            .padding(.bottom, !hasComposer && limits.approvals > 0 ? 16 : 0)
-          })
       }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .animation(reduce ? nil : .easeOut(duration: 0.16), value: screen.isAway)
     }
     .disabled(presenter.detail != nil)
     .accessibilityHidden(presenter.detail != nil)
     .overlay {
-      WorkerDetails(presenter: presenter, turn: turn, threads: history.threads, callbacks: history.callbacks)
+      WorkerDetails(
+        presenter: presenter, turn: turn, threads: model.threads, parentKey: key,
+        isCompact: model.isCompact, slotActive: slotActive, callbacks: model.callbacks
+      )
+      .padding(.top, topChromeInset)
     }
     .environment(\.showWorkerDetail, presenter)
     .modifier(VisualOverlays(presenter: visuals))
-    .onChange(of: transcriptID) { _, _ in visuals.dismiss() }
+    .onChange(of: presenter.detail != nil && visuals.popup == nil) { _, isFront in
+      // A visual in the panel has said itself how it closes.
+      if isFront {
+        model.callbacks.visualEscape { [presenter] in
+          presenter.close()
+          return true
+        }
+      } else if presenter.detail == nil {
+        model.callbacks.visualEscape(nil)
+      }
+    }
+    .onChange(of: transcriptID) { _, _ in
+      visuals.dismiss()
+      presenter.close()
+    }
     .onChange(of: state.visit) { _, _ in
       visuals.dismiss()
       presenter.close()
-      localExpansion = false
     }
-    .onChange(of: roster.visible) { _, visible in if !visible { expansion.wrappedValue = false } }
-  }
-}
-
-private struct HistoryBar<Bar: View>: ViewModifier {
-  @ViewBuilder let bar: () -> Bar
-
-  func body(content: Content) -> some View {
-    #if compiler(>=6.2)
-      if #available(macOS 26, *) {
-        content.safeAreaBar(edge: .bottom, spacing: 0, content: bar)
-      } else {
-        content.safeAreaInset(edge: .bottom, spacing: 0, content: bar)
-      }
-    #else
-      content.safeAreaInset(edge: .bottom, spacing: 0, content: bar)
-    #endif
-  }
-}
-
-struct HistoryEdge: ViewModifier {
-  let bottom: CGFloat
-  let following: Bool
-
-  func body(content: Content) -> some View {
-    #if compiler(>=6.2)
-      if #available(macOS 26, *) {
-        content.scrollEdgeEffectStyle(.soft, for: .top)
-          .scrollEdgeEffectStyle(.soft, for: .bottom)
-      } else {
-        fallback(content)
-      }
-    #else
-      fallback(content)
-    #endif
   }
 
-  /// Keep controls out of this mask. At rest the last line stays fully opaque.
-  private func fallback(_ content: Content) -> some View {
-    content.mask {
-      VStack(spacing: 0) {
-        Rectangle()
-        if bottom > 0 && !following {
-          LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-            .frame(height: 24)
-        }
+  /// What stays below the messages, down to the composer.
+  private func bar(_ state: ChatWorkerState, _ limits: ChatDockMetrics) -> some View {
+    let tasks = WorkerRoster(model.turn, source: .provider)
+    let margin: CGFloat = model.isCompact ? 12 : 16
+    return VStack(spacing: 8) {
+      if tasks.visible {
+        ProviderTasks(roster: tasks, state: state, callbacks: model.callbacks).padding(.horizontal, margin)
       }
+      if limits.approvals > 0 {
+        WorkerApprovalStack(state: state, callbacks: model.callbacks, limit: limits.approvals)
+          .id(state.visit).padding(.horizontal, margin)
+      }
+      if model.isCompact, !state.pinned.isEmpty {
+        CompactApprovals(state: state, open: model.callbacks.openWindow).padding(.horizontal, 12)
+      }
+      composer.onGeometryChange(for: CGFloat.self) {
+        $0.size.height
+      } action: {
+        composerHeight = $0
+      }
+    }
+    .padding(.bottom, !hasComposer && limits.approvals > 0 ? 16 : 0)
+    .onGeometryChange(for: CGFloat.self) {
+      $0.size.height
+    } action: {
+      barHeight = $0
+      model.callbacks.dockHeight($0)
     }
   }
 }

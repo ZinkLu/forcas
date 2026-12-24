@@ -20,23 +20,53 @@ public struct ChatComposer: View {
   @State private var contextPreview = false
   @State private var insideContext = false
   @State private var commandDown = false
-  @State private var dictating = false
   @State private var dropping = false
   @State private var handledFocus: Int?
+  @State private var menuKeys = ComposerMenuKeys()
+  /// The past chat that Return opens. Nil: the first one.
+  @State private var pastChat: String?
+  /// Where the harness control and the ring begin, and how wide the composer is. Their panels open above
+  /// them, but stay inside.
+  @State private var anchors: [ComposerMenu: CGFloat] = [:]
+  @State private var width: CGFloat = 0
+  private static let space = "composer"
   private var promptOwnsFocus = false
   private var running: Bool { state.working && !state.waiting }
   private var spring: Animation? { reduce ? nil : .spring(response: 0.22, dampingFraction: 0.88) }
   private var attached: Bool { !state.images.isEmpty || !state.textAttachments.isEmpty }
   private var hasContent: Bool {
-    !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || attached
+    // The words after `/resume` search. They are no message.
+    state.pastChats == nil && (!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || attached)
   }
   private var candidate: ComposerToken? {
-    guard focused, state.editable, menu == nil, dismissed != token else { return nil }
+    guard focused, state.editable, menu == nil, state.pastChats == nil, dismissed != token else {
+      return nil
+    }
     return token
   }
   private var suggestions: [OrcaComposerCommand] {
     guard let candidate else { return [] }
     return candidate.category == .file ? files : candidate.filter(state.availableCommands)
+  }
+
+  private var listsCommands: Bool { candidate.map { $0.category != .file } ?? false }
+  /// The menu of an Agent that has not answered yet says so, instead of staying away.
+  private var awaitsCommands: Bool {
+    listsCommands && state.commandsLoading && state.availableCommands.isEmpty
+  }
+
+  /// What `⌘W` closes first.
+  private enum OpenPanel { case menu, list, pastChats }
+  private var openPanel: OpenPanel? {
+    if menu != nil { return contextPreview ? nil : .menu }
+    if state.pastChats != nil { return .pastChats }
+    return suggestions.isEmpty && !awaitsCommands ? nil : .list
+  }
+
+  /// The best match, which can be a skill below every command.
+  private func preferredRow(for token: ComposerToken?) -> Int {
+    guard let token, token.category != .file else { return 0 }
+    return OrcaComposerCatalog.preferred(token.filter(state.availableCommands), query: token.query) ?? 0
   }
 
   public init(text: Binding<String>, state: ChatComposerState, actions: ChatComposerActions = .init()) {
@@ -80,13 +110,13 @@ public struct ChatComposer: View {
       placeholder: Self.placeholder,
       onFocus: { active in
         focused = active
-        if active { close() } else { dictating = false }
+        if active { close() }
       },
       onToken: { next in
         if token != next {
           token = next
           files = []
-          highlighted = 0
+          highlighted = preferredRow(for: next)
           dismissed = nil
         }
       }, onKey: handleKey,
@@ -119,8 +149,11 @@ public struct ChatComposer: View {
           editor.focus()
         }
       }
-      .glassSurface(
-        .composer(focused: focused || dropping), in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+      .liquidGlass(
+        in: RoundedRectangle(cornerRadius: 16, style: .continuous),
+        interactive: false,
+        focused: focused || dropping,
+        fallback: .composer(focused: focused || dropping)
       )
       .animation(reduce ? nil : .easeOut(duration: 0.14), value: focused)
       .background {
@@ -134,13 +167,19 @@ public struct ChatComposer: View {
           importImages: actions.importImages, enabled: state.canAttach && state.editable,
           targeted: $dropping)
       )
+      .onGeometryChange(for: CGFloat.self) {
+        $0.size.width
+      } action: {
+        width = $0
+      }
       .overlay(alignment: .topLeading) { popovers }
+      .coordinateSpace(.named(Self.space))
   }
 
   public var body: some View {
     content
       .animation(spring, value: menu)
-      .animation(spring, value: suggestions.isEmpty)
+      .animation(spring, value: openPanel)
       .animation(spring, value: attached)
       .animation(spring, value: state.currentOptions.interaction)
       .animation(spring, value: state.currentOptions.goal)
@@ -151,17 +190,44 @@ public struct ChatComposer: View {
         }
       }
       .onChange(of: text) { close() }
-      .onChange(of: state.commands) { highlighted = 0 }
+      // What the pointer alone holds open goes with it.
+      .onChange(of: openPanel, initial: true) { old, panel in
+        switch panel {
+        case .menu, .list: actions.menuChanged { dismissAll() }
+        case .pastChats: actions.menuChanged { actions.closePastChats() }
+        // A composer that appears has nothing to take back.
+        case nil: if old != nil { actions.menuChanged(nil) }
+        }
+      }
+      .onDisappear { actions.menuChanged(nil) }
+      .onChange(of: state.contextUsage == nil) { _, hidden in
+        // The ring leaves with its reading. Don't strand its panel or a hover it can no longer end.
+        guard hidden else { return }
+        if hover == .context { hover = nil }
+        if menu == .context { close() }
+      }
+      .onChange(of: state.availableCommands) { old, new in
+        guard let token, token.category != .file else { return }
+        highlighted =
+          ComposerSuggestions.follow(highlighted, from: token.filter(old), to: token.filter(new))
+          ?? preferredRow(for: token)
+      }
+      .onChange(of: state.pastChats == nil) { pastChat = nil }
+      .task(id: menu == .harness) { if menu == .harness { await actions.openHarness() } }
       .task(id: candidate) { await findFiles() }
+      .task(id: listsCommands) { if listsCommands { await actions.followCommands() } }
       .task(id: hover == .context || insideContext) { await showContextPreview() }
       .task(id: focusKey) { await claimFocus() }
   }
 
   private func toolbar(compact: Bool) -> some View {
     HStack(spacing: 4) {
-      tool("paperclip", "Attach image", action: actions.attach).disabled(!state.canAttach || !state.editable)
+      Button(action: actions.attach) {
+        DesignIcon("paperclip").foregroundStyle(glass.secondary).frame(width: 28, height: 28)
+      }.composerControl().fixedSize().help("Attach image").accessibilityLabel("Attach image")
+        .disabled(!state.canAttach || !state.editable)
       if let mode = state.currentOptions.permission {
-        pickerButton(.permission, permissionLabel(mode), symbol: permissionIcon(mode), compact: compact)
+        permissionButton(mode, compact: compact)
       }
       if state.currentOptions.interaction == "plan" {
         modeChip(
@@ -173,30 +239,21 @@ public struct ChatComposer: View {
       if let goal = state.currentOptions.goal {
         modeChip("/goal", detail: goal, remove: actions.clearGoal)
       }
-      if !running { Spacer(minLength: 4) }
-      if state.catalog != nil || state.modelLabel != nil {
-        pickerButton(
-          .model, modelTitle, symbol: state.currentOptions.fastMode == true ? "bolt.fill" : nil,
-          compact: compact)
+      if state.catalog != nil || state.modelLabel != nil || state.harness != nil {
+        HarnessControl(state: state, isOpen: menu == .harness, icon: actions.agentIcon) { present(.harness) }
+          .onHover { track(.harness, over: $0) }
+          .modifier(ComposerAnchor(space: Self.space) { anchors[.harness] = $0 })
       }
-      if let usage = state.currentOptions.contextPercent {
+      if let percent = state.contextUsage?.percent {
         Button {
           present(.context)
         } label: {
-          ComposerContextRing(value: usage).glassBox(menu == .context ? glass.hover : .clear, radius: 6)
-        }.composerControl().accessibilityLabel("Context usage").accessibilityValue("\(usage)%")
+          ComposerContextRing(value: percent).glassBox(menu == .context ? glass.hover : .clear, radius: 6)
+        }.composerControl().accessibilityLabel("Context usage").accessibilityValue("\(percent)%")
           .onHover { track(.context, over: $0) }
+          .modifier(ComposerAnchor(space: Self.space) { anchors[.context] = $0 })
       }
-      if running { Spacer(minLength: 2) }
-      if let dictate = actions.dictate, !running {
-        let active = state.dictating ?? dictating
-        tool(active ? "waveform" : "mic", active ? "Stop dictation" : "Dictate", active: active) {
-          close()
-          editor.focus()
-          dictating = !active
-          dictate()
-        }.disabled(!state.editable)
-      }
+      Spacer(minLength: 4)
       ComposerDeliveryControls(
         state: state, hasContent: hasContent, commandDown: commandDown,
         escapeShortcut: !focused && menu == nil && state.editable, submit: submit, stop: stop)
@@ -209,70 +266,76 @@ public struct ChatComposer: View {
     } label: {
       HStack(spacing: 4) {
         Text(verbatim: label).font(.chatMono(10))
-        if remove != nil { Image(systemName: "xmark").font(.system(size: 9)) }
+        if remove != nil { DesignIcon("x-close").foregroundStyle(glass.secondary) }
       }.foregroundStyle(glass.primary).padding(.horizontal, 8).frame(height: 24)
-        .glassBox(glass.track, radius: 4, stroke: glass.subtle)
+        .glassBox(glass.accentPrimarySoft, radius: 8)
     }.composerControl().fixedSize().disabled(!state.changeOptions || remove == nil)
       .help(detail).accessibilityLabel(remove == nil ? label : "Remove " + label)
       .transition(.opacity.combined(with: .scale(scale: 0.86, anchor: .leading)))
   }
 
-  private var modelTitle: String {
-    let label = state.modelLabel ?? state.currentModel?.label ?? "Model"
-    if let effort = state.effortLabel ?? state.effort { return label + " · " + effort }
-    return label
-  }
-
-  private func pickerButton(_ item: ComposerMenu, _ title: String, symbol: String?, compact: Bool)
-    -> some View
-  {
-    Button {
-      present(item)
+  private func permissionButton(_ mode: String, compact: Bool) -> some View {
+    let title = permissionLabel(mode)
+    return Button {
+      present(.permission)
     } label: {
       HStack(spacing: 4) {
-        if let symbol { Image(systemName: symbol).font(.system(size: 11)) }
-        if !compact || item == .model {
-          Text(verbatim: title).font(.chat(11, medium: true))
-            .lineLimit(1).truncationMode(.tail)
+        if mode == "accept-edits" || mode == "full-access" {
+          Image(systemName: permissionIcon(mode)).font(.system(size: 11)).foregroundStyle(glass.secondary)
+        } else {
+          DesignIcon("shield").foregroundStyle(glass.secondary)
         }
-        if !running {
-          Image(systemName: "chevron.down").font(.system(size: 8, weight: .medium))
-            .foregroundStyle(glass.tertiary)
+        if !compact {
+          Text(verbatim: title).font(.chat(11, medium: true)).lineLimit(1).truncationMode(.tail)
         }
-      }.foregroundStyle(glass.secondary)
+        // Its room stays while a turn runs, so nothing after it moves.
+        DesignIcon("chevron-down").foregroundStyle(glass.secondary).opacity(running ? 0.45 : 1)
+      }.foregroundStyle(glass.primary)
         .padding(.horizontal, compact ? 4 : 8).frame(height: 24)
         .glassBox(
-          item == .permission ? glass.track : .clear, radius: 8,
-          stroke: menu == item || hover == item ? glass.focus : .clear)
-    }.composerControl().help(title).accessibilityLabel(item.title).accessibilityValue(title)
-      .onHover { track(item, over: $0) }
+          glass.accentPrimarySoft, radius: 8,
+          stroke: menu == .permission || hover == .permission ? glass.focus : .clear)
+    }.composerControl().help(title).accessibilityLabel(ComposerMenu.permission.title)
+      .accessibilityValue(title).onHover { track(.permission, over: $0) }
   }
 
-  private func tool(_ symbol: String, _ title: String, active: Bool = false, action: @escaping () -> Void)
-    -> some View
-  {
-    Button(action: action) {
-      Image(systemName: symbol).font(.system(size: 14, weight: .regular))
-        .foregroundStyle(active ? glass.accent : glass.secondary)
-        .frame(width: 28, height: 28).glassBox(active ? glass.track : .clear, radius: 8)
-    }.composerControl().fixedSize().help(title).accessibilityLabel(title)
+  /// The left edge of a panel: on its control, but never past the composer's right side.
+  static func edge(_ anchor: CGFloat, panel: CGFloat, in width: CGFloat) -> CGFloat {
+    max(0, min(anchor, width - panel))
   }
 
   private var popovers: some View {
-    HStack(spacing: 0) {
+    ZStack(alignment: .bottomLeading) {
       if let menu {
-        if menu != .permission { Spacer(minLength: 0) }
-        ComposerChoices(menu: menu, state: state, actions: actions, dismiss: dismissAll)
-          .frame(maxWidth: menu == .context ? 248 : menu == .permission ? 208 : 276)
-          .id(menu)
-          .onHover { insideContext = menu == .context && $0 }
-          .background { ComposerEventRegion(outside: { if hover != menu { dismissAll() } }) }
+        let size: CGFloat =
+          switch menu {
+          case .permission: 208
+          case .harness: HarnessPanel.width
+          case .context: 248
+          }
+        Group {
+          if menu == .harness {
+            HarnessPanel(state: state, actions: actions, keys: menuKeys, dismiss: dismissAll)
+          } else {
+            ComposerChoices(menu: menu, state: state, actions: actions, dismiss: dismissAll)
+          }
+        }
+        .frame(width: size)
+        .id(menu)
+        .onHover { insideContext = menu == .context && $0 }
+        .background { ComposerEventRegion(outside: { if hover != menu { dismissAll() } }) }
+        .padding(.leading, Self.edge(anchors[menu] ?? 0, panel: size, in: width))
+        .transition(popupTransition)
+      } else if let chats = state.pastChats {
+        PastChatsPanel(chats: chats, highlighted: $pastChat, actions: actions, open: openPastChat)
           .transition(popupTransition)
-      } else if !suggestions.isEmpty {
-        ComposerSuggestions(items: suggestions, highlighted: $highlighted, insert: insert)
-          .frame(maxWidth: 340)
-          .background { ComposerEventRegion(outside: dismissAll) }
-          .transition(popupTransition)
+      } else if !suggestions.isEmpty || awaitsCommands {
+        ComposerSuggestions(
+          title: ComposerSuggestions.title(candidate), items: suggestions, highlighted: $highlighted,
+          insert: insert
+        )
+        .background { ComposerEventRegion(outside: dismissAll) }
+        .transition(popupTransition)
       }
     }.frame(maxWidth: .infinity, alignment: .leading)
       .fixedSize(horizontal: false, vertical: true)
@@ -284,17 +347,18 @@ public struct ChatComposer: View {
   }
 
   private func handleKey(_ key: ComposerKey) -> Bool {
+    if menu != nil, menuKeys.handle(key) { return true }
+    if menu == nil, let chats = state.pastChats, let isHandled = handlePastChats(key, chats) {
+      return isHandled
+    }
     let choices = suggestions
     switch key {
     case .steerHead:
       if let steer = actions.steerHead { Task { await steer() } }
       return true
     case .escape:
-      if menu != nil || !choices.isEmpty {
+      if menu != nil || !choices.isEmpty || awaitsCommands {
         dismissAll()
-      } else if dictating {
-        dictating = false
-        return false
       } else if running && state.canStop {
         stop()
       } else {
@@ -303,7 +367,8 @@ public struct ChatComposer: View {
       return true
     case .up, .down:
       guard !choices.isEmpty else { return false }
-      highlighted = (highlighted + (key == .up ? choices.count - 1 : 1)) % choices.count
+      highlighted =
+        OrcaComposerCatalog.step(from: highlighted, by: key == .up ? -1 : 1, in: choices) ?? highlighted
       return true
     case .tab where !choices.isEmpty, .submit(command: false) where !choices.isEmpty:
       guard choices.indices.contains(highlighted) else { return false }
@@ -318,6 +383,25 @@ public struct ChatComposer: View {
       }
       return true
     }
+  }
+
+  /// - Returns: Nil when the key means what it always does.
+  private func handlePastChats(_ key: ComposerKey, _ chats: ComposerPastChats) -> Bool? {
+    switch key {
+    case .escape: actions.closePastChats()
+    case .up, .down: pastChat = PastChatsPanel.step(pastChat, by: key == .up ? -1 : 1, in: chats.rows)
+    case .tab, .submit(command: false):
+      if let row = PastChatsPanel.row(pastChat, in: chats.rows) { openPastChat(row.id) }
+    case .submit: break
+    case .steerHead: return nil
+    }
+    return true
+  }
+
+  private func openPastChat(_ id: String) {
+    guard let chats = state.pastChats, chats.opening == nil, chats.rows.contains(where: { $0.id == id })
+    else { return }
+    Task { await actions.openPastChat(id) }
   }
 
   private func submit(_ delivery: OrcaChatDelivery) {
@@ -335,8 +419,12 @@ public struct ChatComposer: View {
   private func present(_ item: ComposerMenu) {
     dismissed = token
     let pin = item == .context && contextPreview
-    contextPreview = false
-    menu = menu == item && !pin ? nil : item
+    let isOpening = menu != item || pin
+    if isOpening, state.pastChats != nil { actions.closePastChats() }
+    // The arrow keys and Return reach the panel through the text view. Taking the keyboard closes menus.
+    if isOpening, item == .harness { editor.focus() }
+    close()
+    if isOpening { menu = item }
   }
 
   private func track(_ item: ComposerMenu, over: Bool) {
@@ -346,7 +434,7 @@ public struct ChatComposer: View {
   private func showContextPreview() async {
     let hovering = hover == .context || insideContext
     do { try await Task.sleep(for: .milliseconds(hovering ? 180 : 230)) } catch { return }
-    if hovering, menu == nil, suggestions.isEmpty {
+    if hovering, menu == nil, openPanel == nil {
       contextPreview = true
       menu = .context
     } else if !hovering, contextPreview {
@@ -355,6 +443,8 @@ public struct ChatComposer: View {
   }
 
   private func close() {
+    // A question nobody can see is a no.
+    if menu == .harness, state.harness?.question != nil { actions.dismissAgentQuestion() }
     contextPreview = false
     insideContext = false
     menu = nil
@@ -366,39 +456,22 @@ public struct ChatComposer: View {
   }
 
   private func insert(_ command: OrcaComposerCommand) {
-    guard let candidate, command.category == candidate.category, editor.insert(command, for: candidate) else {
-      return
-    }
+    // A slash lists the skills too. Only files keep a menu of their own.
+    guard let candidate, command.isAvailable,
+      (command.category == .file) == (candidate.category == .file), editor.insert(command, for: candidate)
+    else { return }
     if command.category == .skill { actions.selectSkill(command) }
+    if command == OrcaComposerCatalog.resume, candidate.isLeading { actions.openPastChats() }
     files = []
   }
 
-  /// Act on the host's focus request once. Take the keyboard while this chat is writable, wait while
-  /// it may still become writable, and retire the request when it lapses or a question owns the keyboard.
   private func claimFocus() async {
-    guard let request = state.focusRequest else { return }
-    var tries = 0
-    while true {
-      let decision = ComposerFocus.decide(
-        request, handled: handledFocus, writable: writable, promptOwnsFocus: promptOwnsFocus)
-      if decision == .idle { return }
-      if decision == .wait {
-        // A chat that becomes writable after the request lapses leaves the keyboard alone.
-        do {
-          try await Task.sleep(until: request.issued + ChatFocusRequest.lifetime, clock: .continuous)
-        } catch { return }
-        continue
-      }
-      if decision == .claim, editor.claimFocus() == .unavailable, tries < 6 {
-        // The editor can join the window a frame after the chat appears.
-        tries += 1
-        do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
-        continue
-      }
-      handledFocus = request.id
-      actions.focusHandled(request)
-      return
-    }
+    guard let request = state.focusRequest,
+      await ComposerFocus.settle(
+        request, handled: handledFocus, writable: writable, promptOwnsFocus: promptOwnsFocus, editor: editor)
+    else { return }
+    handledFocus = request.id
+    actions.focusHandled(request)
   }
 
   private func findFiles() async {
@@ -430,52 +503,16 @@ private struct ComposerDrop: ViewModifier {
   }
 }
 
-struct ComposerSuggestions: View {
-  let items: [OrcaComposerCommand]
-  @Binding var highlighted: Int
-  let insert: (OrcaComposerCommand) -> Void
-  @Environment(\.glassPalette) private var glass
+/// Tells where a control begins, so its panel can open above it.
+private struct ComposerAnchor: ViewModifier {
+  let space: String
+  let changed: (CGFloat) -> Void
 
-  var body: some View {
-    ScrollViewReader { proxy in
-      ScrollView {
-        VStack(spacing: 0) {
-          ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-            Button {
-              insert(item)
-            } label: {
-              HStack(spacing: 8) {
-                Image(systemName: icon(for: item)).frame(width: 16).foregroundStyle(glass.secondary)
-                Text(verbatim: item.token).font(.chatMono(11))
-                  .foregroundStyle(glass.primary).lineLimit(1).truncationMode(.middle).layoutPriority(1)
-                if let note = item.description {
-                  Text(verbatim: note).font(.chat(11)).foregroundStyle(glass.secondary).lineLimit(1)
-                    .truncationMode(.tail)
-                }
-                Spacer(minLength: 0)
-                if index == highlighted { Image(systemName: "return").font(.system(size: 10)) }
-              }.padding(.horizontal, 8).frame(height: 28).font(.system(size: 12))
-                .foregroundStyle(glass.secondary).glassBox(
-                  index == highlighted ? glass.track : .clear, radius: 6)
-            }.composerControl().onHover { if $0 { highlighted = index } }.id(index)
-          }
-        }
-      }.scrollIndicators(.never, axes: [.vertical, .horizontal])
-        .onChange(of: highlighted) { proxy.scrollTo(highlighted) }
-    }.frame(height: CGFloat(min(6, items.count) * 28)).composerPopup()
-  }
-
-  private func icon(for command: OrcaComposerCommand) -> String {
-    switch command.category {
-    case .skill: "wand.and.stars"
-    case .file: command.name.hasSuffix("/") ? "folder" : "doc"
-    case .command:
-      switch command.name {
-      case "plan": "checklist"
-      case "goal": "target"
-      case "compact": "arrow.down.right.and.arrow.up.left"
-      default: "terminal"
-      }
+  func body(content: Content) -> some View {
+    content.onGeometryChange(for: CGFloat.self) { [space] in
+      $0.frame(in: .named(space)).minX
+    } action: {
+      changed($0)
     }
   }
 }

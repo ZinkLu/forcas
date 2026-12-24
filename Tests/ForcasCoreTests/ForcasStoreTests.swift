@@ -27,7 +27,7 @@ private final class InMemoryCredentialStore: CredentialStoring {
   }
 }
 
-private struct StubRuntimeDiscoverer: LocalRuntimeDiscovering {
+struct StubRuntimeDiscoverer: LocalRuntimeDiscovering {
   let runtime: DiscoveredLocalRuntime?
 
   func discoverLocal() -> DiscoveredLocalRuntime? {
@@ -35,7 +35,7 @@ private struct StubRuntimeDiscoverer: LocalRuntimeDiscovering {
   }
 }
 
-private actor MockUnixTransport: OrcaUnaryRpcTransport {
+actor MockUnixTransport: OrcaUnaryRpcTransport {
   struct RecordedCall: Sendable {
     let method: String
     let params: [String: JSONValue]?
@@ -92,6 +92,22 @@ actor MockWebSocketTransport: OrcaStreamingRpcTransport {
     shouldFailConnect = shouldFail
   }
 
+  private(set) var connects = 0
+  private var holdsConnect = false
+  private var held: [CheckedContinuation<Void, Never>] = []
+  private var failsAfterStatus = false
+
+  /// A held attempt neither succeeds nor fails, and ignores cancellation and `disconnect`.
+  func setHoldConnect(_ hold: Bool) { holdsConnect = hold }
+
+  func releaseHeldConnects() {
+    for attempt in held { attempt.resume() }
+    held = []
+  }
+
+  /// The next status answer is the last thing this socket delivers.
+  func failAfterStatus() { failsAfterStatus = true }
+
   func on(_ method: String, handler: @escaping @Sendable ([String: JSONValue]?) throws -> JSONValue) {
     handlers[method] = handler
   }
@@ -101,6 +117,8 @@ actor MockWebSocketTransport: OrcaStreamingRpcTransport {
   }
 
   func connect() async throws {
+    connects += 1
+    if holdsConnect { await withCheckedContinuation { held.append($0) } }
     if shouldFailConnect {
       stateHandler?(.failed("mock connect failed"))
       throw OrcaRpcError.closed
@@ -130,6 +148,10 @@ actor MockWebSocketTransport: OrcaStreamingRpcTransport {
         if method == "agentSession.history" { cancelledHistory.append(id) }
         throw error
       }
+    }
+    if failsAfterStatus, method == "status.get" {
+      failsAfterStatus = false
+      stateHandler?(.failed("closed after its last answer"))
     }
     if let handler = handlers[method] {
       return try handler(params)
@@ -188,10 +210,12 @@ private final class MockTransportFactory: OrcaTransportCreating {
   }
 }
 
-private actor MockServeProcessManager: ServeProcessManaging {
+actor MockServeProcessManager: ServeProcessManaging {
   var launchCount = 0
   var terminateCount = 0
-  var errorToThrow: (any Error)?
+  let errorToThrow: (any Error)?
+
+  init(failure: (any Error)? = nil) { errorToThrow = failure }
 
   func launchAndAwaitReadiness(
     discoverer: any LocalRuntimeDiscovering,
@@ -267,7 +291,7 @@ final class ForcasStoreTests: XCTestCase {
     XCTAssertFalse(store.terminal.controlling)
   }
 
-  func testConnectsViaSavedKeychainPairingSubscribesAndProcessesLiveStatusStream() async {
+  func testConnectsViaSavedPairingSubscribesAndProcessesLiveStatusStream() async {
     let creds = InMemoryCredentialStore(initial: sampleOffer)
     let unix = MockUnixTransport()
     let ws = MockWebSocketTransport()
@@ -517,6 +541,20 @@ final class ForcasStoreTests: XCTestCase {
     XCTAssertNotNil(draft.deliveryWarning)
     XCTAssertFalse(store.canSubmit(.steer))
     draft.acknowledgeDeliveryWarning()
+    // An Agent that compacts turns a steer down. Once the turn is another one, Orca decides what it means.
+    await ws.on("agentSession.history") { _ in
+      [
+        "page": [
+          "sessionId": "s", "fence": 3, "working": true,
+          "activity": ["text": "Compacting the conversation"]
+        ]
+      ]
+    }
+    await store.submit(draft, delivery: .steer)
+    let held = await ws.calls.filter { $0.method == "agentSession.send" }
+    XCTAssertEqual(held.count, 3)
+    XCTAssertEqual(draft.text, "keep this")
+    XCTAssertEqual(store.lastErrorMessage, ChatConfigurationError.compacting.localizedDescription)
     await ws.on("agentSession.history") { _ in
       [
         "page": [
@@ -527,7 +565,7 @@ final class ForcasStoreTests: XCTestCase {
     }
     await store.submit(draft, delivery: .steer)
     let after = await ws.calls.filter { $0.method == "agentSession.send" }
-    XCTAssertEqual(after.count, 3)
+    XCTAssertEqual(after.count, 4)
     XCTAssertEqual(draft.text, "keep this")
   }
 
@@ -1483,6 +1521,38 @@ extension ForcasStoreTests {
     XCTAssertFalse(calls.contains { ["bots.update", "agentSession.create"].contains($0.method) })
   }
 
+  func testARefusedChatSaysWhyAndOnlyALostAnswerIsUncertain() async throws {
+    let factory = RoutedFactory(
+      unix: MockUnixTransport(), first: MockWebSocketTransport(), second: MockWebSocketTransport())
+    let ws = factory.first
+    await preparePeer(ws, marker: "east")
+    await preparePeer(factory.second, marker: "west")
+    await ws.on("bots.agentChoices") { _ in ["newChatAgents": [["agent": "test"]]] }
+    let root = peerRoot(factory)
+    defer { root.stop() }
+    let (host, _) = try await paired(root)
+    let session = host.session
+    await root.directory.open(try XCTUnwrap(session.bots.first), on: host)
+    session.beginChatCreation()
+    let form = try XCTUnwrap(session.creation)
+    await session.loadAgents(for: form)
+    XCTAssertTrue(form.ready)
+    let unclear = "Couldn’t confirm creation. Refresh the sidebar before retrying."
+    let cases: [(OrcaRpcError, String)] = [
+      (.rpcError(code: "runtime_error", message: "Test is signed out."), "Test is signed out."),
+      (.rpcError(code: "runtime_error", message: "agent_missing"), "Orca didn’t start the chat."),
+      (.rpcError(code: "agent_session_operation_unknown", message: "Nobody knows."), unclear),
+      (.timeout, unclear), (.closed, unclear)
+    ]
+    for (error, words) in cases {
+      await ws.on("bots.session.start") { _ in throw error }
+      await session.createChat(form)
+      XCTAssertEqual(form.error, words)
+      XCTAssertTrue(session.creation === form)
+      XCTAssertFalse(form.busy)
+    }
+  }
+
   func testDeniedOrWithdrawnAgentListingCannotCreateFromOldSelection() async throws {
     let factory = RoutedFactory(
       unix: MockUnixTransport(), first: MockWebSocketTransport(), second: MockWebSocketTransport())
@@ -1772,7 +1842,7 @@ extension ForcasStoreTests {
     await ws.on("terminal.list") { _ in ["terminals": []] }
   }
 
-  func testCompanionCloseRetainsOnlyOwningBranchAndPersistsPin() async throws {
+  func testCompanionCloseRetainsOnlyOwningBranchAndAPinEndsWithTheApp() async throws {
     let factory = RoutedFactory(
       unix: MockUnixTransport(), first: MockWebSocketTransport(), second: MockWebSocketTransport())
     await prepareCompanionPeer(factory.first, marker: "east")
@@ -1802,18 +1872,12 @@ extension ForcasStoreTests {
     XCTAssertNotNil(app.snapshot.row(other))
     app.rebuild()
     XCTAssertNotNil(app.snapshot.parent(branch))
-    app.togglePin(branch)
-    XCTAssertEqual(app.retainedContext, branch)
-    XCTAssertTrue(app.retention.pinned.contains(try XCTUnwrap(branch.groupKey)))
     await app.select(other)
+    XCTAssertNil(app.snapshot.parent(branch)?.branches.first { $0.id == branch }, "an empty group goes")
     XCTAssertTrue(app.session === west.session)
     let restored = CompanionStore(primary: root, preferences: prefs)
     restored.rebuild()
-    XCTAssertTrue(
-      restored.snapshot.parent(branch)?.branches.first(where: { $0.id == branch })?.pinned == true)
-    restored.togglePin(branch)
-    XCTAssertNotNil(restored.snapshot.parent(branch))
-    restored.sidebarAction()
+    XCTAssertNil(prefs.lists["companion.pins"])
     XCTAssertNil(restored.snapshot.parent(branch))
     XCTAssertTrue(restored.quickJump("main").contains { $0.id == .show(branch) })
     let eastRequests = await factory.first.calls.filter { $0.method == "session.tabs.close" }
@@ -1880,6 +1944,69 @@ extension ForcasStoreTests {
     XCTAssertNil(app.commandInfo[key])
     XCTAssertNil(app.sshSessions[key])
     XCTAssertEqual(app.snapshot.terminals.flatMap(\.rows).first?.title, "scratch")
+  }
+
+  func testATerminalOnAnSSHHostTakesThisMacsAliasAndNeverAWorktree() async throws {
+    let unix = MockUnixTransport()
+    let live = MockWebSocketTransport()
+    let store = peerRoot(.init(unix: unix, first: live, second: MockWebSocketTransport()))
+    defer { store.stop() }
+    let shell: JSONValue = [
+      "handle": "tty", "executionHostId": "local", "worktreeId": "global-floating-terminal",
+      "connected": true, "writable": true, "ptyId": "pty", "incarnationId": "i"
+    ]
+    let answers: [String: JSONValue] = [
+      "status.get": ["runtimeId": "local-rt"], "bots.list": ["bots": []],
+      "project.list": ["projects": [["id": "p", "displayName": "App"]]],
+      "worktree.ps": [
+        "worktrees": [["worktreeId": "far", "hostId": "ssh:box", "projectId": "p", "displayName": "main"]]
+      ],
+      "ssh.listTargetSummaries": ["targets": [["id": "box", "label": "Box", "connected": true]]],
+      "terminal.list": ["terminals": []]
+    ]
+    for (method, answer) in answers {
+      await unix.on(method) { _ in answer }
+      await live.on(method) { _ in answer }
+    }
+    await live.on("terminal.list") { _ in ["terminals": [shell]] }
+    await live.on("terminal.create") { _ in ["terminal": shell] }
+    let code = try JSONEncoder().encode(sampleOffer).base64EncodedString()
+      .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+      .replacingOccurrences(of: "=", with: "")
+    await unix.on("pairing.createOffer") { _ in
+      ["available": true, "pairingUrl": .string("orca://pair?code=" + code)]
+    }
+    await store.connectBestAvailable()
+    await store.reloadWorkspaces()
+    let app = CompanionStore(primary: store, preferences: TestPreferences())
+    let source = try XCTUnwrap(app.source)
+    await app.refreshTerminals(on: source, includeHosts: true)
+    let host = source.id + "|ssh:box"
+    XCTAssertTrue(app.hosts.contains { $0.id == host })
+    XCTAssertNotNil(app.tree(source.id, .init(host: "ssh:box", worktree: "far")))
+
+    // Without an alias of its own this Mac can't reach it, and nobody asked for the worktree.
+    for aliases in [[], [SSHHost(alias: "other")]] {
+      app.aliases = aliases
+      app.error = nil
+      await app.createTerminal(in: .host(host))
+      XCTAssertEqual(
+        app.error, "Add this host to ~/.ssh/config, or open a terminal in one of its worktrees")
+      XCTAssertNil(app.selection)
+    }
+    let early = await unix.calls.map(\.method) + live.calls.map(\.method)
+    XCTAssertFalse(early.contains("terminal.create"))
+
+    await unix.on("ssh.listEditableTargets") { _ in
+      ["targets": [["id": "box", "configHost": "box", "host": "box.example", "port": 22, "username": "me"]]]
+    }
+    app.aliases = [SSHHost(alias: "box", hostname: "box.example", user: "me")]
+    await app.createTerminal(in: .host(host))
+    XCTAssertNil(app.error)
+    XCTAssertEqual(app.selection, .terminal(host: "alias:box", handle: "tty"))
+    let made = await live.calls.filter { $0.method == "terminal.create" }
+    XCTAssertEqual(made.map { $0.params?["worktree"] }, ["id:global-floating-terminal"])
+    XCTAssertEqual(made.map { $0.params?["command"] }, ["exec /usr/bin/ssh -- box"])
   }
 
   func testCompanionCreatedTerminalStaysOnSelectedServerAndRetainsLastHost() async throws {
@@ -2083,6 +2210,10 @@ extension ForcasStoreTests {
           [
             "handle": "retired", "ptyId": "b", "worktreeId": "main", "executionHostId": "local",
             "connected": true, "exitCode": 0
+          ],
+          [
+            "handle": "shell", "ptyId": "c", "worktreeId": "global-floating-terminal",
+            "executionHostId": "local", "connected": true, "worktreePath": "/tmp"
           ]
         ]
       ]
@@ -2101,14 +2232,15 @@ extension ForcasStoreTests {
     defer { app.stop() }
     app.start()
     try await eventually {
-      guard app.snapshot.bots.first?.rows.count == 2, app.snapshot.terminals.first?.rows.count == 1,
+      guard app.snapshot.bots.first?.entries.count == 2, app.snapshot.terminals.first?.rows.count == 1,
         app.primary.navigation.catalog != nil
       else { return false }
       return await ws.calls.contains { $0.method == "accounts.list" }
     }
     await app.prefetchAll()
     let bot = try XCTUnwrap(app.snapshot.bots.first)
-    XCTAssertEqual(bot.rows.map(\.activity), [.unread, .working])
+    XCTAssertEqual(bot.main?.activity, .unread)
+    XCTAssertEqual(bot.rows.map(\.activity), [.working])
     XCTAssertEqual(bot.header.activity, .working)
     XCTAssertEqual(app.primary.workingRows.first?.activeSessionId, "other")
     XCTAssertEqual(app.snapshot.terminals.first?.rows.first?.activity, .idle)
@@ -2128,14 +2260,14 @@ extension ForcasStoreTests {
     XCTAssertFalse(methods.contains { $0.hasPrefix("files.") || $0.hasPrefix("git.") })
     XCTAssertTrue(
       Set(subscriptions).isDisjoint(with: [
-        "agentSession.subscribe", "terminal.subscribe",
-        "accounts.subscribe"
+        "agentSession.subscribe", "terminal.subscribe"
       ]))
-    XCTAssertEqual(index.filter { $0.method == "accounts.list" }.map(\.params), [[:]])
+    XCTAssertEqual(index.filter { $0.method == "accounts.list" }.map(\.params), [["refreshUsage": false]])
     await app.subscriptions.refresh(app.directory)
     await app.subscriptions.refresh(app.directory)
     let quota = await ws.calls.filter { $0.method == "accounts.list" }
     XCTAssertEqual(quota.compactMap { $0.params?["refreshStaleUsage"] }, [true])
+    XCTAssertEqual(quota.map { $0.params?["refreshUsage"] }, [false, false])
     try await eventually { await ws.subscribedMethods.contains("accounts.subscribe") }
   }
 
@@ -2166,7 +2298,7 @@ extension ForcasStoreTests {
       ]
     }
     app.start()
-    try await eventually { app.snapshot.bots.first?.rows.count == 2 }
+    try await eventually { app.snapshot.bots.first?.entries.count == 2 }
     let home = CompanionTarget.bot(source: "primary", bot: "same", chat: "sid")
     let second = CompanionTarget.bot(source: "primary", bot: "same", chat: "other")
     await app.select(home)
@@ -2221,7 +2353,7 @@ extension ForcasStoreTests {
     defer { app.stop() }
     app.start()
     try await eventually {
-      guard app.snapshot.bots.first?.rows.count == 2 else { return false }
+      guard app.snapshot.bots.first?.entries.count == 2 else { return false }
       return await ws.subscribedMethods.contains("runtime.clientEvents.subscribe")
     }
     let home = CompanionTarget.bot(source: "primary", bot: "same", chat: "sid")
@@ -2240,7 +2372,7 @@ extension ForcasStoreTests {
         ]
       ])
     try await eventually { app.snapshot.row(second)?.activity == .needsYou }
-    XCTAssertEqual(app.snapshot.bots.first?.rows.count, 2)
+    XCTAssertEqual(app.snapshot.bots.first?.entries.count, 2)
     XCTAssertEqual(app.selected?.activity, .idle)
     await ws.emit(
       method: "agentSession.subscribeStatus",
@@ -2373,7 +2505,7 @@ extension ForcasStoreTests {
     defer { app.stop() }
     app.start()
     try await eventually {
-      guard app.snapshot.bots.first?.rows.count == 2, app.primary.navigation.catalog != nil else {
+      guard app.snapshot.bots.first?.entries.count == 2, app.primary.navigation.catalog != nil else {
         return false
       }
       return await ws.subscribedMethods.contains("runtime.clientEvents.subscribe")
@@ -2714,7 +2846,7 @@ extension ForcasStoreTests {
       ["page": ["sessionId": params?["sessionId"] ?? .null, "items": [], "working": false, "fence": 2]]
     }
     app.start()
-    try await eventually { app.snapshot.bots.first?.rows.count == 2 }
+    try await eventually { app.snapshot.bots.first?.entries.count == 2 }
     await app.select(.bot(source: "primary", bot: "same", chat: "sid"))
     let store = app.session
     XCTAssertEqual(store.activeSessionId, "sid")
@@ -2838,9 +2970,18 @@ extension ForcasStoreTests {
       "agent-session.structured.registered-agents.v1", "agent-session.structured.claude.v1",
       "agent-session.structured.client-launch-mode.v1", OrcaRequestMarker.capability,
       "agent-session.background-task-stop.v1", "agent-session.background-task-row-stop.v1",
-      "agent-session.background-task-child-views.v1", "orchestration.person-approvals.v1"
+      "agent-session.background-task-child-views.v1", "orchestration.person-approvals.v1",
+      "agent-session.commands-on-request.v1", "aiVault.chat-rows.v1", "bots.item-waiting.v1",
+      "bots.persistent-needs-you.v1", "agent.launch.v2"
     ] {
       XCTAssertTrue(advertised.contains(required), required)
+    }
+    // Orca would send what no view draws yet.
+    for early in [
+      "items.wait-ended.v1", "bots.item-reassign.v1", "accounts.usage-updates.v1",
+      "agent.launch.unstarted-tab.v1", "agent.launch.prompt-unconfirmed.v1"
+    ] {
+      XCTAssertFalse(advertised.contains(early), early)
     }
     XCTAssertTrue(LiveOrcaTransportFactory().makeWebSocketClient(offer: sampleOffer) is WebSocketRpcClient)
   }
@@ -3173,5 +3314,182 @@ extension ForcasStoreTests {
     let approvals = calls.filter { $0.method == "agentSession.respondToApproval" }.compactMap(\.params)
     XCTAssertEqual(approvals.map { $0["optionId"] }, ["yes"])
     XCTAssertEqual(ForcasStore.legacyAnswer([.init(questionID: "8", other: "")], grouped: false), "8:")
+  }
+}
+
+// MARK: - Context usage on a live stream
+
+extension ForcasStoreTests {
+  func testContextUsageFollowsTheSubscribedStreamAndItsSuccessor() async throws {
+    let ws = MockWebSocketTransport()
+    let store = await piStore(ws)
+    defer { store.stop() }
+    await restoreStructuredHistory(ws)
+    await store.openBotChat(try XCTUnwrap(store.bots.first), selecting: "sid")
+    try await eventually { await self.subscribeCount(ws) == 1 }
+    let draft = store.activeDraft
+    let stream = "agentSession.subscribe"
+    let cursor: JSONValue = ["epoch": "e", "sequence": 9]
+    func count(_ tokens: Int64, at time: Int64) -> JSONValue {
+      [
+        "used": [
+          "kind": "report", "usedTokens": .int(tokens), "windowTokens": 200_000,
+          "percentage": .int(tokens / 2000), "categories": [], "capturedAt": .int(time)
+        ]
+      ]
+    }
+    func push(_ usage: JSONValue) -> JSONValue {
+      [
+        "type": "batch", "sessionId": "sid", "contextUsage": usage,
+        "batch": ["cursor": cursor, "items": [], "removedItemIds": [], "submissions": []]
+      ]
+    }
+    let turn: JSONValue = [
+      "kind": "turn", "turnId": "1", "state": "running", "contextUsage": count(84000, at: 10)
+    ]
+    await ws.emit(
+      method: stream,
+      result: [
+        "type": "snapshot", "sessionId": "sid",
+        "page": [
+          "sessionId": "sid", "epoch": "e", "liveCursor": cursor, "working": true, "items": [],
+          "actionablePromptIds": [], "latestTurn": ["itemId": "turn", "observedAt": 1, "turn": turn]
+        ]
+      ])
+    try await eventually { draft.contextUsage?.tokens == 84000 }
+    await ws.emit(method: stream, result: push(count(110_000, at: 20)))
+    try await eventually { draft.contextUsage?.tokens == 110_000 }
+
+    // Only the host can say whether a push from the last stream still holds.
+    await ws.finish(method: stream)
+    try await eventually { await self.subscribeCount(ws) == 2 }
+    try await eventually { draft.contextUsage?.tokens == 84000 }
+    await ws.emit(method: stream, result: push(count(112_000, at: 30)))
+    try await eventually { draft.contextUsage?.tokens == 112_000 }
+    XCTAssertTrue(store.activeDraft === draft)
+  }
+}
+
+// MARK: - Naming the Agent of every send
+
+extension ForcasStoreTests {
+  private static let switching: JSONValue = [
+    "capabilities": [
+      "agent-session.switch-provider.v2", "agent-session.staged-target-selection.v1",
+      "agent-session.send-selection.v1", "agent-session.structured.registered-agents.v1",
+      "agent-session.queued-messages.v2"
+    ]
+  ]
+
+  /// A Codex chat whose tab still says `test`, so a wrong source for the Agent shows up at once.
+  private func codexChat(
+    _ ws: MockWebSocketTransport, host: JSONValue, working: Bool = false, status: Bool = true
+  ) async throws -> ForcasStore {
+    let store = await piStore(ws)
+    await ws.on("status.get") { _ in host }
+    await ws.on("agentSession.agents") { _ in
+      ["agents": [["agent": "codex", "capabilities": ["steering": "inject"]]]]
+    }
+    await ws.on("agentSession.history") { params in
+      [
+        "page": [
+          "sessionId": params?["sessionId"] ?? "sid", "working": .bool(working), "fence": 3, "items": [],
+          "actionablePromptIds": [],
+          "latestTurn": ["itemId": "t", "turn": ["turnId": "turn", "userItemId": "u", "state": "running"]]
+        ]
+      ]
+    }
+    if status {
+      await ws.emit(
+        method: "agentSession.subscribeStatus",
+        result: [
+          "type": "snapshot",
+          "sessions": [
+            [
+              "sessionId": "sid", "workspaceId": "shared", "agent": "codex",
+              "status": .string(working ? "working" : "idle"), "updatedAt": 10,
+              "stagedTargetSelection": ["agent": "claude", "changedBy": ["at": 1, "via": "composer"]]
+            ]
+          ]
+        ])
+      try await eventually { store.sessionStatuses["sid"]?.publishedAgent == "codex" }
+    }
+    await store.openBotChat(try XCTUnwrap(store.bots.first), selecting: "sid")
+    await store.loadFollowUps(for: store.activeDraft)
+    return store
+  }
+
+  private func sends(_ ws: MockWebSocketTransport) async -> [[String: JSONValue]] {
+    await ws.calls.filter { $0.method == "agentSession.send" }.compactMap(\.params)
+  }
+
+  func testMessageQueueAndSteerStayWithTheChatsAgentDespiteAnotherStagedPick() async throws {
+    for delivery in [OrcaChatDelivery.message, .queue, .steer] {
+      let ws = MockWebSocketTransport()
+      let store = try await codexChat(ws, host: Self.switching, working: delivery != .message)
+      defer { store.stop() }
+      let draft = store.activeDraft
+      draft.text = "Hi"
+      XCTAssertTrue(store.canSubmit(delivery), "\(delivery)")
+      await store.submit(draft, delivery: delivery)
+      let sent = await sends(ws)
+      XCTAssertEqual(sent.count, 1, "\(delivery)")
+      var fields = try XCTUnwrap(sent.first)
+      XCTAssertEqual(fields["targetSelection"], ["agent": "codex"], "\(delivery)")
+      XCTAssertNil(fields["optionsAgent"])
+      XCTAssertEqual(fields["delivery"], delivery == .queue ? "queue-if-active" : nil)
+      let envelope = fields.removeValue(forKey: "envelope")
+      XCTAssertEqual(
+        envelope?["payloadFingerprint"]?.stringValue,
+        CanonicalFingerprint.payloadFingerprint(
+          method: "agentSession.send", sessionId: "sid", fields: fields))
+      XCTAssertNotNil(fields["targetSelection"], "The hash has to cover the Agent")
+    }
+  }
+
+  func testAModelChoiceIsSentWithTheAgentItBelongsTo() async throws {
+    let ws = MockWebSocketTransport()
+    let store = try await codexChat(ws, host: Self.switching)
+    defer { store.stop() }
+    let draft = store.activeDraft
+    await store.loadModels(for: draft)
+    await store.choose(.init(model: "pi", effort: "persistent"), for: draft)
+    draft.text = "Hi"
+    await store.submit(draft)
+    let sent = await sends(ws)
+    XCTAssertEqual(sent.first?["selection"], ["model": "pi", "effort": "persistent"])
+    XCTAssertEqual(sent.first?["optionsAgent"], "codex")
+    XCTAssertEqual(sent.first?["targetSelection"], ["agent": "codex"])
+  }
+
+  func testOlderHostsAndChatsWithoutAStatusGetNeitherField() async throws {
+    let older: JSONValue = ["capabilities": ["agent-session.send-selection.v1"]]
+    for (host, status) in [(older, true), (Self.switching, false)] {
+      let ws = MockWebSocketTransport()
+      let store = try await codexChat(ws, host: host, status: status)
+      defer { store.stop() }
+      store.activeDraft.text = "Hi"
+      await store.submit(store.activeDraft)
+      let sent = await sends(ws)
+      XCTAssertEqual(sent.count, 1)
+      XCTAssertNil(sent.first?["targetSelection"])
+      XCTAssertNil(sent.first?["optionsAgent"])
+    }
+  }
+
+  func testNothingIsSentWhileTheHostsAbilitiesAreUnknown() async throws {
+    let ws = MockWebSocketTransport()
+    let store = try await codexChat(ws, host: Self.switching)
+    defer { store.stop() }
+    // A new connection has not said yet whether it can name an Agent.
+    store.connectionID = UUID()
+    await ws.on("status.get") { _ in throw OrcaRpcError.timeout }
+    store.activeDraft.text = "Keep me"
+    await store.submit(store.activeDraft)
+    let sent = await sends(ws)
+    XCTAssertTrue(sent.isEmpty)
+    XCTAssertEqual(store.activeDraft.text, "Keep me")
+    XCTAssertNotNil(store.lastErrorMessage)
+    XCTAssertFalse(store.isSendingMessage)
   }
 }

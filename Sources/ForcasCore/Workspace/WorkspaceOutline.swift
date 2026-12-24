@@ -19,6 +19,8 @@ public final class WorkspaceOutline: ObservableObject {
   @Published public private(set) var tabs: [OrcaWorkspace.Key: [OrcaWorkspaceTab]] = [:]
   @Published public private(set) var issues: [Node: String] = [:]
   private var tickets: [Node: UUID] = [:]
+  /// Trees whose tabs were listed before a paired host dropped.
+  private var keptTabs = Set<OrcaWorkspace.Key>()
 
   @discardableResult
   public func toggle(_ node: Node) -> Bool {
@@ -56,6 +58,7 @@ public final class WorkspaceOutline: ObservableObject {
 
   func install(_ rows: [OrcaWorkspaceTab], tree: OrcaWorkspace.Key, issue: String? = nil) {
     tickets[.worktree(tree)] = nil
+    keptTabs.remove(tree)
     if tabs[tree] != rows { tabs[tree] = rows }
     setIssue(issue, for: .worktree(tree))
   }
@@ -99,12 +102,23 @@ public final class WorkspaceOutline: ObservableObject {
     }
   }
 
-  func invalidate(reset: Bool = false) {
+  /// A paired host that dropped keeps its last known rows until it answers again.
+  func invalidate(reset: Bool = false, keepingRows: Bool = false) {
     tickets.removeAll()
-    if !tabs.isEmpty { tabs = [:] }
-    if !chats.isEmpty { chats = [:] }
+    keptTabs = keepingRows ? Set(tabs.keys) : []
+    if !keepingRows {
+      if !tabs.isEmpty { tabs = [:] }
+      if !chats.isEmpty { chats = [:] }
+    }
     if !issues.isEmpty { issues = [:] }
     if reset && !expanded.isEmpty { expanded = [] }
+  }
+
+  /// The first worktree index of a new connection is newer than any tabs kept from the last one.
+  func expireKeptTabs() {
+    guard !keptTabs.isEmpty else { return }
+    tabs = tabs.filter { !keptTabs.contains($0.key) }
+    keptTabs = []
   }
 }
 

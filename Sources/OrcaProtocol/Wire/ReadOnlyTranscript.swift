@@ -12,11 +12,12 @@ extension OrcaWorkspace {
         let session = row["orcaSessionId"]?.stringValue, !session.isEmpty,
         seen.insert(session).inserted
       else { return nil }
-      let name = row["title"]?.stringValue ?? row["agent"]?.stringValue
+      let rowAgent = row.agentIdentifier()
+      let name = row["title"]?.stringValue ?? rowAgent
       return OrcaBotChatRow(
         id: session, title: name, lastActivityAt: row["updatedAt"]?.doubleValue ?? 0,
         lastAsked: nil, lastSaid: nil, home: false, closed: false,
-        agent: row["agent"]?.stringValue)
+        agent: rowAgent)
     }
   }
 }

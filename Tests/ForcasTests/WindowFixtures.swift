@@ -10,27 +10,27 @@ import XCTest
 extension WindowSceneTests {
   func window(_ name: String) async throws -> CompanionUI {
     let minimal = name.hasPrefix("minimal-")
-    let workers = ["minimal-bot-hover", "bot-workers"].contains(name)
     let mode: CompanionMode =
       name.hasPrefix("terminal")
       ? .term : name.hasPrefix("project-") || name.hasSuffix("files") ? .projects : .bots
     let bots = botGroups(
-      workers: workers,
-      attention: ["approvals", "unfocused", "high-contrast", "solid", "high-contrast-solid"].contains(name)
-        || workers || name == "bot-sessions")
+      attention: [
+        "approvals", "unfocused", "high-contrast", "solid", "high-contrast-solid", "bot-workers",
+        "bot-sessions", "minimal-bot-hover"
+      ].contains(name))
     let terminal = CompanionGroup(
       header: .init(.host("box"), title: "lab-1", icon: .host(local: false)),
-      rows: [.init(RenderExamples.terminal, title: "swift test", icon: .asset("swift"))], pinned: true)
+      rows: [.init(RenderExamples.terminal, title: "swift test", icon: .asset("swift"))])
     let ui = try await RenderExamples.window(
       mode, minimal: minimal,
       snapshot: .init(
-        bots: name == "bot-workers" ? [bots[0]] : bots, projects: RenderExamples.projects(),
-        terminals: [terminal], hosts: RenderExamples.hosts))
+        bots: bots, projects: RenderExamples.projects(), terminals: [terminal],
+        hosts: RenderExamples.hosts))
     switch name {
     case "minimal-bot-hover":
-      ui.hover.enter(bots[0].id, anchor: CGRect(x: 4, y: 192, width: 36, height: 36), immediate: true)
-    case "project-add": ui.overlay = .newSession(RenderExamples.project, worktree: false)
-    case "bot-add": ui.overlay = .newSession(bots[0].id, worktree: false)
+      ui.hover.enter(bots[0].id, anchor: CGRect(x: 4, y: 148, width: 28, height: 28), immediate: true)
+    case "project-add": ui.launch(.row(RenderExamples.project), beside: Self.add)
+    case "bot-add": ui.launch(.row(bots[0].id), beside: Self.add)
     case "subscriptions": ui.overlay = .subscriptions
     case "ports": ui.overlay = .ports
     case "create-bot": ui.overlay = .addBot
@@ -45,59 +45,34 @@ extension WindowSceneTests {
     return ui
   }
 
-  private func botGroups(workers: Bool, attention: Bool) -> [CompanionGroup] {
+  /// The + of the first row.
+  private static let add = CGRect(x: 200, y: 92, width: 24, height: 24)
+
+  private func botGroups(attention: Bool) -> [CompanionGroup] {
     let samples = RenderExamples.bots()
-    var reads = ReadMarkers()
-    let tree = SidebarWorkers(tree: Self.tree(), key: "sample", reads: &reads, viewing: false)
     let row = CompanionRow(
-      RenderExamples.chat, title: workers ? "Forcas v2 protocol" : "Transcript speed",
-      icon: .asset("chat-bubble"), activity: attention ? .needsYou : .working,
-      updated: 8, agent: "claude", workers: workers ? tree : nil)
-    let chats = [row, samples[0].rows[1]]
+      RenderExamples.chat, title: "Transcript speed", icon: .asset("chat-bubble"),
+      activity: attention ? .needsYou : .working, updated: 8, agent: "claude")
     let secondary = CompanionRow(
       samples[1].rows[0].id, title: "Story Table merge", icon: .asset("chat-bubble"), activity: .needsYou)
     let first = CompanionRow(
       samples[0].id, title: "forcass", icon: samples[0].header.icon, activity: row.activity, updated: 8)
     let unread = CompanionRow(samples[2].id, title: "puzle-bot", icon: .asset("layers"), activity: .unread)
+    let working = CompanionRow(
+      samples[3].id, title: samples[3].header.title, icon: samples[3].header.icon, activity: .working)
     return [
-      CompanionGroup(header: first, rows: chats),
-      CompanionGroup(header: samples[1].header, rows: [secondary]),
-      CompanionGroup(header: unread),
-      CompanionGroup(
-        header: .init(
-          samples[3].id, title: samples[3].header.title, icon: samples[3].header.icon, activity: .working))
-    ] + (workers ? [] : [samples[4]])
-  }
-
-  static func tree() -> BotChatWorkers {
-    let now = Date().timeIntervalSince1970 * 1000
-    let examples: [(String, String, String, Double)] = [
-      ("Mira", "needs-you", "Allow writing snapshots?", 252),
-      ("Iris", "needs-you", "Which branch should I use?", 222),
-      ("Atlas", "running", "Checking scroll anchors", 188), ("Leo", "running", "Profiling list updates", 136),
-      ("Nova", "running", "Replaying the transcript", 54), ("Sage", "running", "Reviewing shortcuts", 35),
-      ("Vale", "failed", "Failed · Build timed out", 48), ("Quinn", "done", "Done · 24 tests passed", 66),
-      ("Finn", "done", "Completed", 121)
+      CompanionGroup(header: first, main: samples[0].main, rows: [row, samples[0].rows[1]]),
+      CompanionGroup(header: samples[1].header, main: samples[1].main, rows: [secondary]),
+      CompanionGroup(header: unread, main: samples[2].main),
+      CompanionGroup(header: working, main: samples[3].main), samples[4]
     ]
-    let data: [JSONValue] = examples.enumerated().map { i, row in
-      let finish = now - Double(i) * 1000
-      return [
-        "key": .string(row.0), "dispatchId": .string(row.0), "title": .string(row.0), "state": .string(row.1),
-        "summary": .string(row.2), "startedAt": .double(finish - row.3 * 1000),
-        "settledAt": i < 6 ? .null : .double(finish)
-      ]
-    }
-    return BotChatWorkers(
-      chatId: "sample",
-      raw: [
-        "running": .array(Array(data.prefix(6))), "finished": .array(Array(data.suffix(3))),
-        "runningTotal": 6, "finishedTotal": 3, "failedTotal": 1
-      ])
   }
 
   func conversation(_ name: String) throws -> some View {
-    let approvals = ["bot-workers", "approvals", "unfocused", "high-contrast", "solid", "high-contrast-solid"]
-      .contains(name)
+    let approvals = [
+      "bot-workers", "approvals", "unfocused", "high-contrast", "solid", "high-contrast-solid"
+    ]
+    .contains(name)
     let main = name == "main" || approvals
     var state = ChatComposerState()
     state.agent = "codex"
@@ -109,20 +84,17 @@ extension WindowSceneTests {
     state.changeOptions = true
     state.canSend = true
     state.catalog = .init([
-      "current": ["model": "gpt-5", "effort": "high", "permissionMode": approvals ? "ask" : "auto"],
-      "contextUsage": ["current": ["used": ["percentage": main ? 80 : 68]]]
+      "current": ["model": "gpt-5", "effort": "high", "permissionMode": approvals ? "ask" : "auto"]
     ])
-    var actions = ChatComposerActions()
-    actions.dictate = {}
+    state.contextUsage = .init(percent: main ? 80 : 68)
+    let actions = ChatComposerActions()
     var turn = ChatTurnIndicator()
     var queue: [OrcaQueueCard] = []
     var queued = QueueActions()
     queued.editable = { _ in true }
     queued.removable = { _ in true }
     queued.sendable = { _ in true }
-    queued.pause = {}
     var callbacks = ChatCallbacks()
-    callbacks.disclosures = .constant(["workerDock": false])
     callbacks.answerWorker = { _, _ in }
     callbacks.openWorker = { _ in }
     callbacks.workerIcon = { agent, _ in GlyphCache.image(named: agent).map { Image(nsImage: $0) } }
@@ -188,7 +160,9 @@ extension WindowSceneTests {
             OrcaQueueCard([
               "messageId": .string("queued-\(i)"), "position": .int(Int64(i + 1)),
               "state": "waiting",
-              "body": ["kind": "message", "role": "user", "blocks": [["type": "text", "text": .string(text)]]]
+              "body": [
+                "kind": "message", "role": "user", "blocks": [["type": "text", "text": .string(text)]]
+              ]
             ])))
       }
     }
@@ -208,7 +182,8 @@ extension WindowSceneTests {
           "input": [
             "todos": [
               ["content": "Collect traces", "status": "completed"],
-              ["content": "Verify scroll restoration", "status": "in_progress"], ["content": "Review results"]
+              ["content": "Verify scroll restoration", "status": "in_progress"],
+              ["content": "Review results"]
             ]
           ]
         ]))
@@ -267,7 +242,9 @@ extension WindowSceneTests {
     ) { EmptyView() }
   }
 
-  func grid(noMatch: Bool) throws -> some View {
+  func grid(_ ui: CompanionUI, _ scheme: ColorScheme, noMatch: Bool) throws -> some View {
+    let palette = TerminalPalette.builtin(scheme == .dark ? .dark : .light)
+    ui.store.session.terminal.use(palette)
     let prompt = "\u{1B}[94mForcas \u{1B}[92mgit:(main) $ \u{1B}[0m"
     let tests = [
       "ReconnectBackoffTests", "WorkspaceExplorerTests", "TerminalLayoutTests",
@@ -303,12 +280,12 @@ extension WindowSceneTests {
     }
     let screen = try TerminalScreen.decode(
       Data(lines.joined(separator: "\r\n").utf8),
-      viewport: .init(columns: Int(592 / TerminalLayout.cellWidth), rows: 34))
+      viewport: .init(columns: Int(592 / TerminalLayout.cellWidth), rows: 34), palette: palette)
     let query = noMatch ? "Failed" : "Passed"
     let matches = TerminalMatches(
       query: query, count: noMatch ? 0 : 8, position: noMatch ? 0 : 2,
       current: noMatch ? nil : ranges[1], visible: noMatch ? [] : ranges)
-    return TerminalBackdrop(screen: screen) {
+    return TerminalBackdrop(background: screen.background) {
       TerminalCanvas(screen: screen, matches: matches)
         .overlay(alignment: .topTrailing) {
           TerminalFindBar(query: .constant(query), matches: matches, focus: 1, step: { _ in }, close: {})
@@ -362,13 +339,19 @@ extension WindowSceneTests {
       RenderExamples.indicator(.idle), RenderExamples.indicator(.working),
       RenderExamples.indicator(.needsYou), unread, quota
     ]
+    let places: [(edge: DockEdge, bar: MenuBarState)] = [(.top, .opaque), (.top, .clear), (.bottom, .clear)]
     return VStack(spacing: 8) {
       ForEach(cases.indices, id: \.self) { i in
         let ui = cases[i]
-        let box = IndicatorProfile(ui.store).rect(on: Self.display)
-        IslandIndicator(ui: ui).frame(width: box.width, height: box.height)
-          .frame(maxWidth: .infinity).frame(height: 60, alignment: .top)
-          .background { self.menuBackground }
+        HStack(spacing: 0) {
+          ForEach(places.indices, id: \.self) { n in
+            let place = places[n]
+            let state = RenderExamples.notch(
+              ui, on: Self.display, at: DockPlacement(edge: place.edge, display: ""), bar: place.bar)
+            PanelCanvas(state: state, files: ui.store.files, ui: ui)
+              .frame(maxWidth: .infinity).frame(height: 60, alignment: place.edge.alignment)
+          }
+        }.background { self.menuBackground }
       }
     }.background(Color(nsColor: .windowBackgroundColor))
   }
@@ -407,9 +390,8 @@ extension WindowSceneTests {
           outputPreview: nil))
     ]
     session.activeDraft.text = "Include the search shortcuts."
-    let notch = IndicatorProfile(ui.store).rect(on: Self.display)
-    let pose = IslandPose.indicator(notch, sticky: Self.display.stickyChat(below: notch))
-    return PanelCanvas(state: CanvasState(pose), files: ui.store.files, ui: ui)
+    let state = RenderExamples.notch(ui, on: Self.display, bar: .opaque, opened: true)
+    return PanelCanvas(state: state, files: ui.store.files, ui: ui)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
       .background { self.menuBackground }
   }

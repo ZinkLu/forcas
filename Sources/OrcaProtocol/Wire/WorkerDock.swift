@@ -5,6 +5,20 @@ extension JSONValue {
     self[field]?.stringValue?.nonEmpty
   }
 
+  /// Reads the first non-blank harness identifier across wire aliases.
+  func agentIdentifier(
+    preferring fields: [String] = ["agent", "agentType", "agentKind", "provider", "harness", "backend"]
+  ) -> String? {
+    for field in fields {
+      if let value = self[field]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+        !value.isEmpty
+      {
+        return value
+      }
+    }
+    return nil
+  }
+
   func entries<T>(_ field: String, _ parse: (JSONValue) -> T?) -> [T] {
     self[field]?.arrayValue?.compactMap(parse) ?? []
   }
@@ -40,6 +54,8 @@ public enum WorkerDockState: String, Sendable {
   case needsYou = "needs-you"
 
   public var failure: Bool { self == .failed || self == .unexpected }
+  /// Counted in the number of running Workers. One that waits, for a person or for anything else, is not.
+  public var isAtWork: Bool { self == .running || self == .starting || self == .stopping }
 }
 
 public enum WorkerKind: String, Sendable {
@@ -106,7 +122,7 @@ public struct WorkerDockEntry: Identifiable, Sendable, Equatable {
     self.source = source
     self.name = name
     self.title = title
-    agent = raw.nonemptyString("agent")
+    agent = raw.agentIdentifier()
     model = raw.nonemptyString("model")
     kind = identity.kind ?? .worker
     state = identity.state
@@ -230,21 +246,42 @@ public struct WorkerDockResult: Equatable, Sendable, Identifiable {
   }
 }
 
+/// A server that another host is paired with.
+public struct OrcaPairedPeer: Sendable, Equatable {
+  /// Its id in the registry of the host that answered. No other computer knows it by this.
+  public let id: String
+  /// Made from its public key, so it is the same everywhere. Older hosts leave it out.
+  public let fingerprint: String?
+
+  init?(_ id: String?, fingerprint: String?) {
+    guard let id else { return nil }
+    self.id = id
+    self.fingerprint = fingerprint
+  }
+}
+
 public enum WorkerPartyLocation: Sendable, Equatable {
   case chat(session: String, worktree: String)
-  case terminal(handle: String, environment: String?)
-  case lost(kind: String?, pairedServer: String?)
+  case terminal(handle: String, environment: OrcaPairedPeer?)
+  case lost(kind: String?, pairedServer: OrcaPairedPeer?)
 
   public init?(_ result: JSONValue) {
     guard let location = result["location"] else { return nil }
     if location == .null {
-      self = .lost(kind: result.nonemptyString("lost"), pairedServer: result.nonemptyString("pairedServer"))
+      self = .lost(
+        kind: result.nonemptyString("lost"),
+        pairedServer: OrcaPairedPeer(
+          result.nonemptyString("pairedServer"),
+          fingerprint: result.nonemptyString("pairedServerFingerprint")))
     } else if location["kind"] == "chat", let session = location.nonemptyString("sessionId"),
       let worktree = location.nonemptyString("worktreeId")
     {
       self = .chat(session: session, worktree: worktree)
     } else if location["kind"] == "terminal", let handle = location.nonemptyString("handle") {
-      self = .terminal(handle: handle, environment: location.nonemptyString("environmentId"))
+      self = .terminal(
+        handle: handle,
+        environment: OrcaPairedPeer(
+          location.nonemptyString("environmentId"), fingerprint: location.nonemptyString("peerFingerprint")))
     } else {
       return nil
     }

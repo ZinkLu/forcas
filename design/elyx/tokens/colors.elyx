@@ -23,10 +23,11 @@ export surface = tokens {
   notch-glass: pill-bg,
   pill-idle-bg: rgb(96.8627%, 97.6471%, 99.2157%, 72%),
   pill-needs-you-bg: rgb(100%, 97.6%, 93.7%, 76%),
-  drag-capsule: rgb(8.2353%, 9.0196%, 11.3725%),
+  // A group held during reorder. Lighter than the sidebar and its landing slot in both appearances.
+  lift: rgb(98.5%, 99%, 100%),
   segment-track: rgb(6%, 11%, 23%, 7%),
   segment-thumb: rgb(100%, 100%, 100%, 76%),
-  // The terminal uses a fixed dark surface in both appearances.
+  // The notch keeps a fixed dark surface in both appearances. The terminal has its own group below.
   notch-bg: rgb(2.7451%, 3.1373%, 4.3137%),
   notch-card: rgb(8.2353%, 9.0196%, 11.3725%),
   notch-border: rgb(100%, 100%, 100%, 14%),
@@ -37,7 +38,9 @@ export surface = tokens {
   notch-done-ink: rgb(18.8235%, 81.9608%, 34.5098%),
   notch-needs-you-bg: rgb(100%, 62.3529%, 3.9216%),
   notch-needs-you-ink: rgb(5.8824%, 6.2745%, 8.2353%),
-  popover: rgb(98.8235%, 99.2157%, 99.6078%, 84%),
+  // Panels stay readable over a black terminal. panelLens adds 8% behind this pass,
+  // for an effective 94.5% base under every menu, hover list and picker.
+  popover: rgb(98.8235%, 99.2157%, 99.6078%, 94%),
   scrim: rgb(5.8824%, 9.0196%, 16.4706%, 20%),
   terminal-bg: rgb(96.0784%, 97.0588%, 98.4314%),
   // macOS desktop atmospheric backdrop tint
@@ -64,8 +67,6 @@ export ink = tokens {
   agent-icon: rgb(34.5098%, 37.2549%, 43.1373%),
   disabled: rgb(70.1961%, 72.549%, 77.2549%),
   on-accent: .white,
-  on-dark-capsule: rgb(98.0392%, 98.0392%, 98.0392%),
-  on-dark-capsule-muted: rgb(98.0392%, 98.0392%, 98.0392%, 65%),
   on-glass: rgb(25%, 28%, 34%),
   glass-caption: rgb(31%, 34%, 40%)
 }
@@ -106,17 +107,21 @@ export accent = tokens {
   error: rgb(86.2745%, 14.902%, 14.902%),
   error-soft: rgb(86.2745%, 14.902%, 14.902%, 8.5%),
   idle-dot: rgb(61.1765%, 63.9216%, 68.6275%),
-  // Whisper-quiet grayish translucent worktree optical rails & inline dividers (never distract eyes)
+  // Soft worktree tints for the sample desktop.
   wt-rail-1: rgb(43.1373%, 44.7059%, 65.8824%, 52%),
-  wt-rail-1-line: rgb(43.1373%, 44.7059%, 65.8824%, 20%),
   wt-rail-2: rgb(23.5294%, 51.7647%, 58.0392%, 52%),
-  wt-rail-2-line: rgb(23.5294%, 51.7647%, 58.0392%, 20%),
   wt-rail-3: rgb(56.8627%, 41.1765%, 58.8235%, 52%),
-  wt-rail-3-line: rgb(56.8627%, 41.1765%, 58.8235%, 20%),
-  // Restrained subscription quota meters
-  quota-track: rgb(5.8824%, 9.0196%, 16.4706%, 7%),
+  // The 2 pt worktree marker and its context dot. At least 3:1 on sidebar glass.
+  wt-rail-1-line: rgb(29%, 31.5%, 73%, 80%),
+  wt-rail-2-line: rgb(0%, 42.5%, 50.5%, 80%),
+  wt-rail-3-line: rgb(56.5%, 23.5%, 61%, 80%),
+  // Usage meters turn amber at 80% and red at 90%. The inks keep 10 pt figures readable.
+  quota-track: rgb(5.8824%, 9.0196%, 16.4706%, 12%),
   quota-fill: rgb(24.3137%, 27.0588%, 32.9412%, 72%),
   quota-warn: rgb(82.7451%, 47.0588%, 5.8824%, 82%),
+  quota-warn-ink: rgb(53%, 27%, 0%),
+  quota-critical: rgb(80%, 13%, 12%, 88%),
+  quota-critical-ink: rgb(67%, 8%, 8%),
   // Code diff semantics (used strictly inside diff blocks)
   diff-add-bg: rgb(8.6275%, 63.9216%, 29.0196%, 10%),
   diff-add-ink: rgb(8.2353%, 50.1961%, 23.9216%),
@@ -124,16 +129,98 @@ export accent = tokens {
   diff-del-ink: rgb(72.549%, 10.9804%, 10.9804%)
 }
 
+// Sample Orca avatar metadata: identity content, never an interface accent.
+// Matches Glyph.swift: 20% fill, 24% edge and a full-strength glyph. No metadata falls back to neutral glass.
+@variants(dark.darkAvatar)
+export avatar = tokens {
+  indigo: rgb(33%, 33%, 80%),
+  teal: rgb(0%, 45%, 48%),
+  plum: rgb(58%, 24%, 62%),
+  knockout: .black
+}
+
 @variants(dark.darkChrome)
 export chrome = tokens {
   traffic-red: rgb(100%, 37.2549%, 34.1176%),
   traffic-yellow: rgb(99.6078%, 73.7255%, 18.0392%),
-  // Legacy previews in icon-rail and ambient-pills still reference this swatch.
+  // Expanded sidebar only. Centers and enlarges the window without entering a full-screen space.
   traffic-green: rgb(15.6863%, 78.4314%, 25.098%),
   traffic-stroke: rgb(0%, 0%, 0%, 12%),
   shadow-window: rgb(5.8824%, 9.0196%, 16.4706%, 16%),
   shadow-window-ambient: rgb(5.8824%, 9.0196%, 16.4706%, 8%),
   shadow-sheet: rgb(5.8824%, 9.0196%, 16.4706%, 5%),
   shadow-pill: rgb(5.8824%, 9.0196%, 16.4706%, 14%),
-  shadow-drag: rgb(0%, 0%, 0%, 26%)
+  shadow-drag: rgb(5.8824%, 9.0196%, 16.4706%, 18%)
+}
+
+// Terminal colors follow the appearance. Light is Builtin Tango Light, unchanged. Dark keeps the Forcas canvas.
+// A `terminalTheme` sent with the terminal row replaces this group when its mode matches.
+@variants(dark.darkTerminal)
+export terminal = tokens {
+  bg: .white,
+  ink: rgb(18.0392%, 20.3922%, 20.3922%),
+  cursor: rgb(18.0392%, 20.3922%, 20.3922%),
+  // The glyph under a block cursor.
+  cursor-ink: .white,
+  selection: rgb(67.451%, 80.7843%, 96.8627%),
+  black: rgb(18.0392%, 20.3922%, 21.1765%),
+  red: rgb(80%, 0%, 0%),
+  green: rgb(30.5882%, 60.3922%, 2.3529%),
+  yellow: rgb(55.6863%, 46.6667%, 0%),
+  blue: rgb(20.3922%, 39.6078%, 64.3137%),
+  magenta: rgb(45.8824%, 31.3725%, 48.2353%),
+  cyan: rgb(1.9608%, 44.7059%, 49.4118%),
+  white: rgb(41.5686%, 41.5686%, 41.5686%),
+  bright-black: rgb(33.3333%, 34.1176%, 32.549%),
+  bright-red: rgb(93.7255%, 16.0784%, 16.0784%),
+  bright-green: rgb(10.5882%, 47.8431%, 10.5882%),
+  bright-yellow: rgb(42.7451%, 35.2941%, 0%),
+  bright-blue: rgb(12.549%, 29.0196%, 52.9412%),
+  bright-magenta: rgb(67.8431%, 49.8039%, 65.8824%),
+  bright-cyan: rgb(1.1765%, 29.4118%, 31.3725%),
+  bright-white: rgb(23.9216%, 23.9216%, 23.9216%),
+  // Four Tango colors sit below 4.5:1 on white. These are the same colors after Orca's minimum contrast pass.
+  // Draw text with them. Swatches and backgrounds keep the palette values above.
+  black-text: black,
+  green-text: rgb(24.7059%, 48.6275%, 1.5686%),
+  yellow-text: rgb(49.8039%, 41.9608%, 0%),
+  bright-red-text: rgb(84.3137%, 14.1176%, 14.1176%),
+  bright-magenta-text: rgb(54.5098%, 40%, 52.9412%),
+  // Chrome that belongs to Forcas, not to the palette.
+  muted: white,
+  header-line: rgb(5.8824%, 9.0196%, 16.4706%, 10.5%),
+  band: rgb(1.9608%, 44.7059%, 49.4118%, 10%),
+  jump: rgb(20.3922%, 39.6078%, 64.3137%, 12%),
+  match: rgb(100%, 84%, 38%, 42%),
+  match-current: rgb(100%, 80%, 26%),
+  match-ink: ink,
+  match-current-ink: ink,
+  composing: rgb(18.0392%, 20.3922%, 20.3922%, 12%),
+  overlay: rgb(98.8235%, 99.2157%, 99.6078%, 94%),
+  overlay-edge: rgb(5.8824%, 9.0196%, 16.4706%, 12%),
+  control: rgb(5.8824%, 9.0196%, 16.4706%, 6%)
+}
+
+// Code in the editor, file previews and chat code blocks. Two themes only: GitHub Light and GitHub Dark.
+@variants(dark.darkSyntax)
+export syntax = tokens {
+  bg: .white,
+  block: rgb(96.4706%, 97.2549%, 98.0392%),
+  ink: rgb(12.1569%, 13.7255%, 15.6863%),
+  comment: rgb(34.902%, 38.8235%, 43.1373%),
+  gutter: comment,
+  keyword: rgb(81.1765%, 13.3333%, 18.0392%),
+  string: rgb(3.9216%, 18.8235%, 41.1765%),
+  number: rgb(1.9608%, 31.3725%, 68.2353%),
+  function: rgb(40%, 22.3529%, 72.9412%),
+  type-name: rgb(58.4314%, 21.9608%, 0%),
+  // Declared names and property names, as Primer colors them.
+  definition: type-name,
+  property: number,
+  tag: rgb(1.9608%, 31.3725%, 68.2353%),
+  active: rgb(96.4706%, 97.2549%, 98.0392%),
+  selection: rgb(32.9412%, 68.2353%, 100%, 40%),
+  // Git marks in the gutter and the file list.
+  added: rgb(10.1961%, 49.8039%, 21.5686%),
+  modified: rgb(60.3922%, 40.3922%, 0%)
 }

@@ -1,6 +1,5 @@
 import Foundation
 import OrcaProtocol
-import SwiftUI
 
 /// Only allowlisted presentation fields can reach a card. Do not dump a future provider's JSON.
 public struct ChatCardContent: Equatable, Sendable {
@@ -135,103 +134,5 @@ public struct ChatCardContent: Equatable, Sendable {
     if let source = lines.first, source.hasPrefix("Forked from ") { return source }
     if lines.isEmpty && title == descriptor.title { return "Forked from another chat" }
     return ([title] + lines).joined(separator: " · ")
-  }
-}
-
-struct ProtocolCard: View {
-  let card: ChatCardContent
-  let callbacks: ChatCallbacks
-  @Environment(\.glassPalette) private var glass
-  @State private var expanded = false
-  @Environment(\.accessibilityReduceMotion) private var reduce
-  var body: some View {
-    let summary = card.lines.joined(separator: "\n")
-    let attention = ["usageLimit", "auth"].contains(card.descriptor.name)
-    let task = ["subagent", "background-task"].contains(card.descriptor.name)
-    VStack(alignment: .leading, spacing: 8) {
-      HStack(spacing: 8) {
-        Image(systemName: card.descriptor.symbol).font(.chat(13)).frame(width: 16)
-          .foregroundStyle(attention ? glass.amber : glass.secondary)
-        Text(card.title).font(.chat(12, medium: true)).foregroundStyle(glass.primary)
-          .lineLimit(1).truncationMode(.tail).help(card.title)
-        Spacer(minLength: 0)
-        if let state = card.state {
-          if ["running", "in_progress", "working"].contains(state) { ActivityDot(.working) }
-          Text(state.capitalized).font(.chat(10)).lineLimit(1).truncationMode(.tail).foregroundStyle(
-            state == "failed" || (state.hasPrefix("exit ") && state != "exit 0")
-              ? glass.error : glass.secondary)
-        }
-        if card.descriptor.opensHost || task {
-          OpenInOrca(action: callbacks.openOrca)
-        }
-        if !summary.isEmpty {
-          Button {
-            withAnimation(reduce ? nil : disclosureSpring) { expanded.toggle() }
-          } label: {
-            ChatChevron(expanded: expanded).frame(width: 16, height: 16)
-          }.glassControl().foregroundStyle(glass.tertiary).accessibilityLabel(
-            expanded ? "Collapse" : "Expand")
-        }
-      }.frame(minHeight: 24)
-      if !summary.isEmpty, expanded || attention || !card.descriptor.known {
-        Text(summary).font(.chat(11)).foregroundStyle(glass.secondary).lineSpacing(3)
-          .lineLimit(expanded ? nil : 2).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-      }
-    }.padding(.horizontal, 12).padding(.vertical, expanded || attention ? 8 : 4)
-      .glassBox(
-        attention ? glass.sheet : glass.sheetSubtle, radius: expanded || attention ? 12 : 8,
-        stroke: attention ? glass.needsYouBorder : glass.subtle)
-  }
-}
-
-struct ChatNotice: View {
-  let text: String
-  let annotation: OrcaChatAnnotation
-  var open: (() -> Void)?
-  var showDivider = false
-  @Environment(\.glassPalette) private var glass
-  private var notice: OrcaChatNotice {
-    if case .notice(let kind) = annotation { return kind }
-    return .information
-  }
-  private var label: String {
-    if !text.isEmpty { return text }
-    switch notice {
-    case .compacted: return "Context compacted"
-    case .cleared: return "Context cleared"
-    case .skipped: return "Compaction skipped"
-    case .stopped: return "Stopped"
-    case .failure: return "Turn failed"
-    default: return ""
-    }
-  }
-  var body: some View {
-    if !label.isEmpty {
-      let divider = showDivider || [.cleared, .compacted, .skipped].contains(notice)
-      HStack(spacing: 8) {
-        if divider {
-          Rectangle().fill(glass.subtle).frame(minWidth: 8, maxWidth: .infinity).frame(height: 0.5)
-            .layoutPriority(-1)
-        }
-        if notice == .failure || notice == .warning {
-          Image(systemName: "exclamationmark.circle").foregroundStyle(
-            notice == .failure ? glass.error : glass.warning)
-        }
-        ViewThatFits(in: .horizontal) {
-          Text(verbatim: label).fixedSize()
-          Text(verbatim: label).fixedSize(horizontal: false, vertical: true)
-        }.textSelection(.enabled).layoutPriority(1)
-        if divider {
-          Rectangle().fill(glass.subtle).frame(minWidth: 8, maxWidth: .infinity).frame(height: 0.5)
-            .layoutPriority(-1)
-        }
-        if let open, notice == .failure {
-          Spacer(minLength: 0)
-          OpenInOrca(action: open)
-        }
-      }.font(.chat(11))
-        .foregroundStyle(divider ? glass.tertiary : glass.secondary)
-        .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
-    }
   }
 }

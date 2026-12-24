@@ -27,6 +27,16 @@ public struct OrcaRefusal: Equatable, Sendable {
 }
 
 extension OrcaRpcError {
+  /// Reads an answer that carries `ok: false` and the refusal inside. Without a reason, nobody knows what
+  /// the host did.
+  public static func refused(_ reply: JSONValue) -> OrcaRpcError {
+    guard reply["ok"]?.boolValue == false, let refusal = reply["refusal"] ?? reply["error"],
+      let message = refusal.nonemptyString("message")
+    else { return .invalidResponse }
+    return .rpcError(
+      code: refusal["code"]?.stringValue ?? "refused", message: message, refusal: OrcaRefusal(refusal))
+  }
+
   /// The situation behind a failed call: the typed refusal code when present, otherwise the
   /// RPC code. A `runtime_error` from older hosts names its refusal code in the message.
   public var situation: String? {

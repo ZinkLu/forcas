@@ -1,4 +1,5 @@
 import AppKit
+import ForcasChatUI
 import ForcasCore
 import SwiftUI
 import XCTest
@@ -43,12 +44,12 @@ final class WindowInteractionTests: XCTestCase {
       frame: .init(x: -1728, y: 0, width: 1728, height: 1117),
       visible: .init(x: -1728, y: 52, width: 1728, height: 1033), scale: 2)
     let companion = IslandPose.expanded(display.companion(minimal: false, files: true))
-    let camera = IslandPose.indicator(CGRect(x: -1096, y: 1081, width: 464, height: 36))
-    let pill = IslandPose.indicator(display.indicator(idle: true, quota: false))
-    XCTAssertEqual(companion.top, 24)
-    XCTAssertEqual(camera.top, 0)
-    XCTAssertEqual(camera.bottom, 12)
-    XCTAssertEqual(pill.top, 0)
+    let camera = IslandPose.notch(CGRect(x: -1096, y: 1081, width: 464, height: 36), on: .hardware)
+    let metrics = DockMetrics(display, bar: .clear)
+    let pill = IslandPose.notch(metrics.rest(.init(avatars: 1), at: .first(on: display)), on: .glass(.top))
+    XCTAssertEqual(companion.corners, .all(24))
+    XCTAssertEqual(camera.corners, .flat(.top, radius: 12))
+    XCTAssertEqual(pill.corners, .flat(.top, radius: 16))
     for (from, to) in [
       (companion, camera), (camera, companion), (companion, pill), (pill, companion), (pill, camera)
     ] {
@@ -74,12 +75,12 @@ final class WindowInteractionTests: XCTestCase {
 
   func testTransparentPaddingAndClippedCornersOutsideContentShape() {
     let frame = CGRect(x: 24, y: 32, width: 225, height: 36)
-    let path = DynamicIslandShape(top: 18, bottom: 18).path(in: frame)
+    let path = DynamicIslandShape(corners: .all(18)).path(in: frame)
     XCTAssertFalse(path.contains(.zero))
     XCTAssertFalse(path.contains(.init(x: 25, y: 33)))
     XCTAssertTrue(path.contains(.init(x: frame.midX, y: frame.midY)))
     XCTAssertTrue(path.contains(.init(x: frame.maxX - 4, y: frame.midY)))
-    let flush = DynamicIslandShape(top: 0, bottom: 16).path(in: frame)
+    let flush = DynamicIslandShape(corners: .flat(.top, radius: 16)).path(in: frame)
     XCTAssertTrue(flush.contains(.init(x: 25, y: 33)))
     XCTAssertFalse(flush.contains(.init(x: 25, y: frame.maxY - 1)))
   }
@@ -88,7 +89,7 @@ final class WindowInteractionTests: XCTestCase {
   func testRailDebounceGraceAndChildCorridor() async throws {
     let hover = RailHover()
     let first = RenderExamples.project
-    let second = RenderExamples.branch
+    let second = LaunchPlace.row(RenderExamples.branch)
     let frame = CGRect(x: 11, y: 189, width: 34, height: 34)
     hover.enter(first, anchor: frame)
     hover.leave(first)
@@ -104,20 +105,20 @@ final class WindowInteractionTests: XCTestCase {
     try await Task.sleep(for: .milliseconds(180))
     XCTAssertEqual(hover.group?.id, first)
     hover.inside(true)
-    hover.enterBranch(second, anchor: .init(x: 270, y: 208, width: 20, height: 20))
+    hover.enterLaunch(second, anchor: .init(x: 270, y: 208, width: 20, height: 20))
     try await Task.sleep(for: .milliseconds(130))
-    XCTAssertEqual(hover.branch?.id, second)
-    hover.branchPanel = .init(x: 316, y: 184, width: 176, height: 200)
+    XCTAssertEqual(hover.launch?.place, second)
+    hover.launchPanel = .init(x: 316, y: 184, width: 176, height: 200)
     hover.track(.init(x: 302, y: 283))
-    hover.leaveBranch(second)
+    hover.leaveLaunch(second)
     hover.inside(false)
     try await Task.sleep(for: .milliseconds(180))
-    XCTAssertEqual(hover.branch?.id, second)
-    hover.insideChild(true)
+    XCTAssertEqual(hover.launch?.place, second)
+    hover.insideLaunch(true)
     hover.track(.init(x: 500, y: 500))
-    hover.insideChild(false)
+    hover.insideLaunch(false)
     try await Task.sleep(for: .milliseconds(190))
-    XCTAssertNil(hover.branch)
+    XCTAssertNil(hover.launch)
     XCTAssertNil(hover.group)
   }
 
@@ -175,19 +176,23 @@ final class WindowInteractionTests: XCTestCase {
             (0..<bitmap.pixelsWide).map { x in pixels[y * bitmap.bytesPerRow + 4 * x + 3] }
           }
           XCTAssertTrue(alpha.contains { $0 == 0 }, name)
-          XCTAssertTrue(alpha.contains { $0 > 200 }, name)
+          // The dot matrix of fast-agent is subpixel at 8 pt. Check coverage across the mark.
+          if name == "fast-agent" {
+            XCTAssertGreaterThan(alpha.reduce(0) { $0 + Int($1) }, alpha.count * 4, name)
+          } else {
+            XCTAssertTrue(alpha.contains { $0 > 200 }, name)
+          }
         }
         XCTAssertTrue(GlyphCache.image(named: name, size: size) === bundled)
       }
     }
     let unknown = await registry.icon(for: "unknown-agent")
     XCTAssertNil(unknown)
-    let directory = try XCTUnwrap(AppResources.url("terminal", extension: "svg")).deletingLastPathComponent()
-    let icons = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-      .filter { $0.pathExtension == "svg" }
-    XCTAssertGreaterThan(icons.count, 70)
-    for icon in icons {
-      let symbol = icon.deletingPathExtension().lastPathComponent
+    let directory = try XCTUnwrap(AppResources.url("codex", extension: "svg")).deletingLastPathComponent()
+    let bundled = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+      .filter { $0.pathExtension == "svg" }.map { $0.deletingPathExtension().lastPathComponent }
+    XCTAssertTrue(Set(bundled).isDisjoint(with: DesignGlyph.shapes.keys), "The design draws these icons")
+    for symbol in bundled + DesignGlyph.shapes.keys {
       let glyph = try XCTUnwrap(GlyphCache.image(named: symbol), symbol)
       XCTAssertTrue(glyph.isTemplate)
       XCTAssertGreaterThan(glyph.size.width, 0)

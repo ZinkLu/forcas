@@ -27,7 +27,7 @@ struct RegisteredRuntimeList: Sendable, Equatable {
   let records: [RegisteredRuntime]
   let partial: Bool
 
-  static func parse(_ input: JSONValue) throws -> RegisteredRuntimeList {
+  static func parse(_ input: JSONValue, links: JSONValue? = nil) throws -> RegisteredRuntimeList {
     guard input["version"] == nil || input["version"]?.intValue == 1,
       let entries = input["environments"]?.arrayValue
     else { throw OrcaRpcError.invalidResponse }
@@ -46,8 +46,12 @@ struct RegisteredRuntimeList: Sendable, Equatable {
       let endpoints = entry["endpoints"]?.arrayValue ?? []
       let preferred = entry["preferredEndpointId"]?.stringValue
       let endpoint = endpoints.first { $0["id"]?.stringValue == preferred } ?? endpoints.first
+      let tunnel = tunnelEndpoint(for: entry, link: links?["entries"]?[id])
       let item = RegisteredRuntime(
-        id: id, name: name, offer: parseOffer(entry, endpoint: endpoint))
+        id: id, name: name,
+        offer: parseOffer(entry, endpoint: tunnel, dependency: "ssh-tunnel")
+          ?? parseOffer(
+            entry, endpoint: endpoint, dependency: entry["connectionDependency"]?.stringValue))
       if let identity = item.identity, !identities.insert(identity).inserted { continue }
       if item.offer == nil { partial = true }
       records.append(item)
@@ -55,7 +59,26 @@ struct RegisteredRuntimeList: Sendable, Equatable {
     return RegisteredRuntimeList(records: records, partial: partial)
   }
 
-  private static func parseOffer(_ entry: JSONValue, endpoint: JSONValue?) -> OrcaPairingOffer? {
+  /// Orca keeps SSH access added to an existing server beside the registry, where older builds
+  /// cannot lose it. While the link belongs to this exact pairing, Orca connects through its
+  /// tunnel, and the registered address may not be reachable from this Mac at all.
+  private static func tunnelEndpoint(for entry: JSONValue, link: JSONValue?) -> JSONValue? {
+    guard let access = link?["sshAccess"], link?["pendingSshAccessOperation"] == nil,
+      let endpoint = access["endpoint"], let id = access["endpointId"]?.stringValue,
+      endpoint["id"]?.stringValue == id, let created = entry["createdAt"]?.doubleValue
+    else { return nil }
+    let revision = entry["pairingRevision"]?.doubleValue ?? created
+    let current = [link?["binding"], link?["pendingBinding"]].contains { binding in
+      binding?["createdAt"]?.doubleValue == created
+        && binding?["pairingRevision"]?.doubleValue == revision
+        && binding?["preferredEndpointId"]?.stringValue == entry["preferredEndpointId"]?.stringValue
+    }
+    return current ? endpoint : nil
+  }
+
+  private static func parseOffer(
+    _ entry: JSONValue, endpoint: JSONValue?, dependency: String?
+  ) -> OrcaPairingOffer? {
     guard entry["kind"] == nil, endpoint?["kind"]?.stringValue == "websocket",
       let address = endpoint?["endpoint"]?.stringValue, let url = URLComponents(string: address),
       let scheme = url.scheme?.lowercased(), scheme == "ws" || scheme == "wss",
@@ -64,7 +87,7 @@ struct RegisteredRuntimeList: Sendable, Equatable {
       Data(base64Encoded: key)?.count == 32, let token = endpoint?["deviceToken"]?.stringValue,
       !token.isEmpty
     else { return nil }
-    if let dependency = entry["connectionDependency"]?.stringValue {
+    if let dependency {
       guard dependency == "ssh-tunnel", ["127.0.0.1", "::1", "[::1]", "localhost"].contains(host) else {
         return nil
       }
@@ -74,15 +97,20 @@ struct RegisteredRuntimeList: Sendable, Equatable {
       pairedDeviceId: entry["pairedDeviceId"]?.stringValue)
   }
 
-  static func read(root: URL) async throws -> RegisteredRuntimeList {
-    let file = root.appendingPathComponent("orca-environments.json")
+  /// Nil without a registry. Orca replaces that file in place and never deletes it, so its absence
+  /// does not say that the paired hosts are gone.
+  static func read(root: URL) async throws -> RegisteredRuntimeList? {
+    let data: Data
     do {
-      let data = try Data(contentsOf: file, options: .mappedIfSafe)
-      try Task.checkCancellation()
-      return try parse(JSONValue.decode(from: data))
+      data = try Data(
+        contentsOf: root.appendingPathComponent("orca-environments.json"), options: .mappedIfSafe)
     } catch CocoaError.fileReadNoSuchFile {
-      return .init(records: [], partial: false)
+      return nil
     }
+    try Task.checkCancellation()
+    let sidecar = try? Data(contentsOf: root.appendingPathComponent("orca-environment-sidecar.json"))
+    return try parse(
+      JSONValue.decode(from: data), links: sidecar.flatMap { try? JSONValue.decode(from: $0) })
   }
 }
 
@@ -105,6 +133,23 @@ public struct WorkspaceSource: Identifiable {
     self.registration = registration
     self.isLocal = local
     available = registration == nil || registration?.offer != nil
+  }
+
+  var isReachable: Bool { available && session.connectionStatus.isConnected }
+  /// Nil for this Mac's own Orca, which is not in its registry.
+  var publicKey: String? { registration?.offer?.publicKeyB64 }
+  /// What transfers know this host by, also before it has connected.
+  var identity: String? { session.transferHost ?? registration?.identity?.base64EncodedString() }
+  /// Orca lists this host. Losing its connection does not remove it, so its last known rows stay.
+  var isPaired: Bool { available && registration != nil }
+  var isOffline: Bool { isPaired && !isReachable }
+  var isShown: Bool { isPaired || isReachable }
+
+  /// For a host picker. It lists every host Orca knows, also one that has to be paired again.
+  public func availability(for features: [OrcaHostCapabilities.Feature] = []) -> HostAvailability {
+    HostAvailability(
+      session.connectionStatus, accessRevoked: session.connection.accessRevoked, hasAddress: available,
+      capabilities: session.connection.capabilities, needing: features)
   }
 }
 
@@ -200,30 +245,55 @@ public final class WorkspaceDirectory: ObservableObject {
 
   public func discover() async {
     guard let primary else { return }
+    recoverStranded()
     let ticket = UUID()
     request = ticket
     guard let root = await primary.registryRoot(), !Task.isCancelled, ticket == request else { return }
     do {
       let list = try await RegisteredRuntimeList.read(root: root)
       guard !Task.isCancelled, ticket == request else { return }
-      install(list)
+      install(list ?? installed ?? .init(records: [], partial: false))
     } catch {
       guard ticket == request, !Task.isCancelled else { return }
-      installed = nil
       registryIssue = "Couldn’t read paired hosts"
     }
+  }
+
+  /// Hosts retry by themselves. This catches one whose attempt was lost before it could arrange
+  /// that, because an unchanged registry never asks an existing host again.
+  private func recoverStranded() {
+    for source in additional where source.session.connection.isStranded { load(source) }
+  }
+
+  /// Sleep and a hidden window both outlast what a socket or a retry timer can promise. Ask every
+  /// offline host now and, after sleep, check that the others still answer.
+  func recover(afterSleep: Bool) {
+    for source in sources where source.available {
+      let session = source.session
+      switch session.connectionStatus {
+      case .offline:
+        session.connection.resetBackoff()
+        load(source)
+      case .liveUnix, .liveWebSocket:
+        if afterSleep { Task { await session.verifyConnection() } }
+      case .connecting: break
+      }
+    }
+    registryTask?.cancel()
+    registryTask = Task { [weak self] in await self?.discover() }
   }
 
   func install(_ list: RegisteredRuntimeList) {
     guard let primary else { return }
     var next: [WorkspaceSource] = []
     let remoteID = primary.remoteIdentity
+    let issue = list.partial ? "Some hosts need attention" : nil
+    if registryIssue != issue { registryIssue = issue }
     guard list != installed || remoteID != installedPrimary else { return }
     installed = list
     installedPrimary = remoteID
     var reconnect = Set<String>()
     primaryName = remoteID == nil ? "This Mac" : "Paired host"
-    registryIssue = list.partial ? "Some hosts need attention" : nil
     if remoteID != nil {
       let session = additional.first(where: \.isLocal)?.session ?? primary.makeAdditionalStore(nil)
       next.append(.init(id: "local", label: "This Mac", session: session, local: true))
@@ -272,8 +342,13 @@ public final class WorkspaceDirectory: ObservableObject {
   }
 
   private func load(_ source: WorkspaceSource) {
-    guard source.available, loaders[source.id] == nil else { return }
+    guard source.available else { return }
     let session = source.session
+    if let loader = loaders[source.id] {
+      // Only a loader that can still finish may keep its host from being asked again.
+      guard !session.connectionStatus.isConnected, !session.connection.isAttempting else { return }
+      loader.cancel()
+    }
     let ticket = UUID()
     loaderIDs[source.id] = ticket
     loaders[source.id] = Task { [weak self] in

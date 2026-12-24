@@ -1,0 +1,396 @@
+import "tokens/colors.elyx" as colorTokens
+import "tokens/lengths.elyx" as lengthTokens
+import "tokens/numbers.elyx" as numTokens
+import "tokens/fonts.elyx" as fontTokens
+import "blocks/sidebar.elyx" as sidebarBlock
+import "controls/glass.elyx" as glass
+import "blocks/sheet-header.elyx" as headerBlock
+import "blocks/message-cards.elyx" as messages
+import "blocks/composer.elyx" as composerBlock
+import "./companion-projects.elyx" as projects
+import "./companion-terminal.elyx" as terminal
+
+@variants(companionReorderBots, companionChatMenu)
+export companionPopOut = frame {
+  doc: "Drag down past the snap zone to open the full window with the active chat selected.",
+  left: 320px,
+  top: 80px,
+  width: lengthTokens.size.window-w,
+  height: lengthTokens.size.window-h,
+  border: {
+    color: colorTokens.border.shell-outer,
+    width: 0.5px,
+    position: .outside
+  },
+  shadow: [
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window,
+        offset: point(0px, 20px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      drop-shadow: {
+        color: colorTokens.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 16px
+      }
+    }
+  ],
+  corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: [windowMaterial, mainGrid],
+
+  mainGrid = frame {
+    width: 100%,
+    height: 100%,
+    layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
+    children: [leftSidebar, sheetInsetWrapper],
+
+    leftSidebar = frame : sidebarBlock.sidebarBots {}
+
+    sheetInsetWrapper = frame {
+      width: 100%,
+      height: 100%,
+      layout: {grid: {columns: 1fr, rows: 1fr}},
+      children: insetPaperSheet,
+
+      insetPaperSheet = frame {
+        width: 100%,
+        height: 100%,
+        layout: {grid: {columns: 1fr, rows: [.auto, 1fr, .auto]}},
+        fill: colorTokens.surface.sheet,
+        children: [sheetTopBar, conversationStream, composerDock],
+
+        sheetTopBar = frame : headerBlock.sheetHeaderBot {
+          doc: .nil,
+          width: 100%
+        }
+
+        conversationStream = frame {
+          width: 100%,
+          height: 100%,
+          layout: {
+            stack: {
+              direction: .column,
+              justify-content: .end,
+              align-items: .stretch,
+              item-gap: 12px
+            }
+          },
+          overflow: .scroll,
+          padding: [12px, 16px, 8px],
+          children: [protocolStream, workingBar],
+
+          protocolStream = frame : messages.assistantProtocolReply {
+            width: 100%
+          }
+
+          workingBar = frame : messages.turnWorking {
+            width: 100%,
+
+            workingBar {
+              statusTxt {
+                contents: "Working"
+              }
+            }
+          }
+        }
+
+        composerDock = frame {
+          width: 100%,
+          layout: {stack: {direction: .column, align-items: .stretch}},
+          padding: [8px, 16px, 12px],
+          children: activeComposer,
+
+          activeComposer = frame : composerBlock.composerStreamingEmpty {
+            width: 100%
+          }
+        }
+      }
+    }
+  }
+
+  windowMaterial = frame : glass.sidebarLens {
+    left: 0px,
+    top: 0px,
+    width: lengthTokens.size.sidebar-w,
+    height: 100%,
+    ignore-stack: .true,
+    border[0].sides: [.top, .bottom, .left],
+    border[1].color: colorTokens.border.glass-edge,
+    border[1].sides: .right,
+    border[1].width: lengthTokens.size.hairline
+  }
+}
+
+export companionReorderBots = frame : companionPopOut {
+  doc: "Drag a Bot row at least 5 pt to lift its group. A dashed slot marks the landing place and neighbors spring aside in 0.24 s with 0.08 bounce.",
+  meta: {
+    edgeScroll: "within 16 pt of a list edge, one group every 160 ms",
+    reduceMotion: "neighbors move without a spring",
+    scope: "siblings only"
+  },
+  left: 320px,
+  top: 912px,
+
+  mainGrid {
+    @with-variant(sidebarBlock.sidebarBotsReorder)
+    leftSidebar {}
+  }
+}
+
+export companionReorderProjects = frame : projects.projectWorktreeAgent {
+  doc: "Projects reorder the same way. Worktrees fold while the group is held and unfold when it lands.",
+  meta: {scope: "siblings only"},
+  left: 1520px,
+  top: 912px,
+
+  @with-variant(sidebarBlock.sidebarProjectsReorder)
+  leftSidebar {}
+}
+
+export companionReorderWorktrees = frame : projects.projectWorktreeAgent {
+  doc: "Drag a branch name to reorder worktrees inside their project. A worktree cannot leave its project.",
+  meta: {scope: "siblings only"},
+  left: 320px,
+  top: 1744px,
+
+  @with-variant(sidebarBlock.sidebarWorktreesReorder)
+  leftSidebar {}
+}
+
+export companionReorderHosts = frame : terminal.companionTerminal {
+  doc: "Hosts reorder in Term with the same slot, lift and spring. The terminal keeps its size and focus.",
+  meta: {scope: "siblings only"},
+  left: 1520px,
+  top: 1744px,
+
+  @with-variant(sidebarBlock.sidebarHostsReorder)
+  leftSidebar {
+    navScroll {
+      hostJump {
+        display: .visible
+      }
+
+      hostLocal {
+        display: .visible
+      }
+    }
+  }
+}
+
+export companionChatMenu = frame : companionPopOut {
+  doc: "Right-click a chat to start another chat or close this one. The Bot header offers only New Chat.",
+  left: 1520px,
+  top: 80px,
+  overrides: [insert(floatingRowMenu, after = companionPopOut.mainGrid)],
+
+  floatingRowMenu = frame : sidebarBlock.botChatContext {
+    left: 180px,
+    top: 172px
+  }
+}
+
+export companionWorktreeMenu = frame : projects.projectWorktreeAgent {
+  doc: "Right-click a worktree to start a session or branch off. Order comes from dragging, so the menu has nothing else.",
+  left: 2720px,
+  top: 80px,
+  overrides: [
+    insert(
+      worktreeMenu,
+      after = projects.projectWorktreeAgent.sheetInsetWrapper
+    )
+  ],
+
+  worktreeMenu = frame : sidebarBlock.worktreeContext {
+    left: 160px,
+    top: 268px,
+    ignore-stack: .true
+  }
+}
+
+// All four levels share one lift, one slot and one spring.
+export reorderLevels = frame {
+  doc: "Bots, projects, worktrees and hosts side by side. Dashed slot where the group lands, a soft shadow under the lifted row, neighbors already moved.",
+  meta: {levels: "bot, project, worktree, host", threshold: 5},
+  left: 320px,
+  top: 2576px,
+  width: 1088px,
+  height: 648px,
+  layout: {grid: {columns: [1fr, 1fr, 1fr, 1fr], rows: 1fr, column-gap: 16px}},
+  fill: colorTokens.surface.sheet,
+  border: {
+    color: colorTokens.border.shell-outer,
+    width: lengthTokens.size.hairline,
+    position: .outside
+  },
+  corner-radius: lengthTokens.radius.window,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  padding: [24px, 40px],
+  children: [bots, projectsLevel, worktrees, hosts],
+
+  bots = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, item-gap: 12px}},
+    children: [caption, plate],
+
+    caption = text {
+      fill: colorTokens.ink.secondary,
+      contents: "Bots",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    plate = frame {
+      width: 240px,
+      height: 572px,
+      corner-radius: lengthTokens.radius.sheet,
+      corner-smoothing: 0.6,
+      overflow: .clip,
+      children: [material, sidebar],
+
+      material = frame : glass.sidebarLens {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        corner-radius: lengthTokens.radius.sheet
+      }
+
+      sidebar = frame : sidebarBlock.sidebarBotsReorder {
+        left: 0px,
+        top: 0px,
+        height: 100%
+      }
+    }
+  }
+
+  projectsLevel = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, item-gap: 12px}},
+    children: [caption, plate],
+
+    caption = text {
+      fill: colorTokens.ink.secondary,
+      contents: "Projects",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    plate = frame {
+      width: 240px,
+      height: 572px,
+      corner-radius: lengthTokens.radius.sheet,
+      corner-smoothing: 0.6,
+      overflow: .clip,
+      children: [material, sidebar],
+
+      material = frame : glass.sidebarLens {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        corner-radius: lengthTokens.radius.sheet
+      }
+
+      sidebar = frame : sidebarBlock.sidebarProjectsReorder {
+        left: 0px,
+        top: 0px,
+        height: 100%
+      }
+    }
+  }
+
+  worktrees = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, item-gap: 12px}},
+    children: [caption, plate],
+
+    caption = text {
+      fill: colorTokens.ink.secondary,
+      contents: "Worktrees",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    plate = frame {
+      width: 240px,
+      height: 572px,
+      corner-radius: lengthTokens.radius.sheet,
+      corner-smoothing: 0.6,
+      overflow: .clip,
+      children: [material, sidebar],
+
+      material = frame : glass.sidebarLens {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        corner-radius: lengthTokens.radius.sheet
+      }
+
+      sidebar = frame : sidebarBlock.sidebarWorktreesReorder {
+        left: 0px,
+        top: 0px,
+        height: 100%
+      }
+    }
+  }
+
+  hosts = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, item-gap: 12px}},
+    children: [caption, plate],
+
+    caption = text {
+      fill: colorTokens.ink.secondary,
+      contents: "Hosts",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Medium",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    plate = frame {
+      width: 240px,
+      height: 572px,
+      corner-radius: lengthTokens.radius.sheet,
+      corner-smoothing: 0.6,
+      overflow: .clip,
+      children: [material, sidebar],
+
+      material = frame : glass.sidebarLens {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        corner-radius: lengthTokens.radius.sheet
+      }
+
+      sidebar = frame : sidebarBlock.sidebarHostsReorder {
+        left: 0px,
+        top: 0px,
+        height: 100%
+      }
+    }
+  }
+}

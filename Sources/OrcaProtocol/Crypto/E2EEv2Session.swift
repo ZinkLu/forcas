@@ -518,9 +518,6 @@ public struct E2EEv2ClientSession: Sendable {
   }
 
   private static func randomBytes(_ count: Int) -> Data {
-    var bytes = [UInt8](repeating: 0, count: count)
-    let status = SecRandomCopyBytes(kSecRandomDefault, count, &bytes)
-    precondition(status == errSecSuccess, "SecRandomCopyBytes failed")
-    return Data(bytes)
+    SymmetricKey(size: SymmetricKeySize(bitCount: count * 8)).withUnsafeBytes { Data($0) }
   }
 }

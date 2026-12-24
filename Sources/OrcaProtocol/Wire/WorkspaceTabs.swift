@@ -21,6 +21,8 @@ public struct OrcaWorkspaceTab: Identifiable, Equatable, Sendable {
   public let title: String
   public let agent: String?
   public let isActive: Bool
+  /// The colours Orca draws this terminal with, in the mode Orca uses now.
+  public let palette: TerminalPalette?
 
   public init(chat: OrcaBotChatRow, active: Bool = false) {
     id = .chat(chat.id)
@@ -28,11 +30,12 @@ public struct OrcaWorkspaceTab: Identifiable, Equatable, Sendable {
     title = Self.title(chat.displayTitle, fallback: chat.agent ?? "Chat", excluding: [chat.id])
     agent = chat.agent
     isActive = active
+    palette = nil
   }
 
   fileprivate init(
     key: Key, terminal: OrcaTerminal?, label: String?, agent: String?, active: Bool,
-    identifiers: [String?]
+    palette: TerminalPalette?, identifiers: [String?]
   ) {
     id = key
     content = .terminal(terminal)
@@ -41,6 +44,7 @@ public struct OrcaWorkspaceTab: Identifiable, Equatable, Sendable {
       excluding: identifiers)
     self.agent = agent
     isActive = active
+    self.palette = palette
   }
 
   private static func title(_ name: String, fallback: String, excluding ids: [String?]) -> String {
@@ -75,8 +79,10 @@ extension OrcaWorkspace {
   /// Desktop's ordered session surfaces come first. Older/headless runtimes can
   /// expose agents and PTYs without publishing window tabs. Append each missing
   /// identity once, never pairing two rows by title, workspace name or position.
+  /// - Parameter known: The tabs that are listed already. None of them comes back.
   public func tabs(
-    snapshot: JSONValue?, agents: JSONValue?, terminals: [OrcaTerminal]
+    snapshot: JSONValue?, agents: JSONValue?, terminals: [OrcaTerminal],
+    besides known: Set<OrcaWorkspaceTab.Key> = []
   ) -> [OrcaWorkspaceTab] {
     let snapshot = snapshot.flatMap { acceptsTabSnapshot($0) ? $0 : nil }
     let surfaces = snapshot?["tabs"]?.arrayValue?.filter(OrcaSidebarIndex.isOpen) ?? []
@@ -85,11 +91,16 @@ extension OrcaWorkspace {
         && ($0["hostId"]?.stringValue ?? "local") == id.host
     }
     let ttys = terminals.filter { $0.workspace == id }
-    let byPane = Dictionary(grouping: ttys.compactMap(\.paneKey), by: { $0 })
     let processes = Dictionary(grouping: ttys, by: \.id)
-    var panes: [String: OrcaTerminal] = [:]
+    var claims: [String: [OrcaTerminal]] = [:]
     for tty in ttys {
-      if let pane = tty.paneKey, byPane[pane]?.count == 1 { panes[pane] = tty }
+      if let pane = tty.paneKey { claims[pane, default: []].append(tty) }
+    }
+    // What a pane shows now comes before an orphan that only started there.
+    let panes: [String: OrcaTerminal] = claims.compactMapValues { rows in
+      let shown = rows.filter { !$0.orphaned }
+      let owners = shown.isEmpty ? rows : shown
+      return owners.count == 1 ? owners.first : nil
     }
     var ttyAgents: [String: JSONValue] = [:]
     var terminalSessions = Set<String>()
@@ -110,7 +121,7 @@ extension OrcaWorkspace {
       default: break
       }
     }
-    var used = Set<OrcaWorkspaceTab.Key>()
+    var used = known
     var handles = Set<String>()
     var result: [OrcaWorkspaceTab] = []
     func appendChat(_ chat: OrcaBotChatRow, active: Bool = false) {
@@ -142,7 +153,7 @@ extension OrcaWorkspace {
         ?? pane.flatMap { panes[$0] }
       let process: OrcaTerminal?
       if let row, handle == nil || handle == row.id,
-        pane == nil || pane == row.paneKey,
+        pane == nil || row.paneKey == nil || pane == row.paneKey,
         (surface?["ptyId"]?.stringValue ?? row.ptyID) == row.ptyID,
         (surface?["incarnationId"]?.stringValue ?? row.incarnation) == row.incarnation,
         surface?["status"]?.stringValue != "pending-handle"
@@ -159,8 +170,10 @@ extension OrcaWorkspace {
       result.append(
         .init(
           key: key, terminal: process, label: title,
-          agent: agent?["agent"]?.stringValue ?? surface?["launchAgent"]?.stringValue,
-          active: active, identifiers: [rawID, sid, handle, pane, process?.ptyID]))
+          agent: agent?.agentIdentifier()
+            ?? surface?.agentIdentifier(preferring: ["launchAgent", "agent", "agentType"]),
+          active: active, palette: TerminalPalette(surface?["terminalTheme"]),
+          identifiers: [rawID, sid, handle, pane, process?.ptyID]))
     }
     for tab in surfaces {
       let active =
@@ -195,10 +208,16 @@ extension OrcaWorkspace {
         appendChat(chat)
       }
     }
-    for tty in ttys {
+    for tty in ttys where !tty.orphaned {
       appendTerminal(
         pane: tty.paneKey, handle: tty.id, surface: nil,
         agent: tty.paneKey.flatMap { ttyAgents[$0] }, active: false)
+    }
+    for tty in ttys where tty.orphaned {
+      // The pane it started in can show another terminal by now. This one then goes by its handle.
+      let pane = tty.paneKey.flatMap { used.contains(.pane($0)) ? nil : $0 }
+      appendTerminal(
+        pane: pane, handle: tty.id, surface: nil, agent: pane.flatMap { ttyAgents[$0] }, active: false)
     }
     return result
   }

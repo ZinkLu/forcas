@@ -9,12 +9,19 @@ struct SessionChat: View {
   @ObservedObject var ui: CompanionUI
   @ObservedObject var session: ForcasStore
   let draft: ChatDraft
+  /// The small panel. It has the same chat with one line to answer.
+  var isCompact = false
+  /// The composer waits until the panel has unfolded before it takes the keyboard.
+  var isReady = true
   @Environment(\.allowsRuntimeRequests) private var runtime
   @Environment(\.controlActiveState) private var activation
 
   @Environment(\.effectiveGlassTier) private var tier
+  @Environment(\.canvasTopChromeInset) private var headerInset
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var workerVisit = UUID()
   @State private var rewindRequest: ChatRewindRequest?
+  @State private var topFloatingBottom: CGFloat = 0
 
   private struct WorkerVisitKey: Equatable {
     let epoch: UUID
@@ -64,16 +71,50 @@ struct SessionChat: View {
     let taskItem = ChatRow.dockedTaskItem(in: rows)
     let promptOwnsFocus = rows.contains { ChatPrompt.ownsFocus($0) }
     let transcriptID = (ui.store.source?.id ?? "local") + "\u{1f}" + (session.activeSessionId ?? "")
-    let tailReady = session.chatReady || !session.presentedRows.isEmpty
+    // Key the pooled page by the selected target session (shownSession updates on click, before the
+    // store retires the outgoing session and reloads history). Only trust rows once activeSessionId
+    // matches it, so a cached page is never fed another chat's rows mid-handoff.
+    let targetSession = ui.store.shownSession ?? session.activeSessionId
+    let sessionAligned = targetSession == session.activeSessionId
+    let tailReady = sessionAligned && (session.chatReady || !session.presentedRows.isEmpty)
+    let sourceID = ui.store.source?.id ?? "local"
+    let pageSession = targetSession ?? "draft:\(String(describing: ObjectIdentifier(draft)))"
+    let canvasKey = session.connectionID.uuidString + "\u{1f}" + sourceID + "\u{1f}" + pageSession
 
-    VStack(spacing: 0) {
-      SessionGoalBanner(draft: draft)
+    ZStack(alignment: .top) {
       SessionTranscriptPane(
-        ui: ui, session: session, draft: draft, rows: rows, taskItem: taskItem,
-        promptOwnsFocus: promptOwnsFocus,
-        transcriptID: transcriptID, tailReady: tailReady, requestRewind: { rewindRequest = $0 }
-      )
+        ui: ui, session: session, draft: draft, rows: rows, taskItem: isCompact ? nil : taskItem,
+        isCompact: isCompact, transcriptID: transcriptID, canvasKey: canvasKey, tailReady: tailReady,
+        requestRewind: { rewindRequest = $0 }
+      ) {
+        // Only the composer resets its identity per draft. Keeping the transcript and its pooled
+        // WebView container above this boundary avoids tearing the view down on session switches.
+        SessionComposerDock(
+          ui: ui, session: session, draft: draft, taskItem: isCompact ? nil : taskItem,
+          promptOwnsFocus: promptOwnsFocus, isCompact: isCompact, isReady: isReady
+        )
+        .id(ObjectIdentifier(draft))
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .environment(
+        \.canvasTopChromeInset, isCompact ? headerInset : max(headerInset, topFloatingBottom))
+
+      if !isCompact {
+        // Top notices float over the canvas right below the floating header. Their measured bottom
+        // tells the web view how much padding-top to leave.
+        SessionGoalBanner(draft: draft)
+          .padding(.top, headerInset)
+          .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+          } action: {
+            topFloatingBottom = $0
+          }
+          .animation(
+            reduceMotion ? nil : .snappy(duration: 0.24, extraBounce: 0),
+            value: draft.models.catalog?.options.goal != nil)
+      }
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
     .environment(\.chatReveal, ui.chatReveal)
     .environment(\.glassTier, runtime ? tier : .solid)
     .overlay {
@@ -84,7 +125,10 @@ struct SessionChat: View {
         }
       }
     }
-    .id(ObjectIdentifier(draft))
+    .onChange(of: rewindRequest != nil) { _, isAsking in
+      ui.closeMenu = nil
+      if isAsking { ui.closeMenu = { rewindRequest = nil } }
+    }
     .onChange(of: session.chatGate, initial: true) { _, _ in
       if runtime && draft === session.activeDraft { session.logChatGate() }
     }
@@ -118,21 +162,24 @@ private struct SessionGoalBanner: View {
   var body: some View {
     if let goal = draft.models.catalog?.options.goal {
       GoalBanner(text: goal).padding(.horizontal, 16).padding(.top, 12)
+        .transition(.opacity.combined(with: .move(edge: .top)))
     }
   }
 }
 
 /// Observes only transcript inputs. Keystrokes on `draft.text` never invalidate this subtree.
-private struct SessionTranscriptPane: View {
+private struct SessionTranscriptPane<Dock: View>: View {
   let ui: CompanionUI
   @ObservedObject var session: ForcasStore
   @Bindable var draft: ChatDraft
   let rows: [ChatRow]
   let taskItem: OrcaChatItem?
-  let promptOwnsFocus: Bool
+  let isCompact: Bool
   let transcriptID: String
+  let canvasKey: String
   let tailReady: Bool
   let requestRewind: (ChatRewindRequest) -> Void
+  @ViewBuilder let dock: () -> Dock
   @Environment(\.allowsRuntimeRequests) private var runtime
 
   var body: some View {
@@ -140,12 +187,10 @@ private struct SessionTranscriptPane: View {
       draft.queue.cards, editing: draft.editor?.card.id, transcript: tailReady)
     ChatTranscript(
       rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: taskItem?.id,
-      queue: presentation, queueActions: .chat(session: session, draft: draft, ui: ui)
-    ).composerDock(transcriptID: transcriptID, tailReady: tailReady) {
-      SessionComposerDock(
-        ui: ui, session: session, draft: draft, taskItem: taskItem,
-        promptOwnsFocus: promptOwnsFocus)
-    }
+      queue: presentation, queueActions: .chat(session: session, draft: draft),
+      segments: session.segments, isCompact: isCompact
+    ).composerDock(
+      transcriptID: transcriptID, tailReady: tailReady, canvasKey: canvasKey, content: dock)
   }
 
   private var turn: ChatTurnIndicator {
@@ -155,11 +200,10 @@ private struct SessionTranscriptPane: View {
     let start = status?.statusStartedAt.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0 / 1000) : nil }
     var indicator = ChatTurnIndicator(
       working: running, activity: live.activity, start: start, streamingItem: live.append?.item)
+    indicator.agent =
+      session.followUpAgent ?? session.activeSessionStatus?.publishedAgent ?? ui.store.panelAgent
     indicator.workerState = workerState
     indicator.roster = ChatWorker.active(in: session.chatItems, roster: session.chat.subagentRoster)
-    if let append = live.append {
-      indicator.append = InkAppend(count: append.count, arrived: append.arrived)
-    }
     // The store projects bot answers before grouping tools and preserves project prose.
     indicator.suppressBotMarkers = false
     return indicator
@@ -202,6 +246,7 @@ private struct SessionTranscriptPane: View {
     output.submissionProblems = session.submissionProblems
     let source = session.chatImageSource
     let id = session.activeSessionId
+    output.canAnswer = session.canAnswer
     output.canCancelPrompt = session.canCancelPrompt
     output.cancelPrompt = { [session, draft] item in
       guard session.activeDraft === draft else { return }
@@ -218,20 +263,23 @@ private struct SessionTranscriptPane: View {
       guard session.activeDraft === draft else { return }
       await session.answer(item, answers: answers)
     }
+    output.canLoadImages = source != nil
     output.loadImage = { image in try? await source?.bytes(for: image) }
     output.viewDetails = { item in await source?.details(for: item) }
     output.readVisual = { [session] name in
       guard let id else { return nil }
       return await session.readVisual(name, session: id)
     }
-    output.visualEscape = { [weak ui] close in ui?.onEscape = close }
-    output.openOrca = ui.openOrca
-    output.workerIcon = { [runtime] agent, size in
-      guard let name = CommandIcons.agent(agent) else { return nil }
-      let bundled = GlyphCache.image(named: name, size: size)
-      let artwork = runtime ? await GlyphCache.official(name, size: size) ?? bundled : bundled
-      return artwork.map { Image(nsImage: $0) }
+    output.visualEscape = { [weak ui] close in
+      ui?.onEscape = close
+      ui?.closeMenu = nil
+      if let close { ui?.closeMenu = { _ = close() } }
     }
+    output.dockHeight = { [weak ui] in ui?.dock.height = $0 }
+    output.menuChanged = { [weak ui] in ui?.pageMenuChanged($0) }
+    output.openOrca = ui.openOrca
+    output.openWindow = { [weak ui] in ui?.onExpand() }
+    output.workerIcon = GlyphCache.agentIcons(official: runtime)
     if let feeds = session.chat.workerFeeds {
       if let source = ui.store.source, source.session === session {
         output.openWorker = { [ui, session] link in
@@ -240,6 +288,10 @@ private struct SessionTranscriptPane: View {
         }
       }
       output.botQuestion = { await session.botQuestionState(for: $0, in: feeds) }
+      if session.botItems.access.canAnswer {
+        output.answerItem = { await session.answerItem($0, $1, $2) }
+      }
+      output.itemAnswer = { session.botItems.answer(to: $1, of: $0) }
       output.workerResult = { await session.workerResult(dispatch: $0, for: feeds) }
       if session.canControlWorkerDock {
         let generation = feeds.dock.generation
@@ -272,13 +324,10 @@ private struct SessionTranscriptPane: View {
         requestRewind(request)
       }
     }
-    output.copy = { value in
-      let board = NSPasteboard.general
-      board.clearContents()
-      board.setString(value, forType: .string)
-    }
+    output.copy = ExternalLink.copy
     if session.canLoadEarlier {
       output.earlier = { [session, draft] in _ = await session.loadEarlier(for: draft) }
+      output.loadEarlier = { [session, draft] in await session.loadEarlier(for: draft) }
     }
     if ui.store.mode == .projects {
       output.openFile = { [ui, session, draft] path in
@@ -286,12 +335,40 @@ private struct SessionTranscriptPane: View {
         Task { await ui.store.openFile(path) }
       }
     }
-    output.openURL = { url in
-      if let scheme = url.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme) {
-        NSWorkspace.shared.open(url)
-      }
+    output.openPath = { [ui, session, draft] path in
+      guard session.activeDraft === draft else { return }
+      Task { await ui.store.openPath(path) }
     }
+    output.openURL = ExternalLink.open
+    output.openItem = { [weak ui] number in
+      ui?.openItemFromLink(number)
+    }
+    output.openCustomLink = { [weak ui] url in
+      ui?.openCustomLinkFromChat(url)
+    }
+    if runtime { addPreviews(to: &output) }
     return output
+  }
+
+  /// A preview has a window of its own, which stays when another chat is shown.
+  private func addPreviews(to output: inout ChatCallbacks) {
+    // Only what the window needs. The rest belongs to this chat.
+    var kept = ChatCallbacks()
+    kept.loadImage = output.loadImage
+    kept.canLoadImages = output.canLoadImages
+    kept.copy = output.copy
+    kept.openURL = output.openURL
+    kept.openOrca = output.openOrca
+    output.openContent = { [weak ui, kept] in ui?.previews.open(.content($0, callbacks: kept)) }
+    guard let id = session.activeSessionId else { return }
+    let source = ui.store.source
+    let host = source?.isLocal == false ? source?.label ?? "Orca" : "Orca"
+    output.openPreview = { [weak ui, weak session, kept] file, title in
+      ui?.previews.open(
+        .page(file, title: title, session: id, host: host, callbacks: kept) { [weak session] in
+          await session?.visualPage(file, session: id) ?? .failed
+        })
+    }
   }
 }
 
@@ -303,8 +380,18 @@ struct SessionComposerDock: View {
   @Bindable var draft: ChatDraft
   let taskItem: OrcaChatItem?
   let promptOwnsFocus: Bool
-  @Environment(\.controlActiveState) private var activation
-  @State private var dictating = false
+  var isCompact = false
+  var isReady = true
+  @Environment(\.allowsRuntimeRequests) private var runtime
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  private struct SummaryShape: Equatable {
+    let summaries: Bool
+    let feedback: Bool
+    let task: String?
+    let queueCount: Int
+    let editing: Bool
+  }
 
   private var working: Bool {
     session.isActiveSessionWorking && !session.waitingForAction
@@ -316,6 +403,8 @@ struct SessionComposerDock: View {
       transcript: session.chatReady || !session.presentedRows.isEmpty)
     let hasSummaries =
       feedback != nil || taskItem != nil || !presentation.composer.isEmpty || draft.editor != nil
+    let bottomPadding: CGFloat =
+      session.transcriptOnly ? (hasSummaries ? (isCompact ? 12 : 16) : 0) : (isCompact ? 10 : 12)
     VStack(spacing: 8) {
       if hasSummaries {
         ChatDockSummaries {
@@ -323,64 +412,84 @@ struct SessionComposerDock: View {
           if let tasks = taskItem?.acceptedTasks { ChatTasks(list: tasks, docked: true) }
           if !presentation.composer.isEmpty {
             QueueStrip(
-              presentation.composer, working: working, actions: .chat(session: session, draft: draft, ui: ui))
+              presentation.composer, working: working, actions: .chat(session: session, draft: draft))
           }
           if let editor = draft.editor { ActiveQueueEdit(editor: editor, draft: draft, session: session) }
         }
       }
       if !session.transcriptOnly {
         ChatComposer(
-          text: $draft.text, state: composer, actions: actions, promptOwnsFocus: promptOwnsFocus)
+          text: $draft.composerText, state: composer, actions: actions, promptOwnsFocus: promptOwnsFocus)
       }
     }
-    .padding(.horizontal, 16).padding(.bottom, session.transcriptOnly ? (hasSummaries ? 16 : 0) : 12)
-    .onReceive(
-      NotificationCenter.default.publisher(for: NSTextInputContext.keyboardSelectionDidChangeNotification)
-    ) { _ in
-      dictating = Self.systemDictationActive
-    }
-    .onChange(of: activation) { _, state in
-      dictating = state == .key && Self.systemDictationActive
-    }
+    .padding(.horizontal, isCompact ? 12 : 16)
+    .padding(.bottom, bottomPadding)
+    .animation(
+      reduceMotion ? nil : .snappy(duration: 0.24, extraBounce: 0),
+      value: SummaryShape(
+        summaries: hasSummaries, feedback: feedback != nil, task: taskItem?.id,
+        queueCount: presentation.composer.count, editing: draft.editor != nil))
   }
 
   private var composer: ChatComposerState {
-    var state = ChatComposerState()
-    let menu = draft.models
-    let actions = session.replyActions
+    var state = session.quickState(of: draft)
+    // The words of the control and what its panel chooses from belong to the Agent of the next message.
+    let menu = session.shownModels
+    let isStaged = session.nextAgent != nil
     state.agent = session.followUpAgent
-    state.catalog = menu.catalog
+    state.catalog = draft.models.catalog
+    state.harness = harness
     state.model = menu.displayedID
     state.effort = menu.effort
     state.modelLabel = menu.modelLabel
     state.effortLabel = menu.effort == nil ? nil : menu.effortLabel
     state.customSelection = menu.choice != nil
-    state.editable = draft === session.activeDraft && session.chatGate.editable
     state.changeOptions = session.canEditModel && !draft.changingOption
-    state.changeModel = state.changeOptions && menu.canChoose
-    state.working = session.isActiveSessionWorking
+    state.changeModel = (isStaged ? session.canSwitchAgent : state.changeOptions) && menu.canChoose
     state.stopping = draft.stopping || session.activeSessionStatus?.stopping == true
-    state.waiting = session.waitingForAction
     state.canStop = session.canStopTurn
     state.canAttach = session.acceptsImages && !draft.attachments.busy
     state.supportsCompact = session.supportsCompact
-    state.canSend = !state.working && session.canSubmit(.message)
-    state.canQueue = session.canSubmit(.queue)
-    state.canSteer = session.canSubmit(.steer)
-    state.offersQueue = actions.queue
-    state.offersSteer = actions.steer
     state.commands = draft.commands
+    state.commandsLoading = draft.commandsLoading
+    state.pastChats = draft.pastChats.map(Self.pastChats)
     state.images = draft.attachments.items.map { ComposerImage(id: $0.id, title: $0.name, data: $0.data) }
     state.textAttachments = draft.textAttachments.map {
       .init(id: $0.id, title: "Pasted text · \($0.text.utf8.count / 1024) KB")
     }
-    state.dictating = dictating
-    state.focusRequest = ui.composerFocus
-    state.contextWindow = menu.catalog?.options.window
-    state.contextCategories =
-      menu.catalog?.options.categories.map { .init(name: $0.name, tokens: $0.tokens, deferred: $0.deferred) }
-      ?? []
+    state.focusRequest = isReady ? ui.composerFocus : nil
+    state.contextUsage = draft.contextUsage
     return state
+  }
+
+  private var harness: ComposerHarness? {
+    guard let current = session.activeSessionStatus?.publishedAgent else { return nil }
+    let menu = draft.agentMenu
+    var harness = ComposerHarness(current: current)
+    harness.next = session.nextAgent?.target.agent
+    harness.agents = session.agentRows.map {
+      .init(id: $0.id, name: AgentLabel.name($0.id, short: true), note: $0.note)
+    }
+    harness.canSwitch = session.canSwitchAgent
+    harness.catalog = menu.models.catalog
+    harness.isLoading = session.shownModels.loading
+    harness.note = session.agentNote(host: ui.store.source?.label ?? "this host")
+    harness.problem = menu.problem
+    harness.question = menu.question.map { .init(agent: $0.agent, title: $0.title, detail: $0.detail) }
+    return harness
+  }
+
+  static func pastChats(_ panel: ChatResume) -> ComposerPastChats {
+    var chats = ComposerPastChats()
+    chats.rows = panel.rows.map {
+      .init(id: $0.id, agent: $0.agent, title: $0.title, time: $0.age())
+    }
+    chats.note = panel.note
+    chats.isLoading = panel.phase == .loading
+    chats.canRetry = panel.phase == .failed && panel.rows.isEmpty
+    chats.opening = panel.opening
+    chats.problem = panel.problem
+    return chats
   }
 
   private var actions: ChatComposerActions {
@@ -407,35 +516,38 @@ struct SessionComposerDock: View {
     output.removeTextAttachment = draft.removeText
     output.clearGoal = { [session, draft] in await session.clearGoal(in: draft) }
     output.removeImage = { [draft] in draft.attachments.remove(id: $0) }
-    output.dictate = {
-      let action = Selector((dictating ? "stopDictation:" : "startDictation:"))
-      if NSApp.sendAction(action, to: nil, from: nil) {
-        dictating = Self.systemDictationActive
-      } else {
-        dictating = false
-        ui.store.error = "Dictation unavailable"
-      }
-    }
     output.chooseModel = { [session, draft] in await session.choose($0, for: draft) }
     output.change = { [session, draft] in await session.setComposerOption($0, value: $1, for: draft) }
-    output.reload = { [session, draft] in await session.loadModels(for: draft, refresh: true) }
+    output.agentIcon = GlyphCache.agentIcons(official: runtime)
+    output.openHarness = { [session, draft] in
+      // The models of the next Agent come with the menu. The chat's own are read when it opens.
+      if session.nextAgent == nil, !draft.models.canChoose, !draft.models.loading {
+        await session.loadModels(for: draft, refresh: true)
+      }
+      await session.loadAgentMenu(for: draft)
+    }
+    output.chooseAgent = { [session, draft] in await session.chooseAgent($0, for: draft) }
+    output.confirmAgent = { [session, draft] in await session.confirmAgent(for: draft) }
+    output.dismissAgentQuestion = { [session, draft] in session.dismissAgentQuestion(for: draft) }
     output.selectSkill = draft.selectSkill
+    output.followCommands = { [session, draft] in await session.followCommands(for: draft) }
+    output.openPastChats = { [session, draft] in _ = session.openPastChats(from: draft) }
+    output.openPastChat = { [ui, session, draft] id in
+      guard let chat = draft.pastChats?.rows.first(where: { $0.id == id }) else { return }
+      await session.openPastChat(chat, from: draft)
+      // It took the place of this chat, so its composer has the keyboard next.
+      if draft.pastChats == nil, session.activeDraft !== draft { ui.requestComposerFocus() }
+    }
+    output.retryPastChats = { [session, draft] in await session.loadPastChats(for: draft) }
+    output.closePastChats = { [session, draft] in session.closePastChats(of: draft) }
     output.files = { [session, draft] query in
       guard session.activeDraft === draft else { return [] }
       return await session.searchFiles(query)
     }
     output.compact = { [session, draft] in await session.compact(draft) }
+    output.menuChanged = { [ui] in ui.closeMenu = $0 }
     output.focusHandled = { [ui] in ui.composerFocusHandled($0) }
     return output
-  }
-
-  private static var systemDictationActive: Bool {
-    guard let view = NSApp.keyWindow?.firstResponder as? NSTextView else { return false }
-    return view.inputContext?.selectedKeyboardInputSource?.lowercased().contains("dictation") == true
-      || NSApp.mainMenu?.items.contains(where: {
-        $0.submenu?.items.contains(where: { $0.action == Selector(("stopDictation:")) && $0.isEnabled })
-          == true
-      }) == true
   }
 
   private func importImages() {
@@ -469,7 +581,7 @@ private struct ActiveQueueEdit: View {
 }
 
 private extension QueueActions {
-  static func chat(session: ForcasStore, draft: ChatDraft, ui: CompanionUI) -> QueueActions {
+  static func chat(session: ForcasStore, draft: ChatDraft) -> QueueActions {
     var output = QueueActions()
     output.editingID = draft.editor?.card.id
     if session.followUps?.capabilities?.reorder == true {
@@ -484,7 +596,23 @@ private extension QueueActions {
     output.send = { [session, draft] in await session.sendQueued($0, in: draft) }
     output.edit = { [session, draft] in session.editQueued($0, in: draft) }
     if session.canResumeQueue { output.resume = { [session, draft] in await session.resumeQueue(draft) } }
-    output.openOrca = ui.openOrca
     return output
+  }
+}
+
+extension ForcasStore {
+  /// What Return and Send do with this draft, in both the main window and the sticky panel.
+  func quickState(of draft: ChatDraft) -> ChatComposerState {
+    var state = ChatComposerState()
+    let actions = replyActions
+    state.editable = draft === activeDraft && chatGate.editable
+    state.working = isActiveSessionWorking
+    state.waiting = waitingForAction
+    state.canSend = !state.working && canSubmit(.message)
+    state.canQueue = canSubmit(.queue)
+    state.canSteer = canSubmit(.steer)
+    state.offersQueue = actions.queue
+    state.offersSteer = actions.steer
+    return state
   }
 }

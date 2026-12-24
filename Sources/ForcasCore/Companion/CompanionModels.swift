@@ -15,6 +15,14 @@ public enum CompanionActivity: Int, Comparable, Sendable {
 
 public enum CompanionIcon: Sendable, Equatable {
   case asset(String)
+  case registryAgent(String)
+
+  public static func harness(_ id: String?) -> Self {
+    if let name = CommandIcons.agent(id) { return .asset(name) }
+    if let id, let key = CommandIcons.registryID(id) { return .registryAgent(key) }
+    return .asset("chat-bubble")
+  }
+
   case symbol(String)
   case bot(data: Data?, avatar: String?, color: String)
   case project(icon: OrcaProjectIcon?, color: String?)
@@ -25,9 +33,12 @@ public enum CompanionTarget: Hashable, Sendable {
   case bot(source: String, bot: String, chat: String?)
   case project(source: String, id: String)
   case worktree(source: String, key: OrcaWorkspace.Key, tab: OrcaWorkspaceTab.Key?)
+  /// Also a folder that has nothing but terminals.
   case host(String)
+  /// `host` is the place that lists it: a host, a Bot or a folder.
   case terminal(host: String, handle: String)
 
+  /// How it works. `page` says where it stands.
   public var mode: CompanionMode {
     switch self {
     case .bot: .bots
@@ -39,7 +50,7 @@ public enum CompanionTarget: Hashable, Sendable {
   public var groupKey: GroupRetention.Key? {
     switch self {
     case .worktree(let source, let key, _): .worktree(source: source, host: key.host, id: key.worktree)
-    case .host(let id), .terminal(let id, _): .host(id)
+    case .host(let id), .terminal(let id, _): isInFolder ? nil : .host(id)
     default: nil
     }
   }
@@ -50,6 +61,12 @@ public enum CompanionTarget: Hashable, Sendable {
     case .worktree(_, _, .chat(let id)): id
     default: nil
     }
+  }
+
+  /// The Bot group header target (`.bot(source:bot:chat: nil)`) for any Bot target.
+  public var botHeader: CompanionTarget? {
+    if case .bot(let source, let bot, _) = self { return .bot(source: source, bot: bot, chat: nil) }
+    return nil
   }
 
   public var isLeaf: Bool {
@@ -66,12 +83,38 @@ public enum CompanionTarget: Hashable, Sendable {
     }
   }
 
-  var orderKey: String {
+  /// The workspace source that issued this ID. Host IDs append their execution host after a bar,
+  /// and SSH aliases match no source.
+  var owner: String {
     switch self {
-    case .bot(let source, let bot, _): return source + "\u{1f}" + bot
-    default: return ""
+    case .bot(let id, _, _), .project(let id, _), .worktree(let id, _, _): id
+    case .host(let id), .terminal(let id, _): String(id.prefix { $0 != "|" })
     }
   }
+}
+
+/// A Bot's folder is no worktree, and neither is one that was opened without Git. The ID of such a place is
+/// built like the one of a host behind a source: `source|bot:id` or `source|folder:id`.
+extension CompanionTarget {
+  static func place(bot: String, on source: String) -> String { source + "|bot:" + bot }
+
+  static func place(folder key: OrcaWorkspace.Key, on source: String) -> String {
+    source + "|" + key.worktree + (key.host == "local" ? "" : "|" + key.host)
+  }
+
+  /// The page that lists it. A folder with terminals works like a host, but stands with the projects, and
+  /// the terminals of a Bot stand below the Bot.
+  var page: CompanionMode {
+    switch self {
+    case .host(let place), .terminal(let place, _):
+      let rest = place.drop { $0 != "|" }.dropFirst()
+      return rest.hasPrefix("bot:") ? .bots : rest.hasPrefix("folder:") ? .projects : .term
+    default: return mode
+    }
+  }
+
+  /// Whether it is such a folder, or a terminal in one or in a Bot's.
+  var isInFolder: Bool { page != mode }
 }
 
 public struct CompanionRow: Identifiable, Equatable, Sendable {
@@ -81,10 +124,9 @@ public struct CompanionRow: Identifiable, Equatable, Sendable {
   public let activity: CompanionActivity
   public let updated: Double
   public let agent: String?
-  public let workers: SidebarWorkers?
   public init(
     _ id: CompanionTarget, title: String, icon: CompanionIcon, activity: CompanionActivity = .idle,
-    updated: Double = 0, agent: String? = nil, workers: SidebarWorkers? = nil
+    updated: Double = 0, agent: String? = nil
   ) {
     self.id = id
     self.title = title
@@ -92,7 +134,6 @@ public struct CompanionRow: Identifiable, Equatable, Sendable {
     self.activity = activity
     self.updated = updated
     self.agent = agent
-    self.workers = id.mode == .bots ? workers : nil
   }
 }
 
@@ -102,18 +143,16 @@ public struct CompanionBranch: Identifiable, Equatable, Sendable {
   public let baseBranch: OrcaBranch?
   public let host: String
   public let rail: Int
-  public let pinned: Bool
   public let rows: [CompanionRow]
   public init(
     _ id: CompanionTarget, title: String, baseBranch: OrcaBranch? = nil, host: String, rail: Int,
-    pinned: Bool = false, rows: [CompanionRow]
+    rows: [CompanionRow]
   ) {
     self.id = id
     self.title = title
     self.baseBranch = baseBranch
     self.host = host
     self.rail = rail
-    self.pinned = pinned
     self.rows = rows
   }
 }
@@ -121,19 +160,27 @@ public struct CompanionBranch: Identifiable, Equatable, Sendable {
 public struct CompanionGroup: Identifiable, Equatable, Sendable {
   public var id: CompanionTarget { header.id }
   public let header: CompanionRow
+  /// A Bot's Main Chat. The Bot's own row stands for it, so no list shows it.
+  public let main: CompanionRow?
   public let rows: [CompanionRow]
   public let branches: [CompanionBranch]
-  public let pinned: Bool
   public let count: Int
+  /// The rows below the header.
   public var leaves: [CompanionRow] { rows + branches.flatMap(\.rows) }
+  /// Every chat and terminal of the group, the Main Chat first.
+  public var entries: [CompanionRow] { (main.map { [$0] } ?? []) + leaves }
+  /// Whether the group's own row is the one to highlight. A Bot's row is, while its Main Chat is open.
+  public func carries(_ selection: CompanionTarget?) -> Bool {
+    selection == id || (main != nil && selection == main?.id)
+  }
   public init(
-    header: CompanionRow, rows: [CompanionRow] = [], branches: [CompanionBranch] = [], pinned: Bool = false,
-    count: Int? = nil
+    header: CompanionRow, main: CompanionRow? = nil, rows: [CompanionRow] = [],
+    branches: [CompanionBranch] = [], count: Int? = nil
   ) {
     self.header = header
+    self.main = main
     self.rows = rows
     self.branches = branches
-    self.pinned = pinned
     self.count = count ?? branches.count
   }
 }
@@ -168,31 +215,55 @@ public struct CompanionHost: Identifiable, Equatable, Sendable {
 public struct IndicatorSnapshot: Equatable, Sendable {
   public let bot: CompanionRow?
   public let agent: CompanionRow?
+  /// Up to three Bots, and projects with a chat that waits for the person. Each opens what it stands for.
+  public let avatars: [CompanionRow]
   public let needs: [CompanionTarget]
   public let finished: [CompanionTarget]
   public let waitingCount: Int
   public let isIdle: Bool
-  public init(bots: [CompanionGroup], projects: [CompanionGroup], waiting: [CompanionTarget: Int] = [:]) {
+  public init(
+    bots: [CompanionGroup], projects: [CompanionGroup], waiting: [CompanionTarget: Int] = [:],
+    promotedBots: [CompanionTarget] = []
+  ) {
     var botEntries: [CompanionRow] = []
+    var faces: [CompanionRow] = []
     var targets: [CompanionTarget] = []
     var extra = 0
     var done: [CompanionTarget] = []
     for group in bots {
       let header = group.header
-      let latest = group.rows.max(by: { $0.updated < $1.updated })
+      let rows = group.entries.filter { !$0.id.isTerminal }
+      let latest = rows.max(by: { $0.updated < $1.updated })
       let newest = latest.map { $0.updated >= header.updated ? $0 : header } ?? header
       let key = newest.id
       botEntries.append(
         .init(
           key, title: header.title, icon: header.icon, activity: header.activity,
           updated: max(newest.updated, header.updated), agent: header.agent))
-      let needs = group.rows.filter { $0.activity == .needsYou }.map(\.id)
+      let asking = rows.filter { $0.activity == .needsYou }
+      faces.append(
+        .init(
+          asking.max(by: { $0.updated < $1.updated })?.id ?? header.id, title: header.title,
+          icon: header.icon, activity: header.activity, updated: max(newest.updated, header.updated),
+          agent: header.agent))
+      let needs = asking.map(\.id)
       targets.append(contentsOf: needs)
       if header.activity == .needsYou, needs.isEmpty { targets.append(header.id) }
       extra += max(0, (waiting[header.id] ?? 0) - max(needs.count, header.activity == .needsYou ? 1 : 0))
-      done += group.rows.filter { $0.activity == .unread }.map(\.id)
+      done += rows.filter { $0.activity == .unread }.map(\.id)
     }
-    let agents = projects.flatMap(\.leaves).filter { !$0.id.isTerminal && $0.id.session != nil }
+    func chats(_ project: CompanionGroup) -> [CompanionRow] {
+      project.leaves.filter { !$0.id.isTerminal && $0.id.session != nil }
+    }
+    let agents = projects.flatMap(chats)
+    let waitingProjects = projects.compactMap { project -> CompanionRow? in
+      let asking = chats(project).filter { $0.activity == .needsYou }
+      guard let latest = asking.max(by: { $0.updated < $1.updated }) else { return nil }
+      return .init(
+        latest.id, title: project.header.title, icon: project.header.icon, activity: .needsYou,
+        updated: latest.updated, agent: latest.agent)
+    }
+    avatars = NotchContent.avatars(bots: faces, waiting: waitingProjects, promotedBots: promotedBots)
     targets += agents.filter { $0.activity == .needsYou }.map(\.id)
     done += agents.filter { $0.activity == .unread }.map(\.id)
     bot = botEntries.max(by: { $0.updated < $1.updated })
@@ -222,17 +293,18 @@ public struct CompanionSnapshot: Equatable, Sendable {
 
   public init(
     bots: [CompanionGroup] = [], projects: [CompanionGroup] = [], terminals: [CompanionGroup] = [],
-    hosts: [CompanionHost] = [], waiting: [CompanionTarget: Int] = [:]
+    hosts: [CompanionHost] = [], waiting: [CompanionTarget: Int] = [:],
+    promotedBots: [CompanionTarget] = []
   ) {
     self.bots = bots
     self.projects = projects
     self.terminals = terminals
     self.hosts = hosts
-    indicator = .init(bots: bots, projects: projects, waiting: waiting)
+    indicator = .init(bots: bots, projects: projects, waiting: waiting, promotedBots: promotedBots)
   }
   /// The sticky chat can be summoned with a terminal or an empty group selected.
   public var recentChat: CompanionTarget? {
-    (bots + projects).flatMap(\.leaves)
+    (bots + projects).flatMap(\.entries)
       .filter { $0.id.session != nil }.max { $0.updated < $1.updated }?.id
   }
 
@@ -244,15 +316,15 @@ public struct CompanionSnapshot: Equatable, Sendable {
     }
   }
   public func parent(_ item: CompanionTarget) -> CompanionGroup? {
-    groups(item.mode).first { group in
-      group.id == item || group.leaves.contains(where: { $0.id == item })
+    groups(item.page).first { group in
+      group.id == item || group.entries.contains(where: { $0.id == item })
         || group.branches.contains(where: { $0.id == item })
     }
   }
   public func row(_ id: CompanionTarget?) -> CompanionRow? {
     guard let id, let group = parent(id) else { return nil }
     if group.id == id { return group.header }
-    if let leaf = group.leaves.first(where: { $0.id == id }) { return leaf }
+    if let entry = group.entries.first(where: { $0.id == id }) { return entry }
     guard let branch = group.branches.first(where: { $0.id == id }) else { return nil }
     return .init(id, title: branch.title, icon: .asset("branch"))
   }

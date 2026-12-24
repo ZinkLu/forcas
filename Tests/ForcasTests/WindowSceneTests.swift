@@ -39,7 +39,7 @@ final class WindowSceneTests: XCTestCase {
         } else {
           let ui = try await window(name)
           if name.hasPrefix("terminal") {
-            let grid = try grid(noMatch: name == "terminal-empty")
+            let grid = try grid(ui, scheme, noMatch: name == "terminal-empty")
             try await capture(
               CompanionFrame(ui: ui) { grid }, scheme: scheme, name: name, size: ui.companion.size, url: url)
           } else {
@@ -66,7 +66,6 @@ final class WindowSceneTests: XCTestCase {
     let bounds = CGRect(origin: .zero, size: size)
     let root = view.frame(width: size.width, height: size.height)
       .environment(\.allowsRuntimeRequests, false)
-      .environment(\.agentChoices, ["claude", "codex", "opencode"])
       .environment(\.glassTier, name.hasSuffix("solid") ? .solid : .supported)
       // NSAppearance alone does not set SwiftUI's read-only colorSchemeContrast on test panels.
       .environment(\._colorSchemeContrast, contrast ? .increased : .standard)

@@ -27,9 +27,83 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
   }
 
   static func parts(_ item: OrcaChatItem, workers: [SessionWorker]) -> [Self] {
+    parts(item, workers: workers, dispatchAgents: [:], addressAgents: [:])
+  }
+
+  static func parts(_ item: OrcaChatItem, workerState: ChatWorkerState) -> [Self] {
+    let lookup = agentLookup(workerState)
+    return parts(
+      item, workers: workerState.sessions, dispatchAgents: lookup.dispatches,
+      addressAgents: lookup.addresses)
+  }
+
+  /// Resolves merged adjacent dispatch actions together and shares a known harness across parts of the
+  /// same dispatch when a later mail record omits the sender's `agent`.
+  static func mergedParts(_ actions: [OrcaChatItem], workerState: ChatWorkerState) -> [Self] {
+    let lookup = agentLookup(workerState)
+    var resolved = actions.flatMap {
+      parts(
+        $0, workers: workerState.sessions, dispatchAgents: lookup.dispatches,
+        addressAgents: lookup.addresses)
+    }
+    let known = Set(resolved.compactMap(\.agent))
+    if known.count == 1, let shared = known.first {
+      resolved = resolved.map { part in
+        guard part.agent == nil else { return part }
+        return Self(
+          id: part.id, name: part.name, agent: shared, label: part.label, start: part.start,
+          subject: part.subject, body: part.body, payload: part.payload, badge: part.badge,
+          link: part.link, report: part.report, reportName: part.reportName, shortened: part.shortened)
+      }
+    }
+    return resolved
+  }
+
+  private static func agentLookup(_ state: ChatWorkerState) -> (
+    dispatches: [String: String], addresses: [String: String]
+  ) {
+    var dispatches: [String: String] = [:]
+    var addresses: [String: String] = [:]
+    for worker in state.sessions {
+      guard let agent = worker.agent else { continue }
+      dispatches[worker.dispatchId] = agent
+      addresses["dispatch:" + worker.dispatchId] = agent
+      if let address = worker.address { addresses[address] = agent }
+      if let session = worker.chatSessionId { addresses["orca_session_id:" + session] = agent }
+    }
+    for entry in state.dock {
+      guard let agent = entry.agent else { continue }
+      if dispatches[entry.dispatchId] == nil { dispatches[entry.dispatchId] = agent }
+      if addresses["dispatch:" + entry.dispatchId] == nil {
+        addresses["dispatch:" + entry.dispatchId] = agent
+      }
+    }
+    for approval in state.approvals {
+      guard let agent = approval.worker.agentKind else { continue }
+      if dispatches[approval.id.dispatchId] == nil { dispatches[approval.id.dispatchId] = agent }
+      if addresses["dispatch:" + approval.id.dispatchId] == nil {
+        addresses["dispatch:" + approval.id.dispatchId] = agent
+      }
+    }
+    return (dispatches, addresses)
+  }
+
+  private static func dispatchId(from address: String?) -> String? {
+    guard let address, address.hasPrefix("dispatch:"), address.count > 9 else { return nil }
+    return String(address.dropFirst(9))
+  }
+
+  private static func parts(
+    _ item: OrcaChatItem, workers: [SessionWorker], dispatchAgents: [String: String],
+    addressAgents: [String: String]
+  ) -> [Self] {
     if let start = item.card.flatMap(AgentStart.init) {
       let worker = start.dispatchId.flatMap { dispatch in workers.first { $0.id == dispatch } }
       let sender = start.sender
+      let resolvedAgent =
+        sender.agent ?? worker?.agent ?? start.dispatchId.flatMap { dispatchAgents[$0] }
+        ?? dispatchAddress(sender).flatMap { dispatchAgents[$0] }
+        ?? sender.party.flatMap { addressAgents[$0.address] }
       let label =
         switch start.action {
         case .started: "Started"
@@ -40,7 +114,7 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
       return [
         Self(
           id: item.id, name: sender.name ?? sender.agent ?? worker?.agent ?? "Agent",
-          agent: sender.agent ?? worker?.agent, label: label, start: true, subject: nil,
+          agent: resolvedAgent, label: label, start: true, subject: nil,
           body: start.task, payload: nil, badge: worker.map(WorkerBadge.session),
           link: start.dispatchId.flatMap { WorkerLink(dispatch: $0) }
             ?? sender.party.flatMap { WorkerLink(address: $0.address) },
@@ -71,11 +145,19 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
           break
         }
         end = (range.payload ?? range.body ?? range.subject).upperBound
-        let sender = source.senders.first { $0.party?.address == member.from }
+        let sender =
+          source.senders.first {
+            $0.party?.address == member.from
+              || $0.party?.orcaSessionId.map { "orca_session_id:" + $0 } == member.from
+          } ?? (source.senders.count == 1 && source.senders[0].party == nil ? source.senders[0] : nil)
         let owner = member.ownerSourced ? mail.itemOwner : nil
-        let worker = sender.flatMap { SessionWorker.matching([$0], at: item.observedAt, in: workers) }
+        let memberDispatch = dispatchId(from: member.from)
+        let worker =
+          sender.flatMap { SessionWorker.matching([$0], at: item.observedAt, in: workers) }
+          ?? fields.dispatchId.flatMap { id in workers.first { $0.dispatchId == id } }
+          ?? memberDispatch.flatMap { id in workers.first { $0.dispatchId == id } }
         let done = fields.messageType == "worker_done"
-        let dispatch = worker?.dispatchId ?? dispatchAddress(sender)
+        let dispatch = worker?.dispatchId ?? dispatchAddress(sender) ?? memberDispatch
         let validResult = done && (fields.dispatchId == nil || fields.dispatchId == dispatch)
         let badge: WorkerBadge?
         if validResult, let outcome = fields.outcome {
@@ -91,10 +173,15 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
           badge = nil
         }
         let reportName = validResult ? fields.reportPath.map { ($0 as NSString).lastPathComponent } : nil
+        let resolvedAgent =
+          sender?.agent ?? worker?.agent ?? fields.dispatchId.flatMap { dispatchAgents[$0] }
+          ?? memberDispatch.flatMap { dispatchAgents[$0] }
+          ?? dispatchAddress(sender).flatMap { dispatchAgents[$0] }
+          ?? addressAgents[member.from]
         let name = owner?.name ?? sender?.name ?? sender?.agent ?? worker?.agent ?? "Agent"
         parts.append(
           Self(
-            id: "\(item.id):\(index)", name: name, agent: sender?.agent ?? worker?.agent,
+            id: "\(item.id):\(index)", name: name, agent: resolvedAgent,
             label: done ? "Report" : "Agent mail", start: false,
             subject: fields.subject, body: fields.body ?? "", payload: fields.payload, badge: badge,
             link: sender?.party.flatMap { WorkerLink(address: $0.address, messageIds: [member.messageId]) },
@@ -106,11 +193,21 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
     let worker = SessionWorker.matching(source.senders, at: item.observedAt, in: workers)
     let sender = source.senders.count == 1 ? source.senders.first : nil
     let names = source.senders.compactMap { $0.name ?? $0.agent }.joined(separator: ", ")
-    let task: Bool
-    if case .task = source.orchestration { task = true } else { task = false }
+    let taskDispatch: String?
+    if case .task(_, _, let dispatch) = source.orchestration {
+      taskDispatch = dispatch
+    } else {
+      taskDispatch = nil
+    }
+    let task = taskDispatch != nil
+    let resolvedAgent =
+      sender?.agent ?? source.senders.compactMap(\.agent).first ?? worker?.agent
+      ?? taskDispatch.flatMap { dispatchAgents[$0] }
+      ?? dispatchAddress(sender).flatMap { dispatchAgents[$0] }
+      ?? sender?.party.flatMap { addressAgents[$0.address] }
     return [
       Self(
-        id: item.id, name: names.isEmpty ? "Agent" : names, agent: sender?.agent ?? worker?.agent,
+        id: item.id, name: names.isEmpty ? "Agent" : names, agent: resolvedAgent,
         label: task ? "Task" : "Agent mail", start: false, subject: nil,
         body: task ? taskText(text) : text, payload: nil, badge: worker.map(WorkerBadge.session),
         link: sender?.party.flatMap {

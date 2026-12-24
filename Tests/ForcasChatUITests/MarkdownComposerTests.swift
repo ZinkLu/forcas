@@ -60,12 +60,27 @@ final class MarkdownComposerTests: XCTestCase {
     let skill = OrcaComposerCommand(.skill, name: "review", path: "/lib/review")
     XCTAssertEqual(token.filter([skill, .init(.file, name: "review")]), [skill])
     XCTAssertEqual(token.inserting(skill), "Apply $review ")
-    XCTAssertNil(ComposerToken("look /tmp"))
+    XCTAssertEqual(ComposerToken("look /tmp")?.isLeading, false)
+    XCTAssertNil(ComposerToken("look /tmp/x"))
+    XCTAssertNil(ComposerToken("/usr/local"))
+    XCTAssertNil(ComposerToken("echo $HOME"))
     XCTAssertNil(ComposerToken("a@b.com"))
     XCTAssertNil(ComposerToken("@done "))
     XCTAssertEqual(
       ComposerToken("@src")?.inserting(.init(.file, name: "src/My View.swift")), "@\"src/My View.swift\" ")
     XCTAssertEqual(ComposerToken("/co")?.category, .command)
+  }
+  func testASlashListsSkillsAndWritesThemAsTheAgentReadsThem() throws {
+    let token = try XCTUnwrap(ComposerToken("/rev"))
+    XCTAssertTrue(token.isLeading)
+    for (agent, written) in [("codex", "$review "), ("claude", "/review "), ("pi", "/skill:review ")] {
+      let name = agent == "pi" ? "skill:review" : "review"
+      let reported: JSONValue = ["commands": [["name": .string(name), "kind": "skill"]]]
+      let rows = token.filter(OrcaComposerCommand.parse(reported, agent: agent))
+      XCTAssertEqual(rows.map { token.inserting($0) }, [written], agent)
+    }
+    let many = (0..<60).map { OrcaComposerCommand(.command, name: "c\($0)") }
+    XCTAssertEqual(try XCTUnwrap(ComposerToken("/")).filter(many).count, 50)
   }
   func testComposerDeliveryRequiresSeparateCapabilities() {
     var state = ChatComposerState()

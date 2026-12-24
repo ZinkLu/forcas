@@ -1,0 +1,119 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (vX.Y.Z)
+        required: true
+        type: string
+      prerelease:
+        description: Mark as a prerelease
+        type: boolean
+        default: false
+      draft:
+        description: Keep as a draft
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency: release-${{ inputs.tag || github.ref_name }}
+
+jobs:
+  release:
+    runs-on: macos-26
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Check for a locally published DMG
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected vX.Y.Z"; exit 1; }
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            image="Forcas-${TAG#v}-$(uname -m).dmg"
+            if assets=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+                --jq '.assets[] | select(.size > 0) | .name' 2>"$RUNNER_TEMP/view.err"); then
+              if grep -Fxq "$image" <<< "$assets"; then
+                echo "$image already exists. Skipping build."
+                exit 0
+              fi
+            elif ! grep -q 'release not found' "$RUNNER_TEMP/view.err"; then
+              cat "$RUNNER_TEMP/view.err" >&2
+              exit 1
+            fi
+          fi
+          echo "build=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.plan.outputs.build == 'true'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        if: steps.plan.outputs.build == 'true'
+        with:
+          node-version: 22
+
+      - name: Use the tagged source for a manual rebuild
+        if: steps.plan.outputs.build == 'true' && github.event_name == 'workflow_dispatch'
+        run: |
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            git checkout --detach "refs/tags/$TAG"
+          fi
+
+      - name: Configure optional Developer ID signing
+        if: steps.plan.outputs.build == 'true'
+        env:
+          CERT: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          APP_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: |
+          if [[ -z "$CERT$PASSWORD$IDENTITY" ]]; then
+            echo "Using ad-hoc signing."
+            exit 0
+          fi
+          [[ -n "$CERT" && -n "$PASSWORD" && -n "$IDENTITY" ]] || { echo "Incomplete signing secrets"; exit 1; }
+          keychain="$RUNNER_TEMP/forcas.keychain-db"
+          p12="$RUNNER_TEMP/forcas.p12"
+          trap 'rm -f "$p12"' EXIT
+          pass=$(openssl rand -hex 32)
+          umask 077
+          printf '%s' "$CERT" | base64 -D > "$p12"
+          security create-keychain -p "$pass" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$pass" "$keychain"
+          security import "$p12" -k "$keychain" -P "$PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pass" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain"
+          echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          if [[ -n "$APPLE_ID$TEAM$APP_PASSWORD" ]]; then
+            [[ -n "$APPLE_ID" && -n "$TEAM" && -n "$APP_PASSWORD" ]] || { echo "Incomplete notarization secrets"; exit 1; }
+            xcrun notarytool store-credentials forcas --keychain "$keychain" \
+              --apple-id "$APPLE_ID" --team-id "$TEAM" --password "$APP_PASSWORD"
+            echo "NOTARY_PROFILE=forcas" >> "$GITHUB_ENV"
+            echo "NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          fi
+
+      - name: Verify sources, build and publish
+        if: steps.plan.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT: ${{ inputs.draft && '1' || '0' }}
+          PRERELEASE: ${{ inputs.prerelease && '1' || '0' }}
+        run: ./Scripts/release.sh
+
+      - name: Remove temporary signing keychain
+        if: always() && steps.plan.outputs.build == 'true'
+        run: |
+          keychain="$RUNNER_TEMP/forcas.keychain-db"
+          if [[ -f "$keychain" ]]; then security delete-keychain "$keychain"; fi

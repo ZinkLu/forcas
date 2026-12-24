@@ -160,29 +160,6 @@ final class ForcasPerformanceTests: XCTestCase {
     return result
   }
 
-  private static func syntheticSwiftCode(targetBytes: Int) -> String {
-    let snippet = """
-      // Compute token ranges for Swift syntax highlighting benchmark
-      public struct BenchmarkNode: Equatable, Sendable {
-        public let identifier: String
-        public let revision: Int
-        public func transform(_ input: String) -> String {
-          guard !input.isEmpty else { return "empty" }
-          let count = 42
-          if revision > count { return input }
-          return "\\(identifier):\\(revision)"
-        }
-      }
-
-      """
-    var result = ""
-    result.reserveCapacity(targetBytes + snippet.utf8.count)
-    while result.utf8.count < targetBytes {
-      result.append(snippet)
-    }
-    return String(result.utf8.prefix(targetBytes)) ?? result
-  }
-
   // MARK: - OrcaProtocol Benchmarks
 
   func testJSONValueDecode36KB() throws {
@@ -323,16 +300,6 @@ final class ForcasPerformanceTests: XCTestCase {
     measure(metrics: Self.metrics) {
       for _ in 0..<10 {
         _ = ChatMarkdown.parse(source, assistant: true, streaming: false)
-      }
-    }
-  }
-
-  func testCodeColorsHighlighted64KB() {
-    let code = Self.syntheticSwiftCode(targetBytes: 64 * 1024)
-    let glass = Glass(.dark)
-    measure(metrics: Self.metrics) {
-      for _ in 0..<5 {
-        _ = CodeColors.highlighted(code, language: "swift", glass: glass)
       }
     }
   }

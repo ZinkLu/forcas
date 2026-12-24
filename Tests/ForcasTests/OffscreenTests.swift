@@ -19,7 +19,6 @@ final class OffscreenTests: XCTestCase {
     let bounds = CGRect(origin: .zero, size: size)
     let root = content.frame(width: size.width, height: size.height)
       .environment(\.colorScheme, scheme).environment(\.allowsRuntimeRequests, false)
-      .environment(\.agentChoices, ["claude", "codex", "antigravity"])
       .environment(\.locale, Locale(identifier: "en_US"))
     let host = NSHostingView(rootView: root)
     host.sizingOptions = []
@@ -119,7 +118,7 @@ final class OffscreenTests: XCTestCase {
       XCTAssertEqual(ui.store.forwards.active.count, 2)
       for scheme in [ColorScheme.light, .dark] {
         if mode == .term {
-          let terminal = try RenderExamples.terminalContent()
+          let terminal = try RenderExamples.terminalContent(ui, scheme)
           try await render(
             "terminal", scheme: scheme, size: ui.companion.size, CompanionFrame(ui: ui) { terminal })
         } else {
@@ -128,60 +127,71 @@ final class OffscreenTests: XCTestCase {
             mode == .bots ? "bots" : "projects", scheme: scheme, size: ui.companion.size,
             CompanionFrame(ui: ui) { conversation })
         }
-        XCTAssertEqual(ui.anchors["traffic"]?.midY, 30)
-        XCTAssertEqual(ui.anchors["subscriptions"]?.midY, 22)
-        XCTAssertEqual(ui.anchors["avatar"]?.midX, 32)
-        XCTAssertEqual(ui.anchors["groupAction"]?.midX, 210)
-        XCTAssertEqual(ui.anchors["groupAction"]?.size, .init(width: 20, height: 20))
-        if mode != .term { XCTAssertEqual(ui.anchors["status"]?.midX, 210) }
+        XCTAssertEqual(ui.anchors["traffic"]?.midY, 22)
+        XCTAssertEqual(ui.anchors["headerActions"]?.midY, 22)
+        XCTAssertEqual(ui.anchors["avatar"]?.midX, 30)
+        XCTAssertEqual(ui.anchors["groupAction"]?.midX, 212)
+        XCTAssertEqual(ui.anchors["groupAction"]?.size, .init(width: 24, height: 24))
+        if mode != .term { XCTAssertEqual(ui.anchors["status"]?.midX, 212) }
         let row = try XCTUnwrap(ui.store.selection.flatMap { ui.sidebarTargets[$0] })
         XCTAssertEqual(row.minX, 40)
         XCTAssertEqual(row.width, 188)
         XCTAssertEqual(row.height, 28)
-        XCTAssertEqual(row.minY, mode == .projects ? 154 : 132)
+        XCTAssertEqual(row.minY, mode == .projects ? 154 : 126)
       }
     }
   }
 
   @MainActor
   func testPanelsAndRail() async throws {
-    let samples: [(String, CompanionMode, Bool, CompanionOverlay?)] = [
-      ("subscriptions", .bots, false, .subscriptions), ("jump", .bots, false, .quickJump),
-      ("new-session", .projects, false, .newSession(RenderExamples.project, worktree: false)),
-      ("quick-create", .projects, false, nil),
-      ("minimal", .bots, true, nil), ("cascade", .projects, true, nil), ("term-hosts", .term, false, .hosts),
-      ("ports", .term, false, .ports), ("approval", .bots, false, nil),
-      ("settings", .bots, false, .settings),
-      ("new-worktree", .projects, false, .newSession(RenderExamples.project, worktree: true)),
-      ("sessions", .bots, false, .sessionList), ("minimal-usage", .term, true, .subscriptions),
-      ("context-group", .term, false, .context(RenderExamples.terminal, CGPoint(x: 148, y: 178))),
-      ("minimal-hosts", .term, true, .hosts), ("minimal-hosts-low", .term, true, .hosts),
-      ("jump-long", .bots, false, .quickJump)
+    typealias Sample = (String, CompanionMode, Bool, overlay: CompanionOverlay?, launch: LaunchPlace?)
+    let project = LaunchPlace.row(RenderExamples.project)
+    let worktree = LaunchPlace.row(RenderExamples.branch)
+    let samples: [Sample] = [
+      ("subscriptions", .bots, false, .subscriptions, nil), ("jump", .bots, false, .quickJump, nil),
+      ("launch", .projects, false, nil, worktree), ("launch-project", .projects, false, nil, project),
+      ("launch-worktree", .projects, false, nil, project),
+      ("launch-rail", .projects, true, nil, .add(.projects)),
+      ("bot-add", .bots, false, nil, .row(RenderExamples.bots()[0].id)),
+      ("bot-create", .bots, true, nil, .add(.bots)), ("bot-dialog", .bots, false, .addBot, nil),
+      ("project-dialog", .projects, false, .addProject, nil),
+      ("minimal", .bots, true, nil, nil), ("cascade", .projects, true, nil, worktree),
+      ("term-hosts", .term, false, nil, .add(.term)), ("ports", .term, false, .ports, nil),
+      ("approval", .bots, false, nil, nil), ("settings", .bots, false, .settings, nil),
+      ("sessions", .bots, false, .sessionList, nil), ("minimal-usage", .term, true, .subscriptions, nil),
+      ("context-group", .term, false, .context(RenderExamples.terminal, CGPoint(x: 148, y: 178)), nil),
+      ("minimal-hosts", .term, true, nil, .add(.term)), ("minimal-hosts-low", .term, true, nil, .add(.term)),
+      ("jump-long", .bots, false, .quickJump, nil)
     ]
-    for (name, mode, minimal, overlay) in samples {
+    for (name, mode, minimal, overlay, launch) in samples {
       let ui = try await RenderExamples.window(mode, minimal: minimal, snapshot: Self.snapshot(for: name))
       ui.overlay = overlay
       if name == "cascade" {
         ui.hover.enter(
-          RenderExamples.project, anchor: .init(x: 11, y: 189, width: 34, height: 34), immediate: true)
+          RenderExamples.project, anchor: .init(x: 4, y: 148, width: 28, height: 28), immediate: true)
         await Task.yield()
       }
-      if name == "cascade" || name == "quick-create" {
-        let position =
-          minimal
-          ? CGRect(x: 268, y: 200, width: 20, height: 20) : CGRect(x: 200, y: 132, width: 20, height: 20)
-        ui.hover.enterBranch(RenderExamples.branch, anchor: position, immediate: true)
+      if let launch {
+        // The + itself reports its place once it is drawn.
+        ui.launch(
+          launch,
+          beside: minimal
+            ? CGRect(x: 248, y: 196, width: 24, height: 24) : CGRect(x: 200, y: 124, width: 24, height: 24))
+        if name == "launch-worktree", case .task(let form)? = ui.drafts[launch] {
+          form.isNew = true
+          form.branch = "feat/file-preview"
+        }
         await Task.yield()
       }
       for scheme in [ColorScheme.light, .dark] {
         if mode == .term {
-          let terminal = try RenderExamples.terminalContent()
+          let terminal = try RenderExamples.terminalContent(ui, scheme)
           try await render(name, scheme: scheme, size: ui.companion.size, CompanionFrame(ui: ui) { terminal })
         } else {
           let chat = try RenderExamples.chatContent(mode, approval: name == "approval")
           try await render(name, scheme: scheme, size: ui.companion.size, CompanionFrame(ui: ui) { chat })
         }
-        if name == "quick-create" { XCTAssertEqual(ui.anchors["worktreeAction"]?.midX, 210) }
+        if name == "launch" { XCTAssertEqual(ui.anchors["worktreeAction"]?.midX, 212) }
         if name.hasPrefix("minimal-hosts") { try checkRailHostPicker(ui, low: name.hasSuffix("low")) }
       }
       ui.hover.clear()
@@ -194,7 +204,7 @@ final class OffscreenTests: XCTestCase {
     switch name {
     case "minimal-hosts-low":
       // Enough hosts to put the rail's add button near the bottom of the companion.
-      let extra = (1...4).map { index in
+      let extra = (1...6).map { index in
         CompanionGroup(
           header: .init(.host("extra-\(index)"), title: "extra-\(index)", icon: .host(local: false)))
       }
@@ -215,20 +225,16 @@ final class OffscreenTests: XCTestCase {
   @MainActor
   private func checkRailHostPicker(_ ui: CompanionUI, low: Bool) throws {
     let add = try XCTUnwrap(ui.anchors["sidebarAdd"])
-    let picker = ui.overlayFrame
+    let picker = ui.hover.launchPanel
     let height = SSHHostPicker.height(rows: ui.store.quickJump("", hostsOnly: true).count)
-    XCTAssertEqual(picker.height, height, accuracy: 0.5)
-    XCTAssertEqual(picker.origin.x, CompanionLayout.rail + 4, accuracy: 0.5)
-    XCTAssertEqual(
-      picker.origin.y, SSHHostPicker.railOffset(beside: add, height: height).height, accuracy: 0.5)
-    XCTAssertGreaterThanOrEqual(picker.minY, 12)
-    XCTAssertLessThanOrEqual(picker.maxY, CompanionLayout.height - 12 + 0.5)
-    XCTAssertTrue((picker.minY...picker.maxY).contains(add.midY))
-    if low {
-      XCTAssertGreaterThan(add.midY - SSHHostPicker.fieldCenter, picker.minY + 8)
-    } else {
-      XCTAssertEqual(picker.minY + SSHHostPicker.fieldCenter, add.midY, accuracy: 4)
-    }
+    XCTAssertEqual(picker.size, CGSize(width: 256, height: height))
+    XCTAssertEqual(picker.minX, CompanionLayout.rail + 4)
+    XCTAssertGreaterThanOrEqual(picker.minY, 8)
+    XCTAssertLessThanOrEqual(picker.maxY, CompanionLayout.height - 8)
+    // The search field is level with the +, unless the window ends first.
+    let level = add.minY - 8
+    XCTAssertEqual(picker.minY, low ? CompanionLayout.height - 8 - height : level)
+    if low { XCTAssertLessThan(picker.minY, level) }
   }
 
   @MainActor
@@ -246,13 +252,21 @@ final class OffscreenTests: XCTestCase {
       ("idle", idle), ("quota", active), ("needs", active), ("done", finished), ("working", running)
     ] {
       ui.store.subscriptions.showInPill = name == "quota"
-      let profile = IndicatorProfile(ui.store)
-      let size = profile.rect(on: display).size
-      for scheme in [ColorScheme.light, .dark] {
-        let indicator = IslandIndicator(ui: ui)
-          .frame(width: size.width, height: size.height)
-          .clipShape(DynamicIslandShape(top: 0, bottom: 12))
-        try await render("notch-" + name, scheme: scheme, size: size, indicator)
+      let forms: [(String, DockPlacement?, MenuBarState)] = [
+        ("notch-", nil, .clear),
+        ("menu-bar-", DockPlacement(edge: .top, position: 0.2, display: ""), .opaque),
+        ("edge-top-", DockPlacement(edge: .top, position: 0.2, display: ""), .clear),
+        ("edge-left-", DockPlacement(edge: .left, display: ""), .clear),
+        ("edge-right-", DockPlacement(edge: .right, display: ""), .clear),
+        ("edge-bottom-", DockPlacement(edge: .bottom, position: 0.1, display: ""), .clear)
+      ]
+      for (form, place, bar) in forms {
+        let state = RenderExamples.notch(ui, on: display, at: place, bar: bar)
+        for scheme in [ColorScheme.light, .dark] {
+          try await render(
+            form + name, scheme: scheme, size: state.sample.canvas.size,
+            PanelCanvas(state: state, files: ui.store.files, ui: ui))
+        }
       }
     }
   }

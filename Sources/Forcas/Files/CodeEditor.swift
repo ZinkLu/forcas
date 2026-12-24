@@ -25,7 +25,7 @@ struct CodeEditor: NSViewRepresentable {
     context.coordinator.makeView()
   }
   func updateNSView(_ view: WKWebView, context: Context) {
-    view.underPageBackgroundColor = NSColor(context.environment.glassPalette.code)
+    view.underPageBackgroundColor = NSColor(context.environment.glassPalette.syntaxBg)
     context.coordinator.update(
       document, dark: scheme == .dark, saveRequest: saveRequest, wrapLines: wrapLines)
   }
@@ -120,7 +120,7 @@ final class EditorBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     let payload: JSONValue = [
       "id": .string(document.id.uuidString), "text": .string(text), "markers": Self.markers(document),
       "name": .string(document.name), "suffix": .string(document.suffix),
-      "dark": .bool(dark), "wrapLines": .bool(wrapLines), "writable": true
+      "dark": .bool(dark), "wrapLines": .bool(wrapLines), "writable": .bool(!document.isReadOnly)
     ]
     guard let value = try? payload.encodeToString() else {
       failure(document.id)

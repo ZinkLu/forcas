@@ -113,22 +113,10 @@ enum ChatRenderCache {
     let directiveLimit: Int
   }
 
-  struct CodeKey: Hashable, Sendable {
-    let source: String
-    let language: String
-    let dark: Bool
-  }
-
   static let markdown = BoundedLRUCache<MarkdownKey, [ChatMarkdown]>(
     maxCount: 256, maxCost: 4 * 1024 * 1024)
-  static let code = BoundedLRUCache<CodeKey, AttributedString>(
-    maxCount: 128, maxCost: 4 * 1024 * 1024)
-  static let inline = BoundedLRUCache<String, AttributedString>(
-    maxCount: 512, maxCost: 2 * 1024 * 1024)
 
   static func clearAll() {
     markdown.removeAll()
-    code.removeAll()
-    inline.removeAll()
   }
 }

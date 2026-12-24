@@ -62,25 +62,6 @@ private actor CanvasTransport: OrcaTerminalTransport {
 
 @MainActor
 final class TerminalAndCreationPolishTests: XCTestCase {
-  func testNewSessionBaseUsesSelectedRefAndNeverTheWorktreeLabel() {
-    let tree = CompanionBranch(
-      RenderExamples.branch, title: "Named worktree (2)", baseBranch: OrcaBranch("refs/heads/main"),
-      host: "Local", rail: 0, rows: [])
-    var base = WorktreeBaseSelection(tree: tree)
-    XCTAssertEqual(base.text, "main")
-    XCTAssertEqual(base.ref, "refs/heads/main")
-    base.include([OrcaBranch("main"), OrcaBranch("refs/remotes/origin/feature/x")])
-    XCTAssertEqual(base.choices.map(\.label), ["main", "origin/feature/x"])
-    base.select("refs/remotes/origin/feature/x")
-    XCTAssertEqual(base.text, "origin/feature/x")
-    XCTAssertEqual(base.ref, "refs/remotes/origin/feature/x")
-    base.text = "manual/revision"
-    XCTAssertEqual(base.ref, "manual/revision")
-    let detached = CompanionBranch(
-      RenderExamples.branch, title: "Custom", host: "Local", rail: 0, rows: [])
-    XCTAssertEqual(WorktreeBaseSelection(tree: detached).ref, "")
-  }
-
   private func until(timeout: Duration = .seconds(4), _ condition: () async -> Bool) async throws {
     let end = ContinuousClock.now + timeout
     while !(await condition()) {
@@ -131,9 +112,11 @@ final class TerminalAndCreationPolishTests: XCTestCase {
   }
 
   private func canvasWindow(
-    _ session: TerminalSession, openLink: @escaping @MainActor (TerminalLink) -> Void = { _ in }
+    _ session: TerminalSession, watches: Bool = false,
+    openLink: @escaping @MainActor (TerminalLink) -> Void = { _ in }
   ) -> (NSWindow, NSView) {
-    let host = NSHostingView(rootView: LiveTerminal(terminal: session, openLink: openLink) {})
+    let root = LiveTerminal(terminal: session, openLink: openLink, watches: watches, retry: {})
+    let host = NSHostingView(rootView: root)
     host.sizingOptions = []
     let bounds = CGRect(x: 0, y: 0, width: 624, height: 588)
     let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
@@ -309,6 +292,54 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     }
     XCTAssertTrue(gestures.first?.hasPrefix("\u{1b}[<66;") == true)
     XCTAssertTrue(gestures.last?.hasPrefix("\u{1b}[<67;") == true)
+  }
+
+  func testTheSmallPanelOnlyWatchesATerminalUntilTheFirstClick() async throws {
+    _ = NSApplication.shared
+    let session = TerminalSession()
+    let client = CanvasTransport()
+    let binding = Task {
+      await session.bind(
+        workspace: .init(host: "local", worktree: "worktree"), runtime: "test", client: client)
+    }
+    defer {
+      binding.cancel()
+      session.unbind()
+    }
+    let (window, host) = canvasWindow(session, watches: true)
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    try await until { !session.terminals.isEmpty }
+    session.select(try XCTUnwrap(session.terminals.first))
+    try await until { session.canControl }
+    try await Task.sleep(for: .milliseconds(120))
+    host.layoutSubtreeIfNeeded()
+    XCTAssertFalse(session.controlling)
+    XCTAssertTrue(find(TerminalResponder.InputView.self, in: host).isEmpty, "Nothing takes the keyboard")
+    XCTAssertEqual(session.screen?.viewport, .init(columns: 80, rows: 24), "Its size belongs to others")
+    let quiet = await client.frames.filter { $0.opcode == .input }
+    XCTAssertTrue(quiet.isEmpty)
+
+    try clickCompanion(host, at: CGPoint(x: 120, y: 120))
+    try await until { session.controlling }
+    try await until { !find(TerminalResponder.InputView.self, in: host).isEmpty }
+    // What folding the panel does. The view must not take the terminal back while it fades.
+    session.setControl(false)
+    try await until { session.canControl }
+    try await Task.sleep(for: .milliseconds(120))
+    XCTAssertFalse(session.controlling)
+  }
+
+  func testAWatchedTerminalShowsTheRowsAroundItsCursor() {
+    func hidden(_ visible: Int, cursor: Int, full: Bool = false) -> Int {
+      TerminalLayout.hiddenRows(of: 24, showing: visible, cursor: cursor, isFullScreen: full)
+    }
+    XCTAssertEqual(hidden(10, cursor: 5), 0)
+    XCTAssertEqual(hidden(10, cursor: 20), 11)
+    XCTAssertEqual(hidden(10, cursor: 2, full: true), 14)
+    XCTAssertEqual(hidden(30, cursor: 23, full: true), 0)
   }
 
   func testCommandHoverAndClickResolveOnlyTheCurrentLinkAndJumpToPrompts() async throws {
@@ -576,7 +607,7 @@ final class TerminalAndCreationPolishTests: XCTestCase {
   func testHostSearchKeepsSourceAndDirectSSHDestination() throws {
     let data = CompanionSnapshot(hosts: RenderExamples.hosts)
     let local = QuickDestination.search("lcl", in: data, ports: [], hostsOnly: true)
-    let alias = QuickDestination.search("ubjm", in: data, ports: [], hostsOnly: true)
+    let alias = QuickDestination.search("sdo1", in: data, ports: [], hostsOnly: true)
     let paired = QuickDestination.search("gp1", in: data, ports: [], hostsOnly: true)
     let direct = QuickDestination.search("dev@build", in: data, ports: [], hostsOnly: true)
     XCTAssertEqual(local.first?.id, .start("desktop"))
@@ -594,9 +625,9 @@ final class TerminalAndCreationPolishTests: XCTestCase {
   func testCompanionTerminalAndCreationRetinaRenders() async throws {
     for scheme in [ColorScheme.light, .dark] {
       let term = try await RenderExamples.window(.term)
-      let terminal = try RenderExamples.terminalContent()
+      let terminal = try RenderExamples.terminalContent(term, scheme)
       try await render("terminal", scheme, CompanionFrame(ui: term) { terminal })
-      term.overlay = .hosts
+      term.launch(.add(.term), beside: .init(x: 160, y: 10, width: 68, height: 24))
       try await render("term-hosts", scheme, CompanionFrame(ui: term) { terminal })
       let gpu: [CompanionHost] = ["gpu-worker-02", "gpu-train-a100", "gpu-eval-01"].map {
         .init(id: $0, source: "desktop", title: $0, connected: false, sshAlias: $0)
@@ -610,26 +641,23 @@ final class TerminalAndCreationPolishTests: XCTestCase {
       let store = project.store
       let target = RenderExamples.project
       let remote = try XCTUnwrap(store.snapshot.parent(target)?.branches.last)
-      let extra = ["rzbox", "gpu"].map { host in
-        let key = OrcaWorkspace.Key(host: "ssh:" + (host == "rzbox" ? "box" : "gpu"), worktree: "main")
+      let extra = ["lab-1", "gpu"].map { host in
+        let key = OrcaWorkspace.Key(host: "ssh:" + (host == "lab-1" ? "box" : "gpu"), worktree: "main")
         return CompanionBranch(
           .worktree(source: "desktop", key: key, tab: nil),
           title: "main", host: host, rail: 2, rows: [])
       }
       store.catalogBranches[target] = store.worktrees(for: target) + extra
-      project.overlay = .newSession(target, worktree: false)
+      project.create(target)
       let chat = try RenderExamples.chatContent(.projects)
-      try await render("new-session", scheme, CompanionFrame(ui: project) { chat })
-      project.overlay = .newSession(target, worktree: true)
+      try await render("launch-project", scheme, CompanionFrame(ui: project) { chat })
+      project.create(target, worktree: true)
+      // The base comes from a list.
       try await render(
-        "new-worktree", scheme, CompanionFrame(ui: project) { chat },
-        fields: ["feat/file-preview", "origin/main"])
-      project.overlay = nil
-      project.hover.enterBranch(
-        remote.id, anchor: .init(x: 200, y: 250, width: 20, height: 20), immediate: true)
-      try await until { project.hover.branch?.id == remote.id }
-      try await render("quick-create", scheme, CompanionFrame(ui: project) { chat })
-      XCTAssertEqual(project.hover.branchPanel.width, 222, accuracy: 1)
+        "launch-worktree", scheme, CompanionFrame(ui: project) { chat }, fields: ["feat/file-preview"])
+      project.create(remote.id)
+      try await render("launch", scheme, CompanionFrame(ui: project) { chat })
+      XCTAssertEqual(project.hover.launchPanel.width, 288)
       project.hover.clear()
       let empty = try await RenderExamples.window(.projects, empty: true)
       let branch = try XCTUnwrap(empty.store.snapshot.projects.first?.branches.last?.id)
@@ -651,7 +679,6 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     let root = content.frame(width: size.width, height: size.height)
       .environment(\.displayScale, 2)
       .environment(\.colorScheme, scheme).environment(\.allowsRuntimeRequests, false)
-      .environment(\.agentChoices, ["claude", "codex", "antigravity"])
       .environment(\.locale, Locale(identifier: "en_US"))
     let host = NSHostingView(rootView: root)
     host.sizingOptions = []

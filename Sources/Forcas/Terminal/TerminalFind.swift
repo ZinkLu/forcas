@@ -3,6 +3,7 @@ import ForcasChatUI
 import ForcasCore
 import SwiftUI
 
+// elyx: blocks/terminal-follow.elyx#terminalFind.findBar
 struct TerminalFindBar: View {
   @Binding var query: String
   let matches: TerminalMatches?
@@ -10,11 +11,12 @@ struct TerminalFindBar: View {
   let step: (TerminalSearchStep) -> Void
   let close: () -> Void
   @FocusState private var focused: Bool
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
     HStack(spacing: 4) {
-      Glyph("search", size: 16).padding(.leading, 8)
-      TextField("Find", text: $query)
+      Glyph("search").foregroundStyle(glass.terminalMuted)
+      TextField("Find", text: $query, prompt: Text(verbatim: "Find").foregroundStyle(glass.terminalMuted))
         .glassInput(size: 12).focused($focused)
         .frame(minWidth: 30, maxWidth: .infinity)
         .onSubmit { step(.older) }
@@ -27,16 +29,14 @@ struct TerminalFindBar: View {
         }
       if !query.isEmpty {
         Text(verbatim: "\(matches?.position ?? 0)/\(matches?.count ?? 0)")
-          .font(.system(size: 10).monospacedDigit()).foregroundStyle(.white.opacity(0.68))
-          .lineLimit(1).fixedSize()
+          .font(CompanionType.caption.regular.monospacedDigit()).lineLimit(1).fixedSize()
       }
       navigation(.older, label: "Previous Match", up: true)
       navigation(.newer, label: "Next Match", up: false)
-      IconAction("Close Find", "x-close", side: 28, size: 16, svg: true, action: close)
+      IconAction("Close Find", "x-close", side: 28, size: 12, svg: true, action: close)
     }
-    .foregroundStyle(.white).padding(4).frame(width: 288, height: 36)
-    .panelSurface()
-    .environment(\.colorScheme, .dark)
+    .foregroundStyle(glass.terminalInk).padding(4).padding(.leading, 8).frame(width: 288, height: 36)
+    .panelSurface(.terminal, radius: 12)
     .task(id: focus) {
       await Task.yield()
       if !Task.isCancelled { focused = true }
@@ -47,39 +47,11 @@ struct TerminalFindBar: View {
     Button {
       step(direction)
     } label: {
-      Glyph("chevron-down", size: 12).rotationEffect(.degrees(up ? 180 : 0))
-        .frame(width: 28, height: 28).highlightOnHover(radius: 5)
+      Glyph("chevron-down").rotationEffect(.degrees(up ? 180 : 0))
+        .frame(width: 28, height: 28).highlightOnHover()
     }
-    .glassControl().help(label).accessibilityLabel(label)
+    .glassControl(disabled: 0.32).help(label).accessibilityLabel(label)
     .keyboardShortcut("g", modifiers: up ? .command : [.command, .shift])
     .disabled(matches?.count ?? 0 == 0)
-  }
-}
-
-struct TerminalMatchHighlights: View {
-  let matches: TerminalMatches
-  let layout: TerminalLayout
-  let screen: TerminalScreen
-
-  var body: some View {
-    Canvas { context, _ in
-      func draw(_ range: TerminalSelection, current: Bool) {
-        let lower = max(0, range.start.row - screen.scrollOffset)
-        let upper = min(screen.viewport.rows - 1, range.end.row - screen.scrollOffset)
-        guard lower <= upper else { return }
-        for row in lower...upper {
-          guard let columns = range.columns(in: row + screen.scrollOffset, width: screen.viewport.columns)
-          else { continue }
-          let rect = layout.frame(.init(column: columns.lowerBound, row: row), width: columns.count)
-          let path = Path(roundedRect: rect, cornerRadius: 2)
-          context.fill(path, with: .color(current ? .orange.opacity(0.52) : .yellow.opacity(0.24)))
-          if current {
-            context.stroke(path, with: .color(.orange.opacity(0.95)), lineWidth: 1 / layout.scale)
-          }
-        }
-      }
-      for match in matches.visible where match != matches.current { draw(match, current: false) }
-      if let match = matches.current { draw(match, current: true) }
-    }.allowsHitTesting(false)
   }
 }

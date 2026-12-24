@@ -1,0 +1,943 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/action-button.elyx" as buttons
+import "controls/file-icon.elyx" as files
+import "blocks/bot-items-drawer.elyx" as items
+import "resources/assets/check.svg" as check
+import "resources/assets/arrow-left.svg" as arrow
+import "resources/assets/external-open.svg" as openOrca
+import "resources/assets/claude.svg" as claude
+import "resources/assets/codex.svg" as codex
+import "resources/assets/git-pr.svg" as pullRequest
+import "resources/assets/edit.svg" as pencil
+
+// One linked thing, 24 pt high. A click opens it: a worker in the center pane, a file from the local cache,
+// a pull request in the browser. Only a worker carries a state mark.
+@variants(itemLinkHover, itemLinkDone, itemLinkPull, itemLinkFile)
+export itemLink = frame {
+  meta: {
+    click: "orchestration.partyOpen, dispatch:<latest>",
+    source: "links.dispatch"
+  },
+  left: 40px,
+  top: 40px,
+  height: l.size.slot,
+  max-width: 176px,
+  layout: {stack: {align-items: .center, item-gap: 4px}},
+  fill: c.accent.primary-soft,
+  corner-radius: l.radius.sm,
+  padding: [0px, 8px],
+  children: [glyph, label, state],
+
+  glyph = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.agent-icon,
+    contents: claude
+  }
+
+  label = text {
+    meta: {lineLimit: 1, truncation: "tail"},
+    fill: c.ink.primary,
+    contents: "Fix the anchor",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+
+  state = frame : items.itemMarkProgress {}
+}
+
+export itemLinkHover = frame : itemLink {
+  left: 200px,
+  top: 40px,
+  fill[0].color: c.surface.lens-active
+}
+
+export itemLinkDone = frame : itemLink {
+  left: 360px,
+  top: 40px,
+
+  @with-variant(items.itemMarkDone)
+  state {
+    glyph {
+      fill[0].color: c.ink.secondary
+    }
+  }
+
+  glyph {
+    contents: codex
+  }
+
+  label {
+    contents: "Scroll tests"
+  }
+}
+
+export itemLinkPull = frame : itemLink {
+  meta: {
+    click: "Open the pull request",
+    source: "links.pr",
+    tooltip: "Open · Checks passed"
+  },
+  left: 520px,
+  top: 40px,
+
+  glyph {
+    fill[0].color: c.ink.secondary,
+    contents: pullRequest
+  }
+
+  state {
+    display: .none
+  }
+
+  label {
+    contents: "#45"
+  }
+}
+
+export itemLinkFile = frame : itemLink {
+  meta: {
+    click: "Open in the center pane",
+    scope: "Files in the Bot's folder only",
+    source: "links.file"
+  },
+  left: 680px,
+  top: 40px,
+  overrides: [insert(kind, after = .nil), remove(itemLink.glyph)],
+
+  state {
+    display: .none
+  }
+
+  label {
+    contents: "scroll-notes.md"
+  }
+
+  kind = asset : files.fileIconMarkdown {}
+}
+
+// Read-only history, newest first. A status move, a link and a worker each take one quiet line.
+// Only a comment shows its text, up to four lines.
+@variants(itemEventComment)
+export itemEvent = frame {
+  meta: {
+    kinds: "made, status, commented, linked, wait_ended, worker started and finished"
+  },
+  left: 40px,
+  top: 104px,
+  width: 176px,
+  layout: {
+    grid: {
+      columns: [12px, 1fr],
+      rows: .auto,
+      column-gap: 8px,
+      align-items: .stretch
+    }
+  },
+  children: [rail, words],
+
+  rail = frame {
+    width: 12px,
+    height: 100%,
+    children: [thread, bead],
+
+    thread = frame {
+      left: 5.5px,
+      top: 8px,
+      width: l.size.rule,
+      height: 100%,
+      fill: c.border.strong
+    }
+
+    bead = shape {
+      left: 3.75px,
+      top: 5.75px,
+      width: l.size.unread-dot,
+      height: l.size.unread-dot,
+      fill: c.ink.tertiary,
+      type: .ellipse
+    }
+  }
+
+  words = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    padding: [0px, 0px, 8px],
+    children: [fact, comment],
+
+    fact = text {
+      width: 100%,
+      fill: c.ink.secondary,
+      contents: "PR #45 linked · 40m",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
+
+    comment = text {
+      meta: {lineLimit: 4, truncation: "tail"},
+      width: 100%,
+      display: .none,
+      fill: c.ink.primary,
+      contents: "The anchor holds on Local. Checking a paired host next.",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption
+    }
+  }
+}
+
+export itemEventComment = frame : itemEvent {
+  left: 256px,
+  top: 104px,
+
+  words {
+    fact {
+      contents: "forcass · 12m"
+    }
+
+    comment {
+      display: .visible
+    }
+  }
+}
+
+// One choice at drawer width: the 44 pt form of the chat card with its detail below the label.
+// The number stays, so an answer reads the same here, in the chat and in Orca.
+@variants(itemChoiceHover, itemChoiceSelected)
+export itemChoice = frame {
+  meta: {
+    lineLimit: "2 for the label, 2 for the detail",
+    maxOptions: 8,
+    sameAs: "decisionOption below 420 pt"
+  },
+  left: 40px,
+  top: 208px,
+  width: 176px,
+  min-height: 40px,
+  layout: {
+    grid: {
+      columns: [12px, 1fr],
+      rows: .auto,
+      column-gap: 4px,
+      align-items: .center
+    }
+  },
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: l.radius.sm,
+  padding: [4px, 8px],
+  children: [key, words],
+
+  key = frame {
+    width: 12px,
+    height: 16px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: [digit, mark],
+
+    digit = text {
+      fill: c.ink.secondary,
+      contents: "1",
+      font-size: n.typeSize.micro,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.micro,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
+
+    mark = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      display: .none,
+      fill: c.ink.primary,
+      contents: check
+    }
+  }
+
+  words = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    children: [label, detail],
+
+    label = text {
+      fill: c.ink.primary,
+      contents: "Scroll fix only",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    detail = text {
+      fill: c.ink.secondary,
+      contents: "48 tests pass",
+      font-size: n.typeSize.micro,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      vertical-align: .center
+    }
+  }
+}
+
+export itemChoiceHover = frame : itemChoice {
+  left: 256px,
+  top: 208px,
+  fill[0].color: c.surface.shell-hover
+}
+
+export itemChoiceSelected = frame : itemChoice {
+  left: 472px,
+  top: 208px,
+  border[0].color: c.accent.primary-border,
+  border[0].width: 1,
+  fill[0].color: c.accent.primary-soft,
+
+  key {
+    digit {
+      display: .none
+    }
+
+    mark {
+      display: .visible
+    }
+  }
+}
+
+// The Bot's question, answered in place. Same question, choices, rules and states as the chat card. Without
+// the card's title row, because the page above already has it.
+@variants(
+  itemQuestionChosen,
+  itemQuestionSending,
+  itemQuestionChanged,
+  itemQuestionOlderHost
+)
+export itemQuestion = frame {
+  meta: {
+    changed: "item_changed",
+    idempotency: "requestId",
+    read: "question, or waitingAsk from bots.items.owner.show",
+    submit: "bots.items.owner.comment with questionId"
+  },
+  left: 40px,
+  top: 296px,
+  width: 192px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+  fill: c.surface.sheet,
+  border: c.accent.needs-you-border,
+  corner-radius: l.radius.card,
+  padding: 8px,
+  children: [prompt, choices, foot],
+
+  prompt = text {
+    width: 100%,
+    fill: c.ink.primary,
+    contents: "Which changes go out today?",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.label
+  }
+
+  choices = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    children: [o1, o2, o3, reply],
+
+    o1 = frame : itemChoice {
+      width: 100%,
+
+      words {
+        detail {
+          contents: "Recommended · 48 tests pass"
+        }
+      }
+    }
+
+    o2 = frame : itemChoice {
+      width: 100%,
+
+      key {
+        digit {
+          contents: "2"
+        }
+      }
+
+      words {
+        label {
+          contents: "Scroll fix and search"
+        }
+
+        detail {
+          contents: "Search still needs a review"
+        }
+      }
+    }
+
+    o3 = frame : itemChoice {
+      width: 100%,
+
+      key {
+        digit {
+          contents: "3"
+        }
+      }
+
+      words {
+        label {
+          contents: "Wait until Friday"
+        }
+
+        detail {
+          contents: "Everything ships together"
+        }
+      }
+    }
+
+    reply = frame {
+      width: 100%,
+      height: l.size.subrow-h,
+      layout: {
+        grid: {
+          columns: [12px, 1fr],
+          rows: 1fr,
+          column-gap: 4px,
+          align-items: .center
+        }
+      },
+      border: {color: c.border.strong, width: l.size.hairline},
+      corner-radius: l.radius.sm,
+      padding: [0px, 8px],
+      children: [glyph, label],
+
+      glyph = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.secondary,
+        contents: pencil
+      }
+
+      label = text {
+        fill: c.ink.secondary,
+        contents: "Something else…",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+  }
+
+  foot = frame {
+    width: 100%,
+    min-height: l.size.slot,
+    layout: {
+      grid: {
+        columns: [1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    children: [hint, submit],
+
+    hint = text {
+      width: 100%,
+      fill: c.ink.secondary,
+      contents: "",
+      font-size: n.typeSize.micro,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
+
+    submit = frame : buttons.disabledButton {
+      width: 64px,
+      height: l.size.slot,
+      min-width: 48px,
+      padding-top: 0px,
+      padding-left: 8px,
+      padding-bottom: 0px,
+      padding-right: 8px,
+
+      label {
+        contents: "Submit",
+        font-size: n.typeSize.caption,
+        line-height: n.lineHeight.caption
+      }
+    }
+  }
+}
+
+export itemQuestionChosen = frame : itemQuestion {
+  left: 272px,
+  top: 296px,
+
+  foot {
+    @with-variant(buttons.actionButton)
+    submit {}
+  }
+
+  choices {
+    @with-variant(itemChoiceSelected)
+    o1 {}
+  }
+}
+
+export itemQuestionSending = frame : itemQuestion {
+  left: 504px,
+  top: 296px,
+
+  choices {
+    opacity: 0.55,
+
+    @with-variant(itemChoiceSelected)
+    o1 {}
+  }
+
+  foot {
+    hint {
+      contents: "Submitting…"
+    }
+  }
+}
+
+export itemQuestionChanged = frame : itemQuestion {
+  left: 736px,
+  top: 296px,
+
+  foot {
+    hint {
+      fill[0].color: c.ink.primary,
+      contents: "Question changed"
+    }
+  }
+
+  prompt {
+    contents: "Search just passed review. Which changes go out today?"
+  }
+
+  choices {
+    o2 {
+      words {
+        detail {
+          contents: "Both ready"
+        }
+      }
+    }
+  }
+}
+
+// Only for a host without bots.item-comment-question-id.v1.
+export itemQuestionOlderHost = frame : itemQuestion {
+  meta: {guard: "bots.item-comment-question-id.v1"},
+  left: 968px,
+  top: 296px,
+
+  foot {
+    @with-variant(buttons.secondaryButton)
+    submit {
+      width: 48px,
+
+      label {
+        contents: "Open"
+      }
+    }
+
+    hint {
+      contents: "Update Orca to answer"
+    }
+  }
+
+  choices {
+    overrides: [remove(itemQuestion.choices.reply)]
+  }
+}
+
+// One item, opened in place of the list. Back keeps the list's tab, filter and scroll position.
+// Title, status and links are already in the list row, so they show at once. The rest fills in behind them.
+@variants(rightDrawerItemNeedsYou)
+export rightDrawerItemProgress = frame {
+  meta: {
+    code: "Sources/Forcas/Items/ItemDetail.swift#ItemDetail (new)",
+    live: "botsChanged with this item's uid",
+    read: "bots.items.owner.show, newest: true",
+    seen: "bots.items.owner.mark"
+  },
+  left: 40px,
+  top: 656px,
+  width: l.size.drawer-w,
+  height: l.size.window-h,
+  layout: {grid: {columns: 1fr, rows: [44px, 1fr]}},
+  fill: c.surface.sheet-subtle,
+  border: {color: c.border.strong, width: l.size.hairline, sides: .left},
+  children: [detailHeader, page],
+
+  detailHeader = frame {
+    width: 100%,
+    height: l.size.sheet-header-h,
+    layout: {
+      grid: {columns: [.auto, 1fr, .auto], rows: 1fr, align-items: .center}
+    },
+    border: {color: c.border.subtle, width: l.size.hairline, sides: .bottom},
+    padding: [0px, 12px],
+    children: [back, gap, status],
+
+    back = frame {
+      meta: {help: "Back to Items", key: "Esc"},
+      height: l.size.slot,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      corner-radius: l.radius.pill,
+      padding: [0px, 8px, 0px, 4px],
+      children: [glyph, label],
+
+      glyph = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.secondary,
+        contents: arrow
+      }
+
+      label = text {
+        fill: c.ink.primary,
+        contents: "Items",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    gap = frame {
+      width: 100%,
+      height: 1px
+    }
+
+    status = frame : items.itemPillProgress {}
+  }
+
+  page = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 16px}},
+    overflow: .clip,
+    padding: [12px, 8px, 16px],
+    children: [summary, goal, links, activity],
+
+    summary = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, align-items: .stretch}},
+      padding: [0px, 8px],
+      children: [title, facts],
+
+      title = text {
+        meta: {lineLimit: 3, truncation: "tail"},
+        width: 100%,
+        fill: c.ink.primary,
+        contents: "Keep the transcript in place after resume",
+        font-size: n.typeSize.body,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: 1.5385
+      }
+
+      facts = frame {
+        width: 100%,
+        height: 16px,
+        layout: {
+          grid: {
+            columns: [1fr, 12px],
+            rows: 1fr,
+            column-gap: 8px,
+            align-items: .center
+          }
+        },
+        children: [words, orca],
+
+        words = text {
+          fill: c.ink.secondary,
+          contents: "#18 · 12m",
+          font-size: n.typeSize.micro,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.micro,
+          font-features: .tabular-figures,
+          vertical-align: .center
+        }
+
+        orca = asset {
+          meta: {
+            help: "Open in Orca",
+            url: "orca://bot/<botId>?botItem=<number>"
+          },
+          width: l.size.icon,
+          height: l.size.icon,
+          fill: c.ink.tertiary,
+          contents: openOrca
+        }
+      }
+    }
+
+    goal = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+      },
+      padding: [0px, 8px],
+      children: [name, words],
+
+      name = text {
+        fill: c.ink.secondary,
+        contents: "Done means",
+        font-size: n.typeSize.micro,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.micro,
+        vertical-align: .center
+      }
+
+      words = text {
+        meta: {lineLimit: 4, source: "doneMeans", truncation: "tail"},
+        width: 100%,
+        fill: c.ink.primary,
+        contents: "A resumed chat keeps its place on Local and paired hosts.",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption
+      }
+    }
+
+    links = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+      },
+      padding: [0px, 8px],
+      children: [name, chips],
+
+      name = text {
+        fill: c.ink.secondary,
+        contents: "Links",
+        font-size: n.typeSize.micro,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.micro,
+        vertical-align: .center
+      }
+
+      chips = frame {
+        meta: {order: "workers, pull requests, files, web pages"},
+        width: 100%,
+        layout: {
+          stack: {
+            align-items: .center,
+            item-gap: 4px,
+            wrap: .true,
+            line-gap: 4px
+          }
+        },
+        children: [w1, w2, pr, file],
+
+        w1 = frame : itemLink {}
+
+        w2 = frame : itemLink {
+          glyph {
+            contents: codex
+          }
+
+          label {
+            contents: "Resume UI test"
+          }
+        }
+
+        pr = frame : itemLinkPull {}
+
+        file = frame : itemLinkFile {}
+      }
+    }
+
+    activity = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+      },
+      padding: [0px, 8px],
+      children: [name, events],
+
+      name = text {
+        fill: c.ink.secondary,
+        contents: "Activity",
+        font-size: n.typeSize.micro,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.micro,
+        vertical-align: .center
+      }
+
+      events = frame {
+        meta: {more: "earlierCursor", order: "newest first"},
+        width: 100%,
+        layout: {stack: {direction: .column, align-items: .stretch}},
+        children: [e1, e2, e3, e4, e5],
+
+        e1 = frame : itemEventComment {
+          width: 100%
+        }
+
+        e2 = frame : itemEvent {
+          width: 100%,
+
+          words {
+            fact {
+              contents: "Resume UI test started · 26m"
+            }
+          }
+        }
+
+        e3 = frame : itemEvent {
+          width: 100%
+        }
+
+        e4 = frame : itemEvent {
+          width: 100%,
+
+          words {
+            fact {
+              contents: "In Progress · 1h"
+            }
+          }
+        }
+
+        e5 = frame : itemEvent {
+          width: 100%,
+
+          rail {
+            thread {
+              display: .none
+            }
+          }
+
+          words {
+            fact {
+              contents: "Added by you · 2h"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// Needs You. The question comes right after the goal and stays above the fold.
+export rightDrawerItemNeedsYou = frame : rightDrawerItemProgress {
+  left: 312px,
+  top: 656px,
+
+  page {
+    overrides: [insert(question, after = rightDrawerItemProgress.page.goal)],
+
+    activity {
+      events {
+        overrides: [
+          remove(rightDrawerItemProgress.page.activity.events.e4),
+          remove(rightDrawerItemProgress.page.activity.events.e5)
+        ],
+
+        e3 {
+          rail {
+            thread {
+              display: .none
+            }
+          }
+
+          words {
+            fact {
+              contents: "PR #42 linked · 1h"
+            }
+          }
+        }
+
+        e2 {
+          words {
+            fact {
+              contents: "Scroll tests finished · 10m"
+            }
+          }
+        }
+
+        e1 {
+          words {
+            comment {
+              contents: "48 tests pass. The search fix is not reviewed yet."
+            }
+
+            fact {
+              contents: "forcass · 9m"
+            }
+          }
+        }
+      }
+    }
+
+    links {
+      chips {
+        overrides: [
+          remove(rightDrawerItemProgress.page.links.chips.file),
+          remove(rightDrawerItemProgress.page.links.chips.w2)
+        ],
+
+        pr {
+          label {
+            contents: "#42"
+          }
+        }
+
+        @with-variant(itemLinkDone)
+        w1 {}
+      }
+    }
+
+    goal {
+      words {
+        contents: "The scroll fix is in today’s build and every test passes."
+      }
+    }
+
+    summary {
+      facts {
+        words {
+          contents: "#12 · 4m"
+        }
+      }
+
+      title {
+        contents: "Ship the scroll fix"
+      }
+    }
+  }
+
+  detailHeader {
+    @with-variant(items.itemPill)
+    status {}
+  }
+
+  question = frame : itemQuestion {
+    width: 100%
+  }
+}

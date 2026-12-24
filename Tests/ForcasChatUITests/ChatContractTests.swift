@@ -94,7 +94,7 @@ final class ChatContractTests: XCTestCase {
     ])
     XCTAssertEqual(ChatPrompt.receipt(resolved), "Selected · Allow Once")
   }
-  func testStepperHonorsMultiSelectFreeTextAndOptionalAnswers() throws {
+  func testQuestionGroupPreservesMultipleOptionalAndTextFields() throws {
     let message = try row([
       "kind": "question",
       "questions": [
@@ -112,33 +112,11 @@ final class ChatContractTests: XCTestCase {
         ]
       ]
     ])
-    var state = QuestionStepper(message.detail.questions)
-    XCTAssertEqual(state.shortcut(1), .option("a"))
-    XCTAssertNil(state.shortcut(0))
-    XCTAssertNil(state.shortcut(3))
-    XCTAssertFalse(state.canAdvance)
-    XCTAssertNil(state.advance(skipping: true))
-    XCTAssertEqual(state.index, 0)
-    state.select("forged")
-    XCTAssertFalse(state.canAdvance)
-    state.select("a")
-    state.select("b")
-    state.select("a")
-    XCTAssertEqual(state.answer?.optionIDs, ["b"])
-    state.advance()
-    XCTAssertTrue(state.canAdvance)
-    state.advance(skipping: true)
-    XCTAssertEqual(state.shortcut(1), .text)
-    state.type("  ")
-    XCTAssertFalse(state.canSubmit)
-    state.type("Yes")
-    state.back()
-    XCTAssertEqual(state.index, 1)
-    state.advance(skipping: true)
-    let result = try XCTUnwrap(state.advance())
-    XCTAssertEqual(result.map(\.questionID), ["many", "optional", "text"])
-    XCTAssertEqual(result.last?.other, "Yes")
-    XCTAssertEqual(result.last?.wire, ["questionId": "text", "optionIds": [], "other": "Yes"])
+    let questions = message.detail.questions
+    XCTAssertEqual(questions.map(\.id), ["many", "optional", "text"])
+    XCTAssertEqual(questions.map(\.multiple), [true, false, false])
+    XCTAssertEqual(questions.map(\.skippable), [false, true, false])
+    XCTAssertEqual(questions.last?.multiline, true)
   }
   func testQuestionGuardsAndResolvedReceipt() throws {
     let malformed = try row([
@@ -252,24 +230,20 @@ extension ChatContractTests {
         "resolution": pending
       ], sequence: 2)
     XCTAssertNotEqual(select.annotation, .needsOrca)
-    var choice = QuestionStepper(select.detail.questions)
-    XCTAssertEqual(choice.current?.id, "q1")
-    XCTAssertFalse(choice.current?.acceptsText ?? true)
-    XCTAssertNil(choice.advance())
-    choice.select("option-1")
-    XCTAssertEqual(choice.advance(), [OrcaQuestionAnswer(questionID: "q1", optionIDs: ["option-1"])])
+    let choice = try XCTUnwrap(select.detail.questions.first)
+    XCTAssertEqual(choice.id, "q1")
+    XCTAssertFalse(choice.acceptsText)
+    XCTAssertEqual(choice.options.map(\.id), ["option-0", "option-1"])
 
     let input = try row(
       [
         "kind": "question", "question": "Branch", "options": [], "freeTextQuestionId": "7",
         "freeTextInput": ["allowEmpty": true, "placeholder": "main"], "resolution": pending
       ], sequence: 3)
-    var text = QuestionStepper(input.detail.questions)
-    XCTAssertEqual(text.current?.placeholder, "main")
-    XCTAssertEqual(text.answer, OrcaQuestionAnswer(questionID: "7", other: ""))
-    XCTAssertTrue(text.canSubmit)
-    text.type("feature/pi")
-    XCTAssertEqual(text.advance(), [OrcaQuestionAnswer(questionID: "7", other: "feature/pi")])
+    let text = try XCTUnwrap(input.detail.questions.first)
+    XCTAssertEqual(text.id, "7")
+    XCTAssertEqual(text.placeholder, "main")
+    XCTAssertTrue(text.allowEmpty)
 
     let editor = try row(
       [
@@ -277,11 +251,10 @@ extension ChatContractTests {
         "freeTextInput": ["allowEmpty": true, "multiline": true, "initialValue": "Fix\n\nBody"],
         "resolution": pending
       ], sequence: 4)
-    var edit = QuestionStepper(editor.detail.questions)
-    XCTAssertEqual(edit.current?.multiline, true)
-    XCTAssertEqual(edit.answer?.other, "Fix\n\nBody")
-    edit.type("")
-    XCTAssertEqual(edit.advance(), [OrcaQuestionAnswer(questionID: "8", other: "")])
+    let edit = try XCTUnwrap(editor.detail.questions.first)
+    XCTAssertTrue(edit.multiline)
+    XCTAssertTrue(edit.allowEmpty)
+    XCTAssertEqual(edit.initialText, "Fix\n\nBody")
 
     // Orca withdraws a dialog when its turn ends. The card settles as cancelled.
     let withdrawn = try row(

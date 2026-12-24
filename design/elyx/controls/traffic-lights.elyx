@@ -2,25 +2,34 @@ import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
-import "resources/assets/sidebar-toggle.svg" as sidebarToggleIcon
 import "resources/assets/plus.svg" as plusIcon
+import "resources/assets/x-close.svg" as closeIcon
+import "resources/assets/minus.svg" as minimizeIcon
+import "resources/assets/move-diagonal.svg" as centerIcon
 import "controls/glass.elyx" as glass
 
-// Each 12 pt circle is centered in a 20 pt button, matching the rail hit targets.
+// Each 12 pt light is centered in a 20 pt hit area, which leaves 8 pt between lights.
+@variants(trafficLightsHover, trafficLightsRail)
 export trafficLights = frame {
-  meta: {code: "Sources/Forcas/Sidebar/SidebarChrome.swift#TrafficLights"},
+  doc: "Expanded sidebar. Red hides the window, yellow minimizes to the notch, green centers and enlarges the window on the current screen. Green toggles 864 × 632 and 1120 × 760 and never enters a full-screen space.",
+  meta: {
+    code: "Sources/Forcas/Sidebar/SidebarChrome.swift#TrafficLights",
+    greenAction: "centerAndEnlarge",
+    greenHelp: "Center and Enlarge / Restore Size",
+    redAction: "hideWindow",
+    yellowAction: "minimizeToNotch"
+  },
   left: 368px,
   top: 40px,
-  layout: {
-    stack: {direction: .column, justify-content: .center, align-items: .center}
-  },
-  children: [closeButton, minimizeButton],
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  children: [closeButton, minimizeButton, centerButton],
 
   closeButton = frame {
-    width: lengthTokens.size.slot,
-    height: lengthTokens.size.slot,
+    meta: {help: "Hide Window"},
+    width: 20px,
+    height: 20px,
     layout: {stack: {justify-content: .center, align-items: .center}},
-    children: closeDot,
+    children: [closeDot, glyph],
 
     closeDot = shape {
       width: lengthTokens.size.traffic-dot,
@@ -32,13 +41,26 @@ export trafficLights = frame {
       },
       type: .ellipse
     }
+
+    glyph = asset {
+      left: 4px,
+      top: 4px,
+      width: lengthTokens.size.icon,
+      height: lengthTokens.size.icon,
+      display: .none,
+      opacity: 0.62,
+      ignore-stack: .true,
+      fill: colorTokens.primary.black,
+      contents: closeIcon
+    }
   }
 
   minimizeButton = frame {
-    width: lengthTokens.size.slot,
-    height: lengthTokens.size.slot,
+    meta: {help: "Minimize to Notch"},
+    width: 20px,
+    height: 20px,
     layout: {stack: {justify-content: .center, align-items: .center}},
-    children: minimizeDot,
+    children: [minimizeDot, glyph],
 
     minimizeDot = shape {
       width: lengthTokens.size.traffic-dot,
@@ -50,52 +72,127 @@ export trafficLights = frame {
       },
       type: .ellipse
     }
+
+    glyph = asset {
+      left: 4px,
+      top: 4px,
+      width: lengthTokens.size.icon,
+      height: lengthTokens.size.icon,
+      display: .none,
+      opacity: 0.62,
+      ignore-stack: .true,
+      fill: colorTokens.primary.black,
+      contents: minimizeIcon
+    }
+  }
+
+  centerButton = frame {
+    meta: {help: "Center and Enlarge"},
+    width: 20px,
+    height: 20px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: [centerDot, glyph],
+
+    centerDot = shape {
+      width: lengthTokens.size.traffic-dot,
+      height: lengthTokens.size.traffic-dot,
+      fill: colorTokens.chrome.traffic-green,
+      border: {
+        color: colorTokens.chrome.traffic-stroke,
+        width: lengthTokens.size.hairline
+      },
+      type: .ellipse
+    }
+
+    glyph = asset {
+      left: 4px,
+      top: 4px,
+      width: lengthTokens.size.icon,
+      height: lengthTokens.size.icon,
+      display: .none,
+      opacity: 0.62,
+      ignore-stack: .true,
+      fill: colorTokens.primary.black,
+      contents: centerIcon
+    }
   }
 }
 
+export trafficLightsHover = frame : trafficLights {
+  doc: "Hovering the group reveals all three glyphs.",
+  left: 368px,
+  top: 120px,
+
+  closeButton {
+    glyph {
+      display: .visible
+    }
+  }
+
+  minimizeButton {
+    glyph {
+      display: .visible
+    }
+  }
+
+  centerButton {
+    glyph {
+      display: .visible
+    }
+  }
+}
+
+@variants(trafficLightsRailHover)
+export trafficLightsRail = frame : trafficLights {
+  doc: "The 36 pt rail keeps red and yellow, stacked and centered with 12 pt on each side.",
+  meta: {greenAction: "none"},
+  left: 520px,
+  top: 40px,
+  layout.stack.direction: .column,
+
+  centerButton {
+    display: .none
+  }
+}
+
+export trafficLightsRailHover = frame : trafficLightsRail {
+  left: 600px,
+  top: 40px,
+
+  closeButton {
+    glyph {
+      display: .visible
+    }
+  }
+
+  minimizeButton {
+    glyph {
+      display: .visible
+    }
+  }
+}
+
+// 44 pt, level with the content header. The first light shares the avatar column at x 20.
 export windowChromeTop = frame {
   meta: {code: "Sources/Forcas/Sidebar/SidebarChrome.swift#SidebarChrome"},
   left: 40px,
   top: 40px,
   width: lengthTokens.size.sidebar-w,
-  height: 52px,
+  height: lengthTokens.size.sheet-header-h,
   layout: {
-    grid: {
-      columns: [1fr, .auto],
-      rows: 1fr,
-      column-gap: 8px,
-      align-items: .center
+    stack: {
+      justify-content: .space-between,
+      align-items: .center,
+      item-gap: 8px
     }
   },
-  padding: [8px, 12px, 0px],
-  children: [leftCluster, addTopPill],
+  padding: [0px, 12px, 0px, 16px],
+  children: [lights, addTopPill],
 
-  leftCluster = frame {
-    layout: {
-      stack: {justify-content: .center, align-items: .center, item-gap: 12px}
-    },
-    children: [trafficLights, sidebarToggleBtn],
-
-    trafficLights = frame : ::trafficLights {}
-
-    sidebarToggleBtn = frame {
-      width: 28px,
-      height: 28px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
-      children: toggleGlyph,
-
-      toggleGlyph = asset {
-        width: 16px,
-        height: 16px,
-        fill: colorTokens.ink.on-glass,
-        contents: sidebarToggleIcon
-      }
-    }
-  }
+  lights = frame : trafficLights {}
 
   addTopPill = frame {
-    height: 24px,
+    height: lengthTokens.size.slot,
     min-width: 68px,
     layout: {
       stack: {justify-content: .center, align-items: .center, item-gap: 4px}
@@ -104,9 +201,18 @@ export windowChromeTop = frame {
     padding: [0px, 8px],
     children: [lens, plusIco, lbl],
 
+    lens = frame : glass.controlLens {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true,
+      fill[0].color: colorTokens.surface.lens-raised
+    }
+
     plusIco = asset {
-      width: 12px,
-      height: 12px,
+      width: lengthTokens.size.icon,
+      height: lengthTokens.size.icon,
       fill: colorTokens.ink.on-glass,
       contents: plusIcon
     }
@@ -121,14 +227,5 @@ export windowChromeTop = frame {
       align: .center,
       vertical-align: .center
     }
-  }
-
-  lens = frame : glass.controlLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    fill[0].color: colorTokens.surface.lens-raised
   }
 }

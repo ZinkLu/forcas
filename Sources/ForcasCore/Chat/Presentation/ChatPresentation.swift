@@ -159,13 +159,7 @@ public enum ChatPresentation {
       // Preserve the prompt identity and options. Remove only a matching
       // immediately preceding activity, never a whole group.
       var approvalTool: OrcaChatItem?
-      if case .approval(let title, _, _, let state, _) = item.kind, state == "pending",
-        let prior = run.last, case .toolCall(let name, let status, _, _) = prior.kind,
-        ["running", "pending", "in_progress"].contains(status), !name.isEmpty, pictures.isEmpty,
-        pendingNotes.isEmpty,
-        name.trimmingCharacters(in: .whitespacesAndNewlines)
-          == title.trimmingCharacters(in: .whitespacesAndNewlines)
-      {
+      if pictures.isEmpty, pendingNotes.isEmpty, let prior = run.last, asks(item, for: prior) {
         approvalTool = run.removeLast()
         hasTool = run.contains {
           if case .toolCall = $0.kind { return true }
@@ -177,6 +171,62 @@ public enum ChatPresentation {
     }
     flush()
     return result
+  }
+
+  /// The same records as strips of steps, with every card, message and answer on its own between them.
+  public static func segments(
+    _ items: [OrcaChatItem], working: Bool, compacting: Bool = false, bot: Bool = false,
+    aliases: [String: String] = [:]
+  ) -> [ActivitySegment] {
+    var asked: [OrcaChatScope: Int] = [:]
+    for item in items {
+      if case .question = item.kind { asked[item.scope, default: 0] += 1 }
+    }
+    var projection = ChatProjection()
+    var parts: [[OrcaChatItem]] = [[]]
+    func add(_ item: OrcaChatItem) { parts[parts.count - 1].append(item) }
+    for entry in projection.project(items, bot: bot, working: working, aliases: aliases) {
+      // Nothing after an interrupt continues a strip from before it.
+      if entry.boundary {
+        parts.append([])
+        continue
+      }
+      let item = entry.item
+      switch item.kind {
+      case .reasoning(let text, let streaming) where text.isBlank && !(streaming && working): continue
+      case .assistantMessage(let text, _) where text.isBlank: continue
+      case .toolCall(let name, _, _, _):
+        // Its card shows the same question. Orca leaves the call out too.
+        let word = name.lowercased().filter { $0.isLetter || $0.isNumber }
+        if ["askuserquestion", "requestuserinput"].contains(word), item.toolStatus != .failed,
+          let count = asked[item.scope], count > 0
+        {
+          asked[item.scope] = count - 1
+          continue
+        }
+        add(item)
+        for image in entry.images { add(item.part(OrcaChatBlock(.systemNote(text: ""), .image(image)))) }
+      case .approval:
+        // Nothing runs while Orca waits for the answer, and the card names the call.
+        if let prior = parts.last?.last, asks(item, for: prior) { parts[parts.count - 1].removeLast() }
+        add(item)
+      default: add(item)
+      }
+    }
+    return parts.enumerated().flatMap { index, part in
+      let isLast = index == parts.count - 1
+      return ActivitySegment.segments(part, working: working && isLast, compacting: compacting && isLast)
+    }
+  }
+
+  /// This card waits for permission to run that call.
+  private static func asks(_ card: OrcaChatItem, for call: OrcaChatItem) -> Bool {
+    guard case .approval(let title, _, _, "pending", _) = card.kind,
+      case .toolCall(let name, let state, _, _) = call.kind, !name.isEmpty
+    else { return false }
+    return ["running", "pending", "in_progress"].contains(state)
+      && name.trimmingCharacters(in: .whitespacesAndNewlines)
+        == title.trimmingCharacters(in: .whitespacesAndNewlines)
   }
 }
 

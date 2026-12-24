@@ -14,7 +14,7 @@ import "tokens/fonts.elyx" as f
 import "controls/icon-button.elyx" as buttons
 import "controls/glass.elyx" as glass
 
-// The PTY owns its colors. Each row is 16pt with no leading between rows.
+// Colors come from `terminal` in tokens/colors.elyx, Tango Light or the dark canvas. Each row is 16pt with no leading.
 // Native cells use the advance of M, rounding only painted edges to the display scale.
 // Blink every 560ms with a 120ms fade to 18%. Reduce Motion keeps the cursor solid.
 @variants(
@@ -31,20 +31,16 @@ export terminalPrompt = frame {
   width: 624px,
   height: 48px,
   layout: {stack: {align-items: .center}},
-  fill: c.surface.notch-bg,
+  fill: c.terminal.bg,
   padding: 16px,
   children: [promptHost, promptCmd, blockCursor],
 
   promptHost = text {
-    fill: c.surface.notch-ink,
+    fill: c.terminal.ink,
     subrange: [
-      {
-        range: [0, 9],
-        font-style: "Bold",
-        fill: rgb(46.2745%, 85.8824%, 63.1373%)
-      },
-      {range: [10, 18], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
-      {range: [19, 20], fill: c.surface.notch-muted}
+      {range: [0, 9], font-style: "Bold", fill: c.terminal.green-text},
+      {range: [10, 18], fill: c.terminal.blue},
+      {range: [19, 20], fill: c.terminal.muted}
     ],
     contents: "dev@lab-1 ~/Forcas $",
     font-size: n.typeSize.caption,
@@ -56,7 +52,7 @@ export terminalPrompt = frame {
   }
 
   promptCmd = text {
-    fill: c.surface.notch-ink,
+    fill: c.terminal.ink,
     contents: " htop",
     font-size: n.typeSize.caption,
     font-family: f.family.mono,
@@ -69,7 +65,7 @@ export terminalPrompt = frame {
   blockCursor = frame {
     width: 8px,
     height: 16px,
-    fill: c.accent.terminal-active
+    fill: c.terminal.cursor
   }
 }
 
@@ -79,7 +75,7 @@ export terminalPromptUnfocused = frame : terminalPrompt {
 
   blockCursor {
     fill[0]: .nil,
-    border[0].color: c.accent.terminal-active,
+    border[0].color: c.terminal.cursor,
     border[0].width: 1
   }
 }
@@ -99,7 +95,7 @@ export terminalPromptUnderline = frame : terminalPrompt {
 
   blockCursor {
     fill[0]: .nil,
-    border[0].color: c.accent.terminal-active,
+    border[0].color: c.terminal.cursor,
     border[0].width: 1,
     border[0].sides: .bottom
   }
@@ -123,7 +119,7 @@ export terminalPromptWide = frame : terminalPrompt {
   }
 
   wideCharacter = text {
-    fill: c.surface.notch-bg,
+    fill: c.terminal.cursor-ink,
     contents: "Ｗ",
     font-size: n.typeSize.caption,
     font-family: f.family.mono,
@@ -141,7 +137,7 @@ export terminalMarkedText = frame : terminalPrompt {
   overrides: [insert(marked, after = terminalPrompt.promptCmd)],
 
   blockCursor {
-    fill[0].color: .white,
+    fill[0].color: c.terminal.ink,
     width: 1px
   }
 
@@ -155,7 +151,7 @@ export terminalMarkedText = frame : terminalPrompt {
     children: [preedit, markedSelection],
 
     preedit = text {
-      fill: .white,
+      fill: c.terminal.ink,
       contents: "feature/",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -169,11 +165,11 @@ export terminalMarkedText = frame : terminalPrompt {
     markedSelection = frame {
       height: 16px,
       layout: {stack: {align-items: .center}},
-      fill: rgb(100%, 100%, 100%, 20%),
+      fill: c.terminal.composing,
       children: composition,
 
       composition = text {
-        fill: .white,
+        fill: c.terminal.ink,
         contents: "terminal",
         font-size: n.typeSize.caption,
         font-family: f.family.mono,
@@ -207,11 +203,11 @@ export terminalSelectedText = frame : terminalPrompt {
   selection = frame {
     height: 16px,
     layout: {stack: {align-items: .center}},
-    fill: rgb(39%, 65%, 100%, 32%),
+    fill: c.terminal.selection,
     children: selectedText,
 
     selectedText = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       contents: "Package.swift",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -231,7 +227,7 @@ export liveWildTerminalPanel = frame {
   width: 624px,
   height: 588px,
   layout: {grid: {columns: 1fr, rows: 1fr}},
-  fill: c.surface.notch-bg,
+  fill: c.terminal.bg,
   overflow: .clip,
   children: ptyCanvas,
 
@@ -266,16 +262,12 @@ export liveWildTerminalPanel = frame {
     ],
 
     l1 = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       subrange: [
-        {
-          range: [0, 9],
-          font-style: "Bold",
-          fill: rgb(46.2745%, 85.8824%, 63.1373%)
-        },
-        {range: [10, 18], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
-        {range: [19, 20], fill: c.surface.notch-muted},
-        {range: [21, 31], fill: rgb(52.1569%, 85.098%, 86.6667%)}
+        {range: [0, 9], font-style: "Bold", fill: c.terminal.green-text},
+        {range: [10, 18], fill: c.terminal.blue},
+        {range: [19, 20], fill: c.terminal.muted},
+        {range: [21, 31], fill: c.terminal.cyan}
       ],
       contents: "dev@lab-1 ~/Forcas $ nvidia-smi",
       font-size: n.typeSize.caption,
@@ -287,7 +279,7 @@ export liveWildTerminalPanel = frame {
     }
 
     l2 = text {
-      fill: c.surface.notch-muted,
+      fill: c.terminal.muted,
       contents: "Thu Jun 18 21:24:12 2026",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -298,7 +290,7 @@ export liveWildTerminalPanel = frame {
     }
 
     l3 = text {
-      fill: c.surface.notch-muted,
+      fill: c.terminal.muted,
       contents: "+-----------------------------------------------------------------------------+",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -309,15 +301,11 @@ export liveWildTerminalPanel = frame {
     }
 
     l4 = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       subrange: [
-        {
-          range: [2, 12],
-          font-style: "Bold",
-          fill: rgb(46.2745%, 85.8824%, 63.1373%)
-        },
-        {range: [29, 44], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
-        {range: [59, 72], fill: rgb(56.8627%, 74.1176%, 98.8235%)}
+        {range: [2, 12], font-style: "Bold", fill: c.terminal.green-text},
+        {range: [29, 44], fill: c.terminal.blue},
+        {range: [59, 72], fill: c.terminal.blue}
       ],
       contents: "| NVIDIA-SMI 535.183.01      Driver Version: 535.183.01    CUDA Version: 12.2 |",
       font-size: n.typeSize.caption,
@@ -329,7 +317,7 @@ export liveWildTerminalPanel = frame {
     }
 
     l5 = text {
-      fill: c.surface.notch-muted,
+      fill: c.terminal.muted,
       contents: "|-------------------------------+----------------------+----------------------+",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -340,7 +328,7 @@ export liveWildTerminalPanel = frame {
     }
 
     l6 = text {
-      fill: rgb(52.1569%, 85.098%, 86.6667%),
+      fill: c.terminal.cyan,
       contents: "| GPU  Name        Persistence-M| Bus-Id        Disp.A | Volatile Uncorr. ECC |\n| Fan  Temp  Perf  Pwr:Usage/Cap|         Memory-Usage | GPU-Util  Compute M. |",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -351,7 +339,7 @@ export liveWildTerminalPanel = frame {
     }
 
     l7 = text {
-      fill: c.surface.notch-muted,
+      fill: c.terminal.muted,
       contents: "|===============================+======================+======================|",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -362,11 +350,11 @@ export liveWildTerminalPanel = frame {
     }
 
     l8 = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       subrange: {
         range: [7, 22],
         font-style: "Bold",
-        fill: rgb(46.2745%, 85.8824%, 63.1373%)
+        fill: c.terminal.green-text
       },
       contents: "|   0  NVIDIA RTX 4090      On  | 00000000:01:00.0 Off |                  Off |",
       font-size: n.typeSize.caption,
@@ -378,19 +366,11 @@ export liveWildTerminalPanel = frame {
     }
 
     l9 = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       subrange: [
-        {range: [8, 11], fill: rgb(46.2745%, 85.8824%, 63.1373%)},
-        {
-          range: [35, 43],
-          font-style: "Bold",
-          fill: rgb(98.0392%, 78.0392%, 47.451%)
-        },
-        {
-          range: [61, 64],
-          font-style: "Bold",
-          fill: rgb(46.2745%, 85.8824%, 63.1373%)
-        }
+        {range: [8, 11], fill: c.terminal.green-text},
+        {range: [35, 43], font-style: "Bold", fill: c.terminal.yellow-text},
+        {range: [61, 64], font-style: "Bold", fill: c.terminal.green-text}
       ],
       contents: "| 42%   62C    P2   216W / 450W |  14820MiB / 24564MiB |     64%      Default |",
       font-size: n.typeSize.caption,
@@ -402,7 +382,7 @@ export liveWildTerminalPanel = frame {
     }
 
     l10 = text {
-      fill: c.surface.notch-muted,
+      fill: c.terminal.muted,
       contents: "+-------------------------------+----------------------+----------------------+\n",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -413,18 +393,14 @@ export liveWildTerminalPanel = frame {
     }
 
     l11 = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       subrange: [
-        {
-          range: [0, 9],
-          font-style: "Bold",
-          fill: rgb(46.2745%, 85.8824%, 63.1373%)
-        },
-        {range: [10, 18], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
-        {range: [19, 20], fill: c.surface.notch-muted},
-        {range: [21, 23], fill: rgb(52.1569%, 85.098%, 86.6667%)},
-        {range: [71, 72], fill: rgb(84.3137%, 65.098%, 93.7255%)},
-        {range: [73, 77], fill: rgb(52.1569%, 85.098%, 86.6667%)}
+        {range: [0, 9], font-style: "Bold", fill: c.terminal.green-text},
+        {range: [10, 18], fill: c.terminal.blue},
+        {range: [19, 20], fill: c.terminal.muted},
+        {range: [21, 23], fill: c.terminal.cyan},
+        {range: [71, 72], fill: c.terminal.magenta},
+        {range: [73, 77], fill: c.terminal.cyan}
       ],
       contents: "dev@lab-1 ~/Forcas $ ps -eo pid,user,%cpu,%mem,etime,comm --sort=-%cpu | head -6",
       font-size: n.typeSize.caption,
@@ -439,11 +415,11 @@ export liveWildTerminalPanel = frame {
       width: 100%,
       height: 16px,
       layout: {stack: {align-items: .center}},
-      fill: rgb(8.2353%, 15.6863%, 20%),
+      fill: c.terminal.band,
       children: run,
 
       run = text {
-        fill: rgb(52.1569%, 85.098%, 86.6667%),
+        fill: c.terminal.cyan,
         contents: "    PID USER       %CPU  %MEM      ELAPSED COMMAND",
         font-size: n.typeSize.caption,
         font-family: f.family.mono,
@@ -455,10 +431,10 @@ export liveWildTerminalPanel = frame {
     }
 
     l13 = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       subrange: [
-        {range: [19, 23], fill: rgb(98.0392%, 78.0392%, 47.451%)},
-        {range: [43, 50], fill: rgb(46.2745%, 85.8824%, 63.1373%)}
+        {range: [19, 23], fill: c.terminal.yellow-text},
+        {range: [43, 50], fill: c.terminal.green-text}
       ],
       contents: "  24011 dev        38.4   9.6     02:16:52 python3",
       font-size: n.typeSize.caption,
@@ -470,10 +446,10 @@ export liveWildTerminalPanel = frame {
     }
 
     l14 = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       subrange: [
-        {range: [19, 23], fill: rgb(46.2745%, 85.8824%, 63.1373%)},
-        {range: [43, 47], fill: rgb(46.2745%, 85.8824%, 63.1373%)}
+        {range: [19, 23], fill: c.terminal.green-text},
+        {range: [43, 47], fill: c.terminal.green-text}
       ],
       contents: "  19304 dev        12.7   1.8        24:08 node",
       font-size: n.typeSize.caption,
@@ -485,7 +461,7 @@ export liveWildTerminalPanel = frame {
     }
 
     l15 = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       contents: "  19572 dev         3.2   0.6        24:07 esbuild\n    884 root        1.2   0.3   1-04:12:48 dockerd\n   1093 root        0.8   0.2   1-04:12:47 containerd\n",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -496,19 +472,15 @@ export liveWildTerminalPanel = frame {
     }
 
     l16 = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       subrange: [
-        {
-          range: [0, 9],
-          font-style: "Bold",
-          fill: rgb(46.2745%, 85.8824%, 63.1373%)
-        },
-        {range: [10, 18], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
-        {range: [19, 20], fill: c.surface.notch-muted},
-        {range: [21, 23], fill: rgb(52.1569%, 85.098%, 86.6667%)},
-        {range: [30, 31], fill: rgb(84.3137%, 65.098%, 93.7255%)},
-        {range: [32, 36], fill: rgb(52.1569%, 85.098%, 86.6667%)},
-        {range: [40, 51], fill: rgb(98.0392%, 78.0392%, 47.451%)}
+        {range: [0, 9], font-style: "Bold", fill: c.terminal.green-text},
+        {range: [10, 18], fill: c.terminal.blue},
+        {range: [19, 20], fill: c.terminal.muted},
+        {range: [21, 23], fill: c.terminal.cyan},
+        {range: [30, 31], fill: c.terminal.magenta},
+        {range: [32, 36], fill: c.terminal.cyan},
+        {range: [40, 51], fill: c.terminal.yellow-text}
       ],
       contents: "dev@lab-1 ~/Forcas $ ss -tlpn | grep -E \"4187|8080\"",
       font-size: n.typeSize.caption,
@@ -520,14 +492,10 @@ export liveWildTerminalPanel = frame {
     }
 
     l17 = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       subrange: [
-        {range: [0, 6], fill: rgb(46.2745%, 85.8824%, 63.1373%)},
-        {
-          range: [26, 30],
-          font-style: "Bold",
-          fill: rgb(98.0392%, 78.0392%, 47.451%)
-        }
+        {range: [0, 6], fill: c.terminal.green-text},
+        {range: [26, 30], font-style: "Bold", fill: c.terminal.yellow-text}
       ],
       contents: "LISTEN  0  511  127.0.0.1:4187  0.0.0.0:*  users:((\"node\",pid=19304,fd=22))",
       font-size: n.typeSize.caption,
@@ -539,14 +507,10 @@ export liveWildTerminalPanel = frame {
     }
 
     l18 = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       subrange: [
-        {range: [0, 6], fill: rgb(46.2745%, 85.8824%, 63.1373%)},
-        {
-          range: [26, 30],
-          font-style: "Bold",
-          fill: rgb(98.0392%, 78.0392%, 47.451%)
-        }
+        {range: [0, 6], fill: c.terminal.green-text},
+        {range: [26, 30], font-style: "Bold", fill: c.terminal.yellow-text}
       ],
       contents: "LISTEN  0  128  127.0.0.1:8080  0.0.0.0:*  users:((\"python3\",pid=24011,fd=7))\n",
       font-size: n.typeSize.caption,
@@ -558,16 +522,12 @@ export liveWildTerminalPanel = frame {
     }
 
     l19 = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       subrange: [
-        {
-          range: [0, 9],
-          font-style: "Bold",
-          fill: rgb(46.2745%, 85.8824%, 63.1373%)
-        },
-        {range: [10, 18], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
-        {range: [19, 20], fill: c.surface.notch-muted},
-        {range: [21, 25], fill: rgb(52.1569%, 85.098%, 86.6667%)}
+        {range: [0, 9], font-style: "Bold", fill: c.terminal.green-text},
+        {range: [10, 18], fill: c.terminal.blue},
+        {range: [19, 20], fill: c.terminal.muted},
+        {range: [21, 25], fill: c.terminal.cyan}
       ],
       contents: "dev@lab-1 ~/Forcas $ tail -n 2 preview.log",
       font-size: n.typeSize.caption,
@@ -579,11 +539,11 @@ export liveWildTerminalPanel = frame {
     }
 
     l20 = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       subrange: [
-        {range: [0, 10], fill: c.surface.notch-muted},
-        {range: [12, 15], fill: rgb(46.2745%, 85.8824%, 63.1373%)},
-        {range: [17, 20], fill: rgb(56.8627%, 74.1176%, 98.8235%)}
+        {range: [0, 10], fill: c.terminal.muted},
+        {range: [12, 15], fill: c.terminal.green-text},
+        {range: [17, 20], fill: c.terminal.blue}
       ],
       contents: "[21:24:12]  200  GET  /api/devices       8 ms",
       font-size: n.typeSize.caption,
@@ -595,11 +555,11 @@ export liveWildTerminalPanel = frame {
     }
 
     l21 = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       subrange: [
-        {range: [0, 10], fill: c.surface.notch-muted},
-        {range: [12, 15], fill: rgb(46.2745%, 85.8824%, 63.1373%)},
-        {range: [17, 20], fill: rgb(56.8627%, 74.1176%, 98.8235%)}
+        {range: [0, 10], fill: c.terminal.muted},
+        {range: [12, 15], fill: c.terminal.green-text},
+        {range: [17, 20], fill: c.terminal.blue}
       ],
       contents: "[21:24:12]  200  GET  /api/metrics      14 ms\n",
       font-size: n.typeSize.caption,
@@ -634,7 +594,7 @@ export liveWorktreeTerminalPanel = frame {
   width: 624px,
   height: 588px,
   layout: {grid: {columns: 1fr, rows: 1fr}},
-  fill: c.surface.notch-bg,
+  fill: c.terminal.bg,
   overflow: .clip,
   children: ptyCanvas,
 
@@ -664,16 +624,12 @@ export liveWorktreeTerminalPanel = frame {
     ],
 
     l1 = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       subrange: [
-        {
-          range: [0, 6],
-          font-style: "Bold",
-          fill: rgb(56.8627%, 74.1176%, 98.8235%)
-        },
-        {range: [7, 17], fill: rgb(46.2745%, 85.8824%, 63.1373%)},
-        {range: [20, 25], fill: rgb(52.1569%, 85.098%, 86.6667%)},
-        {range: [31, 41], fill: rgb(98.0392%, 78.0392%, 47.451%)}
+        {range: [0, 6], font-style: "Bold", fill: c.terminal.blue},
+        {range: [7, 17], fill: c.terminal.green-text},
+        {range: [20, 25], fill: c.terminal.cyan},
+        {range: [31, 41], fill: c.terminal.yellow-text}
       ],
       contents: "Forcas git:(main) $ swift test --parallel",
       font-size: n.typeSize.caption,
@@ -685,7 +641,7 @@ export liveWorktreeTerminalPanel = frame {
     }
 
     l2 = text {
-      fill: c.surface.notch-muted,
+      fill: c.terminal.muted,
       contents: "Building for debugging...",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -696,13 +652,13 @@ export liveWorktreeTerminalPanel = frame {
     }
 
     l3 = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       subrange: [
-        {range: [0, 5], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
-        {range: [50, 55], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
-        {range: [83, 88], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
-        {range: [127, 132], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
-        {range: [156, 161], fill: rgb(56.8627%, 74.1176%, 98.8235%)}
+        {range: [0, 5], fill: c.terminal.blue},
+        {range: [50, 55], fill: c.terminal.blue},
+        {range: [83, 88], fill: c.terminal.blue},
+        {range: [127, 132], fill: c.terminal.blue},
+        {range: [156, 161], fill: c.terminal.blue}
       ],
       contents: "[1/5] Compiling ForcasCore ReconnectBackoff.swift\n[2/5] Emitting module ForcasCore\n[3/5] Compiling Forcas TerminalCanvas.swift\n[4/5] Emitting module Forcas\n[5/5] Linking ForcasPackageTests",
       font-size: n.typeSize.caption,
@@ -714,7 +670,7 @@ export liveWorktreeTerminalPanel = frame {
     }
 
     l4 = text {
-      fill: rgb(46.2745%, 85.8824%, 63.1373%),
+      fill: c.terminal.green-text,
       contents: "Build complete! (1.28s)\n",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -728,11 +684,11 @@ export liveWorktreeTerminalPanel = frame {
       width: 100%,
       height: 16px,
       layout: {stack: {align-items: .center}},
-      fill: rgb(8.2353%, 15.6863%, 20%),
+      fill: c.terminal.band,
       children: run,
 
       run = text {
-        fill: rgb(52.1569%, 85.098%, 86.6667%),
+        fill: c.terminal.cyan,
         contents: "Test Suite   ForcasPackageTests",
         font-size: n.typeSize.caption,
         font-family: f.family.mono,
@@ -744,8 +700,8 @@ export liveWorktreeTerminalPanel = frame {
     }
 
     l6 = text {
-      fill: c.surface.notch-ink,
-      subrange: {range: [13, 28], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
+      fill: c.terminal.ink,
+      subrange: {range: [13, 28], fill: c.terminal.blue},
       contents: "Test Suite   ForcasCoreTests started at 21:24:12.102",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -756,12 +712,8 @@ export liveWorktreeTerminalPanel = frame {
     }
 
     l7 = text {
-      fill: c.surface.notch-ink,
-      subrange: {
-        range: [2, 8],
-        font-style: "Bold",
-        fill: rgb(46.2745%, 85.8824%, 63.1373%)
-      },
+      fill: c.terminal.ink,
+      subrange: {range: [2, 8], font-style: "Bold", fill: c.terminal.green-text},
       contents: "  Passed     ReconnectBackoffTests (4 tests, 0.012 s)",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -772,12 +724,8 @@ export liveWorktreeTerminalPanel = frame {
     }
 
     l8 = text {
-      fill: c.surface.notch-ink,
-      subrange: {
-        range: [2, 8],
-        font-style: "Bold",
-        fill: rgb(46.2745%, 85.8824%, 63.1373%)
-      },
+      fill: c.terminal.ink,
+      subrange: {range: [2, 8], font-style: "Bold", fill: c.terminal.green-text},
       contents: "  Passed     WorkspaceExplorerTests (6 tests, 0.021 s)",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -788,8 +736,8 @@ export liveWorktreeTerminalPanel = frame {
     }
 
     l9 = text {
-      fill: c.surface.notch-ink,
-      subrange: {range: [13, 24], fill: rgb(56.8627%, 74.1176%, 98.8235%)},
+      fill: c.terminal.ink,
+      subrange: {range: [13, 24], fill: c.terminal.blue},
       contents: "Test Suite   ForcasTests started at 21:24:12.135",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -800,12 +748,8 @@ export liveWorktreeTerminalPanel = frame {
     }
 
     l10 = text {
-      fill: c.surface.notch-ink,
-      subrange: {
-        range: [2, 8],
-        font-style: "Bold",
-        fill: rgb(46.2745%, 85.8824%, 63.1373%)
-      },
+      fill: c.terminal.ink,
+      subrange: {range: [2, 8], font-style: "Bold", fill: c.terminal.green-text},
       contents: "  Passed     TerminalLayoutTests (8 tests, 0.018 s)",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -816,12 +760,8 @@ export liveWorktreeTerminalPanel = frame {
     }
 
     l11 = text {
-      fill: c.surface.notch-ink,
-      subrange: {
-        range: [2, 8],
-        font-style: "Bold",
-        fill: rgb(46.2745%, 85.8824%, 63.1373%)
-      },
+      fill: c.terminal.ink,
+      subrange: {range: [2, 8], font-style: "Bold", fill: c.terminal.green-text},
       contents: "  Passed     FileDrawerAndPreviewPolishTests (4 tests, 0.031 s)\n",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -832,7 +772,7 @@ export liveWorktreeTerminalPanel = frame {
     }
 
     l12 = text {
-      fill: rgb(46.2745%, 85.8824%, 63.1373%),
+      fill: c.terminal.green-text,
       contents: "Executed 22 tests, with 0 failures in 0.082 seconds\n",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -843,16 +783,12 @@ export liveWorktreeTerminalPanel = frame {
     }
 
     l13 = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       subrange: [
-        {
-          range: [0, 6],
-          font-style: "Bold",
-          fill: rgb(56.8627%, 74.1176%, 98.8235%)
-        },
-        {range: [7, 17], fill: rgb(46.2745%, 85.8824%, 63.1373%)},
-        {range: [20, 23], fill: rgb(52.1569%, 85.098%, 86.6667%)},
-        {range: [31, 47], fill: rgb(98.0392%, 78.0392%, 47.451%)}
+        {range: [0, 6], font-style: "Bold", fill: c.terminal.blue},
+        {range: [7, 17], fill: c.terminal.green-text},
+        {range: [20, 23], fill: c.terminal.cyan},
+        {range: [31, 47], fill: c.terminal.yellow-text}
       ],
       contents: "Forcas git:(main) $ git status --short --branch",
       font-size: n.typeSize.caption,
@@ -864,7 +800,7 @@ export liveWorktreeTerminalPanel = frame {
     }
 
     l14 = text {
-      fill: rgb(56.8627%, 74.1176%, 98.8235%),
+      fill: c.terminal.blue,
       contents: "## main...origin/main",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -875,11 +811,11 @@ export liveWorktreeTerminalPanel = frame {
     }
 
     l15 = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       subrange: {
         range: [1, 2],
         font-style: "Bold",
-        fill: rgb(98.0392%, 78.0392%, 47.451%)
+        fill: c.terminal.yellow-text
       },
       contents: " M Sources/Forcas/Terminal/TerminalCanvas.swift",
       font-size: n.typeSize.caption,
@@ -891,12 +827,8 @@ export liveWorktreeTerminalPanel = frame {
     }
 
     l16 = text {
-      fill: c.surface.notch-ink,
-      subrange: {
-        range: [0, 1],
-        font-style: "Bold",
-        fill: rgb(46.2745%, 85.8824%, 63.1373%)
-      },
+      fill: c.terminal.ink,
+      subrange: {range: [0, 1], font-style: "Bold", fill: c.terminal.green-text},
       contents: "A  Tests/ForcasTests/TerminalLayoutTests.swift\n",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -916,17 +848,243 @@ export liveWorktreeTerminalPanel = frame {
 
       promptHost {
         subrange[0].range: [0, 6],
-        subrange[0].fill[0].color: rgb(56.8627%, 74.1176%, 98.8235%),
+        subrange[0].fill[0].color: c.terminal.blue,
         subrange[1].range: [7, 17],
-        subrange[1].fill[0].color: rgb(46.2745%, 85.8824%, 63.1373%),
+        subrange[1].fill[0].color: c.terminal.green-text,
         subrange[2].range: [18, 19],
         subrange[0].font-style: "Bold",
         contents: "Forcas git:(main) $"
       }
 
       promptCmd {
-        display: .none
+        contents: " "
       }
+    }
+  }
+}
+
+// An Agent running in a terminal, for a worker opened from the header or a TUI session. Forcas draws the PTY as it is.
+export terminalAgentPanel = frame {
+  doc: "A worker that runs in a terminal. Typing goes straight to its PTY, so there is no composer.",
+  meta: {
+    code: "Sources/Forcas/Terminal/TerminalCanvas.swift#TerminalCanvas",
+    stream: "terminal.multiplex"
+  },
+  left: 5040px,
+  top: 48px,
+  width: 624px,
+  height: 588px,
+  layout: {grid: {columns: 1fr, rows: 1fr}},
+  fill: c.terminal.bg,
+  overflow: .clip,
+  children: ptyCanvas,
+
+  ptyCanvas = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    padding: 16px,
+    children: [
+      shell,
+      ask,
+      explored,
+      exploredList,
+      ran,
+      ranOutput,
+      edited,
+      editedLines,
+      working,
+      input,
+      meters
+    ],
+
+    shell = text {
+      fill: c.terminal.ink,
+      subrange: [
+        {range: [0, 6], font-style: "Bold", fill: c.terminal.blue},
+        {range: [7, 25], fill: c.terminal.green-text},
+        {range: [26, 27], fill: c.terminal.muted},
+        {range: [28, 33], fill: c.terminal.cyan}
+      ],
+      contents: "Forcas git:(perf/history) $ codex\n",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    ask = text {
+      fill: c.terminal.ink,
+      subrange: {range: [0, 1], font-style: "Bold", fill: c.terminal.cyan},
+      contents: "› Compare five history loads with main and report the median.\n",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    explored = text {
+      fill: c.terminal.ink,
+      subrange: [
+        {range: [0, 1], fill: c.terminal.green-text},
+        {range: [2, 10], font-style: "Bold"}
+      ],
+      contents: "• Explored",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    exploredList = text {
+      fill: c.terminal.muted,
+      subrange: [
+        {range: [4, 8], fill: c.terminal.cyan},
+        {range: [9, 50], fill: c.terminal.ink},
+        {range: [55, 61], fill: c.terminal.cyan},
+        {range: [62, 73], fill: c.terminal.ink},
+        {range: [77, 84], fill: c.terminal.ink}
+      ],
+      contents: "  └ Read ChatTranscript.swift, HistoryLoader.swift\n    Search loadEarlier in Sources\n",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    ran = text {
+      fill: c.terminal.ink,
+      subrange: [
+        {range: [0, 1], fill: c.terminal.green-text},
+        {range: [2, 5], font-style: "Bold"},
+        {range: [6, 11], fill: c.terminal.cyan},
+        {range: [17, 25], fill: c.terminal.yellow-text}
+      ],
+      contents: "• Ran swift test --filter HistoryLoadTests",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    ranOutput = text {
+      fill: c.terminal.muted,
+      subrange: {
+        range: [80, 86],
+        font-style: "Bold",
+        fill: c.terminal.green-text
+      },
+      contents: "  └ Executed 12 tests, with 0 failures in 0.41 seconds\n    main 338 ms   branch 171 ms\n",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    edited = text {
+      fill: c.terminal.ink,
+      subrange: [
+        {range: [0, 1], fill: c.terminal.green-text},
+        {range: [2, 8], font-style: "Bold"},
+        {range: [31, 33], fill: c.terminal.green-text},
+        {range: [34, 36], fill: c.terminal.red}
+      ],
+      contents: "• Edited ChatTranscript.swift (+2 -1)",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    editedLines = text {
+      fill: c.terminal.ink,
+      subrange: [
+        {range: [4, 7], fill: c.terminal.muted},
+        {range: [46, 71], fill: c.terminal.red},
+        {range: [76, 105], fill: c.terminal.green-text},
+        {range: [110, 131], fill: c.terminal.green-text}
+      ],
+      contents: "    212    let anchor = visibleRows.first\n    213 -  scroll.to(.bottom)\n    213 +  scroll.restore(anchor)\n    214 +  anchor.flash()\n",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    working = text {
+      fill: c.terminal.ink,
+      subrange: [
+        {range: [2, 9], font-style: "Bold"},
+        {range: [10, 34], fill: c.terminal.muted}
+      ],
+      contents: "◦ Working (31s • esc to interrupt)\n",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0},
+      vertical-align: .center
+    }
+
+    input = frame {
+      width: 100%,
+      height: 16px,
+      layout: {stack: {align-items: .center}},
+      children: [mark, blockCursor, hint],
+
+      mark = text {
+        fill: c.terminal.ink,
+        contents: "› ",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        font-style: "Bold",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+
+      blockCursor = frame {
+        width: 8px,
+        height: 16px,
+        fill: c.terminal.cursor
+      }
+
+      hint = text {
+        fill: c.terminal.muted,
+        contents: "Ask Codex to do anything",
+        font-size: n.typeSize.caption,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        font-features: {calt: 0, liga: 0},
+        vertical-align: .center
+      }
+    }
+
+    meters = text {
+      fill: c.terminal.muted,
+      subrange: {range: [3, 13], fill: c.terminal.bright-magenta-text},
+      contents: "\n  gpt-5 high · 68% context left",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      font-features: {calt: 0, liga: 0}
     }
   }
 }
@@ -942,12 +1100,12 @@ export terminalConnecting = frame {
   layout: {
     stack: {justify-content: .center, align-items: .center, item-gap: 12px}
   },
-  fill: c.surface.notch-bg,
+  fill: c.terminal.bg,
   padding: 16px,
   children: [message, retry],
 
   message = text {
-    fill: rgb(100%, 100%, 100%, 72%),
+    fill: opacity(c.terminal.ink, 76%),
     contents: "Connecting…",
     font-size: n.typeSize.caption,
     font-family: f.family.ui,
@@ -961,14 +1119,14 @@ export terminalConnecting = frame {
     height: 28px,
     display: .none,
     layout: {stack: {justify-content: .center, align-items: .center}},
-    fill: rgb(100%, 100%, 100%, 14%),
-    border: {color: rgb(100%, 100%, 100%, 20%), width: 0.5px},
+    fill: c.terminal.control,
+    border: {color: c.terminal.overlay-edge, width: 0.5px},
     corner-radius: l.radius.sm,
     padding: [0px, 12px],
     children: label,
 
     label = text {
-      fill: .white,
+      fill: c.terminal.ink,
       contents: "Reconnect",
       font-size: n.typeSize.caption,
       font-family: f.family.ui,
@@ -1153,7 +1311,6 @@ export terminalTest = frame : liveWorktreeTerminalPanel {
       }
 
       promptCmd {
-        display: .visible,
         contents: " swift test"
       }
     }
@@ -1161,11 +1318,11 @@ export terminalTest = frame : liveWorktreeTerminalPanel {
 
   build = text {
     width: 100%,
-    fill: c.surface.notch-ink,
+    fill: c.terminal.ink,
     subrange: [
-      {range: [0, 25], fill: c.surface.notch-muted},
-      {range: [26, 31], fill: rgb(57%, 74%, 99%)},
-      {range: [70, 75], fill: rgb(57%, 74%, 99%)}
+      {range: [0, 25], fill: c.terminal.muted},
+      {range: [26, 31], fill: c.terminal.blue},
+      {range: [70, 75], fill: c.terminal.blue}
     ],
     contents: "Building for debugging...\n[1/3] Compiling Forcas TerminalCanvas.swift\n[2/3] Linking ForcasPackageTests",
     font-size: n.typeSize.caption,
@@ -1177,7 +1334,7 @@ export terminalTest = frame : liveWorktreeTerminalPanel {
   outputCaret = frame {
     width: 8px,
     height: 16px,
-    fill: c.accent.terminal-active
+    fill: c.terminal.cursor
   }
 }
 
@@ -1187,22 +1344,22 @@ export terminalTestIdle = frame : terminalTest {
   top: 48px,
 
   ptyCanvas {
-    promptLine {
-      promptCmd {
-        display: .none
-      }
-
-      blockCursor {
-        display: .visible
-      }
-    }
-
     build {
       display: .none
     }
 
     outputCaret {
       display: .none
+    }
+
+    promptLine {
+      promptCmd {
+        contents: " "
+      }
+
+      blockCursor {
+        display: .visible
+      }
     }
   }
 }
@@ -1241,13 +1398,13 @@ export terminalTestResumed = frame : terminalTest {
 
   results = text {
     width: 100%,
-    fill: c.surface.notch-ink,
+    fill: c.terminal.ink,
     subrange: [
-      {range: [0, 29], fill: rgb(46%, 86%, 63%)},
-      {range: [32, 38], font-style: "Bold", fill: rgb(46%, 86%, 63%)},
-      {range: [86, 92], font-style: "Bold", fill: rgb(46%, 86%, 63%)},
-      {range: [141, 147], font-style: "Bold", fill: rgb(46%, 86%, 63%)},
-      {range: [193, 199], font-style: "Bold", fill: rgb(46%, 86%, 63%)}
+      {range: [0, 29], fill: c.terminal.green-text},
+      {range: [32, 38], font-style: "Bold", fill: c.terminal.green-text},
+      {range: [86, 92], font-style: "Bold", fill: c.terminal.green-text},
+      {range: [141, 147], font-style: "Bold", fill: c.terminal.green-text},
+      {range: [193, 199], font-style: "Bold", fill: c.terminal.green-text}
     ],
     contents: "[3/3] Build complete! (1.05s)\n  Passed     ReconnectBackoffTests (4 tests, 0.011 s)\n  Passed     WorkspaceExplorerTests (6 tests, 0.017 s)\n  Passed     TerminalLayoutTests (8 tests, 0.014 s)\n  Passed     FileDrawerAndPreviewPolishTests (4 tests, 0.028 s)",
     font-size: n.typeSize.caption,
@@ -1274,7 +1431,7 @@ export terminalTestFinished = frame : terminalTestResumed {
   }
 
   total = text {
-    fill: rgb(46%, 86%, 63%),
+    fill: c.terminal.green-text,
     contents: "Executed 22 tests, with 0 failures in 0.070 seconds",
     font-size: n.typeSize.caption,
     font-family: f.family.mono,
@@ -1286,19 +1443,19 @@ export terminalTestFinished = frame : terminalTestResumed {
   }
 }
 
-// Single dark optical pass above the grid. The PTY keeps the same cell count
-// while overlays own keyboard focus, even when appearance changes.
+// One optical pass above the grid, in the terminal's own appearance. The PTY keeps the same
+// cell count while overlays own keyboard focus.
 terminalOverlayLens = frame : glass.compactPanel {
   left: 2208px,
   top: 1504px,
   width: 248px,
   height: 36px,
-  border[0].color: c.surface.notch-border,
-  fill[0].color: c.surface.notch-card,
+  border[0].color: c.terminal.overlay-edge,
+  fill[0].color: c.terminal.overlay,
 
   frostPass {
-    fill[0].color: opacity(c.surface.notch-camera, 94%),
-    border[0].color: c.surface.notch-border
+    fill[0].color: c.terminal.overlay,
+    border[0].color: c.terminal.overlay-edge
   }
 }
 
@@ -1343,7 +1500,7 @@ export terminalReconnecting = frame : terminalTest {
     ],
 
     message {
-      fill[0].color: c.surface.notch-ink,
+      fill[0].color: c.terminal.ink,
       contents: "Reconnecting…",
       font-size: n.typeSize.label,
       font-style: "Medium",
@@ -1359,14 +1516,14 @@ export terminalReconnecting = frame : terminalTest {
     }
 
     symbolGlyph = asset {
-      width: 16px,
-      height: 16px,
-      fill: c.surface.notch-ink,
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.terminal.ink,
       contents: refresh
     }
 
     reason = text {
-      fill: c.surface.notch-muted,
+      fill: c.terminal.muted,
       contents: "Input paused",
       font-size: n.typeSize.caption,
       font-family: f.family.ui,
@@ -1497,7 +1654,7 @@ export terminalFind = frame : terminalTestResumed {
     width: 292px,
     height: 16px,
     ignore-stack: .true,
-    fill: rgb(39%, 65%, 100%, 32%)
+    fill: c.terminal.selection
   }
 
   findBar = frame {
@@ -1508,7 +1665,7 @@ export terminalFind = frame : terminalTestResumed {
     ignore-stack: .true,
     layout: {
       grid: {
-        columns: [16px, 1fr, .auto, 28px, 28px, 28px],
+        columns: [12px, 1fr, .auto, 28px, 28px, 28px],
         rows: 1fr,
         column-gap: 4px,
         align-items: .center
@@ -1526,9 +1683,9 @@ export terminalFind = frame : terminalTestResumed {
     }
 
     searchIcon = asset {
-      width: 16px,
-      height: 16px,
-      fill: c.surface.notch-muted,
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.terminal.muted,
       contents: findGlyph
     }
 
@@ -1540,7 +1697,7 @@ export terminalFind = frame : terminalTestResumed {
 
       query = text {
         display: .none,
-        fill: c.surface.notch-ink,
+        fill: c.terminal.ink,
         contents: "Passed",
         font-size: n.typeSize.label,
         font-family: f.family.ui,
@@ -1550,11 +1707,11 @@ export terminalFind = frame : terminalTestResumed {
       insertion = frame {
         width: 1px,
         height: 16px,
-        fill: c.surface.notch-ink
+        fill: c.terminal.ink
       }
 
       placeholder = text {
-        fill: c.surface.notch-muted,
+        fill: c.terminal.muted,
         contents: "Find",
         font-size: n.typeSize.label,
         font-family: f.family.ui,
@@ -1564,7 +1721,7 @@ export terminalFind = frame : terminalTestResumed {
 
     counter = text {
       opacity: 0,
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       contents: "2/8",
       font-size: n.typeSize.caption,
       font-family: f.family.ui,
@@ -1579,7 +1736,7 @@ export terminalFind = frame : terminalTestResumed {
       opacity: 0.32,
 
       glyph {
-        fill[0].color: c.surface.notch-ink,
+        fill[0].color: c.terminal.ink,
         transform: [-1, 0, 0, 0, -1, 0],
         contents: down
       }
@@ -1592,7 +1749,7 @@ export terminalFind = frame : terminalTestResumed {
       opacity: 0.32,
 
       glyph {
-        fill[0].color: c.surface.notch-ink,
+        fill[0].color: c.terminal.ink,
         contents: down
       }
     }
@@ -1603,7 +1760,7 @@ export terminalFind = frame : terminalTestResumed {
       height: 28px,
 
       glyph {
-        fill[0].color: c.surface.notch-ink,
+        fill[0].color: c.terminal.ink,
         contents: dismiss
       }
     }
@@ -1615,7 +1772,7 @@ findMatch = frame {
   top: 1504px,
   width: 44px,
   height: 16px,
-  fill: rgb(98%, 77%, 39%, 24%)
+  fill: c.terminal.match
 }
 
 export terminalFindMatches = frame : terminalFind {
@@ -1626,26 +1783,26 @@ export terminalFindMatches = frame : terminalFind {
 
   ptyCanvas {
     l7 {
-      subrange[0].fill[0].color: rgb(100%, 91%, 68%)
+      subrange[0].fill[0].color: c.terminal.match-ink
     }
 
     l8 {
-      subrange[0].fill[0].color: c.surface.notch-bg
+      subrange[0].fill[0].color: c.terminal.match-current-ink
     }
 
     l10 {
-      subrange[0].fill[0].color: rgb(100%, 91%, 68%)
+      subrange[0].fill[0].color: c.terminal.match-ink
     }
 
     l11 {
-      subrange[0].fill[0].color: rgb(100%, 91%, 68%)
+      subrange[0].fill[0].color: c.terminal.match-ink
     }
 
     results {
-      subrange[1].fill[0].color: rgb(100%, 91%, 68%),
-      subrange[2].fill[0].color: rgb(100%, 91%, 68%),
-      subrange[3].fill[0].color: rgb(100%, 91%, 68%),
-      subrange[4].fill[0].color: rgb(100%, 91%, 68%)
+      subrange[1].fill[0].color: c.terminal.match-ink,
+      subrange[2].fill[0].color: c.terminal.match-ink,
+      subrange[3].fill[0].color: c.terminal.match-ink,
+      subrange[4].fill[0].color: c.terminal.match-ink
     }
   }
 
@@ -1689,7 +1846,7 @@ export terminalFindMatches = frame : terminalFind {
     current = frame : findMatch {
       left: 0px,
       top: 16px,
-      fill[0].color: rgb(100%, 81%, 34%)
+      fill[0].color: c.terminal.match-current
     }
 
     third = frame : findMatch {
@@ -1760,15 +1917,15 @@ shellPrompt = frame : terminalPrompt {
 
   promptHost {
     subrange[0].range: [0, 6],
-    subrange[0].fill[0].color: rgb(57%, 74%, 99%),
+    subrange[0].fill[0].color: c.terminal.blue,
     subrange[1].range: [7, 17],
-    subrange[1].fill[0].color: rgb(46%, 86%, 63%),
+    subrange[1].fill[0].color: c.terminal.green-text,
     subrange[2].range: [18, 19],
     contents: "Forcas git:(main) $"
   }
 
   promptCmd {
-    display: .none
+    contents: " "
   }
 }
 
@@ -1793,7 +1950,6 @@ export terminalLinkText = frame : liveWorktreeTerminalPanel {
       }
 
       promptCmd {
-        display: .visible,
         contents: " cat .build/report.txt"
       }
     }
@@ -1801,10 +1957,10 @@ export terminalLinkText = frame : liveWorktreeTerminalPanel {
 
   report = text {
     width: 100%,
-    fill: c.surface.notch-ink,
+    fill: c.terminal.ink,
     subrange: [
-      {range: [0, 9], fill: c.surface.notch-muted},
-      {range: [26, 32], fill: c.surface.notch-muted}
+      {range: [0, 9], fill: c.terminal.muted},
+      {range: [26, 32], fill: c.terminal.muted}
     ],
     contents: "Build 184   Forcas / main\nCommit      2ab90e0",
     font-size: n.typeSize.caption,
@@ -1820,7 +1976,7 @@ export terminalLinkText = frame : liveWorktreeTerminalPanel {
 
     label = text {
       width: 80px,
-      fill: c.surface.notch-muted,
+      fill: c.terminal.muted,
       contents: "Logs",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -1828,7 +1984,7 @@ export terminalLinkText = frame : liveWorktreeTerminalPanel {
     }
 
     value = text {
-      fill: rgb(57%, 74%, 99%),
+      fill: c.terminal.blue,
       contents: "View build log",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -1866,7 +2022,7 @@ export terminalOSC8 = frame : terminalLinkText {
     width: 20px,
     height: 20px,
     ignore-stack: .true,
-    fill: c.surface.notch-ink,
+    fill: c.terminal.ink,
     contents: pointer
   }
 
@@ -1888,14 +2044,14 @@ export terminalOSC8 = frame : terminalLinkText {
     }
 
     kind = asset {
-      width: 12px,
-      height: 12px,
-      fill: c.surface.notch-ink,
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.terminal.ink,
       contents: external
     }
 
     address = text {
-      fill: c.surface.notch-ink,
+      fill: c.terminal.ink,
       contents: "https://ci.example.org/forcas/runs/184",
       font-size: n.typeSize.caption,
       font-family: f.family.mono,
@@ -1903,7 +2059,7 @@ export terminalOSC8 = frame : terminalLinkText {
     }
 
     shortcut = text {
-      fill: c.surface.notch-muted,
+      fill: c.terminal.muted,
       contents: "⌘-click",
       font-size: n.typeSize.caption,
       font-family: f.family.ui,
@@ -1993,7 +2149,7 @@ export terminalPathUnavailable = frame : terminalLocalPath {
   ptyCanvas {
     linkLine {
       value {
-        fill[0].color: c.surface.notch-ink,
+        fill[0].color: c.terminal.ink,
         underline: .none
       }
     }
@@ -2047,7 +2203,6 @@ export terminalCommandJump = frame : liveWorktreeTerminalPanel {
       }
 
       promptCmd {
-        display: .visible,
         contents: " swift test --filter TerminalLayoutTests"
       }
     }
@@ -2055,11 +2210,11 @@ export terminalCommandJump = frame : liveWorktreeTerminalPanel {
 
   failure = text {
     width: 100%,
-    fill: c.surface.notch-ink,
+    fill: c.terminal.ink,
     subrange: [
-      {range: [0, 25], fill: c.surface.notch-muted},
-      {range: [39, 58], fill: rgb(57%, 74%, 99%)},
-      {range: [61, 67], font-style: "Bold", fill: rgb(100%, 62%, 58%)}
+      {range: [0, 25], fill: c.terminal.muted},
+      {range: [39, 58], fill: c.terminal.blue},
+      {range: [61, 67], font-style: "Bold", fill: c.terminal.red}
     ],
     contents: "Building for debugging...\nTest Suite   TerminalLayoutTests\n  Failed     testWideCursor (0.009 s)\n  Expected two cells, got one\nExecuted 8 tests, with 1 failure in 0.028 seconds\n",
     font-size: n.typeSize.caption,
@@ -2085,7 +2240,7 @@ export terminalCommandJump = frame : liveWorktreeTerminalPanel {
       top: 0px,
       width: 1px,
       height: 12px,
-      fill: c.surface.notch-muted
+      fill: c.terminal.muted
     }
 
     second = frame {
@@ -2093,7 +2248,7 @@ export terminalCommandJump = frame : liveWorktreeTerminalPanel {
       top: 304px,
       width: 1px,
       height: 12px,
-      fill: c.surface.notch-muted
+      fill: c.terminal.muted
     }
 
     failed = frame {
@@ -2101,7 +2256,7 @@ export terminalCommandJump = frame : liveWorktreeTerminalPanel {
       top: 384px,
       width: 1px,
       height: 12px,
-      fill: rgb(100%, 62%, 58%)
+      fill: c.terminal.red
     }
 
     latest = frame {
@@ -2109,7 +2264,7 @@ export terminalCommandJump = frame : liveWorktreeTerminalPanel {
       top: 496px,
       width: 1px,
       height: 12px,
-      fill: c.surface.notch-muted
+      fill: c.terminal.muted
     }
   }
 
@@ -2119,7 +2274,7 @@ export terminalCommandJump = frame : liveWorktreeTerminalPanel {
     right: 16px,
     height: 16px,
     ignore-stack: .true,
-    fill: rgb(62%, 77%, 100%, 16%)
+    fill: c.terminal.jump
   }
 
   exitCode = text {
@@ -2127,11 +2282,12 @@ export terminalCommandJump = frame : liveWorktreeTerminalPanel {
     right: 24px,
     height: 16px,
     ignore-stack: .true,
-    fill: rgb(100%, 68%, 64%),
+    fill: c.terminal.red,
     contents: "Exit 1",
     font-size: n.typeSize.micro,
-    font-family: f.family.mono,
-    line-height: n.lineHeight.micro
+    font-family: f.family.ui,
+    line-height: n.lineHeight.micro,
+    font-features: .tabular-figures
   }
 }
 
@@ -2198,16 +2354,22 @@ export terminalCommandOutput = frame : terminalCommandJump {
   top: 4368px,
   overrides: [insert(selected, after = .nil)],
 
-  jump {
-    display: .none
-  }
-
   ptyCanvas {
+    failure {
+      subrange[0].fill[0].color: c.terminal.ink,
+      subrange[1].fill[0].color: c.terminal.ink,
+      subrange[2].fill[0].color: c.terminal.ink
+    }
+
     nextPrompt {
       blockCursor {
         display: .none
       }
     }
+  }
+
+  jump {
+    display: .none
   }
 
   selected = frame {
@@ -2223,7 +2385,7 @@ export terminalCommandOutput = frame : terminalCommandJump {
       top: 0px,
       width: 100%,
       height: 64px,
-      fill: rgb(39%, 65%, 100%, 32%)
+      fill: c.terminal.selection
     }
 
     last = frame {
@@ -2231,7 +2393,7 @@ export terminalCommandOutput = frame : terminalCommandJump {
       top: 64px,
       width: 328px,
       height: 16px,
-      fill: rgb(39%, 65%, 100%, 32%)
+      fill: c.terminal.selection
     }
   }
 }
@@ -2255,7 +2417,7 @@ export terminalWrappedLine = frame : liveWorktreeTerminalPanel {
 
   earlier = text {
     width: 100%,
-    fill: c.surface.notch-ink,
+    fill: c.terminal.ink,
     contents: "[34/39] Linking OrcaProtocolTests\n[35/39] Compiling ForcasCoreTests CompanionTests.swift\n[36/39] Compiling ForcasTests TerminalLayoutTests.swift\n[37/39] Wrapping AST for ForcasTests\n[38/39] Linking ForcasPackageTests\n[39/39] Generating test manifest\nBuild complete! (4.28s)\nWriting test results",
     font-size: n.typeSize.caption,
     font-family: f.family.mono,
@@ -2272,11 +2434,11 @@ export terminalWrappedLine = frame : liveWorktreeTerminalPanel {
       width: 100%,
       height: 16px,
       layout: {stack: {align-items: .center}},
-      fill: rgb(39%, 65%, 100%, 32%),
+      fill: c.terminal.selection,
       children: line,
 
       line = text {
-        fill: c.surface.notch-ink,
+        fill: c.terminal.ink,
         contents: "Results: ~/Projects/Forcas/.build/arm64-apple-macosx/debug/ForcasPackageTests.xctest/Cont",
         font-size: n.typeSize.caption,
         font-family: f.family.mono,
@@ -2287,11 +2449,11 @@ export terminalWrappedLine = frame : liveWorktreeTerminalPanel {
     continuation = frame {
       height: 16px,
       layout: {stack: {align-items: .center}},
-      fill: rgb(39%, 65%, 100%, 32%),
+      fill: c.terminal.selection,
       children: line,
 
       line = text {
-        fill: c.surface.notch-ink,
+        fill: c.terminal.ink,
         contents: "ents/Resources/TerminalLayoutTests/Results.json",
         font-size: n.typeSize.caption,
         font-family: f.family.mono,
@@ -2306,7 +2468,7 @@ export terminalWrappedLine = frame : liveWorktreeTerminalPanel {
     width: 4px,
     height: 144px,
     ignore-stack: .true,
-    fill: c.surface.notch-muted,
+    fill: c.terminal.muted,
     corner-radius: l.radius.pill
   }
 }
@@ -2323,7 +2485,7 @@ export terminalScrollbackSelection = frame : terminalWrappedLine {
     right: 16px,
     height: 128px,
     ignore-stack: .true,
-    fill: rgb(39%, 65%, 100%, 32%)
+    fill: c.terminal.selection
   }
 }
 

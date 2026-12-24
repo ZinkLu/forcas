@@ -195,41 +195,4 @@ final class AgentMessageTests: XCTestCase {
     XCTAssertEqual(part.label, "Agent mail")
   }
 
-  @MainActor
-  func testOnlyMatchingBadgeChangesInvalidateTheMessage() throws {
-    var turn = ChatTurnIndicator()
-    let start = try AgentFixtures.start()
-    let initial = ChatMessage(row: start, turn: turn)
-    turn.workerState.sessions = [try AgentFixtures.worker("other")]
-    XCTAssertEqual(ChatMessage(row: start, turn: turn), initial)
-    turn.workerState.sessions = [try AgentFixtures.worker()]
-    XCTAssertNotEqual(ChatMessage(row: start, turn: turn), initial)
-  }
-}
-
-extension ChatStreamPolishTests {
-  @MainActor
-  func testRenderAgentCards() async throws {
-    guard let folder = ProcessInfo.processInfo.environment["FORCAS_CHAT_STREAM_RENDER_DIR"] else { return }
-    _ = NSApplication.shared
-    let directory = URL(fileURLWithPath: folder, isDirectory: true)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    let callbacks = WorkerFixtures.callbacks()
-    var turn = ChatTurnIndicator()
-    turn.workerState.sessions = [try AgentFixtures.worker()]
-    let start = try XCTUnwrap(ChatRow.sections([try AgentFixtures.start(), try AgentFixtures.link()]).first)
-    let mail = try AgentFixtures.row(AgentFixtures.mail(), "mail")
-    let folded = try AgentFixtures.row(AgentFixtures.mail(folded: true), "folded")
-    let handoff = try AgentFixtures.start("agent-handoff")
-    let parts = AgentMessagePart.parts(folded.item, workers: [])
-    for scheme in [ColorScheme.light, .dark] {
-      try await capture("agent-cards", scheme: scheme, in: directory, spacing: 14) {
-        ChatMessage(row: start, turn: turn, callbacks: callbacks)
-        ChatMessage(row: handoff, turn: turn, callbacks: callbacks)
-        ChatMessage(row: mail, callbacks: callbacks)
-        AgentMessageCard(parts: parts, items: [], callbacks: callbacks, expanded: true)
-        ChatMessage(row: mail, callbacks: callbacks).frame(width: 315)
-      }
-    }
-  }
 }

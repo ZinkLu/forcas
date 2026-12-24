@@ -1,21 +1,109 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
 import "screens/companion-bot-add.elyx" as companion
 import "blocks/sidebar.elyx" as sidebar
-import "resources/assets/pin.svg" as pinIcon
-import "resources/assets/server.svg" as serverIcon
 import "controls/sidebar-subrow.elyx" as subrows
 import "blocks/sheet-header.elyx" as headers
 import "controls/action-button.elyx" as buttons
+import "blocks/harness-menu.elyx" as harness
 import "blocks/new-task-panel.elyx" as add
 
-export projectNewFromProject = frame : companion.companionOverlayBase {
-  doc: "Project row +. Use the current worktree for a terminal or chat. Click the branch or agent to change it.",
+// Worktree + and Project + open one component. The scope only decides what sits above the launch controls.
+export launchScopes = frame {
+  doc: "One panel, two scopes. Terminal or Agent, mode, model, effort and Start stay the same. Project scope adds the worktree choice above them.",
+  meta: {component: "launchPanel", scope: "project | worktree"},
   left: 320px,
+  top: 80px,
+  width: 1008px,
+  height: 520px,
+  layout: {grid: {columns: [1fr, 1fr, 1fr], rows: .auto, column-gap: 32px}},
+  fill: c.surface.sheet,
+  border: {
+    color: c.border.shell-outer,
+    width: l.size.hairline,
+    position: .outside
+  },
+  corner-radius: l.radius.window,
+  corner-smoothing: 0.6,
+  padding: 40px,
+  children: [worktreeScope, projectScope, newWorktree],
+
+  worktreeScope = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
+    children: [caption, panel],
+
+    caption = text {
+      fill: c.ink.secondary,
+      contents: "Worktree +",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    panel = frame : add.launchPanel {
+      width: 100%,
+      connections[0].label: "Worktree +",
+      connections[0].target: projectNewFromWorktree
+    }
+  }
+
+  projectScope = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
+    children: [caption, panel],
+
+    caption = text {
+      fill: c.ink.secondary,
+      contents: "Project + · Existing",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    panel = frame : add.launchProject {
+      width: 100%,
+      connections[0].label: "Project +",
+      connections[0].target: projectNewFromProject
+    }
+  }
+
+  newWorktree = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
+    children: [caption, panel],
+
+    caption = text {
+      fill: c.ink.secondary,
+      contents: "Project + · New Worktree",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    panel = frame : add.launchNewWorktreeHosts {
+      width: 100%,
+      connections[0].label: "New Worktree",
+      connections[0].target: projectCreateWorktreeHosts
+    }
+  }
+}
+
+// The project window behind the panels. The open conversation never changes while a panel is up.
+export projectOverlayBase = frame : companion.companionOverlayBase {
+  doc: "Projects sidebar with one action per level. + Project adds a repository, the project row + and the worktree row + open the launch panel.",
+  left: 1600px,
   top: 80px,
   overrides: [
     insert(leftSidebar, after = companion.companionOverlayBase.sidebarMaterial),
-    insert(addPopover, after = companion.companionOverlayBase.contentCanvas),
     remove(companion.companionOverlayBase.leftSidebar)
   ],
 
@@ -23,7 +111,18 @@ export projectNewFromProject = frame : companion.companionOverlayBase {
     overrides: [
       insert(projectHeader, after = .nil),
       remove(companion.companionOverlayBase.contentCanvas.sheetTopBar)
-    ]
+    ],
+
+    composerDock {
+      activeComposer {
+        controlsRow {
+          leftMeta {
+            @with-variant(harness.harnessControlClaude)
+            harnessBtn {}
+          }
+        }
+      }
+    }
   }
 
   leftSidebar = frame : sidebar.sidebarProjects {
@@ -36,49 +135,24 @@ export projectNewFromProject = frame : companion.companionOverlayBase {
         projRow {
           trailingSlot {
             newTaskBtn {
-              border[0].color: c.accent.primary-border,
-              fill[0].color: c.surface.lens-active,
-
-              plusGlyph {
-                fill[0].color: c.ink.primary
-              }
-
-              border[0].width: l.size.hairline
-            }
-
-            wtCountPill {
-              wtNum {
-                contents: "4"
-              }
+              connections[0].target: projectNewFromProject,
+              connections[0].label: "Project +"
             }
           }
         }
 
         wtGroupMain {
-          layout.grid.columns: [8px, 1fr],
-
           rowsCol {
-            layout.stack.item-gap: 4px,
-
             sessClaude {
               sessionTitle {
                 contents: "Window behavior"
               }
             }
           }
-
-          padding-top: 0px,
-          padding-left: 20px,
-          padding-bottom: 4px,
-          padding-right: 0px
         }
 
         wtGroupNotch {
-          layout.grid.columns: [8px, 1fr],
-
           rowsCol {
-            layout.stack.item-gap: 4px,
-
             sessNotch {
               sessionTitle {
                 contents: "Window tests"
@@ -86,36 +160,19 @@ export projectNewFromProject = frame : companion.companionOverlayBase {
             }
           }
         }
-
-        layout.stack.item-gap: 4px
       }
+    }
 
-      projFireside {
-        wtGroupGlass {
-          layout.grid.columns: [8px, 1fr],
-
-          rowsCol {
-            layout.stack.item-gap: 4px,
-
-            sessGlass {
-              sessionTitle {
-                contents: "Glass rendering"
-              }
-            }
-          }
-
-          padding-top: 0px,
-          padding-left: 20px,
-          padding-bottom: 4px,
-          padding-right: 0px
-        }
-
-        layout.stack.item-gap: 4px
+    topChrome {
+      addTopPill {
+        connections[0].target: projectAddPath,
+        connections[0].label: "+ Project"
       }
     }
   }
 
   projectHeader = frame : headers.sheetHeaderWorktreeAgent {
+    doc: .nil,
     width: 100%,
 
     titleCluster {
@@ -128,159 +185,15 @@ export projectNewFromProject = frame : companion.companionOverlayBase {
       }
     }
   }
-
-  addPopover = frame : add.projectAddPopover {
-    left: 224px,
-    top: 88px,
-
-    newAgentChat {
-      agentPicker {
-        connections[0].target: projectChooseAgent,
-        connections[0].label: "Agent"
-      }
-    }
-
-    newWorktree {
-      connections[0].target: projectCreateWorktree,
-      connections[0].label: "New Worktree"
-    }
-
-    target {
-      connections[0].target: projectChooseWorktree,
-      connections[0].label: "Worktree"
-    }
-  }
 }
 
-export projectChooseWorktree = frame : projectNewFromProject {
-  doc: "Choose between local and remote worktrees without leaving the current session.",
-  left: 1520px,
-  top: 80px,
-  overrides: [
-    insert(worktreePicker, after = companion.companionOverlayBase.contentCanvas),
-    remove(projectNewFromProject.addPopover)
-  ],
-
-  worktreePicker = frame : add.projectAddWorktreePicker {
-    left: 224px,
-    top: 88px,
-
-    notchRemote {
-      connections[0].target: projectRemoteTarget,
-      connections[0].label: "feat/notch · lab-1"
-    }
-
-    mainLocal {
-      connections[0].target: projectNewFromProject,
-      connections[0].label: "main · Local"
-    }
-
-    header {
-      connections[0].target: projectNewFromProject,
-      connections[0].label: "Back"
-    }
-  }
-}
-
-export projectCreateWorktree = frame : projectNewFromProject {
-  doc: "Branch receives focus. Select a base revision, then create the worktree on the chosen host.",
+export projectNewFromWorktree = frame : projectOverlayBase {
+  doc: "The + on feat/notch opens beside its row with the worktree fixed. Choosing an agent shows its mode, model and effort in place. Return starts.",
+  meta: {anchor: "row +", scope: "worktree"},
   left: 320px,
   top: 944px,
   overrides: [
-    insert(worktreeForm, after = companion.companionOverlayBase.contentCanvas),
-    remove(projectNewFromProject.addPopover)
-  ],
-
-  worktreeForm = frame : add.projectAddWorktreeForm {
-    left: 224px,
-    top: 88px,
-
-    header {
-      connections[0].target: projectNewFromProject,
-      connections[0].label: "Back"
-    }
-  }
-}
-
-export projectRemoteTarget = frame : projectNewFromProject {
-  doc: "The next action targets feat/notch on lab-1. The open conversation still belongs to main.",
-  left: 1520px,
-  top: 944px,
-
-  addPopover {
-    target {
-      wtDot {
-        dot {
-          fill[0].color: c.accent.wt-rail-2
-        }
-      }
-
-      hostPill {
-        ico {
-          contents: serverIcon
-        }
-
-        txt {
-          contents: "lab-1"
-        }
-      }
-
-      wtLabel {
-        contents: "feat/notch"
-      }
-    }
-
-    newAgentChat {
-      agentPicker {
-        connections[0].target: projectChooseRemoteAgent
-      }
-    }
-  }
-}
-
-export projectChooseAgent = frame : projectNewFromProject {
-  doc: "The agent menu keeps the local worktree selected.",
-  left: 320px,
-  top: 1808px,
-  overrides: [
-    insert(agentPicker, after = companion.companionOverlayBase.contentCanvas),
-    remove(projectNewFromProject.addPopover)
-  ],
-
-  agentPicker = frame : add.projectAddAgentPicker {
-    left: 224px,
-    top: 88px,
-
-    header {
-      connections[0].target: projectNewFromProject,
-      connections[0].label: "Back"
-    }
-  }
-}
-
-export projectChooseRemoteAgent = frame : projectChooseAgent {
-  doc: "Use the remote host’s roster. Back keeps the selected branch and host.",
-  left: 1520px,
-  top: 1808px,
-
-  agentPicker {
-    header {
-      connections[0].target: projectRemoteTarget,
-
-      context {
-        contents: "feat/notch · lab-1"
-      }
-    }
-  }
-}
-
-export projectNewFromWorktreeHover = frame : projectNewFromProject {
-  doc: "The + on feat/notch skips worktree selection. Return opens a terminal on lab-1.",
-  left: 320px,
-  top: 2672px,
-  overrides: [
-    insert(quickPopover, after = companion.companionOverlayBase.contentCanvas),
-    remove(projectNewFromProject.addPopover)
+    insert(launch, after = companion.companionOverlayBase.contentCanvas)
   ],
 
   leftSidebar {
@@ -289,18 +202,13 @@ export projectNewFromWorktreeHover = frame : projectNewFromProject {
         wtGroupNotch {
           rowsCol {
             @with-variant(subrows.worktreeRailCapRemoteHover)
-            wtCap {}
-          }
-        }
-
-        projRow {
-          trailingSlot {
-            newTaskBtn {
-              fill[0]: .nil,
-              border[0]: .nil,
-
-              plusGlyph {
-                fill[0].color: c.ink.tertiary
+            wtCap {
+              trailingCluster {
+                hoverAddBtn {
+                  border[0].color: c.accent.primary-border,
+                  fill[0].color: c.surface.lens-active,
+                  border[0].width: l.size.hairline
+                }
               }
             }
           }
@@ -309,34 +217,115 @@ export projectNewFromWorktreeHover = frame : projectNewFromProject {
     }
   }
 
-  quickPopover = frame : add.worktreeQuickCreatePopover {
-    left: 224px,
-    top: 248px
+  launch = frame : add.launchPanel {
+    left: 232px,
+    top: 252px
   }
 }
 
-export projectGroupLifecycle = frame : projectNewFromWorktreeHover {
-  doc: "Pinned main stays visible. After the last session closes, feat/notch remains until the next sidebar action.",
-  left: 1520px,
+export projectNewFromProject = frame : projectOverlayBase {
+  doc: "The Forcas row + opens the same panel with the worktree choice on top. It starts on the selected worktree.",
+  meta: {anchor: "row +", scope: "project"},
+  left: 1600px,
+  top: 944px,
+  overrides: [
+    insert(launch, after = companion.companionOverlayBase.contentCanvas)
+  ],
+
+  leftSidebar {
+    navScroll {
+      projForcas {
+        projRow {
+          trailingSlot {
+            newTaskBtn {
+              fill[0].color: c.surface.lens-active,
+              border[0].color: c.accent.primary-border,
+
+              plusGlyph {
+                fill[0].color: c.ink.primary
+              }
+
+              border[0].width: l.size.hairline
+            }
+          }
+        }
+      }
+    }
+  }
+
+  launch = frame : add.launchProject {
+    left: 232px,
+    top: 88px,
+
+    sourceSeg {
+      second {
+        connections[0].target: projectCreateWorktree,
+        connections[0].label: "New Worktree"
+      }
+    }
+
+    worktreeField {
+      connections[0].target: projectChooseWorktree,
+      connections[0].label: "Worktree"
+    }
+  }
+}
+
+export projectChooseWorktree = frame : projectNewFromProject {
+  doc: "Switch between local and remote worktrees without leaving the panel.",
+  left: 320px,
+  top: 1808px,
+
+  @with-variant(add.launchProjectWorktrees)
+  launch {}
+}
+
+export projectCreateWorktree = frame : projectNewFromProject {
+  doc: "New Worktree unfolds in place. Branch takes focus and the launch controls below keep their choices.",
+  left: 1600px,
+  top: 1808px,
+
+  @with-variant(add.launchNewWorktree)
+  launch {
+    worktreeForm {
+      hostRow {
+        connections[0].target: projectCreateWorktreeHosts,
+        connections[0].label: "Host"
+      }
+    }
+  }
+}
+
+export projectCreateWorktreeHosts = frame : projectNewFromProject {
+  doc: "The host list holds Local and the paired Orca servers this project is registered on. SSH-only targets are left out.",
+  left: 320px,
   top: 2672px,
-  overrides: [remove(projectNewFromWorktreeHover.quickPopover)],
+
+  @with-variant(add.launchNewWorktreeHosts)
+  launch {}
+}
+
+export projectEmptyWorktree = frame : projectOverlayBase {
+  doc: "After the last session closes, feat/notch stays until the next sidebar action. Its row + and this button open the same panel.",
+  left: 1600px,
+  top: 2672px,
 
   contentCanvas {
     overrides: [
-      insert(graceCenterCanvas, after = projectNewFromProject.projectHeader),
-      remove(companion.companionOverlayBase.contentCanvas.conversationStream),
-      remove(companion.companionOverlayBase.contentCanvas.composerDock)
+      insert(emptyCanvas, after = projectOverlayBase.projectHeader),
+      remove(companion.companionOverlayBase.contentCanvas.composerDock),
+      remove(companion.companionOverlayBase.contentCanvas.conversationStream)
     ],
 
     projectHeader {
       titleCluster {
         worktreeBadge {
           wtDot {
-            fill[0].color: c.accent.wt-rail-2
+            fill[0].color: c.accent.wt-rail-2-line
           }
 
           wtHost {
-            contents: "· lab-1"
+            contents: "lab-1"
           }
 
           wtPath {
@@ -345,6 +334,10 @@ export projectGroupLifecycle = frame : projectNewFromWorktreeHover {
         }
 
         sessionCluster {
+          display: .none
+        }
+
+        rule {
           display: .none
         }
       }
@@ -358,15 +351,6 @@ export projectGroupLifecycle = frame : projectNewFromWorktreeHover {
       projForcas {
         wtGroupNotch {
           rowsCol {
-            wtCap {
-              trailingCluster {
-                hoverAddBtn {
-                  connections[0].target: projectNewFromWorktreeHover,
-                  connections[0].label: "+"
-                }
-              }
-            }
-
             sessXcode {
               display: .none
             }
@@ -374,10 +358,16 @@ export projectGroupLifecycle = frame : projectNewFromWorktreeHover {
             sessNotch {
               display: .none
             }
-          }
 
-          railBar {
-            fill[0].color: c.accent.wt-rail-2-line
+            @with-variant(subrows.worktreeRailCapRemoteHover)
+            wtCap {
+              trailingCluster {
+                hoverAddBtn {
+                  connections[0].target: projectNewFromWorktree,
+                  connections[0].label: "Worktree +"
+                }
+              }
+            }
           }
         }
 
@@ -391,36 +381,122 @@ export projectGroupLifecycle = frame : projectNewFromWorktreeHover {
     }
   }
 
-  graceCenterCanvas = frame {
+  emptyCanvas = frame {
     width: 100%,
     height: 100%,
-    layout: {
-      stack: {justify-content: .center, align-items: .center, item-gap: 8px}
-    },
-    children: [reopenTermBtn, pinGroupBtn],
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: newTerminal,
 
-    reopenTermBtn = frame : buttons.actionButton {
+    newTerminal = frame : buttons.actionButton {
       width: 120px,
 
       label {
         contents: "New Terminal"
       }
     }
+  }
+}
 
-    pinGroupBtn = frame : buttons.secondaryButton {
-      width: 116px,
-      overrides: [insert(pinIco, after = buttons.actionButton.actionSurface)],
+export projectAddPath = frame : projectOverlayBase {
+  doc: "Toolbar + Project adds a repository on Local or a paired Orca server. Local offers the folder picker. The heading stays put while the form grows downward.",
+  left: 320px,
+  top: 3536px,
+  overrides: [
+    insert(dimScrim, after = companion.companionOverlayBase.contentCanvas),
+    insert(modal, after = dimScrim)
+  ],
 
-      label {
-        contents: "Pin Group"
-      }
-
-      pinIco = asset {
-        width: 12px,
-        height: 12px,
-        fill: c.ink.primary,
-        contents: pinIcon
+  leftSidebar {
+    topChrome {
+      addTopPill {
+        lens {
+          fill[0].color: c.surface.lens-active
+        }
       }
     }
   }
+
+  dimScrim = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    fill: c.surface.scrim
+  }
+
+  modal = frame : add.addProjectModal {
+    left: 240px,
+    top: 184px,
+
+    form {
+      hostField {
+        connections[0].target: projectAddHosts,
+        connections[0].label: "Host"
+      }
+
+      sourceSeg {
+        second {
+          connections[0].target: projectAddClone,
+          connections[0].label: "Clone URL"
+        }
+      }
+    }
+  }
+}
+
+export projectAddHosts = frame : projectAddPath {
+  doc: "The same registered hosts as New Bot.",
+  left: 1600px,
+  top: 3536px,
+
+  @with-variant(add.addProjectHosts)
+  modal {
+    add.addProjectHosts.hostMenu {
+      connections[0].target: projectAddRemote,
+      connections[0].label: "lab-1"
+    }
+  }
+}
+
+export projectAddRemote = frame : projectAddPath {
+  doc: "A remote host takes a typed path. The folder picker stays with Local.",
+  left: 320px,
+  top: 4400px,
+
+  @with-variant(add.addProjectRemote)
+  modal {}
+}
+
+export projectAddClone = frame : projectAddPath {
+  doc: "Clone URL runs on the chosen Orca host, then adds the project there.",
+  left: 1600px,
+  top: 4400px,
+
+  @with-variant(add.addProjectCloneRemote)
+  modal {
+    actions {
+      createBtn {
+        connections[0].target: projectAddCloning,
+        connections[0].label: "Clone & Add"
+      }
+    }
+  }
+}
+
+export projectAddCloning = frame : projectAddPath {
+  doc: "Activity stays in the dialog. Cancel stops the clone and removes the partial folder.",
+  left: 320px,
+  top: 5264px,
+
+  @with-variant(add.addProjectCloning)
+  modal {}
+}
+
+export projectAddCloneFailed = frame : projectAddPath {
+  doc: "The error names the host and keeps every field for a retry.",
+  left: 1600px,
+  top: 5264px,
+
+  @with-variant(add.addProjectCloneFailed)
+  modal {}
 }

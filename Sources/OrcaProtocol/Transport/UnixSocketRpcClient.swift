@@ -38,7 +38,7 @@ public final class UnixSocketRpcClient: OrcaUnaryRpcTransport {
     framed.append(0x0a)
     let requestData = framed
 
-    let seconds = timeoutSeconds.isFinite ? min(300, max(timeoutSeconds, 0.1)) : 12
+    let seconds = OrcaRpcTimeout.clamped(timeoutSeconds, least: 0.1, fallback: 12)
     let opID = UUID()
     return try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { continuation in
@@ -538,6 +538,12 @@ private actor UnixSocketEngine {
     op.sourceGroup.notify(queue: ioQueue) {
       Darwin.close(fd)
     }
-    op.continuation?.resume(throwing: error)
+    // The host runs a request only once its whole line has arrived.
+    let cutOff = op.bytesWritten < op.requestData.count
+    if cutOff, (error as? OrcaRpcError)?.leavesOutcomeUnknown == true {
+      op.continuation?.resume(throwing: OrcaRpcError.notSent)
+    } else {
+      op.continuation?.resume(throwing: error)
+    }
   }
 }

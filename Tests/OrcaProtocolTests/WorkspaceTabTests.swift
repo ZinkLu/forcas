@@ -5,15 +5,21 @@ import XCTest
 final class WorkspaceTabTests: XCTestCase {
   private func terminal(
     _ handle: String, pane: String = "one", tree: String = "tree",
-    host: String = "local", incarnation: String = "epoch"
+    host: String = "local", incarnation: String = "epoch", orphaned: Bool = false
   ) throws -> OrcaTerminal {
-    try XCTUnwrap(
-      OrcaTerminal([
-        "handle": .string(handle), "tabId": "shell", "leafId": .string(pane),
-        "executionHostId": .string(host), "worktreeId": .string(tree), "title": "Same",
-        "connected": true, "writable": true, "ptyId": .string("pty-" + handle),
-        "incarnationId": .string(incarnation)
-      ]))
+    var raw: [String: JSONValue] = [
+      "handle": .string(handle), "tabId": "shell", "leafId": .string(pane),
+      "executionHostId": .string(host), "worktreeId": .string(tree), "title": "Same",
+      "connected": true, "writable": true, "ptyId": .string("pty-" + handle),
+      "incarnationId": .string(incarnation)
+    ]
+    if orphaned {
+      raw["orphaned"] = true
+      raw["tabId"] = .string("pty:pty-" + handle)
+      raw["leafId"] = .string("pty:pty-" + handle)
+      raw["recordedPaneKey"] = .string("shell:" + pane)
+    }
+    return try XCTUnwrap(OrcaTerminal(.object(raw)))
   }
 
   func testMixedTabsRespectOrderAndCollapseAgentAndPTYProjections() throws {
@@ -117,5 +123,30 @@ final class WorkspaceTabTests: XCTestCase {
     XCTAssertEqual(rows.map(\.id), [.pane("shell:one"), .chat("dialogue")])
     XCTAssertEqual(rows.first?.terminal?.id, "h1")
     XCTAssertEqual(rows.last?.chat?.id, "dialogue")
+  }
+
+  func testAnOrphanKeepsItsPaneUntilAnotherTerminalIsThere() throws {
+    let tree = try XCTUnwrap(OrcaWorkspace(["worktreeId": "tree", "hostId": "local"]))
+    let agents: JSONValue = [
+      "agents": [["kind": "terminal", "worktreeId": "tree", "paneKey": "shell:one", "agent": "claude"]]
+    ]
+    let orphan = try terminal("old", orphaned: true)
+    let alone = tree.tabs(snapshot: nil, agents: agents, terminals: [orphan])
+    XCTAssertEqual(alone.map(\.id), [.pane("shell:one")])
+    XCTAssertEqual(alone.first?.terminal?.id, "old")
+    XCTAssertEqual(alone.first?.agent, "claude")
+
+    let both = tree.tabs(snapshot: nil, agents: agents, terminals: [orphan, try terminal("new")])
+    XCTAssertEqual(both.map(\.id), [.pane("shell:one"), .handle("old")])
+    XCTAssertEqual(both.map { $0.terminal?.id }, ["new", "old"])
+    XCTAssertEqual(both.map(\.agent), ["claude", nil], "the Agent runs in the pane, not in the orphan")
+  }
+
+  func testTerminalsBesideAListNeverRepeatOneOfItsTabs() throws {
+    let tree = try XCTUnwrap(OrcaWorkspace(["worktreeId": "tree", "hostId": "local"]))
+    let listed: Set<OrcaWorkspaceTab.Key> = [.pane("shell:one")]
+    let terminals = [try terminal("h1"), try terminal("h2", pane: "two"), try terminal("h3", orphaned: true)]
+    let rows = tree.tabs(snapshot: nil, agents: nil, terminals: terminals, besides: listed)
+    XCTAssertEqual(rows.map(\.id), [.pane("shell:two"), .handle("h3")])
   }
 }

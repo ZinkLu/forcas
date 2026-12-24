@@ -20,6 +20,7 @@ struct TerminalResponder: NSViewRepresentable {
   var focusRequest = 0
   var hoveredLink: Binding<TerminalLink?> = .constant(nil)
   var openLink: @MainActor (TerminalLink) -> Void = TerminalLinkOpener.open
+  var surfaceID: SurfaceID? = nil
 
   func makeNSView(context: Context) -> InputView { InputView(parent: self) }
   func updateNSView(_ view: InputView, context: Context) {
@@ -56,6 +57,25 @@ struct TerminalResponder: NSViewRepresentable {
     required init?(coder: NSCoder) { nil }
 
     func update(_ next: TerminalResponder) {
+      let surfaceChanged = parent.surfaceID != next.surfaceID || parent.terminal !== next.terminal
+      let hadHover = hoverCell != nil
+      if surfaceChanged {
+        hoverTask?.cancel()
+        hoverTask = nil
+        hoverCell = nil
+        stopDrag()
+        pressed.removeAll()
+        pressedOn = nil
+        wheel = TerminalWheel()
+        horizontalWheel = TerminalWheel()
+        scrollTarget = nil
+        commandClick = false
+        if hasMarkedText() {
+          marked = NSAttributedString(string: "")
+          insertion = NSRange(location: 0, length: 0)
+          inputContext?.discardMarkedText()
+        }
+      }
       if parent.focusRequest != next.focusRequest {
         Task { @MainActor [weak self] in
           guard let self, self.parent.focusRequest == next.focusRequest else { return }
@@ -74,6 +94,10 @@ struct TerminalResponder: NSViewRepresentable {
         scrollTarget = nil
       }
       parent = next
+      if surfaceChanged {
+        if hadHover, window?.isKeyWindow == true { NSCursor.iBeam.set() }
+        windowFocused()
+      }
       if hasMarkedText() && geometryChanged { inputContext?.invalidateCharacterCoordinates() }
     }
 

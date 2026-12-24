@@ -42,7 +42,7 @@
   <key>NSDocumentsFolderUsageDescription</key>
   <string>Forcas reads and saves workspace files when you open a project located in your Documents folder.</string>
   <key>NSDownloadsFolderUsageDescription</key>
-  <string>Forcas reads and saves workspace files when you open a project located in your Downloads folder.</string>
+  <string>Forcas saves files you download here, and opens projects in this folder.</string>
   <key>NSHighResolutionCapable</key>
   <true/>
   <key>NSPrincipalClass</key>

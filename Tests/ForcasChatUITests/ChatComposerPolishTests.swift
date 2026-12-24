@@ -23,7 +23,9 @@ final class ChatComposerPolishTests: XCTestCase {
     XCTAssertEqual(
       ComposerPills.ranges(in: text).map { (text as NSString).substring(with: $0) },
       ["/plan", "@src/File.swift", "$elyx", #"@"Docs/Welcome \"Home\".md""#])
-    for input in ["@partial", "$partial", "@\"partial path", "mail@site.com ", "hello /tmp ", "$(shell) "] {
+    for input in [
+      "@partial", "$partial", "@\"partial path", "mail@site.com ", "hello /tmp ", "/usr/local ", "$(shell) "
+    ] {
       XCTAssertTrue(ComposerPills.ranges(in: input).isEmpty)
     }
   }
@@ -296,21 +298,15 @@ final class ChatComposerPolishTests: XCTestCase {
         "model": "neon", "effort": "xhigh", "permissionMode": working ? "auto" : "accept-edits",
         "interactionMode": planning ? "plan" : "default", "fastMode": false
       ],
-      "fastModeSupport": ["supported": true],
-      "contextUsage": [
-        "current": [
-          "used": [
-            "percentage": working ? 48 : 42, "usedTokens": working ? 96000 : 84000
-          ]
-        ]
-      ]
+      "fastModeSupport": ["supported": true]
     ])
-    state.contextWindow = 200000
-    state.contextCategories = [
-      .init(name: "Messages", tokens: working ? 64000 : 52000),
-      .init(name: "Tool results", tokens: 24000),
-      .init(name: "System instructions", tokens: 8000)
-    ]
+    state.contextUsage = .init(
+      percent: working ? 48 : 42, tokens: working ? 96000 : 84000, window: 200000,
+      categories: [
+        .init(name: "Messages", tokens: working ? 64000 : 52000),
+        .init(name: "Tool results", tokens: 24000),
+        .init(name: "System instructions", tokens: 8000)
+      ])
     return state
   }
 
@@ -322,7 +318,6 @@ final class ChatComposerPolishTests: XCTestCase {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     _ = NSApplication.shared
     var actions = ChatComposerActions()
-    actions.dictate = {}
     actions.clearGoal = {}
     actions.removeTextAttachment = { _ in }
     var queue = QueueActions()
@@ -351,14 +346,13 @@ final class ChatComposerPolishTests: XCTestCase {
       }
       var activeQueue = queue
       activeQueue.resume = nil
-      activeQueue.pause = {}
       activeQueue.sendable = { _ in true }
       var active = sample(working: true, planning: true)
       active.catalog = .init([
         "current": ["model": "neon", "effort": "xhigh", "permissionMode": "auto", "interactionMode": "plan"],
-        "threadGoal": ["current": ["objective": "Review the layout"]],
-        "contextUsage": ["current": ["used": ["percentage": 92]]]
+        "threadGoal": ["current": ["objective": "Review the layout"]]
       ])
+      active.contextUsage = .init(percent: 92)
       try await render("modes", height: 174, scheme: scheme, folder: folder) {
         QueueStrip([card], working: true, actions: activeQueue)
         ChatComposer(text: .constant(prompt), state: active, actions: actions)
@@ -382,7 +376,7 @@ final class ChatComposerPolishTests: XCTestCase {
         ChatComposer(text: .constant("Compare the two layouts."), state: images, actions: actions)
       }
       for (name, menu, height) in [
-        ("model", ComposerMenu.model, 432), ("permission", .permission, 340), ("context", .context, 342)
+        ("harness", ComposerMenu.harness, 432), ("permission", .permission, 340), ("context", .context, 342)
       ] {
         try await render(name, height: height, scheme: scheme, folder: folder) {
           ChatComposer(
@@ -456,5 +450,109 @@ extension ChatComposerPolishTests {
         .frame(width: 592).environment(\.glassTier, .solid))
     XCTAssertEqual(host.fittingSize.height, 80, accuracy: 0.5)
     XCTAssertEqual(ChatComposer.placeholder, "Message, /command, or @file…")
+  }
+}
+
+extension ChatComposerPolishTests {
+  @MainActor
+  func testTheContextPanelFollowsTheReadingAndLeavesWithIt() async throws {
+    _ = NSApplication.shared
+    func composer(_ usage: OrcaContextUsage?) -> some View {
+      var state = sample(working: false)
+      state.contextUsage = usage
+      return ChatComposer(text: .constant(""), state: state, initialMenu: .context)
+        .frame(width: 584, height: 400, alignment: .bottom).background(Color.white)
+        .environment(\.colorScheme, .light).environment(\.glassTier, .solid)
+        .environment(\.controlActiveState, .key)
+    }
+    let bounds = NSRect(x: 0, y: 0, width: 584, height: 400)
+    let host = NSHostingView(rootView: composer(.init(percent: 42, tokens: 84000, window: 200_000)))
+    host.sizingOptions = []
+    let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.appearance = NSAppearance(named: .aqua)
+    window.contentView = host
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    host.frame = bounds
+
+    // Only the panel draws above the composer. Its dark pixels are its text and its bar.
+    func panel() throws -> Set<Int> {
+      host.layoutSubtreeIfNeeded()
+      let area = NSRect(x: 320, y: 100, width: 264, height: 200)
+      let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: area))
+      host.cacheDisplay(in: area, to: bitmap)
+      var dark: Set<Int> = []
+      for x in 0..<bitmap.pixelsWide {
+        for y in 0..<bitmap.pixelsHigh {
+          guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+          if max(color.redComponent, color.greenComponent) < 0.5 { dark.insert(y * bitmap.pixelsWide + x) }
+        }
+      }
+      return dark
+    }
+    func settles(_ expected: (Set<Int>) -> Bool) async throws -> Bool {
+      for _ in 0..<30 {
+        if expected(try panel()) { return true }
+        try await Task.sleep(for: .milliseconds(50))
+      }
+      return false
+    }
+    try await Task.sleep(for: .milliseconds(300))
+    let opened = try panel()
+    XCTAssertGreaterThan(opened.count, 100)
+    host.rootView = composer(.init(percent: 77, tokens: 154_321, window: 200_000))
+    let redrawn = try await settles { $0.count > 100 && $0 != opened }
+    XCTAssertTrue(redrawn, "An open panel must follow the reading")
+    host.rootView = composer(nil)
+    let closed = try await settles(\.isEmpty)
+    XCTAssertTrue(closed, "The panel must not outlive its ring")
+    host.rootView = composer(.init(percent: 12, tokens: 24000, window: 200_000))
+    try await Task.sleep(for: .milliseconds(300))
+    XCTAssertTrue(try panel().isEmpty, "A new reading must not reopen a panel nobody asked for")
+  }
+}
+
+extension ChatComposerPolishTests {
+  /// ⌘W closes what is open above the composer before it closes the chat.
+  @MainActor
+  func testTheComposerTellsHowItsOpenListCloses() async throws {
+    _ = NSApplication.shared
+    var dismiss: (@MainActor () -> Void)?
+    var state = sample(working: false)
+    state.commands = [.init(.skill, name: "elyx", description: "Inspect the design")]
+    var actions = ChatComposerActions()
+    actions.menuChanged = { dismiss = $0 }
+    let bounds = NSRect(x: 0, y: 0, width: 584, height: 242)
+    let host = NSHostingView(
+      rootView: ChatComposer(text: .constant("Use $"), state: state, actions: actions)
+        .frame(width: 584, height: 242, alignment: .bottom))
+    host.sizingOptions = []
+    let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = host
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    host.frame = bounds
+    host.layoutSubtreeIfNeeded()
+    XCTAssertNil(dismiss)
+    let field = try XCTUnwrap(editor(in: host))
+    XCTAssertTrue(window.makeFirstResponder(field))
+    field.setSelectedRange(.init(location: field.string.utf16.count, length: 0))
+    func wait(for condition: () -> Bool) async throws {
+      for _ in 0..<100 where !condition() {
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(20))
+      }
+    }
+    try await wait { dismiss != nil }
+    let close = try XCTUnwrap(dismiss, "The list of skills is open")
+    close()
+    try await wait { dismiss == nil }
+    XCTAssertNil(dismiss)
   }
 }

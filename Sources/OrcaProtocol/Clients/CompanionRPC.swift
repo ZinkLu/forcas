@@ -80,6 +80,38 @@ public struct TerminalForeground: Equatable, Sendable {
   }
 }
 
+/// A Bot to create on the host this connection reaches.
+public struct NewOrcaBot: Equatable, Sendable {
+  public static let longestName = 64
+  public var name: String
+  /// Name it even for the default: without one Orca makes a Claude Bot, whatever the host prefers.
+  public var agent: String?
+  public var launch: OrcaChatSelection?
+  public var permission: OrcaPermissionMode?
+
+  public init(
+    name: String, agent: String? = nil, launch: OrcaChatSelection? = nil,
+    permission: OrcaPermissionMode? = nil
+  ) {
+    self.name = name
+    self.agent = agent
+    self.launch = launch
+    self.permission = permission
+  }
+
+  var fields: [String: JSONValue] {
+    var params: [String: JSONValue] = ["name": .string(String(name.prefix(Self.longestName)))]
+    if let agent = agent?.nonEmpty { params["agent"] = .string(agent) }
+    if let launch {
+      params["launch"] = [
+        "model": .string(launch.model), "options": launch.effort.map { ["effort": .string($0)] } ?? [:]
+      ]
+    }
+    if let permission, permission != .own { params["permissionMode"] = .string(permission.rawValue) }
+    return params
+  }
+}
+
 /// The peer owns workspaces and PTYs. No local client may close an ID that changed underneath a stale row.
 public struct CompanionRPC: Sendable {
   let client: any OrcaUnaryRpcTransport
@@ -137,14 +169,17 @@ public struct CompanionRPC: Sendable {
     return TerminalForeground(result, terminal: terminal)
   }
 
+  /// - Parameter palette: What the terminal is drawn with. A program that asks for colours at once gets these.
   public func createTerminal(
     workspace: OrcaWorkspace.Key = .floating, sshAlias: String? = nil,
-    mutationID: String = UUID().uuidString
+    mutationID: String = UUID().uuidString, palette: TerminalPalette = .dark
   ) async throws -> OrcaTerminal {
     var fields: [String: JSONValue] = [
       "worktree": .string(workspace.selector), "focus": false, "activate": false,
       "presentation": "background", "terminalKittyKeyboardProtocol": true,
-      "terminalColorQueryReplies": ["foreground": "#f5f7fa", "background": "#07080b"],
+      "terminalColorQueryReplies": [
+        "foreground": .string(palette.foreground.hex), "background": .string(palette.background.hex)
+      ],
       "keepOpen": true, "clientMutationId": .string(mutationID)
     ]
     if let alias = sshAlias {
@@ -214,24 +249,17 @@ public struct CompanionRPC: Sendable {
     else { throw OrcaRpcError.invalidResponse }
   }
 
-  public func closeChat(_ id: String, in workspace: OrcaWorkspace? = nil) async throws {
+  /// - Returns: Whether `reopenClosedTab` can bring the chat back.
+  @discardableResult
+  public func closeChat(_ id: String, in workspace: OrcaWorkspace? = nil) async throws -> Bool {
     guard !id.isEmpty else { throw OrcaRpcError.invalidResponse }
     if let workspace {
-      let list = try await client.call(
-        method: "session.tabs.list", params: ["worktree": .string(workspace.id.worktree)])
+      let list = try await tabs(in: workspace.id)
       guard workspace.acceptsTabSnapshot(list) else { throw OrcaRpcError.invalidResponse }
-      let rows =
-        list["tabs"]?.arrayValue?.filter {
-          $0["type"] == "agent-session" && $0["sessionId"]?.stringValue == id
-        } ?? []
-      if rows.count == 1, let tabID = rows[0]["id"]?.stringValue?.nonEmpty {
-        let result = try await client.call(
-          method: "session.tabs.close",
-          params: [
-            "worktree": .string(workspace.id.worktree), "tabId": .string(tabID), "reason": "user"
-          ])
-        guard result["refused"] != true, result["closed"] != false else { throw OrcaRpcError.invalidResponse }
-        return
+      let rows = Self.tabs(of: id, in: list)
+      if rows.count == 1, let tab = rows[0].nonemptyString("id") {
+        try await closeTab(tab, in: workspace.id)
+        return true
       }
       guard rows.isEmpty, workspace.sessions.contains(where: { $0.id == id }) else {
         throw OrcaRpcError.invalidResponse
@@ -239,40 +267,70 @@ public struct CompanionRPC: Sendable {
     }
     let value = try await client.call(method: "agentSession.close", params: ["sessionId": .string(id)])
     guard value["ok"] == true else { throw OrcaRpcError.invalidResponse }
+    return false
+  }
+
+  /// A Bot's chat leaves its list. What it works on goes on.
+  /// - Returns: Whether `reopenClosedTab` can bring the chat back.
+  public func closeBotChat(_ id: String, in folder: OrcaWorkspace.Key?) async throws -> Bool {
+    if let folder, let list = try? await tabs(in: folder), list["worktree"]?.stringValue == folder.worktree,
+      (list["hostId"]?.stringValue ?? "local") == folder.host
+    {
+      let rows = Self.tabs(of: id, in: list)
+      if rows.count == 1, let tab = rows[0].nonemptyString("id") {
+        try await closeTab(tab, in: folder)
+        return true
+      }
+    }
+    try Task.checkCancellation()
+    return try await closeChat(id)
+  }
+
+  /// Opens the tab again that was closed last in this workspace, whichever client closed it.
+  public func reopenClosedTab(in workspace: OrcaWorkspace.Key) async throws {
+    let result = try await client.call(
+      method: "session.tabs.reopenClosed", params: ["worktree": .string(workspace.worktree)])
+    guard result["reopened"] == true else { throw OrcaRpcError.invalidResponse }
+  }
+
+  private func tabs(in workspace: OrcaWorkspace.Key) async throws -> JSONValue {
+    try await client.call(method: "session.tabs.list", params: ["worktree": .string(workspace.worktree)])
+  }
+
+  private static func tabs(of session: String, in list: JSONValue) -> [JSONValue] {
+    list["tabs"]?.arrayValue?.filter {
+      $0["type"] == "agent-session" && $0["sessionId"]?.stringValue == session
+    } ?? []
+  }
+
+  private func closeTab(_ tab: String, in workspace: OrcaWorkspace.Key) async throws {
+    let result = try await client.call(
+      method: "session.tabs.close",
+      params: ["worktree": .string(workspace.worktree), "tabId": .string(tab), "reason": "user"])
+    guard result["refused"] != true, result["closed"] != false else { throw OrcaRpcError.invalidResponse }
   }
 
   public func createBot(name: String, agent: String? = nil) async throws -> String {
-    var params: [String: JSONValue] = ["name": .string(name)]
-    if let agent { params["agent"] = .string(agent) }
-    let result = try await client.call(method: "bots.create", params: params, timeoutSeconds: 30)
-    guard let id = result["bot"]?["id"]?.stringValue?.nonEmpty else { throw OrcaRpcError.invalidResponse }
-    return id
+    try await createBot(NewOrcaBot(name: name, agent: agent)).id
   }
 
-  public func addProject(path: String) async throws -> String {
-    guard path.hasPrefix("/"), !path.contains("\0") else { throw OrcaRpcError.invalidResponse }
-    let value = try await client.call(method: "repo.add", params: ["path": .string(path)], timeoutSeconds: 30)
-    guard let repo = value["repo"]?["id"]?.stringValue?.nonEmpty else { throw OrcaRpcError.invalidResponse }
-    return repo
+  /// The Bot starts its first turn by itself. Don't send it a message.
+  /// - Returns: The Bot as the host made it. A taken name gets another one.
+  public func createBot(_ draft: NewOrcaBot) async throws -> OrcaBot {
+    let result = try await client.call(method: "bots.create", params: draft.fields, timeoutSeconds: 30)
+    guard
+      let bot = result["bot"].flatMap({ row in
+        row["id"]?.stringValue?.nonEmpty.map { id in
+          OrcaBot.parse(row)
+            ?? OrcaBot(id: id, name: draft.name, agent: draft.agent ?? "claude", folderWorkspaceId: "")
+        }
+      })
+    else { throw OrcaRpcError.invalidResponse }
+    return bot
   }
 
-  public func createWorktree(
-    from origin: OrcaWorkspace, name: String, base gitRef: String?, agent: String? = nil,
-    mutationID: String = UUID().uuidString
-  ) async throws -> OrcaWorkspace.Key {
-    guard let repo = origin.repoId?.nonEmpty, !origin.isFolder, !name.isEmpty else {
-      throw OrcaRpcError.invalidResponse
-    }
-    var params: [String: JSONValue] = [
-      "repo": .string("id:" + repo), "repoHostId": .string(origin.id.host),
-      "name": .string(name), "clientMutationId": .string(mutationID), "focus": false, "activate": false
-    ]
-    if let gitRef, !gitRef.isEmpty { params["baseBranch"] = .string(gitRef) }
-    // A background agent worktree gets its first surface from the caller's structured chat.
-    // startupAgent would launch a separate TUI agent.
-    if let agent, !agent.isEmpty { params["createdWithAgent"] = .string(agent) }
-    let value = try await client.call(method: "worktree.create", params: params, timeoutSeconds: 90)
-    guard let id = value["worktree"]?["id"]?.stringValue?.nonEmpty else { throw OrcaRpcError.invalidResponse }
-    return .init(host: origin.id.host, worktree: id)
+  /// Agents a Bot can use on this host, in the host's order, with its default.
+  public func agentChoices() async throws -> OrcaAgentChoices {
+    OrcaAgentChoices(try await client.call(method: "bots.agentChoices", timeoutSeconds: 10))
   }
 }

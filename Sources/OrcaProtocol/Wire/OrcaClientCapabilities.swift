@@ -30,6 +30,12 @@ public enum OrcaClientCapabilities {
     "agent-session.background-task-row-stop.v1",
     "agent-session.background-task-child-views.v1",
     "orchestration.person-approvals.v1",
+    "agent-session.commands-on-request.v1",
+    "aiVault.chat-rows.v1",
+    "bots.item-waiting.v1",
+    "bots.persistent-needs-you.v1",
+    // `AgentLaunchResult` reads both outcomes, a chat and a terminal.
+    "agent.launch.v2",
     OrcaRequestMarker.capability
   ]
 }

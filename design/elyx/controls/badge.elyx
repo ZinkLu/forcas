@@ -3,13 +3,13 @@ import "tokens/lengths.elyx" as lengthTokens
 import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
 import "controls/status-dot.elyx" as dots
-import "resources/assets/port-globe.svg" as portIcon
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
-import "resources/assets/quota-arc-68.svg" as quotaArc68
-import "resources/assets/quota-arc-84.svg" as quotaArc84
+import "resources/assets/antigravity.svg" as antigravityIcon
+import "resources/assets/bot.svg" as botIcon
 import "controls/glass.elyx" as glass
 
+// Counts, hosts, usage and shortcuts share a 16 pt label with 10 pt figures.
 export metaChip = frame {
   left: 40px,
   top: 40px,
@@ -40,7 +40,7 @@ export kbdChip = frame {
   left: 40px,
   top: 120px,
   height: lengthTokens.size.chip-h,
-  min-width: 28px,
+  min-width: 24px,
   layout: {stack: {justify-content: .center, align-items: .center}},
   fill: colorTokens.surface.sheet-subtle,
   border: {color: colorTokens.border.subtle, width: lengthTokens.size.hairline},
@@ -55,180 +55,98 @@ export kbdChip = frame {
     font-family: fontTokens.family.ui,
     font-style: "Medium",
     line-height: numTokens.lineHeight.micro,
-    align: .center,
-    vertical-align: .center
-  }
-}
-
-@variants(portPillActive)
-export portPill = frame {
-  meta: {code: "Sources/Forcas/Workspace/PortPopover.swift#PortTrigger"},
-  left: 40px,
-  top: 200px,
-  height: lengthTokens.size.icon-button,
-  min-width: 76px,
-  layout: {
-    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-  },
-  corner-radius: lengthTokens.radius.pill,
-  padding: [0px, 8px],
-  children: [lens, globe, portText],
-
-  globe = asset {
-    width: 12px,
-    height: 12px,
-    fill: colorTokens.accent.primary,
-    contents: portIcon
-  }
-
-  portText = text {
-    fill: colorTokens.ink.on-glass,
-    contents: "2 ports",
-    font-size: numTokens.typeSize.micro,
-    font-family: fontTokens.family.ui,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.micro,
     font-features: .tabular-figures,
     align: .center,
     vertical-align: .center
   }
-
-  lens = frame : glass.controlLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
 }
 
-export portPillActive = frame : portPill {
-  left: 180px,
-  top: 200px,
-
-  portText {
-    fill[0].color: colorTokens.accent.primary
-  }
-
-  lens {
-    border[0].color: colorTokens.accent.primary-border,
-    fill[0].color: colorTokens.surface.lens-active
-  }
-}
-
-@variants(quotaPillWarn, quotaPillActive)
-export quotaPill = frame {
+// One reading per account (12 pt glyph + 3 pt gap + 10 pt tabular figure, min 28 pt wide).
+// Hover for the full percentage and hosts, click for Subscriptions.
+@variants(usageItemWarn, usageItemCritical, usageRailItem)
+export usageItem = frame {
   meta: {
-    code: "Sources/Forcas/Workspace/Subscriptions.swift#SubscriptionTrigger"
+    code: "Sources/Forcas/Workspace/Subscriptions.swift#UsageStrip (new)",
+    help: "Claude Max · 68% · Local, lab-1",
+    minPercent: 0
   },
   left: 320px,
-  top: 200px,
-  height: lengthTokens.size.icon-button,
-  min-width: 56px,
+  top: 120px,
+  height: lengthTokens.size.slot,
+  min-width: 28px,
   layout: {
-    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+    stack: {justify-content: .center, align-items: .center, item-gap: 3px}
   },
-  corner-radius: lengthTokens.radius.pill,
-  padding: [0px, 8px],
-  children: [lens, ringBadge, pctTxt],
+  corner-radius: lengthTokens.radius.sm,
+  children: [provider, percent],
 
-  ringBadge = frame {
-    width: 16px,
-    height: 16px,
-    children: [arcIco, providerIco],
-
-    arcIco = asset {
-      left: 0px,
-      top: 0px,
-      width: 16px,
-      height: 16px,
-      fill: colorTokens.ink.on-glass,
-      contents: quotaArc68
-    }
-
-    providerIco = asset {
-      left: 4px,
-      top: 4px,
-      width: 8px,
-      height: 8px,
-      fill: colorTokens.ink.agent-icon,
-      contents: claudeIcon
-    }
+  provider = asset {
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    fill: colorTokens.ink.agent-icon,
+    contents: claudeIcon
   }
 
-  pctTxt = text {
-    fill: colorTokens.ink.on-glass,
-    contents: "68%",
+  percent = text {
+    fill: colorTokens.ink.secondary,
+    contents: "68",
     font-size: numTokens.typeSize.micro,
     font-family: fontTokens.family.ui,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.micro,
+    font-style: "Medium",
+    line-height: 1.2,
     font-features: .tabular-figures,
     align: .center,
     vertical-align: .center
   }
+}
 
-  lens = frame : glass.controlLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
+export usageItemWarn = frame : usageItem {
+  meta: {help: "Codex Pro · 84% · lab-1, gpu-01", minPercent: 80},
+  left: 432px,
+  top: 120px,
+
+  percent {
+    fill[0].color: colorTokens.accent.quota-warn-ink,
+    contents: "84"
+  }
+
+  provider {
+    contents: codexIcon
   }
 }
 
-export quotaPillWarn = frame : quotaPill {
-  left: 472px,
-  top: 200px,
+export usageItemCritical = frame : usageItem {
+  meta: {help: "Antigravity · 100% · Local, lab-1, gpu-01", minPercent: 90},
+  left: 544px,
+  top: 120px,
 
-  ringBadge {
-    arcIco {
-      fill[0].color: colorTokens.accent.quota-warn,
-      contents: quotaArc84
-    }
-
-    providerIco {
-      contents: codexIcon
-    }
+  percent {
+    fill[0].color: colorTokens.accent.error,
+    contents: "100"
   }
 
-  pctTxt {
-    contents: "84%"
+  provider {
+    contents: antigravityIcon
   }
 }
 
-export quotaPillActive = frame : quotaPill {
-  left: 632px,
-  top: 200px,
+export usageRailItem = frame : usageItem {
+  left: 656px,
+  top: 120px,
+  width: lengthTokens.size.icon-button,
+  height: .auto,
+  layout.stack.direction: .column,
+  layout.stack.item-gap: 2px,
 
-  pctTxt {
-    fill[0].color: colorTokens.accent.primary,
-    contents: "84%"
-  }
-
-  ringBadge {
-    providerIco {
-      fill[0].color: colorTokens.ink.agent-icon,
-      contents: codexIcon
-    }
-
-    arcIco {
-      fill[0].color: colorTokens.accent.quota-warn,
-      contents: quotaArc84
-    }
-  }
-
-  lens {
-    border[0].color: colorTokens.accent.primary-border,
-    fill[0].color: colorTokens.surface.lens-active
+  percent {
+    line-height: 1.1
   }
 }
 
 export statusPillRunning = frame {
   left: 40px,
   top: 280px,
-  height: 24px,
-  min-width: 80px,
+  height: lengthTokens.size.chip-h,
   layout: {
     stack: {justify-content: .center, align-items: .center, item-gap: 4px}
   },
@@ -242,10 +160,10 @@ export statusPillRunning = frame {
   statusText = text {
     fill: colorTokens.accent.primary,
     contents: "Working",
-    font-size: numTokens.typeSize.caption,
+    font-size: numTokens.typeSize.micro,
     font-family: fontTokens.family.ui,
     font-style: "Medium",
-    line-height: numTokens.lineHeight.caption,
+    line-height: numTokens.lineHeight.micro,
     align: .center,
     vertical-align: .center
   }
@@ -254,8 +172,7 @@ export statusPillRunning = frame {
 export statusPillNeedsYou = frame {
   left: 180px,
   top: 280px,
-  height: 24px,
-  min-width: 88px,
+  height: lengthTokens.size.chip-h,
   layout: {
     stack: {justify-content: .center, align-items: .center, item-gap: 4px}
   },
@@ -273,16 +190,16 @@ export statusPillNeedsYou = frame {
   statusText = text {
     fill: colorTokens.ink.primary,
     contents: "Needs You",
-    font-size: numTokens.typeSize.caption,
+    font-size: numTokens.typeSize.micro,
     font-family: fontTokens.family.ui,
     font-style: "Medium",
-    line-height: numTokens.lineHeight.caption,
+    line-height: numTokens.lineHeight.micro,
     align: .center,
     vertical-align: .center
   }
 }
 
-// At the lower right of a 24pt avatar use (16,16). A 40pt rail tile uses (28,28).
+// An 8 pt slot shared by all marks. It overhangs an avatar by 2 pt at the lower right.
 @variants(railBadgeWorking, railBadgeNeedsYou, railBadgeUnread)
 export railBadge = frame {
   left: 40px,
@@ -315,10 +232,559 @@ export railBadgeNeedsYou = frame : railBadge {
 }
 
 export railBadgeUnread = frame : railBadge {
-  doc: "Keep the unread mark on the minimal rail when its title is hidden. Idle and terminal items have no mark.",
+  doc: "Keep the unread mark on the rail when its title is hidden. Idle and terminal items have no mark.",
   left: 928px,
   top: 408px,
 
   @with-variant(dots.statusDotUnread)
   mark {}
+}
+
+// A real hole in the avatar, never a painted disc. It erases only the avatar's own
+// offscreen group, so the glass behind shows through around the mark.
+@variants(knockoutNeedsYou, knockoutUnread)
+export knockoutCutout = shape {
+  meta: {
+    gap: 2,
+    mark: "working",
+    swiftUI: "Circle().blendMode(.destinationOut) inside .compositingGroup()"
+  },
+  left: 40px,
+  top: 504px,
+  width: lengthTokens.size.knockout-working,
+  height: lengthTokens.size.knockout-working,
+  mix-blend-mode: .destination-out,
+  ignore-stack: .true,
+  fill: colorTokens.avatar.knockout,
+  type: .ellipse
+}
+
+export knockoutNeedsYou = shape : knockoutCutout {
+  meta: {gap: 2, mark: "needsYou"},
+  left: 400px,
+  top: 504px,
+  width: lengthTokens.size.knockout-needs-you,
+  height: lengthTokens.size.knockout-needs-you
+}
+
+export knockoutUnread = shape : knockoutCutout {
+  meta: {gap: 1.75, mark: "unread"},
+  left: 584px,
+  top: 504px,
+  width: lengthTokens.size.knockout-unread,
+  height: lengthTokens.size.knockout-unread
+}
+
+// One avatar for Bots, projects and hosts in every density. Swap the whole variant so the
+// mark and its cutout always change together. The mark describes the item's own conversation.
+@variants(avatarWorking, avatarNeedsYou, avatarUnread, avatarRail, avatarNotch)
+export avatar = frame {
+  meta: {
+    code: "Sources/Forcas/Components/Glyph.swift#Avatar",
+    knockoutCutout: .true,
+    swiftUI: "glyph + tile + Circle().blendMode(.destinationOut), then .compositingGroup(); draw ActivityDot above the group"
+  },
+  left: 40px,
+  top: 600px,
+  width: lengthTokens.size.avatar,
+  height: lengthTokens.size.avatar,
+  children: [avatarBg, statusPip],
+
+  // 0.999 opens one offscreen group, the counterpart of compositingGroup().
+  avatarBg = frame {
+    meta: {fallback: "bot.svg", source: "row.icon"},
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    opacity: 0.999,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: colorTokens.surface.shell-hover,
+    corner-radius: lengthTokens.radius.avatar,
+    corner-smoothing: 0.6,
+    children: [tileEdge, leadingIcon, cutout],
+
+    // Keep the edge below the cutout. A border on the group itself would cross the hole.
+    tileEdge = frame {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true,
+      border: {
+        color: colorTokens.border.subtle,
+        width: lengthTokens.size.hairline
+      },
+      corner-radius: lengthTokens.radius.avatar,
+      corner-smoothing: 0.6
+    }
+
+    leadingIcon = asset {
+      width: lengthTokens.size.icon,
+      height: lengthTokens.size.icon,
+      fill: colorTokens.ink.secondary,
+      contents: botIcon
+    }
+
+    cutout = shape : knockoutCutout {
+      left: 12px,
+      top: 12px,
+      display: .none
+    }
+  }
+
+  statusPip = frame : railBadge {
+    left: 14px,
+    top: 14px,
+    display: .none
+  }
+}
+
+export avatarWorking = frame : avatar {
+  left: 400px,
+  top: 600px,
+
+  @with-variant(railBadgeWorking)
+  statusPip {
+    display: .visible
+  }
+
+  avatarBg {
+    cutout {
+      display: .visible
+    }
+  }
+}
+
+export avatarNeedsYou = frame : avatar {
+  left: 584px,
+  top: 600px,
+
+  @with-variant(railBadgeNeedsYou)
+  statusPip {
+    display: .visible
+  }
+
+  avatarBg {
+    @with-variant(knockoutNeedsYou)
+    cutout {
+      left: 13px,
+      top: 13px,
+      display: .visible
+    }
+  }
+}
+
+export avatarUnread = frame : avatar {
+  left: 768px,
+  top: 600px,
+
+  @with-variant(railBadgeUnread)
+  statusPip {
+    display: .visible
+  }
+
+  avatarBg {
+    @with-variant(knockoutUnread)
+    cutout {
+      left: 14px,
+      top: 14px,
+      display: .visible
+    }
+  }
+}
+
+@variants(avatarRailWorking, avatarRailNeedsYou, avatarRailUnread)
+export avatarRail = frame : avatar {
+  left: 40px,
+  top: 680px,
+  width: lengthTokens.size.avatar-rail,
+  height: lengthTokens.size.avatar-rail,
+
+  avatarBg {
+    cutout {
+      left: 10px,
+      top: 10px
+    }
+  }
+
+  statusPip {
+    left: 12px,
+    top: 12px
+  }
+}
+
+export avatarRailWorking = frame : avatarRail {
+  left: 400px,
+  top: 680px,
+
+  @with-variant(railBadgeWorking)
+  statusPip {
+    display: .visible
+  }
+
+  avatarBg {
+    cutout {
+      display: .visible
+    }
+  }
+}
+
+export avatarRailNeedsYou = frame : avatarRail {
+  left: 584px,
+  top: 680px,
+
+  @with-variant(railBadgeNeedsYou)
+  statusPip {
+    display: .visible
+  }
+
+  avatarBg {
+    @with-variant(knockoutNeedsYou)
+    cutout {
+      left: 11px,
+      top: 11px,
+      display: .visible
+    }
+  }
+}
+
+export avatarRailUnread = frame : avatarRail {
+  left: 768px,
+  top: 680px,
+
+  @with-variant(railBadgeUnread)
+  statusPip {
+    display: .visible
+  }
+
+  avatarBg {
+    @with-variant(knockoutUnread)
+    cutout {
+      left: 12px,
+      top: 12px,
+      display: .visible
+    }
+  }
+}
+
+@variants(avatarNotchWorking, avatarNotchNeedsYou, avatarNotchUnread)
+export avatarNotch = frame : avatar {
+  left: 40px,
+  top: 760px,
+  width: lengthTokens.size.avatar-notch,
+  height: lengthTokens.size.avatar-notch,
+
+  avatarBg {
+    cutout {
+      left: 8px,
+      top: 8px
+    }
+  }
+
+  statusPip {
+    left: 10px,
+    top: 10px
+  }
+}
+
+export avatarNotchWorking = frame : avatarNotch {
+  left: 400px,
+  top: 760px,
+
+  @with-variant(railBadgeWorking)
+  statusPip {
+    display: .visible
+  }
+
+  avatarBg {
+    cutout {
+      display: .visible
+    }
+  }
+}
+
+export avatarNotchNeedsYou = frame : avatarNotch {
+  left: 584px,
+  top: 760px,
+
+  @with-variant(railBadgeNeedsYou)
+  statusPip {
+    display: .visible
+  }
+
+  avatarBg {
+    @with-variant(knockoutNeedsYou)
+    cutout {
+      left: 9px,
+      top: 9px,
+      display: .visible
+    }
+  }
+}
+
+export avatarNotchUnread = frame : avatarNotch {
+  left: 768px,
+  top: 760px,
+
+  @with-variant(railBadgeUnread)
+  statusPip {
+    display: .visible
+  }
+
+  avatarBg {
+    @with-variant(knockoutUnread)
+    cutout {
+      left: 10px,
+      top: 10px,
+      display: .visible
+    }
+  }
+}
+
+// Check every mark on neutral, tinted, dark and light avatars. The glass must show through each cutout.
+avatarCutouts = frame {
+  doc: "20, 18 and 16 pt avatars over sidebar glass. Cutouts are 12, 10 and 8 pt around the 8, 6 and 4.5 pt marks.",
+  left: 1160px,
+  top: 40px,
+  width: 280px,
+  height: 160px,
+  fill: {
+    linear-gradient: {
+      angle: 135deg,
+      stops: [
+        stop(0%, colorTokens.avatar.indigo),
+        stop(52%, colorTokens.avatar.plum),
+        stop(100%, colorTokens.avatar.teal)
+      ]
+    }
+  },
+  corner-radius: lengthTokens.radius.card,
+  overflow: .clip,
+  children: [backing, samples],
+
+  backing = frame : glass.sidebarLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  samples = frame {
+    left: 20px,
+    top: 20px,
+    layout: {stack: {direction: .column, item-gap: 24px}},
+    children: [expanded, compact, notch],
+
+    expanded = frame {
+      height: 24px,
+      layout: {stack: {align-items: .center, item-gap: 24px}},
+      children: [neutral, tinted, deep, plum, pale, teal],
+
+      neutral = frame : avatarWorking {}
+
+      tinted = frame : avatarWorking {
+        avatarBg {
+          fill[0].color: opacity(colorTokens.avatar.indigo, 20%),
+
+          tileEdge {
+            border[0].color: opacity(colorTokens.avatar.indigo, 24%)
+          }
+
+          leadingIcon {
+            fill[0].color: colorTokens.avatar.indigo
+          }
+        }
+      }
+
+      deep = frame : avatarNeedsYou {
+        avatarBg {
+          fill[0].color: colorTokens.surface.notch-bg,
+
+          leadingIcon {
+            fill[0].color: colorTokens.primary.white
+          }
+        }
+      }
+
+      plum = frame : avatarNeedsYou {
+        avatarBg {
+          fill[0].color: opacity(colorTokens.avatar.plum, 20%),
+
+          tileEdge {
+            border[0].color: opacity(colorTokens.avatar.plum, 24%)
+          }
+
+          leadingIcon {
+            fill[0].color: colorTokens.avatar.plum
+          }
+        }
+      }
+
+      pale = frame : avatarUnread {
+        avatarBg {
+          fill[0].color: colorTokens.primary.white,
+
+          leadingIcon {
+            fill[0].color: colorTokens.surface.notch-bg
+          }
+        }
+      }
+
+      teal = frame : avatarUnread {
+        avatarBg {
+          fill[0].color: opacity(colorTokens.avatar.teal, 20%),
+
+          tileEdge {
+            border[0].color: opacity(colorTokens.avatar.teal, 24%)
+          }
+
+          leadingIcon {
+            fill[0].color: colorTokens.avatar.teal
+          }
+        }
+      }
+    }
+
+    compact = frame {
+      height: 24px,
+      layout: {stack: {align-items: .center, item-gap: 24px}},
+      children: [neutral, tinted, deep, plum, pale, teal],
+
+      neutral = frame : avatarRailWorking {}
+
+      tinted = frame : avatarRailWorking {
+        avatarBg {
+          fill[0].color: opacity(colorTokens.avatar.indigo, 20%),
+
+          tileEdge {
+            border[0].color: opacity(colorTokens.avatar.indigo, 24%)
+          }
+
+          leadingIcon {
+            fill[0].color: colorTokens.avatar.indigo
+          }
+        }
+      }
+
+      deep = frame : avatarRailNeedsYou {
+        avatarBg {
+          fill[0].color: colorTokens.surface.notch-bg,
+
+          leadingIcon {
+            fill[0].color: colorTokens.primary.white
+          }
+        }
+      }
+
+      plum = frame : avatarRailNeedsYou {
+        avatarBg {
+          fill[0].color: opacity(colorTokens.avatar.plum, 20%),
+
+          tileEdge {
+            border[0].color: opacity(colorTokens.avatar.plum, 24%)
+          }
+
+          leadingIcon {
+            fill[0].color: colorTokens.avatar.plum
+          }
+        }
+      }
+
+      pale = frame : avatarRailUnread {
+        avatarBg {
+          fill[0].color: colorTokens.primary.white,
+
+          leadingIcon {
+            fill[0].color: colorTokens.surface.notch-bg
+          }
+        }
+      }
+
+      teal = frame : avatarRailUnread {
+        avatarBg {
+          fill[0].color: opacity(colorTokens.avatar.teal, 20%),
+
+          tileEdge {
+            border[0].color: opacity(colorTokens.avatar.teal, 24%)
+          }
+
+          leadingIcon {
+            fill[0].color: colorTokens.avatar.teal
+          }
+        }
+      }
+    }
+
+    notch = frame {
+      height: 24px,
+      layout: {stack: {align-items: .center, item-gap: 24px}},
+      children: [neutral, tinted, deep, plum, pale, teal],
+
+      neutral = frame : avatarNotchWorking {}
+
+      tinted = frame : avatarNotchWorking {
+        avatarBg {
+          fill[0].color: opacity(colorTokens.avatar.indigo, 20%),
+
+          tileEdge {
+            border[0].color: opacity(colorTokens.avatar.indigo, 24%)
+          }
+
+          leadingIcon {
+            fill[0].color: colorTokens.avatar.indigo
+          }
+        }
+      }
+
+      deep = frame : avatarNotchNeedsYou {
+        avatarBg {
+          fill[0].color: colorTokens.surface.notch-bg,
+
+          leadingIcon {
+            fill[0].color: colorTokens.primary.white
+          }
+        }
+      }
+
+      plum = frame : avatarNotchNeedsYou {
+        avatarBg {
+          fill[0].color: opacity(colorTokens.avatar.plum, 20%),
+
+          tileEdge {
+            border[0].color: opacity(colorTokens.avatar.plum, 24%)
+          }
+
+          leadingIcon {
+            fill[0].color: colorTokens.avatar.plum
+          }
+        }
+      }
+
+      pale = frame : avatarNotchUnread {
+        avatarBg {
+          fill[0].color: colorTokens.primary.white,
+
+          leadingIcon {
+            fill[0].color: colorTokens.surface.notch-bg
+          }
+        }
+      }
+
+      teal = frame : avatarNotchUnread {
+        avatarBg {
+          fill[0].color: opacity(colorTokens.avatar.teal, 20%),
+
+          tileEdge {
+            border[0].color: opacity(colorTokens.avatar.teal, 24%)
+          }
+
+          leadingIcon {
+            fill[0].color: colorTokens.avatar.teal
+          }
+        }
+      }
+    }
+  }
 }

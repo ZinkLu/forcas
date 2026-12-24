@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import OrcaProtocol
 import XCTest
@@ -100,7 +101,7 @@ final class SSHAndIconsTests: XCTestCase {
   }
 
   func testTerminalLabelsPreferLiveCommandsAndOnlyTheCurrentFolder() throws {
-    let prompt = "dev@rzbox: ~/orca/workspaces/Fireside/tavern-card-design-v2"
+    let prompt = "dev@lab-1: ~/orca/workspaces/Fireside/tavern-card-design-v2"
     let tty = try XCTUnwrap(
       OrcaTerminal([
         "handle": "t", "worktreeId": "w", "title": .string(prompt), "worktreePath": "/tmp/other"
@@ -114,7 +115,7 @@ final class SSHAndIconsTests: XCTestCase {
     ] {
       XCTAssertEqual(CommandIcons.title(tty, process: "-zsh", cwd: cwd), title)
     }
-    XCTAssertEqual(CommandIcons.title(tty, process: "/usr/bin/ssh user@rzbox"), "ssh")
+    XCTAssertEqual(CommandIcons.title(tty, process: "/usr/bin/ssh user@lab-1"), "ssh")
     XCTAssertEqual(CommandIcons.title(tty, process: "/usr/bin/swift test --filter Foo"), "swift")
     XCTAssertEqual(CommandIcons.title(tty, process: #""/Tool Chain/bin/node" /tmp/run.js"#), "node")
     let local = try XCTUnwrap(
@@ -175,6 +176,34 @@ extension SSHAndIconsTests {
     history.record(tty, runtime: "local", alias: "test")
     history.forget(tty, runtime: "local")
     XCTAssertTrue(SSHSessionLinks(prefs).restore([tty], runtime: "local").isEmpty)
+  }
+
+  @MainActor
+  func testAnSSHTerminalKeepsItsHostWhenItLosesItsTab() throws {
+    let prefs = TestPreferences()
+    var raw: [String: JSONValue] = [
+      "worktreeId": "global-floating-terminal", "executionHostId": "local", "handle": "term-1",
+      "ptyId": "pty-1", "incarnationId": "first", "tabId": "tab-1", "leafId": "leaf-1", "connected": true
+    ]
+    let tabbed = try XCTUnwrap(OrcaTerminal(.object(raw)))
+    raw["orphaned"] = true
+    raw["tabId"] = "pty:pty-1"
+    raw["leafId"] = "pty:pty-1"
+    let orphan = try XCTUnwrap(OrcaTerminal(.object(raw)))
+    SSHSessionLinks(prefs).record(tabbed, runtime: "local", alias: "dev")
+    for tty in [orphan, tabbed] {
+      XCTAssertEqual(SSHSessionLinks(prefs).restore([tty], runtime: "local"), ["term-1": "dev"])
+    }
+
+    // Earlier versions put the pane into the name. Such a link is found once more, and saved without it.
+    let parts = ["local", "term-1", "pty-1", "first", "tab-1", "leaf-1"]
+    let name = Data(SHA256.hash(data: Data(parts.map { "\($0.utf8.count):\($0)" }.joined().utf8)))
+    let key = "companion.sshInstances"
+    let record = #"{"process":"\#(name.base64EncodedString())","alias":"old"}"#
+    prefs.lists[key] = [record]
+    XCTAssertEqual(SSHSessionLinks(prefs).restore([tabbed], runtime: "local"), ["term-1": "old"])
+    XCTAssertNotEqual(prefs.lists[key], [record])
+    XCTAssertEqual(SSHSessionLinks(prefs).restore([orphan], runtime: "local"), ["term-1": "old"])
   }
 }
 

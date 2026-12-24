@@ -74,18 +74,25 @@ register("md markdown mdown", markdown({
   }
 }));
 
+// Named after `syntax.` in design/elyx. Scripts/Canvas/code/index.ts gives chat the same table.
 const palette = HighlightStyle.define([
   {tag: [t.comment, t.meta, t.quote], color: "var(--comment)"},
-  {tag: [t.keyword, t.tagName, t.macroName], color: "var(--keyword)", fontWeight: "500"},
-  {tag: [t.typeName, t.className, t.namespace, t.standard(t.variableName)], color: "var(--type)"},
-  {tag: [t.definition(t.variableName), t.propertyName, t.attributeName], color: "var(--name)"},
-  {tag: [t.function(t.variableName), t.function(t.propertyName)], color: "var(--function)"},
-  {tag: [t.string, t.regexp, t.monospace, t.deleted], color: "var(--string)"},
+  {tag: [t.keyword, t.macroName, t.deleted], color: "var(--keyword)"},
+  {tag: [t.string, t.regexp, t.special(t.string), t.monospace], color: "var(--string)"},
   {tag: [t.number, t.bool, t.null, t.atom, t.color, t.escape], color: "var(--number)"},
-  {tag: [t.heading, t.strong], color: "var(--keyword)", fontWeight: "600"},
-  {tag: t.emphasis, color: "var(--type)", fontStyle: "italic"},
-  {tag: [t.link, t.url], color: "var(--function)", textDecoration: "underline"},
-  {tag: t.inserted, color: "var(--inserted)"}
+  {
+    tag: [t.function(t.variableName), t.function(t.propertyName), t.function(t.definition(t.variableName))],
+    color: "var(--function)"
+  },
+  {tag: [t.typeName, t.className, t.namespace, t.standard(t.variableName)], color: "var(--type-name)"},
+  {tag: t.definition(t.variableName), color: "var(--definition)"},
+  {tag: [t.propertyName, t.attributeName], color: "var(--property)"},
+  {tag: t.tagName, color: "var(--tag)"},
+  {tag: t.heading, color: "var(--property)", fontWeight: "600"},
+  {tag: t.strong, fontWeight: "600"},
+  {tag: t.emphasis, fontStyle: "italic"},
+  {tag: [t.link, t.url], color: "var(--string)", textDecoration: "underline"},
+  {tag: t.inserted, color: "var(--added)"}
 ]);
 class Stripe extends GutterMarker {
   constructor(status) { super(); this.elementClass = status === "A" ? "added" : "modified"; }

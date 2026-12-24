@@ -245,4 +245,29 @@ final class WorkspaceExplorerTests: XCTestCase {
     XCTAssertFalse(model.saving)
     XCTAssertEqual(model.document?.text, "snapshot")
   }
+
+  @MainActor
+  func testAPageGetsThePicturesOfItsFolderAndNothingElse() async throws {
+    let bytes = Data([0x89, 0x50, 0x4E, 0x47])
+    await rpc.replace(bytes)
+    let model = WorkspaceExplorer()
+    let page = "<img src=\"%\">"
+    func filled(_ source: String) async -> String {
+      await model.filled(page.replacingOccurrences(of: "%", with: source), at: ["docs", "page.html"])
+    }
+    let unbound = await filled("a.png")
+    XCTAssertEqual(unbound, "<img src=\"a.png\">")
+    await model.bind(service)
+    for source in ["a.png", "../shots/a%20b.png?v=1", "/project/a.png", "file:///project/a.png"] {
+      let result = await filled(source)
+      XCTAssertEqual(result, "<img src=\"data:image/png;base64,\(bytes.base64EncodedString())\">", source)
+    }
+    let before = await rpc.reads
+    for source in ["../../a.png", "/etc/a.png", "file:///project/../etc/a.png"] {
+      let result = await filled(source)
+      XCTAssertTrue(result.contains("Image%20not%20found"), source)
+    }
+    let after = await rpc.reads
+    XCTAssertEqual(after, before, "nothing outside of the folder is read")
+  }
 }

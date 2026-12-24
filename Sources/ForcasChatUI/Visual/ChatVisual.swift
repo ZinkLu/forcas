@@ -3,41 +3,17 @@ import OrcaProtocol
 import SwiftUI
 import WebKit
 
-struct ChatGallery: View {
-  let images: [OrcaChatImage]
-  let callbacks: ChatCallbacks
-  @State private var selection: Int?
-  @Environment(\.glassPalette) private var glass
-
-  var body: some View {
-    ScrollView(.horizontal) {
-      LazyHStack(spacing: 8) {
-        ForEach(images.indices, id: \.self) { index in
-          let image = images[index]
-          Button {
-            selection = index
-          } label: {
-            ChatPicture(image: image, callbacks: callbacks, maxPixels: 512)
-              .frame(width: images.count == 1 ? 224 : 116, height: images.count == 1 ? 140 : 92)
-              .clipShape(.rect(cornerRadius: 8, style: .continuous)).glassBox(
-                glass.code, stroke: glass.subtle)
-          }.glassControl().accessibilityLabel(image.alt ?? "Image \(index + 1)")
-        }
-      }.fixedSize(horizontal: false, vertical: true)
-    }.scrollIndicators(.never, axes: [.vertical, .horizontal])
-      .sheet(isPresented: Binding(get: { selection != nil }, set: { if !$0 { selection = nil } })) {
-        if let index = selection, images.indices.contains(index) {
-          ImageLightbox(images: images, callbacks: callbacks, index: index)
-        }
-      }
-  }
-}
-
 private struct ChatPicture: View {
   let image: OrcaChatImage
   let callbacks: ChatCallbacks
   let maxPixels: Int
+  private struct Request: Equatable {
+    let image: OrcaChatImage
+    let canLoad: Bool
+  }
   @State private var bitmap: CGImage?
+  /// The image that the bitmap shows.
+  @State private var shown: OrcaChatImage?
   @State private var loading = true
   @Environment(\.glassPalette) private var glass
 
@@ -48,15 +24,20 @@ private struct ChatPicture: View {
       } else {
         HStack(spacing: 8) {
           Image(systemName: "photo")
-          if let alt = image.alt { Text(alt).lineLimit(1).truncationMode(.tail) }
+          if let words = image.alt ?? (loading ? nil : "Image unavailable") {
+            Text(words).lineLimit(1).truncationMode(.tail)
+          }
           if !loading && maxPixels > 512 {
             OpenInOrca(action: callbacks.openOrca)
           }
         }.font(.system(size: 11)).foregroundStyle(glass.secondary).padding(8)
       }
-    }.task(id: image) {
+    }.task(id: Request(image: image, canLoad: callbacks.canLoadImages)) {
+      if shown == image, bitmap != nil { return }
       bitmap = nil
       loading = true
+      // The chat is not connected yet. It asks again as soon as it is.
+      guard callbacks.canLoadImages else { return }
       guard let data = await callbacks.loadImage(image), !Task.isCancelled else {
         if !Task.isCancelled { loading = false }
         return
@@ -74,15 +55,18 @@ private struct ChatPicture: View {
       }.value
       if !Task.isCancelled {
         bitmap = decoded
+        shown = image
         loading = false
       }
     }
   }
 }
 
-private struct ImageLightbox: View {
+struct ImageLightbox: View {
   let images: [OrcaChatImage]
   let callbacks: ChatCallbacks
+  /// A window has its own size and its own way to close.
+  var fillsWindow = false
   @State var index: Int
   @State private var scale: CGFloat = 1
   @State private var offset = CGSize.zero
@@ -123,11 +107,13 @@ private struct ImageLightbox: View {
         } label: {
           Image(systemName: "plus")
         }.disabled(scale >= 8)
-        Button {
-          dismiss()
-        } label: {
-          Image(systemName: "xmark")
-        }.keyboardShortcut(.cancelAction)
+        if !fillsWindow {
+          Button {
+            dismiss()
+          } label: {
+            Image(systemName: "xmark")
+          }.keyboardShortcut(.cancelAction)
+        }
       }.glassControl().font(.system(size: 12)).foregroundStyle(glass.secondary)
       GeometryReader { geometry in
         let size = geometry.size
@@ -147,7 +133,8 @@ private struct ImageLightbox: View {
           )
           .onTapGesture(count: 2) { adjust(scale == 1 ? 2 : 1) }
       }
-    }.padding(16).frame(width: 680, height: 480).background(glass.sheet)
+    }.padding(16)
+      .frame(width: fillsWindow ? nil : 680, height: fillsWindow ? nil : 480).background(glass.sheet)
   }
 
   private func bounded(_ translation: CGSize, in size: CGSize) -> CGSize {
@@ -168,46 +155,87 @@ private struct ImageLightbox: View {
   }
 }
 
+/// Knows when a person last clicked, because a page can also click its own links.
+final class VisualWebView: WKWebView {
+  var clicked: TimeInterval = -.infinity
+
+  /// The windows float above other apps. The click that brings them forward counts at once.
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  override func mouseUp(with event: NSEvent) {
+    clicked = ProcessInfo.processInfo.systemUptime
+    super.mouseUp(with: event)
+  }
+  override func keyDown(with event: NSEvent) {
+    // Return and the space bar press what has the keyboard.
+    if [36, 49, 76].contains(event.keyCode) { clicked = ProcessInfo.processInfo.systemUptime }
+    super.keyDown(with: event)
+  }
+}
+
 /// Author-supplied visual content only runs in an opaque sandbox origin.
-/// There is no native message bridge, persistent store, network or file access.
+/// There is no native message bridge, persistent store, network or file access. A link that a person clicks
+/// goes to the browser.
 struct VisualFrame: NSViewRepresentable {
   /// Share one ephemeral in-memory data store across sandboxed visual frames so WebKit
   /// does not allocate a fresh data store and process slot for every formula or diagram.
   @MainActor static let sharedDataStore = WKWebsiteDataStore.nonPersistent()
 
   let html: String
+  /// A pinch makes the page larger.
+  var zooms = false
+  /// Called each time a page is on screen.
+  var ready: (@MainActor () -> Void)?
+  var openLink: ((URL) -> Void)?
   func makeCoordinator() -> Policy { Policy() }
-  func makeNSView(context: Context) -> WKWebView {
+  static func configuration() -> WKWebViewConfiguration {
     let config = WKWebViewConfiguration()
-    config.websiteDataStore = Self.sharedDataStore
+    config.websiteDataStore = sharedDataStore
     config.preferences.javaScriptCanOpenWindowsAutomatically = false
     config.mediaTypesRequiringUserActionForPlayback = .all
-    let web = WKWebView(frame: .zero, configuration: config)
+    return config
+  }
+
+  func makeNSView(context: Context) -> VisualWebView {
+    let web = VisualWebView(frame: .zero, configuration: Self.configuration())
     web.navigationDelegate = context.coordinator
-    web.allowsMagnification = false
+    web.allowsMagnification = zooms
     return web
   }
 
-  func updateNSView(_ web: WKWebView, context: Context) {
+  func updateNSView(_ web: VisualWebView, context: Context) {
+    context.coordinator.ready = ready
+    context.coordinator.openLink = openLink
     guard context.coordinator.document != html else { return }
-    context.coordinator.document = html
-    context.coordinator.beginRender()
-    web.loadHTMLString(Self.sandbox(html), baseURL: nil)
+    context.coordinator.show(html, in: web)
   }
+
+  /// WebKit holds a link that stays in the frame against `frame-src` and drops it before it asks `Policy`.
+  /// It asks about a new window, so a link that a person clicks wants one. `#part` stays in the page.
+  private static let linkScript = """
+    <script>addEventListener('click', e => {
+      const a = e.isTrusted && e.composedPath().find(n => n.localName === 'a' || n.localName === 'area');
+      if (!a) return;
+      const href = a.getAttribute('href') ?? a.getAttribute('xlink:href') ?? '';
+      if (href.trim().startsWith('#')) a.removeAttribute('target');
+      else a.setAttribute('target', '_blank');
+    }, true); document.currentScript.remove()</script>
+    """
 
   static func sandbox(_ html: String) -> String {
     // The sandbox has a separate style tree. Keep overflow scrollable in both documents.
     let scrollStyle = """
       <style>*{scrollbar-width:none!important}*::-webkit-scrollbar{display:none!important}</style>
       """
-    let content = escapeAttribute(html + scrollStyle)
+    // Without a base of its own, `#part` would lead out of the page. A page can't set another one.
+    let base = #"<base href="about:srcdoc">"#
+    let content = escapeAttribute(base + linkScript + html + scrollStyle)
     return """
       <!doctype html><meta charset="utf-8">
-      <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src about:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data: blob:; base-uri 'none'; form-action 'none'">
+      <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src about:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data: blob:; base-uri about:; form-action 'none'">
       <meta name="referrer" content="no-referrer">
       \(scrollStyle)
       <style>html,body,iframe{width:100%;height:100%;margin:0;border:0;display:block;color-scheme:light dark}</style>
-      <iframe sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="\(content)"></iframe>
+      <iframe sandbox="allow-scripts allow-popups" referrerpolicy="no-referrer" srcdoc="\(content)"></iframe>
       """
   }
 
@@ -237,14 +265,30 @@ struct VisualFrame: NSViewRepresentable {
     }
     return String(decoding: out, as: UTF8.self)
   }
-  static func dismantleNSView(_ view: WKWebView, coordinator: Policy) {
+  static func dismantleNSView(_ view: VisualWebView, coordinator: Policy) {
     coordinator.endRender()
+    coordinator.ready = nil
+    coordinator.openLink = nil
     view.stopLoading()
     view.navigationDelegate = nil
   }
   final class Policy: NSObject, WKNavigationDelegate {
     var document: String?
+    var ready: (@MainActor () -> Void)?
+    var openLink: ((URL) -> Void)?
     private var renderInterval: ForcasSignposts.Interval?
+    private var hasRestarted = false
+
+    func show(_ html: String, in web: WKWebView) {
+      document = html
+      hasRestarted = false
+      load(html, in: web)
+    }
+
+    private func load(_ html: String, in web: WKWebView) {
+      beginRender()
+      web.loadHTMLString(VisualFrame.sandbox(html), baseURL: nil)
+    }
 
     func beginRender() {
       endRender()
@@ -260,26 +304,55 @@ struct VisualFrame: NSViewRepresentable {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
       endRender()
+      ready?()
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
-      endRender()
+      fail(error)
     }
 
     func webView(
       _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error
     ) {
+      fail(error)
+    }
+
+    /// What there is of a page is better than an empty window.
+    private func fail(_ error: any Error) {
       endRender()
+      if (error as? URLError)?.code != .cancelled { ready?() }
+    }
+
+    /// The process of a large page can be ended by the system, which leaves an empty view.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+      endRender()
+      guard let document, !hasRestarted else { return }
+      hasRestarted = true
+      load(document, in: webView)
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async
       -> WKNavigationActionPolicy
     {
-      let target = action.request.url?.absoluteString ?? ""
+      let url = action.request.url
+      let target = url?.absoluteString ?? ""
+      // A part of the same page.
+      if action.targetFrame != nil, target.hasPrefix("about:srcdoc#") { return .allow }
+      if action.navigationType == .linkActivated {
+        let clicked = (webView as? VisualWebView)?.clicked ?? -.infinity
+        let isClick = ProcessInfo.processInfo.systemUptime - clicked < 1
+        if let url, isClick, Self.opens(url) { openLink?(url) }
+        return .cancel
+      }
       guard action.navigationType == .other, action.targetFrame != nil,
         ["about:blank", "about:srcdoc"].contains(target)
       else { return .cancel }
       return .allow
+    }
+
+    /// The pictures of the page are in it, so an address must not be long enough to carry one away.
+    static func opens(_ url: URL) -> Bool {
+      CanvasAction.opens(url) && url.absoluteString.utf8.count <= 2048
     }
   }
 }

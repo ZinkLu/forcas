@@ -48,7 +48,7 @@ public struct SessionWorker: Identifiable, Equatable, Sendable {
     taskId = task
     runId = run
     self.title = title
-    agent = raw.nonemptyString("agent")
+    agent = raw.agentIdentifier()
     self.state = state
     activity = raw["activity"]?.stringValue.flatMap(Activity.init)
     if let wait = raw["backgroundWait"], let since = wait["since"]?.doubleValue,

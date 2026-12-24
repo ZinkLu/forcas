@@ -11,12 +11,26 @@ public struct OrcaBranch: Hashable, Sendable {
     }
     return ref
   }
+
+  /// Git's rules for the name of a new branch.
+  public static func isName(_ text: String) -> Bool {
+    let parts = text.split(separator: "/", omittingEmptySubsequences: false)
+    guard !["@", "HEAD"].contains(text), !text.hasPrefix("-"), !text.hasSuffix("."),
+      !text.contains(".."), !text.contains("@{"),
+      parts.allSatisfy({ !$0.isEmpty && !$0.hasPrefix(".") && !$0.hasSuffix(".lock") })
+    else { return false }
+    return !text.unicodeScalars.contains {
+      $0.value <= 32 || $0.value == 127 || "~^:?*[\\".unicodeScalars.contains($0)
+    }
+  }
 }
 
 public struct OrcaWorkspace: Identifiable, Equatable, Sendable {
   public struct Key: Hashable, Sendable {
     public let host: String
     public let worktree: String
+    /// A folder without Git, such as a Bot's.
+    public var isFolder: Bool { worktree.hasPrefix("folder:") }
     public init(host: String, worktree: String) {
       self.host = host
       self.worktree = worktree
@@ -49,11 +63,12 @@ public struct OrcaWorkspace: Identifiable, Equatable, Sendable {
         (tab["hostId"]?.stringValue ?? id.host) == id.host,
         let session = tab["sessionId"]?.stringValue, !session.isEmpty, seen.insert(session).inserted
       else { return nil }
+      let tabAgent = tab.agentIdentifier()
       return OrcaBotChatRow(
-        id: session, title: tab["title"]?.stringValue?.nonEmpty ?? tab["agent"]?.stringValue,
+        id: session, title: tab["title"]?.stringValue?.nonEmpty ?? tabAgent,
         lastActivityAt: tab["unreadAt"]?.doubleValue ?? tab["chatStatus"]?["updatedAt"]?.doubleValue ?? 0,
         lastAsked: nil, lastSaid: nil, home: false, closed: false,
-        agent: tab["agent"]?.stringValue, unread: tab["unread"] == true,
+        agent: tabAgent, unread: tab["unread"] == true,
         activity: tab["chatStatus"]?["status"]?.stringValue.map(OrcaSidebarIndex.activity),
         completedAt: tab["unreadAt"]?.doubleValue
       )
@@ -99,12 +114,14 @@ public struct OrcaWorkspace: Identifiable, Equatable, Sendable {
         agent["hasLivePty"]?.boolValue != true, agent["kind"]?.stringValue != "terminal",
         seen.insert(session).inserted
       else { return nil }
+      let rowAgent = agent.agentIdentifier(
+        preferring: ["agentType", "agent", "agentKind", "provider", "harness", "backend"])
       return OrcaBotChatRow(
         id: session,
         title: agent["conversationName"]?.stringValue?.nonEmpty ?? agent["displayName"]?.stringValue
-          ?? agent["agentType"]?.stringValue,
+          ?? rowAgent,
         lastActivityAt: agent["updatedAt"]?.doubleValue ?? 0, lastAsked: nil,
-        lastSaid: nil, home: false, closed: false, agent: agent["agentType"]?.stringValue,
+        lastSaid: nil, home: false, closed: false, agent: rowAgent,
         unread: agent["activity"]?["unread"] == true, activity: OrcaSidebarIndex.agentActivity(agent),
         completedAt: agent["state"] == "done" ? agent["stateStartedAt"]?.doubleValue : nil
       )
@@ -148,6 +165,9 @@ public struct OrcaProject: Identifiable, Equatable, Sendable {
   public let icon: OrcaProjectIcon?
   public let badgeColor: String?
   public let iconID: String?
+  /// Repositories of this project on the host it was read from, without those that host only reaches over
+  /// SSH. A new worktree starts from one, so a project without any worktree can still get its first.
+  public let repositories: [String]
 }
 
 public struct WorkspaceCatalog: Equatable, Sendable {
@@ -204,7 +224,15 @@ public struct WorkspaceCatalog: Equatable, Sendable {
         id: key, name: names[key] ?? key, workspaces: groups[key] ?? [],
         icon: icon.icon,
         badgeColor: row?["badgeColor"]?.stringValue ?? row?["color"]?.stringValue ?? icon.color,
-        iconID: icon.id)
+        iconID: icon.id, repositories: Self.repositories(row, trees: groups[key] ?? [], repos: repos))
+    }
+  }
+
+  private static func repositories(_ row: JSONValue?, trees: [OrcaWorkspace], repos: RepoIndex) -> [String] {
+    let named = row?["sourceRepoIds"]?.stringArrayValue ?? []
+    var seen = Set<String>()
+    return (named + trees.compactMap(\.repoId)).filter {
+      !$0.isEmpty && repos.isHere($0) && seen.insert($0).inserted
     }
   }
 
@@ -221,6 +249,7 @@ public struct OrcaTerminal: Identifiable, Equatable, Sendable {
   public let id: String
   public let incarnation: String?
   public let ptyID: String?
+  /// The tab and the pane it is in, or was in before Orca let go of them.
   public let tabID: String?
   public let leafID: String?
   public var paneKey: String? {
@@ -237,15 +266,24 @@ public struct OrcaTerminal: Identifiable, Equatable, Sendable {
   public let unverifiable: Bool
   public let connected: Bool
   public let writable: Bool
+  /// No tab of Orca holds it. It runs all the same, and takes input.
+  public let orphaned: Bool
 
   public init?(_ raw: JSONValue) {
     guard let handle = raw["handle"]?.stringValue, !handle.isEmpty,
-      let worktree = raw["worktreeId"]?.stringValue, raw["orphaned"]?.boolValue != true
+      let worktree = raw["worktreeId"]?.stringValue
     else { return nil }
     id = handle
     workspace = .init(host: raw["executionHostId"]?.stringValue ?? "unknown", worktree: worktree)
-    tabID = raw["tabId"]?.stringValue?.nonEmpty
-    leafID = raw["leafId"]?.stringValue?.nonEmpty
+    orphaned = raw["orphaned"] == true
+    // The tab of an orphan is called `pty:…`, which says nothing. The pane it started in comes separately.
+    let origin = raw["recordedPaneKey"]?.stringValue?.split(separator: ":") ?? []
+    func place(_ field: String, _ index: Int) -> String? {
+      if let id = raw[field]?.stringValue?.nonEmpty, !id.hasPrefix("pty:") { return id }
+      return origin.count == 2 ? String(origin[index]) : nil
+    }
+    tabID = place("tabId", 0)
+    leafID = place("leafId", 1)
     ptyID = raw["ptyId"]?.stringValue?.nonEmpty
     incarnation = raw["incarnationId"]?.stringValue?.nonEmpty ?? ptyID
     title = raw["paneTitle"]?.stringValue?.nonEmpty ?? raw["title"]?.stringValue?.nonEmpty ?? "Terminal"
@@ -258,6 +296,7 @@ public struct OrcaTerminal: Identifiable, Equatable, Sendable {
       && raw["exited"] != true && raw["exitedAt"]?.doubleValue == nil && raw["exitCode"]?.intValue == nil
       && raw["status"] != "exited" && raw["status"] != "closed" && raw["hasLivePty"] != false
     writable = raw["writable"]?.boolValue == true && connected && !unverifiable
+    guard connected || !orphaned else { return nil }
   }
 
   /// terminal.list only carries the worktree root. Enrich a copy for display, preserving PTY identity.
@@ -269,10 +308,11 @@ public struct OrcaTerminal: Identifiable, Equatable, Sendable {
     return copy
   }
 
+  /// The pane counts only while both sides know it. A terminal can lose its tab and run on.
   public func isSameProcess(as other: Self) -> Bool {
     id == other.id && workspace == other.workspace && ptyID != nil && ptyID == other.ptyID
       && incarnation != nil && incarnation == other.incarnation
-      && tabID == other.tabID && leafID == other.leafID
+      && (paneKey == nil || other.paneKey == nil || paneKey == other.paneKey)
   }
 }
 

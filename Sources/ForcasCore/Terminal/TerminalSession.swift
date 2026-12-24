@@ -38,6 +38,7 @@ public final class TerminalSession: ObservableObject {
     let screen: TerminalScreen
     let decoder: TerminalDecoder
     let state: TerminalLiveState
+    let palette: TerminalPalette
     let until: ContinuousClock.Instant
   }
 
@@ -58,8 +59,12 @@ public final class TerminalSession: ObservableObject {
   var activeMultiplexSlot: UInt32? { subscription?.slot }
   private var streamID: UInt32?
   private var decoder: TerminalDecoder?
+  /// Draws the final frame. It gets no more output, only new colours.
+  private var finalDecoder: TerminalDecoder?
   private var viewport: TerminalViewport?
   private var cellSize = TerminalCellSize.fallback
+  @Published public private(set) var palette = TerminalPalette.dark
+  private var recolor: Task<Void, Never>?
   private var reflow: Task<Void, Never>?
   private var output: Task<Void, Never>?
   private var input: Task<Void, Never>?
@@ -217,6 +222,7 @@ public final class TerminalSession: ObservableObject {
       decoder = cached.decoder
       screen = cached.screen
       liveState = cached.state
+      if cached.palette != palette { repaint() }
     }
     attach(terminal)
   }
@@ -320,7 +326,7 @@ public final class TerminalSession: ObservableObject {
                 self.decoder = TerminalDecoder(
                   stream: stream, token: token,
                   scrollOffset: self.screen.flatMap { $0.atBottom ? nil : $0.scrollOffset },
-                  cellSize: self.cellSize, previousState: self.liveState)
+                  cellSize: self.cellSize, palette: self.palette, previousState: self.liveState)
               }
               self.streamID = stream
               self.inspectForeground()
@@ -465,6 +471,31 @@ public final class TerminalSession: ObservableObject {
       guard let self, self.generation == id, self.controlling, let viewport = self.viewport else { return }
       self.resize = nil
       self.sendDimensions(viewport)
+    }
+  }
+
+  /// Changes the colours in place: the text and the scroll position stay, and a program that follows light
+  /// and dark hears about it.
+  public func use(_ next: TerminalPalette) {
+    guard next != palette else { return }
+    palette = next
+    repaint()
+  }
+
+  private func repaint() {
+    recolor?.cancel()
+    guard let decoder = decoder ?? finalDecoder else { return }
+    let next = palette
+    recolor = Task { [weak self] in
+      guard let result = try? await decoder.use(next), let self, !Task.isCancelled else { return }
+      if self.finalDecoder === decoder {
+        self.finalFrame = result.screen
+        return
+      }
+      guard self.decoder === decoder else { return }
+      // Only the one who types answers for the terminal.
+      if !result.notice.isEmpty, self.controlling { self.send(.input, bytes: result.notice, reply: true) }
+      if self.screen != nil { self.present(result.screen) }
     }
   }
 
@@ -679,9 +710,11 @@ public final class TerminalSession: ObservableObject {
     guard problem.retryable, let chosen = selection, transport != nil else {
       let previous = selection
       let last = problem == .ended || problem == .readOnly ? screen : nil
+      let painter = last == nil ? nil : decoder
       retire(remember: false)
       selection = previous
       finalFrame = last
+      finalDecoder = painter
       issue = problem
       return
     }
@@ -751,7 +784,7 @@ public final class TerminalSession: ObservableObject {
         if recentDirectories.count > 8 { recentDirectories.removeLast() }
         retained.insert(
           .init(
-            terminal: selection, screen: screen, decoder: decoder, state: liveState,
+            terminal: selection, screen: screen, decoder: decoder, state: liveState, palette: palette,
             until: .now + .seconds(120)), at: 0)
         if retained.count > 2 { retained.removeLast() }
         evict?.cancel()
@@ -763,6 +796,7 @@ public final class TerminalSession: ObservableObject {
     }
     liveState = TerminalLiveState()
     decoder = nil
+    finalDecoder = nil
     finalFrame = nil
     screen = nil
     issue = nil

@@ -16,20 +16,11 @@ public struct GroupRetention: Equatable, Sendable {
     case worktree(source: String, host: String, id: String)
     case host(String)
   }
-  public private(set) var pinned: [Key]
   public private(set) var retained: Key?
   public private(set) var generation: UInt64 = 0
 
-  public init(pinned: [Key] = []) {
-    var seen = Set<Key>()
-    self.pinned = pinned.filter { seen.insert($0).inserted }
-  }
-  public func visible(_ key: Key, count: Int) -> Bool {
-    count > 0 || pinned.contains(key) || key == retained
-  }
-  public func ordered<Element>(_ items: [Element], key: (Element) -> Key) -> [Element] {
-    items.sorted { (pinned.firstIndex(of: key($0)) ?? Int.max) < (pinned.firstIndex(of: key($1)) ?? Int.max) }
-  }
+  public init() {}
+  public func visible(_ key: Key, count: Int) -> Bool { count > 0 || key == retained }
   @discardableResult
   public mutating func sidebarAction() -> UInt64 {
     generation &+= 1
@@ -38,16 +29,7 @@ public struct GroupRetention: Equatable, Sendable {
   }
   public mutating func didClose(_ key: Key, remaining: Int, action: UInt64) {
     guard action == generation else { return }
-    retained = remaining == 0 && !pinned.contains(key) ? key : nil
-  }
-  public mutating func toggle(_ key: Key, count: Int) {
-    sidebarAction()
-    if let index = pinned.firstIndex(of: key) {
-      pinned.remove(at: index)
-      if count == 0 { retained = key }
-    } else {
-      pinned.insert(key, at: 0)
-    }
+    retained = remaining == 0 ? key : nil
   }
 }
 

@@ -227,39 +227,29 @@ final class WorkerRenderingTests: XCTestCase {
   }
 }
 
-extension ChatStreamPolishTests {
-  @MainActor
-  func testRenderWorkerDockAndApprovals() async throws {
-    guard let folder = ProcessInfo.processInfo.environment["FORCAS_CHAT_STREAM_RENDER_DIR"] else { return }
-    _ = NSApplication.shared
-    let directory = URL(fileURLWithPath: folder, isDirectory: true)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    let turn = try WorkerFixtures.turn()
-    let callbacks = WorkerFixtures.callbacks()
-    let entry = try XCTUnwrap(turn.workerState.approvals.first)
-    let receipt = try WorkerFixtures.approval("a", closed: true)
-    for scheme in [ColorScheme.light, .dark] {
-      try await capture("worker-dock", scheme: scheme, in: directory, spacing: 10) {
-        LiveStrip(turn: turn)
-        WorkerDockRoster(roster: WorkerRoster(turn), state: turn.workerState, callbacks: callbacks)
-        WorkerApprovalReceipt(entry: receipt, callbacks: callbacks)
-        WorkerApprovalCard(entry: entry, state: turn.workerState, callbacks: callbacks)
-      }
-      try await capture("worker-idle", scheme: scheme, in: directory) {
-        ChatTranscript(
-          rows: [
-            ChatRow(
-              item: .init(
-                itemId: "answer", sequence: 1,
-                kind: .assistantMessage(text: "Tests completed.", isStreaming: false)))
-          ], turn: turn, callbacks: callbacks
-        ).frame(height: 380)
-      }
-    }
-  }
-}
-
 extension WorkerRenderingTests {
+  func testOnlyWorkersAtWorkAreCounted() throws {
+    let rows = [
+      ("a", "worker", "running"), ("b", "worker", "starting"), ("c", "worker", "stopping"),
+      ("d", "worker", "saving"), ("e", "worker", "waiting"), ("f", "worker", "needs-you"),
+      ("g", "worker", "unavailable"), ("h", "agent", "running"), ("i", "command", "running"),
+      ("j", "monitor", "running")
+    ]
+    var turn = ChatTurnIndicator()
+    turn.workerState.dockAvailable = true
+    turn.workerState.dockIdentities = try rows.map { row in
+      try XCTUnwrap(
+        WorkerDockIdentity([
+          "id": .string(row.0), "dispatchId": .string(row.0), "kind": .string(row.1),
+          "state": .string(row.2)
+        ]))
+    }
+    XCTAssertEqual(WorkerRoster(turn).rows.count, rows.count)
+    XCTAssertEqual(WorkerRoster(turn).running, 3)
+    turn.workerState.approvals = [try WorkerFixtures.approval("a")]
+    XCTAssertEqual(WorkerRoster(turn).running, 2, "It waits for a person")
+  }
+
   func testPriorityPluralizationAndClosedDockIgnoreLaggingSessions() throws {
     var turn = try WorkerFixtures.turn()
     let mira = try WorkerFixtures.approval("a")
@@ -303,13 +293,11 @@ extension WorkerRenderingTests {
     XCTAssertEqual(state.receipts.map(\.id), [second.id])
   }
 
-  func testRosterAndApprovalsShareAvailableHeight() {
-    let roster = ChatDockMetrics(height: 588, composer: 92, workers: true, expanded: true, requests: 0)
-    XCTAssertEqual(roster.roster, 280)
-    XCTAssertEqual(roster.approvals, 0)
-    let both = ChatDockMetrics(height: 588, composer: 180, workers: true, expanded: true, requests: 6)
-    XCTAssertLessThanOrEqual(both.roster + both.approvals, 588 - 180 - 40 - 80)
-    XCTAssertLessThan(both.approvals, 196)
+  func testDecisionsOfWorkersLeaveTheTailReadable() {
+    XCTAssertEqual(ChatDockMetrics(height: 588, composer: 92, requests: 0).approvals, 0)
+    XCTAssertEqual(ChatDockMetrics(height: 588, composer: 180, requests: 6).approvals, 196)
+    XCTAssertEqual(ChatDockMetrics(height: 380, composer: 180, requests: 1).approvals, 120)
+    XCTAssertEqual(ChatDockMetrics(height: 200, composer: 180, requests: 1).approvals, 48)
   }
 
   func testSubagentsCannotInflateWorkerDock() throws {

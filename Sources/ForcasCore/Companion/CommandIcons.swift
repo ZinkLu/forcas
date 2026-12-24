@@ -2,29 +2,157 @@ import Foundation
 import OrcaProtocol
 
 public enum CommandIcons {
+  /// Bundled resource names keyed to their ACP entry, or the product ID for non-ACP marks.
   public static let agents: [String: String] = [
-    "claude": "claude-acp", "codex": "codex-acp", "gemini": "gemini",
-    "antigravity": "antigravity-acp", "cursor": "cursor", "kimi": "kimi",
-    "copilot": "github-copilot-cli", "goose": "goose", "qwen": "qwen-code", "opencode": "opencode"
+    "aider": "aider",
+    "amazon-q": "amazon-q",
+    "amp": "amp-acp",
+    "ante": "ante",
+    "antigravity": "antigravity-acp",
+    "augment": "auggie",
+    "autohand": "autohand",
+    "blackbox": "blackbox",
+    "bob": "bob",
+    "claude": "claude-acp",
+    "cline": "cline",
+    "codebuddy": "codebuddy-code",
+    "codebuff": "codebuff",
+    "codex": "codex-acp",
+    "command-code": "command-code",
+    "continue": "continue",
+    "copilot": "github-copilot-cli",
+    "cortex-code": "cortex-code",
+    "corust-agent": "corust-agent",
+    "crow-cli": "crow-cli",
+    "crush": "crush",
+    "cursor": "cursor",
+    "deepagents": "deepagents",
+    "devin": "devin",
+    "dimcode": "dimcode",
+    "dirac": "dirac",
+    "droid": "factory-droid",
+    "dsh": "dsh",
+    "fast-agent": "fast-agent",
+    "freebuff": "freebuff",
+    "gemini": "gemini",
+    "gitlab-duo": "gitlab-duo",
+    "glm-acp-agent": "glm-acp-agent",
+    "goose": "goose",
+    "grok": "grok-build",
+    "harn": "harn",
+    "hermes": "hermes",
+    "jcode": "jcode",
+    "junie": "junie",
+    "kilo": "kilo",
+    "kimchi": "kimchi",
+    "kimi": "kimi-code",
+    "kiro": "kiro",
+    "mimo-code": "mimo-code",
+    "minimax-code": "minimax-code",
+    "minion-code": "minion-code",
+    "mistral-vibe": "mistral-vibe",
+    "muse": "muse-code",
+    "nova": "nova",
+    "omp": "omp",
+    "openclaude": "openclaude",
+    "openclaw": "openclaw",
+    "opencode": "opencode",
+    "openhands": "openhands",
+    "pi": "pi-acp",
+    "plandex": "plandex",
+    "poolside": "poolside",
+    "prime-agent": "prime-agent",
+    "qoder": "qoder",
+    "qwen": "qwen-code",
+    "roo": "roo",
+    "rovo": "rovo",
+    "sigit": "sigit",
+    "stakpak": "stakpak",
+    "sweep": "sweep",
+    "tabby": "tabby",
+    "trae": "trae",
+    "v0": "v0",
+    "vtcode": "vtcode",
+    "warp": "warp",
+    "windsurf": "windsurf",
+    "zcode": "zcode",
+    "zed": "zed"
   ]
+
   private static let aliases = [
-    "claude-code": "claude", "claudecode": "claude", "codex-cli": "codex",
-    "cursor-agent": "cursor", "gemini-cli": "gemini", "agy": "antigravity",
-    "github-copilot": "copilot", "opencode-go": "opencode"
+    "dst": "dsh", "zcode-cli": "zcode", "cbc": "codebuddy", "traecli": "trae",
+    "qoderclicn": "qoder", "qodercn": "qoder", "mimo": "mimo-code",
+    "claude-code": "claude", "claudecode": "claude", "claude-agent-teams": "claude",
+    "claude-cli": "claude", "anthropic": "claude", "codex-cli": "codex", "openai": "codex",
+    "openai-codex": "codex", "cursor-agent": "cursor", "cursor-cli": "cursor", "gemini-cli": "gemini",
+    "google-gemini": "gemini", "gemini-code": "gemini", "agy": "antigravity", "agy-cli": "antigravity",
+    "google-agy": "antigravity", "google-antigravity": "antigravity", "anti-gravity": "antigravity",
+    "antigravity-cli": "antigravity", "antigravity-agent": "antigravity", "antigravity-ide": "antigravity",
+    "github-copilot": "copilot", "copilot-cli": "copilot", "opencode-go": "opencode",
+    "opencode-cli": "opencode", "opencode2": "opencode", "opencode-2": "opencode",
+    "opencode-v2": "opencode", "open-code": "opencode", "pi-coding-agent": "pi", "pi-cli": "pi",
+    "pi-agent": "pi", "oh-my-pi": "omp",
+    "deepseek": "dsh", "deepseek-harness": "dsh", "dsh-tui": "dsh", "dsb": "dsh",
+    "zai": "zcode", "z.ai": "zcode", "z-code": "zcode", "grok-cli": "grok", "xai": "grok",
+    "aug": "augment", "augment-code": "augment", "ampcode": "amp", "amp-cli": "amp",
+    "sourcegraph-amp": "amp", "factory": "droid",
+    "factory-cli": "droid", "kilocode": "kilo", "kilo-code": "kilo", "kiro-cli": "kiro",
+    "roo-code": "roo", "roocode": "roo", "mistral": "mistral-vibe", "vibe": "mistral-vibe",
+    "qoder-cn": "qoder", "qodercli": "qoder", "qoder-cli": "qoder", "qoder-cli-china": "qoder",
+    "kimi-cli": "kimi", "moonshot": "kimi", "moonshot-ai": "kimi", "charm": "crush",
+    "autohand-code": "autohand", "omp-cli": "omp", "claude-code-cli": "claude",
+    "qwen-cli": "qwen", "rovo-dev": "rovo", "rovodev": "rovo", "amazonq": "amazon-q",
+    "amazon-q-developer": "amazon-q", "q-chat": "amazon-q", "blackbox-ai": "blackbox",
+    "open-hands": "openhands", "hermes-agent": "hermes", "minimax": "minimax-code",
+    "glm": "glm-acp-agent", "cn": "continue", "continue-cli": "continue"
   ]
+
+  private static let registryNames = Dictionary(uniqueKeysWithValues: agents.map { ($1, $0) })
+
   public static func agent(_ id: String?) -> String? {
-    guard let id = id?.lowercased(), !id.isEmpty else { return nil }
-    if agents[id] != nil { return id }
-    if let alias = aliases[id] { return alias }
-    return agents.first { $0.value == id }?.key
+    guard let id = id?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !id.isEmpty else {
+      return nil
+    }
+    let key = id.replacingOccurrences(of: "_", with: "-").replacingOccurrences(of: " ", with: "-")
+    return agents[key] != nil ? key : aliases[key] ?? registryNames[key]
+  }
+
+  /// Unrecognized IDs are eligible only for registry lookup, never arbitrary bundle paths.
+  public static func registryID(_ agent: String) -> String? {
+    if let key = self.agent(agent) { return agents[key] }
+    let id = agent.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    guard (1...96).contains(id.utf8.count),
+      id.allSatisfy({
+        $0.isASCII && ($0.isLetter || $0.isNumber || "-_".contains($0))
+      })
+    else { return nil }
+    return id
   }
 
   public static func name(_ command: String?, detectedAgent: String? = nil) -> String {
     if let provider = agent(detectedAgent) { return provider }
     guard let command else { return "terminal" }
-    for part in command.split(whereSeparator: \.isWhitespace) {
+    let parts = command.split(whereSeparator: \.isWhitespace)
+    for (index, part) in parts.enumerated() {
       if part.contains("=") || part.hasPrefix("-") { continue }
       let name = (String(part) as NSString).lastPathComponent.lowercased()
+      if index + 1 < parts.count {
+        let subcommand = parts[index + 1]
+        switch (name, subcommand) {
+        case ("orca", "claude-teams"), ("orca-dev", "claude-teams"), ("orca-ide", "claude-teams"):
+          return "claude"
+        case ("acli", "rovodev"): return "rovo"
+        case ("gh", "copilot"): return "copilot"
+        case ("q", "chat"): return "amazon-q"
+        default: break
+        }
+      }
+      if ["npx", "bunx", "uvx"].contains(name),
+        let package = parts.dropFirst(index + 1).first(where: { !$0.hasPrefix("-") })
+      {
+        let tool = package.split(separator: "/").last?.split(separator: "@").first
+        if let tool, let provider = agent(String(tool)) { return provider }
+      }
       if let provider = agent(name) { return provider }
       switch name {
       case "sudo", "command", "exec", "env", "time", "nohup", "nice", "arch", "caffeinate": continue
@@ -122,7 +250,7 @@ public actor AgentIconRegistry {
       guard let id = agent["id"]?.stringValue, let source = agent["icon"]?.stringValue,
         let url = URL(string: source), valid(url), url.pathExtension.lowercased() == "svg"
       else { continue }
-      urls[id] = url
+      urls[id.lowercased()] = url
     }
     return urls
   }
@@ -154,7 +282,7 @@ public actor AgentIconRegistry {
   }
 
   public func icon(for agent: String) async -> Data? {
-    guard let key = CommandIcons.agent(agent), let id = CommandIcons.agents[key] else { return nil }
+    guard let id = CommandIcons.registryID(agent) else { return nil }
     if let request = downloads[id] { return await request.value }
     let url = directory.appendingPathComponent(id + ".svg")
     let saved = (try? Data(contentsOf: url)).flatMap { Self.isSVG($0) ? $0 : nil }

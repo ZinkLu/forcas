@@ -22,6 +22,13 @@ public final class SessionWorkersFeed {
     self.interval = interval
   }
 
+  /// Goes on where a visit to the same chat stops.
+  convenience init(continuing last: SessionWorkersFeed, client: any OrcaUnaryRpcTransport) {
+    self.init(session: last.session, client: client)
+    workers = last.workers
+    refresh()
+  }
+
   func refresh(newRow: Bool = false) {
     guard !stopped, !newRow || !notices else { return }
     timer?.cancel()

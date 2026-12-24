@@ -14,8 +14,8 @@ extension ForcasStore {
   func run(_ command: ChatCommand, draft: ChatDraft) async {
     let text = draft.text
     guard draft === activeDraft, let source = activeSessionId, let agent = followUpAgent,
-      let client = transport, !isActiveSessionWorking, !draft.pendingResponse, !draft.submitting,
-      !waitingForAction, draft.action == nil, allowsChatActions, draft.queue.cards.isEmpty,
+      let client = transport, !expectsReply, !draft.submitting, !waitingForAction,
+      draft.action == nil, allowsChatActions, draft.queue.cards.isEmpty,
       draft.attachments.items.isEmpty, draft.textAttachments.isEmpty,
       text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == command.rawValue
     else {
@@ -39,13 +39,7 @@ extension ForcasStore {
         draft.actionError = "No forkable response in this chat."
         return
       }
-      let selector: String
-      if navigation.sidebar == .bots, let bot = selectedBot, bot.hostId == "local" {
-        let folder = bot.folderWorkspaceId
-        selector = folder.hasPrefix("folder:") ? folder : "folder:" + folder
-      } else if let workspace = focusedWorkspace, workspace.id.host == "local" {
-        selector = "id:" + workspace.id.worktree
-      } else {
+      guard let selector = chatWorkspace?.selector else {
         draft.actionError = "Workspace unavailable."
         return
       }
@@ -68,20 +62,7 @@ extension ForcasStore {
         }
         if draft.text == text { draft.text = "" }
         guard selection == selectionID, epoch == connectionID, draft === activeDraft else { return }
-        let row = OrcaBotChatRow(
-          id: id, title: "Fork", lastActivityAt: Date().timeIntervalSince1970 * 1000,
-          lastAsked: nil, lastSaid: nil, home: false, closed: false, agent: agent)
-        if let bot = selectedBotId, navigation.sidebar == .bots {
-          if !activeBotChats.contains(where: { $0.sessionID == id }) { activeBotChats.insert(row, at: 0) }
-          outline.install(activeBotChats, botID: bot)
-        } else if let key = navigation.worktreeID {
-          if !navigation.projectChats.contains(where: { $0.id == id }) {
-            navigation.currentTabs.append(.init(chat: row))
-          }
-          outline.install(navigation.currentTabs, tree: key)
-        }
-        chatRedirects.send((source, id))
-        await selectChat(sessionId: id)
+        await showSibling(id, title: "Fork", agent: agent)
       } catch { draft.actionError = "Couldn’t confirm the fork. Check Orca." }
     }
   }

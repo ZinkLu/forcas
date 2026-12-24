@@ -28,7 +28,7 @@ public final class BotItemQuestions {
         let response = try? await client.call(
           method: "bots.items.owner.show", params: ["item": .string(uid), "newest": true],
           timeoutSeconds: 8),
-        !Task.isCancelled, let item = response["item"].flatMap(BotItemQuestionState.init), item.uid == uid
+        !Task.isCancelled, let item = BotItemQuestionState(reply: response), item.uid == uid
       else { return nil }
       return item
     }
@@ -40,17 +40,8 @@ public final class BotItemQuestions {
     return item
   }
 
-  func changed(_ event: JSONValue) {
-    guard !observed.isEmpty else { return }
-    if let kinds = event["kinds"]?.stringArrayValue, !kinds.isEmpty, !kinds.contains("items") { return }
-    if let named = event["itemUids"]?.objectValue,
-      let bots = event["kindBots"]?["items"]?.stringArrayValue ?? event["botIds"]?.stringArrayValue,
-      !bots.isEmpty, bots.allSatisfy({ named[$0]?.stringArrayValue != nil }),
-      observed.isDisjoint(with: bots.flatMap({ named[$0]?.stringArrayValue ?? [] }))
-    {
-      return
-    }
-    invalidate()
+  func changed(_ change: OrcaBotChange) {
+    if !observed.isEmpty, change.touches(observed) { invalidate() }
   }
 
   func invalidate() {
@@ -74,8 +65,18 @@ public final class BotItemQuestions {
 
 extension ForcasStore {
   public func botQuestionState(for uid: String, in feeds: ChatWorkerFeeds) async -> BotItemQuestionState? {
-    guard currentVisit(feeds), let client = transport else { return nil }
+    guard currentVisit(feeds), let client = wsClient else { return nil }
+    // The card asks what may be answered here only once it has something to ask.
+    async let ready: Void = botItems.prepareOnce()
     let item = await feeds.questions.read(uid, client: client)
+    await ready
     return currentVisit(feeds) ? item : nil
+  }
+
+  /// Sends what was chosen for one question. The chat, the pop-up and the drawer share how it stands
+  /// through `botItems.answer(to:of:)`, and none of them shows it as answered before the host does.
+  public func answerItem(_ uid: String, _ question: BotItemQuestion, _ picks: [BotItemPick]) async {
+    await botItems.send(picks, to: question, of: uid)
+    chat.workerFeeds?.questions.invalidate()
   }
 }

@@ -30,6 +30,8 @@ public struct QueueStrip: View {
   @State private var scope = UUID()
   @State private var destination: String?
   @State private var moving = false
+  /// Messages on their way out. A second click must not send one twice.
+  @State private var sending: Set<String> = []
   private var spring: Animation? { reduce ? nil : .spring(duration: 0.24, bounce: 0.1) }
 
   public init(_ cards: [OrcaQueueCard], working: Bool, actions: QueueActions = .init()) {
@@ -72,10 +74,12 @@ public struct QueueStrip: View {
   @ViewBuilder
   private func card(_ row: OrcaQueueCard) -> some View {
     let first = row.id == cards.first?.id
-    let movable = expanded && cards.count > 1 && actions.move != nil && row.isPersonal && !moving
+    let isSending = sending.contains(row.id)
+    let movable =
+      expanded && cards.count > 1 && actions.move != nil && row.isPersonal && !moving && !isSending
     let content = HStack(spacing: 8) {
       if movable {
-        Image(systemName: "line.3.horizontal").font(.system(size: 11)).foregroundStyle(glass.tertiary)
+        DesignIcon("grip-vertical").foregroundStyle(glass.tertiary)
           .frame(width: 16, height: 24).contentShape(Rectangle())
           .draggable(QueueDrag(scope: scope, message: row.id)) {
             preview(row).padding(8).glassBox(glass.overlay)
@@ -85,33 +89,27 @@ public struct QueueStrip: View {
           .accessibilityAction(named: "Move down") { shift(row, by: 1) }
           .help("Drag to reorder")
       }
-      badge(row, first: first)
+      badge(row, first: first, isSending: isSending)
       preview(row)
       HStack(spacing: 4) {
         if row.isPersonal || row.waitingAgentMail, actions.editable(row) {
-          chip("pencil", "Edit") { actions.edit(row) }
+          icon("edit", "Edit") { actions.edit(row) }
         }
-        if row.isPersonal || row.waitingAgentMail, actions.sendable(row) {
-          chip(
-            working ? "arrow.turn.up.right" : "arrow.up", working ? "Steer now" : "Send now",
-            label: actions.resume == nil && actions.pause == nil ? (working ? "Steer" : "Send") : nil
-          ) {
-            Task { await actions.send(row) }
-          }
+        switch QueueDelivery(row, working: working, actions: actions) {
+        case .sendNow: icon("send-up", "Send now") { send(row) }
+        case let delivery?: word(delivery.title) { send(row) }
+        case nil: EmptyView()
         }
         if first, let resume = actions.resume {
-          chip("play", "Resume queue", label: "Resume") { Task { await resume() } }
-        } else if first, let pause = actions.pause, !row.paused {
-          chip("pause", "Pause queue", label: "Pause") { Task { await pause() } }
+          word("Resume") { Task { await resume() } }
         }
         if row.isPersonal || row.waitingAgentMail, actions.removable(row) {
-          chip("xmark", "Remove") { Task { await actions.remove(row) } }
-        } else if !row.isPersonal && row.id != actions.editingID {
-          OpenInOrca(action: actions.openOrca)
+          icon("x-close", "Remove") { Task { await actions.remove(row) } }
         }
       }.fixedSize()
     }.padding(.horizontal, 12).frame(height: 40)
-      .background(destination == row.id ? glass.track : .clear)
+      .background(destination == row.id ? glass.groupInset : .clear)
+      .opacity(isSending ? 0.45 : 1).disabled(isSending)
     if movable {
       content.dropDestination(for: QueueDrag.self) { items, point in
         guard items.count == 1, let source = items.first?.source(in: cards, scope: scope, target: row)
@@ -132,20 +130,24 @@ public struct QueueStrip: View {
       .foregroundStyle(glass.secondary).frame(maxWidth: .infinity, alignment: .leading).help(row.text)
   }
 
+  static func state(of row: OrcaQueueCard) -> String {
+    if row.failed { return "Failed" }
+    if row.state == .returned { return "Returned" }
+    if row.fromAgent { return "Agent mail" }
+    return row.steering ? "Steer" : "Queued"
+  }
+
   @ViewBuilder
-  private func badge(_ row: OrcaQueueCard, first: Bool) -> some View {
-    let title =
-      row.failed
-      ? "Failed"
-      : row.state == .returned
-        ? "Returned"
-        : row.fromAgent ? "Agent mail" : row.steering ? "Steer" : "Queued"
+  private func badge(_ row: OrcaQueueCard, first: Bool, isSending: Bool) -> some View {
+    let title = isSending ? "Sending" : Self.state(of: row)
     let expandable = first && cards.count > 1
     let mark = HStack(spacing: 4) {
       Text(verbatim: first ? "\(title) · \(cards.count)" : title)
-      if expandable { Image(systemName: expanded ? "chevron.down" : "chevron.right").font(.system(size: 9)) }
+      if expandable {
+        DesignIcon(expanded ? "chevron-down" : "chevron-right").foregroundStyle(glass.secondary)
+      }
     }.font(.chat(10)).foregroundStyle(row.failed ? glass.error : glass.primary)
-      .padding(.horizontal, 8).frame(height: 20).glassBox(glass.track, radius: 8)
+      .padding(.horizontal, 8).frame(height: 20).glassBox(glass.accentPrimarySoft, radius: 8)
       .fixedSize()
     if expandable {
       Button {
@@ -173,20 +175,25 @@ public struct QueueStrip: View {
     }
   }
 
-  private func chip(_ icon: String, _ name: String, label: String? = nil, action: @escaping () -> Void)
-    -> some View
-  {
+  private func send(_ row: OrcaQueueCard) {
+    guard sending.insert(row.id).inserted else { return }
+    Task {
+      await actions.send(row)
+      sending.remove(row.id)
+    }
+  }
+
+  private func icon(_ glyph: String, _ name: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
-      HStack(spacing: 4) {
-        if let label {
-          Text(verbatim: label).font(.chat(11, medium: true))
-        } else {
-          Image(systemName: icon).font(.system(size: 11))
-        }
-      }.foregroundStyle(label == nil ? glass.secondary : glass.primary)
-        .padding(.horizontal, label == nil ? 0 : 8).frame(minWidth: 24, minHeight: 24)
-        .glassBox(label == nil ? .clear : glass.track, radius: 8)
+      DesignIcon(glyph).foregroundStyle(glass.secondary).frame(width: 24, height: 24)
     }.composerControl().accessibilityLabel(name).help(name)
+  }
+
+  private func word(_ title: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Text(verbatim: title).font(.chat(11, medium: true)).foregroundStyle(glass.primary)
+        .padding(.horizontal, 8).frame(height: 24).glassBox(glass.accentPrimarySoft, radius: 8)
+    }.composerControl()
   }
 }
 
@@ -220,7 +227,7 @@ public struct QueueEditor: View {
     VStack(alignment: .leading, spacing: 8) {
       if let issue { Text(verbatim: issue).font(.system(size: 11)).foregroundStyle(glass.error) }
       HStack(spacing: 8) {
-        Image(systemName: "pencil").foregroundStyle(glass.secondary)
+        DesignIcon("edit").foregroundStyle(glass.secondary)
         ComposerEditor(
           text: $text, handle: editor, editable: held && !saving, placeholder: "Queued message",
           maxLines: 5,

@@ -37,9 +37,10 @@ struct JumpIdentity {
     switch target {
     case .bot(let source, let bot, let chat):
       let group = store.snapshot.bots.first { $0.id == .bot(source: source, bot: bot, chat: nil) }
-      let agent = group?.rows.first { $0.id == target }?.agent ?? group?.header.agent
-      if chat != nil, let name = CommandIcons.agent(agent) {
-        icon = .asset(name)
+      let isMain = chat == nil || group?.main?.id == target
+      let agent = group?.entries.first { $0.id == target }?.agent ?? (isMain ? group?.header.agent : nil)
+      if chat != nil {
+        icon = .harness(agent)
       } else {
         avatar = group?.header
       }
@@ -188,7 +189,7 @@ struct QuickJump: View {
     } label: {
       HStack(spacing: 8) {
         if let row = identity.avatar {
-          Avatar(row: row, size: 18, highlighted: active, pip: false).frame(width: 16, height: 16)
+          Avatar(row: row, size: 16)
         } else {
           IdentityGlyph(icon: identity.icon, size: 16).foregroundStyle(
             active ? glass.primary : glass.secondary)
@@ -223,22 +224,5 @@ struct JumpTag: View {
         .padding(.horizontal, primary ? 8 : 0).frame(height: 20)
         .glassBox(primary ? glass.sheetSubtle : .clear, radius: 4, stroke: primary ? glass.subtle : .clear)
     }.help(detail)
-  }
-}
-
-/// Offers its content at most `limit` points and keeps the content's own width. A max-width frame
-/// would stretch a short tag to the limit, and a fixed size would let a long one overflow.
-private struct TagWidth: Layout {
-  let limit: CGFloat
-
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    guard let content = subviews.first else { return .zero }
-    return content.sizeThatFits(.init(width: min(proposal.width ?? limit, limit), height: proposal.height))
-  }
-
-  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    subviews.first?.place(
-      at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
-      proposal: .init(width: bounds.width, height: bounds.height))
   }
 }

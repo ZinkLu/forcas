@@ -15,6 +15,8 @@ public struct WorkspaceDocument: Equatable, Sendable, Identifiable {
   public let cached: Bool
   public let bytes: Int
   public let revision: String?
+  /// Its writer replaces whatever anyone else changes in it.
+  public let isReadOnly: Bool
   public var name: String { path.last ?? "" }
   public var suffix: String { (name as NSString).pathExtension.lowercased() }
   public var text: String? {
@@ -23,7 +25,7 @@ public struct WorkspaceDocument: Equatable, Sendable, Identifiable {
   }
   public init(
     id: UUID = UUID(), path: [String], content: Content, url: URL?, cached: Bool, bytes: Int,
-    revision: String? = nil
+    revision: String? = nil, isReadOnly: Bool = false
   ) {
     self.id = id
     self.path = path
@@ -32,6 +34,7 @@ public struct WorkspaceDocument: Equatable, Sendable, Identifiable {
     self.cached = cached
     self.bytes = bytes
     self.revision = revision
+    self.isReadOnly = isReadOnly
   }
 }
 
@@ -41,15 +44,42 @@ public struct WorkspaceExplorerService: Sendable {
   let root: String
   let cache: RemoteFileCache
   let localScope: FileScope?
+  /// Names in the root folder that open without being editable.
+  let readOnly: Set<String>
+  /// The way to these files for uploads and downloads. Nil when they are on this Mac, or only to look at.
+  private(set) var place: TransferPlace?
   public init(
     transport: any WorkspaceFileTransport, host: String, root: String, cache: RemoteFileCache = .shared,
-    localScope: FileScope? = nil
+    localScope: FileScope? = nil, readOnly: Set<String> = []
   ) {
     self.transport = transport
     self.host = host
     self.root = root
     self.cache = cache
     self.localScope = localScope
+    self.readOnly = readOnly
+  }
+
+  /// Orca serves no files of the SSH hosts below it, so only its own disk can be reached.
+  func reached(
+    by dial: (@MainActor () -> any OrcaStreamingRpcTransport)?, in workspace: OrcaWorkspace.Key
+  ) -> WorkspaceExplorerService {
+    guard let dial, workspace.host == "local" else { return self }
+    var next = self
+    next.place = TransferPlace(host: host, workspace: workspace, dial: dial) { [self] path, revision, size in
+      await cache.lookup(cacheKey(path, revision: revision), size: Int(size))
+    }
+    return next
+  }
+
+  /// Where a path that the host itself resolved lies in this folder. Nil: outside of it.
+  func locate(_ path: String) async throws -> [String]? {
+    guard let files = transport as? OrcaFileClient else { return nil }
+    return try await files.locate(path)
+  }
+
+  private func isReadOnly(_ path: [String]) -> Bool {
+    path.count == 1 && readOnly.contains { $0.caseInsensitiveCompare(path[0]) == .orderedSame }
   }
 
   public func children(at path: [String]) async throws -> [WorkspaceFile] {
@@ -140,11 +170,50 @@ public struct WorkspaceExplorerService: Sendable {
     }
     return .init(
       path: path, content: content, url: url, cached: existing != nil, bytes: info.size,
-      revision: info.revision)
+      revision: info.revision, isReadOnly: isReadOnly(path))
+  }
+
+  /// A picture that a page of this folder names. Nothing outside of the folder is read.
+  func picture(
+    _ source: String, beside page: [String], limit: Int
+  ) async throws -> OrcaVisualImages.Picture {
+    typealias Failure = OrcaVisualImages.Failure
+    var name = OrcaVisualImages.plain(source)
+    name = name.removingPercentEncoding ?? name
+    if name.lowercased().hasPrefix("file://") { name = String(name.dropFirst(7)) }
+    var path = Array(page.dropLast())
+    if OrcaHostPath.isAbsolute(name) {
+      guard let inside = OrcaHostPath.relative(name, to: root) else { throw Failure.missing }
+      path = inside.split(separator: "/").map(String.init)
+    } else {
+      for part in name.split(separator: "/") where part != "." {
+        if part != ".." {
+          path.append(String(part))
+        } else if path.popLast() == nil {
+          throw Failure.missing
+        }
+      }
+    }
+    do {
+      guard !path.isEmpty, path.allSatisfy(OrcaFileClient.valid) else { throw Failure.missing }
+      guard try await transport.stat(path).size <= limit else { throw Failure.tooLarge }
+      let document = try await read(path, status: nil)
+      let suffix = document.suffix
+      let type = suffix == "svg" ? "svg+xml" : suffix == "jpg" ? "jpeg" : suffix
+      if let url = document.url {
+        return .init(type: "image/" + type, data: try Data(contentsOf: url, options: .mappedIfSafe))
+      }
+      guard let text = document.text else { throw Failure.unavailable }
+      return .init(type: "image/" + type, data: Data(text.utf8))
+    } catch OrcaRpcError.rpcError(_, _, _) {
+      throw Failure.missing
+    } catch let error where error is OrcaFileProblem || error is WorkspaceFileError {
+      throw Failure.missing
+    }
   }
 
   func save(_ doc: WorkspaceDocument, text: String, status: String? = nil) async throws -> WorkspaceDocument {
-    guard let baseline = doc.text else { throw OrcaFileProblem.unsupported }
+    guard let baseline = doc.text, !doc.isReadOnly else { throw OrcaFileProblem.unsupported }
     guard text.utf8.count <= 8_388_608 else { throw OrcaFileProblem.large }
     let before = try await transport.stat(doc.path)
     try await transport.save(doc.path, baseline: baseline, content: text)
@@ -161,15 +230,34 @@ public struct WorkspaceExplorerService: Sendable {
 }
 
 extension ForcasStore {
-  public func explorer(for workspace: OrcaWorkspace, source: String) -> WorkspaceExplorerService? {
+  public func explorer(
+    for workspace: OrcaWorkspace, source: String, readOnly: Set<String> = []
+  ) -> WorkspaceExplorerService? {
     guard let transport, connectionStatus.isConnected, navigation.routeIssue(for: workspace.id) == nil else {
       return nil
     }
     let scope = FileScope(workspace: workspace, runtimeIsLocal: runtimeIsLocal)
-    return .init(
-      transport: OrcaFileClient(transport, workspace: workspace.id),
-      host: remoteIdentity?.base64EncodedString() ?? source, root: workspace.path ?? workspace.id.worktree,
-      localScope: scope.localRoot != nil ? scope : nil)
+    return WorkspaceExplorerService(
+      transport: OrcaFileClient(transport, workspace: workspace.id), host: transferHost ?? source,
+      root: workspace.path ?? workspace.id.worktree, localScope: scope.localRoot != nil ? scope : nil,
+      readOnly: readOnly
+    ).reached(by: transferDial(), in: workspace.id)
+  }
+
+  /// A Bot's own folder. It opens before the workspace list names it, from its id alone.
+  func explorer(for bot: OrcaBot, source: String) -> WorkspaceExplorerService? {
+    // Orca writes these again as soon as they differ from what it wants.
+    let generated: Set = ["AGENTS.md", "CLAUDE.md", "bot.json"]
+    if let folder = navigation.catalog?.workspace(for: bot) {
+      return explorer(for: folder, source: source, readOnly: generated)
+    }
+    guard let transport, connectionStatus.isConnected, let key = bot.folderKey, key.host == "local" else {
+      return nil
+    }
+    return WorkspaceExplorerService(
+      transport: OrcaFileClient(transport, workspace: key), host: transferHost ?? source, root: key.worktree,
+      readOnly: generated
+    ).reached(by: transferDial(), in: key)
   }
 }
 
@@ -215,6 +303,36 @@ public final class WorkspaceExplorer: ObservableObject {
 
   public init() {}
 
+  public var isBound: Bool { service != nil }
+  var place: TransferPlace? { service?.place }
+  /// Finder only ever gets paths of these.
+  var isOnThisMac: Bool { service?.localScope != nil }
+
+  func isPackage(_ path: [String]) -> Bool { service?.localScope?.isPackage(path) == true }
+
+  /// Asked again for each click, because the disk may have changed since the listing.
+  /// - Parameter path: From the root of these files. Empty for the root itself.
+  /// - Throws: `WorkspaceFileError`
+  public func finderTarget(_ path: [String] = []) async throws -> FinderTarget {
+    guard let scope = service?.localScope else { throw WorkspaceFileError.remote }
+    return try await scope.finderTarget(path)
+  }
+
+  /// The whole path on the computer the file is on, for the clipboard. Nil while Orca has not named the
+  /// folder's own.
+  public func fullPath(of path: [String]) -> String? {
+    guard let root = service?.root, OrcaHostPath.isAbsolute(root) || root == "~" else { return nil }
+    return path.reduce(root, OrcaHostPath.join)
+  }
+
+  /// A page of these files with the pictures it names, for a view that can read none of them.
+  public func filled(_ html: String, at path: [String]) async -> String {
+    guard let service else { return html }
+    return await OrcaVisualImages.fill(html, climbs: true) { source, limit in
+      try await service.picture(source, beside: path, limit: limit)
+    }
+  }
+
   public func changed(_ state: Bool, in documentID: UUID) {
     guard document?.id == documentID else { return }
     editRevision &+= 1
@@ -249,7 +367,8 @@ public final class WorkspaceExplorer: ObservableObject {
     close()
   }
 
-  public func bind(_ next: WorkspaceExplorerService?) async {
+  /// - Parameter listing: False when only one file of it is wanted.
+  public func bind(_ next: WorkspaceExplorerService?, listing: Bool = true) async {
     guard !dirty, !saving, !Task.isCancelled else { return }
     cancelLoading()
     generation = UUID()
@@ -262,7 +381,7 @@ public final class WorkspaceExplorer: ObservableObject {
     issue = nil
     dirty = false
     saving = false
-    await refresh()
+    if listing { await refresh() }
   }
 
   public func refresh() async {

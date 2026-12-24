@@ -1,17 +1,10 @@
 import AppKit
 import Combine
 import ForcasCore
+import Observation
 import OrcaProtocol
 import QuartzCore
 import SwiftUI
-
-extension NSScreen {
-  var displayGeometry: DisplayGeometry {
-    .init(
-      frame: frame, visible: visibleFrame, scale: backingScaleFactor, safeTop: safeAreaInsets.top,
-      leftArea: auxiliaryTopLeftArea, rightArea: auxiliaryTopRightArea)
-  }
-}
 
 enum IslandPresentation {
   case notch, sticky, window
@@ -22,51 +15,131 @@ enum IslandPresentation {
     case .window: .window
     }
   }
+  /// ⌥Space. The small panel grows into the window.
+  var toggled: Self { self == .window ? .notch : .window }
+
+  enum Closing { case content, panel, notch }
+  /// What ⌘W closes. The window closes one thing after the other in itself.
+  var closing: Closing {
+    switch self {
+    case .window: .content
+    case .sticky: .panel
+    case .notch: .notch
+    }
+  }
 }
 
 /// All motion here uses global screen coordinates. A display link is active only for the
 /// spring, and each frame updates the visible content inside an already expanded NSPanel.
 @MainActor
 final class IslandWindowController: NSObject {
-  struct Drag {
+  private struct Drag {
+    enum Subject {
+      case notch(DockDrag, DockDrag.Sample?)
+      case window(IslandPose, WindowDragSample?)
+    }
+    /// The shape changes over time, not over distance, while the hand goes on moving it.
+    struct Morph {
+      let from: IslandPose
+      let pointer: CGPoint
+      let began: CFTimeInterval
+    }
+
     let start: CGPoint
-    let initial: IslandPose
-    let docked: Bool
+    var subject: Subject
     var last: CGPoint
     var time: CFTimeInterval
     var velocity: CGPoint = .zero
-    var sample: IslandDragSample?
     var display: DisplayGeometry
+    var morph: Morph?
+    let signpost: ForcasSignposts.Interval
+  }
+
+  /// Where the notch rests. It is kept while only its content changes.
+  private struct Berth {
+    let placement: DockPlacement
+    let metrics: DockMetrics
+    let host: DockHost
+    /// The end with the Bots.
+    let lead: CGFloat
+    var rect: CGRect
+    /// The notch as it was when the panel unfolded from it. The panel does not follow its length.
+    var opened: CGRect?
+  }
+
+  /// One pull at a side or a corner of the window.
+  private struct Stretch {
+    let grip: WindowGrip
+    let start: CGPoint
+    let initial: CGRect
+  }
+
+  /// One live drag on the left sidebar or right drawer divider.
+  private struct DividerDrag {
+    let side: CompanionColumnSizing.DividerSide
+    let startX: CGFloat
+    let initialWidth: CGFloat
+    let otherWidth: CGFloat
+    let windowWidth: CGFloat
+    let railOpacity: CGFloat
+    var liveWidth: CGFloat
+    var collapseProgress: CGFloat = 0
+    var hasMoved = false
+    var didCollapse = false
   }
 
   let ui: CompanionUI
   let state: CanvasState
   let panel: IslandPanel
   let host: IslandHost
+  private let barInk = MenuBarInk()
+  /// The display of the window. The notch can be on another one.
   private var active: DisplayGeometry
-  private var anchor: CGPoint?
+  private var place = WindowPlace()
+  private var berth: Berth?
   private var link: CADisplayLink?
   private var animation: IslandTransition?
   private var transitionSignpost: ForcasSignposts.Interval?
   private var drag: Drag?
+  private var stretch: Stretch?
+  private var dividerDrag: DividerDrag?
+  /// The grip under the pointer.
+  private var hoveredGrip: WindowGrip?
+  /// The column divider under the pointer.
+  private var hoveredDivider: CompanionColumnSizing.DividerSide?
+  /// Failsafe monitor installed only while dragging a divider so mouseUp outside the window never sticks.
+  private var dividerMouseUpMonitor: Any?
+  private var cursorRectsDisabled = false
+  /// The panel moves because this controller moves it.
+  private var isPresenting = false
   private var press: (point: CGPoint, time: CFTimeInterval)?
   private weak var previousResponder: NSView?
   private var observers = Set<AnyCancellable>()
   private var reflow: Task<Void, Never>?
-  private var presentation = IslandPresentation.window
+  private(set) var presentation = IslandPresentation.window
   var expanded: Bool { presentation == .window }
   var sticky: Bool { presentation == .sticky }
   private var outsideClick: Any?
-  private var profile: IndicatorProfile { IndicatorProfile(ui.store) }
+  /// When the small panel opened, in the time of events.
+  private var opened: TimeInterval = 0
+  /// Nothing gets shorter while the pointer is on it, and for a moment after.
+  private var keepsLength = false
+  private var leaving: Task<Void, Never>?
   private var rect: CGRect { state.sample.pose.frame }
   private var screens: [DisplayGeometry] { NSScreen.screens.map(\.displayGeometry) }
   private var isReduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+  #if DEBUG
+    var onDevStateChange: (() -> Void)?
+    private var devInitiallyHidden = false
+  #endif
 
   init?(ui: CompanionUI) {
     guard let display = (NSScreen.main ?? NSScreen.screens.first)?.displayGeometry else { return nil }
     self.ui = ui
     active = display
-    let frame = display.companion(minimal: ui.store.minimal, files: ui.store.showingFiles)
+    let frame = place.frame(
+      minimal: ui.store.minimal, files: ui.store.showingFiles,
+      sidebar: ui.store.sidebarWidth, drawer: ui.store.drawerWidth, on: display)
     state = CanvasState(.expanded(frame, layout: ui.companion))
     panel = IslandPanel(rect: frame)
     host = IslandHost(rootView: PanelCanvas(state: state, files: ui.store.files, ui: ui))
@@ -76,73 +149,137 @@ final class IslandWindowController: NSObject {
     host.frame = CGRect(origin: .zero, size: frame.size)
     panel.contentView = host
     panel.route = { [weak self] event in self?.handle(event) ?? false }
+    barInk.onChange = { [weak self] in
+      guard let self else { return }
+      state.look.bar = barInk.scheme
+    }
+    ui.previews.companion = { [weak self] in self?.rect }
     ui.onClose = { [weak self] in self?.hide() }
     ui.onMinimize = { [weak self] in self?.collapse() }
+    ui.onZoom = { [weak self] in self?.zoom() }
     ui.onSticky = { [weak self] in self?.toggleSticky() }
+    ui.onMove = { [weak self] in self?.moveNotch(to: $0) }
     ui.onExpand = { [weak self] in self?.expand() }
     ui.onToggle = { [weak self] in self?.toggle() }
     ui.onResize = { [weak self] in self?.resize() }
     ui.onDrag = { [weak self] in self?.trackDrag() }
     ui.onRelease = { [weak self] in self?.endDrag() }
     ui.onOverlayChange = { [weak self] old, next in self?.updateFocus(from: old, to: next) }
-    NotificationCenter.default.addObserver(
+    host.onPointer = { [weak self] in self?.trackPointer() }
+    host.onTurn = { [weak self] in self?.ui.store.turnSlot() }
+    settleSize()
+    observe()
+  }
+
+  private func observe() {
+    let center = NotificationCenter.default
+    for name in [NSWindow.didResizeNotification, NSWindow.didMoveNotification] {
+      center.addObserver(self, selector: #selector(frameChanged), name: name, object: panel)
+    }
+    center.addObserver(
       self, selector: #selector(resignedKey), name: NSWindow.didResignKeyNotification, object: panel)
     ui.store.$snapshot.removeDuplicates().map { _ in () }
       .merge(
         with: ui.store.subscriptions.objectWillChange, ui.store.$minimal.map { _ in () },
-        ui.store.$showingFiles.map { _ in () }
+        ui.store.$showingFiles.map { _ in () }, ui.store.$slotPage.map { _ in () },
+        ui.store.$notchPlace.map { _ in () }
+      )
+      .merge(
+        with: ui.store.$sidebarWidth.dropFirst().map { _ in () },
+        ui.store.$drawerWidth.dropFirst().map { _ in () }
       )
       .sink { [weak self] in self?.scheduleReflow() }.store(in: &observers)
-    NotificationCenter.default.addObserver(
+    NSApplication.shared.publisher(for: \.currentSystemPresentationOptions).dropFirst()
+      .sink { [weak self] _ in self?.scheduleReflow() }.store(in: &observers)
+    watchWorkers()
+    center.addObserver(
       self, selector: #selector(topologyChanged),
       name: NSApplication.didChangeScreenParametersNotification, object: nil)
-    NSWorkspace.shared.notificationCenter.addObserver(
+    let workspace = NSWorkspace.shared.notificationCenter
+    workspace.addObserver(
       self, selector: #selector(topologyChanged),
       name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
-    NSWorkspace.shared.notificationCenter.addObserver(
-      self, selector: #selector(systemWillSleep),
-      name: NSWorkspace.willSleepNotification, object: nil)
-    NSWorkspace.shared.notificationCenter.addObserver(
-      self, selector: #selector(systemDidWake),
-      name: NSWorkspace.didWakeNotification, object: nil)
+    workspace.addObserver(
+      self, selector: #selector(accessibilityChanged),
+      name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+    workspace.addObserver(
+      self, selector: #selector(systemWillSleep), name: NSWorkspace.willSleepNotification, object: nil)
+    workspace.addObserver(
+      self, selector: #selector(systemDidWake), name: NSWorkspace.didWakeNotification, object: nil)
+  }
+
+  /// The number of Workers changes the length of the notch.
+  private func watchWorkers() {
+    withObservationTracking {
+      _ = ui.store.fleet.running
+    } onChange: { [weak self] in
+      Task { @MainActor [weak self] in
+        self?.scheduleReflow()
+        self?.watchWorkers()
+      }
+    }
   }
 
   func start() {
     ui.store.start()
+    #if DEBUG
+      if devInitiallyHidden {
+        devInitiallyHidden = false
+        return
+      }
+      if presentation == .notch {
+        panel.orderFront(nil)
+        return
+      }
+    #endif
     panel.makeKeyAndOrderFront(nil)
   }
   func stop() {
     leaveSticky()
+    cancelDrag()
+    barInk.follow(false)
     link?.invalidate()
     link = nil
-    if let interval = transitionSignpost {
-      ForcasSignposts.end(interval)
-      transitionSignpost = nil
-    }
+    endSignpost()
     observers.removeAll()
     reflow?.cancel()
+    leaving?.cancel()
     NotificationCenter.default.removeObserver(self)
     NSWorkspace.shared.notificationCenter.removeObserver(self)
     panel.route = nil
+    ui.previews.closeAll()
     panel.orderOut(nil)
     ui.store.stop()
   }
   func toggle() {
-    if panel.isVisible && expanded { collapse() } else { expand() }
+    if panel.isVisible, presentation.toggled == .notch { collapse() } else { expand() }
   }
   func expand() {
     let changed = !expanded || !panel.isVisible
-    drag = nil
+    cancelDrag()
+    if sticky, let berth { openWindow(over: berth) }
     leaveSticky()
     presentation = .window
     panel.acceptsKeyboard = true
+    ui.store.didLeaveNotch()
     ui.store.setVisible(true)
     if changed { animate(to: expandedPose()) }
     panel.makeKeyAndOrderFront(nil)
     NSApp.activate()
     // Arriving at a writable chat puts the keyboard in its composer, unless something else holds it.
     if changed { ui.requestComposerFocus() }
+    #if DEBUG
+      onDevStateChange?()
+    #endif
   }
+
+  /// The window grows out of the small panel, from the middle of its upper side.
+  private func openWindow(over berth: Berth) {
+    show(on: berth.metrics.display)
+    let small = berth.metrics.panel(from: berth.opened ?? berth.rect, on: berth.host)
+    if !place.isEnlarged { place.drop(at: .init(x: small.midX, y: small.maxY)) }
+  }
+
   func toggleSticky() {
     switch presentation.tappingNotch {
     case .window: return
@@ -151,47 +288,94 @@ final class IslandWindowController: NSObject {
       return
     case .sticky: presentation = .sticky
     }
+    let target = ui.store.panelTarget
+    let switches = target != nil && ui.store.selection != target
+    ui.showsPanel = true
     panel.acceptsKeyboard = true
-    ui.store.setVisible(true)
-    if ui.store.selection?.session == nil, ui.store.files.document == nil,
-      let target = ui.store.snapshot.recentChat
-    {
+    var next = moor()
+    next.opened = next.rect
+    berth = next
+    ui.store.didLeaveNotch(opening: target)
+    ui.store.setVisible(true, resume: !switches)
+    if let target, switches {
       ui.select(target)
+    } else {
+      ui.requestComposerFocus()
     }
-    animate(to: indicatorPose())
+    opened = ProcessInfo.processInfo.systemUptime
+    animate(to: foldedPose())
     panel.makeKeyAndOrderFront(nil)
     NSApp.activate()
+    installOutsideClickMonitor()
+    #if DEBUG
+      onDevStateChange?()
+    #endif
+  }
+
+  private func installOutsideClickMonitor() {
+    guard outsideClick == nil else { return }
     outsideClick = NSEvent.addGlobalMonitorForEvents(matching: [
       .leftMouseDown, .rightMouseDown, .otherMouseDown
-    ]) { [weak self] _ in
-      MainActor.assumeIsolated {
-        guard let self, self.sticky else { return }
-        self.collapse()
-      }
+    ]) { [weak self] event in
+      let time = event.timestamp
+      MainActor.assumeIsolated { self?.clickedOutside(at: NSEvent.mouseLocation, time: time) }
     }
   }
 
+  /// The click that opened the panel does not close it, and neither does one on the panel itself.
+  func clickedOutside(at point: CGPoint, time: TimeInterval) {
+    guard sticky, time > opened, !shows(point) else { return }
+    collapse()
+  }
+
+  /// The same click also brings Forcas to the front. While that goes on, the keyboard can leave the panel
+  /// for a moment, and that is not the person going somewhere else.
+  static func isSettling(since opened: TimeInterval, at time: TimeInterval) -> Bool { time - opened < 0.5 }
+
+  /// Whether something is drawn at this point of the display.
+  private func shows(_ point: CGPoint) -> Bool {
+    let sample = state.sample
+    let local = CGPoint(x: point.x - sample.canvas.minX, y: sample.canvas.maxY - point.y)
+    return sample.pose.contains(local, in: sample.canvas)
+  }
+
   private func leaveSticky() {
-    if sticky { presentation = .notch }
+    if sticky {
+      ui.show(nil)
+      presentation = .notch
+    }
+    ui.showsPanel = false
+    berth?.opened = nil
     if let outsideClick {
       NSEvent.removeMonitor(outsideClick)
       self.outsideClick = nil
     }
   }
 
+  /// Folding the panel gives a terminal back to whoever uses it elsewhere.
+  private func releaseTerminal() {
+    let terminal = ui.store.session.terminal
+    if sticky, terminal.controlling { terminal.setControl(false) }
+  }
+
   func collapse() {
     guard expanded || sticky else { return }
-    drag = nil
+    cancelDrag()
     ui.show(nil)
     ui.cancelComposerFocus()
-    if expanded { rememberAnchor() }
+    if expanded { place.keep(destination) }
+    releaseTerminal()
     leaveSticky()
     presentation = .notch
     releaseKeyboard()
+    ui.store.didEnterNotch()
     ui.store.setVisible(false)
-    animate(to: indicatorPose())
+    animate(to: foldedPose())
+    #if DEBUG
+      onDevStateChange?()
+    #endif
   }
-  /// The indicator never takes typing. `resignKey()` is only AppKit's notification hook and
+  /// The notch never takes typing. `resignKey()` is only AppKit's notification hook and
   /// leaves the panel key, so keystrokes would still reach a hidden composer, terminal or
   /// editor. Drop the first responder and give activation back to the app the user came from.
   private func releaseKeyboard() {
@@ -200,29 +384,152 @@ final class IslandWindowController: NSObject {
     if NSApp.isActive { NSApp.deactivate() }
   }
   func hide() {
-    drag = nil
+    cancelDrag()
     ui.show(nil)
     ui.cancelComposerFocus()
-    if expanded { rememberAnchor() }
+    if expanded { place.keep(destination) }
+    releaseTerminal()
     leaveSticky()
     panel.orderOut(nil)
     ui.store.setVisible(false)
     if let target = animation?.destination { finish(target) }
+    #if DEBUG
+      onDevStateChange?()
+    #endif
   }
-  private func rememberAnchor() {
-    let source = animation?.destination.frame ?? rect
-    anchor = .init(x: source.midX, y: source.maxY)
-  }
-  private func expandedPose() -> IslandPose {
-    .expanded(
-      active.companion(minimal: ui.store.minimal, files: ui.store.showingFiles, anchor: anchor),
-      layout: ui.companion)
+  /// Where the window stands, or where it is on its way to.
+  private var destination: CGRect { animation?.destination.frame ?? rect }
+
+  /// The green button. The window never becomes a full screen Space of its own.
+  private func zoom() {
+    guard expanded, drag == nil, stretch == nil, dividerDrag == nil else { return }
+    ui.show(nil)
+    place.zoom(from: destination)
+    animate(to: expandedPose(), spring: .zoom)
+    #if DEBUG
+      onDevStateChange?()
+    #endif
   }
 
-  private func indicatorPose() -> IslandPose {
-    let notch = profile.rect(on: active)
-    return .indicator(notch, sticky: sticky ? active.stickyChat(below: notch) : nil)
+  /// Another display does not know the place that the window had on this one.
+  private func show(on display: DisplayGeometry) {
+    if display.frame != active.frame { place.changeDisplay() }
+    active = display
   }
+
+  /// The columns are laid out for the size that the window gets.
+  private func expandedPose() -> IslandPose {
+    let frame = place.frame(
+      minimal: ui.store.minimal, files: ui.store.showingFiles,
+      sidebar: ui.store.sidebarWidth, drawer: ui.store.drawerWidth, on: active)
+    let size = place.hasOwnSize ? frame.size : nil
+    if ui.enlarged != size { ui.enlarged = size }
+    if ui.isCentered != place.isEnlarged { ui.isCentered = place.isEnlarged }
+    return .expanded(frame, layout: ui.companion)
+  }
+
+  // MARK: - The notch and its panel
+
+  private func measure(_ display: DisplayGeometry) -> DockMetrics {
+    DockMetrics(display, bar: MenuBar.state(on: display), others: screens.map(\.frame))
+  }
+
+  /// Reads the displays and the menu bar again each time, because neither of them tells of every change.
+  @discardableResult
+  private func moor() -> Berth {
+    let screens = self.screens
+    let main = screens.first ?? active
+    let (display, placement) = (ui.store.notchPlace ?? .first(on: main)).resolved(on: screens, main: main)
+    let metrics = measure(display)
+    let extent = NotchExtent(ui.store.notch)
+    let host = placement.host(on: display, bar: metrics.bar)
+    let next: Berth
+    if var known = berth, known.placement == placement, known.metrics == metrics {
+      let rect = metrics.rest(extent, at: placement, lead: known.lead)
+      let isShorter = rect.width < known.rect.width || rect.height < known.rect.height
+      if !isShorter || !keepsLength || presentation != .notch { known.rect = rect }
+      next = known
+    } else {
+      let rect = metrics.rest(extent, at: placement)
+      next = Berth(
+        placement: placement, metrics: metrics, host: host,
+        lead: DockMetrics.lead(of: rect, on: placement.edge), rect: rect)
+    }
+    berth = next
+    updateLook(display)
+    return next
+  }
+
+  private func updateLook(_ display: DisplayGeometry) {
+    let width = display.notch?.width ?? 0
+    if state.look.housing != width { state.look.housing = width }
+  }
+
+  private func foldedPose() -> IslandPose {
+    let berth = moor()
+    guard sticky else { return .notch(berth.rect, on: berth.host) }
+    // Changes to the folded length must not restart an open chat or its switcher.
+    let anchor = berth.opened ?? berth.rect
+    let small = berth.metrics.panel(from: anchor, on: berth.host)
+    return .small(small, from: anchor, on: berth.host)
+  }
+
+  var notchEdge: DockEdge { moor().placement.edge }
+
+  /// The way without a drag, for the menu and for VoiceOver.
+  func moveNotch(to edge: DockEdge) {
+    let metrics = moor().metrics
+    let display = metrics.display
+    if edge == .top {
+      ui.store.keepNotch(at: .first(on: display))
+    } else {
+      let middle = DockPlacement(edge: edge, display: display.id)
+      let rest = metrics.rest(NotchExtent(ui.store.notch), at: middle)
+      ui.store.keepNotch(at: metrics.placement(edge, middle: edge.isVertical ? rest.midY : rest.midX))
+    }
+    if sticky { collapse() } else { resize() }
+    #if DEBUG
+      onDevStateChange?()
+    #endif
+  }
+
+  /// Hover, and the cursor at the sides and column dividers of the window.
+  private func trackPointer() {
+    let mouse = NSEvent.mouseLocation
+    updatePointerControls(at: mouse)
+    let isInside =
+      presentation == .notch && drag == nil && panel.isVisible && state.sample.isNotch && shows(mouse)
+    guard isInside != state.look.isHovered else { return }
+    state.look.isHovered = isInside
+    leaving?.cancel()
+    if isInside {
+      keepsLength = true
+      scheduleReflow()
+      return
+    }
+    leaving = Task { [weak self] in
+      do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+      self?.keepsLength = false
+      self?.resize()
+    }
+  }
+
+  /// Only the collapsed physical housing sits above the menu bar.
+  private func settleLevel() {
+    guard animation == nil, drag == nil else { return }
+    let next: NSWindow.Level
+    if expanded || sticky {
+      next = .floating
+    } else if let berth {
+      next = berth.host == .hardware ? .aboveMenuBar : .notch(on: berth.host)
+    } else {
+      next = .floating
+    }
+    if panel.level != next { panel.level = next }
+  }
+
+  /// A window shadow also traces the attached edge and leaves a dark seam across the join.
+  private func casts(_ pose: IslandPose) -> Bool { pose.outline.edge == nil }
 
   private func scheduleReflow() {
     guard reflow == nil else { return }
@@ -234,9 +541,12 @@ final class IslandWindowController: NSObject {
     }
   }
   func resize() {
-    guard panel.isVisible, drag == nil else { return }
-    let target = expanded ? expandedPose() : indicatorPose()
-    guard animation?.destination != target, animation != nil || state.sample.pose != target else { return }
+    guard panel.isVisible, drag == nil, stretch == nil, dividerDrag == nil else { return }
+    let target = expanded ? expandedPose() : foldedPose()
+    guard animation?.destination != target, animation != nil || state.sample.pose != target else {
+      settleLevel()
+      return
+    }
     animate(to: target)
   }
 
@@ -245,60 +555,98 @@ final class IslandWindowController: NSObject {
   }
 
   @objc private func systemDidWake(_ note: Notification) {
+    ui.store.systemDidWake()
     if (expanded || sticky) && panel.isVisible { ui.store.setVisible(true) }
   }
 
+  @objc private func accessibilityChanged(_ note: Notification) { scheduleReflow() }
+
   @objc private func topologyChanged(_ note: Notification) {
-    guard let next = MagneticSnapEngine.screen(at: .init(x: rect.midX, y: rect.midY), on: screens) else {
-      return
-    }
-    if drag != nil { drag = nil }
-    if next.frame != active.frame {
-      anchor = nil
-    }
-    active = next
+    let screens = self.screens
+    let middle = expanded ? CGPoint(x: rect.midX, y: rect.midY) : nil
+    let nearest = middle ?? CGPoint(x: active.frame.midX, y: active.frame.midY)
+    guard let next = MagneticSnapEngine.screen(at: nearest, on: screens) else { return }
+    cancelDrag()
+    show(on: next)
     // Screen removals must clamp immediately, before re-enabling pointer interaction.
-    let target = expanded ? expandedPose() : indicatorPose()
-    if !active.frame.intersects(rect) { finish(target) } else { resize() }
+    let target = expanded ? expandedPose() : foldedPose()
+    if screens.contains(where: { $0.frame.intersects(rect) }) { resize() } else { finish(target) }
   }
 
-  private func animate(to target: IslandPose, velocity: Double = 0) {
+  // MARK: - Motion
+
+  /// With a Space for each display, a panel shows on one of them only.
+  private func crossesDisplays(_ start: CGRect, _ end: CGRect) -> Bool {
+    let screens = self.screens
+    func home(_ frame: CGRect) -> CGRect? {
+      MagneticSnapEngine.screen(at: .init(x: frame.midX, y: frame.midY), on: screens)?.frame
+    }
+    return home(start) != home(end)
+  }
+
+  private func animate(to target: IslandPose, velocity: Double = 0, spring: IslandTransition.Spring? = nil) {
+    clearHoveredDivider()
     let origin = state.sample.pose
-    if target.companion == 0 { panel.level = .init(rawValue: NSWindow.Level.statusBar.rawValue + 1) }
+    if !expanded { settleSize() }
     if target == origin || !panel.isVisible {
       finish(target)
       return
     }
+    if target.companion == 0, origin.black > 0 || target.black > 0 {
+      panel.level = .aboveMenuBar
+    }
+    if target.host == .menuBar { barInk.follow(true) }
+    if !casts(target) { panel.hasShadow = false }
     let transition = IslandTransition(
-      from: origin, to: target, began: CACurrentMediaTime(), velocity: velocity, display: active,
-      reduced: isReduced)
+      from: origin, to: target, began: CACurrentMediaTime(), velocity: velocity,
+      display: expanded ? active : berth?.metrics.display ?? active, spring: spring,
+      reduced: isReduced || crossesDisplays(origin.frame, target.frame))
     animation = transition
-    if let previous = transitionSignpost { ForcasSignposts.end(previous) }
-    transitionSignpost = ForcasSignposts.begin("panel.transition")
+    endSignpost()
+    let isPanel = origin.panel > 0 || target.panel > 0
+    transitionSignpost = ForcasSignposts.begin(isPanel ? "notch.unfold" : "panel.transition")
     present(
       .init(
-        pose: transition.reduced ? target : origin, canvas: transition.canvas,
+        pose: transition.reduced ? target : origin,
+        canvas: transition.reduced ? target.footprint : transition.canvas,
         opacity: transition.reduced ? 0 : 1, transition: true,
         includesCompanion: transition.includesCompanion))
-    if link == nil {
-      let clock = host.displayLink(target: self, selector: #selector(step(_:)))
-      let maximum = Float(min(120, max(1, panel.screen?.maximumFramesPerSecond ?? 120)))
-      clock.preferredFrameRateRange = CAFrameRateRange(
-        minimum: min(60, maximum), maximum: maximum, preferred: maximum)
-      clock.add(to: .main, forMode: .common)
-      link = clock
-    }
+    startClock()
+  }
+
+  private func startClock() {
+    guard link == nil else { return }
+    let clock = host.displayLink(target: self, selector: #selector(step(_:)))
+    let maximum = Float(min(120, max(1, panel.screen?.maximumFramesPerSecond ?? 120)))
+    clock.preferredFrameRateRange = CAFrameRateRange(
+      minimum: min(60, maximum), maximum: maximum, preferred: maximum)
+    clock.add(to: .main, forMode: .common)
+    link = clock
+  }
+
+  private func stopClock() {
+    link?.invalidate()
+    link = nil
+  }
+
+  private func endSignpost() {
+    guard let interval = transitionSignpost else { return }
+    ForcasSignposts.end(interval)
+    transitionSignpost = nil
   }
 
   @objc private func step(_ clock: CADisplayLink) {
+    if drag?.morph != nil {
+      showDrag(at: clock.targetTimestamp)
+      return
+    }
     guard let animation else {
-      clock.invalidate()
-      link = nil
+      stopClock()
       return
     }
     if let pose = animation.pose(at: clock.targetTimestamp) {
       state.sample = .init(
-        pose: pose, canvas: animation.canvas,
+        pose: pose, canvas: state.sample.canvas,
         opacity: animation.reduced ? min(1, max(0, (clock.targetTimestamp - animation.began) / 0.16)) : 1,
         transition: true,
         includesCompanion: animation.includesCompanion)
@@ -308,20 +656,16 @@ final class IslandWindowController: NSObject {
   }
 
   private func finish(_ destination: IslandPose) {
-    link?.invalidate()
-    link = nil
+    stopClock()
     animation = nil
-    if let interval = transitionSignpost {
-      ForcasSignposts.end(interval)
-      transitionSignpost = nil
-    }
-    if destination.companion == 1 {
-      panel.level = .floating
-    } else {
-      panel.level = .init(rawValue: NSWindow.Level.statusBar.rawValue + 1)
-    }
+    endSignpost()
+    barInk.follow(destination.host == .menuBar)
     present(.init(pose: destination, canvas: destination.footprint))
+    panel.hasShadow = casts(destination)
     panel.invalidateShadow()
+    settleLevel()
+    settleSize()
+    trackPointer()
   }
 
   private func present(_ sample: CanvasState.Sample) {
@@ -329,7 +673,11 @@ final class IslandWindowController: NSObject {
     // layer animation may lag behind the display link, including on a mid-flight reversal.
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    defer { CATransaction.commit() }
+    isPresenting = true
+    defer {
+      isPresenting = false
+      CATransaction.commit()
+    }
     if panel.frame.size != sample.canvas.size {
       panel.setFrame(sample.canvas, display: false)
     } else if panel.frame.origin != sample.canvas.origin {
@@ -339,19 +687,418 @@ final class IslandWindowController: NSObject {
     host.layoutSubtreeIfNeeded()
   }
 
+  // MARK: - The size of the window
+
+  /// The system draws the cursors at the sides and lets tiling apps in only for a window that can change.
+  private func settleSize() {
+    let smallest = WindowPlace.smallest(
+      minimal: ui.store.minimal, files: ui.store.showingFiles,
+      sidebar: ui.store.sidebarWidth, drawer: ui.store.drawerWidth)
+    panel.allowSizes(from: expanded ? smallest : nil, to: active.visible.size)
+  }
+
+  private func findGrip(at point: CGPoint) -> WindowGrip? {
+    guard expanded, panel.isVisible, animation == nil, drag == nil, dividerDrag == nil else { return nil }
+    return WindowGrip(at: point, of: rect, radius: CompanionLayout.windowRadius)
+  }
+
+  private func findDivider(at point: CGPoint) -> CompanionColumnSizing.DividerSide? {
+    guard expanded, panel.isVisible, animation == nil, drag == nil, stretch == nil,
+      !ui.hasPresentation, ui.choices.active == nil, ui.rowDrag == nil
+    else { return nil }
+    guard rect.contains(point) else { return nil }
+    let localX = point.x - rect.minX
+    let localY = rect.maxY - point.y
+    guard localY > WindowGrip.reach, localY < rect.height - WindowGrip.reach else { return nil }
+    guard findGrip(at: point) == nil else { return nil }
+    let columns = state.sample.pose.viewport ?? CompanionViewport(ui.companion, size: rect.size)
+    let half = CompanionColumnSizing.dividerHitHalfWidth
+    if !ui.store.minimal, columns.railOpacity == 0, abs(localX - columns.leading) <= half {
+      return .left
+    }
+    if ui.store.showingFiles, columns.drawer > 0,
+      abs(localX - (rect.width - columns.drawer)) <= half
+    {
+      return .right
+    }
+    return nil
+  }
+
+  private func updatePointerControls(at point: CGPoint) {
+    if let stretch {
+      hoveredGrip = stretch.grip
+      clearHoveredDivider(restoreCursor: false)
+      stretch.grip.cursor.set()
+      return
+    }
+    if let activeDrag = dividerDrag {
+      hoveredGrip = nil
+      if !activeDrag.didCollapse { NSCursor.resizeLeftRight.set() }
+      return
+    }
+    let nextGrip = findGrip(at: point)
+    let nextDivider = nextGrip == nil ? findDivider(at: point) : nil
+    let wasHoveringControl = hoveredGrip != nil || hoveredDivider != nil
+    hoveredGrip = nextGrip
+    hoveredDivider = nextDivider
+    let nextFeedback: ColumnDividerFeedback = nextDivider.map { .init(phase: .hovered($0)) } ?? .idle
+    if ui.dividerFeedback != nextFeedback { ui.dividerFeedback = nextFeedback }
+    if let nextGrip {
+      nextGrip.cursor.set()
+    } else if nextDivider != nil {
+      NSCursor.resizeLeftRight.set()
+    } else if wasHoveringControl {
+      NSCursor.arrow.set()
+      panel.resetCursorRects()
+    }
+  }
+
+  private func clearHoveredDivider(restoreCursor: Bool = true) {
+    let wasHovered = hoveredDivider != nil
+    hoveredDivider = nil
+    if dividerDrag == nil, ui.dividerFeedback != .idle { ui.dividerFeedback = .idle }
+    if restoreCursor, wasHovered, stretch == nil, hoveredGrip == nil, dividerDrag == nil {
+      NSCursor.arrow.set()
+      panel.resetCursorRects()
+    }
+  }
+
+  private func disableDividerCursorRects() {
+    guard !cursorRectsDisabled else { return }
+    panel.disableCursorRects()
+    cursorRectsDisabled = true
+  }
+
+  private func enableDividerCursorRects() {
+    guard cursorRectsDisabled else { return }
+    cursorRectsDisabled = false
+    panel.enableCursorRects()
+    panel.resetCursorRects()
+  }
+
+  private func installDividerMouseUpMonitor() {
+    guard dividerMouseUpMonitor == nil else { return }
+    dividerMouseUpMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseUp]) { [weak self] _ in
+      MainActor.assumeIsolated { self?.endDividerDrag() }
+    }
+  }
+
+  private func removeDividerMouseUpMonitor() {
+    guard let monitor = dividerMouseUpMonitor else { return }
+    NSEvent.removeMonitor(monitor)
+    dividerMouseUpMonitor = nil
+  }
+
+  /// - Returns: Whether the press is on a side or a corner. Nothing under it gets the click then.
+  func beginStretch(at point: CGPoint) -> Bool {
+    guard stretch == nil, dividerDrag == nil, let grip = findGrip(at: point) else { return false }
+    // Their places come from the size. A dialog stays in the middle.
+    if ui.overlay?.dim != true { ui.show(nil) }
+    clearHoveredDivider(restoreCursor: false)
+    stretch = Stretch(grip: grip, start: point, initial: rect)
+    grip.cursor.set()
+    return true
+  }
+
+  func pull(to point: CGPoint) {
+    guard let stretch else { return }
+    let frame = stretch.grip.pull(
+      stretch.initial, by: CGVector(dx: point.x - stretch.start.x, dy: point.y - stretch.start.y),
+      smallest: WindowPlace.smallest(
+        minimal: ui.store.minimal, files: ui.store.showingFiles,
+        sidebar: ui.store.sidebarWidth, drawer: ui.store.drawerWidth),
+      on: active)
+    stretch.grip.cursor.set()
+    if frame != rect { take(frame, moving: true) }
+  }
+
+  func endStretch() {
+    guard stretch != nil else { return }
+    stretch = nil
+    finish(expandedPose())
+    #if DEBUG
+      onDevStateChange?()
+    #endif
+  }
+
+  private func take(_ frame: CGRect, moving: Bool = false) {
+    if frame.size == rect.size { place.drop(at: WindowPlace.top(of: frame)) } else { place.resize(to: frame) }
+    let pose = expandedPose()
+    present(.init(pose: pose, canvas: pose.footprint, moving: moving))
+  }
+
+  /// macOS or another app arranged the window. Without this the next change would put it back.
+  @objc private func frameChanged(_ note: Notification) {
+    guard !isPresenting, expanded, animation == nil, drag == nil, stretch == nil, dividerDrag == nil,
+      panel.frame != rect
+    else { return }
+    let frame = panel.frame
+    if let screen = MagneticSnapEngine.screen(at: .init(x: frame.midX, y: frame.midY), on: screens) {
+      show(on: screen)
+    }
+    take(frame)
+    panel.invalidateShadow()
+    settleSize()
+    #if DEBUG
+      onDevStateChange?()
+    #endif
+  }
+
+  /// The sides come before everything that lies under them.
+  private func stretches(_ event: NSEvent) -> Bool {
+    switch event.type {
+    case .leftMouseDown:
+      guard beginStretch(at: panel.convertPoint(toScreen: event.locationInWindow)) else { return false }
+      if !panel.isKeyWindow { panel.makeKeyAndOrderFront(nil) }
+    case .leftMouseDragged where stretch != nil: pull(to: NSEvent.mouseLocation)
+    case .leftMouseUp where stretch != nil:
+      pull(to: NSEvent.mouseLocation)
+      endStretch()
+    default: return false
+    }
+    return true
+  }
+
+  // MARK: - Column dividers
+
+  private func beginDividerDrag(_ side: CompanionColumnSizing.DividerSide, at screenPoint: CGPoint) {
+    let columns = state.sample.pose.viewport ?? CompanionViewport(ui.companion, size: rect.size)
+    let initialWidth: CGFloat
+    let otherWidth: CGFloat
+    switch side {
+    case .left:
+      initialWidth = columns.leading
+      otherWidth = ui.store.showingFiles ? columns.drawer : 0
+    case .right:
+      initialWidth = columns.drawer
+      otherWidth = columns.leading
+    }
+    if ui.overlay?.dim != true { ui.show(nil) }
+    hoveredDivider = side
+    dividerDrag = DividerDrag(
+      side: side, startX: screenPoint.x, initialWidth: initialWidth, otherWidth: otherWidth,
+      windowWidth: rect.width, railOpacity: columns.railOpacity, liveWidth: initialWidth)
+    ui.dividerFeedback = .init(phase: .dragging(side, collapseProgress: 0))
+    disableDividerCursorRects()
+    installDividerMouseUpMonitor()
+    NSCursor.resizeLeftRight.set()
+  }
+
+  private func updateDividerDrag(to screenPoint: CGPoint) {
+    guard var activeDrag = dividerDrag else { return }
+    if activeDrag.didCollapse { return }
+    NSCursor.resizeLeftRight.set()
+    let dx = screenPoint.x - activeDrag.startX
+    if !activeDrag.hasMoved && abs(dx) >= 1 { activeDrag.hasMoved = true }
+    let rawWidth = activeDrag.side == .left ? activeDrag.initialWidth + dx : activeDrag.initialWidth - dx
+    let result = CompanionColumnSizing.drag(
+      side: activeDrag.side, rawWidth: rawWidth, initialWidth: activeDrag.initialWidth,
+      totalWidth: activeDrag.windowWidth, otherWidth: activeDrag.otherWidth)
+    if result.shouldCollapse {
+      activeDrag.didCollapse = true
+      activeDrag.collapseProgress = 1
+      dividerDrag = activeDrag
+      enableDividerCursorRects()
+      hoveredDivider = nil
+      ui.dividerFeedback = .idle
+      NSCursor.arrow.set()
+      tap()
+      switch activeDrag.side {
+      case .left: ui.store.setMinimal(true)
+      case .right: ui.store.closeFilesDrawer()
+      }
+      animate(to: expandedPose())
+      #if DEBUG
+        onDevStateChange?()
+      #endif
+      return
+    }
+    let snapped = active.pixel(result.width)
+    activeDrag.liveWidth = snapped
+    activeDrag.collapseProgress = result.collapseProgress
+    dividerDrag = activeDrag
+    let feedback = ColumnDividerFeedback(
+      phase: .dragging(activeDrag.side, collapseProgress: result.collapseProgress))
+    if ui.dividerFeedback != feedback { ui.dividerFeedback = feedback }
+    let current = state.sample.pose.viewport ?? CompanionViewport(ui.companion, size: rect.size)
+    let viewport: CompanionViewport
+    switch activeDrag.side {
+    case .left:
+      viewport = CompanionViewport(
+        size: rect.size, leading: snapped, drawer: current.drawer,
+        expandedSidebar: snapped, expandedDrawer: current.expandedDrawer, railOpacity: 0)
+    case .right:
+      viewport = CompanionViewport(
+        size: rect.size, leading: current.leading, drawer: snapped,
+        expandedSidebar: current.expandedSidebar, expandedDrawer: snapped,
+        railOpacity: activeDrag.railOpacity)
+    }
+    var pose = state.sample.pose
+    pose.viewport = viewport
+    present(.init(pose: pose, canvas: pose.footprint, moving: true))
+  }
+
+  private func endDividerDrag() {
+    guard let finished = dividerDrag else { return }
+    removeDividerMouseUpMonitor()
+    dividerDrag = nil
+    hoveredDivider = nil
+    if ui.dividerFeedback != .idle { ui.dividerFeedback = .idle }
+    NSCursor.arrow.set()
+    enableDividerCursorRects()
+    if !finished.didCollapse {
+      if finished.hasMoved {
+        switch finished.side {
+        case .left: ui.store.setSidebarWidth(finished.liveWidth)
+        case .right: ui.store.setDrawerWidth(finished.liveWidth)
+        }
+      }
+      finish(expandedPose())
+      #if DEBUG
+        onDevStateChange?()
+      #endif
+    } else {
+      trackPointer()
+    }
+  }
+
+  private func cancelDividerDrag(restore: Bool) {
+    guard let activeDrag = dividerDrag else {
+      clearHoveredDivider()
+      return
+    }
+    removeDividerMouseUpMonitor()
+    enableDividerCursorRects()
+    dividerDrag = nil
+    hoveredDivider = nil
+    if ui.dividerFeedback != .idle { ui.dividerFeedback = .idle }
+    if restore && !activeDrag.didCollapse && expanded {
+      finish(expandedPose())
+    } else {
+      NSCursor.arrow.set()
+      panel.resetCursorRects()
+    }
+  }
+
+  private func resetDivider(_ side: CompanionColumnSizing.DividerSide) {
+    let targetWidth: CGFloat
+    let currentWidth: CGFloat
+    switch side {
+    case .left:
+      targetWidth = CompanionColumnSizing.sidebarDefault
+      currentWidth = ui.store.sidebarWidth
+      guard currentWidth != targetWidth else { return }
+      ui.store.setSidebarWidth(targetWidth)
+    case .right:
+      targetWidth = CompanionColumnSizing.drawerDefault
+      currentWidth = ui.store.drawerWidth
+      guard currentWidth != targetWidth else { return }
+      ui.store.setDrawerWidth(targetWidth)
+    }
+    animate(to: expandedPose())
+    #if DEBUG
+      onDevStateChange?()
+    #endif
+  }
+
+  /// Intercepts column divider hover, cursor updates, double-click resets, and full drag sessions
+  /// before AppKit dispatches events into WKWebView or the Ghostty terminal responder.
+  private func dividers(_ event: NSEvent) -> Bool {
+    switch event.type {
+    case .cursorUpdate:
+      if let stretch {
+        stretch.grip.cursor.set()
+        return true
+      }
+      if let hoveredGrip {
+        hoveredGrip.cursor.set()
+        return true
+      }
+      if let activeDrag = dividerDrag, !activeDrag.didCollapse {
+        NSCursor.resizeLeftRight.set()
+        return true
+      }
+      if hoveredDivider != nil {
+        NSCursor.resizeLeftRight.set()
+        return true
+      }
+      return false
+    case .mouseMoved:
+      if let activeDrag = dividerDrag {
+        if !activeDrag.didCollapse { NSCursor.resizeLeftRight.set() }
+        return true
+      }
+      trackPointer()
+      return hoveredDivider != nil || hoveredGrip != nil
+    case .leftMouseDown:
+      let point = panel.convertPoint(toScreen: event.locationInWindow)
+      guard let side = findDivider(at: point) else { return false }
+      if !panel.isKeyWindow { panel.makeKeyAndOrderFront(nil) }
+      if event.clickCount >= 2 {
+        resetDivider(side)
+        return true
+      }
+      beginDividerDrag(side, at: point)
+      return true
+    case .leftMouseDragged where dividerDrag != nil:
+      updateDividerDrag(to: NSEvent.mouseLocation)
+      return true
+    case .leftMouseUp where dividerDrag != nil:
+      if dividerDrag?.didCollapse == false { updateDividerDrag(to: NSEvent.mouseLocation) }
+      endDividerDrag()
+      return true
+    case .rightMouseDown where dividerDrag != nil, .otherMouseDown where dividerDrag != nil:
+      return true
+    case .keyDown where dividerDrag != nil && event.keyCode == ShellKeyCode.escape:
+      cancelDividerDrag(restore: true)
+      return true
+    default:
+      return false
+    }
+  }
+
+  // MARK: - Drags
+
+  private func beginDrag(from press: (point: CGPoint, time: CFTimeInterval), on screen: DisplayGeometry)
+    -> Drag
+  {
+    let subject: Drag.Subject
+    if expanded {
+      subject = .window(state.sample.pose, nil)
+    } else {
+      let berth = moor()
+      panel.level = .aboveMenuBar
+      let notch = DockDrag(
+        berth.rect, at: berth.placement, extent: NotchExtent(ui.store.notch), on: berth.metrics,
+        pressed: press.point)
+      subject = .notch(notch, nil)
+    }
+    return Drag(
+      start: press.point, subject: subject, last: press.point, time: press.time, display: screen,
+      signpost: ForcasSignposts.begin("notch.drag"))
+  }
+
+  private func cancelDrag() {
+    cancelDividerDrag(restore: false)
+    if stretch != nil {
+      stretch = nil
+      state.sample.moving = false
+    }
+    guard let drag else { return }
+    ForcasSignposts.end(drag.signpost)
+    self.drag = nil
+    stopClock()
+    state.sample.moving = false
+    state.sample.landing = nil
+  }
+
   private func trackDrag() {
-    guard animation == nil, !sticky, press != nil else { return }
+    guard animation == nil, stretch == nil, dividerDrag == nil, !sticky, let press else { return }
     let now = CACurrentMediaTime()
     let mouse = NSEvent.mouseLocation
     let screen = MagneticSnapEngine.screen(at: mouse, on: screens) ?? active
-    let docked = !expanded
-    let start = press?.point ?? mouse
-    var current =
-      drag
-      ?? Drag(
-        start: start, initial: state.sample.pose, docked: docked, last: start, time: press?.time ?? now,
-        display: screen)
-    if drag != nil && current.last == mouse { return }
+    if let drag, drag.last == mouse { return }
+    var current = drag ?? beginDrag(from: press, on: screen)
     let duration = max(1.0 / 240, now - current.time)
     let filter = 1 - exp(-duration / 0.022)
     let vx = (mouse.x - current.last.x) / duration
@@ -359,67 +1106,222 @@ final class IslandWindowController: NSObject {
     current.velocity = CGPoint(
       x: current.velocity.x + (vx - current.velocity.x) * filter,
       y: current.velocity.y + (vy - current.velocity.y) * filter)
-    let sample = IslandDragSample(
-      initial: current.initial, docked: current.docked, start: current.start, pointer: mouse,
-      velocity: current.velocity, display: screen, profile: profile, reduceMotion: isReduced)
-    if sample.detached && sample.target != nil && current.sample?.target == nil {
-      NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+    let metrics = measure(screen)
+    switch current.subject {
+    case .notch(var notch, let last):
+      let sample = notch.move(to: mouse, on: metrics, isReduced: isReduced)
+      // Sliding along the same edge tracks the pointer directly, including on the first drag event.
+      let changed =
+        last.map { $0.stage != sample.stage || $0.host != sample.host }
+        ?? (sample.host != state.sample.pose.host)
+      if changed {
+        current.morph = Drag.Morph(from: state.sample.pose, pointer: mouse, began: now)
+        if last.map({ Self.taps(from: $0.stage, to: sample.stage) }) ?? false { tap() }
+      }
+      current.subject = .notch(notch, sample)
+    case .window(let initial, let last):
+      let sample = WindowDragSample(
+        initial: initial, start: current.start, pointer: mouse, velocity: current.velocity, metrics: metrics,
+        extent: NotchExtent(ui.store.notch), reduceMotion: isReduced)
+      if sample.target != nil, last?.target == nil { tap() }
+      current.subject = .window(initial, sample)
     }
     current.display = screen
-    current.sample = sample
     current.last = mouse
     current.time = now
     drag = current
-    let canvas =
-      docked ? current.initial.frame.union(sample.pose.frame).insetBy(dx: -12, dy: -12) : sample.pose.frame
-    present(.init(pose: sample.pose, canvas: canvas, pull: sample.attraction, moving: true))
+    showDrag(at: now)
+  }
+
+  /// Once when it comes off an edge, and once when an edge takes it.
+  static func taps(from last: DragStage, to next: DragStage) -> Bool {
+    switch (last, next) {
+    case (.attached(let old), .attached(let new)): old != new
+    case (.attached, _), (_, .attached): true
+    case (.capsule, _), (.preview, _): false
+    }
+  }
+
+  private func tap() {
+    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+  }
+
+  private func showDrag(at time: CFTimeInterval) {
+    guard let current = drag else { return }
+    switch current.subject {
+    case .notch(_, let sample?):
+      var pose = IslandPose.dragged(sample)
+      if let morph = current.morph {
+        let spring = IslandTransition.Spring(response: 0.28)
+        let elapsed = max(0, time - morph.began)
+        if isReduced || elapsed >= spring.response * 1.65 {
+          drag?.morph = nil
+          stopClock()
+        } else {
+          var start = morph.from
+          start.frame = start.frame.offsetBy(
+            dx: current.last.x - morph.pointer.x, dy: current.last.y - morph.pointer.y)
+          let progress = MagneticSnapEngine.progress(
+            elapsed: elapsed, response: spring.response, damping: spring.damping)
+          pose = start.interpolated(to: pose, progress: progress, screen: current.display)
+          startClock()
+        }
+      }
+      if pose.host == .menuBar { barInk.follow(true) }
+      updateLook(current.display)
+      let landing: IslandPose?
+      if let frame = sample.landing, case .dock(let placement) = sample.release {
+        let host = placement.host(on: current.display, bar: measure(current.display).bar)
+        landing = .notch(frame, on: host)
+      } else {
+        landing = nil
+      }
+      let whole = landing.map { pose.footprint.union($0.footprint) } ?? pose.footprint
+      // A panel on two displays shows on one of them only.
+      let canvas = whole.insetBy(dx: -12, dy: -12).intersection(current.display.frame).integral
+      panel.hasShadow = casts(pose)
+      present(
+        .init(
+          pose: pose, canvas: canvas.isEmpty ? pose.footprint : canvas, moving: true, landing: landing))
+    case .window(_, let sample?):
+      present(
+        .init(pose: sample.pose, canvas: sample.pose.frame, pull: sample.attraction, moving: true))
+    case .notch(_, nil), .window(_, nil): break
+    }
   }
 
   private func endDrag() {
-    guard let current = drag, let sample = current.sample else { return }
-    drag = nil
-    let changedScreen = active.frame != current.display.frame
-    if changedScreen {
-      anchor = nil
-    }
-    active = current.display
-    if sample.release == .openWindow {
-      anchor = .init(x: current.last.x, y: current.last.y + 6)
-      ui.store.prepareFullWindow()
-      expand()
-      return
-    }
-    let target: IslandPose
-    if sample.release == .returnToNotch {
-      if expanded {
-        if !changedScreen {
-          anchor = .init(x: current.initial.frame.midX, y: current.initial.frame.maxY)
-        }
+    guard let current = drag else { return }
+    cancelDrag()
+    switch current.subject {
+    case .notch(_, let sample?):
+      switch sample.release {
+      case .openWindow:
+        show(on: current.display)
+        place.open(at: .init(x: current.last.x, y: current.last.y + 6))
+        ui.store.prepareFullWindow()
+        expand()
+        return
+      case .dock(let placement): ui.store.keepNotch(at: placement)
+      }
+    case .window(let initial, let sample?):
+      let changedScreen = active.frame != current.display.frame
+      show(on: current.display)
+      if let placement = sample.placement {
+        if !changedScreen { place.keep(initial.frame) }
+        ui.store.keepNotch(at: placement)
         ui.show(nil)
+        ui.cancelComposerFocus()
         presentation = .notch
         releaseKeyboard()
+        ui.store.didEnterNotch()
         ui.store.setVisible(false)
+      } else {
+        let frame = active.constrained(sample.free)
+        place.drop(at: .init(x: frame.midX, y: frame.maxY))
       }
-      target = indicatorPose()
-    } else if expanded {
-      let frame = active.constrained(sample.free)
-      anchor = .init(x: frame.midX, y: frame.maxY)
-      target = expandedPose()
-    } else {
-      target = indicatorPose()
+    case .notch(_, nil), .window(_, nil): break
     }
+    let target = expanded ? expandedPose() : foldedPose()
     let dx = target.frame.midX - rect.midX
     let dy = target.frame.midY - rect.midY
     let speed = (current.velocity.x * dx + current.velocity.y * dy) / max(64, dx * dx + dy * dy)
     animate(to: target, velocity: speed)
+    #if DEBUG
+      onDevStateChange?()
+    #endif
   }
 
+  #if DEBUG
+    func devWindowSnapshotState() -> (
+      presentation: DevSessionSnapshot.Presentation, frame: CGRect, isEnlarged: Bool, hasCustomSize: Bool
+    ) {
+      let currentPresentation: DevSessionSnapshot.Presentation
+      if !panel.isVisible {
+        currentPresentation = .hidden
+      } else {
+        switch presentation {
+        case .window: currentPresentation = .window
+        case .notch: currentPresentation = .notch
+        case .sticky: currentPresentation = .sticky
+        }
+      }
+      let frame =
+        expanded
+        ? destination
+        : place.frame(
+          minimal: ui.store.minimal, files: ui.store.showingFiles,
+          sidebar: ui.store.sidebarWidth, drawer: ui.store.drawerWidth, on: active)
+      return (currentPresentation, frame, place.isEnlarged, place.chosen != nil)
+    }
+
+    func applyDevWindowSnapshot(_ snapshot: DevSessionSnapshot) {
+      if let savedFrame = snapshot.windowFrame?.cgRect {
+        if let display = MagneticSnapEngine.screen(
+          at: CGPoint(x: savedFrame.midX, y: savedFrame.midY), on: screens)
+        {
+          active = display
+        }
+        place.restoreDevFrame(
+          savedFrame, isEnlarged: snapshot.isEnlarged, hasCustomSize: snapshot.hasCustomSize)
+      }
+      devInitiallyHidden = false
+      switch snapshot.presentation {
+      case .window:
+        presentation = .window
+        panel.acceptsKeyboard = true
+        ui.store.didLeaveNotch()
+        ui.store.setVisible(true)
+        finish(expandedPose())
+      case .notch:
+        presentation = .notch
+        panel.acceptsKeyboard = false
+        ui.store.didEnterNotch()
+        ui.store.setVisible(false)
+        finish(foldedPose())
+      case .sticky:
+        presentation = .sticky
+        ui.showsPanel = true
+        panel.acceptsKeyboard = true
+        ui.store.didLeaveNotch()
+        ui.store.setVisible(true)
+        var next = moor()
+        next.opened = next.rect
+        berth = next
+        opened = ProcessInfo.processInfo.systemUptime
+        finish(foldedPose())
+        installOutsideClickMonitor()
+      case .hidden:
+        presentation = .window
+        panel.acceptsKeyboard = false
+        ui.store.setVisible(false)
+        devInitiallyHidden = true
+        finish(expandedPose())
+      }
+    }
+  #endif
+
   @objc private func resignedKey(_ note: Notification) {
+    if dividerDrag != nil {
+      endDividerDrag()
+    } else {
+      clearHoveredDivider()
+    }
     ui.resignKey()
-    if sticky { collapse() }
+    guard sticky else { return }
+    guard Self.isSettling(since: opened, at: ProcessInfo.processInfo.systemUptime) else {
+      collapse()
+      return
+    }
+    Task { [weak self] in
+      await Task.yield()
+      guard let self, sticky, panel.isVisible, !panel.isKeyWindow else { return }
+      panel.makeKeyAndOrderFront(nil)
+    }
   }
 
   private func updateFocus(from old: CompanionOverlay?, to next: CompanionOverlay?) {
+    if next != nil { clearHoveredDivider() }
     if old == nil {
       previousResponder = panel.firstResponder as? NSView
       if let editor = panel.firstResponder as? NSTextView, editor.isFieldEditor {
@@ -432,7 +1334,7 @@ final class IslandWindowController: NSObject {
     Task { @MainActor [weak self, weak previousResponder, weak departing] in
       await Task.yield()
       guard let self, let previousResponder, previousResponder.window === panel,
-        expanded, panel.isKeyWindow, ui.overlay == nil,
+        expanded || sticky, panel.isKeyWindow, ui.overlay == nil,
         panel.firstResponder === departing || panel.firstResponder === panel || panel.firstResponder == nil
       else { return }
       panel.makeFirstResponder(previousResponder)
@@ -440,6 +1342,8 @@ final class IslandWindowController: NSObject {
   }
 
   private func handle(_ event: NSEvent) -> Bool {
+    if stretches(event) { return true }
+    if dividers(event) { return true }
     // A click or Tab says where the user wants the keyboard. Typing doesn't, so it keeps a request.
     if event.type == .leftMouseDown || event.type == .rightMouseDown
       || (event.type == .keyDown && event.keyCode == ShellKeyCode.tab)
@@ -458,11 +1362,40 @@ final class IslandWindowController: NSObject {
       // Keep tracking even when the SwiftUI view that began the gesture changes form.
       trackDrag()
     }
-    if sticky, event.type == .keyDown, event.keyCode == ShellKeyCode.escape,
-      (panel.firstResponder as? any NSTextInputClient)?.hasMarkedText() != true
-    {
-      collapse()
-      return true
+    let local = CGPoint(x: event.locationInWindow.x, y: panel.frame.height - event.locationInWindow.y)
+    if let row = ui.rowDrag {
+      if event.type == .leftMouseDragged { row.move(local.y) }
+      if event.type == .leftMouseUp { row.drop() }
+    }
+    // A click beside the visible shapes reaches the panel only where the system does not pass it on.
+    if sticky, event.type == .leftMouseDown || event.type == .rightMouseDown {
+      if !state.sample.pose.contains(local, in: state.sample.canvas) {
+        collapse()
+        return true
+      }
+      if animation == nil {
+        let origin = state.sample.pose.local(in: state.sample.canvas).origin
+        let inSticky = CGPoint(x: local.x - origin.x, y: local.y - origin.y)
+        let secondary = event.type == .rightMouseDown || event.modifierFlags.contains(.control)
+        ui.dismissOutside(inSticky, secondary: secondary)
+      }
+      return false
+    }
+    if sticky, event.type == .keyDown {
+      let composing = (panel.firstResponder as? any NSTextInputClient)?.hasMarkedText() == true
+      if ui.routeKey(event.keyCode, composing: composing) { return true }
+      if event.keyCode == ShellKeyCode.escape, !composing {
+        // A program in a terminal needs Escape itself once the person has clicked into it.
+        if ui.store.showsTerminal, ui.store.session.terminal.controlling { return false }
+        if let dismiss = ui.closeMenu {
+          ui.closeMenu = nil
+          dismiss()
+        } else {
+          collapse()
+        }
+        return true
+      }
+      return false
     }
     guard expanded else { return false }
     if event.type == .keyDown {
@@ -472,13 +1405,15 @@ final class IslandWindowController: NSObject {
     guard animation == nil, event.type == .rightMouseDown || event.type == .leftMouseDown else {
       return false
     }
-    let p = event.locationInWindow
-    let local = CGPoint(x: p.x, y: panel.frame.height - p.y)
     let secondary = event.type == .rightMouseDown || event.modifierFlags.contains(.control)
     ui.dismissOutside(local, secondary: secondary)
-    if secondary, !ui.hasPresentation, let row = ui.sidebarTargets.first(where: { $0.value.contains(local) })
-    {
+    guard secondary, !ui.hasPresentation else { return false }
+    if let row = ui.sidebarTargets.first(where: { $0.value.contains(local) }) {
       ui.show(.context(row.key, local))
+      return true
+    }
+    if let place = ui.fileMenu(at: local) {
+      ui.show(.fileMenu(place))
       return true
     }
     return false

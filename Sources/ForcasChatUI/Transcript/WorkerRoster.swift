@@ -149,6 +149,8 @@ struct WorkerRosterRow: Identifiable, Equatable, Sendable {
   var command = false
   var background = false
   var settled = false
+  /// A Worker at work, by the rule that the header and the notch count by.
+  var atWork = false
   var subagent: String?
 }
 
@@ -185,7 +187,7 @@ struct WorkerRoster: Equatable, Sendable {
     needsYou = rows.filter { $0.badge.mark == .needsYou }.count
     failed = rows.filter(\.badge.failure).count
     backgroundCount = rows.filter(\.background).count
-    running = rows.filter { $0.badge.mark == .working && !$0.settled }.count
+    running = rows.filter { isDock ? $0.atWork : $0.badge.mark == .working && !$0.settled }.count
     mark = needsYou > 0 ? .needsYou : running > 0 || !elsewhere.isEmpty ? .working : .idle
     visible =
       !closed
@@ -234,7 +236,8 @@ struct WorkerRoster: Equatable, Sendable {
           note: note,
           detail: entry.reason, start: entry.startedAt ?? worker?.startedAt,
           end: entry.state.failure ? entry.changedAt : nil, link: WorkerLink(dispatch: entry.dispatchId),
-          dock: entry, background: ![.agent, .worker].contains(entry.kind), settled: entry.settlement != nil))
+          dock: entry, background: ![.agent, .worker].contains(entry.kind), settled: entry.settlement != nil,
+          atWork: prompt == nil && entry.kind == .worker && entry.state.isAtWork))
     }
     if state.dockIdentities.isEmpty {
       for entry in state.dock { appendEntry(entry) }
@@ -259,7 +262,8 @@ struct WorkerRoster: Equatable, Sendable {
             end: identity.state.failure ? identity.changedAt : nil,
             link: WorkerLink(dispatch: identity.dispatchId),
             background: ![.agent, .worker].contains(identity.kind ?? .worker),
-            settled: identity.settlement != nil))
+            settled: identity.settlement != nil,
+            atWork: prompt == nil && (identity.kind ?? .worker) == .worker && identity.state.isAtWork))
       }
     }
     for entry in state.pinned where dispatches.insert(entry.id.dispatchId).inserted {
@@ -279,7 +283,7 @@ struct WorkerRoster: Equatable, Sendable {
             note: WorkerBadge.session(worker).mark == .needsYou
               ? worker.summary ?? worker.progressNote : worker.progressNote ?? worker.summary,
             start: worker.startedAt,
-            link: WorkerLink(dispatch: worker.id)))
+            link: WorkerLink(dispatch: worker.id), atWork: WorkerBadge.session(worker) == .running))
       }
     }
     return roster

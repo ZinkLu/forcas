@@ -29,6 +29,8 @@ public struct OrcaModel: Identifiable, Sendable, Equatable {
   public let defaultEffort: String?
   public let effortsKnown: Bool
   public let efforts: [Effort]
+  /// What the Agent's own terminal program takes. `efforts` adds the ones only a chat has.
+  public let terminalEfforts: [Effort]
   public let supportsFastMode: Bool?
   public let serviceTiers: [String]?
 
@@ -41,10 +43,15 @@ public struct OrcaModel: Identifiable, Sendable, Equatable {
     supportsFastMode = raw["supportsFastMode"]?.boolValue
     serviceTiers = raw["serviceTiers"]?.arrayValue?.compactMap { $0["value"]?.identifier }
     effortsKnown = raw["effortsKnown"]?.boolValue != false
-    var seen = Set<String>()
+    let shared = raw["efforts"]?.arrayValue ?? []
+    terminalEfforts = Self.efforts(shared)
     // chatEfforts can include structured-only values absent from the CLI.
-    let rows = (raw["efforts"]?.arrayValue ?? []) + (raw["chatEfforts"]?.arrayValue ?? [])
-    efforts = rows.compactMap {
+    efforts = Self.efforts(shared + (raw["chatEfforts"]?.arrayValue ?? []))
+  }
+
+  private static func efforts(_ rows: [JSONValue]) -> [Effort] {
+    var seen = Set<String>()
+    return rows.compactMap {
       guard let key = $0["value"]?.identifier, seen.insert(key).inserted else { return nil }
       return Effort(id: key, label: $0["label"]?.identifier ?? key)
     }
@@ -113,6 +120,13 @@ public struct OrcaModelCatalog: Sendable, Equatable {
     models.first { $0.id == id }
   }
 
+  /// What an Agent starts with when only the Agent was picked: its default model at that model's own effort.
+  public var defaultSelection: OrcaChatSelection? {
+    guard listed, let model = models.first(where: \.isDefault) else { return nil }
+    let effort = model.defaultEffort.flatMap { id in model.efforts.contains { $0.id == id } ? id : nil }
+    return OrcaChatSelection(model: model.id, effort: effort)
+  }
+
   public func accepts(_ choice: OrcaChatSelection) -> Bool {
     listed && model(choice.model)?.allows(choice) == true
   }
@@ -166,9 +180,21 @@ public struct OrcaModelCapabilities: Sendable, Equatable {
   public let backgroundTaskRowStop: Bool
   public let backgroundTaskChildViews: Bool
   public let rewind: Bool
+  /// A send can name the Agent it is for.
+  public let switchProvider: Bool
+  /// The host keeps a pick for the next message, and publishes it in the chat's status.
+  public let stagedTarget: Bool
+  /// The host can say whether it has a message whose answer was lost.
+  public let sendRecorded: Bool
+  /// A message sent again under its old ID is looked up in the journal before anything else.
+  public let answersRepeats: Bool
 
   public init(status: JSONValue) {
     let flags = Set(status["capabilities"]?.stringArrayValue ?? [])
+    switchProvider = flags.contains("agent-session.switch-provider.v2")
+    stagedTarget = flags.contains("agent-session.staged-target-selection.v1")
+    sendRecorded = flags.contains("agent-session.send-recorded.v1")
+    answersRepeats = flags.contains("agent-session.send-answers-proof.v1")
     pairedWorkerApprovals = flags.contains("orchestration.paired-worker-approvals.v1")
     pairedWorkerDockOwner = flags.contains("orchestration.paired-worker-dock-owner.v1")
     backgroundTaskStop = flags.contains("agent-session.background-task-stop.v1")

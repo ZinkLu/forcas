@@ -4,29 +4,36 @@ import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "controls/status-dot.elyx" as dots
 import "controls/action-button.elyx" as buttons
-import "controls/badge.elyx" as badges
 import "resources/assets/claude.svg" as claudeIcon
+import "resources/assets/codex.svg" as codexGlyph
+import "resources/assets/antigravity.svg" as antigravityIcon
+import "resources/assets/bot.svg" as botIcon
+import "resources/assets/terminal.svg" as runIcon
 import "screens/companion-main.elyx" as main
+import "blocks/sidebar.elyx" as sidebarBlock
 import "blocks/sheet-header.elyx" as headers
+import "blocks/activity-stack.elyx" as activity
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composer
-import "blocks/worker-dock.elyx" as workers
 import "blocks/worker-approvals.elyx" as decisions
-import "blocks/ambient-pill.elyx" as ambient
+import "blocks/workers-popover.elyx" as workers
+import "blocks/notch-dock.elyx" as notch
 import "screens/companion-needs-you.elyx" as needs
 import "screens/chat-agent-detail.elyx" as agentDetail
+import "blocks/terminal-follow.elyx" as terminalBlock
 
-// Reuse the standard shell and sidebar. Keep the dock outside both the transcript and the editor.
-// A separate sheet isolates this example from the live turn content of companionMain.
+// Workers live in the header count, the history and their own views. Nothing sits between the header and the history.
+// A separate sheet isolates these boards from the live turn of companionMain.
 @variants(
+  companionWorkersOpen,
   companionWorkersAttention,
   companionWorkersCleared,
   companionProviderOnly,
-  companionWorkerSession
+  companionWorkerView
 )
 export companionWorkers = frame : main.companionMain {
-  doc: "The main turn is idle. Three background workers continue while the next draft is editable.",
-  meta: {turnWorking: .false, workerDockOpen: .true, workers: 3},
+  doc: "The main turn is idle, so forcass stays unmarked in the sidebar. The header counts three running workers while the next draft stays editable.",
+  meta: {turnWorking: .false, workers: 3},
   left: 320px,
   top: 80px,
   overrides: [
@@ -34,72 +41,34 @@ export companionWorkers = frame : main.companionMain {
     remove(main.companionMain.sheetInsetWrapper)
   ],
 
-  leftSidebar {
-    navScroll {
-      botsList {
-        botForcass {
-          chatsRailWrap {
-            chatsRail {
-              chat1 {
-                statusWrap {
-                  dot {
-                    display: .none
-                  }
-                }
-              }
-            }
-          }
-
-          botRow {
-            avatarBox {
-              statusPip {
-                display: .none
-              }
-            }
-          }
-        }
-      }
-    }
-  }
+  @with-variant(sidebarBlock.sidebarBotsIdle)
+  leftSidebar {}
 
   workerSheet = frame {
     width: 100%,
     height: 100%,
-    layout: {grid: {columns: 1fr, rows: [44px, .auto, 1fr, .auto]}},
+    layout: {grid: {columns: 1fr, rows: [44px, 1fr, .auto]}},
     fill: c.surface.sheet,
     border: {color: c.border.strong, width: l.size.hairline, sides: .left},
-    children: [sheetTopBar, workerRegion, conversationStream, composerDock],
+    children: [sheetTopBar, conversationStream, composerDock],
 
     sheetTopBar = frame : headers.sheetHeaderBot {
+      doc: .nil,
       width: 100%,
 
-      titleCluster {
-        sessionTitle {
-          contents: "Transcript speed"
+      actionCluster {
+        workersTrigger {
+          connections[0].target: companionWorkersOpen,
+          connections[0].label: "Show workers"
         }
       }
-    }
 
-    workerRegion = frame {
-      width: 100%,
-      layout: {stack: {direction: .column, align-items: .stretch}},
-      padding: [0px, 16px],
-      children: [dock, roster, timer],
-
-      dock = frame : workers.workerDock {
-        width: 100%,
-        connections[0].label: "Two requests",
-        connections[0].target: companionWorkersAttention
-      }
-
-      roster = frame : workers.workerDockExpanded {
-        width: 100%,
-        display: .none
-      }
-
-      timer = frame : workers.workerAutoClose {
-        width: 100%,
-        display: .none
+      titleCluster {
+        sessionCluster {
+          sessionTitle {
+            contents: "Transcript speed"
+          }
+        }
       }
     }
 
@@ -108,15 +77,10 @@ export companionWorkers = frame : main.companionMain {
       width: 100%,
       height: 100%,
       layout: {
-        stack: {
-          direction: .column,
-          justify-content: .end,
-          align-items: .stretch,
-          item-gap: 12px
-        }
+        stack: {direction: .column, justify-content: .end, item-gap: 12px}
       },
       overflow: .scroll,
-      padding: [12px, 16px, 0px],
+      padding: [12px, 16px, 8px],
       children: [
         request,
         steps,
@@ -130,11 +94,10 @@ export companionWorkers = frame : main.companionMain {
       ],
 
       request = frame : messages.userMessageRow {
+        doc: .nil,
         width: 100%,
 
         bubble {
-          width: 388px,
-
           pillMeta {
             display: .none
           }
@@ -145,17 +108,11 @@ export companionWorkers = frame : main.companionMain {
         }
       }
 
-      steps = frame : messages.executionSummaryCollapsed {
-        width: 100%,
+      steps = frame : activity.activityStack {
+        doc: .nil,
 
-        sumTitle {
-          contents: "Read 4 files · Prepared the test plan"
-        }
-
-        sumStats {
-          addDel {
-            contents: "3 checks"
-          }
+        summary {
+          contents: "8 steps · 14s"
         }
       }
 
@@ -289,12 +246,393 @@ export companionWorkers = frame : main.companionMain {
   }
 }
 
-@variants(companionWorkerRoster)
-export companionWorkersAttention = frame : companionWorkers {
-  doc: "Two workers have pending questions. Count a matching approval only once.",
-  meta: {needsYou: 2, turnWorking: .false, workerDockOpen: .true, workers: 5},
+export companionWorkersOpen = frame : companionWorkers {
+  doc: "The list drops from the Workers segment, right edges aligned. One row per running worker. A row opens that worker here in the middle pane. Settled workers leave the list and stay in the history.",
   left: 1520px,
   top: 80px,
+  overrides: [insert(workersList, after = companionWorkers.workerSheet)],
+
+  workerSheet {
+    @with-variant(headers.sheetHeaderBotWorkersOpen)
+    sheetTopBar {}
+  }
+
+  workersList = frame : workers.workersPopover {
+    doc: .nil,
+    top: 40px,
+    right: 16px,
+    ignore-stack: .true,
+
+    atlas {
+      connections[0].target: companionWorkerView,
+      connections[0].label: "Open Atlas"
+    }
+
+    leo {
+      status {
+        note {
+          display: .none
+        }
+      }
+
+      agent {
+        contents: claudeIcon
+      }
+
+      task {
+        contents: "Test keyboard navigation"
+      }
+    }
+  }
+}
+
+// The worker's own session, terminal or saved record takes the whole content column. Orca stays where it is.
+// Resolve chatSessionId first, then the live terminal, then partyOpen, then workerRead.
+@variants(
+  companionWorkerViewDone,
+  companionWorkerViewReadOnly,
+  companionWorkerTerminal
+)
+export companionWorkerView = frame : companionWorkers {
+  doc: "Atlas opened in the middle pane, live and ready for a message. Back returns to the parent chat at the same scroll position. The sidebar keeps that chat selected.",
+  meta: {
+    rpc: "agentSession.history, agentSession.subscribe",
+    scope: "worker-session",
+    turnWorking: .true
+  },
+  left: 2720px,
+  top: 80px,
+
+  workerSheet {
+    composerDock {
+      overrides: [
+        insert(steer, after = companionWorkers.workerSheet.composerDock.editor)
+      ],
+
+      editor {
+        display: .none
+      }
+    }
+
+    conversationStream {
+      overrides: [
+        insert(assignment, after = .nil),
+        insert(
+          current,
+          after = companionWorkers.workerSheet.conversationStream.receipt
+        ),
+        remove(companionWorkers.workerSheet.conversationStream.report),
+        remove(companionWorkers.workerSheet.conversationStream.provider),
+        remove(companionWorkers.workerSheet.conversationStream.atlas),
+        remove(companionWorkers.workerSheet.conversationStream.reed),
+        remove(companionWorkers.workerSheet.conversationStream.request),
+        remove(companionWorkers.workerSheet.conversationStream.mira)
+      ],
+
+      receipt {
+        display: .none
+      }
+
+      reply {
+        summary {
+          contents: "Run 3 loads in 171 ms against 338 ms on main."
+        }
+      }
+
+      steps {
+        summary {
+          contents: "8 steps · 1m 4s"
+        }
+      }
+    }
+
+    @with-variant(headers.sheetHeaderWorker)
+    sheetTopBar {
+      headers.sheetHeaderWorker.backBtn {
+        connections[0].target: companionWorkers,
+        connections[0].label: "Back"
+      }
+
+      titleCluster {
+        sessionCluster {
+          sessionTitle {
+            contents: "Profile history loading"
+          }
+        }
+      }
+    }
+  }
+
+  assignment = frame : messages.agentMailRow {
+    meta: {card: "worker-task", source: "orchestration.sessionWorkers"},
+    width: 100%,
+
+    bubble {
+      header {
+        chev {
+          display: .none
+        }
+
+        sender {
+          contents: "forcass"
+        }
+
+        source {
+          contents: "Task · #3"
+        }
+      }
+
+      result {
+        subject {
+          contents: "Profile history loading"
+        }
+
+        summary {
+          contents: "Compare five runs with main and report the median."
+        }
+      }
+    }
+
+    avatar {
+      glyph {
+        contents: botIcon
+      }
+    }
+  }
+
+  current = frame : activity.activityStackRunning {
+    doc: .nil,
+
+    steps {
+      s5 {
+        glyph {
+          contents: runIcon
+        }
+      }
+    }
+
+    now {
+      words {
+        verb {
+          contents: "Running"
+        }
+
+        target {
+          contents: "swift test --filter HistoryLoadTests"
+        }
+      }
+
+      elapsed {
+        contents: "0:31"
+      }
+    }
+  }
+
+  steer = frame : composer.composerStreamingEmpty {
+    width: 100%,
+
+    draftInput {
+      contents: "Message Atlas…"
+    }
+  }
+}
+
+export companionWorkerViewDone = frame : companionWorkerView {
+  doc: "Atlas finished. Keep Open cancels the close countdown. A message starts a new turn with the same worker.",
+  meta: {scope: "worker-session", state: "done", turnWorking: .false},
+  left: 3920px,
+  top: 80px,
+
+  workerSheet {
+    composerDock {
+      steer {
+        display: .none
+      }
+
+      @with-variant(composer.composerWaiting)
+      editor {
+        inputBox {
+          inputRow {
+            placeholderText {
+              contents: "Message Atlas…"
+            }
+          }
+        }
+
+        display: .visible
+      }
+    }
+
+    conversationStream {
+      current {
+        display: .none
+      }
+
+      receipt {
+        result {
+          contents: "Completed in 4m 2s · 14:38"
+        }
+
+        display: .visible
+      }
+
+      reply {
+        detail {
+          contents: "The slowest run took 184 ms and kept the same line in view.",
+          display: .visible
+        }
+
+        summary {
+          contents: "History loads in 172 ms, down from 340 ms on main."
+        }
+      }
+
+      @with-variant(activity.activityStackLong)
+      steps {
+        summary {
+          contents: "24 steps · 3m 48s"
+        }
+      }
+    }
+
+    @with-variant(headers.sheetHeaderWorkerDone)
+    sheetTopBar {
+      titleCluster {
+        headers.sheetHeaderWorker.workerBadge {
+          glyph {
+            contents: codexGlyph
+          }
+
+          identity {
+            contents: "Atlas · Codex"
+          }
+        }
+      }
+    }
+  }
+}
+
+export companionWorkerViewReadOnly = frame : companionWorkerView {
+  doc: "Leo ran on lab-1 and its terminal is gone. The saved record opens without a composer action. Text can still be selected and copied.",
+  meta: {
+    rpc: "orchestration.workerRead",
+    scope: "worker-session",
+    state: "read-only",
+    turnWorking: .false
+  },
+  left: 5120px,
+  top: 80px,
+
+  workerSheet {
+    composerDock {
+      steer {
+        display: .none
+      }
+
+      @with-variant(composer.composerReadOnly)
+      editor {
+        inputBox {
+          inputRow {
+            placeholderText {
+              contents: "This worker has closed"
+            }
+          }
+        }
+
+        display: .visible
+      }
+    }
+
+    conversationStream {
+      current {
+        display: .none
+      }
+
+      receipt {
+        result {
+          contents: "Completed in 6m 20s · 14:36"
+        }
+
+        display: .visible
+      }
+
+      reply {
+        summary {
+          contents: "The build passed on lab-1 with no warnings."
+        }
+      }
+
+      steps {
+        summary {
+          contents: "8 steps · 6m 8s"
+        }
+      }
+
+      assignment {
+        bubble {
+          result {
+            summary {
+              contents: "Build the app on lab-1 and report warnings."
+            }
+
+            subject {
+              contents: "Check remote builds"
+            }
+          }
+        }
+      }
+    }
+
+    @with-variant(headers.sheetHeaderWorkerReadOnly)
+    sheetTopBar {
+      titleCluster {
+        sessionCluster {
+          sessionTitle {
+            contents: "Check remote builds"
+          }
+        }
+      }
+    }
+  }
+}
+
+// A worker that runs in a terminal shows its live PTY in the same place.
+export companionWorkerTerminal = frame : companionWorkerView {
+  doc: "Atlas runs in a terminal, so its PTY takes the whole column and typing goes to the worker. Orca starts a closed terminal again before it opens here.",
+  meta: {
+    closed: "orchestration.partyOpen starts a real process",
+    rpc: "orchestration.partyLocation, terminal.multiplex",
+    scope: "worker-terminal",
+    turnWorking: .true
+  },
+  left: 320px,
+  top: 1680px,
+
+  workerSheet {
+    overrides: [
+      insert(pty, after = companionWorkers.workerSheet.sheetTopBar),
+      remove(companionWorkers.workerSheet.composerDock),
+      remove(companionWorkers.workerSheet.conversationStream)
+    ],
+    fill[0].color: c.terminal.bg,
+    layout.grid.rows: [44px, 1fr],
+
+    @with-variant(headers.sheetHeaderWorkerTerminal)
+    sheetTopBar {}
+  }
+
+  pty = frame : terminalBlock.terminalAgentPanel {
+    doc: .nil,
+    width: 100%,
+    height: 100%
+  }
+}
+
+export companionWorkersAttention = frame : companionWorkers {
+  doc: "Two workers wait for a decision. Their cards carry the mark and the request sits above the composer. The header counts only Reed, still running, and the sidebar stays quiet.",
+  meta: {needsYou: 2, running: 1, turnWorking: .false, workers: 3},
+  left: 320px,
+  top: 880px,
 
   workerSheet {
     conversationStream {
@@ -310,7 +648,8 @@ export companionWorkersAttention = frame : companionWorkers {
       mira {
         progress {
           fill[0].color: c.ink.primary,
-          contents: "Can I run the UI tests on this Mac?"
+          contents: "Can I run the UI tests on this Mac?",
+          font-style: "Medium"
         }
 
         meta: {dispatchId: "restore", pendingQuestion: .true, state: "working"},
@@ -328,39 +667,13 @@ export companionWorkersAttention = frame : companionWorkers {
       }
     }
 
-    workerRegion {
-      @with-variant(workers.workerDockAttention)
-      dock {
-        connections[0].target: companionWorkerRoster,
-        connections[0].label: "Show workers"
-      }
-    }
-  }
+    sheetTopBar {
+      actionCluster {
+        workersTrigger {
+          connections[0]: .nil,
 
-  leftSidebar {
-    navScroll {
-      botsList {
-        botForcass {
-          chatsRailWrap {
-            chatsRail {
-              chat1 {
-                statusWrap {
-                  @with-variant(dots.statusDotNeedsYou)
-                  dot {
-                    display: .visible
-                  }
-                }
-              }
-            }
-          }
-
-          botRow {
-            avatarBox {
-              @with-variant(badges.railBadgeNeedsYou)
-              statusPip {
-                display: .visible
-              }
-            }
+          value {
+            contents: "1"
           }
         }
       }
@@ -368,69 +681,12 @@ export companionWorkersAttention = frame : companionWorkers {
   }
 }
 
-export companionWorkerRoster = frame : companionWorkersAttention {
-  doc: "Pending requests lead. Scroll the roster separately from history. Elsewhere is available from a separate read.",
-  left: 2720px,
-  top: 80px,
-
-  workerSheet {
-    workerRegion {
-      roster {
-        roster {
-          atlas {
-            identity {
-              connections[0].target: needs.companionWorkerSwitch,
-              connections[0].label: "Review Atlas"
-            }
-          }
-
-          mira {
-            identity {
-              connections[0].target: needs.companionWorkerApprovals,
-              connections[0].label: "Review Mira"
-            }
-          }
-        }
-
-        summary {
-          connections[0].target: companionWorkersAttention,
-          connections[0].label: "Collapse"
-        }
-
-        display: .visible
-      }
-
-      dock {
-        display: .none
-      }
-    }
-
-    conversationStream {
-      reed {
-        display: .none
-      }
-
-      mira {
-        display: .none
-      }
-
-      steps {
-        display: .none
-      }
-
-      request {
-        display: .none
-      }
-    }
-  }
-}
-
-// When presence is explicitly cleared, the middle auto track collapses without a divider, padding or an empty chip.
-@variants(companionWorkersSettled)
+// The count reaches zero, the segment leaves the capsule and the other three keep their place.
+@variants(companionWorkerFailed)
 export companionWorkersCleared = frame : companionWorkers {
-  doc: "All settled rows were acknowledged. History keeps the dispatch and report after the dock disappears.",
-  meta: {turnWorking: .false, workerDockOpen: .false, workers: 0},
-  left: 320px,
+  doc: "No worker is running, so the Workers segment is gone. The history keeps the dispatch, both decisions and the report.",
+  meta: {turnWorking: .false, workers: 0},
+  left: 1520px,
   top: 880px,
 
   workerSheet {
@@ -471,98 +727,101 @@ export companionWorkersCleared = frame : companionWorkers {
       }
     }
 
-    workerRegion {
-      dock {
+    @with-variant(headers.sheetHeaderBotQuiet)
+    sheetTopBar {}
+  }
+
+  grant = frame : decisions.workerApprovalReceipt {}
+
+  denial = frame : decisions.workerDenialReceipt {}
+}
+
+export companionWorkerFailed = frame : companionWorkersCleared {
+  doc: "A failed worker reports in the history like any other. Click the bubble to read its log. Nothing stays pinned above the conversation.",
+  meta: {failed: 1, turnWorking: .false, workers: 0},
+  left: 2720px,
+  top: 880px,
+
+  workerSheet {
+    conversationStream {
+      overrides: [
+        insert(
+          failure,
+          after = companionWorkers.workerSheet.conversationStream.report
+        )
+      ],
+
+      denial {
         display: .none
+      }
+
+      grant {
+        display: .none
+      }
+
+      atlas {
+        display: .none
+      }
+
+      reply {
+        summary {
+          contents: "Atlas is done. The release build failed on gpu-01."
+        }
+      }
+
+      receipt {
+        result {
+          contents: "Completed in 9s · 14:42"
+        }
       }
     }
   }
 
-  grant = frame : decisions.workerApprovalReceipt {
-    width: 100%
-  }
+  failure = frame : messages.workerCallbackBlocked {
+    doc: .nil,
+    meta: {card: "worker-report", dispatchId: "release", state: "failed"},
+    width: 100%,
 
-  denial = frame : decisions.workerDenialReceipt {
-    width: 100%
-  }
-}
+    avatar {
+      glyph {
+        contents: antigravityIcon
+      }
+    }
 
-export companionWorkersSettled = frame : companionWorkersCleared {
-  doc: "The final failed result can be inspected or cleared. History keeps both permission decisions.",
-  meta: {turnWorking: .false, workerDockOpen: .true, workers: 1},
-  left: 1520px,
-  top: 1680px,
-
-  workerSheet {
-    workerRegion {
-      roster {
-        roster {
-          finn {
-            actions {
-              clear {
-                connections[0].target: companionWorkersCleared,
-                connections[0].label: "Clear"
-              }
-            }
-
-            border[0].visible: .false
+    bubble {
+      header {
+        outcome {
+          txt {
+            contents: "Failed"
           }
+        }
 
-          elsewhere {
-            display: .none
-          }
+        sender {
+          contents: "Finn · Antigravity"
+        }
 
-          leo {
-            display: .none
-          }
+        source {
+          contents: "Report · #4"
+        }
+      }
 
-          reed {
-            display: .none
-          }
-
-          atlas {
-            display: .none
-          }
-
-          mira {
-            display: .none
-          }
+      result {
+        subject {
+          contents: "Release build failed"
         }
 
         summary {
-          meta: {needsYou: 0, state: "failed", workers: 1},
-
-          chip {
-            mark {
-              display: .none
-            }
-
-            count {
-              contents: "1 failed · 1 worker"
-            }
-          }
+          contents: "Build exited with code 1. The signing identity is missing."
         }
-
-        display: .visible
-      }
-    }
-
-    conversationStream {
-      steps {
-        display: .none
-      }
-
-      request {
-        display: .none
       }
     }
   }
 }
 
 export companionProviderOnly = frame : companionWorkers {
-  doc: "A provider subagent has its own history. No orchestration workers are present.",
-  meta: {turnWorking: .false, workerDockOpen: .false, workers: 0, children: 1},
-  left: 1520px,
+  doc: "A provider subagent has its own history and never enters the Workers count.",
+  meta: {turnWorking: .false, workers: 0, children: 1},
+  left: 3920px,
   top: 880px,
 
   workerSheet {
@@ -592,14 +851,8 @@ export companionProviderOnly = frame : companionWorkers {
       }
 
       steps {
-        sumStats {
-          addDel {
-            contents: "1 review"
-          }
-        }
-
-        sumTitle {
-          contents: "Read 2 files · Checked the scroll handler"
+        summary {
+          contents: "8 steps · 22s"
         }
       }
 
@@ -612,173 +865,59 @@ export companionProviderOnly = frame : companionWorkers {
       }
     }
 
-    workerRegion {
-      dock {
-        display: .none
-      }
-    }
+    @with-variant(headers.sheetHeaderBotQuiet)
+    sheetTopBar {}
   }
 }
 
-export companionWorkerSession = frame : companionWorkers {
-  doc: "Only a worker’s own chat can be kept open. The timer follows the host deadline.",
-  meta: {
-    scope: "worker-session",
-    turnWorking: .false,
-    workerDockOpen: .false,
-    workers: 0
-  },
-  left: 2720px,
+export stickyWorkerSummary = frame : notch.stickyPanel {
+  doc: "Worker approvals stay in the full window. Opening it keeps the chat, the draft and the scroll position.",
+  left: 5120px,
   top: 880px,
 
-  workerSheet {
-    conversationStream {
-      request {
-        bubble {
-          width: 296px,
-
-          msgText {
-            contents: "Test scroll restoration on macOS."
-          }
+  sheet {
+    composerDock {
+      composer {
+        draft {
+          contents: "Compare the slowest run with main."
         }
       }
+    }
 
-      mira {
-        display: .none
-      }
-
-      atlas {
-        display: .none
-      }
-
-      reed {
-        display: .none
-      }
+    conversation {
+      overrides: [insert(approvals, after = notch.stickyConversation.answer)],
 
       steps {
-        sumTitle {
-          contents: "Read 2 files · Ran the UI tests"
-        }
-
-        sumStats {
-          addDel {
-            contents: "48 tests passed"
-          }
-        }
-      }
-
-      reply {
-        summary {
-          contents: "All five runs kept the same message in view."
-        }
-      }
-
-      receipt {
-        result {
-          contents: "Completed in 2m 14s · 14:38"
-        }
-      }
-    }
-
-    workerRegion {
-      dock {
         display: .none
       }
 
-      timer {
-        display: .visible
+      followUp {
+        display: .none
       }
-    }
 
-    sheetTopBar {
-      titleCluster {
-        sessionTitle {
-          contents: "Mira · Scroll tests"
-        }
+      live {
+        display: .none
       }
-    }
 
-    composerDock {
-      editor {
-        inputBox {
-          inputRow {
-            placeholderText {
-              contents: "Send the results to forcass."
-            }
+      question {
+        bubble {
+          words {
+            contents: "Check scroll restoration and load times."
           }
         }
       }
-    }
-  }
 
-  leftSidebar {
-    navScroll {
-      botsList {
-        botForcass {
-          chatsRailWrap {
-            chatsRail {
-              chat1 {
-                chatTitle {
-                  contents: "Mira · Scroll tests"
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-export stickyWorkerSummary = frame : ambient.stickyMinimumChat {
-  doc: "Review decisions in the full window. Keep the sticky draft and selected chat when opening it.",
-  left: 320px,
-  top: 1680px,
-
-  composerDock {
-    input {
-      draft {
-        contents: "Compare the slowest run with main."
-      }
-    }
-  }
-
-  conversation {
-    overrides: [
-      insert(approvals, after = ambient.stickyMinimumChat.conversation.reply)
-    ],
-
-    command {
-      display: .none
-    }
-
-    followUp {
-      display: .none
-    }
-
-    reply {
-      message {
+      answer {
         contents: "Mira needs to run the UI tests. Atlas needs to save a trace."
       }
     }
 
-    request {
-      bubble {
-        message {
-          contents: "Check scroll restoration and load times."
+    header {
+      identity {
+        title {
+          contents: "Story Table"
         }
       }
-    }
-  }
-
-  header {
-    activity {
-      label {
-        contents: "2 need you"
-      }
-
-      @with-variant(dots.statusDotNeedsYou)
-      status {}
     }
   }
 
@@ -787,7 +926,7 @@ export stickyWorkerSummary = frame : ambient.stickyMinimumChat {
     height: 44px,
     layout: {
       grid: {
-        columns: [16px, 1fr, .auto],
+        columns: [12px, 1fr, .auto],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -811,6 +950,7 @@ export stickyWorkerSummary = frame : ambient.stickyMinimumChat {
       font-family: f.family.ui,
       font-style: "Medium",
       line-height: n.lineHeight.label,
+      font-features: .tabular-figures,
       vertical-align: .center
     }
 

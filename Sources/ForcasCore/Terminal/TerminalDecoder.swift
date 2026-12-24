@@ -27,15 +27,18 @@ actor TerminalDecoder {
   private var queryOrder = TerminalQueryOrder()
   private var heldSince: ContinuousClock.Instant?
   private var cellSize: TerminalCellSize
+  private var palette: TerminalPalette
   private var geometry = TerminalGeometry()
   private var deferredSize: TerminalViewport?
 
   init(
     stream: UInt32, token: String? = nil, scrollOffset: Int? = nil,
-    cellSize: TerminalCellSize = .fallback, previousState: TerminalLiveState? = nil
+    cellSize: TerminalCellSize = .fallback, palette: TerminalPalette = .dark,
+    previousState: TerminalLiveState? = nil
   ) {
     self.stream = stream
     self.cellSize = cellSize
+    self.palette = palette
     self.previousState = previousState
     streamToken = token
     restoreOffset = scrollOffset
@@ -77,6 +80,15 @@ actor TerminalDecoder {
     return try Output(changed: true, replies: grid.resizeLive(size, cellSize: cellSize))
   }
 
+  /// Draws with other colours from now on, also while a new snapshot is on its way.
+  func use(_ next: TerminalPalette) throws -> (screen: TerminalScreen, notice: Data)? {
+    palette = next
+    _ = incoming?.use(next)
+    guard let grid else { return nil }
+    let notice = grid.use(next)
+    return (try grid.screen(), notice)
+  }
+
   func consume(_ packet: TerminalFrame) throws -> Output {
     try Task.checkCancellation()
     guard packet.streamID == stream else { return Output() }
@@ -91,7 +103,7 @@ actor TerminalDecoder {
       // A recovery snapshot replaces part of the output ledger and cannot be resumed.
       if grid != nil { streamToken = nil }
       queryOrder = TerminalQueryOrder(through: meta["seq"]?.intValue.flatMap(UInt64.init(exactly:)))
-      incoming = try TerminalGrid(size, cellSize: cellSize)
+      incoming = try TerminalGrid(size, cellSize: cellSize, palette: palette)
       if let prior = grid?.state ?? previousState { try incoming?.inheritMetadata(prior) }
       previousState = nil
       snapshotMetadata = TerminalMetadata(meta)
@@ -301,7 +313,7 @@ private struct TerminalQueryOrder {
   }
 }
 
-public enum TerminalIssue: Error, LocalizedError, Sendable {
+public enum TerminalIssue: Error, Sendable {
   case readOnly
   case noStream
   case mismatch
@@ -331,18 +343,6 @@ public enum TerminalIssue: Error, LocalizedError, Sendable {
     case "terminal_not_found", "pty_not_found", "terminal_exited", "no_connected_pty": .ended
     case "terminal_incarnation_mismatch", "terminal_handle_stale": .mismatch
     default: .unavailable
-    }
-  }
-
-  public var errorDescription: String? {
-    switch self {
-    case .readOnly: return "Orca refused terminal input."
-    case .noStream: return "Connect to the live stream to view this PTY."
-    case .mismatch: return "This terminal changed. Select it again."
-    case .ended: return "Terminal closed"
-    case .overloaded: return "Output interrupted. Reconnect for a fresh screen."
-    case .timedOut: return "Terminal connection timed out."
-    case .unavailable: return "Couldn’t connect to the terminal."
     }
   }
 }

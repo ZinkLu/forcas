@@ -20,3 +20,6 @@ dist/
 .DS_Store
 *.swp
 *~
+
+# npm packages of the design token script
+node_modules/

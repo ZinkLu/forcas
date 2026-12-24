@@ -15,37 +15,44 @@ enum CompanionType: CGFloat, CaseIterable {
   var regular: Font { .chat(rawValue) }
   var medium: Font { .chat(rawValue, medium: true) }
   var mono: Font { .system(size: rawValue, weight: .regular, design: .monospaced) }
-}
-
-extension ForcasChatUI.Glass {
-  var shellHighlight: Color { .white.opacity(dark ? 0.18 : 0.92) }
-  var paperShadow: Color { ink(0x0F172A, 0, 0.05, 0.30) }
-  var floatingShadow: Color { ink(0x0F172A, 0, 0.14, 0.45) }
+  var monoBold: Font { .system(size: rawValue, weight: .bold, design: .monospaced) }
 }
 
 struct CompanionLayout: Equatable {
   static let height: CGFloat = 632
   static let header: CGFloat = 44
+  /// The bottom of the sidebar with its two buttons and Usage.
+  static let footer: CGFloat = 44
   static let drawerExpansion: CGFloat = 216
-  static let rail: CGFloat = 44
-  static let sidebar: CGFloat = 240
-  static let drawer: CGFloat = 208
+  static let rail: CGFloat = CompanionColumnSizing.rail
+  static let sidebar: CGFloat = CompanionColumnSizing.sidebarDefault
+  static let drawer: CGFloat = CompanionColumnSizing.drawerDefault
   static let hairline: CGFloat = 0.5
   static let windowRadius: CGFloat = 24
   var minimal: Bool
   var files: Bool
+  /// The size of a centered window, or of one that the person pulled. Its columns take their room from
+  /// each other.
+  var enlarged: CGSize?
+  var preferredSidebar: CGFloat = CompanionColumnSizing.sidebarDefault
+  var preferredDrawer: CGFloat = CompanionColumnSizing.drawerDefault
 
   var size: CGSize {
-    .init(width: (minimal ? 720 : 864) + (files ? Self.drawerExpansion : 0), height: Self.height)
+    enlarged
+      ?? .init(width: (minimal ? 720 : 864) + (files ? Self.drawerExpansion : 0), height: Self.height)
   }
-  var leading: CGFloat { minimal ? Self.rail : Self.sidebar }
-  var center: CGFloat { size.width - leading - (files ? Self.drawer : 0) }
+  var columns: CompanionColumnSizing.Resolved {
+    CompanionColumnSizing.resolve(
+      totalWidth: size.width, minimal: minimal, files: files,
+      preferredSidebar: preferredSidebar, preferredDrawer: preferredDrawer)
+  }
+  var leading: CGFloat { columns.leading }
+  var drawer: CGFloat { columns.drawer }
+  var center: CGFloat { columns.center }
 
-  /// The top of a popover beside the rail: on the 4 pt grid and at least 12 pt inside the
-  /// companion's top and bottom edges, whatever its height.
-  static func railPopoverTop(_ proposed: CGFloat, height: CGFloat) -> CGFloat {
-    let lowest = floor((Self.height - height - (height >= 464 ? 20 : 12)) / 4) * 4
-    return max(12, min(lowest, floor(proposed / 4) * 4))
+  /// The top of a popover beside a row. It stays 8 pt inside the window, whatever its height.
+  func popoverTop(_ proposed: CGFloat, height: CGFloat) -> CGFloat {
+    floor(max(8, min(size.height - 8 - height, proposed)))
   }
 }
 
@@ -54,36 +61,76 @@ struct CompanionViewport: Equatable {
   let size: CGSize
   let leading: CGFloat
   let drawer: CGFloat
+  let expandedSidebar: CGFloat
+  let expandedDrawer: CGFloat
+  let railOpacity: CGFloat
 
   init(_ layout: CompanionLayout, size: CGSize? = nil) {
-    self.size = size ?? layout.size
-    leading = layout.leading
-    drawer = layout.files ? CompanionLayout.drawer : 0
+    let actualSize = size ?? layout.size
+    let resolved = CompanionColumnSizing.resolve(
+      totalWidth: actualSize.width, minimal: layout.minimal, files: layout.files,
+      preferredSidebar: layout.preferredSidebar, preferredDrawer: layout.preferredDrawer)
+    self.size = actualSize
+    leading = resolved.leading
+    drawer = resolved.drawer
+    expandedSidebar = resolved.expandedSidebar
+    expandedDrawer = resolved.expandedDrawer
+    railOpacity = layout.minimal ? 1 : 0
   }
 
-  private init(size: CGSize, leading: CGFloat, drawer: CGFloat) {
+  init(
+    size: CGSize, leading: CGFloat, drawer: CGFloat,
+    expandedSidebar: CGFloat, expandedDrawer: CGFloat, railOpacity: CGFloat
+  ) {
     self.size = size
     self.leading = leading
     self.drawer = drawer
-  }
-
-  var railOpacity: CGFloat {
-    (CompanionLayout.sidebar - leading) / (CompanionLayout.sidebar - CompanionLayout.rail)
+    self.expandedSidebar = expandedSidebar
+    self.expandedDrawer = expandedDrawer
+    self.railOpacity = railOpacity
   }
 
   func interpolated(to next: Self, size: CGSize, progress: CGFloat, screen: DisplayGeometry) -> Self {
-    .init(
-      size: size, leading: screen.pixel(leading + (next.leading - leading) * progress),
-      drawer: screen.pixel(drawer + (next.drawer - drawer) * progress))
+    let nextLeading = max(CompanionLayout.rail, screen.pixel(leading + (next.leading - leading) * progress))
+    let nextDrawer = max(0, screen.pixel(drawer + (next.drawer - drawer) * progress))
+    let nextRail = max(0, min(1, railOpacity + (next.railOpacity - railOpacity) * progress))
+    let nextExpandedSidebar: CGFloat
+    if next.railOpacity > railOpacity {
+      nextExpandedSidebar = expandedSidebar
+    } else if next.railOpacity < railOpacity {
+      nextExpandedSidebar = next.expandedSidebar
+    } else if nextRail == 0 {
+      nextExpandedSidebar = max(CompanionColumnSizing.sidebarMin, nextLeading)
+    } else {
+      nextExpandedSidebar = next.expandedSidebar
+    }
+    let nextExpandedDrawer: CGFloat
+    if drawer > 0 && next.drawer == 0 {
+      nextExpandedDrawer = expandedDrawer
+    } else if drawer == 0 && next.drawer > 0 {
+      nextExpandedDrawer = next.expandedDrawer
+    } else if drawer > 0 && next.drawer > 0 {
+      nextExpandedDrawer = max(CompanionColumnSizing.drawerMin, nextDrawer)
+    } else {
+      nextExpandedDrawer = next.expandedDrawer
+    }
+    return .init(
+      size: size, leading: nextLeading, drawer: nextDrawer,
+      expandedSidebar: nextExpandedSidebar, expandedDrawer: nextExpandedDrawer,
+      railOpacity: nextRail)
   }
 }
 
 extension View {
   func panelSurface(radius: CGFloat = 12) -> some View {
+    panelSurface(radius == 12 ? .compactPanel : .panel, radius: radius)
+  }
+
+  func panelSurface(_ role: GlassSurface, radius: CGFloat) -> some View {
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     return clipShape(shape).contentShape(shape)
       .background { Color.clear.contentShape(shape).onTapGesture {} }
-      .glassSurface(radius == 12 ? .compactPanel : .panel, in: shape)
+      .glassSurface(role, in: shape)
       .focusEffectDisabled()
   }
 
@@ -176,6 +223,7 @@ struct PillButton: View {
   }
 }
 
+// elyx: blocks/subscriptions-popover.elyx#subscriptionsPopover.footerToggle.switchPill
 struct GlassSwitch: View {
   @Environment(\.glassPalette) private var glass
   let name: String
@@ -184,56 +232,29 @@ struct GlassSwitch: View {
     Button {
       withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) { value.toggle() }
     } label: {
-      Capsule().fill(value ? glass.accent : glass.strong).frame(width: 32, height: 16)
-        .overlay(alignment: value ? .trailing : .leading) {
-          Circle().fill(value ? glass.inverted : glass.primary).frame(width: 12, height: 12).padding(
-            .horizontal, 2)
-        }
+      Circle().fill(value ? glass.inverted : glass.primary).frame(width: 12, height: 12)
+        .padding(.horizontal, 2).frame(width: 32, height: 16, alignment: value ? .trailing : .leading)
+        .controlLens(
+          Capsule(), fill: value ? glass.inkButton : glass.strong, edge: glass.glassEdge,
+          rim: glass.borderPillEdge)
     }.glassControl().accessibilityLabel(name).accessibilityValue(value ? "On" : "Off")
   }
 }
 
-struct SlidingChoice<Value: Hashable, Label: View>: View {
-  @Environment(\.glassPalette) private var glass
-  @Environment(\.accessibilityReduceMotion) private var reduce
-  @Namespace private var track
-  var values: [Value]
-  var selection: Value
-  var vertical = false
-  var height: CGFloat = 28
-  var segmentWidth: ((Value) -> CGFloat)?
-  let choose: (Value) -> Void
-  @ViewBuilder var label: (Value) -> Label
+/// Offers its content at most `limit` points and keeps the content's own width. A max-width frame
+/// would stretch a short tag to the limit, and a fixed size would let a long one overflow.
+struct TagWidth: Layout {
+  let limit: CGFloat
 
-  var body: some View {
-    let layout = vertical ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
-    layout {
-      ForEach(values, id: \.self) { value in
-        let active = selection == value
-        Button {
-          choose(value)
-        } label: {
-          label(value).foregroundStyle(active ? glass.primary : glass.secondary)
-            .frame(maxWidth: .infinity).frame(width: segmentWidth?(value), height: height)
-            .background {
-              if active {
-                Capsule().fill(glass.thumb)
-                  .overlay {
-                    Capsule().strokeBorder(
-                      LinearGradient(
-                        colors: [glass.shellHighlight, .clear], startPoint: .top, endPoint: .center),
-                      lineWidth: CompanionLayout.hairline)
-                  }
-                  .shadow(color: glass.paperShadow, radius: 2, y: 1)
-                  .matchedGeometryEffect(id: "thumb", in: track)
-              }
-            }.highlightOnHover(radius: height / 2)
-        }.glassControl().accessibilityAddTraits(active ? .isSelected : [])
-      }
-    }.padding(vertical || height == 24 ? 4 : 2).glassBox(
-      glass.track, radius: vertical ? 20 : (height + 4) / 2, stroke: glass.subtle
-    )
-    .animation(reduce ? nil : .spring(response: 0.26, dampingFraction: 0.86), value: selection)
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard let content = subviews.first else { return .zero }
+    return content.sizeThatFits(.init(width: min(proposal.width ?? limit, limit), height: proposal.height))
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    subviews.first?.place(
+      at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
+      proposal: .init(width: bounds.width, height: bounds.height))
   }
 }
 
@@ -261,60 +282,5 @@ struct ChoiceRow: View {
         .frame(height: 28).padding(.horizontal, 8).glassBox(selected ? glass.selected : .clear)
         .highlightOnHover()
     }.glassControl()
-  }
-}
-
-@MainActor @Observable
-final class InlineChoices {
-  var active: String?
-  var frame: CGRect = .zero
-}
-
-extension EnvironmentValues {
-  @Entry var inlineChoices: InlineChoices?
-}
-
-struct CustomSelection<Value: Hashable>: View {
-  let label: String
-  let values: [Value]
-  @Binding var selection: Value
-  let title: (Value) -> String
-  @State private var local = InlineChoices()
-  @Environment(\.inlineChoices) private var group
-  @Environment(\.glassPalette) private var glass
-  @Environment(\.accessibilityReduceMotion) private var reduce
-  var body: some View {
-    let choices = group ?? local
-    let expanded = choices.active == label
-    VStack(spacing: 4) {
-      Button {
-        choices.active = expanded ? nil : label
-      } label: {
-        HStack(spacing: 4) {
-          Text(verbatim: title(selection)).lineLimit(1).truncationMode(.tail).font(
-            CompanionType.label.regular)
-          Spacer(minLength: 4)
-          Glyph("chevron-down", size: 12).rotationEffect(.degrees(expanded ? 180 : 0))
-        }.foregroundStyle(glass.secondary).padding(.horizontal, 8).frame(height: 28)
-          .glassBox(glass.pill, stroke: glass.subtle).highlightOnHover()
-      }.glassControl().accessibilityLabel(label)
-      if expanded {
-        ScrollView {
-          VStack(spacing: 0) {
-            ForEach(values, id: \.self) { option in
-              ChoiceRow(title: title(option), selected: selection == option) {
-                selection = option
-                choices.active = nil
-              }
-            }
-          }
-        }.scrollIndicators(.never, axes: [.vertical, .horizontal])
-          .frame(height: min(140, CGFloat(values.count) * 28))
-          .padding(4).glassBox(glass.card)
-      }
-    }.frameInCompanion { frame in
-      if choices.active == label { choices.frame = frame }
-    }
-    .animation(reduce ? nil : .spring(response: 0.22, dampingFraction: 0.86), value: expanded)
   }
 }

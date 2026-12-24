@@ -67,6 +67,7 @@ public enum OrcaChatAction: Equatable, Sendable {
 
   public func read(_ reply: JSONValue, operation: String) throws -> Result {
     if reply["ok"]?.boolValue == false {
+      if case .sendNow = self, let refusal = OrcaSwitchRefusal(reply) { throw refusal }
       let refusal = reply["refusal"] ?? reply["error"]
       switch refusal?["code"]?.stringValue {
       case "unauthorized", "agent_session_identity_required": throw Failure.denied

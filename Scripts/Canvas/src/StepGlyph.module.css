@@ -1,0 +1,162 @@
+svg.live {
+  color: var(--elyx-accent-running);
+  overflow: visible;
+  --spring: cubic-bezier(.22, 1.4, .36, 1);
+  --snap: cubic-bezier(.34, 1.56, .64, 1);
+}
+.live > g {
+  transform-box: view-box;
+  transform-origin: center;
+  animation-duration: 1.85s;
+  animation-timing-function: cubic-bezier(.32, 0, .22, 1);
+  animation-iteration-count: infinite;
+}
+.live > .star { animation-name: star; animation-duration: 2.16s; }
+.live > .pop, .live > .hop, .live > .turn { transform-box: fill-box; }
+.pop { animation-name: pop; }
+.hop { animation-name: hop; }
+.turn { animation-name: turn; }
+.live > .corner { transform-origin: 58% 33%; animation-name: corner; }
+.scan { animation-name: scan; }
+.live > .probe { transform-origin: 80% 80%; animation-name: probe; }
+.live > .focus { transform-origin: 80% 80%; animation-name: focus; }
+.live > .pen { transform-origin: 16% 82%; animation-name: pen; }
+.live > .ink { transform-origin: 50% 83%; animation-name: ink; }
+.push { animation-name: thrust; --dx: 2px; }
+.pull { animation-name: thrust; --dx: -2px; }
+.live > .tap { transform-box: fill-box; animation-name: tap; }
+.meridian { animation-name: meridian; }
+.ripple { animation-name: ripple; }
+.pin { animation-name: pin; }
+.seat { animation-name: seat; }
+.live > .tick { transform-box: fill-box; animation-name: tick; }
+.live > .line { transform-origin: 32% 50%; animation-name: line; }
+.down { animation-name: press; --dy: 2px; }
+.up { animation-name: press; --dy: -2px; }
+.squeeze { animation-name: squeeze; }
+.launch { animation-name: launch; }
+.hand { animation-name: hand; }
+.live > .wave { transform-origin: 17% 90%; animation-name: wave; }
+.live > .flap { transform-box: fill-box; transform-origin: top; animation-name: flap; }
+
+@keyframes star {
+  10% { transform: rotate(-10deg) scale(.81); animation-timing-function: var(--snap); }
+  28% { transform: rotate(9deg) scale(1.05); }
+  44% { transform: rotate(-3deg) scale(.97); }
+  62%, 100% { transform: none; }
+}
+@keyframes pop {
+  11% { transform: scale(.55); opacity: .42; animation-timing-function: var(--snap); }
+  29% { transform: scale(1.14); opacity: 1; }
+  47%, 100% { transform: none; }
+}
+@keyframes hop {
+  9% { transform: translateY(.6px) scaleY(.9); animation-timing-function: var(--spring); }
+  23% { transform: translateY(-1.7px) scaleY(1.06); }
+  36% { transform: translateY(.4px); animation-timing-function: var(--spring); }
+  52%, 100% { transform: none; }
+}
+@keyframes turn {
+  8% { transform: rotate(-6deg); animation-timing-function: var(--snap); }
+  24% { transform: rotate(12deg); animation-timing-function: var(--spring); }
+  51%, 100% { transform: none; }
+}
+@keyframes corner {
+  15% { transform: skewY(-13deg) scale(.82); animation-timing-function: var(--snap); }
+  40%, 100% { transform: none; }
+}
+@keyframes scan {
+  9% { opacity: .38; transform: translateY(-.65px); animation-timing-function: var(--spring); }
+  24% { opacity: 1; transform: translateY(.55px); }
+  43%, 100% { transform: none; }
+}
+@keyframes probe {
+  10% { transform: rotate(-5deg) scale(.94); animation-timing-function: var(--spring); }
+  29% { transform: rotate(6deg) scale(1.04); }
+  46% { transform: rotate(-2deg); animation-timing-function: var(--snap); }
+  66%, 100% { transform: none; }
+}
+@keyframes focus {
+  10% { transform: rotate(-5deg) scale(.94); animation-timing-function: var(--spring); }
+  29% { transform: rotate(6deg) scale(1.04); opacity: .72; }
+  46% { transform: rotate(-2deg) scale(.96); animation-timing-function: var(--snap); }
+  66%, 100% { transform: none; opacity: 1; }
+}
+@keyframes pen {
+  10% { transform: translateY(-1.6px) rotate(-6deg); }
+  18% { transform: translateY(.3px) rotate(3deg); animation-timing-function: var(--spring); }
+  37% { transform: translate(1.6px,-.8px) rotate(5deg); }
+  58%, 100% { transform: none; }
+}
+@keyframes ink {
+  9% { transform: scaleX(.14); opacity: .4; animation-timing-function: var(--spring); }
+  36%, 100% { transform: none; opacity: 1; }
+}
+@keyframes thrust {
+  9% { transform: translateX(calc(var(--dx) * -.4)); animation-timing-function: var(--snap); }
+  24% { transform: translateX(var(--dx)); animation-timing-function: var(--spring); }
+  48%, 100% { transform: none; }
+}
+@keyframes tap {
+  9%, 32% { transform: translateY(.85px) scaleX(.68); opacity: .48; animation-timing-function: var(--snap); }
+  22%, 48%, 100% { transform: none; opacity: 1; }
+}
+@keyframes meridian {
+  16% { transform: scaleX(.38); animation-timing-function: var(--spring); }
+  39% { transform: scaleX(1.24); }
+  62%, 100% { transform: none; }
+}
+@keyframes ripple {
+  8% { transform: scale(.9); opacity: .6; animation-timing-function: var(--spring); }
+  27% { transform: scale(1.06); opacity: 1; }
+  54%, 100% { transform: none; }
+}
+@keyframes pin {
+  12% { transform: translateY(1.6px); opacity: .48; animation-timing-function: var(--snap); }
+  36%, 100% { transform: none; opacity: 1; }
+}
+@keyframes seat {
+  14% { transform: translateY(-1px) scaleY(.92); animation-timing-function: var(--spring); }
+  37%, 100% { transform: none; }
+}
+@keyframes tick {
+  10% { transform: rotate(-15deg) scale(.42); opacity: .32; animation-timing-function: var(--snap); }
+  31%, 100% { transform: none; opacity: 1; }
+}
+@keyframes line {
+  10% { transform: scaleX(.54); opacity: .4; animation-timing-function: var(--spring); }
+  38%, 100% { transform: none; opacity: 1; }
+}
+@keyframes press {
+  11% { transform: translateY(calc(var(--dy) * -.35)); animation-timing-function: var(--spring); }
+  26% { transform: translateY(var(--dy)); animation-timing-function: var(--snap); }
+  52%, 100% { transform: none; }
+}
+@keyframes squeeze {
+  16% { transform: scaleX(.79); animation-timing-function: var(--snap); }
+  44%, 100% { transform: none; }
+}
+@keyframes launch {
+  10% { transform: translate(-1px,1px); animation-timing-function: var(--spring); }
+  29% { transform: translate(1.5px,-1.5px); }
+  53%, 100% { transform: none; }
+}
+@keyframes hand {
+  9% { transform: rotate(-12deg); animation-timing-function: var(--snap); }
+  30% { transform: rotate(48deg); animation-timing-function: var(--spring); }
+  62%, 100% { transform: none; }
+}
+@keyframes wave {
+  12% { transform: skewX(6deg); animation-timing-function: var(--snap); }
+  33% { transform: skewX(-4deg); }
+  58%, 100% { transform: none; }
+}
+@keyframes flap {
+  18% { transform: scaleY(.35); animation-timing-function: var(--snap); }
+  44%, 100% { transform: none; }
+}
+
+.live[data-away] > g, :global([data-motion="off"]) .live > g { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .live > g { animation: none !important; }
+}

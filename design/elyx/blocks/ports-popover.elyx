@@ -89,8 +89,8 @@ export portsPopover = frame {
         }
 
         arrowIco = asset {
-          width: 12px,
-          height: 12px,
+          width: l.size.icon,
+          height: l.size.icon,
           fill: c.ink.secondary,
           contents: arrowIcon
         }
@@ -121,8 +121,8 @@ export portsPopover = frame {
           children: ico,
 
           ico = asset {
-            width: 12px,
-            height: 12px,
+            width: l.size.icon,
+            height: l.size.icon,
             fill: c.ink.secondary,
             contents: openIcon
           }
@@ -139,8 +139,8 @@ export portsPopover = frame {
           children: ico,
 
           ico = asset {
-            width: 12px,
-            height: 12px,
+            width: l.size.icon,
+            height: l.size.icon,
             fill: c.ink.secondary,
             contents: copyIcon
           }
@@ -156,8 +156,8 @@ export portsPopover = frame {
           children: ico,
 
           ico = asset {
-            width: 12px,
-            height: 12px,
+            width: l.size.icon,
+            height: l.size.icon,
             fill: c.accent.error,
             contents: powerIcon
           }
@@ -205,8 +205,8 @@ export portsPopover = frame {
         }
 
         arrowIco = asset {
-          width: 12px,
-          height: 12px,
+          width: l.size.icon,
+          height: l.size.icon,
           fill: c.ink.secondary,
           contents: arrowIcon
         }
@@ -237,8 +237,8 @@ export portsPopover = frame {
           children: ico,
 
           ico = asset {
-            width: 12px,
-            height: 12px,
+            width: l.size.icon,
+            height: l.size.icon,
             fill: c.ink.secondary,
             contents: openIcon
           }
@@ -255,8 +255,8 @@ export portsPopover = frame {
           children: ico,
 
           ico = asset {
-            width: 12px,
-            height: 12px,
+            width: l.size.icon,
+            height: l.size.icon,
             fill: c.ink.secondary,
             contents: copyIcon
           }
@@ -272,8 +272,8 @@ export portsPopover = frame {
           children: ico,
 
           ico = asset {
-            width: 12px,
-            height: 12px,
+            width: l.size.icon,
+            height: l.size.icon,
             fill: c.ink.disabled,
             contents: powerIcon
           }
@@ -342,8 +342,8 @@ export portsPopover = frame {
       }
 
       chev = asset {
-        width: 12px,
-        height: 12px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.secondary,
         contents: downIcon
       }
@@ -376,8 +376,8 @@ export portsPopover = frame {
     }
 
     sepTxt = asset {
-      width: 12px,
-      height: 12px,
+      width: l.size.icon,
+      height: l.size.icon,
       transform: [-1, 0, 0, 0, -1, 0],
       fill: c.ink.secondary,
       contents: arrowIcon
@@ -426,8 +426,8 @@ export portsPopover = frame {
       }
 
       ico = asset {
-        width: 12px,
-        height: 12px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.on-accent,
         contents: plusIcon
       }
@@ -451,7 +451,7 @@ export portsPopover = frame {
       height: 28px,
       layout: {
         grid: {
-          columns: [16px, 1fr, 12px],
+          columns: [12px, 1fr, 12px],
           rows: 1fr,
           column-gap: 8px,
           align-items: .center
@@ -461,8 +461,8 @@ export portsPopover = frame {
       children: [glyph, label],
 
       glyph = asset {
-        width: 16px,
-        height: 16px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.secondary,
         contents: laptopIcon
       }
@@ -483,7 +483,7 @@ export portsPopover = frame {
       height: 28px,
       layout: {
         grid: {
-          columns: [16px, 1fr, 12px],
+          columns: [12px, 1fr, 12px],
           rows: 1fr,
           column-gap: 8px,
           align-items: .center
@@ -495,8 +495,8 @@ export portsPopover = frame {
       children: [glyph, label, mark],
 
       glyph = asset {
-        width: 16px,
-        height: 16px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.secondary,
         contents: serverIcon
       }
@@ -512,8 +512,8 @@ export portsPopover = frame {
       }
 
       mark = asset {
-        width: 12px,
-        height: 12px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.primary,
         contents: checkIcon
       }
@@ -524,7 +524,7 @@ export portsPopover = frame {
       height: 28px,
       layout: {
         grid: {
-          columns: [16px, 1fr, 12px],
+          columns: [12px, 1fr, 12px],
           rows: 1fr,
           column-gap: 8px,
           align-items: .center
@@ -534,8 +534,8 @@ export portsPopover = frame {
       children: [glyph, label],
 
       glyph = asset {
-        width: 16px,
-        height: 16px,
+        width: l.size.icon,
+        height: l.size.icon,
         fill: c.ink.secondary,
         contents: serverIcon
       }

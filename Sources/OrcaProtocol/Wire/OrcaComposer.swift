@@ -1,32 +1,123 @@
 import Foundation
 
+/// Something the composer can insert: a command, a skill or a file.
 public struct OrcaComposerCommand: Identifiable, Equatable, Sendable, Hashable {
+  /// The raw value opens the menu. A skill is not always written with it, see `token`.
   public enum Category: String, Sendable {
     case command = "/"
     case skill = "$"
     case file = "@"
   }
   public var id: String { category.rawValue + name + "\0" + (path ?? "") }
-  public var token: String { category.rawValue + name }
   public let category: Category
   public let name: String
+  /// Exactly what a pick writes. Only Codex runs `$name`; other Agents read that as prose.
+  public let token: String
   public let description: String?
+  /// How the Agent sketches its arguments, such as `<issue-url>`.
+  public let argumentHint: String?
+  /// The file of a skill. It tells two skills with one name apart.
   public let path: String?
-  public init(_ category: Category, name: String, description: String? = nil, path: String? = nil) {
+  /// The Agent's own command.
+  public let isBuiltin: Bool
+  /// The Agent has not said yet whether this is a command or a skill.
+  public let isUnclassified: Bool
+  /// From an MCP server. It runs only at the start of a message.
+  public let isMCP: Bool
+  /// It is listed, but can't be picked now.
+  public let unavailableReason: String?
+
+  public init(
+    _ category: Category, name: String, description: String? = nil, path: String? = nil,
+    token: String? = nil, argumentHint: String? = nil, isBuiltin: Bool = false,
+    isUnclassified: Bool = false, isMCP: Bool = false, unavailableReason: String? = nil
+  ) {
     self.category = category
     self.name = name
+    self.token = token ?? category.rawValue + name
     self.description = description
+    self.argumentHint = argumentHint
     self.path = path
+    self.isBuiltin = isBuiltin
+    self.isUnclassified = isUnclassified
+    self.isMCP = isMCP
+    self.unavailableReason = unavailableReason
   }
-  public static func parse(_ value: JSONValue) -> [Self] {
+
+  public var isAvailable: Bool { unavailableReason == nil }
+
+  /// The words at the end of a row that can't be picked: `Needs sign-in` or `Connecting…`.
+  public var unavailableNote: String? {
+    guard let unavailableReason else { return nil }
+    let end = unavailableReason.firstIndex { ".:…".contains($0) }
+    let ellipsis = end.map { unavailableReason[$0] == "…" } ?? false
+    let note = unavailableReason[..<(end ?? unavailableReason.endIndex)] + (ellipsis ? "…" : "")
+    return note.isEmpty || note.count > 24 ? "Unavailable" : String(note)
+  }
+
+  /// The rows of `agentSession.commands`, or of a stream frame with a `commands` list.
+  /// - Parameter agent: Decides how a skill is written.
+  public static func parse(_ value: JSONValue, agent: String?) -> [Self] {
     var seen = Set<String>()
     return (value["commands"]?.arrayValue ?? []).compactMap { row in
-      guard let name = row["name"]?.stringValue?.nonEmpty else { return nil }
+      guard let name = row["name"]?.stringValue, OrcaDisplayText.isToken(name) else { return nil }
+      let skill = row["kind"] == "skill"
       let entry = Self(
-        row["kind"] == "skill" ? .skill : .command, name: name,
-        description: row["description"]?.stringValue ?? row["argumentHint"]?.stringValue,
-        path: row["path"]?.stringValue)
+        skill ? .skill : .command, name: name,
+        description: OrcaDisplayText.line(row["description"]?.stringValue, limit: 240),
+        path: row.nonemptyString("path"),
+        token: (skill ? OrcaSkillSyntax.sigil(agent) : "/") + name,
+        argumentHint: OrcaDisplayText.line(row["argumentHint"]?.stringValue, limit: 80),
+        isBuiltin: row["builtin"] == true, isUnclassified: !skill && row["kindUnspecified"] == true,
+        isMCP: row["mcp"] == true,
+        unavailableReason: OrcaDisplayText.line(row["unavailableReason"]?.stringValue, limit: 240))
       return seen.insert(entry.id).inserted ? entry : nil
+    }
+  }
+}
+
+/// How each Agent is told to run a skill.
+public enum OrcaSkillSyntax {
+  public static func sigil(_ agent: String?) -> String { agent == "codex" ? "$" : "/" }
+
+  /// These Agents expand only `/skill:name`. Their sessions report names that way; a disk scan does not.
+  static func scannedPrefix(_ agent: String?) -> String {
+    ["pi", "aug", "omp"].contains(agent) ? "skill:" : ""
+  }
+}
+
+/// Text another program wrote, made safe to show on one line or to insert as one word.
+enum OrcaDisplayText {
+  static func line(_ text: String?, limit: Int) -> String? {
+    guard let text else { return nil }
+    let words = String(
+      String.UnicodeScalarView(text.unicodeScalars.map { $0.properties.isWhitespace ? " " : $0 })
+    )
+    .split(separator: " ").joined(separator: " ")
+    let clean = String(String.UnicodeScalarView(words.unicodeScalars.filter { !hides($0) }))
+    guard clean.utf16.count > limit else { return clean.nonEmpty }
+    var end = clean.startIndex
+    var length = 0
+    while end < clean.endIndex {
+      length += clean[end].utf16.count
+      if length > limit { break }
+      end = clean.index(after: end)
+    }
+    return String(clean[..<end]).nonEmpty
+  }
+
+  /// A name goes into the draft as it is, so an unsafe one is left out instead of cut.
+  static func isToken(_ name: String) -> Bool {
+    !name.isEmpty && name.utf16.count <= 200
+      && !name.unicodeScalars.contains { $0.properties.isWhitespace || hides($0) }
+  }
+
+  /// Controls and characters that reorder or hide text. ZWNJ and ZWJ stay, as scripts and emoji need them.
+  private static func hides(_ scalar: Unicode.Scalar) -> Bool {
+    if scalar.value == 0x200C || scalar.value == 0x200D { return false }
+    switch scalar.properties.generalCategory {
+    case .control, .format, .surrogate, .lineSeparator, .paragraphSeparator: return true
+    default: return false
     }
   }
 }
@@ -36,20 +127,14 @@ public struct OrcaComposerOptions: Equatable, Sendable {
   public let fastMode: Bool?
   public let serviceTier: String?
   public let interaction: String?
-  public struct Category: Equatable, Sendable {
-    public let name: String
-    public let tokens: Int
-    public let deferred: Bool
-  }
-  public let window: Int?
-  public let categories: [Category]
   public let hostGoal: Bool
   public let rewind: Bool
+  /// The host's newest facts from the whole journal at the time of this answer. A chat's current reading
+  /// also comes from its rows and live pushes, so never draw this one directly.
+  public let context: OrcaContextFacts?
   public let contextFloorEpoch: String?
   public let contextFloorSequence: Int?
   public let goal: String?
-  public let contextPercent: Int?
-  public let tokens: Int?
   public init(_ raw: JSONValue = .null) {
     let current = raw["current"]
     permission = current?["permissionMode"]?.stringValue
@@ -67,27 +152,7 @@ public struct OrcaComposerOptions: Equatable, Sendable {
     contextFloorSequence = floor?["sequence"]?.intValue
     hostGoal = raw["threadGoal"]?.objectValue != nil
     goal = active?["objective"]?.stringValue?.nonEmpty
-    let context = raw["contextUsage"]?["current"]
-    let used = context?["used"]
-    window = used?["windowTokens"]?.intValue ?? context?["window"]?["tokens"]?.intValue
-    categories = (used?["categories"]?.arrayValue ?? []).prefix(64).compactMap { row in
-      guard let name = row["name"]?.stringValue, let count = row["tokens"]?.intValue, count >= 0 else {
-        return nil
-      }
-      return Category(name: name, tokens: count, deferred: row["deferred"] == true)
-    }
-    let usage = used?["usage"]
-    let count = ["inputTokens", "cacheCreationInputTokens", "cacheReadInputTokens"].compactMap {
-      usage?[$0]?.doubleValue
-    }.reduce(0, +)
-    tokens = used?["usedTokens"]?.intValue ?? (used?["kind"] == "estimate" ? Int(exactly: count) : nil)
-    if let percent = used?["percentage"]?.doubleValue {
-      contextPercent = Int(exactly: percent.rounded())
-    } else if let window = context?["window"]?["tokens"]?.doubleValue, window > 0, let tokens {
-      contextPercent = Int(exactly: (100 * Double(tokens) / window).rounded())
-    } else {
-      contextPercent = nil
-    }
+    context = OrcaContextFacts(raw["contextUsage"]?["current"])
   }
   public static func permissions(_ agent: String?) -> [String] {
     switch agent {

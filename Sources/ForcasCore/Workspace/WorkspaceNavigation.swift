@@ -60,6 +60,7 @@ public struct WorkspaceNavigation: Sendable, Equatable {
 
 extension ForcasStore {
   public var focusedWorkspace: OrcaWorkspace? {
+    if let guest { return navigation.catalog?.workspaces.first { $0.id == guest.workspace } }
     if navigation.sidebar == .projects { return navigation.worktree }
     guard let bot = selectedBot else { return nil }
     return navigation.catalog?.workspace(for: bot)
@@ -130,6 +131,7 @@ extension ForcasStore {
         navigation.error = "Some worktrees were omitted by Orca."
         return
       }
+      outline.expireKeptTabs()
       if navigation.catalog != catalog {
         if drivesSidebar {
           let active = !workspaceSuspended && navigation.sidebar == .projects ? navigation.worktreeID : nil
@@ -246,7 +248,7 @@ extension ForcasStore {
   }
 
   func reconcileSelection(in rows: [OrcaWorkspaceTab], complete: Bool) {
-    guard creation == nil else { return }
+    guard creation == nil, guest == nil else { return }
     if let selected = navigation.terminalTab {
       let current = rows.first { $0.id == selected.id }
       if current == selected { return }

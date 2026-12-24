@@ -4,7 +4,6 @@ import "tokens/lengths.elyx" as lengthTokens
 import "tokens/fonts.elyx" as fontTokens
 import "controls/action-button.elyx" as buttons
 import "controls/glass.elyx" as glass
-import "controls/sidebar-row.elyx" as rows
 import "resources/assets/plus.svg" as plusIcon
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/settings.svg" as settingsIcon
@@ -16,7 +15,9 @@ import "controls/sidebar-subrow.elyx" as subrows
 import "blocks/sheet-header.elyx" as headerBlock
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composerBlock
+import "blocks/harness-menu.elyx" as harness
 import "blocks/terminal-follow.elyx" as termBlock
+import "blocks/decision-cards.elyx" as decisions
 
 @variants(projectNoSelection, projectChatUnavailable)
 export projectWorktreeAgent = frame {
@@ -74,9 +75,6 @@ export projectWorktreeAgent = frame {
             }
           }
         }
-
-        @with-variant(rows.projectRowNeedsYou)
-        projRow {}
       }
     }
   }
@@ -95,6 +93,7 @@ export projectWorktreeAgent = frame {
       children: [sheetTopBar, conversationStream, composerDock],
 
       sheetTopBar = frame : headerBlock.sheetHeaderWorktreeAgent {
+        doc: .nil,
         width: 100%
       }
 
@@ -114,11 +113,10 @@ export projectWorktreeAgent = frame {
         children: [msgUser, questionGate],
 
         msgUser = frame : messages.userMessageRow {
+          doc: .nil,
           width: 100%,
 
           bubble {
-            width: 392px,
-
             pillMeta {
               display: .none
             }
@@ -129,7 +127,8 @@ export projectWorktreeAgent = frame {
           }
         }
 
-        questionGate = frame : messages.askQuestionCard {
+        questionGate = frame : decisions.askQuestionCard {
+          doc: .nil,
           width: 100%
         }
       }
@@ -138,10 +137,19 @@ export projectWorktreeAgent = frame {
         width: 100%,
         layout: {stack: {direction: .column, align-items: .stretch}},
         padding: [8px, 16px, 12px],
-        children: idleComposer,
+        children: waitingComposer,
 
-        idleComposer = frame : composerBlock.composerIdle {
-          width: 100%
+        waitingComposer = frame : composerBlock.composerWaiting {
+          width: 100%,
+
+          inputBox {
+            toolbarRow {
+              leftTools {
+                @with-variant(harness.harnessControlClaude)
+                harnessBtn {}
+              }
+            }
+          }
         }
       }
     }
@@ -225,8 +233,8 @@ export projectNoSelection = frame : projectWorktreeAgent {
     }
 
     glyph = asset {
-      width: 12px,
-      height: 12px,
+      width: lengthTokens.size.icon,
+      height: lengthTokens.size.icon,
       fill: colorTokens.ink.on-accent,
       contents: plusIcon
     }
@@ -281,8 +289,8 @@ export projectOffline = frame : projectNoSelection {
       }
 
       glyph = asset {
-        width: 12px,
-        height: 12px,
+        width: lengthTokens.size.icon,
+        height: lengthTokens.size.icon,
         fill: colorTokens.ink.secondary,
         contents: settingsIcon
       }
@@ -297,8 +305,8 @@ export projectOffline = frame : projectNoSelection {
       }
 
       glyph = asset {
-        width: 12px,
-        height: 12px,
+        width: lengthTokens.size.icon,
+        height: lengthTokens.size.icon,
         fill: colorTokens.ink.secondary,
         contents: refreshIcon
       }
@@ -377,13 +385,13 @@ export projectChatUnavailable = frame : projectWorktreeAgent {
     ignore-stack: .true,
     layout: {
       grid: {
-        columns: [16px, 1fr, 20px],
+        columns: [12px, 1fr, 24px],
         rows: .auto,
         column-gap: 8px,
         align-items: .center
       }
     },
-    padding: [8px, 12px],
+    padding: [4px, 4px, 4px, 12px],
     children: [surface, warning, detail, dismiss],
 
     surface = frame : glass.compactPanel {
@@ -395,8 +403,8 @@ export projectChatUnavailable = frame : projectWorktreeAgent {
     }
 
     warning = asset {
-      width: 16px,
-      height: 16px,
+      width: lengthTokens.size.icon,
+      height: lengthTokens.size.icon,
       fill: colorTokens.accent.error,
       contents: warningIcon
     }
@@ -414,14 +422,14 @@ export projectChatUnavailable = frame : projectWorktreeAgent {
     }
 
     dismiss = frame {
-      width: 20px,
-      height: 20px,
+      width: lengthTokens.size.slot,
+      height: lengthTokens.size.slot,
       layout: {stack: {justify-content: .center, align-items: .center}},
       children: glyph,
 
       glyph = asset {
-        width: 12px,
-        height: 12px,
+        width: lengthTokens.size.icon,
+        height: lengthTokens.size.icon,
         fill: colorTokens.ink.secondary,
         contents: dismissIcon
       }
@@ -489,10 +497,11 @@ export projectWorktreeTerminal = frame {
       width: 100%,
       height: 100%,
       layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
-      fill: colorTokens.surface.notch-bg,
+      fill: colorTokens.terminal.bg,
       children: [sheetTopBar, termBodyWrap],
 
       sheetTopBar = frame : headerBlock.sheetHeaderWorktreeTerminal {
+        doc: .nil,
         width: 100%
       }
 

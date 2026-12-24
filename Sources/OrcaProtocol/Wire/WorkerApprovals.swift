@@ -120,7 +120,9 @@ public struct WorkerApprovalEntry: Identifiable, Sendable, Equatable {
     self.approval = approval
     self.worker = CrewWorker(
       partyKey: worker.nonemptyString("partyKey"), label: label.nonEmpty ?? approval.worker.handle,
-      agentKind: worker.nonemptyString("agentKind"), hostLabel: worker.nonemptyString("hostLabel"),
+      agentKind: worker.agentIdentifier(
+        preferring: ["agentKind", "agent", "agentType", "provider", "harness", "backend"]),
+      hostLabel: worker.nonemptyString("hostLabel"),
       status: worker.nonemptyString("status"), taskTitle: worker["task"]?.nonemptyString("title"),
       progress: worker.nonemptyString("progress"), sendAddress: worker.nonemptyString("sendAddress"))
     self.at = at

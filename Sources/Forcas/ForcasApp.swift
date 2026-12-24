@@ -14,22 +14,57 @@ enum ForcasApp {
 }
 
 @MainActor
-final class ApplicationDelegate: NSObject, NSApplicationDelegate {
-  private let ui = CompanionUI(store: .init())
+final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+  private let ui = CompanionUI(store: .init(primary: ApplicationDelegate.primary()))
   private var controller: IslandWindowController?
   private lazy var hotKey = GlobalHotKey { [weak self] in self?.controller?.toggle() }
+  #if DEBUG
+    private var devHotReload: DevHotReloadCoordinator?
+    private var pendingDevSnapshot: DevSessionSnapshot?
+    private var devReloadExiting = false
+  #endif
+
+  /// The window draws the panel of `/resume` and the Agents of the composer. Every other host's store
+  /// takes these two from this one.
+  static func primary() -> ForcasStore {
+    let store = ForcasStore()
+    store.drawsPastChats = true
+    store.drawsAgentMenu = true
+    return store
+  }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     SidebarArtwork.configureResourceRoots(AppResources.resourceRoots)
     NSApp.mainMenu = menus()
     ui.onQuit = { NSApp.terminate(nil) }
+    #if DEBUG
+      if let coordinator = DevHotReloadCoordinator.fromEnvironment() {
+        devHotReload = coordinator
+        if let snapshot = coordinator.consumeInitialSnapshot() {
+          pendingDevSnapshot = snapshot
+          ui.store.applyDevLayoutSnapshot(snapshot)
+        }
+      }
+    #endif
     startController()
     if !hotKey.install() { ui.store.error = "⌥Space is unavailable" }
   }
   private func startController() {
     guard controller == nil else { return }
-    controller = IslandWindowController(ui: ui)
-    controller?.start()
+    let created = IslandWindowController(ui: ui)
+    controller = created
+    #if DEBUG
+      if let created {
+        let snapshot = pendingDevSnapshot
+        pendingDevSnapshot = nil
+        if let snapshot { created.applyDevWindowSnapshot(snapshot) }
+        devHotReload?.attach(controller: created, ui: ui, pendingSnapshot: snapshot) { [weak self] in
+          self?.devReloadExiting = true
+          NSApp.terminate(nil)
+        }
+      }
+    #endif
+    created?.start()
   }
   func applicationDidChangeScreenParameters(_ notification: Notification) {
     if controller == nil { startController() }
@@ -50,6 +85,12 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
       ui.store.error = "Saving file"
       return .terminateCancel
     }
+    #if DEBUG
+      if devReloadExiting {
+        devHotReload?.saveNow()
+        return .terminateNow
+      }
+    #endif
     if ui.store.files.dirty {
       controller?.expand()
       ui.show(.discardAndQuit)
@@ -58,6 +99,10 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     return .terminateNow
   }
   func applicationWillTerminate(_ notification: Notification) {
+    #if DEBUG
+      devHotReload?.saveNow()
+      devHotReload?.stop()
+    #endif
     hotKey.invalidate()
     controller?.stop()
   }
@@ -78,7 +123,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
   @objc private func terminal() {
     controller?.expand()
     ui.store.sidebarAction()
-    ui.show(.hosts)
+    ui.launch(.add(.term), beside: ui.anchors["sidebarAdd"])
   }
   @objc private func subscriptions() {
     controller?.expand()
@@ -88,16 +133,48 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     controller?.expand()
     ui.toggle(.ports)
   }
+  @objc private func reveal() {
+    controller?.expand()
+    ui.locateInSidebar()
+  }
   @objc private func closeWindow() {
-    if ui.overlay != nil {
-      ui.show(nil)
-    } else if ui.store.files.document != nil {
-      ui.dismissFile()
-    } else {
-      controller?.hide()
+    // Holding the keys down is still one press.
+    if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
+    guard let controller else { return }
+    if let front = NSApp.keyWindow, front !== controller.panel {
+      // The dialog that attaches files, for example. The chat behind it stays.
+      front.performClose(nil)
+      return
+    }
+    // Forcas can still be active after its window was hidden. Nobody would see what closes then.
+    guard controller.panel.isVisible else { return }
+    switch controller.presentation.closing {
+    case .content: ui.closeNext()
+    case .panel: controller.collapse()
+    case .notch: controller.hide()
     }
   }
-  @objc private func minimize() { controller?.collapse() }
+  @objc private func minimize() {
+    if let preview = NSApp.keyWindow as? PreviewWindow {
+      preview.miniaturize(nil)
+    } else {
+      controller?.collapse()
+    }
+  }
+  @objc private func openWindow() { controller?.expand() }
+  @objc private func moveNotch(_ sender: NSMenuItem) {
+    if let edge = DockEdge.allCases.first(where: { $0.title == sender.title }) {
+      controller?.moveNotch(to: edge)
+    }
+  }
+  func validateMenuItem(_ item: NSMenuItem) -> Bool {
+    if item.action == #selector(moveNotch) {
+      item.state = item.title == controller?.notchEdge.title ? .on : .off
+    }
+    // In the window there is nothing left to expand.
+    if item.action == #selector(openWindow) { return controller?.expanded != true }
+    return true
+  }
   @objc private func save() {
     if ui.store.files.document?.text != nil { ui.store.files.saveRequest &+= 1 }
   }
@@ -126,7 +203,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     command(app, "Settings…", #selector(showSettings), ",", target: self)
     app.addItem(.separator())
     command(app, "Quick Jump…", #selector(jump), "k", target: self)
-    command(app, "Toggle Minimal Rail", #selector(minimal), "s", [.control, .command], target: self)
+    command(app, "Toggle Sidebar", #selector(minimal), "s", [.control, .command], target: self)
     command(app, "Show/Hide Companion", #selector(toggle), " ", [.option], target: self)
     command(app, "Open in Orca", #selector(openOrca), target: self)
     app.addItem(.separator())
@@ -145,9 +222,18 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     command(edit, "Paste", #selector(NSText.paste(_:)), "v")
     command(edit, "Select All", #selector(NSText.selectAll(_:)), "a")
     let view = section("View")
-    command(view, "Minimize to Indicator", #selector(minimize), "m", target: self)
+    command(view, "Expand", #selector(openWindow), "o", target: self)
+    command(view, "Minimize to Notch", #selector(minimize), "m", target: self)
+    command(view, "Reveal in Sidebar", #selector(reveal), "l", [.command, .shift], target: self)
     command(view, "Subscriptions", #selector(subscriptions), target: self)
     command(view, "Ports", #selector(ports), target: self)
+    view.addItem(.separator())
+    let position = view.addItem(withTitle: "Notch Position", action: nil, keyEquivalent: "")
+    let edges = NSMenu(title: position.title)
+    for edge in [DockEdge.top, .left, .right, .bottom] {
+      command(edges, edge.title, #selector(moveNotch), target: self)
+    }
+    position.submenu = edges
     return bar
   }
 }

@@ -10,8 +10,8 @@ extension OffscreenTests {
   @MainActor
   func testPortOwnershipAndFrostedBackdrop() async throws {
     let rows = [
-      PortMapping(id: "owned", host: "rzbox", local: 4187, remote: 4187, managed: true),
-      PortMapping(id: "external", host: "rzbox", local: 8080, remote: 8000, managed: false)
+      PortMapping(id: "owned", host: "lab-1", local: 4187, remote: 4187, managed: true),
+      PortMapping(id: "external", host: "lab-1", local: 8080, remote: 8000, managed: false)
     ]
     let controls = VStack(spacing: 4) {
       ForEach(rows) { item in
@@ -107,9 +107,9 @@ extension OffscreenTests {
       var composer = ChatComposerState()
       composer.catalog = OrcaModelCatalog([
         "current": ["permissionMode": "full-access", "interactionMode": "plan", "fastMode": true],
-        "fastModeSupport": ["supported": true],
-        "contextUsage": ["current": ["used": ["percentage": 100]]]
+        "fastModeSupport": ["supported": true]
       ])
+      composer.contextUsage = .init(percent: 100)
       composer.modelLabel = "Extended reasoning model with a long identifier"
       composer.effortLabel = "High"
       composer.canAttach = true

@@ -85,7 +85,9 @@ final class WorkerFeedTests: XCTestCase {
     XCTAssertEqual(store.chat.subagentRoster.first?.entry.id, "agent-a")
     XCTAssertEqual(store.chat.journalEpoch, "journal")
     store.handleChatStreamFrame(["type": "batch", "batch": [:], "working": true], expectedSessionId: session)
-    store.handleChatStreamFrame(["type": "batch", "batch": [:], "working": false], expectedSessionId: session)
+    store.handleChatStreamFrame(
+      ["type": "batch", "batch": [:], "working": false],
+      expectedSessionId: session)
     XCTAssertTrue(store.chat.backgroundTasksKnown)
     XCTAssertEqual(store.chat.backgroundTasks?.workerDock?.open, true)
     store.handleChatStreamFrame(

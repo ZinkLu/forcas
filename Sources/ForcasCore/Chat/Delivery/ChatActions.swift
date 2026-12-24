@@ -40,9 +40,8 @@ public final class ChatQueueEditor: Identifiable {
 extension ForcasStore {
   private var actionsReady: Bool {
     guard activeSessionId != nil, chatReady, allowsChatActions, navigation.surface == .gui,
-      !isLoadingChat, !isSendingMessage, !activeDraft.submitting, !activeDraft.awaitingDispatch,
-      activeDraft.action == nil, !activeDraft.stopping, activeSessionStatus?.stopping != true,
-      !Task.isCancelled
+      !isLoadingChat, !isSendingMessage, !activeDraft.submitting, activeDraft.action == nil,
+      !activeDraft.stopping, activeSessionStatus?.stopping != true, !Task.isCancelled
     else { return false }
     return true
   }
@@ -55,7 +54,7 @@ extension ForcasStore {
   public func canCompact(_ input: ChatCompactInput? = nil, delivery: OrcaChatDelivery? = nil) -> Bool {
     guard supportsCompact, actionsReady, !compacting, !waitingForAction,
       activeDraft.deliveryWarning == nil, activeDraft.editor == nil,
-      !activeDraft.pendingResponse || liveTurn.working,
+      !(activeDraft.pendingResponse || activeDraft.awaitingDispatch) || liveTurn.working,
       input?.instructions == nil || activeDraft.models.catalog?.compactInstructions == true,
       (input?.instructions?.utf8.count ?? 0) <= 256 * 1024, activeDraft.queue.pause == nil
     else { return false }
@@ -119,7 +118,9 @@ extension ForcasStore {
   public func canSendNow(_ card: OrcaQueueCard) -> Bool {
     guard canChange(card), !waitingForAction, !compacting else { return false }
     if card.hasImages && !acceptsImages { return false }
-    return !isActiveSessionWorking || (card.steerable && followUps?.steer == true)
+    // A message for another Agent never joins this Agent's turn.
+    let isForeign = card.targetAgent.map { $0 != activeSessionStatus?.publishedAgent } == true
+    return !isActiveSessionWorking || (card.steerable && !isForeign && followUps?.steer == true)
   }
 
   public func editQueued(_ card: OrcaQueueCard, in draft: ChatDraft) {
@@ -252,8 +253,10 @@ extension ForcasStore {
       case .submission(let record):
         if stillHere() { updateQueue(.null, submissions: ["submissions": .array([record])]) }
         switch record["dispatchState"]?.stringValue {
-        case "refused", "rejected", "failed", "cancelled": throw ChatDispatchRefusal(record)
+        case "refused", "rejected", "failed", "cancelled":
+          throw ChatDispatchRefusal(record, agent: draft.followUpAgent)
         case "pending", "accepted": break
+        case "unknown" where !ChatSubmissions.ambiguous(record): break
         default: throw OrcaChatAction.Failure.unconfirmed
         }
       }
@@ -264,6 +267,8 @@ extension ForcasStore {
     } catch {
       if let refusal = error as? ChatDispatchRefusal {
         draft.actionError = refusal.explanation
+      } else if let refusal = error as? OrcaSwitchRefusal {
+        draft.actionError = refusal.text
       } else if let failure = error as? OrcaChatAction.Failure {
         draft.actionError = failure.localizedDescription
       } else {

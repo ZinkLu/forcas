@@ -5,10 +5,12 @@ import ForcasCore
 import OrcaProtocol
 import SwiftUI
 
-private extension TerminalColor {
+extension TerminalColor {
   var color: Color {
     Color(.sRGB, red: Double(red) / 255, green: Double(green) / 255, blue: Double(blue) / 255)
   }
+
+  var scheme: ColorScheme { tint.isDark ? .dark : .light }
 
   func ink(alpha: CGFloat = 1) -> NSColor {
     NSColor(srgbRed: CGFloat(red) / 255, green: CGFloat(green) / 255, blue: CGFloat(blue) / 255, alpha: alpha)
@@ -18,7 +20,7 @@ private extension TerminalColor {
 /// Use the same SF Mono metrics as the responder. Core Text handles fallback fonts for CJK and emoji.
 /// A VT run is already positioned, so never kern, wrap, or substitute ligatures across grid cells.
 @MainActor
-private enum TerminalInk {
+enum TerminalInk {
   private struct LineKey: Hashable {
     let text: String
     let red: UInt8
@@ -29,16 +31,21 @@ private enum TerminalInk {
     let faint: Bool
   }
 
+  private struct CachedLine {
+    let line: CTLine
+    let advance: CGFloat
+  }
+
   static let regular = TerminalLayout.font
   static let bold = NSFont.monospacedSystemFont(ofSize: TerminalLayout.fontSize, weight: .bold)
   static let italic = NSFontManager.shared.convert(regular, toHaveTrait: .italicFontMask)
   static let boldItalic = NSFontManager.shared.convert(bold, toHaveTrait: .italicFontMask)
-  private static var lineCache: [LineKey: CTLine] = [:]
+  private static var lineCache: [LineKey: CachedLine] = [:]
   private static let maxCacheEntries = 2_048
   private static var evictionOrder: [LineKey] = []
   private static var oldest = 0
 
-  private static func line(for run: TerminalRun, color: TerminalColor, faint: Bool) -> CTLine {
+  private static func line(for run: TerminalRun, color: TerminalColor, faint: Bool) -> CachedLine {
     let key = LineKey(
       text: run.text, red: color.red, green: color.green, blue: color.blue,
       bold: run.bold, italic: run.italic, faint: faint)
@@ -49,6 +56,8 @@ private enum TerminalInk {
       string: run.text,
       attributes: [.font: font, .foregroundColor: ink, .ligature: 0, .kern: 0])
     let created = CTLineCreateWithAttributedString(string)
+    let entry = CachedLine(
+      line: created, advance: CGFloat(CTLineGetTypographicBounds(created, nil, nil, nil)))
     // Evict incrementally so a stream of changing line numbers cannot flush every hot glyph.
     if evictionOrder.count == maxCacheEntries {
       lineCache.removeValue(forKey: evictionOrder[oldest])
@@ -57,8 +66,8 @@ private enum TerminalInk {
     } else {
       evictionOrder.append(key)
     }
-    lineCache[key] = created
-    return created
+    lineCache[key] = entry
+    return entry
   }
 
   static func draw(
@@ -67,21 +76,61 @@ private enum TerminalInk {
   ) {
     let color = override ?? run.foreground
     let faint = run.faint && override == nil
-    let line = line(for: run, color: color, faint: faint)
+    let alpha: CGFloat = faint ? 0.56 : 1
     let baseline = layout.pixel(rect.midY + (regular.ascender + regular.descender) * 0.5)
-    context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
-    context.textPosition = CGPoint(x: rect.minX, y: baseline)
-    CTLineDraw(line, context)
-    if run.underline || run.strike {
-      let ink = color.ink(alpha: faint ? 0.56 : 1)
-      context.setFillColor(ink.cgColor)
-      if run.underline {
-        context.fill(CGRect(x: rect.minX, y: baseline + 1, width: rect.width, height: 1))
-      }
-      if run.strike {
-        context.fill(CGRect(x: rect.minX, y: rect.midY, width: rect.width, height: 1))
-      }
+
+    if TerminalGlyphs.draw(run, in: context, rect: rect, layout: layout, color: color, alpha: alpha) {
+      drawDecorations(
+        run, in: context, rect: rect, layout: layout, baseline: baseline, color: color, alpha: alpha)
+      return
     }
+
+    if !run.text.utf8.allSatisfy({ $0 == 0x20 }) {
+      let entry = line(for: run, color: color, faint: faint)
+      let expectedWidth = CGFloat(run.width) * layout.column
+      let isSingleNonASCII =
+        run.text.unicodeScalars.first.map { $0.value >= 0x80 } == true && run.text.count == 1
+      let fit: CGFloat
+      let drawX: CGFloat
+      if isSingleNonASCII && entry.advance > expectedWidth * 1.05 {
+        fit = min(1, rect.width / entry.advance)
+        drawX = layout.pixel(rect.minX + (rect.width - entry.advance * fit) * 0.5)
+      } else if isSingleNonASCII && entry.advance > 0 && abs(entry.advance - expectedWidth) > 0.25 {
+        fit = 1
+        drawX = layout.pixel(rect.minX + (rect.width - entry.advance) * 0.5)
+      } else {
+        fit = 1
+        drawX = rect.minX
+      }
+      let drawBaseline =
+        fit == 1 ? baseline : layout.pixel(rect.midY + (regular.ascender + regular.descender) * 0.5 * fit)
+      context.textMatrix = CGAffineTransform(scaleX: fit, y: -fit)
+      context.textPosition = CGPoint(x: drawX, y: drawBaseline)
+      CTLineDraw(entry.line, context)
+    }
+
+    drawDecorations(
+      run, in: context, rect: rect, layout: layout, baseline: baseline, color: color, alpha: alpha)
+  }
+
+  private static func drawDecorations(
+    _ run: TerminalRun, in context: CGContext, rect: CGRect, layout: TerminalLayout,
+    baseline: CGFloat, color: TerminalColor, alpha: CGFloat
+  ) {
+    guard run.underline || run.strike else { return }
+    context.saveGState()
+    context.setShouldAntialias(false)
+    context.setFillColor(color.ink(alpha: alpha).cgColor)
+    let thickness = layout.pixel(1)
+    if run.underline {
+      let y = min(rect.maxY - thickness, layout.pixel(baseline + 1))
+      context.fill(CGRect(x: rect.minX, y: y, width: rect.width, height: thickness))
+    }
+    if run.strike {
+      let y = layout.pixel(rect.midY - thickness * 0.5)
+      context.fill(CGRect(x: rect.minX, y: y, width: rect.width, height: thickness))
+    }
+    context.restoreGState()
   }
 }
 
@@ -95,11 +144,38 @@ private struct TerminalRow: View, Equatable {
     Canvas { context, size in
       context.withCGContext { cg in
         cg.setShouldSmoothFonts(false)
-        for run in runs where run.background != background {
-          let rect = layout.frame(.init(column: run.column, row: 0), width: run.width)
-          cg.setFillColor(run.background.ink().cgColor)
-          cg.fill(rect)
+        cg.saveGState()
+        cg.setShouldAntialias(false)
+        var spanStart: Int?
+        var spanEnd = 0
+        var spanColor: TerminalColor?
+        func flushBackground() {
+          guard let start = spanStart, let color = spanColor else { return }
+          let rect = layout.frame(.init(column: start, row: 0), width: spanEnd - start)
+          if rect.minX < size.width {
+            cg.setFillColor(color.ink().cgColor)
+            cg.fill(rect)
+          }
+          spanStart = nil
+          spanColor = nil
         }
+        for run in runs {
+          guard run.background != background else {
+            flushBackground()
+            continue
+          }
+          if let color = spanColor, color == run.background, spanEnd == run.column {
+            spanEnd = run.column + run.width
+          } else {
+            flushBackground()
+            spanStart = run.column
+            spanEnd = run.column + run.width
+            spanColor = run.background
+          }
+        }
+        flushBackground()
+        cg.restoreGState()
+
         for run in runs {
           let rect = layout.frame(.init(column: run.column, row: 0), width: run.width)
           if rect.minX >= size.width { break }
@@ -119,6 +195,7 @@ struct TerminalCanvas: View {
   var markedSelection = NSRange(location: 0, length: 0)
   var focused = true
   @Environment(\.displayScale) private var scale
+  @Environment(\.glassPalette) private var glass
 
   var body: some View {
     GeometryReader { geometry in
@@ -129,22 +206,9 @@ struct TerminalCanvas: View {
           TerminalRow(runs: screen.rows[index], background: screen.background, layout: layout).equatable()
         }
       }
-      if let matches { TerminalMatchHighlights(matches: matches, layout: layout, screen: screen) }
-      if let hoveredLink {
-        TerminalLinkUnderline(range: hoveredLink.range, offset: screen.scrollOffset, layout: layout)
-      }
-      if let selection {
-        Canvas { context, _ in
-          for row in 0..<count {
-            if let selected = selection.columns(in: row + screen.scrollOffset, width: screen.viewport.columns)
-            {
-              let area = layout.frame(.init(column: selected.lowerBound, row: row), width: selected.count)
-              context.fill(
-                Path(area), with: .color(Color(.sRGB, red: 0.39, green: 0.65, blue: 1, opacity: 0.32)))
-            }
-          }
-        }
-      }
+      let marks = screen.marks(selection: selection, matches: matches)
+      if !marks.isEmpty { TerminalMarks(marks: marks, screen: screen, layout: layout) }
+      if let hoveredLink { TerminalLinkUnderline(range: hoveredLink.range, screen: screen, layout: layout) }
       if !composition.isEmpty {
         markedText(layout)
       } else if let cursor = screen.cursor, screen.atBottom, cursor.row < count {
@@ -164,13 +228,14 @@ struct TerminalCanvas: View {
     let limit = composition.utf16.count
     let start = layout.pixel(line.x(at: min(markedSelection.location, limit)))
     let end = layout.pixel(line.x(at: min(NSMaxRange(markedSelection), limit)))
+    let ink = screen.foreground.color
     return ZStack(alignment: .topLeading) {
       Rectangle().fill(screen.background.color)
-      Rectangle().fill(Color.white.opacity(0.2))
+      Rectangle().fill(glass.terminalComposing)
         .frame(width: max(0, end - start)).offset(x: start - line.frame.minX)
-      Text(verbatim: composition).font(Font(TerminalLayout.font)).underline().foregroundStyle(.white)
+      Text(verbatim: composition).font(Font(TerminalLayout.font)).underline().foregroundStyle(ink)
         .fixedSize().frame(height: TerminalLayout.row)
-      Rectangle().fill(.white).frame(width: 1).offset(x: end - line.frame.minX)
+      Rectangle().fill(ink).frame(width: 1).offset(x: end - line.frame.minX)
     }.frame(width: line.frame.width, height: line.frame.height).offset(x: line.frame.minX, y: line.frame.minY)
   }
 }
@@ -181,24 +246,15 @@ private struct TerminalCaret: View {
   let layout: TerminalLayout
   let background: TerminalColor
   let run: TerminalRun?
-  @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var dimmed = false
-
-  private var tint: Color {
-    let color = cursor.color
-    if color.red == 245 && color.green == 247 && color.blue == 250 {
-      return glass.ink(0x0BA16A, 0x30D158)
-    }
-    return color.color
-  }
 
   var body: some View {
     let cell = TerminalCell(column: cursor.column, row: cursor.row)
     let rect = layout.frame(cell, width: run?.width == 2 && run?.text.count == 1 ? 2 : 1)
     let blink = focused && cursor.blinks && !reduce
     Canvas { context, _ in
-      let ink = GraphicsContext.Shading.color(tint)
+      let ink = GraphicsContext.Shading.color(cursor.color.color)
       switch focused ? cursor.shape : .hollow {
       case .hollow:
         context.stroke(
@@ -231,31 +287,137 @@ private struct TerminalCaret: View {
   }
 }
 
-private extension Optional where Wrapped == TerminalScreen {
-  var terminalBackground: Color {
-    self?.background.color ?? Color(.sRGB, red: 7 / 255, green: 8 / 255, blue: 11 / 255)
-  }
-}
-
-struct TerminalHeaderBackground: View {
-  @ObservedObject var terminal: TerminalSession
-  var body: some View { (terminal.screen ?? terminal.finalFrame).terminalBackground }
-}
-
+/// A terminal in its own appearance. What lies on it follows the background on screen, not the window:
+/// a host can use a dark theme in light mode, and a program can change the background.
 struct TerminalBackdrop<Content: View>: View {
-  let screen: TerminalScreen?
+  let background: TerminalColor
   @ViewBuilder var content: () -> Content
   var body: some View {
     content().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(
       TerminalLayout.padding
     )
-    .background(screen.terminalBackground).clipped()
+    .background(background.color).clipped()
+    .environment(\.colorScheme, background.scheme)
+  }
+}
+
+/// A terminal that somebody else may be using. It keeps its own size, so the part around the cursor shows.
+private struct WatchedTerminal: View {
+  let screen: TerminalScreen
+  let layout: TerminalLayout
+  let claim: () -> Void
+
+  var body: some View {
+    let size = screen.viewport
+    let hidden = TerminalLayout.hiddenRows(
+      of: size.rows, showing: layout.viewport.rows, cursor: screen.inputCursor.row,
+      isFullScreen: screen.alternate)
+    Color.clear
+      .overlay(alignment: .topLeading) {
+        TerminalCanvas(screen: screen, focused: false)
+          .frame(
+            width: ceil(CGFloat(size.columns) * TerminalLayout.cellWidth),
+            height: CGFloat(size.rows) * TerminalLayout.row
+          )
+          .offset(y: -CGFloat(hidden) * TerminalLayout.row)
+          .allowsHitTesting(false)
+      }
+      .clipped().contentShape(Rectangle()).onTapGesture(perform: claim).help("Click to Type")
+      .accessibilityAction(named: "Take Control", claim)
+  }
+}
+
+/// Draws the header above a terminal as part of it.
+// elyx: screens/companion-terminal.elyx#companionTerminal.projectTitle
+struct TerminalHeader: ViewModifier {
+  @ObservedObject var terminal: TerminalSession
+  /// The header can also belong to a chat or a file.
+  let isOn: Bool
+  var surfaceID: SurfaceID? = nil
+  var connectionID: UUID? = nil
+  var hasNavigationError = false
+  var cache: TerminalSurfaceCache? = nil
+  @State private var heldBackground: TerminalColor?
+  @Environment(\.colorScheme) private var window
+
+  private var paletteMode: TerminalPalette.Mode { window == .dark ? .dark : .light }
+
+  private var cachedBackground: TerminalColor? {
+    guard let cache, let surfaceID, let connectionID else { return nil }
+    return cache.screen(for: surfaceID, connectionID: connectionID, mode: paletteMode)?.background
+  }
+
+  private var canHoldPlaceholder: Bool {
+    isOn && surfaceID != nil && terminal.finalFrame == nil && terminal.issue == nil
+      && terminal.listError == nil && !hasNavigationError
+  }
+
+  private var background: TerminalColor {
+    if let live = terminal.screen { return live.background }
+    if let last = terminal.finalFrame { return last.background }
+    if canHoldPlaceholder {
+      if let cached = cachedBackground { return cached }
+      if let held = heldBackground { return held }
+    }
+    return terminal.background
+  }
+
+  private struct Snapshot: Equatable {
+    let isOn: Bool
+    let surfaceID: SurfaceID?
+    let fill: TerminalColor
+    let canHold: Bool
+    let recordable: Bool
+  }
+
+  private struct ColdHandoff: Equatable {
+    let surfaceID: SurfaceID?
+    let waiting: Bool
+  }
+
+  func body(content: Content) -> some View {
+    let fill = background
+    let cached = cachedBackground
+    let canHold = canHoldPlaceholder
+    let snapshot = Snapshot(
+      isOn: isOn, surfaceID: surfaceID, fill: fill, canHold: canHold,
+      recordable: isOn && (terminal.screen != nil || (canHold && cached != nil)))
+    let waiting = canHold && terminal.screen == nil && cached == nil && heldBackground != nil
+    content.background { if isOn { fill.color } }
+      .environment(\.colorScheme, isOn ? fill.scheme : window)
+      .onChange(of: snapshot, initial: true) { _, next in
+        if !next.isOn || !next.canHold {
+          heldBackground = nil
+        } else if next.recordable {
+          heldBackground = next.fill
+        }
+      }
+      .task(id: ColdHandoff(surfaceID: surfaceID, waiting: waiting)) {
+        guard waiting else { return }
+        do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+        heldBackground = nil
+      }
   }
 }
 
 struct LiveTerminal: View {
   @ObservedObject var terminal: TerminalSession
   var openLink: @MainActor (TerminalLink) -> Void = TerminalLinkOpener.open
+  /// Its context menu opened, with what closes it. Nil: it is closed.
+  var menuChanged: ((@MainActor () -> Void)?) -> Void = { _ in }
+  /// Only looks on until the person clicks into it. Control would give the terminal the size of this view.
+  var watches = false
+  /// Identifies the active terminal target so switching terminals reuses this view in place instead
+  /// of destroying and rebuilding it across the unbind/attach handoff.
+  var surfaceID: SurfaceID? = nil
+  var connectionID: UUID? = nil
+  var hasTerminalIdentity = false
+  var hasNavigationError = false
+  var cache: TerminalSurfaceCache? = nil
+  @State private var isClaimed = false
+  @State private var heldScreen: TerminalScreen?
+  private var takesControl: Bool { !watches || isClaimed || terminal.controlling }
+  private var isSurfaceAligned: Bool { hasTerminalIdentity && terminal.selection != nil }
   private var selection: Binding<TerminalSelection?> {
     Binding(get: { terminal.textSelection }, set: { terminal.selectText($0) })
   }
@@ -269,12 +431,63 @@ struct LiveTerminal: View {
   @State private var markedSelection = NSRange(location: 0, length: 0)
   @State private var focused = false
   @Environment(\.displayScale) private var scale
+  @Environment(\.colorScheme) private var scheme
   let retry: () -> Void
 
   private struct Attachment: Equatable {
+    let session: ObjectIdentifier
     let viewport: TerminalViewport?
     let cellSize: TerminalCellSize
     let ready: Bool
+  }
+
+  private struct ColdHandoff: Equatable {
+    let surfaceID: SurfaceID?
+    let waiting: Bool
+  }
+
+  private var paletteMode: TerminalPalette.Mode { scheme == .dark ? .dark : .light }
+
+  private var cachedScreen: TerminalScreen? {
+    guard let cache, let surfaceID, let connectionID else { return nil }
+    return cache.screen(for: surfaceID, connectionID: connectionID, mode: paletteMode)
+  }
+
+  private var canHoldPlaceholder: Bool {
+    surfaceID != nil && terminal.finalFrame == nil && terminal.issue == nil
+      && terminal.listError == nil && !hasNavigationError
+  }
+
+  private var displayedScreen: TerminalScreen? {
+    if let live = terminal.screen { return live }
+    guard canHoldPlaceholder else { return nil }
+    if let cached = cachedScreen { return cached }
+    return heldScreen
+  }
+
+  private var displayedBackground: TerminalColor {
+    if let screen = displayedScreen { return screen.background }
+    return terminal.background
+  }
+
+  private func syncCacheAndHeld() {
+    if let live = terminal.screen {
+      if isSurfaceAligned, let cache, let surfaceID, let connectionID {
+        cache.store(live, for: surfaceID, connectionID: connectionID, mode: paletteMode)
+      }
+      if heldScreen != live { heldScreen = live }
+      return
+    }
+    if !canHoldPlaceholder {
+      if heldScreen != nil { heldScreen = nil }
+      if let cache, let surfaceID, terminal.issue == .ended || terminal.issue == .mismatch {
+        cache.remove(surfaceID)
+      }
+      return
+    }
+    if let cached = cachedScreen, heldScreen != cached {
+      heldScreen = cached
+    }
   }
 
   private func find() {
@@ -290,13 +503,20 @@ struct LiveTerminal: View {
     terminalFocus += 1
   }
 
+  private var matches: TerminalMatches? {
+    searching && terminal.screen?.matches?.query == query ? terminal.screen?.matches : nil
+  }
+
   @ViewBuilder private func surface(_ screen: TerminalScreen, layout: TerminalLayout) -> some View {
+    let isLive = terminal.screen != nil
     let cancel: (() -> Void)? = searching ? { closeFind() } : nil
-    let matches: TerminalMatches? = searching && screen.matches?.query == query ? screen.matches : nil
     TerminalCanvas(
-      screen: screen, selection: terminal.textSelection, matches: matches, hoveredLink: hoveredLink,
-      composition: composition,
-      markedSelection: markedSelection,
+      screen: screen,
+      selection: isLive ? terminal.textSelection : nil,
+      matches: isLive ? matches : nil,
+      hoveredLink: isLive ? hoveredLink : nil,
+      composition: isLive ? composition : "",
+      markedSelection: isLive ? markedSelection : NSRange(location: 0, length: 0),
       focused: focused
     )
     .allowsHitTesting(false)
@@ -304,53 +524,56 @@ struct LiveTerminal: View {
       terminal: terminal, screen: screen, layout: layout, selection: selection,
       composition: $composition, focused: $focused, markedSelection: $markedSelection, menu: $menu,
       onFind: { find() }, closeFind: cancel, focusRequest: terminalFocus, hoveredLink: $hoveredLink,
-      openLink: openLink
+      openLink: openLink, surfaceID: surfaceID
     )
     .padding(-TerminalLayout.padding)
-    if searching {
-      TerminalFindBar(
-        query: $query, matches: matches, focus: searchFocus,
-        step: { terminal.find(query, step: $0) }, close: closeFind
-      )
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-      .offset(y: -4)
-      .onChange(of: query) { _, value in terminal.find(value) }
-    }
-    if let hoveredLink {
-      Text(verbatim: hoveredLink.url.isFileURL ? hoveredLink.url.path : hoveredLink.url.absoluteString)
-        .font(.chatMono(11)).lineLimit(1).truncationMode(.middle)
-        .padding(.horizontal, 12).frame(height: 28).panelSurface()
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-        .allowsHitTesting(false)
-    }
-    TerminalMenuView(menu: $menu)
+    if isLive, let hoveredLink { TerminalLinkLine(link: hoveredLink, screen: screen, layout: layout) }
+  }
+
+  /// They share the corner, 12 pt below the header.
+  private var corner: some View {
+    VStack(alignment: .trailing, spacing: 8) {
+      if searching, terminal.screen != nil {
+        TerminalFindBar(
+          query: $query, matches: matches, focus: searchFocus,
+          step: { terminal.find(query, step: $0) }, close: closeFind
+        )
+        .onChange(of: query) { _, value in terminal.find(value) }
+      }
+      if let notice = terminal.notice {
+        TerminalNoticeView(notice: notice, retry: retry).id(surfaceID)
+      }
+    }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+      .offset(y: 12 - TerminalLayout.padding)
   }
 
   var body: some View {
-    TerminalBackdrop(screen: terminal.screen ?? terminal.finalFrame) {
+    let screen = displayedScreen
+    let waitingForColdFrame =
+      canHoldPlaceholder && terminal.screen == nil && cachedScreen == nil && heldScreen != nil
+    TerminalBackdrop(background: displayedBackground) {
       GeometryReader { geometry in
         let layout = TerminalLayout(column: TerminalLayout.cellWidth, size: geometry.size, scale: scale)
         let attachment = Attachment(
+          session: ObjectIdentifier(terminal),
           viewport: layout.fitsMinimum ? layout.viewport : nil,
           cellSize: layout.cellSize,
-          ready: terminal.canControl && !terminal.controlling)
+          ready: takesControl && terminal.canControl && !terminal.controlling)
         ZStack {
-          if let screen = terminal.screen {
-            surface(screen, layout: layout)
-          }
-          if let last = terminal.finalFrame, terminal.screen == nil {
+          if let screen {
+            if takesControl {
+              surface(screen, layout: layout)
+              corner
+              TerminalMenuView(menu: $menu)
+            } else {
+              WatchedTerminal(screen: screen, layout: layout) { isClaimed = true }
+              corner
+            }
+          } else if let last = terminal.finalFrame {
             TerminalCanvas(screen: last, focused: false).allowsHitTesting(false)
-          }
-          if let status {
-            HStack(spacing: 8) {
-              Text(verbatim: status).font(.chat(11)).foregroundStyle(.white.opacity(0.86)).lineLimit(1)
-              if terminal.issue != nil && !terminal.reconnecting && terminal.issue != .ended
-                && terminal.issue != .readOnly
-              {
-                Button("Reconnect", action: retry).buttonStyle(ChatActionStyle(.compact))
-              }
-            }.padding(.horizontal, 12).frame(height: 32).panelSurface()
-              .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            corner
+          } else if let notice = terminal.notice {
+            TerminalNoticeView(notice: notice, hasFrame: false, retry: retry).id(surfaceID)
           }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
           .onChange(of: attachment, initial: true) { _, value in
@@ -360,14 +583,37 @@ struct LiveTerminal: View {
           }
       }
     }
-    .environment(\.colorScheme, .dark)
-  }
-
-  private var status: String? {
-    if terminal.syncingSnapshot { return "Snapshot sync" }
-    if terminal.reconnecting { return "Reconnecting…" }
-    if terminal.issue == .ended { return "Process exited" }
-    if terminal.issue == .readOnly || terminal.selection?.writable == false { return "Read-only" }
-    return terminal.issue?.errorDescription ?? terminal.listError
+    .onChange(of: surfaceID, initial: true) { old, next in
+      if old != next {
+        isClaimed = false
+        menu = nil
+        hoveredLink = nil
+        if searching {
+          searching = false
+          query = ""
+        }
+        composition = ""
+        markedSelection = NSRange(location: 0, length: 0)
+      }
+      syncCacheAndHeld()
+    }
+    .onChange(of: terminal.screen, initial: true) { _, _ in syncCacheAndHeld() }
+    .onChange(of: isSurfaceAligned) { _, _ in syncCacheAndHeld() }
+    .onChange(of: canHoldPlaceholder) { _, _ in syncCacheAndHeld() }
+    .onChange(of: connectionID) { _, _ in syncCacheAndHeld() }
+    .onChange(of: scheme) { _, _ in syncCacheAndHeld() }
+    .task(id: ColdHandoff(surfaceID: surfaceID, waiting: waitingForColdFrame)) {
+      guard waitingForColdFrame else { return }
+      do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+      heldScreen = nil
+    }
+    .onChange(of: menu != nil) { _, isOpen in
+      if isOpen { menuChanged { menu = nil } } else { menuChanged(nil) }
+    }
+    // Whoever loses control looks on again. A folding panel must not take it back.
+    .onChange(of: terminal.controlling) { _, isControlling in
+      if !isControlling { isClaimed = false }
+    }
+    .onDisappear { menuChanged(nil) }
   }
 }

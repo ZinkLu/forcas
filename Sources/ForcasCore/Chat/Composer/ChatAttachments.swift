@@ -73,6 +73,7 @@ extension ForcasStore {
       allowsChatActions, chatReady, activeDraft.models.epoch == connectionID,
       !activeDraft.models.loading
     else { return false }
+    if let next = nextAgent { return activeDraft.imageAgents.contains(next.target.agent) }
     return activeDraft.models.catalog?.acceptsImages ?? followUps.images
   }
 
@@ -86,15 +87,18 @@ extension ForcasStore {
     let turn = liveTurn.turnID
     let model = draft.models.request
     let valid: @MainActor @Sendable () -> Bool = { [weak self] in
-      guard let self else { return false }
-      return self.selectionID == selection && self.connectionID == epoch && self.currentFence == fence
-        && self.activeSessionId == session && self.activeDraft === draft && self.acceptsImages
-        && self.navigation.surface == .gui && !self.waitingForAction && !draft.stopping
-        && self.activeSessionStatus?.stopping != true && draft.attachments.items == images
-        && draft.messageText == text && draft.models.request == model && self.liveTurn.turnID == turn
-        && (delivery == .message
-          ? !self.isActiveSessionWorking
-          : (delivery == .steer ? self.replyActions.steer : self.replyActions.queue))
+      guard let self, self.selectionID == selection, self.connectionID == epoch, self.currentFence == fence,
+        self.activeSessionId == session, self.activeDraft === draft, self.acceptsImages,
+        self.navigation.surface == .gui, !self.waitingForAction, !draft.stopping,
+        self.activeSessionStatus?.stopping != true, draft.attachments.items == images,
+        draft.messageText == text, draft.models.request == model
+      else { return false }
+      // The turn may end during the upload. Orca decides what a steer or a queued message means then.
+      return switch delivery {
+      case .message: !self.isActiveSessionWorking && self.liveTurn.turnID == turn
+      case .steer: !self.compacting
+      case .queue: true
+      }
     }
     guard valid() else { throw OrcaChatUpload.Failure.changed }
     draft.attachments.uploading = 1

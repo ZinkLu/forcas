@@ -131,9 +131,9 @@ extension RenderExamples {
       "current": [
         "permissionMode": running ? "auto" : "accept-edits", "model": "neon", "effort": "xhigh",
         "interactionMode": mode == .projects ? "plan" : "default"
-      ],
-      "contextUsage": ["current": ["used": ["percentage": running ? 48 : 42]]]
+      ]
     ])
+    state.contextUsage = .init(percent: running ? 48 : 42)
     let queue = try XCTUnwrap(
       OrcaQueueCard([
         "messageId": "q", "position": 1, "state": "waiting", "paused": true,
@@ -142,8 +142,7 @@ extension RenderExamples {
           "blocks": [["type": "text", "text": "验证完灵动岛双翼形态后，顺手测一下 SSH 端口转发关闭逻辑。"]]
         ]
       ]))
-    var actions = ChatComposerActions()
-    actions.dictate = {}
+    let actions = ChatComposerActions()
     var queued = QueueActions()
     queued.editable = { _ in true }
     queued.removable = { _ in true }
@@ -155,20 +154,24 @@ extension RenderExamples {
     ) { EmptyView() }
   }
 
-  static func terminalContent() throws -> some View {
+  /// Output in the colors of one appearance, which the header above it takes too.
+  static func terminalContent(_ ui: CompanionUI, _ scheme: ColorScheme) throws -> some View {
+    let palette = TerminalPalette.builtin(scheme == .dark ? .dark : .light)
+    ui.store.session.terminal.use(palette)
     let output = [
-      "zinklu@rzbox ~/scratch $ nvidia-smi --query-gpu=name,memory.used,utilization.gpu --format=csv",
+      "dev@lab-1 ~/scratch $ nvidia-smi --query-gpu=name,memory.used,utilization.gpu --format=csv",
       "\u{1B}[2mname, memory.used [MiB], utilization.gpu [%]\u{1B}[0m",
       "\u{1B}[38;2;8;173;125mNVIDIA RTX 4090, 14820 MiB, 64 %\u{1B}[0m", "",
-      "zinklu@rzbox ~/scratch $ ss -tlnp | grep -E '4187|8080'",
+      "dev@lab-1 ~/scratch $ ss -tlnp | grep -E '4187|8080'",
       "\u{1B}[38;2;33;142;238mLISTEN 0 511 127.0.0.1:4187  0.0.0.0:*  users:((\"node\",pid=19304))\u{1B}[0m",
       "\u{1B}[38;2;255;178;0mLISTEN 0 128 127.0.0.1:8080  0.0.0.0:*  users:((\"python3\",pid=24011))\u{1B}[0m",
       "",
-      "\u{1B}[2mzinklu@rzbox ~/scratch $ tail -n 1 /var/log/preview.log -> [21:24:12] 200 GET /__shots/\u{1B}[0m",
-      "", "\u{1B}[38;2;8;173;125mzinklu@rzbox ~/scratch $ \u{1B}[0mhtop "
+      "\u{1B}[2mdev@lab-1 ~/scratch $ tail -n 1 /var/log/preview.log -> [21:24:12] 200 GET /__shots/\u{1B}[0m",
+      "", "\u{1B}[38;2;8;173;125mdev@lab-1 ~/scratch $ \u{1B}[0mhtop "
     ].joined(separator: "\r\n")
     let columns = Int(552 / TerminalLayout.cellWidth)
-    let screen = try TerminalScreen.decode(Data(output.utf8), viewport: .init(columns: columns, rows: 32))
-    return TerminalBackdrop(screen: screen) { TerminalCanvas(screen: screen) }
+    let screen = try TerminalScreen.decode(
+      Data(output.utf8), viewport: .init(columns: columns, rows: 32), palette: palette)
+    return TerminalBackdrop(background: screen.background) { TerminalCanvas(screen: screen) }
   }
 }

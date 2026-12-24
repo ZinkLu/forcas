@@ -2,6 +2,7 @@
 """Check Forcas chat contracts, using a read-only Orca checkout when available."""
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -53,7 +54,8 @@ worker_methods = {
     "orchestration." + name for name in (
         "workerDockRead", "workerDockSubscribe", "workerDockStop", "workerDockAcknowledge",
         "workerDockResult", "workerApprovalsSubscribe", "workerApprovalsUnsubscribe",
-        "approvalAnswer", "sessionWorkers", "partyLocation", "partyOpen",
+        "approvalAnswer", "sessionWorkers", "partyLocation", "partyOpen", "workerRead",
+        "workerAutoClose", "workerKeepOpen", "workerList",
     )
 }
 worker_capabilities = {
@@ -66,6 +68,8 @@ owner_capabilities = {
     "orchestration.paired-worker-approvals.v1",
     "orchestration.paired-worker-dock-owner.v1",
 }
+# Forcas was written against the Orca of this day. An older checkout can lack the newest methods.
+catalog_day = "2026-12-22"
 state_fields = {
     "workerDock", "tasks", "settledTasks", "supportsTaskStop", "supportsStopAll",
     "children", "incomplete", "commandDetailsAvailable",
@@ -89,6 +93,15 @@ def region(text, start, end):
 
 def swift_fields(text):
     return set(re.findall(r'"(\w+)"', re.sub(r"//[^\n]*", "", text)))
+
+
+def swift(folder):
+    """Every line of code under a folder, without its comments."""
+    return "\n".join(re.sub(r"^\s*//[^\n]*", "", path.read_text(), flags=re.M) for path in folder.rglob("*.swift"))
+
+
+def called(text):
+    return set(re.findall(r'\b(?:method:|let method =)\s*"([\w.]+)"', text))
 
 
 def local_contract():
@@ -120,9 +133,7 @@ def local_contract():
     for method in ("stageBatch", "installChatPage"):
         body = region(timeline, r"func " + method + r"\(", r"^  \}")
         require(method, page_fields, swift_fields(region(body, r"chat\.observeWorkers\(", r"newRow:")))
-    chat = "\n".join(path.read_text() for path in (core / "Chat").rglob("*.swift"))
-    chat = re.sub(r"//[^\n]*", "", chat)
-    methods = set(re.findall(r'\b(?:method:|let method =)\s*"([\w.]+)"', chat))
+    methods = called(swift(core / "Chat")) | called(swift(wire.parent / "Clients"))
     require("RPC consumers", worker_methods | {"agentSession.rewind", "agentSession.backgroundCommand",
                                                "agentSession.cancel"}, methods)
     require("worker manifest", worker_methods | page_fields | state_fields | worker_capabilities | owner_capabilities,
@@ -162,6 +173,28 @@ def upstream_contract():
     family = {name for name in registered if name.startswith(("orchestration.workerDock", "orchestration.workerApprovals"))}
     require("worker RPC audit coverage", family, worker_methods)
     print("Upstream history, snapshot, batch, reset, status, background task and worker RPC declarations verified")
+    registered_calls()
+
+
+def registered_calls():
+    """Forcas may not call a method that Orca does not have."""
+    catalog = shared / "rpc-contract" / "rpc-params-catalog.generated.ts"
+    if not catalog.is_file():
+        print("Orca's method catalog is missing from this checkout. The names Forcas calls were not compared.")
+        return
+    known = set(re.findall(r"^  '([\w.]+)'(?::|,|$)", catalog.read_text(), re.M))
+    clients = swift(sources / "OrcaProtocol" / "Clients")
+    spaces = {name.split(".")[0] for name in known}
+    # A client also hands a name to a helper of its own.
+    named = {name for name in re.findall(r'"([a-z]\w*(?:\.\w+)+)"', clients) if name.split(".")[0] in spaces}
+    used = named | called(clients) | called(swift(sources / "ForcasCore"))
+    day = subprocess.run(["git", "-C", str(checkout), "log", "-1", "--format=%cs"], capture_output=True, text=True).stdout.strip()
+    if used - known and day and day < catalog_day:
+        # Forcas works without these on such a host.
+        print(f"This Orca checkout is from {day}, too old to have {sorted(used - known)}")
+        return
+    require("Orca's method catalog", used, known)
+    print(f"{len(used)} RPC methods are registered in Orca")
 
 
 local_contract()

@@ -2,13 +2,14 @@ import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "blocks/sidebar.elyx" as side
 import "controls/glass.elyx" as glass
-import "controls/badge.elyx" as badges
 import "blocks/icon-rail.elyx" as rail
 import "blocks/sheet-header.elyx" as headers
+import "controls/header-group.elyx" as capsule
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as editor
-import "blocks/ambient-pill.elyx" as pills
 import "blocks/new-task-panel.elyx" as creation
+import "blocks/notch-dock.elyx" as notch
+import "blocks/subscriptions-popover.elyx" as usage
 import "./ambient-pills.elyx" as desktop
 
 // A shared desktop under every sample. No prototype navigation or tier controls.
@@ -54,7 +55,6 @@ sidebarDetail = frame {
 
   sidebar = frame : side.sidebarBots {
     height: 100%,
-    layout.grid.rows: [.auto, .auto, 1fr],
 
     topChrome {
       addTopPill {
@@ -93,9 +93,7 @@ sidebarDetail = frame {
         }
 
         botFirebuddy {
-          chatsRailWrap {
-            display: .none
-          }
+          display: .none
         }
 
         botPuzle {
@@ -111,16 +109,12 @@ sidebarDetail = frame {
         }
       }
     }
-
-    quickJumpFooter {
-      display: .none
-    }
   }
 
   icons = frame : rail.iconRailBots {
     height: 100%,
     display: .none,
-    layout.grid.rows: [.auto, .auto, .auto, 1fr],
+    layout.grid.rows: [44px, .auto, .auto, 1fr],
 
     modeCapsule {
       mBots {
@@ -137,21 +131,21 @@ sidebarDetail = frame {
         }
       }
 
-      item2NeedsYou {
-        display: .none
-      }
-
-      itemUnread {
-        display: .none
-      }
-
       item3Idle {
+        display: .none
+      }
+
+      item4Idle {
         display: .none
       }
 
       addBtn {
         display: .none
       }
+    }
+
+    divBottom {
+      display: .none
     }
 
     bottomActions {
@@ -176,8 +170,14 @@ sidebarDetail = frame {
           display: .none
         }
 
-        sessionTitle {
-          contents: "Test results"
+        rule {
+          display: .none
+        }
+
+        sessionCluster {
+          sessionTitle {
+            contents: "Test results"
+          }
         }
       }
 
@@ -196,8 +196,6 @@ sidebarDetail = frame {
         width: 100%,
 
         bubble {
-          width: 112px,
-
           pillMeta {
             display: .none
           }
@@ -225,8 +223,8 @@ sidebarDetail = frame {
 }
 
 railDetail = frame : sidebarDetail {
-  width: 188px,
-  layout.grid.columns: [44px, 1fr],
+  width: 180px,
+  layout.grid.columns: [36px, 1fr],
 
   backing {
     width: l.size.rail-w
@@ -250,7 +248,7 @@ liquid = frame {
   children: [shells, attached, composer, popovers, controls],
 
   shells = frame : desktop.menuPreview {
-    doc: "Only the 240 pt sidebar or the 44 pt rail samples the desktop. The same edge-to-edge paper meets the divider in either density. No inset or inner shadow on the sheet.",
+    doc: "Only the 240 pt sidebar or the 36 pt rail samples the desktop. Status cutouts show this glass through the avatar. The same edge-to-edge paper meets the divider in either density. No inset or inner shadow on the sheet.",
     width: 100%,
     height: 296px,
     layout.stack.align-items: .center,
@@ -271,7 +269,7 @@ liquid = frame {
   }
 
   attached = frame {
-    doc: "Idle 72 × 24 and Working 104 × 28. The notch has a flat top and r12 lower corners. A separate panel owns the sticky chat’s single backdrop.",
+    doc: "The notch brings its own glass where the bar has none. In a menu bar it borrows the bar. The chat unfolds from it as one panel with a single backdrop.",
     width: 100%,
     layout: {stack: {direction: .column, item-gap: 8px}},
     children: [idle, sticky],
@@ -279,9 +277,29 @@ liquid = frame {
     idle = frame : desktop.menuPreview {
       width: 100%,
       height: 52px,
+      overrides: [insert(edge, after = desktop.menuPreview.notchAnchor)],
+
+      menuStrip {
+        display: .none
+      }
 
       notchAnchor {
-        @with-variant(pills.notchIslandIdle)
+        display: .none
+      }
+
+      edge = frame : notch.topEdgeNotch {
+        left: 268px,
+        top: 0px
+      }
+    }
+
+    sticky = frame : desktop.menuPreview {
+      width: 100%,
+      height: 448px,
+      overrides: [insert(chat, after = desktop.menuPreview.menuStrip)],
+
+      notchAnchor {
+        @with-variant(notch.menuBarNotchOpen)
         island {}
       }
 
@@ -292,23 +310,10 @@ liquid = frame {
           }
         }
       }
-    }
 
-    sticky = frame : desktop.notchStickyChat {
-      width: 100%,
-      height: 400px,
-      connections[0]: .nil,
-
-      chat {
-        left: 128px
-      }
-
-      menuStrip {
-        menus {
-          menuItems {
-            display: .none
-          }
-        }
+      chat = frame : notch.stickyPanel {
+        left: 110px,
+        top: 24px
       }
     }
   }
@@ -337,25 +342,25 @@ liquid = frame {
   }
 
   popovers = frame : desktop.menuPreview {
-    doc: "Project + and Bot + use panelLens at r16. Below them, compare hoverLens with compactPanel at r12. Group adjacent panels in one GlassEffectContainer and keep all row highlights flat.",
+    doc: "The launch panel and Bot + use panelLens at r16. Below them, compare hoverLens with compactPanel at r12. Every panel backs its text at 94%. Group adjacent panels in one GlassEffectContainer and keep all row highlights flat.",
     width: 100%,
-    height: 436px,
+    height: 536px,
     layout: {
       grid: {
         columns: [1fr, 1fr],
-        rows: [164px, 204px],
+        rows: [308px, 160px],
         column-gap: 16px,
         row-gap: 20px,
         justify-items: .center
       }
     },
     padding-top: 24px,
-    padding-left: 48px,
+    padding-left: 24px,
     padding-bottom: 24px,
-    padding-right: 48px,
+    padding-right: 24px,
     overrides: [
-      insert(project, after = .nil),
-      insert(bot, after = project),
+      insert(launch, after = .nil),
+      insert(bot, after = launch),
       insert(hover, after = bot),
       insert(compact, after = hover)
     ],
@@ -368,10 +373,18 @@ liquid = frame {
       display: .none
     }
 
-    project = frame : creation.projectAddPopover {
-      newTerminal {
-        highlight {
+    launch = frame : creation.launchPanel {
+      startBtn {
+        actionSurface {
           filter[0].visible: .false
+        }
+      }
+
+      targetSeg {
+        second {
+          thumb {
+            filter[0].visible: .false
+          }
         }
       }
     }
@@ -386,11 +399,11 @@ liquid = frame {
 
     hover = frame : rail.railPopupBotForcass {}
 
-    compact = frame : rail.railCascadeWorktreeActions {}
+    compact = frame : usage.usageTooltip {}
   }
 
   controls = frame : desktop.menuPreview {
-    doc: "ModeStrip at 216 × 32, Quota and Ports at 28 pt high. The track is flat. Share the container for the thumb and neighboring controlLens capsules.",
+    doc: "ModeStrip at 216 × 32 and the header capsule at 28 pt high. The track is flat. Share the container for the thumb and the neighboring controlLens capsule.",
     width: 100%,
     height: 96px,
     layout.stack.align-items: .center,
@@ -410,11 +423,9 @@ liquid = frame {
 
     capsules = frame {
       layout: {stack: {item-gap: 8px}},
-      children: [quota, ports],
+      children: ports,
 
-      quota = frame : badges.quotaPill {}
-
-      ports = frame : badges.portPill {}
+      ports = frame : capsule.headerActions {}
     }
   }
 }
@@ -449,40 +460,29 @@ frost = frame : liquid {
 
   attached {
     idle {
-      notchAnchor {
-        island {
-          lens {
-            filter[0]: .nil,
-            filter[0].type: .background-blur,
-            filter[0].radius: l.frost.notch,
-            fill[0].opacity: 0.68,
-            filter[0].saturation: 1.15
+      edge {
+        lens {
+          room {
+            pane {
+              filter[0]: .nil,
+              filter[0].type: .background-blur,
+              filter[0].radius: l.frost.notch,
+              fill[0].opacity: 0.68,
+              filter[0].saturation: 1.15
+            }
           }
         }
       }
     }
 
     sticky {
-      notchAnchor {
-        island {
-          lens {
-            filter[0]: .nil,
-            filter[0].type: .background-blur,
-            filter[0].radius: l.frost.notch,
-            fill[0].opacity: 0.68,
-            filter[0].saturation: 1.15
-          }
-        }
-      }
-
       chat {
         material {
-          frostPass {
-            filter[0]: .nil,
-            filter[0].type: .background-blur,
-            filter[0].radius: l.frost.overlay,
-            filter[0].saturation: 1.15
-          }
+          filter[0]: .nil,
+          filter[0].type: .background-blur,
+          fill[0].color: opacity(c.surface.sidebar, 86%),
+          filter[0].radius: l.frost.sidebar,
+          filter[0].saturation: 1.15
         }
       }
     }
@@ -513,7 +513,7 @@ frost = frame : liquid {
   }
 
   popovers {
-    project {
+    launch {
       panel {
         frostPass {
           filter[0]: .nil,
@@ -571,15 +571,6 @@ frost = frame : liquid {
     }
 
     capsules {
-      quota {
-        lens {
-          filter[0]: .nil,
-          filter[0].type: .background-blur,
-          filter[0].radius: l.frost.control,
-          filter[0].saturation: 1.15
-        }
-      }
-
       ports {
         lens {
           filter[0]: .nil,
@@ -626,44 +617,30 @@ solid = frame : liquid {
 
   attached {
     idle {
-      notchAnchor {
-        island {
-          lens {
-            fill[0].color: opacity(c.surface.notch-glass, 100%),
-            border[0].color: c.border.strong,
-            filter[0].visible: .false,
-            fill[0].opacity: 1
+      edge {
+        lens {
+          room {
+            pane {
+              fill[0].color: opacity(c.surface.notch-glass, 100%),
+              border[0].color: c.border.strong,
+              filter[0].visible: .false,
+              fill[0].opacity: 1
+            }
           }
         }
       }
     }
 
     sticky {
-      notchAnchor {
-        island {
-          lens {
-            fill[0].color: opacity(c.surface.notch-glass, 100%),
-            border[0].color: c.border.strong,
-            filter[0].visible: .false,
-            fill[0].opacity: 1
-          }
-        }
+      menuStrip {
+        fill[0].color: opacity(c.surface.menubar, 100%),
+        fill[0].opacity: 1
       }
 
       chat {
         material {
-          frostPass {
-            fill[0].color: opacity(c.surface.popover, 100%),
-            filter[0].visible: .false
-          }
-        }
-
-        composerDock {
-          input {
-            lens {
-              fill[0].color: opacity(c.surface.composer-focus, 100%)
-            }
-          }
+          fill[0].color: opacity(c.surface.sidebar, 100%),
+          filter[0].visible: .false
         }
       }
     }
@@ -691,7 +668,7 @@ solid = frame : liquid {
   }
 
   popovers {
-    project {
+    launch {
       panel {
         frostPass {
           fill[0].color: opacity(c.surface.popover, 100%),
@@ -742,13 +719,6 @@ solid = frame : liquid {
     }
 
     capsules {
-      quota {
-        lens {
-          fill[0].color: c.surface.shell-elevated,
-          filter[0].visible: .false
-        }
-      }
-
       ports {
         lens {
           fill[0].color: c.surface.shell-elevated,
@@ -762,7 +732,7 @@ solid = frame : liquid {
 // Keep the exact same pending request and draft in all system and focus states.
 export glassAccessibility = frame {
   doc: "Normal and Increase Contrast above, Reduce Transparency and Both below. Compare the same active window in both appearances.",
-  left: 2704px,
+  left: 2752px,
   top: 80px,
   width: 1936px,
   height: 1520px,
@@ -784,7 +754,7 @@ export glassAccessibility = frame {
 
 @variants(increaseContrast, reduceTransparency, glassUnfocused)
 normal = frame : desktop.notchPendingRelease {
-  doc: "Normal. One active, full-size window with a focused draft. The notch shows the current pending count across chats.",
+  doc: "Normal. One active, full-size window with a focused draft. The notch keeps its amber dot.",
   meta: {increaseContrast: .false, key: .true, reduceTransparency: .false},
 
   companion {
@@ -824,16 +794,18 @@ increaseContrast = frame : normal {
 
   notchAnchor {
     island {
-      lens {
-        fill[0].color: opacity(c.surface.notch-glass, 92%),
-        border[0].color: c.ink.secondary,
-        border[0].width: l.size.rule,
-        shadow[0].inner-shadow.visible: .false,
-        fill[0].opacity: 1
+      chin {
+        bump {
+          shadow[1].inner-shadow.color: c.ink.secondary,
+          shadow[1].inner-shadow.offset: [0px, -1px],
+          shadow[1].inner-shadow.blur-radius: 0px
+        }
       }
 
-      nameLabel {
-        font-style: "Semibold"
+      content {
+        rule {
+          fill[0].color: c.ink.secondary
+        }
       }
     }
   }
@@ -925,15 +897,44 @@ increaseContrast = frame : normal {
           }
         }
 
-        quickJumpFooter {
-          quickJumpBtn {
-            jumpSurface {
-              border[0].color: c.ink.secondary,
-              border[0].width: l.size.rule
+        footer {
+          bar {
+            toggleBtn {
+              glyph {
+                fill[0].color: c.ink.primary
+              }
             }
 
-            quickLabel {
-              fill[0].color: c.ink.primary
+            usageViewport {
+              border[0].color: c.ink.secondary,
+
+              maskGroup {
+                usageStrip {
+                  second {
+                    percent {
+                      fill[0].color: c.ink.primary
+                    }
+                  }
+
+                  third {
+                    percent {
+                      fill[0].color: c.ink.primary
+                    }
+                  }
+
+                  fourth {
+                    percent {
+                      fill[0].color: c.ink.primary
+                    }
+                  }
+                }
+              }
+            }
+
+            searchBtn {
+              glyph {
+                fill[0].color: c.ink.primary
+              }
             }
           }
         }
@@ -947,89 +948,102 @@ increaseContrast = frame : normal {
             border[0].color: c.border.strong,
 
             actionCluster {
-              quotaTrigger {
-                lens {
-                  border[0].color: c.ink.secondary,
-                  border[0].width: l.size.rule
-                }
-
-                pctTxt {
-                  fill[0].color: c.ink.primary
-                }
+              lens {
+                border[0].color: c.ink.secondary,
+                border[0].width: l.size.rule
               }
 
               portsTrigger {
-                lens {
-                  border[0].color: c.ink.secondary,
-                  border[0].width: l.size.rule
+                glyph {
+                  fill[0].color: c.ink.primary
                 }
+              }
 
-                portText {
+              filesToggleBtn {
+                glyph {
+                  fill[0].color: c.ink.primary
+                }
+              }
+
+              moreBtn {
+                glyph {
                   fill[0].color: c.ink.primary
                 }
               }
             }
 
-            border[0].width: l.size.rule,
-
             titleCluster {
-              sessionTitle {
-                font-style: "Semibold"
+              lens {
+                border[0].color: c.ink.secondary,
+                border[0].width: l.size.rule
+              }
+
+              botBadge {
+                bName {
+                  fill[0].color: c.ink.primary
+                }
+              }
+
+              sessionCluster {
+                sessionTitle {
+                  font-style: "Semibold"
+                }
               }
             }
+
+            border[0].width: l.size.rule
           }
 
           conversationStream {
             approvalBlock {
               border[0].color: c.ink.secondary,
 
-              descText {
-                fill[0].color: c.ink.primary
+              heading {
+                prompt {
+                  fill[0].color: c.ink.primary
+                }
+
+                top {
+                  name {
+                    title {
+                      font-style: "Semibold"
+                    }
+                  }
+                }
               }
 
-              cmdPreview {
-                cmdLine2 {
+              command {
+                line2 {
                   fill[0].color: c.ink.primary
                 }
               }
 
-              actionsRow {
-                allowAlwaysBtn {
-                  actionSurface {
-                    border[0].color: c.ink.secondary,
-                    border[0].width: l.size.rule
+              footer {
+                actions {
+                  always {
+                    actionSurface {
+                      border[0].color: c.ink.secondary,
+                      border[0].width: l.size.rule
+                    }
                   }
-                }
 
-                denyBtn {
-                  actionSurface {
-                    border[0].color: c.ink.secondary,
-                    border[0].width: l.size.rule
+                  deny {
+                    actionSurface {
+                      border[0].color: c.ink.secondary,
+                      border[0].width: l.size.rule
+                    }
                   }
-                }
 
-                denyAlwaysBtn {
-                  actionSurface {
-                    border[0].color: c.ink.secondary,
-                    border[0].width: l.size.rule
-                  }
-                }
-
-                openInOrcaBtn {
-                  actionSurface {
-                    border[0].color: c.ink.secondary,
-                    border[0].width: l.size.rule
+                  never {
+                    actionSurface {
+                      border[0].color: c.ink.secondary,
+                      border[0].width: l.size.rule
+                    }
                   }
                 }
               }
 
-              border[0].width: l.size.rule,
-
-              topRow {
-                titleText {
-                  font-style: "Semibold"
-                }
-              }
+              border[0].width: l.size.rule
             }
           }
 
@@ -1065,13 +1079,19 @@ reduceTransparency = frame : normal {
   doc: "Reduce Transparency. Select solid, preserving the ordinary type hierarchy and focus edge. All surfaces remain independent of the wallpaper.",
   meta: {increaseContrast: .false, key: .true, reduceTransparency: .true},
 
+  menuStrip {
+    fill[0].color: opacity(c.surface.menubar, 100%),
+    fill[0].opacity: 1
+  }
+
   notchAnchor {
     island {
-      lens {
-        fill[0].color: opacity(c.surface.notch-glass, 100%),
-        border[0].color: c.border.strong,
-        filter[0].visible: .false,
-        fill[0].opacity: 1
+      chin {
+        bump {
+          fill[0].color: opacity(c.surface.menubar, 100%),
+          filter[0].visible: .false,
+          fill[0].opacity: 1
+        }
       }
     }
   }
@@ -1090,18 +1110,16 @@ reduceTransparency = frame : normal {
 
           sheetTopBar {
             actionCluster {
-              quotaTrigger {
-                lens {
-                  fill[0].color: c.surface.shell-elevated,
-                  filter[0].visible: .false
-                }
+              lens {
+                fill[0].color: c.surface.shell-elevated,
+                filter[0].visible: .false
               }
+            }
 
-              portsTrigger {
-                lens {
-                  fill[0].color: c.surface.shell-elevated,
-                  filter[0].visible: .false
-                }
+            titleCluster {
+              lens {
+                fill[0].color: c.surface.shell-elevated,
+                filter[0].visible: .false
               }
             }
           }
@@ -1126,11 +1144,19 @@ export glassHighContrastSolid = frame : increaseContrast {
   doc: "Both. Apply the stronger boundaries and selection to opaque surfaces. Solid takes priority over liquid and frost.",
   meta: {increaseContrast: .true, key: .true, reduceTransparency: .true},
 
+  menuStrip {
+    fill[0].color: opacity(c.surface.menubar, 100%),
+    fill[0].opacity: 1
+  }
+
   notchAnchor {
     island {
-      lens {
-        fill[0].color: opacity(c.surface.notch-glass, 100%),
-        filter[0].visible: .false
+      chin {
+        bump {
+          fill[0].color: opacity(c.surface.menubar, 100%),
+          filter[0].visible: .false,
+          fill[0].opacity: 1
+        }
       }
     }
   }
@@ -1148,18 +1174,16 @@ export glassHighContrastSolid = frame : increaseContrast {
 
           sheetTopBar {
             actionCluster {
-              quotaTrigger {
-                lens {
-                  fill[0].color: c.surface.shell-elevated,
-                  filter[0].visible: .false
-                }
+              lens {
+                fill[0].color: c.surface.shell-elevated,
+                filter[0].visible: .false
               }
+            }
 
-              portsTrigger {
-                lens {
-                  fill[0].color: c.surface.shell-elevated,
-                  filter[0].visible: .false
-                }
+            titleCluster {
+              lens {
+                fill[0].color: c.surface.shell-elevated,
+                filter[0].visible: .false
               }
             }
           }
@@ -1188,41 +1212,17 @@ export glassWindowFocus = frame {
   children: [activeKey, glassUnfocused, reactivated],
 
   activeKey = frame : normal {
-    doc: "The draft owns keyboard focus. Keep both vertical window controls active."
+    doc: "The draft owns keyboard focus. Keep all three window controls in color."
   }
 
   reactivated = frame : normal {
-    doc: "Restore the original selection, draft focus and material after reactivation. No new session or change to the pending count."
+    doc: "Restore the original selection, draft focus and material after reactivation. No new session or status change."
   }
 }
 
 export glassUnfocused = frame : normal {
-  doc: "Unfocused. Use active frost, neutralize the red and yellow dots, lower selection emphasis and release keyboard focus. Preserve the pending count and full-strength request actions.",
+  doc: "Unfocused. Use active frost, neutralize all three window controls, lower selection emphasis and release keyboard focus. Preserve the pending request and full-strength actions.",
   meta: {increaseContrast: .false, key: .false, reduceTransparency: .false},
-
-  menuStrip {
-    menus {
-      appMenu {
-        contents: "Finder"
-      }
-
-      menuItems {
-        contents: "File    Edit    View    Go    Window    Help"
-      }
-    }
-  }
-
-  notchAnchor {
-    island {
-      lens {
-        filter[0]: .nil,
-        filter[0].type: .background-blur,
-        filter[0].radius: l.frost.notch,
-        fill[0].opacity: 0.68,
-        filter[0].saturation: 1.15
-      }
-    }
-  }
 
   companion {
     shadow[0].drop-shadow.offset: [0px, 8px],
@@ -1241,18 +1241,22 @@ export glassUnfocused = frame : normal {
     mainGrid {
       leftSidebar {
         topChrome {
-          leftCluster {
-            trafficLights {
-              closeButton {
-                closeDot {
-                  fill[0].color: opacity(c.ink.secondary, 32%)
-                }
+          lights {
+            closeButton {
+              closeDot {
+                fill[0].color: opacity(c.ink.secondary, 32%)
               }
+            }
 
-              minimizeButton {
-                minimizeDot {
-                  fill[0].color: opacity(c.ink.secondary, 32%)
-                }
+            minimizeButton {
+              minimizeDot {
+                fill[0].color: opacity(c.ink.secondary, 32%)
+              }
+            }
+
+            centerButton {
+              centerDot {
+                fill[0].color: opacity(c.ink.secondary, 32%)
               }
             }
           }
@@ -1297,8 +1301,17 @@ export glassUnfocused = frame : normal {
         insetPaperSheet {
           sheetTopBar {
             titleCluster {
-              sessionTitle {
-                fill[0].color: c.ink.secondary
+              lens {
+                filter[0]: .nil,
+                filter[0].type: .background-blur,
+                filter[0].radius: l.frost.control,
+                filter[0].saturation: 1.15
+              }
+
+              sessionCluster {
+                sessionTitle {
+                  fill[0].color: c.ink.secondary
+                }
               }
 
               botBadge {
@@ -1309,22 +1322,11 @@ export glassUnfocused = frame : normal {
             }
 
             actionCluster {
-              quotaTrigger {
-                lens {
-                  filter[0]: .nil,
-                  filter[0].type: .background-blur,
-                  filter[0].radius: l.frost.control,
-                  filter[0].saturation: 1.15
-                }
-              }
-
-              portsTrigger {
-                lens {
-                  filter[0]: .nil,
-                  filter[0].type: .background-blur,
-                  filter[0].radius: l.frost.control,
-                  filter[0].saturation: 1.15
-                }
+              lens {
+                filter[0]: .nil,
+                filter[0].type: .background-blur,
+                filter[0].radius: l.frost.control,
+                filter[0].saturation: 1.15
               }
             }
           }
@@ -1349,6 +1351,18 @@ export glassUnfocused = frame : normal {
             }
           }
         }
+      }
+    }
+  }
+
+  menuStrip {
+    menus {
+      appMenu {
+        contents: "Finder"
+      }
+
+      menuItems {
+        contents: "File    Edit    View    Go    Window    Help"
       }
     }
   }

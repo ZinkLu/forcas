@@ -38,7 +38,8 @@ extension CompanionStore {
           continue
         }
         guard tree.acceptsTabSnapshot(raw), raw["agentSessionsUnverifiable"] != true else { continue }
-        let terminals = inventories[id] ?? store.navigation.currentTabs.compactMap(\.terminal)
+        let terminals =
+          inventory(id, epoch: epoch) ?? store.navigation.currentTabs.compactMap(\.terminal)
         let rows = tree.tabs(snapshot: raw, agents: nil, terminals: terminals)
         if rows != store.navigation.currentTabs || store.outline.tabs[key] != rows {
           store.outline.install(rows, tree: key)

@@ -56,18 +56,6 @@ extension ForcasStore {
     }
   }
 
-  public func loadCommands(for draft: ChatDraft) async {
-    guard let client = transport, let id = activeSessionId, activeDraft === draft, allowsChatActions else {
-      return
-    }
-    let epoch = connectionID
-    let result = try? await client.call(method: "agentSession.commands", params: ["sessionId": .string(id)])
-    guard !Task.isCancelled, activeDraft === draft, epoch == connectionID,
-      let result, result["commands"]?.arrayValue != nil
-    else { return }
-    draft.commands = OrcaComposerCommand.parse(result)
-  }
-
   public func searchFiles(_ query: String) async -> [OrcaComposerCommand] {
     guard let tree = focusedWorkspace, tree.id.host == "local", let client = transport else { return [] }
     let selection = selectionID
@@ -85,16 +73,32 @@ extension ForcasStore {
   }
 
   public func readVisual(_ name: String, session: String) async -> String? {
-    guard session == activeSessionId, let client = transport, !transcriptOnly, chatReady,
-      name.hasSuffix(".html"), !name.contains("/"), !name.contains("\\"), !name.contains("..")
-    else { return nil }
+    guard session == activeSessionId, !transcriptOnly, chatReady else { return nil }
     let ticket = selectionID
-    let response = try? await client.call(
+    let page = await visualPage(name, session: session)
+    return selectionID == ticket ? page.html : nil
+  }
+
+  /// For a window that stays when another chat is shown. It names the chat by itself. The pictures that the
+  /// page names are in it, because the sandbox that shows it can read none.
+  public func visualPage(_ name: String, session: String) async -> OrcaVisualPage {
+    guard name.hasSuffix(".html"), !name.contains("/"), !name.contains("\\"), !name.contains("..")
+    else { return .missing }
+    guard let client = transport else { return .failed }
+    let answer = try? await client.call(
       method: "agentSession.readVisual",
       params: ["sessionId": .string(session), "file": .string(name)])
-    guard selectionID == ticket, response?["ok"] == true,
-      let html = response?["html"]?.stringValue, html.utf8.count <= 524_288
-    else { return nil }
-    return html
+    let page = OrcaVisualPage(answer)
+    guard case .page(let html) = page else { return page }
+    let connection = connectionID
+    let filled = await OrcaVisualImages.fill(html) { source, limit in
+      let key = VisualImageCache.Key(connection: connection, session: session, source: source)
+      let known = await VisualImageCache.shared.picture(for: key)
+      let picture = try await OrcaVisualImages.read(
+        source, session: session, limit: limit, known: known, from: client)
+      await VisualImageCache.shared.keep(picture, for: key)
+      return picture
+    }
+    return .page(filled)
   }
 }

@@ -82,6 +82,7 @@ public final class ChatSession {
   @ObservationIgnored private var deferringPresentation = false
   @ObservationIgnored private var needsPresentation = false
   @ObservationIgnored var presentationRecomputeCount = 0
+  @ObservationIgnored private var folded: (round: Int, compacting: Bool, segments: [ActivitySegment])?
   @ObservationIgnored var presentationContext: () -> (fence: Int, isBot: Bool) = { (1, false) }
 
   public init() {}
@@ -123,12 +124,30 @@ public final class ChatSession {
         }
         if !stale.isEmpty { promptLocks.subtract(stale) }
       }
-      let hidden = activeDraft.queue.hidden.union(activeDraft.submissions.hidden)
-      let visible = hidden.isEmpty ? chatItems : chatItems.filter { !hidden.contains($0.id) }
       presentedRows = ChatPresentation.rows(
-        requests.overlay(visible), working: liveTurn.working, bot: context.isBot,
+        shownItems, working: liveTurn.working, bot: context.isBot,
         aliases: activeDraft.submissions.aliases)
     }
+  }
+
+  private var shownItems: [OrcaChatItem] {
+    let hidden = activeDraft.queue.hidden.union(activeDraft.submissions.hidden)
+    let visible = hidden.isEmpty ? chatItems : chatItems.filter { !hidden.contains($0.id) }
+    return requests.overlay(visible)
+  }
+
+  /// The transcript as strips of steps and what stands between them. It changes together with
+  /// `presentedRows`, and is worked out once for each change when a view asks.
+  public func segments(compacting: Bool) -> [ActivitySegment] {
+    _ = presentedRows
+    if let folded, folded.round == presentationRecomputeCount, folded.compacting == compacting {
+      return folded.segments
+    }
+    let segments = ChatPresentation.segments(
+      shownItems, working: liveTurn.working, compacting: compacting, bot: presentationContext().isBot,
+      aliases: activeDraft.submissions.aliases)
+    folded = (presentationRecomputeCount, compacting, segments)
+    return segments
   }
 
   private func clearWorkerState() {

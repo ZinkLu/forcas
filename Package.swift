@@ -37,7 +37,7 @@ let package = Package(
     .target(
       name: "ForcasChatUI", dependencies: ["OrcaProtocol"],
       exclude: ["ORCA_PROTOCOL_MANIFEST.md"],
-      resources: [.copy("Resources/Render")],
+      resources: [.copy("Resources/Render"), .copy("Resources/Canvas")],
       swiftSettings: [.enableUpcomingFeature("ExistentialAny")]
     ),
     .executableTarget(

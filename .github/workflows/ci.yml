@@ -6,8 +6,23 @@ on:
   pull_request:
 
 jobs:
+  chat-page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Compare the bundled chat page with its sources
+        run: ./Scripts/build-canvas.sh --check
+
   macos-build-and-test:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - name: Checkout
         uses: actions/checkout@v4

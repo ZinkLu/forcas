@@ -21,7 +21,7 @@ struct SamplePorts: PortInventoryReading {
     PortSnapshot.merge(
       [
         .init(
-          id: "box", name: "rzbox", kind: .environment, connection: .online,
+          id: "box", name: "lab-1", kind: .environment, connection: .online,
           entries: [
             ["localPort": 4187, "remoteHost": "127.0.0.1", "remotePort": 4187],
             ["localPort": 8080, "remoteHost": "127.0.0.1", "remotePort": 8000]
@@ -47,8 +47,12 @@ enum RenderExamples {
     {
       let id = CompanionTarget.bot(source: "desktop", bot: name, chat: nil)
       let icon = CompanionIcon.bot(data: nil, avatar: name == "firebuddy" ? "bot" : nil, color: "#E07B00")
+      let main = CompanionRow(
+        .bot(source: "desktop", bot: name, chat: name + "-home"), title: "Main Chat",
+        icon: .asset("chat-bubble"), agent: "claude")
       return .init(
-        header: .init(id, title: name, icon: icon, activity: activity, agent: "claude"), rows: rows)
+        header: .init(id, title: name, icon: icon, activity: activity, agent: "claude"), main: main,
+        rows: rows)
     }
     return [
       bot(
@@ -88,8 +92,7 @@ enum RenderExamples {
       }
       return .init(
         id, title: label, baseBranch: OrcaBranch("refs/heads/" + label),
-        host: remote ? "rzbox" : "Local", rail: remote ? 1 : 0,
-        pinned: !remote, rows: tasks)
+        host: remote ? "lab-1" : "Local", rail: remote ? 1 : 0, rows: tasks)
     }
     func repo(_ name: String, _ count: Int, _ branches: [CompanionBranch] = []) -> CompanionGroup {
       .init(
@@ -131,10 +134,9 @@ enum RenderExamples {
   }
 
   static let hosts: [CompanionHost] = [
-    .init(id: "box", source: "box", title: "rzbox", connected: true),
+    .init(id: "box", source: "box", title: "lab-1", connected: true),
     .init(id: "desktop", source: "desktop", title: "Local", connected: true, local: true),
-    .init(
-      id: "dev", source: "desktop", title: "myUbuntuAmdJump", connected: true, sshAlias: "myUbuntuAmdJump"),
+    .init(id: "dev", source: "desktop", title: "studio-1", connected: true, sshAlias: "studio-1"),
     .init(id: "gpu", source: "gpu", title: "gpu-01", connected: false)
   ]
 
@@ -145,7 +147,7 @@ enum RenderExamples {
         header: .init(.host(item.id), title: item.title, icon: .host(local: item.local)),
         rows: rows.map { handle, title, icon in
           .init(.terminal(host: item.id, handle: handle), title: title, icon: .asset(icon))
-        }, pinned: index < 2)
+        })
     }
     return [
       host(0, [("a", "htop", "activity"), ("b", "nvidia-smi", "activity")]),
@@ -178,14 +180,32 @@ enum RenderExamples {
     let codex = try account("codex", "Pro", 48, 31)
     return [
       .init(id: "local", label: "Local", accounts: [claude, codex]),
-      .init(id: "box", label: "rzbox", accounts: [claude]),
+      .init(id: "box", label: "lab-1", accounts: [claude]),
       .init(id: "gpu", label: "gpu-01", accounts: [try account("antigravity", "Pro", 32, 28, true)])
     ]
   }
 
+  /// `count` accounts on one host, the first at 48 %.
+  static func quotas(accounts count: Int) throws -> [HostQuotas] {
+    let accounts = try (0..<count).map { index in
+      let name = "dev\(index)"
+      // Codex logins without an account id all count as one, the login of their host.
+      return try XCTUnwrap(
+        OrcaAccountUsage.parse([
+          "status": "ok",
+          "account": ["email": .string(name + "@example.test"), "providerAccountId": .string(name)],
+          "rateLimits": [
+            "provider": "codex", "status": "ok", "planType": "Pro",
+            "session": ["usedPercent": .int(Int64(48 - index)), "windowMinutes": 300]
+          ]
+        ])?.first)
+    }
+    return [.init(id: "local", label: "Local", accounts: accounts)]
+  }
+
   static func window(
     _ mode: CompanionMode, minimal: Bool = false, empty: Bool = false,
-    snapshot custom: CompanionSnapshot? = nil
+    snapshot custom: CompanionSnapshot? = nil, usage: [HostQuotas]? = nil, shown: Int = 2
   ) async throws -> CompanionUI {
     let prefs = WindowPreferences()
     prefs.save(minimal, key: "companion.minimal")
@@ -201,11 +221,50 @@ enum RenderExamples {
       }
     let store = CompanionStore(
       primary: ForcasStore(portInventory: SamplePorts()), preferences: prefs, preview: snapshot,
-      mode: mode, selected: selection, initialUsage: try quotas())
-    for entry in store.subscriptions.entries.prefix(2) { store.subscriptions.togglePin(entry.id) }
+      mode: mode, selected: selection, initialUsage: try usage ?? quotas())
+    for entry in store.subscriptions.entries.prefix(shown) { store.subscriptions.togglePin(entry.id) }
     store.subscriptions.showInPill = true
+    fillLaunches(in: store)
     await store.forwards.refresh()
     return CompanionUI(store: store)
+  }
+
+  /// What these hosts answer about their Agents, and which of them have the first project.
+  private static func fillLaunches(in store: CompanionStore) {
+    let agents = LaunchAgents(
+      chats: OrcaAgentChoices([
+        "defaultAgent": "claude",
+        "newChatAgents": [
+          ["agent": "claude"], ["agent": "codex"], ["agent": "antigravity"], ["agent": "kimi"],
+          ["agent": "goose"]
+        ]
+      ]), installed: ["claude", "codex", "antigravity", "kimi", "gemini"])
+    let efforts: JSONValue = .array(
+      ["Low", "Medium", "High", "Max"].map {
+        ["value": .string($0.lowercased()), "label": .string($0)]
+      })
+    let models = OrcaModelCatalog([
+      "models": [
+        [
+          "id": "opus", "label": "Opus", "isDefault": true, "defaultEffort": "high", "efforts": efforts,
+          "chatEfforts": efforts
+        ], ["id": "sonnet", "label": "Sonnet", "efforts": efforts, "chatEfforts": efforts],
+        ["id": "haiku", "label": "Haiku", "efforts": []]
+      ]
+    ])
+    let hosts = [
+      LaunchHost(
+        id: "desktop", title: "Local", isLocal: true, availability: .online, repositories: ["r1"]),
+      LaunchHost(id: "box", title: "lab-1", isLocal: false, availability: .online, repositories: ["r1"]),
+      LaunchHost(id: "gpu", title: "gpu-01", isLocal: false, availability: .offline, repositories: ["r1"])
+    ]
+    for host in hosts {
+      for repository in [nil, "r1"] {
+        store.launchCache.agents[.init(host: host.id, id: repository)] = .init(agents, on: UUID())
+      }
+      store.launchCache.models[.init(host: host.id, id: "claude")] = .init(models, on: UUID())
+    }
+    store.projectHosts[.init(source: "desktop", project: "forcas")] = hosts
   }
 }
 
@@ -224,5 +283,23 @@ extension RenderExamples {
     let store = CompanionStore(
       preferences: WindowPreferences(), preview: .init(bots: [bot], projects: [group]))
     return CompanionUI(store: store)
+  }
+
+  /// The resting notch as the panel shows it, or the small panel that unfolded from it.
+  static func notch(
+    _ ui: CompanionUI, on display: DisplayGeometry, at place: DockPlacement? = nil,
+    bar: MenuBarState = .clear, opened: Bool = false
+  ) -> CanvasState {
+    let metrics = DockMetrics(display, bar: bar)
+    let placement = place ?? DockPlacement.first(on: display)
+    let host = placement.host(on: display, bar: bar)
+    let rect = metrics.rest(NotchExtent(ui.store.notch), at: placement)
+    let pose =
+      opened
+      ? IslandPose.small(metrics.panel(from: rect, on: host), from: rect, on: host)
+      : IslandPose.notch(rect, on: host)
+    let state = CanvasState(pose)
+    state.look.housing = display.notch?.width ?? 0
+    return state
   }
 }

@@ -26,7 +26,7 @@ struct ImageSurface: View {
       } else if failed {
         DefaultAppCard(document: document) { url }
       } else {
-        Color.clear.overlay { FileLoadingBar().frame(width: 120) }
+        Color.clear.overlay { LoadingLine().frame(width: 120) }
       }
     }.task(id: url) {
       guard image == nil, !failed else { return }

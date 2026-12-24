@@ -1,5 +1,6 @@
 import AVKit
 import AppKit
+import ForcasChatUI
 import OrcaProtocol
 import PDFKit
 import SwiftUI
@@ -11,7 +12,7 @@ import XCTest
 
 private actor DrawerTransport: WorkspaceFileTransport, OrcaUnaryRpcTransport {
   static let terminal: JSONValue = [
-    "handle": "a", "worktreeId": "main", "executionHostId": "rzbox", "ptyId": "demo",
+    "handle": "a", "worktreeId": "main", "executionHostId": "lab-1", "ptyId": "demo",
     "cwd": "/work/Forcas", "connected": true
   ]
   static let source = """
@@ -144,7 +145,7 @@ private final class ArchitecturePage: NSView {
     NSColor(srgbRed: 0.96, green: 0.97, blue: 0.98, alpha: 1).setFill()
     NSBezierPath(roundedRect: .init(x: 28, y: 138, width: 344, height: 144), xRadius: 8, yRadius: 8).fill()
     for (x, name, detail) in [
-      (CGFloat(44), "rzbox (SSH)", "Git status"),
+      (CGFloat(44), "lab-1 (SSH)", "Git status"),
       (CGFloat(218), "Local cache", "PDFKit / AVKit")
     ] {
       let panel = NSBezierPath(
@@ -256,7 +257,8 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
       ("Info.plist", #"<plist version="1.0"><true/></plist>"#),
       ("edit.diff", "@@ -1 +1 @@\n-old\n+new")
     ]
-    let minimumColors = ["swift": 6, "ts": 4, "json": 3, "py": 4, "md": 4]
+    // GitHub gives the names and the numbers of JSON the same blue.
+    let minimumColors = ["swift": 6, "ts": 4, "json": 2, "py": 4, "md": 4]
     let probe = #"""
       (() => {
         const content = document.querySelector(".cm-content")
@@ -290,6 +292,38 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
       "String([...document.scripts, ...performance.getEntriesByType('resource')].every(x => (x.src || x.name).startsWith('file:')))"
     )
     XCTAssertEqual(local, "true")
+  }
+
+  /// The page can't read the tokens, so it repeats them. A token that changes has to change there too.
+  @MainActor
+  func testEditorPageRepeatsTheSyntaxTokens() throws {
+    let file = try XCTUnwrap(AppResources.url("index", extension: "html", folder: "Editor"))
+    let page = try String(contentsOf: file, encoding: .utf8)
+    let parts = page.components(separatedBy: ":root[data-theme=dark]")
+    XCTAssertEqual(parts.count, 2)
+    for (text, scheme) in zip(parts, [ColorScheme.light, .dark]) {
+      let glass = ForcasChatUI.Glass(scheme)
+      let tokens: [(String, Color)] = [
+        ("bg", glass.syntaxBg), ("active", glass.syntaxActive), ("ink", glass.syntaxInk),
+        ("gutter", glass.syntaxGutter), ("comment", glass.syntaxComment), ("keyword", glass.syntaxKeyword),
+        ("string", glass.syntaxString), ("number", glass.syntaxNumber), ("function", glass.syntaxFunction),
+        ("type-name", glass.syntaxTypeName), ("definition", glass.syntaxDefinition),
+        ("property", glass.syntaxProperty), ("tag", glass.syntaxTag), ("added", glass.syntaxAdded),
+        ("modified", glass.syntaxModified)
+      ]
+      for (name, color) in tokens {
+        let value = try XCTUnwrap(NSColor(color).usingColorSpace(.sRGB))
+        let channels = [value.redComponent, value.greenComponent, value.blueComponent]
+        let hex = channels.map { String(format: "%02x", Int(($0 * 255).rounded())) }.joined()
+        XCTAssertTrue(text.contains("--\(name): #\(hex);"), "\(name) in \(scheme): #\(hex)")
+      }
+      let selection = try XCTUnwrap(NSColor(glass.syntaxSelection).usingColorSpace(.sRGB))
+      XCTAssertEqual(selection.alphaComponent, 0.4, accuracy: 0.01)
+      XCTAssertTrue(
+        text.contains(
+          scheme == .light
+            ? "--selection: rgb(84 174 255 / 40%);" : "--selection: rgb(56 139 253 / 40%);"))
+    }
   }
 
   @MainActor
@@ -330,22 +364,41 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
       """#
     let overflowing = try await OffscreenTests.inspect(web, edit)
     XCTAssertEqual(overflowing, "true")
-    let scroll = #"""
+    let select = #"""
       (() => {
         const content = document.querySelector(".cm-content")
-        const scroller = document.querySelector(".cm-scroller")
         document.hasFocus = () => true
         content.focus()
         const token = content.querySelectorAll(".cm-line")[7].querySelector("span")
         document.getSelection().collapse(token.firstChild, 2)
         document.dispatchEvent(new Event("selectionchange"))
         delete document.hasFocus
-        scroller.scrollTo(40, 108)
-        return String(scroller.scrollLeft === 40 && scroller.scrollTop === 108)
+        return String(document.getSelection().anchorOffset)
       })()
       """#
-    let didScroll = try await OffscreenTests.inspect(web, scroll)
-    XCTAssertEqual(didScroll, "true")
+    let offset = try await OffscreenTests.inspect(web, select)
+    XCTAssertEqual(offset, "2")
+    // WebKit may reveal the caret after selectionchange. Establish the initial scroll position
+    // across separate event-loop turns before testing wrap. Never scroll again during the test.
+    let position = #"""
+      (() => {
+        const lines = document.querySelectorAll(".cm-content .cm-line")
+        const scroller = document.querySelector(".cm-scroller")
+        if (!lines[7].classList.contains("cm-activeLine")) return "pending"
+        const delta = lines[4].getBoundingClientRect().top - scroller.getBoundingClientRect().top
+        if (delta === 0 && scroller.scrollLeft === 40) return "ready"
+        scroller.scrollTo(40, scroller.scrollTop + delta)
+        return "positioning"
+      })()
+      """#
+    var stable = 0
+    for _ in 0..<80 {
+      let result = try await OffscreenTests.inspect(web, position)
+      stable = result == "ready" ? stable + 1 : 0
+      if stable == 3 { break }
+      try await Task.sleep(for: .milliseconds(25))
+    }
+    XCTAssertEqual(stable, 3, "The selected line and scroll position must settle before wrapping")
     let inspect = #"""
       (() => {
         const content = document.querySelector(".cm-content")
@@ -361,7 +414,7 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
           cursor: active === lines[7] && active.contains(selection.anchorNode) && selection.anchorOffset === 2,
           stripe: rect(bar).top === rect(active).top && rect(bar).height === rect(active).height,
           tall: rect(active).height > 24,
-          anchor: rect(lines[4]).top,
+          anchor: rect(lines[4]).top - rect(scroller).top,
           left: scroller.scrollLeft,
           fits: scroller.scrollWidth === scroller.clientWidth,
           hidden: scroller.offsetWidth === scroller.clientWidth && scroller.offsetHeight === scroller.clientHeight &&
@@ -570,7 +623,7 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
       let transport = DrawerTransport(pdf: pdf)
       let files = ui.store.files
       await files.bind(
-        .init(transport: transport, host: "rzbox", root: "/work/Forcas", cache: .init(directory: folder)))
+        .init(transport: transport, host: "lab-1", root: "/work/Forcas", cache: .init(directory: folder)))
       XCTAssertEqual(
         files.visibleFiles.map(\.name), ["Docs", "Sources", "build.zip", "Package.swift", "README.md"])
       for entry in ["Docs", "Sources", "Companion", "Transport"] {
@@ -651,8 +704,8 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
       try await Task.sleep(for: .milliseconds(120))
       try export(host, scene: scene, scheme: scheme)
       // Exercise the live header, CompanionFrame and editor together, including the reverse toggle.
-      let actions = try XCTUnwrap(ui.anchors["fileActions"])
-      let wrap = CGPoint(x: actions.minX + 14, y: actions.midY)
+      let actions = try XCTUnwrap(ui.anchors["headerActions"])
+      let wrap = CGPoint(x: actions.minX + 16, y: actions.midY)
       let isWrapped = "String(!!document.querySelector('.cm-lineWrapping'))"
       let initial = try await OffscreenTests.inspect(web, isWrapped)
       XCTAssertEqual(initial, "false")
