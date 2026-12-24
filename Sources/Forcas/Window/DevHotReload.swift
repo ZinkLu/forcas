@@ -49,6 +49,8 @@
           with: ui.store.$mode.dropFirst().map { _ in () },
           ui.store.$minimal.dropFirst().map { _ in () },
           ui.store.$showingFiles.dropFirst().map { _ in () },
+          ui.store.$sidebarWidth.dropFirst().map { _ in () },
+          ui.store.$drawerWidth.dropFirst().map { _ in () },
           ui.store.$notchPlace.dropFirst().map { _ in () }
         )
         .sink { [weak self] in self?.scheduleSave() }

@@ -12,18 +12,19 @@ extension Animation {
 struct StandardSidebar: View {
   @ObservedObject var store: CompanionStore
   @ObservedObject var ui: CompanionUI
+  var width: CGFloat = CompanionLayout.sidebar
 
   var body: some View {
     // Every mode has its own list, so a row that is still held never lands in another one.
     // Top chrome and bottom footer float over the scroll view so rows refract through Liquid Glass.
-    SidebarList(store: store, ui: ui).id(store.mode)
+    SidebarList(store: store, ui: ui, width: width).id(store.mode)
       .floatingGlassBar(edge: .top, spacing: 0) {
-        SidebarChrome(ui: ui, mode: store.mode)
+        SidebarChrome(ui: ui, mode: store.mode, width: width)
       }
       .floatingGlassBar(edge: .bottom, spacing: 0) {
-        SidebarFooter(ui: ui)
+        SidebarFooter(ui: ui, width: width)
       }
-      .frame(width: CompanionLayout.sidebar)
+      .frame(width: width)
   }
 }
 
@@ -32,6 +33,7 @@ struct StandardSidebar: View {
 private struct SidebarList: View {
   @ObservedObject var store: CompanionStore
   @ObservedObject var ui: CompanionUI
+  var width: CGFloat = CompanionLayout.sidebar
   @State private var carrier = RowCarrier<CompanionTarget>()
   @GestureState private var isPressed = false
   @Environment(\.pauseActivityAnimation) private var paused
@@ -140,9 +142,10 @@ private struct SidebarList: View {
     let height = branch == nil ? SidebarMetrics.header : SidebarMetrics.row
     return ZStack {
       if let branch {
-        WorktreeCap(ui: ui, branch: branch, lifted: true).frame(width: 188)
+        WorktreeCap(ui: ui, branch: branch, lifted: true).frame(width: max(80, width - 52))
       } else if let group {
-        GroupHeader(ui: ui, group: group, selected: false, folded: true, lifted: true).frame(width: 216)
+        GroupHeader(ui: ui, group: group, selected: false, folded: true, lifted: true)
+          .frame(width: max(108, width - 24))
       }
     }
     .offset(
@@ -191,11 +194,13 @@ private struct SidebarList: View {
   }
 }
 
-/// The sidebar while it is folded to 36 pt.
+/// The sidebar while it is folded to 36 pt. Reused directly by the notch StickyChat panel with
+/// `isSticky = true` to hide window-only controls (traffic lights, Usage, Search, and Expand Sidebar).
 // elyx: blocks/icon-rail.elyx#iconRailBots
 struct MinimalSidebar: View {
   @ObservedObject var store: CompanionStore
   let ui: CompanionUI
+  var isSticky = false
   @Environment(\.accessibilityReduceMotion) private var reduce
 
   var body: some View {
@@ -208,30 +213,44 @@ struct MinimalSidebar: View {
       }.padding(.vertical, 6)
     }
     .scrollIndicators(.never, axes: [.vertical, .horizontal])
-    .softScrollEdges([.top, .bottom])
+    .softScrollEdges(isSticky ? .top : [.top, .bottom])
     .reclaimEmptyGroupOnBlankClick(ui)
     .animation(reduce ? nil : .sidebar, value: store.retention.retained)
     .floatingGlassBar(edge: .top, spacing: 0) {
       VStack(spacing: 4) {
-        TrafficLights(ui: ui, rail: true)
+        if !isSticky { TrafficLights(ui: ui, rail: true) }
         ModeStrip(ui: ui, mode: store.mode, rail: true)
-      }.padding(.top, 12).padding(.bottom, 6)
+      }.padding(.top, isSticky ? 8 : 12).padding(.bottom, 6)
         .glassGroup(spacing: 6)
     }
-    .floatingGlassBar(edge: .bottom, spacing: 0) {
-      VStack(spacing: 12) {
-        UsageStrip(ui: ui, center: store.subscriptions, rail: true)
-        VStack(spacing: 8) {
-          GlassIconButton("Quick Jump ⌘K", "search", side: 28, action: ui.quickJump)
-            .saveAnchor("search", in: ui)
-          GlassIconButton("Expand Sidebar", "sidebar-toggle", side: 28, action: ui.toggleMinimal)
-            .saveAnchor("sidebarToggle", in: ui)
-        }
-      }.padding(.top, 8).padding(.bottom, 12)
-        .glassGroup(spacing: 0)
-    }
+    .modifier(MinimalSidebarFooter(ui: ui, store: store, isShown: !isSticky))
     .padding(.horizontal, 4)
     .frame(width: CompanionLayout.rail)
+  }
+}
+
+private struct MinimalSidebarFooter: ViewModifier {
+  let ui: CompanionUI
+  @ObservedObject var store: CompanionStore
+  let isShown: Bool
+
+  func body(content: Content) -> some View {
+    if isShown {
+      content.floatingGlassBar(edge: .bottom, spacing: 0) {
+        VStack(spacing: 12) {
+          UsageStrip(ui: ui, center: store.subscriptions, rail: true)
+          VStack(spacing: 8) {
+            GlassIconButton("Quick Jump ⌘K", "search", side: 28, action: ui.quickJump)
+              .saveAnchor("search", in: ui)
+            GlassIconButton("Expand Sidebar", "sidebar-toggle", side: 28, action: ui.toggleMinimal)
+              .saveAnchor("sidebarToggle", in: ui)
+          }
+        }.padding(.top, 8).padding(.bottom, 12)
+          .glassGroup(spacing: 0)
+      }
+    } else {
+      content
+    }
   }
 }
 

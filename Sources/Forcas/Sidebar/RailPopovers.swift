@@ -8,10 +8,16 @@ struct RailPopovers: View {
   let ui: CompanionUI
   @ObservedObject var store: CompanionStore
   @ObservedObject var hover: RailHover
+  var isMinimal: Bool? = nil
+  var containerSize: CGSize? = nil
+  var topInset: CGFloat = 0
   @Environment(\.glassPalette) private var glass
   @Environment(\.allowsRuntimeRequests) private var runtime
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var listHeight: CGFloat = 0
+
+  private var effectiveMinimal: Bool { isMinimal ?? store.minimal }
+  private var effectiveSize: CGSize { containerSize ?? ui.companion.size }
 
   private var entrance: AnyTransition {
     reduce
@@ -21,16 +27,19 @@ struct RailPopovers: View {
   }
 
   private var activeGroup: CompanionGroup? {
-    guard store.minimal, let target = hover.group else { return nil }
+    guard effectiveMinimal, let target = hover.group else { return nil }
     return store.groups.first { $0.id == target.id }
   }
 
   var body: some View {
-    let layout = ui.companion
+    let size = effectiveSize
     ZStack(alignment: .topLeading) {
       if let target = hover.group, let group = activeGroup {
-        Beside(corner: .init(x: CompanionLayout.rail + 4, y: target.anchor.minY - 8), layout: layout) {
-          parent(group)
+        Beside(
+          corner: .init(x: CompanionLayout.rail + 4, y: target.anchor.minY - 8),
+          container: size, topInset: topInset
+        ) {
+          parent(group, container: size)
             .frameInCompanion { frame in
               guard hover.group?.id == group.id else { return }
               hover.groupPanel = frame
@@ -43,7 +52,7 @@ struct RailPopovers: View {
         }
       }
       if let launch = hover.launch, let draft = ui.drafts[launch.place] {
-        Beside(corner: corner(of: launch), layout: layout, room: room(of: draft)) {
+        Beside(corner: corner(of: launch), container: size, topInset: topInset, room: room(of: draft)) {
           panel(draft, at: launch.place)
             .frameInCompanion { box in
               guard hover.launch?.place == launch.place else { return }
@@ -87,23 +96,25 @@ struct RailPopovers: View {
   private func corner(of launch: RailHover.Launch) -> CGPoint {
     let anchor = launch.anchor
     let rail = CompanionLayout.rail + 4
+    let sidebarEdge = ui.companion.leading - 8
     switch launch.place {
     case .add(let mode):
       // The first control of a panel is level with the + of the rail.
-      guard store.minimal else { return .init(x: CompanionLayout.sidebar - 8, y: 12) }
+      guard effectiveMinimal else { return .init(x: sidebarEdge, y: 12) }
       return .init(x: rail, y: anchor.minY - (mode == .term ? 8 : 12))
     case .row:
-      guard !store.minimal else {
+      guard !effectiveMinimal else {
         return .init(x: hover.group == nil ? rail : hover.groupPanel.maxX + 4, y: anchor.minY - 8)
       }
       // The + stands in the middle of its row.
       let row = ui.sidebarTargets.values.first { $0.contains(.init(x: anchor.midX, y: anchor.midY)) }
-      return .init(x: CompanionLayout.sidebar - 8, y: (row ?? anchor).minY)
+      return .init(x: sidebarEdge, y: (row ?? anchor).minY)
     }
   }
 
-  private func parent(_ group: CompanionGroup) -> some View {
-    VStack(spacing: 8) {
+  private func parent(_ group: CompanionGroup, container: CGSize) -> some View {
+    let maxHeight = min(460, max(120, container.height - topInset - 88))
+    return VStack(spacing: 8) {
       GroupHeading(ui: ui, group: group, selected: group.main?.id == store.selection && group.main != nil)
       if !group.branches.isEmpty || !group.rows.isEmpty {
         Rectangle().fill(glass.strong).frame(height: 1).frame(height: 4)
@@ -115,7 +126,7 @@ struct RailPopovers: View {
               listHeight = $0
             }
         }.scrollIndicators(.never, axes: [.vertical, .horizontal])
-          .frame(height: min(460, max(1, listHeight)))
+          .frame(height: min(maxHeight, max(1, listHeight)))
       }
     }.fixedSize(horizontal: false, vertical: true)
       .padding(12).frame(width: group.id.mode == .projects ? 248 : 224)
@@ -139,22 +150,26 @@ struct RailPopovers: View {
   }
 }
 
-/// Puts a panel at a corner, and keeps it 8 pt inside the window whatever its height.
+/// Puts a panel at a corner, and keeps it 8 pt inside the container whatever its size.
 private struct Beside: Layout {
   let corner: CGPoint
-  let layout: CompanionLayout
+  let container: CGSize
+  var topInset: CGFloat = 0
   /// It is placed as if it were at least this high.
   var room: CGFloat = 0
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    layout.size
+    container
   }
 
   func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    let minTop = topInset + 8
     for panel in subviews {
       let size = panel.sizeThatFits(.unspecified)
-      let top = layout.popoverTop(corner.y, height: max(room, size.height))
-      panel.place(at: .init(x: bounds.minX + corner.x, y: bounds.minY + top), proposal: .init(size))
+      let maxTop = max(minTop, container.height - 8 - max(room, size.height))
+      let top = floor(max(minTop, min(maxTop, corner.y)))
+      let left = floor(max(8, min(container.width - 8 - size.width, corner.x)))
+      panel.place(at: .init(x: bounds.minX + left, y: bounds.minY + top), proposal: .init(size))
     }
   }
 }

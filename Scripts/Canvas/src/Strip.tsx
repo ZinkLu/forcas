@@ -9,6 +9,7 @@ import { Clock } from "./Notes";
 import type { Entry, Timeline } from "./activity";
 import { EventGlyph, StepGlyph } from "./StepGlyph";
 import type { Body, Step, Strip } from "./steps";
+import { Avatar } from "./ui";
 import s from "./ActivityStack.module.css";
 
 const MAX = 10;
@@ -39,8 +40,13 @@ function useLeaving(steps: Entry[]) {
 }
 
 export function Mark({ x, leaving }: { x: Entry; leaving?: boolean }) {
-  return x.glyph ? <EventGlyph name={x.glyph} running={!leaving && x.state === "running"}
-    tone={x.state === "failed" ? "accent-error" : undefined} /> : <StepGlyph step={x} leaving={leaving} />;
+  const running = !leaving && x.state === "running", failed = x.state === "failed";
+  const fallback = x.glyph ? <EventGlyph name={x.glyph} running={running}
+    tone={failed ? "accent-error" : undefined} /> : <StepGlyph step={x} leaving={leaving} />;
+  if (x.agent || x.fallbackAgent) {
+    return <Avatar agent={x.agent} fallbackAgent={x.fallbackAgent} bare running={running} failed={failed} fallback={fallback} />;
+  }
+  return fallback;
 }
 
 export function StripBody({ strip, base }: { strip: Timeline; base: number }) {
@@ -138,7 +144,11 @@ export const Event = memo(function Event({ x, ms }: { x: Step; ms?: number }) {
   };
   return (
     <div className={s.event} data-state={x.state}>
-      <span className={s.rail}><StepGlyph step={x} /></span>
+      <span className={s.rail}>
+        {x.agent || x.fallbackAgent
+          ? <Avatar agent={x.agent} fallbackAgent={x.fallbackAgent} bare running={x.state === "running"} failed={failed} fallback={<StepGlyph step={x} />} />
+          : <StepGlyph step={x} />}
+      </span>
       <div>
         {!note && (
           <button

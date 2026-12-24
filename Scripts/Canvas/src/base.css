@@ -5,6 +5,9 @@
   --fx-inset: 230ms;
   --canvas-inset-top: 52px;
   --canvas-inset-bottom: 108px;
+  --fx-stream-edge: var(--elyx-space-base);
+  --fx-avatar-gap: var(--elyx-space-sm);
+  --fx-avatar-gutter: calc(var(--elyx-size-avatar) + var(--fx-avatar-gap));
   --fx-shift: 220ms;
   --fx-append: 180ms;
   --fx-pop-shadow: 0 8px 20px -4px rgb(15 23 42 / .14);
@@ -30,6 +33,14 @@
   --elyx-surface-lens-raised: var(--elyx-surface-lift);
   --elyx-surface-lens-tint: var(--elyx-accent-primary);
 }
+/* Compact mode (StickyChat / modal subagent & report sheets): tighten outer edge while keeping the
+   right avatar column gutter intact so agent content stays flush with user/worker bubble right edges. */
+[data-compact="true"] {
+  --fx-stream-edge: 12px;
+}
+[data-compact="true"] #stream {
+  gap: 8px;
+}
 *, ::before, ::after { box-sizing: border-box; }
 /* No bar is ever drawn, whatever System Settings or a mouse ask for. Safari 18.1 and older know only the second. */
 * { scrollbar-width: none; }
@@ -41,15 +52,46 @@ body {
   font-family: var(--fx-ui); color: var(--elyx-ink-primary); cursor: default;
 }
 button, input, textarea { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; }
-/* `overflow-y: auto` alone lets the page scroll sideways too. Only code, tables and formulas do, each in itself. */
+/* `overflow-y: auto` alone lets the page scroll sideways too. Only code, tables and formulas do, each in itself.
+   Softly mask scrolled messages approaching the floating header pills and bottom composer dock so text
+   never clashes behind translucent Liquid Glass chrome. */
 #scroll {
   position: fixed; inset: 0; width: 100%; max-width: 100%; overflow: hidden auto; overflow-anchor: none;
+  --fx-fade-top-zero: max(0px, calc(var(--canvas-inset-top) - 20px));
+  --fx-fade-top-mid: max(0px, calc(var(--canvas-inset-top) - 10px));
+  --fx-fade-top-end: var(--canvas-inset-top);
+  --fx-fade-bottom-zero: max(0px, calc(var(--canvas-inset-bottom) - 20px));
+  --fx-fade-bottom-mid: max(0px, calc(var(--canvas-inset-bottom) - 10px));
+  --fx-fade-bottom-end: var(--canvas-inset-bottom);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent var(--fx-fade-top-zero),
+    rgb(0 0 0 / 0.28) var(--fx-fade-top-mid),
+    #000 var(--fx-fade-top-end),
+    #000 calc(100% - var(--fx-fade-bottom-end)),
+    rgb(0 0 0 / 0.28) calc(100% - var(--fx-fade-bottom-mid)),
+    transparent calc(100% - var(--fx-fade-bottom-zero)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent var(--fx-fade-top-zero),
+    rgb(0 0 0 / 0.28) var(--fx-fade-top-mid),
+    #000 var(--fx-fade-top-end),
+    #000 calc(100% - var(--fx-fade-bottom-end)),
+    rgb(0 0 0 / 0.28) calc(100% - var(--fx-fade-bottom-mid)),
+    transparent calc(100% - var(--fx-fade-bottom-zero)),
+    transparent 100%
+  );
 }
 /* The canvas fills the pane edge to edge and paints no bottom bar. Messages pass beneath the floating
-   glass header and composer, and insets keep the reading area clear of both. */
+   glass header and composer, and insets keep the reading area clear of both. The right avatar gutter
+   aligns all agent content with the right edge of user and worker bubbles, keeping the avatar column clear. */
 #stream {
   width: 100%; max-width: 880px; margin: 0 auto;
-  padding: var(--canvas-inset-top) 16px var(--canvas-inset-bottom);
+  padding: var(--canvas-inset-top) calc(var(--fx-stream-edge) + var(--fx-avatar-gutter)) var(--canvas-inset-bottom) var(--fx-stream-edge);
   display: flex; flex-direction: column; gap: 12px;
   transition: padding-top var(--fx-inset) var(--fx-out), padding-bottom var(--fx-inset) var(--fx-out);
 }

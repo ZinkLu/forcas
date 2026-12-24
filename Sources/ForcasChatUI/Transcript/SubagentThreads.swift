@@ -64,48 +64,51 @@ struct SubagentThreads {
   }
 }
 
-struct SubagentHeadRow: View {
-  let head: SubagentHead
-  let callbacks: ChatCallbacks
-  @Environment(\.glassPalette) private var glass
-  @Environment(\.showWorkerDetail) private var show
-
-  var body: some View {
-    Button {
-      if let show { show(.subagent(head.id)) } else { callbacks.openOrca() }
-    } label: {
-      HStack(spacing: 8) {
-        WorkerAvatar(agent: head.entry?.agentType, callbacks: callbacks)
-        Text(verbatim: head.title).font(.chat(11, medium: true)).lineLimit(1).truncationMode(.tail)
-        if let entry = head.entry {
-          if entry.state == .working, let operation = entry.operation {
-            Text(verbatim: operation.toolName).foregroundStyle(glass.secondary).lineLimit(1).truncationMode(
-              .tail)
-          }
-          Spacer(minLength: 0)
-          WorkerTokens(count: entry.tokens)
-          WorkerStatus(badge: .subagent(entry.state), compact: true)
-        } else {
-          Spacer(minLength: 0)
-        }
-        Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(glass.tertiary)
-      }
-      .font(.chat(11)).foregroundStyle(glass.primary)
-      .padding(.horizontal, 12).frame(minHeight: 32)
-      .glassBox(glass.sheetSubtle, radius: 8, stroke: glass.subtle)
-    }.glassControl()
-  }
-}
-
+/// Renders a subagent's own transcript through the shared WebView `ChatCanvas` pool.
 struct SubagentSheet: View {
   let head: SubagentHead
   let rows: [ChatRow]
+  let parentKey: String
+  let isCompact: Bool
+  let slotActive: Bool
   let callbacks: ChatCallbacks
   let close: () -> Void
+  @Environment(\.canvasPagePool) private var injectedPool
   @Environment(\.glassPalette) private var glass
+  @State private var nestedPresenter = WorkerPanelPresenter()
+
+  static func hasCanvasContent(head: SubagentHead, rows: [ChatRow]) -> Bool {
+    if !rows.isEmpty { return true }
+    return head.entry?.lastMessage?.isEmpty == false
+  }
+
+  private var canvasSource: CanvasProjection.Source? {
+    let working = head.entry?.state == .working
+    var turn = ChatTurnIndicator(working: working, agent: head.entry?.agentType)
+    turn.suppressBotMarkers = false
+    if !rows.isEmpty {
+      let items = rows.flatMap { $0.actions.isEmpty ? [$0.item] : $0.actions }
+      let segments = ActivitySegment.segments(items, working: working)
+      return CanvasProjection.Source(
+        segments: segments, rows: rows, turn: turn, heads: [:],
+        queue: QueuePresentation([], transcript: true), queueActions: .init(),
+        callbacks: callbacks, scopedAgent: head.id)
+    }
+    if let last = head.entry?.lastMessage, !last.isEmpty {
+      let item = OrcaChatItem(
+        itemId: "\u{1f}subagent-last:" + head.id, sequence: 0,
+        observedAt: head.entry?.settledAt ?? head.entry?.startedAt ?? 0,
+        kind: .assistantMessage(text: last, isStreaming: false))
+      return CanvasProjection.Source(
+        segments: [.item(item)], rows: [ChatRow(item: item)], turn: turn, heads: [:],
+        queue: QueuePresentation([], transcript: true), queueActions: .init(),
+        callbacks: callbacks)
+    }
+    return nil
+  }
 
   var body: some View {
-    WorkerPanel(title: head.title, close: close) {
+    WorkerPanel(title: head.title, isCompact: isCompact, close: close) {
       if let entry = head.entry {
         HStack(spacing: 8) {
           WorkerStatus(badge: .subagent(entry.state))
@@ -119,22 +122,24 @@ struct SubagentSheet: View {
             .font(.chat(10)).foregroundStyle(glass.secondary)
         }
       }
-      WorkerScroll(limit: 360) {
-        VStack(alignment: .leading, spacing: 8) {
-          if let entry = head.entry, entry.state == .working, let operation = entry.operation {
-            Text(verbatim: [operation.toolName, operation.input].compactMap { $0 }.joined(separator: " · "))
-              .font(.chatMono(11)).foregroundStyle(glass.secondary).textSelection(.enabled)
-          }
-          if rows.isEmpty, let last = head.entry?.lastMessage {
-            ChatMarkdownView(text: last, assistant: false, streaming: false, callbacks: callbacks)
-          }
-          ForEach(rows) { row in
-            ChatMessage(row: row, turn: .init(working: head.entry?.state == .working), callbacks: callbacks)
-          }
-          if rows.isEmpty && head.entry?.lastMessage == nil {
-            WorkerAction(title: "Open in Orca", action: callbacks.openOrca)
-          }
-        }
+      if let entry = head.entry, entry.state == .working, let operation = entry.operation {
+        Text(verbatim: [operation.toolName, operation.input].compactMap { $0 }.joined(separator: " · "))
+          .font(.chatMono(11)).foregroundStyle(glass.secondary).lineLimit(2).textSelection(.enabled)
+      }
+      if let source = canvasSource {
+        let pool = injectedPool ?? .shared
+        let key = parentKey + "\u{1f}subagent:" + head.id
+        let entry = pool.entry(forKey: key)
+        ChatCanvas(
+          source: source, session: key, isLoaded: true,
+          insets: CanvasBridge.Insets(top: 8, bottom: 8), isCompact: true, isActive: slotActive,
+          entry: entry, details: nestedPresenter
+        )
+        .frame(height: isCompact ? 200 : 320)
+        .clipShape(.rect(cornerRadius: 10, style: .continuous))
+        .glassBox(glass.sheetSubtle, radius: 10, stroke: glass.subtle)
+      } else {
+        WorkerAction(title: "Open in Orca", action: callbacks.openOrca)
       }
     }
   }

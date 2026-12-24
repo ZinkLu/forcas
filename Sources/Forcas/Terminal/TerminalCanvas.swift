@@ -31,16 +31,21 @@ enum TerminalInk {
     let faint: Bool
   }
 
+  private struct CachedLine {
+    let line: CTLine
+    let advance: CGFloat
+  }
+
   static let regular = TerminalLayout.font
   static let bold = NSFont.monospacedSystemFont(ofSize: TerminalLayout.fontSize, weight: .bold)
   static let italic = NSFontManager.shared.convert(regular, toHaveTrait: .italicFontMask)
   static let boldItalic = NSFontManager.shared.convert(bold, toHaveTrait: .italicFontMask)
-  private static var lineCache: [LineKey: CTLine] = [:]
+  private static var lineCache: [LineKey: CachedLine] = [:]
   private static let maxCacheEntries = 2_048
   private static var evictionOrder: [LineKey] = []
   private static var oldest = 0
 
-  private static func line(for run: TerminalRun, color: TerminalColor, faint: Bool) -> CTLine {
+  private static func line(for run: TerminalRun, color: TerminalColor, faint: Bool) -> CachedLine {
     let key = LineKey(
       text: run.text, red: color.red, green: color.green, blue: color.blue,
       bold: run.bold, italic: run.italic, faint: faint)
@@ -51,6 +56,8 @@ enum TerminalInk {
       string: run.text,
       attributes: [.font: font, .foregroundColor: ink, .ligature: 0, .kern: 0])
     let created = CTLineCreateWithAttributedString(string)
+    let entry = CachedLine(
+      line: created, advance: CGFloat(CTLineGetTypographicBounds(created, nil, nil, nil)))
     // Evict incrementally so a stream of changing line numbers cannot flush every hot glyph.
     if evictionOrder.count == maxCacheEntries {
       lineCache.removeValue(forKey: evictionOrder[oldest])
@@ -59,8 +66,8 @@ enum TerminalInk {
     } else {
       evictionOrder.append(key)
     }
-    lineCache[key] = created
-    return created
+    lineCache[key] = entry
+    return entry
   }
 
   static func draw(
@@ -69,21 +76,61 @@ enum TerminalInk {
   ) {
     let color = override ?? run.foreground
     let faint = run.faint && override == nil
-    let line = line(for: run, color: color, faint: faint)
+    let alpha: CGFloat = faint ? 0.56 : 1
     let baseline = layout.pixel(rect.midY + (regular.ascender + regular.descender) * 0.5)
-    context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
-    context.textPosition = CGPoint(x: rect.minX, y: baseline)
-    CTLineDraw(line, context)
-    if run.underline || run.strike {
-      let ink = color.ink(alpha: faint ? 0.56 : 1)
-      context.setFillColor(ink.cgColor)
-      if run.underline {
-        context.fill(CGRect(x: rect.minX, y: baseline + 1, width: rect.width, height: 1))
-      }
-      if run.strike {
-        context.fill(CGRect(x: rect.minX, y: rect.midY, width: rect.width, height: 1))
-      }
+
+    if TerminalGlyphs.draw(run, in: context, rect: rect, layout: layout, color: color, alpha: alpha) {
+      drawDecorations(
+        run, in: context, rect: rect, layout: layout, baseline: baseline, color: color, alpha: alpha)
+      return
     }
+
+    if !run.text.utf8.allSatisfy({ $0 == 0x20 }) {
+      let entry = line(for: run, color: color, faint: faint)
+      let expectedWidth = CGFloat(run.width) * layout.column
+      let isSingleNonASCII =
+        run.text.unicodeScalars.first.map { $0.value >= 0x80 } == true && run.text.count == 1
+      let fit: CGFloat
+      let drawX: CGFloat
+      if isSingleNonASCII && entry.advance > expectedWidth * 1.05 {
+        fit = min(1, rect.width / entry.advance)
+        drawX = layout.pixel(rect.minX + (rect.width - entry.advance * fit) * 0.5)
+      } else if isSingleNonASCII && entry.advance > 0 && abs(entry.advance - expectedWidth) > 0.25 {
+        fit = 1
+        drawX = layout.pixel(rect.minX + (rect.width - entry.advance) * 0.5)
+      } else {
+        fit = 1
+        drawX = rect.minX
+      }
+      let drawBaseline =
+        fit == 1 ? baseline : layout.pixel(rect.midY + (regular.ascender + regular.descender) * 0.5 * fit)
+      context.textMatrix = CGAffineTransform(scaleX: fit, y: -fit)
+      context.textPosition = CGPoint(x: drawX, y: drawBaseline)
+      CTLineDraw(entry.line, context)
+    }
+
+    drawDecorations(
+      run, in: context, rect: rect, layout: layout, baseline: baseline, color: color, alpha: alpha)
+  }
+
+  private static func drawDecorations(
+    _ run: TerminalRun, in context: CGContext, rect: CGRect, layout: TerminalLayout,
+    baseline: CGFloat, color: TerminalColor, alpha: CGFloat
+  ) {
+    guard run.underline || run.strike else { return }
+    context.saveGState()
+    context.setShouldAntialias(false)
+    context.setFillColor(color.ink(alpha: alpha).cgColor)
+    let thickness = layout.pixel(1)
+    if run.underline {
+      let y = min(rect.maxY - thickness, layout.pixel(baseline + 1))
+      context.fill(CGRect(x: rect.minX, y: y, width: rect.width, height: thickness))
+    }
+    if run.strike {
+      let y = layout.pixel(rect.midY - thickness * 0.5)
+      context.fill(CGRect(x: rect.minX, y: y, width: rect.width, height: thickness))
+    }
+    context.restoreGState()
   }
 }
 
@@ -97,11 +144,38 @@ private struct TerminalRow: View, Equatable {
     Canvas { context, size in
       context.withCGContext { cg in
         cg.setShouldSmoothFonts(false)
-        for run in runs where run.background != background {
-          let rect = layout.frame(.init(column: run.column, row: 0), width: run.width)
-          cg.setFillColor(run.background.ink().cgColor)
-          cg.fill(rect)
+        cg.saveGState()
+        cg.setShouldAntialias(false)
+        var spanStart: Int?
+        var spanEnd = 0
+        var spanColor: TerminalColor?
+        func flushBackground() {
+          guard let start = spanStart, let color = spanColor else { return }
+          let rect = layout.frame(.init(column: start, row: 0), width: spanEnd - start)
+          if rect.minX < size.width {
+            cg.setFillColor(color.ink().cgColor)
+            cg.fill(rect)
+          }
+          spanStart = nil
+          spanColor = nil
         }
+        for run in runs {
+          guard run.background != background else {
+            flushBackground()
+            continue
+          }
+          if let color = spanColor, color == run.background, spanEnd == run.column {
+            spanEnd = run.column + run.width
+          } else {
+            flushBackground()
+            spanStart = run.column
+            spanEnd = run.column + run.width
+            spanColor = run.background
+          }
+        }
+        flushBackground()
+        cg.restoreGState()
+
         for run in runs {
           let rect = layout.frame(.init(column: run.column, row: 0), width: run.width)
           if rect.minX >= size.width { break }

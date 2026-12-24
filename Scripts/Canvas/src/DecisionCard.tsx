@@ -97,7 +97,7 @@ export const ApprovalCard = memo(({ id, m }: { id: string; m: Approval }) => {
 });
 
 // elyx: blocks/decision-cards.elyx#approvalReceipt, #questionReceipt, #taskItemAnswered, #taskItemAnsweredOpen
-export const ReceiptLine = memo(({ id, m, live }: { id: string; m: Receipt; live?: boolean }) => {
+export const ReceiptLine = memo(({ id, m, live, rail }: { id: string; m: Receipt; live?: boolean; rail?: boolean }) => {
   const [open, setOpen] = useState(false), line = useRef<HTMLButtonElement>(null), many = !!m.lines?.length;
   useEffect(() => {
     forget(id);
@@ -105,12 +105,12 @@ export const ReceiptLine = memo(({ id, m, live }: { id: string; m: Receipt; live
     if (live && document.hasFocus() && document.activeElement === document.body) line.current?.focus({ preventScroll: true });
   }, [id, live]);
   return (
-    <div className={s.answered}>
+    <div className={s.answered} data-rail={rail || undefined}>
       <button
         type="button" ref={line} className={`${s.receipt} ${live ? s.fold : ""}`} aria-expanded={many ? open : undefined}
         onClick={() => many && fold(() => setOpen(!open))}
       >
-        <EventGlyph name={receiptIcon(m)} /><span>{m.lead}</span>{m.strong && <b>{m.strong}</b>}{m.code && <code>{m.code}</code>}
+        {!rail && <EventGlyph name={receiptIcon(m)} />}<span>{m.lead}</span>{m.strong && <b>{m.strong}</b>}{m.code && <code>{m.code}</code>}
         {m.time && <small>{m.time}</small>}{many && <Glyph name="chevron-right" />}
       </button>
       {open && m.lines!.map((l, i) => <p key={i} className={s.pair}><span>{l.ask}</span><b>{l.reply}</b></p>)}

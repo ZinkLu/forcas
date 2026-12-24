@@ -74,6 +74,20 @@ final class IslandWindowController: NSObject {
     let initial: CGRect
   }
 
+  /// One live drag on the left sidebar or right drawer divider.
+  private struct DividerDrag {
+    let side: CompanionColumnSizing.DividerSide
+    let startX: CGFloat
+    let initialWidth: CGFloat
+    let otherWidth: CGFloat
+    let windowWidth: CGFloat
+    let railOpacity: CGFloat
+    var liveWidth: CGFloat
+    var collapseProgress: CGFloat = 0
+    var hasMoved = false
+    var didCollapse = false
+  }
+
   let ui: CompanionUI
   let state: CanvasState
   let panel: IslandPanel
@@ -88,8 +102,14 @@ final class IslandWindowController: NSObject {
   private var transitionSignpost: ForcasSignposts.Interval?
   private var drag: Drag?
   private var stretch: Stretch?
+  private var dividerDrag: DividerDrag?
   /// The grip under the pointer.
   private var hoveredGrip: WindowGrip?
+  /// The column divider under the pointer.
+  private var hoveredDivider: CompanionColumnSizing.DividerSide?
+  /// Failsafe monitor installed only while dragging a divider so mouseUp outside the window never sticks.
+  private var dividerMouseUpMonitor: Any?
+  private var cursorRectsDisabled = false
   /// The panel moves because this controller moves it.
   private var isPresenting = false
   private var press: (point: CGPoint, time: CFTimeInterval)?
@@ -117,7 +137,9 @@ final class IslandWindowController: NSObject {
     guard let display = (NSScreen.main ?? NSScreen.screens.first)?.displayGeometry else { return nil }
     self.ui = ui
     active = display
-    let frame = place.frame(minimal: ui.store.minimal, files: ui.store.showingFiles, on: display)
+    let frame = place.frame(
+      minimal: ui.store.minimal, files: ui.store.showingFiles,
+      sidebar: ui.store.sidebarWidth, drawer: ui.store.drawerWidth, on: display)
     state = CanvasState(.expanded(frame, layout: ui.companion))
     panel = IslandPanel(rect: frame)
     host = IslandHost(rootView: PanelCanvas(state: state, files: ui.store.files, ui: ui))
@@ -161,6 +183,10 @@ final class IslandWindowController: NSObject {
         with: ui.store.subscriptions.objectWillChange, ui.store.$minimal.map { _ in () },
         ui.store.$showingFiles.map { _ in () }, ui.store.$slotPage.map { _ in () },
         ui.store.$notchPlace.map { _ in () }
+      )
+      .merge(
+        with: ui.store.$sidebarWidth.dropFirst().map { _ in () },
+        ui.store.$drawerWidth.dropFirst().map { _ in () }
       )
       .sink { [weak self] in self?.scheduleReflow() }.store(in: &observers)
     NSApplication.shared.publisher(for: \.currentSystemPresentationOptions).dropFirst()
@@ -235,6 +261,7 @@ final class IslandWindowController: NSObject {
     leaveSticky()
     presentation = .window
     panel.acceptsKeyboard = true
+    ui.store.didLeaveNotch()
     ui.store.setVisible(true)
     if changed { animate(to: expandedPose()) }
     panel.makeKeyAndOrderFront(nil)
@@ -261,13 +288,16 @@ final class IslandWindowController: NSObject {
       return
     case .sticky: presentation = .sticky
     }
+    let target = ui.store.panelTarget
+    let switches = target != nil && ui.store.selection != target
     ui.showsPanel = true
     panel.acceptsKeyboard = true
-    ui.store.setVisible(true)
     var next = moor()
     next.opened = next.rect
     berth = next
-    if let target = ui.store.panelTarget, ui.store.selection != target {
+    ui.store.didLeaveNotch(opening: target)
+    ui.store.setVisible(true, resume: !switches)
+    if let target, switches {
       ui.select(target)
     } else {
       ui.requestComposerFocus()
@@ -338,6 +368,7 @@ final class IslandWindowController: NSObject {
     leaveSticky()
     presentation = .notch
     releaseKeyboard()
+    ui.store.didEnterNotch()
     ui.store.setVisible(false)
     animate(to: foldedPose())
     #if DEBUG
@@ -371,7 +402,7 @@ final class IslandWindowController: NSObject {
 
   /// The green button. The window never becomes a full screen Space of its own.
   private func zoom() {
-    guard expanded, drag == nil, stretch == nil else { return }
+    guard expanded, drag == nil, stretch == nil, dividerDrag == nil else { return }
     ui.show(nil)
     place.zoom(from: destination)
     animate(to: expandedPose(), spring: .zoom)
@@ -388,7 +419,9 @@ final class IslandWindowController: NSObject {
 
   /// The columns are laid out for the size that the window gets.
   private func expandedPose() -> IslandPose {
-    let frame = place.frame(minimal: ui.store.minimal, files: ui.store.showingFiles, on: active)
+    let frame = place.frame(
+      minimal: ui.store.minimal, files: ui.store.showingFiles,
+      sidebar: ui.store.sidebarWidth, drawer: ui.store.drawerWidth, on: active)
     let size = place.hasOwnSize ? frame.size : nil
     if ui.enlarged != size { ui.enlarged = size }
     if ui.isCentered != place.isEnlarged { ui.isCentered = place.isEnlarged }
@@ -460,10 +493,10 @@ final class IslandWindowController: NSObject {
     #endif
   }
 
-  /// Hover, and the cursor at the sides of the window.
+  /// Hover, and the cursor at the sides and column dividers of the window.
   private func trackPointer() {
     let mouse = NSEvent.mouseLocation
-    trackGrip(at: mouse)
+    updatePointerControls(at: mouse)
     let isInside =
       presentation == .notch && drag == nil && panel.isVisible && state.sample.isNotch && shows(mouse)
     guard isInside != state.look.isHovered else { return }
@@ -481,11 +514,11 @@ final class IslandWindowController: NSObject {
     }
   }
 
-  /// Only the physical housing sits above the menu bar.
+  /// Only the collapsed physical housing sits above the menu bar.
   private func settleLevel() {
     guard animation == nil, drag == nil else { return }
     let next: NSWindow.Level
-    if expanded {
+    if expanded || sticky {
       next = .floating
     } else if let berth {
       next = berth.host == .hardware ? .aboveMenuBar : .notch(on: berth.host)
@@ -508,7 +541,7 @@ final class IslandWindowController: NSObject {
     }
   }
   func resize() {
-    guard panel.isVisible, drag == nil, stretch == nil else { return }
+    guard panel.isVisible, drag == nil, stretch == nil, dividerDrag == nil else { return }
     let target = expanded ? expandedPose() : foldedPose()
     guard animation?.destination != target, animation != nil || state.sample.pose != target else {
       settleLevel()
@@ -552,13 +585,14 @@ final class IslandWindowController: NSObject {
   }
 
   private func animate(to target: IslandPose, velocity: Double = 0, spring: IslandTransition.Spring? = nil) {
+    clearHoveredDivider()
     let origin = state.sample.pose
     if !expanded { settleSize() }
     if target == origin || !panel.isVisible {
       finish(target)
       return
     }
-    if target.companion == 0, origin.host == .hardware || target.host == .hardware {
+    if target.companion == 0, origin.black > 0 || target.black > 0 {
       panel.level = .aboveMenuBar
     }
     if target.host == .menuBar { barInk.follow(true) }
@@ -657,27 +691,110 @@ final class IslandWindowController: NSObject {
 
   /// The system draws the cursors at the sides and lets tiling apps in only for a window that can change.
   private func settleSize() {
-    let smallest = WindowPlace.smallest(minimal: ui.store.minimal, files: ui.store.showingFiles)
+    let smallest = WindowPlace.smallest(
+      minimal: ui.store.minimal, files: ui.store.showingFiles,
+      sidebar: ui.store.sidebarWidth, drawer: ui.store.drawerWidth)
     panel.allowSizes(from: expanded ? smallest : nil, to: active.visible.size)
   }
 
   private func findGrip(at point: CGPoint) -> WindowGrip? {
-    guard expanded, panel.isVisible, animation == nil, drag == nil else { return nil }
+    guard expanded, panel.isVisible, animation == nil, drag == nil, dividerDrag == nil else { return nil }
     return WindowGrip(at: point, of: rect, radius: CompanionLayout.windowRadius)
   }
 
-  private func trackGrip(at point: CGPoint) {
-    let next = stretch?.grip ?? findGrip(at: point)
-    // The views under the pointer set theirs too, so it is set again with every move.
-    if let next { next.cursor.set() } else if hoveredGrip != nil { NSCursor.arrow.set() }
-    hoveredGrip = next
+  private func findDivider(at point: CGPoint) -> CompanionColumnSizing.DividerSide? {
+    guard expanded, panel.isVisible, animation == nil, drag == nil, stretch == nil,
+      !ui.hasPresentation, ui.choices.active == nil, ui.rowDrag == nil
+    else { return nil }
+    guard rect.contains(point) else { return nil }
+    let localX = point.x - rect.minX
+    let localY = rect.maxY - point.y
+    guard localY > WindowGrip.reach, localY < rect.height - WindowGrip.reach else { return nil }
+    guard findGrip(at: point) == nil else { return nil }
+    let columns = state.sample.pose.viewport ?? CompanionViewport(ui.companion, size: rect.size)
+    let half = CompanionColumnSizing.dividerHitHalfWidth
+    if !ui.store.minimal, columns.railOpacity == 0, abs(localX - columns.leading) <= half {
+      return .left
+    }
+    if ui.store.showingFiles, columns.drawer > 0,
+      abs(localX - (rect.width - columns.drawer)) <= half
+    {
+      return .right
+    }
+    return nil
+  }
+
+  private func updatePointerControls(at point: CGPoint) {
+    if let stretch {
+      hoveredGrip = stretch.grip
+      clearHoveredDivider(restoreCursor: false)
+      stretch.grip.cursor.set()
+      return
+    }
+    if let activeDrag = dividerDrag {
+      hoveredGrip = nil
+      if !activeDrag.didCollapse { NSCursor.resizeLeftRight.set() }
+      return
+    }
+    let nextGrip = findGrip(at: point)
+    let nextDivider = nextGrip == nil ? findDivider(at: point) : nil
+    let wasHoveringControl = hoveredGrip != nil || hoveredDivider != nil
+    hoveredGrip = nextGrip
+    hoveredDivider = nextDivider
+    let nextFeedback: ColumnDividerFeedback = nextDivider.map { .init(phase: .hovered($0)) } ?? .idle
+    if ui.dividerFeedback != nextFeedback { ui.dividerFeedback = nextFeedback }
+    if let nextGrip {
+      nextGrip.cursor.set()
+    } else if nextDivider != nil {
+      NSCursor.resizeLeftRight.set()
+    } else if wasHoveringControl {
+      NSCursor.arrow.set()
+      panel.resetCursorRects()
+    }
+  }
+
+  private func clearHoveredDivider(restoreCursor: Bool = true) {
+    let wasHovered = hoveredDivider != nil
+    hoveredDivider = nil
+    if dividerDrag == nil, ui.dividerFeedback != .idle { ui.dividerFeedback = .idle }
+    if restoreCursor, wasHovered, stretch == nil, hoveredGrip == nil, dividerDrag == nil {
+      NSCursor.arrow.set()
+      panel.resetCursorRects()
+    }
+  }
+
+  private func disableDividerCursorRects() {
+    guard !cursorRectsDisabled else { return }
+    panel.disableCursorRects()
+    cursorRectsDisabled = true
+  }
+
+  private func enableDividerCursorRects() {
+    guard cursorRectsDisabled else { return }
+    cursorRectsDisabled = false
+    panel.enableCursorRects()
+    panel.resetCursorRects()
+  }
+
+  private func installDividerMouseUpMonitor() {
+    guard dividerMouseUpMonitor == nil else { return }
+    dividerMouseUpMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseUp]) { [weak self] _ in
+      MainActor.assumeIsolated { self?.endDividerDrag() }
+    }
+  }
+
+  private func removeDividerMouseUpMonitor() {
+    guard let monitor = dividerMouseUpMonitor else { return }
+    NSEvent.removeMonitor(monitor)
+    dividerMouseUpMonitor = nil
   }
 
   /// - Returns: Whether the press is on a side or a corner. Nothing under it gets the click then.
   func beginStretch(at point: CGPoint) -> Bool {
-    guard stretch == nil, let grip = findGrip(at: point) else { return false }
+    guard stretch == nil, dividerDrag == nil, let grip = findGrip(at: point) else { return false }
     // Their places come from the size. A dialog stays in the middle.
     if ui.overlay?.dim != true { ui.show(nil) }
+    clearHoveredDivider(restoreCursor: false)
     stretch = Stretch(grip: grip, start: point, initial: rect)
     grip.cursor.set()
     return true
@@ -687,7 +804,10 @@ final class IslandWindowController: NSObject {
     guard let stretch else { return }
     let frame = stretch.grip.pull(
       stretch.initial, by: CGVector(dx: point.x - stretch.start.x, dy: point.y - stretch.start.y),
-      smallest: WindowPlace.smallest(minimal: ui.store.minimal, files: ui.store.showingFiles), on: active)
+      smallest: WindowPlace.smallest(
+        minimal: ui.store.minimal, files: ui.store.showingFiles,
+        sidebar: ui.store.sidebarWidth, drawer: ui.store.drawerWidth),
+      on: active)
     stretch.grip.cursor.set()
     if frame != rect { take(frame, moving: true) }
   }
@@ -709,9 +829,9 @@ final class IslandWindowController: NSObject {
 
   /// macOS or another app arranged the window. Without this the next change would put it back.
   @objc private func frameChanged(_ note: Notification) {
-    guard !isPresenting, expanded, animation == nil, drag == nil, stretch == nil, panel.frame != rect else {
-      return
-    }
+    guard !isPresenting, expanded, animation == nil, drag == nil, stretch == nil, dividerDrag == nil,
+      panel.frame != rect
+    else { return }
     let frame = panel.frame
     if let screen = MagneticSnapEngine.screen(at: .init(x: frame.midX, y: frame.midY), on: screens) {
       show(on: screen)
@@ -739,6 +859,204 @@ final class IslandWindowController: NSObject {
     return true
   }
 
+  // MARK: - Column dividers
+
+  private func beginDividerDrag(_ side: CompanionColumnSizing.DividerSide, at screenPoint: CGPoint) {
+    let columns = state.sample.pose.viewport ?? CompanionViewport(ui.companion, size: rect.size)
+    let initialWidth: CGFloat
+    let otherWidth: CGFloat
+    switch side {
+    case .left:
+      initialWidth = columns.leading
+      otherWidth = ui.store.showingFiles ? columns.drawer : 0
+    case .right:
+      initialWidth = columns.drawer
+      otherWidth = columns.leading
+    }
+    if ui.overlay?.dim != true { ui.show(nil) }
+    hoveredDivider = side
+    dividerDrag = DividerDrag(
+      side: side, startX: screenPoint.x, initialWidth: initialWidth, otherWidth: otherWidth,
+      windowWidth: rect.width, railOpacity: columns.railOpacity, liveWidth: initialWidth)
+    ui.dividerFeedback = .init(phase: .dragging(side, collapseProgress: 0))
+    disableDividerCursorRects()
+    installDividerMouseUpMonitor()
+    NSCursor.resizeLeftRight.set()
+  }
+
+  private func updateDividerDrag(to screenPoint: CGPoint) {
+    guard var activeDrag = dividerDrag else { return }
+    if activeDrag.didCollapse { return }
+    NSCursor.resizeLeftRight.set()
+    let dx = screenPoint.x - activeDrag.startX
+    if !activeDrag.hasMoved && abs(dx) >= 1 { activeDrag.hasMoved = true }
+    let rawWidth = activeDrag.side == .left ? activeDrag.initialWidth + dx : activeDrag.initialWidth - dx
+    let result = CompanionColumnSizing.drag(
+      side: activeDrag.side, rawWidth: rawWidth, initialWidth: activeDrag.initialWidth,
+      totalWidth: activeDrag.windowWidth, otherWidth: activeDrag.otherWidth)
+    if result.shouldCollapse {
+      activeDrag.didCollapse = true
+      activeDrag.collapseProgress = 1
+      dividerDrag = activeDrag
+      enableDividerCursorRects()
+      hoveredDivider = nil
+      ui.dividerFeedback = .idle
+      NSCursor.arrow.set()
+      tap()
+      switch activeDrag.side {
+      case .left: ui.store.setMinimal(true)
+      case .right: ui.store.closeFilesDrawer()
+      }
+      animate(to: expandedPose())
+      #if DEBUG
+        onDevStateChange?()
+      #endif
+      return
+    }
+    let snapped = active.pixel(result.width)
+    activeDrag.liveWidth = snapped
+    activeDrag.collapseProgress = result.collapseProgress
+    dividerDrag = activeDrag
+    let feedback = ColumnDividerFeedback(
+      phase: .dragging(activeDrag.side, collapseProgress: result.collapseProgress))
+    if ui.dividerFeedback != feedback { ui.dividerFeedback = feedback }
+    let current = state.sample.pose.viewport ?? CompanionViewport(ui.companion, size: rect.size)
+    let viewport: CompanionViewport
+    switch activeDrag.side {
+    case .left:
+      viewport = CompanionViewport(
+        size: rect.size, leading: snapped, drawer: current.drawer,
+        expandedSidebar: snapped, expandedDrawer: current.expandedDrawer, railOpacity: 0)
+    case .right:
+      viewport = CompanionViewport(
+        size: rect.size, leading: current.leading, drawer: snapped,
+        expandedSidebar: current.expandedSidebar, expandedDrawer: snapped,
+        railOpacity: activeDrag.railOpacity)
+    }
+    var pose = state.sample.pose
+    pose.viewport = viewport
+    present(.init(pose: pose, canvas: pose.footprint, moving: true))
+  }
+
+  private func endDividerDrag() {
+    guard let finished = dividerDrag else { return }
+    removeDividerMouseUpMonitor()
+    dividerDrag = nil
+    hoveredDivider = nil
+    if ui.dividerFeedback != .idle { ui.dividerFeedback = .idle }
+    NSCursor.arrow.set()
+    enableDividerCursorRects()
+    if !finished.didCollapse {
+      if finished.hasMoved {
+        switch finished.side {
+        case .left: ui.store.setSidebarWidth(finished.liveWidth)
+        case .right: ui.store.setDrawerWidth(finished.liveWidth)
+        }
+      }
+      finish(expandedPose())
+      #if DEBUG
+        onDevStateChange?()
+      #endif
+    } else {
+      trackPointer()
+    }
+  }
+
+  private func cancelDividerDrag(restore: Bool) {
+    guard let activeDrag = dividerDrag else {
+      clearHoveredDivider()
+      return
+    }
+    removeDividerMouseUpMonitor()
+    enableDividerCursorRects()
+    dividerDrag = nil
+    hoveredDivider = nil
+    if ui.dividerFeedback != .idle { ui.dividerFeedback = .idle }
+    if restore && !activeDrag.didCollapse && expanded {
+      finish(expandedPose())
+    } else {
+      NSCursor.arrow.set()
+      panel.resetCursorRects()
+    }
+  }
+
+  private func resetDivider(_ side: CompanionColumnSizing.DividerSide) {
+    let targetWidth: CGFloat
+    let currentWidth: CGFloat
+    switch side {
+    case .left:
+      targetWidth = CompanionColumnSizing.sidebarDefault
+      currentWidth = ui.store.sidebarWidth
+      guard currentWidth != targetWidth else { return }
+      ui.store.setSidebarWidth(targetWidth)
+    case .right:
+      targetWidth = CompanionColumnSizing.drawerDefault
+      currentWidth = ui.store.drawerWidth
+      guard currentWidth != targetWidth else { return }
+      ui.store.setDrawerWidth(targetWidth)
+    }
+    animate(to: expandedPose())
+    #if DEBUG
+      onDevStateChange?()
+    #endif
+  }
+
+  /// Intercepts column divider hover, cursor updates, double-click resets, and full drag sessions
+  /// before AppKit dispatches events into WKWebView or the Ghostty terminal responder.
+  private func dividers(_ event: NSEvent) -> Bool {
+    switch event.type {
+    case .cursorUpdate:
+      if let stretch {
+        stretch.grip.cursor.set()
+        return true
+      }
+      if let hoveredGrip {
+        hoveredGrip.cursor.set()
+        return true
+      }
+      if let activeDrag = dividerDrag, !activeDrag.didCollapse {
+        NSCursor.resizeLeftRight.set()
+        return true
+      }
+      if hoveredDivider != nil {
+        NSCursor.resizeLeftRight.set()
+        return true
+      }
+      return false
+    case .mouseMoved:
+      if let activeDrag = dividerDrag {
+        if !activeDrag.didCollapse { NSCursor.resizeLeftRight.set() }
+        return true
+      }
+      trackPointer()
+      return hoveredDivider != nil || hoveredGrip != nil
+    case .leftMouseDown:
+      let point = panel.convertPoint(toScreen: event.locationInWindow)
+      guard let side = findDivider(at: point) else { return false }
+      if !panel.isKeyWindow { panel.makeKeyAndOrderFront(nil) }
+      if event.clickCount >= 2 {
+        resetDivider(side)
+        return true
+      }
+      beginDividerDrag(side, at: point)
+      return true
+    case .leftMouseDragged where dividerDrag != nil:
+      updateDividerDrag(to: NSEvent.mouseLocation)
+      return true
+    case .leftMouseUp where dividerDrag != nil:
+      if dividerDrag?.didCollapse == false { updateDividerDrag(to: NSEvent.mouseLocation) }
+      endDividerDrag()
+      return true
+    case .rightMouseDown where dividerDrag != nil, .otherMouseDown where dividerDrag != nil:
+      return true
+    case .keyDown where dividerDrag != nil && event.keyCode == ShellKeyCode.escape:
+      cancelDividerDrag(restore: true)
+      return true
+    default:
+      return false
+    }
+  }
+
   // MARK: - Drags
 
   private func beginDrag(from press: (point: CGPoint, time: CFTimeInterval), on screen: DisplayGeometry)
@@ -761,6 +1079,7 @@ final class IslandWindowController: NSObject {
   }
 
   private func cancelDrag() {
+    cancelDividerDrag(restore: false)
     if stretch != nil {
       stretch = nil
       state.sample.moving = false
@@ -774,7 +1093,7 @@ final class IslandWindowController: NSObject {
   }
 
   private func trackDrag() {
-    guard animation == nil, stretch == nil, !sticky, let press else { return }
+    guard animation == nil, stretch == nil, dividerDrag == nil, !sticky, let press else { return }
     let now = CACurrentMediaTime()
     let mouse = NSEvent.mouseLocation
     let screen = MagneticSnapEngine.screen(at: mouse, on: screens) ?? active
@@ -895,6 +1214,7 @@ final class IslandWindowController: NSObject {
         ui.cancelComposerFocus()
         presentation = .notch
         releaseKeyboard()
+        ui.store.didEnterNotch()
         ui.store.setVisible(false)
       } else {
         let frame = active.constrained(sample.free)
@@ -928,7 +1248,10 @@ final class IslandWindowController: NSObject {
       }
       let frame =
         expanded
-        ? destination : place.frame(minimal: ui.store.minimal, files: ui.store.showingFiles, on: active)
+        ? destination
+        : place.frame(
+          minimal: ui.store.minimal, files: ui.store.showingFiles,
+          sidebar: ui.store.sidebarWidth, drawer: ui.store.drawerWidth, on: active)
       return (currentPresentation, frame, place.isEnlarged, place.chosen != nil)
     }
 
@@ -947,17 +1270,20 @@ final class IslandWindowController: NSObject {
       case .window:
         presentation = .window
         panel.acceptsKeyboard = true
+        ui.store.didLeaveNotch()
         ui.store.setVisible(true)
         finish(expandedPose())
       case .notch:
         presentation = .notch
         panel.acceptsKeyboard = false
+        ui.store.didEnterNotch()
         ui.store.setVisible(false)
         finish(foldedPose())
       case .sticky:
         presentation = .sticky
         ui.showsPanel = true
         panel.acceptsKeyboard = true
+        ui.store.didLeaveNotch()
         ui.store.setVisible(true)
         var next = moor()
         next.opened = next.rect
@@ -976,6 +1302,11 @@ final class IslandWindowController: NSObject {
   #endif
 
   @objc private func resignedKey(_ note: Notification) {
+    if dividerDrag != nil {
+      endDividerDrag()
+    } else {
+      clearHoveredDivider()
+    }
     ui.resignKey()
     guard sticky else { return }
     guard Self.isSettling(since: opened, at: ProcessInfo.processInfo.systemUptime) else {
@@ -990,6 +1321,7 @@ final class IslandWindowController: NSObject {
   }
 
   private func updateFocus(from old: CompanionOverlay?, to next: CompanionOverlay?) {
+    if next != nil { clearHoveredDivider() }
     if old == nil {
       previousResponder = panel.firstResponder as? NSView
       if let editor = panel.firstResponder as? NSTextView, editor.isFieldEditor {
@@ -1011,6 +1343,7 @@ final class IslandWindowController: NSObject {
 
   private func handle(_ event: NSEvent) -> Bool {
     if stretches(event) { return true }
+    if dividers(event) { return true }
     // A click or Tab says where the user wants the keyboard. Typing doesn't, so it keeps a request.
     if event.type == .leftMouseDown || event.type == .rightMouseDown
       || (event.type == .keyDown && event.keyCode == ShellKeyCode.tab)

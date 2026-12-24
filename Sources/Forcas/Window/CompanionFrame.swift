@@ -38,51 +38,63 @@ struct CompanionFrame<Content: View>: View {
     HStack(spacing: 0) {
       ZStack(alignment: .leading) {
         if columns.railOpacity < 1 {
-          StandardSidebar(store: store, ui: ui).opacity(1 - columns.railOpacity)
+          StandardSidebar(store: store, ui: ui, width: columns.expandedSidebar)
+            .opacity(1 - columns.railOpacity)
         }
         if columns.railOpacity > 0 {
           MinimalSidebar(store: store, ui: ui).opacity(columns.railOpacity)
         }
       }.frame(width: columns.leading, alignment: .leading).clipped()
         .glassSurface(.sidebar)
-      sheet(drawerWidth: columns.drawer)
+      sheet(drawerWidth: columns.drawer, expandedDrawer: columns.expandedDrawer)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(tier == .solid ? glass.ink(0xFFFFFF, 0x13151A) : glass.sheet)
         .overlay(alignment: .leading) {
           Rectangle().fill(glass.sheetEdge).frame(width: glass.increased ? 1 : CompanionLayout.hairline)
             .allowsHitTesting(false)
         }
-    }.frame(width: columns.size.width, height: columns.size.height)
-      .font(CompanionType.body.regular).focusEffectDisabled().tint(glass.accent)
-      .overlay {
-        if ui.overlay == nil {
-          RailPopovers(ui: ui, store: store, hover: ui.hover)
-          UsageHint(ui: ui, center: store.subscriptions, hover: ui.hover)
-        }
+    }
+    .overlay(alignment: .topLeading) {
+      if !store.minimal && columns.railOpacity == 0 {
+        ColumnDividerHighlight(feedback: ui.dividerFeedback, side: .left)
+          .offset(x: columns.leading - 1)
       }
-      .overlay { OverlayHost(ui: ui, store: store) }
-      .overlay { ChoiceList(choices: ui.choices, store: store, window: columns.size) }
-      .overlay(alignment: .bottom) { errors }
-      .clipShape(window)
-      .overlay {
-        window.strokeBorder(glass.glassEdge, lineWidth: glass.increased ? 1 : CompanionLayout.hairline)
-          .mask { Rectangle().fill(.black).padding(.leading, columns.leading) }
-          .allowsHitTesting(false)
+      if columns.drawer > 0 {
+        ColumnDividerHighlight(feedback: ui.dividerFeedback, side: .right)
+          .offset(x: columns.size.width - columns.drawer - 1)
       }
-      .environment(\.inlineChoices, ui.choices)
-      .coordinateSpace(name: "Companion")
-      .onPreferenceChange(SidebarFrameKey.self) { ui.sidebarTargets = $0 }
-      .onContinuousHover(coordinateSpace: .named("Companion")) { phase in
-        switch phase {
-        case .active(let point): if ui.hover.group != nil || ui.hover.launch != nil { ui.hover.track(point) }
-        case .ended: ui.hover.track(.init(x: -100, y: -100))
-        }
+    }
+    .frame(width: columns.size.width, height: columns.size.height)
+    .font(CompanionType.body.regular).focusEffectDisabled().tint(glass.accent)
+    .overlay {
+      if ui.overlay == nil {
+        RailPopovers(ui: ui, store: store, hover: ui.hover)
+        UsageHint(ui: ui, center: store.subscriptions, hover: ui.hover)
       }
-      .onChange(of: store.mode) { ui.hover.clear() }
-      .onChange(of: layout) { ui.onResize() }
+    }
+    .overlay { OverlayHost(ui: ui, store: store) }
+    .overlay { ChoiceList(choices: ui.choices, store: store, window: columns.size) }
+    .overlay(alignment: .bottom) { errors }
+    .clipShape(window)
+    .overlay {
+      window.strokeBorder(glass.glassEdge, lineWidth: glass.increased ? 1 : CompanionLayout.hairline)
+        .mask { Rectangle().fill(.black).padding(.leading, columns.leading) }
+        .allowsHitTesting(false)
+    }
+    .environment(\.inlineChoices, ui.choices)
+    .coordinateSpace(name: "Companion")
+    .onPreferenceChange(SidebarFrameKey.self) { ui.sidebarTargets = $0 }
+    .onContinuousHover(coordinateSpace: .named("Companion")) { phase in
+      switch phase {
+      case .active(let point): if ui.hover.group != nil || ui.hover.launch != nil { ui.hover.track(point) }
+      case .ended: ui.hover.track(.init(x: -100, y: -100))
+      }
+    }
+    .onChange(of: store.mode) { ui.hover.clear() }
+    .onChange(of: layout) { ui.onResize() }
   }
 
-  @ViewBuilder private func sheet(drawerWidth: CGFloat) -> some View {
+  @ViewBuilder private func sheet(drawerWidth: CGFloat, expandedDrawer: CGFloat) -> some View {
     HStack(spacing: 0) {
       ZStack(alignment: .top) {
         Group {
@@ -116,7 +128,7 @@ struct CompanionFrame<Content: View>: View {
           }
       }.frame(maxWidth: .infinity, maxHeight: .infinity)
       if drawerWidth > 0 {
-        RightDrawer(ui: ui, store: store, explorer: files)
+        RightDrawer(ui: ui, store: store, explorer: files, width: expandedDrawer)
           .frame(width: drawerWidth, alignment: .leading).clipped()
       }
     }
@@ -134,14 +146,50 @@ struct CompanionFrame<Content: View>: View {
   }
 }
 
-private struct OverlayHost: View {
+/// Restrained hairline accent shown only while hovering or dragging a main-window column divider.
+private struct ColumnDividerHighlight: View {
+  let feedback: ColumnDividerFeedback
+  let side: CompanionColumnSizing.DividerSide
+  @Environment(\.glassPalette) private var glass
+  @Environment(\.accessibilityReduceMotion) private var reduce
+
+  var body: some View {
+    let state = feedback.state(for: side)
+    let lineWidth: CGFloat = state.dragging ? 2 : (glass.increased ? 2 : 1.5)
+    let color: Color =
+      state.dragging
+      ? (state.collapse > 0 ? glass.accent : glass.focus)
+      : glass.borderDropSlot
+    let opacity: Double =
+      if !state.active {
+        0
+      } else if state.dragging {
+        0.58 + 0.37 * Double(state.collapse)
+      } else {
+        glass.increased ? 0.9 : 0.72
+      }
+    Rectangle()
+      .fill(color)
+      .frame(width: lineWidth)
+      .frame(width: 2)
+      .frame(maxHeight: .infinity)
+      .opacity(opacity)
+      .animation(reduce || state.dragging ? nil : .easeOut(duration: 0.12), value: state.active)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+  }
+}
+
+struct OverlayHost: View {
   @ObservedObject var ui: CompanionUI
   @ObservedObject var store: CompanionStore
+  var containerSize: CGSize? = nil
+  var topInset: CGFloat = 0
   @Environment(\.glassPalette) private var glass
 
   var body: some View {
     if let overlay = ui.overlay {
-      let size = ui.companion.size
+      let size = containerSize ?? ui.companion.size
       let base = base(of: overlay, size: size)
       ZStack(alignment: .topLeading) {
         if overlay.dim {
@@ -173,25 +221,33 @@ private struct OverlayHost: View {
 
   /// A dropdown of the header hangs 4 pt below its capsule.
   private func offset(for value: CompanionOverlay, size: CGSize) -> CGSize {
-    let top: CGFloat = 40
-    let right = size.width - (store.showingFiles ? CompanionLayout.drawer : 0) - 16
+    let top: CGFloat =
+      if value == .sessionList, let anchor = ui.anchors["sessions"] {
+        max(topInset + 4, anchor.maxY + 4)
+      } else {
+        topInset + 40
+      }
+    let right = size.width - (containerSize == nil && store.showingFiles ? ui.companion.drawer : 0) - 16
     switch value {
     case .subscriptions: return .init(width: store.minimal ? CompanionLayout.rail + 4 : 12, height: 0)
-    case .workers: return .init(width: right - WorkersMenu.width, height: top)
-    case .ports: return .init(width: right - PortPanel.width, height: top)
-    case .chatMenu: return .init(width: right - ChatMenu.width, height: top)
-    case .quickJump: return .init(width: (size.width - 528) / 2, height: 96)
+    case .workers: return .init(width: max(8, right - WorkersMenu.width), height: top)
+    case .ports: return .init(width: max(8, right - PortPanel.width), height: top)
+    case .chatMenu: return .init(width: max(8, right - ChatMenu.width), height: top)
+    case .quickJump: return .init(width: max(8, (size.width - 528) / 2), height: 96)
     case .context(let target, let point):
       let height = ContextActions.height(for: target)
       return .init(
-        width: min(point.x, size.width - 8 - ContextActions.width),
-        height: min(point.y, size.height - 8 - height))
+        width: max(8, min(point.x, size.width - 8 - ContextActions.width)),
+        height: max(topInset + 8, min(point.y, size.height - 8 - height)))
     case .fileMenu(let place):
       let origin = FileMenu.origin(place, in: size)
       return .init(width: origin.x, height: origin.y)
     case .sessionList:
-      let left = ui.anchors["sessions"]?.minX ?? ui.companion.leading + 16
-      return .init(width: min(left, size.width - 8 - SessionList.width), height: top)
+      let leading = containerSize != nil ? CompanionLayout.rail + 6 : ui.companion.leading + 16
+      let left = ui.anchors["sessions"]?.minX ?? leading
+      return .init(
+        width: floor(max(CompanionLayout.rail + 4, min(left, size.width - 8 - SessionList.width))),
+        height: floor(top))
     default: return .zero
     }
   }
@@ -206,7 +262,11 @@ private struct OverlayHost: View {
     case .context(let target, _): ContextActions(ui: ui, target: target)
     case .fileMenu(let place): FileMenu(ui: ui, place: place)
     case .sessionList:
-      if let group = store.group { SessionList(ui: ui, group: group) }
+      if let group = store.group {
+        let top = max(topInset + 4, (ui.anchors["sessions"]?.maxY ?? (topInset + 40)) + 4)
+        let limit = containerSize == nil ? 348 : max(120, size.height - top - 64)
+        SessionList(ui: ui, group: group, maxListHeight: limit)
+      }
     case .settings, .addBot, .addProject, .discard, .discardAndQuit:
       Group {
         switch value {
@@ -242,19 +302,22 @@ struct CompanionScene: View {
   }
 }
 
-private struct SessionSurface: View {
+struct SessionSurface: View {
   let ui: CompanionUI
   @ObservedObject var store: CompanionStore
   @ObservedObject var session: ForcasStore
+  var isCompact = false
+  var isReady = true
   @Environment(\.glassPalette) private var glass
 
   var body: some View {
     if store.showsTerminal {
-      ShownTerminal(ui: ui, store: store, session: session)
+      ShownTerminal(ui: ui, store: store, session: session, watches: isCompact)
     } else if showsChatSurface(store, session) {
       // SessionChat keys its own composer by draft and observes session changes itself; keeping it
       // mounted through async selection handoffs preserves the live WebView stack across switches.
-      SessionChat(ui: ui, session: session, draft: session.activeDraft)
+      SessionChat(
+        ui: ui, session: session, draft: session.activeDraft, isCompact: isCompact, isReady: isReady)
     } else if store.group != nil, let target = store.selection, !target.isLeaf {
       GroupContext(ui: ui, target: target)
     } else if !session.connectionStatus.isConnected {
@@ -277,7 +340,7 @@ private struct SessionSurface: View {
 /// Selection changes first, then `activeSessionId` once the target chat opens. Keeping the chat surface
 /// (and its header overlap) mounted across that handoff avoids an intermediate empty pane and a pane
 /// resize that would reflow the WebView mid-switch.
-@MainActor private func showsChatSurface(_ store: CompanionStore, _ session: ForcasStore) -> Bool {
+@MainActor func showsChatSurface(_ store: CompanionStore, _ session: ForcasStore) -> Bool {
   guard !store.showsTerminal else { return false }
   if store.shownSession != nil { return true }
   guard session.activeSessionId != nil, let target = store.selection, !target.isTerminal else {

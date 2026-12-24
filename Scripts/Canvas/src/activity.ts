@@ -9,16 +9,17 @@ export type Entry = Step & { row?: Row; glyph?: EventIcon; folded?: boolean; ms?
 export type Timeline = Omit<Strip, "steps"> & { steps: Entry[] };
 
 function entry(row: Row): Entry {
-  const card = (glyph: EventIcon, verb: string, mark?: string): Entry => ({
+  const card = (glyph: EventIcon, verb: string, mark?: string, agent?: string, fallbackAgent?: string): Entry => ({
     id: "row:" + row.id, kind: "text", row, glyph, verb, folded: mark === "failed" || !isLinked(row),
     state: mark === "working" ? "running" : mark === "failed" ? "failed" : undefined,
+    agent, fallbackAgent,
   });
   switch (row.kind) {
-    case "dispatch": return card("send-horizontal", row.label, row.badge?.mark);
-    case "subagent": return card("bot-message-square", row.title, row.badge?.mark);
+    case "dispatch": return card("send-horizontal", row.label, row.badge?.mark, row.agent);
+    case "subagent": return card("bot-message-square", row.title, row.badge?.mark, row.agent, row.fallbackAgent);
     case "visual": return card("image", row.title);
     case "card": return card(isItemUpdate(row) ? "notebook-pen" : cardIcon(row), row.title,
-      isFailedCard(row) ? "failed" : row.state?.mark);
+      isFailedCard(row) ? "failed" : row.state?.mark, row.agent, row.fallbackAgent);
     case "receipt": return card(receiptIcon(row), row.lead);
     case "attention": return card(row.title.startsWith("Sign in required") ? "lock-keyhole" :
       row.title.startsWith("Rate limit reached") ? "gauge" : "alert-circle", row.title, row.tone === "error" ? "failed" : undefined);

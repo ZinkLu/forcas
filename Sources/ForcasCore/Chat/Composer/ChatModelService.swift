@@ -2,7 +2,10 @@ import Foundation
 import OrcaProtocol
 
 private extension String {
-  var nonEmptyAgent: String? { isEmpty ? nil : self }
+  var nonEmptyAgent: String? {
+    let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty ? nil : trimmed
+  }
 }
 
 enum ChatConfigurationError: LocalizedError {
@@ -235,8 +238,8 @@ extension ForcasStore {
     let rows = navigation.sidebar == .bots ? activeBotChats : navigation.projectChats
     let tab = rows.first { $0.sessionID == activeSessionId }
     let agent =
-      activeSessionStatus?.agent.nonEmptyAgent ?? guest?.agent ?? tab?.agent?.nonEmptyAgent
-      ?? botAgent(for: tab)
+      activeSessionStatus?.publishedAgent?.nonEmptyAgent ?? guest?.agent?.nonEmptyAgent
+      ?? tab?.agent?.nonEmptyAgent ?? botAgent(for: tab)
     return ModelContext(session: activeSessionId, agent: agent, worktree: nil)
   }
 

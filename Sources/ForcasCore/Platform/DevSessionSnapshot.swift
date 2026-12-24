@@ -134,6 +134,8 @@
     public var mode: String
     public var minimal: Bool
     public var showingFiles: Bool
+    public var sidebarWidth: Double?
+    public var drawerWidth: Double?
     public var drawerPane: String?
     public var selection: Target?
     public var activeHostID: String?
@@ -149,6 +151,8 @@
       mode: String = CompanionMode.bots.rawValue,
       minimal: Bool = false,
       showingFiles: Bool = false,
+      sidebarWidth: Double? = nil,
+      drawerWidth: Double? = nil,
       drawerPane: String? = nil,
       selection: Target? = nil,
       activeHostID: String? = nil
@@ -163,6 +167,8 @@
       self.mode = mode
       self.minimal = minimal
       self.showingFiles = showingFiles
+      self.sidebarWidth = sidebarWidth
+      self.drawerWidth = drawerWidth
       self.drawerPane = drawerPane
       self.selection = selection
       self.activeHostID = activeHostID
@@ -253,6 +259,8 @@
         mode: mode.rawValue,
         minimal: minimal,
         showingFiles: showingFiles,
+        sidebarWidth: Double(sidebarWidth),
+        drawerWidth: Double(drawerWidth),
         drawerPane: drawerBot != nil ? drawerPane.rawValue : nil,
         selection: selection.map(DevSessionSnapshot.Target.init),
         activeHostID: source?.id ?? selection?.owner
@@ -266,6 +274,12 @@
       }
       minimal = snapshot.minimal
       showingFiles = snapshot.showingFiles
+      if let savedSidebar = snapshot.sidebarWidth {
+        setSidebarWidth(CGFloat(savedSidebar))
+      }
+      if let savedDrawer = snapshot.drawerWidth {
+        setDrawerWidth(CGFloat(savedDrawer))
+      }
       if let placement = snapshot.notchPlacement?.dockPlacement {
         keepNotch(at: placement)
       }

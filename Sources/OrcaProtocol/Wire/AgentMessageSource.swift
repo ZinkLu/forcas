@@ -31,7 +31,9 @@ public struct AgentMessageSender: Equatable, Sendable {
       party = nil
     }
     name = raw.nonemptyString("name")
-    agent = raw.nonemptyString("agent")
+    agent =
+      raw.nonemptyString("agent") ?? raw.nonemptyString("agentType")
+      ?? raw.nonemptyString("agentKind") ?? raw.nonemptyString("harness")
     guard party != nil || name != nil || agent != nil else { return nil }
     relation = raw["relation"]?.stringValue.flatMap(Relation.init)
     toConversation = raw["toConversation"] == true
@@ -58,7 +60,10 @@ public struct AgentStart: Equatable, Sendable {
     guard card.name == "agent-start" || card.name == "agent-handoff" else { return nil }
     let raw = card.body
     var worker = raw["worker"] ?? raw["agent"] ?? .null
-    if var values = worker.objectValue, values["agent"] == nil, let agent = raw["agent"]?.stringValue {
+    if var values = worker.objectValue, values["agent"] == nil,
+      let agent = raw.nonemptyString("agent") ?? raw.nonemptyString("agentType")
+        ?? raw.nonemptyString("agentKind") ?? raw.nonemptyString("harness")
+    {
       values["agent"] = .string(agent)
       worker = .object(values)
     }

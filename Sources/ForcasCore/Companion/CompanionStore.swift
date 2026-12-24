@@ -1,4 +1,5 @@
 import Combine
+import CoreGraphics
 import Foundation
 import OrcaProtocol
 
@@ -22,6 +23,8 @@ public final class CompanionStore: ObservableObject {
   @Published public internal(set) var retention: GroupRetention
   @Published public internal(set) var minimal: Bool
   @Published public internal(set) var showingFiles = false
+  @Published public internal(set) var sidebarWidth: CGFloat
+  @Published public internal(set) var drawerWidth: CGFloat
   @Published public internal(set) var busy = false
   @Published public var error: String?
   @Published public internal(set) var onlineRevision = 0
@@ -63,6 +66,8 @@ public final class CompanionStore: ObservableObject {
   var catalogBranches: [CompanionTarget: [CompanionBranch]] = [:]
   var order: SidebarOrder
   var reads = ReadMarkers()
+  public internal(set) var stickyMemory = StickyDockMemory()
+  var latestBotSignals: [StickyDockMemory.BotGroupSignal] = []
   var aliases: [SSHHost] = []
   var directAliases: [SSHHost] = []
   var targets: [String: [OrcaHostSummary]] = [:]
@@ -128,6 +133,12 @@ public final class CompanionStore: ObservableObject {
     transfers = FileTransferStore(preferences: preferences)
     subscriptions = SubscriptionCenter(preferences: preferences, initial: initialUsage)
     minimal = preferences.bool(forKey: "companion.minimal")
+    sidebarWidth =
+      preferences.double(forKey: CompanionColumnSizing.sidebarWidthKey)
+      .map { CompanionColumnSizing.clampSidebar(CGFloat($0)) } ?? CompanionColumnSizing.sidebarDefault
+    drawerWidth =
+      preferences.double(forKey: CompanionColumnSizing.drawerWidthKey)
+      .map { CompanionColumnSizing.clampDrawer(CGFloat($0)) } ?? CompanionColumnSizing.drawerDefault
     slotPage = preferences.bool(forKey: "notch.usage") ? .usage : .workers
     notchPlace = preferences.stringArray(forKey: DockPlacement.key).flatMap(DockPlacement.init(stored:))
     var order = SidebarOrder(preferences)
@@ -231,7 +242,21 @@ public final class CompanionStore: ObservableObject {
     primary.stop()
   }
 
-  public func setVisible(_ shown: Bool) {
+  public func didEnterNotch() {
+    let connected = Set(directory.sources.filter { $0.isReachable }.map(\.id))
+    let hadPromoted = !stickyMemory.promotedBots.isEmpty
+    stickyMemory.enterNotch(
+      currentPage: selection, bots: latestBotSignals, connectedSources: connected)
+    if hadPromoted { rebuild() }
+  }
+
+  public func didLeaveNotch(opening target: CompanionTarget? = nil) {
+    let hadPromoted = !stickyMemory.promotedBots.isEmpty
+    stickyMemory.leaveNotch(currentPage: target ?? selection)
+    if hadPromoted { rebuild() }
+  }
+
+  public func setVisible(_ shown: Bool, resume: Bool = true) {
     guard visible != shown else { return }
     visible = shown
     visibilityTask?.cancel()
@@ -242,7 +267,7 @@ public final class CompanionStore: ObservableObject {
       files.cancelLoading()
       if !showsUsage { subscriptions.pause() }
     } else {
-      resumeDetail()
+      if resume { resumeDetail() }
       if running {
         directory.recover(afterSleep: false)
         refreshUsage()
@@ -332,6 +357,7 @@ public final class CompanionStore: ObservableObject {
           default: return
           }
           self.previous[self.mode] = self.selection
+          self.stickyMemory.recordVisibleSelection(self.selection)
           self.scheduleRebuild()
         }.store(in: &sourceObservers)
         store.chat.chatReadyChanged.map { _ in () }
@@ -339,7 +365,8 @@ public final class CompanionStore: ObservableObject {
             with: store.chat.activeSessionChanged.map { _ in () },
             store.roster.sidebarChanged,
             store.connection.connectionIDChanged.map { _ in () },
-            store.$repoIcons.dropFirst().map { _ in () }
+            store.$repoIcons.dropFirst().map { _ in () },
+            store.$verifiedTabAgent.dropFirst().map { _ in () }
           )
           .sink { [weak self] in self?.scheduleRebuild() }.store(in: &sourceObservers)
         store.workersChanged.sink { [weak self, id = source.id] session in
@@ -511,6 +538,28 @@ public final class CompanionStore: ObservableObject {
     sidebarAction()
     minimal = value
     preferences.save(value, key: "companion.minimal")
+  }
+
+  public func setSidebarWidth(_ value: CGFloat) {
+    let clamped = CompanionColumnSizing.clampSidebar(value)
+    guard clamped != sidebarWidth else { return }
+    sidebarWidth = clamped
+    preferences.save(Double(clamped), key: CompanionColumnSizing.sidebarWidthKey)
+  }
+
+  public func setDrawerWidth(_ value: CGFloat) {
+    let clamped = CompanionColumnSizing.clampDrawer(value)
+    guard clamped != drawerWidth else { return }
+    drawerWidth = clamped
+    preferences.save(Double(clamped), key: CompanionColumnSizing.drawerWidthKey)
+  }
+
+  /// Synchronously closes the right drawer without changing its remembered width.
+  public func closeFilesDrawer() {
+    guard showingFiles else { return }
+    showingFiles = false
+    followItems()
+    files.cancelLoading()
   }
 
   /// A drag out of the notch always lands on the full sidebar. Preserve an open document.

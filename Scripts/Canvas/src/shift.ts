@@ -1,4 +1,5 @@
 import { flushSync } from "react-dom";
+import { offsetSmoothWheel } from "./smoothWheel";
 
 const near = (b: DOMRect) => b.bottom > -innerHeight && b.top < innerHeight * 2;
 let slides: Animation[] = [];
@@ -39,5 +40,8 @@ export function hold(update: () => void) {
   const before = box.scrollTop;
   flushSync(update);
   // One exact compensation from the pre-insert offset: the anchor row lands on the very same pixel.
-  if (row?.isConnected) box.scrollTop = before + (row.getBoundingClientRect().top - top);
+  if (row?.isConnected) {
+    box.scrollTop = before + (row.getBoundingClientRect().top - top);
+    offsetSmoothWheel(box.scrollTop - before);
+  }
 }

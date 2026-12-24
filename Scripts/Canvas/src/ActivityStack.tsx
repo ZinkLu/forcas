@@ -36,7 +36,7 @@ function useCard() {
 }
 
 // elyx: blocks/activity-stack.elyx#activityStack, #activityStackFailed
-type Props = { strip: Timeline; live?: boolean; renderRow?: (row: Row) => ReactNode };
+type Props = { strip: Timeline; live?: boolean; renderRow?: (row: Row, rail: boolean) => ReactNode };
 export const ActivityStack = memo(function ActivityStack({ strip, live, renderRow }: Props) {
   const [open, setOpen] = useState(() => store.isOpen(strip.id)), [all, setAll] = useState(false);
   const timelineId = useId();
@@ -69,7 +69,7 @@ export const ActivityStack = memo(function ActivityStack({ strip, live, renderRo
             return (
               <div key={x.id} className={s.slot} data-row data-id={x.row.id} data-kind={x.row.kind}>
                 {open && <span className={s.rail}><Mark x={x} /></span>}
-                <div className="row">{renderRow(x.row)}</div>
+                <div className="row">{renderRow(x.row, open)}</div>
               </div>
             );
           })}

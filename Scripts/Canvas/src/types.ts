@@ -53,7 +53,7 @@ export type Dispatch = Mail & { chips: { number: number; title: string }[]; olde
 /** `queue` holds the buttons of a message the Agent has not read yet. */
 export type Report = Dispatch & { queue?: Choice[]; images?: ImageRef[] };
 export type Subagent = {
-  agentId: string; title: string; agent?: string; detail?: string; badge?: Badge; tokens?: string;
+  agentId: string; title: string; agent?: string; fallbackAgent?: string; detail?: string; badge?: Badge; tokens?: string;
 };
 export type Visual = { file: string; title: string; format: string };
 export type Divider = { text: string; running?: boolean; icon?: "branch" | "refresh" | "fold-vertical" | "circle-stop"; agent?: string };
@@ -62,6 +62,7 @@ export type FileChange = { path: string; name: string; add?: number; del?: numbe
 export type Notice = { icon?: "check" | "minus" | "alert-circle"; text: string; failed?: boolean };
 export type Card = {
   icon: Glyphs; title: string; state?: Badge; lines: string[];
+  agent?: string; fallbackAgent?: string;
   /** Orca is the only place where this goes on. */
   host?: boolean;
 };
@@ -104,7 +105,7 @@ export type Op =
   | { op: "closeMenu" }
   | { op: "insets"; top: number; bottom: number }
   | { op: "background"; hidden: boolean }
-  | { op: "environment"; theme: "light" | "dark"; contrast: boolean; solid: boolean; paused: boolean };
+  | { op: "environment"; theme: "light" | "dark"; contrast: boolean; solid: boolean; paused: boolean; compact?: boolean };
 export type Batch = { session: string; rev: number; ops: Op[] };
 
 export type Pick = { picks: number[]; reply?: string };

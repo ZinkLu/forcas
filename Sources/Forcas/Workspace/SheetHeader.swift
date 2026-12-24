@@ -56,22 +56,24 @@ struct SheetHeader: View {
   @ObservedObject var store: CompanionStore
   @ObservedObject var files: WorkspaceExplorer
   @ObservedObject private var forwards: PortForwardCenter
+  let isSticky: Bool
   @Environment(\.glassPalette) private var glass
 
-  init(ui: CompanionUI, store: CompanionStore, files: WorkspaceExplorer) {
+  init(ui: CompanionUI, store: CompanionStore, files: WorkspaceExplorer, isSticky: Bool = false) {
     self.ui = ui
     self.store = store
     self.files = files
+    self.isSticky = isSticky
     forwards = store.forwards
   }
 
   var controls: HeaderControls { HeaderControls(store) }
 
   var body: some View {
-    let previewing = files.document != nil
-    HStack(spacing: 12) {
-      HStack(spacing: 8) {
-        if let document = files.document {
+    let previewing = !isSticky && files.document != nil
+    HStack(spacing: isSticky ? 8 : 12) {
+      HStack(spacing: isSticky ? 6 : 8) {
+        if previewing, let document = files.document {
           HeaderBack(help: "Back to Session", action: ui.dismissFile)
           fileTitle(document)
         } else {
@@ -79,15 +81,20 @@ struct SheetHeader: View {
             HeaderBack(help: "Back to Chat") { Task { await store.closeWorker() } }
               .saveAnchor("headerBack", in: ui)
           }
-          HeaderTitle(ui: ui, store: store)
+          HeaderTitle(ui: ui, store: store, isSticky: isSticky)
         }
       }.frame(maxWidth: .infinity, alignment: .leading)
-      actions(controls).fixedSize()
+      if isSticky {
+        ExpandButton(ui: ui)
+      } else {
+        actions(controls).fixedSize()
+      }
     }
     .glassGroup(spacing: 8)
-    .padding(.horizontal, 16)
+    .padding(.horizontal, isSticky ? 12 : 16)
     .frame(height: CompanionLayout.header)
-    .contentShape(Rectangle()).windowDrag(ui)
+    .contentShape(Rectangle())
+    .modifier(HeaderWindowDrag(ui: ui, enabled: !isSticky))
     .overlay(alignment: .bottom) {
       if store.showsTerminal && !previewing {
         Rectangle().fill(glass.increased ? glass.subtle : glass.terminalHeaderLine)
@@ -151,6 +158,7 @@ struct SheetHeader: View {
 struct HeaderTitle: View {
   @ObservedObject var ui: CompanionUI
   @ObservedObject var store: CompanionStore
+  var isSticky = false
   @Environment(\.glassPalette) private var glass
 
   /// The Main Chat belongs to its Bot, so the Bot is named once.
@@ -193,9 +201,12 @@ struct HeaderTitle: View {
 
   private func reveal<Label: View>(@ViewBuilder _ content: () -> Label) -> some View {
     let label = content()
-    return Button(action: ui.locateInSidebar) {
-      TagWidth(limit: 240) { label }.headerSegment()
-    }.glassControl().help("Reveal in Sidebar").layoutPriority(1).saveAnchor("headerContext", in: ui)
+    return Button {
+      if isSticky { ui.toggle(.sessionList) } else { ui.locateInSidebar() }
+    } label: {
+      TagWidth(limit: isSticky ? 140 : 240) { label }.headerSegment()
+    }.glassControl().help(isSticky ? "Switch Chat" : "Reveal in Sidebar").layoutPriority(1)
+      .saveAnchor("headerContext", in: ui)
   }
 
   @ViewBuilder private func badge(_ group: CompanionGroup) -> some View {
@@ -243,7 +254,7 @@ struct HeaderTitle: View {
         if let title {
           Text(verbatim: title).font(CompanionType.label.medium).foregroundStyle(glass.primary)
         }
-        Glyph("chevron-down").foregroundStyle(isOpen ? glass.primary : glass.tertiary)
+        Glyph("chevron-down").foregroundStyle(isOpen ? glass.primary : glass.secondary)
           .rotationEffect(.degrees(isOpen ? 180 : 0))
       }.padding(.leading, title == nil ? 4 : 8).padding(.trailing, 8).headerSegment(isOpen: isOpen)
     }.glassControl().help(help).accessibilityLabel(help).accessibilityValue(title ?? group.header.title)
@@ -377,6 +388,15 @@ private struct HeaderSegment: ViewModifier {
         in: Capsule()
       )
       .onHover { hovered = $0 }
+  }
+}
+
+private struct HeaderWindowDrag: ViewModifier {
+  let ui: CompanionUI
+  let enabled: Bool
+
+  func body(content: Content) -> some View {
+    if enabled { content.windowDrag(ui) } else { content }
   }
 }
 

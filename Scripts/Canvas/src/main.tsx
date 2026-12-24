@@ -14,9 +14,10 @@ import { follow } from "./follow";
 import { Images } from "./Images";
 import { Markdown } from "./Markdown";
 import { AttentionCard, CardLine, ChangesStrip, DividerLine, NoticeLine, WorkingLine } from "./Notes";
+import { createSmoothWheel } from "./smoothWheel";
 import type { Batch, Row } from "./types";
 
-function body(r: Row): ReactNode {
+function body(r: Row, rail = false): ReactNode {
   switch (r.kind) {
     case "user": return <UserBubble id={r.id} m={r} />;
     case "answer":
@@ -25,21 +26,21 @@ function body(r: Row): ReactNode {
     case "taskItem": return <TaskItemCard id={r.id} m={r} />;
     case "approval": return <ApprovalCard id={r.id} m={r} />;
     case "question": return <QuestionCard id={r.id} m={r} />;
-    case "receipt": return <ReceiptLine id={r.id} m={r} live={r.live} />;
-    case "dispatch": return <DispatchCard id={r.id} m={r} />;
+    case "receipt": return <ReceiptLine id={r.id} m={r} live={r.live} rail={rail} />;
+    case "dispatch": return <DispatchCard id={r.id} m={r} rail={rail} />;
     case "report": return <WorkerReport id={r.id} m={r} />;
-    case "subagent": return <SubagentRow m={r} />;
-    case "visual": return <PreviewTrigger p={r} />;
+    case "subagent": return <SubagentRow m={r} rail={rail} />;
+    case "visual": return <PreviewTrigger p={r} rail={rail} />;
     case "divider": return <DividerLine m={r} />;
-    case "changes": return <ChangesStrip id={r.id} m={r} />;
-    case "notice": return <NoticeLine m={r} />;
+    case "changes": return <ChangesStrip id={r.id} m={r} rail={rail} />;
+    case "notice": return <NoticeLine m={r} rail={rail} />;
     case "card":
       if (isAgentMail(r)) return <WorkerReport id={r.id} m={{
         label: "Agent mail", name: r.title.split(" · ").slice(1).join(" · ") || "Agent",
-        text: r.lines.join("\n"), badge: r.state, chips: [], older: [],
+        agent: r.agent, text: r.lines.join("\n"), badge: r.state, chips: [], older: [],
       }} />;
-      return <CardLine id={r.id} m={r} />;
-    case "attention": return <AttentionCard id={r.id} m={r} />;
+      return <CardLine id={r.id} m={r} rail={rail} />;
+    case "attention": return <AttentionCard id={r.id} m={r} rail={rail} />;
     case "images": return <Images images={r.images} />;
     case "working": return <WorkingLine m={r} />;
   }
@@ -53,14 +54,28 @@ const Run = memo(function Run({ rows }: { rows: Row[] }) {
 }, (a, b) => a.rows.length === b.rows.length && a.rows.every((r, i) => r === b.rows[i]));
 
 let end: ReturnType<typeof follow>;
+let wheel: ReturnType<typeof createSmoothWheel> | undefined;
+let tailControl: Parameters<typeof apply>[1];
 function App() {
   const { rows, waiting, said } = useSyncExternalStore(store.sub, store.get);
   const box = useRef<HTMLDivElement>(null), stream = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
-    end = follow(box.current!, stream.current!, show => post({ action: "latest", show }), loadOlderAtTop);
-    tail.stop = end.stop;
-    return end.dispose;
+    const f = follow(box.current!, stream.current!, show => post({ action: "latest", show }), loadOlderAtTop);
+    end = f;
+    tail.stop = f.stop;
+    const glide = createSmoothWheel(box.current!, f.wheelBy);
+    wheel = glide;
+    tailControl = {
+      ...f,
+      suspend: () => { glide.suspend(); f.suspend(); },
+      resume: () => { f.resume(); glide.resume(); },
+    };
+    return () => {
+      glide.dispose();
+      if (wheel === glide) wheel = undefined;
+      f.dispose();
+    };
   }, []);
   return (
     <>
@@ -77,4 +92,9 @@ function App() {
 
 // Drawn at once, so `end` exists before Swift can call apply().
 flushSync(() => createRoot(document.getElementById("root")!).render(<App />));
-Object.assign(window, { forcas: { apply: (m: Batch) => apply(m, end) } });
+Object.assign(window, {
+  forcas: {
+    apply: (m: Batch) => apply(m, tailControl),
+    wheel: (dx: number, dy: number, x: number, y: number, shift = false) => wheel?.nativeWheel(dx, dy, x, y, shift),
+  },
+});

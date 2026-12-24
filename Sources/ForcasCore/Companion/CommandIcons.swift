@@ -83,17 +83,24 @@ public enum CommandIcons {
     "dst": "dsh", "zcode-cli": "zcode", "cbc": "codebuddy", "traecli": "trae",
     "qoderclicn": "qoder", "qodercn": "qoder", "mimo": "mimo-code",
     "claude-code": "claude", "claudecode": "claude", "claude-agent-teams": "claude",
-    "anthropic": "claude", "codex-cli": "codex", "openai": "codex", "openai-codex": "codex",
-    "cursor-agent": "cursor", "cursor-cli": "cursor", "gemini-cli": "gemini", "agy": "antigravity",
-    "antigravity-cli": "antigravity", "github-copilot": "copilot", "copilot-cli": "copilot",
-    "opencode-go": "opencode", "opencode2": "opencode", "opencode-2": "opencode",
-    "opencode-v2": "opencode", "open-code": "opencode", "pi-coding-agent": "pi", "oh-my-pi": "omp",
+    "claude-cli": "claude", "anthropic": "claude", "codex-cli": "codex", "openai": "codex",
+    "openai-codex": "codex", "cursor-agent": "cursor", "cursor-cli": "cursor", "gemini-cli": "gemini",
+    "google-gemini": "gemini", "gemini-code": "gemini", "agy": "antigravity", "agy-cli": "antigravity",
+    "google-agy": "antigravity", "google-antigravity": "antigravity", "anti-gravity": "antigravity",
+    "antigravity-cli": "antigravity", "antigravity-agent": "antigravity", "antigravity-ide": "antigravity",
+    "github-copilot": "copilot", "copilot-cli": "copilot", "opencode-go": "opencode",
+    "opencode-cli": "opencode", "opencode2": "opencode", "opencode-2": "opencode",
+    "opencode-v2": "opencode", "open-code": "opencode", "pi-coding-agent": "pi", "pi-cli": "pi",
+    "pi-agent": "pi", "oh-my-pi": "omp",
     "deepseek": "dsh", "deepseek-harness": "dsh", "dsh-tui": "dsh", "dsb": "dsh",
     "zai": "zcode", "z.ai": "zcode", "z-code": "zcode", "grok-cli": "grok", "xai": "grok",
-    "aug": "augment", "augment-code": "augment", "ampcode": "amp", "factory": "droid",
+    "aug": "augment", "augment-code": "augment", "ampcode": "amp", "amp-cli": "amp",
+    "sourcegraph-amp": "amp", "factory": "droid",
     "factory-cli": "droid", "kilocode": "kilo", "kilo-code": "kilo", "kiro-cli": "kiro",
     "roo-code": "roo", "roocode": "roo", "mistral": "mistral-vibe", "vibe": "mistral-vibe",
-    "qoder-cn": "qoder", "qodercli": "qoder", "kimi-cli": "kimi", "moonshot": "kimi",
+    "qoder-cn": "qoder", "qodercli": "qoder", "qoder-cli": "qoder", "qoder-cli-china": "qoder",
+    "kimi-cli": "kimi", "moonshot": "kimi", "moonshot-ai": "kimi", "charm": "crush",
+    "autohand-code": "autohand", "omp-cli": "omp", "claude-code-cli": "claude",
     "qwen-cli": "qwen", "rovo-dev": "rovo", "rovodev": "rovo", "amazonq": "amazon-q",
     "amazon-q-developer": "amazon-q", "q-chat": "amazon-q", "blackbox-ai": "blackbox",
     "open-hands": "openhands", "hermes-agent": "hermes", "minimax": "minimax-code",
@@ -103,7 +110,9 @@ public enum CommandIcons {
   private static let registryNames = Dictionary(uniqueKeysWithValues: agents.map { ($1, $0) })
 
   public static func agent(_ id: String?) -> String? {
-    guard let id = id?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else { return nil }
+    guard let id = id?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !id.isEmpty else {
+      return nil
+    }
     let key = id.replacingOccurrences(of: "_", with: "-").replacingOccurrences(of: " ", with: "-")
     return agents[key] != nil ? key : aliases[key] ?? registryNames[key]
   }
@@ -111,7 +120,7 @@ public enum CommandIcons {
   /// Unrecognized IDs are eligible only for registry lookup, never arbitrary bundle paths.
   public static func registryID(_ agent: String) -> String? {
     if let key = self.agent(agent) { return agents[key] }
-    let id = agent.lowercased()
+    let id = agent.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     guard (1...96).contains(id.utf8.count),
       id.allSatisfy({
         $0.isASCII && ($0.isLetter || $0.isNumber || "-_".contains($0))

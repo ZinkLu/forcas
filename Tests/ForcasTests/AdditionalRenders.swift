@@ -31,15 +31,18 @@ extension OffscreenTests {
       let left = try XCTUnwrap(bitmap.colorAt(x: 80, y: 50)?.usingColorSpace(.deviceRGB))
       let right = try XCTUnwrap(bitmap.colorAt(x: 260, y: 50)?.usingColorSpace(.deviceRGB))
       XCTAssertEqual(left.greenComponent, right.greenComponent, accuracy: 0.005)
-      // Copy and Close wait for the pointer, so at rest nothing is red.
-      var red = 0
-      for y in 0..<100 {
-        for x in 240..<344 {
-          guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
-          if color.redComponent - color.greenComponent > 0.20 { red += 1 }
+      func redPixels(in yRange: Range<Int>) -> Int {
+        var count = 0
+        for y in yRange {
+          for x in 300..<324 {
+            guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+            if color.redComponent - color.greenComponent > 0.20 { count += 1 }
+          }
         }
+        return count
       }
-      XCTAssertEqual(red, 0)
+      XCTAssertGreaterThan(redPixels(in: 18..<42), 8)
+      XCTAssertEqual(redPixels(in: 58..<82), 0)
     }
   }
 

@@ -5,6 +5,7 @@ extension CompanionStore {
   func rebuild() {
     var waiting: [CompanionTarget: Int] = [:]
     var groups: [CompanionGroup] = []
+    var botSignals: [StickyDockMemory.BotGroupSignal] = []
     let places = terminalPlaces()
     for value in directory.allBots {
       let store = value.source.session
@@ -15,10 +16,39 @@ extension CompanionStore {
       let home = store.mainChat(of: bot.id)
       let side = open.filter { $0.sessionID != home }
       let names = WorkspaceTitles.chats(side)
+      let chatsByID = Dictionary(
+        open.map { ($0.sessionID, $0) }, uniquingKeysWith: { first, _ in first })
+      let folderSessions = Dictionary(
+        (store.navigation.catalog?.workspace(for: bot)?.sessions ?? []).compactMap { session in
+          session.agent?.nonEmptyAgent.map { (session.sessionID, $0) }
+        },
+        uniquingKeysWith: { first, _ in first })
+      let folderTabs = Dictionary(
+        (bot.folderKey.flatMap { store.outline.tabs[$0] } ?? []).compactMap { tab -> (String, String)? in
+          guard let session = tab.chat?.sessionID, let agent = tab.agent?.nonEmptyAgent else { return nil }
+          return (session, agent)
+        },
+        uniquingKeysWith: { first, _ in first })
+      func fallbackAgent(for chat: OrcaBotChatRow) -> String? {
+        if let agent = folderTabs[chat.sessionID] { return agent }
+        if let verified = store.verifiedTabAgent, verified.folder == bot.folderKey,
+          verified.session == chat.sessionID, let agent = verified.agent.nonEmptyAgent
+        {
+          return agent
+        }
+        if let agent = folderSessions[chat.sessionID] { return agent }
+        // A side chat can run a different harness than the bot's default; only the home chat inherits it.
+        if chat.home || (home != nil && chat.sessionID == home) || bot.chatSessionId == chat.sessionID
+          || bot.chatSessionId == chat.id
+        {
+          return bot.agent.nonEmptyAgent
+        }
+        return nil
+      }
       func row(_ chat: OrcaBotChatRow, _ title: String) -> CompanionRow {
         chatRow(
           .bot(source: value.source.id, bot: bot.id, chat: chat.sessionID), chat: chat, source: value.source,
-          title: title, fallbackAgent: bot.agent)
+          title: title, fallbackAgent: fallbackAgent(for: chat))
       }
       let main = open.first { $0.sessionID == home }.map { row($0, "Main Chat") }
       let rows = side.map { row($0, names[$0.id] ?? $0.displayTitle) }
@@ -31,6 +61,18 @@ extension CompanionStore {
         id, title: bot.name, icon: icon, activity: mark, updated: entries.map(\.updated).max() ?? 0,
         agent: bot.agent)
       waiting[id] = count
+      if value.source.isReachable {
+        let chatSignals = entries.compactMap { entry -> StickyDockMemory.BotChatSignal? in
+          guard let sessionID = entry.id.session else { return nil }
+          let raw = chatsByID[sessionID]
+          return StickyDockMemory.BotChatSignal(
+            bot: id, chat: entry.id, activity: entry.activity, updated: entry.updated,
+            completedAt: raw?.completedAt, lastSaid: raw?.lastSaid)
+        }
+        botSignals.append(
+          StickyDockMemory.BotGroupSignal(
+            bot: id, mainChat: main?.id, needsYouCount: count, chats: chatSignals))
+      }
       let place = CompanionTarget.place(bot: bot.id, on: value.source.id)
       let terminals = terminalRows(places[place] ?? [], at: place)
       groups.append(.init(header: header, main: main, rows: rows + terminals))
@@ -90,10 +132,13 @@ extension CompanionStore {
       let header = CompanionRow(.host(host.id), title: host.title, icon: .host(local: host.local))
       return .init(header: header, rows: terminalRows(instances, at: host.id, source: host.source))
     }
+    latestBotSignals = botSignals
+    stickyMemory.observe(bots: botSignals, connectedSources: reachable)
     let next = CompanionSnapshot(
       bots: order.arranged(groups, .bots, id: \.id.orderKey),
       projects: order.arranged(projects + folders(places), .projects, id: \.id.orderKey),
-      terminals: order.arranged(terminals, .hosts, id: \.id.orderKey), hosts: hosts, waiting: waiting)
+      terminals: order.arranged(terminals, .hosts, id: \.id.orderKey), hosts: hosts, waiting: waiting,
+      promotedBots: stickyMemory.promotedBots)
     if snapshot != next { snapshot = next }
     followItems()
     recolorTerminal()
@@ -117,11 +162,12 @@ extension CompanionStore {
           && (row.status != .idle || reads.tracks(chatKey(source: source.id, chat: row.sessionId)))
       }.sorted { ($0.updatedAt, $0.sessionId) > ($1.updatedAt, $1.sessionId) }
       tabs += fresh.map { status in
-        .init(
+        let agent = status.publishedAgent?.nonEmptyAgent
+        return .init(
           chat: .init(
-            id: status.sessionId, title: status.conversationName ?? status.agent,
+            id: status.sessionId, title: status.conversationName ?? agent,
             lastActivityAt: status.updatedAt, lastAsked: nil, lastSaid: nil,
-            home: false, closed: false, agent: status.agent))
+            home: false, closed: false, agent: agent))
       }
     }
     let summaries = Dictionary(
@@ -130,9 +176,10 @@ extension CompanionStore {
     let rows = tabs.compactMap { tab -> CompanionRow? in
       let route = CompanionTarget.worktree(source: source.id, key: key, tab: tab.id)
       if let chat = tab.chat {
+        let summary = summaries[chat.id]
         return chatRow(
-          route, chat: summaries[chat.id] ?? chat, source: source, title: names[tab.id] ?? tab.title,
-          fallbackAgent: chat.agent)
+          route, chat: summary ?? chat, source: source, title: names[tab.id] ?? tab.title,
+          preferredAgent: chat.agent, fallbackAgent: summary?.agent)
       }
       if let tty = tab.terminal, tty.connected {
         let current = inventories[source.id]?.first { $0.isSameProcess(as: tty) }
@@ -206,19 +253,23 @@ extension CompanionStore {
 
   private func chatRow(
     _ id: CompanionTarget, chat: OrcaBotChatRow, source: WorkspaceSource, title: String,
-    fallbackAgent: String?
+    preferredAgent: String? = nil, fallbackAgent: String?
   ) -> CompanionRow {
-    let agent = chat.agent ?? fallbackAgent
-    // An offline host says nothing about what runs or waits there, and is never the latest.
-    guard source.isReachable else { return .init(id, title: title, icon: .harness(agent), agent: agent) }
     let store = source.session
-    let key = (store.currentIdentity ?? source.id) + "\u{1f}" + chat.sessionID
     let workspace: String
     switch id {
     case .worktree(_, let key, _): workspace = key.worktree
     case .bot(_, let bot, _): workspace = store.bots.first { $0.id == bot }?.folderWorkspaceId ?? ""
     default: workspace = ""
     }
+    let liveAgent =
+      source.isReachable
+      ? livePublishedAgent(for: chat.sessionID, workspace: workspace, in: store) : nil
+    let agent =
+      liveAgent ?? preferredAgent?.nonEmptyAgent ?? chat.agent?.nonEmptyAgent ?? fallbackAgent?.nonEmptyAgent
+    // An offline host says nothing about what runs or waits there, and is never the latest.
+    guard source.isReachable else { return .init(id, title: title, icon: .harness(agent), agent: agent) }
+    let key = (store.currentIdentity ?? source.id) + "\u{1f}" + chat.sessionID
     let status = store.sidebarStatus(chat, workspace: workspace)
     let updated = max(chat.lastActivityAt, chat.completedAt ?? 0, status.updatedAt)
     let viewing =
@@ -236,8 +287,18 @@ extension CompanionStore {
       status: status.status,
       unread: !viewing && reads.unread(key, at: readStamp, hostUnseen: chat.unread || chat.unseen))
     return .init(
-      id, title: title, icon: .harness(agent ?? status.agent), activity: mark, updated: updated,
-      agent: agent ?? status.agent)
+      id, title: title, icon: .harness(agent), activity: mark, updated: updated, agent: agent)
+  }
+
+  private func livePublishedAgent(
+    for sessionID: String, workspace: String, in store: ForcasStore
+  ) -> String? {
+    guard let status = store.sessionStatuses[sessionID],
+      status.workspaceId.isEmpty || status.workspaceId == workspace
+        || status.workspaceId == "folder:" + workspace
+        || "folder:" + status.workspaceId == workspace
+    else { return nil }
+    return status.publishedAgent?.nonEmptyAgent
   }
 
   private func terminalRow(
@@ -316,5 +377,12 @@ extension CompanionStore {
       }
     }
     return hosts
+  }
+}
+
+private extension String {
+  var nonEmptyAgent: String? {
+    let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty ? nil : trimmed
   }
 }

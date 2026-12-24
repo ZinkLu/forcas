@@ -150,7 +150,7 @@ struct ItemDetail: View {
 
   @ViewBuilder private func links(_ page: BotItemPageView) -> some View {
     let hidden = showsAllLinks ? 0 : page.chips.count - BotItemChip.preview
-    ChipFlow {
+    ChipFlow(limit: .infinity) {
       ForEach(hidden > 0 ? Array(page.chips.prefix(BotItemChip.preview)) : page.chips) { chip in
         ItemLink(chip: chip) { follow(chip) }
       }
@@ -175,7 +175,7 @@ struct ItemDetail: View {
   private func follow(_ chip: BotItemChip) {
     problem = nil
     switch chip.target {
-    case .worker(let link, _):
+    case .worker(let link, _, _):
       if let link { Task { await store.openWorker(link, source: source.id) } }
     case .pullRequest(let url, _): if let url { ExternalLink.open(url) }
     case .web(let url): ExternalLink.open(url)
@@ -240,7 +240,7 @@ private struct ItemLink: View {
 
   private var help: String {
     switch chip.target {
-    case .worker(let link, _): link == nil ? chip.title + " · Never started" : chip.title
+    case .worker(let link, _, _): link == nil ? chip.title + " · Never started" : chip.title
     case .pullRequest(_, let state):
       [chip.title, ItemWords.state(state)].compactMap { $0 }.joined(separator: " · ")
     case .file(let path): path
@@ -254,7 +254,7 @@ private struct ItemLink: View {
         icon
         Text(verbatim: chip.title).font(CompanionType.caption.regular).foregroundStyle(glass.primary)
           .lineLimit(1).truncationMode(.tail)
-        if case .worker(_, let state) = chip.target { mark(state) }
+        if case .worker(_, let state, _) = chip.target { mark(state) }
       }.padding(.horizontal, 8).frame(height: 24).contentShape(Rectangle())
         .glassBox(hovered && chip.isEnabled ? glass.active : glass.accentPrimarySoft)
     }.glassControl().disabled(!chip.isEnabled).onHover { hovered = $0 }.help(help)
@@ -262,7 +262,12 @@ private struct ItemLink: View {
 
   @ViewBuilder private var icon: some View {
     switch chip.target {
-    case .worker: Glyph("bot").foregroundStyle(glass.agent)
+    case .worker(_, _, let agent):
+      if let agent, CommandIcons.agent(agent) != nil || CommandIcons.registryID(agent) != nil {
+        IdentityGlyph(icon: .harness(agent)).foregroundStyle(glass.agent)
+      } else {
+        Glyph("bot").foregroundStyle(glass.agent)
+      }
     case .pullRequest: Glyph("git-pr").foregroundStyle(glass.secondary)
     case .file: FileIcon(kind: FileKind(name: chip.title))
     case .web: Glyph("port-globe").foregroundStyle(glass.secondary)

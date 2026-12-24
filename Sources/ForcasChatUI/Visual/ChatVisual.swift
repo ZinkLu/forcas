@@ -3,36 +3,6 @@ import OrcaProtocol
 import SwiftUI
 import WebKit
 
-struct ChatGallery: View {
-  let images: [OrcaChatImage]
-  let callbacks: ChatCallbacks
-  @State private var selection: Int?
-  @Environment(\.glassPalette) private var glass
-
-  var body: some View {
-    ScrollView(.horizontal) {
-      LazyHStack(spacing: 8) {
-        ForEach(images.indices, id: \.self) { index in
-          let image = images[index]
-          Button {
-            if let open = callbacks.openContent { open(.pictures(images, index)) } else { selection = index }
-          } label: {
-            ChatPicture(image: image, callbacks: callbacks, maxPixels: 512)
-              .frame(width: images.count == 1 ? 224 : 116, height: images.count == 1 ? 140 : 92)
-              .clipShape(.rect(cornerRadius: 8, style: .continuous)).glassBox(
-                glass.code, stroke: glass.subtle)
-          }.glassControl().accessibilityLabel(image.alt ?? "Image \(index + 1)")
-        }
-      }.fixedSize(horizontal: false, vertical: true)
-    }.scrollIndicators(.never, axes: [.vertical, .horizontal])
-      .sheet(isPresented: Binding(get: { selection != nil }, set: { if !$0 { selection = nil } })) {
-        if let index = selection, images.indices.contains(index) {
-          ImageLightbox(images: images, callbacks: callbacks, index: index)
-        }
-      }
-  }
-}
-
 private struct ChatPicture: View {
   let image: OrcaChatImage
   let callbacks: ChatCallbacks

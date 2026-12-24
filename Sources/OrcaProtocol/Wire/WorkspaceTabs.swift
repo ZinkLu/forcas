@@ -170,7 +170,8 @@ extension OrcaWorkspace {
       result.append(
         .init(
           key: key, terminal: process, label: title,
-          agent: agent?["agent"]?.stringValue ?? surface?["launchAgent"]?.stringValue,
+          agent: agent?.agentIdentifier()
+            ?? surface?.agentIdentifier(preferring: ["launchAgent", "agent", "agentType"]),
           active: active, palette: TerminalPalette(surface?["terminalTheme"]),
           identifiers: [rawID, sid, handle, pane, process?.ptyID]))
     }

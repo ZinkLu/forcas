@@ -63,7 +63,12 @@ export function useAsset(key: string | undefined, kind: AssetKind, text?: string
   const at = useRef<HTMLElement>(null);
   const asset = useSyncExternalStore(store.sub, () => (key === undefined ? null : store.asset(key)));
   useEffect(() => {
-    if (!key || asset !== undefined || !at.current) return;
+    if (!key || asset !== undefined) return;
+    if (kind === "icon") {
+      store.want(key, kind, text);
+      return;
+    }
+    if (!at.current) return;
     const seen = new IntersectionObserver(([e]) => {
       if (!e?.isIntersecting) return;
       seen.disconnect();
@@ -75,24 +80,39 @@ export function useAsset(key: string | undefined, kind: AssetKind, text?: string
   return { at, asset };
 }
 
-/** The Agent's own mark in one color. `bot` until Swift has sent it. */
-export const Avatar = memo(function Avatar({ agent, bare }: { agent?: string; bare?: boolean }) {
-  const { at, asset } = useAsset(agent && `agent:${agent}`, "icon", agent);
-  const mask = asset ? `url("${asset.src}") center / contain no-repeat` : undefined;
+/** The Agent's own mark in one color. Falls back to `fallback` (or `bot`) when no Harness mark applies. */
+export const Avatar = memo(function Avatar({ agent, fallbackAgent, bare, running, failed, fallback }: {
+  agent?: string; fallbackAgent?: string; bare?: boolean; running?: boolean; failed?: boolean;
+  fallback?: ReactNode;
+}) {
+  const primary = useAsset(agent ? `agent:${agent}` : undefined, "icon", agent);
+  const secondaryKey = fallbackAgent && fallbackAgent !== agent
+    ? `agent:${fallbackAgent}` : undefined;
+  const secondary = useAsset(secondaryKey, "icon", secondaryKey ? fallbackAgent : undefined);
+  const asset = primary.asset ?? secondary.asset;
+  const maskImage = asset ? `url("${asset.src}")` : undefined;
+  const style = maskImage ? { WebkitMaskImage: maskImage, maskImage } : undefined;
   return (
-    <span ref={at} className={`${s.avatar} chrome`} data-bare={bare || undefined} aria-hidden>
-      {mask ? <i style={{ mask }} /> : <Glyph name="bot" tone="ink-agent-icon" />}
+    <span
+      ref={primary.at}
+      className={`${s.avatar} chrome`}
+      data-bare={bare || undefined}
+      data-running={running || undefined}
+      data-failed={failed || undefined}
+      aria-hidden
+    >
+      {style ? <i style={style} /> : (fallback ?? <Glyph name="bot" tone="ink-agent-icon" />)}
     </span>
   );
 });
 
 /** Title, one line below it, and what can be done. */
-export const Banner = ({ tone, title, detail, children, icon }: {
-  icon?: ReactNode; tone: "needs" | "error"; title: string; detail?: string; children?: ReactNode;
+export const Banner = ({ tone, title, detail, children, icon, bare }: {
+  icon?: ReactNode; tone: "needs" | "error"; title: string; detail?: string; children?: ReactNode; bare?: boolean;
 }) => (
-  <div className={s.banner} data-tone={tone}>
-    {icon ?? <Dot mark={tone === "error" ? "failed" : "needsYou"} />}
-    <div><b>{title}</b>{detail && <small>{detail}</small>}</div>
+  <div className={s.banner} data-tone={tone} data-bare={bare || undefined}>
+    {!bare && (icon ?? <Dot mark={tone === "error" ? "failed" : "needsYou"} />)}
+    <div className={s.body}><b>{title}</b>{detail && <small>{detail}</small>}</div>
     {children}
   </div>
 );

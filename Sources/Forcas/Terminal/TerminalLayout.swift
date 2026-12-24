@@ -6,8 +6,10 @@ import OrcaProtocol
 /// A single fractional advance drives drawing, hit testing, IME placement and the PTY size.
 /// Snap shared cell edges, never the advance itself. Rounding every advance accumulates drift.
 struct TerminalLayout: Sendable, Equatable {
+  /// Matches SF Mono 13 pt's natural 15.31 pt line height (`ceil = 16 pt`) for a ~2.0:1 cell
+  /// aspect ratio (`16.0 / 8.04 = 1.99:1`) so half-block pixels render square.
   static let row: CGFloat = 16
-  static let fontSize: CGFloat = 11
+  static let fontSize: CGFloat = 13
   static let padding: CGFloat = 16
   @MainActor static let font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
   @MainActor static let cellWidth: CGFloat = {
@@ -37,7 +39,10 @@ struct TerminalLayout: Sendable, Equatable {
     return max(0, last - max(1, visible))
   }
 
-  func pixel(_ coordinate: CGFloat) -> CGFloat { (coordinate * scale).rounded() / scale }
+  func pixel(_ coordinate: CGFloat) -> CGFloat {
+    let factor = max(1, scale)
+    return (coordinate * factor).rounded() / factor
+  }
 
   func cell(_ point: CGPoint) -> TerminalCell {
     let bounded = max(0, min(size.width, point.x))
@@ -51,9 +56,11 @@ struct TerminalLayout: Sendable, Equatable {
   }
 
   func frame(_ cell: TerminalCell, width: Int = 1) -> CGRect {
-    let start = pixel(CGFloat(cell.column) * column)
-    let end = pixel(CGFloat(cell.column + width) * column)
-    return .init(x: start, y: CGFloat(cell.row) * Self.row, width: end - start, height: Self.row)
+    let startX = pixel(CGFloat(cell.column) * column)
+    let endX = pixel(CGFloat(cell.column + width) * column)
+    let startY = pixel(CGFloat(cell.row) * Self.row)
+    let endY = pixel(CGFloat(cell.row + 1) * Self.row)
+    return .init(x: startX, y: startY, width: endX - startX, height: endY - startY)
   }
 
   @MainActor func markedLine(_ text: String, at cursor: TerminalCell, insertion: Int) -> MarkedLine {

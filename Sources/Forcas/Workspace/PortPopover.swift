@@ -39,14 +39,14 @@ struct PortInput: Equatable {
   func validation(host: CompanionHost?, mappings: [PortMapping]) -> String? {
     guard !remote.isEmpty || !local.isEmpty else { return nil }
     if (!remote.isEmpty && remotePort == nil) || (!local.isEmpty && localPort == nil) {
-      return "Use 1 to 65535"
+      return "Use ports from 1 to 65535"
     }
-    guard let host else { return "Choose a host" }
+    guard let host else { return "Select a host" }
     if let localPort, mappings.contains(where: { $0.local == localPort }) {
-      return "\(localPort) is in use on this Mac"
+      return "Local port \(localPort) is in use"
     }
     if host.local, let localPort, remotePort == localPort {
-      return "Choose another local port"
+      return "Choose a different local port"
     }
     return nil
   }
@@ -60,30 +60,25 @@ struct PortInput: Equatable {
   }
 }
 
-/// Every forward, and a line that turns into a field for one more.
+/// Active forwards and an inline host/port form. Empty local port reuses the remote port.
 // elyx: blocks/ports-popover.elyx#portsPopover
 struct PortPanel: View {
-  static let width: CGFloat = 240
-  static let limit = 7
+  static let width: CGFloat = 344
 
   let mappings: [PortMapping]
   let hosts: [CompanionHost]
   let currentHost: String?
   let starting: Bool
   @Binding var issue: String?
-  /// Set while its panel is open in the window. Escape and Return then belong to the field.
+  /// Set while its panel is open in the window. Escape closes the host list before the panel.
   var ui: CompanionUI?
   let add: @MainActor (CompanionHost, UInt16, UInt16) async -> Void
   let close: (String) -> Void
 
   private enum Field { case remote, local }
-  private static let addLine = "add"
-  @State private var isAdding = false
   @State private var selection: String?
   @State private var input = PortInput()
   @State private var hostsVisible = false
-  @State private var addHovered = false
-  @State private var cursor = ListCursor<String>()
   @FocusState private var focused: Field?
   @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -94,80 +89,56 @@ struct PortPanel: View {
     return hosts.first { $0.id == currentHost } ?? hosts.first
   }
   private var validation: String? { input.validation(host: host, mappings: mappings) }
-  /// The free port that takes the place of a taken one. Return accepts it.
-  private var suggestion: UInt16? {
-    input.local.isEmpty ? input.suggestion(host: host, mappings: mappings) : nil
-  }
-  private var localPort: UInt16? { suggestion ?? input.localPort }
-  private var isValid: Bool {
-    host != nil && input.remotePort != nil && localPort != nil && !starting
-      && (validation == nil || suggestion != nil)
+  private var valid: Bool {
+    host != nil && input.remotePort != nil && input.localPort != nil && validation == nil && !starting
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 4) {
+    VStack(alignment: .leading, spacing: 8) {
       if !mappings.isEmpty {
         forwards
         PanelRule()
       }
-      if starting {
-        PortStartingRow(port: localPort)
-      } else if isAdding {
-        entry
-        if hostsVisible { hostChoices }
-      } else {
-        addRow
-      }
-      if let message = issue ?? (isAdding && !starting ? validation : nil) {
+      addRow
+      if hostsVisible { hostChoices }
+      if let message = issue ?? validation {
         Text(verbatim: message).font(CompanionType.caption.regular).foregroundStyle(glass.error).lineLimit(2)
-          .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 8).padding(.bottom, 4)
+          .fixedSize(horizontal: false, vertical: true)
       }
-    }.padding(8).frame(width: Self.width).panelSurface(radius: 16)
+    }.padding(12).frame(width: Self.width).panelSurface(radius: 16)
       .animation(spring, value: mappings.map(\.id))
       .animation(spring, value: hostsVisible)
       .animation(spring, value: (issue ?? validation) != nil)
       .onChange(of: input) { issue = nil }
       .onChange(of: focused) { if focused != nil { hostsVisible = false } }
       .onAppear { installKeys() }
-      .onChange(of: isAdding) { installKeys() }
-      .onChange(of: mappings) { installKeys() }
       .onDisappear {
         guard ui?.overlay == .ports else { return }
         ui?.onEscape = nil
-        ui?.onNavigate = nil
-        ui?.onConfirm = nil
       }
   }
 
-  /// The arrows and Return choose a line. While a port is typed in, they belong to its field.
   private func installKeys() {
     guard let ui else { return }
-    ui.onEscape = { stepBack() }
-    guard !isAdding else {
-      ui.onNavigate = nil
-      ui.onConfirm = nil
-      return
-    }
-    ui.onNavigate = { cursor.move($0, in: mappings.map(\.id) + [Self.addLine]) }
-    ui.onConfirm = {
-      if cursor.id == Self.addLine {
-        begin()
-      } else if let url = mappings.first(where: { $0.id == cursor.id })?.url {
-        NSWorkspace.shared.open(url)
-      }
+    ui.onEscape = {
+      guard hostsVisible else { return false }
+      hostsVisible = false
+      focused = .remote
+      return true
     }
   }
 
   private var forwards: some View {
     ScrollViewReader { proxy in
-      FadingScroll(axis: .vertical, leading: 0, trailing: 24) {
-        VStack(spacing: 4) {
+      ScrollView {
+        LazyVStack(spacing: 4) {
           ForEach(mappings) { item in
-            PortForwardRow(item: item, isActive: cursor.id == item.id) { close(item.id) }.id(item.id)
+            PortForwardRow(item: item) { close(item.id) }.id(item.id)
               .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
           }
         }
-      }.frame(height: CGFloat(min(Self.limit, mappings.count)) * 32 - 4)
+      }.scrollIndicators(.never, axes: [.vertical, .horizontal])
+        .frame(height: min(hostsVisible ? 276 : 316, CGFloat(mappings.count) * 40 - 4))
         .onChange(of: mappings) { old, new in
           if let added = new.first(where: { $0.managed && !old.contains($0) }) {
             withAnimation(spring) { proxy.scrollTo(added.id) }
@@ -176,39 +147,14 @@ struct PortPanel: View {
     }
   }
 
-  // elyx: blocks/ports-popover.elyx#portsPopover.add
   private var addRow: some View {
-    Button(action: begin) {
-      HStack(spacing: 8) {
-        Glyph("plus").foregroundStyle(glass.secondary)
-        Text("Forward Port").font(CompanionType.label.regular).foregroundStyle(glass.primary)
-          .frame(maxWidth: .infinity, alignment: .leading)
-      }.padding(.horizontal, 8).dropdownRow(isActive: addHovered || cursor.id == Self.addLine)
-    }.glassControl().disabled(hosts.isEmpty).onHover { addHovered = $0 }
-      .help("Forward a port from this session’s host")
-  }
-
-  // elyx: blocks/ports-popover.elyx#portsAdding.entry
-  private var entry: some View {
-    HStack(spacing: 0) {
+    HStack(spacing: 4) {
       hostButton
-      Rectangle().fill(glass.borderDropSlot).frame(width: CompanionLayout.hairline, height: 12)
-      HStack(spacing: 4) {
-        portField(.remote, prompt: "Port", text: $input.remote)
-        if suggestion != nil || !input.local.isEmpty {
-          Glyph("arrow-left").rotationEffect(.degrees(180)).foregroundStyle(glass.tertiary)
-          portField(.local, prompt: suggestion.map(String.init) ?? "Local", text: $input.local)
-        }
-      }.padding(.horizontal, 8)
-      Button(action: submit) {
-        Glyph("send-up").foregroundStyle(glass.inverted).frame(width: 20, height: 20)
-          .background(glass.inkButton, in: Circle()).frame(width: 24, height: 28)
-      }.glassControl().disabled(!isValid).help("Forward").accessibilityLabel("Forward")
-    }.frame(height: 28)
-      .background {
-        FieldSurface(isActive: focused != nil, isWrong: validation != nil && suggestion == nil)
-      }
-      .onAppear { focused = .remote }
+      portField(.remote, prompt: ":remote", text: $input.remote)
+      Glyph("arrow-left", size: 12).rotationEffect(.degrees(180)).foregroundStyle(glass.secondary)
+      portField(.local, prompt: input.remotePort.map { ":\($0)" } ?? ":local", text: $input.local)
+      addButton
+    }.disabled(starting).opacity(starting ? 0.45 : 1)
   }
 
   private var hostButton: some View {
@@ -217,23 +163,36 @@ struct PortPanel: View {
       hostsVisible.toggle()
     } label: {
       HStack(spacing: 4) {
-        TagWidth(limit: 80) {
-          Text(verbatim: host?.title ?? "Host").font(CompanionType.label.regular)
-            .lineLimit(1).truncationMode(.tail)
-        }.layoutPriority(1)
-        Glyph("chevron-down").foregroundStyle(hostsVisible ? glass.primary : glass.tertiary)
+        Text(verbatim: host?.title ?? "Host").font(CompanionType.micro.mono)
+          .lineLimit(1).truncationMode(.tail)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        Glyph("chevron-down", size: 12)
+          .foregroundStyle(hostsVisible ? glass.primary : glass.secondary)
           .rotationEffect(.degrees(hostsVisible ? 180 : 0))
-      }.foregroundStyle(hostsVisible ? glass.primary : glass.secondary)
-        .padding(.leading, 8).padding(.trailing, 4).frame(height: 28)
-    }.glassControl().help(host?.title ?? "Host")
+      }.foregroundStyle(glass.primary).padding(.horizontal, 8)
+        .frame(width: 88, height: 28)
+        .background { FieldSurface(isActive: hostsVisible) }
+        .highlightOnHover(radius: 8)
+    }.glassControl(disabled: starting ? 1 : 0.45).disabled(hosts.isEmpty)
+      .help(host?.title ?? "Host")
       .accessibilityLabel("Host").accessibilityValue(host?.title ?? "")
   }
 
-  // elyx: blocks/ports-popover.elyx#portsChooseHost.hosts
+  private var addButton: some View {
+    let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+    return Button(action: submit) {
+      Glyph("plus", size: 12).foregroundStyle(glass.inverted)
+        .frame(width: 28, height: 28)
+        .controlLens(shape, fill: glass.inkButton, edge: glass.glassEdge)
+        .contentShape(shape)
+    }.glassControl(disabled: starting ? 1 : 0.45).disabled(!valid)
+      .help("Add Forward").accessibilityLabel("Add Forward")
+  }
+
   private var hostChoices: some View {
     ScrollViewReader { proxy in
       ScrollView {
-        LazyVStack(spacing: 4) {
+        LazyVStack(spacing: 0) {
           ForEach(hosts) { item in
             PortHostRow(host: item, isChosen: item.id == host?.id) {
               selection = item.id
@@ -244,60 +203,39 @@ struct PortPanel: View {
           }
         }
       }.scrollIndicators(.never, axes: [.vertical, .horizontal])
-        .frame(height: min(156, CGFloat(hosts.count) * 32 - 4))
+        .frame(height: min(140, CGFloat(hosts.count) * 28))
         .onAppear { if let host { proxy.scrollTo(host.id) } }
-    }.transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .topLeading)))
+    }.padding(4).glassBox(glass.sheetSubtle, radius: 8, stroke: glass.subtle)
+      .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .topLeading)))
   }
 
   private func portField(_ field: Field, prompt: String, text: Binding<String>) -> some View {
     TextField("", text: text)
       .textFieldStyle(.plain).focusEffectDisabled().tint(glass.accent)
-      .font(CompanionType.label.medium).foregroundStyle(glass.primary)
+      .font(CompanionType.micro.mono).foregroundStyle(glass.primary)
       .background(alignment: .leading) {
         if text.wrappedValue.isEmpty {
-          Text(verbatim: prompt).font(CompanionType.label.regular)
-            .foregroundStyle(field == .local && suggestion != nil ? glass.primary : glass.tertiary)
+          Text(verbatim: prompt).font(CompanionType.micro.mono).foregroundStyle(glass.tertiary)
             .allowsHitTesting(false).accessibilityHidden(true)
         }
       }
       .focused($focused, equals: field)
       .accessibilityLabel(field == .remote ? "Remote Port" : "Local Port")
-      .onSubmit(submit).frame(maxWidth: .infinity).frame(height: 28)
+      .onSubmit(submit).padding(.horizontal, 8).frame(maxWidth: .infinity).frame(height: 28)
+      .background { FieldSurface(isActive: focused == field) }
       .contentShape(Rectangle()).onTapGesture { focused = field }
   }
 
-  private func begin() {
-    issue = nil
-    isAdding = true
-  }
-
-  /// Escape closes the hosts, then the field, and only then the panel.
-  private func stepBack() -> Bool {
-    if hostsVisible {
-      hostsVisible = false
-      focused = .remote
-      return true
-    }
-    guard isAdding, !starting else { return false }
-    isAdding = false
-    input = PortInput()
-    issue = nil
-    return true
-  }
-
   private func submit() {
-    guard isValid, let host, let local = localPort, let remote = input.remotePort else { return }
+    guard valid, let host, let local = input.localPort, let remote = input.remotePort else { return }
     hostsVisible = false
     Task {
       await add(host, local, remote)
-      guard issue == nil else { return }
-      input = PortInput()
-      isAdding = false
+      if issue == nil { input = PortInput() }
     }
   }
 }
 
-// elyx: blocks/ports-popover.elyx#hostItem
 private struct PortHostRow: View {
   let host: CompanionHost
   let isChosen: Bool
@@ -308,40 +246,25 @@ private struct PortHostRow: View {
   var body: some View {
     Button(action: action) {
       HStack(spacing: 8) {
-        IdentityGlyph(icon: .host(local: host.local)).foregroundStyle(glass.secondary)
-        Text(verbatim: host.title).font(CompanionType.label.regular).foregroundStyle(glass.primary)
+        IdentityGlyph(icon: .host(local: host.local), size: 12).foregroundStyle(glass.secondary)
+        Text(verbatim: host.title)
+          .font(isChosen ? CompanionType.caption.medium : CompanionType.caption.regular)
+          .foregroundStyle(glass.primary)
           .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
-        if isChosen { Glyph("check").foregroundStyle(glass.primary) }
-      }.padding(.horizontal, 8).dropdownRow(isActive: hovered)
+        if isChosen { Glyph("check", size: 12).foregroundStyle(glass.primary) }
+      }.padding(.horizontal, 8).frame(height: 28)
+        .glassBox(isChosen ? glass.groupInset : hovered ? glass.hover : .clear, radius: 4)
+        .contentShape(Rectangle())
     }.glassControl().onHover { hovered = $0 }
       .accessibilityAddTraits(isChosen ? .isSelected : [])
   }
 }
 
-// elyx: blocks/ports-popover.elyx#portItemStarting
-private struct PortStartingRow: View {
-  let port: UInt16?
-  @Environment(\.glassPalette) private var glass
-
-  var body: some View {
-    HStack(spacing: 8) {
-      Text(verbatim: port.map(String.init) ?? "").font(CompanionType.label.medium)
-        .foregroundStyle(glass.primary).frame(minWidth: 36, alignment: .leading)
-      Text("Starting…").font(CompanionType.label.regular).foregroundStyle(glass.secondary)
-        .frame(maxWidth: .infinity, alignment: .leading)
-      ActivityDot(.working)
-    }.padding(.horizontal, 8).frame(height: 28)
-  }
-}
-
-/// One forward. Copy and Close show up under the pointer, and Orca's own forwards can't be closed here.
-// elyx: blocks/ports-popover.elyx#portItem
+/// One active forward card with always-visible Open, Copy, and Close/Managed actions.
+// elyx: blocks/ports-popover.elyx#portsPopover.activeList.row4187
 struct PortForwardRow: View {
   let item: PortMapping
-  /// The arrow keys are on it.
-  var isActive = false
   let close: () -> Void
-  @State private var hovered = false
   @Environment(\.glassPalette) private var glass
 
   /// The host, with the port there when it is another one.
@@ -350,27 +273,97 @@ struct PortForwardRow: View {
   }
 
   var body: some View {
-    HStack(spacing: 8) {
-      Text(verbatim: String(item.local)).font(CompanionType.label.medium)
-        .foregroundStyle(glass.primary).fixedSize().frame(minWidth: 36, alignment: .leading)
-      Text(verbatim: Self.service(of: item)).font(CompanionType.label.regular).lineLimit(1)
+    HStack(spacing: 4) {
+      Text(verbatim: ":\(item.local)").font(CompanionType.caption.monoBold)
+        .foregroundStyle(glass.primary).fixedSize()
+      Glyph("arrow-left", size: 12).foregroundStyle(glass.secondary)
+      Text(verbatim: item.target).font(CompanionType.micro.mono).lineLimit(1)
         .truncationMode(.tail).foregroundStyle(glass.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
-      HStack(spacing: 0) {
-        if hovered {
-          IconAction("Copy URL", "copy", size: 12, svg: true) {
-            let board = NSPasteboard.general
-            board.clearContents()
-            board.setString(item.url?.absoluteString ?? item.endpoint, forType: .string)
-          }
-          if item.managed { IconAction("Close Port", "x-close", size: 12, svg: true, action: close) }
-        }
-        IconAction("Open in Browser", "external-open", size: 12, svg: true) {
+      HStack(spacing: 4) {
+        PortRowButton("Open", icon: "external-open", enabled: item.url != nil, kind: .neutral) {
           if let url = item.url { NSWorkspace.shared.open(url) }
-        }.foregroundStyle(hovered ? glass.primary : glass.tertiary).disabled(item.url == nil)
-      }.foregroundStyle(glass.secondary)
-    }.padding(.leading, 8).padding(.trailing, 4).dropdownRow(isActive: hovered || isActive)
-      .onHover { hovered = $0 }.help(item.target)
+        }
+        PortRowButton("Copy", icon: "copy", enabled: true, kind: .neutral) {
+          let board = NSPasteboard.general
+          board.clearContents()
+          board.setString(item.endpoint, forType: .string)
+        }
+        PortRowButton(
+          item.managed ? "Close Forward" : "Managed by Orca", icon: "power-off",
+          enabled: item.managed, kind: item.managed ? .destructive : .disabledOutline
+        ) {
+          if item.managed { close() }
+        }
+      }
+    }.padding(.leading, 12).padding(.trailing, 8).frame(height: 36)
+      .glassBox(glass.sheetSubtle, radius: 8, stroke: glass.subtle)
       .accessibilityElement(children: .contain).accessibilityLabel(item.target)
+  }
+}
+
+private struct PortRowButton: View {
+  enum Kind { case neutral, destructive, disabledOutline }
+
+  let label: String
+  let icon: String
+  let enabled: Bool
+  let kind: Kind
+  let action: () -> Void
+  @State private var hovered = false
+  @Environment(\.glassPalette) private var glass
+
+  init(_ label: String, icon: String, enabled: Bool, kind: Kind, action: @escaping () -> Void) {
+    self.label = label
+    self.icon = icon
+    self.enabled = enabled
+    self.kind = kind
+    self.action = action
+  }
+
+  private var fill: Color {
+    switch kind {
+    case .neutral: hovered && enabled ? glass.sheetHover : glass.sheet
+    case .destructive: glass.errorSoft
+    case .disabledOutline: .clear
+    }
+  }
+
+  private var stroke: Color {
+    switch kind {
+    case .neutral, .disabledOutline: glass.strong
+    case .destructive: glass.increased ? glass.error : .clear
+    }
+  }
+
+  private var foreground: Color {
+    switch kind {
+    case .neutral: hovered && enabled ? glass.primary : glass.secondary
+    case .destructive: glass.error
+    case .disabledOutline: glass.disabled
+    }
+  }
+
+  var body: some View {
+    let borderWidth: CGFloat = glass.increased ? 1 : CompanionLayout.hairline
+    Button(action: action) {
+      Glyph(icon, size: 12).foregroundStyle(foreground)
+        .frame(width: 24, height: 24)
+        .glassBox(fill, radius: 4, stroke: stroke, width: borderWidth)
+        .overlay {
+          if kind == .destructive, hovered, enabled {
+            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(glass.hover)
+              .allowsHitTesting(false)
+          }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+    }.glassControl(disabled: kind == .disabledOutline ? 1 : 0.45)
+      .disabled(!enabled)
+      .onHover { hovered = $0 }
+      .help(label)
+      .accessibilityLabel(label)
+      .overlay {
+        if !enabled { Color.clear.contentShape(Rectangle()).help(label) }
+      }
   }
 }

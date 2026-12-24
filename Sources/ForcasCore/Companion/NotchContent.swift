@@ -22,17 +22,41 @@ public struct NotchContent: Equatable, Sendable {
     page = SlotPage.shown(preferred: preferred, workers: workers, rings: rings.count)
   }
 
-  /// Whoever waits for the person comes first, then Bots at work, then Bots with news. Those that made it
-  /// stand newest first. With nothing to show the latest Bot stays, without a mark.
+  /// Promotes Bots that sent a new reply while folded straight to the front (newest reply first),
+  /// followed by whoever waits for the person, Bots at work, and Bots with news. With nothing active
+  /// the latest Bot stays, without a mark.
   /// - Parameter waiting: Chats in projects that need the person. No other chat of a project gets here.
+  /// - Parameter promotedBots: Bot header targets (`.bot(source:bot:chat: nil)`) ordered newest-reply first.
   public static func avatars(
-    bots: [CompanionRow], waiting: [CompanionRow] = [], limit: Int = 3
+    bots: [CompanionRow], waiting: [CompanionRow] = [], promotedBots: [CompanionTarget] = [],
+    limit: Int = 3
   ) -> [CompanionRow] {
     let recent = bots.sorted { $0.updated > $1.updated }
-    let active = recent.filter { $0.activity != .idle } + waiting.filter { $0.activity == .needsYou }
-    guard !active.isEmpty else { return Array(recent.prefix(1)) }
-    return active.sorted { ($0.activity, $0.updated) > ($1.activity, $1.updated) }
-      .prefix(limit).sorted { $0.updated > $1.updated }
+    var chosen: [CompanionRow] = []
+    var pickedHeaders = Set<CompanionTarget>()
+    for header in promotedBots {
+      guard chosen.count < limit else { break }
+      guard let match = bots.first(where: { $0.id.botHeader == header }),
+        pickedHeaders.insert(header).inserted
+      else { continue }
+      chosen.append(match)
+    }
+    let remaining = limit - chosen.count
+    if remaining > 0 {
+      let restBots = recent.filter { row in
+        guard let header = row.id.botHeader else { return true }
+        return !pickedHeaders.contains(header)
+      }
+      let active = restBots.filter { $0.activity != .idle } + waiting.filter { $0.activity == .needsYou }
+      if !active.isEmpty {
+        let ranked = active.sorted { ($0.activity, $0.updated) > ($1.activity, $1.updated) }
+          .prefix(remaining).sorted { $0.updated > $1.updated }
+        chosen.append(contentsOf: ranked)
+      } else if chosen.isEmpty {
+        chosen.append(contentsOf: recent.prefix(1))
+      }
+    }
+    return chosen
   }
 
   /// The first cards. One further down that is almost used up takes the last place, unless the account there

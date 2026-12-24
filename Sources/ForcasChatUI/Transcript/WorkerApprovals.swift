@@ -256,26 +256,6 @@ struct WorkerApprovalCard: View {
   }
 }
 
-struct WorkerApprovalReceipt: View {
-  let entry: WorkerApprovalEntry
-  let callbacks: ChatCallbacks
-  @Environment(\.glassPalette) private var glass
-
-  var body: some View {
-    HStack(spacing: 8) {
-      WorkerAvatar(agent: entry.worker.agentKind, callbacks: callbacks, size: 16)
-      Text(verbatim: entry.worker.label).fontWeight(.medium).lineLimit(1).truncationMode(.tail)
-      Text(verbatim: entry.approval.summary.tool ?? entry.approval.summary.title)
-        .foregroundStyle(glass.secondary).lineLimit(1).truncationMode(.tail)
-      Spacer(minLength: 0)
-      Text(verbatim: entry.receiptText).foregroundStyle(glass.secondary).layoutPriority(1)
-    }.font(.chat(11)).foregroundStyle(glass.primary)
-      .padding(.horizontal, 12).frame(height: 32)
-      .glassBox(glass.card, radius: 8, stroke: glass.subtle)
-      .help(entry.approval.outcome?.reason ?? entry.approval.summary.title)
-  }
-}
-
 /// One line for the Workers that wait. Their approvals need more room than a small panel has.
 struct CompactApprovals: View {
   let state: ChatWorkerState

@@ -1,6 +1,7 @@
 .mine {
   display: grid; grid-template-columns: minmax(0, 1fr) var(--elyx-size-avatar);
-  align-items: start; justify-items: end; gap: 4px 8px;
+  align-items: start; justify-items: end; gap: 4px var(--fx-avatar-gap);
+  margin-right: calc(var(--fx-avatar-gutter) * -1);
 }
 .mine > span {
   margin-top: 8px; background: var(--elyx-surface-lens);
@@ -154,3 +155,9 @@
 .context a:hover, .context a:focus-visible { text-decoration: underline; }
 .pair small { display: block; margin-bottom: 2px; }
 .pair + .pair { margin-top: 8px; }
+
+:global([data-compact="true"]) .user {
+  max-width: min(300px, 100% - 56px); padding: 7px 10px;
+}
+:global([data-compact="true"]) .dispatch { padding: 8px 10px 10px; }
+:global([data-compact="true"]) .agent { height: 32px; padding: 0 10px; }

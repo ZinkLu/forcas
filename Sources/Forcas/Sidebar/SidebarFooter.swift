@@ -7,6 +7,7 @@ import SwiftUI
 // elyx: blocks/sidebar.elyx#sidebarFooter
 struct SidebarFooter: View {
   let ui: CompanionUI
+  var width: CGFloat = CompanionLayout.sidebar
 
   var body: some View {
     HStack(spacing: 0) {
@@ -16,9 +17,12 @@ struct SidebarFooter: View {
         GlassIconButton("Quick Jump ⌘K", "search", side: 28, action: ui.quickJump)
           .saveAnchor("search", in: ui)
       }
+      .fixedSize()
+      .layoutPriority(2)
       Spacer(minLength: 8)
-      // Usage is asked for its width before the space between them.
-      UsageStrip(ui: ui, center: ui.store.subscriptions).layoutPriority(1)
+      // Usage fills remaining space after the fixed buttons and scrolls cleanly when narrow.
+      UsageStrip(ui: ui, center: ui.store.subscriptions, maxWidth: max(48, width - 96))
+        .layoutPriority(1)
     }
     .glassGroup(spacing: 0)
     .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 8)
@@ -35,13 +39,17 @@ struct UsageStrip: View {
   @ObservedObject var center: SubscriptionCenter
   @ObservedObject private var hover: RailHover
   let rail: Bool
+  let maxWidth: CGFloat
   @State private var frame: CGRect = .zero
   @Environment(\.glassPalette) private var glass
 
-  init(ui: CompanionUI, center: SubscriptionCenter, rail: Bool = false) {
+  init(
+    ui: CompanionUI, center: SubscriptionCenter, rail: Bool = false, maxWidth: CGFloat = UsageStrip.widest
+  ) {
     self.ui = ui
     self.center = center
     self.rail = rail
+    self.maxWidth = maxWidth
     hover = ui.hover
   }
 
@@ -62,7 +70,7 @@ struct UsageStrip: View {
       ViewThatFits(in: .horizontal) {
         capsule(items(entries).frame(minWidth: 48))
         capsule(FadingScroll(axis: .horizontal, leading: 20, trailing: 28) { items(entries) })
-      }.frame(maxWidth: Self.widest, alignment: .trailing)
+      }.frame(maxWidth: maxWidth, alignment: .trailing)
     }
   }
 

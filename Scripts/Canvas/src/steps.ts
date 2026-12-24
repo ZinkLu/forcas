@@ -19,5 +19,8 @@ export type Step = {
   path?: string;
   /** A subagent has a record of its own. */
   agentId?: string;
+  /** Harness identifier for a subagent step, with optional parent-session fallback. */
+  agent?: string;
+  fallbackAgent?: string;
 };
 export type Strip = { id: string; steps: Step[]; summary: string; totals: string; ms?: number };

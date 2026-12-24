@@ -1,8 +1,7 @@
 import Foundation
 import OrcaProtocol
 
-/// The rows of a chat whose steps are folded into strips. The chat page and the native list of the small
-/// panel both start from this, so they always show the same order.
+/// The rows of a chat whose steps are folded into strips for the chat canvas.
 @MainActor
 struct ActivityRows {
   private(set) var rows: [ChatRow] = []
@@ -13,9 +12,9 @@ struct ActivityRows {
 
   init(
     _ segments: [ActivitySegment], rows source: [ChatRow], turn: ChatTurnIndicator,
-    heads: [String: SubagentHead], callbacks: ChatCallbacks
+    heads: [String: SubagentHead], callbacks: ChatCallbacks, scopedAgent: String? = nil
   ) {
-    let chat = conversation(segments, source, heads, callbacks)
+    let chat = conversation(segments, source, heads, callbacks, scopedAgent: scopedAgent)
     rows = WorkerApprovalTimeline.applying(
       turn.workerState.receipts, to: ChatRow.sections(chat, workers: turn.workerState.sessions))
   }
@@ -23,7 +22,7 @@ struct ActivityRows {
   /// Strips stand in as neutral rows while the rows around them are joined.
   private mutating func conversation(
     _ segments: [ActivitySegment], _ source: [ChatRow], _ heads: [String: SubagentHead],
-    _ callbacks: ChatCallbacks
+    _ callbacks: ChatCallbacks, scopedAgent: String?
   ) -> [ChatRow] {
     let known = Dictionary(source.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     var anchored = Set<String>()
@@ -35,7 +34,7 @@ struct ActivityRows {
       switch segment {
       case .stack(let stack):
         let first = stack.steps.first?.item
-        if let first, let agent = first.scope.transcriptAgent, !agent.isEmpty,
+        if let first, let agent = first.scope.transcriptAgent, !agent.isEmpty, agent != scopedAgent,
           !stack.steps.contains(where: { Self.agent($0) == agent })
         {
           if !anchored.contains(agent) { child(agent, first, heads, &result) }
@@ -52,11 +51,15 @@ struct ActivityRows {
         let row = known[item.id]
         // The row can be older than the answer that is on its way.
         let actionable = item.isPendingPrompt && (callbacks.canAnswer?(item) ?? row?.actionable ?? false)
-        if let agent = item.scope.transcriptAgent, !agent.isEmpty, !item.isPendingPrompt {
+        if let agent = item.scope.transcriptAgent, !agent.isEmpty, agent != scopedAgent,
+          !item.isPendingPrompt
+        {
           if !anchored.contains(agent) { child(agent, item, heads, &result) }
           continue
         }
-        result.append(ChatRow(item: item, approvalTool: row?.approvalTool, actionable: actionable))
+        result.append(
+          ChatRow(
+            item: item, approvalTool: row?.approvalTool, images: row?.images ?? [], actionable: actionable))
       }
     }
     return result
@@ -79,16 +82,5 @@ struct ActivityRows {
   private nonisolated static func agent(_ step: ActivityStep) -> String? {
     guard let card = step.item.card, card.name == "subagent" else { return nil }
     return card.body["id"]?.stringValue
-  }
-
-  /// A strip or the text being written already shows that work goes on.
-  static func showsWork(_ segments: [ActivitySegment], turn: ChatTurnIndicator) -> Bool {
-    guard turn.working, let last = segments.last else { return false }
-    switch last {
-    case .stack(let stack): return stack.isRunning
-    case .item(let item):
-      guard case .assistantMessage(let text, let live) = item.kind else { return false }
-      return !text.isEmpty && (live || turn.streamingItem == item.id)
-    }
   }
 }

@@ -58,8 +58,11 @@ struct IslandPose: Equatable {
   /// - Parameter notch: Where the notch rests that this panel unfolds from.
   static func small(_ rect: CGRect, from notch: CGRect, on host: DockHost) -> Self {
     Self(
-      frame: rect, outline: .attached(to: host, radius: CompanionLayout.windowRadius), panel: 1,
-      panelSize: rect.size, host: host, anchor: notch, band: host == .hardware ? notch.height : 0)
+      frame: rect,
+      outline: .init(
+        corners: .flat(host.edge, radius: CompanionLayout.windowRadius), edge: host.edge,
+        shoulder: DockMetrics.shoulder),
+      panel: 1, panelSize: rect.size, host: host, anchor: notch)
   }
 
   static func dragged(_ sample: DockDrag.Sample) -> Self {
@@ -108,8 +111,8 @@ struct IslandPose: Equatable {
   }
 
   func contains(_ point: CGPoint, in canvas: CGRect) -> Bool {
-    // The black fillets next to the physical housing stay clear of system menu items.
-    if host == .hardware, !local(in: canvas).contains(point) { return false }
+    // The collapsed black fillets next to the physical housing stay clear of system menu items.
+    if host == .hardware, openness == 0, !local(in: canvas).contains(point) { return false }
     return outline.path(in: Self.local(footprint, in: canvas)).contains(point)
   }
 
@@ -206,9 +209,14 @@ struct PanelCanvas: View {
     let sample = state.sample
     let pose = sample.pose
     let rect = IslandPose.local(pose.footprint, in: sample.canvas)
-    let ink = pose.host == .menuBar ? state.look.bar ?? scheme : scheme
-    let glass = ForcasChatUI.Glass(ink, contrast: contrast)
+    // Only the collapsed Menu Bar notch adapts to Menu Bar wallpaper ink; expanded panels
+    // (StickyChat, drag preview, and the main window) always follow the system color scheme.
+    let notchInk = pose.host == .menuBar ? state.look.bar ?? scheme : scheme
+    let frostScheme = pose.openness < 0.40 ? notchInk : scheme
+    let chromeGlass = ForcasChatUI.Glass(frostScheme, contrast: contrast)
+    let panelOpacity = fade((pose.panel - 0.40) / 0.60)
     let windowOpacity = fade((pose.companion - 0.40) / 0.60)
+    let sheetOpacity = max(windowOpacity, panelOpacity)
     ZStack(alignment: .topLeading) {
       if let landing = sample.landing {
         let slot = IslandPose.local(landing.footprint, in: sample.canvas)
@@ -218,18 +226,17 @@ struct PanelCanvas: View {
       }
       // Keep the AppKit backdrop outside the glass group. Changing tiers for the window's controls
       // must never replace the notch material while the display link is running.
-      if pose.companion < 1, pose.black < 1 {
+      if pose.companion < 1, pose.panel < 1 || sample.transition, pose.black < 1 {
         IslandFrost(pose: pose)
           .frame(width: rect.width, height: rect.height)
-          .environment(\.colorScheme, ink)
-          .opacity(1 - windowOpacity)
+          .environment(\.colorScheme, frostScheme)
+          .opacity(1 - sheetOpacity)
           .offset(x: rect.minX, y: rect.minY)
           .allowsHitTesting(false).accessibilityHidden(true)
       }
       ZStack(alignment: .top) {
         if pose.companion < 1 {
-          shell(sample, size: rect.size)
-            .environment(\.colorScheme, ink)
+          shell(sample, size: rect.size, notchInk: notchInk)
             .opacity(1 - windowOpacity)
         }
         // Below 0.42 the scene is under 1% opaque. Unmounting there hands its web view to the page
@@ -239,20 +246,25 @@ struct PanelCanvas: View {
           // During a fold the scene keeps its natural, unwarped layout and fades by opacity alone:
           // blur and scale on a live WKWebView force offscreen compositing on every spring frame.
           CompanionScene(ui: ui, viewport: pose.viewport ?? CompanionViewport(ui.companion))
+            .environment(\.isCanvasSlotActive, pose.companion >= pose.panel && pose.companion > 0.42)
             .opacity(windowOpacity)
             .allowsHitTesting(!sample.transition && pose.companion == 1)
             .accessibilityHidden(pose.companion < 1)
         }
       }
       .frame(width: rect.width, height: rect.height)
-      .glassGroup(spacing: 8)
+      // Do not wrap the entire window in a GlassEffectContainer: each toolbar already scopes its own
+      // glassGroup, and a root container hoists ungrouped glass layers above scrims and popover text.
       .environment(\.glassTier, sample.transition && sample.includesCompanion ? .frost : .supported)
       .overlay {
-        if pose.host != .hardware, windowOpacity < 1 || sample.pull > 0 {
+        if pose.black < 1, windowOpacity < 1 || sample.pull > 0 {
           let rim = pose.outline.exposed(in: CGRect(origin: .zero, size: rect.size))
-          let sheen = glass.increased ? 0 : pose.borrowed
-          rim.stroke(glass.glassEdge, lineWidth: glass.increased ? 2 : 2 / scale)
-            .opacity((1 - windowOpacity) * (1 - 0.55 * sheen))
+          let sheen = chromeGlass.increased ? 0 : (pose.openness == 0 ? pose.borrowed : 0)
+          let rimColor =
+            pose.panel > 0 && !chromeGlass.dark && !chromeGlass.increased
+            ? chromeGlass.borderShellOuter : chromeGlass.glassEdge
+          rim.stroke(rimColor, lineWidth: chromeGlass.increased ? 2 : 2 / scale)
+            .opacity((1 - pose.black) * (1 - windowOpacity) * (1 - 0.55 * sheen))
             .overlay {
               if sheen > 0 {
                 rim.stroke(
@@ -261,7 +273,9 @@ struct PanelCanvas: View {
                     startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2 / scale
                 ).opacity(sheen * (1 - windowOpacity))
               }
-              if sample.pull > 0 { rim.stroke(glass.focus.opacity(sample.pull * 0.5), lineWidth: 2) }
+              if sample.pull > 0 {
+                rim.stroke(chromeGlass.focus.opacity(sample.pull * 0.5), lineWidth: 2)
+              }
             }
             .allowsHitTesting(false)
         }
@@ -273,20 +287,16 @@ struct PanelCanvas: View {
     .frame(width: sample.canvas.width, height: sample.canvas.height, alignment: .topLeading)
   }
 
-  private func shell(_ sample: CanvasState.Sample, size: CGSize) -> some View {
+  private func shell(_ sample: CanvasState.Sample, size: CGSize, notchInk: ColorScheme) -> some View {
     let pose = sample.pose
     return ZStack {
       if pose.black > 0 {
-        // Off the housing it turns into glass early, while the shape is still changing.
-        Color.black.opacity(pose.panel > 0 ? pose.black : max(0, (pose.black - 0.6) / 0.4))
+        // Off the housing or unfolding into the light/dark panel, clear black before content fades in.
+        Color.black.opacity(max(0, (pose.black - 0.6) / 0.4))
           .allowsHitTesting(false)
       }
-      if pose.panel > 0, pose.host == .hardware {
-        Color.black.frame(height: pose.band).frame(maxHeight: .infinity, alignment: .top)
-          .allowsHitTesting(false)
-      }
-      if pose.panel > 0 {
-        smallPanel(sample, pose.frame.size)
+      if pose.panel > 0.42 {
+        smallPanel(sample, size)
       }
       if pose.preview > 0 {
         let opacity = fade((pose.preview - 0.40) / 0.60)
@@ -295,6 +305,7 @@ struct PanelCanvas: View {
       }
       if pose.openness < 1 {
         notch(sample)
+          .environment(\.colorScheme, notchInk)
       }
     }
     .frame(width: size.width, height: size.height)
@@ -320,13 +331,20 @@ struct PanelCanvas: View {
     let pose = sample.pose
     let opacity = fade((pose.panel - 0.40) / 0.60)
     let isReady = !sample.transition && pose.panel == 1
-    let band = StickyChat.Band(height: pose.band, housing: state.look.housing)
-    return StickyChat(
-      ui: ui, store: store, session: store.session, band: pose.host == .hardware ? band : nil,
-      ready: isReady
-    )
-    .frame(width: pose.panelSize.width, height: pose.panelSize.height)
-    .scaleEffect(0.96 + 0.04 * opacity)
+    let isVertical = pose.host?.edge.isVertical == true
+    let hShoulder = isVertical ? 0 : DockMetrics.shoulder
+    let vShoulder = isVertical ? DockMetrics.shoulder : 0
+    let footSize = CGSize(
+      width: pose.panelSize.width + 2 * hShoulder, height: pose.panelSize.height + 2 * vShoulder)
+    return ZStack {
+      StickyPanelBackdrop(railWidth: CompanionLayout.rail + hShoulder)
+        .frame(width: footSize.width, height: footSize.height)
+        .allowsHitTesting(false)
+      StickyChat(ui: ui, store: store, session: store.session, ready: isReady)
+        .environment(\.isCanvasSlotActive, pose.panel > pose.companion && pose.panel > 0.42)
+        .frame(width: pose.panelSize.width, height: pose.panelSize.height)
+    }
+    .frame(width: footSize.width, height: footSize.height)
     .frame(width: size.width, height: size.height, alignment: pose.host?.edge.alignment ?? .center)
     .opacity(opacity).allowsHitTesting(isReady).accessibilityHidden(!isReady)
   }
@@ -364,9 +382,9 @@ private struct IslandPreview: View {
             .truncationMode(.tail).padding(16)
         }
       }
-      .background(tier == .solid ? glass.ink(0xFFFFFF, 0x13151A) : .clear)
+      .background(tier == .solid ? glass.ink(0xFFFFFF, 0x13151A) : glass.sheet)
       .overlay(alignment: .leading) {
-        Rectangle().fill(glass.hairline).frame(width: CompanionLayout.hairline).allowsHitTesting(false)
+        Rectangle().fill(glass.sheetEdge).frame(width: CompanionLayout.hairline).allowsHitTesting(false)
       }
     }.frame(width: DockDrag.preview.width, height: DockDrag.preview.height)
       .allowsHitTesting(false).accessibilityHidden(true)
@@ -426,28 +444,24 @@ final class IslandHost: NSHostingView<PanelCanvas> {
     }
   }
 
-  /// The deepest view inside a visible chat web view under the wheel, when the pointer is over one.
+  /// The visible chat web view under the pointer itself. Sending the wheel to the web view (rather
+  /// than an internal subview) enters `CanvasWebView.scrollWheel` so notched wheels over header/input
+  /// chrome smooth identically, and transparent pooled background pages (`alphaValue == 0`) never win.
   private func wheelTargetUnderPointer(_ event: NSEvent) -> NSView? {
-    guard let webView = firstWebView(in: self) else { return nil }
-    let local = webView.convert(event.locationInWindow, from: nil)
-    guard webView.bounds.contains(local) else { return nil }
-    return deepestView(in: webView, at: local)
+    visibleWebView(in: self, windowPoint: event.locationInWindow)
   }
 
-  private func firstWebView(in view: NSView) -> WKWebView? {
-    if let webView = view as? WKWebView, !view.isHidden { return webView }
-    for sub in view.subviews where !sub.isHidden {
-      if let found = firstWebView(in: sub) { return found }
+  private func visibleWebView(in view: NSView, windowPoint: NSPoint) -> WKWebView? {
+    if !view.isHidden, view.alphaValue > 0.01 {
+      for sub in view.subviews.reversed() {
+        if let found = visibleWebView(in: sub, windowPoint: windowPoint) { return found }
+      }
+      if let webView = view as? WKWebView {
+        let local = webView.convert(windowPoint, from: nil)
+        if webView.bounds.contains(local) { return webView }
+      }
     }
     return nil
-  }
-
-  private func deepestView(in view: NSView, at point: NSPoint) -> NSView {
-    for sub in view.subviews.reversed() where !sub.isHidden {
-      let local = sub.convert(point, from: view)
-      if sub.bounds.contains(local) { return deepestView(in: sub, at: local) }
-    }
-    return view
   }
 }
 

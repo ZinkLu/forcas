@@ -70,7 +70,7 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
       } else if mode == .term {
         ui.toggle(.ports)
         try await renderWindow(ui, name: "ports")
-        XCTAssertEqual(ui.overlayFrame.size, .init(width: 240, height: 116))
+        XCTAssertEqual(ui.overlayFrame.size, .init(width: 344, height: 148))
         XCTAssertEqual(ui.overlayFrame.maxX, ui.companion.size.width - 16)
         XCTAssertEqual(ui.overlayFrame.minY, 40)
       }
@@ -173,7 +173,7 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
       mappings: mappings, hosts: hosts, currentHost: "box", starting: false,
       issue: .constant(nil), add: { _, _, _ in XCTFail() }, close: { _ in XCTFail() })
     for scheme in [ColorScheme.light, .dark] {
-      try await capture("port-owners", scheme: scheme, size: CGSize(width: 304, height: 180), view: panel)
+      try await capture("port-owners", scheme: scheme, size: CGSize(width: 408, height: 212), view: panel)
     }
   }
 
@@ -208,11 +208,16 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
   @MainActor
   private func jumpSample() throws -> CompanionSnapshot {
     let bot = try XCTUnwrap(RenderExamples.bots().first)
+    let chat = try XCTUnwrap(bot.rows.first)
     let group = CompanionGroup(
       header: .init(
         bot.id, title: bot.header.title,
         icon: .bot(data: nil, avatar: "🦊", color: "#D3780F"), agent: "claude"),
-      rows: Array(bot.rows.prefix(1)))
+      rows: [
+        .init(
+          chat.id, title: chat.title, icon: .harness("claude"), activity: chat.activity,
+          updated: chat.updated, agent: "claude")
+      ])
     let original = try XCTUnwrap(RenderExamples.projects().first?.branches.first)
     let main = CompanionBranch(
       original.id, title: original.title, host: original.host, rail: original.rail,

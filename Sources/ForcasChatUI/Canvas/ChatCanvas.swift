@@ -1,14 +1,22 @@
 import OrcaProtocol
 import SwiftUI
 
-/// The messages of the main window, drawn by the bundled page in a transparent web view that fills the
-/// whole middle pane. Pages come from the shared LRU pool, so revisiting a chat reuses its live DOM.
-/// The header and composer float above it; `insets` tell the page how much room to leave.
+public extension EnvironmentValues {
+  /// Controls whether a mounted chat view may claim the shared `CanvasPagePool` slot.
+  /// Keeps the main window, StickyChat, and modal subagent/report details strictly mutually exclusive.
+  @Entry var isCanvasSlotActive = true
+}
+
+/// The messages of a chat, drawn by the bundled React page in a transparent web view that fills the
+/// middle pane. Pages come from the shared LRU pool, so revisiting a chat or moving between the main
+/// window and StickyChat reuses its live DOM with zero rebuild and zero flash.
 struct ChatCanvas: View {
   let source: CanvasProjection.Source
   let session: String?
   let isLoaded: Bool
   var insets: CanvasBridge.Insets
+  var isCompact = false
+  var isActive = true
   let entry: CanvasPageEntry
   let details: WorkerPanelPresenter
   @Environment(\.canvasPagePool) private var injectedPool
@@ -26,20 +34,25 @@ struct ChatCanvas: View {
     let pool = injectedPool ?? .shared
     let visuals = hostVisuals ?? localVisuals
     let look = CanvasBridge.Look(
-      isDark: scheme == .dark, hasContrast: contrast == .increased, isSolid: tier == .solid, isPaused: paused)
+      isDark: scheme == .dark, hasContrast: contrast == .increased, isSolid: tier == .solid,
+      isPaused: paused, isCompact: isCompact)
     let lightbox = Binding<CanvasScreen.Lightbox?>(
       get: { screen.lightbox }, set: { screen.lightbox = $0 })
-    CanvasHost(
-      pool: pool, entry: entry, reduceMotion: reduceMotion,
-      update: .init(
-        session: session, isLoaded: isLoaded, source: source, look: look, visuals: visuals,
-        details: details, insets: insets)
-    )
+    ZStack {
+      if isActive {
+        CanvasHost(
+          pool: pool, entry: entry, reduceMotion: reduceMotion,
+          update: .init(
+            session: session, isLoaded: isLoaded, source: source, look: look, visuals: visuals,
+            details: details, insets: insets)
+        )
+      }
+    }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .overlay {
-      if !screen.isRevealed {
+      if isActive, !screen.isRevealed {
         // Appears at once so there is never a half-transparent gap, then cross-fades into the page.
-        CanvasLoadingVeil(insets: insets)
+        CanvasLoadingVeil(insets: insets, isCompact: isCompact)
           .transition(.asymmetric(insertion: .identity, removal: .opacity))
           .allowsHitTesting(true)
       }
@@ -83,13 +96,15 @@ private struct CanvasHost: NSViewRepresentable {
 /// still, so it costs no animation frames and cross-fades into the already settled stream.
 private struct CanvasLoadingVeil: View {
   let insets: CanvasBridge.Insets
+  var isCompact = false
   @Environment(\.glassPalette) private var glass
   @Environment(\.effectiveGlassTier) private var tier
 
   var body: some View {
     GeometryReader { proxy in
-      let column = min(max(0, proxy.size.width - 32), 848)
-      VStack(alignment: .leading, spacing: 20) {
+      let margin: CGFloat = isCompact ? 20 : 32
+      let column = min(max(0, proxy.size.width - margin), 848)
+      VStack(alignment: .leading, spacing: isCompact ? 14 : 20) {
         bubble(alignment: .trailing, width: column * 0.42, lines: [0.76])
         bubble(alignment: .leading, width: column * 0.88, lines: [1, 0.93, 0.52])
         bubble(alignment: .leading, width: column * 0.76, lines: [1, 0.72])
@@ -97,7 +112,7 @@ private struct CanvasLoadingVeil: View {
       }
       .frame(width: proxy.size.width, alignment: .center)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-      .padding(.top, max(32, insets.top + 20))
+      .padding(.top, max(24, insets.top + 16))
     }
     .background(tier == .solid ? glass.ink(0xFFFFFF, 0x13151A) : glass.sheet)
     .accessibilityHidden(true)

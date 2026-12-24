@@ -146,6 +146,7 @@ extension CompanionStore {
     session.cancelCreation()
     selection = target
     previous[mode] = target
+    stickyMemory.recordVisibleSelection(target)
     // A Bot's row carries the selection of its Main Chat, folded or not.
     if let parent, target.mode != .bots || !parent.carries(target) { collapsed.remove(parent.id) }
     terminalSelection = nil
@@ -242,6 +243,7 @@ extension CompanionStore {
     guard request == routeID, !Task.isCancelled else { return }
     selection = actual
     previous[mode] = actual
+    stickyMemory.recordVisibleSelection(actual)
     if let id = actual.session, let source {
       if visible, files.document == nil, session.activeSessionId == id, session.chatReady {
         let stamp = max(

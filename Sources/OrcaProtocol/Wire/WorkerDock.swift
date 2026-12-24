@@ -5,6 +5,20 @@ extension JSONValue {
     self[field]?.stringValue?.nonEmpty
   }
 
+  /// Reads the first non-blank harness identifier across wire aliases.
+  func agentIdentifier(
+    preferring fields: [String] = ["agent", "agentType", "agentKind", "provider", "harness", "backend"]
+  ) -> String? {
+    for field in fields {
+      if let value = self[field]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+        !value.isEmpty
+      {
+        return value
+      }
+    }
+    return nil
+  }
+
   func entries<T>(_ field: String, _ parse: (JSONValue) -> T?) -> [T] {
     self[field]?.arrayValue?.compactMap(parse) ?? []
   }
@@ -108,7 +122,7 @@ public struct WorkerDockEntry: Identifiable, Sendable, Equatable {
     self.source = source
     self.name = name
     self.title = title
-    agent = raw.nonemptyString("agent")
+    agent = raw.agentIdentifier()
     model = raw.nonemptyString("model")
     kind = identity.kind ?? .worker
     state = identity.state

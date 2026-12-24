@@ -63,6 +63,12 @@ public enum CompanionTarget: Hashable, Sendable {
     }
   }
 
+  /// The Bot group header target (`.bot(source:bot:chat: nil)`) for any Bot target.
+  public var botHeader: CompanionTarget? {
+    if case .bot(let source, let bot, _) = self { return .bot(source: source, bot: bot, chat: nil) }
+    return nil
+  }
+
   public var isLeaf: Bool {
     switch self {
     case .bot(_, _, .some), .worktree(_, _, .some), .terminal: true
@@ -215,7 +221,10 @@ public struct IndicatorSnapshot: Equatable, Sendable {
   public let finished: [CompanionTarget]
   public let waitingCount: Int
   public let isIdle: Bool
-  public init(bots: [CompanionGroup], projects: [CompanionGroup], waiting: [CompanionTarget: Int] = [:]) {
+  public init(
+    bots: [CompanionGroup], projects: [CompanionGroup], waiting: [CompanionTarget: Int] = [:],
+    promotedBots: [CompanionTarget] = []
+  ) {
     var botEntries: [CompanionRow] = []
     var faces: [CompanionRow] = []
     var targets: [CompanionTarget] = []
@@ -254,7 +263,7 @@ public struct IndicatorSnapshot: Equatable, Sendable {
         latest.id, title: project.header.title, icon: project.header.icon, activity: .needsYou,
         updated: latest.updated, agent: latest.agent)
     }
-    avatars = NotchContent.avatars(bots: faces, waiting: waitingProjects)
+    avatars = NotchContent.avatars(bots: faces, waiting: waitingProjects, promotedBots: promotedBots)
     targets += agents.filter { $0.activity == .needsYou }.map(\.id)
     done += agents.filter { $0.activity == .unread }.map(\.id)
     bot = botEntries.max(by: { $0.updated < $1.updated })
@@ -284,13 +293,14 @@ public struct CompanionSnapshot: Equatable, Sendable {
 
   public init(
     bots: [CompanionGroup] = [], projects: [CompanionGroup] = [], terminals: [CompanionGroup] = [],
-    hosts: [CompanionHost] = [], waiting: [CompanionTarget: Int] = [:]
+    hosts: [CompanionHost] = [], waiting: [CompanionTarget: Int] = [:],
+    promotedBots: [CompanionTarget] = []
   ) {
     self.bots = bots
     self.projects = projects
     self.terminals = terminals
     self.hosts = hosts
-    indicator = .init(bots: bots, projects: projects, waiting: waiting)
+    indicator = .init(bots: bots, projects: projects, waiting: waiting, promotedBots: promotedBots)
   }
   /// The sticky chat can be summoned with a terminal or an empty group selected.
   public var recentChat: CompanionTarget? {

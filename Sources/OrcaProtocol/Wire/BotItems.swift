@@ -100,7 +100,7 @@ public enum BotItemLink: Equatable, Sendable {
         Worker(
           dispatchId: ref, latest: raw.nonemptyString("latest"), title: raw.nonemptyString("title"),
           state: raw["state"]?.stringValue.flatMap(Worker.State.init) ?? .unknown,
-          agent: raw.nonemptyString("agent"), neverStarted: raw["neverStarted"] == true,
+          agent: raw.agentIdentifier(), neverStarted: raw["neverStarted"] == true,
           startedAt: raw.date("startedAt"), settledAt: raw.date("settledAt"),
           pullRequest: raw["pr"].flatMap(BotItemPullRequest.init)))
     case "pr":

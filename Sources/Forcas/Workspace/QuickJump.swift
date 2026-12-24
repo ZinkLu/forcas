@@ -37,8 +37,9 @@ struct JumpIdentity {
     switch target {
     case .bot(let source, let bot, let chat):
       let group = store.snapshot.bots.first { $0.id == .bot(source: source, bot: bot, chat: nil) }
-      let agent = group?.rows.first { $0.id == target }?.agent ?? group?.header.agent
-      if chat != nil, let agent {
+      let isMain = chat == nil || group?.main?.id == target
+      let agent = group?.entries.first { $0.id == target }?.agent ?? (isMain ? group?.header.agent : nil)
+      if chat != nil {
         icon = .harness(agent)
       } else {
         avatar = group?.header

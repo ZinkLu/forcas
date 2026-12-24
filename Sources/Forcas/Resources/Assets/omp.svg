@@ -1,3 +1,5 @@
-<svg viewBox="7.82418 10.82418 48.35165 48.35165" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor">
-  <path d="M10 14h44v9H43v33h-9V23h-9v22h-9V23H10z" />
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+  <g transform="translate(-0.7719 -1.96927) scale(0.39912)">
+    <path d="M10 14h44v9H43v33h-9V23h-9v22h-9V23H10z" />
+  </g>
 </svg>

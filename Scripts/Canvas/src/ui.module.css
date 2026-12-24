@@ -55,7 +55,13 @@
   border-radius: var(--elyx-radius-avatar); background: var(--elyx-surface-sheet);
 }
 .avatar[data-bare] { width: var(--elyx-size-icon); height: var(--elyx-size-icon); background: none; }
-.avatar i { width: var(--elyx-size-icon); height: var(--elyx-size-icon); background: var(--elyx-ink-agent-icon); }
+.avatar i {
+  display: block; width: var(--elyx-size-icon); height: var(--elyx-size-icon); background: var(--elyx-ink-agent-icon);
+  -webkit-mask-position: center; -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat;
+  mask-position: center; mask-size: contain; mask-repeat: no-repeat;
+}
+.avatar[data-bare][data-running] i { background: var(--elyx-accent-running); }
+.avatar[data-bare][data-failed] i { background: var(--elyx-accent-error); }
 
 .banner {
   display: grid; grid-template-columns: 12px minmax(0, 1fr) fit-content(60%); align-items: center; column-gap: 8px;
@@ -63,8 +69,9 @@
   box-shadow: inset 0 0 0 1px var(--elyx-accent-needs-you-border); font-size: var(--elyx-typeSize-label);
   line-height: var(--fx-line-label);
 }
+.banner[data-bare] { grid-template-columns: minmax(0, 1fr) fit-content(60%); }
 .banner[data-tone="error"] { box-shadow: inset 0 0 0 1px rgb(from var(--elyx-accent-error) r g b / .32); }
-.banner > div:nth-child(2) { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.banner > .body { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .banner b { font-weight: 500; }
 .banner small {
   font-size: var(--elyx-typeSize-caption); line-height: var(--fx-line-caption); color: var(--elyx-ink-secondary);

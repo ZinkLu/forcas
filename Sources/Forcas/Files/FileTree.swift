@@ -105,7 +105,7 @@ struct FileTree: View {
   private var rows: FileRows { FileRows(query.isEmpty ? explorer.visibleFiles : matches) }
 
   private var header: some View {
-    HStack(spacing: 6) {
+    HStack(spacing: 4) {
       if searching {
         HStack(spacing: 4) {
           Glyph("search").foregroundStyle(glass.tertiary)
@@ -131,7 +131,7 @@ struct FileTree: View {
           }
           Spacer(minLength: 0)
         }.frame(maxHeight: .infinity).contentShape(Rectangle()).windowDrag(ui).transition(.opacity)
-        drawerActions
+        drawerActions.fixedSize()
       }
     }
     .glassGroup(spacing: 6)

@@ -65,12 +65,12 @@ export const DividerLine = memo(({ m }: { m: Divider }) => {
 });
 
 // elyx: blocks/message-cards.elyx#turnReceipt, #turnStopped, #turnInterrupted
-export const NoticeLine = memo(({ m }: { m: Notice }) => {
+export const NoticeLine = memo(({ m, rail }: { m: Notice; rail?: boolean }) => {
   const icon = m.icon === "minus" ? "circle-stop" : m.icon === "check" ? "app-window"
     : m.icon === "alert-circle" && !m.failed ? "triangle-alert" : m.icon;
   return (
-    <div className={s.notice} data-failed={m.failed || undefined}>
-      {icon && <EventGlyph name={icon} tone={m.failed ? "accent-error" : undefined} />}<span>{m.text}</span>
+    <div className={s.notice} data-failed={m.failed || undefined} data-rail={rail || undefined}>
+      {!rail && icon && <EventGlyph name={icon} tone={m.failed ? "accent-error" : undefined} />}<span>{m.text}</span>
     </div>
   );
 });
@@ -82,13 +82,13 @@ const Count = ({ add, del }: { add?: number; del?: number }) => (
   </>
 );
 // elyx: blocks/message-cards.elyx#turnChanges, #turnChangesExpanded
-export const ChangesStrip = memo(({ id, m }: { id: string; m: Changes }) => {
+export const ChangesStrip = memo(({ id, m, rail }: { id: string; m: Changes; rail?: boolean }) => {
   const [open, setOpen] = useState(() => store.isOpen(id));
   const toggle = () => { store.open(id, !open); fold(() => setOpen(!open)); };
   return (
     <div className={s.changes}>
       <button type="button" className={`${s.strip} chrome`} aria-expanded={open} onClick={toggle}>
-        <Glyph name="diff-file" /><span>{m.summary}</span><Count add={m.add} del={m.del} />
+        {!rail && <Glyph name="diff-file" />}<span>{m.summary}</span><Count add={m.add} del={m.del} />
         <Glyph name="chevron-right" tone="ink-tertiary" />
       </button>
       {open && m.files.map((f, i) => (
@@ -127,7 +127,7 @@ function ItemLine({ text }: { text: string }) {
   );
 }
 
-function ItemUpdate({ m, open, toggle }: { m: Card; open: boolean; toggle: () => void }) {
+function ItemUpdate({ m, open, toggle, rail }: { m: Card; open: boolean; toggle: () => void; rail?: boolean }) {
   const lines = m.lines.filter(line => line.trim() && line !== m.title);
   const first = parseItemLine(lines[0] ?? "");
   const title = first && !open ? `${first.number} · ${first.title}` : m.title;
@@ -135,7 +135,7 @@ function ItemUpdate({ m, open, toggle }: { m: Card; open: boolean; toggle: () =>
   return (
     <div className={s.update}>
       <button type="button" className={`${s.title} chrome`} aria-expanded={open} onClick={toggle}>
-        <EventGlyph name="notebook-pen" running={m.state?.mark === "working"} />
+        {!rail && <EventGlyph name="notebook-pen" running={m.state?.mark === "working"} />}
         {state && <Status badge={state} />}
         <b>{title}</b>
         <Glyph name="chevron-right" tone="ink-tertiary" />
@@ -145,17 +145,21 @@ function ItemUpdate({ m, open, toggle }: { m: Card; open: boolean; toggle: () =>
   );
 }
 
-export const CardLine = memo(({ id, m }: { id: string; m: Card }) => {
+export const CardLine = memo(({ id, m, rail }: { id: string; m: Card; rail?: boolean }) => {
   const failed = isFailedCard(m);
   const [open, setOpen] = useState(() => (failed && !isItemUpdate(m)) || store.isOpen(id)), more = m.lines.length > 0;
   const toggle = () => { store.open(id, !open); fold(() => setOpen(!open)); };
-  if (isItemUpdate(m)) return <ItemUpdate m={m} open={open} toggle={toggle} />;
+  if (isItemUpdate(m)) return <ItemUpdate m={m} open={open} toggle={toggle} rail={rail} />;
+  const running = m.state?.mark === "working";
+  const lead = <EventGlyph name={cardIcon(m)} running={running} />;
   return (
-    <div className={s.card} data-host={m.host || undefined}>
+    <div className={s.card} data-host={m.host || undefined} data-rail={rail || undefined}>
       <div>
         <button type="button" className={`${s.title} chrome`} disabled={!more} aria-expanded={more ? open : undefined}
           onClick={toggle}>
-          <EventGlyph name={cardIcon(m)} running={m.state?.mark === "working"} /><span>{m.title}</span>
+          {!rail && (m.agent || m.fallbackAgent
+            ? <Avatar agent={m.agent} fallbackAgent={m.fallbackAgent} bare running={running} failed={failed} fallback={lead} />
+            : lead)}<span>{m.title}</span>
           {m.state && <Status badge={m.state} plain />}
           {more && <Glyph name="chevron-right" tone="ink-tertiary" />}
         </button>
@@ -168,9 +172,9 @@ export const CardLine = memo(({ id, m }: { id: string; m: Card }) => {
 
 // elyx: blocks/message-cards.elyx#recoveryCard, #failureRecoveryCard, #usageResume, #interruptedResume, #unknownCard
 /** Something has to be done before the chat goes on. The main button stands last, on the far right. */
-export const AttentionCard = memo(({ id, m }: { id: string; m: Attention }) => (
-  <Banner tone={m.tone} title={m.title} detail={m.detail}
-    icon={m.title.split(" · ", 1)[0] === "Sign in required" ? <EventGlyph name="lock-keyhole" />
+export const AttentionCard = memo(({ id, m, rail }: { id: string; m: Attention; rail?: boolean }) => (
+  <Banner tone={m.tone} title={m.title} detail={m.detail} bare={rail}
+    icon={rail ? undefined : m.title.split(" · ", 1)[0] === "Sign in required" ? <EventGlyph name="lock-keyhole" />
       : m.title.split(" · ", 1)[0] === "Rate limit reached" ? <EventGlyph name="gauge" /> : undefined}>
     <Buttons small choices={m.buttons} onChoose={choice => post({ action: "choose", itemId: id, choice })} />
   </Banner>

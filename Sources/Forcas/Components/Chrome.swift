@@ -24,9 +24,9 @@ struct CompanionLayout: Equatable {
   /// The bottom of the sidebar with its two buttons and Usage.
   static let footer: CGFloat = 44
   static let drawerExpansion: CGFloat = 216
-  static let rail: CGFloat = 36
-  static let sidebar: CGFloat = 240
-  static let drawer: CGFloat = 208
+  static let rail: CGFloat = CompanionColumnSizing.rail
+  static let sidebar: CGFloat = CompanionColumnSizing.sidebarDefault
+  static let drawer: CGFloat = CompanionColumnSizing.drawerDefault
   static let hairline: CGFloat = 0.5
   static let windowRadius: CGFloat = 24
   var minimal: Bool
@@ -34,13 +34,21 @@ struct CompanionLayout: Equatable {
   /// The size of a centered window, or of one that the person pulled. Its columns take their room from
   /// each other.
   var enlarged: CGSize?
+  var preferredSidebar: CGFloat = CompanionColumnSizing.sidebarDefault
+  var preferredDrawer: CGFloat = CompanionColumnSizing.drawerDefault
 
   var size: CGSize {
     enlarged
       ?? .init(width: (minimal ? 720 : 864) + (files ? Self.drawerExpansion : 0), height: Self.height)
   }
-  var leading: CGFloat { minimal ? Self.rail : Self.sidebar }
-  var center: CGFloat { size.width - leading - (files ? Self.drawer : 0) }
+  var columns: CompanionColumnSizing.Resolved {
+    CompanionColumnSizing.resolve(
+      totalWidth: size.width, minimal: minimal, files: files,
+      preferredSidebar: preferredSidebar, preferredDrawer: preferredDrawer)
+  }
+  var leading: CGFloat { columns.leading }
+  var drawer: CGFloat { columns.drawer }
+  var center: CGFloat { columns.center }
 
   /// The top of a popover beside a row. It stays 8 pt inside the window, whatever its height.
   func popoverTop(_ proposed: CGFloat, height: CGFloat) -> CGFloat {
@@ -53,27 +61,63 @@ struct CompanionViewport: Equatable {
   let size: CGSize
   let leading: CGFloat
   let drawer: CGFloat
+  let expandedSidebar: CGFloat
+  let expandedDrawer: CGFloat
+  let railOpacity: CGFloat
 
   init(_ layout: CompanionLayout, size: CGSize? = nil) {
-    self.size = size ?? layout.size
-    leading = layout.leading
-    drawer = layout.files ? CompanionLayout.drawer : 0
+    let actualSize = size ?? layout.size
+    let resolved = CompanionColumnSizing.resolve(
+      totalWidth: actualSize.width, minimal: layout.minimal, files: layout.files,
+      preferredSidebar: layout.preferredSidebar, preferredDrawer: layout.preferredDrawer)
+    self.size = actualSize
+    leading = resolved.leading
+    drawer = resolved.drawer
+    expandedSidebar = resolved.expandedSidebar
+    expandedDrawer = resolved.expandedDrawer
+    railOpacity = layout.minimal ? 1 : 0
   }
 
-  private init(size: CGSize, leading: CGFloat, drawer: CGFloat) {
+  init(
+    size: CGSize, leading: CGFloat, drawer: CGFloat,
+    expandedSidebar: CGFloat, expandedDrawer: CGFloat, railOpacity: CGFloat
+  ) {
     self.size = size
     self.leading = leading
     self.drawer = drawer
-  }
-
-  var railOpacity: CGFloat {
-    (CompanionLayout.sidebar - leading) / (CompanionLayout.sidebar - CompanionLayout.rail)
+    self.expandedSidebar = expandedSidebar
+    self.expandedDrawer = expandedDrawer
+    self.railOpacity = railOpacity
   }
 
   func interpolated(to next: Self, size: CGSize, progress: CGFloat, screen: DisplayGeometry) -> Self {
-    .init(
-      size: size, leading: screen.pixel(leading + (next.leading - leading) * progress),
-      drawer: screen.pixel(drawer + (next.drawer - drawer) * progress))
+    let nextLeading = max(CompanionLayout.rail, screen.pixel(leading + (next.leading - leading) * progress))
+    let nextDrawer = max(0, screen.pixel(drawer + (next.drawer - drawer) * progress))
+    let nextRail = max(0, min(1, railOpacity + (next.railOpacity - railOpacity) * progress))
+    let nextExpandedSidebar: CGFloat
+    if next.railOpacity > railOpacity {
+      nextExpandedSidebar = expandedSidebar
+    } else if next.railOpacity < railOpacity {
+      nextExpandedSidebar = next.expandedSidebar
+    } else if nextRail == 0 {
+      nextExpandedSidebar = max(CompanionColumnSizing.sidebarMin, nextLeading)
+    } else {
+      nextExpandedSidebar = next.expandedSidebar
+    }
+    let nextExpandedDrawer: CGFloat
+    if drawer > 0 && next.drawer == 0 {
+      nextExpandedDrawer = expandedDrawer
+    } else if drawer == 0 && next.drawer > 0 {
+      nextExpandedDrawer = next.expandedDrawer
+    } else if drawer > 0 && next.drawer > 0 {
+      nextExpandedDrawer = max(CompanionColumnSizing.drawerMin, nextDrawer)
+    } else {
+      nextExpandedDrawer = next.expandedDrawer
+    }
+    return .init(
+      size: size, leading: nextLeading, drawer: nextDrawer,
+      expandedSidebar: nextExpandedSidebar, expandedDrawer: nextExpandedDrawer,
+      railOpacity: nextRail)
   }
 }
 

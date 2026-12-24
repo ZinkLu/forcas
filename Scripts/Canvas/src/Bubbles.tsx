@@ -117,13 +117,17 @@ const Older = ({ list }: { list: Mail[] }) => list.map((m, i) => (
 
 // elyx: blocks/message-cards.elyx#dispatchCard, #dispatchFailed
 /** What a Bot or an Agent gave to a Worker. It belongs to the Agent's side, so it is a strip, not a bubble. */
-export const DispatchCard = memo(({ id, m }: { id: string; m: Dispatch }) => {
+export const DispatchCard = memo(({ id, m, rail }: { id: string; m: Dispatch; rail?: boolean }) => {
   const [open, setOpen] = useState(() => store.isOpen(id));
   const toggle = () => { store.open(id, !open); fold(() => setOpen(!open)); };
+  const running = m.badge?.mark === "working", failed = m.badge?.mark === "failed";
+  const lead = <EventGlyph name="send-horizontal" running={running} />;
   return (
     <div className={s.dispatch}>
       <header className="chrome">
-        <EventGlyph name="send-horizontal" running={m.badge?.mark === "working"} /><span>{m.label}</span><b>{m.name}</b>
+        {!rail && (m.agent
+          ? <Avatar agent={m.agent} bare running={running} failed={failed} fallback={lead} />
+          : lead)}<span>{m.label}</span><b>{m.name}</b>
         {m.chips.length > 0 && <em>for {m.chips.map(c => `#${c.number}`).join(", ")}</em>}
         <i />
         {m.badge && <Status badge={m.badge} />}<small>{m.time}</small>
@@ -187,18 +191,24 @@ export const WorkerReport = memo(({ id, m }: { id: string; m: Report }) => {
 });
 
 // elyx: blocks/message-cards.elyx#subagentCard
-export const SubagentRow = memo(({ m }: { m: Subagent }) => (
-  <button type="button" className={`${s.agent} chrome`}
-    onClick={() => post({ action: "openAgent", agentId: m.agentId })}>
-    <EventGlyph name="bot-message-square" running={m.badge?.mark === "working"} /><b>{m.title}</b>{m.detail && <span>{m.detail}</span>}<i />
-    {m.badge && <Status badge={m.badge} plain />}{m.tokens && <small>{m.tokens}</small>}
-    <Glyph name="chevron-right" tone="ink-tertiary" />
-  </button>
-));
+export const SubagentRow = memo(({ m, rail }: { m: Subagent; rail?: boolean }) => {
+  const running = m.badge?.mark === "working", failed = m.badge?.mark === "failed";
+  const lead = <EventGlyph name="bot-message-square" running={running} />;
+  return (
+    <button type="button" className={`${s.agent} chrome`}
+      onClick={() => post({ action: "openAgent", agentId: m.agentId })}>
+      {!rail && (m.agent || m.fallbackAgent
+        ? <Avatar agent={m.agent} fallbackAgent={m.fallbackAgent} bare running={running} failed={failed} fallback={lead} />
+        : lead)}<b>{m.title}</b>{m.detail && <span>{m.detail}</span>}<i />
+      {m.badge && <Status badge={m.badge} plain />}{m.tokens && <small>{m.tokens}</small>}
+      <Glyph name="chevron-right" tone="ink-tertiary" />
+    </button>
+  );
+});
 
 // elyx: blocks/message-cards.elyx#inlineVisualTrigger, #inlineVisualHover
 /** A page the Agent drew. It never runs in here: a click opens it in a window of its own. */
-export const PreviewTrigger = memo(({ p }: { p: Visual }) => {
+export const PreviewTrigger = memo(({ p, rail }: { p: Visual; rail?: boolean }) => {
   const [open, setOpen] = useState(false), dismiss = useRef(() => setOpen(false));
   const change = (next: boolean) => { setOpen(next); menu(next, dismiss.current); };
   return (
@@ -208,7 +218,7 @@ export const PreviewTrigger = memo(({ p }: { p: Visual }) => {
           type="button" className={`${s.preview} chrome`}
           onClick={() => { change(false); post({ action: "openPreview", file: p.file, title: p.title }); }}
         >
-          <EventGlyph name="image" /><b>{p.title}</b><small>{p.format}</small>
+          {!rail && <EventGlyph name="image" />}<b>{p.title}</b><small>{p.format}</small>
           <Glyph name="external-open" tone="ink-tertiary" />
         </button>
       </HoverCard.Trigger>

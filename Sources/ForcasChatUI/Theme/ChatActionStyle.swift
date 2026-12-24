@@ -61,3 +61,17 @@ struct OpenInOrca: View {
     Button("Open in Orca", action: action).buttonStyle(ChatActionStyle(size)).fixedSize()
   }
 }
+
+let disclosureSpring = Animation.spring(response: 0.22, dampingFraction: 0.9)
+
+struct ChatChevron: View {
+  let expanded: Bool
+  @Environment(\.glassPalette) private var glass
+
+  var body: some View {
+    Image(systemName: "chevron.right").font(.system(size: 9))
+      .frame(width: 12, height: 12)
+      .rotationEffect(.degrees(expanded ? 90 : 0))
+      .foregroundStyle(glass.tertiary).accessibilityHidden(true)
+  }
+}

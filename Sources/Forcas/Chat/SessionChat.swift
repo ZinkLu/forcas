@@ -89,23 +89,15 @@ struct SessionChat: View {
       ) {
         // Only the composer resets its identity per draft. Keeping the transcript and its pooled
         // WebView container above this boundary avoids tearing the view down on session switches.
-        if isCompact {
-          QuickDock(
-            ui: ui, session: session, draft: draft, promptOwnsFocus: promptOwnsFocus,
-            isReady: isReady
-          )
-          .id(ObjectIdentifier(draft))
-        } else {
-          SessionComposerDock(
-            ui: ui, session: session, draft: draft, taskItem: taskItem,
-            promptOwnsFocus: promptOwnsFocus
-          )
-          .id(ObjectIdentifier(draft))
-        }
+        SessionComposerDock(
+          ui: ui, session: session, draft: draft, taskItem: isCompact ? nil : taskItem,
+          promptOwnsFocus: promptOwnsFocus, isCompact: isCompact, isReady: isReady
+        )
+        .id(ObjectIdentifier(draft))
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .environment(
-        \.canvasTopChromeInset, isCompact ? 0 : max(headerInset, topFloatingBottom))
+        \.canvasTopChromeInset, isCompact ? headerInset : max(headerInset, topFloatingBottom))
 
       if !isCompact {
         // Top notices float over the canvas right below the floating header. Their measured bottom
@@ -189,8 +181,6 @@ private struct SessionTranscriptPane<Dock: View>: View {
   let requestRewind: (ChatRewindRequest) -> Void
   @ViewBuilder let dock: () -> Dock
   @Environment(\.allowsRuntimeRequests) private var runtime
-  /// `defaults write ai.forcas.app chatCanvas -bool NO` brings the native list back, to compare the two.
-  @AppStorage("chatCanvas") private var drawsCanvas = true
 
   var body: some View {
     let presentation = QueuePresentation(
@@ -198,7 +188,7 @@ private struct SessionTranscriptPane<Dock: View>: View {
     ChatTranscript(
       rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: taskItem?.id,
       queue: presentation, queueActions: .chat(session: session, draft: draft),
-      segments: isCompact || (runtime && drawsCanvas) ? session.segments : nil, isCompact: isCompact
+      segments: session.segments, isCompact: isCompact
     ).composerDock(
       transcriptID: transcriptID, tailReady: tailReady, canvasKey: canvasKey, content: dock)
   }
@@ -210,11 +200,10 @@ private struct SessionTranscriptPane<Dock: View>: View {
     let start = status?.statusStartedAt.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0 / 1000) : nil }
     var indicator = ChatTurnIndicator(
       working: running, activity: live.activity, start: start, streamingItem: live.append?.item)
+    indicator.agent =
+      session.followUpAgent ?? session.activeSessionStatus?.publishedAgent ?? ui.store.panelAgent
     indicator.workerState = workerState
     indicator.roster = ChatWorker.active(in: session.chatItems, roster: session.chat.subagentRoster)
-    if let append = live.append {
-      indicator.append = InkAppend(count: append.count, arrived: append.arrived)
-    }
     // The store projects bot answers before grouping tools and preserves project prose.
     indicator.suppressBotMarkers = false
     return indicator
@@ -391,6 +380,8 @@ struct SessionComposerDock: View {
   @Bindable var draft: ChatDraft
   let taskItem: OrcaChatItem?
   let promptOwnsFocus: Bool
+  var isCompact = false
+  var isReady = true
   @Environment(\.allowsRuntimeRequests) private var runtime
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -412,6 +403,8 @@ struct SessionComposerDock: View {
       transcript: session.chatReady || !session.presentedRows.isEmpty)
     let hasSummaries =
       feedback != nil || taskItem != nil || !presentation.composer.isEmpty || draft.editor != nil
+    let bottomPadding: CGFloat =
+      session.transcriptOnly ? (hasSummaries ? (isCompact ? 12 : 16) : 0) : (isCompact ? 10 : 12)
     VStack(spacing: 8) {
       if hasSummaries {
         ChatDockSummaries {
@@ -429,7 +422,8 @@ struct SessionComposerDock: View {
           text: $draft.composerText, state: composer, actions: actions, promptOwnsFocus: promptOwnsFocus)
       }
     }
-    .padding(.horizontal, 16).padding(.bottom, session.transcriptOnly ? (hasSummaries ? 16 : 0) : 12)
+    .padding(.horizontal, isCompact ? 12 : 16)
+    .padding(.bottom, bottomPadding)
     .animation(
       reduceMotion ? nil : .snappy(duration: 0.24, extraBounce: 0),
       value: SummaryShape(
@@ -463,7 +457,7 @@ struct SessionComposerDock: View {
     state.textAttachments = draft.textAttachments.map {
       .init(id: $0.id, title: "Pasted text · \($0.text.utf8.count / 1024) KB")
     }
-    state.focusRequest = ui.composerFocus
+    state.focusRequest = isReady ? ui.composerFocus : nil
     state.contextUsage = draft.contextUsage
     return state
   }
@@ -603,5 +597,22 @@ private extension QueueActions {
     output.edit = { [session, draft] in session.editQueued($0, in: draft) }
     if session.canResumeQueue { output.resume = { [session, draft] in await session.resumeQueue(draft) } }
     return output
+  }
+}
+
+extension ForcasStore {
+  /// What Return and Send do with this draft, in both the main window and the sticky panel.
+  func quickState(of draft: ChatDraft) -> ChatComposerState {
+    var state = ChatComposerState()
+    let actions = replyActions
+    state.editable = draft === activeDraft && chatGate.editable
+    state.working = isActiveSessionWorking
+    state.waiting = waitingForAction
+    state.canSend = !state.working && canSubmit(.message)
+    state.canQueue = canSubmit(.queue)
+    state.canSteer = canSubmit(.steer)
+    state.offersQueue = actions.queue
+    state.offersSteer = actions.steer
+    return state
   }
 }

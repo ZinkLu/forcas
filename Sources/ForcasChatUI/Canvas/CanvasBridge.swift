@@ -97,6 +97,43 @@ final class CanvasWebView: WKWebView {
     menu.items.removeAll { !Self.kept.contains($0.identifier?.rawValue ?? "") }
   }
 
+  /// Trackpads and Magic Mice have precise deltas and keep WebKit's native scroll and inertia. Only a
+  /// notched mouse (`hasPreciseScrollingDeltas == false`) takes the page's smooth-wheel animation, and
+  /// it is consumed here so WebKit never dispatches a second native notch for it. Header/input wheels
+  /// forwarded by `IslandHost` arrive here with the same window point and take the same path.
+  override func scrollWheel(with event: NSEvent) {
+    guard !event.hasPreciseScrollingDeltas, event.momentumPhase.isEmpty,
+      !event.modifierFlags.contains(.control), !event.modifierFlags.contains(.command)
+    else {
+      super.scrollWheel(with: event)
+      return
+    }
+    let rawX = -event.scrollingDeltaX
+    let rawY = -event.scrollingDeltaY
+    guard rawX.isFinite, rawY.isFinite, !isHidden, window != nil else {
+      super.scrollWheel(with: event)
+      return
+    }
+    let dx = min(120, max(-120, rawX))
+    let dy = min(120, max(-120, rawY))
+    guard dx != 0 || dy != 0 else {
+      super.scrollWheel(with: event)
+      return
+    }
+    let local = convert(event.locationInWindow, from: nil)
+    let x = local.x - bounds.minX
+    let y = isFlipped ? local.y - bounds.minY : bounds.maxY - local.y
+    let shift = event.modifierFlags.contains(.shift) ? "true" : "false"
+    let args =
+      "\(Self.jsNumber(dx)), \(Self.jsNumber(dy)), \(Self.jsNumber(x)), \(Self.jsNumber(y)), \(shift)"
+    evaluateJavaScript("window.forcas?.wheel?.(\(args));", completionHandler: nil)
+  }
+
+  private static func jsNumber(_ value: CGFloat) -> String {
+    guard value.isFinite else { return "0" }
+    return String(Double(value))
+  }
+
   /// WebKit has no public way to leave out the background of a `WKWebView`. This is the only place that
   /// uses the private one, and without it the page is only less transparent.
   func clearBackground() {
@@ -114,11 +151,12 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     var hasContrast = false
     var isSolid = false
     var isPaused = false
+    var isCompact = false
 
     var op: JSONValue {
       [
         "op": "environment", "theme": .string(isDark ? "dark" : "light"), "contrast": .bool(hasContrast),
-        "solid": .bool(isSolid), "paused": .bool(isPaused)
+        "solid": .bool(isSolid), "paused": .bool(isPaused), "compact": .bool(isCompact)
       ]
     }
   }
@@ -194,6 +232,9 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   private var readItems: [String: ItemKey] = [:]
   private var readOutputs: [String: OrcaChatItem] = [:]
   private var icons: [String: String] = [:]
+  private var missingIcons: Set<String> = []
+  private var sentIcons: Set<String> = []
+  private var loadingIcons: Set<String> = []
   /// Pictures that the page asked for before the chat was connected.
   private var waitingImages: [(key: String, text: String?)] = []
   /// Pictures that a text names, by the keys of the page.
@@ -256,6 +297,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     sent = nil
     sentLook = nil
     sentInsets = nil
+    sentIcons = []
     if isBackgrounded { queueBackground(true) }
     if screen.isRevealed {
       Task { [weak self] in self?.screen.isRevealed = false }
@@ -301,6 +343,8 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     linkedImages = [:]
     readItems = [:]
     readOutputs = [:]
+    sentIcons = []
+    loadingIcons = []
     offered = []
     memory = .init()
     isPainted = false
@@ -335,6 +379,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     offered = []
     readItems = [:]
     readOutputs = [:]
+    sentIcons = []
     waitingImages = []
     linkedImages = [:]
     isWaitingForOlder = false
@@ -431,9 +476,19 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         ])
         sentLook = nil
         sentInsets = nil
+        sentIcons = []
         isWaitingForOlder = false
       }
       if !isWaitingForOlder { sentOlder = canLoadOlder }
+      for agent in next.iconAgents.sorted() where !sentIcons.contains(agent) {
+        if let cached = icons[agent] {
+          ops.append(["op": "asset", "key": .string("agent:" + agent), "src": .string(cached)])
+          sentIcons.insert(agent)
+        } else if missingIcons.contains(agent) {
+          ops.append(["op": "asset", "key": .string("agent:" + agent), "src": .null])
+          sentIcons.insert(agent)
+        }
+      }
       if let reveal, let row = next.places[reveal] {
         ops.append(["op": "reveal", "id": .string(row)])
         self.reveal = nil
@@ -562,6 +617,20 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 
   private func readMissing(_ next: CanvasProjection) {
     let session = token
+    if let callbacks {
+      for agent in next.iconAgents.sorted()
+      where icons[agent] == nil && !missingIcons.contains(agent) && !loadingIcons.contains(agent) {
+        loadingIcons.insert(agent)
+        Task { [weak self] in
+          let picture = await self?.icon(agent, callbacks)
+          guard let self else { return }
+          loadingIcons.remove(agent)
+          guard session == token else { return }
+          sentIcons.insert(agent)
+          deliver("agent:" + agent, picture)
+        }
+      }
+    }
     if let read = callbacks?.viewDetails {
       for item in next.wanted where readOutputs[item.id] != item {
         readOutputs[item.id] = item
@@ -635,6 +704,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         if let text { picture = await self?.icon(text, callbacks) }
       }
       guard let self, session == token else { return }
+      if kind == .icon, let text { sentIcons.insert(text) }
       deliver(key, picture)
     }
   }
@@ -650,12 +720,16 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 
   private func icon(_ agent: String, _ callbacks: ChatCallbacks) async -> CanvasPicture? {
     if let known = icons[agent] { return CanvasPicture(source: known) }
-    guard let icon = await callbacks.workerIcon?(agent, 16) else { return nil }
-    // The page uses it as a mask, so only its shape matters.
+    if missingIcons.contains(agent) { return nil }
+    guard let icon = await callbacks.workerIcon?(agent, 16) else {
+      missingIcons.insert(agent)
+      return nil
+    }
+    // The page uses it as a mask, so only its shape matters. Scale 4 matches GlyphCache's 4x bitmap.
     let renderer = ImageRenderer(
       content: icon.resizable().renderingMode(.template).interpolation(.high).scaledToFit()
         .frame(width: 16, height: 16).foregroundStyle(.black))
-    renderer.scale = 3
+    renderer.scale = 4
     guard let image = renderer.cgImage, let picture = await CanvasPicture.png(image) else { return nil }
     icons[agent] = picture.source
     return picture
@@ -696,6 +770,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       sent = nil
       sentLook = nil
       sentInsets = nil
+      sentIcons = []
       isWaitingForOlder = false
       waitingImages = []
     }
@@ -751,6 +826,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       sent = nil
       sentLook = nil
       sentInsets = nil
+      sentIcons = []
       isWaitingForOlder = false
       waitingImages = []
       needsFlush = true
@@ -767,11 +843,18 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     case .resync(let session):
       if session == token {
         sent = nil
+        sentIcons = []
         flushSoon()
       }
       return
     case .menu(let isOpen):
       if !isBackgrounded { setMenu(open: isOpen) }
+      return
+    case .asset(let key, let kind, let text, let width):
+      // Assets are requested immediately on commit, before the two-frame `painted` handshake lands.
+      if !isBackgrounded, update != nil, projection != nil {
+        loadAsset(key, kind, text: text, width: width)
+      }
       return
     #if DEBUG
       case .ready:
@@ -847,13 +930,13 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     case .openOrca: callbacks.openOrca()
     case .copy(let text): callbacks.copy(text)
     case .loadOlder(let session): if session == token { loadOlder(callbacks) }
-    case .asset(let key, let kind, let text, let width): loadAsset(key, kind, text: text, width: width)
+    case .asset: break
     case .detail(let step):
       memory.asked.insert(step)
       flushSoon()
     case .rewind(let id):
-      if let row = projection.messages[id], UserBubble.canRewind(row, callbacks) {
-        UserBubble.rewind(row, callbacks)
+      if let row = projection.messages[id], ChatRewind.canRewind(row, callbacks) {
+        ChatRewind.rewind(row, callbacks)
       }
     case .choose(let id, let choice): choose(choice, for: id, projection, update.source)
     case .disclosure(let key, let isOpen): callbacks.disclosures?.wrappedValue[key] = isOpen
@@ -987,5 +1070,20 @@ struct CanvasPicture: Sendable {
     CGImageDestinationAddImage(file, image, options as CFDictionary)
     guard CGImageDestinationFinalize(file) else { return nil }
     return Self(source: "data:image/\(type);base64," + (data as Data).base64EncodedString(), size: size)
+  }
+}
+
+/// Cache fetched output only for the matching journal revision, producer and preview.
+struct ToolDetail: Equatable {
+  let item: OrcaChatItem
+  let output: String?
+
+  init?(_ result: OrcaChatItem?, for item: OrcaChatItem) {
+    guard let result, result.id == item.id, result.origin == item.origin, result.scope == item.scope,
+      result.revision == item.revision, case .toolCall(let name, _, _, let output) = result.kind,
+      case .toolCall(let requested, _, _, _) = item.kind, name == requested
+    else { return nil }
+    self.item = item
+    self.output = output
   }
 }

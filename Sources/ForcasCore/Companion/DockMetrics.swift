@@ -261,23 +261,22 @@ public struct DockMetrics: Equatable, Sendable {
 
   // MARK: - The small panel
 
-  /// The panel grows out of the notch: aligned to the same host track and centered on it. On a Menu Bar
-  /// it unfolds straight down from `menuBarDockTop` with zero vertical jump; on a hardware notch it fuses
-  /// with the physical camera housing.
+  /// The panel grows out of the notch with one unified geometry regardless of host: aligned to the
+  /// host track, centered under the notch, and always clear of the visible Menu Bar and physical
+  /// camera housing.
   public func panel(from notch: CGRect, on host: DockHost) -> CGRect {
-    if host == .hardware, let housing = display.notch {
-      let width = min(frame.width, max(Self.panelSize.width, housing.width + 2 * 96))
-      let height = min(Self.panelSize.height, frame.height - Self.gap)
-      return CGRect(x: housing.midX - width / 2, y: frame.maxY - height, width: width, height: height)
-    }
     func inside(_ start: CGFloat, _ length: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
       display.pixel(max(low + Self.shoulder, min(start, high - Self.shoulder - length)))
     }
     let width = min(Self.panelSize.width, frame.width - Self.gap)
-    let x = inside(notch.midX - width / 2, width, frame.minX, frame.maxX)
-    // Without a menu bar only the camera can be in the way of the header.
+    let anchorX = host == .hardware ? (display.notch?.midX ?? notch.midX) : notch.midX
+    let x = inside(anchorX - width / 2, width, frame.minX, frame.maxX)
+    // Stay below the visible Menu Bar and never overlap the physical camera housing.
     let isUnderCamera = display.notch.map { x < $0.maxX && $0.minX < x + width } ?? false
-    let ceiling = hasMenuBar || isUnderCamera ? menuBarDockTop : frame.maxY
+    var ceiling = hasMenuBar ? menuBarDockTop : frame.maxY
+    if isUnderCamera, let housing = display.notch {
+      ceiling = min(ceiling, hasMenuBar ? menuBarDockTop : display.pixel(housing.minY))
+    }
     let floorY = frame.minY
     let room = ceiling - floorY
     let size = CGSize(width: width, height: min(Self.panelSize.height, max(200, room - Self.gap)))

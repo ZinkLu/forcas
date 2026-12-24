@@ -66,7 +66,11 @@ extension CompanionUI {
     if !store.showingFiles {
       await store.toggleFiles()
     }
-    onResize()
+    if showsPanel {
+      onExpand()
+    } else {
+      onResize()
+    }
     guard !Task.isCancelled else { return }
     items.watch(botID)
     items.retry()

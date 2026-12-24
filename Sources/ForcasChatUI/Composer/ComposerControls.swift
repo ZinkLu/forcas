@@ -50,7 +50,7 @@ struct ComposerContextRing: View {
     HStack(spacing: 4) {
       let ring = Circle().inset(by: 1)
       ZStack {
-        ring.stroke(glass.subtle, lineWidth: 2)
+        ring.stroke(glass.quota, lineWidth: 2)
         if value > 0 {
           ring.trim(from: 0, to: Self.fraction(value))
             .stroke(tint, style: .init(lineWidth: 2, lineCap: .round))
@@ -94,11 +94,11 @@ struct ComposerDeliveryControls: View {
         Button {
           submit(.message)
         } label: {
-          DesignIcon("send-up").foregroundStyle(ready ? glass.inverted : glass.tertiary)
+          DesignIcon("send-up").foregroundStyle(ready ? glass.inverted : glass.secondary)
             .frame(width: 28, height: 28)
             .background(ready ? glass.inkButton : glass.strong, in: Circle())
             .overlay { Circle().strokeBorder(ready ? .clear : glass.subtle, lineWidth: 0.5) }
-        }.composerControl().disabled(!ready).accessibilityLabel("Send").help("Send (Return)")
+        }.composerControl(disabled: 1).disabled(!ready).accessibilityLabel("Send").help("Send (Return)")
       }
     }.fixedSize()
       .animation(reduce ? nil : .easeInOut(duration: 0.18), value: running)

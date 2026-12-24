@@ -8,7 +8,7 @@ struct IslandFrost: NSViewRepresentable {
 
   func makeNSView(context: Context) -> Backdrop {
     let view = Backdrop()
-    view.material = .menu
+    view.material = .hudWindow
     view.blendingMode = .behindWindow
     view.state = .active
     updateNSView(view, context: context)
@@ -62,13 +62,14 @@ struct IslandFrost: NSViewRepresentable {
       let limit = 2 * cap + 1
       self.size = CGSize(width: min(size.width, limit), height: min(size.height, limit))
 
-      // At the menu bar the wallpaper shows almost unchanged. A little more diffusion gathers
-      // at the exposed curve. Only chat and preview content need full-strength material.
+      // Keep behind-window HUD frost clearly visible without turning milky: ease out of the menu
+      // bar along the top seam, gather more blur toward the exposed lower curve, and reserve
+      // full-strength material for chat and preview content.
       let full: CGFloat = reduceTransparency ? 1 : max(pose.panel, pose.preview)
       let bar = min(1 - full, pose.borrowed)
-      let base = full + (1 - full - bar) * 0.18
-      topAlpha = base + bar * 0.02
-      bottomAlpha = base + bar * 0.08
+      let base = full + (1 - full - bar) * 0.72
+      topAlpha = base + bar * 0.46
+      bottomAlpha = base + bar * 0.64
     }
 
     func image() -> NSImage? {

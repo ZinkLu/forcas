@@ -64,7 +64,7 @@ private struct WorkerDockRow: View {
     HStack(spacing: 8) {
       WorkerAvatar(
         agent: row.agent, callbacks: callbacks, tile: true,
-        fallback: row.command ? "terminal" : "person.crop.circle")
+        fallback: row.command ? "terminal" : "bot")
       VStack(alignment: .leading, spacing: 4) {
         HStack(spacing: 8) {
           if let name = row.name, name != row.title {
@@ -142,9 +142,16 @@ enum WorkerDetail {
 @Observable
 @MainActor
 final class WorkerPanelPresenter {
-  var detail: WorkerDetail?
+  var detail: WorkerDetail? {
+    didSet { reportClaimsCanvas = false }
+  }
+  /// Set by `WorkerReport` while a Markdown report is rendered in the shared `ChatCanvas` pool.
+  var reportClaimsCanvas = false
   func callAsFunction(_ detail: WorkerDetail) { self.detail = detail }
-  func close() { detail = nil }
+  func close() {
+    reportClaimsCanvas = false
+    detail = nil
+  }
 }
 
 extension EnvironmentValues {
@@ -153,6 +160,7 @@ extension EnvironmentValues {
 
 struct WorkerPanel<Content: View>: View {
   let title: String
+  var isCompact = false
   let close: () -> Void
   @ViewBuilder let content: () -> Content
   @Environment(\.glassPalette) private var glass
@@ -171,9 +179,9 @@ struct WorkerPanel<Content: View>: View {
         }
         content()
       }.font(.chat(12)).foregroundStyle(glass.primary)
-        .padding(16).frame(maxWidth: 480, alignment: .leading)
+        .padding(isCompact ? 12 : 16).frame(maxWidth: isCompact ? .infinity : 480, alignment: .leading)
         .glassSurface(.panel)
-        .padding(16)
+        .padding(isCompact ? 8 : 16)
     }
   }
 }

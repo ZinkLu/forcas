@@ -45,14 +45,16 @@ public struct DisplayGeometry: Equatable, Sendable {
   ///   - chosen: The size that the person pulled the window to.
   ///   - anchor: The middle of the top edge. The window goes to the middle of the display without it.
   public func companion(
-    minimal: Bool, files: Bool, enlarged: Bool = false, chosen: CGSize? = nil, anchor: CGPoint? = nil
+    minimal: Bool, files: Bool, enlarged: Bool = false, chosen: CGSize? = nil, anchor: CGPoint? = nil,
+    sidebar: CGFloat = CompanionColumnSizing.sidebarDefault,
+    drawer: CGFloat = CompanionColumnSizing.drawerDefault
   ) -> CGRect {
     // An enlarged or a chosen size stays. The sidebar and the file drawer take their room from the chat.
     let size: CGSize
     if enlarged {
       size = CGSize(width: min(1120, visible.width - 48), height: min(760, visible.height - 48))
     } else if let chosen {
-      let least = WindowPlace.smallest(minimal: minimal, files: files)
+      let least = WindowPlace.smallest(minimal: minimal, files: files, sidebar: sidebar, drawer: drawer)
       size = CGSize(width: max(least.width, chosen.width), height: max(least.height, chosen.height))
     } else {
       size = CGSize(width: (minimal ? 720 : 864) + (files ? 216 : 0), height: 632)
@@ -77,14 +79,33 @@ public struct WindowPlace: Equatable, Sendable {
 
   public init() {}
 
-  public func frame(minimal: Bool, files: Bool, on display: DisplayGeometry) -> CGRect {
+  public func frame(
+    minimal: Bool, files: Bool,
+    sidebar: CGFloat = CompanionColumnSizing.sidebarDefault,
+    drawer: CGFloat = CompanionColumnSizing.drawerDefault,
+    on display: DisplayGeometry
+  ) -> CGRect {
     display.companion(
-      minimal: minimal, files: files, enlarged: isEnlarged, chosen: chosen, anchor: anchor)
+      minimal: minimal, files: files, enlarged: isEnlarged, chosen: chosen, anchor: anchor,
+      sidebar: sidebar, drawer: drawer)
   }
 
   /// The chat keeps 360 pt beside the sidebar and the drawer, and Quick Jump fits in as well.
-  public static func smallest(minimal: Bool, files: Bool) -> CGSize {
-    CGSize(width: max(560, (minimal ? 36 : 240) + 360 + (files ? 208 : 0)), height: 480)
+  public static func smallest(
+    minimal: Bool, files: Bool,
+    sidebar: CGFloat = CompanionColumnSizing.sidebarDefault,
+    drawer: CGFloat = CompanionColumnSizing.drawerDefault
+  ) -> CGSize {
+    let minLeading =
+      minimal
+      ? CompanionColumnSizing.rail
+      : min(CompanionColumnSizing.clampSidebar(sidebar), CompanionColumnSizing.sidebarDefault)
+    let minDrawer =
+      files
+      ? min(CompanionColumnSizing.clampDrawer(drawer), CompanionColumnSizing.drawerDefault)
+      : 0
+    return CGSize(
+      width: max(560, minLeading + CompanionColumnSizing.centerMin + minDrawer), height: 480)
   }
 
   /// A side or a corner was pulled. The green button enlarges the window again from here.

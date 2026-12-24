@@ -20,7 +20,7 @@ export type State = {
 };
 let state: State = { rows: [], waiting: 0, older: "none", said: "", theme: "light" };
 let session = "", rev = -1, opened = new Set<string>();
-let backgrounded = false, motionPaused = false;
+let backgrounded = false, motionPaused = false, compactMode = false;
 let lastOlderAttemptAt = 0;
 let assets = new Map<string, Asset>(), wanted = new Set<string>();
 const subs = new Set<() => void>();
@@ -112,6 +112,7 @@ type Tail = {
   snap(): void; jump(): void; stop(): void;
   insets?(top: number, bottom: number, instant?: boolean): void;
   suspend?(): void; resume?(): void; snapToEnd?(): void;
+  beforeLayoutChange?(): void; afterLayoutChange?(): void;
 };
 /** Swift owns the order. A gap in `rev`, or text of another length, asks for a full reset instead of guessing.
  *  `tail` is what follow() returns. */
@@ -125,6 +126,7 @@ export function apply(m: Batch, tail: Tail) {
   let next = state.rows, { waiting, older, theme } = state;
   let inset: { top: number; bottom: number } | undefined;
   let nextBackground: boolean | undefined;
+  let layoutChanged = false;
   let prependRows = false;
   const pictures = new Map<string, Asset>();
   for (const o of m.ops) {
@@ -153,9 +155,20 @@ export function apply(m: Batch, tail: Tail) {
       pictures.set(o.key, o.src === null ? null : { src: o.src, width: o.width, height: o.height });
     } else if (o.op === "environment") {
       const { contrast, solid, paused } = o;
+      const nextCompact = !!o.compact;
       theme = o.theme;
       motionPaused = paused;
-      const flags = { contrast: contrast ? "more" : "", material: solid ? "solid" : "", motion: (paused || backgrounded) ? "off" : "" };
+      if (nextCompact !== compactMode) {
+        if (!layoutChanged) tail.beforeLayoutChange?.();
+        compactMode = nextCompact;
+        layoutChanged = true;
+      }
+      const flags = {
+        contrast: contrast ? "more" : "",
+        material: solid ? "solid" : "",
+        motion: (paused || backgrounded) ? "off" : "",
+        compact: compactMode ? "true" : "",
+      };
       Object.assign(document.documentElement.dataset, { theme, ...flags });
     } else if (o.op === "insets") {
       if (Number.isFinite(o.top) && Number.isFinite(o.bottom))
@@ -164,9 +177,9 @@ export function apply(m: Batch, tail: Tail) {
       if (typeof o.hidden === "boolean") nextBackground = o.hidden;
     } else if (o.op === "closeMenu") closeMenu();
   }
-  // Insets land before rows are committed. On a reset (or right after one) they apply without a CSS
-  // transition, so the stream is already at its true height when its scroll position is chosen.
-  if (inset) tail.insets?.(inset.top, inset.bottom, !!reset);
+  // Insets land before rows are committed. On a reset or window-mode switch they apply without a
+  // CSS transition, so the stream is already at its true height when its scroll anchor is settled.
+  if (inset) tail.insets?.(inset.top, inset.bottom, !!reset || layoutChanged);
   if (reset) {
     opened = new Set(reset.open);
     if (m.session !== session) [assets, wanted] = [new Map(), new Set()];
@@ -208,6 +221,7 @@ export function apply(m: Batch, tail: Tail) {
       tail.resume?.();
     }
   } else if (reset && !target) tail.snapToEnd?.();
+  if (layoutChanged && !reset && !target) tail.afterLayoutChange?.();
   if (has("latest")) tail.jump();
   if (!backgrounded) {
     fill();

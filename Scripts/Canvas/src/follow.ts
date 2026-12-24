@@ -19,6 +19,9 @@ export function follow(
   let suspended = false, snapWindowUntil = 0, instantInsetsUntil = 0;
   let topArmed = true, coldReady = false;
   let coldTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastWidth = box.clientWidth;
+  let layoutDirty = false;
+  let anchor: { id: string; topFromInset: number; ratio: number } | null = null;
 
   const scheduleColdReady = () => {
     if (coldTimer !== undefined) clearTimeout(coldTimer);
@@ -37,8 +40,51 @@ export function follow(
   });
   let last = read();
 
-  const settle = () => {
+  const captureAnchor = () => {
+    if (on) { anchor = null; return; }
+    const topInset = Math.max(0, curTop);
+    const rows = stream.querySelectorAll<HTMLElement>("[data-row][data-id]");
+    for (const el of rows) {
+      const rect = el.getBoundingClientRect();
+      if (rect.bottom > topInset + 1 && el.dataset.id) {
+        const topFromInset = rect.top - topInset;
+        const ratio = rect.top < topInset ? (topInset - rect.top) / Math.max(1, rect.height) : -1;
+        anchor = { id: el.dataset.id, topFromInset, ratio };
+        return;
+      }
+    }
+    anchor = null;
+  };
+  const restoreAnchor = () => {
+    if (on && !selecting()) {
+      snap = false;
+      cancelInset();
+      pinEnd();
+      settle(false);
+      return;
+    }
+    if (anchor) {
+      const target = [...stream.querySelectorAll<HTMLElement>("[data-row][data-id]")].find(
+        el => el.dataset.id === anchor!.id,
+      );
+      if (target) {
+        const rect = target.getBoundingClientRect();
+        const topInset = Math.max(0, curTop);
+        const desiredTop = anchor.ratio >= 0
+          ? topInset - anchor.ratio * rect.height
+          : topInset + anchor.topFromInset;
+        const delta = rect.top - desiredTop;
+        if (Math.abs(delta) > 0.5) {
+          box.scrollTop = Math.max(0, box.scrollTop + delta);
+          put = box.scrollTop;
+        }
+      }
+    }
+    settle(true);
+  };
+  const settle = (updateAnchor = true) => {
     last = read();
+    if (updateAnchor && !suspended && !layoutDirty) captureAnchor();
     const show = !on && last.gap > 48;
     if (show !== shown) onLatest((shown = show));
   };
@@ -122,13 +168,25 @@ export function follow(
     settle();
     checkTop();
   };
-  const onWheel = (e: WheelEvent) => {
-    if (e.deltaY >= 0 || box.scrollTop <= 0) return;
+  const wheelBy = (deltaY: number) => {
+    if (deltaY >= 0 || box.scrollTop <= 0) return;
     on = false;                                              // leave before the next frame can pull back
     settle();
   };
+  const onWheel = (e: WheelEvent) => wheelBy(e.deltaY);
   const size = new ResizeObserver(() => {
-    if (suspended) { last = read(); return; }
+    if (suspended) {
+      if (box.clientWidth !== lastWidth) layoutDirty = true;
+      last = read();
+      return;
+    }
+    const widthChanged = box.clientWidth !== lastWidth;
+    if (widthChanged) {
+      lastWidth = box.clientWidth;
+      layoutDirty = false;
+      restoreAnchor();
+      return;
+    }
     if (on && selecting()) on = false;
     if (insetActive && !still.matches) {
       if (!on && read().gap <= 4) on = true;
@@ -187,24 +245,47 @@ export function follow(
         pinEnd();
       } else settle();
     },
+    beforeLayoutChange: () => {
+      if (!suspended) captureAnchor();
+      layoutDirty = true;
+    },
+    afterLayoutChange: () => {
+      if (suspended) { layoutDirty = true; return; }
+      void stream.offsetHeight;
+      lastWidth = box.clientWidth;
+      layoutDirty = false;
+      restoreAnchor();
+    },
     suspend: () => {
+      captureAnchor();
       suspended = true;
       cancelAnimationFrame(frame);
       frame = 0;
       cancelInset();
     },
     resume: () => {
-      // Wake in place: never reset scrollTop here. A cached page must resume on the exact frame
-      // that is already on its IOSurface; new tail content glides via ResizeObserver as usual.
+      // Wake in place: preserve the exact scroll frame when width/compact did not change;
+      // re-anchor cleanly when resuming in a different window mode (StickyChat <-> Main Window).
       suspended = false;
       cancelInset();
+      if (layoutDirty || box.clientWidth !== lastWidth) {
+        void stream.offsetHeight;
+        lastWidth = box.clientWidth;
+        layoutDirty = false;
+        restoreAnchor();
+        return;
+      }
       last = read();
       settle();
     },
-    stop: () => { on = false; cancelAnimationFrame(frame); frame = 0; cancelInset(); }, // before a strip opens
-    jump: () => { on = true; chase(); settle(); },           // "Latest"
+    stop: () => { on = false; cancelAnimationFrame(frame); frame = 0; cancelInset(); captureAnchor(); }, // before a strip opens
+    wheelBy,                                                 // synchronous leave for native smooth wheel
+    jump: () => { on = true; anchor = null; chase(); settle(); }, // "Latest"
     snap: () => {
       on = snap = true;
+      anchor = null;
+      layoutDirty = false;
+      lastWidth = box.clientWidth;
       topArmed = true;
       snapWindowUntil = performance.now() + SETTLE_WINDOW_MS;
       scheduleColdReady();

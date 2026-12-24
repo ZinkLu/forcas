@@ -186,7 +186,7 @@ public struct OrcaBotChatRow: Identifiable, Equatable, Sendable {
       lastAsked: value["lastAsked"]?.stringValue, lastSaid: value["lastSaid"]?.stringValue,
       home: value["origin"] == "home" || value["home"] == true,
       closed: !OrcaSidebarIndex.isOpen(value),
-      agent: value["agent"]?.stringValue ?? value["agentType"]?.stringValue,
+      agent: value.agentIdentifier(),
       unread: value["unread"] == true, unseen: value["unseen"] == true,
       liveSessionID: value["liveSessionId"]?.stringValue?.nonEmpty,
       activity: live.map { OrcaSidebarIndex.activity($0) },
@@ -323,10 +323,12 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
     let blockingQ = value["awaitsBlockingQuestion"]
     let asyncQ = value["awaitsQuestion"]
 
+    let parsedAgent = value.agentIdentifier()
+
     return OrcaSessionStatus(
       sessionId: sessionId,
       workspaceId: value["workspaceId"]?.stringValue ?? "",
-      agent: value["agent"]?.stringValue ?? "claude",
+      agent: parsedAgent ?? "claude",
       status: status,
       latestPrompt: value["latestPrompt"]?.stringValue ?? "",
       toolName: value["toolName"]?.stringValue,
@@ -343,7 +345,7 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
       backgroundTasks: value.entries("backgroundTasks", BackgroundTask.init),
       children: value.entries("children", AgentChildWorkView.init),
       rewindBlockedReason: value.nonemptyString("rewindBlockedReason"),
-      publishedAgent: value.nonemptyString("agent"),
+      publishedAgent: parsedAgent,
       stagedPick: OrcaStagedPick(value["stagedTargetSelection"])
     )
   }

@@ -80,7 +80,9 @@ struct TerminalLinkUnderline: View {
         for run in screen.runs(in: row, cells) {
           let part = cells.clamped(to: run.column..<run.column + run.width)
           let frame = layout.frame(.init(column: part.lowerBound, row: row), width: part.count)
-          let underline = CGRect(x: frame.minX, y: frame.maxY - 1.5, width: frame.width, height: 1)
+          let thickness = layout.pixel(1)
+          let underline = CGRect(
+            x: frame.minX, y: layout.pixel(frame.maxY - 1.5), width: frame.width, height: thickness)
           context.fill(Path(underline), with: .color(run.foreground.color))
         }
       }

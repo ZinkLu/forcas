@@ -222,7 +222,7 @@ final class HeaderTests: XCTestCase {
     var hidden = 0
     ui.onClose = { hidden += 1 }
     let sizes: [(CompanionOverlay, CGSize)] = [
-      (.workers, .init(width: 240, height: 44)), (.ports, .init(width: 240, height: 116)),
+      (.workers, .init(width: 240, height: 44)), (.ports, .init(width: 344, height: 148)),
       (.chatMenu, .init(width: 208, height: 116))
     ]
     for (overlay, size) in sizes {

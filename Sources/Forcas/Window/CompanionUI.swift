@@ -45,6 +45,13 @@ enum CompanionOverlay: Equatable {
     default: true
     }
   }
+
+  var requiresFullWindow: Bool {
+    switch self {
+    case .subscriptions, .quickJump, .addBot, .addProject, .settings: true
+    default: false
+    }
+  }
 }
 
 /// What the panel of a + is filled in with.
@@ -83,6 +90,30 @@ enum LaunchDraft {
 struct SidebarReveal: Identifiable, Equatable {
   let id = UUID()
   let target: CompanionTarget
+}
+
+/// Visual hover/drag feedback state for the main window's left and right column dividers.
+struct ColumnDividerFeedback: Equatable {
+  enum Phase: Equatable {
+    case idle
+    case hovered(CompanionColumnSizing.DividerSide)
+    case dragging(CompanionColumnSizing.DividerSide, collapseProgress: CGFloat)
+  }
+
+  var phase: Phase = .idle
+
+  static let idle = Self()
+
+  func state(for side: CompanionColumnSizing.DividerSide) -> (
+    active: Bool, dragging: Bool, collapse: CGFloat
+  ) {
+    switch phase {
+    case .idle: (false, false, 0)
+    case .hovered(let hovered): (hovered == side, false, 0)
+    case .dragging(let dragged, let progress):
+      (dragged == side, dragged == side, dragged == side ? progress : 0)
+    }
+  }
 }
 
 /// Window-level presentation state. RPCs and ownership stay in CompanionStore.
@@ -146,6 +177,7 @@ final class CompanionUI: ObservableObject {
   /// pulled by the person.
   @Published var enlarged: CGSize?
   @Published var isCentered = false
+  @Published var dividerFeedback = ColumnDividerFeedback.idle
   var onClose: () -> Void = {}
   var onMinimize: () -> Void = {}
   var onZoom: () -> Void = {}
@@ -197,7 +229,9 @@ final class CompanionUI: ObservableObject {
     return nil
   }
   var companion: CompanionLayout {
-    .init(minimal: store.minimal, files: store.showingFiles, enlarged: enlarged)
+    .init(
+      minimal: store.minimal, files: store.showingFiles, enlarged: enlarged,
+      preferredSidebar: store.sidebarWidth, preferredDrawer: store.drawerWidth)
   }
 
   init(store: CompanionStore) {
@@ -284,6 +318,7 @@ final class CompanionUI: ObservableObject {
   func show(_ next: CompanionOverlay?, from opener: CGRect? = nil) {
     hover.clear()
     guard next != overlay else { return }
+    if showsPanel, let next, next.requiresFullWindow { onExpand() }
     self.opener = opener
     let animate = next != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     withAnimation(animate ? .spring(response: 0.24, dampingFraction: 0.88) : nil) { overlay = next }

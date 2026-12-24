@@ -184,6 +184,18 @@ final class CanvasPagePool {
     }
   }
 
+  /// Evicts and tears down every page in this pool. Used by short-lived preview windows on close.
+  func evictAll() {
+    let all = Array(entries.values)
+    activeSlot = nil
+    activeEntry = nil
+    stackView.activeWebView = nil
+    stackView.isInteractive = false
+    for entry in all { evict(entry) }
+    stackView.removeFromSuperview()
+    parkingHost.removeFromSuperview()
+  }
+
   private func evict(_ entry: CanvasPageEntry) {
     entries.removeValue(forKey: entry.key)
     entry.webView.layer?.removeAnimation(forKey: "opacity")

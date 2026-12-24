@@ -24,8 +24,9 @@
   display: flex; align-items: flex-start; gap: 4px; min-height: 24px; padding: 4px 0;
   font-size: var(--elyx-typeSize-caption); line-height: var(--fx-line-caption); color: var(--elyx-ink-secondary);
 }
+.notice[data-rail] { min-height: 20px; padding: 2px 0; }
 .notice svg { margin-top: 2px; }
-.notice span { overflow-wrap: anywhere; white-space: pre-wrap; }
+.notice span { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 
 .changes { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 4px; }
 .strip, .changed {
@@ -61,13 +62,15 @@
 .card[data-host] { width: 100%; }
 .card[data-host] > div { justify-content: space-between; min-height: 36px; padding: 0 8px 0 12px; }
 .title { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 28px; text-align: left; }
-.title > span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title > span:not([class]) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .title[aria-expanded="true"] > :last-child { rotate: 90deg; }
 .card p {
   margin: 0; padding: 0 12px 8px 28px; font-size: var(--elyx-typeSize-caption); line-height: var(--fx-line-caption);
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
+.card[data-rail] p { padding-left: 8px; }
 .card[data-host] p { padding-left: 32px; }
+.card[data-host][data-rail] p { padding-left: 12px; }
 .strip:focus-visible, .changed:focus-visible, .title:focus-visible, .earlier button:focus-visible {
   outline: 2px solid var(--fx-focus); outline-offset: 1px;
 }

@@ -109,8 +109,10 @@ public extension View {
   }
 
   /// Surface material for chrome backplates, popovers, notch, sidebar backdrop, and controls.
-  func glassSurface<S: InsettableShape>(_ role: GlassSurface, in shape: S) -> some View {
-    modifier(GlassSurfaceModifier(role: role, shape: shape))
+  func glassSurface<S: InsettableShape>(_ role: GlassSurface, in shape: S, showRim: Bool = true)
+    -> some View
+  {
+    modifier(GlassSurfaceModifier(role: role, shape: shape, showRim: showRim))
   }
 
   func glassSurface(_ role: GlassSurface) -> some View {
@@ -157,13 +159,16 @@ private struct LiquidGlassModifier<S: InsettableShape>: ViewModifier {
         let tinted = tint.map { base.tint($0) } ?? base
         let effect = interactive ? tinted.interactive() : tinted
         content
-          .glassEffect(effect, in: shape)
           .overlay {
             if focused || glass.increased {
               shape.strokeBorder(focused ? glass.focus : glass.strong, lineWidth: 1)
                 .allowsHitTesting(false)
+            } else if case .composer = fallback {
+              shape.strokeBorder(glass.glassEdge, lineWidth: 0.5)
+                .allowsHitTesting(false)
             }
           }
+          .glassEffect(effect, in: shape)
       } else {
         fallbackView(content)
       }
@@ -188,6 +193,7 @@ private struct GlassSurfaceModifier<S: InsettableShape>: ViewModifier {
   @Environment(\.glassPalette) private var glass
   let role: GlassSurface
   let shape: S
+  var showRim = true
 
   private var isNativeFloatingGlass: Bool {
     if role == .control { return true }
@@ -201,18 +207,22 @@ private struct GlassSurfaceModifier<S: InsettableShape>: ViewModifier {
     #if compiler(>=6.2)
       if #available(macOS 26, *), tier == .liquid, isNativeFloatingGlass {
         content
-          .glassEffect(.regular, in: shape)
           .overlay {
             if isFocusedComposer || glass.increased {
               shape.strokeBorder(isFocusedComposer ? glass.focus : glass.strong, lineWidth: 1)
                 .allowsHitTesting(false)
             }
           }
+          .glassEffect(.regular, in: shape)
       } else {
-        content.background { GlassBackplate(role: role, shape: shape).allowsHitTesting(false) }
+        content.background {
+          GlassBackplate(role: role, shape: shape, showRim: showRim).allowsHitTesting(false)
+        }
       }
     #else
-      content.background { GlassBackplate(role: role, shape: shape).allowsHitTesting(false) }
+      content.background {
+        GlassBackplate(role: role, shape: shape, showRim: showRim).allowsHitTesting(false)
+      }
     #endif
   }
 }
@@ -290,6 +300,7 @@ private struct GlassBackplate<S: InsettableShape>: View {
   @Environment(\.controlActiveState) private var activation
   let role: GlassSurface
   let shape: S
+  var showRim = true
 
   var body: some View {
     let shadow = role.shadow
@@ -304,8 +315,10 @@ private struct GlassBackplate<S: InsettableShape>: View {
           .compositingGroup()
       }
       surface
-      rim.opacity(activation == .inactive && !glass.increased ? 0.56 : 1)
-        .mask { Rectangle().fill(.black).padding(.trailing, role == .sidebar ? 1 : 0) }
+      if showRim {
+        rim.opacity(activation == .inactive && !glass.increased ? 0.56 : 1)
+          .mask { Rectangle().fill(.black).padding(.trailing, role == .sidebar ? 1 : 0) }
+      }
     }
   }
 
@@ -327,10 +340,12 @@ private struct GlassBackplate<S: InsettableShape>: View {
           if external {
             WindowFrost(behind: true).clipShape(shape)
           }
-          Color.clear.glassEffect(role == .notch ? .clear : .regular, in: shape)
-            .overlay {
-              shape.fill(liquidTint)
-            }
+          // Isolate the empty glass backplate inside its own container so an enclosing
+          // GlassEffectContainer never hoists the backdrop layer above foreground content.
+          GlassEffectContainer(spacing: 0) {
+            Color.clear.glassEffect(role == .notch ? .clear : .regular, in: shape)
+          }
+          shape.fill(liquidTint)
         } else {
           fallback
         }

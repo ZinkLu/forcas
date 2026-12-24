@@ -63,11 +63,12 @@ public struct OrcaWorkspace: Identifiable, Equatable, Sendable {
         (tab["hostId"]?.stringValue ?? id.host) == id.host,
         let session = tab["sessionId"]?.stringValue, !session.isEmpty, seen.insert(session).inserted
       else { return nil }
+      let tabAgent = tab.agentIdentifier()
       return OrcaBotChatRow(
-        id: session, title: tab["title"]?.stringValue?.nonEmpty ?? tab["agent"]?.stringValue,
+        id: session, title: tab["title"]?.stringValue?.nonEmpty ?? tabAgent,
         lastActivityAt: tab["unreadAt"]?.doubleValue ?? tab["chatStatus"]?["updatedAt"]?.doubleValue ?? 0,
         lastAsked: nil, lastSaid: nil, home: false, closed: false,
-        agent: tab["agent"]?.stringValue, unread: tab["unread"] == true,
+        agent: tabAgent, unread: tab["unread"] == true,
         activity: tab["chatStatus"]?["status"]?.stringValue.map(OrcaSidebarIndex.activity),
         completedAt: tab["unreadAt"]?.doubleValue
       )
@@ -113,12 +114,14 @@ public struct OrcaWorkspace: Identifiable, Equatable, Sendable {
         agent["hasLivePty"]?.boolValue != true, agent["kind"]?.stringValue != "terminal",
         seen.insert(session).inserted
       else { return nil }
+      let rowAgent = agent.agentIdentifier(
+        preferring: ["agentType", "agent", "agentKind", "provider", "harness", "backend"])
       return OrcaBotChatRow(
         id: session,
         title: agent["conversationName"]?.stringValue?.nonEmpty ?? agent["displayName"]?.stringValue
-          ?? agent["agentType"]?.stringValue,
+          ?? rowAgent,
         lastActivityAt: agent["updatedAt"]?.doubleValue ?? 0, lastAsked: nil,
-        lastSaid: nil, home: false, closed: false, agent: agent["agentType"]?.stringValue,
+        lastSaid: nil, home: false, closed: false, agent: rowAgent,
         unread: agent["activity"]?["unread"] == true, activity: OrcaSidebarIndex.agentActivity(agent),
         completedAt: agent["state"] == "done" ? agent["stateStartedAt"]?.doubleValue : nil
       )

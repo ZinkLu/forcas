@@ -1,6 +1,7 @@
 import { revealWaitingRows, store } from "./bridge";
 import { messageKind } from "./activityPolicy";
 import { tail } from "./fold";
+import { lastSmoothWheelInputAt } from "./smoothWheel";
 import type { Row } from "./types";
 
 /** The item number a row belongs to (`taskItem` cards carry it, item cards and receipts get it from Swift). */
@@ -124,7 +125,7 @@ export function jumpToItemInStream(number: number): boolean {
     if (el && !moved) {
       moved = true;
       centerOn(el);
-    } else if (el && moved && !recentered && !touched && elapsed >= 260) {
+    } else if (el && moved && !recentered && !touched && lastSmoothWheelInputAt() < started && elapsed >= 260) {
       // One quiet recenter after the unfolded run settles to its final height.
       recentered = true;
       const rect = el.getBoundingClientRect(), mid = window.innerHeight / 2;

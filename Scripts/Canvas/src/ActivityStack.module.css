@@ -48,9 +48,9 @@
 .step[data-enter] { animation: step-in var(--fx-append) var(--fx-out); }
 .step.gone { position: absolute; left: 100%; animation: leave 90ms linear forwards; }
 
-/* Keep the card edge at x=32 in both layouts. The spine ends at the last elbow. */
+/* Keep the card edge at x=32 in both layouts and flush with the stream's right edge. The spine ends at the last elbow. */
 .timeline { --wire: color-mix(in srgb, var(--elyx-ink-tertiary) 36%, transparent); }
-.slot { position: relative; padding: 8px 8px 0 32px; }
+.slot { position: relative; padding: 8px 0 0 32px; }
 .timeline[data-open="false"] .slot::before, .timeline[data-open="false"] .slot:not(:last-child)::after {
   content: ""; position: absolute; left: 14px; border-left: 1px solid var(--wire); pointer-events: none;
 }
@@ -93,6 +93,7 @@
   border-radius: var(--elyx-radius-sm); min-height: var(--elyx-size-subrow-h);
   font-size: var(--elyx-typeSize-label); line-height: var(--fx-line-label); color: var(--elyx-ink-secondary);
 }
+.event > div { min-width: 0; }
 .rail { position: relative; display: grid; justify-items: center; align-content: start; padding-top: 8px; }
 .rail::after {
   content: ""; position: absolute; top: 22px; bottom: -6px; width: 1px; background: var(--elyx-border-strong);
@@ -157,3 +158,5 @@
   .card[data-state="open"] { animation: fade 120ms linear; }
 }
 @keyframes fade { from { opacity: 0; } }
+
+:global([data-compact="true"]) .output { padding: 6px 10px; }

@@ -2,19 +2,27 @@ import ForcasChatUI
 import ForcasCore
 import SwiftUI
 
+extension EnvironmentValues {
+  @Entry var drawerWidth: CGFloat = CompanionLayout.drawer
+}
+
 /// The right column: the files of the selection, or what its Bot works on.
 struct RightDrawer: View {
   @ObservedObject var ui: CompanionUI
   @ObservedObject var store: CompanionStore
   let explorer: WorkspaceExplorer
+  var width: CGFloat = CompanionLayout.drawer
 
   var body: some View {
-    if store.drawerPane == .items, let drawer = store.drawerBot {
-      ItemsDrawer(ui: ui, store: store, source: drawer.source, bot: drawer.bot)
-        .id(drawer.source.id + "/" + drawer.bot.id)
-    } else {
-      FileTree(ui: ui, store: store, explorer: explorer)
+    Group {
+      if store.drawerPane == .items, let drawer = store.drawerBot {
+        ItemsDrawer(ui: ui, store: store, source: drawer.source, bot: drawer.bot)
+          .id(drawer.source.id + "/" + drawer.bot.id)
+      } else {
+        FileTree(ui: ui, store: store, explorer: explorer)
+      }
     }
+    .environment(\.drawerWidth, width)
   }
 }
 
@@ -98,9 +106,10 @@ extension View {
 private struct DrawerSurface: ViewModifier {
   let ui: CompanionUI
   @Environment(\.glassPalette) private var glass
+  @Environment(\.drawerWidth) private var width
 
   func body(content: Content) -> some View {
-    content.frame(width: CompanionLayout.drawer).background(glass.sheetSubtle)
+    content.frame(width: width).background(glass.sheetSubtle)
       .saveAnchor("drawer", in: ui)
       .overlay(alignment: .leading) {
         Rectangle().fill(glass.subtle).frame(width: CompanionLayout.hairline).allowsHitTesting(false)

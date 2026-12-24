@@ -98,20 +98,28 @@ struct SessionList: View {
 
   let ui: CompanionUI
   let group: CompanionGroup
+  var maxListHeight: CGFloat = 348
   @State private var cursor = SessionCursor()
   @State private var keyboardPointer: CGPoint?
+  @Environment(\.allowsRuntimeRequests) private var runtime
+
+  /// Always reads the latest group snapshot so freshly loaded chats appear immediately.
+  private var liveGroup: CompanionGroup {
+    ui.store.snapshot.groups(group.id.mode).first { $0.id == group.id } ?? group
+  }
 
   /// Read through the store, so the keys follow sessions that open or close while the list is up.
-  private var targets: [CompanionTarget] { (ui.store.group ?? group).entries.map(\.id) }
+  private var targets: [CompanionTarget] { (ui.store.group ?? liveGroup).entries.map(\.id) }
 
   var body: some View {
-    let rows = group.leaves
+    let current = liveGroup
+    let rows = current.leaves
     let selection = ui.store.selection
-    let active = cursor.current(in: group.entries.map(\.id), selected: selection)
+    let active = cursor.current(in: current.entries.map(\.id), selected: selection)
     VStack(spacing: SidebarMetrics.gap) {
       GroupHeading(
-        ui: ui, group: group, selected: group.main.map { $0.id == selection } ?? false,
-        active: group.main.map { $0.id == active } ?? false
+        ui: ui, group: current, selected: current.main.map { $0.id == selection } ?? false,
+        active: current.main.map { $0.id == active } ?? false
       ).frame(height: 28)
       if !rows.isEmpty {
         ScrollViewReader { proxy in
@@ -130,7 +138,7 @@ struct SessionList: View {
               }
             }
           }.scrollIndicators(.never, axes: [.vertical, .horizontal])
-            .frame(height: min(348, CGFloat(rows.count) * 32 - 4))
+            .frame(height: min(maxListHeight, CGFloat(rows.count) * 32 - 4))
             .onAppear {
               if let selection { proxy.scrollTo(selection) }
             }
@@ -140,6 +148,9 @@ struct SessionList: View {
         }
       }
     }.padding(8).frame(width: Self.width).panelSurface(radius: 16)
+      .task(id: group.id) {
+        if runtime { await ui.store.loadChildren(group.id) }
+      }
       .onAppear { installKeys() }
       .onDisappear {
         guard ui.overlay == .sessionList else { return }

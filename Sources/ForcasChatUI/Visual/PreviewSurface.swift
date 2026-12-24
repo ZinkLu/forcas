@@ -19,7 +19,8 @@ public enum PreviewContent: Equatable, Sendable {
   }
 }
 
-/// Draws the content as large as its place. Pages and diagrams run in the same sandbox as in a chat.
+/// Draws the content as large as its place. Pages and diagrams run in the same sandbox as in a chat,
+/// and Markdown documents reuse the React WebView Canvas in an isolated per-window pool.
 public struct PreviewSurface: View {
   private let content: PreviewContent
   private let callbacks: ChatCallbacks
@@ -42,14 +43,43 @@ public struct PreviewSurface: View {
       .opacity(isReady ? 1 : 0)
       .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: isReady)
     case .markdown(let text):
-      ScrollView {
-        ChatMarkdownView(text: text, assistant: false, streaming: false, callbacks: callbacks)
-          .frame(maxWidth: 720, alignment: .leading).padding(24).frame(maxWidth: .infinity)
-      }.scrollIndicators(.never, axes: [.vertical, .horizontal])
+      MarkdownCanvasPreview(text: text, callbacks: callbacks)
     case .pictures(let images, let index):
       if images.indices.contains(index) {
         ImageLightbox(images: images, callbacks: callbacks, fillsWindow: true, index: index)
       }
     }
+  }
+}
+
+/// Dedicated 1-slot WebView canvas for standalone Markdown file previews so they never share or disturb
+/// the main companion's `CanvasPagePool.shared`.
+private struct MarkdownCanvasPreview: View {
+  let text: String
+  let callbacks: ChatCallbacks
+  @State private var pool = CanvasPagePool(capacity: 1)
+  @State private var details = WorkerPanelPresenter()
+
+  private var source: CanvasProjection.Source {
+    let item = OrcaChatItem(
+      itemId: "\u{1f}preview-markdown", sequence: 0, observedAt: 0,
+      kind: .assistantMessage(text: text, isStreaming: false))
+    var turn = ChatTurnIndicator(working: false)
+    turn.suppressBotMarkers = false
+    return CanvasProjection.Source(
+      segments: [.item(item)], rows: [ChatRow(item: item)], turn: turn, heads: [:],
+      queue: QueuePresentation([], transcript: true), queueActions: .init(), callbacks: callbacks)
+  }
+
+  var body: some View {
+    let key = "preview-markdown"
+    let entry = pool.entry(forKey: key)
+    ChatCanvas(
+      source: source, session: key, isLoaded: true,
+      insets: CanvasBridge.Insets(top: 16, bottom: 24), isCompact: false, isActive: true,
+      entry: entry, details: details
+    )
+    .environment(\.canvasPagePool, pool)
+    .onDisappear { pool.evictAll() }
   }
 }

@@ -124,7 +124,7 @@ extension BotItemLink {
 public struct BotItemChip: Identifiable, Equatable, Sendable {
   public enum Target: Equatable, Sendable {
     /// Nil when it never started.
-    case worker(WorkerLink?, BotItemLink.Worker.State)
+    case worker(WorkerLink?, BotItemLink.Worker.State, agent: String? = nil)
     case pullRequest(URL?, BotItemPullRequest.State?)
     /// The path as the Bot wrote it. `BotItemPath` says whether it opens.
     case file(String)
@@ -139,7 +139,7 @@ public struct BotItemChip: Identifiable, Equatable, Sendable {
 
   public var isEnabled: Bool {
     switch target {
-    case .worker(let link, _): link != nil
+    case .worker(let link, _, _): link != nil
     case .pullRequest(let url, _): url != nil
     case .file, .web: true
     }
@@ -163,7 +163,9 @@ public struct BotItemChip: Identifiable, Equatable, Sendable {
         workers.append(
           Self(
             id: "worker:" + worker.current, title: latest.title ?? worker.title ?? "Worker",
-            target: .worker(latest.address.flatMap { WorkerLink(address: $0) }, latest.state)))
+            target: .worker(
+              latest.address.flatMap { WorkerLink(address: $0) }, latest.state,
+              agent: latest.agent ?? worker.agent)))
       case .file(let path):
         guard seen.insert("file:" + path).inserted else { continue }
         files.append(Self(id: "file:" + path, title: OrcaHostPath.name(path), target: .file(path)))

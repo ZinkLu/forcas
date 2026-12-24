@@ -93,7 +93,13 @@
   display: flex; gap: 8px; min-height: 24px; margin: 0; padding: 4px 8px 4px 28px; font-size: var(--elyx-typeSize-label);
   line-height: var(--fx-line-label); color: var(--elyx-ink-secondary);
 }
+.answered[data-rail] .receipt { padding-right: 8px; }
+.answered[data-rail] .pair { padding-left: 8px; }
 .pair span { min-width: 0; overflow-wrap: anywhere; }
 .pair b { font-weight: 400; color: var(--elyx-ink-primary); overflow-wrap: anywhere; }
 .fold { animation: in var(--fx-shift) var(--fx-out); }
 @keyframes in { from { opacity: 0; } }
+
+:global([data-compact="true"]) .card { padding: 12px; gap: 8px; }
+:global([data-compact="true"]) .option,
+:global([data-compact="true"]) .reply { min-height: 32px; padding: 0 10px 0 8px; }

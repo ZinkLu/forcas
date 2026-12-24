@@ -58,17 +58,21 @@ struct ModeStrip: View {
   let ui: CompanionUI
   let mode: CompanionMode
   var rail = false
+  var compact = false
   @Namespace private var track
   @State private var hovered: CompanionMode?
   @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
 
   var body: some View {
-    let layout = rail ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 4))
+    let layout =
+      rail
+      ? AnyLayout(VStackLayout(spacing: 0))
+      : AnyLayout(ModeStripRowLayout(spacing: compact ? 2 : 4))
     layout {
       ForEach(CompanionMode.allCases, id: \.self) { item in tab(item) }
     }
-    .padding(rail ? 0 : 4)
+    .padding(rail ? 0 : compact ? 3 : 4)
     .liquidGlass(in: Capsule(), interactive: true)
     .animation(reduce ? nil : .spring(response: 0.26, dampingFraction: 0.86), value: mode)
     .saveAnchor("modes", in: ui)
@@ -80,25 +84,27 @@ struct ModeStrip: View {
     return Button {
       ui.mode(item)
     } label: {
-      HStack(spacing: 4) {
+      HStack(spacing: compact ? 3 : 4) {
         Glyph(item.glyph).foregroundStyle(active || isHovered ? glass.primary : glass.secondary)
         if !rail {
-          Text(verbatim: item.rawValue).fixedSize()
+          Text(verbatim: item.rawValue).lineLimit(1).minimumScaleFactor(0.9).fixedSize()
             .font(active ? CompanionType.caption.medium : CompanionType.caption.regular)
             .foregroundStyle(active || isHovered ? glass.primary : glass.secondary)
         }
-      }.frame(width: rail ? 28 : item == .projects ? 72 : 64, height: rail ? 28 : 24)
-        .background {
-          if active {
-            Capsule().fill(glass.glassSegmentSelected)
-              .padding(rail ? 2 : 0)
-              .matchedGeometryEffect(id: "thumb", in: track)
-          } else if isHovered {
-            Capsule().fill(glass.glassSegmentHover)
-              .padding(rail ? 2 : 0)
-          }
+      }
+      .frame(width: rail ? 28 : nil, height: rail ? 28 : 24)
+      .frame(maxWidth: rail ? nil : .infinity)
+      .background {
+        if active {
+          Capsule().fill(glass.glassSegmentSelected)
+            .padding(rail ? 2 : 0)
+            .matchedGeometryEffect(id: "thumb", in: track)
+        } else if isHovered {
+          Capsule().fill(glass.glassSegmentHover)
+            .padding(rail ? 2 : 0)
         }
-        .contentShape(Capsule())
+      }
+      .contentShape(Capsule())
     }.glassControl().onHover { inside in
       if inside { hovered = item } else if hovered == item { hovered = nil }
     }.accessibilityLabel(item.rawValue).help(item.rawValue)
@@ -106,12 +112,63 @@ struct ModeStrip: View {
   }
 }
 
+/// Preserves the exact 64 / 72 / 64 segment proportions at default width and adapts smoothly down
+/// to the narrowest expanded sidebar without clipping or truncating tab titles.
+private struct ModeStripRowLayout: Layout {
+  let spacing: CGFloat
+  private static let weights: [CGFloat] = [64, 72, 64]
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let fallback = CGFloat(200) + spacing * CGFloat(max(0, subviews.count - 1))
+    let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? fallback
+    return CGSize(width: max(0, width), height: 24)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    guard !subviews.isEmpty else { return }
+    let gap = spacing * CGFloat(max(0, subviews.count - 1))
+    let available = max(0, bounds.width - gap)
+    let widths = segmentWidths(for: subviews, available: available)
+    var x = bounds.minX
+    for (index, subview) in subviews.enumerated() {
+      let width: CGFloat =
+        index == subviews.count - 1 ? max(0, bounds.maxX - x) : floor(widths[index])
+      subview.place(
+        at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading,
+        proposal: ProposedViewSize(width: width, height: bounds.height))
+      x += width + spacing
+    }
+  }
+
+  private func segmentWidths(for subviews: Subviews, available: CGFloat) -> [CGFloat] {
+    let ideals = subviews.map { $0.sizeThatFits(.unspecified).width }
+    let weights = subviews.indices.map { $0 < Self.weights.count ? Self.weights[$0] : 64 }
+    let totalWeight = max(1, weights.reduce(0, +))
+    let proportional = weights.map { available * $0 / totalWeight }
+    if zip(proportional, ideals).allSatisfy({ $0 >= $1 + 4 }) {
+      return proportional
+    }
+    let totalIdeal = ideals.reduce(0, +)
+    if totalIdeal <= available {
+      let share = (available - totalIdeal) / CGFloat(subviews.count)
+      return ideals.map { $0 + share }
+    }
+    guard totalIdeal > 0 else {
+      return Array(repeating: available / CGFloat(subviews.count), count: subviews.count)
+    }
+    return ideals.map { available * $0 / totalIdeal }
+  }
+}
+
 // elyx: controls/traffic-lights.elyx#windowChromeTop
 struct SidebarChrome: View {
   let ui: CompanionUI
   let mode: CompanionMode
+  var width: CGFloat = CompanionLayout.sidebar
   @State private var hoveredAdd = false
   @Environment(\.glassPalette) private var glass
+
+  private var compact: Bool { width < 212 }
 
   var body: some View {
     VStack(spacing: 0) {
@@ -121,18 +178,20 @@ struct SidebarChrome: View {
         Button(action: ui.add) {
           HStack(spacing: 4) {
             Glyph("plus")
-            Text(verbatim: mode.creationLabel).font(CompanionType.micro.medium)
+            Text(verbatim: mode.creationLabel).font(CompanionType.micro.medium).lineLimit(1).fixedSize()
           }.foregroundStyle(hoveredAdd ? glass.primary : glass.inkOnGlass)
             .padding(.horizontal, 9).frame(minWidth: 68).frame(height: 26)
             .contentShape(Capsule())
         }.liquidGlassControl()
           .liquidGlass(in: Capsule(), interactive: true)
+          .fixedSize()
           .onHover { hoveredAdd = $0 }
           .accessibilityLabel("New " + mode.creationLabel)
           .saveAnchor("sidebarAdd", in: ui)
       }.padding(.leading, 16).padding(.trailing, 12).frame(height: CompanionLayout.header)
         .contentShape(Rectangle()).windowDrag(ui)
-      ModeStrip(ui: ui, mode: mode).padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 8)
+      ModeStrip(ui: ui, mode: mode, compact: compact)
+        .padding(.horizontal, compact ? 8 : 12).padding(.top, 4).padding(.bottom, 8)
     }.glassGroup(spacing: 8)
   }
 }

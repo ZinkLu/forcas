@@ -14,6 +14,9 @@ struct CanvasProjection {
     var queue: QueuePresentation
     var queueActions: QueueActions
     var callbacks: ChatCallbacks
+    /// Non-nil when rendering a subagent's own detail transcript so items scoped to that agent
+    /// stay inline instead of collapsing into a child row.
+    var scopedAgent: String? = nil
   }
 
   /// A prompt that was answered here. The journal settles it some time later.
@@ -55,6 +58,8 @@ struct CanvasProjection {
   var pictures: [String: (images: [OrcaChatImage], index: Int)] = [:]
   var files: [String: String] = [:]
   var agents: Set<String> = []
+  /// Harness / agent identifiers referenced by rows, for proactive icon loading.
+  var iconAgents: Set<String> = []
   /// Tool calls whose whole output an open step waits for.
   var wanted: [OrcaChatItem] = []
   /// Items of a Bot with a question. Each is read again when something about them changes.
@@ -72,7 +77,8 @@ struct CanvasProjection {
     self.source = source
     self.memory = memory
     let list = ActivityRows(
-      source.segments, rows: source.rows, turn: source.turn, heads: source.heads, callbacks: source.callbacks)
+      source.segments, rows: source.rows, turn: source.turn, heads: source.heads, callbacks: source.callbacks,
+      scopedAgent: source.scopedAgent)
     var edits = Edits()
     for row in list.rows {
       if let stack = list.stacks[row.id] {
@@ -98,6 +104,11 @@ struct CanvasProjection {
     rows.append(row)
   }
 
+  mutating func recordAgent(_ value: String?) {
+    guard let value, !value.isEmpty else { return }
+    iconAgents.insert(value)
+  }
+
   // MARK: - One row of the chat
 
   private mutating func add(_ row: ChatRow, _ kind: ChatBlockRegistry.Renderer) {
@@ -116,15 +127,15 @@ struct CanvasProjection {
     case .image: append(CanvasRow(row.id, "images", ["images": .array(gallery(row.images, of: row.id))]))
     case .mail, .card:
       let actions = row.actions.isEmpty ? [item] : row.actions
-      let parts = actions.flatMap {
-        AgentMessagePart.parts($0, workers: source.turn.workerState.sessions)
-      }
+      let parts = AgentMessagePart.mergedParts(actions, workerState: source.turn.workerState)
       if !parts.isEmpty {
         append(message(parts, row: row))
       } else if let note = item.card.flatMap(BotItemNote.init), !note.questions.isEmpty {
         add(note, row: row)
       } else if let card = item.card {
-        append(self.card(ChatCardContent(card, fallback: Self.note(item)), id: row.id))
+        append(
+          self.card(
+            ChatCardContent(card, fallback: Self.note(item)), id: row.id, raw: card, item: item))
       }
       if parts.isEmpty { addImages(row) }
     case .notice: append(notice(item, id: row.id))
@@ -170,7 +181,7 @@ struct CanvasProjection {
     let refs = references.parts.map { part in
       JSONValue.record(["label": .string(part.title), "skill": .flag(part.skill)])
     }
-    let canRewind = UserBubble.canRewind(row, source.callbacks)
+    let canRewind = ChatRewind.canRewind(row, source.callbacks)
     return CanvasRow(
       row.id, "user",
       [
@@ -178,13 +189,13 @@ struct CanvasProjection {
         "refs": .list(refs),
         "images": .list(gallery(row.images, of: row.id)),
         "time": time(row.item),
-        "rewind": .words(canRewind ? UserBubble.rewindTitle(source.callbacks, for: row) : nil),
+        "rewind": .words(canRewind ? ChatRewind.rewindTitle(source.callbacks, for: row) : nil),
         "problem": .words(source.callbacks.submissionProblems[row.item.origin])
       ])
   }
 
   private mutating func addAnswer(_ row: ChatRow, _ text: String, live: Bool) {
-    if let title = ChatMessage.browserTitle(text) {
+    if let title = Self.browserTitle(text) {
       append(CanvasRow(row.id, "notice", ["icon": "check", "text": .string(title)]))
       return
     }
@@ -579,5 +590,48 @@ enum CanvasAnswer {
     }
     parts.append(close())
     return parts
+  }
+}
+
+extension CanvasProjection {
+  static func browserTitle(_ text: String) -> String? {
+    let prefix = "::browser-complete{title=\""
+    guard text.utf8.count < 512, text.hasPrefix(prefix), text.hasSuffix("\"}"), !text.contains("\n") else {
+      return nil
+    }
+    let title = text.dropFirst(prefix.count).dropLast(2)
+    guard !title.isEmpty, !title.contains(where: { "\"{}".contains($0) }) else { return nil }
+    return String(title)
+  }
+}
+
+/// Rewind eligibility and action routing for user messages rendered on the canvas.
+@MainActor
+enum ChatRewind {
+  static func canRewind(_ row: ChatRow, _ callbacks: ChatCallbacks) -> Bool {
+    let item = row.item
+    return callbacks.submissionProblems[item.origin] == nil && item.scope.agent == nil
+      && item.detail.sender == nil && item.detail.userOrigin == nil
+      && item.annotation == .plain && !item.detail.restricted
+      && row.images.allSatisfy {
+        if case .path = $0.source { return true }
+        return false
+      }
+  }
+
+  private static func hasRewind(_ row: ChatRow, _ callbacks: ChatCallbacks) -> Bool {
+    callbacks.rewind != nil && callbacks.rewindableItems?.contains(row.item.origin) != false
+  }
+
+  static func rewindTitle(_ callbacks: ChatCallbacks, for row: ChatRow) -> String {
+    hasRewind(row, callbacks) ? "Rewind…" : "Rewind in Orca ↗"
+  }
+
+  static func rewind(_ row: ChatRow, _ callbacks: ChatCallbacks) {
+    if hasRewind(row, callbacks), let action = callbacks.rewind {
+      action(row.item)
+    } else {
+      callbacks.openOrca()
+    }
   }
 }

@@ -33,8 +33,10 @@ struct TerminalMarks: View {
           let area = layout.frame(cell, width: mark.columns.count)
           cg.saveGState()
           cg.clip(to: area)
+          cg.setShouldAntialias(false)
           cg.setFillColor(colors.fill.ink().cgColor)
           cg.fill(area)
+          cg.setShouldAntialias(true)
           for run in screen.runs(in: mark.row, mark.columns) {
             let rect = layout.frame(.init(column: run.column, row: mark.row), width: run.width)
             TerminalInk.draw(run, in: cg, rect: rect, layout: layout, override: colors.ink)

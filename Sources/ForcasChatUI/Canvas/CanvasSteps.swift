@@ -60,6 +60,8 @@ extension CanvasProjection {
     var results: [String] = []
     let content: StepContent
     var agent: String?
+    var subagentHarness: String?
+    var subagentFallback: String?
     switch step.kind {
     case .thought:
       if case .reasoning(let text, _) = item.kind {
@@ -83,14 +85,20 @@ extension CanvasProjection {
       if let card = item.card {
         let id = card.body["id"]?.stringValue
         agent = id.flatMap { source.heads[$0] == nil ? nil : $0 }
-        target = SubagentEntry(card.body)?.label ?? card.title
+        let entry = SubagentEntry(card.body) ?? id.flatMap { source.heads[$0]?.entry }
+        target = entry?.label ?? card.title
+        subagentHarness = entry?.agentType ?? Self.nonEmpty(card.body["agent"])
+        subagentFallback = source.turn.agent
         content = .init()
       } else {
+        subagentFallback = source.turn.agent
         content = output(of: item)
       }
     case .read, .search, .run, .web, .mcp: content = output(of: item)
     }
     if let agent { agents.insert(agent) }
+    recordAgent(subagentHarness)
+    recordAgent(subagentFallback)
 
     if case .tool(let tool) = item.annotation, let exit = tool.exitCode, exit != 0 {
       results.append("Exit \(exit)")
@@ -118,7 +126,8 @@ extension CanvasProjection {
       "body": isOpen || content.always ? content.body : nil,
       "more": .flag(!content.missing.isEmpty || content.body != nil && !isOpen && !content.always),
       "images": .list(gallery(images, of: step.id)),
-      "path": file(step), "agentId": .words(agent)
+      "path": file(step), "agentId": .words(agent),
+      "agent": .words(subagentHarness), "fallbackAgent": .words(subagentFallback)
     ])
   }
 
@@ -314,20 +323,25 @@ extension CanvasProjection {
   mutating func add(_ head: SubagentHead, id: String) {
     agents.insert(head.id)
     let entry = head.entry
+    let primary = entry?.agentType
+    let fallback = source.turn.agent
+    recordAgent(primary)
+    recordAgent(fallback)
     append(
       CanvasRow(
         id, "subagent",
         [
           "agentId": .string(head.id), "title": .string(head.title),
-          "agent": .words(entry?.agentType),
+          "agent": .words(primary), "fallbackAgent": .words(fallback),
           "detail": .words(entry?.state == .working ? entry?.operation?.toolName : nil),
           "badge": Self.badge(entry.map { .subagent($0.state) }), "tokens": .words(Self.tokens(entry?.tokens))
         ]))
   }
 
-  private func fields(
+  private mutating func fields(
     _ part: AgentMessagePart, items: [BotItemNote.Entry], time: JSONValue?, badge: WorkerBadge?
   ) -> KeyValuePairs<String, JSONValue?> {
+    recordAgent(part.agent)
     let link = part.link.map { link -> JSONValue in
       JSONValue.record([
         "address": .string(link.address), "messageIds": .list(link.messageIds.map(JSONValue.string))
@@ -383,7 +397,7 @@ extension CanvasProjection {
     if actions.editable(card) { button("edit", "Edit") }
     if actions.removable(card) { button("delete", "Delete") }
     let row = ChatRow(item: preview.item, images: preview.images)
-    let parts = AgentMessagePart.parts(preview.item, workers: source.turn.workerState.sessions)
+    let parts = AgentMessagePart.parts(preview.item, workerState: source.turn.workerState)
     guard let message = self.message(parts, row: row, waiting: (preview.images, buttons)) else { return }
     mail[row.id] = card
     append(message)
@@ -404,12 +418,14 @@ extension CanvasProjection {
         ["label": .string(label), "ms": 0, "tokens": .words(Self.tokens(source.turn.tokens))]))
   }
 
-  func notice(_ item: OrcaChatItem, id: String) -> CanvasRow? {
+  mutating func notice(_ item: OrcaChatItem, id: String) -> CanvasRow? {
     guard case .systemNote(let text) = item.kind else { return nil }
     if let change = item.detail.chatSwitch {
+      let agent = change.changesAgent ? change.toAgent : nil
+      recordAgent(agent)
       return CanvasRow(
         id, "divider",
-        ["text": .string(change.title), "agent": .words(change.changesAgent ? change.toAgent : nil)])
+        ["text": .string(change.title), "agent": .words(agent)])
     }
     var kind = OrcaChatNotice.information
     if case .notice(let value) = item.annotation { kind = value }
@@ -434,7 +450,9 @@ extension CanvasProjection {
     }
   }
 
-  func card(_ card: ChatCardContent, id: String) -> CanvasRow {
+  mutating func card(
+    _ card: ChatCardContent, id: String, raw: OrcaChatCard? = nil, item: OrcaChatItem? = nil
+  ) -> CanvasRow {
     let name = card.descriptor.name
     if name == "forkedFrom" {
       return CanvasRow(id, "divider", ["icon": "branch", "text": .string(card.forkLabel)])
@@ -455,13 +473,45 @@ extension CanvasProjection {
       let mark = hasFailed ? "failed" : isWorking ? "working" : "idle"
       return ["label": .string(label), "mark": .string(mark)]
     }
+    let body = raw?.body
+    let cardAgent: String?
+    let cardFallback: String?
+    switch name {
+    case "mail":
+      cardAgent =
+        item?.detail.agentSource?.senders.compactMap(\.agent).first
+        ?? Self.nonEmpty(body?["agent"]) ?? Self.nonEmpty(body?["sender"]?["agent"])
+      cardFallback = nil
+    case "agent-start", "agent-handoff":
+      cardAgent =
+        Self.nonEmpty(body?["worker"]?["agent"]) ?? Self.nonEmpty(body?["agent"]?["agent"])
+        ?? Self.nonEmpty(body?["agent"])
+      cardFallback = nil
+    case "createOffer":
+      cardAgent = Self.nonEmpty(body?["proposal"]?["agent"])
+      cardFallback = nil
+    case "subagent", "subagent-group":
+      cardAgent = Self.nonEmpty(body?["agentType"]) ?? Self.nonEmpty(body?["agent"])
+      cardFallback = source.turn.agent
+    default:
+      cardAgent = nil
+      cardFallback = nil
+    }
+    recordAgent(cardAgent)
+    recordAgent(cardFallback)
     let opensHost = card.descriptor.opensHost || name == "background-task"
     return CanvasRow(
       id, "card",
       [
         "icon": .string(Self.glyphs[name] ?? "activity"), "title": .string(card.title), "state": state,
-        "lines": .array(card.lines.map(JSONValue.string)), "host": .flag(opensHost)
+        "lines": .array(card.lines.map(JSONValue.string)), "host": .flag(opensHost),
+        "agent": .words(cardAgent), "fallbackAgent": .words(cardFallback)
       ])
+  }
+
+  private nonisolated static func nonEmpty(_ value: JSONValue?) -> String? {
+    guard let text = value?.stringValue, !text.isEmpty else { return nil }
+    return text
   }
 
   /// Names of `Scripts/Canvas/src/glyphs.tsx`.
