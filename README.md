@@ -18,6 +18,12 @@ Forcas is **not** a fork or distribution of Orca. It is a lightweight, native ma
 
 ---
 
+## Download (`.dmg`)
+
+[Download the latest DMG](https://github.com/ZinkLu/forcas/releases/latest) for Apple silicon (macOS 14 or later). Open it and drag **Forcas** to **Applications**.
+
+**First launch** — If macOS blocks the ad-hoc build, verify the DMG against `SHA256SUMS.txt`. If you trust the download, run `xattr -cr /Applications/Forcas.app` in Terminal and reopen Forcas.
+
 ## Why Forcas
 
 Built around four everyday pain points of heavy Orca use across local and remote dev machines:
@@ -105,7 +111,7 @@ Switch to **Term** (`⌘T`) to open a native Ghostty-powered (`libghostty-vt`) t
 - A running **Orca Desktop** or **`orca serve`** instance (local Unix socket discovery works out of the box; remote servers can be paired in Settings `⌘,`)
 - **To build from source**: a full **Xcode** installation with **Swift 6** (SwiftPM downloads the pinned `libghostty-vt` 1.1.0 binary on first build; the chat canvas, editor bundle, and icon assets ship in the repository)
 
-## Quick Start
+## Build from Source
 
 Build and launch the standalone macOS app bundle:
 

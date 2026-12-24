@@ -1,7 +1,7 @@
 SHELL := /usr/bin/env bash
 VERSION ?= $(shell tr -d '[:space:]' < VERSION)
 
-.PHONY: help dev format lint build test perf check probe probe-paired probe-isolated hooks clean app dmg render editor canvas check-canvas tokens audit-chat
+.PHONY: help dev format lint build test perf check probe probe-paired probe-isolated hooks clean app dmg release render editor canvas check-canvas tokens audit-chat
 ORCA_REPO ?= $(if $(wildcard ../orca-repo/src/shared),../orca-repo,$(HOME)/code/opensources/orca-repo)
 
 help:
@@ -14,6 +14,7 @@ help:
 	@echo "  make build         Build Forcas and its libraries (-warnings-as-errors)"
 	@echo "  make app           Package and verify dist/Forcas.app"
 	@echo "  make dmg           Create a disk image"
+	@echo "  make release       Verify and publish a DMG to GitHub Releases (DRY_RUN=1 to build only)"
 	@echo "  make render        Render light and dark views offscreen under /tmp/forcas-v2-verify"
 	@echo "  make editor        Rebuild the offline CodeMirror bundle (npm)"
 	@echo "  make canvas        Rebuild the chat page from Scripts/Canvas (npm)"
@@ -54,6 +55,9 @@ app:
 
 dmg: app
 	@./Scripts/build-dmg.sh
+
+release:
+	@./Scripts/release.sh
 
 render:
 	@FORCAS_RENDER_DIR=/tmp/forcas-v2-verify ./Scripts/run-tests.sh --filter OffscreenTests

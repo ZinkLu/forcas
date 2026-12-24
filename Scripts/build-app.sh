@@ -7,7 +7,11 @@ cd "$ROOT_DIR"
 # shellcheck source=Scripts/resolve-developer-dir.sh
 source "$ROOT_DIR/Scripts/resolve-developer-dir.sh"
 
-VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
+VERSION="${FORCAS_VERSION:-$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")}"
+if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Expected a numeric FORCAS_VERSION like 0.1.0." >&2
+  exit 1
+fi
 MIN_MACOS_MAJOR="$(sed -nE 's/.*\.macOS\(\.v([0-9]+)\).*/\1/p' "$ROOT_DIR/Package.swift" | head -n 1)"
 if [[ ! "$MIN_MACOS_MAJOR" =~ ^[0-9]+$ ]]; then
   echo "Could not determine minimum macOS version from Package.swift." >&2
@@ -20,7 +24,7 @@ if [[ ! "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
   echo "FORCAS_BUILD_NUMBER must be a numeric build identifier." >&2
   exit 1
 fi
-CODESIGN_IDENTITY="${CODESIGN_IDENTITY:--}"
+CODESIGN_IDENTITY="${SIGN_IDENTITY:-${CODESIGN_IDENTITY:--}}"
 
 swift build -c "$CONFIG" -Xswiftc -warnings-as-errors --product Forcas
 
@@ -91,7 +95,11 @@ if [[ "$STAMPED_MIN_MACOS" != "$MIN_MACOS" ]]; then
   echo "Info.plist LSMinimumSystemVersion ($STAMPED_MIN_MACOS) does not match Package.swift ($MIN_MACOS)." >&2
   exit 1
 fi
-codesign --force --deep --entitlements "$ROOT_DIR/Config/Forcas.entitlements" --sign "$CODESIGN_IDENTITY" "$APP_DIR"
+sign_args=(--force --deep)
+if [[ "$CODESIGN_IDENTITY" == "Developer ID Application:"* ]]; then
+  sign_args+=(--options runtime --timestamp)
+fi
+codesign "${sign_args[@]}" --entitlements "$ROOT_DIR/Config/Forcas.entitlements" --sign "$CODESIGN_IDENTITY" "$APP_DIR"
 codesign --verify --deep --strict "$APP_DIR"
 
 echo "Built & verified standalone app: $APP_DIR (v$VERSION #$BUILD_NUMBER)"

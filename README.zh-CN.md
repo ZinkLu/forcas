@@ -18,6 +18,12 @@ Forcas **不是** Orca 的 fork 或发行版，而是 **100% 基于 Orca Server 
 
 ---
 
+## 下载安装（`.dmg`）
+
+从 [GitHub Releases 下载最新版 DMG](https://github.com/ZinkLu/forcas/releases/latest)（Apple 芯片，macOS 14 及以上）。打开镜像，将 **Forcas** 拖入「应用程序」。
+
+**首次打开**时，如果 macOS 拦截了 ad-hoc 签名版本，请先对照 `SHA256SUMS.txt` 校验镜像。确认来源可信后，在终端运行 `xattr -cr /Applications/Forcas.app` 解除隔离，再打开 Forcas。
+
 ## 为什么做 Forcas
 
 在多台开发机上重度使用 Orca 的过程中，有四个每天都会撞上的痛点。Forcas 围绕它们做了四件克制而具体的事：

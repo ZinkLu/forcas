@@ -15,7 +15,7 @@ Forcas enforces a strict four-target Swift 6 architecture with zero third-party 
 ## Engineering Invariants
 
 - **Swift 6 strict concurrency & zero third-party SwiftPM packages**: Every Swift target compiles with Swift 6 strict concurrency, `-warnings-as-errors`, and `ExistentialAny`. Never add `@unchecked Sendable`, `nonisolated(unsafe)`, or third-party SwiftPM package dependencies (`GhosttyVt` is the only pinned binary target).
-- **Single version & platform source of truth**: Root `VERSION` supplies the app version (`FORCAS_BUILD_NUMBER` overrides the numeric build number). `Package.swift` (`.macOS(.v14)`) is the single source of truth for minimum macOS version; `Config/Info.plist.template` derives `LSMinimumSystemVersion` via `__MIN_MACOS__`.
+- **Single version & platform source of truth**: Root `VERSION` supplies the default app version (`FORCAS_VERSION` overrides it for packaging, `FORCAS_BUILD_NUMBER` overrides the numeric build number). `Package.swift` (`.macOS(.v14)`) is the single source of truth for minimum macOS version; `Config/Info.plist.template` derives `LSMinimumSystemVersion` via `__MIN_MACOS__`.
 - **Owner-only file credentials (no macOS Keychain)**: Never use macOS Keychain (`Security.framework`). `FileCredentialStore` persists pairings to `~/Library/Application Support/Forcas/credentials.json` with `0600` POSIX permissions so ad-hoc or rebuilt apps never trigger macOS login keychain prompts.
 - **Secret & telemetry hygiene**: Never log, commit, or print `authToken`, `deviceToken`, or the contents of `credentials.json`. Never place user content, paths, session titles, or parameters into `OSSignposter` messages.
 - **Static UI copy in English**: Keep all static controls, titles, status labels, menus, and placeholders in concise English; always preserve user content in its original language.
@@ -55,8 +55,16 @@ All Swift scripts resolve a full Xcode installation via `Scripts/resolve-develop
 | `make probe-paired` | Opt-in read-only catalog, history, and reconnect probe on existing paired hosts |
 | `make app` | Build release `dist/Forcas.app`, generate `AppIcon.icns`, stamp `Info.plist`, and run `codesign --verify --deep --strict` (`CODESIGN_IDENTITY` overrides ad-hoc signing) |
 | `make dmg` | Package `dist/Forcas.app` into a disk image under `dist/` |
+| `make release VERSION=0.1.0` | Verify the checkout, build the DMG and publish it with `SHA256SUMS.txt` to GitHub Releases |
 | `make hooks` | Install `.githooks/pre-commit` into local git config |
 | `Scripts/check-architecture.sh` | Run import-boundary, concurrency-bypass, `Info.plist`, `AGENTS.md`, sensitive-file, and canvas-artifact checks standalone |
+
+### Publishing a macOS release
+
+- On a Mac with full Xcode, Node 22 and authenticated `gh`, push the intended commit and run `make release VERSION=0.1.0` from a clean checkout. Use `DRY_RUN=1` for a local build and verification without publishing. The default version comes from `VERSION`. A matching `TAG=v0.1.0` can also supply the version. `TARGET=<branch-or-commit>` must resolve to HEAD. Existing remote tags must point there too.
+- Use `DRAFT=1` or `PRERELEASE=1` as needed. Repeating a release replaces the matching DMG, checksums, notes and release flags. The app and DMG use `FORCAS_BUILD_NUMBER` and `SIGN_IDENTITY` (alias for `CODESIGN_IDENTITY`). Without an identity the app is signed ad hoc.
+- For cloud builds, push a tag on a commit containing `.github/workflows/release.yml` (e.g. `git push origin HEAD:refs/tags/v0.1.1`). The macOS 26 runner skips a tag push if the matching DMG exists. Once the workflow is on the default branch, use **Actions → Release → Run workflow** or `gh workflow run release.yml -f tag=v0.1.1 -f prerelease=false -f draft=false` to force a rebuild. Dispatch uses the existing tag or creates it from the selected ref.
+- No Apple secrets are required. For Developer ID, set all three repository secrets `APPLE_CERTIFICATE_P12_BASE64`, `APPLE_CERTIFICATE_PASSWORD` and `APPLE_SIGNING_IDENTITY` (Developer ID Application). To notarize and staple the DMG before hashing, also set `APPLE_ID`, `APPLE_TEAM_ID` and `APPLE_APP_SPECIFIC_PASSWORD`. The workflow imports the signing identity and optional notary credentials into a temporary runner keychain and removes it after the job. This is separate from app credential storage.
 
 ### Testing Notes
 
