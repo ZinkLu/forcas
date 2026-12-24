@@ -40,6 +40,54 @@ final class BotDrawerTests: XCTestCase {
     await server.peer.calls.filter { $0.method == method }.map { $0.params ?? [:] }
   }
 
+  func testLocalBotUsesOwnerConnectionForQuestionsAndDrawer() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let offer = OrcaPairingOffer(
+      endpoint: PairedServer.address(rig.movedPort), deviceToken: "fixture", publicKeyB64: "fixture")
+    let code = try JSONEncoder().encode(offer).base64EncodedString()
+    await rig.unix.on("pairing.createOffer") { _ in
+      ["available": true, "pairingUrl": .string("orca://pair?code=" + code)]
+    }
+    var mac = pairedAnswers("Mac", project: "Site")
+    mac["status.get"] = [
+      "runtimeId": "mac", "capabilities": ["bots.items.v1", "bots.item-comment-question-id.v1"]
+    ]
+    mac["bots.chatTree"] = ["botId": "bot", "chats": [["chatId": "daily-chat", "origin": "home"]]]
+    mac["agentSession.history"] = ["page": ["sessionId": "daily-chat", "items": [], "fence": 1]]
+    for (method, reply) in mac {
+      await rig.unix.on(method) { _ in reply }
+      await rig.moved.on(method) { _ in reply }
+    }
+    let item = ItemsHost.asking(1, "e41")
+    await rig.moved.on("bots.items.owner.show") { _ in ["item": item] }
+    await rig.moved.on("bots.items.owner.list") { _ in ["items": [item]] }
+    try await rig.start()
+    await rig.app.select(.bot(source: "primary", bot: "bot", chat: "daily-chat"))
+    let store = rig.app.primary
+    store.beginWorkerObservation(visit: UUID(), for: store.activeDraft)
+    let feeds = try XCTUnwrap(store.chat.workerFeeds)
+    let state = await store.botQuestionState(for: "u1", in: feeds)
+    let unixReads = await rig.unix.calls.filter { $0.method.hasPrefix("bots.items.owner.") }
+    XCTAssertTrue(unixReads.isEmpty)
+    XCTAssertTrue(store.botItems.access.canAnswer)
+    let question = try XCTUnwrap(state?.question)
+    XCTAssertEqual(question.text, "When?")
+    XCTAssertEqual(question.decisions.first?.replies.map(\.label), ["Now", "Friday"])
+
+    await rig.app.toggleFiles()
+    await rig.app.showDrawer(.items)
+    XCTAssertEqual(rig.app.drawerPane, .items)
+    try await until { store.botItems.board(of: "bot")?.open.first?.id == "u1" }
+    store.botItems.open("u1", of: "bot")
+    try await until { store.botItems.page(of: "u1")?.question == question }
+
+    await store.connectBestAvailable()
+    XCTAssertEqual(store.connectionStatus, .liveWebSocket(endpoint: offer.endpoint))
+    XCTAssertFalse(store.hasSavedPairingCredential)
+    XCTAssertEqual(rig.app.drawerPane, .items)
+  }
+
   func testABotsFolderOpensAndWhatOrcaWritesThereIsReadOnly() async throws {
     let rig = try await rig()
     defer { rig.stop() }

@@ -65,7 +65,7 @@ public final class BotItemQuestions {
 
 extension ForcasStore {
   public func botQuestionState(for uid: String, in feeds: ChatWorkerFeeds) async -> BotItemQuestionState? {
-    guard currentVisit(feeds), let client = transport else { return nil }
+    guard currentVisit(feeds), let client = wsClient else { return nil }
     // The card asks what may be answered here only once it has something to ask.
     async let ready: Void = botItems.prepareOnce()
     let item = await feeds.questions.read(uid, client: client)

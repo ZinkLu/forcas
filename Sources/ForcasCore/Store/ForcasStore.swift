@@ -642,6 +642,13 @@ public final class ForcasStore: ObservableObject {
         connectionStatus = .liveUnix(runtimeId: local.metadata.runtimeId)
         connection.resetBackoff()
         lastErrorMessage = nil
+        // Reconnecting to the same runtime keeps the Bot selection without going through select().
+        // Restore its temporary owner connection before the transcript can request items again.
+        if selectedBotId != nil {
+          await upgradeLocalToLiveStream(client, persist: false, attempt: attempt)
+          guard attempt == attemptID, wsClient == nil, !Task.isCancelled else { return }
+          await botItems.prepare()
+        }
         await refreshBots()
         guard attempt == attemptID, wsClient == nil, unixClient != nil else { return }
         startAdaptiveUnixPolling()
@@ -722,6 +729,12 @@ public final class ForcasStore: ObservableObject {
     }
     let attempt = beginConnection()
     defer { settle(attempt) }
+    await upgradeLocalToLiveStream(unix, persist: persist, attempt: attempt)
+  }
+
+  private func upgradeLocalToLiveStream(
+    _ unix: any OrcaUnaryRpcTransport, persist: Bool, attempt: UUID
+  ) async {
     do {
       let res = try await unix.call(
         method: "pairing.createOffer",

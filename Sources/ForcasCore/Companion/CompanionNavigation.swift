@@ -153,10 +153,17 @@ extension CompanionStore {
     var actual = target
     switch target {
     case .bot(let sourceID, let id, let wanted):
-      guard let item = source(sourceID), let bot = item.session.bots.first(where: { $0.id == id }) else {
-        return
-      }
+      guard let item = source(sourceID) else { return }
       let store = item.session
+      // Owner-only item reads need a paired connection. Upgrading clears the chat index,
+      // so do it before validating the requested chat or starting its question reads.
+      if case .liveUnix = store.connectionStatus {
+        await store.upgradeLocalToLiveStream(persist: false)
+      }
+      if showingFiles { await store.botItems.prepare() }
+      guard request == routeID, !Task.isCancelled,
+        let bot = store.bots.first(where: { $0.id == id && $0.hostId == "local" })
+      else { return }
       store.outline.reveal(.bot(id))
       func listed(_ chat: String?) -> Bool {
         store.outline.chats[id]?.contains { $0.sessionID == chat } == true
