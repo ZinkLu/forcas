@@ -326,7 +326,6 @@ private struct SessionTranscriptPane<Dock: View>: View {
     }
     output.copy = ExternalLink.copy
     if session.canLoadEarlier {
-      output.earlier = { [session, draft] in _ = await session.loadEarlier(for: draft) }
       output.loadEarlier = { [session, draft] in await session.loadEarlier(for: draft) }
     }
     if ui.store.mode == .projects {

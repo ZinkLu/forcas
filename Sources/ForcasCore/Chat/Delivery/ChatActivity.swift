@@ -149,20 +149,6 @@ public struct ChatActivity: Sendable, Equatable {
   public let status: Status
   public let commonOperation: Operation?
   public let listsFiles: Bool
-  /// Preserve distinct outcomes and nonempty previews. Older histories may
-  /// contain a run of otherwise identical nameless entries with no preview.
-  public var detailRecords: [Record] {
-    var seen = Set<String>()
-    let rows = records.filter { record in
-      !record.detail.isEmpty || record.error != nil || record.clipped || seen.insert(record.title).inserted
-    }
-    if rows.count == 1, rows[0].detail.isEmpty, rows[0].error == nil, !rows[0].clipped,
-      records.count == 1 || commonOperation != nil
-    {
-      return []
-    }
-    return rows
-  }
 
   public init(_ items: [OrcaChatItem]) {
     self.records = items.compactMap(Record.init)

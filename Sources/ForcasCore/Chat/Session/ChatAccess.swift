@@ -67,13 +67,18 @@ extension ForcasStore {
     return "session=\(key) epoch=\(connectionID.uuidString) transport=\(transportKind)"
   }
 
-  public func logChatGate() {
-    guard let gateScope else { return }
-    AppLogger.chat.notice("gate \(gateScope) \(chatGate.summary)")
+  var chatGateLogMessage: String? {
+    guard let gateScope else { return nil }
+    return "gate \(gateScope) \(chatGate.summary)"
   }
 
-  func logChatFailure(_ stage: ChatRead, _ error: any Error) {
-    guard let gateScope else { return }
+  public func logChatGate() {
+    guard let message = chatGateLogMessage else { return }
+    AppLogger.chat.notice(message)
+  }
+
+  func chatFailureLogMessage(_ stage: ChatRead, _ error: any Error) -> String? {
+    guard let gateScope else { return nil }
     let rpc = error as? OrcaRpcError
     // A legacy runtime_error may put arbitrary text in situation. Allow only known symbols.
     let code: String
@@ -100,8 +105,11 @@ extension ForcasStore {
     case nil: reason = "none"
     default: reason = "unknown"
     }
-    let event = "read=\(stage.rawValue) \(gateScope) refusal=\(code) reason=\(reason)"
-    guard lastChatFailure != event else { return }
+    return "read=\(stage.rawValue) \(gateScope) refusal=\(code) reason=\(reason)"
+  }
+
+  func logChatFailure(_ stage: ChatRead, _ error: any Error) {
+    guard let event = chatFailureLogMessage(stage, error), lastChatFailure != event else { return }
     lastChatFailure = event
     AppLogger.chat.warning(event)
   }

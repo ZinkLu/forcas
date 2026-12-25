@@ -24,17 +24,6 @@ public enum OrcaConnectionStatus: Equatable, Sendable {
     case .offline: return "Offline"
     }
   }
-
-  public var detailSummary: String {
-    switch self {
-    case .liveWebSocket(let endpoint):
-      let address = URL(string: endpoint)?.host ?? "paired host"
-      return "Encrypted E2EE v2 stream · \(address)"
-    case .liveUnix(let id): return "Direct local Unix RPC · \(id.prefix(12))…"
-    case .connecting(let msg): return msg
-    case .offline(let reason): return reason
-    }
-  }
 }
 
 /// Composition root coordinating `HostConnection`, `BotRoster`, `ChatSession`,
@@ -484,9 +473,7 @@ public final class ForcasStore: ObservableObject {
   }
 
   public var activeRows: [BotIslandRow] { botRows.filter(\.isActive) }
-  public var attentionRows: [BotIslandRow] { botRows.filter { $0.status == .attention } }
   public var workingRows: [BotIslandRow] { botRows.filter { $0.status == .working } }
-  public var leadRow: BotIslandRow? { activeRows.first ?? botRows.first }
 
   public var activeSessionStatus: OrcaSessionStatus? {
     guard let id = activeSessionId else { return nil }
@@ -795,10 +782,6 @@ public final class ForcasStore: ObservableObject {
     await connectBestAvailable()
   }
 
-  public func exportDiagnosticsReport() -> String {
-    AppLogger.buffer.exportReport(connectionSummary: connectionStatus.detailSummary)
-  }
-
   // MARK: - WebSocket Setup & Subscriptions
 
   private func connectWebSocket(offer: OrcaPairingOffer, persist: Bool, attempt: UUID) async throws {
@@ -1055,7 +1038,6 @@ public final class ForcasStore: ObservableObject {
     prepareWorkspaceSelection()
     closeChatView()
     navigation.sidebar = .bots
-    navigation.lastBot = bot.id
     selectedBotId = bot.id
     activeBotChats = outline.chats[bot.id] ?? []
     return true
@@ -1340,10 +1322,6 @@ public final class ForcasStore: ObservableObject {
       if !failure.retries { historyRetries = false }
       blockStaleChat(failure.problem)
     }
-  }
-
-  private func releaseTranscript() {
-    chat.releaseTranscript()
   }
 
   /// Reads the host's text projection over the interactive channel, which advertises the same

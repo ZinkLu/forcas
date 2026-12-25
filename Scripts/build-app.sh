@@ -52,7 +52,7 @@ CHAT_RESOURCES="$BIN_DIR/Forcas_ForcasChatUI.bundle"
 render_src="$CHAT_RESOURCES/Contents/Resources/Render"
 [[ -d "$render_src" ]] || render_src="$CHAT_RESOURCES/Render"
 ditto "$render_src" "$APP_DIR/Contents/Resources/Render"
-for script in katex.min.js mermaid.min.js; do
+for script in katex.min.js mermaid.min.js mermaid-host.js; do
   test -s "$APP_DIR/Contents/Resources/Render/$script"
   cmp "$ROOT_DIR/Sources/ForcasChatUI/Resources/Render/$script" \
     "$APP_DIR/Contents/Resources/Render/$script"
@@ -66,6 +66,7 @@ for file in index.html chat.js chat.css code.js Licenses.txt; do
     "$APP_DIR/Contents/Resources/Canvas/$file"
 done
 test -s "$APP_DIR/Contents/Resources/Editor/editor.js"
+test -s "$APP_DIR/Contents/Resources/Editor/editor.css"
 test -s "$APP_DIR/Contents/Resources/Editor/index.html"
 test -s "$APP_DIR/Contents/Resources/Editor/Licenses.txt"
 for agent in codex claude copilot; do

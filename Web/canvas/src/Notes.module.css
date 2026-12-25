@@ -1,0 +1,288 @@
+.working {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  font-size: var(--elyx-typeSize-label);
+  line-height: var(--fx-line-label);
+  color: var(--elyx-ink-secondary);
+}
+.working b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.working small {
+  flex: none;
+  font-size: var(--elyx-typeSize-caption);
+  line-height: var(--fx-line-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--elyx-ink-secondary);
+}
+.divider {
+  display: grid;
+  grid-template-columns: minmax(8px, 1fr) minmax(0, auto) minmax(8px, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  min-height: 24px;
+  font-size: var(--elyx-typeSize-caption);
+  line-height: var(--fx-line-caption);
+  color: var(--elyx-ink-secondary);
+}
+.divider::before,
+.divider::after {
+  content: "";
+  height: 0.5px;
+  background: var(--elyx-border-strong);
+}
+.divider span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 24px;
+  padding: 4px 0;
+  font-size: var(--elyx-typeSize-caption);
+  line-height: var(--fx-line-caption);
+  color: var(--elyx-ink-secondary);
+}
+.notice[data-rail] {
+  min-height: 20px;
+  padding: 2px 0;
+}
+.notice svg {
+  margin-top: 2px;
+}
+.notice span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.changes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 4px;
+}
+.strip,
+.changed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--elyx-radius-sm);
+  font-size: var(--elyx-typeSize-label);
+  line-height: var(--fx-line-label);
+  color: var(--elyx-ink-secondary);
+}
+.strip {
+  max-width: 100%;
+  background: var(--elyx-surface-sheet-subtle);
+}
+.strip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.strip small,
+.changed small,
+.changed > span {
+  flex: none;
+}
+.strip:hover,
+.changed:hover {
+  background: var(--elyx-surface-sheet-hover);
+}
+.strip[aria-expanded="true"] {
+  color: var(--elyx-ink-primary);
+}
+.strip[aria-expanded="true"] > :last-child {
+  rotate: 90deg;
+}
+.changed {
+  position: relative;
+  width: 100%;
+  padding-left: 4px;
+  text-align: left;
+}
+.changed + .changed {
+  margin-top: -4px;
+}
+.changed i {
+  flex: 1;
+}
+.changed code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--elyx-ink-primary);
+  font-size: var(--elyx-typeSize-caption);
+  font-family: var(--fx-mono);
+}
+.rail {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 28px;
+}
+.changed:not(:last-child) .rail::after {
+  content: "";
+  position: absolute;
+  top: 22px;
+  bottom: -6px;
+  width: 1px;
+  background: var(--elyx-border-strong);
+}
+.add,
+.del {
+  font-size: var(--elyx-typeSize-caption);
+  line-height: var(--fx-line-caption);
+}
+.add {
+  color: var(--elyx-accent-diff-add-ink);
+}
+.del {
+  color: var(--elyx-accent-diff-del-ink);
+}
+
+.card {
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 8px;
+  background: var(--elyx-surface-sheet-subtle);
+  font-size: var(--elyx-typeSize-label);
+  line-height: var(--fx-line-label);
+  color: var(--elyx-ink-secondary);
+}
+.card > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 8px;
+}
+.card[data-host] {
+  width: 100%;
+}
+.card[data-host] > div {
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 0 8px 0 12px;
+}
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 28px;
+  text-align: left;
+}
+.title > span:not([class]) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.title[aria-expanded="true"] > :last-child {
+  rotate: 90deg;
+}
+.card p {
+  margin: 0;
+  padding: 0 12px 8px 28px;
+  font-size: var(--elyx-typeSize-caption);
+  line-height: var(--fx-line-caption);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.card[data-rail] p {
+  padding-left: 8px;
+}
+.card[data-host] p {
+  padding-left: 32px;
+}
+.card[data-host][data-rail] p {
+  padding-left: 12px;
+}
+.strip:focus-visible,
+.changed:focus-visible,
+.title:focus-visible {
+  outline: 2px solid var(--fx-focus);
+  outline-offset: 1px;
+}
+
+.update {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: var(--elyx-radius-sm);
+  background: var(--elyx-surface-sheet-subtle);
+  box-shadow: inset 0 0 0 0.5px var(--elyx-border-subtle);
+  font-size: var(--elyx-typeSize-label);
+  line-height: var(--fx-line-label);
+  color: var(--elyx-ink-primary);
+  overflow-wrap: anywhere;
+}
+.update section > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.update b {
+  min-width: 0;
+  font-weight: 500;
+}
+.update section {
+  display: grid;
+  gap: 2px;
+}
+.update section + section {
+  padding-top: 6px;
+  border-top: 0.5px solid var(--elyx-border-subtle);
+}
+.update small,
+.update p {
+  color: var(--elyx-ink-secondary);
+  font-size: var(--elyx-typeSize-caption);
+  line-height: var(--fx-line-caption);
+}
+.update small {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.update p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.update button {
+  color: inherit;
+  min-height: 20px;
+}
+.update button b {
+  flex: 1;
+}
+.update button[aria-expanded="false"] b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.update button:hover > svg:last-child {
+  opacity: 0.75;
+}
+.update button:focus-visible {
+  outline: 2px solid var(--fx-focus);
+  outline-offset: 1px;
+}

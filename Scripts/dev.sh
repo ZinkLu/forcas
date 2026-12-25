@@ -3,6 +3,7 @@
 #   - React chat canvas served via Vite HMR (instant CSS/TSX updates, zero Swift rebuild)
 #   - Native Swift/SwiftUI built incrementally (Debug) into lightweight .build/dev/Forcas.app
 #   - Automatic state snapshot + seamless hot-restart on successful builds (build failure keeps old app alive)
+#   - Unsaved editor edit guard: defers hot-restart and avoids SIGKILL while dirty/saving
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -17,15 +18,19 @@ APP_BIN="$APP_DIR/Contents/MacOS/Forcas"
 RUN_DIR="$DEV_DIR/run.$$"
 EVENT_FIFO="$RUN_DIR/events.fifo"
 STATE_FILE="${FORCAS_DEV_STATE_FILE:-$DEV_DIR/dev-state.json}"
+DIRTY_FILE="${STATE_FILE}.dirty"
 VITE_START_PORT="${FORCAS_DEV_PORT:-5173}"
-WATCHER_PREF="${FORCAS_DEV_WATCHER:-auto}"
-CANVAS_DIR="$ROOT_DIR/Scripts/Canvas"
-VITE_BIN="$CANVAS_DIR/node_modules/vite/bin/vite.js"
+WEB_DIR="$ROOT_DIR/Web"
+CANVAS_DIR="$WEB_DIR/canvas"
+WEB_LOCKFILE="$WEB_DIR/package-lock.json"
+WEB_DEPS_STAMP="$WEB_DIR/node_modules/.forcas-lockfile.sha256"
+VITE_BIN="$WEB_DIR/node_modules/vite/bin/vite.js"
 
 VITE_PID=""
 WATCHER_PID=""
 FORCAS_PID=""
 CLEANED_UP=0
+PENDING_RESTART=0
 BIN_DIR=""
 BIN_PATH=""
 CANVAS_URL=""
@@ -85,9 +90,15 @@ PY
 }
 
 ensure_canvas_deps() {
-  if [[ ! -f "$VITE_BIN" ]]; then
-    log "Installing Canvas dev dependencies (npm ci --ignore-scripts)..."
-    (cd "$CANVAS_DIR" && npm ci --ignore-scripts --no-audit --no-fund)
+  local expected_hash current_hash=""
+  expected_hash="$(shasum -a 256 "$WEB_LOCKFILE" | awk '{print $1}')"
+  if [[ -f "$WEB_DEPS_STAMP" ]]; then
+    current_hash="$(tr -d '[:space:]' < "$WEB_DEPS_STAMP")"
+  fi
+  if [[ ! -f "$VITE_BIN" || "$current_hash" != "$expected_hash" ]]; then
+    log "Installing Web workspace dependencies (npm ci --ignore-scripts)..."
+    (cd "$WEB_DIR" && npm ci --ignore-scripts --no-audit --no-fund)
+    printf '%s\n' "$expected_hash" > "$WEB_DEPS_STAMP"
   fi
 }
 
@@ -150,10 +161,28 @@ sync_dev_binary() {
   mv -f "$tmp_bin" "$APP_BIN"
 }
 
+has_unsaved_edits() {
+  [[ -f "$DIRTY_FILE" ]]
+}
+
+unsaved_edit_reason() {
+  local reason=""
+  if [[ -f "$DIRTY_FILE" ]]; then
+    reason="$(tr -d '[:space:]' < "$DIRTY_FILE" 2>/dev/null || true)"
+  fi
+  printf '%s' "${reason:-unsaved edits}"
+}
+
+# Returns 0 when stopped (or already exited), 2 when deferred to protect unsaved editor edits.
 stop_forcas() {
   local sig="${1:-USR1}"
-  if [[ -z "$FORCAS_PID" ]]; then return; fi
+  if [[ -z "$FORCAS_PID" ]]; then return 0; fi
   if kill -0 "$FORCAS_PID" 2>/dev/null; then
+    if [[ "$sig" == "USR1" ]] && has_unsaved_edits; then
+      # Notify Forcas so it exits cleanly on its own once edits are saved or discarded.
+      kill -USR1 "$FORCAS_PID" 2>/dev/null || true
+      return 2
+    fi
     kill "-$sig" "$FORCAS_PID" 2>/dev/null || true
     local waited=0
     while kill -0 "$FORCAS_PID" 2>/dev/null && (( waited < 120 )); do
@@ -161,6 +190,9 @@ stop_forcas() {
       waited=$((waited + 1))
     done
     if kill -0 "$FORCAS_PID" 2>/dev/null; then
+      if has_unsaved_edits; then
+        return 2
+      fi
       if [[ "$sig" != "TERM" ]]; then
         kill -TERM "$FORCAS_PID" 2>/dev/null || true
         waited=0
@@ -170,19 +202,45 @@ stop_forcas() {
         done
       fi
       if kill -0 "$FORCAS_PID" 2>/dev/null; then
+        if has_unsaved_edits; then
+          return 2
+        fi
         kill -KILL "$FORCAS_PID" 2>/dev/null || true
       fi
     fi
   fi
   wait "$FORCAS_PID" 2>/dev/null || true
   FORCAS_PID=""
+  return 0
 }
 
 start_forcas() {
+  rm -f "$DIRTY_FILE"
   FORCAS_DEV_CANVAS_URL="$CANVAS_URL" \
   FORCAS_DEV_STATE_FILE="$STATE_FILE" \
     "$APP_BIN" &
   FORCAS_PID=$!
+}
+
+attempt_deferred_restart() {
+  if (( PENDING_RESTART == 0 )); then return; fi
+  if [[ -z "$FORCAS_PID" ]] || ! kill -0 "$FORCAS_PID" 2>/dev/null; then
+    if [[ -n "$FORCAS_PID" ]]; then
+      wait "$FORCAS_PID" 2>/dev/null || true
+      FORCAS_PID=""
+    fi
+    PENDING_RESTART=0
+    start_forcas
+    log "Unsaved edits cleared — hot-restarted Forcas (PID $FORCAS_PID)"
+  elif ! has_unsaved_edits; then
+    local stop_rc=0
+    stop_forcas USR1 || stop_rc=$?
+    if (( stop_rc == 0 )); then
+      PENDING_RESTART=0
+      start_forcas
+      log "Unsaved edits cleared — hot-restarted Forcas (PID $FORCAS_PID)"
+    fi
+  fi
 }
 
 start_python_watcher() {
@@ -209,6 +267,10 @@ RESOURCE_WATCH_DIRS = [
     os.path.normpath("Sources/ForcasChatUI/Resources/Render"),
 ]
 TOKENS_DIR = os.path.normpath("design/elyx/tokens")
+EDITOR_WATCH_DIRS = [
+    os.path.normpath("Web/editor"),
+    os.path.normpath("Web/shared"),
+]
 
 def scan():
     snap = {}
@@ -261,6 +323,23 @@ def scan():
                     snap[rel] = ("tokens", st.st_mtime_ns, st.st_size)
                 except OSError:
                     pass
+
+    for watch_dir in EDITOR_WATCH_DIRS:
+        editor_root = os.path.join(root, watch_dir)
+        if os.path.isdir(editor_root):
+            for dirpath, dirnames, filenames in os.walk(editor_root):
+                dirnames[:] = [d for d in dirnames if d not in EXCLUDED_DIRS]
+                rel_dir = os.path.normpath(os.path.relpath(dirpath, root))
+                for name in filenames:
+                    if name.startswith(".") or name.endswith(".swp") or name.endswith("~"):
+                        continue
+                    full = os.path.join(dirpath, name)
+                    rel = os.path.normpath(os.path.join(rel_dir, name))
+                    try:
+                        st = os.stat(full)
+                        snap[rel] = ("editor", st.st_mtime_ns, st.st_size)
+                    except OSError:
+                        pass
     return snap
 
 previous = scan()
@@ -299,111 +378,6 @@ PY
   WATCHER_PID=$!
 }
 
-start_fswatch_watcher() {
-  WATCHER_LABEL="fswatch (250ms debounce)"
-  local watch_targets=("$ROOT_DIR/Sources" "$ROOT_DIR/Package.swift")
-  if [[ -d "$ROOT_DIR/design/elyx/tokens" ]]; then
-    watch_targets+=("$ROOT_DIR/design/elyx/tokens")
-  fi
-  (
-    fswatch -r --latency 0.25 "${watch_targets[@]}" | python3 -u - "$ROOT_DIR" "$EVENT_FIFO" <<'PY'
-import os, sys, time
-
-root = os.path.realpath(sys.argv[1])
-fifo_path = sys.argv[2]
-CANVAS_RES = os.path.normpath("Sources/ForcasChatUI/Resources/Canvas")
-RES_DIRS = (
-    os.path.normpath("Sources/Forcas/Resources/Assets"),
-    os.path.normpath("Sources/Forcas/Resources/Editor"),
-    os.path.normpath("Sources/ForcasChatUI/Resources/Render"),
-)
-TOKENS_DIR = os.path.normpath("design/elyx/tokens")
-
-def classify(path):
-    rel = os.path.normpath(os.path.relpath(os.path.realpath(path), root))
-    if rel == CANVAS_RES or rel.startswith(CANVAS_RES + os.sep):
-        return None
-    base = os.path.basename(rel)
-    if base.startswith(".") or base.endswith(".swp") or base.endswith("~"):
-        return None
-    if rel == "Package.swift":
-        return ("swift", rel)
-    if rel.startswith("Sources" + os.sep):
-        if rel.endswith(".swift") or any(rel == d or rel.startswith(d + os.sep) for d in RES_DIRS):
-            return ("swift", rel)
-    if rel == TOKENS_DIR or rel.startswith(TOKENS_DIR + os.sep):
-        return ("tokens", rel)
-    return None
-
-last_sent = {}
-try:
-    with open(fifo_path, "w", buffering=1) as out:
-        for line in sys.stdin:
-            hit = classify(line.strip())
-            if not hit:
-                continue
-            kind, rel = hit
-            now = time.monotonic()
-            if now - last_sent.get(kind, 0.0) < 0.25:
-                continue
-            last_sent[kind] = now
-            out.write(f"{kind}:{int(time.time() * 1000)}:{rel}\n")
-            out.flush()
-except (BrokenPipeError, OSError):
-    pass
-PY
-  ) &
-  WATCHER_PID=$!
-}
-
-start_watchexec_watcher() {
-  WATCHER_LABEL="watchexec (250ms debounce)"
-  local -a args=(
-    --postpone
-    -w "$ROOT_DIR/Sources"
-    -w "$ROOT_DIR/Package.swift"
-    -i "**/Resources/Canvas/**"
-    -i "**/.build/**"
-    -i "**/dist/**"
-    -i "**/node_modules/**"
-  )
-  local version
-  version="$(watchexec --version 2>/dev/null || true)"
-  if [[ "$version" == *" 1."* ]]; then
-    args+=(-d 250)
-  else
-    args+=(--debounce 250ms)
-  fi
-  # shellcheck disable=SC2016
-  watchexec "${args[@]}" -- sh -c \
-    'printf "swift:%s:Sources\n" "$(python3 -c "import time; print(int(time.time()*1000))")" >> "$1"' \
-    _ "$EVENT_FIFO" &
-  WATCHER_PID=$!
-}
-
-start_watcher() {
-  case "$WATCHER_PREF" in
-    python)
-      start_python_watcher
-      ;;
-    fswatch)
-      start_fswatch_watcher
-      ;;
-    watchexec)
-      start_watchexec_watcher
-      ;;
-    auto|*)
-      if command -v watchexec >/dev/null 2>&1; then
-        start_watchexec_watcher
-      elif command -v fswatch >/dev/null 2>&1; then
-        start_fswatch_watcher
-      else
-        start_python_watcher
-      fi
-      ;;
-  esac
-}
-
 cleanup() {
   if [[ "$CLEANED_UP" -eq 1 ]]; then return; fi
   CLEANED_UP=1
@@ -419,7 +393,13 @@ cleanup() {
     kill -TERM "$VITE_PID" 2>/dev/null || true
   fi
 
-  stop_forcas TERM
+  local stop_rc=0
+  stop_forcas TERM || stop_rc=$?
+  if (( stop_rc == 2 )); then
+    log "Keeping Forcas running (PID $FORCAS_PID) because editor has unsaved edits ($(unsaved_edit_reason)) — save or close it manually."
+  else
+    rm -f "$DIRTY_FILE"
+  fi
 
   local pid
   for pid in "$WATCHER_PID" "$VITE_PID"; do
@@ -470,15 +450,26 @@ log "Vite HMR server ready at $CANVAS_URL"
 
 sync_dev_binary
 start_forcas
-start_watcher
+start_python_watcher
 
 log "Forcas dev running (PID $FORCAS_PID) | Canvas HMR: $CANVAS_URL | Watcher: $WATCHER_LABEL"
-log "Edit Scripts/Canvas/** for instant Vite HMR; edit Sources/**/*.swift for incremental rebuild + hot-restart. Ctrl-C to stop."
+log "Edit Web/canvas/** for instant Vite HMR; Web/editor/** rebuilds automatically; Sources/**/*.swift rebuilds + hot-restarts. Ctrl-C to stop."
 
 LAST_BUILD_START_MS="$(now_ms)"
 
-while IFS= read -r event <&3; do
+while true; do
+  event=""
+  if (( PENDING_RESTART == 1 )); then
+    if ! IFS= read -t 1 -r event <&3; then
+      attempt_deferred_restart
+      continue
+    fi
+    attempt_deferred_restart
+  else
+    IFS= read -r event <&3 || break
+  fi
   [[ -z "$event" ]] && continue
+
   kind="${event%%:*}"
   rest="${event#*:}"
   event_ms="${rest%%:*}"
@@ -486,6 +477,16 @@ while IFS= read -r event <&3; do
 
   if [[ "$kind" == "tokens" ]]; then
     log "Design tokens changed ($changed_path) — run 'make tokens' to regenerate Swift & CSS tokens."
+    continue
+  fi
+
+  if [[ "$kind" == "editor" ]]; then
+    log "Editor source changed ($changed_path) — rebuilding Editor bundle..."
+    if "$ROOT_DIR/Scripts/build-editor.sh"; then
+      log "Editor bundle updated."
+    else
+      log "Editor rebuild failed — keeping previous bundle."
+    fi
     continue
   fi
 
@@ -503,12 +504,18 @@ while IFS= read -r event <&3; do
 
     restart_start_ms="$(now_ms)"
     sync_dev_binary
-    stop_forcas USR1
-    start_forcas
-    restart_end_ms="$(now_ms)"
-    restart_ms=$((restart_end_ms - restart_start_ms))
-
-    log "Built in $(format_ms "$build_ms"), hot-restarted in $(format_ms "$restart_ms") (PID $FORCAS_PID)"
+    stop_rc=0
+    stop_forcas USR1 || stop_rc=$?
+    if (( stop_rc == 2 )); then
+      PENDING_RESTART=1
+      log "Built in $(format_ms "$build_ms") — hot-restart paused while editor has unsaved edits ($(unsaved_edit_reason)); save or discard in Forcas to apply."
+    else
+      PENDING_RESTART=0
+      start_forcas
+      restart_end_ms="$(now_ms)"
+      restart_ms=$((restart_end_ms - restart_start_ms))
+      log "Built in $(format_ms "$build_ms"), hot-restarted in $(format_ms "$restart_ms") (PID $FORCAS_PID)"
+    fi
   else
     build_end_ms="$(now_ms)"
     build_ms=$((build_end_ms - build_start_ms))

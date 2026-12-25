@@ -1,0 +1,4 @@
+[tools]
+node = "22"
+shellcheck = "0.11.0"
+actionlint = "1.7.12"

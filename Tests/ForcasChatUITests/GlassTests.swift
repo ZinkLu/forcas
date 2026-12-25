@@ -12,7 +12,7 @@ final class GlassTests: XCTestCase {
   func testPageAndNativeColorsComeFromOneRunOfTheGenerator() throws {
     let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
       .deletingLastPathComponent()
-    let css = try String(contentsOf: root.appending(path: "Scripts/Canvas/src/tokens.css"), encoding: .utf8)
+    let css = try String(contentsOf: root.appending(path: "Web/canvas/src/tokens.css"), encoding: .utf8)
     let swift = try String(
       contentsOf: root.appending(path: "Sources/ForcasChatUI/Theme/DesignTokens.swift"), encoding: .utf8)
 

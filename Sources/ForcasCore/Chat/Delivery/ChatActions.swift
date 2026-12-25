@@ -65,23 +65,6 @@ extension ForcasStore {
     return delivery == nil || delivery == .message
   }
 
-  public var compactIssue: String? {
-    let draft = activeDraft
-    guard let input = ChatCompactInput(draft.text), draft.action == nil else { return nil }
-    if !draft.textAttachments.isEmpty { return "Remove text attachments to compact." }
-    if !draft.attachments.items.isEmpty { return "Remove images to compact." }
-    if draft.models.loading { return nil }
-    if !supportsCompact { return "Compact isn’t available for this chat." }
-    if input.instructions != nil && draft.models.catalog?.compactInstructions != true {
-      return "This agent only accepts /compact without instructions."
-    }
-    if (input.instructions?.utf8.count ?? 0) > 256 * 1024 { return "Shorten the instructions." }
-    if isActiveSessionWorking && followUps?.capabilities?.queuedCommands != true {
-      return "Wait for this turn to finish before compacting."
-    }
-    return nil
-  }
-
   public func compact(_ draft: ChatDraft, typed: Bool = false, delivery: OrcaChatDelivery? = nil) async {
     guard draft === activeDraft else { return }
     let input = typed ? ChatCompactInput(draft.text) : nil

@@ -26,13 +26,9 @@ final class CanvasScreen {
 /// The bundled page. Nothing else is ever loaded into the canvas.
 enum CanvasPage {
   /// Packaged apps have `Canvas/` in `Contents/Resources`, debug and test runs in the module's bundle.
-  static let url: URL? = {
-    let isApp = Bundle.main.bundleIdentifier == "ai.forcas.app"
-    let bundles = isApp ? [Bundle.main] : [Bundle.module, Bundle.main]
-    return bundles.lazy.compactMap {
-      $0.url(forResource: "index", withExtension: "html", subdirectory: "Canvas")
-    }.first?.standardizedFileURL
-  }()
+  static let url: URL? = WebHost.resourceBundles(module: .module).lazy.compactMap {
+    $0.url(forResource: "index", withExtension: "html", subdirectory: "Canvas")
+  }.first?.standardizedFileURL
 
   /// Formulas come from `Render/`, next to `Canvas/`.
   static var folder: URL? { url?.deletingLastPathComponent().deletingLastPathComponent() }
@@ -74,10 +70,6 @@ enum CanvasPage {
         && lhs.port == rhs.port
         && lhs.user == nil && lhs.password == nil
     }
-
-    static var isAvailable: Bool { devURL != nil || url != nil }
-  #else
-    static var isAvailable: Bool { url != nil }
   #endif
 }
 
@@ -204,8 +196,11 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   private var update: Update?
   private var memory = CanvasProjection.Memory()
   /// Stands for the chat in the page. The real id stays here.
-  private var token = UUID().uuidString
-  private var revision = 0
+  private(set) var token = UUID().uuidString
+  private(set) var revision = 0
+  /// Minimum `painted.rev` accepted to reveal the current navigation/reset; prevents stale frames from
+  /// lifting the curtain early while still allowing newer streaming batches to reveal without starving.
+  private(set) var minimumPaintedRevision: Int?
   /// What the page has. Nil until it was sent as a whole.
   private var sent: [CanvasRow]?
   private var sentLook: Look?
@@ -260,22 +255,15 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   // MARK: - The view
 
   func makeView() -> CanvasWebView {
-    let configuration = WKWebViewConfiguration()
-    configuration.websiteDataStore = .nonPersistent()
-    configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+    let configuration = WebHost.makeConfiguration()
     configuration.userContentController.add(self, name: "canvas")
     let view = CanvasWebView(frame: .zero, configuration: configuration)
     webView = view
     view.navigationDelegate = self
-    view.focusRingType = .none
-    view.allowsLinkPreview = false
-    view.allowsMagnification = false
+    WebHost.configure(view)
     // Hidden until the page says its first rows are drawn and scrolled into place.
     view.alphaValue = 0
     view.clearBackground()
-    #if DEBUG
-      if activeDevURL != nil { view.isInspectable = true }
-    #endif
     // Files that are dropped on the chat belong to the composer.
     view.unregisterDraggedTypes()
     load()
@@ -293,6 +281,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     immediateFlush = false
     needsFlush = true
     isPainted = false
+    minimumPaintedRevision = nil
     webView?.alphaValue = 0
     sent = nil
     sentLook = nil
@@ -348,6 +337,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     offered = []
     memory = .init()
     isPainted = false
+    minimumPaintedRevision = nil
     onReveal = nil
     view.alphaValue = 0
     view.isHidden = true
@@ -384,6 +374,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     linkedImages = [:]
     isWaitingForOlder = false
     isPainted = false
+    minimumPaintedRevision = nil
     webView?.alphaValue = 0
     reveal = nil
     curtain?.cancel()
@@ -444,7 +435,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     }
   }
 
-  private var canLoadOlder: Bool { callbacks?.loadEarlier != nil || callbacks?.earlier != nil }
+  private var canLoadOlder: Bool { callbacks?.loadEarlier != nil }
 
   private func flush() {
     timer = nil
@@ -515,6 +506,9 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 
   private func send(_ ops: [JSONValue]) {
     revision += 1
+    if ops.first?["op"] == "reset" {
+      minimumPaintedRevision = revision
+    }
     let batch: JSONValue = [
       "session": .string(token), "rev": .int(Int64(revision)), "ops": .array(ops)
     ]
@@ -765,6 +759,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       isReady = false
       isSending = false
       isPainted = false
+      minimumPaintedRevision = nil
       screen.isRevealed = false
       self.webView?.alphaValue = 0
       sent = nil
@@ -821,6 +816,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       isReady = true
       isSending = false
       isPainted = false
+      minimumPaintedRevision = nil
       screen.isRevealed = false
       webView?.alphaValue = 0
       sent = nil
@@ -837,8 +833,10 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 
   func receive(_ action: CanvasAction) {
     switch action {
-    case .painted(let session):
-      if session == token { painted() }
+    case .painted(let session, let rev):
+      if session == token, let minimum = minimumPaintedRevision, rev >= minimum, rev <= revision {
+        painted()
+      }
       return
     case .resync(let session):
       if session == token {
@@ -998,7 +996,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     let session = token
     Task { [weak self] in
       var isLoaded = true
-      if let load = callbacks.loadEarlier { isLoaded = await load() } else { await callbacks.earlier?() }
+      if let load = callbacks.loadEarlier { isLoaded = await load() }
       // Rows that arrived reach the page with the next update of the view, and answer it themselves.
       try? await Task.sleep(for: Self.pace * 2)
       guard let self, session == token, isWaitingForOlder else { return }

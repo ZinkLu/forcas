@@ -134,7 +134,8 @@ public struct AgentMailNotice: Sendable, Equatable {
     public let runId: String
     public let from: String
     public let content: AgentMailContent?
-    public let ownerSourced: Bool
+    public let explicitOwnerSourced: Bool?
+    public var ownerSourced: Bool { explicitOwnerSourced == true }
 
     init?(_ raw: JSONValue) {
       guard let message = raw.nonemptyString("messageId"), let run = raw.nonemptyString("runId"),
@@ -144,7 +145,7 @@ public struct AgentMailNotice: Sendable, Equatable {
       runId = run
       self.from = from
       content = raw["content"].flatMap(AgentMailContent.init)
-      ownerSourced = raw["ownerSourced"] == true
+      explicitOwnerSourced = raw["ownerSourced"]?.boolValue
     }
   }
 
@@ -258,5 +259,113 @@ public extension SessionWorker {
       match = candidate
     }
     return match
+  }
+}
+
+/// Structured owner reply extracted from an Orca items mail delivery (`orca:items`).
+/// Orca batches status changes and comments; only answer events (or comments that resumed Needs You)
+/// own the following angle-bracket fence whose width exceeds every `>` run in the user's answer.
+public struct OwnerItemReply: Equatable, Sendable {
+  public let number: Int
+  public let title: String
+  public let text: String
+
+  public init(number: Int, title: String, text: String) {
+    self.number = number
+    self.title = title
+    self.text = text
+  }
+
+  private static let envelopeRegex = try? NSRegularExpression(
+    pattern: #"^─* *From: ORCA:ITEMS \(orca:items\)"#,
+    options: [.caseInsensitive]
+  )
+  private static let ownerChangedRegex = try? NSRegularExpression(
+    pattern: #"^Your owner changed (?:item [1-9]\d* "|\d+ items:)"#,
+    options: [.anchorsMatchLines]
+  )
+  private static let eventRegex = try? NSRegularExpression(
+    pattern:
+      #"^- item ([1-9]\d{0,9}) "(.*)": (answered your question[^\n]*?|commented)(?: \(event [^)\n]+\))?:\s*(<{3,})[ \t\n]"#,
+    options: [.anchorsMatchLines]
+  )
+
+  public static func hasItemsEnvelope(_ text: String) -> Bool {
+    let normalized = text.replacingOccurrences(of: "\r\n", with: "\n")
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let regex = envelopeRegex else { return false }
+    let range = NSRange(normalized.startIndex..., in: normalized)
+    return regex.firstMatch(in: normalized, range: range) != nil
+  }
+
+  public static func parse(
+    text rawText: String?,
+    subject: String? = nil,
+    payload: String? = nil,
+    fromAddress: String? = nil,
+    ownerSourced: Bool? = nil
+  ) -> [OwnerItemReply] {
+    guard let rawText else { return [] }
+    let text = rawText.replacingOccurrences(of: "\r\n", with: "\n")
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !text.isEmpty, text.contains("changed ") else { return [] }
+
+    let payloadJSON = payload.flatMap { try? JSONValue.decode(from: $0) }
+    let payloadOwnerSourced = payloadJSON?["ownerSourced"]?.boolValue
+    if ownerSourced == false || payloadOwnerSourced == false { return [] }
+    let sourced = ownerSourced == true || payloadOwnerSourced == true
+
+    let fullRange = NSRange(text.startIndex..., in: text)
+    let isRawEnvelope = envelopeRegex?.firstMatch(in: text, range: fullRange) != nil
+    if isRawEnvelope, text.contains("\n──── From: ") {
+      // Never drop a second unsplit delivery.
+      return []
+    }
+    if let fromAddress, !fromAddress.isEmpty, fromAddress != "orca:items" { return [] }
+
+    if !sourced {
+      let hasOwnerHeader = ownerChangedRegex?.firstMatch(in: text, range: fullRange) != nil
+      let startsWithOwner =
+        isRawEnvelope || text.hasPrefix("Your owner changed ") || text.hasPrefix("Subject: Your owner ")
+      guard hasOwnerHeader, startsWithOwner else { return [] }
+      if let subject, !subject.isEmpty, !subject.hasPrefix("Your owner ") { return [] }
+    }
+
+    guard let eventRegex else { return [] }
+    let resumed = text.contains(" replied on the item, so it moved to In progress.")
+    let nsText = text as NSString
+    let totalLength = nsText.length
+    var cursor = 0
+    var result: [OwnerItemReply] = []
+
+    while cursor < totalLength {
+      let searchRange = NSRange(location: cursor, length: totalLength - cursor)
+      guard let match = eventRegex.firstMatch(in: text, range: searchRange) else { break }
+      let numberString = nsText.substring(with: match.range(at: 1))
+      let title = nsText.substring(with: match.range(at: 2))
+      let action = nsText.substring(with: match.range(at: 3))
+      let fence = nsText.substring(with: match.range(at: 4))
+      guard let number = Int(numberString) else { return [] }
+
+      let closeFence = String(repeating: ">", count: fence.count)
+      let bodyStart = NSMaxRange(match.range)
+      let closeRange = nsText.range(
+        of: closeFence,
+        options: [],
+        range: NSRange(location: bodyStart, length: totalLength - bodyStart)
+      )
+      guard closeRange.location != NSNotFound else { return [] }
+
+      let answer = nsText.substring(
+        with: NSRange(location: bodyStart, length: closeRange.location - bodyStart)
+      )
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+      cursor = NSMaxRange(closeRange)
+
+      if answer.isEmpty || (action == "commented" && !resumed) { return [] }
+      result.append(OwnerItemReply(number: number, title: title, text: answer))
+    }
+
+    return result
   }
 }

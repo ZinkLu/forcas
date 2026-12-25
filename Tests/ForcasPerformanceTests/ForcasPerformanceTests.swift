@@ -286,20 +286,13 @@ final class ForcasPerformanceTests: XCTestCase {
 
   // MARK: - ForcasChatUI Benchmarks
 
-  func testChatMarkdownParse4KB() {
-    let source = Self.syntheticMarkdown(targetBytes: 4 * 1024)
+  func testChatMarkdownDirectiveScan64KB() {
+    let source =
+      Self.syntheticMarkdown(targetBytes: 64 * 1024)
+      + "\n::orca-visual{file=\"chart.html\" title=\"Chart\"}\n"
     measure(metrics: Self.metrics) {
       for _ in 0..<50 {
-        _ = ChatMarkdown.parse(source, assistant: true, streaming: false)
-      }
-    }
-  }
-
-  func testChatMarkdownParse64KB() {
-    let source = Self.syntheticMarkdown(targetBytes: 64 * 1024)
-    measure(metrics: Self.metrics) {
-      for _ in 0..<10 {
-        _ = ChatMarkdown.parse(source, assistant: true, streaming: false)
+        _ = ChatMarkdown.mountedCount(source)
       }
     }
   }

@@ -1,18 +1,61 @@
 #!/usr/bin/env bash
+# Fast staged-only pre-commit gate:
+#   - Staged Swift files -> swift format lint (--strict) + architecture boundary check
+#   - Staged Web/design-tools files -> Biome check
+#   - Staged shell scripts / git hooks -> shellcheck
+# Full compilation and tests stay in `make check` and CI so local commits stay instant.
 set -euo pipefail
 
 ROOT_DIR="$(git rev-parse --show-toplevel)"
 cd "$ROOT_DIR"
 
-STAGED_SWIFT="$(git diff --cached --name-only --diff-filter=ACMR -- '*.swift' || true)"
-if [[ -z "$STAGED_SWIFT" ]]; then
-  exit 0
+staged_swift=()
+staged_web=()
+staged_shell=()
+
+while IFS= read -r -d '' file; do
+  [[ -e "$file" ]] || continue
+  case "$file" in
+    *.swift)
+      staged_swift+=("$file")
+      ;;
+    Web/*|design/tools/*)
+      case "$file" in
+        Web/package-lock.json|Web/canvas/src/tokens.css|Web/canvas/src/glyphs.tsx|Web/canvas/test/swift-samples.ts)
+          ;;
+        *)
+          staged_web+=("$ROOT_DIR/$file")
+          ;;
+      esac
+      ;;
+    *.sh|.githooks/*)
+      staged_shell+=("$file")
+      ;;
+  esac
+done < <(git diff --cached --name-only -z --diff-filter=ACMR)
+
+if (( ${#staged_swift[@]} > 0 )); then
+  echo "==> [pre-commit] Linting ${#staged_swift[@]} staged Swift file(s)"
+  # shellcheck source=Scripts/resolve-developer-dir.sh
+  source "$ROOT_DIR/Scripts/resolve-developer-dir.sh"
+  swift format lint --strict --parallel --configuration "$ROOT_DIR/.swift-format" "${staged_swift[@]}"
+  ./Scripts/check-architecture.sh
 fi
 
-echo "==> [pre-commit] Linting staged Swift files"
-./Scripts/lint.sh
+if (( ${#staged_web[@]} > 0 )); then
+  if [[ -x "$ROOT_DIR/Web/node_modules/.bin/biome" ]]; then
+    echo "==> [pre-commit] Checking ${#staged_web[@]} staged Web file(s) with Biome"
+    (cd "$ROOT_DIR/Web" && ./node_modules/.bin/biome check --no-errors-on-unmatched "${staged_web[@]}")
+  else
+    echo "==> [pre-commit] Skipping Biome (run 'cd Web && npm ci' to install Web tools)" >&2
+  fi
+fi
 
-echo "==> [pre-commit] Verifying Swift 6 build (-warnings-as-errors)"
-# shellcheck source=Scripts/resolve-developer-dir.sh
-source "$ROOT_DIR/Scripts/resolve-developer-dir.sh"
-swift build -Xswiftc -warnings-as-errors
+if (( ${#staged_shell[@]} > 0 )); then
+  if command -v shellcheck >/dev/null 2>&1; then
+    echo "==> [pre-commit] Linting ${#staged_shell[@]} staged shell script(s) with shellcheck"
+    shellcheck -x "${staged_shell[@]}"
+  else
+    echo "==> [pre-commit] Skipping shellcheck (not installed)" >&2
+  fi
+fi

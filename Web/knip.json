@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "workspaces": {
+    ".": {
+      "ignoreDependencies": ["@elyx-design/vite-plugin-tokens"]
+    },
+    "canvas": {
+      "entry": ["code/index.ts", "dev-entry.ts", "test/*.mjs"],
+      "project": ["src/**/*.{ts,tsx}", "code/**/*.ts", "test/**/*.{ts,mjs}", "vite*.ts"]
+    },
+    "editor": {
+      "project": ["src/**/*.ts"]
+    },
+    "shared": {
+      "entry": ["licenses.mjs"],
+      "project": ["**/*.{ts,mjs,mts}"]
+    }
+  }
+}

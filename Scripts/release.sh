@@ -18,18 +18,24 @@ version="${version:-$(tr -d '[:space:]' < VERSION)}"
 tag="${TAG:-v$version}"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$tag" == "v$version" ]] ||
   fail "Use VERSION=x.y.z and a matching TAG=vx.y.z."
-for flag in "${DRAFT:-0}" "${PRERELEASE:-0}" "${DRY_RUN:-0}"; do
-  [[ "$flag" == 0 || "$flag" == 1 ]] || fail "DRAFT, PRERELEASE and DRY_RUN accept 0 or 1."
+for flag in "${DRAFT:-0}" "${PRERELEASE:-0}" "${DRY_RUN:-0}" "${SKIP_TESTS:-0}"; do
+  [[ "$flag" == 0 || "$flag" == 1 ]] || fail "DRAFT, PRERELEASE, DRY_RUN and SKIP_TESTS accept 0 or 1."
 done
 
-# Keep the GitHub write token out of the build subprocesses.
+# Keep the GitHub write token out of the build and test subprocesses.
 token="${GH_TOKEN:-}"
 unset GH_TOKEN
 export FORCAS_VERSION="$version"
 ./Scripts/build-canvas.sh --check
-./Scripts/check-architecture.sh
+./Scripts/build-editor.sh --check
 # shellcheck source=Scripts/resolve-developer-dir.sh
 source Scripts/resolve-developer-dir.sh
+make lint
+if [[ "${SKIP_TESTS:-0}" == 0 ]]; then
+  make test
+else
+  echo "WARNING: SKIP_TESTS=1 set; skipping Swift test suite." >&2
+fi
 make dmg
 
 arch="$(uname -m)"
@@ -57,10 +63,12 @@ reject_match '/Security\.framework/' "$temp/libraries"
 reject_match 'FORCAS_DEV_' "$app"
 echo "Verified $arch signature, symbols, linked frameworks and development markers."
 
-if [[ -n "${NOTARY_PROFILE:-}" ]]; then
+if [[ "${DRY_RUN:-0}" != 1 && -n "${NOTARY_PROFILE:-}" ]]; then
   xcrun notarytool submit "$dmg" --keychain-profile "$NOTARY_PROFILE" --keychain "$NOTARY_KEYCHAIN" --wait
   xcrun stapler staple "$dmg"
   xcrun stapler validate "$dmg"
+elif [[ "${DRY_RUN:-0}" == 1 && -n "${NOTARY_PROFILE:-}" ]]; then
+  echo "Dry run: skipping external Apple notarization."
 fi
 hdiutil verify "$dmg" >/dev/null
 (cd dist && shasum -a 256 "$image" | tee SHA256SUMS.txt)

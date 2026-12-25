@@ -26,16 +26,6 @@ public enum DockEngine {
   public static let open: CGFloat = 84
   public static let close: CGFloat = 76
 
-  /// - Parameter half: Half the thickness of the notch at rest on that edge.
-  public static func lift(_ edge: DockEdge, _ center: CGPoint, in frame: CGRect, half: CGFloat) -> CGFloat {
-    switch edge {
-    case .top: frame.maxY - half - center.y
-    case .bottom: center.y - frame.minY - half
-    case .left: center.x - frame.minX - half
-    case .right: frame.maxX - half - center.x
-    }
-  }
-
   /// - Parameter lifts: Only the edges that take a notch right now.
   public static func advance(_ stage: DragStage, lifts: [DockEdge: CGFloat]) -> DragStage {
     if case .attached(let edge) = stage, let lift = lifts[edge], lift < detach { return stage }

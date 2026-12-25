@@ -122,7 +122,7 @@ open dist/Forcas.app
 
 - `make app` signs `dist/Forcas.app` ad hoc by default and verifies the bundle. Set `CODESIGN_IDENTITY` to sign with your local certificate, or `FORCAS_BUILD_NUMBER` to override the build number (release version comes from [VERSION](VERSION)).
 - Run `make dmg` to package a distributable disk image under `dist/`.
-- Contributors developing locally can run `make dev` for Vite HMR on the chat canvas alongside incremental Swift rebuilds and hot-restart.
+- Contributors developing locally can run `make dev` for Vite HMR on `Web/canvas/`, automatic rebuilds for `Web/editor/`, and incremental Swift hot-restart. Verify offline web bundles and Elyx design tokens with `make check-canvas`, `make check-editor`, and `make check-tokens` (plus Biome / TypeScript / Knip under `Web/`).
 
 ## Architecture at a Glance
 

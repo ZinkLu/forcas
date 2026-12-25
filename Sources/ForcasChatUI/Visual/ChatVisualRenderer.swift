@@ -145,19 +145,26 @@ final class ChatVisualRenderer: NSObject, WKNavigationDelegate {
       }
     }
 
-    let mermaidJS = await Task.detached(priority: .userInitiated) { ChatRenderScripts.mermaid }.value
-    guard !mermaidJS.isEmpty else { return false }
+    let (mermaidJS, hostJS) = await Task.detached(priority: .userInitiated) {
+      (ChatRenderScripts.mermaid, ChatRenderScripts.mermaidHost)
+    }.value
+    guard !mermaidJS.isEmpty, !hostJS.isEmpty else { return false }
 
     _ = NSApplication.shared
     let initialBounds = CGRect(x: 0, y: 0, width: 540, height: 260)
-    let config = WKWebViewConfiguration()
-    config.websiteDataStore = VisualFrame.sharedDataStore
-    config.preferences.javaScriptCanOpenWindowsAutomatically = false
-    config.mediaTypesRequiringUserActionForPlayback = .all
+    let config = WebHost.makeConfiguration(
+      dataStore: VisualFrame.sharedDataStore,
+      requiresUserActionForMedia: true
+    )
 
     let web = WKWebView(frame: initialBounds, configuration: config)
     web.navigationDelegate = self
-    web.allowsMagnification = false
+    WebHost.configure(
+      web,
+      allowsMagnification: false,
+      clearFocusRing: false,
+      inspectableInDebug: WebHost.inspectsOffscreenInDebug
+    )
 
     let offscreen = NSWindow(
       contentRect: initialBounds,
@@ -174,7 +181,7 @@ final class ChatVisualRenderer: NSObject, WKNavigationDelegate {
     hostReady = false
     hostCreationCount += 1
 
-    let bootstrap = Self.bootstrapDocument(mermaid: mermaidJS)
+    let bootstrap = Self.bootstrapDocument(mermaid: mermaidJS, hostScript: hostJS)
     hostLoadTimeoutTask?.cancel()
     hostLoadTimeoutTask = Task { @MainActor [weak self] in
       do {
@@ -298,7 +305,7 @@ final class ChatVisualRenderer: NSObject, WKNavigationDelegate {
 
   // MARK: - Opaque Bootstrap Host Document
 
-  private static func bootstrapDocument(mermaid: String) -> String {
+  private static func bootstrapDocument(mermaid: String, hostScript: String) -> String {
     """
     <!doctype html><meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data: blob:; base-uri 'none'; form-action 'none'">
@@ -314,47 +321,7 @@ final class ChatVisualRenderer: NSObject, WKNavigationDelegate {
     </style>
     <div id="stage"></div>
     <script>\(mermaid)</script>
-    <script>
-      const stage = document.getElementById("stage");
-      function applyTheme(dark, bg) {
-        document.documentElement.style.colorScheme = dark ? "dark" : "light";
-        document.documentElement.style.backgroundColor = bg;
-        document.body.style.backgroundColor = bg;
-        document.body.style.color = dark ? "#f5f7fb" : "#14161a";
-      }
-      window.__forcasRenderDiagram = async function(source, dark, bg, maxH, seq) {
-        applyTheme(dark, bg);
-        stage.style.padding = "6px 4px";
-        stage.replaceChildren();
-        mermaid.initialize({
-          startOnLoad: false,
-          securityLevel: "strict",
-          maxTextSize: 49152,
-          suppressErrorRendering: true,
-          theme: dark ? "dark" : "neutral",
-          htmlLabels: false
-        });
-        try {
-          const result = await mermaid.render("diagram_" + seq, source);
-          stage.innerHTML = result.svg;
-          const svg = stage.querySelector("svg");
-          if (svg) {
-            svg.style.maxHeight = (maxH - 12) + "px";
-            svg.style.maxWidth = "100%";
-            svg.style.height = "auto";
-          }
-        } catch (_) {
-          const pre = document.createElement("pre");
-          pre.textContent = source;
-          stage.appendChild(pre);
-        }
-        await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 100))]);
-        void stage.offsetHeight;
-        await new Promise(r => setTimeout(r, 0));
-        const rect = stage.getBoundingClientRect();
-        return Math.min(maxH, Math.max(40, Math.ceil(rect.height + 4)));
-      };
-    </script>
+    <script>\(hostScript)</script>
     """
   }
 }

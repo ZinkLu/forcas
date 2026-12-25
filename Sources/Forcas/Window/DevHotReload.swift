@@ -17,7 +17,11 @@
     private var saveTask: Task<Void, Never>?
     private var restoreTimeoutTask: Task<Void, Never>?
     private var restoreInFlight = false
+    private var pendingReloadAfterSave = false
+    private var reloadHandler: (@MainActor () -> Void)?
     private var signalSources: [any DispatchSourceSignal] = []
+
+    var dirtyGuardURL: URL { store.fileURL.appendingPathExtension("dirty") }
 
     init(store: DevSessionSnapshotStore) {
       self.store = store
@@ -39,6 +43,7 @@
     ) {
       self.controller = controller
       self.ui = ui
+      self.reloadHandler = onReloadSignal
 
       controller.onDevStateChange = { [weak self] in
         self?.scheduleSave()
@@ -56,10 +61,50 @@
         .sink { [weak self] in self?.scheduleSave() }
         .store(in: &observers)
 
+      ui.store.files.$dirty.map { _ in () }
+        .merge(with: ui.store.files.$saving.map { _ in () })
+        .sink { [weak self] in self?.handleEditorDirtyStateChange() }
+        .store(in: &observers)
+      syncUnsavedEditGuard(dirty: ui.store.files.dirty, saving: ui.store.files.saving)
+
       installSignalHandlers(onReloadSignal: onReloadSignal)
 
       if let pendingSnapshot, pendingSnapshot.selection != nil {
         beginSelectionRestore(pendingSnapshot)
+      }
+    }
+
+    var hasUnsavedEdits: Bool {
+      guard let files = ui?.store.files else { return false }
+      return files.dirty || files.saving
+    }
+
+    func deferReloadUntilSaved() {
+      pendingReloadAfterSave = true
+      if let files = ui?.store.files {
+        syncUnsavedEditGuard(dirty: files.dirty, saving: files.saving)
+      }
+    }
+
+    private func handleEditorDirtyStateChange() {
+      guard let files = ui?.store.files else { return }
+      syncUnsavedEditGuard(dirty: files.dirty, saving: files.saving)
+      if pendingReloadAfterSave, !files.dirty, !files.saving {
+        pendingReloadAfterSave = false
+        saveNow()
+        reloadHandler?()
+      }
+    }
+
+    private func syncUnsavedEditGuard(dirty: Bool, saving: Bool) {
+      let path = dirtyGuardURL.path
+      if dirty || saving {
+        let reason = saving ? "saving" : "dirty"
+        let directory = dirtyGuardURL.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? Data("\(reason)\n".utf8).write(to: dirtyGuardURL, options: .atomic)
+      } else {
+        Darwin.unlink(path)
       }
     }
 
@@ -89,6 +134,8 @@
     func stop() {
       saveTask?.cancel()
       saveTask = nil
+      pendingReloadAfterSave = false
+      reloadHandler = nil
       cancelSelectionRestore()
       observers.removeAll()
       controller?.onDevStateChange = nil
@@ -96,6 +143,7 @@
         source.cancel()
       }
       signalSources.removeAll()
+      Darwin.unlink(dirtyGuardURL.path)
     }
 
     private func installSignalHandlers(onReloadSignal: @escaping @MainActor () -> Void) {
@@ -107,10 +155,15 @@
         source.setEventHandler { [weak self] in
           Task { @MainActor [weak self] in
             guard let self else { return }
-            self.saveNow()
             if isReload {
+              if self.hasUnsavedEdits {
+                self.deferReloadUntilSaved()
+                return
+              }
+              self.saveNow()
               onReloadSignal()
             } else {
+              self.saveNow()
               NSApp.terminate(nil)
             }
           }

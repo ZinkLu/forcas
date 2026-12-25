@@ -1,4 +1,5 @@
 import AppKit
+import ForcasChatUI
 import ForcasCore
 import OrcaProtocol
 import SwiftUI
@@ -54,15 +55,12 @@ final class EditorBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   }
 
   func makeView() -> WKWebView {
-    let configuration = WKWebViewConfiguration()
-    configuration.websiteDataStore = .nonPersistent()
-    configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+    let configuration = WebHost.makeConfiguration()
     configuration.userContentController.add(self, name: "forcas")
     let view = CodeEditor.EditorView(frame: .zero, configuration: configuration)
     webView = view
     view.navigationDelegate = self
-    view.focusRingType = .none
-    view.allowsLinkPreview = false
+    WebHost.configure(view)
     if let page = AppResources.url("index", extension: "html", folder: "Editor") {
       source = page.standardizedFileURL
       view.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
@@ -86,10 +84,16 @@ final class EditorBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       if loaded != next.id {
         install()
       } else {
-        if switchScheme { run("window.setScheme(\(dark))", for: next.id) }
-        if switchWrap { run("window.setLineWrap(\(wrapLines))", for: next.id) }
+        if switchScheme {
+          invoke("window.setScheme(dark);", arguments: ["dark": dark], for: next.id)
+        }
+        if switchWrap {
+          invoke("window.setLineWrap(enabled);", arguments: ["enabled": wrapLines], for: next.id)
+        }
       }
-      if save && loaded == next.id { run("window.requestSave()", for: next.id) }
+      if save, loaded == next.id, !next.isReadOnly {
+        invoke("window.requestSave();", for: next.id)
+      }
     }
   }
 
@@ -97,13 +101,20 @@ final class EditorBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     Task { @MainActor [weak self] in self?.explorer?.reportEditorFailure(id) }
   }
 
-  private func run(_ script: String, for id: UUID, installing: Bool = false) {
-    // These calls are commands. In particular postMessage can return a Promise
-    // that WKWebView cannot bridge back as a result even after the save succeeds.
-    webView?.evaluateJavaScript("void (\(script))") { [weak self] _, error in
-      guard let self, loaded == id else { return }
-      if error != nil { failure(id) } else if installing { presented = id }
-    }
+  private func invoke(
+    _ body: String, arguments: [String: Any] = [:], for id: UUID, installing: Bool = false
+  ) {
+    // Enqueue synchronously on WebKit's IPC queue via the completion-handler overload so sequential
+    // commands (e.g. setFile -> setLineWrap) never reorder behind subsequent JS evaluations.
+    webView?.callAsyncJavaScript(
+      body, arguments: arguments, in: nil, in: .page,
+      completionHandler: { [weak self] result in
+        guard let self, loaded == id else { return }
+        switch result {
+        case .success: if installing { presented = id }
+        case .failure: failure(id)
+        }
+      })
   }
 
   static func markers(_ document: WorkspaceDocument) -> JSONValue {
@@ -127,7 +138,11 @@ final class EditorBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       return
     }
     loaded = document.id
-    run("window.setFile(\(value))", for: document.id, installing: true)
+    invoke(
+      "window.setFile(JSON.parse(payload));",
+      arguments: ["payload": value],
+      for: document.id,
+      installing: true)
   }
 
   func webView(
@@ -176,14 +191,17 @@ final class EditorBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       }
       if let dirty = data["dirty"]?.boolValue { explorer.changed(dirty, in: id) }
     case "save":
-      guard let text = data["text"]?.stringValue, !explorer.saving else { return }
+      guard let text = data["text"]?.stringValue, !explorer.saving, explorer.document?.isReadOnly != true
+      else { return }
       Task { @MainActor [weak self] in
         guard await explorer.save(id: id, text: text), let self, loaded == id,
           let saved = explorer.document, saved.id == id,
-          let encoded = try? JSONValue.string(text).encodeToString(),
           let stripes = try? Self.markers(saved).encodeToString()
         else { return }
-        run("window.saved('\(id.uuidString)',\(encoded),\(stripes))", for: id)
+        invoke(
+          "window.saved(id, text, JSON.parse(markers));",
+          arguments: ["id": id.uuidString, "text": text, "markers": stripes],
+          for: id)
       }
     default: break
     }

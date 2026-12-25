@@ -141,20 +141,20 @@ final class PortInventoryTests: XCTestCase {
         environments: [peer], listeners: [5173, 8000], pairedHealth: ["p": .offline])
     }
     let result = snapshot()
-    let row = try XCTUnwrap(result.displayRows.first)
     XCTAssertEqual(result.servers.count, 4)
-    XCTAssertEqual(result.displayRows.count, 3)
-    XCTAssertFalse(row.matchedByName)
-    XCTAssertEqual(row.title, "Server")
-    XCTAssertEqual(row.sources.map(\.id), ["ssh:s", "environment:p"])
-    XCTAssertEqual(row.sources.map(\.connection), [.online, .offline])
+    let sshServer = try XCTUnwrap(result.servers.first { $0.id == "ssh:s" })
+    let pairedServer = try XCTUnwrap(result.servers.first { $0.id == "environment:p" })
+    XCTAssertEqual(pairedServer.linkedSSH, "ssh:s")
+    XCTAssertEqual(sshServer.connection, .online)
+    XCTAssertEqual(pairedServer.connection, .offline)
     XCTAssertEqual(
-      row.sources.flatMap(\.forwards).map(\.state), [.listening, .conflict, .inactive, .conflict])
+      (sshServer.forwards + pairedServer.forwards).map(\.state), [.listening, .conflict, .inactive, .conflict]
+    )
     peer.tunnel = .init(target: "s", generation: 1)
-    XCTAssertEqual(snapshot().displayRows.count, 4)
+    XCTAssertNil(snapshot().servers.first { $0.id == "environment:p" }?.linkedSSH)
     peer.pairingRevision = 21
     peer.bind(binding)
-    XCTAssertEqual(snapshot().displayRows.count, 4)
+    XCTAssertNil(snapshot().servers.first { $0.id == "environment:p" }?.linkedSSH)
     peer.pairingRevision = 20
     peer = .init(
       id: "p", name: "Other", endpoints: nil, preferredEndpointId: "active",
@@ -163,7 +163,7 @@ final class PortInventoryTests: XCTestCase {
     XCTAssertNil(peer.tunnel)
   }
 
-  func testUniqueLabelIsOnlyAHintAndAmbiguousNamesStaySeparate() throws {
+  func testMappingCoverageTracksUnavailableSources() {
     let ssh = PortSnapshot.Source(
       id: "ssh:s", name: "Box", kind: .ssh, connection: .online,
       entries: [mapping(80, 8080)])
@@ -171,17 +171,8 @@ final class PortInventoryTests: XCTestCase {
       id: "environment:p", name: "box", kind: .environment,
       connection: .unknown, entries: [], issue: "Saved mappings unavailable")
     let snapshot = PortSnapshot.merge([ssh, paired], listeners: nil, issues: [])
-    XCTAssertEqual(snapshot.displayRows.count, 1)
-    let row = try XCTUnwrap(snapshot.displayRows.first)
-    XCTAssertTrue(row.matchedByName)
-    XCTAssertFalse(row.allEmpty)
-    XCTAssertEqual(row.sources.map(\.mappingCoverage), [.complete, .unavailable])
+    XCTAssertEqual(snapshot.servers.map(\.mappingCoverage), [.complete, .unavailable])
     XCTAssertFalse(snapshot.hasCompleteMappingCount)
-    let another = PortSnapshot.Source(id: "ssh:t", name: "Box", kind: .ssh, connection: .offline, entries: [])
-    let ambiguous = PortSnapshot.merge([ssh, paired, another], listeners: nil, issues: [])
-    XCTAssertEqual(ambiguous.displayRows.count, 3)
-    XCTAssertTrue(ambiguous.displayRows.allSatisfy { $0.sources.count == 1 })
-    XCTAssertEqual(Set(ambiguous.displayRows.map { $0.title.lowercased() }).count, 3)
   }
 
   func testConflictInvalidAndNoListenerAccess() {

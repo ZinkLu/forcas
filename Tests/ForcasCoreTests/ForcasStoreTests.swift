@@ -1069,14 +1069,14 @@ final class ForcasStoreTests: XCTestCase {
     XCTAssertTrue(store.outline.toggle(.bot(bot.id)))
     await store.refreshChild(.bot(bot.id))
     XCTAssertEqual(store.activeDraft.text, "Unsent message")
-    await store.showSidebar(.projects)
+    store.closeChatView()
     XCTAssertNil(store.activeSessionId)
     XCTAssertTrue(store.chatItems.isEmpty)
     XCTAssertTrue(store.activeDraft.text.isEmpty)
     await store.submit(original)
     let calls = await ws.calls
     XCTAssertFalse(calls.contains { $0.method == "agentSession.send" })
-    await store.showSidebar(.bots)
+    await store.openBotChat(bot)
     XCTAssertEqual(store.activeSessionId, "fast")
     XCTAssertEqual(store.activeDraft.text, "Unsent message")
     let otherOffer = OrcaPairingOffer(
@@ -1314,8 +1314,6 @@ extension ForcasStoreTests {
     XCTAssertEqual(calls, afterReveal)
     XCTAssertTrue(draft === a.session.activeDraft)
     XCTAssertFalse(a.session.outline.toggle(.bot(bot.id)))
-    await directory.showSidebar(.projects, in: a.session)
-    directory.toggleProject(group.id)
     let east = group.trees[0]
     let west = group.trees[1]
     let node = WorkspaceOutline.Node.worktree(east.workspace.id)
@@ -1328,36 +1326,31 @@ extension ForcasStoreTests {
     await b.session.refreshChild(node)
     await pending.value
     XCTAssertNil(a.session.outline.tabs[east.workspace.id])
-    XCTAssertNil(a.session.activeSessionId)
+    XCTAssertEqual(a.session.activeSessionId, "sid")
     let tab = try XCTUnwrap(b.session.outline.tabs[west.workspace.id]?.first)
     await directory.open(tab, in: west)
     XCTAssertEqual(directory.selectedID, b.id)
     XCTAssertEqual(b.session.activeSessionId, "sid")
     XCTAssertTrue(b.session.activeDraft.text.isEmpty)
     b.session.activeDraft.text = "west only"
-    directory.toggleProject(group.id)
-    XCTAssertFalse(directory.expandedProjects.contains(group.id))
     await b.session.reloadWorkspaces()
     await b.session.refreshChildren(.projects)
-    XCTAssertFalse(directory.expandedProjects.contains(group.id))
     XCTAssertTrue(b.session.outline.expanded.contains(node))
     XCTAssertFalse(a.session.outline.expanded.contains(node))
     XCTAssertEqual(b.session.activeSessionId, "sid")
-    await directory.showSidebar(.bots, in: b.session)
+    await directory.open(bot, on: a, selecting: "sid")
     XCTAssertEqual(directory.selectedID, a.id)
     XCTAssertEqual(a.session.activeSessionId, "sid")
     XCTAssertFalse(a.session.outline.expanded.contains(.bot(bot.id)))
     XCTAssertEqual(a.session.activeDraft.text, "east only")
     XCTAssertEqual(a.session.activeDraft.readingOffset, 120)
-    await directory.showSidebar(.projects, in: a.session)
+    await directory.open(tab, in: west)
     XCTAssertEqual(directory.selectedID, b.id)
     XCTAssertEqual(b.session.activeDraft.text, "west only")
-    XCTAssertFalse(directory.expandedProjects.contains(group.id))
     XCTAssertTrue(b.session.outline.expanded.contains(node))
     XCTAssertFalse(a.session.outline.expanded.contains(node))
     await directory.showTabs(in: east)
     XCTAssertEqual(directory.selectedID, a.id)
-    XCTAssertTrue(directory.expandedProjects.contains(group.id))
     XCTAssertTrue(a.session.outline.expanded.contains(node))
     XCTAssertEqual(a.session.navigation.worktreeID, east.workspace.id)
     XCTAssertNil(a.session.activeSessionId)
@@ -3146,12 +3139,14 @@ extension ForcasStoreTests {
     store.activeSessionId = privateText
     store.activeDraft.text = privateText
     store.historyProblem = privateText
+    let gate = try XCTUnwrap(store.chatGateLogMessage)
     store.logChatGate()
     store.logChatFailure(
       .history,
       OrcaRpcError.rpcError(
         code: "runtime_error", message: privateText,
         refusal: .init(code: "structured_agent_session_unsupported", reason: "clientCapabilityMissing")))
+    let historyLog = try XCTUnwrap(store.chat.lastChatFailure)
     for _ in 0..<2 {
       store.logChatFailure(
         .subscribe,
@@ -3160,10 +3155,9 @@ extension ForcasStoreTests {
           refusal: .init(code: privateText, reason: privateText))
       )
     }
-    let logs = AppLogger.buffer.snapshot().filter {
-      $0.category == "chat" && $0.message.contains(store.connectionID.uuidString)
-    }.map(\.message)
-    XCTAssertEqual(logs.count, 3)
+    let subscribeLog = try XCTUnwrap(store.chat.lastChatFailure)
+    let logs = [gate, historyLog, subscribeLog]
+    XCTAssertTrue(logs.allSatisfy { $0.contains(store.connectionID.uuidString) })
     let record = logs.joined()
     for item in [
       "session=", "transport=pairedWS", "historyProblem=true", "readOnlyReason=none",

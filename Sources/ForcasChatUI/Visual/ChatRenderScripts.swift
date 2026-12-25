@@ -11,16 +11,15 @@ enum ChatRenderScripts {
   static let mermaidBundledSHA256 = "83a6ba0259ccc4a19725489897f92f733a455dfb83a72baf63e1efcafc75b41e"
 
   private struct Cache {
-    var katex: String?
     var mermaid: String?
-    var warming = false
+    var mermaidHost: String?
   }
   private static let cache = OSAllocatedUnfairLock(initialState: Cache())
 
   /// Packaged `.app` bundles copy `Render/` into `Contents/Resources/Render`;
   /// SwiftPM debug and test runs resolve via `Bundle.module`.
   static func resourceURL(_ name: String, in bundle: Bundle? = nil) -> URL? {
-    let source = bundle ?? (Bundle.main.bundleIdentifier == "ai.forcas.app" ? Bundle.main : Bundle.module)
+    let source = bundle ?? WebHost.resourceBundle(module: .module)
     if let direct = source.url(forResource: name, withExtension: "js", subdirectory: "Render") {
       return direct
     }
@@ -37,41 +36,22 @@ enum ChatRenderScripts {
     return String(decoding: data, as: UTF8.self)
   }
 
-  /// Reads bundled scripts once off the main thread and populates the shared cache.
-  static func warmUp() {
-    let shouldStart = cache.withLock { state -> Bool in
-      guard !state.warming && (state.katex == nil || state.mermaid == nil) else { return false }
-      state.warming = true
-      return true
-    }
-    guard shouldStart else { return }
-    Task.detached(priority: .utility) {
-      let loadedKatex = loadScript("katex.min")
-      let loadedMermaid = loadScript("mermaid.min")
-      cache.withLock { state in
-        if state.katex == nil { state.katex = loadedKatex }
-        if state.mermaid == nil { state.mermaid = loadedMermaid }
-        state.warming = false
-      }
-    }
-  }
-
-  static var katex: String {
-    if let cached = cache.withLock({ $0.katex }) { return cached }
-    let loaded = loadScript("katex.min")
-    return cache.withLock { state in
-      if let existing = state.katex { return existing }
-      state.katex = loaded
-      return loaded
-    }
-  }
-
   static var mermaid: String {
     if let cached = cache.withLock({ $0.mermaid }) { return cached }
     let loaded = loadScript("mermaid.min")
     return cache.withLock { state in
       if let existing = state.mermaid { return existing }
       state.mermaid = loaded
+      return loaded
+    }
+  }
+
+  static var mermaidHost: String {
+    if let cached = cache.withLock({ $0.mermaidHost }) { return cached }
+    let loaded = loadScript("mermaid-host")
+    return cache.withLock { state in
+      if let existing = state.mermaidHost { return existing }
+      state.mermaidHost = loaded
       return loaded
     }
   }

@@ -129,27 +129,6 @@ final class ChatPresentationTests: XCTestCase {
     XCTAssertNil(store.liveTurn.append)
   }
 
-  func testMarkdownKeepsFinishedBlocksAndDoesNotReplayClosingDelimiters() async throws {
-    let prefix = "中文 **输入"
-    let first = ChatDocument.initial(prefix, live: true)
-    XCTAssertEqual(String(try XCTUnwrap(first.blocks.first).text.characters), "中文 输入")
-    let second = await ChatDocument.render(prefix + "**", live: true, previous: first)
-    XCTAssertEqual(second.revealedCount(after: first, limit: 2), 0)
-    let code = prefix + "**\n\n- 例子\n\n```swift\nprint(1)\n"
-    let open = await ChatDocument.render(code + "``", live: true, previous: second)
-    let finished = await ChatDocument.render(
-      code + "```\n\n[文档](https://example.com)", live: false, previous: open)
-    XCTAssertEqual(finished.blocks.map(\.style), [.body, .list("•"), .code("swift"), .body])
-    XCTAssertEqual(finished.blocks[2].source, "print(1)")
-    XCTAssertEqual(open.blocks[2], finished.blocks[2])
-    XCTAssertEqual(String(finished.blocks[3].text.characters), "文档")
-    XCTAssertEqual(finished.blocks[3].text.runs.first?.link?.host, "example.com")
-    for link in ["file:///tmp/private", "orca://pair", "https://a:b@example.com", "javascript:alert(0)"] {
-      XCTAssertFalse(ChatDocument.canOpen(try XCTUnwrap(URL(string: link))))
-    }
-    XCTAssertTrue(ChatDocument.canOpen(try XCTUnwrap(URL(string: "https://example.com/docs"))))
-  }
-
   func testActivityGroupingPreservesUsersCodeAndOrdinaryAssistantText() throws {
     let directive = #"::browser-complete{title="Checked test window"}"#
     XCTAssertEqual(ChatPresentation.browserEvent(response(directive).kind), "Checked test window")

@@ -33,15 +33,10 @@ public struct Glass: Sendable {
   public var accent: Color { accentPrimary }
   public var inverted: Color { inkOnAccent }
   public var amber: Color { accentNeedsYou }
-  var needsYouSoft: Color { accentNeedsYouSoft }
   var needsYouBorder: Color { increased ? amber : accentNeedsYouBorder }
   public var warning: Color { accentQuotaWarn }
   public var error: Color { accentError }
   public var errorSoft: Color { accentErrorSoft }
-  public var added: Color { accentDiffAddInk }
-  public var deleted: Color { accentDiffDelInk }
-  public var addedBackground: Color { accentDiffAddBg }
-  public var deletedBackground: Color { accentDiffDelBg }
   /// `surface.shell` without its transparency.
   public var shell: Color { atLeast(1).surfaceShell }
   public var rim: Color { borderShellRim }

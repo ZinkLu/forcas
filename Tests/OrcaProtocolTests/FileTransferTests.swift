@@ -150,7 +150,8 @@ final class FileTransferTests: XCTestCase {
   private let workspace = OrcaWorkspace.Key(host: "local", worktree: "folder:f")
 
   private func transfer(
-    _ host: FileHost, features: [OrcaHostCapabilities.Feature] = [.fileMutations, .stagedUploads]
+    _ host: any OrcaUnaryRpcTransport,
+    features: [OrcaHostCapabilities.Feature] = [.fileMutations, .stagedUploads]
   ) -> OrcaFileTransfer {
     OrcaFileTransfer(
       host, workspace: workspace,
@@ -517,6 +518,64 @@ final class FileTransferTests: XCTestCase {
     XCTAssertEqual(down.bytes, OrcaFileTransfer.downloadPiece, "the host reads no more at once")
     down.record(.seconds(30))
     XCTAssertEqual(down.bytes, OrcaFileTransfer.downloadPiece / 2)
+  }
+
+  func testInvalidOrOverflowingFileSizesThrowInsteadOfTrapping() async throws {
+    let invalidSizes: [JSONValue] = [
+      .double(.nan),
+      .double(.infinity),
+      .double(-.infinity),
+      .double(1e30),
+      .double(Double(Int64.max)),  // rounds up to 2^63, out of Int64 range
+      .double(12.5),
+      .double(-1),
+      .int(-5),
+      .string("100")
+    ]
+    for bad in invalidSizes {
+      let transport = BadSizeTransport(size: bad)
+      let client = transfer(transport)
+      do {
+        _ = try await client.item(at: ["file.bin"])
+        XCTFail("Expected invalid size \(bad) in item(at:) to throw")
+      } catch let error as OrcaTransferProblem {
+        XCTAssertEqual(error, .other(detail: nil))
+      }
+      do {
+        _ = try await client.read(["file.bin"], from: 0, count: 4)
+        XCTFail("Expected invalid size \(bad) in read(...) to throw")
+      } catch let error as OrcaTransferProblem {
+        XCTAssertEqual(error, .other(detail: nil))
+      }
+    }
+
+    // Valid exact Double sizes within Int64 range still decode cleanly.
+    let validTransport = BadSizeTransport(size: .double(6_000_000_000.0))
+    let validClient = transfer(validTransport)
+    let remoteItem = try await validClient.item(at: ["big.bin"])
+    XCTAssertEqual(remoteItem.size, 6_000_000_000)
+    let piece = try await validClient.read(["big.bin"], from: 0, count: 4)
+    XCTAssertEqual(piece.size, 6_000_000_000)
+  }
+}
+
+private actor BadSizeTransport: OrcaUnaryRpcTransport {
+  let size: JSONValue
+  init(size: JSONValue) { self.size = size }
+  func call(method: String, params: [String: JSONValue]?, timeoutSeconds: TimeInterval) async throws
+    -> JSONValue
+  {
+    switch method {
+    case "files.stat":
+      return ["size": size, "isDirectory": false, "mtime": 1]
+    case "files.readChunk":
+      return [
+        "contentBase64": .string(Data([1, 2, 3, 4]).base64EncodedString()),
+        "bytesRead": 4, "eof": false, "size": size, "mtime": 1, "ctime": 1
+      ]
+    default:
+      throw OrcaRpcError.invalidResponse
+    }
   }
 }
 

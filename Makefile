@@ -1,7 +1,7 @@
 SHELL := /usr/bin/env bash
 VERSION ?= $(shell tr -d '[:space:]' < VERSION)
 
-.PHONY: help dev format lint build test perf check probe probe-paired probe-isolated hooks clean app dmg release render editor canvas check-canvas tokens audit-chat
+.PHONY: help dev format lint build test perf check probe probe-paired probe-isolated hooks clean app dmg release render editor check-editor canvas check-canvas tokens check-tokens audit-chat
 ORCA_REPO ?= $(if $(wildcard ../orca-repo/src/shared),../orca-repo,$(HOME)/code/opensources/orca-repo)
 
 help:
@@ -17,9 +17,11 @@ help:
 	@echo "  make release       Verify and publish a DMG to GitHub Releases (DRY_RUN=1 to build only)"
 	@echo "  make render        Render light and dark views offscreen under /tmp/forcas-v2-verify"
 	@echo "  make editor        Rebuild the offline CodeMirror bundle (npm)"
-	@echo "  make canvas        Rebuild the chat page from Scripts/Canvas (npm)"
+	@echo "  make check-editor  Rebuild the editor bundle elsewhere and compare it (npm)"
+	@echo "  make canvas        Rebuild the chat page from Web/canvas (npm)"
 	@echo "  make check-canvas  Rebuild the chat page elsewhere, compare it and test it (npm, elyx)"
 	@echo "  make tokens        Regenerate colors and icons from design/elyx (npm, elyx)"
+	@echo "  make check-tokens  Regenerate colors and icons elsewhere and compare them (npm, elyx)"
 	@echo "  make audit-chat    Check chat fields, RPCs and the registry against ORCA_REPO"
 	@echo "  make probe         Read the local runtime inventory over the Unix socket"
 	@echo "  make probe-isolated  Test PTY, port and workspace RPCs on a private loopback Orca runtime"
@@ -65,15 +67,21 @@ render:
 editor:
 	@./Scripts/build-editor.sh
 
+check-editor:
+	@./Scripts/build-editor.sh --check
+
 canvas:
 	@./Scripts/build-canvas.sh
 
 check-canvas:
 	@./Scripts/build-canvas.sh --check
-	@cd Scripts/Canvas && npm ci --ignore-scripts --no-audit --no-fund && npm test && npm run --silent contract
+	@cd Web && npm ci --ignore-scripts --no-audit --no-fund && npm test && npm run --silent contract
 
 tokens:
-	@cd Scripts/Canvas && npm ci --ignore-scripts --no-audit --no-fund && npm run --silent tokens
+	@cd Web && npm ci --ignore-scripts --no-audit --no-fund && npm run --silent tokens
+
+check-tokens:
+	@cd Web && npm ci --ignore-scripts --no-audit --no-fund && npm run --silent tokens -- --check
 
 audit-chat:
 	@python3 Scripts/audit-chat-protocol.py "$(ORCA_REPO)"

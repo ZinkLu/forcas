@@ -123,11 +123,6 @@ extension ForcasStore {
     return activeDraft.followUps
   }
 
-  public var heldSubmissions: [OrcaChatItem] {
-    let ids = activeDraft.queue.waitingForHandoff
-    return ids.isEmpty ? [] : chatItems.filter { ids.contains($0.id) }
-  }
-
   func onlyNewerPrompts(_ ids: Set<String>?) -> Bool {
     let pending = presentedRows.map(\.item).filter { $0.isPendingPrompt && ids?.contains($0.id) != false }
     guard !pending.isEmpty, ids == nil || ids == Set(pending.map(\.id)) else { return false }

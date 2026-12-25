@@ -17,6 +17,7 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
   let report: String?
   let reportName: String?
   let shortened: Bool
+  let ownerSourced: Bool?
 
   /// Use only a linked Bot item number. Dispatch and message identifiers are opaque.
   func sourceLabel(items: [BotItemNote.Entry]) -> String {
@@ -53,7 +54,8 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
         return Self(
           id: part.id, name: part.name, agent: shared, label: part.label, start: part.start,
           subject: part.subject, body: part.body, payload: part.payload, badge: part.badge,
-          link: part.link, report: part.report, reportName: part.reportName, shortened: part.shortened)
+          link: part.link, report: part.report, reportName: part.reportName, shortened: part.shortened,
+          ownerSourced: part.ownerSourced)
       }
     }
     return resolved
@@ -118,7 +120,7 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
           body: start.task, payload: nil, badge: worker.map(WorkerBadge.session),
           link: start.dispatchId.flatMap { WorkerLink(dispatch: $0) }
             ?? sender.party.flatMap { WorkerLink(address: $0.address) },
-          report: nil, reportName: nil, shortened: item.detail.shortened)
+          report: nil, reportName: nil, shortened: item.detail.shortened, ownerSourced: nil)
       ]
     }
     guard let source = item.detail.agentSource else { return [] }
@@ -185,7 +187,8 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
             label: done ? "Report" : "Agent mail", start: false,
             subject: fields.subject, body: fields.body ?? "", payload: fields.payload, badge: badge,
             link: sender?.party.flatMap { WorkerLink(address: $0.address, messageIds: [member.messageId]) },
-            report: validResult ? dispatch : nil, reportName: reportName, shortened: shortened))
+            report: validResult ? dispatch : nil, reportName: reportName, shortened: shortened,
+            ownerSourced: member.explicitOwnerSourced))
       }
       if !parts.isEmpty { return parts }
     }
@@ -213,7 +216,7 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
         link: sender?.party.flatMap {
           WorkerLink(address: $0.address, messageIds: source.mail?.messages.map(\.messageId) ?? [])
         },
-        report: nil, reportName: nil, shortened: shortened)
+        report: nil, reportName: nil, shortened: shortened, ownerSourced: nil)
     ]
   }
 

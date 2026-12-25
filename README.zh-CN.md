@@ -122,7 +122,7 @@ open dist/Forcas.app
 
 - `make app` 默认使用 ad-hoc 签名并校验应用包；如需使用本地证书可设置 `CODESIGN_IDENTITY`，版本号统一读取自 [VERSION](VERSION)（可用 `FORCAS_BUILD_NUMBER` 覆盖构建号）。
 - 运行 `make dmg` 可在 `dist/` 下生成 `.dmg` 安装镜像。
-- 参与本地开发时，可运行 `make dev` 启动对话画布 Vite HMR 与 Swift 增量编译热重启。
+- 参与本地开发时，可运行 `make dev` 启动 `Web/canvas/` Vite HMR、`Web/editor/` 自动重建与 Swift 增量编译热重启；前端产物与 Elyx 设计 Token 校验可使用 `make check-canvas`、`make check-editor`、`make check-tokens`（以及 `Web/` 下的 Biome / TypeScript / Knip 检查）。
 
 ## 架构一览
 

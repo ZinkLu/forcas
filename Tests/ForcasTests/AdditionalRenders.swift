@@ -123,11 +123,11 @@ extension OffscreenTests {
       composer.offersQueue = streaming
       let turn = ChatTurnIndicator(
         working: streaming, activity: "Reading", start: Date(), streamingItem: streaming ? item.id : nil)
-      let body = Conversation(
+      let body = TestConversation(
         rows: rows, turn: turn,
         text: .constant("@\"Sources/Forcas/Files/Latest File.swift\" $review Check the layout."),
         composer: composer
-      ) { EmptyView() }
+      )
       for scheme in [ColorScheme.light, .dark] {
         try await render(
           streaming ? "streaming" : "markdown", scheme: scheme, size: ui.companion.size,

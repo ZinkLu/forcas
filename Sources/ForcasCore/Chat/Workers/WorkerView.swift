@@ -23,7 +23,6 @@ public struct WorkerView: Equatable, Sendable {
   /// Its own files.
   public let workspace: OrcaWorkspace.Key?
 
-  public var dispatchId: String? { link.dispatchId }
   /// What it was asked to do.
   public var title: String { worker.map { $0.title.isEmpty ? $0.name : $0.title } ?? "Worker" }
   public var isReadOnly: Bool { if case .record = content { true } else { false } }

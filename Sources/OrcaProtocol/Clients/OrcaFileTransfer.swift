@@ -155,10 +155,10 @@ public struct OrcaFileTransfer: Sendable {
 
   public func item(at path: [String]) async throws -> OrcaRemoteItem {
     let result = try await call("files.stat", try place(path))
-    guard let size = result["size"]?.doubleValue, size >= 0, let folder = result["isDirectory"]?.boolValue
+    guard let size = result["size"]?.int64Value, size >= 0, let folder = result["isDirectory"]?.boolValue
     else { throw OrcaTransferProblem.other(detail: nil) }
     return OrcaRemoteItem(
-      size: Int64(size), isFolder: folder, revision: (try? OrcaFileInfo(result))?.revision)
+      size: size, isFolder: folder, revision: (try? OrcaFileInfo(result))?.revision)
   }
 
   public func list(_ folder: [String]) async throws -> [OrcaFileEntry] {
@@ -230,10 +230,10 @@ public struct OrcaFileTransfer: Sendable {
     let result = try await call("files.readChunk", params, timeout: 30)
     guard let bytes = result["contentBase64"]?.stringValue.flatMap({ Data(base64Encoded: $0) }),
       bytes.count == result["bytesRead"]?.intValue, bytes.count <= count,
-      let size = result["size"]?.doubleValue
+      let size = result["size"]?.int64Value, size >= 0
     else { throw OrcaTransferProblem.other(detail: nil) }
     return Piece(
-      data: bytes, size: Int64(size),
+      data: bytes, size: size,
       stamp: "\(result["mtime"]?.doubleValue ?? 0):\(result["ctime"]?.doubleValue ?? 0)")
   }
 

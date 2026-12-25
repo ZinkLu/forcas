@@ -363,13 +363,58 @@ extension CanvasProjection {
 
   mutating func message(
     _ parts: [AgentMessagePart], row: ChatRow, waiting: (images: [OrcaChatImage], buttons: [JSONValue])? = nil
-  ) -> CanvasRow? {
-    guard let latest = parts.last else { return nil }
+  ) -> [CanvasRow] {
+    guard let latest = parts.last else { return [] }
     let items = row.agentItems
+    let queued = WorkerBadge(label: "Awaiting delivery", mark: .needsYou)
+
+    if !latest.start {
+      let parsedReplies = parts.map { part in
+        OwnerItemReply.parse(
+          text: part.body,
+          subject: part.subject,
+          payload: part.payload,
+          fromAddress: part.link?.address,
+          ownerSourced: part.ownerSourced
+        )
+      }
+      if parsedReplies.contains(where: { !$0.isEmpty }) {
+        var rows: [CanvasRow] = []
+        let rowTime = time(row.item)
+        let rowImages = gallery(waiting?.images ?? row.images, of: row.id)
+        for (index, part) in parts.enumerated() {
+          let isLast = index == parts.count - 1
+          let partId = isLast ? row.id : "\(row.id)#mail\(index)"
+          let replies = parsedReplies[index]
+          if !replies.isEmpty {
+            rows.append(
+              contentsOf: ownerReplyRows(
+                replies,
+                id: partId,
+                time: isLast ? rowTime : nil,
+                images: isLast ? rowImages : [],
+                queue: isLast ? waiting?.buttons : nil
+              ))
+          } else {
+            let badge = isLast && waiting != nil ? queued : (part.start ? nil : part.badge)
+            var values = JSONValue.fields(
+              fields(part, items: items, time: isLast ? rowTime : nil, badge: badge))
+            values["chips"] = .array([])
+            values["older"] = .array([])
+            if isLast {
+              values["queue"] = waiting.map { .array($0.buttons) }
+              values["images"] = .list(rowImages)
+            }
+            rows.append(CanvasRow(partId, "report", values: values))
+          }
+        }
+        return rows
+      }
+    }
+
     let older = parts.dropLast().reversed().map { part in
       JSONValue.record(fields(part, items: items, time: nil, badge: part.start ? nil : part.badge))
     }
-    let queued = WorkerBadge(label: "Awaiting delivery", mark: .needsYou)
     var values = JSONValue.fields(
       fields(latest, items: items, time: time(row.item), badge: waiting == nil ? latest.badge : queued))
     values["chips"] = .array(
@@ -379,7 +424,7 @@ extension CanvasProjection {
       values["queue"] = waiting.map { .array($0.buttons) }
       values["images"] = .list(gallery(waiting?.images ?? row.images, of: row.id))
     }
-    return CanvasRow(row.id, latest.start ? "dispatch" : "report", values: values)
+    return [CanvasRow(row.id, latest.start ? "dispatch" : "report", values: values)]
   }
 
   /// A message to the Agent that waits until the turn is over.
@@ -399,9 +444,10 @@ extension CanvasProjection {
     if actions.removable(card) { button("delete", "Delete") }
     let row = ChatRow(item: preview.item, images: preview.images)
     let parts = AgentMessagePart.parts(preview.item, workerState: source.turn.workerState)
-    guard let message = self.message(parts, row: row, waiting: (preview.images, buttons)) else { return }
+    let emitted = self.message(parts, row: row, waiting: (preview.images, buttons))
+    guard !emitted.isEmpty else { return }
     mail[row.id] = card
-    append(message)
+    for entry in emitted { append(entry) }
   }
 
   // MARK: - Quiet lines
@@ -441,7 +487,7 @@ extension CanvasProjection {
     switch kind {
     case .cleared: return divider("refresh", "Context cleared")
     case .compacted: return divider("fold-vertical", "Context compacted")
-    case .skipped: return divider("fold-vertical", "Compaction skipped")
+    case .skipped: return divider("skip-forward", "Compaction skipped")
     case .stopped:
       let time = item.detail.workedSeconds.flatMap { ActivityStack.time(.seconds($0)) }
       return line("minus", ["Stopped", time].compactMap { $0 }.joined(separator: " after "))
@@ -453,19 +499,27 @@ extension CanvasProjection {
 
   mutating func card(
     _ card: ChatCardContent, id: String, raw: OrcaChatCard? = nil, item: OrcaChatItem? = nil
-  ) -> CanvasRow {
+  ) -> [CanvasRow] {
     let name = card.descriptor.name
     if name == "forkedFrom" {
-      return CanvasRow(id, "divider", ["icon": "branch", "text": .string(card.forkLabel)])
+      return [CanvasRow(id, "divider", ["icon": "branch", "text": .string(card.forkLabel)])]
     }
     if name == "usageLimit" || name == "auth" {
-      return CanvasRow(
-        id, "attention",
-        [
-          "tone": "needs", "title": .string(card.title),
-          "detail": .words(card.lines.joined(separator: " · ")),
-          "buttons": [["id": "openOrca", "label": "Open in Orca", "primary": true]]
-        ])
+      return [
+        CanvasRow(
+          id, "attention",
+          [
+            "name": .string(name), "tone": "needs", "title": .string(card.title),
+            "detail": .words(card.lines.joined(separator: " · ")),
+            "buttons": [["id": "openOrca", "label": "Open in Orca", "primary": true]]
+          ])
+      ]
+    }
+    if name == "mail" {
+      let replies = OwnerItemReply.parse(text: card.lines.joined(separator: "\n"))
+      if !replies.isEmpty {
+        return ownerReplyRows(replies, id: id, time: nil, images: [], queue: nil)
+      }
     }
     let state = card.state.map { state -> JSONValue in
       let hasFailed = state == "failed" || state.hasPrefix("exit ") && state != "exit 0"
@@ -475,6 +529,29 @@ extension CanvasProjection {
       return ["label": .string(label), "mark": .string(mark)]
     }
     let body = raw?.body
+    let structuredEntries: [JSONValue]
+    let singleItemNumber: Int?
+    if name == "bot-item-note" {
+      let parsed: [(number: Int, json: JSONValue)] = (body?["entries"]?.arrayValue?.prefix(100) ?? [])
+        .compactMap { entry in
+          guard let number = entry["number"]?.intValue, let title = entry["title"]?.stringValue,
+            let rawStatus = entry["status"]?.stringValue, !rawStatus.isEmpty
+          else { return nil }
+          let comment = entry["note"]?.stringValue ?? entry["text"]?.stringValue
+          let record: JSONValue = .record([
+            "number": .int(Int64(number)),
+            "title": .string(title),
+            "status": .string(Self.itemStatusLabel(rawStatus)),
+            "comment": .words(comment)
+          ])
+          return (number, record)
+        }
+      structuredEntries = parsed.map(\.json)
+      singleItemNumber = parsed.count == 1 ? parsed[0].number : nil
+    } else {
+      structuredEntries = []
+      singleItemNumber = nil
+    }
     let cardAgent: String?
     let cardFallback: String?
     switch name {
@@ -501,30 +578,22 @@ extension CanvasProjection {
     recordAgent(cardAgent)
     recordAgent(cardFallback)
     let opensHost = card.descriptor.opensHost || name == "background-task"
-    return CanvasRow(
-      id, "card",
-      [
-        "icon": .string(Self.glyphs[name] ?? "activity"), "title": .string(card.title), "state": state,
-        "lines": .array(card.lines.map(JSONValue.string)), "host": .flag(opensHost),
-        "agent": .words(cardAgent), "fallbackAgent": .words(cardFallback)
-      ])
+    return [
+      CanvasRow(
+        id, "card",
+        [
+          "name": .string(name),
+          "title": .string(card.title), "state": state,
+          "number": .number(singleItemNumber),
+          "entries": .list(structuredEntries),
+          "lines": .array(card.lines.map(JSONValue.string)), "host": .flag(opensHost),
+          "agent": .words(cardAgent), "fallbackAgent": .words(cardFallback)
+        ])
+    ]
   }
 
   private nonisolated static func nonEmpty(_ value: JSONValue?) -> String? {
     guard let text = value?.stringValue, !text.isEmpty else { return nil }
     return text
   }
-
-  /// Names of `Scripts/Canvas/src/glyphs.tsx`.
-  static let glyphs = [
-    "memoryUpdated": "sparkles", "tidyUp": "sparkles", "connectorOffer": "plug", "googleSetup": "plug",
-    "composioSetup": "plug", "toolAdded": "plug", "webhook": "plug", "importPlan": "list-checks",
-    "importDone": "check", "botRequest": "message-square-text", "sentSessionRequest": "external-open",
-    "createOffer": "bot", "agent-start": "bot", "agent-handoff": "bot", "subagent": "bot",
-    "subagent-group": "bot", "automation-saved": "history", "automationRun": "history",
-    "automationResult": "history", "wait-ended": "history", "automation-run-not-started": "alert-circle",
-    "bot-item-note": "list-checks", "tasks": "list-checks", "threadGoal": "flag", "botContext": "file-text",
-    "tookOver": "repo", "background-task": "terminal", "pullRequest": "branch",
-    "mail": "message-square-text"
-  ]
 }

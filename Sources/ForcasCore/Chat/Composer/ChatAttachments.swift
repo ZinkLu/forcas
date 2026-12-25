@@ -54,10 +54,6 @@ public final class ChatAttachments {
     }
     items.append(contentsOf: batch)
   }
-  public func reject(_ reason: String) {
-    importing = false
-    issue = reason
-  }
   public func dismissIssue() { issue = nil }
   public func remove(id: UUID) {
     guard !busy else { return }

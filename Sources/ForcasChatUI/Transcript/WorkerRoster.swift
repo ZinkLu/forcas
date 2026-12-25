@@ -35,9 +35,6 @@ public struct ChatWorkerState: Equatable, Sendable {
   var receipts: [WorkerApprovalEntry] { uniqueApprovals.filter { !$0.pinned } }
 
   func worker(_ id: String) -> SessionWorker? { sessions.first { $0.dispatchId == id } }
-  func approval(_ id: String) -> WorkerApprovalEntry? {
-    pinned.first { $0.id.dispatchId == id }
-  }
 }
 
 struct WorkerBadge: Equatable, Sendable {

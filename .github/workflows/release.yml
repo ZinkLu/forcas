@@ -21,11 +21,14 @@ on:
 permissions:
   contents: write
 
-concurrency: release-${{ inputs.tag || github.ref_name }}
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: macos-26
+    timeout-minutes: 45
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
@@ -61,12 +64,34 @@ jobs:
         with:
           node-version: 22
 
-      - name: Use the tagged source for a manual rebuild
-        if: steps.plan.outputs.build == 'true' && github.event_name == 'workflow_dispatch'
+      - name: Resolve and verify target commit SHA
+        if: steps.plan.outputs.build == 'true'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SHA: ${{ github.sha }}
         run: |
-          if git show-ref --verify --quiet "refs/tags/$TAG"; then
-            git checkout --detach "refs/tags/$TAG"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            if git show-ref --verify --quiet "refs/tags/$TAG"; then
+              git checkout --detach "refs/tags/$TAG"
+            fi
           fi
+          head_sha="$(git rev-parse HEAD)"
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            tag_sha="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
+            if [[ "$head_sha" != "$tag_sha" ]]; then
+              echo "Checked out HEAD ($head_sha) does not match tag $TAG ($tag_sha)." >&2
+              exit 1
+            fi
+          elif [[ "$EVENT_NAME" == "push" ]]; then
+            echo "Expected tag ref refs/tags/$TAG on tag push." >&2
+            exit 1
+          fi
+          if [[ "$EVENT_NAME" == "push" && "$head_sha" != "$EVENT_SHA" ]]; then
+            echo "Checked out HEAD ($head_sha) does not match pushed SHA ($EVENT_SHA)." >&2
+            exit 1
+          fi
+          echo "TARGET=$head_sha" >> "$GITHUB_ENV"
+          echo "Verified release target SHA: $head_sha"
 
       - name: Configure optional Developer ID signing
         if: steps.plan.outputs.build == 'true'
@@ -104,7 +129,7 @@ jobs:
             echo "NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
           fi
 
-      - name: Verify sources, build and publish
+      - name: Verify sources, test, build and publish
         if: steps.plan.outputs.build == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
