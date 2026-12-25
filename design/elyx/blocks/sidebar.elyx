@@ -14,6 +14,7 @@ import "controls/sidebar-row.elyx" as rows
 import "resources/assets/repo.svg" as repoIcon
 import "resources/assets/server.svg" as serverIcon
 import "controls/sidebar-subrow.elyx" as subrows
+import "resources/assets/bot-message-square.svg" as botMainChatIcon
 import "resources/assets/swift.svg" as swiftIcon
 import "resources/assets/terminal.svg" as termIcon
 import "resources/assets/laptop.svg" as laptopIcon
@@ -606,10 +607,11 @@ export sidebarFooterEmpty = frame : sidebarFooter {
   sidebarBotsIdle,
   sidebarBotsNeedsYou,
   sidebarBotsMainChat,
-  sidebarBotsMainOnly
+  sidebarBotsMainOnly,
+  sidebarBotsCollapsed
 )
 export sidebarBots = frame {
-  meta: {chatList: "side chats", mainChat: "Bot row"},
+  meta: {chatList: "main chat + side chats", collapseAction: "Bot row"},
   left: 320px,
   top: 416px,
   width: lengthTokens.size.sidebar-w,
@@ -638,7 +640,9 @@ export sidebarBots = frame {
     padding: [0px, 12px, 8px],
     children: botsList,
 
-    // Bots list their own side chats. The Main Chat has no row: it cannot be closed, and the Bot row opens it.
+    // Collapsible Bots pin their non-closable Main Chat row above side chats so single-clicking
+    // the Bot row collapses/expands the group just like Projects and Term.
+    // Bots with no side chats stay a single row that opens Main Chat directly.
     // Workers never show here. The header of the middle pane counts and lists them.
     botsList = frame {
       width: 100%,
@@ -699,7 +703,11 @@ export sidebarBots = frame {
             layout: {
               stack: {direction: .column, align-items: .stretch, item-gap: 4px}
             },
-            children: [chat1, chat2],
+            children: [mainChat, chat1, chat2],
+
+            mainChat = frame : subrows.botMainChatRow {
+              width: 100%
+            }
 
             chat1 = frame : subrows.botChatRowRunning {
               width: 100%,
@@ -776,7 +784,11 @@ export sidebarBots = frame {
             layout: {
               stack: {direction: .column, align-items: .stretch, item-gap: 4px}
             },
-            children: chatNeeds,
+            children: [mainChat, chatNeeds],
+
+            mainChat = frame : subrows.botMainChatRow {
+              width: 100%
+            }
 
             chatNeeds = frame : subrows.botChatRowNeedsYou {
               width: 100%,
@@ -1393,7 +1405,7 @@ export sidebarTerminals = frame {
 }
 
 locateBotChat = frame : sidebarBots {
-  doc: "Locate in Sidebar scrolls the selected row into view, or the Bot row for a Main Chat. Hold its outline for 650 ms, then fade it out over 350 ms.",
+  doc: "Locate in Sidebar scrolls the selected row into view, unfolding a collapsed Bot to reveal Main Chat or highlighting a single-row Bot. Hold its outline for 650 ms, then fade it out over 350 ms.",
   left: 320px,
   top: 1200px,
 
@@ -1487,7 +1499,7 @@ export sidebarBotsNeedsYou = frame : sidebarBots {
 }
 
 export sidebarBotsMainChat = frame : sidebarBots {
-  doc: "forcass’s Main Chat is open. The Bot row carries the selection and its mark, and only side chats are listed below it.",
+  doc: "forcass’s Main Chat is open on the pinned Main Chat row, while the Bot header stays a collapse toggle.",
   meta: {selectedChat: "main", statusScope: "own conversations"},
   left: 1440px,
   top: 2016px,
@@ -1499,18 +1511,18 @@ export sidebarBotsMainChat = frame : sidebarBots {
           chatsRail {
             @with-variant(subrows.botChatRow)
             chat1 {}
+
+            @with-variant(subrows.botMainChatRowSelectedRunning)
+            mainChat {}
           }
         }
-
-        @with-variant(rows.sidebarRowSelectedRunning)
-        botRow {}
       }
     }
   }
 }
 
 export sidebarBotsMainOnly = frame : sidebarBots {
-  doc: "infra-watch has no side chats, so nothing follows its row. No placeholder and no empty-state copy.",
+  doc: "infra-watch has no side chats, so it stays a single compact row that opens Main Chat directly with no placeholder copy.",
   meta: {selectedChat: "main", sideChats: 0},
   left: 2000px,
   top: 2016px,
@@ -1530,6 +1542,38 @@ export sidebarBotsMainOnly = frame : sidebarBots {
 
         @with-variant(rows.sidebarRowUnread)
         botRow {}
+      }
+    }
+  }
+}
+
+export sidebarBotsCollapsed = frame : sidebarBots {
+  doc: "Single-clicking a Bot row with side chats collapses it just like Projects and Term, keeping a quiet chevron indicator without changing the active conversation.",
+  meta: {folded: "forcass"},
+  left: 2560px,
+  top: 2016px,
+
+  navScroll {
+    botsList {
+      botFirebuddy {
+        chatsRailWrap {
+          chatsRail {
+            @with-variant(subrows.botChatRowSelectedNeedsYou)
+            chatNeeds {}
+          }
+        }
+      }
+
+      botForcass {
+        chatsRailWrap {
+          display: .none
+        }
+
+        @with-variant(rows.sidebarRowCollapsed)
+        botRow {
+          @with-variant(badges.avatarWorking)
+          avatarBox {}
+        }
       }
     }
   }
@@ -1774,7 +1818,14 @@ export rowContextPopover = frame {
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
   corner-radius: lengthTokens.radius.card,
   padding: 8px,
-  children: [menuMaterial, menuNewChat, newWorktree, separator, closeSession],
+  children: [
+    menuMaterial,
+    menuMainChat,
+    menuNewChat,
+    newWorktree,
+    separator,
+    closeSession
+  ],
 
   menuMaterial = frame : glass.compactPanel {
     left: 0px,
@@ -1782,6 +1833,31 @@ export rowContextPopover = frame {
     width: 100%,
     height: 100%,
     ignore-stack: .true
+  }
+
+  menuMainChat = frame {
+    height: 28px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    padding: [0px, 8px],
+    children: [glyph, label],
+
+    glyph = asset {
+      width: lengthTokens.size.icon,
+      height: lengthTokens.size.icon,
+      fill: colorTokens.ink.secondary,
+      contents: botMainChatIcon
+    }
+
+    label = text {
+      meta: {lineLimit: 1, truncation: "tail"},
+      fill: colorTokens.ink.primary,
+      contents: "Main Chat",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
+    }
   }
 
   menuNewChat = frame {
@@ -1888,6 +1964,10 @@ export botChatContext = frame : rowContextPopover {
   left: 360px,
   top: 184px,
 
+  menuMainChat {
+    display: .none
+  }
+
   separator {
     display: .visible
   }
@@ -1901,6 +1981,10 @@ export botChatContext = frame : rowContextPopover {
 projectContext = frame : rowContextPopover {
   left: 624px,
   top: 40px,
+
+  menuMainChat {
+    display: .none
+  }
 
   menuNewChat {
     newChatLabel {
@@ -1959,6 +2043,10 @@ worktreeTerminalContext = frame : worktreeContext {
 hostContext = frame : rowContextPopover {
   left: 1904px,
   top: 40px,
+
+  menuMainChat {
+    display: .none
+  }
 
   menuNewChat {
     menuHighlight {
