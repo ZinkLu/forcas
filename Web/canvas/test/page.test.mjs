@@ -594,10 +594,35 @@ describe("text", { concurrency: 6 }, () => {
     await write(12);
     await page.waitForTimeout(700);
     assert.ok((await gap(page)) < 1);
+    const beforeWheel = await page.$eval("#scroll", (e) => e.scrollTop);
     await page.mouse.move(300, 300);
     await page.mouse.wheel(0, -300);
-    await page.waitForTimeout(100);
+    // WebKit animates mouse.wheel smoothly (~200-350ms); wait for scrolling to come to rest before sampling `at`.
+    await page.evaluate(
+      (start) =>
+        new Promise((resolve) => {
+          const box = document.querySelector("#scroll");
+          let last = box.scrollTop;
+          let quietSince = 0;
+          const deadline = performance.now() + 2000;
+          const step = (now) => {
+            const cur = box.scrollTop;
+            if (cur !== last) {
+              last = cur;
+              quietSince = 0;
+            } else if (cur < start) {
+              if (!quietSince) quietSince = now;
+              if (now - quietSince >= 150) return resolve();
+            }
+            if (now >= deadline) return resolve();
+            requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+        }),
+      beforeWheel,
+    );
     const at = await page.$eval("#scroll", (e) => e.scrollTop);
+    assert.ok(at < beforeWheel);
     await write(5);
     assert.equal(await page.$eval("#scroll", (e) => e.scrollTop), at);
     assert.equal((await page.taken("latest")).at(-1).show, true);
