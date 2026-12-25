@@ -20,10 +20,11 @@ EVENT_FIFO="$RUN_DIR/events.fifo"
 STATE_FILE="${FORCAS_DEV_STATE_FILE:-$DEV_DIR/dev-state.json}"
 DIRTY_FILE="${STATE_FILE}.dirty"
 VITE_START_PORT="${FORCAS_DEV_PORT:-5173}"
-CANVAS_DIR="$ROOT_DIR/Scripts/Canvas"
-CANVAS_LOCKFILE="$CANVAS_DIR/package-lock.json"
-CANVAS_DEPS_STAMP="$CANVAS_DIR/node_modules/.forcas-lockfile.sha256"
-VITE_BIN="$CANVAS_DIR/node_modules/vite/bin/vite.js"
+WEB_DIR="$ROOT_DIR/Web"
+CANVAS_DIR="$WEB_DIR/canvas"
+WEB_LOCKFILE="$WEB_DIR/package-lock.json"
+WEB_DEPS_STAMP="$WEB_DIR/node_modules/.forcas-lockfile.sha256"
+VITE_BIN="$WEB_DIR/node_modules/vite/bin/vite.js"
 
 VITE_PID=""
 WATCHER_PID=""
@@ -90,14 +91,14 @@ PY
 
 ensure_canvas_deps() {
   local expected_hash current_hash=""
-  expected_hash="$(shasum -a 256 "$CANVAS_LOCKFILE" | awk '{print $1}')"
-  if [[ -f "$CANVAS_DEPS_STAMP" ]]; then
-    current_hash="$(tr -d '[:space:]' < "$CANVAS_DEPS_STAMP")"
+  expected_hash="$(shasum -a 256 "$WEB_LOCKFILE" | awk '{print $1}')"
+  if [[ -f "$WEB_DEPS_STAMP" ]]; then
+    current_hash="$(tr -d '[:space:]' < "$WEB_DEPS_STAMP")"
   fi
   if [[ ! -f "$VITE_BIN" || "$current_hash" != "$expected_hash" ]]; then
-    log "Installing Canvas dev dependencies (npm ci --ignore-scripts)..."
-    (cd "$CANVAS_DIR" && npm ci --ignore-scripts --no-audit --no-fund)
-    printf '%s\n' "$expected_hash" > "$CANVAS_DEPS_STAMP"
+    log "Installing Web workspace dependencies (npm ci --ignore-scripts)..."
+    (cd "$WEB_DIR" && npm ci --ignore-scripts --no-audit --no-fund)
+    printf '%s\n' "$expected_hash" > "$WEB_DEPS_STAMP"
   fi
 }
 
@@ -431,7 +432,7 @@ start_forcas
 start_python_watcher
 
 log "Forcas dev running (PID $FORCAS_PID) | Canvas HMR: $CANVAS_URL | Watcher: $WATCHER_LABEL"
-log "Edit Scripts/Canvas/** for instant Vite HMR; edit Sources/**/*.swift for incremental rebuild + hot-restart. Ctrl-C to stop."
+log "Edit Web/canvas/** for instant Vite HMR; edit Sources/**/*.swift for incremental rebuild + hot-restart. Ctrl-C to stop."
 
 LAST_BUILD_START_MS="$(now_ms)"
 

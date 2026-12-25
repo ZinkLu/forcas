@@ -6,12 +6,16 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const folders = execFileSync("npm", ["ls", "--omit=dev", "--all", "--parseable"], { cwd: root, encoding: "utf8" })
-  .trim().split("\n").filter(f => f.includes("node_modules"));
+const workspaceRoot = join(root, "..");
+const folders = execFileSync(
+  "npm",
+  ["ls", "--omit=dev", "--all", "--parseable", "--workspace=forcas-canvas"],
+  { cwd: workspaceRoot, encoding: "utf8" },
+).trim().split("\n").filter(f => f.includes("node_modules"));
 const texts = new Map();
 for (const folder of [...new Set(folders)].sort()) {
-  const { name, version, license, author } = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
-  if (name.startsWith("@types/")) continue; // types never reach the page
+  const { name, version, license, author, private: isPrivate } = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
+  if (isPrivate || name.startsWith("@types/")) continue; // local workspaces and types never reach the page
   const file = readdirSync(folder).find(f => /^(licen[cs]e|copying)/i.test(f));
   let text = file && readFileSync(join(folder, file), "utf8").trim();
   // A few publish only the word. Their terms are the standard text under the author's name.

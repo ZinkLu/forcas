@@ -6,7 +6,7 @@ import XCTest
 @testable import ForcasChatUI
 
 /// Bidirectional bridge contract tests between Swift (`CanvasProjection` / `CanvasDiff` / `CanvasAction`)
-/// and TypeScript (`Scripts/Canvas/src/types.ts`).
+/// and TypeScript (`Web/canvas/src/types.ts`).
 @MainActor
 final class CanvasBridgeContractTests: XCTestCase {
   private static let expectedRowKinds: Set<String> = [
@@ -466,19 +466,19 @@ final class CanvasBridgeContractTests: XCTestCase {
 
       """
 
-    let sampleURL = Self.repoRoot.appendingPathComponent("Scripts/Canvas/test/swift-samples.ts")
+    let sampleURL = Self.repoRoot.appendingPathComponent("Web/canvas/test/swift-samples.ts")
     if ProcessInfo.processInfo.environment["UPDATE_BRIDGE_SAMPLES"] == "1" {
       try rendered.write(to: sampleURL, atomically: true, encoding: .utf8)
     }
     let committed = try String(contentsOf: sampleURL, encoding: .utf8)
     XCTAssertEqual(
       committed, rendered,
-      "Scripts/Canvas/test/swift-samples.ts is out of sync with Swift CanvasProjection/CanvasDiff. "
+      "Web/canvas/test/swift-samples.ts is out of sync with Swift CanvasProjection/CanvasDiff. "
         + "Run UPDATE_BRIDGE_SAMPLES=1 swift test --filter CanvasBridgeContractTests")
   }
 
   func testTypeScriptToSwiftActionSamplesDecodeAllRetainedActions() throws {
-    let fileURL = Self.repoRoot.appendingPathComponent("Scripts/Canvas/test/action-samples.ts")
+    let fileURL = Self.repoRoot.appendingPathComponent("Web/canvas/test/action-samples.ts")
     let source = try String(contentsOf: fileURL, encoding: .utf8)
 
     let byKindJSON = try extractBetween(

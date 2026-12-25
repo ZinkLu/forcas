@@ -10,7 +10,7 @@ Forcas enforces a strict four-target Swift 6 architecture with zero third-party 
 2. **`Sources/ForcasCore/`** — UI-framework-independent domain & infrastructure library (`ForcasStore`, `CompanionStore`, `BotStatusReducer`, `FileCredentialStore`, `ServeProcessManager`, `ReconnectBackoff`, `MagneticSnapEngine`, `AppLogger`, `LaunchAtLoginControlling`, `SystemLaunchAtLoginService`, `WorkspaceExplorer`, `TerminalSession`, `CompanionColumnSizing`, `PortForwardCenter`; **no `AppKit`, `SwiftUI`, or `WebKit`**; never hardcode `Forcas_Forcas.bundle`). Depend on protocols (`OrcaUnaryRpcTransport`, `OrcaStreamingRpcTransport`, `CredentialStoring`, `LocalRuntimeDiscovering`, `ServeProcessManaging`, `PreferencesStoring`) so every behavior stays unit-testable.
 3. **`Sources/ForcasChatUI/`** — Independent chat renderer (`OrcaProtocol`, `Foundation`, `SwiftUI`, `AppKit`, `ImageIO`, `WebKit`, `QuartzCore`, `UniformTypeIdentifiers`, `CoreTransferable`, `os` only; **never depends on `ForcasCore`**). All host interactions cross explicit callbacks (`ChatCallbacks`, `ChatComposerActions`, `QueueActions`). Hosts the shared `WebHost/` configuration helpers, the transparent WebView chat canvas (`Resources/Canvas/`), and offline KaTeX/Mermaid bundles (`Resources/Render/`).
 4. **`Sources/Forcas/`** — Thin native `AppKit` + `SwiftUI` shell (`ForcasApp`, `IslandPanel`, `IslandWindowController`, `GlobalHotKey`, Views, CodeMirror editor host, Ghostty terminal canvas). Keep business logic, direct `URLSession` calls, child `Process` launches, and RPC orchestration out of Views. Do not link `QuickLookUI` (`Scripts/build-app.sh` enforces this).
-5. **`Scripts/Canvas/` & `Scripts/Editor/`** — Offline web assets built via npm into `Sources/ForcasChatUI/Resources/Canvas/` and `Sources/Forcas/Resources/Editor/`. Commit built artifacts; never commit `node_modules/`. The chat page receives structured rows and sends actions back to Swift — tokens, host addresses, credentials, and filesystem paths stay in Swift.
+5. **`Web/` (`Web/canvas/`, `Web/editor/`, `Web/shared/`)** — npm workspace for offline web assets built into `Sources/ForcasChatUI/Resources/Canvas/` and `Sources/Forcas/Resources/Editor/`. Commit built artifacts; never commit `node_modules/`. The chat page receives structured rows and sends actions back to Swift — tokens, host addresses, credentials, and filesystem paths stay in Swift.
 
 ## Engineering Invariants
 
@@ -19,10 +19,10 @@ Forcas enforces a strict four-target Swift 6 architecture with zero third-party 
 - **Owner-only file credentials (no macOS Keychain)**: Never use macOS Keychain (`Security.framework`). `FileCredentialStore` persists pairings to `~/Library/Application Support/Forcas/credentials.json` with `0600` POSIX permissions so ad-hoc or rebuilt apps never trigger macOS login keychain prompts.
 - **Secret & telemetry hygiene**: Never log, commit, or print `authToken`, `deviceToken`, or the contents of `credentials.json`. Never place user content, paths, session titles, or parameters into `OSSignposter` messages.
 - **Static UI copy in English**: Keep all static controls, titles, status labels, menus, and placeholders in concise English; always preserve user content in its original language.
-- **Native macOS glass only**: Render all glass and frosted chrome (`IslandPanel`, sidebar, header capsules, popovers, composer) natively in SwiftUI/AppKit. Never introduce web liquid-glass CSS/JS libraries into `Scripts/Canvas/`.
+- **Native macOS glass only**: Render all glass and frosted chrome (`IslandPanel`, sidebar, header capsules, popovers, composer) natively in SwiftUI/AppKit. Never introduce web liquid-glass CSS/JS libraries into `Web/`.
 - **Official SVG iconography**: Source Agent marks from the [ACP Registry](https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json), command brands from Simple Icons, file-type icons from Material Icon Theme, and controls from Lucide or SF Symbols. Never hand-draw replacement SVGs.
 - **Elyx design system & CLI workflow**: Visual tokens, icons, and layout specs live in `design/elyx/`. Never reason about `.elyx` files from raw source text alone — always inspect, validate, and render through the `elyx` CLI (`elyx tree`, `elyx find`, `elyx render`, `elyx diagnostics`, `elyx normalize`). After edits in `design/elyx/`, run `make tokens` and commit what it generates (`DesignTokens.swift`, `DesignGlyphs.swift`, `tokens.css`, `glyphs.tsx`). Never edit generated token or glyph files by hand.
-- **Chat canvas & editor bundles**: After editing `Scripts/Canvas/`, run `make canvas` then `make check-canvas` and commit `Sources/ForcasChatUI/Resources/Canvas/`. After editing `Scripts/Editor/`, run `make editor` and commit `Sources/Forcas/Resources/Editor/`. Never edit compiled bundle outputs by hand.
+- **Chat canvas & editor bundles**: After editing `Web/canvas/`, run `make canvas` then `make check-canvas` and commit `Sources/ForcasChatUI/Resources/Canvas/`. After editing `Web/editor/`, run `make editor` then `make check-editor` and commit `Sources/Forcas/Resources/Editor/`. Never edit compiled bundle outputs by hand.
 - **Deadlock-free child processes**: Never attach unread `Pipe()` instances to spawned child processes (`ServeProcessManager` streams to a rotated log file or `/dev/null`).
 
 ## Window & Animation Rules
@@ -37,17 +37,19 @@ All Swift scripts resolve a full Xcode installation via `Scripts/resolve-develop
 
 | Command | Purpose |
 | --- | --- |
-| `make dev` | Hot-reload dev supervisor: Vite HMR for `Scripts/Canvas/` + incremental Debug Swift rebuild and state-preserving hot-restart into `.build/dev/Forcas.app` |
+| `make dev` | Hot-reload dev supervisor: Vite HMR for `Web/canvas/` + incremental Debug Swift rebuild and state-preserving hot-restart into `.build/dev/Forcas.app` |
 | `make format` | Format all Swift sources and tests per `.swift-format` |
 | `make lint` | Run `swift format lint --strict` and `Scripts/check-architecture.sh` |
 | `make build` | Build all targets with Swift 6 `-warnings-as-errors` |
 | `make test` | Run `OrcaProtocolTests`, `ForcasCoreTests`, `ForcasChatUITests`, and `ForcasTests` |
 | `make check` | Pre-push gate: `audit-chat`, strict `lint` + architecture/hygiene check, `-warnings-as-errors` build, and all four test targets |
 | `make perf` | Execute release-mode XCTest benchmarks (`ForcasPerformanceTests`) |
-| `make canvas` | Rebuild `Sources/ForcasChatUI/Resources/Canvas/` and its license notice from `Scripts/Canvas/` in a temp dir |
-| `make check-canvas` | Verify checked-in canvas matches `Scripts/Canvas/` and run its browser/contract tests |
-| `make editor` | Rebuild offline CodeMirror 6 bundle in `Sources/Forcas/Resources/Editor/` |
-| `make tokens` | Regenerate Swift and web colors/icons from `design/elyx/` (requires npm + `elyx`) |
+| `make canvas` | Rebuild `Sources/ForcasChatUI/Resources/Canvas/` and its license notice from `Web/canvas/` in a temp dir |
+| `make check-canvas` | Verify checked-in canvas matches `Web/canvas/` and run its browser/contract tests |
+| `make editor` | Rebuild offline CodeMirror 6 bundle from `Web/editor/` into `Sources/Forcas/Resources/Editor/` |
+| `make check-editor` | Verify checked-in editor bundle matches `Web/editor/` in a temp dir |
+| `make tokens` | Regenerate Swift and web colors/icons from `design/elyx/` via `design/tools/tokens.mjs` (requires npm + `elyx`) |
+| `make check-tokens` | Verify generated Swift and web tokens/glyphs match `design/elyx/` in a temp dir |
 | `make audit-chat ORCA_REPO=../orca-repo` | Compare chat unions, RPC calls, and renderer registry against upstream Orca |
 | `make render` | Render offscreen light and dark verification PNGs under `/tmp/forcas-v2-verify/` |
 | `make probe` | Opt-in read-only local Orca Unix socket discovery check |

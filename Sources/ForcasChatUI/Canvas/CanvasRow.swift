@@ -1,6 +1,6 @@
 import OrcaProtocol
 
-/// One row of the chat page, in the words of `Scripts/Canvas/src/types.ts`.
+/// One row of the chat page, in the words of `Web/canvas/src/types.ts`.
 struct CanvasRow: Equatable {
   let id: String
   private(set) var fields: [String: JSONValue]

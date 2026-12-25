@@ -9,9 +9,9 @@ const result = await build({
 });
 const packages = new Set();
 for (const source of Object.keys(result.metafile.inputs)) {
-  if (!source.startsWith("node_modules/")) continue;
+  if (!source.includes("node_modules/")) continue;
   let root = dirname(source);
-  while (root !== "." && !existsSync(join(root, "package.json"))) root = dirname(root);
+  while (root !== "." && root !== dirname(root) && !existsSync(join(root, "package.json"))) root = dirname(root);
   packages.add(root);
 }
 const licenses = Array.from(packages).sort().map(root => {

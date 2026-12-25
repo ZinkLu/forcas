@@ -71,11 +71,13 @@ jobs:
         with:
           node-version: 22
 
-      - name: Type-check Canvas sources
-        working-directory: Scripts/Canvas
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm run types
+      - name: Install Web workspace dependencies
+        working-directory: Web
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Type-check Web sources
+        working-directory: Web
+        run: npm run types
 
       - name: Verify checked-in Canvas bundle
         run: ./Scripts/build-canvas.sh --check
@@ -84,11 +86,11 @@ jobs:
         run: ./Scripts/build-editor.sh --check
 
       - name: Install Playwright WebKit
-        working-directory: Scripts/Canvas
+        working-directory: Web
         run: npx playwright-core install --with-deps webkit
 
       - name: Run Canvas browser page tests (WebKit)
-        working-directory: Scripts/Canvas
+        working-directory: Web
         env:
           BROWSER: webkit
         run: npm test

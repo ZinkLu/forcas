@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the chat page from Scripts/Canvas into the resources of ForcasChatUI.
+# Builds the chat page from Web/canvas into the resources of ForcasChatUI.
 # With --check it only compares, so a stale product never ships.
 set -euo pipefail
 
@@ -8,16 +8,21 @@ TARGET="$ROOT/Sources/ForcasChatUI/Resources/Canvas"
 STAGE="$(mktemp -d "${TMPDIR:-/tmp}/forcas-canvas.XXXXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 
-mkdir -p "$STAGE/page/test"
-cd "$ROOT/Scripts/Canvas"
-cp -R code scripts src index.html dev-entry.ts package.json package-lock.json tsconfig.json tsconfig.node.json vite.config.ts vite.dev.config.ts "$STAGE/page/"
-cp test/swift-samples.ts test/action-samples.ts "$STAGE/page/test/"
-cd "$STAGE/page"
+mkdir -p "$STAGE/Web/canvas/test" "$STAGE/Web/editor" "$STAGE/Web/shared"
+cp "$ROOT/Web/package.json" "$ROOT/Web/package-lock.json" "$ROOT/Web/tsconfig.base.json" "$STAGE/Web/"
+cp "$ROOT/Web/editor/package.json" "$STAGE/Web/editor/"
+cp -R "$ROOT/Web/shared/." "$STAGE/Web/shared/"
+
+cd "$ROOT/Web/canvas"
+cp -R code scripts src index.html dev-entry.ts package.json tsconfig.json tsconfig.node.json vite.config.ts vite.dev.config.ts "$STAGE/Web/canvas/"
+cp test/swift-samples.ts test/action-samples.ts "$STAGE/Web/canvas/test/"
+
+cd "$STAGE/Web"
 npm ci --ignore-scripts --no-audit --no-fund
-npm run --silent types
-OUT="$STAGE/out" npm run --silent build
-cp index.html "$STAGE/out/index.html"
-node scripts/licenses.mjs "$STAGE/out/Licenses.txt"
+npm --workspace=forcas-canvas run --silent types
+OUT="$STAGE/out" npm --workspace=forcas-canvas run --silent build
+cp canvas/index.html "$STAGE/out/index.html"
+node canvas/scripts/licenses.mjs "$STAGE/out/Licenses.txt"
 for file in index.html chat.js chat.css code.js Licenses.txt; do
   test -s "$STAGE/out/$file"
 done

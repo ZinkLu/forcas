@@ -74,7 +74,7 @@ register("md markdown mdown", markdown({
   }
 }));
 
-// Named after `syntax.` in design/elyx. Scripts/Canvas/code/index.ts gives chat the same table.
+// Named after `syntax.` in design/elyx. Web/canvas/code/index.ts gives chat the same table.
 const palette = HighlightStyle.define([
   {tag: [t.comment, t.meta, t.quote], color: "var(--comment)"},
   {tag: [t.keyword, t.macroName, t.deleted], color: "var(--keyword)"},

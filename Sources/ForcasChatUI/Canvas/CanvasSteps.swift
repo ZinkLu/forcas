@@ -597,7 +597,7 @@ extension CanvasProjection {
     return text
   }
 
-  /// Names of `Scripts/Canvas/src/glyphs.tsx`.
+  /// Names of `Web/canvas/src/glyphs.tsx`.
   static let glyphs = [
     "memoryUpdated": "sparkles", "tidyUp": "sparkles", "connectorOffer": "plug", "googleSetup": "plug",
     "composioSetup": "plug", "toolAdded": "plug", "webhook": "plug", "importPlan": "list-checks",
