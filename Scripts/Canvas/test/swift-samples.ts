@@ -127,12 +127,21 @@ export const swiftBatchSample = /* @swift-sample-start */ {
           "uid" : "u1"
         },
         {
+          "entries" : [
+            {
+              "comment" : "Archived after release.",
+              "number" : 13,
+              "status" : "Done",
+              "title" : "Archive notes"
+            }
+          ],
           "icon" : "list-checks",
           "id" : "t1#e1",
           "kind" : "card",
           "lines" : [
             "Archived after release."
           ],
+          "name" : "bot-item-note",
           "number" : 13,
           "state" : {
             "label" : "Done",
@@ -146,6 +155,7 @@ export const swiftBatchSample = /* @swift-sample-start */ {
           "kind" : "receipt",
           "lead" : "Publish checksums",
           "number" : 14,
+          "outcome" : "answered",
           "strong" : "Answered",
           "time" : "14:02"
         },
@@ -220,6 +230,7 @@ export const swiftBatchSample = /* @swift-sample-start */ {
               "reply" : "Scroll"
             }
           ],
+          "outcome" : "answered",
           "strong" : "Scroll",
           "time" : "14:02"
         },
@@ -244,12 +255,19 @@ export const swiftBatchSample = /* @swift-sample-start */ {
           "text" : "Context cleared"
         },
         {
+          "icon" : "skip-forward",
+          "id" : "h2",
+          "kind" : "divider",
+          "text" : "Compaction skipped"
+        },
+        {
           "icon" : "history",
           "id" : "o1",
           "kind" : "card",
           "lines" : [
             "Runs at 02:00"
           ],
+          "name" : "automation-saved",
           "title" : "Automation · Nightly"
         },
         {
@@ -260,6 +278,7 @@ export const swiftBatchSample = /* @swift-sample-start */ {
           "lines" : [
             "Forcas"
           ],
+          "name" : "connectorOffer",
           "state" : {
             "label" : "Add Access",
             "mark" : "idle"
@@ -277,6 +296,7 @@ export const swiftBatchSample = /* @swift-sample-start */ {
           "detail" : "Rate limit reached",
           "id" : "e2",
           "kind" : "attention",
+          "name" : "usageLimit",
           "title" : "Rate limit reached",
           "tone" : "needs"
         },
@@ -297,6 +317,31 @@ export const swiftBatchSample = /* @swift-sample-start */ {
           "text" : "Temporary"
         },
         {
+          "add" : 2,
+          "del" : 1,
+          "files" : [
+            {
+              "add" : 2,
+              "del" : 1,
+              "name" : "A.swift",
+              "path" : "changed:0:s3"
+            }
+          ],
+          "id" : "changes:s3",
+          "kind" : "changes",
+          "summary" : "1 file changed"
+        },
+        {
+          "id" : "m-reply",
+          "itemReply" : {
+            "number" : 12,
+            "title" : "Ship the scroll fix"
+          },
+          "kind" : "user",
+          "text" : "Which changes go out today? → Scroll fix only",
+          "time" : "14:02"
+        },
+        {
           "agent" : "codex",
           "chips" : [
 
@@ -313,21 +358,6 @@ export const swiftBatchSample = /* @swift-sample-start */ {
           ],
           "text" : "Run the **protocol tests** and report any failures.",
           "time" : "14:02"
-        },
-        {
-          "add" : 2,
-          "del" : 1,
-          "files" : [
-            {
-              "add" : 2,
-              "del" : 1,
-              "name" : "A.swift",
-              "path" : "changed:0:s3"
-            }
-          ],
-          "id" : "changes:s3",
-          "kind" : "changes",
-          "summary" : "1 file changed"
         },
         {
           "agent" : "claude",

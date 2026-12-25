@@ -113,10 +113,15 @@ function changedLines(markers) {
 let editor;
 let documentId;
 let baselineDoc;
+let isWritable = false;
 let lineSeparator = "\n";
 const wrapping = new Compartment();
 let unwrappedLeft = 0;
 const notify = message => window.webkit.messageHandlers.forcas.postMessage(JSON.stringify({id:documentId, ...message}));
+const triggerSave = () => {
+  if (!editor || !isWritable) return;
+  notify({action:"save", text:editor.state.sliceDoc()});
+};
 window.setScheme = dark => document.documentElement.dataset.theme = dark ? "dark" : "light";
 window.setLineWrap = enabled => {
   if (!editor || enabled === (wrapping.get(editor.state) === EditorView.lineWrapping)) return;
@@ -132,16 +137,17 @@ window.setLineWrap = enabled => {
 window.setFile = ({id, text, suffix, name, markers, dark, writable, wrapLines}) => {
   editor?.destroy();
   documentId = id;
+  isWritable = Boolean(writable);
   unwrappedLeft = 0;
   window.setScheme(dark);
   lineSeparator = text.includes("\r\n") ? "\r\n" : "\n";
-  const save = view => {
-    if (writable) notify({action:"save", text:view.state.sliceDoc()});
+  const save = () => {
+    triggerSave();
     return true;
   };
   const initialState = EditorState.create({doc:text, extensions:[
-      EditorState.lineSeparator.of(lineSeparator), EditorState.readOnly.of(!writable),
-      EditorView.editable.of(writable),
+      EditorState.lineSeparator.of(lineSeparator), EditorState.readOnly.of(!isWritable),
+      EditorView.editable.of(isWritable),
       EditorView.contentAttributes.of({spellcheck:"false",autocorrect:"off",autocapitalize:"off","aria-label":"File contents"}),
       lineNumbers(), changedLines(markers), highlightActiveLine(), highlightActiveLineGutter(),
       history(), indentOnInput(), syntaxHighlighting(palette),
@@ -162,7 +168,7 @@ window.setFile = ({id, text, suffix, name, markers, dark, writable, wrapLines}) 
   // the first line once so CodeMirror synchronizes gutter heights before first paint.
   editor.coordsAtPos(0);
 };
-window.requestSave = () => notify({action:"save",text:editor.state.sliceDoc()});
+window.requestSave = triggerSave;
 window.saved = (id,text,markers) => {
   if (documentId !== id) return;
   baselineDoc = EditorState.create({doc:text, extensions:[EditorState.lineSeparator.of(lineSeparator)]}).doc;

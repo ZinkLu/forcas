@@ -13,6 +13,7 @@ enum ChatRenderScripts {
   private struct Cache {
     var katex: String?
     var mermaid: String?
+    var mermaidHost: String?
     var warming = false
   }
   private static let cache = OSAllocatedUnfairLock(initialState: Cache())
@@ -40,7 +41,8 @@ enum ChatRenderScripts {
   /// Reads bundled scripts once off the main thread and populates the shared cache.
   static func warmUp() {
     let shouldStart = cache.withLock { state -> Bool in
-      guard !state.warming && (state.katex == nil || state.mermaid == nil) else { return false }
+      guard !state.warming && (state.katex == nil || state.mermaid == nil || state.mermaidHost == nil)
+      else { return false }
       state.warming = true
       return true
     }
@@ -48,9 +50,11 @@ enum ChatRenderScripts {
     Task.detached(priority: .utility) {
       let loadedKatex = loadScript("katex.min")
       let loadedMermaid = loadScript("mermaid.min")
+      let loadedMermaidHost = loadScript("mermaid-host")
       cache.withLock { state in
         if state.katex == nil { state.katex = loadedKatex }
         if state.mermaid == nil { state.mermaid = loadedMermaid }
+        if state.mermaidHost == nil { state.mermaidHost = loadedMermaidHost }
         state.warming = false
       }
     }
@@ -72,6 +76,16 @@ enum ChatRenderScripts {
     return cache.withLock { state in
       if let existing = state.mermaid { return existing }
       state.mermaid = loaded
+      return loaded
+    }
+  }
+
+  static var mermaidHost: String {
+    if let cached = cache.withLock({ $0.mermaidHost }) { return cached }
+    let loaded = loadScript("mermaid-host")
+    return cache.withLock { state in
+      if let existing = state.mermaidHost { return existing }
+      state.mermaidHost = loaded
       return loaded
     }
   }

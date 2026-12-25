@@ -52,7 +52,7 @@ CHAT_RESOURCES="$BIN_DIR/Forcas_ForcasChatUI.bundle"
 render_src="$CHAT_RESOURCES/Contents/Resources/Render"
 [[ -d "$render_src" ]] || render_src="$CHAT_RESOURCES/Render"
 ditto "$render_src" "$APP_DIR/Contents/Resources/Render"
-for script in katex.min.js mermaid.min.js; do
+for script in katex.min.js mermaid.min.js mermaid-host.js; do
   test -s "$APP_DIR/Contents/Resources/Render/$script"
   cmp "$ROOT_DIR/Sources/ForcasChatUI/Resources/Render/$script" \
     "$APP_DIR/Contents/Resources/Render/$script"

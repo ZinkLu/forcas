@@ -52,6 +52,47 @@ describe("messages from Swift", { concurrency: 6 }, () => {
     assert.ok(await page.$("[data-id=m0]"));
     await page.evaluate(() => window.forcas?.wheel(0, -2, 200, 200, false));
   });
+  on("semantic card names and structured entries drive grouping and UI regardless of display title", async page => {
+    await page.reset([
+      {
+        kind: "card", id: "ctx", name: "botContext", icon: "file-text",
+        title: "Renamed Context Heading", lines: [],
+      },
+      {
+        kind: "card", id: "fail-auto", name: "automation-run-not-started", icon: "alert-circle",
+        title: "Completely Localized Failure Title", lines: ["Queue full"],
+      },
+      {
+        kind: "card", id: "note-1", name: "bot-item-note", icon: "list-checks",
+        title: "Arbitrary Item Title", number: 42, lines: [],
+        entries: [{ number: 42, title: "Clean dead code", status: "In Progress", comment: "Wave 2 ready" }],
+      },
+      {
+        kind: "card", id: "mail-1", name: "mail", icon: "message-square-text",
+        title: "Localized Prefix · Vega", lines: ["Build green."],
+      },
+      {
+        kind: "user", id: "reply-1",
+        itemReply: { number: 42, title: "Clean dead code" },
+        text: "Proceed? → Yes, ship it",
+      },
+    ], { open: ["activity:fail-auto", "note-1"] });
+    // botContext card stays top-level as a divider (not folded into activity).
+    assert.ok(await page.$("[data-id=ctx]"));
+    // automation-run-not-started marks its activity run failed even with a non-English title.
+    assert.match(await page.innerText("[data-id='activity:fail-auto']"), /1 failed/);
+    // Structured entries render item number, title, status, and comment without parsing middot strings.
+    const noteText = await page.innerText("[data-id=note-1]");
+    assert.match(noteText, /#42/);
+    assert.match(noteText, /Clean dead code/);
+    assert.match(noteText, /In Progress/);
+    assert.match(noteText, /Wave 2 ready/);
+    // mail card renders as a conversation WorkerReport regardless of title prefix.
+    assert.match(await page.innerText("[data-id=mail-1]"), /Build green\./);
+    // Structured itemReply user bubble renders Answered context link and Q->A pairs.
+    assert.match(await page.innerText("[data-id=reply-1]"), /Answered ·\s*Clean dead code/);
+    assert.match(await page.innerText("[data-id=reply-1]"), /Yes, ship it/);
+  });
   on("an old batch is dropped, a gap asks for everything again", async page => {
     await page.reset([user("a")]);
     await page.raw({ session: "s", rev: 0, ops: [{ op: "remove", id: "a" }] });

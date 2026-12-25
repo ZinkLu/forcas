@@ -113,7 +113,7 @@ export const rows = [
   { kind: "divider", id: "h1", text: "Switched from Codex to Claude", agent: "claude" },
   fromSwift("o1"),
   fromSwift("o2", { lines: [], state: undefined }),
-  { kind: "attention", id: "e1", tone: "error", title: "Approval failed", detail: "The decision was not saved.",
+  { kind: "attention", id: "e1", name: "approvalFailed", tone: "error", title: "Approval failed", detail: "The decision was not saved.",
     buttons: [{ id: "retry", label: "Retry", primary: true }] },
   fromSwift("e2", { detail: "Resets 18:00", buttons: [{ id: "openOrca", label: "Open in Orca" }] }),
   fromSwift("n1", { icon: "minus" }),

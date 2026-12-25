@@ -4,7 +4,7 @@ import { isFailedCard, isItemUpdate } from "./activityPolicy";
 import { fold } from "./fold";
 import { Glyph } from "./glyph";
 import { EventGlyph, cardIcon } from "./StepGlyph";
-import type { Attention, Card, Changes, Divider, Notice, Working } from "./types";
+import type { Attention, Card, CardItemEntry, Changes, Divider, Notice, Working } from "./types";
 import { Avatar, Banner, Button, Buttons, OpenInOrca, Ring, Status } from "./ui";
 import s from "./Notes.module.css";
 
@@ -55,8 +55,7 @@ export function Earlier({ state }: { state: State["older"] }) {
 
 // elyx: blocks/message-cards.elyx#harnessSwitchedDivider, #forkedFromDivider, #contextClearedDivider
 export const DividerLine = memo(({ m }: { m: Divider }) => {
-  const icon = !m.running && m.icon === "fold-vertical"
-    ? (m.text === "Compaction skipped" ? "skip-forward" : "panels-top-left") : m.icon;
+  const icon = !m.running && m.icon === "fold-vertical" ? "panels-top-left" : m.icon;
   return (
     <div className={s.divider} role="separator" aria-label={m.text}>
       <span>{m.agent ? <Avatar agent={m.agent} bare /> : icon && <EventGlyph name={icon} running={m.running} />}{m.text}</span>
@@ -104,34 +103,21 @@ export const ChangesStrip = memo(({ id, m, rail }: { id: string; m: Changes; rai
 });
 
 // elyx: blocks/message-cards.elyx#processEvent, #processEventExpanded, #connectorOfferCard, #pullRequestCard
-// ChatCardContent joins entry fields with middots. Keep unknown formats intact.
-const itemLine = /^(#\d+) · (.+?) · (needs_you|working|waiting|planned|done|canceled)(?: · ([\s\S]*))?$/;
-function parseItemLine(text: string) {
-  const match = itemLine.exec(text);
-  if (!match) return;
-  const [, number, title, status = "", comment] = match;
-  const label = status === "needs_you" ? "Needs You" : status === "working" ? "In Progress"
-    : status.charAt(0).toUpperCase() + status.slice(1);
-  return { number, title, label, comment };
-}
-
-function ItemLine({ text }: { text: string }) {
-  const entry = parseItemLine(text);
-  if (!entry) return <p>{text}</p>;
-  const { number, title, label, comment } = entry;
+function ItemEntry({ entry }: { entry: CardItemEntry }) {
   return (
     <section>
-      <div><small>{number}</small><b>{title}</b><Status badge={{ label, mark: "idle" }} /></div>
-      {comment && <p>{comment}</p>}
+      <div><small>#{entry.number}</small><b>{entry.title}</b><Status badge={{ label: entry.status, mark: "idle" }} /></div>
+      {entry.comment && <p>{entry.comment}</p>}
     </section>
   );
 }
 
 function ItemUpdate({ m, open, toggle, rail }: { m: Card; open: boolean; toggle: () => void; rail?: boolean }) {
-  const lines = m.lines.filter(line => line.trim() && line !== m.title);
-  const first = parseItemLine(lines[0] ?? "");
-  const title = first && !open ? `${first.number} · ${first.title}` : m.title;
-  const state = m.state ?? (first && !open ? { label: first.label, mark: "idle" as const } : undefined);
+  const entries = m.entries ?? [];
+  const first = entries[0];
+  const fallbackLines = entries.length ? [] : m.lines.filter(line => line.trim() && line !== m.title);
+  const title = first && !open ? `#${first.number} · ${first.title}` : m.title;
+  const state = m.state ?? (first && !open ? { label: first.status, mark: "idle" as const } : undefined);
   return (
     <div className={s.update}>
       <button type="button" className={`${s.title} chrome`} aria-expanded={open} onClick={toggle}>
@@ -140,7 +126,8 @@ function ItemUpdate({ m, open, toggle, rail }: { m: Card; open: boolean; toggle:
         <b>{title}</b>
         <Glyph name="chevron-right" tone="ink-tertiary" />
       </button>
-      {open && lines.map((line, i) => <ItemLine key={i} text={line} />)}
+      {open && entries.map((entry, i) => <ItemEntry key={i} entry={entry} />)}
+      {open && fallbackLines.map((line, i) => <p key={i}>{line}</p>)}
     </div>
   );
 }
@@ -174,8 +161,8 @@ export const CardLine = memo(({ id, m, rail }: { id: string; m: Card; rail?: boo
 /** Something has to be done before the chat goes on. The main button stands last, on the far right. */
 export const AttentionCard = memo(({ id, m, rail }: { id: string; m: Attention; rail?: boolean }) => (
   <Banner tone={m.tone} title={m.title} detail={m.detail} bare={rail}
-    icon={rail ? undefined : m.title.split(" · ", 1)[0] === "Sign in required" ? <EventGlyph name="lock-keyhole" />
-      : m.title.split(" · ", 1)[0] === "Rate limit reached" ? <EventGlyph name="gauge" /> : undefined}>
+    icon={rail ? undefined : m.name === "auth" ? <EventGlyph name="lock-keyhole" />
+      : m.name === "usageLimit" ? <EventGlyph name="gauge" /> : undefined}>
     <Buttons small choices={m.buttons} onChoose={choice => post({ action: "choose", itemId: id, choice })} />
   </Banner>
 ));

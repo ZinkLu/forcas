@@ -40,6 +40,7 @@ export type Approval = {
 export type Receipt = {
   icon: "check" | "x-close" | "minus"; lead: string; strong?: string; code?: string; time?: string;
   number?: number;
+  outcome?: "answered" | "approved" | "replaced" | "closed";
   lines?: { ask: string; reply: string }[];
 };
 export type Mail = {
@@ -57,18 +58,29 @@ export type Subagent = {
   agentId: string; title: string; agent?: string; fallbackAgent?: string; detail?: string; badge?: Badge; tokens?: string;
 };
 export type Visual = { file: string; title: string; format: string };
-export type Divider = { text: string; running?: boolean; icon?: "branch" | "refresh" | "fold-vertical" | "circle-stop"; agent?: string };
+export type Divider = {
+  text: string; running?: boolean;
+  icon?: "branch" | "refresh" | "fold-vertical" | "skip-forward" | "circle-stop";
+  agent?: string;
+};
 export type Changes = { summary: string; add: number; del: number; files: FileChange[] };
 export type FileChange = { path: string; name: string; add?: number; del?: number };
 export type Notice = { icon?: "check" | "minus" | "alert-circle"; text: string; failed?: boolean };
+export type CardItemEntry = { number: number; title: string; status: string; comment?: string };
 export type Card = {
+  /** Stable semantic identifier from Swift `ChatCardRegistry`. Drives icon, grouping, and failure state. */
+  name?: string;
   icon: Glyphs; title: string; state?: Badge; lines: string[];
   number?: number;
+  entries?: CardItemEntry[];
   agent?: string; fallbackAgent?: string;
   /** Orca is the only place where this goes on. */
   host?: boolean;
 };
-export type Attention = { tone: "needs" | "error"; title: string; detail?: string; buttons: Choice[] };
+export type Attention = {
+  name?: "auth" | "usageLimit" | "approvalFailed";
+  tone: "needs" | "error"; title: string; detail?: string; buttons: Choice[];
+};
 export type Working = { label: string; ms: number; tokens?: string };
 export type Glyphs = keyof typeof import("./glyphs").glyphs;
 

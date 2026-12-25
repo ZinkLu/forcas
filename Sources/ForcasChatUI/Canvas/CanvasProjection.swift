@@ -119,7 +119,8 @@ struct CanvasProjection {
       return
     }
     switch kind {
-    case .user: append(user(row))
+    case .user:
+      for entry in user(row) { append(entry) }
     case .assistant:
       if case .assistantMessage(let text, let live) = item.kind { addAnswer(row, text, live: live) }
     case .question: append(question(row))
@@ -129,19 +130,32 @@ struct CanvasProjection {
       let actions = row.actions.isEmpty ? [item] : row.actions
       let parts = AgentMessagePart.mergedParts(actions, workerState: source.turn.workerState)
       if !parts.isEmpty {
-        append(message(parts, row: row))
+        for entry in message(parts, row: row) { append(entry) }
       } else if let note = item.card.flatMap(BotItemNote.init), !note.questions.isEmpty {
         add(note, row: row)
       } else if let card = item.card {
-        append(
-          self.card(
-            ChatCardContent(card, fallback: Self.note(item)), id: row.id, raw: card, item: item))
+        for entry in self.card(
+          ChatCardContent(card, fallback: Self.note(item)), id: row.id, raw: card, item: item)
+        {
+          append(entry)
+        }
       }
       if parts.isEmpty { addImages(row) }
     case .notice: append(notice(item, id: row.id))
     case .turn:
       if case .turn(_, let state, let outcome) = item.annotation, state != "running" {
-        append(CanvasRow(row.id, "notice", ["text": .string((outcome ?? state).capitalized)]))
+        let rawOutcome = (outcome ?? state).trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = rawOutcome.lowercased()
+        let isFailed = lower == "failed"
+        let isStopped = ["cancelled", "canceled", "cancellation", "stopped", "interrupted"].contains(lower)
+        append(
+          CanvasRow(
+            row.id, "notice",
+            [
+              "icon": isStopped ? "minus" : nil,
+              "text": .string(rawOutcome.capitalized),
+              "failed": .flag(isFailed)
+            ]))
       }
     case .thinking, .tool, .tasks, .diff: break  // Always inside a strip.
     }
@@ -174,24 +188,51 @@ struct CanvasProjection {
     append(CanvasRow(id, "images", ["images": .array(gallery(row.images, of: row.id))]))
   }
 
-  private mutating func user(_ row: ChatRow) -> CanvasRow? {
-    guard case .userMessage(let text) = row.item.kind else { return nil }
+  private mutating func user(_ row: ChatRow) -> [CanvasRow] {
+    guard case .userMessage(let text) = row.item.kind else { return [] }
+    if OwnerItemReply.hasItemsEnvelope(text) {
+      let parsed = OwnerItemReply.parse(text: text)
+      if !parsed.isEmpty {
+        return ownerReplyRows(
+          parsed, id: row.id, time: time(row.item), images: gallery(row.images, of: row.id), queue: nil)
+      }
+    }
     messages[row.id] = row
     let references = ChatReferences(text, editing: false)
     let refs = references.parts.map { part in
       JSONValue.record(["label": .string(part.title), "skill": .flag(part.skill)])
     }
     let canRewind = ChatRewind.canRewind(row, source.callbacks)
-    return CanvasRow(
-      row.id, "user",
-      [
-        "text": .string(references.body),
-        "refs": .list(refs),
-        "images": .list(gallery(row.images, of: row.id)),
-        "time": time(row.item),
-        "rewind": .words(canRewind ? ChatRewind.rewindTitle(source.callbacks, for: row) : nil),
-        "problem": .words(source.callbacks.submissionProblems[row.item.origin])
-      ])
+    return [
+      CanvasRow(
+        row.id, "user",
+        [
+          "text": .string(references.body),
+          "refs": .list(refs),
+          "images": .list(gallery(row.images, of: row.id)),
+          "time": time(row.item),
+          "rewind": .words(canRewind ? ChatRewind.rewindTitle(source.callbacks, for: row) : nil),
+          "problem": .words(source.callbacks.submissionProblems[row.item.origin])
+        ])
+    ]
+  }
+
+  func ownerReplyRows(
+    _ replies: [OwnerItemReply], id: String, time: JSONValue?, images: [JSONValue], queue: [JSONValue]?
+  ) -> [CanvasRow] {
+    replies.enumerated().map { index, reply in
+      let isLast = index == replies.count - 1
+      return CanvasRow(
+        isLast ? id : "\(id)#reply\(index)",
+        "user",
+        [
+          "itemReply": ["number": .int(Int64(reply.number)), "title": .string(reply.title)],
+          "text": .string(reply.text),
+          "time": time,
+          "images": isLast ? .list(images) : nil,
+          "queue": isLast ? queue.map(JSONValue.array) : nil
+        ])
+    }
   }
 
   private mutating func addAnswer(_ row: ChatRow, _ text: String, live: Bool) {
@@ -216,7 +257,9 @@ struct CanvasProjection {
           CanvasRow(
             id, "visual", ["file": .string(file), "title": .string(title ?? file), "format": "HTML"]))
       case .webhook:
-        append(card(ChatCardContent(OrcaChatCard("webhook", .object([:]))), id: id))
+        for entry in card(ChatCardContent(OrcaChatCard("webhook", .object([:]))), id: id) {
+          append(entry)
+        }
       }
     }
     addImages(row)
@@ -291,7 +334,7 @@ struct CanvasProjection {
       row.id, "receipt",
       [
         "icon": "check", "lead": "Answered", "strong": .words(strong), "time": time(row.item),
-        "lines": .list(lines)
+        "outcome": "answered", "lines": .list(lines)
       ])
   }
 
@@ -305,7 +348,8 @@ struct CanvasProjection {
       return CanvasRow(
         row.id, "attention",
         [
-          "tone": "error", "title": "Approval failed", "detail": "The decision was not saved.",
+          "name": "approvalFailed", "tone": "error", "title": "Approval failed",
+          "detail": "The decision was not saved.",
           "buttons": [["id": "retry", "label": "Retry", "primary": true]]
         ])
     }
@@ -360,6 +404,7 @@ struct CanvasProjection {
     var icon = "check"
     var lead = receipt
     var strong: String?
+    var outcome: String?
     if receipt == "Cancelled" {
       icon = "minus"
     } else if let option, receipt.hasPrefix("Selected · ") {
@@ -368,6 +413,7 @@ struct CanvasProjection {
       if isPlan {
         lead = isRefusal ? "Declined" : "Approved"
         strong = option.label
+        if !isRefusal { outcome = "approved" }
       } else {
         lead = Self.verdict(option)
       }
@@ -379,7 +425,8 @@ struct CanvasProjection {
       row.id, "receipt",
       [
         "icon": .string(icon), "lead": .string(lead), "strong": .words(strong),
-        "code": .words(Self.line(subject) ?? Self.line(title)), "time": time(row.item)
+        "code": .words(Self.line(subject) ?? Self.line(title)), "time": time(row.item),
+        "outcome": .words(outcome)
       ])
   }
 
@@ -432,13 +479,29 @@ struct CanvasProjection {
     }
   }
 
+  static func itemStatusLabel(_ raw: String) -> String {
+    switch raw {
+    case "needs_you": "Needs You"
+    case "working": "In Progress"
+    default: raw.replacingOccurrences(of: "_", with: " ").capitalized
+    }
+  }
+
   private func quiet(_ entry: BotItemNote.Entry, text: String?, id: String) -> CanvasRow {
-    let status = entry.status.replacingOccurrences(of: "_", with: " ").capitalized
+    let status = Self.itemStatusLabel(entry.status)
+    let structured: JSONValue = .record([
+      "number": .int(Int64(entry.number)),
+      "title": .string(entry.title),
+      "status": .string(status),
+      "comment": .words(text)
+    ])
     return CanvasRow(
       id, "card",
       [
+        "name": "bot-item-note",
         "icon": "list-checks", "title": .string("#\(entry.number) · \(entry.title)"),
         "number": .int(Int64(entry.number)),
+        "entries": .array([structured]),
         "state": ["label": .string(status), "mark": "idle"],
         "lines": .array(text.map { [JSONValue.string($0)] } ?? [])
       ])
@@ -461,12 +524,12 @@ struct CanvasProjection {
       return quiet(entry, text: asked.text, id: id)
     }
     items.append(entry.uid)
-    func settled(_ icon: String, _ word: String, _ lines: [JSONValue] = []) -> CanvasRow {
+    func settled(_ icon: String, _ word: String, outcome: String, _ lines: [JSONValue] = []) -> CanvasRow {
       CanvasRow(
         id, "receipt",
         [
           "icon": .string(icon), "lead": .string(entry.title), "strong": .string(word), "time": time(item),
-          "number": .int(Int64(entry.number)), "lines": .list(lines)
+          "number": .int(Int64(entry.number)), "outcome": .string(outcome), "lines": .list(lines)
         ])
     }
     switch state.outcome(of: asked) {
@@ -474,10 +537,10 @@ struct CanvasProjection {
       let line = Self.line(reply, most: 120)
       let isWhole = reply == nil || line == reply
       return settled(
-        "check", line ?? "Answered",
+        "check", line ?? "Answered", outcome: "answered",
         isWhole ? [] : [.record(["ask": .string(asked.text), "reply": .string(reply ?? "")])])
-    case .replaced: return settled("minus", "Replaced by a newer question")
-    case .closed: return settled("minus", "Closed")
+    case .replaced: return settled("minus", "Replaced by a newer question", outcome: "replaced")
+    case .closed: return settled("minus", "Closed", outcome: "closed")
     case .waiting: break
     }
     guard let question = state.question, source.callbacks.answerItem != nil else {

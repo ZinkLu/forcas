@@ -8,25 +8,29 @@ import s from "./StepGlyph.module.css";
 const paths = { ...glyphs, ...eventPaths };
 export type EventIcon = keyof typeof paths;
 
-// CanvasSteps sends a shared glyph and ChatCardContent's fixed descriptor before “ · ”.
-// Never search the user-provided heading, command or body for a tool name.
-const cards = new Map<string, EventIcon>([
-  ["Memory updated", "brain-circuit"], ["Memory", "memory-stick"], ["Connect", "cable"],
-  ["Google setup", "key-round"], ["Composio setup", "link"], ["Tool added", "wrench"],
-  ["Webhook", "webhook"], ["Import plan", "import"], ["Import complete", "circle-check"],
-  ["Request", "message-circle-question"], ["Sent", "send"], ["New Bot", "user-plus"],
-  ["Worker", "user-round"], ["Hand off", "arrow-right-left"], ["Agent", "bot"],
-  ["Agents", "users-round"], ["Automation result", "file-check"], ["Wait ended", "alarm-clock-check"],
-  ["Couldn’t start", "clock-alert"], ["Item", "notebook-pen"], ["Tasks", "list-todo"],
-  ["Goal", "flag"], ["Context", "layers"], ["Workspace", "repo"], ["Background task", "square-terminal"],
-  ["Pull request", "git-pull-request"], ["Agent mail", "mail"],
+// Stable semantic identifiers from Swift `ChatCardRegistry`; display titles never drive icons.
+const cardIcons = new Map<string, EventIcon>([
+  ["memoryUpdated", "brain-circuit"], ["tidyUp", "memory-stick"], ["connectorOffer", "cable"],
+  ["googleSetup", "key-round"], ["composioSetup", "link"], ["toolAdded", "wrench"],
+  ["webhook", "webhook"], ["importPlan", "import"], ["importDone", "circle-check"],
+  ["botRequest", "message-circle-question"], ["sentSessionRequest", "send"], ["createOffer", "user-plus"],
+  ["agent-start", "user-round"], ["agent-handoff", "arrow-right-left"], ["subagent", "bot"],
+  ["subagent-group", "users-round"], ["automationResult", "file-check"], ["wait-ended", "alarm-clock-check"],
+  ["automation-run-not-started", "clock-alert"], ["bot-item-note", "notebook-pen"], ["tasks", "list-todo"],
+  ["threadGoal", "flag"], ["botContext", "layers"], ["tookOver", "repo"], ["background-task", "square-terminal"],
+  ["pullRequest", "git-pull-request"], ["mail", "mail"],
 ]);
 
 export function cardIcon(card: Card): EventIcon {
-  const [title = ""] = card.title.split(" · ", 1);
-  // Saved and running automations share the same wire title and glyph.
-  if (title === "Automation") return card.state?.mark === "working" ? "clock" : "calendar-clock";
-  return cards.get(title) ?? (card.icon === "sparkles" ? "brain-circuit" : card.icon);
+  const name = card.name;
+  if (name === "automation-saved" || name === "automationRun") {
+    return card.state?.mark === "working" ? "clock" : "calendar-clock";
+  }
+  if (name) {
+    const mapped = cardIcons.get(name);
+    if (mapped) return mapped;
+  }
+  return card.icon === "sparkles" ? "brain-circuit" : card.icon;
 }
 
 // Named motion, delay in ms, then zero-based SVG children that move together.

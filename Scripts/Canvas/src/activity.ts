@@ -1,4 +1,3 @@
-import { itemReplies } from "./itemReplies";
 import { isFailedCard, isLinked, messageKind, isItemUpdate } from "./activityPolicy";
 import { receiptIcon } from "./DecisionCard";
 import { cardIcon, type EventIcon } from "./StepGlyph";
@@ -21,11 +20,12 @@ function entry(row: Row): Entry {
     case "card": return card(isItemUpdate(row) ? "notebook-pen" : cardIcon(row), row.title,
       isFailedCard(row) ? "failed" : row.state?.mark, row.agent, row.fallbackAgent);
     case "receipt": return card(receiptIcon(row), row.lead);
-    case "attention": return card(row.title.startsWith("Sign in required") ? "lock-keyhole" :
-      row.title.startsWith("Rate limit reached") ? "gauge" : "alert-circle", row.title, row.tone === "error" ? "failed" : undefined);
+    case "attention": return card(
+      row.name === "auth" ? "lock-keyhole" : row.name === "usageLimit" ? "gauge" : "alert-circle",
+      row.title, row.tone === "error" ? "failed" : undefined);
     case "changes": return card("diff-file", row.summary);
     case "notice": {
-      const failed = row.failed || (!row.icon && row.text === "Failed");
+      const failed = !!row.failed;
       return card(row.icon === "minus" ? "circle-stop" : row.icon === "check" ? "app-window" :
         failed ? "alert-circle" : "triangle-alert", row.text, failed ? "failed" : undefined);
     }
@@ -80,7 +80,7 @@ function* splitCompactions(rows: Iterable<Row>): Generator<Row> {
 /** A stack is exactly one uninterrupted sequence of activity rows. */
 export function runs(rows: Row[]): (Row | Run)[] {
   const result: (Row | Run)[] = [];
-  for (const row of splitCompactions(itemReplies(rows))) {
+  for (const row of splitCompactions(rows)) {
     const kind = messageKind(row);
     if (kind !== "activity") {
       result.push(kind === "divider" && row.kind === "notice"

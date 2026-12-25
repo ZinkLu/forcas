@@ -119,13 +119,12 @@ export const ReceiptLine = memo(({ id, m, live, rail }: { id: string; m: Receipt
 });
 
 export function receiptIcon(m: Receipt): EventIcon {
-  if (m.icon === "minus") {
-    if (m.strong === "Replaced by a newer question") return "replace";
-    if (m.strong === "Closed") return "circle-slash";
+  switch (m.outcome) {
+    case "replaced": return "replace";
+    case "closed": return "circle-slash";
+    case "answered": return "message-square-reply";
+    case "approved": return "square-check-big";
+    default:
+      return m.icon === "check" && m.lines?.length ? "message-square-reply" : m.icon;
   }
-  if (m.icon === "check") {
-    if (m.lead === "Answered" || m.lines?.length) return "message-square-reply";
-    if (m.lead === "Approved") return "square-check-big";
-  }
-  return m.icon;
 }

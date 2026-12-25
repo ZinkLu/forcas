@@ -256,12 +256,38 @@ final class CanvasBridgeContractTests: XCTestCase {
       ["kind": "status", "text": "Temporary"],
       seq: 22)
 
+    let skippedDividerItem = try item(
+      "h2",
+      ["kind": "status", "presentation": "compaction-skipped", "text": "Compaction skipped"],
+      seq: 23)
+
+    let ownerReplyMail = try item(
+      "m-reply",
+      [
+        "kind": "message", "role": "user",
+        "blocks": [
+          [
+            "type": "text",
+            "text": """
+            ──── From: ORCA:ITEMS (orca:items) ────
+            Subject: Your owner changed item 12 "Ship the scroll fix"
+            Your owner changed item 12 "Ship the scroll fix":
+            - item 12 "Ship the scroll fix": answered your question (event e41): <<<<
+            Which changes go out today? → Scroll fix only
+            >>>>
+            """
+          ]
+        ]
+      ],
+      seq: 24,
+      at: 1_700_000_000_000)
+
     let baseItems: [OrcaChatItem] = [
       userItem, thoughtItem, readItem, editItem, diffItem, runFailedItem,
       answerWithVisual, standaloneImage, openTaskNote, settledTaskNote,
       pendingApproval, resolvedApproval, pendingQuestion, resolvedQuestion,
-      subagentItem, dividerItem, automationCard, connectorCard, usageAttention, stoppedNotice,
-      streamingAnswer, temporaryNotice
+      subagentItem, dividerItem, skippedDividerItem, automationCard, connectorCard,
+      usageAttention, stoppedNotice, streamingAnswer, temporaryNotice, ownerReplyMail
     ]
 
     let baseRows = baseItems.flatMap(\.fragments).map { ChatRow(item: $0, actionable: true) }
@@ -626,5 +652,102 @@ final class CanvasBridgeContractTests: XCTestCase {
       bridge.receive(.painted(session: bridge.token, rev: secondResetRev))
       XCTAssertTrue(bridge.isPainted)
     }
+  }
+
+  func testOwnerItemReplyParsingAndProjection() throws {
+    let fenced = """
+      ──── From: ORCA:ITEMS (orca:items) ────
+      Subject: Your owner changed 2 items:
+      Your owner changed 2 items:
+      - item 12 "Ship fix": answered your question (event e1): <<<<
+      Keep >>> literal inside answer
+      >>>>
+      - item 13 "Review PR": commented (event e2): <<<
+      Looks good to merge
+      >>>
+      Your owner replied on the item, so it moved to In progress.
+      """
+    let parsed = OwnerItemReply.parse(text: fenced)
+    XCTAssertEqual(
+      parsed,
+      [
+        OwnerItemReply(number: 12, title: "Ship fix", text: "Keep >>> literal inside answer"),
+        OwnerItemReply(number: 13, title: "Review PR", text: "Looks good to merge")
+      ])
+
+    // Unresumed comment must be ignored.
+    let unresumed = """
+      Your owner changed item 13 "Review PR":
+      - item 13 "Review PR": commented: <<<
+      Just a note
+      >>>
+      """
+    XCTAssertEqual(OwnerItemReply.parse(text: unresumed), [])
+
+    // Explicit ownerSourced: false or non-orca:items address must be rejected.
+    XCTAssertEqual(
+      OwnerItemReply.parse(text: fenced, payload: #"{"ownerSourced":false}"#),
+      [])
+    XCTAssertEqual(OwnerItemReply.parse(text: fenced, fromAddress: "dispatch:d1"), [])
+
+    // Unsplit second delivery must be rejected rather than dropping the second message.
+    let unsplit = fenced + "\n──── From: Atlas (worker_done) ────\nDone"
+    XCTAssertEqual(OwnerItemReply.parse(text: unsplit), [])
+
+    // CanvasProjection converts raw ORCA:ITEMS user mail into structured `itemReply` user bubbles.
+    let mailItem = try item(
+      "r-mail",
+      ["kind": "message", "role": "user", "blocks": [["type": "text", "text": .string(fenced)]]],
+      seq: 1)
+    let projection = CanvasProjection(
+      .init(
+        segments: ActivitySegment.segments([mailItem], working: false),
+        rows: [ChatRow(item: mailItem)], turn: .init(working: false), heads: [:],
+        queue: .init([], transcript: true), queueActions: .init(), callbacks: .init()))
+    XCTAssertEqual(projection.rows.count, 2)
+    XCTAssertEqual(projection.rows[0].id, "r-mail#reply0")
+    XCTAssertEqual(projection.rows[0].kind, "user")
+    XCTAssertEqual(projection.rows[0].fields["itemReply"]?["number"], 12)
+    XCTAssertEqual(projection.rows[0].fields["text"], "Keep >>> literal inside answer")
+    XCTAssertEqual(projection.rows[1].id, "r-mail")
+    XCTAssertEqual(projection.rows[1].fields["itemReply"]?["number"], 13)
+  }
+
+  func testCardSemanticNamesAndStructuredEntriesAreEmitted() throws {
+    let itemUpdate = try item(
+      "u-note",
+      [
+        "kind": "bot-item-note", "by": "bot", "noteId": "n9",
+        "entries": [
+          [
+            "uid": "u9", "number": 42, "title": "Clean dead code", "status": "working",
+            "event": "status", "note": "In progress"
+          ]
+        ]
+      ],
+      seq: 1)
+    let failedAuto = try item(
+      "a-fail",
+      ["kind": "automation-run-not-started", "automation": ["name": "Nightly"], "error": "Busy"],
+      seq: 2)
+    let items = [itemUpdate, failedAuto]
+    let projection = CanvasProjection(
+      .init(
+        segments: ActivitySegment.segments(items, working: false),
+        rows: items.map { ChatRow(item: $0) }, turn: .init(working: false), heads: [:],
+        queue: .init([], transcript: true), queueActions: .init(), callbacks: .init()))
+
+    let noteRow = try XCTUnwrap(projection.rows.first { $0.id == "u-note" })
+    XCTAssertEqual(noteRow.fields["name"], "bot-item-note")
+    XCTAssertEqual(noteRow.fields["number"], 42)
+    let entries = try XCTUnwrap(noteRow.fields["entries"]?.arrayValue)
+    XCTAssertEqual(entries.count, 1)
+    XCTAssertEqual(entries[0]["number"], 42)
+    XCTAssertEqual(entries[0]["title"], "Clean dead code")
+    XCTAssertEqual(entries[0]["status"], "In Progress")
+    XCTAssertEqual(entries[0]["comment"], "In progress")
+
+    let failRow = try XCTUnwrap(projection.rows.first { $0.id == "a-fail" })
+    XCTAssertEqual(failRow.fields["name"], "automation-run-not-started")
   }
 }
