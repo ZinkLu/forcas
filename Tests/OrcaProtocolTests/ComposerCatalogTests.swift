@@ -135,12 +135,12 @@ final class ComposerCatalogTests: XCTestCase {
     XCTAssertEqual(names, ["beta", "zeta", "alpha", "kit:run"])
   }
 
-  func testResumeIsForcasOwnAndTheAgentsOwnIsNeverListed() {
+  func testHistoryReplacesReportedCommandsOnlyWhenItCanOpen() {
     let reported = commands([["name": "resume"], ["name": "sessions"], ["name": "help"]])
     XCTAssertEqual(
       OrcaComposerCatalog(agent: "claude", reported: reported, resumes: true).entries.map(\.name),
       ["resume", "help"])
-    XCTAssertEqual(OrcaComposerCatalog(agent: "claude", reported: reported).entries.map(\.name), ["help"])
+    XCTAssertEqual(OrcaComposerCatalog(agent: "claude", reported: reported).entries, reported)
   }
 
   func testAnUnchangedScanKeepsItsSnapshot() {
@@ -152,14 +152,22 @@ final class ComposerCatalogTests: XCTestCase {
 
   // MARK: - The menu
 
-  func testTheMenuHoldsFiftyCommandsAndFiveHundredSkills() throws {
+  func testEveryCommandCanBeBrowsedAndSkillsAreLimitedAfterSearch() throws {
     let all = commands(
       (0..<60).map { ["name": .string("c\($0)")] }
         + (0..<520).map { ["name": .string("s\($0)"), "kind": "skill"] })
     let listed = try rows(OrcaComposerCatalog(agent: "claude", reported: all).entries, "/")
-    XCTAssertEqual(listed.filter { $0.category == .command }.count, 50)
+    XCTAssertEqual(listed.filter { $0.category == .command }.count, 60)
     XCTAssertEqual(listed.filter { $0.category == .skill }.count, 500)
     XCTAssertEqual(listed.first?.category, .command, "commands come before skills")
+    XCTAssertEqual(try rows(all, "/s519").first?.name, "s519")
+  }
+
+  func testOMPReportsSkillsAsCommandsWithTheirInvocationPrefix() {
+    let rows = commands([["name": "skill:lint", "kind": "command"], ["name": "other"]], agent: "omp")
+    XCTAssertEqual(rows.map(\.category), [.skill, .command])
+    XCTAssertEqual(rows.first?.token, "/skill:lint")
+    XCTAssertEqual(commands([["name": "skill:lint"]], agent: "claude").first?.category, .command)
   }
 
   func testSearchRanksNamesBeforeDescriptions() throws {

@@ -61,7 +61,10 @@ public struct OrcaComposerCommand: Identifiable, Equatable, Sendable, Hashable {
     var seen = Set<String>()
     return (value["commands"]?.arrayValue ?? []).compactMap { row in
       guard let name = row["name"]?.stringValue, OrcaDisplayText.isToken(name) else { return nil }
-      let skill = row["kind"] == "skill"
+      // Older OMP sessions classify /skill:name as a command.
+      let skill =
+        row["kind"] == "skill"
+        || (agent == "omp" && name.hasPrefix("skill:") && name != "skill:")
       let entry = Self(
         skill ? .skill : .command, name: name,
         description: OrcaDisplayText.line(row["description"]?.stringValue, limit: 240),

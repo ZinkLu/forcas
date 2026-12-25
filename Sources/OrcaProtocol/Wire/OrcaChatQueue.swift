@@ -20,6 +20,7 @@ public enum OrcaChatDelivery: String, Sendable {
 
 public struct OrcaFollowUps: Equatable, Sendable {
   public let fork: Bool
+  public let compact: Bool?
   public let steer: Bool
   public let queue: Bool
   public let images: Bool
@@ -28,6 +29,7 @@ public struct OrcaFollowUps: Equatable, Sendable {
   public init(agent: String?, inventory: JSONValue?, capabilities: OrcaModelCapabilities?) {
     let agents = inventory?["agents"]?.arrayValue ?? []
     let matching = agents.filter { $0["agent"]?.stringValue == agent }
+    compact = matching.count == 1 ? matching.first?["capabilities"]?["compact"]?.boolValue : nil
     fork =
       capabilities?.fork == true && matching.count == 1
       && ["checkpoint", "tip"].contains(matching.first?["capabilities"]?["fork"]?.stringValue)

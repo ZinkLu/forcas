@@ -57,7 +57,7 @@ public struct ChatModelMenu: Sendable, Equatable {
   var request = UUID()
   var epoch: UUID?
   /// The Agent the choice was made for.
-  private var agent: String?
+  private(set) var agent: String?
 
   public var current: String? { catalog?.currentModel ?? catalog?.reportedModel }
   public var displayedID: String? { choice?.model ?? current }
@@ -78,6 +78,7 @@ public struct ChatModelMenu: Sendable, Equatable {
   /// - Parameter quietly: What is listed stays usable until the answer comes.
   mutating func begin(_ connection: UUID, quietly: Bool = false) -> UUID {
     request = UUID()
+    if epoch != connection { catalog = nil }
     epoch = connection
     if quietly { return request }
     loading = true
@@ -136,7 +137,8 @@ actor ChatModelService {
 
   func read(
     _ client: any OrcaUnaryRpcTransport, epoch: UUID, context: ModelContext,
-    model: String?, refresh: Bool = false
+    model: String?, refresh: Bool = false,
+    onOptions: (@MainActor @Sendable (OrcaModelCatalog) -> Void)? = nil
   ) async throws -> (OrcaModelCatalog, OrcaModelCapabilities) {
     let flags = try await capabilities(client, epoch: epoch)
     var settings: JSONValue = [:]
@@ -160,6 +162,8 @@ actor ChatModelService {
       || (flags.coherentCatalog && settings["listedModelIds"] == nil)
       || refresh || unresolved
     guard needsListing, let agent = context.agent, !agent.isEmpty else { return (base, flags) }
+    // A model inventory can take seconds or fail. Session actions are already known.
+    await onOptions?(base)
     var query: [String: JSONValue] = ["agent": .string(agent)]
     if let session = context.session {
       query["sessionId"] = .string(session)
@@ -296,7 +300,13 @@ extension ForcasStore {
     defer { if draft.models.request == ticket { draft.models.loading = false } }
     do {
       let (catalog, flags) = try await modelService.read(
-        client, epoch: epoch, context: context, model: draft.models.choice?.model, refresh: refresh)
+        client, epoch: epoch, context: context, model: draft.models.choice?.model, refresh: refresh
+      ) { [weak self] options in
+        guard let self, !Task.isCancelled, draft === self.activeDraft, self.activeSessionId == session,
+          self.connectionID == epoch, draft.models.request == ticket
+        else { return }
+        draft.models.catalog = options
+      }
       guard !Task.isCancelled, draft === activeDraft, activeSessionId == session, epoch == connectionID,
         draft.models.request == ticket
       else { return }

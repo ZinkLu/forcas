@@ -67,9 +67,11 @@ public struct OrcaModel: Identifiable, Sendable, Equatable {
 public struct OrcaModelCatalog: Sendable, Equatable {
   public let options: OrcaComposerOptions
   public let acceptsImages: Bool?
-  public let canClear: Bool
+  /// Absent on older hosts. An explicit list supersedes the agent's general capabilities.
+  public let conversationCommands: [String]?
+  public var canClear: Bool { conversationCommands?.contains("clear") == true }
   public let forkSupported: Bool
-  public let canCompact: Bool
+  public var canCompact: Bool { conversationCommands?.contains("compact") == true }
   public let compactInstructions: Bool
   public let models: [OrcaModel]
   public let loading: Bool
@@ -85,10 +87,10 @@ public struct OrcaModelCatalog: Sendable, Equatable {
   public init(_ payload: JSONValue) {
     options = OrcaComposerOptions(payload)
     acceptsImages = payload["acceptsImages"]?.boolValue
-    canClear = payload["conversationCommands"]?.stringArrayValue?.contains("clear") == true
+    conversationCommands = payload["conversationCommands"]?.stringArrayValue?.filter(OrcaDisplayText.isToken)
     forkSupported = payload["forkSupport"] == "supported"
-    canCompact = payload["conversationCommands"]?.stringArrayValue?.contains("compact") == true
-    compactInstructions = canCompact && payload["compactInstructions"]?.boolValue == true
+    compactInstructions =
+      conversationCommands?.contains("compact") == true && payload["compactInstructions"] == true
     let current = payload["current"]
     currentModel = current?["model"]?.identifier
     currentEffort = current?["effort"]?.identifier

@@ -17,25 +17,26 @@ extension ForcasStore {
     await writePrompt(item, session: session, action: .answers(answers))
   }
 
-  public func setComposerOption(_ key: String, value: String, for draft: ChatDraft) async {
+  @discardableResult
+  public func setComposerOption(_ key: String, value: String, for draft: ChatDraft) async -> Bool {
     guard let id = activeSessionId, activeDraft === draft, canEditModel, let catalog = draft.models.catalog,
       !draft.changingOption
-    else { return }
+    else { return false }
     let options = catalog.options
     switch key {
     case "permissionMode":
       guard options.permission != nil, OrcaComposerOptions.permissions(followUpAgent).contains(value) else {
-        return
+        return false
       }
     case "fastMode":
       guard options.fastMode != nil, draft.models.row?.supportsFastMode != false,
         ["true", "false"].contains(value)
-      else { return }
+      else { return false }
     case "serviceTier":
-      guard draft.models.row?.serviceTiers?.contains(value) == true else { return }
+      guard draft.models.row?.serviceTiers?.contains(value) == true else { return false }
     case "interactionMode":
-      guard options.interaction != nil, ["plan", "default"].contains(value) else { return }
-    default: return
+      guard options.interaction != nil, ["plan", "default"].contains(value) else { return false }
+    default: return false
     }
     let method = "agentSession.setOption"
     let epoch = connectionID
@@ -51,8 +52,10 @@ extension ForcasStore {
         throw OrcaRpcError.invalidResponse
       }
       if epoch == connectionID, draft === activeDraft { await loadModels(for: draft) }
+      return true
     } catch {
       if epoch == connectionID, draft === activeDraft { draft.actionError = "Couldn’t change session option" }
+      return false
     }
   }
 

@@ -630,7 +630,7 @@ Orca 对请求做严格校验，旧主机遇到不认识的字段会拒绝整个
 | `bots.item-comment-skipped.v1` | 多题时带 `skipped` | 不显示 Skip |
 | `orchestration.worker-keep-open.v1` | `orchestration.workerAutoClose` 和 `workerKeepOpen` | 隐藏 Keep Open |
 | `skills.discover-compact.v1` | `skills.discover` 带 `compact` 和 `agent` | 不扫描磁盘，只列会话报告的 Skill，见 3.10 |
-| `aiVault.v1` | `aiVault.listSessions` | 没有 `/resume` |
+| `aiVault.v1` | `aiVault.listSessions` | 没有本地历史面板。保留 Agent 报告的同名命令 |
 | `agent-session.structured.resume-history.v1` | `agentSession.create` 带 `resumeFrom` | `/resume` 只列 Orca 里已有的会话。另外三个相关的标志见 3.11 |
 
 能力定义在 `orca:src/shared/agent-session/capabilities/agent-session-runtime-capabilities.ts:186`、`:189`，`orca:src/shared/bot-runtime-capabilities.ts:44`、`:49`、`:61`，`orca:src/shared/orchestration/orchestration-runtime-capabilities.ts:24`，`orca:src/shared/agent-session/capabilities/structured-agent-session-surface-capabilities.ts:30`、`:76`。
@@ -1072,7 +1072,7 @@ Tango Light 在白底上最低是 3.29（亮品红），另有绿 3.53、亮红 
 
 ### 3.10 Slash Command 与 Skill
 
-**目录和执行都优先用 Orca 服务端的能力。** 主机报告什么，菜单就列什么，客户端不写死命令表。Orca 以后加命令、加 Agent，Forcas 不用跟着改。客户端自己加的只有一条 `/resume`，见 3.11。
+**目录和执行都优先用 Orca 服务端的能力。** 菜单合并 Agent 的命令、主机的会话操作和 Forcas 已有的控件。显示和发送共用 `ChatCommandMenu`，新命令无需加入客户端白名单。各 Agent 的来源和取舍见 [Issue #7 审计](slash-command-audit.md)。
 
 #### 数据从哪来
 
@@ -1080,6 +1080,8 @@ Tango Light 在白底上最低是 3.29（亮品红），另有绿 3.53、亮红 
 | --- | --- |
 | `agentSession.commands` | 这个会话能用的命令，以及 Agent 已经加载的 Skill。打开会话、打开菜单时各读一次 |
 | 会话订阅的帧 | `commands` 是新的完整列表，`null` 表示清空，没有这个字段就是没变。`commandsChanged: true` 表示要重读上面那个 |
+| `agentSession.options` | `conversationCommands` 列出会话操作，`compactInstructions` 决定压缩时能否带说明。即使模型列表尚未返回或加载失败，仍可使用这些操作 |
+| `agentSession.agents` | 会话没有提供 `conversationCommands` 时，参考当前 Agent 的 `capabilities.compact`。显式空列表优先 |
 | `skills.discover` | 主机磁盘上装好的 Skill，主机已经按 Agent 过滤。会话还没报告 Skill 时用它 |
 
 ```jsonc
@@ -1102,7 +1104,7 @@ Tango Light 在白底上最低是 3.29（亮品红），另有绿 3.53、亮红 
 - Forcas 配对的身份是 `runtime`，主机会把完整列表直接放进帧里。手机类客户端只收到 `commandsChanged`。两种都处理，就不用区分自己是哪一种。
 - `skills.discover` 带 `compact` 之前先查 `skills.discover-compact.v1`，没有就不扫描，只用会话报告的。`worktreeId` 不带 `id:` 前缀。下次带上拿到的 `snapshotId`，没变时主机只回 `{ "unchanged": true }`。
 - 会话报告过 Skill 之后以会话为准，扫描结果只用来补说明。
-- 旧主机没有 `agentSession.commands`，返回 `method_not_found`，之后不再问。加载失败是 `Command discovery unavailable`，这时保留旧列表，下次打开菜单再读。
+- 同一连接下遇到 `method_not_found` 后不再请求。短暂失败保留原列表，菜单开着时最多重试两次。晚到的读取结果不能覆盖新推送。换 Agent 或重连时丢弃旧目录。
 
 #### 字段全部保留
 
@@ -1137,8 +1139,8 @@ Tango Light 在白底上最低是 3.29（亮品红），另有绿 3.53、亮红 
 | `$`，只限 Codex | 只有 Skill。`$HOME`、`$5`、`$(pwd)` 这类写法不打开 |
 | `@` | 文件，和现在一样 |
 
-1. 命令最多 50 条，Skill 最多 500 条。现在只有 16 条，后面的直接丢掉。
-2. `/resume` 排在第一条，Agent 自己报告的同名命令不再列出。
+1. 保留所有匹配的命令。Skill 在筛选后最多显示 500 条。
+2. 有历史面板时，`/resume` 排在第一条，取代同名命令和 `/sessions`。否则保留 Agent 报告的命令。
 3. Skill 也用 `/` 的 Agent，同名时留下命令，隐藏 Skill。主机没分清种类的那条反过来，按 Skill 显示。Codex 的 `/review` 和 `$review` 是两样东西，都列。
 4. 搜索时名字优先，说明在后。`$` 只搜名字。默认高亮最匹配的那一行，不一定是第一行。
 5. 说明最多 240 字，参数提示最多 80 字。
@@ -1147,12 +1149,16 @@ Tango Light 在白底上最低是 3.29（亮品红），另有绿 3.53、亮红 
 
 | 命令 | 怎么执行 |
 | --- | --- |
-| `/resume`、`/sessions` | 打开面板，见 3.11。永远不发给 Agent |
-| `/clear`、`/fork`、`/compact`、`/model`、`/effort` | 主机报告了才列。Forcas 已经有对应的动作或菜单，就用它们 |
-| 其他命令，以及全部 Skill | 作为一条消息发给 Agent，由 Agent 执行 |
+| `/resume`、`/sessions` | 有历史面板时打开面板，见 3.11 |
+| `/clear` 和主机后续增加的无参数会话操作 | 按 `conversationCommands` 的原名调用 `agentSession.conversationCommand`，核对返回的命令名和完成状态 |
+| `/compact` | 主机支持时走同一个 RPC。运行中仅在支持命令排队时使用 `queue-if-active` |
+| `/fork` | 支持分支时，以最近一条可用的助手答复为起点调用 `agentSession.create` |
+| `/model`、`/effort` | 有对应选项时打开选择面板，也可以直接输入 ID 或名称 |
+| `/plan`、Codex 的 `/default` | 支持模式切换时，单独输入就调用 `agentSession.setOption`。带任务的 `/plan` 交给 Agent |
+| 其余已报告命令和选中的 Skill | 通过 `agentSession.send` 原样发送。选中的同名 Skill 不会触发会话操作 |
 
-- 选中 `/resume` 立刻打开面板。选中其他行只插入文字，按 Return 才执行。
-- `ComposerModel.swift:176` 会在主机没报告时补一条 `/compact`。它看的是主机的能力，不算写死，保留。
+- 选中本地 `/resume` 立刻打开面板。选中其他行只插入文字，按 Return 才执行。
+- Gemini 和 Antigravity 优先使用主机的压缩操作，其次使用明确报告的 `/compact` 或 `/compress`。只有后者时，`/compact` 是它的无参数别名。主机明确不支持且没有对应命令时，菜单显示不可用。缺少两种能力字段且没有对应命令时，只尝试压缩 RPC，拒绝后保留草稿。
 - 没有给终端会话准备静态命令表，也不加 Orca 自己的 `/schedule`、`/teamwork`、`/swarm`。主机报告了就会出现。
 - 小窗的一行输入框没有这个菜单，见 `docs/notch-and-edge-dock-spec.md` 4.5。
 
@@ -1171,7 +1177,7 @@ Tango Light 在白底上最低是 3.29（亮品红），另有绿 3.53、亮红 
 
 - 草稿的第一个词是 `/resume` 或 `/sessions`，不分大小写。后面的文字是搜索词。
 - 打开面板时清掉这段文字，附件保留。关掉面板，焦点回到输入框。
-- 它不发给 Agent。唯一的例外：用户从菜单里选了一个恰好叫 `resume` 的 Skill，这时照常发送。
+- 本地历史搜索词不会发给 Agent。选中的同名 Skill 照常发送。没有本地历史面板时，Agent 明确报告的同名命令也照常发送。
 - 会话正在运行时也能用，它只是切到另一个会话。
 - 主机没有 `aiVault.v1`，或者工作区不在这台主机上（`focusedWorkspace.id.host` 不是 `local`，和 `/fork` 的条件一样），菜单里就没有这一行。
 
@@ -1444,7 +1450,7 @@ if followUps.capabilities?.switchProvider == true,
 | 用例 | 期望 |
 | --- | --- |
 | Codex、Claude、Pi 各选一个 Skill | 插入 `$name`、`/name`、`/skill:name` |
-| 60 条命令和 520 个 Skill | 列出 50 条和 500 个 |
+| 60 条命令和 520 个 Skill | 列出 60 条和 500 个 |
 | 帧里带 `commands`、`null`、不带 | 替换、清空、不变 |
 | 同名的命令和 Skill，已分类和没分类各一组 | 按 3.10 第 3 条 |
 | 不能用的行 | 显示原因，方向键跳过，Return 不生效 |

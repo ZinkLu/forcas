@@ -157,6 +157,47 @@ final class ComposerFeedTests: XCTestCase {
     await menu.value
   }
 
+  func testAnOpenMenuRecoversFromATransientDiscoveryFailure() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let reads = OSAllocatedUnfairLock(initialState: 0)
+    await rig.east.peer.on("agentSession.commands") { _ in
+      let first = reads.withLock { count in
+        count += 1
+        return count == 1
+      }
+      if first { throw OrcaRpcError.timeout }
+      return ["commands": [["name": "future"]]]
+    }
+    let store = try await opened(rig, draws: false, capabilities: [])
+    let menu = Task { await store.followCommands(for: store.activeDraft, every: .milliseconds(10)) }
+    defer { menu.cancel() }
+    try await until { tokens(store) == ["/future"] }
+    XCTAssertEqual(reads.withLock { $0 }, 2)
+    await rig.east.peer.on("agentSession.commands") { _ in ["commandsPending": true] }
+    await store.loadCommands(for: store.activeDraft)
+    XCTAssertEqual(tokens(store), ["/future"])
+    await rig.east.peer.on("agentSession.commands") { _ in ["commandsPending": false] }
+    await store.loadCommands(for: store.activeDraft)
+    XCTAssertTrue(tokens(store).isEmpty)
+  }
+
+  func testAPushBeatsAnOlderPendingRead() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let store = try await opened(rig, draws: false, capabilities: [])
+    await rig.east.peer.on("agentSession.commands") { _ in
+      ["commands": [["name": "old"]], "commandsPending": true]
+    }
+    await rig.east.peer.setDelay(method: "agentSession.commands", duration: .milliseconds(100))
+    let read = Task { await store.loadCommands(for: store.activeDraft) }
+    try await until { await !calls(rig, "agentSession.commands").isEmpty }
+    store.applyCommands(["commands": [["name": "current"]]])
+    await read.value
+    XCTAssertEqual(tokens(store), ["/current"])
+    XCTAssertFalse(store.activeDraft.commandsLoading)
+  }
+
   // MARK: - Past chats
 
   private nonisolated static func past(
@@ -460,6 +501,7 @@ final class ComposerFeedTests: XCTestCase {
     draft.dismissActionNotice()
     // An Agent that runs its skills with a slash.
     draft.text = ""
+    await store.loadCommands(for: draft)
     let skill = OrcaComposerCommand(
       .skill, name: "resume", path: "/skills/resume/SKILL.md", token: "/resume")
     draft.commandState.reported = [skill]

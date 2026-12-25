@@ -47,8 +47,14 @@ extension ForcasStore {
   }
 
   public var supportsCompact: Bool {
-    let menu = activeDraft.models
-    return menu.epoch == connectionID && menu.catalog?.canCompact == true && !menu.loading
+    commandMenu.action(for: "/compact") == .compact
+  }
+
+  var typedCompact: ChatCompactInput? {
+    guard let input = ChatCompactInput(activeDraft.text),
+      commandMenu.action(for: activeDraft.text, skills: activeDraft.chosenSkills) == .compact
+    else { return nil }
+    return input
   }
 
   public func canCompact(_ input: ChatCompactInput? = nil, delivery: OrcaChatDelivery? = nil) -> Bool {
@@ -212,7 +218,11 @@ extension ForcasStore {
     draft.dismissActionNotice()
     draft.action = action
     defer { draft.action = nil }
-    let timeout: TimeInterval = if case .compact = action { 195 } else { 15 }
+    let timeout: TimeInterval =
+      switch action {
+      case .compact, .conversation: 195
+      default: 15
+      }
     func stillHere() -> Bool { epoch == connectionID && selection == selectionID && draft === activeDraft }
     do {
       let reply = try await client.call(method: action.method, params: params, timeoutSeconds: timeout)
@@ -260,7 +270,7 @@ extension ForcasStore {
           .localizedDescription
       }
     }
-    if case .clear = action {
+    if action == .clear {
       if stillHere(), draft.actionError == nil, let bot = selectedBot, navigation.sidebar == .bots {
         await loadBotChats(bot, replacing: true)
       }

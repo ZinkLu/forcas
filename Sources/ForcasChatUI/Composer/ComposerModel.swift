@@ -235,6 +235,8 @@ public struct ChatComposerState: Equatable, Sendable {
   /// The chat's newest reading. The ring and its panel hide while there is none.
   public var contextUsage: OrcaContextUsage?
   public var commands: [OrcaComposerCommand] = []
+  /// A bare /model or /effort opens the existing Agent, model and effort panel.
+  public var modelPickerRequest: UUID?
   /// More commands may still come.
   public var commandsLoading = false
   /// Nil until the host says which Agent runs the chat.
@@ -254,12 +256,6 @@ public struct ChatComposerState: Equatable, Sendable {
     return harness.map { $0.canSwitch || $0.note != nil } == true || shownCatalog?.models.isEmpty == false
   }
   public var currentOptions: OrcaComposerOptions { catalog?.options ?? .init() }
-  public var availableCommands: [OrcaComposerCommand] {
-    if supportsCompact && !commands.contains(where: { $0.token == "/compact" }) {
-      return commands + [.init(.command, name: "compact")]
-    }
-    return commands
-  }
   public func delivery(command: Bool) -> OrcaChatDelivery? {
     if !working { return canSend ? .message : nil }
     if command || !offersSteer { return canQueue ? .queue : nil }

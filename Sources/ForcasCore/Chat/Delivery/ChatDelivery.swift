@@ -12,18 +12,21 @@ extension ForcasStore {
     // It only changes what is on screen, so a running turn doesn't hold it back.
     if openPastChats(from: draft) { return }
     guard draft === activeDraft, canSubmit(delivery) else { return }
-    if let command = ChatCommand(draft.text) {
+    draft.dismissActionNotice()
+    switch commandMenu.action(for: draft.text, skills: draft.chosenSkills) {
+    case .control(let command):
       await run(command, draft: draft)
-      return
-    }
-    let content = draft.messageText
-    if ChatCompactInput(content) != nil {
+    case .compact:
       await compact(draft, typed: true, delivery: delivery)
-      return
+    case .unavailable(let reason):
+      draft.actionError = reason
+    case .message(let message):
+      if message != draft.text && (!draft.textAttachments.isEmpty || !draft.attachments.items.isEmpty) {
+        draft.actionError = "This command takes no attachments."
+        return
+      }
+      _ = await deliver(draft.messageText, clearing: draft, delivery: delivery)
     }
-    guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !draft.attachments.items.isEmpty
-    else { return }
-    _ = await deliver(content, clearing: draft, delivery: delivery)
   }
 
   /// A dispatch that nobody answers must not show “waiting” forever. The message stays with Orca. No retry.
@@ -58,11 +61,10 @@ extension ForcasStore {
     -> Bool
   {
     let images = composer?.attachments.items ?? []
-    guard ChatCommand(rawText) == nil, ChatCompactInput(rawText) == nil,
+    guard case .message(let text) = commandMenu.action(for: rawText, skills: composer?.chosenSkills ?? []),
       !rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !images.isEmpty,
       let sessionId = activeSessionId, canSubmit(delivery)
     else { return false }
-    let text = rawText
     lastErrorMessage = nil
     guard text.utf8.count <= 256 * 1024 else {
       lastErrorMessage = "Message too long. Split it before sending."
@@ -150,14 +152,17 @@ extension ForcasStore {
         navigation.surface == .gui, navigation.surface == surface, nextAgent?.target.agent == next
       else { return false }
       if let composer,
-        composer.messageText != text || composer.attachments.items != images || !composer.attachments.ready
+        composer.messageText != rawText || composer.attachments.items != images || !composer.attachments.ready
       {
         return false
       }
       guard images.isEmpty || acceptsImages else { throw OrcaChatUpload.Failure.changed }
       if let composer, !composer.chosenSkills.isEmpty, var body = fields["body"]?.objectValue {
+        let commands = currentCommandRows
         let refs: [JSONValue] = composer.chosenSkills.compactMap { command in
-          guard let path = command.path, text.contains(command.token) else { return nil }
+          guard let path = command.path, text.contains(command.token),
+            commands.contains(where: { $0.id == command.id })
+          else { return nil }
           return ["name": .string(command.name), "path": .string(path)]
         }
         if !refs.isEmpty { body["skills"] = .array(refs) }
@@ -176,11 +181,11 @@ extension ForcasStore {
         operation: operation, fields: fields)
       // Orca journals this same key. The authoritative row replaces the temporary one.
       let nextSeq = (chatItems.last?.sequence ?? 0) + 1
-      if let composer, composer.messageText == text {
+      if let composer, composer.messageText == rawText {
         composer.clearText()
         composer.attachments.replace([])
       }
-      draft.begin(operation, fields: fields, text: text, images: images, pick: pick)
+      draft.begin(operation, fields: fields, text: rawText, images: images, pick: pick)
       draft.pendingResponse = delivery == .message
       if delivery != .steer {
         draft.models.accepted = nil

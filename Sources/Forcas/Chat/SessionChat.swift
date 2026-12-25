@@ -449,7 +449,8 @@ struct SessionComposerDock: View {
     state.canStop = session.canStopTurn
     state.canAttach = session.acceptsImages && !draft.attachments.busy
     state.supportsCompact = session.supportsCompact
-    state.commands = draft.commands
+    state.commands = session.composerCommands
+    state.modelPickerRequest = draft.modelPickerRequest
     state.commandsLoading = draft.commandsLoading
     state.pastChats = draft.pastChats.map(Self.pastChats)
     state.images = draft.attachments.items.map { ComposerImage(id: $0.id, title: $0.name, data: $0.data) }
@@ -516,7 +517,7 @@ struct SessionComposerDock: View {
     output.clearGoal = { [session, draft] in await session.clearGoal(in: draft) }
     output.removeImage = { [draft] in draft.attachments.remove(id: $0) }
     output.chooseModel = { [session, draft] in await session.choose($0, for: draft) }
-    output.change = { [session, draft] in await session.setComposerOption($0, value: $1, for: draft) }
+    output.change = { [session, draft] in _ = await session.setComposerOption($0, value: $1, for: draft) }
     output.agentIcon = GlyphCache.agentIcons(official: runtime)
     output.openHarness = { [session, draft] in
       // The models of the next Agent come with the menu. The chat's own are read when it opens.

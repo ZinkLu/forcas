@@ -28,7 +28,7 @@ struct ChatDispatchRefusal: LocalizedError {
 @MainActor
 @Observable
 public final class ChatDraft {
-  /// Everything the `/` menu lists.
+  /// The Agent's commands and skills, plus history. The store adds capability-dependent controls.
   public private(set) var commands: [OrcaComposerCommand] = []
   /// More commands may come: the first list is on its way, or the Agent still loads.
   public private(set) var commandsLoading = false
@@ -61,9 +61,10 @@ public final class ChatDraft {
     }
   }
   public internal(set) var changingOption = false
+  public internal(set) var modelPickerRequest: UUID?
   @ObservationIgnored public private(set) var chosenSkills: [OrcaComposerCommand] = []
   public func selectSkill(_ command: OrcaComposerCommand) {
-    guard command.category == .skill, command.path != nil, commands.contains(command) else { return }
+    guard command.category == .skill, commands.contains(command) else { return }
     chosenSkills.removeAll { $0.name == command.name }
     if chosenSkills.count < 16 { chosenSkills.append(command) }
   }
