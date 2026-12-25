@@ -262,7 +262,7 @@ export companionNeedsYou = frame {
 }
 
 export companionNeedsYouPorts = frame : companionNeedsYou {
-  doc: "The Ports list drops from its segment, right edges aligned. Pointing at a row shows Copy, Close and Open. The pending decision stays available underneath.",
+  doc: "The 344 pt Ports list drops from its segment, right edges aligned. Open, Copy and Close stay visible inline on each active row (Close is disabled for managed forwards). The pending decision stays available underneath.",
   left: 1520px,
   top: 80px,
 
@@ -710,10 +710,10 @@ export companionTaskItem = frame : main.companionMain {
             main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.inlineVisual
           ),
           remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workerResult
+            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workingBar
           ),
           remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workingBar
+            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workerResult
           )
         ],
 

@@ -10,7 +10,8 @@ import "blocks/composer.elyx" as editor
 import "blocks/new-task-panel.elyx" as creation
 import "blocks/notch-dock.elyx" as notch
 import "blocks/subscriptions-popover.elyx" as usage
-import "./ambient-pills.elyx" as desktop
+import "./companion-notch-dock.elyx" as desktop
+import "./companion-needs-you.elyx" as review
 
 // A shared desktop under every sample. No prototype navigation or tier controls.
 export glassTierMatrix = frame {
@@ -753,11 +754,22 @@ export glassAccessibility = frame {
 }
 
 @variants(increaseContrast, reduceTransparency, glassUnfocused)
-normal = frame : desktop.notchPendingRelease {
+normal = frame : desktop.menuPreview {
   doc: "Normal. One active, full-size window with a focused draft. The notch keeps its amber dot.",
   meta: {increaseContrast: .false, key: .true, reduceTransparency: .false},
+  width: 960px,
+  height: 752px,
+  overrides: [insert(companion, after = desktop.menuPreview.notchAnchor)],
 
-  companion {
+  notchAnchor {
+    @with-variant(notch.menuBarNotchNeedsYou)
+    island {}
+  }
+
+  companion = frame : review.companionNeedsYou {
+    left: 48px,
+    top: 68px,
+
     mainGrid {
       sheetInsetWrapper {
         insetPaperSheet {
@@ -777,13 +789,77 @@ normal = frame : desktop.notchPendingRelease {
               }
             }
           }
+
+          conversationStream {
+            approvalBlock {
+              footer {
+                actions {
+                  never {
+                    actionSurface {
+                      filter[0].visible: .false
+                    }
+                  }
+
+                  deny {
+                    actionSurface {
+                      filter[0].visible: .false
+                    }
+                  }
+
+                  always {
+                    actionSurface {
+                      filter[0].visible: .false
+                    }
+                  }
+
+                  submit {
+                    actionSurface {
+                      filter[0].visible: .false
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      leftSidebar {
+        navScroll {
+          botsList {
+            botFirebuddy {
+              chatsRailWrap {
+                chatsRail {
+                  chatNeeds {
+                    selection {
+                      filter[0].visible: .false
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        tabsWrap {
+          seg {
+            tabBots {
+              botsLens {
+                filter[0].visible: .false
+              }
+            }
+          }
+        }
+
+        topChrome {
+          addTopPill {
+            lens {
+              filter[0].visible: .false
+            }
+          }
         }
       }
     }
-  }
-
-  notchAnchor {
-    display: .visible
   }
 }
 

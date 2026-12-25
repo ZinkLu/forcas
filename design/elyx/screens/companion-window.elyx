@@ -6,7 +6,7 @@ import "resources/assets/cursor.svg" as cursorIcon
 import "controls/traffic-lights.elyx" as trafficControls
 import "blocks/message-cards.elyx" as messages
 import "screens/companion-main.elyx" as main
-import "./ambient-pills.elyx" as pills
+import "./companion-notch-dock.elyx" as pills
 
 // Red hides the window, yellow minimizes to the notch and green toggles the centered size.
 export companionGreenHover = frame : main.companionMain {

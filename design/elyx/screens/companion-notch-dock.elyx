@@ -4,13 +4,14 @@ import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "controls/glass.elyx" as glass
 import "blocks/notch-dock.elyx" as notch
+import "resources/assets/search.svg" as searchIcon
 import "resources/assets/terminal.svg" as terminalIcon
 import "resources/assets/chart.svg" as chartIcon
 import "resources/assets/folder.svg" as folderIcon
 import "resources/assets/mail.svg" as mailIcon
 import "resources/assets/pointer.svg" as pointerIcon
-import "resources/assets/search.svg" as searchIcon
 import "resources/assets/settings.svg" as settingsIcon
+import "./companion-reorder.elyx" as windows
 
 // Notch dock scenes. The wallpaper, menu bar, Dock and camera lens are the sample desktop.
 // Forcas draws only the notch and the panel that unfolds from it.
@@ -2049,190 +2050,154 @@ export magnetMap = frame {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Dark
+// Shared desktop backdrop & detached window
 // ---------------------------------------------------------------------------------------------
-@with-context(appearance="dark")
-housingWorkersDark = frame : housingWorkers {
-  doc: .nil,
+@variants(notchPoppedOut)
+export menuPreview = frame {
   left: 2400px,
-  top: 80px
-}
+  top: 80px,
+  width: 864px,
+  height: 96px,
+  fill: [
+    {
+      linear-gradient: {
+        angle: 156deg,
+        stops: [
+          stop(0%, c.surface.backdrop-top),
+          stop(100%, c.surface.backdrop-bottom)
+        ]
+      }
+    },
+    {
+      linear-gradient: {
+        angle: 120deg,
+        stops: [
+          stop(0%, opacity(c.accent.wt-rail-2, 8%)),
+          stop(39%, opacity(c.accent.wt-rail-2, 44%)),
+          stop(45%, opacity(c.surface.shell-light, 56%)),
+          stop(48%, opacity(c.accent.wt-rail-1, 52%)),
+          stop(72%, opacity(c.accent.wt-rail-3, 12%)),
+          stop(100%, opacity(c.accent.wt-rail-3, 4%))
+        ]
+      }
+    },
+    {
+      radial-gradient: {
+        at: point(16%, 104%),
+        angle: 0deg,
+        radius: [64%, 144%],
+        stops: [
+          stop(0%, opacity(c.accent.wt-rail-2, 16%)),
+          stop(64%, opacity(c.accent.wt-rail-2, 54%)),
+          stop(66%, opacity(c.surface.shell-light, 40%)),
+          stop(80%, opacity(c.accent.wt-rail-2, 20%)),
+          stop(100%, opacity(c.accent.wt-rail-2, 0%))
+        ]
+      }
+    },
+    {
+      radial-gradient: {
+        at: point(92%, 112%),
+        angle: 0deg,
+        radius: [60%, 160%],
+        stops: [
+          stop(0%, opacity(c.accent.wt-rail-3, 8%)),
+          stop(72%, opacity(c.accent.wt-rail-1, 48%)),
+          stop(76%, opacity(c.surface.shell-light, 36%)),
+          stop(100%, opacity(c.accent.wt-rail-1, 0%))
+        ]
+      }
+    }
+  ],
+  overflow: .clip,
+  children: [menuStrip, notchAnchor],
 
-@with-context(appearance="dark")
-housingUsageDark = frame : housingUsage {
-  doc: .nil,
-  left: 2400px,
-  top: 296px
-}
+  menuStrip = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 24px,
+    layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
+    fill: {color: c.surface.menubar, opacity: 0.52},
+    padding: [0px, 16px],
+    children: [menus, menuExtras],
 
-@with-context(appearance="dark")
-menuBarAnywhereDark = frame : menuBarAnywhere {
-  doc: .nil,
-  left: 2400px,
-  top: 512px
-}
+    menus = frame {
+      layout: {stack: {align-items: .center, item-gap: 16px}},
+      children: [appMenu, menuItems],
 
-@with-context(appearance="dark")
-menuBarClearDark = frame : menuBarClear {
-  doc: .nil,
-  left: 2400px,
-  top: 840px
-}
+      appMenu = text {
+        fill: c.ink.primary,
+        contents: "Forcas",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Semibold",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
 
-@with-context(appearance="dark")
-menuBarHiddenDark = frame : menuBarHidden {
-  doc: .nil,
-  left: 2400px,
-  top: 1056px
-}
+      menuItems = text {
+        fill: c.ink.primary,
+        contents: "File    Edit    View    Window    Help",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+    }
 
-@with-context(appearance="dark")
-edgeRightDark = frame : edgeRight {
-  doc: .nil,
-  left: 2400px,
-  top: 1272px
-}
+    menuExtras = frame {
+      layout: {stack: {align-items: .center, item-gap: 12px}},
+      children: [search, time],
 
-@with-context(appearance="dark")
-edgeLeftDark = frame : edgeLeft {
-  doc: .nil,
-  left: 2400px,
-  top: 1768px
-}
+      search = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.primary,
+        contents: searchIcon
+      }
 
-@with-context(appearance="dark")
-edgeBottomDark = frame : edgeBottom {
-  doc: .nil,
-  left: 2400px,
-  top: 2264px
-}
-
-@with-context(appearance="dark")
-stickyFromHousingDark = frame : stickyFromHousing {
-  doc: .nil,
-  left: 2400px,
-  top: 2760px
-}
-
-@with-context(appearance="dark")
-stickyFromMenuBarDark = frame : stickyFromMenuBar {
-  doc: .nil,
-  left: 2400px,
-  top: 3320px
-}
-
-@with-context(appearance="dark")
-stickyFromRightEdgeDark = frame : stickyFromRightEdge {
-  doc: .nil,
-  left: 2400px,
-  top: 3880px
-}
-
-@with-context(appearance="dark")
-stickyFromBottomEdgeDark = frame : stickyFromBottomEdge {
-  doc: .nil,
-  left: 2400px,
-  top: 4440px
-}
-
-@with-context(appearance="dark")
-unfoldDark = frame : unfold {
-  doc: .nil,
-  left: 2400px,
-  top: 5000px
-}
-
-@with-context(appearance="dark")
-dockStatesDark = frame : dockStates {
-  doc: .nil,
-  left: 2400px,
-  top: 5384px
-}
-
-@with-context(appearance="dark")
-slotPagingDark = frame : slotPaging {
-  doc: .nil,
-  left: 2400px,
-  top: 5816px
-}
-
-@with-context(appearance="dark")
-dragOutDark = frame : dragOut {
-  doc: .nil,
-  left: 2400px,
-  top: 6168px,
-
-  press {
-    tile {
-      doc: .nil
+      time = text {
+        fill: c.ink.primary,
+        contents: "Mon  20:58",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.label,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
     }
   }
 
-  stretch {
-    tile {
-      doc: .nil
-    }
-  }
+  notchAnchor = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 28px,
+    layout: {stack: {justify-content: .center}},
+    children: island,
 
-  lifted {
-    tile {
-      doc: .nil
-    }
-  }
-
-  grown {
-    tile {
-      doc: .nil
-    }
-  }
-
-  preview {
-    tile {
-      doc: .nil
-    }
-  }
-
-  opened {
-    tile {
-      doc: .nil
-    }
+    island = frame : notch.menuBarNotch {}
   }
 }
 
-@with-context(appearance="dark")
-edgeDockingDark = frame : edgeDocking {
-  doc: .nil,
+export notchPoppedOut = frame : menuPreview {
+  doc: "Open at the release position. Minimize to return to the notch. The red button hides the window.",
   left: 2400px,
-  top: 6592px,
+  top: 272px,
+  width: 960px,
+  height: 752px,
+  overrides: [insert(companion, after = menuPreview.notchAnchor)],
 
-  near {
-    tile {
-      doc: .nil
-    }
+  notchAnchor {
+    display: .none
   }
 
-  taken {
-    tile {
-      doc: .nil
-    }
+  companion = frame : windows.companionPopOut {
+    doc: "Expand the panel canvas before the spring and trim it after settling. Use response 0.34 s and damping 0.86. Transparent margins pass clicks through.",
+    left: 48px,
+    top: 68px
   }
-
-  docked {
-    tile {
-      doc: .nil
-    }
-  }
-
-  slid {
-    tile {
-      doc: .nil
-    }
-  }
-}
-
-@with-context(appearance="dark")
-magnetMapDark = frame : magnetMap {
-  doc: .nil,
-  left: 2400px,
-  top: 6944px
 }

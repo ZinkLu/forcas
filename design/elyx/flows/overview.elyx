@@ -1,4 +1,3 @@
-import "screens/ambient-pills.elyx" as pillsScreen
 import "screens/companion-reorder.elyx" as dragScreen
 import "blocks/sheet-header.elyx" as headers
 import "blocks/new-task-panel.elyx" as add
@@ -64,7 +63,7 @@ morphKeyframesLight = frame : dockScreen.dragOut {
   connections[0].target: notchPoppedOutLight
 }
 
-notchPoppedOutLight = frame : pillsScreen.notchPoppedOut {
+notchPoppedOutLight = frame : dockScreen.notchPoppedOut {
   left: 5060px,
   top: 3608px,
   connections[0].label: "Open active chat",
