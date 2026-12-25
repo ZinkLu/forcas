@@ -13,12 +13,20 @@ import { Formula, math } from "./math";
 import s from "./Markdown.module.css";
 
 type Node = {
-  type: string; value?: string; tagName?: string;
-  properties?: Record<string, unknown>; data?: unknown; children?: Node[];
+  type: string;
+  value?: string;
+  tagName?: string;
+  properties?: Record<string, unknown>;
+  data?: unknown;
+  children?: Node[];
 };
 const text = (n: Node): string => n.value ?? (n.children ?? []).map(text).join("");
-const element = (tagName: string, properties: Node["properties"], children: Node[]): Node =>
-  ({ type: "element", tagName, properties, children });
+const element = (tagName: string, properties: Node["properties"], children: Node[]): Node => ({
+  type: "element",
+  tagName,
+  properties,
+  children,
+});
 const words = (value: string): Node => ({ type: "text", value });
 
 /** `> [!NOTE]` becomes a callout, as on GitHub. */
@@ -33,14 +41,21 @@ const callouts = () => (tree: Node) => {
   }
 };
 const plugins = [
-  remarkGfm, addresses, remarkCjk, [remarkMath, { singleDollarTextMath: false }], callouts,
+  remarkGfm,
+  addresses,
+  remarkCjk,
+  [remarkMath, { singleDollarTextMath: false }],
+  callouts,
 ] as Options["remarkPlugins"];
 
 /** Raw HTML shows as text, so `Array<String>` stays whole and nothing runs. Only `<br>` keeps its meaning. */
 const literal = () => (tree: Node) => {
   const walk = (n: Node) => {
-    n.children = n.children?.map(c => {
-      if (c.type !== "raw") { walk(c); return c; }
+    n.children = n.children?.map((c) => {
+      if (c.type !== "raw") {
+        walk(c);
+        return c;
+      }
       if (/^<br\s*\/?>$/i.test(c.value!)) return element("br", {}, []);
       return n === tree ? element("p", {}, [words(c.value!)]) : words(c.value!);
     });
@@ -56,10 +71,13 @@ const ink = (ledger: InkLedger) => () => (tree: Node) => {
   const chunks = ledger.update(text(tree));
   let at = 0;
   const cut = (value: string): Node[] => {
-    const start = at, end = (at += value.length), out: Node[] = [];
+    const start = at,
+      end = (at += value.length),
+      out: Node[] = [];
     let p = start;
     for (const c of chunks) {
-      const a = Math.max(c.from, p), b = Math.min(c.to, end);
+      const a = Math.max(c.from, p),
+        b = Math.min(c.to, end);
       if (a >= b) continue;
       if (a > p) out.push(words(value.slice(p - start, a - start)));
       out.push(element("span", { "data-ink": c.born }, [words(value.slice(a - start, b - start))]));
@@ -69,8 +87,11 @@ const ink = (ledger: InkLedger) => () => (tree: Node) => {
     return out;
   };
   const walk = (n: Node) => {
-    if (n.tagName === "pre") { at += text(n).length; return; }
-    n.children = n.children?.flatMap(c => {
+    if (n.tagName === "pre") {
+      at += text(n).length;
+      return;
+    }
+    n.children = n.children?.flatMap((c) => {
       if (c.type === "text") return cut(c.value!);
       walk(c);
       return [c];
@@ -88,7 +109,11 @@ const ink = (ledger: InkLedger) => () => (tree: Node) => {
 function Ink({ born, children }: { born: number; children?: ReactNode }) {
   const [delay] = useState(() => born - performance.now());
   if (delay <= -INK_MS) return children;
-  return <span className={s.ink} style={{ animationDelay: `${delay}ms` }}>{children}</span>;
+  return (
+    <span className={s.ink} style={{ animationDelay: `${delay}ms` }}>
+      {children}
+    </span>
+  );
 }
 function Bead({ born }: { born: number }) {
   const [delay] = useState(() => born - performance.now());
@@ -112,25 +137,55 @@ const components: Components = {
   a: ({ href, children }) => <Link url={href ?? ""}>{children}</Link>,
   // A picture from the web is never fetched. One from the folder of the chat comes through Swift.
   img: ({ src, alt }) => {
-    const url = String(src ?? ""), link = <Link url={url}>{alt || url}</Link>;
-    return isPath(url) && picture.test(url) ? <NamedImage path={url} alt={alt}>{link}</NamedImage> : link;
+    const url = String(src ?? ""),
+      link = <Link url={url}>{alt || url}</Link>;
+    return isPath(url) && picture.test(url) ? (
+      <NamedImage path={url} alt={alt}>
+        {link}
+      </NamedImage>
+    ) : (
+      link
+    );
   },
-  aside: ({ title, children }) => <aside className={s.callout}><b>{title}</b><div>{children}</div></aside>,
-  table: ({ children }) => <div className={s.table}><table>{children}</table></div>,
+  aside: ({ title, children }) => (
+    <aside className={s.callout}>
+      <b>{title}</b>
+      <div>{children}</div>
+    </aside>
+  ),
+  table: ({ children }) => (
+    <div className={s.table}>
+      <table>{children}</table>
+    </div>
+  ),
   code: ({ node, className, children }) =>
-    className?.includes("math-inline") ? <Formula tex={text(node as Node)} />
-      : /^https?:\/\/\S+$/i.test(text(node as Node)) ? <Link url={text(node as Node)}><code>{children}</code></Link>
-      : <code>{children}</code>,
+    className?.includes("math-inline") ? (
+      <Formula tex={text(node as Node)} />
+    ) : /^https?:\/\/\S+$/i.test(text(node as Node)) ? (
+      <Link url={text(node as Node)}>
+        <code>{children}</code>
+      </Link>
+    ) : (
+      <code>{children}</code>
+    ),
   pre: ({ node }) => {
-    const code = node?.children[0] as Node | undefined, names = (code?.properties?.className ?? []) as string[];
+    const code = node?.children[0] as Node | undefined,
+      names = (code?.properties?.className ?? []) as string[];
     if (names.includes("math-display")) return <Formula tex={text(code!)} display />;
-    const lang = names[0]?.slice("language-".length), source = code ? text(code).replace(/\n$/, "") : "";
+    const lang = names[0]?.slice("language-".length),
+      source = code ? text(code).replace(/\n$/, "") : "";
     return lang === "mermaid" ? <Diagram code={source} /> : <CodeBlock lang={lang} code={source} />;
   },
   span: ({ node, children }) => {
     const { "data-ink": born, "data-bead": bead } = (node?.properties ?? {}) as Record<string, unknown>;
     if (typeof bead === "number") return <Bead key={bead} born={bead} />;
-    return typeof born === "number" ? <Ink key={born} born={born}>{children}</Ink> : <span>{children}</span>;
+    return typeof born === "number" ? (
+      <Ink key={born} born={born}>
+        {children}
+      </Ink>
+    ) : (
+      <span>{children}</span>
+    );
   },
 };
 
@@ -159,14 +214,16 @@ const split = (source: string) => {
 /** Text marked inside the block being written stays put until it is released.
  *  Otherwise a new parse would drop the selection. */
 function useHeld(latest: string, streaming: boolean, box: { current: HTMLElement | null }) {
-  const now = useRef(latest), [held, hold] = useState<string>();
+  const now = useRef(latest),
+    [held, hold] = useState<string>();
   now.current = latest;
   useEffect(() => {
     if (!streaming && held === undefined) return;
     const check = () => {
-      const m = getSelection(), end = box.current?.lastElementChild;
+      const m = getSelection(),
+        end = box.current?.lastElementChild;
       const inside = m && !m.isCollapsed && end && (end.contains(m.anchorNode) || end.contains(m.focusNode));
-      hold(h => (inside ? h ?? now.current : undefined));
+      hold((h) => (inside ? (h ?? now.current) : undefined));
     };
     document.addEventListener("selectionchange", check);
     return () => document.removeEventListener("selectionchange", check);
@@ -178,14 +235,18 @@ function useHeld(latest: string, streaming: boolean, box: { current: HTMLElement
 /** Finished blocks keep their React element. Only the last block is parsed again. */
 type Props = { source: string; streaming?: boolean };
 export const Markdown = memo(function Markdown({ source, streaming = false }: Props) {
-  const box = useRef<HTMLDivElement>(null), shown = useHeld(source, streaming, box);
+  const box = useRef<HTMLDivElement>(null),
+    shown = useHeld(source, streaming, box);
   const blocks = useMemo(() => split(math(shown)), [shown]);
-  const ledgers = useRef<InkLedger[]>([]), inking = useLinger(streaming, INK_MS + FLUSH_MS);
+  const ledgers = useRef<InkLedger[]>([]),
+    inking = useLinger(streaming, INK_MS + FLUSH_MS);
   return (
     <div className={s.md} data-live={streaming || undefined} ref={box}>
       {blocks.map((b, i) => (
         <Block
-          key={i} source={b} tail={inking && i === blocks.length - 1}
+          key={i}
+          source={b}
+          tail={inking && i === blocks.length - 1}
           ledger={(ledgers.current[i] ??= new InkLedger())}
         />
       ))}

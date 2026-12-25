@@ -20,33 +20,68 @@ export const itemNumber = (url: string): number | null => {
 
 /** `Sources/A.swift:12`, `/srv/a.md`, `C:\\a.md` or `file:///srv/a.md`. Swift decides again, and the host has the last word. */
 export const isPath = (url: string) =>
-  /^file:\/\/[^/]*\/./i.test(url) || /^[a-z]:([\\/]|%5C)/i.test(url)
-  || (!!url && !appScheme.test(url) && !/^(#|\/\/|\\\\)/.test(url) && !/^[^/]*:(?![\d:]+(#|$))/.test(url));
+  /^file:\/\/[^/]*\/./i.test(url) ||
+  /^[a-z]:([\\/]|%5C)/i.test(url) ||
+  (!!url && !appScheme.test(url) && !/^(#|\/\/|\\\\)/.test(url) && !/^[^/]*:(?![\d:]+(#|$))/.test(url));
 
 function plainWords(children: ReactNode): string | null {
   if (typeof children === "string") return children;
-  if (Array.isArray(children) && children.every(c => typeof c === "string")) return children.join("");
+  if (Array.isArray(children) && children.every((c) => typeof c === "string")) return children.join("");
   return null;
 }
 
 function ActionLink({ title, onOpen, children }: { title: string; onOpen: () => void; children?: ReactNode }) {
   return (
     <a
-      role="link" tabIndex={0} title={title}
-      onClick={e => { e.preventDefault(); e.stopPropagation(); onOpen(); }}
-      onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); onOpen(); } }}
-    >{children}</a>
+      role="link"
+      tabIndex={0}
+      title={title}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onOpen();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          onOpen();
+        }
+      }}
+    >
+      {children}
+    </a>
   );
 }
 
 function MentionChip({ title, onOpen, children }: { title?: string; onOpen?: () => void; children?: ReactNode }) {
-  if (!onOpen) return <span className={s.mention} title={title}>{children}</span>;
+  if (!onOpen)
+    return (
+      <span className={s.mention} title={title}>
+        {children}
+      </span>
+    );
   return (
     <span
-      role="link" tabIndex={0} title={title} className={`${s.mention} ${s.mentionLink}`}
-      onClick={e => { e.preventDefault(); e.stopPropagation(); onOpen(); }}
-      onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); onOpen(); } }}
-    >{children}</span>
+      role="link"
+      tabIndex={0}
+      title={title}
+      className={`${s.mention} ${s.mentionLink}`}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onOpen();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          onOpen();
+        }
+      }}
+    >
+      {children}
+    </span>
   );
 }
 
@@ -60,8 +95,14 @@ export function Link({ url, children }: { url: string; children?: ReactNode }) {
   if (/^item:/i.test(trimmedUrl)) {
     const number = itemNumber(trimmedUrl);
     if (number === null) return <>{children}</>;
-    const jump = () => { if (!jumpToItemInStream(number)) open(); };
-    return <ActionLink title={`Go to item #${number}`} onOpen={jump}>{children}</ActionLink>;
+    const jump = () => {
+      if (!jumpToItemInStream(number)) open();
+    };
+    return (
+      <ActionLink title={`Go to item #${number}`} onOpen={jump}>
+        {children}
+      </ActionLink>
+    );
   }
   // Slack mention tokens render as plain mention chips, as in Orca.
   if (trimmedUrl.toLowerCase() === "orca-mention:") return <MentionChip>{children}</MentionChip>;
@@ -70,36 +111,78 @@ export function Link({ url, children }: { url: string; children?: ReactNode }) {
   if (chatPick) {
     const name = plainWords(children);
     const chatId = chatPick[2] ?? "";
-    const label = name !== null ? `@${name.startsWith("Bot: ") ? name.slice(5) : name} › chat ${chatId.slice(0, 6)}` : children;
-    return <MentionChip title="Open chat" onOpen={open}>{label}</MentionChip>;
+    const label =
+      name !== null ? `@${name.startsWith("Bot: ") ? name.slice(5) : name} › chat ${chatId.slice(0, 6)}` : children;
+    return (
+      <MentionChip title="Open chat" onOpen={open}>
+        {label}
+      </MentionChip>
+    );
   }
   // `[Bot: Name](bot:<botId>)`: a mention chip that opens the Bot on this host.
   const botPick = botMention.exec(trimmedUrl);
   if (botPick) {
     const name = plainWords(children);
     const label = name !== null ? `@${name.startsWith("Bot: ") ? name.slice(5) : name}` : children;
-    return <MentionChip title="Open bot" onOpen={open}>{label}</MentionChip>;
+    return (
+      <MentionChip title="Open bot" onOpen={open}>
+        {label}
+      </MentionChip>
+    );
   }
   // Bot tokens bound to another paired host stay quiet chips; Forcas cannot open them on this host.
   if (/^bot:/i.test(trimmedUrl)) return <MentionChip>{children}</MentionChip>;
 
-  if (web.test(url)) return <a href={url} title={url} onClick={e => { e.preventDefault(); open(); }}>{children}</a>;
+  if (web.test(url))
+    return (
+      <a
+        href={url}
+        title={url}
+        onClick={(e) => {
+          e.preventDefault();
+          open();
+        }}
+      >
+        {children}
+      </a>
+    );
   if (/^(?:conversation|orca):/i.test(trimmedUrl)) {
-    return <ActionLink title={decoded(trimmedUrl)} onOpen={open}>{children}</ActionLink>;
+    return (
+      <ActionLink title={decoded(trimmedUrl)} onOpen={open}>
+        {children}
+      </ActionLink>
+    );
   }
   if (!isPath(url)) return <>{children}</>;
   // Without `href`, which WebKit would complete with the place of this page inside the app.
   return (
     <a
-      role="link" tabIndex={0} title={decoded(url)} onClick={open}
-      onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); open(); } }}
-    >{children}</a>
+      role="link"
+      tabIndex={0}
+      title={decoded(url)}
+      onClick={open}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          open();
+        }
+      }}
+    >
+      {children}
+    </a>
   );
 }
-const decoded = (url: string) => { try { return decodeURI(url); } catch { return url; } };
+const decoded = (url: string) => {
+  try {
+    return decodeURI(url);
+  } catch {
+    return url;
+  }
+};
 
 /** Where a web address in plain text ends: before a space, a quote or Chinese punctuation. */
-const address = /https?:\/\/[^\s<>"'`\u3000-\u303f\uff00-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65\u2018-\u201d\u2026]+/gi;
+const address =
+  /https?:\/\/[^\s<>"'`\u3000-\u303f\uff00-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65\u2018-\u201d\u2026]+/gi;
 /** The mark that ends a sentence, and a bracket that was opened before the address, do not belong to it. */
 export function trimmed(url: string) {
   for (;;) {
@@ -116,26 +199,40 @@ export function Linked({ text }: { text: string }) {
   for (const m of text.matchAll(address)) {
     const url = trimmed(m[0]);
     if (!/^https?:\/\/./i.test(url)) continue;
-    out.push(text.slice(at, m.index), <Link key={m.index} url={url}>{url}</Link>);
+    out.push(
+      text.slice(at, m.index),
+      <Link key={m.index} url={url}>
+        {url}
+      </Link>,
+    );
     at = m.index + url.length;
   }
-  return <>{out}{text.slice(at)}</>;
+  return (
+    <>
+      {out}
+      {text.slice(at)}
+    </>
+  );
 }
 
 type Node = { type: string; url?: string; value?: string; children?: Node[] };
 /** `https://a.com，然后`: GFM ends an address only at a space, so the Chinese words after it became a part of it. */
 export const addresses = () => (tree: Node) => {
   const walk = (n: Node) => {
-    if (n.children) n.children = n.children.flatMap(c => {
-      const words = c.type === "link" && c.children?.length === 1 ? c.children[0]!.value : undefined;
-      if (words && words === c.url && /^https?:/i.test(words)) {
-        const url = trimmed(words.match(address)?.[0] ?? words);
-        if (url.length === words.length) return [c];
-        return [{ ...c, url, children: [{ type: "text", value: url }] }, { type: "text", value: words.slice(url.length) }];
-      }
-      walk(c);
-      return [c];
-    });
+    if (n.children)
+      n.children = n.children.flatMap((c) => {
+        const words = c.type === "link" && c.children?.length === 1 ? c.children[0]!.value : undefined;
+        if (words && words === c.url && /^https?:/i.test(words)) {
+          const url = trimmed(words.match(address)?.[0] ?? words);
+          if (url.length === words.length) return [c];
+          return [
+            { ...c, url, children: [{ type: "text", value: url }] },
+            { type: "text", value: words.slice(url.length) },
+          ];
+        }
+        walk(c);
+        return [c];
+      });
   };
   walk(tree);
 };

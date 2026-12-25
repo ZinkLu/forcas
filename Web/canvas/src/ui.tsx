@@ -5,28 +5,58 @@ import type { AssetKind, Badge, Choice } from "./types";
 import s from "./ui.module.css";
 
 /** A pill. The main one is dark and always stands last on the right, except in Permission cards. */
-export const Button = ({ label, primary, disabled, small, submit, onClick }: {
-  label: string; primary?: boolean; disabled?: boolean; small?: boolean; submit?: boolean; onClick?: () => void;
+export const Button = ({
+  label,
+  primary,
+  disabled,
+  small,
+  submit,
+  onClick,
+}: {
+  label: string;
+  primary?: boolean;
+  disabled?: boolean;
+  small?: boolean;
+  submit?: boolean;
+  onClick?: () => void;
 }) => (
   <button
-    type={submit ? "submit" : "button"} className={`${s.button} chrome`} disabled={disabled} onClick={onClick}
-    data-primary={primary || undefined} data-small={small || undefined}
+    type={submit ? "submit" : "button"}
+    className={`${s.button} chrome`}
+    disabled={disabled}
+    onClick={onClick}
+    data-primary={primary || undefined}
+    data-small={small || undefined}
   >
     {label}
   </button>
 );
-export const Buttons = ({ choices, small, onChoose }: {
-  choices: Choice[]; small?: boolean; onChoose: (id: string) => void;
+export const Buttons = ({
+  choices,
+  small,
+  onChoose,
+}: {
+  choices: Choice[];
+  small?: boolean;
+  onChoose: (id: string) => void;
 }) => (
   <div className={s.buttons}>
-    {choices.map(c => <Button key={c.id} {...c} small={small} onClick={() => onChoose(c.id)} />)}
+    {choices.map((c) => (
+      <Button key={c.id} {...c} small={small} onClick={() => onChoose(c.id)} />
+    ))}
   </div>
 );
 export const OpenInOrca = ({ itemId, small }: { itemId: string; small?: boolean }) => (
   <Button label="Open in Orca" small={small} onClick={() => post({ action: "openOrca", itemId })} />
 );
-export const IconButton = ({ icon, label, onClick }: {
-  icon: Parameters<typeof Glyph>[0]["name"]; label: string; onClick: () => void;
+export const IconButton = ({
+  icon,
+  label,
+  onClick,
+}: {
+  icon: Parameters<typeof Glyph>[0]["name"];
+  label: string;
+  onClick: () => void;
 }) => (
   <button type="button" className={`${s.icon} chrome`} title={label} aria-label={label} onClick={onClick}>
     <Glyph name={icon} />
@@ -42,8 +72,12 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
   }, [done]);
   return (
     <IconButton
-      icon={done ? "check" : "copy"} label={label}
-      onClick={() => { post({ action: "copy", text }); setDone(true); }}
+      icon={done ? "check" : "copy"}
+      label={label}
+      onClick={() => {
+        post({ action: "copy", text });
+        setDone(true);
+      }}
     />
   );
 }
@@ -53,7 +87,8 @@ export const Dot = ({ mark }: { mark: Badge["mark"] }) =>
   mark === "working" ? <Ring /> : <i className={s.dot} data-mark={mark} aria-hidden />;
 export const Status = ({ badge, plain }: { badge: Badge; plain?: boolean }) => (
   <span className={s.status} data-mark={badge.mark} data-plain={plain || undefined}>
-    {(badge.mark === "working" || badge.mark === "needsYou") && <Dot mark={badge.mark} />}{badge.label}
+    {(badge.mark === "working" || badge.mark === "needsYou") && <Dot mark={badge.mark} />}
+    {badge.label}
   </span>
 );
 
@@ -81,13 +116,23 @@ export function useAsset(key: string | undefined, kind: AssetKind, text?: string
 }
 
 /** The Agent's own mark in one color. Falls back to `fallback` (or `bot`) when no Harness mark applies. */
-export const Avatar = memo(function Avatar({ agent, fallbackAgent, bare, running, failed, fallback }: {
-  agent?: string; fallbackAgent?: string; bare?: boolean; running?: boolean; failed?: boolean;
+export const Avatar = memo(function Avatar({
+  agent,
+  fallbackAgent,
+  bare,
+  running,
+  failed,
+  fallback,
+}: {
+  agent?: string;
+  fallbackAgent?: string;
+  bare?: boolean;
+  running?: boolean;
+  failed?: boolean;
   fallback?: ReactNode;
 }) {
   const primary = useAsset(agent ? `agent:${agent}` : undefined, "icon", agent);
-  const secondaryKey = fallbackAgent && fallbackAgent !== agent
-    ? `agent:${fallbackAgent}` : undefined;
+  const secondaryKey = fallbackAgent && fallbackAgent !== agent ? `agent:${fallbackAgent}` : undefined;
   const secondary = useAsset(secondaryKey, "icon", secondaryKey ? fallbackAgent : undefined);
   const asset = primary.asset ?? secondary.asset;
   const maskImage = asset ? `url("${asset.src}")` : undefined;
@@ -107,12 +152,27 @@ export const Avatar = memo(function Avatar({ agent, fallbackAgent, bare, running
 });
 
 /** Title, one line below it, and what can be done. */
-export const Banner = ({ tone, title, detail, children, icon, bare }: {
-  icon?: ReactNode; tone: "needs" | "error"; title: string; detail?: string; children?: ReactNode; bare?: boolean;
+export const Banner = ({
+  tone,
+  title,
+  detail,
+  children,
+  icon,
+  bare,
+}: {
+  icon?: ReactNode;
+  tone: "needs" | "error";
+  title: string;
+  detail?: string;
+  children?: ReactNode;
+  bare?: boolean;
 }) => (
   <div className={s.banner} data-tone={tone} data-bare={bare || undefined}>
     {!bare && (icon ?? <Dot mark={tone === "error" ? "failed" : "needsYou"} />)}
-    <div className={s.body}><b>{title}</b>{detail && <small>{detail}</small>}</div>
+    <div className={s.body}>
+      <b>{title}</b>
+      {detail && <small>{detail}</small>}
+    </div>
     {children}
   </div>
 );

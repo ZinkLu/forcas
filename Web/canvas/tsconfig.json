@@ -5,11 +5,5 @@
     "jsx": "react-jsx",
     "types": ["vite/client"]
   },
-  "include": [
-    "src",
-    "code",
-    "dev-entry.ts",
-    "test/swift-samples.ts",
-    "test/action-samples.ts"
-  ]
+  "include": ["src", "code", "dev-entry.ts", "test/swift-samples.ts", "test/action-samples.ts"]
 }

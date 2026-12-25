@@ -8,12 +8,15 @@
     "shared"
   ],
   "scripts": {
+    "lint": "biome check . ../design/tools",
+    "format": "biome format --write . ../design/tools",
     "types": "npm --workspace=forcas-canvas run types",
     "test": "npm --workspace=forcas-canvas test",
     "contract": "npm --workspace=forcas-canvas run contract",
     "tokens": "node ../design/tools/tokens.mjs ../design/elyx canvas/src ../Sources/ForcasChatUI/Theme activity,alert-circle,bot,branch,chart,chat-bubble,check,chevron-right,copy,diff-file,edit,external-open,file-text,flag,fold-vertical,history,list-checks,message-square-text,minus,plug,port-globe,refresh,repo,search,server,shield,sparkles,terminal,x-close arrow-left,chevron-down,eye,eye-off,grip-vertical,laptop,layers-summary,more-dots,move-diagonal,panel-right,paperclip,plus,send-up,sidebar-toggle,text-wrap,download,upload,folder-down,folder-up,folder-open,item-waiting,item-cancelled,git-pr,file-type-archive,file-type-audio,file-type-code,file-type-config,file-type-elyx,file-type-folder,file-type-folder-open,file-type-image,file-type-javascript,file-type-json,file-type-markdown,file-type-pdf,file-type-react,file-type-shell,file-type-swift,file-type-text,file-type-typescript,file-type-unknown,file-type-video"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@elyx-design/vite-plugin-tokens": "1.0.2",
     "@types/node": "22.20.8",
     "typescript": "7.1.2",

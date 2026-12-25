@@ -11,14 +11,19 @@ import { environment, start } from "./browser.mjs";
 import { compare, read } from "./contract-core.mjs";
 import { item, rows, stack } from "./fixture.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url)), design = join(here, "../../../design/elyx/blocks");
+const here = dirname(fileURLToPath(import.meta.url)),
+  design = join(here, "../../../design/elyx/blocks");
 const at = (id, rest = "") => `[data-id=${id}] ${rest}`;
 /** [component, layer, element, notes]. `.` is the component itself, `a/b` a layer b inside a. */
 const pairs = [
   ["activity-stack#activityStack", ".", at("k0", "button")],
   ["activity-stack#activityStackFailed", "failure", at("k1", "[class*=_failed_]")],
   ["activity-stack#activityThought", "line/main/verb", at("k1", "[class*=_event_]:nth-child(1) [class*=_now_] > span")],
-  ["activity-stack#activityThought", "line/result/detail", at("k1", "[class*=_event_]:nth-child(1) [class*=_result_] small")],
+  [
+    "activity-stack#activityThought",
+    "line/result/detail",
+    at("k1", "[class*=_event_]:nth-child(1) [class*=_result_] small"),
+  ],
   ["activity-stack#activityEdit", "line/main/target", at("k1", "[class*=_event_]:nth-child(3) code")],
   ["activity-stack#activityEdit", "line/result/added", at("k1", "[class*=_event_]:nth-child(3) [class*=_add_]")],
   ["activity-stack#activityEdit", "line/result/removed", at("k1", "[class*=_event_]:nth-child(3) [class*=_del_]")],
@@ -49,13 +54,28 @@ const pairs = [
   ["message-cards#dispatchCard", "task", at("d1", "p")],
   ["message-cards#workerCallbackRow", ".", at("w1", "> div")],
   // Worker report bubble intentionally shares UserBubble surface and body typography (94134d7 / c656112).
-  ["message-cards#workerCallbackRow", "bubble", at("w1", "[class*=_report_]"), { skip: ["fill", "strokeWidth", "strokeColor"] }],
+  [
+    "message-cards#workerCallbackRow",
+    "bubble",
+    at("w1", "[class*=_report_]"),
+    { skip: ["fill", "strokeWidth", "strokeColor"] },
+  ],
   ["message-cards#workerCallbackRow", "bubble/header", at("w1", "header")],
   ["message-cards#workerCallbackRow", "bubble/header/sender", at("w1", "header b"), { skip: ["size", "line"] }],
   ["message-cards#workerCallbackRow", "bubble/header/source", at("w1", "header small")],
   ["message-cards#workerCallbackRow", "bubble/header/outcome", at("w1", "[class*=_status_]")],
-  ["message-cards#workerCallbackRow", "bubble/result/subject", at("w1", "[class*=_said_] b"), { skip: ["size", "line"] }],
-  ["message-cards#workerCallbackRow", "bubble/result/summary", at("w1", "[class*=_said_] p"), { skip: ["size", "line"] }],
+  [
+    "message-cards#workerCallbackRow",
+    "bubble/result/subject",
+    at("w1", "[class*=_said_] b"),
+    { skip: ["size", "line"] },
+  ],
+  [
+    "message-cards#workerCallbackRow",
+    "bubble/result/summary",
+    at("w1", "[class*=_said_] p"),
+    { skip: ["size", "line"] },
+  ],
   ["message-cards#workerCallbackRow", "bubble/attachment", at("w1", "[class*=_file_]")],
   ["message-cards#workerCallbackRow", "avatar", at("w1", "[class*=_avatar_]")],
   ["message-cards#workerCallbackBlocked", "bubble/header/outcome", at("w3", "[class*=_status_]")],
@@ -78,8 +98,18 @@ const pairs = [
   ["message-cards#turnStopped", "outcome", at("n2", "[class*=_notice_]")],
   ["message-cards#turnWorking", "workingBar/statusTxt", at("live", "b")],
   ["message-cards#turnWorking", "duration", at("live", "small")],
-  ["message-cards#imageReference", "media", at("i0", "button"), { skip: ["fill", "left", "right", "gap", "strokeWidth", "strokeColor"] }],
-  ["message-cards#imageReference", "others/missing", at("m2", "[class*=_images_] button"), { skip: ["strokeWidth", "strokeColor"] }],
+  [
+    "message-cards#imageReference",
+    "media",
+    at("i0", "button"),
+    { skip: ["fill", "left", "right", "gap", "strokeWidth", "strokeColor"] },
+  ],
+  [
+    "message-cards#imageReference",
+    "others/missing",
+    at("m2", "[class*=_images_] button"),
+    { skip: ["strokeWidth", "strokeColor"] },
+  ],
   ["decision-cards#taskItemCard", ".", at("t1", "form")],
   ["decision-cards#taskItemCard", "heading", at("t1", "[class*=_heading_]")],
   ["decision-cards#taskItemCard", "heading/top/name/title", at("t1", "header b")],
@@ -116,7 +146,7 @@ const deep = (n, name) => {
   }
 };
 const layer = (tree, path) => (path === "." ? tree : path.split("/").reduce((n, name) => n && deep(n, name), tree));
-const components = [...new Set(pairs.map(p => p[0]))];
+const components = [...new Set(pairs.map((p) => p[0]))];
 const elyx = async (component, appearance) => {
   const [file, ref] = component.split("#");
   const args = ["tree", `${file}.elyx`, "--ref", ref, "--depth", "full", "--context", `appearance=${appearance}`];
@@ -125,34 +155,65 @@ const elyx = async (component, appearance) => {
 };
 /** A few at a time, so the design tool never takes the whole computer. */
 async function each(list, work) {
-  const rest = [...list.entries()], out = [];
-  await Promise.all(Array.from({ length: Math.min(6, cpus().length) }, async () => {
-    for (let next = rest.shift(); next; next = rest.shift()) out[next[0]] = await work(next[1]);
-  }));
+  const rest = [...list.entries()],
+    out = [];
+  await Promise.all(
+    Array.from({ length: Math.min(6, cpus().length) }, async () => {
+      for (let next = rest.shift(); next; next = rest.shift()) out[next[0]] = await work(next[1]);
+    }),
+  );
   return out;
 }
 
-const wrong = [], sample = [
-  stack("k0", { steps: stack("k").steps.slice(0, 3).map(s => ({ ...s, state: undefined })) }),
-  ...rows, { kind: "images", id: "i0", images: [{ alt: "One" }] }, { ...item, id: "t3", uid: "u3", questionId: "e3" },
-  { ...rows.find(r => r.id === "w1"), id: "w3", badge: { label: "Blocked", mark: "failed" } },
-  { kind: "notice", id: "n2", icon: "check", text: "Stopped after 8s" },
-];
+const wrong = [],
+  sample = [
+    stack("k0", {
+      steps: stack("k")
+        .steps.slice(0, 3)
+        .map((s) => ({ ...s, state: undefined })),
+    }),
+    ...rows,
+    { kind: "images", id: "i0", images: [{ alt: "One" }] },
+    { ...item, id: "t3", uid: "u3", questionId: "e3" },
+    { ...rows.find((r) => r.id === "w1"), id: "w3", badge: { label: "Blocked", mark: "failed" } },
+    { kind: "notice", id: "n2", icon: "check", text: "Stopped after 8s" },
+  ];
 const run = await start();
 let values = 0;
 for (const theme of ["light", "dark"]) {
   const page = await run.open({ height: 5200, reducedMotion: "reduce" });
-  const [trees] = await Promise.all([each(components, c => elyx(c, theme)), (async () => {
-    await page.apply({
-      op: "reset", rows: sample,
-      open: ["k1", "step:s1", "step:s3", "step:s4", "c1", "o1", "activity:c1", "activity:r1", "activity:o1", "activity:n2"],
-      older: true,
-    }, environment(theme));
-    await page.click("[data-id=t3] label");
-    await page.mouse.move(0, 0);
-    await page.waitForTimeout(300);
-  })()]);
-  const seen = await page.evaluate(read, pairs.map(p => p[2]));
+  const [trees] = await Promise.all([
+    each(components, (c) => elyx(c, theme)),
+    (async () => {
+      await page.apply(
+        {
+          op: "reset",
+          rows: sample,
+          open: [
+            "k1",
+            "step:s1",
+            "step:s3",
+            "step:s4",
+            "c1",
+            "o1",
+            "activity:c1",
+            "activity:r1",
+            "activity:o1",
+            "activity:n2",
+          ],
+          older: true,
+        },
+        environment(theme),
+      );
+      await page.click("[data-id=t3] label");
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(300);
+    })(),
+  ]);
+  const seen = await page.evaluate(
+    read,
+    pairs.map((p) => p[2]),
+  );
   pairs.forEach(([component, path, selector, notes], i) => {
     const node = layer(trees[components.indexOf(component)], path);
     if (!node || !seen[i]) return wrong.push(`${component} ${path}: no such ${node ? `element ${selector}` : "layer"}`);
@@ -168,12 +229,15 @@ await run.stop();
 // Design to code and back: every comment names something that exists, every pair has its comment.
 const source = join(here, "../src");
 const named = new Set();
-for (const file of readdirSync(source).filter(f => f.endsWith(".tsx"))) {
-  for (const [, board, names] of readFileSync(join(source, file), "utf8").matchAll(/^\/\/ elyx: blocks\/([\w-]+)\.elyx(.*)$/gm)) {
+for (const file of readdirSync(source).filter((f) => f.endsWith(".tsx"))) {
+  for (const [, board, names] of readFileSync(join(source, file), "utf8").matchAll(
+    /^\/\/ elyx: blocks\/([\w-]+)\.elyx(.*)$/gm,
+  )) {
     const text = readFileSync(join(design, `${board}.elyx`), "utf8");
     for (const [, name] of names.matchAll(/#(\w+)/g)) {
       named.add(`${board}#${name}`);
-      if (!new RegExp(`^(export )?${name} = `, "m").test(text)) wrong.push(`${file} names ${board}#${name}, which is not in the design`);
+      if (!new RegExp(`^(export )?${name} = `, "m").test(text))
+        wrong.push(`${file} names ${board}#${name}, which is not in the design`);
     }
   }
 }

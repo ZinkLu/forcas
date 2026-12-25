@@ -5,11 +5,14 @@ const loading = new Map<string, Promise<void>>();
 export function script(src: string) {
   const known = loading.get(src);
   if (known) return known;
-  const load = new Promise<void>(done => {
+  const load = new Promise<void>((done) => {
     const e = document.createElement("script");
     e.src = src;
     e.onload = () => done();
-    e.onerror = () => { loading.delete(src); done(); };
+    e.onerror = () => {
+      loading.delete(src);
+      done();
+    };
     document.head.append(e);
   });
   loading.set(src, load);

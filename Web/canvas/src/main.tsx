@@ -19,57 +19,103 @@ import type { Batch, ForcasGlobal, Row } from "./types";
 
 function body(r: Row, rail = false): ReactNode {
   switch (r.kind) {
-    case "user": return <UserBubble id={r.id} m={r} />;
+    case "user":
+      return <UserBubble id={r.id} m={r} />;
     case "answer":
-      return <><Markdown source={r.markdown} streaming={r.streaming} />{!!r.images?.length && <Images images={r.images} />}</>;
-    case "stack": return <ActivityStack strip={r} live={r.live} />;
-    case "taskItem": return <TaskItemCard id={r.id} m={r} />;
-    case "approval": return <ApprovalCard id={r.id} m={r} />;
-    case "question": return <QuestionCard id={r.id} m={r} />;
-    case "receipt": return <ReceiptLine id={r.id} m={r} live={r.live} rail={rail} />;
-    case "dispatch": return <DispatchCard id={r.id} m={r} rail={rail} />;
-    case "report": return <WorkerReport id={r.id} m={r} />;
-    case "subagent": return <SubagentRow m={r} rail={rail} />;
-    case "visual": return <PreviewTrigger p={r} rail={rail} />;
-    case "divider": return <DividerLine m={r} />;
-    case "changes": return <ChangesStrip id={r.id} m={r} rail={rail} />;
-    case "notice": return <NoticeLine m={r} rail={rail} />;
+      return (
+        <>
+          <Markdown source={r.markdown} streaming={r.streaming} />
+          {!!r.images?.length && <Images images={r.images} />}
+        </>
+      );
+    case "stack":
+      return <ActivityStack strip={r} live={r.live} />;
+    case "taskItem":
+      return <TaskItemCard id={r.id} m={r} />;
+    case "approval":
+      return <ApprovalCard id={r.id} m={r} />;
+    case "question":
+      return <QuestionCard id={r.id} m={r} />;
+    case "receipt":
+      return <ReceiptLine id={r.id} m={r} live={r.live} rail={rail} />;
+    case "dispatch":
+      return <DispatchCard id={r.id} m={r} rail={rail} />;
+    case "report":
+      return <WorkerReport id={r.id} m={r} />;
+    case "subagent":
+      return <SubagentRow m={r} rail={rail} />;
+    case "visual":
+      return <PreviewTrigger p={r} rail={rail} />;
+    case "divider":
+      return <DividerLine m={r} />;
+    case "changes":
+      return <ChangesStrip id={r.id} m={r} rail={rail} />;
+    case "notice":
+      return <NoticeLine m={r} rail={rail} />;
     case "card":
-      if (isAgentMail(r)) return <WorkerReport id={r.id} m={{
-        label: "Agent mail", name: r.title.split(" · ").slice(1).join(" · ") || "Agent",
-        agent: r.agent, text: r.lines.join("\n"), badge: r.state, chips: [], older: [],
-      }} />;
+      if (isAgentMail(r))
+        return (
+          <WorkerReport
+            id={r.id}
+            m={{
+              label: "Agent mail",
+              name: r.title.split(" · ").slice(1).join(" · ") || "Agent",
+              agent: r.agent,
+              text: r.lines.join("\n"),
+              badge: r.state,
+              chips: [],
+              older: [],
+            }}
+          />
+        );
       return <CardLine id={r.id} m={r} rail={rail} />;
-    case "attention": return <AttentionCard id={r.id} m={r} rail={rail} />;
-    case "images": return <Images images={r.images} />;
-    case "working": return <WorkingLine m={r} />;
+    case "attention":
+      return <AttentionCard id={r.id} m={r} rail={rail} />;
+    case "images":
+      return <Images images={r.images} />;
+    case "working":
+      return <WorkingLine m={r} />;
   }
 }
-const View = memo(({ r }: { r: Row }) => <div className="row" data-row data-id={r.id} data-kind={r.kind}>{body(r)}</div>);
+const View = memo(({ r }: { r: Row }) => (
+  <div className="row" data-row data-id={r.id} data-kind={r.kind}>
+    {body(r)}
+  </div>
+));
 
-const Run = memo(function Run({ rows }: { rows: Row[] }) {
-  const first = rows[0]!;
-  if (rows.length === 1 && first.kind === "stack") return <ActivityStack strip={first} live={first.live} />;
-  return <ActivityStack strip={timeline(rows)} live={first.live} renderRow={body} />;
-}, (a, b) => a.rows.length === b.rows.length && a.rows.every((r, i) => r === b.rows[i]));
+const Run = memo(
+  function Run({ rows }: { rows: Row[] }) {
+    const first = rows[0]!;
+    if (rows.length === 1 && first.kind === "stack") return <ActivityStack strip={first} live={first.live} />;
+    return <ActivityStack strip={timeline(rows)} live={first.live} renderRow={body} />;
+  },
+  (a, b) => a.rows.length === b.rows.length && a.rows.every((r, i) => r === b.rows[i]),
+);
 
 let end: ReturnType<typeof follow>;
 let wheel: ReturnType<typeof createSmoothWheel> | undefined;
 let tailControl: Parameters<typeof apply>[1];
 function App() {
   const { rows, waiting, said } = useSyncExternalStore(store.sub, store.get);
-  const box = useRef<HTMLDivElement>(null), stream = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null),
+    stream = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
-    const f = follow(box.current!, stream.current!, show => post({ action: "latest", show }), loadOlderAtTop);
+    const f = follow(box.current!, stream.current!, (show) => post({ action: "latest", show }), loadOlderAtTop);
     end = f;
     tail.stop = f.stop;
     const glide = createSmoothWheel(box.current!, f.wheelBy);
     wheel = glide;
     tailControl = {
       ...f,
-      suspend: () => { glide.suspend(); f.suspend(); },
-      resume: () => { f.resume(); glide.resume(); },
+      suspend: () => {
+        glide.suspend();
+        f.suspend();
+      },
+      resume: () => {
+        f.resume();
+        glide.resume();
+      },
     };
     return () => {
       glide.dispose();
@@ -81,11 +127,14 @@ function App() {
     <>
       <div id="scroll" ref={box}>
         <div id="stream" ref={stream}>
-          {runs(waiting ? rows.slice(waiting) : rows).map(r => "rows" in r
-            ? <Run key={r.rows[0]!.id} {...r} /> : <View key={r.id} r={r} />)}
+          {runs(waiting ? rows.slice(waiting) : rows).map((r) =>
+            "rows" in r ? <Run key={r.rows[0]!.id} {...r} /> : <View key={r.id} r={r} />,
+          )}
         </div>
       </div>
-      <div id="said" role="status" aria-live="polite">{said}</div>
+      <div id="said" role="status" aria-live="polite">
+        {said}
+      </div>
     </>
   );
 }
@@ -94,7 +143,6 @@ function App() {
 flushSync(() => createRoot(document.getElementById("root")!).render(<App />));
 const forcasGlobal: ForcasGlobal = {
   apply: (m: Batch) => apply(m, tailControl),
-  wheel: (dx: number, dy: number, x: number, y: number, shift = false) =>
-    wheel?.nativeWheel(dx, dy, x, y, shift),
+  wheel: (dx: number, dy: number, x: number, y: number, shift = false) => wheel?.nativeWheel(dx, dy, x, y, shift),
 };
 window.forcas = forcasGlobal;

@@ -21,16 +21,29 @@ export type State = {
   theme: "light" | "dark";
 };
 let state: State = { rows: [], waiting: 0, older: "none", said: "", theme: "light" };
-let session = "", rev = -1, opened = new Set<string>();
-let backgrounded = false, motionPaused = false, compactMode = false;
+let session = "",
+  rev = -1,
+  opened = new Set<string>();
+let backgrounded = false,
+  motionPaused = false,
+  compactMode = false;
 let lastOlderAttemptAt = 0;
-let assets = new Map<string, Asset>(), wanted = new Set<string>();
+let assets = new Map<string, Asset>(),
+  wanted = new Set<string>();
 const subs = new Set<() => void>();
-const wake = () => subs.forEach(f => f());
-const set = (next: Partial<State>) => { state = { ...state, ...next }; wake(); };
+const wake = () => subs.forEach((f) => f());
+const set = (next: Partial<State>) => {
+  state = { ...state, ...next };
+  wake();
+};
 export const store = {
   get: () => state,
-  sub: (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; },
+  sub: (f: () => void) => {
+    subs.add(f);
+    return () => {
+      subs.delete(f);
+    };
+  },
   asset: (key: string) => assets.get(key),
   /** Several rows can show the same picture. It is asked for once. */
   want: (key: string, kind: AssetKind, text?: string) => {
@@ -87,16 +100,16 @@ const fill = () => {
 };
 
 const place = (list: Row[], row: Row, after?: string) => {
-  const old = list.find(r => r.id === row.id);
-  if (old) return list.map(r => (r === old ? { ...row, live: old.live } : r));
-  const at = after === undefined ? list.length : list.findIndex(r => r.id === after) + 1;
+  const old = list.find((r) => r.id === row.id);
+  if (old) return list.map((r) => (r === old ? { ...row, live: old.live } : r));
+  const at = after === undefined ? list.length : list.findIndex((r) => r.id === after) + 1;
   return [...list.slice(0, at), { ...row, live: true }, ...list.slice(at)];
 };
 /** These rows change their height at one stroke, so the rows below slide. */
 const folding = new Set<Row["kind"]>(["taskItem", "approval", "question", "receipt", "attention"]);
 
 const news = (old: Row[], next: Row[]) => {
-  const known = new Map(old.map(r => [r.id, r]));
+  const known = new Map(old.map((r) => [r.id, r]));
   const said: string[] = [];
   for (const row of next) {
     const was = known.get(row.id);
@@ -111,21 +124,30 @@ const news = (old: Row[], next: Row[]) => {
 };
 
 type Tail = {
-  snap(): void; jump(): void; stop(): void;
+  snap(): void;
+  jump(): void;
+  stop(): void;
   insets?(top: number, bottom: number, instant?: boolean): void;
-  suspend?(): void; resume?(): void; snapToEnd?(): void;
-  beforeLayoutChange?(): void; afterLayoutChange?(): void;
+  suspend?(): void;
+  resume?(): void;
+  snapToEnd?(): void;
+  beforeLayoutChange?(): void;
+  afterLayoutChange?(): void;
 };
 /** Swift owns the order. A gap in `rev`, or text of another length, asks for a full reset instead of guessing.
  *  `tail` is what follow() returns. */
 export function apply(m: Batch, tail: Tail) {
-  const has = (...kinds: Op["op"][]) => m.ops.some(o => kinds.includes(o.op));
-  const first = m.ops[0], reset = first?.op === "reset" ? first : undefined;
+  const has = (...kinds: Op["op"][]) => m.ops.some((o) => kinds.includes(o.op));
+  const first = m.ops[0],
+    reset = first?.op === "reset" ? first : undefined;
   if (!reset && m.session === session && m.rev <= rev) return;
-  const resync = () => { post({ action: "resync", session: m.session }); };
+  const resync = () => {
+    post({ action: "resync", session: m.session });
+  };
   if (!reset && (m.session !== session || m.rev !== rev + 1)) return resync();
 
-  let next = state.rows, { waiting, older, theme } = state;
+  let next = state.rows,
+    { waiting, older, theme } = state;
   let inset: { top: number; bottom: number } | undefined;
   let nextBackground: boolean | undefined;
   let layoutChanged = false;
@@ -142,17 +164,17 @@ export function apply(m: Batch, tail: Tail) {
       waiting = waiting ? waiting + o.rows.length : before(next, o.rows.length);
       older = o.failed ? "failed" : o.older ? "more" : "none";
     } else if (o.op === "remove") {
-      const at = next.findIndex(r => r.id === o.id);
+      const at = next.findIndex((r) => r.id === o.id);
       if (at >= 0 && at < waiting) waiting--;
-      next = next.filter(r => r.id !== o.id);
+      next = next.filter((r) => r.id !== o.id);
     } else if (o.op === "upsert") {
       const size = next.length;
       next = place(next, o.row, o.after);
-      if (next.length > size && next.findIndex(r => r.id === o.row.id) < waiting) waiting++;
+      if (next.length > size && next.findIndex((r) => r.id === o.row.id) < waiting) waiting++;
     } else if (o.op === "append") {
-      const row = next.find(r => r.id === o.id);
+      const row = next.find((r) => r.id === o.id);
       if (row?.kind !== "answer" || row.markdown.length !== o.base) return resync();
-      next = next.map(r => (r === row ? { ...row, markdown: row.markdown + o.text } : r));
+      next = next.map((r) => (r === row ? { ...row, markdown: row.markdown + o.text } : r));
     } else if (o.op === "asset") {
       pictures.set(o.key, o.src === null ? null : { src: o.src, width: o.width, height: o.height });
     } else if (o.op === "environment") {
@@ -168,7 +190,7 @@ export function apply(m: Batch, tail: Tail) {
       const flags = {
         contrast: contrast ? "more" : "",
         material: solid ? "solid" : "",
-        motion: (paused || backgrounded) ? "off" : "",
+        motion: paused || backgrounded ? "off" : "",
         compact: compactMode ? "true" : "",
       };
       Object.assign(document.documentElement.dataset, { theme, ...flags });
@@ -192,21 +214,22 @@ export function apply(m: Batch, tail: Tail) {
   session = m.session;
   rev = m.rev;
 
-  const target = m.ops.find(o => o.op === "reveal" || o.op === "focus");
-  if (target && "id" in target && next.findIndex(r => r.id === target.id) < waiting) waiting = 0;
+  const target = m.ops.find((o) => o.op === "reveal" || o.op === "focus");
+  if (target && "id" in target && next.findIndex((r) => r.id === target.id) < waiting) waiting = 0;
   const notify = () => set({ rows: next, waiting, older, theme, said: said || state.said });
   const { rows } = state;
   const changed = next !== rows || older !== state.older || theme !== state.theme || pictures.size > 0;
-  if (reset || target) flushSync(notify);                 // committed in DOM before we position it
+  if (reset || target)
+    flushSync(notify); // committed in DOM before we position it
   else if (has("prepend") || waiting !== state.waiting) {
     // Older rows arrive above the reader: stop chasing the tail and compensate the scroll offset.
     if (prependRows) tail.stop();
     hold(notify);
   } else if (nextBackground === false && changed) flushSync(notify);
-  else if (has("remove") || m.ops.some(o => o.op === "upsert" && folding.has(o.row.kind))) shift(notify);
+  else if (has("remove") || m.ops.some((o) => o.op === "upsert" && folding.has(o.row.kind))) shift(notify);
   else if (changed) notify();
   if (target && "id" in target) {
-    const row = [...document.querySelectorAll<HTMLElement>("[data-id]")].find(e => e.dataset.id === target.id);
+    const row = [...document.querySelectorAll<HTMLElement>("[data-id]")].find((e) => e.dataset.id === target.id);
     if (target.op === "reveal") {
       tail.stop();
       row?.scrollIntoView({ block: "center" });
@@ -227,7 +250,9 @@ export function apply(m: Batch, tail: Tail) {
   if (has("latest")) tail.jump();
   if (!backgrounded) {
     fill();
-    const atSession = session, atRev = rev, isTarget = !!target;
+    const atSession = session,
+      atRev = rev,
+      isTarget = !!target;
     if (reset) {
       // Ready-and-positioned handshake: two frames after commit, still at the target place and not superseded.
       requestAnimationFrame(() => {

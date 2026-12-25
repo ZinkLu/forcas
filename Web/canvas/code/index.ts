@@ -33,20 +33,32 @@ const swiftMode: typeof swift = {
     return stream.peek() === "(" ? "variableName.function" : kind;
   },
 };
-const shellLanguage = StreamLanguage.define(shell), pythonLanguage = StreamLanguage.define(python);
+const shellLanguage = StreamLanguage.define(shell),
+  pythonLanguage = StreamLanguage.define(python);
 const languages: Record<string, Language> = {
-  swift: StreamLanguage.define(swiftMode), json: StreamLanguage.define(json),
-  python: pythonLanguage, py: pythonLanguage,
-  sh: shellLanguage, bash: shellLanguage, zsh: shellLanguage,
-  js: javascriptLanguage, ts: typescriptLanguage, tsx: tsxLanguage, jsx: tsxLanguage,
+  swift: StreamLanguage.define(swiftMode),
+  json: StreamLanguage.define(json),
+  python: pythonLanguage,
+  py: pythonLanguage,
+  sh: shellLanguage,
+  bash: shellLanguage,
+  zsh: shellLanguage,
+  js: javascriptLanguage,
+  ts: typescriptLanguage,
+  tsx: tsxLanguage,
+  jsx: tsxLanguage,
 };
 
 function highlight(code: string, lang = "") {
-  const language = languages[lang.toLowerCase()], out: [text: string, role: string][] = [];
+  const language = languages[lang.toLowerCase()],
+    out: [text: string, role: string][] = [];
   if (!language) return [[code, ""]];
   highlightCode(
-    code, language.parser.parse(code), roles,
-    (text, role) => out.push([text, role]), () => out.push(["\n", ""]),
+    code,
+    language.parser.parse(code),
+    roles,
+    (text, role) => out.push([text, role]),
+    () => out.push(["\n", ""]),
   );
   return out;
 }

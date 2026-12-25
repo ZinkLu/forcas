@@ -9,22 +9,23 @@ let slides: Animation[] = [];
 export function shift(update: () => void, ms = 220) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return update();
   const rows = [...document.querySelectorAll<HTMLElement>("[data-row]")];
-  const boxes = () => rows.map(r => r.getBoundingClientRect());
-  const before = boxes();                                    // includes a slide that is still running
+  const boxes = () => rows.map((r) => r.getBoundingClientRect());
+  const before = boxes(); // includes a slide that is still running
   flushSync(update);
-  slides.forEach(a => a.cancel());
+  slides.forEach((a) => a.cancel());
   const after = boxes();
   slides = rows.flatMap((r, i) => {
     const dy = before[i]!.top - after[i]!.top;
-    const seen = near(before[i]!) || near(after[i]!);        // closing a long list brings rows back from far below
+    const seen = near(before[i]!) || near(after[i]!); // closing a long list brings rows back from far below
     if (!r.isConnected || !seen || Math.abs(dy) < 0.5) return [];
     return r.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], {
-      duration: ms, easing: "cubic-bezier(.22, 1, .36, 1)",
+      duration: ms,
+      easing: "cubic-bezier(.22, 1, .36, 1)",
     });
   });
   // The list's CSS animation and these slides must share one start time,
   // taken in the frame that first paints them.
-  const fresh = document.getAnimations().filter(a => a.pending);
+  const fresh = document.getAnimations().filter((a) => a.pending);
   requestAnimationFrame(() => {
     const start = document.timeline.currentTime;
     for (const a of fresh) if (a.playState !== "idle") a.startTime = start;
@@ -35,7 +36,7 @@ export function shift(update: () => void, ms = 220) {
  *  so the scroller moves by the same amount. */
 export function hold(update: () => void) {
   const box = document.querySelector("#scroll")!;
-  const row = [...box.querySelectorAll("[data-row]")].find(r => r.getBoundingClientRect().bottom > 0);
+  const row = [...box.querySelectorAll("[data-row]")].find((r) => r.getBoundingClientRect().bottom > 0);
   const top = row?.getBoundingClientRect().top ?? 0;
   const before = box.scrollTop;
   flushSync(update);

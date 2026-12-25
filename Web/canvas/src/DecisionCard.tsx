@@ -8,12 +8,15 @@ import type { Approval, Question, Receipt, TaskItem } from "./types";
 import { Buttons, Button, Dot, OpenInOrca } from "./ui";
 import s from "./DecisionCard.module.css";
 
-const Head = ({ icon, title, number, busy }: {
-  icon: EventIcon; title: string; number?: string; busy?: boolean;
-}) => (
+const Head = ({ icon, title, number, busy }: { icon: EventIcon; title: string; number?: string; busy?: boolean }) => (
   <header className={s.head}>
-    <EventGlyph running={busy} name={icon} tone="ink-primary" /><b>{title}</b>{number && <small>{number}</small>}
-    <span className={s.status}><Dot mark={busy ? "working" : "needsYou"} />{busy ? "Submitting…" : "Needs You"}</span>
+    <EventGlyph running={busy} name={icon} tone="ink-primary" />
+    <b>{title}</b>
+    {number && <small>{number}</small>}
+    <span className={s.status}>
+      <Dot mark={busy ? "working" : "needsYou"} />
+      {busy ? "Submitting…" : "Needs You"}
+    </span>
   </header>
 );
 
@@ -28,16 +31,26 @@ export const TaskItemCard = memo(function TaskItemCard({ id, m }: { id: string; 
           <Head icon="clipboard-list" title={m.title} number={`#${m.number}`} />
           <p className={s.prompt}>{m.asks[0]?.prompt}</p>
         </div>
-        <footer className={s.foot}><small>{m.note}</small><OpenInOrca itemId={id} /></footer>
+        <footer className={s.foot}>
+          <small>{m.note}</small>
+          <OpenInOrca itemId={id} />
+        </footer>
       </div>
     );
   }
   const draft = `${m.uid}:${m.questionId}`;
   return (
     <Form
-      key={draft} draft={draft} icon="clipboard-list" title={m.title} number={`#${m.number}`} asks={m.asks}
-      phase={m.phase} note={m.note} waiting={m.waiting}
-      onSubmit={answers => post({ action: "answerItem", uid: m.uid, questionId: m.questionId, answers })}
+      key={draft}
+      draft={draft}
+      icon="clipboard-list"
+      title={m.title}
+      number={`#${m.number}`}
+      asks={m.asks}
+      phase={m.phase}
+      note={m.note}
+      waiting={m.waiting}
+      onSubmit={(answers) => post({ action: "answerItem", uid: m.uid, questionId: m.questionId, answers })}
     />
   );
 });
@@ -49,7 +62,10 @@ export const QuestionCard = memo(function QuestionCard({ id, m }: { id: string; 
     return (
       <div className={s.card}>
         <Head icon="circle-help" title={first?.prompt ?? "Question"} />
-        <footer className={s.foot}><small>{m.note}</small><OpenInOrca itemId={id} /></footer>
+        <footer className={s.foot}>
+          <small>{m.note}</small>
+          <OpenInOrca itemId={id} />
+        </footer>
       </div>
     );
   }
@@ -57,12 +73,25 @@ export const QuestionCard = memo(function QuestionCard({ id, m }: { id: string; 
 });
 function Asked({ id, m }: { id: string; m: Question }) {
   // One question is its own title. Several share the header line.
-  const one = m.asks.length === 1 ? m.asks[0]!.prompt : m.asks[0]!.header ?? "Questions";
+  const one = m.asks.length === 1 ? m.asks[0]!.prompt : (m.asks[0]!.header ?? "Questions");
   return (
     <Form
-      draft={id} icon="circle-help" title={one} asks={m.asks} phase={m.phase} note={m.note}
-      extra={m.cancel && <Button label="Cancel" disabled={m.phase === "submitting"} onClick={() => post({ action: "cancelPrompt", itemId: id })} />}
-      onSubmit={answers => post({ action: "answerQuestion", itemId: id, answers })}
+      draft={id}
+      icon="circle-help"
+      title={one}
+      asks={m.asks}
+      phase={m.phase}
+      note={m.note}
+      extra={
+        m.cancel && (
+          <Button
+            label="Cancel"
+            disabled={m.phase === "submitting"}
+            onClick={() => post({ action: "cancelPrompt", itemId: id })}
+          />
+        )
+      }
+      onSubmit={(answers) => post({ action: "answerQuestion", itemId: id, answers })}
     />
   );
 }
@@ -77,16 +106,24 @@ export const ApprovalCard = memo(({ id, m }: { id: string; m: Approval }) => {
         <Head icon={icon} title={m.title} busy={busy} />
         {m.prompt && <p className={s.why}>{m.prompt}</p>}
       </div>
-      {m.code.map((c, i) => <pre key={i} className={s.code} data-mono={c.mono || undefined}>{c.text}</pre>)}
-      {m.notes.map((n, i) => <small key={i}>{n}</small>)}
+      {m.code.map((c, i) => (
+        <pre key={i} className={s.code} data-mono={c.mono || undefined}>
+          {c.text}
+        </pre>
+      ))}
+      {m.notes.map((n, i) => (
+        <small key={i}>{n}</small>
+      ))}
       <footer className={s.foot}>
         {m.phase !== "host" && (
           <div className={s.choices}>
             <Buttons
-              choices={busy ? m.choices.map(c => ({ ...c, disabled: true })) : m.choices}
-              onChoose={optionId => post({ action: "decide", itemId: id, optionId })}
+              choices={busy ? m.choices.map((c) => ({ ...c, disabled: true })) : m.choices}
+              onChoose={(optionId) => post({ action: "decide", itemId: id, optionId })}
             />
-            {m.cancel && <Button label="Cancel" disabled={busy} onClick={() => post({ action: "cancelPrompt", itemId: id })} />}
+            {m.cancel && (
+              <Button label="Cancel" disabled={busy} onClick={() => post({ action: "cancelPrompt", itemId: id })} />
+            )}
           </div>
         )}
         <small>{m.note}</small>
@@ -98,32 +135,52 @@ export const ApprovalCard = memo(({ id, m }: { id: string; m: Approval }) => {
 
 // elyx: blocks/decision-cards.elyx#approvalReceipt, #questionReceipt, #taskItemAnswered, #taskItemAnsweredOpen
 export const ReceiptLine = memo(({ id, m, live, rail }: { id: string; m: Receipt; live?: boolean; rail?: boolean }) => {
-  const [open, setOpen] = useState(false), line = useRef<HTMLButtonElement>(null), many = !!m.lines?.length;
+  const [open, setOpen] = useState(false),
+    line = useRef<HTMLButtonElement>(null),
+    many = !!m.lines?.length;
   useEffect(() => {
     forget(id);
     // The form is gone, so focus moves to the line that took its place.
-    if (live && document.hasFocus() && document.activeElement === document.body) line.current?.focus({ preventScroll: true });
+    if (live && document.hasFocus() && document.activeElement === document.body)
+      line.current?.focus({ preventScroll: true });
   }, [id, live]);
   return (
     <div className={s.answered} data-rail={rail || undefined}>
       <button
-        type="button" ref={line} className={`${s.receipt} ${live ? s.fold : ""}`} aria-expanded={many ? open : undefined}
+        type="button"
+        ref={line}
+        className={`${s.receipt} ${live ? s.fold : ""}`}
+        aria-expanded={many ? open : undefined}
         onClick={() => many && fold(() => setOpen(!open))}
       >
-        {!rail && <EventGlyph name={receiptIcon(m)} />}<span>{m.lead}</span>{m.strong && <b>{m.strong}</b>}{m.code && <code>{m.code}</code>}
-        {m.time && <small>{m.time}</small>}{many && <Glyph name="chevron-right" />}
+        {!rail && <EventGlyph name={receiptIcon(m)} />}
+        <span>{m.lead}</span>
+        {m.strong && <b>{m.strong}</b>}
+        {m.code && <code>{m.code}</code>}
+        {m.time && <small>{m.time}</small>}
+        {many && <Glyph name="chevron-right" />}
       </button>
-      {open && m.lines!.map((l, i) => <p key={i} className={s.pair}><span>{l.ask}</span><b>{l.reply}</b></p>)}
+      {open &&
+        m.lines!.map((l, i) => (
+          <p key={i} className={s.pair}>
+            <span>{l.ask}</span>
+            <b>{l.reply}</b>
+          </p>
+        ))}
     </div>
   );
 });
 
 export function receiptIcon(m: Receipt): EventIcon {
   switch (m.outcome) {
-    case "replaced": return "replace";
-    case "closed": return "circle-slash";
-    case "answered": return "message-square-reply";
-    case "approved": return "square-check-big";
+    case "replaced":
+      return "replace";
+    case "closed":
+      return "circle-slash";
+    case "answered":
+      return "message-square-reply";
+    case "approved":
+      return "square-check-big";
     default:
       return m.icon === "check" && m.lines?.length ? "message-square-reply" : m.icon;
   }

@@ -9,38 +9,68 @@ export type Timeline = Omit<Strip, "steps"> & { steps: Entry[] };
 
 function entry(row: Row): Entry {
   const card = (glyph: EventIcon, verb: string, mark?: string, agent?: string, fallbackAgent?: string): Entry => ({
-    id: "row:" + row.id, kind: "text", row, glyph, verb, folded: mark === "failed" || !isLinked(row),
+    id: "row:" + row.id,
+    kind: "text",
+    row,
+    glyph,
+    verb,
+    folded: mark === "failed" || !isLinked(row),
     state: mark === "working" ? "running" : mark === "failed" ? "failed" : undefined,
-    agent, fallbackAgent,
+    agent,
+    fallbackAgent,
   });
   switch (row.kind) {
-    case "dispatch": return card("send-horizontal", row.label, row.badge?.mark, row.agent);
-    case "subagent": return card("bot-message-square", row.title, row.badge?.mark, row.agent, row.fallbackAgent);
-    case "visual": return card("image", row.title);
-    case "card": return card(isItemUpdate(row) ? "notebook-pen" : cardIcon(row), row.title,
-      isFailedCard(row) ? "failed" : row.state?.mark, row.agent, row.fallbackAgent);
-    case "receipt": return card(receiptIcon(row), row.lead);
-    case "attention": return card(
-      row.name === "auth" ? "lock-keyhole" : row.name === "usageLimit" ? "gauge" : "alert-circle",
-      row.title, row.tone === "error" ? "failed" : undefined);
-    case "changes": return card("diff-file", row.summary);
+    case "dispatch":
+      return card("send-horizontal", row.label, row.badge?.mark, row.agent);
+    case "subagent":
+      return card("bot-message-square", row.title, row.badge?.mark, row.agent, row.fallbackAgent);
+    case "visual":
+      return card("image", row.title);
+    case "card":
+      return card(
+        isItemUpdate(row) ? "notebook-pen" : cardIcon(row),
+        row.title,
+        isFailedCard(row) ? "failed" : row.state?.mark,
+        row.agent,
+        row.fallbackAgent,
+      );
+    case "receipt":
+      return card(receiptIcon(row), row.lead);
+    case "attention":
+      return card(
+        row.name === "auth" ? "lock-keyhole" : row.name === "usageLimit" ? "gauge" : "alert-circle",
+        row.title,
+        row.tone === "error" ? "failed" : undefined,
+      );
+    case "changes":
+      return card("diff-file", row.summary);
     case "notice": {
       const failed = !!row.failed;
-      return card(row.icon === "minus" ? "circle-stop" : row.icon === "check" ? "app-window" :
-        failed ? "alert-circle" : "triangle-alert", row.text, failed ? "failed" : undefined);
+      return card(
+        row.icon === "minus"
+          ? "circle-stop"
+          : row.icon === "check"
+            ? "app-window"
+            : failed
+              ? "alert-circle"
+              : "triangle-alert",
+        row.text,
+        failed ? "failed" : undefined,
+      );
     }
-    default: throw new Error("Unexpected activity row");
+    default:
+      throw new Error("Unexpected activity row");
   }
 }
 
 export function timeline(rows: Row[]): Timeline {
-  const steps = rows.flatMap<Entry>(r => r.kind === "stack"
-    ? r.steps.map(x => x.state === "running" ? { ...x, ms: r.ms } : x)
-    : [entry(r)]);
+  const steps = rows.flatMap<Entry>((r) =>
+    r.kind === "stack" ? r.steps.map((x) => (x.state === "running" ? { ...x, ms: r.ms } : x)) : [entry(r)],
+  );
   const summary = steps.length + (steps.length === 1 ? " step" : " steps");
   const head = rows[0]!;
   const id = head.kind === "stack" ? head.id : "activity:" + head.id;
-  const failures = steps.filter(x => x.state === "failed").length;
+  const failures = steps.filter((x) => x.state === "failed").length;
   return { id, steps, summary, totals: failures ? summary + " · " + failures + " failed" : summary };
 }
 
@@ -49,7 +79,7 @@ export type Run = { rows: Row[] };
 /** The host can send context compaction inside a tool strip, including while it runs. */
 function* splitCompactions(rows: Iterable<Row>): Generator<Row> {
   for (const row of rows) {
-    if (row.kind !== "stack" || !row.steps.some(step => step.kind === "compaction")) {
+    if (row.kind !== "stack" || !row.steps.some((step) => step.kind === "compaction")) {
       yield row;
       continue;
     }
@@ -61,15 +91,23 @@ function* splitCompactions(rows: Iterable<Row>): Generator<Row> {
         const steps = row.steps.slice(start, i);
         const summary = steps.length + (steps.length === 1 ? " step" : " steps");
         yield {
-          ...row, id: start === 0 ? row.id : "stack:" + steps[0]!.id,
-          steps, summary, totals: summary, ms: step ? undefined : row.ms,
+          ...row,
+          id: start === 0 ? row.id : "stack:" + steps[0]!.id,
+          steps,
+          summary,
+          totals: summary,
+          ms: step ? undefined : row.ms,
         };
       }
       if (step) {
         const running = step.state === "running";
         yield {
-          kind: "divider", id: i === 0 ? row.id : "compaction:" + step.id, live: row.live,
-          icon: "fold-vertical", text: running ? "Compacting" : "Context compacted", running,
+          kind: "divider",
+          id: i === 0 ? row.id : "compaction:" + step.id,
+          live: row.live,
+          icon: "fold-vertical",
+          text: running ? "Compacting" : "Context compacted",
+          running,
         };
       }
       start = i + 1;
@@ -83,9 +121,11 @@ export function runs(rows: Row[]): (Row | Run)[] {
   for (const row of splitCompactions(rows)) {
     const kind = messageKind(row);
     if (kind !== "activity") {
-      result.push(kind === "divider" && row.kind === "notice"
-        ? { kind: "divider", id: row.id, text: row.text, icon: "circle-stop", live: row.live }
-        : row);
+      result.push(
+        kind === "divider" && row.kind === "notice"
+          ? { kind: "divider", id: row.id, text: row.text, icon: "circle-stop", live: row.live }
+          : row,
+      );
       continue;
     }
     const previous = result.at(-1);

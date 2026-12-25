@@ -1,23 +1,35 @@
 const TAU = 80;
-const INSET_MS = 240;                                      // matches --fx-inset (230ms) plus one frame
-const SETTLE_WINDOW_MS = 320;                              // keep a fresh reset at rest while insets and tail rows settle
-const TOP_TRIGGER_PX = 320;                                // near the top: load the next older page silently
-const TOP_REARM_PX = 640;                                  // leave the top zone before another auto-load can arm
+const INSET_MS = 240; // matches --fx-inset (230ms) plus one frame
+const SETTLE_WINDOW_MS = 320; // keep a fresh reset at rest while insets and tail rows settle
+const TOP_TRIGGER_PX = 320; // near the top: load the next older page silently
+const TOP_REARM_PX = 640; // leave the top zone before another auto-load can arm
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
 /** Keeps the end of the stream in view. New text pulls the view down in one smooth glide.
  *  Any upward scroll leaves the end, coming back within 4 px resumes, "Latest" is offered past 48 px. */
 export function follow(
-  box: HTMLElement, stream: HTMLElement, onLatest: (show: boolean) => void,
+  box: HTMLElement,
+  stream: HTMLElement,
+  onLatest: (show: boolean) => void,
   onNearTop?: () => void,
 ) {
-  let on = true, shown = false, snap = true;
-  let frame = 0, then = 0;
-  let y = 0, put = -1;                                       // WebKit keeps whole points, so `y` carries the fraction
-  let curTop = -1, curBottom = -1;
-  let insetFrame = 0, insetUntil = 0, insetActive = false;
-  let suspended = false, snapWindowUntil = 0, instantInsetsUntil = 0;
-  let topArmed = true, coldReady = false;
+  let on = true,
+    shown = false,
+    snap = true;
+  let frame = 0,
+    then = 0;
+  let y = 0,
+    put = -1; // WebKit keeps whole points, so `y` carries the fraction
+  let curTop = -1,
+    curBottom = -1;
+  let insetFrame = 0,
+    insetUntil = 0,
+    insetActive = false;
+  let suspended = false,
+    snapWindowUntil = 0,
+    instantInsetsUntil = 0;
+  let topArmed = true,
+    coldReady = false;
   let coldTimer: ReturnType<typeof setTimeout> | undefined;
   let lastWidth = box.clientWidth;
   let layoutDirty = false;
@@ -35,13 +47,18 @@ export function follow(
 
   const end = () => box.scrollHeight - box.clientHeight;
   const read = () => ({
-    top: box.scrollTop, height: box.scrollHeight, view: box.clientHeight,
+    top: box.scrollTop,
+    height: box.scrollHeight,
+    view: box.clientHeight,
     gap: Math.max(0, end() - box.scrollTop),
   });
   let last = read();
 
   const captureAnchor = () => {
-    if (on) { anchor = null; return; }
+    if (on) {
+      anchor = null;
+      return;
+    }
     const topInset = Math.max(0, curTop);
     const rows = stream.querySelectorAll<HTMLElement>("[data-row][data-id]");
     for (const el of rows) {
@@ -65,14 +82,12 @@ export function follow(
     }
     if (anchor) {
       const target = [...stream.querySelectorAll<HTMLElement>("[data-row][data-id]")].find(
-        el => el.dataset.id === anchor!.id,
+        (el) => el.dataset.id === anchor!.id,
       );
       if (target) {
         const rect = target.getBoundingClientRect();
         const topInset = Math.max(0, curTop);
-        const desiredTop = anchor.ratio >= 0
-          ? topInset - anchor.ratio * rect.height
-          : topInset + anchor.topFromInset;
+        const desiredTop = anchor.ratio >= 0 ? topInset - anchor.ratio * rect.height : topInset + anchor.topFromInset;
         const delta = rect.top - desiredTop;
         if (Math.abs(delta) > 0.5) {
           box.scrollTop = Math.max(0, box.scrollTop + delta);
@@ -103,8 +118,9 @@ export function follow(
   const glide = (now: number) => {
     frame = 0;
     if (!on || suspended) return;
-    const to = end(), at = box.scrollTop;
-    if (at !== put) y = at;                                  // someone else moved the view, go on from there
+    const to = end(),
+      at = box.scrollTop;
+    if (at !== put) y = at; // someone else moved the view, go on from there
     const step = 1 - Math.exp(-Math.min(50, now - then) / TAU);
     y = Math.max(y + (to - y) * step, to - box.clientHeight); // never more than one screen behind
     if (to - y < 0.5) y = to;
@@ -117,7 +133,10 @@ export function follow(
   const chase = () => {
     if (suspended) return;
     // While the dock insets transition, stepInset alone rides the curve with the bottom.
-    if (insetActive && !still.matches) { settle(); return; }
+    if (insetActive && !still.matches) {
+      settle();
+      return;
+    }
     if (snap || still.matches || performance.now() < snapWindowUntil) {
       snap = false;
       pinEnd();
@@ -130,7 +149,10 @@ export function follow(
 
   const stepInset = (now: number) => {
     insetFrame = 0;
-    if (suspended) { insetActive = false; return; }
+    if (suspended) {
+      insetActive = false;
+      return;
+    }
     if (on && !selecting()) {
       // Ride along with the CSS padding curve itself, so the last message moves with the dock.
       box.scrollTop = Math.max(0, box.scrollHeight - box.clientHeight);
@@ -142,14 +164,20 @@ export function follow(
   };
   const cancelInset = () => {
     insetActive = false;
-    if (insetFrame) { cancelAnimationFrame(insetFrame); insetFrame = 0; }
+    if (insetFrame) {
+      cancelAnimationFrame(insetFrame);
+      insetFrame = 0;
+    }
   };
 
   const checkTop = () => {
     if (!onNearTop || suspended || !coldReady || insetActive) return;
     const top = box.scrollTop;
     // Rearm only after scrolling well back into the stream, so one visit never chain-fires requests.
-    if (top > TOP_REARM_PX) { topArmed = true; return; }
+    if (top > TOP_REARM_PX) {
+      topArmed = true;
+      return;
+    }
     if (!topArmed || top > TOP_TRIGGER_PX) return;
     topArmed = false;
     onNearTop();
@@ -157,7 +185,8 @@ export function follow(
 
   const onScroll = () => {
     if (suspended) return;
-    const now = read(), resized = now.height !== last.height || now.view !== last.view;
+    const now = read(),
+      resized = now.height !== last.height || now.view !== last.view;
     if (insetActive && Math.abs(now.top - put) < 1) {
       last = now;
       settle();
@@ -170,7 +199,7 @@ export function follow(
   };
   const wheelBy = (deltaY: number) => {
     if (deltaY >= 0 || box.scrollTop <= 0) return;
-    on = false;                                              // leave before the next frame can pull back
+    on = false; // leave before the next frame can pull back
     settle();
   };
   const onWheel = (e: WheelEvent) => wheelBy(e.deltaY);
@@ -208,7 +237,8 @@ export function follow(
   size.observe(stream);
   return {
     insets: (top: number, bottom: number, forceInstant = false) => {
-      const t = Math.max(0, Math.round(top * 2) / 2), b = Math.max(0, Math.round(bottom * 2) / 2);
+      const t = Math.max(0, Math.round(top * 2) / 2),
+        b = Math.max(0, Math.round(bottom * 2) / 2);
       if (t === curTop && b === curBottom) return;
       curTop = t;
       curBottom = b;
@@ -232,7 +262,11 @@ export function follow(
       }
       style.setProperty("--canvas-inset-top", `${t}px`);
       style.setProperty("--canvas-inset-bottom", `${b}px`);
-      if (suspended) { last = read(); settle(); return; }
+      if (suspended) {
+        last = read();
+        settle();
+        return;
+      }
       insetActive = true;
       insetUntil = performance.now() + INSET_MS;
       if (!insetFrame) insetFrame = requestAnimationFrame(stepInset);
@@ -250,7 +284,10 @@ export function follow(
       layoutDirty = true;
     },
     afterLayoutChange: () => {
-      if (suspended) { layoutDirty = true; return; }
+      if (suspended) {
+        layoutDirty = true;
+        return;
+      }
       void stream.offsetHeight;
       lastWidth = box.clientWidth;
       layoutDirty = false;
@@ -278,9 +315,20 @@ export function follow(
       last = read();
       settle();
     },
-    stop: () => { on = false; cancelAnimationFrame(frame); frame = 0; cancelInset(); captureAnchor(); }, // before a strip opens
-    wheelBy,                                                 // synchronous leave for native smooth wheel
-    jump: () => { on = true; anchor = null; chase(); settle(); }, // "Latest"
+    stop: () => {
+      on = false;
+      cancelAnimationFrame(frame);
+      frame = 0;
+      cancelInset();
+      captureAnchor();
+    }, // before a strip opens
+    wheelBy, // synchronous leave for native smooth wheel
+    jump: () => {
+      on = true;
+      anchor = null;
+      chase();
+      settle();
+    }, // "Latest"
     snap: () => {
       on = snap = true;
       anchor = null;
@@ -289,7 +337,7 @@ export function follow(
       topArmed = true;
       snapWindowUntil = performance.now() + SETTLE_WINDOW_MS;
       scheduleColdReady();
-    },                                                       // another chat: start at the end, no glide
+    }, // another chat: start at the end, no glide
     dispose: () => {
       suspended = true;
       if (coldTimer !== undefined) clearTimeout(coldTimer);

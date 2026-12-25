@@ -7,20 +7,20 @@
  * dispatches a second DOM `wheel` for it. A DOM `wheel` handler only serves as a line/page fallback and
  * always yields immediately to pixel-precision native scrolling.
  */
-const STIFFNESS = 21;            // exponential damping rate (s^-1): a single notch settles in ~180ms
-const SNAP_PX = 0.5;             // remaining distance where the float position snaps to its target
-const LINE_PX = 42;              // CSS px per wheel line unit (~2 lines of 20px body text)
-const LINE_MAX_PX = 240;         // per-event cap on converted line delta; rapid notches still accumulate
-const MAX_DT_MS = 50;            // clamp frame gap so a long stall never leaps across content
-const NATIVE_DEDUP_MS = 120;     // never apply one notch twice even if a path emitted both native and DOM
+const STIFFNESS = 21; // exponential damping rate (s^-1): a single notch settles in ~180ms
+const SNAP_PX = 0.5; // remaining distance where the float position snaps to its target
+const LINE_PX = 42; // CSS px per wheel line unit (~2 lines of 20px body text)
+const LINE_MAX_PX = 240; // per-event cap on converted line delta; rapid notches still accumulate
+const MAX_DT_MS = 50; // clamp frame gap so a long stall never leaps across content
+const NATIVE_DEDUP_MS = 120; // never apply one notch twice even if a path emitted both native and DOM
 
 type Axis = "y" | "x";
 type Track = {
   el: HTMLElement;
   axis: Axis;
-  pos: number;                   // unrounded logical position (WebKit rounds scrollTop to whole points)
+  pos: number; // unrounded logical position (WebKit rounds scrollTop to whole points)
   target: number;
-  written: number;               // DOM scroll value right after our write; any other value is external
+  written: number; // DOM scroll value right after our write; any other value is external
 };
 
 export type SmoothWheel = {
@@ -39,8 +39,7 @@ const writeOffset = (el: HTMLElement, axis: Axis, value: number) => {
   if (axis === "y") el.scrollTop = value;
   else el.scrollLeft = value;
 };
-const userScrollable = (overflow: string) =>
-  overflow === "auto" || overflow === "scroll" || overflow === "overlay";
+const userScrollable = (overflow: string) => overflow === "auto" || overflow === "scroll" || overflow === "overlay";
 
 let offsetActive: ((delta: number) => void) | undefined;
 let lastInputAt = -1e9;
@@ -58,20 +57,29 @@ export const lastSmoothWheelInputAt = () => lastInputAt;
 export function createSmoothWheel(box: HTMLElement, onWheelDelta?: (dy: number) => void): SmoothWheel {
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const tracks = new Map<HTMLElement, Track>();
-  let frame = 0, then = 0, lastNativeAt = -1e9;
-  let hostSuspended = false, disposed = false;
+  let frame = 0,
+    then = 0,
+    lastNativeAt = -1e9;
+  let hostSuspended = false,
+    disposed = false;
 
   const inactive = () => disposed || hostSuspended || document.hidden;
 
   /** Stops every rAF and syncs targets to current positions without ever writing `scrollTop`. */
   const cancel = () => {
     tracks.clear();
-    if (frame) { cancelAnimationFrame(frame); frame = 0; }
+    if (frame) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
   };
 
   const tick = (now: number) => {
     frame = 0;
-    if (inactive() || !tracks.size) { tracks.clear(); return; }
+    if (inactive() || !tracks.size) {
+      tracks.clear();
+      return;
+    }
     // The first frame after a burst starts uses a nominal 120Hz step so vsync clock skew never eats it.
     const elapsed = then === 0 ? 8.3 : Math.min(MAX_DT_MS, Math.max(1, now - then));
     then = now;
@@ -118,7 +126,10 @@ export function createSmoothWheel(box: HTMLElement, onWheelDelta?: (dy: number) 
     // Opposite wheel direction: drop old momentum at once and turn around from the current position.
     if (remaining !== 0 && Math.sign(deltaPx) !== Math.sign(remaining)) track.target = track.pos;
     track.target = clamp(track.target + deltaPx, 0, maxOffset(el, axis));
-    if (track.target === track.pos) { tracks.delete(el); return; }
+    if (track.target === track.pos) {
+      tracks.delete(el);
+      return;
+    }
     schedule();
   };
 
@@ -136,8 +147,11 @@ export function createSmoothWheel(box: HTMLElement, onWheelDelta?: (dy: number) 
       // scrolls sideways. Once a code block or table hits its edge, further notches simply stop there.
       let node: Element | null = hit;
       while (node && node !== box && node !== document.body && node !== document.documentElement) {
-        if (node instanceof HTMLElement && userScrollable(getComputedStyle(node).overflowX)
-          && canScroll(node, "x", dx)) {
+        if (
+          node instanceof HTMLElement &&
+          userScrollable(getComputedStyle(node).overflowX) &&
+          canScroll(node, "x", dx)
+        ) {
           return { el: node, axis: "x" as Axis, delta: dx };
         }
         node = node.parentElement;
@@ -149,8 +163,7 @@ export function createSmoothWheel(box: HTMLElement, onWheelDelta?: (dy: number) 
     // to the stream itself (including when the pointer is over floating header chrome outside `box`).
     let node: Element | null = hit;
     while (node && node !== box && node !== document.body && node !== document.documentElement) {
-      if (node instanceof HTMLElement && userScrollable(getComputedStyle(node).overflowY)
-        && canScroll(node, "y", dy)) {
+      if (node instanceof HTMLElement && userScrollable(getComputedStyle(node).overflowY) && canScroll(node, "y", dy)) {
         return { el: node, axis: "y" as Axis, delta: dy };
       }
       node = node.parentElement;
@@ -162,8 +175,12 @@ export function createSmoothWheel(box: HTMLElement, onWheelDelta?: (dy: number) 
   const handle = (dxIn: number, dyIn: number, x: number, y: number, shift: boolean) => {
     if (inactive()) return;
     lastInputAt = performance.now();
-    let dx = dxIn, dy = dyIn;
-    if (shift && Math.abs(dy) > Math.abs(dx)) { dx = dy; dy = 0; }
+    let dx = dxIn,
+      dy = dyIn;
+    if (shift && Math.abs(dy) > Math.abs(dx)) {
+      dx = dy;
+      dy = 0;
+    }
     const hit = Number.isFinite(x) && Number.isFinite(y) ? document.elementFromPoint(x, y) : null;
     const target = pickTarget(hit, dx, dy);
     if (!target) return;
@@ -188,7 +205,10 @@ export function createSmoothWheel(box: HTMLElement, onWheelDelta?: (dy: number) 
       return;
     }
     if (e.ctrlKey || inactive()) return; // Ctrl+wheel is pinch/zoom, never touch it
-    if (performance.now() - lastNativeAt < NATIVE_DEDUP_MS) { e.preventDefault(); return; }
+    if (performance.now() - lastNativeAt < NATIVE_DEDUP_MS) {
+      e.preventDefault();
+      return;
+    }
     e.preventDefault();
     const pagePx = Math.max(160, box.clientHeight * 0.85);
     const scale = e.deltaMode === 2 ? pagePx : LINE_PX;
@@ -197,11 +217,22 @@ export function createSmoothWheel(box: HTMLElement, onWheelDelta?: (dy: number) 
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "PageUp" || e.key === "PageDown"
-      || e.key === "Home" || e.key === "End") cancel();
+    if (
+      e.key === "ArrowUp" ||
+      e.key === "ArrowDown" ||
+      e.key === "PageUp" ||
+      e.key === "PageDown" ||
+      e.key === "Home" ||
+      e.key === "End"
+    )
+      cancel();
   };
-  const onVisibility = () => { if (document.hidden) cancel(); };
-  const onStillChange = () => { if (still.matches) cancel(); };
+  const onVisibility = () => {
+    if (document.hidden) cancel();
+  };
+  const onStillChange = () => {
+    if (still.matches) cancel();
+  };
 
   const offsetBy = (delta: number) => {
     if (disposed || !Number.isFinite(delta) || delta === 0) return;
@@ -226,8 +257,13 @@ export function createSmoothWheel(box: HTMLElement, onWheelDelta?: (dy: number) 
   return {
     nativeWheel,
     cancel,
-    suspend: () => { hostSuspended = true; cancel(); },
-    resume: () => { hostSuspended = false; }, // wake in place: never touch a cached page's scrollTop
+    suspend: () => {
+      hostSuspended = true;
+      cancel();
+    },
+    resume: () => {
+      hostSuspended = false;
+    }, // wake in place: never touch a cached page's scrollTop
     dispose: () => {
       if (disposed) return;
       disposed = true;

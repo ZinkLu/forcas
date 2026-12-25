@@ -4,8 +4,7 @@ export function isItemUpdate(card: Card) {
   return card.name === "bot-item-note" || !!card.entries?.length;
 }
 
-export const isFailedCard = (card: Card) =>
-  card.state?.mark === "failed" || card.name === "automation-run-not-started";
+export const isFailedCard = (card: Card) => card.state?.mark === "failed" || card.name === "automation-run-not-started";
 
 export function isAgentMail(card: Card) {
   return card.name === "mail";
@@ -19,22 +18,31 @@ const linkedCards = {
 };
 
 export function isLinked(row: Row) {
-  return Object.values(linkedCards).some(matches => matches(row));
+  return Object.values(linkedCards).some((matches) => matches(row));
 }
 
 export function messageKind(row: Row): "conversation" | "divider" | "activity" {
   switch (row.kind) {
-    case "user": case "report": case "answer":
-    case "approval": case "question": case "taskItem":
-    case "working": case "images": return "conversation";
-    case "divider": return "divider";
+    case "user":
+    case "report":
+    case "answer":
+    case "approval":
+    case "question":
+    case "taskItem":
+    case "working":
+    case "images":
+      return "conversation";
+    case "divider":
+      return "divider";
     case "notice":
       if (row.failed) return "activity";
       return row.icon === "minus" ? "divider" : "activity";
-    case "attention": return row.tone === "needs" ? "conversation" : "activity";
+    case "attention":
+      return row.tone === "needs" ? "conversation" : "activity";
     case "card":
       if (row.name === "botContext") return "divider";
       return isAgentMail(row) || row.state?.mark === "needsYou" ? "conversation" : "activity";
-    default: return "activity";
+    default:
+      return "activity";
   }
 }

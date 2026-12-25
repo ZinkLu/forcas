@@ -15,7 +15,9 @@ const marks = new RegExp(
     /(?<![\w$])\$(?<dollar>[^\s$]|[^\s$][^$\n]{0,500}?\S)\$(?![\w$])/,
     /\\[\s\S]/,
     /(?<stray>\$\$)/,
-  ].map(r => r.source).join("|"),
+  ]
+    .map((r) => r.source)
+    .join("|"),
   "gm",
 );
 export function math(source: string) {
@@ -29,15 +31,21 @@ export function math(source: string) {
   });
 }
 
-declare global { interface Window { katex?: { render(tex: string, at: HTMLElement, options: object): void } } }
+declare global {
+  interface Window {
+    katex?: { render(tex: string, at: HTMLElement, options: object): void };
+  }
+}
 const options = { output: "mathml", trust: false, throwOnError: false, maxExpand: 500, maxSize: 12 };
 
 /** A formula up to here fits into every line. */
-const SHORT = 16, lines = "p, li, td, th, h1, h2, h3, h4, h5, h6, [data-row]";
+const SHORT = 16,
+  lines = "p, li, td, th, h1, h2, h3, h4, h5, h6, [data-row]";
 
 /** MathML needs no fonts and no stylesheet. The source stays readable until the script is in. */
 export function Formula({ tex, display = false }: { tex: string; display?: boolean }) {
-  const at = useRef<HTMLSpanElement>(null), [ready, setReady] = useState(!!window.katex);
+  const at = useRef<HTMLSpanElement>(null),
+    [ready, setReady] = useState(!!window.katex);
   useEffect(() => {
     if (!ready) void script("../Render/katex.min.js").then(() => setReady(!!window.katex));
   }, [ready]);
@@ -45,7 +53,9 @@ export function Formula({ tex, display = false }: { tex: string; display?: boole
     if (ready) window.katex!.render(tex, at.current!, { ...options, displayMode: display });
   }, [ready, tex, display]);
   useLayoutEffect(() => {
-    const e = at.current!, line = e.closest(lines), inner = e.firstElementChild;
+    const e = at.current!,
+      line = e.closest(lines),
+      inner = e.firstElementChild;
     if (!ready || display || tex.length < SHORT || !line || !inner) return;
     const size = new ResizeObserver(() => {
       e.toggleAttribute("data-wide", inner.getBoundingClientRect().width > line.clientWidth);

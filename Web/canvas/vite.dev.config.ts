@@ -36,11 +36,7 @@ function contentTypeFor(filePath: string): string {
   return "application/octet-stream";
 }
 
-function sendFile(
-  filePath: string,
-  res: import("node:http").ServerResponse,
-  head: boolean,
-): boolean {
+function sendFile(filePath: string, res: import("node:http").ServerResponse, head: boolean): boolean {
   if (!existsSync(filePath)) return false;
   const stat = statSync(filePath);
   if (!stat.isFile()) return false;
@@ -73,7 +69,7 @@ function forcasCanvasDevPlugin(): Plugin {
         if (pathname === "/" || pathname === "/index.html") {
           server
             .transformIndexHtml(req.url, devHtml)
-            .then(html => {
+            .then((html) => {
               res.statusCode = 200;
               res.setHeader("Content-Type", "text/html; charset=utf-8");
               res.setHeader("Cache-Control", "no-store");

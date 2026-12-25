@@ -28,12 +28,16 @@ function score(row: Row, number: number): number {
 
 /** Index of the row for this item in the current stream: live Needs You card first, newest on ties. */
 function findItemRow(rows: Row[], number: number): number {
-  let best = -1, bestScore = 0;
+  let best = -1,
+    bestScore = 0;
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
     if (!row) continue;
     const value = score(row, number);
-    if (value > 0 && value >= bestScore) { best = i; bestScore = value; }
+    if (value > 0 && value >= bestScore) {
+      best = i;
+      bestScore = value;
+    }
   }
   return best;
 }
@@ -60,7 +64,8 @@ function runStackId(rows: Row[], index: number): string | null {
   return head ? "activity:" + head.id : null;
 }
 
-let flashed: HTMLElement | null = null, flashTimer: ReturnType<typeof setTimeout> | undefined;
+let flashed: HTMLElement | null = null,
+  flashTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** A quiet, short halo on the bubble that just answered a jump; only one row glows at a time. */
 function flash(el: HTMLElement) {
@@ -77,8 +82,7 @@ function flash(el: HTMLElement) {
 }
 
 const stillMotion = () =>
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  || document.documentElement.dataset.motion === "off";
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "off";
 
 function centerOn(el: HTMLElement, glow = true) {
   tail.stop();
@@ -101,7 +105,10 @@ export function jumpToItemInStream(number: number): boolean {
   revealWaitingRows();
 
   const found = rowElement(target.id);
-  if (found) { centerOn(found); return true; }
+  if (found) {
+    centerOn(found);
+    return true;
+  }
 
   // A folded row (such as an older answered receipt) lives inside a closed activity run: open it first.
   const stackId = runStackId(rows, at);
@@ -111,9 +118,13 @@ export function jumpToItemInStream(number: number): boolean {
 
   // Give React one frame (and one short window for spring layout) to mount the unfolded row.
   const started = performance.now();
-  let moved = false, recentered = false, touched = false;
+  let moved = false,
+    recentered = false,
+    touched = false;
   const scrollBox = document.getElementById("scroll");
-  const onTouch = () => { touched = true; };
+  const onTouch = () => {
+    touched = true;
+  };
   scrollBox?.addEventListener("wheel", onTouch, { passive: true });
   scrollBox?.addEventListener("pointerdown", onTouch, { passive: true });
   const done = () => {
@@ -130,10 +141,14 @@ export function jumpToItemInStream(number: number): boolean {
     } else if (el && moved && !recentered && !touched && lastSmoothWheelInputAt() < started && elapsed >= 260) {
       // One quiet recenter after the unfolded run settles to its final height.
       recentered = true;
-      const rect = el.getBoundingClientRect(), mid = window.innerHeight / 2;
+      const rect = el.getBoundingClientRect(),
+        mid = window.innerHeight / 2;
       if (Math.abs(rect.top + rect.height / 2 - mid) > 140) centerOn(el, false);
     }
-    if (elapsed < 600) { requestAnimationFrame(step); return; }
+    if (elapsed < 600) {
+      requestAnimationFrame(step);
+      return;
+    }
     if (!moved && stack) centerOn(stack); // Stream has the bubble but its run kept it hidden: point at the run.
     done();
   };

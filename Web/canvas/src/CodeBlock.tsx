@@ -5,7 +5,11 @@ import { CopyButton, useAsset } from "./ui";
 import s from "./CodeBlock.module.css";
 
 type Part = [text: string, role: string];
-declare global { interface Window { ForcasCode?: { highlight(code: string, lang?: string): Part[] } } }
+declare global {
+  interface Window {
+    ForcasCode?: { highlight(code: string, lang?: string): Part[] };
+  }
+}
 
 const hash = (text: string) => {
   let h = 0x811c9dc5;
@@ -14,24 +18,32 @@ const hash = (text: string) => {
 };
 /** Swift draws the diagram. Its source stays until the picture is there, and for good when it can't be drawn. */
 export function Diagram({ code }: { code: string }) {
-  const theme = useSyncExternalStore(store.sub, () => store.get().theme), [still, setStill] = useState("");
+  const theme = useSyncExternalStore(store.sub, () => store.get().theme),
+    [still, setStill] = useState("");
   useEffect(() => {
-    const t = setTimeout(() => setStill(code), 500);         // never while it is being written
+    const t = setTimeout(() => setStill(code), 500); // never while it is being written
     return () => clearTimeout(t);
   }, [code]);
   const { at, asset } = useAsset(still === code ? `mermaid:${theme}:${hash(code)}` : undefined, "mermaid", code);
   return (
-    <div ref={e => { at.current = e; }}>
-      {asset
-        ? (
-          <button
-            type="button" className={`${s.diagram} chrome`} title="Open in Window" aria-label="Open diagram in window"
-            onClick={() => post({ action: "openDiagram", text: code })}
-          >
-            <img src={asset.src} width={asset.width} height={asset.height} alt="" draggable={false} />
-          </button>
-        )
-        : <CodeBlock code={code} lang="mermaid" />}
+    <div
+      ref={(e) => {
+        at.current = e;
+      }}
+    >
+      {asset ? (
+        <button
+          type="button"
+          className={`${s.diagram} chrome`}
+          title="Open in Window"
+          aria-label="Open diagram in window"
+          onClick={() => post({ action: "openDiagram", text: code })}
+        >
+          <img src={asset.src} width={asset.width} height={asset.height} alt="" draggable={false} />
+        </button>
+      ) : (
+        <CodeBlock code={code} lang="mermaid" />
+      )}
     </div>
   );
 }
@@ -49,11 +61,19 @@ export const CodeBlock = memo(function CodeBlock({ code, lang }: { code: string;
         <span>{lang ?? "text"}</span>
         <CopyButton text={code} label="Copy code" />
       </figcaption>
-      <pre><code>
-        {parts?.map(([text, role], i) => (
-          role ? <span key={i} data-syntax={role} style={{ color: `var(--elyx-syntax-${role})` }}>{text}</span> : text
-        )) ?? code}
-      </code></pre>
+      <pre>
+        <code>
+          {parts?.map(([text, role], i) =>
+            role ? (
+              <span key={i} data-syntax={role} style={{ color: `var(--elyx-syntax-${role})` }}>
+                {text}
+              </span>
+            ) : (
+              text
+            ),
+          ) ?? code}
+        </code>
+      </pre>
     </figure>
   );
 });
