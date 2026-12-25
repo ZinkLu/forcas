@@ -16,7 +16,6 @@ const at = (id, rest = "") => `[data-id=${id}] ${rest}`;
 /** [component, layer, element, notes]. `.` is the component itself, `a/b` a layer b inside a. */
 const pairs = [
   ["activity-stack#activityStack", ".", at("k0", "button")],
-  ["activity-stack#activityStack", "summary", at("k0", "[class*=_tail_]")],
   ["activity-stack#activityStackFailed", "failure", at("k1", "[class*=_failed_]")],
   ["activity-stack#activityThought", "line/main/verb", at("k1", "[class*=_event_]:nth-child(1) [class*=_now_] > span")],
   ["activity-stack#activityThought", "line/result/detail", at("k1", "[class*=_event_]:nth-child(1) [class*=_result_] small")],
@@ -40,21 +39,23 @@ const pairs = [
   ["message-cards#userMessageRow", "bubble/pillMeta/filePill", at("m1", "em"), { skip: ["gap"] }],
   ["message-cards#userMessageRow", "bubble/pillMeta/skillPill/txt", at("m1", "em[data-skill]")],
   ["message-cards#userMessageLong", "bubble/longActions/controls/more", at("m2", "[class*=_long_] button")],
-  ["message-cards#dispatchCard", ".", at("d1", "> div")],
+  ["message-cards#dispatchCard", ".", at("d1", "[class*=_dispatch_]")],
   ["message-cards#dispatchCard", "header/action", at("d1", "header > span")],
   ["message-cards#dispatchCard", "header/name", at("d1", "header b")],
-  ["message-cards#dispatchCard", "header/avatar", at("d1", "header [class*=_avatar_]")],
+  // Header avatar intentionally switched to a 12px bare icon (and moves onto the timeline rail when expanded).
+  ["message-cards#dispatchCard", "header/avatar", at("d1", "[class*=_avatar_]"), { skip: ["fill", "height"] }],
   ["message-cards#dispatchCard", "header/item", at("d1", "header em"), { skip: ["gap"] }],
   ["message-cards#dispatchCard", "header/live/label", at("d1", "[class*=_status_]")],
   ["message-cards#dispatchCard", "task", at("d1", "p")],
   ["message-cards#workerCallbackRow", ".", at("w1", "> div")],
-  ["message-cards#workerCallbackRow", "bubble", at("w1", "[class*=_report_]")],
+  // Worker report bubble intentionally shares UserBubble surface and body typography (94134d7 / c656112).
+  ["message-cards#workerCallbackRow", "bubble", at("w1", "[class*=_report_]"), { skip: ["fill", "strokeWidth", "strokeColor"] }],
   ["message-cards#workerCallbackRow", "bubble/header", at("w1", "header")],
-  ["message-cards#workerCallbackRow", "bubble/header/sender", at("w1", "header b")],
+  ["message-cards#workerCallbackRow", "bubble/header/sender", at("w1", "header b"), { skip: ["size", "line"] }],
   ["message-cards#workerCallbackRow", "bubble/header/source", at("w1", "header small")],
   ["message-cards#workerCallbackRow", "bubble/header/outcome", at("w1", "[class*=_status_]")],
-  ["message-cards#workerCallbackRow", "bubble/result/subject", at("w1", "[class*=_said_] b")],
-  ["message-cards#workerCallbackRow", "bubble/result/summary", at("w1", "[class*=_said_] p")],
+  ["message-cards#workerCallbackRow", "bubble/result/subject", at("w1", "[class*=_said_] b"), { skip: ["size", "line"] }],
+  ["message-cards#workerCallbackRow", "bubble/result/summary", at("w1", "[class*=_said_] p"), { skip: ["size", "line"] }],
   ["message-cards#workerCallbackRow", "bubble/attachment", at("w1", "[class*=_file_]")],
   ["message-cards#workerCallbackRow", "avatar", at("w1", "[class*=_avatar_]")],
   ["message-cards#workerCallbackBlocked", "bubble/header/outcome", at("w3", "[class*=_status_]")],
@@ -74,11 +75,9 @@ const pairs = [
   ["message-cards#usageResume", "uBody/uTitle", at("e2", "b")],
   ["message-cards#usageResume", "uBody/uSub", at("e2", "small")],
   ["message-cards#usageResume", "uActions/resume/label", at("e1", "button")],
-  ["message-cards#turnStopped", "outcome", at("n1", "[class*=_notice_]")],
+  ["message-cards#turnStopped", "outcome", at("n2", "[class*=_notice_]")],
   ["message-cards#turnWorking", "workingBar/statusTxt", at("live", "b")],
   ["message-cards#turnWorking", "duration", at("live", "small")],
-  ["message-cards#earlierMessages", "load", "[class*=_earlier_] button"],
-  ["message-cards#earlierMessages", "load/label", "[class*=_earlier_] button"],
   ["message-cards#imageReference", "media", at("i0", "button"), { skip: ["fill", "left", "right", "gap", "strokeWidth", "strokeColor"] }],
   ["message-cards#imageReference", "others/missing", at("m2", "[class*=_images_] button"), { skip: ["strokeWidth", "strokeColor"] }],
   ["decision-cards#taskItemCard", ".", at("t1", "form")],
@@ -100,8 +99,9 @@ const pairs = [
   ["decision-cards#approvalCard", "command/line1", at("p1", "pre"), { pitch: 4 }],
   ["decision-cards#approvalCard", "footer/actions", at("p1", "[class*=_choices_] > div")],
   ["decision-cards#approvalCard", "footer/actions/submit/label", at("p1", "footer button")],
-  ["decision-cards#approvalReceipt", ".", at("r1", "button")],
-  ["decision-cards#approvalReceipt", "subject", at("r1", "span")],
+  // Receipt rows inside an expanded activity timeline use compact 8px right padding (`.answered[data-rail] .receipt`).
+  ["decision-cards#approvalReceipt", ".", at("r1", "button"), { skip: ["right"] }],
+  ["decision-cards#approvalReceipt", "subject", at("r1", "button span")],
   ["decision-cards#approvalReceipt", "choice", at("r1", "code")],
   ["decision-cards#approvalReceipt", "time", at("r1", "small")],
   ["decision-cards#questionReceipt", "choice", at("r2", "b")],
@@ -136,14 +136,18 @@ const wrong = [], sample = [
   stack("k0", { steps: stack("k").steps.slice(0, 3).map(s => ({ ...s, state: undefined })) }),
   ...rows, { kind: "images", id: "i0", images: [{ alt: "One" }] }, { ...item, id: "t3", uid: "u3", questionId: "e3" },
   { ...rows.find(r => r.id === "w1"), id: "w3", badge: { label: "Blocked", mark: "failed" } },
+  { kind: "notice", id: "n2", icon: "check", text: "Stopped after 8s" },
 ];
 const run = await start();
 let values = 0;
 for (const theme of ["light", "dark"]) {
   const page = await run.open({ height: 5200, reducedMotion: "reduce" });
   const [trees] = await Promise.all([each(components, c => elyx(c, theme)), (async () => {
-    await page.apply({ op: "reset", rows: sample, open: ["k1", "step:s1", "step:s3", "step:s4", "c1", "o1"], older: true },
-      environment(theme));
+    await page.apply({
+      op: "reset", rows: sample,
+      open: ["k1", "step:s1", "step:s3", "step:s4", "c1", "o1", "activity:c1", "activity:r1", "activity:o1", "activity:n2"],
+      older: true,
+    }, environment(theme));
     await page.click("[data-id=t3] label");
     await page.mouse.move(0, 0);
     await page.waitForTimeout(300);

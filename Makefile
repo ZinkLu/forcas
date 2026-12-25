@@ -1,7 +1,7 @@
 SHELL := /usr/bin/env bash
 VERSION ?= $(shell tr -d '[:space:]' < VERSION)
 
-.PHONY: help dev format lint build test perf check probe probe-paired probe-isolated hooks clean app dmg release render editor canvas check-canvas tokens audit-chat
+.PHONY: help dev format lint build test perf check probe probe-paired probe-isolated hooks clean app dmg release render editor check-editor canvas check-canvas tokens audit-chat
 ORCA_REPO ?= $(if $(wildcard ../orca-repo/src/shared),../orca-repo,$(HOME)/code/opensources/orca-repo)
 
 help:
@@ -17,6 +17,7 @@ help:
 	@echo "  make release       Verify and publish a DMG to GitHub Releases (DRY_RUN=1 to build only)"
 	@echo "  make render        Render light and dark views offscreen under /tmp/forcas-v2-verify"
 	@echo "  make editor        Rebuild the offline CodeMirror bundle (npm)"
+	@echo "  make check-editor  Rebuild the editor bundle elsewhere and compare it (npm)"
 	@echo "  make canvas        Rebuild the chat page from Scripts/Canvas (npm)"
 	@echo "  make check-canvas  Rebuild the chat page elsewhere, compare it and test it (npm, elyx)"
 	@echo "  make tokens        Regenerate colors and icons from design/elyx (npm, elyx)"
@@ -64,6 +65,9 @@ render:
 
 editor:
 	@./Scripts/build-editor.sh
+
+check-editor:
+	@./Scripts/build-editor.sh --check
 
 canvas:
 	@./Scripts/build-canvas.sh

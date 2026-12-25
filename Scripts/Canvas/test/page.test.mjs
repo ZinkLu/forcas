@@ -26,10 +26,19 @@ const settle = page => page.waitForTimeout(450);
 describe("messages from Swift", { concurrency: 6 }, () => {
   on("every kind of row is drawn, in both themes, without an error", async page => {
     await page.apply({ op: "reset", rows, older: true }, environment("dark", { contrast: true, solid: true }));
-    assert.deepEqual(await ids(page), rows.map(r => r.id));
+    assert.deepEqual(await ids(page), [
+      "m1", "k1", "x1", "activity:c1", "m2", "t1", "t2", "p1", "q1",
+      "activity:r1", "d1", "w1", "w2", "activity:g1", "v1", "h1", "activity:o1", "e2", "n1", "live",
+    ]);
     const flags = await page.evaluate(() => ({ ...document.documentElement.dataset }));
-    assert.deepEqual(flags, { theme: "dark", contrast: "more", material: "solid", motion: "" });
+    assert.deepEqual(flags, { theme: "dark", contrast: "more", material: "solid", motion: "", compact: "" });
     await page.waitForFunction(() => window.sent.some(a => a.action === "painted" && a.rev === 0));
+    await page.apply(environment("light", { compact: true }));
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.compact), "true");
+    await page.reset([]);
+    await page.apply({ op: "reset", rows, open: ["activity:c1", "activity:r1", "activity:g1", "activity:o1"] });
+    const drawn = new Set(await ids(page));
+    for (const row of rows) assert.ok(drawn.has(row.id), `missing row ${row.id}`);
   });
   on("an old batch is dropped, a gap asks for everything again", async page => {
     await page.reset([user("a")]);
@@ -74,23 +83,47 @@ describe("messages from Swift", { concurrency: 6 }, () => {
     await page.waitForFunction(() => document.querySelectorAll("[data-id]").length === 70);
     assert.equal(await top(), was);
   });
-  on("earlier messages come in above the reader, and a failure can be tried again", async page => {
-    await page.reset(turns(12, 20), { older: true });
-    await page.waitForFunction(() => document.querySelectorAll("[data-id]").length === 24);
-    await page.evaluate(() => { document.querySelector("#scroll").scrollTop = 0; });
-    await page.click("text=Earlier messages");
+  on("earlier messages auto-load near the top, preserve position, and guard retries", async page => {
+    await page.reset(turns(18, 20), { older: true });
+    await page.waitForFunction(() => document.querySelectorAll("[data-id]").length === 36);
+    // Cold settle window prevents automatic pagination before initial layout rests.
+    await page.waitForTimeout(520);
+    assert.deepEqual(await page.taken("loadOlder"), []);
+    // Scrolling within the 320px top trigger zone requests the next older page automatically.
+    await page.evaluate(() => { document.querySelector("#scroll").scrollTop = 200; });
+    await page.waitForFunction(() => window.sent.some(a => a.action === "loadOlder"));
     assert.deepEqual(await page.taken("loadOlder"), [{ action: "loadOlder", session: "s" }]);
-    await page.waitForSelector("text=Loading earlier messages…");
+    // Staying inside the top zone does not re-fire while loading or before re-arming past 640px.
+    await page.evaluate(() => { document.querySelector("#scroll").scrollTop = 80; });
+    await page.waitForTimeout(100);
+    assert.deepEqual(await page.taken("loadOlder"), []);
+    // A failed page load enters cooldown so bouncing across the threshold never retry-loops.
     await page.apply({ op: "prepend", rows: [], older: true, failed: true });
-    await page.click("text=Retry");
-    assert.equal((await page.taken("loadOlder")).length, 1);
+    await page.evaluate(() => { document.querySelector("#scroll").scrollTop = 900; });
+    await page.waitForTimeout(50);
+    await page.evaluate(() => { document.querySelector("#scroll").scrollTop = 100; });
+    await page.waitForTimeout(100);
+    assert.deepEqual(await page.taken("loadOlder"), []);
+    // Prepending older rows anchors the reader's current row both immediately and after progressive fill.
     const top = () => page.$eval("[data-id=u20]", e => e.getBoundingClientRect().top);
     const was = await top();
-    await page.apply({ op: "prepend", rows: turns(20), older: false });
+    await page.apply({ op: "prepend", rows: turns(20), older: true });
     assert.ok(Math.abs(await top() - was) < 1);
-    await page.waitForFunction(() => document.querySelectorAll("[data-id]").length === 64);
+    await page.waitForFunction(() => document.querySelectorAll("[data-id]").length === 76);
     assert.ok(Math.abs(await top() - was) < 1);
-    assert.equal(await page.$("text=Earlier messages"), null);
+    // Scrolling back past the 640px rearm line and returning into the 320px zone triggers the next page.
+    await page.evaluate(() => { document.querySelector("#scroll").scrollTop = 1000; });
+    await page.waitForTimeout(50);
+    await page.evaluate(() => { document.querySelector("#scroll").scrollTop = 150; });
+    await page.waitForFunction(() => window.sent.some(a => a.action === "loadOlder"));
+    assert.deepEqual(await page.taken("loadOlder"), [{ action: "loadOlder", session: "s" }]);
+    // Once Swift reports older: false, returning to the top no longer asks for more history.
+    await page.apply({ op: "prepend", rows: turns(4, 100), older: false });
+    await page.evaluate(() => { document.querySelector("#scroll").scrollTop = 1000; });
+    await page.waitForTimeout(50);
+    await page.evaluate(() => { document.querySelector("#scroll").scrollTop = 0; });
+    await page.waitForTimeout(100);
+    assert.deepEqual(await page.taken("loadOlder"), []);
   });
   on("a picture is asked for once, takes its place, and can fail", async page => {
     const images = [{ key: "i1", alt: "Before" }, { key: "i2", alt: "After" }];
@@ -236,7 +269,10 @@ describe("width", { concurrency: 6 }, () => {
     .flatMap(id => [id, `long-${id}`]);
   const widest = page => page.evaluate(() => {
     const view = document.querySelector("#scroll"), edge = view.getBoundingClientRect().left + view.clientWidth;
-    const over = [...view.querySelectorAll("[data-id]")].filter(row => row.scrollWidth > row.clientWidth);
+    // User and worker rows extend into `#stream`'s reserved right avatar gutter, so check against the viewport edge.
+    const over = [...view.querySelectorAll("[data-id]")].filter(
+      row => row.getBoundingClientRect().left + row.scrollWidth > edge + 0.5,
+    );
     return {
       over: over.map(row => row.dataset.id), fits: view.scrollWidth <= view.clientWidth,
       page: document.documentElement.scrollWidth <= innerWidth, edge,
@@ -269,7 +305,8 @@ describe("width", { concurrency: 6 }, () => {
     await page.setViewportSize({ width: 360, height: 500 });
     await settle(page);
     assert.deepEqual(await widest(page), { over: [], fits: true, page: true, edge: 360 });
-    await page.mouse.move(180, 250);
+    const shortBox = await page.locator("[data-id=short]").boundingBox();
+    await page.mouse.move(shortBox.x + 10, shortBox.y + shortBox.height / 2);
     const at = () => page.$eval("#scroll", e => [e.scrollLeft, e.scrollTop]);
     const [, before] = await at();
     await page.mouse.wheel(300, -400);
@@ -377,6 +414,9 @@ describe("activity", { concurrency: 6 }, () => {
     const moving = () => page.evaluate(() => new Set(document.getAnimations().filter(a => a.effect.getTiming().iterations === Infinity)
       .map(a => a.effect.target.closest("[data-step]")?.dataset.step)).size);
     assert.equal(await moving(), 1);
+    assert.match(await page.getAttribute("[data-id=k] button[aria-expanded]", "aria-label"), /Running\s+swift test/);
+    await page.click("[data-id=k] button[aria-expanded=false]");
+    await settle(page);
     assert.match(await page.innerText("[data-id=k]"), /Running\s*swift test\s*0:0[89]/);
     await page.apply(environment("light", { paused: true }));
     assert.equal(await page.evaluate(() => document.getAnimations().filter(a =>
@@ -388,12 +428,14 @@ describe("activity", { concurrency: 6 }, () => {
   on("“Writing” leaves the strip when the text was the answer", async page => {
     const writing = [...steps.slice(0, 2), { id: "x", kind: "text", verb: "Writing", state: "running" }];
     await page.reset([stack("k", { steps: writing, summary: "Writing" }), text("x", "So", { streaming: true })]);
-    assert.match(await page.innerText("[data-id=k]"), /Writing/);
+    assert.match(await page.getAttribute("[data-id=k] button[aria-expanded]", "aria-label"), /Writing/);
     const top = () => page.$eval("[data-id=x]", e => e.getBoundingClientRect().top);
     const was = await top();
     await page.apply({ op: "upsert", row: stack("k", { steps: steps.slice(0, 2), summary: "2 steps · 9s" }) },
       { op: "upsert", row: text("x", "So it is.") });
-    assert.match(await page.innerText("[data-id=k]"), /2 steps · 9s/);
+    const label = await page.getAttribute("[data-id=k] button[aria-expanded]", "aria-label");
+    assert.match(label, /2 steps · 9s/);
+    assert.doesNotMatch(label, /Writing/);
     assert.equal(await top(), was);
   });
   on("⌘W can close an open card: Swift knows of it and closes it", async page => {
@@ -454,6 +496,8 @@ describe("decisions", { concurrency: 6 }, () => {
     await page.apply({ op: "upsert", row: { kind: "receipt", id: "t1", icon: "check", lead: item.title, strong: "Scroll fix only" } });
     await settle(page);
     assert.equal(await page.locator("form").count(), 0);
+    await page.click("[data-id='activity:t1'] button[aria-expanded=false]");
+    await settle(page);
     assert.match(await page.innerText("[data-id=t1]"), /Ship the scroll fix\s*Scroll fix only/);
   });
   on("a choice survives another chat", async page => {
@@ -487,7 +531,7 @@ describe("decisions", { concurrency: 6 }, () => {
       [{ action: "answerQuestion", itemId: "q1", answers: [{ picks: [0, 1] }, { picks: [1] }] }]);
   });
   on("Workers, mail, recovery and old hosts lead back to Swift", async page => {
-    await page.reset(rows);
+    await page.reset(rows, { open: ["activity:g1", "activity:o1"] });
     await page.click("[data-id=d1] button[aria-label='Open Worker']");
     await page.click("text=timings.md");
     await page.click("text=Focus review");

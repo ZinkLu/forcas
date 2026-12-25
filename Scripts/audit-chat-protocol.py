@@ -1,14 +1,35 @@
 #!/usr/bin/env python3
 """Check Forcas chat contracts, using a read-only Orca checkout when available."""
+import argparse
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
+parser = argparse.ArgumentParser(
+    description="Check Forcas chat contracts, using a read-only Orca checkout when available."
+)
+parser.add_argument(
+    "orca_repo",
+    nargs="?",
+    default=None,
+    help="Path to a read-only Orca checkout (defaults to ORCA_REPO or ~/code/opensources/orca-repo).",
+)
+parser.add_argument(
+    "--require-upstream",
+    action="store_true",
+    help="Fail instead of exiting 0 in local-only mode when the Orca checkout is unavailable.",
+)
+args = parser.parse_args()
+
 sources = Path(__file__).resolve().parent.parent / "Sources"
 root = sources / "ForcasChatUI"
-checkout = Path(sys.argv[1] if len(sys.argv) > 1 else os.getenv("ORCA_REPO", Path.home() / "code/opensources/orca-repo"))
+checkout = Path(
+    args.orca_repo
+    if args.orca_repo is not None
+    else os.getenv("ORCA_REPO", str(Path.home() / "code/opensources/orca-repo"))
+)
 shared = checkout / "src" / "shared"
 registry = (root / "Transcript" / "ChatRegistry.swift").read_text()
 manifest = (root / "ORCA_PROTOCOL_MANIFEST.md").read_text()
@@ -199,7 +220,14 @@ def registered_calls():
 
 local_contract()
 if not checkout.exists():
-    print("Chat audit: no Orca checkout. Set ORCA_REPO to compare upstream declarations.")
+    if args.require_upstream:
+        sys.exit(
+            f"Chat audit [FAILED]: --require-upstream set, but Orca checkout was not found at {checkout}."
+        )
+    print(
+        f"Chat audit [LOCAL-ONLY]: no Orca checkout at {checkout}; upstream declarations were NOT verified. "
+        "Set ORCA_REPO (and pass --require-upstream to enforce) to compare upstream declarations."
+    )
     sys.exit(0)
 
 upstream_contract()
@@ -249,4 +277,7 @@ success = [
     check("NativeChatBlock", native_kinds, swift_set("nativeBlocks")),
     check("NativeChatBotCardKind", bot_kinds, swift_bots),
 ]
-sys.exit(0 if all(success) else 1)
+if all(success):
+    print(f"Chat audit [VERIFIED]: local and upstream Orca declarations match ({checkout}).")
+    sys.exit(0)
+sys.exit(1)

@@ -5,10 +5,63 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  chat-page:
+  repo:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      should_build_app: ${{ steps.scope.outputs.should_build_app }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine app packaging scope
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "$EVENT_NAME" != "pull_request" ]]; then
+            echo "should_build_app=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"
+          if grep -qE '^(Package\.swift|VERSION|Config/|Resources/|Scripts/|Sources/Forcas/Resources/|Sources/ForcasChatUI/Resources/|\.github/workflows/(ci|release)\.yml)' <<< "$changed"; then
+            echo "should_build_app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_build_app=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Lint shell scripts
+        run: shellcheck Scripts/*.sh .githooks/*
+
+      - name: Install and run actionlint
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+        run: |
+          curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint"
+
+      - name: Check architecture boundaries and hygiene
+        run: ./Scripts/check-architecture.sh
+
+      - name: Audit local chat protocol contracts
+        run: python3 Scripts/audit-chat-protocol.py
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -18,11 +71,31 @@ jobs:
         with:
           node-version: 22
 
-      - name: Compare the bundled chat page with its sources
+      - name: Type-check Canvas sources
+        working-directory: Scripts/Canvas
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run types
+
+      - name: Verify checked-in Canvas bundle
         run: ./Scripts/build-canvas.sh --check
 
-  macos-build-and-test:
+      - name: Verify checked-in Editor bundle
+        run: ./Scripts/build-editor.sh --check
+
+      - name: Install Playwright WebKit
+        working-directory: Scripts/Canvas
+        run: npx playwright-core install --with-deps webkit
+
+      - name: Run Canvas browser page tests (WebKit)
+        working-directory: Scripts/Canvas
+        env:
+          BROWSER: webkit
+        run: npm test
+
+  swift:
     runs-on: macos-26
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -35,6 +108,15 @@ jobs:
 
       - name: Lint, build and test (Swift 6, -warnings-as-errors)
         run: make check
+
+  app:
+    needs: [repo]
+    if: needs.repo.outputs.should_build_app == 'true'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Package and verify the signed app
         run: make app

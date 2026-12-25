@@ -44,8 +44,16 @@ export const read = selectors => selectors.map(selector => {
   if (inset) [strokeWidth, strokeColor] = [Math.max(...inset.slice(2).map(v => Math.abs(v))), inset[1]];
   else if (c.outlineStyle !== "none") [strokeWidth, strokeColor] = [px("outlineWidth"), c.outlineColor];
   else if (side) [strokeWidth, strokeColor] = [px(`border${side}Width`), c[`border${side}Color`]];
+  const opacity = parseFloat(c.opacity);
+  const ink = opacity < 1
+    ? (() => {
+        const ch = c.color.match(/[\d.]+/g).map(Number);
+        const alpha = (ch[3] ?? 1) * opacity;
+        return `rgba(${ch[0]}, ${ch[1]}, ${ch[2]}, ${alpha})`;
+      })()
+    : c.color;
   return {
-    fill: c.backgroundColor, ink: c.color, size: px("fontSize"), weight: +c.fontWeight, line: px("lineHeight"),
+    fill: c.backgroundColor, ink, size: px("fontSize"), weight: +c.fontWeight, line: px("lineHeight"),
     radius: Math.min(px("borderTopLeftRadius"), height / 2), strokeWidth, strokeColor, height,
     left: px("borderLeftWidth") + px("paddingLeft"), right: px("borderRightWidth") + px("paddingRight"),
     gap: c.columnGap === "normal" ? px("rowGap") : px("columnGap"),
