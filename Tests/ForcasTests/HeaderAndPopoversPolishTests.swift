@@ -40,7 +40,8 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
       let name = mode == .bots ? "bots" : mode == .projects ? "projects" : "terminal"
       try await renderWindow(ui, name: name)
       let controls = HeaderControls(ui.store)
-      XCTAssertEqual(controls.parts, [.ports, .files, .more])
+      XCTAssertEqual(
+        controls.parts, mode == .term ? [.ports, .files, .more] : [.find, .ports, .files, .more])
       XCTAssertEqual(controls.ports, "2")
       XCTAssertTrue(controls.canOpenFiles, "a Bot has a folder too")
       let actions = try XCTUnwrap(ui.anchors["headerActions"])
@@ -94,8 +95,8 @@ final class HeaderAndPopoversPolishTests: XCTestCase {
     XCTAssertNil(ui.anchors["workers"])
     XCTAssertNil(ui.anchors["ports"])
     XCTAssertNil(ui.anchors["sessions"])
-    XCTAssertEqual(HeaderControls(ui.store).parts, [.wrap, .files, .more])
-    XCTAssertEqual(ui.anchors["headerActions"], CGRect(x: 768, y: 8, width: 88, height: 28))
+    XCTAssertEqual(HeaderControls(ui.store).parts, [.wrap, .find, .files, .more])
+    XCTAssertEqual(ui.anchors["headerActions"], CGRect(x: 740, y: 8, width: 116, height: 28))
     ui.dismissFile()
     XCTAssertNil(files.document)
   }

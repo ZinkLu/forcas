@@ -5,7 +5,7 @@
       "ignoreDependencies": ["@elyx-design/vite-plugin-tokens"]
     },
     "canvas": {
-      "entry": ["code/index.ts", "dev-entry.ts", "test/*.mjs"],
+      "entry": ["code/index.ts", "src/find.ts", "dev-entry.ts", "test/*.mjs"],
       "project": ["src/**/*.{ts,tsx}", "code/**/*.ts", "test/**/*.{ts,mjs}", "vite*.ts"]
     },
     "editor": {

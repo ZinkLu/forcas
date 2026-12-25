@@ -117,6 +117,13 @@ struct PreviewItem {
 /// What one preview window has read, and the copy it made for a browser.
 @MainActor @Observable
 final class PreviewModel {
+  let find = PaneFind()
+  var canFind: Bool {
+    switch phase {
+    case .shown(.page), .shown(.diagram), .shown(.markdown): true
+    default: false
+    }
+  }
   private(set) var item: PreviewItem
   private(set) var phase = PreviewItem.Phase.loading
   /// Counts what was read, so pictures begin again with the one that was clicked.
@@ -155,6 +162,7 @@ final class PreviewModel {
       let next = await read()
       guard !Task.isCancelled, let self else { return }
       phase = next
+      if !canFind { find.close(restoreFocus: false) }
       revision += 1
     }
   }
@@ -185,6 +193,7 @@ final class PreviewModel {
   }
 
   func close() {
+    find.close(restoreFocus: false)
     task?.cancel()
     task = nil
     if let folder { try? FileManager.default.removeItem(at: folder) }

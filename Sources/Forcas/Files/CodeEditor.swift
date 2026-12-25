@@ -27,10 +27,13 @@ struct CodeEditor: NSViewRepresentable {
   }
   func updateNSView(_ view: WKWebView, context: Context) {
     view.underPageBackgroundColor = NSColor(context.environment.glassPalette.syntaxBg)
+    context.coordinator.findPage.bind(
+      context.environment.isCanvasSlotActive ? context.environment.paneFind : nil)
     context.coordinator.update(
       document, dark: scheme == .dark, saveRequest: saveRequest, wrapLines: wrapLines)
   }
   static func dismantleNSView(_ view: WKWebView, coordinator: EditorBridge) {
+    coordinator.findPage.bind(nil)
     view.stopLoading()
     view.configuration.userContentController.removeScriptMessageHandler(forName: "forcas")
     view.navigationDelegate = nil
@@ -39,6 +42,7 @@ struct CodeEditor: NSViewRepresentable {
 
 @MainActor
 final class EditorBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+  let findPage = WebFindPage(.editor)
   private weak var webView: WKWebView?
   private weak var explorer: WorkspaceExplorer?
   private var source: URL?
@@ -56,6 +60,7 @@ final class EditorBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 
   func makeView() -> WKWebView {
     let configuration = WebHost.makeConfiguration()
+    findPage.install(in: configuration)
     configuration.userContentController.add(self, name: "forcas")
     let view = CodeEditor.EditorView(frame: .zero, configuration: configuration)
     webView = view

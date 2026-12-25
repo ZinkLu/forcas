@@ -5,7 +5,7 @@
   "scripts": {
     "types": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
     "dev": "vite --config vite.dev.config.ts",
-    "build": "vite build && PART=code vite build",
+    "build": "vite build && PART=code vite build && PART=find vite build",
     "contract": "node test/contract.mjs",
     "test": "node --test test/*.test.mjs"
   },

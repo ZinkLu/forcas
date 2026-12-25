@@ -129,6 +129,7 @@ final class CompanionUI: ObservableObject {
   let store: CompanionStore
   let hover = RailHover()
   let choices = InlineChoices()
+  let find = PaneFind()
   let previews = PreviewWindows()
   /// What was typed at a + comes back when its panel closed before it was used. New Bot is the same form in
   /// the sidebar's dialog and in the panel of the rail.
@@ -360,6 +361,26 @@ final class CompanionUI: ObservableObject {
     if let overlay, overlay == .quickJump || !overlay.dim { show(nil) }
   }
 
+  var canFind: Bool {
+    if !showsPanel, let file = store.files.document { return file.text != nil }
+    return showsChatSurface(store, store.session)
+  }
+
+  func openFind() {
+    cancelComposerFocus()
+    find.open()
+  }
+
+  func routeKey(_ event: NSEvent, composing: Bool) -> Bool {
+    if !composing, !takesKeys, choices.active == nil, rowDrag == nil,
+      find.shortcut(event, canOpen: canFind)
+    {
+      cancelComposerFocus()
+      return true
+    }
+    return routeKey(event.keyCode, composing: composing)
+  }
+
   func routeKey(_ key: UInt16, composing: Bool) -> Bool {
     guard !composing else { return false }
     if key == ShellKeyCode.escape, let rowDrag {
@@ -383,6 +404,10 @@ final class CompanionUI: ObservableObject {
       // A panel that is open to stay lies in front of everything else.
       if hover.isLocked {
         if onBack?() != true { hover.cancelLaunch() }
+        return true
+      }
+      if !hasPresentation, find.isOpen {
+        find.close()
         return true
       }
       // A focused field or an open menu that owns Escape takes it before the presentation around it.
@@ -602,7 +627,7 @@ final class CompanionUI: ObservableObject {
   /// chooses one. The composer takes it only from no one and only while the chat is writable (see
   /// `ChatFocusRequest`). Popovers, sheets, an open document and terminals never get a request.
   func requestComposerFocus() {
-    guard !takesKeys, hover.group == nil, showsPanel || store.files.document == nil,
+    guard !takesKeys, !find.isOpen, hover.group == nil, showsPanel || store.files.document == nil,
       store.selection?.session != nil
     else {
       cancelComposerFocus()

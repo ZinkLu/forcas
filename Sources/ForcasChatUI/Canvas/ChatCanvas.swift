@@ -75,16 +75,16 @@ private struct CanvasHost: NSViewRepresentable {
   let reduceMotion: Bool
   let update: CanvasBridge.Update
 
-  func makeNSView(context _: Context) -> CanvasSlotView {
+  func makeNSView(context: Context) -> CanvasSlotView {
     let view = CanvasSlotView(frame: .zero)
-    view.pool = pool
-    pool.display(entry, in: view, update: update, reduceMotion: reduceMotion)
+    updateNSView(view, context: context)
     return view
   }
 
-  func updateNSView(_ view: CanvasSlotView, context _: Context) {
+  func updateNSView(_ view: CanvasSlotView, context: Context) {
     view.pool = pool
     pool.display(entry, in: view, update: update, reduceMotion: reduceMotion)
+    entry.bridge.findPage.bind(context.environment.paneFind)
   }
 
   static func dismantleNSView(_ view: CanvasSlotView, coordinator _: ()) {
