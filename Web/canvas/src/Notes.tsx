@@ -1,12 +1,12 @@
 import { memo, useEffect, useReducer, useRef, useState } from "react";
-import { post, store, type State } from "./bridge";
 import { isFailedCard, isItemUpdate } from "./activityPolicy";
+import { post, type State, store } from "./bridge";
 import { fold } from "./fold";
 import { Glyph } from "./glyph";
-import { EventGlyph, cardIcon } from "./StepGlyph";
+import s from "./Notes.module.css";
+import { cardIcon, EventGlyph } from "./StepGlyph";
 import type { Attention, Card, CardItemEntry, Changes, Divider, Notice, Working } from "./types";
 import { Avatar, Banner, Button, Buttons, OpenInOrca, Ring, Status } from "./ui";
-import s from "./Notes.module.css";
 
 const clock = (ms: number) => {
   const s = Math.floor(ms / 1000),
@@ -70,6 +70,7 @@ export function Earlier({ state }: { state: State["older"] }) {
 export const DividerLine = memo(({ m }: { m: Divider }) => {
   const icon = !m.running && m.icon === "fold-vertical" ? "panels-top-left" : m.icon;
   return (
+    // biome-ignore lint/a11y/useSemanticElements: labeled divider contains inline icon and text, which <hr> cannot host
     <div className={s.divider} role="separator" aria-label={m.text}>
       <span>
         {m.agent ? <Avatar agent={m.agent} bare /> : icon && <EventGlyph name={icon} running={m.running} />}

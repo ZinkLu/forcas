@@ -267,6 +267,10 @@ RESOURCE_WATCH_DIRS = [
     os.path.normpath("Sources/ForcasChatUI/Resources/Render"),
 ]
 TOKENS_DIR = os.path.normpath("design/elyx/tokens")
+EDITOR_WATCH_DIRS = [
+    os.path.normpath("Web/editor"),
+    os.path.normpath("Web/shared"),
+]
 
 def scan():
     snap = {}
@@ -319,6 +323,23 @@ def scan():
                     snap[rel] = ("tokens", st.st_mtime_ns, st.st_size)
                 except OSError:
                     pass
+
+    for watch_dir in EDITOR_WATCH_DIRS:
+        editor_root = os.path.join(root, watch_dir)
+        if os.path.isdir(editor_root):
+            for dirpath, dirnames, filenames in os.walk(editor_root):
+                dirnames[:] = [d for d in dirnames if d not in EXCLUDED_DIRS]
+                rel_dir = os.path.normpath(os.path.relpath(dirpath, root))
+                for name in filenames:
+                    if name.startswith(".") or name.endswith(".swp") or name.endswith("~"):
+                        continue
+                    full = os.path.join(dirpath, name)
+                    rel = os.path.normpath(os.path.join(rel_dir, name))
+                    try:
+                        st = os.stat(full)
+                        snap[rel] = ("editor", st.st_mtime_ns, st.st_size)
+                    except OSError:
+                        pass
     return snap
 
 previous = scan()
@@ -432,7 +453,7 @@ start_forcas
 start_python_watcher
 
 log "Forcas dev running (PID $FORCAS_PID) | Canvas HMR: $CANVAS_URL | Watcher: $WATCHER_LABEL"
-log "Edit Web/canvas/** for instant Vite HMR; edit Sources/**/*.swift for incremental rebuild + hot-restart. Ctrl-C to stop."
+log "Edit Web/canvas/** for instant Vite HMR; Web/editor/** rebuilds automatically; Sources/**/*.swift rebuilds + hot-restarts. Ctrl-C to stop."
 
 LAST_BUILD_START_MS="$(now_ms)"
 
@@ -456,6 +477,16 @@ while true; do
 
   if [[ "$kind" == "tokens" ]]; then
     log "Design tokens changed ($changed_path) — run 'make tokens' to regenerate Swift & CSS tokens."
+    continue
+  fi
+
+  if [[ "$kind" == "editor" ]]; then
+    log "Editor source changed ($changed_path) — rebuilding Editor bundle..."
+    if "$ROOT_DIR/Scripts/build-editor.sh"; then
+      log "Editor bundle updated."
+    else
+      log "Editor rebuild failed — keeping previous bundle."
+    fi
     continue
   fi
 

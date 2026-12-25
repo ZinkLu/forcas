@@ -237,7 +237,7 @@ export function createSmoothWheel(box: HTMLElement, onWheelDelta?: (dy: number) 
   const offsetBy = (delta: number) => {
     if (disposed || !Number.isFinite(delta) || delta === 0) return;
     const track = tracks.get(box);
-    if (!track || track.axis !== "y") return;
+    if (track?.axis !== "y") return;
     track.pos += delta;
     track.target += delta;
     const limit = maxOffset(box, "y");

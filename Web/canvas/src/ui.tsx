@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { memo, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { post, store } from "./bridge";
 import { Glyph } from "./glyph";
 import type { AssetKind, Badge, Choice } from "./types";

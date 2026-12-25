@@ -101,7 +101,10 @@ export function follow(
     last = read();
     if (updateAnchor && !suspended && !layoutDirty) captureAnchor();
     const show = !on && last.gap > 48;
-    if (show !== shown) onLatest((shown = show));
+    if (show !== shown) {
+      shown = show;
+      onLatest(shown);
+    }
   };
   const selecting = () => {
     const s = getSelection();

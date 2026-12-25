@@ -1,17 +1,17 @@
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { memo, useLayoutEffect, useRef, useState } from "react";
+import card from "./ActivityStack.module.css";
+import s from "./Bubbles.module.css";
 import { post, store } from "./bridge";
 import { fold } from "./fold";
 import { Glyph } from "./glyph";
-import { EventGlyph } from "./StepGlyph";
 import { Images } from "./Images";
 import { Link, Linked } from "./links";
 import { Markdown } from "./Markdown";
 import { menu } from "./menus";
+import { EventGlyph } from "./StepGlyph";
 import type { Dispatch, Mail, Report, Subagent, User, Visual } from "./types";
 import { Avatar, Button, Buttons, CopyButton, IconButton, OpenInOrca, Ring, Status } from "./ui";
-import card from "./ActivityStack.module.css";
-import s from "./Bubbles.module.css";
 
 /** Higher than this folds down to eight lines. */
 const TALL = 176;
@@ -77,6 +77,7 @@ export const UserBubble = memo(({ id, m }: { id: string; m: User }) => {
     words = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(() => store.isOpen(key)),
     [long, setLong] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure height when bubble text or item reply changes
   useLayoutEffect(() => {
     const e = words.current;
     if (!e) return;

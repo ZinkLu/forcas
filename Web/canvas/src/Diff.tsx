@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from "react";
+import s from "./Diff.module.css";
 import { fold } from "./fold";
 import { CopyButton } from "./ui";
-import s from "./Diff.module.css";
 
 type Line = { n?: number; sign: "+" | "-" | " "; text: string };
 /** Only lines of code. Headers and `@@` say nothing that the numbers don't. */

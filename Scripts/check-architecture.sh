@@ -214,7 +214,7 @@ for file in index.html chat.js chat.css code.js Licenses.txt; do
     fail "Sources/ForcasChatUI/Resources/Canvas/$file is missing. Run 'make canvas'."
   fi
 done
-for file in index.html editor.js Licenses.txt; do
+for file in index.html editor.js editor.css Licenses.txt; do
   if [[ ! -s "Sources/Forcas/Resources/Editor/$file" ]]; then
     fail "Sources/Forcas/Resources/Editor/$file is missing. Run 'make editor'."
   fi

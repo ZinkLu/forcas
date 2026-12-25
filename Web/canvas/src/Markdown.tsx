@@ -1,5 +1,5 @@
 import { marked } from "marked";
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkCjk from "remark-cjk-friendly";
 import remarkGfm from "remark-gfm";
@@ -9,8 +9,8 @@ import { CodeBlock, Diagram } from "./CodeBlock";
 import { NamedImage } from "./Images";
 import { FLUSH_MS, INK_MS, InkLedger } from "./ink";
 import { addresses, isPath, Link } from "./links";
-import { Formula, math } from "./math";
 import s from "./Markdown.module.css";
+import { Formula, math } from "./math";
 
 type Node = {
   type: string;
@@ -71,9 +71,10 @@ const ink = (ledger: InkLedger) => () => (tree: Node) => {
   const chunks = ledger.update(text(tree));
   let at = 0;
   const cut = (value: string): Node[] => {
-    const start = at,
-      end = (at += value.length),
-      out: Node[] = [];
+    const start = at;
+    at += value.length;
+    const end = at;
+    const out: Node[] = [];
     let p = start;
     for (const c of chunks) {
       const a = Math.max(c.from, p),
@@ -242,14 +243,14 @@ export const Markdown = memo(function Markdown({ source, streaming = false }: Pr
     inking = useLinger(streaming, INK_MS + FLUSH_MS);
   return (
     <div className={s.md} data-live={streaming || undefined} ref={box}>
-      {blocks.map((b, i) => (
-        <Block
-          key={i}
-          source={b}
-          tail={inking && i === blocks.length - 1}
-          ledger={(ledgers.current[i] ??= new InkLedger())}
-        />
-      ))}
+      {blocks.map((b, i) => {
+        let ledger = ledgers.current[i];
+        if (!ledger) {
+          ledger = new InkLedger();
+          ledgers.current[i] = ledger;
+        }
+        return <Block key={i} source={b} tail={inking && i === blocks.length - 1} ledger={ledger} />;
+      })}
     </div>
   );
 });

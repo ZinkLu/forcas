@@ -1,8 +1,8 @@
 import { memo, useEffect, useState, useSyncExternalStore } from "react";
 import { post, store } from "./bridge";
+import s from "./CodeBlock.module.css";
 import { script } from "./script";
 import { CopyButton, useAsset } from "./ui";
-import s from "./CodeBlock.module.css";
 
 type Part = [text: string, role: string];
 declare global {

@@ -10,7 +10,7 @@
       "!canvas/src/tokens.css",
       "!canvas/src/glyphs.tsx",
       "!canvas/test/swift-samples.ts",
-      "!**/Sources/**/Resources/**"
+      "!**/Sources/**/Resources"
     ]
   },
   "formatter": {
@@ -36,5 +36,16 @@
         "noArrayIndexKey": "warn"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["canvas/test/action-samples.ts"],
+      "javascript": {
+        "formatter": {
+          "quoteProperties": "preserve",
+          "trailingCommas": "none"
+        }
+      }
+    }
+  ]
 }

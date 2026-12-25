@@ -4,7 +4,6 @@ Third-party software in the chat canvas
 @codemirror/lang-javascript 6.2.5 (MIT)
 @codemirror/language 6.13.1 (MIT)
 @codemirror/legacy-modes 6.5.5 (MIT)
-@codemirror/lint 6.9.8 (MIT)
 @codemirror/state 6.7.6 (MIT)
 @codemirror/streamparser 6.0.0 (MIT)
 @codemirror/view 6.44.4 (MIT)
@@ -182,10 +181,6 @@ PERFORMANCE OF THIS SOFTWARE.
 
 bail 2.0.2 (MIT)
 ccount 2.0.1 (MIT)
-character-entities 2.0.2 (MIT)
-character-entities-html4 2.1.0 (MIT)
-character-entities-legacy 3.0.0 (MIT)
-character-reference-invalid 2.0.1 (MIT)
 mdast-util-to-string 4.0.0 (MIT)
 unist-util-position 5.0.0 (MIT)
 
@@ -216,45 +211,13 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 comma-separated-tokens 2.0.3 (MIT)
 hast-util-whitespace 3.0.0 (MIT)
-is-alphabetical 2.0.1 (MIT)
-is-alphanumerical 2.0.1 (MIT)
-is-decimal 2.0.1 (MIT)
-is-hexadecimal 2.0.1 (MIT)
 space-separated-tokens 2.0.2 (MIT)
-unist-util-remove-position 5.0.0 (MIT)
 unist-util-stringify-position 4.0.0 (MIT)
 zwitch 2.0.4 (MIT)
 
 (The MIT License)
 
 Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>
-
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-'Software'), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
-TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
-SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------
-
-commander 8.3.0 (MIT)
-
-(The MIT License)
-
-Copyright (c) 2011 TJ Holowaychuk <tj@vision-media.ca>
 
 Permission is hereby granted, free of charge, to any person obtaining
 a copy of this software and associated documentation files (the
@@ -301,69 +264,19 @@ THE SOFTWARE.
 
 ------------------------------------------------------------------------
 
-csstype 3.2.4 (MIT)
-
-Copyright (c) 2017-2018 Fredrik Nicol
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------
-
-debug 4.4.3 (MIT)
-
-(The MIT License)
-
-Copyright (c) 2014-2017 TJ Holowaychuk <tj@vision-media.ca>
-Copyright (c) 2018-2021 Josh Junon
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software
-and associated documentation files (the 'Software'), to deal in the Software without restriction,
-including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
-and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so,
-subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial
-portions of the Software.
-
-THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
-LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
-WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
-SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------
-
 decode-named-character-reference 1.3.0 (MIT)
 hast-util-to-jsx-runtime 2.3.7 (MIT)
 markdown-table 3.1.0 (MIT)
 mdast-util-find-and-replace 3.0.5 (MIT)
 mdast-util-from-markdown 2.1.0 (MIT)
-mdast-util-gfm 3.1.0 (MIT)
 mdast-util-gfm-autolink-literal 2.1.2 (MIT)
 mdast-util-gfm-footnote 2.1.0 (MIT)
 mdast-util-gfm-strikethrough 2.0.1 (MIT)
 mdast-util-gfm-table 2.0.1 (MIT)
 mdast-util-gfm-task-list-item 2.0.1 (MIT)
-mdast-util-mdx-jsx 3.2.2 (MIT)
+mdast-util-gfm 3.1.0 (MIT)
 mdast-util-to-hast 13.2.2 (MIT)
 mdast-util-to-markdown 2.2.6 (MIT)
-micromark 4.0.3 (MIT)
 micromark-core-commonmark 2.0.4 (MIT)
 micromark-extension-gfm-table 2.1.2 (MIT)
 micromark-factory-destination 2.0.1 (MIT)
@@ -385,11 +298,11 @@ micromark-util-resolve-all 2.0.1 (MIT)
 micromark-util-sanitize-uri 2.0.1 (MIT)
 micromark-util-subtokenize 2.1.0 (MIT)
 micromark-util-symbol 2.0.1 (MIT)
-micromark-util-types 2.0.3 (MIT)
+micromark 4.0.3 (MIT)
 remark-gfm 4.0.1 (MIT)
 remark-rehype 11.1.2 (MIT)
-unist-util-visit 5.2.0 (MIT)
 unist-util-visit-parents 6.1.0 (MIT)
+unist-util-visit 5.2.0 (MIT)
 vfile-message 4.0.4 (MIT)
 
 (The MIT License)
@@ -414,32 +327,6 @@ IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
 CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------
-
-dequal 2.0.3 (MIT)
-
-The MIT License (MIT)
-
-Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com)
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
 
 ------------------------------------------------------------------------
 
@@ -488,13 +375,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 estree-util-is-identifier-name 3.0.0 (MIT)
 mdast-util-math 3.0.0 (MIT)
-mdast-util-mdx-expression 2.0.1 (MIT)
-mdast-util-mdxjs-esm 2.0.1 (MIT)
-micromark-extension-gfm 3.0.0 (MIT)
 micromark-extension-gfm-autolink-literal 2.1.0 (MIT)
 micromark-extension-gfm-strikethrough 2.1.0 (MIT)
 micromark-extension-gfm-tagfilter 2.0.0 (MIT)
 micromark-extension-gfm-task-list-item 2.1.0 (MIT)
+micromark-extension-gfm 3.0.0 (MIT)
 micromark-extension-math 3.1.0 (MIT)
 
 (The MIT License)
@@ -754,13 +639,13 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
 
-micromark-extension-cjk-friendly 2.0.3 (MIT)
+micromark-extension-cjk-friendly-util 3.0.2 (MIT)
 
 Copyright (c) 2025 Tatsunori Uchino <tats.u@live.jp>
 
 MIT LICENSE
 
-Based on micromark and micromark-core-commonmark
+Based on micromark's sub-packages (micromark-util-character, micromark-util-symbol, and micromark-util-classify-character)
 
 (The MIT License)
 
@@ -787,13 +672,13 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
 
-micromark-extension-cjk-friendly-util 3.0.2 (MIT)
+micromark-extension-cjk-friendly 2.0.3 (MIT)
 
 Copyright (c) 2025 Tatsunori Uchino <tats.u@live.jp>
 
 MIT LICENSE
 
-Based on micromark's sub-packages (micromark-util-character, micromark-util-symbol, and micromark-util-classify-character)
+Based on micromark and micromark-core-commonmark
 
 (The MIT License)
 
@@ -847,35 +732,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
 
-ms 2.1.3 (MIT)
-
-The MIT License (MIT)
-
-Copyright (c) 2020 Vercel, Inc.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------
-
-parse-entities 4.0.2 (MIT)
 property-information 7.2.0 (MIT)
-stringify-entities 4.0.5 (MIT)
 
 (The MIT License)
 
@@ -902,8 +759,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
 
-react 19.3.1 (MIT)
 react-dom 19.3.1 (MIT)
+react 19.3.1 (MIT)
 scheduler 0.28.0 (MIT)
 
 MIT License
@@ -978,7 +835,6 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 ------------------------------------------------------------------------
 
 remark-parse 11.0.0 (MIT)
-remark-stringify 11.0.0 (MIT)
 
 (The MIT License)
 

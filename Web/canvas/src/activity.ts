@@ -1,4 +1,4 @@
-import { isFailedCard, isLinked, messageKind, isItemUpdate } from "./activityPolicy";
+import { isFailedCard, isItemUpdate, isLinked, messageKind } from "./activityPolicy";
 import { receiptIcon } from "./DecisionCard";
 import { cardIcon, type EventIcon } from "./StepGlyph";
 import type { Step, Strip } from "./steps";
@@ -9,7 +9,7 @@ export type Timeline = Omit<Strip, "steps"> & { steps: Entry[] };
 
 function entry(row: Row): Entry {
   const card = (glyph: EventIcon, verb: string, mark?: string, agent?: string, fallbackAgent?: string): Entry => ({
-    id: "row:" + row.id,
+    id: `row:${row.id}`,
     kind: "text",
     row,
     glyph,
@@ -69,9 +69,9 @@ export function timeline(rows: Row[]): Timeline {
   );
   const summary = steps.length + (steps.length === 1 ? " step" : " steps");
   const head = rows[0]!;
-  const id = head.kind === "stack" ? head.id : "activity:" + head.id;
+  const id = head.kind === "stack" ? head.id : `activity:${head.id}`;
   const failures = steps.filter((x) => x.state === "failed").length;
-  return { id, steps, summary, totals: failures ? summary + " · " + failures + " failed" : summary };
+  return { id, steps, summary, totals: failures ? `${summary} · ${failures} failed` : summary };
 }
 
 export type Run = { rows: Row[] };
@@ -92,7 +92,7 @@ function* splitCompactions(rows: Iterable<Row>): Generator<Row> {
         const summary = steps.length + (steps.length === 1 ? " step" : " steps");
         yield {
           ...row,
-          id: start === 0 ? row.id : "stack:" + steps[0]!.id,
+          id: start === 0 ? row.id : `stack:${steps[0]!.id}`,
           steps,
           summary,
           totals: summary,
@@ -103,7 +103,7 @@ function* splitCompactions(rows: Iterable<Row>): Generator<Row> {
         const running = step.state === "running";
         yield {
           kind: "divider",
-          id: i === 0 ? row.id : "compaction:" + step.id,
+          id: i === 0 ? row.id : `compaction:${step.id}`,
           live: row.live,
           icon: "fold-vertical",
           text: running ? "Compacting" : "Context compacted",

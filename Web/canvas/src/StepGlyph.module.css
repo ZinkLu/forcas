@@ -445,6 +445,7 @@ svg.live {
 }
 @media (prefers-reduced-motion: reduce) {
   .live > g {
+    /* biome-ignore lint/complexity/noImportantStyles: overrides per-glyph keyframe animations under prefers-reduced-motion */
     animation: none !important;
   }
 }

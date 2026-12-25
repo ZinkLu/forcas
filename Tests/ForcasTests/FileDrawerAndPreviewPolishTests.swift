@@ -294,14 +294,73 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
     XCTAssertEqual(local, "true")
   }
 
-  /// The page can't read the tokens, so it repeats them. A token that changes has to change there too.
+  /// The editor bundles Elyx's generated `tokens.css` directly instead of hand-copying hex values.
   @MainActor
   func testEditorPageRepeatsTheSyntaxTokens() throws {
-    let file = try XCTUnwrap(AppResources.url("index", extension: "html", folder: "Editor"))
-    let page = try String(contentsOf: file, encoding: .utf8)
-    let parts = page.components(separatedBy: ":root[data-theme=dark]")
-    XCTAssertEqual(parts.count, 2)
-    for (text, scheme) in zip(parts, [ColorScheme.light, .dark]) {
+    let htmlURL = try XCTUnwrap(AppResources.url("index", extension: "html", folder: "Editor"))
+    let html = try String(contentsOf: htmlURL, encoding: .utf8)
+    XCTAssertTrue(html.contains(#"href="./editor.css""#))
+    XCTAssertFalse(
+      html.contains("#ffffff"),
+      "Editor index.html should consume Elyx tokens instead of hand-copied hex colors")
+
+    let cssURL = try XCTUnwrap(AppResources.url("editor", extension: "css", folder: "Editor"))
+    let css = try String(contentsOf: cssURL, encoding: .utf8)
+
+    func block(_ selector: String) throws -> [String: String] {
+      let range = try XCTUnwrap(css.range(of: selector + "{") ?? css.range(of: selector + " {"))
+      let body = try XCTUnwrap(css[range.upperBound...].split(separator: "}").first)
+      let entry = /--elyx-syntax-([\w-]+):\s*([^;}]+)/
+      return Dictionary(uniqueKeysWithValues: body.matches(of: entry).map { (String($0.1), String($0.2)) })
+    }
+    let lightBlock = try block("[data-theme=light]")
+    let darkBlock = try block("[data-theme=dark]")
+    func parseColor(_ raw: String) -> [Double] {
+      let trimmed = raw.trimmingCharacters(in: .whitespaces)
+      if trimmed.hasPrefix("#") {
+        let hex = Array(trimmed.dropFirst())
+        func byte(_ a: Character, _ b: Character) -> Double? {
+          Int(String([a, b]), radix: 16).map(Double.init)
+        }
+        switch hex.count {
+        case 3:
+          if let r = byte(hex[0], hex[0]), let g = byte(hex[1], hex[1]), let b = byte(hex[2], hex[2]) {
+            return [r, g, b, 1]
+          }
+        case 4:
+          if let r = byte(hex[0], hex[0]), let g = byte(hex[1], hex[1]),
+            let b = byte(hex[2], hex[2]), let a = byte(hex[3], hex[3])
+          {
+            return [r, g, b, a / 255]
+          }
+        case 6:
+          if let r = byte(hex[0], hex[1]), let g = byte(hex[2], hex[3]), let b = byte(hex[4], hex[5]) {
+            return [r, g, b, 1]
+          }
+        case 8:
+          if let r = byte(hex[0], hex[1]), let g = byte(hex[2], hex[3]),
+            let b = byte(hex[4], hex[5]), let a = byte(hex[6], hex[7])
+          {
+            return [r, g, b, a / 255]
+          }
+        default: break
+        }
+      }
+      let numbers = trimmed.matches(of: /[\d.]+/).compactMap { Double($0.0) }
+      if numbers.count >= 4, trimmed.contains("%") {
+        return [numbers[0], numbers[1], numbers[2], numbers[3] / 100]
+      }
+      return numbers
+    }
+    func resolveColor(_ name: String, in table: [String: String]) throws -> [Double] {
+      let raw = try XCTUnwrap(table[name], name).trimmingCharacters(in: .whitespaces)
+      if let alias = raw.wholeMatch(of: /var\(--elyx-syntax-([\w-]+)\)/) {
+        return try resolveColor(String(alias.1), in: table)
+      }
+      return parseColor(raw)
+    }
+
+    for (table, scheme) in [(lightBlock, ColorScheme.light), (darkBlock, ColorScheme.dark)] {
       let glass = ForcasChatUI.Glass(scheme)
       let tokens: [(String, Color)] = [
         ("bg", glass.syntaxBg), ("active", glass.syntaxActive), ("ink", glass.syntaxInk),
@@ -309,20 +368,22 @@ final class FileDrawerAndPreviewPolishTests: XCTestCase {
         ("string", glass.syntaxString), ("number", glass.syntaxNumber), ("function", glass.syntaxFunction),
         ("type-name", glass.syntaxTypeName), ("definition", glass.syntaxDefinition),
         ("property", glass.syntaxProperty), ("tag", glass.syntaxTag), ("added", glass.syntaxAdded),
-        ("modified", glass.syntaxModified)
+        ("modified", glass.syntaxModified), ("selection", glass.syntaxSelection)
       ]
       for (name, color) in tokens {
-        let value = try XCTUnwrap(NSColor(color).usingColorSpace(.sRGB))
-        let channels = [value.redComponent, value.greenComponent, value.blueComponent]
-        let hex = channels.map { String(format: "%02x", Int(($0 * 255).rounded())) }.joined()
-        XCTAssertTrue(text.contains("--\(name): #\(hex);"), "\(name) in \(scheme): #\(hex)")
+        let channels = try resolveColor(name, in: table)
+        XCTAssertGreaterThanOrEqual(channels.count, 3, "\(name) in \(scheme)")
+        let srgb = try XCTUnwrap(NSColor(color).usingColorSpace(.sRGB))
+        let expected = [srgb.redComponent * 255, srgb.greenComponent * 255, srgb.blueComponent * 255]
+        for index in 0..<3 {
+          XCTAssertEqual(
+            channels[index], expected[index], accuracy: 1.0, "\(name) channel \(index) in \(scheme)")
+        }
+        if channels.count >= 4 {
+          XCTAssertEqual(
+            channels[3], Double(srgb.alphaComponent), accuracy: 0.01, "\(name) alpha in \(scheme)")
+        }
       }
-      let selection = try XCTUnwrap(NSColor(glass.syntaxSelection).usingColorSpace(.sRGB))
-      XCTAssertEqual(selection.alphaComponent, 0.4, accuracy: 0.01)
-      XCTAssertTrue(
-        text.contains(
-          scheme == .light
-            ? "--selection: rgb(84 174 255 / 40%);" : "--selection: rgb(56 139 253 / 40%);"))
     }
   }
 

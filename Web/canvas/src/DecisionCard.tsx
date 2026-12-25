@@ -1,12 +1,12 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { post } from "./bridge";
-import { fold } from "./fold";
+import s from "./DecisionCard.module.css";
 import { Form, forget } from "./Form";
+import { fold } from "./fold";
 import { Glyph } from "./glyph";
 import { EventGlyph, type EventIcon } from "./StepGlyph";
 import type { Approval, Question, Receipt, TaskItem } from "./types";
-import { Buttons, Button, Dot, OpenInOrca } from "./ui";
-import s from "./DecisionCard.module.css";
+import { Button, Buttons, Dot, OpenInOrca } from "./ui";
 
 const Head = ({ icon, title, number, busy }: { icon: EventIcon; title: string; number?: string; busy?: boolean }) => (
   <header className={s.head}>

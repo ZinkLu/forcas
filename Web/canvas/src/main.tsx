@@ -1,13 +1,13 @@
 import "./tokens.css";
 import "./base.css";
-import { memo, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { memo, type ReactNode, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { ActivityStack } from "./ActivityStack";
 import { runs, timeline } from "./activity";
 import { isAgentMail } from "./activityPolicy";
-import { ActivityStack } from "./ActivityStack";
-import { apply, loadOlderAtTop, post, store } from "./bridge";
 import { DispatchCard, PreviewTrigger, SubagentRow, UserBubble, WorkerReport } from "./Bubbles";
+import { apply, loadOlderAtTop, post, store } from "./bridge";
 import { ApprovalCard, QuestionCard, ReceiptLine, TaskItemCard } from "./DecisionCard";
 import { tail } from "./fold";
 import { follow } from "./follow";

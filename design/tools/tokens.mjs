@@ -51,7 +51,7 @@ const sizes = Object.keys(number).filter((key) => key.startsWith("typeSize-"));
 const type = [
   ...sizes.map((key) => `--elyx-${key}: ${number[key]}px;`),
   ...Object.entries(roles).map(([size, role]) => {
-    return `--fx-line-${size}: ${Math.round(number["typeSize-" + size] * number["lineHeight-" + role])}px;`;
+    return `--fx-line-${size}: ${Math.round(number[`typeSize-${size}`] * number[`lineHeight-${role}`])}px;`;
   }),
 ];
 const lengths = css.lengths.replace(plain, "$1: $2px;");
@@ -142,7 +142,7 @@ const resolve = (key, mode) => {
   const t = colors[mode].get(key) ?? colors.light.get(key); // no dark value means the light one
   if (t.alias) return resolve(name(t.alias), mode);
   const [r, g, b, alpha] = t.value.match(/[\d.]+/g).map(Number);
-  return { hex: "0x" + [r, g, b].map(hex).join(""), alpha };
+  return { hex: `0x${[r, g, b].map(hex).join("")}`, alpha };
 };
 const camel = (key) => key.replace(/[.-](\w)/g, (_, c) => c.toUpperCase());
 const members = [...colors.light.keys()].sort().map((key) => {

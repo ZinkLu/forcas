@@ -75,6 +75,10 @@ jobs:
         working-directory: Web
         run: npm ci --ignore-scripts --no-audit --no-fund
 
+      - name: Lint and format check Web sources (Biome)
+        working-directory: Web
+        run: npm run lint
+
       - name: Type-check Web sources
         working-directory: Web
         run: npm run types

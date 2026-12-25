@@ -1,5 +1,5 @@
-import { revealWaitingRows, store } from "./bridge";
 import { messageKind } from "./activityPolicy";
+import { revealWaitingRows, store } from "./bridge";
 import { tail } from "./fold";
 import { lastSmoothWheelInputAt } from "./smoothWheel";
 import type { Row } from "./types";
@@ -61,7 +61,7 @@ function runStackId(rows: Row[], index: number): string | null {
     first--;
   }
   const head = rows[first];
-  return head ? "activity:" + head.id : null;
+  return head ? `activity:${head.id}` : null;
 }
 
 let flashed: HTMLElement | null = null,

@@ -14,15 +14,21 @@ cp "$ROOT/Web/editor/package.json" "$STAGE/Web/editor/"
 cp -R "$ROOT/Web/shared/." "$STAGE/Web/shared/"
 
 cd "$ROOT/Web/canvas"
-cp -R code scripts src index.html dev-entry.ts package.json tsconfig.json tsconfig.node.json vite.config.ts vite.dev.config.ts "$STAGE/Web/canvas/"
+cp -R code src index.html dev-entry.ts package.json tsconfig.json tsconfig.node.json vite.config.ts vite.dev.config.ts "$STAGE/Web/canvas/"
 cp test/swift-samples.ts test/action-samples.ts "$STAGE/Web/canvas/test/"
 
 cd "$STAGE/Web"
 npm ci --ignore-scripts --no-audit --no-fund
+npm --workspace=forcas-shared run --silent types
 npm --workspace=forcas-canvas run --silent types
-OUT="$STAGE/out" npm --workspace=forcas-canvas run --silent build
+OUT="$STAGE/out" DEPS_MANIFEST="$STAGE/chat.deps.json" npm --workspace=forcas-canvas exec -- vite build
+OUT="$STAGE/out" PART=code DEPS_MANIFEST="$STAGE/code.deps.json" npm --workspace=forcas-canvas exec -- vite build
 cp canvas/index.html "$STAGE/out/index.html"
-node canvas/scripts/licenses.mjs "$STAGE/out/Licenses.txt"
+node shared/licenses.mjs \
+  "Third-party software in the chat canvas" \
+  "$STAGE/out/Licenses.txt" \
+  "$STAGE/chat.deps.json" \
+  "$STAGE/code.deps.json"
 for file in index.html chat.js chat.css code.js Licenses.txt; do
   test -s "$STAGE/out/$file"
 done

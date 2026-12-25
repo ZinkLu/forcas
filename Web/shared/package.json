@@ -1,5 +1,8 @@
 {
   "name": "forcas-shared",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "types": "tsc -p tsconfig.json"
+  }
 }

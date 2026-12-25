@@ -31,7 +31,9 @@ let lastOlderAttemptAt = 0;
 let assets = new Map<string, Asset>(),
   wanted = new Set<string>();
 const subs = new Set<() => void>();
-const wake = () => subs.forEach((f) => f());
+const wake = () => {
+  for (const f of subs) f();
+};
 const set = (next: Partial<State>) => {
   state = { ...state, ...next };
   wake();
@@ -209,7 +211,7 @@ export function apply(m: Batch, tail: Tail) {
     if (m.session !== session) [assets, wanted] = [new Map(), new Set()];
     tail.snap();
   }
-  pictures.forEach((picture, key) => assets.set(key, picture));
+  for (const [key, picture] of pictures) assets.set(key, picture);
   const said = reset ? "" : news(state.rows, next);
   session = m.session;
   rev = m.rev;

@@ -12,7 +12,7 @@ export function shift(update: () => void, ms = 220) {
   const boxes = () => rows.map((r) => r.getBoundingClientRect());
   const before = boxes(); // includes a slide that is still running
   flushSync(update);
-  slides.forEach((a) => a.cancel());
+  for (const a of slides) a.cancel();
   const after = boxes();
   slides = rows.flatMap((r, i) => {
     const dy = before[i]!.top - after[i]!.top;

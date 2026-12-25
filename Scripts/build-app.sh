@@ -66,6 +66,7 @@ for file in index.html chat.js chat.css code.js Licenses.txt; do
     "$APP_DIR/Contents/Resources/Canvas/$file"
 done
 test -s "$APP_DIR/Contents/Resources/Editor/editor.js"
+test -s "$APP_DIR/Contents/Resources/Editor/editor.css"
 test -s "$APP_DIR/Contents/Resources/Editor/index.html"
 test -s "$APP_DIR/Contents/Resources/Editor/Licenses.txt"
 for agent in codex claude copilot; do

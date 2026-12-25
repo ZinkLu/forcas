@@ -1,9 +1,9 @@
 import { memo, type ReactNode } from "react";
 import { post } from "./bridge";
 import { Glyph } from "./glyph";
+import s from "./Images.module.css";
 import type { ImageRef } from "./types";
 import { useAsset } from "./ui";
-import s from "./Images.module.css";
 
 function Picture({ image }: { image: ImageRef }) {
   const { at, asset } = useAsset(image.key, "image"),

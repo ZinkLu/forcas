@@ -1,4 +1,6 @@
 import { memo, useEffect, useState } from "react";
+import s from "./ActivityStack.module.css";
+import type { Entry, Timeline } from "./activity";
 import { post, store } from "./bridge";
 import { Diff } from "./Diff";
 import { fold } from "./fold";
@@ -6,11 +8,9 @@ import { Glyph } from "./glyph";
 import { Images } from "./Images";
 import { Markdown } from "./Markdown";
 import { Clock } from "./Notes";
-import type { Entry, Timeline } from "./activity";
 import { EventGlyph, StepGlyph } from "./StepGlyph";
 import type { Body, Step, Strip } from "./steps";
 import { Avatar } from "./ui";
-import s from "./ActivityStack.module.css";
 
 const MAX = 10;
 

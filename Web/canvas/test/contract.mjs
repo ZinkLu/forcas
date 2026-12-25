@@ -214,14 +214,17 @@ for (const theme of ["light", "dark"]) {
     read,
     pairs.map((p) => p[2]),
   );
-  pairs.forEach(([component, path, selector, notes], i) => {
+  for (const [i, [component, path, selector, notes]] of pairs.entries()) {
     const node = layer(trees[components.indexOf(component)], path);
-    if (!node || !seen[i]) return wrong.push(`${component} ${path}: no such ${node ? `element ${selector}` : "layer"}`);
+    if (!node || !seen[i]) {
+      wrong.push(`${component} ${path}: no such ${node ? `element ${selector}` : "layer"}`);
+      continue;
+    }
     for (const r of compare(node, seen[i], notes)) {
       values++;
       if (!r.equal) wrong.push(`${theme} ${component} ${path} ${r.key}: design ${r.want}, page ${r.got}`);
     }
-  });
+  }
   await page.close();
 }
 await run.stop();

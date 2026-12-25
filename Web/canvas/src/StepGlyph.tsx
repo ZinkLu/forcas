@@ -1,9 +1,9 @@
 import { Children, memo, type ReactElement } from "react";
 import { eventPaths } from "./eventPaths";
 import { glyphs } from "./glyphs";
+import s from "./StepGlyph.module.css";
 import { icon, type Step } from "./steps";
 import type { Card } from "./types";
-import s from "./StepGlyph.module.css";
 
 const paths = { ...glyphs, ...eventPaths };
 export type EventIcon = keyof typeof paths;
@@ -295,7 +295,7 @@ function animated(name: EventIcon) {
     <>
       {pieces.filter((_, i) => !parts.some((part) => part.includes(i, 2)))}
       {parts.map(([className, delay, ...indices], i) => (
-        <g key={i} className={className} style={{ animationDelay: delay + "ms" }}>
+        <g key={i} className={className} style={{ animationDelay: `${delay}ms` }}>
           {indices.map((index) => pieces[index])}
         </g>
       ))}

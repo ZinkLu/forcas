@@ -1,0 +1,110 @@
+/* Consumes Elyx-generated `--elyx-syntax-*` tokens from Web/canvas/src/tokens.css. */
+:root {
+  color-scheme: light;
+  --row: 24px;
+  --inset: 12px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: var(--elyx-syntax-bg);
+  overflow: hidden;
+}
+
+* {
+  scrollbar-width: none;
+}
+
+::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.cm-editor {
+  height: 100%;
+  color: var(--elyx-syntax-ink);
+  background: var(--elyx-syntax-bg);
+}
+
+body .cm-editor.cm-focused {
+  outline: none;
+}
+
+body .cm-editor .cm-scroller {
+  overflow: auto;
+  font:
+    12px / 20px ui-monospace,
+    "SF Mono",
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  font-variant-ligatures: none;
+}
+
+body .cm-editor .cm-content {
+  padding: var(--inset) 0;
+  caret-color: var(--elyx-syntax-ink);
+}
+
+body .cm-editor .cm-line {
+  box-sizing: border-box;
+  min-height: var(--row);
+  padding: 2px 10px 2px 6px;
+}
+
+/* The active row follows CodeMirror's actual line height, including soft wraps. */
+body .cm-editor .cm-line.cm-activeLine {
+  background-color: transparent;
+  background-image: linear-gradient(var(--elyx-syntax-active), var(--elyx-syntax-active));
+}
+
+body .cm-editor .cm-gutters.cm-gutters-before {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--elyx-syntax-bg);
+  color: var(--elyx-syntax-gutter);
+}
+
+body .cm-editor .cm-gutters .cm-activeLineGutter {
+  color: var(--elyx-syntax-ink);
+  background: var(--elyx-syntax-active);
+}
+
+body .cm-editor .cm-lineNumbers .cm-gutterElement {
+  min-width: 20px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--row);
+  text-align: right;
+}
+
+body .cm-editor .cm-stripes,
+body .cm-editor .cm-stripes .cm-gutterElement {
+  width: 2px;
+  padding: 0;
+}
+
+body .cm-editor .cm-stripes .added {
+  background: var(--elyx-syntax-added);
+}
+
+body .cm-editor .cm-stripes .modified {
+  background: var(--elyx-syntax-modified);
+}
+
+.cm-cursor {
+  border-left-color: var(--elyx-syntax-ink);
+}
+
+.cm-content ::selection {
+  background: var(--elyx-syntax-selection);
+}

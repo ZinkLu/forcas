@@ -36,6 +36,7 @@ function ActionLink({ title, onOpen, children }: { title: string; onOpen: () => 
       role="link"
       tabIndex={0}
       title={title}
+      // biome-ignore lint/a11y/useValidAnchor: intentionally omits href so custom schemes and local paths never expose WebKit file URLs
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -62,6 +63,7 @@ function MentionChip({ title, onOpen, children }: { title?: string; onOpen?: () 
       </span>
     );
   return (
+    // biome-ignore lint/a11y/useSemanticElements: styled mention chip omits href to keep host-routed bot/chat links out of WebKit URL resolution
     <span
       role="link"
       tabIndex={0}
@@ -160,6 +162,7 @@ export function Link({ url, children }: { url: string; children?: ReactNode }) {
       role="link"
       tabIndex={0}
       title={decoded(url)}
+      // biome-ignore lint/a11y/useValidAnchor: intentionally omits href so WebKit never resolves workspace file links against the app bundle URL
       onClick={open}
       onKeyDown={(e) => {
         if (e.key === "Enter") {

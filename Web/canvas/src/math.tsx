@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { script } from "./script";
 import s from "./Markdown.module.css";
+import { script } from "./script";
 
 /** `$…$`, `\(…\)` and `\[…\]` turn into `$$…$$`, so remark-math never has to guess.
  *  Code and finished `$$…$$` stay. No space just inside the marks and no letter, digit or `$`

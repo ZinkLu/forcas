@@ -1,4 +1,30 @@
-import { Compartment, EditorState, RangeSet, StateEffect, StateField } from "@codemirror/state";
+import "../../canvas/src/tokens.css";
+import "./editor.css";
+import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { css } from "@codemirror/lang-css";
+import { html } from "@codemirror/lang-html";
+import { javascript } from "@codemirror/lang-javascript";
+import { json } from "@codemirror/lang-json";
+import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import { python } from "@codemirror/lang-python";
+import { rust } from "@codemirror/lang-rust";
+import {
+  HighlightStyle,
+  indentOnInput,
+  type Language,
+  LanguageSupport,
+  StreamLanguage,
+  syntaxHighlighting,
+} from "@codemirror/language";
+import { c, cpp, csharp, java, kotlin, objectiveC, objectiveCpp } from "@codemirror/legacy-modes/mode/clike";
+import { diff } from "@codemirror/legacy-modes/mode/diff";
+import { go } from "@codemirror/legacy-modes/mode/go";
+import { shell } from "@codemirror/legacy-modes/mode/shell";
+import { standardSQL } from "@codemirror/legacy-modes/mode/sql";
+import { toml } from "@codemirror/legacy-modes/mode/toml";
+import { xml } from "@codemirror/legacy-modes/mode/xml";
+import { yaml } from "@codemirror/legacy-modes/mode/yaml";
+import { Compartment, EditorState, RangeSet, StateEffect, StateField, type Text } from "@codemirror/state";
 import {
   EditorView,
   GutterMarker,
@@ -8,43 +34,50 @@ import {
   keymap,
   lineNumbers,
 } from "@codemirror/view";
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { StreamLanguage, HighlightStyle, syntaxHighlighting, indentOnInput } from "@codemirror/language";
-import { c, cpp, csharp, java, kotlin, objectiveC, objectiveCpp } from "@codemirror/legacy-modes/mode/clike";
-import { diff } from "@codemirror/legacy-modes/mode/diff";
-import { swift } from "@codemirror/legacy-modes/mode/swift";
-import { shell } from "@codemirror/legacy-modes/mode/shell";
-import { go } from "@codemirror/legacy-modes/mode/go";
-import { standardSQL } from "@codemirror/legacy-modes/mode/sql";
-import { toml } from "@codemirror/legacy-modes/mode/toml";
-import { xml } from "@codemirror/legacy-modes/mode/xml";
-import { yaml } from "@codemirror/legacy-modes/mode/yaml";
-import { javascript } from "@codemirror/lang-javascript";
-import { python } from "@codemirror/lang-python";
-import { rust } from "@codemirror/lang-rust";
-import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { html } from "@codemirror/lang-html";
-import { css } from "@codemirror/lang-css";
-import { json } from "@codemirror/lang-json";
 import { tags as t } from "@lezer/highlight";
+import { swiftStreamMode, syntaxRoles } from "../../shared/syntax";
 
-// The stream mode only recognizes Swift's built-in types and reports every
-// declaration as "def". Refine identifiers without touching strings or comments.
-const swiftMode = StreamLanguage.define({
-  ...swift,
-  token(stream, state) {
-    const token = swift.token(stream, state);
-    if (token === "variable" || token === "def" || token === "property") {
-      if (/^\.?[A-Z]/.test(stream.current())) return "typeName";
-      if (stream.match(/^\s*\(/, false)) return "variableName.function";
-    }
-    return token;
-  },
-});
+type StripeStatus = "A" | "M";
+type StripeMarker = [line: number, status: StripeStatus];
+
+interface FilePayload {
+  id: string;
+  text: string;
+  suffix?: string;
+  name?: string;
+  markers: StripeMarker[];
+  dark: boolean;
+  writable: boolean;
+  wrapLines?: boolean;
+}
+
+type EditorMessage =
+  | { action: "cursor"; line: number; column: number; dirty?: boolean }
+  | { action: "dirty"; dirty: boolean }
+  | { action: "save"; text: string };
+
+declare global {
+  interface Window {
+    webkit?: {
+      messageHandlers?: {
+        forcas?: {
+          postMessage(body: string): void;
+        };
+      };
+    };
+    setScheme: (dark: boolean) => void;
+    setLineWrap: (enabled: boolean) => void;
+    setFile: (payload: FilePayload) => void;
+    requestSave: () => void;
+    saved: (id: string, text: string, markers: StripeMarker[]) => void;
+  }
+}
+
+const swiftMode = StreamLanguage.define(swiftStreamMode);
 
 // Use the same offline parsers for files and fenced Markdown code blocks.
-const languages = new Map();
-function register(names, support) {
+const languages = new Map<string, Language | LanguageSupport>();
+function register(names: string, support: Language | LanguageSupport): void {
   for (const name of names.split(" ")) languages.set(name, support);
 }
 register("swift", swiftMode);
@@ -75,49 +108,42 @@ register(
   "md markdown mdown",
   markdown({
     base: markdownLanguage,
-    codeLanguages(name) {
+    codeLanguages(name: string) {
       const mode = languages.get(name.toLowerCase());
-      return mode?.language ?? mode;
+      if (!mode) return null;
+      return mode instanceof LanguageSupport ? mode.language : mode;
     },
   }),
 );
 
-// Named after `syntax.` in design/elyx. Web/canvas/code/index.ts gives chat the same table.
+// Named after `syntax.*` in design/elyx; shared with Web/canvas/code via Web/shared/syntax.ts.
 const palette = HighlightStyle.define([
-  { tag: [t.comment, t.meta, t.quote], color: "var(--comment)" },
-  { tag: [t.keyword, t.macroName, t.deleted], color: "var(--keyword)" },
-  { tag: [t.string, t.regexp, t.special(t.string), t.monospace], color: "var(--string)" },
-  { tag: [t.number, t.bool, t.null, t.atom, t.color, t.escape], color: "var(--number)" },
-  {
-    tag: [t.function(t.variableName), t.function(t.propertyName), t.function(t.definition(t.variableName))],
-    color: "var(--function)",
-  },
-  { tag: [t.typeName, t.className, t.namespace, t.standard(t.variableName)], color: "var(--type-name)" },
-  { tag: t.definition(t.variableName), color: "var(--definition)" },
-  { tag: [t.propertyName, t.attributeName], color: "var(--property)" },
-  { tag: t.tagName, color: "var(--tag)" },
-  { tag: t.heading, color: "var(--property)", fontWeight: "600" },
+  ...syntaxRoles.map(({ tag, role }) => ({ tag, color: `var(--elyx-syntax-${role})` })),
+  { tag: t.heading, color: "var(--elyx-syntax-property)", fontWeight: "600" },
   { tag: t.strong, fontWeight: "600" },
   { tag: t.emphasis, fontStyle: "italic" },
-  { tag: [t.link, t.url], color: "var(--string)", textDecoration: "underline" },
-  { tag: t.inserted, color: "var(--added)" },
+  { tag: [t.link, t.url], color: "var(--elyx-syntax-string)", textDecoration: "underline" },
 ]);
+
 class Stripe extends GutterMarker {
-  constructor(status) {
+  readonly elementClass: string;
+  constructor(status: StripeStatus) {
     super();
     this.elementClass = status === "A" ? "added" : "modified";
   }
 }
-const replaceStripes = StateEffect.define();
-function changedLines(markers) {
-  const build = (state, lines) =>
+
+const replaceStripes = StateEffect.define<StripeMarker[]>();
+
+function changedLines(markers: StripeMarker[]) {
+  const build = (state: EditorState, lines: StripeMarker[]) =>
     RangeSet.of(
       lines
         .filter(([line]) => line > 0 && line <= state.doc.lines)
         .map(([line, status]) => new Stripe(status).range(state.doc.line(line).from)),
       true,
     );
-  const field = StateField.define({
+  const field = StateField.define<RangeSet<GutterMarker>>({
     create: (state) => build(state, markers),
     update(value, tr) {
       for (const effect of tr.effects) if (effect.is(replaceStripes)) return build(tr.state, effect.value);
@@ -126,21 +152,29 @@ function changedLines(markers) {
   });
   return [field, gutter({ class: "cm-stripes", markers: (view) => view.state.field(field) })];
 }
-let editor;
-let documentId;
-let baselineDoc;
+
+let editor: EditorView | undefined;
+let documentId: string | undefined;
+let baselineDoc: Text | undefined;
 let isWritable = false;
 let lineSeparator = "\n";
 const wrapping = new Compartment();
 let unwrappedLeft = 0;
-const notify = (message) =>
-  window.webkit.messageHandlers.forcas.postMessage(JSON.stringify({ id: documentId, ...message }));
-const triggerSave = () => {
+
+const notify = (message: EditorMessage): void => {
+  window.webkit?.messageHandlers?.forcas?.postMessage(JSON.stringify({ id: documentId, ...message }));
+};
+
+const triggerSave = (): void => {
   if (!editor || !isWritable) return;
   notify({ action: "save", text: editor.state.sliceDoc() });
 };
-window.setScheme = (dark) => (document.documentElement.dataset.theme = dark ? "dark" : "light");
-window.setLineWrap = (enabled) => {
+
+window.setScheme = (dark: boolean): void => {
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+};
+
+window.setLineWrap = (enabled: boolean): void => {
   if (!editor || enabled === (wrapping.get(editor.state) === EditorView.lineWrapping)) return;
   if (enabled) unwrappedLeft = editor.scrollDOM.scrollLeft;
   // Anchor the same logical line as its height changes. Reconfiguring only
@@ -149,14 +183,15 @@ window.setLineWrap = (enabled) => {
   editor.coordsAtPos(editor.state.selection.main.head);
   if (!enabled) editor.scrollDOM.scrollLeft = unwrappedLeft;
 };
-window.setFile = ({ id, text, suffix, name, markers, dark, writable, wrapLines }) => {
+
+window.setFile = ({ id, text, suffix, name, markers, dark, writable, wrapLines }: FilePayload): void => {
   editor?.destroy();
   documentId = id;
   isWritable = Boolean(writable);
   unwrappedLeft = 0;
   window.setScheme(dark);
   lineSeparator = text.includes("\r\n") ? "\r\n" : "\n";
-  const save = () => {
+  const save = (): boolean => {
     triggerSave();
     return true;
   };
@@ -190,7 +225,7 @@ window.setFile = ({ id, text, suffix, name, markers, dark, writable, wrapLines }
           action: "cursor",
           line: line.number,
           column: pos - line.from + 1,
-          ...(update.docChanged ? { dirty: !update.state.doc.eq(baselineDoc) } : {}),
+          ...(update.docChanged && baselineDoc ? { dirty: !update.state.doc.eq(baselineDoc) } : {}),
         });
       }),
     ],
@@ -201,9 +236,11 @@ window.setFile = ({ id, text, suffix, name, markers, dark, writable, wrapLines }
   // the first line once so CodeMirror synchronizes gutter heights before first paint.
   editor.coordsAtPos(0);
 };
+
 window.requestSave = triggerSave;
-window.saved = (id, text, markers) => {
-  if (documentId !== id) return;
+
+window.saved = (id: string, text: string, markers: StripeMarker[]): void => {
+  if (documentId !== id || !editor) return;
   baselineDoc = EditorState.create({ doc: text, extensions: [EditorState.lineSeparator.of(lineSeparator)] }).doc;
   const dirty = !editor.state.doc.eq(baselineDoc);
   if (!dirty) editor.dispatch({ effects: replaceStripes.of(markers) });

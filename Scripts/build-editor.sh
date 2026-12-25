@@ -8,35 +8,41 @@ TARGET="$ROOT/Sources/Forcas/Resources/Editor"
 STAGE="$(mktemp -d "${TMPDIR:-/tmp}/forcas-editor.XXXXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 
-mkdir -p "$STAGE/Web/canvas" "$STAGE/Web/editor" "$STAGE/Web/shared" "$STAGE/out"
+mkdir -p "$STAGE/Web/canvas/src" "$STAGE/Web/editor" "$STAGE/Web/shared" "$STAGE/out"
 cp "$ROOT/Web/package.json" "$ROOT/Web/package-lock.json" "$ROOT/Web/tsconfig.base.json" "$STAGE/Web/"
 cp "$ROOT/Web/canvas/package.json" "$STAGE/Web/canvas/"
+cp "$ROOT/Web/canvas/src/tokens.css" "$STAGE/Web/canvas/src/tokens.css"
 cp -R "$ROOT/Web/shared/." "$STAGE/Web/shared/"
-cp "$ROOT"/Web/editor/{editor.js,index.html,package.json,build.mjs} "$STAGE/Web/editor/"
+
+cd "$ROOT/Web/editor"
+cp -R src index.html package.json tsconfig.json tsconfig.node.json vite.config.ts "$STAGE/Web/editor/"
 
 cd "$STAGE/Web"
 npm ci --ignore-scripts --no-audit --no-fund
-cd "$STAGE/Web/editor"
-node build.mjs "$STAGE/out"
-cp index.html "$STAGE/out/index.html"
+npm --workspace=forcas-shared run --silent types
+npm --workspace=forcas-editor run --silent types
+OUT="$STAGE/out" DEPS_MANIFEST="$STAGE/editor.deps.json" npm --workspace=forcas-editor run --silent build
+cp editor/index.html "$STAGE/out/index.html"
+node shared/licenses.mjs \
+  "Third-party software in the code editor" \
+  "$STAGE/out/Licenses.txt" \
+  "$STAGE/editor.deps.json"
 
-for file in index.html editor.js Licenses.txt; do
+for file in index.html editor.js editor.css Licenses.txt; do
   test -s "$STAGE/out/$file"
 done
 
 if [[ "${1:-}" == --check ]]; then
-  for file in index.html editor.js Licenses.txt; do
-    if ! cmp -s "$STAGE/out/$file" "$TARGET/$file"; then
-      echo "The editor bundle ($file) is out of date. Run 'make editor' and commit the result." >&2
-      exit 1
-    fi
-  done
+  diff -rq "$STAGE/out" "$TARGET" || {
+    echo "The editor bundle is out of date. Run 'make editor' and commit the result." >&2
+    exit 1
+  }
   echo "The editor bundle matches its sources."
   exit 0
 fi
 
+rm -rf "$TARGET"
 mkdir -p "$TARGET"
-cp "$STAGE/out/index.html" "$TARGET/index.html"
-cp "$STAGE/out/editor.js" "$TARGET/editor.js"
-cp "$STAGE/out/Licenses.txt" "$TARGET/Licenses.txt"
+cp "$STAGE/out/"* "$TARGET/"
 echo "editor.js: $(wc -c < "$TARGET/editor.js") bytes, $(gzip -9c "$TARGET/editor.js" | wc -c) gzip"
+echo "editor.css: $(wc -c < "$TARGET/editor.css") bytes, $(gzip -9c "$TARGET/editor.css" | wc -c) gzip"

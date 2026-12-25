@@ -1,10 +1,10 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import s from "./DecisionCard.module.css";
 import { fold } from "./fold";
 import { Glyph } from "./glyph";
 import { EventGlyph, type EventIcon } from "./StepGlyph";
 import type { Ask, Phase, Pick } from "./types";
 import { Button, Dot, Ring } from "./ui";
-import s from "./DecisionCard.module.css";
 
 /** What was chosen so far. Another chat and back again must not lose it. */
 const drafts = new Map<string, Pick[]>();
@@ -81,6 +81,7 @@ export function Form({ draft, icon, title, number, asks, phase, note, waiting, e
   };
 
   // Grows with its text up to eight lines.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure textarea scrollHeight when reply or active question changes
   useLayoutEffect(() => {
     const e = own.current;
     if (!e) return;

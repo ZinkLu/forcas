@@ -1,13 +1,13 @@
 import * as Collapsible from "@radix-ui/react-collapsible";
 import * as HoverCard from "@radix-ui/react-hover-card";
-import { memo, useEffect, useId, useRef, useState, type ReactNode, type FocusEvent, type PointerEvent } from "react";
+import { type FocusEvent, memo, type PointerEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import s from "./ActivityStack.module.css";
+import type { Timeline } from "./activity";
 import { store } from "./bridge";
 import { fold } from "./fold";
 import { menu } from "./menus";
-import type { Timeline } from "./activity";
+import { CardBody, Event, Events, Mark, StripBody, spoken } from "./Strip";
 import type { Row } from "./types";
-import { CardBody, Event, Events, Mark, spoken, StripBody } from "./Strip";
-import s from "./ActivityStack.module.css";
 
 /** One card per strip. Radix gives the timing, the portal and the edge flip; focus and clicks never open it. */
 function useCard() {
