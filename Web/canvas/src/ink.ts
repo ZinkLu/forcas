@@ -2,7 +2,7 @@
  *  spread over the 60 ms until the next one, so the edge moves evenly and never types letter by letter. */
 export const INK_MS = 180,
   FLUSH_MS = 60;
-export type Chunk = { from: number; to: number; born: number };
+type Chunk = { from: number; to: number; born: number };
 
 export class InkLedger {
   private text = "";

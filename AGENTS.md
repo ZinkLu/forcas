@@ -10,7 +10,7 @@ Forcas enforces a strict four-target Swift 6 architecture with zero third-party 
 2. **`Sources/ForcasCore/`** — UI-framework-independent domain & infrastructure library (`ForcasStore`, `CompanionStore`, `BotStatusReducer`, `FileCredentialStore`, `ServeProcessManager`, `ReconnectBackoff`, `MagneticSnapEngine`, `AppLogger`, `LaunchAtLoginControlling`, `SystemLaunchAtLoginService`, `WorkspaceExplorer`, `TerminalSession`, `CompanionColumnSizing`, `PortForwardCenter`; **no `AppKit`, `SwiftUI`, or `WebKit`**; never hardcode `Forcas_Forcas.bundle`). Depend on protocols (`OrcaUnaryRpcTransport`, `OrcaStreamingRpcTransport`, `CredentialStoring`, `LocalRuntimeDiscovering`, `ServeProcessManaging`, `PreferencesStoring`) so every behavior stays unit-testable.
 3. **`Sources/ForcasChatUI/`** — Independent chat renderer (`OrcaProtocol`, `Foundation`, `SwiftUI`, `AppKit`, `ImageIO`, `WebKit`, `QuartzCore`, `UniformTypeIdentifiers`, `CoreTransferable`, `os` only; **never depends on `ForcasCore`**). All host interactions cross explicit callbacks (`ChatCallbacks`, `ChatComposerActions`, `QueueActions`). Hosts the shared `WebHost/` configuration helpers, the transparent WebView chat canvas (`Resources/Canvas/`), and offline KaTeX/Mermaid bundles (`Resources/Render/`).
 4. **`Sources/Forcas/`** — Thin native `AppKit` + `SwiftUI` shell (`ForcasApp`, `IslandPanel`, `IslandWindowController`, `GlobalHotKey`, Views, CodeMirror editor host, Ghostty terminal canvas). Keep business logic, direct `URLSession` calls, child `Process` launches, and RPC orchestration out of Views. Do not link `QuickLookUI` (`Scripts/build-app.sh` enforces this).
-5. **`Web/` (`Web/canvas/`, `Web/editor/`, `Web/shared/`)** — npm workspace for offline web assets built into `Sources/ForcasChatUI/Resources/Canvas/` and `Sources/Forcas/Resources/Editor/`. Commit built artifacts; never commit `node_modules/`. The chat page receives structured rows and sends actions back to Swift — tokens, host addresses, credentials, and filesystem paths stay in Swift.
+5. **`Web/` (`Web/canvas/`, `Web/editor/`, `Web/shared/`)** — npm workspace for offline web assets built via Vite 8 into `Sources/ForcasChatUI/Resources/Canvas/` and `Sources/Forcas/Resources/Editor/` (with shared syntax highlighting in `Web/shared/syntax.ts`, bundle-graph license collection in `Web/shared/licenses.mjs`, Biome formatting/linting in `Web/biome.json`, and dead-code auditing via `Web/knip.json`). Commit built artifacts; never commit `node_modules/`. The chat page receives structured rows and sends actions back to Swift — tokens, host addresses, credentials, and filesystem paths stay in Swift.
 
 ## Engineering Invariants
 
@@ -37,7 +37,7 @@ All Swift scripts resolve a full Xcode installation via `Scripts/resolve-develop
 
 | Command | Purpose |
 | --- | --- |
-| `make dev` | Hot-reload dev supervisor: Vite HMR for `Web/canvas/` + incremental Debug Swift rebuild and state-preserving hot-restart into `.build/dev/Forcas.app` |
+| `make dev` | Hot-reload dev supervisor: Vite HMR for `Web/canvas/`, auto-rebuild for `Web/editor/`, and incremental Debug Swift rebuild with state-preserving hot-restart into `.build/dev/Forcas.app` |
 | `make format` | Format all Swift sources and tests per `.swift-format` |
 | `make lint` | Run `swift format lint --strict` and `Scripts/check-architecture.sh` |
 | `make build` | Build all targets with Swift 6 `-warnings-as-errors` |
@@ -50,6 +50,9 @@ All Swift scripts resolve a full Xcode installation via `Scripts/resolve-develop
 | `make check-editor` | Verify checked-in editor bundle matches `Web/editor/` in a temp dir |
 | `make tokens` | Regenerate Swift and web colors/icons from `design/elyx/` via `design/tools/tokens.mjs` (requires npm + `elyx`) |
 | `make check-tokens` | Verify generated Swift and web tokens/glyphs match `design/elyx/` in a temp dir |
+| `cd Web && npm run lint` | Run Biome formatting and lint checks across `Web/` and `design/tools/` |
+| `cd Web && npm run types` | Run strict TypeScript checks across `Web/canvas`, `Web/editor`, and `Web/shared` |
+| `cd Web && npm run deadcode` | Run `knip` dead-code and unused-export audit across the `Web/` workspace |
 | `make audit-chat ORCA_REPO=../orca-repo` | Compare chat unions, RPC calls, and renderer registry against upstream Orca |
 | `make render` | Render offscreen light and dark verification PNGs under `/tmp/forcas-v2-verify/` |
 | `make probe` | Opt-in read-only local Orca Unix socket discovery check |
@@ -58,7 +61,7 @@ All Swift scripts resolve a full Xcode installation via `Scripts/resolve-develop
 | `make app` | Build release `dist/Forcas.app`, generate `AppIcon.icns`, stamp `Info.plist`, and run `codesign --verify --deep --strict` (`CODESIGN_IDENTITY` overrides ad-hoc signing) |
 | `make dmg` | Package `dist/Forcas.app` into a disk image under `dist/` |
 | `make release VERSION=0.1.0` | Verify the checkout, build the DMG and publish it with `SHA256SUMS.txt` to GitHub Releases |
-| `make hooks` | Install `.githooks/pre-commit` into local git config |
+| `make hooks` | Install staged-only `.githooks/pre-commit` (Swift format + arch, Biome, `shellcheck`) into local git config |
 | `Scripts/check-architecture.sh` | Run import-boundary, concurrency-bypass, `Info.plist`, `AGENTS.md`, sensitive-file, and canvas-artifact checks standalone |
 
 ### Publishing a macOS release

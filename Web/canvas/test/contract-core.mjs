@@ -10,7 +10,7 @@ const weights = { Regular: 400, Medium: 500, Semibold: 600 };
 
 /** What the design sets on a layer of `elyx tree --depth full`.
  *  `tall`, `pitch` and `skip` come from the pair's notes. */
-export function wanted(n, { tall, pitch = 0, skip = [] } = {}) {
+function wanted(n, { tall, pitch = 0, skip = [] } = {}) {
   const out = {},
     box = n.layout ?? {},
     font = n.text?.font,

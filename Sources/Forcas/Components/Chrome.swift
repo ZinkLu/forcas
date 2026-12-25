@@ -10,7 +10,6 @@ enum CompanionType: CGFloat, CaseIterable {
   case label = 12
   case body = 13
   case title = 14
-  case heading = 16
 
   var regular: Font { .chat(rawValue) }
   var medium: Font { .chat(rawValue, medium: true) }
@@ -255,32 +254,5 @@ struct TagWidth: Layout {
     subviews.first?.place(
       at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
       proposal: .init(width: bounds.width, height: bounds.height))
-  }
-}
-
-struct ChoiceRow: View {
-  let title: String
-  var icon: CompanionIcon?
-  var suffix: String?
-  var selected = false
-  var destructive = false
-  var action: () -> Void
-  @Environment(\.glassPalette) private var glass
-
-  var body: some View {
-    Button(action: action) {
-      HStack(spacing: 8) {
-        if let icon { IdentityGlyph(icon: icon).foregroundStyle(glass.agent) }
-        Text(verbatim: title).font(selected ? CompanionType.caption.medium : CompanionType.caption.regular)
-          .lineLimit(1).truncationMode(.tail)
-        Spacer(minLength: 0)
-        if let suffix {
-          Text(verbatim: suffix).font(CompanionType.micro.regular).foregroundStyle(glass.tertiary).lineLimit(
-            1)
-        }
-      }.foregroundStyle(destructive ? glass.error : selected ? glass.primary : glass.secondary)
-        .frame(height: 28).padding(.horizontal, 8).glassBox(selected ? glass.selected : .clear)
-        .highlightOnHover()
-    }.glassControl()
   }
 }

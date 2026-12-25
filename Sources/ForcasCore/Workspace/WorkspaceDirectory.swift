@@ -471,11 +471,6 @@ public final class WorkspaceDirectory: ObservableObject {
     }
   }
 
-  public func openProjects() async {
-    guard let session = active?.session else { return }
-    await showSidebar(.projects, in: session)
-  }
-
   public func leave() { active?.session.suspendWorkspace() }
 
   func stop() {

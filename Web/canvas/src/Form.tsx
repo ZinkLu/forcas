@@ -12,14 +12,14 @@ export const forget = (key: string) => {
   drafts.delete(key);
 };
 
-export const filled = (p?: Pick) => !!p && (p.picks.length > 0 || p.reply !== undefined);
+const filled = (p?: Pick) => !!p && (p.picks.length > 0 || p.reply !== undefined);
 const blank = (asks: Ask[]): Pick[] =>
   asks.map((a) => {
     const own = a.text && (a.initial || (!a.options.length && a.allowEmpty));
     return { picks: [], reply: own ? (a.initial ?? "") : undefined };
   });
 /** Safari ends a Chinese or Japanese word with a Return that no longer says it is composing. */
-export const composing = (e: { nativeEvent: KeyboardEvent; keyCode: number }) =>
+const composing = (e: { nativeEvent: KeyboardEvent; keyCode: number }) =>
   e.nativeEvent.isComposing || e.keyCode === 229;
 
 type Props = {
@@ -134,6 +134,7 @@ export function Form({ draft, icon, title, number, asks, phase, note, waiting, e
       </div>
       <fieldset key={at} className={s.options} disabled={busy}>
         {ask.options.map((o, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: form choice picks are indexed by option position
           <label key={i} className={s.option}>
             <input
               type={ask.multiple ? "checkbox" : "radio"}

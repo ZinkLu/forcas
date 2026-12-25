@@ -23,7 +23,7 @@ type Track = {
   written: number; // DOM scroll value right after our write; any other value is external
 };
 
-export type SmoothWheel = {
+type SmoothWheel = {
   nativeWheel(dx: number, dy: number, x: number, y: number, shift: boolean): void;
   cancel(): void;
   suspend(): void;

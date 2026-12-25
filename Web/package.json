@@ -10,6 +10,7 @@
   "scripts": {
     "lint": "biome check . ../design/tools",
     "format": "biome format --write . ../design/tools",
+    "deadcode": "knip",
     "types": "npm --workspaces --if-present run types",
     "test": "npm --workspace=forcas-canvas test",
     "contract": "npm --workspace=forcas-canvas run contract",
@@ -19,6 +20,7 @@
     "@biomejs/biome": "2.6.12",
     "@elyx-design/vite-plugin-tokens": "1.0.2",
     "@types/node": "22.20.8",
+    "knip": "6.58.0",
     "typescript": "7.1.2",
     "vite": "8.4.5"
   }

@@ -88,7 +88,7 @@ function normalizeSpdx(license) {
   return "";
 }
 
-export function writeLicenses({ title, outFile, manifestPaths }) {
+function writeLicenses({ title, outFile, manifestPaths }) {
   const packages = new Map();
   for (const manifestPath of manifestPaths) {
     const entries = JSON.parse(readFileSync(manifestPath, "utf8"));

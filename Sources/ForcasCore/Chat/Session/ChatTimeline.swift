@@ -205,20 +205,6 @@ extension ForcasStore {
     isActiveSessionWorking || activeDraft.pendingResponse || activeDraft.awaitingDispatch
   }
 
-  public var waitingForReply: Bool {
-    guard readOnlyReason == nil, connectionStatus.isConnected, isSendingMessage || expectsReply,
-      activeSessionStatus?.status != .attention
-    else { return false }
-    guard let row = presentedRows.last else { return true }
-    if row.executing { return false }
-    let last = row.actions.last ?? row.item
-    switch last.kind {
-    case .userMessage, .systemNote, .diff: return true
-    case .toolCall(_, let state, _, _): return state != "running" && state != "pending"
-    default: return false
-    }
-  }
-
   public var interruptedText: String? {
     guard !expectsReply, !isSendingMessage,
       let outcome = liveTurn.outcome ?? activeSessionStatus?.turnOutcome,

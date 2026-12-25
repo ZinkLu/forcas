@@ -64,10 +64,6 @@ public final class DiagnosticLogBuffer: Sendable {
     entries.withLock { $0 }
   }
 
-  public func clear() {
-    entries.withLock { $0.removeAll() }
-  }
-
   public func exportReport(connectionSummary: String) -> String {
     let lines = snapshot().map(\.formattedLine)
     var header = [
@@ -92,11 +88,6 @@ public struct CategoryLogger: Sendable {
     self.logger = Logger(subsystem: subsystem, category: category)
     self.category = category
     self.buffer = buffer
-  }
-
-  public func debug(_ message: String) {
-    logger.debug("\(message, privacy: .public)")
-    buffer.append(DiagnosticLogEntry(level: .debug, category: category, message: message))
   }
 
   public func info(_ message: String) {

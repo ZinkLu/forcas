@@ -88,11 +88,7 @@ final class ChatStreamPolishTests: XCTestCase {
   }
 
   @MainActor
-  func testCalloutsMathCodeAndEscaping() {
-    let markdown = "> [!TIP]\n> One\n> Two\n\n$$\nx^2\n$$\n\n~~~html\n<b>hello</b>\n~~~"
-    XCTAssertEqual(
-      ChatMarkdown.parse(markdown),
-      [.callout("TIP", "One\nTwo"), .math("x^2"), .code(language: "html", text: "<b>hello</b>")])
+  func testDocumentHTMLEscaping() {
     XCTAssertEqual(ChatDocumentHTML.escaped("</script>&"), "&lt;/script&gt;&amp;")
   }
 

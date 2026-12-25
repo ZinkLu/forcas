@@ -70,10 +70,6 @@ enum CanvasPage {
         && lhs.port == rhs.port
         && lhs.user == nil && lhs.password == nil
     }
-
-    static var isAvailable: Bool { devURL != nil || url != nil }
-  #else
-    static var isAvailable: Bool { url != nil }
   #endif
 }
 
@@ -439,7 +435,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     }
   }
 
-  private var canLoadOlder: Bool { callbacks?.loadEarlier != nil || callbacks?.earlier != nil }
+  private var canLoadOlder: Bool { callbacks?.loadEarlier != nil }
 
   private func flush() {
     timer = nil
@@ -1000,7 +996,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     let session = token
     Task { [weak self] in
       var isLoaded = true
-      if let load = callbacks.loadEarlier { isLoaded = await load() } else { await callbacks.earlier?() }
+      if let load = callbacks.loadEarlier { isLoaded = await load() }
       // Rows that arrived reach the page with the next update of the view, and answer it themselves.
       try? await Task.sleep(for: Self.pace * 2)
       guard let self, session == token, isWaitingForOlder else { return }

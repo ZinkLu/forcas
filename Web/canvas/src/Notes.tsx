@@ -1,12 +1,12 @@
 import { memo, useEffect, useReducer, useRef, useState } from "react";
 import { isFailedCard, isItemUpdate } from "./activityPolicy";
-import { post, type State, store } from "./bridge";
+import { post, store } from "./bridge";
 import { fold } from "./fold";
 import { Glyph } from "./glyph";
 import s from "./Notes.module.css";
 import { cardIcon, EventGlyph } from "./StepGlyph";
 import type { Attention, Card, CardItemEntry, Changes, Divider, Notice, Working } from "./types";
-import { Avatar, Banner, Button, Buttons, OpenInOrca, Ring, Status } from "./ui";
+import { Avatar, Banner, Buttons, OpenInOrca, Status } from "./ui";
 
 const clock = (ms: number) => {
   const s = Math.floor(ms / 1000),
@@ -36,35 +36,6 @@ export const WorkingLine = memo(({ m }: { m: Working }) => (
     {m.tokens && <small>{m.tokens}</small>}
   </div>
 ));
-
-// elyx: blocks/message-cards.elyx#earlierMessages, #historyLoading, #historyFailure
-/** Not a row: when it goes, the row below it is what must stay in place. */
-export function Earlier({ state }: { state: State["older"] }) {
-  if (state === "none") return null;
-  if (state === "failed") {
-    return (
-      <div>
-        <Banner tone="error" title="Couldn’t load earlier messages">
-          <Button small primary label="Retry" onClick={store.loadOlder} />
-        </Banner>
-      </div>
-    );
-  }
-  return (
-    <div className={`${s.earlier} chrome`}>
-      {state === "loading" ? (
-        <>
-          <Ring />
-          <small>Loading earlier messages…</small>
-        </>
-      ) : (
-        <button type="button" onClick={store.loadOlder}>
-          Earlier messages
-        </button>
-      )}
-    </div>
-  );
-}
 
 // elyx: blocks/message-cards.elyx#harnessSwitchedDivider, #forkedFromDivider, #contextClearedDivider
 export const DividerLine = memo(({ m }: { m: Divider }) => {
@@ -122,7 +93,7 @@ export const ChangesStrip = memo(({ id, m, rail }: { id: string; m: Changes; rai
       {open &&
         m.files.map((f, i) => (
           <button
-            key={i}
+            key={f.path || `${f.name}:${i}`}
             type="button"
             className={`${s.changed} chrome`}
             title={f.name}
@@ -171,8 +142,12 @@ function ItemUpdate({ m, open, toggle, rail }: { m: Card; open: boolean; toggle:
         <b>{title}</b>
         <Glyph name="chevron-right" tone="ink-tertiary" />
       </button>
-      {open && entries.map((entry, i) => <ItemEntry key={i} entry={entry} />)}
-      {open && fallbackLines.map((line, i) => <p key={i}>{line}</p>)}
+      {open && entries.map((entry) => <ItemEntry key={entry.number} entry={entry} />)}
+      {open &&
+        fallbackLines.map((line, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: static fallback lines have no stable identifier
+          <p key={i}>{line}</p>
+        ))}
     </div>
   );
 }

@@ -13,9 +13,6 @@ public final class BotItemQuestions {
   @ObservationIgnored private var stopped = false
   @ObservationIgnored private var observed = Set<String>()
 
-  /// Menus reuse the transcript's validated state without issuing an RPC for every historical ask.
-  public func knownState(for uid: String) -> BotItemQuestionState? { cache[uid] }
-
   func read(_ uid: String, client: any OrcaUnaryRpcTransport) async -> BotItemQuestionState? {
     guard !stopped, !uid.isEmpty, uid.utf8.count <= 512, uid.rangeOfCharacter(from: .controlCharacters) == nil
     else { return nil }

@@ -15,7 +15,7 @@ function loadSwiftSample() {
 }
 
 export const swiftBatch = loadSwiftSample();
-export const swiftRows = swiftBatch.ops.find((o) => o.op === "reset").rows;
+const swiftRows = swiftBatch.ops.find((o) => o.op === "reset").rows;
 const fromSwift = (id, overrides = {}) => {
   const found = swiftRows.find((r) => r.id === id);
   if (!found) throw new Error(`Missing Swift sample row '${id}'`);
@@ -24,7 +24,7 @@ const fromSwift = (id, overrides = {}) => {
 
 const chips = [{ number: 3, title: "Make scrolling smooth" }];
 const step = (id, kind, verb, more = {}) => ({ id, kind, verb, ...more });
-export const patch = [
+const patch = [
   "@@ -118,2 +118,3 @@",
   "-  .scrollTargetBehavior(.viewAligned)",
   "+  .onScrollGeometryChange(for: CGFloat.self) {",

@@ -637,7 +637,7 @@ enum CanvasAnswer {
         words.append(line)
         continue
       }
-      if bare.hasPrefix("::orca-idea{"), case .list(_, let idea)? = ChatMarkdown.parse(line).first {
+      if let idea = ChatMarkdown.idea(line) {
         words.append("- " + idea)
       } else if count < min(8, limit), let node = ChatMarkdown.directive(line) {
         count += 1

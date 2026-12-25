@@ -25,8 +25,7 @@ public struct ChatCallbacks {
   public var copy: (String) -> Void = { _ in }
   public var disclosures: Binding<[String: Bool]>?
   public var submissionProblems: [String: String] = [:]
-  public var earlier: (() async -> Void)?
-  /// The same for the canvas, which offers to try again itself. False: nothing could be read.
+  /// Loads an older page of history for the canvas. False: nothing could be read.
   public var loadEarlier: (() async -> Bool)?
   /// Takes what closes the menu or card that is open in the canvas, and nil once it is closed.
   public var menuChanged: ((@MainActor () -> Void)?) -> Void = { _ in }

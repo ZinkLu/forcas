@@ -12,7 +12,7 @@ const botChatMention = /^bot-chat:([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})
 const appScheme = /^(?:item|bot|bot-chat|conversation|orca|orca-mention|orca-paste|orca-image):/i;
 
 /** The Bot item number an `item:<n>` link target names, or null (`item:0`, `item:01`, `item://3` are not links). */
-export const itemNumber = (url: string): number | null => {
+const itemNumber = (url: string): number | null => {
   const match = itemTarget.exec(url.trim());
   const digits = match?.[1];
   return digits ? Number(digits) : null;
@@ -187,7 +187,7 @@ const decoded = (url: string) => {
 const address =
   /https?:\/\/[^\s<>"'`\u3000-\u303f\uff00-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65\u2018-\u201d\u2026]+/gi;
 /** The mark that ends a sentence, and a bracket that was opened before the address, do not belong to it. */
-export function trimmed(url: string) {
+function trimmed(url: string) {
   for (;;) {
     const end = url.at(-1)!;
     const open = end === ")" ? "(" : end === "]" ? "[" : "";

@@ -7,7 +7,7 @@ export type ImageRef = { key?: string; alt?: string };
 export type Choice = { id: string; label: string; primary?: boolean; disabled?: boolean };
 export type Badge = { label: string; mark: "idle" | "working" | "needsYou" | "done" | "failed" };
 /** Where a Worker's record opens. */
-export type Link = { address: string; messageIds?: string[] };
+type Link = { address: string; messageIds?: string[] };
 
 export type User = {
   itemReply?: { number: number; title: string };
@@ -20,7 +20,7 @@ export type User = {
   rewind?: string;
   problem?: string;
 };
-export type Reply = { label: string; detail?: string; preview?: string; recommended?: boolean };
+type Reply = { label: string; detail?: string; preview?: string; recommended?: boolean };
 /** One page of a form. `multiple` allows several replies, `text` one in own words. */
 export type Ask = {
   id: string;
@@ -107,7 +107,7 @@ export type Divider = {
   agent?: string;
 };
 export type Changes = { summary: string; add: number; del: number; files: FileChange[] };
-export type FileChange = { path: string; name: string; add?: number; del?: number };
+type FileChange = { path: string; name: string; add?: number; del?: number };
 export type Notice = { icon?: "check" | "minus" | "alert-circle"; text: string; failed?: boolean };
 export type CardItemEntry = { number: number; title: string; status: string; comment?: string };
 export type Card = {
@@ -132,7 +132,7 @@ export type Attention = {
   buttons: Choice[];
 };
 export type Working = { label: string; ms: number; tokens?: string };
-export type Glyphs = keyof typeof import("./glyphs").glyphs;
+type Glyphs = keyof typeof import("./glyphs").glyphs;
 
 export type Row = { id: string; live?: boolean } & (
   | ({ kind: "user" } & User)

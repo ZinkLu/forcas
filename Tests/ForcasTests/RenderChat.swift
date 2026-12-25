@@ -148,10 +148,10 @@ extension RenderExamples {
     queued.removable = { _ in true }
     queued.resume = {}
     let text = running ? "把灵动岛需要你角标调成实心琥珀，收拢动画压到 260ms" : mode == .projects ? "@overview.elyx " : ""
-    return Conversation(
+    return TestConversation(
       rows: rows, turn: turn, text: .constant(text), composer: state, actions: actions,
       queue: running ? [queue] : [], queueActions: queued
-    ) { EmptyView() }
+    )
   }
 
   /// Output in the colors of one appearance, which the header above it takes too.
@@ -173,5 +173,45 @@ extension RenderExamples {
     let screen = try TerminalScreen.decode(
       Data(output.utf8), viewport: .init(columns: columns, rows: 32), palette: palette)
     return TerminalBackdrop(background: screen.background) { TerminalCanvas(screen: screen) }
+  }
+}
+
+/// Test-only chat fixture wrapper matching production's `ChatTranscript(...).composerDock(...)` layout.
+struct TestConversation: View {
+  let rows: [ChatRow]
+  var turn = ChatTurnIndicator()
+  var callbacks = ChatCallbacks()
+  @Binding var text: String
+  let composer: ChatComposerState
+  var actions = ChatComposerActions()
+  var queue: [OrcaQueueCard] = []
+  var queueActions = QueueActions()
+
+  var body: some View {
+    let taskItem = ChatRow.dockedTaskItem(in: rows)
+    let presentation = QueuePresentation(queue, editing: queueActions.editingID, transcript: true)
+    VStack(spacing: 0) {
+      if let goal = composer.currentOptions.goal {
+        GoalBanner(text: goal).padding(.horizontal, 16).padding(.top, 12)
+      }
+      ChatTranscript(
+        rows: rows, turn: turn, callbacks: callbacks, dockedTaskID: taskItem?.id,
+        queue: presentation, queueActions: queueActions
+      ).composerDock(transcriptID: nil, tailReady: true) {
+        VStack(spacing: 8) {
+          if taskItem != nil || !presentation.composer.isEmpty {
+            ChatDockSummaries {
+              if let tasks = taskItem?.acceptedTasks { ChatTasks(list: tasks, docked: true) }
+              if !presentation.composer.isEmpty {
+                QueueStrip(presentation.composer, working: turn.working, actions: queueActions)
+              }
+            }
+          }
+          ChatComposer(
+            text: $text, state: composer, actions: actions,
+            promptOwnsFocus: rows.contains { ChatPrompt.ownsFocus($0) })
+        }.padding(.horizontal, 16).padding(.bottom, 12)
+      }
+    }
   }
 }

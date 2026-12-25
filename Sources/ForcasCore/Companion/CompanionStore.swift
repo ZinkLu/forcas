@@ -56,7 +56,6 @@ public final class CompanionStore: ObservableObject {
   public var source: WorkspaceSource? { directory.active }
   public var hosts: [CompanionHost] { snapshot.hosts }
   public var groups: [CompanionGroup] { snapshot.groups(mode) }
-  public var ports: PortOverview { primary.ports }
   public var retainedContext: CompanionTarget? {
     guard let selection, !selection.isLeaf, let key = selection.groupKey, retention.retained == key
     else { return nil }

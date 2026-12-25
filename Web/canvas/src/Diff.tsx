@@ -5,7 +5,7 @@ import { CopyButton } from "./ui";
 
 type Line = { n?: number; sign: "+" | "-" | " "; text: string };
 /** Only lines of code. Headers and `@@` say nothing that the numbers don't. */
-export function lines(patch: string): Line[] {
+function lines(patch: string): Line[] {
   let old = 0,
     now = 0,
     counted = false;
@@ -45,6 +45,7 @@ export const Diff = memo(function Diff({ patch, path }: { patch: string; path?: 
       {path && <figcaption>{path}</figcaption>}
       <div className={s.code}>
         {(whole ? all : all.slice(0, FEW)).map((l, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: static unified diff lines are positional
           <div key={i} data-sign={l.sign}>
             <i>{l.n}</i>
             <code>{l.text}</code>

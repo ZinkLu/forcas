@@ -48,11 +48,6 @@ public struct NotchExtent: Equatable, Sendable {
 /// Sizes and places of the notch and the small panel on one display. The coordinates are AppKit's.
 public struct DockMetrics: Equatable, Sendable {
   public static let thickness: CGFloat = 28
-  /// Both joins are flush. Keep the offsets available to clients that calculate their own tracks.
-  public static let menuBarGap: CGFloat = 0
-  public static let edgeInset: CGFloat = 0
-  /// Depth of the legacy menu bar chin, retained for API compatibility.
-  public static let chin: CGFloat = 4
   /// Each concave shoulder extends this far beyond the content along the attached edge.
   public static let shoulder: CGFloat = 8
   public static let panelSize = CGSize(width: 420, height: 400)

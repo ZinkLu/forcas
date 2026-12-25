@@ -151,12 +151,13 @@ function Detail({ body, failed }: { body: Body; failed?: boolean }) {
       );
     case "diff":
       return body.files.map((f, i) => (
-        <Diff key={i} patch={f.patch} path={body.files.length > 1 ? f.path : undefined} />
+        <Diff key={f.path || i} patch={f.patch} path={body.files.length > 1 ? f.path : undefined} />
       ));
     case "tasks":
       return (
         <ul className={s.tasks}>
           {body.tasks.map((t, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: checklist items may share titles and have no separate id
             <li key={i} data-state={t.state}>
               {t.state === "done" ? <Glyph name="check" /> : <i />}
               {t.title}

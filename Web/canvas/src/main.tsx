@@ -92,7 +92,6 @@ const Run = memo(
   (a, b) => a.rows.length === b.rows.length && a.rows.every((r, i) => r === b.rows[i]),
 );
 
-let end: ReturnType<typeof follow>;
 let wheel: ReturnType<typeof createSmoothWheel> | undefined;
 let tailControl: Parameters<typeof apply>[1];
 function App() {
@@ -102,7 +101,6 @@ function App() {
 
   useLayoutEffect(() => {
     const f = follow(box.current!, stream.current!, (show) => post({ action: "latest", show }), loadOlderAtTop);
-    end = f;
     tail.stop = f.stop;
     const glide = createSmoothWheel(box.current!, f.wheelBy);
     wheel = glide;

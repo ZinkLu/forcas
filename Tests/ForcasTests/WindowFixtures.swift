@@ -235,11 +235,11 @@ extension WindowSceneTests {
         )
       }
     }
-    return Conversation(
+    return TestConversation(
       rows: rows, turn: turn, callbacks: callbacks,
       text: .constant(main ? "Include the keyboard test results." : ""), composer: state, actions: actions,
       queue: queue, queueActions: queued
-    ) { EmptyView() }
+    )
   }
 
   func grid(_ ui: CompanionUI, _ scheme: ColorScheme, noMatch: Bool) throws -> some View {

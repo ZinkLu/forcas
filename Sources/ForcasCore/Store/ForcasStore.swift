@@ -484,9 +484,7 @@ public final class ForcasStore: ObservableObject {
   }
 
   public var activeRows: [BotIslandRow] { botRows.filter(\.isActive) }
-  public var attentionRows: [BotIslandRow] { botRows.filter { $0.status == .attention } }
   public var workingRows: [BotIslandRow] { botRows.filter { $0.status == .working } }
-  public var leadRow: BotIslandRow? { activeRows.first ?? botRows.first }
 
   public var activeSessionStatus: OrcaSessionStatus? {
     guard let id = activeSessionId else { return nil }
@@ -793,10 +791,6 @@ public final class ForcasStore: ObservableObject {
       wsClient = nil
     }
     await connectBestAvailable()
-  }
-
-  public func exportDiagnosticsReport() -> String {
-    AppLogger.buffer.exportReport(connectionSummary: connectionStatus.detailSummary)
   }
 
   // MARK: - WebSocket Setup & Subscriptions
@@ -1340,10 +1334,6 @@ public final class ForcasStore: ObservableObject {
       if !failure.retries { historyRetries = false }
       blockStaleChat(failure.problem)
     }
-  }
-
-  private func releaseTranscript() {
-    chat.releaseTranscript()
   }
 
   /// Reads the host's text projection over the interactive channel, which advertises the same

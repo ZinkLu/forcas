@@ -1,5 +1,4 @@
 import Foundation
-import SwiftUI
 import os
 
 /// Thread-safe bounded LRU cache with both entry-count and byte-cost limits.
@@ -73,10 +72,6 @@ final class BoundedLRUCache<Key: Hashable & Sendable, Value: Sendable>: Sendable
     }
   }
 
-  var count: Int {
-    storage.withLock { $0.map.count }
-  }
-
   private func moveToHead(_ key: Key, in state: inout State) {
     guard state.head != key else { return }
     removeNode(key, in: &state)
@@ -102,21 +97,5 @@ final class BoundedLRUCache<Key: Hashable & Sendable, Value: Sendable>: Sendable
     } else {
       state.tail = entry.prev
     }
-  }
-}
-
-enum ChatRenderCache {
-  struct MarkdownKey: Hashable, Sendable {
-    let text: String
-    let assistant: Bool
-    let streaming: Bool
-    let directiveLimit: Int
-  }
-
-  static let markdown = BoundedLRUCache<MarkdownKey, [ChatMarkdown]>(
-    maxCount: 256, maxCost: 4 * 1024 * 1024)
-
-  static func clearAll() {
-    markdown.removeAll()
   }
 }

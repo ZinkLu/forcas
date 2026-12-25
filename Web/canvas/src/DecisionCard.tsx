@@ -107,11 +107,13 @@ export const ApprovalCard = memo(({ id, m }: { id: string; m: Approval }) => {
         {m.prompt && <p className={s.why}>{m.prompt}</p>}
       </div>
       {m.code.map((c, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: approval command snippets are static positional blocks
         <pre key={i} className={s.code} data-mono={c.mono || undefined}>
           {c.text}
         </pre>
       ))}
       {m.notes.map((n, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: static approval notes have no separate identifier
         <small key={i}>{n}</small>
       ))}
       <footer className={s.foot}>
@@ -162,6 +164,7 @@ export const ReceiptLine = memo(({ id, m, live, rail }: { id: string; m: Receipt
       </button>
       {open &&
         m.lines!.map((l, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: static receipt answer pairs are positional
           <p key={i} className={s.pair}>
             <span>{l.ask}</span>
             <b>{l.reply}</b>

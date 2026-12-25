@@ -65,6 +65,7 @@ export const CodeBlock = memo(function CodeBlock({ code, lang }: { code: string;
         <code>
           {parts?.map(([text, role], i) =>
             role ? (
+              // biome-ignore lint/suspicious/noArrayIndexKey: syntax highlight tokens are immutable positional spans
               <span key={i} data-syntax={role} style={{ color: `var(--elyx-syntax-${role})` }}>
                 {text}
               </span>

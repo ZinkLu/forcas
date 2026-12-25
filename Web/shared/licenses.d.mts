@@ -1,4 +1,4 @@
-export interface LicenseCollectorPlugin {
+interface LicenseCollectorPlugin {
   name: string;
   apply: "build";
 }

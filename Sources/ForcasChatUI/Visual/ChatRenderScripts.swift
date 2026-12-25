@@ -11,10 +11,8 @@ enum ChatRenderScripts {
   static let mermaidBundledSHA256 = "83a6ba0259ccc4a19725489897f92f733a455dfb83a72baf63e1efcafc75b41e"
 
   private struct Cache {
-    var katex: String?
     var mermaid: String?
     var mermaidHost: String?
-    var warming = false
   }
   private static let cache = OSAllocatedUnfairLock(initialState: Cache())
 
@@ -36,38 +34,6 @@ enum ChatRenderScripts {
       let data = try? Data(contentsOf: url, options: .mappedIfSafe)
     else { return "" }
     return String(decoding: data, as: UTF8.self)
-  }
-
-  /// Reads bundled scripts once off the main thread and populates the shared cache.
-  static func warmUp() {
-    let shouldStart = cache.withLock { state -> Bool in
-      guard !state.warming && (state.katex == nil || state.mermaid == nil || state.mermaidHost == nil)
-      else { return false }
-      state.warming = true
-      return true
-    }
-    guard shouldStart else { return }
-    Task.detached(priority: .utility) {
-      let loadedKatex = loadScript("katex.min")
-      let loadedMermaid = loadScript("mermaid.min")
-      let loadedMermaidHost = loadScript("mermaid-host")
-      cache.withLock { state in
-        if state.katex == nil { state.katex = loadedKatex }
-        if state.mermaid == nil { state.mermaid = loadedMermaid }
-        if state.mermaidHost == nil { state.mermaidHost = loadedMermaidHost }
-        state.warming = false
-      }
-    }
-  }
-
-  static var katex: String {
-    if let cached = cache.withLock({ $0.katex }) { return cached }
-    let loaded = loadScript("katex.min")
-    return cache.withLock { state in
-      if let existing = state.katex { return existing }
-      state.katex = loaded
-      return loaded
-    }
   }
 
   static var mermaid: String {

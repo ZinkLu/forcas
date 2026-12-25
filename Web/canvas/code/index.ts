@@ -7,7 +7,7 @@ import { highlightCode, tagHighlighter } from "@lezer/highlight";
 import { swiftStreamMode, syntaxRoles } from "../../shared/syntax";
 
 /** One table for chat and editor: Lezer tag -> the name after `syntax.` in tokens/colors.elyx. */
-export const roles = tagHighlighter(syntaxRoles.map(({ tag, role }) => ({ tag, class: role })));
+const roles = tagHighlighter(syntaxRoles.map(({ tag, role }) => ({ tag, class: role })));
 
 const shellLanguage = StreamLanguage.define(shell),
   pythonLanguage = StreamLanguage.define(python);

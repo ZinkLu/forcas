@@ -14,32 +14,12 @@
   white-space: nowrap;
   font-weight: 500;
 }
-.working small,
-.earlier small {
+.working small {
   flex: none;
   font-size: var(--elyx-typeSize-caption);
   line-height: var(--fx-line-caption);
   font-variant-numeric: tabular-nums;
   color: var(--elyx-ink-secondary);
-}
-.earlier {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: 24px;
-}
-.earlier button {
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 8px;
-  background: var(--elyx-accent-primary-soft);
-  font-weight: 500;
-  font-size: var(--elyx-typeSize-caption);
-  line-height: var(--fx-line-caption);
-}
-.earlier button:hover {
-  background: var(--elyx-surface-sheet-hover);
 }
 .divider {
   display: grid;
@@ -238,8 +218,7 @@
 }
 .strip:focus-visible,
 .changed:focus-visible,
-.title:focus-visible,
-.earlier button:focus-visible {
+.title:focus-visible {
   outline: 2px solid var(--fx-focus);
   outline-offset: 1px;
 }

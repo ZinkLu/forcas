@@ -249,6 +249,7 @@ export const Markdown = memo(function Markdown({ source, streaming = false }: Pr
           ledger = new InkLedger();
           ledgers.current[i] = ledger;
         }
+        // biome-ignore lint/suspicious/noArrayIndexKey: streaming markdown blocks are append-only and keyed to per-index ink ledgers
         return <Block key={i} source={b} tail={inking && i === blocks.length - 1} ledger={ledger} />;
       })}
     </div>

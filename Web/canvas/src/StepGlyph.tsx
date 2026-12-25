@@ -295,6 +295,7 @@ function animated(name: EventIcon) {
     <>
       {pieces.filter((_, i) => !parts.some((part) => part.includes(i, 2)))}
       {parts.map(([className, delay, ...indices], i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: static SVG glyph animation groups are fixed per icon
         <g key={i} className={className} style={{ animationDelay: `${delay}ms` }}>
           {indices.map((index) => pieces[index])}
         </g>

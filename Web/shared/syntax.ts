@@ -2,7 +2,7 @@ import type { StreamParser } from "@codemirror/language";
 import { swift } from "@codemirror/legacy-modes/mode/swift";
 import { type Tag, tags as t } from "@lezer/highlight";
 
-export interface SyntaxRole {
+interface SyntaxRole {
   tag: Tag | readonly Tag[];
   role: string;
 }

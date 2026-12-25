@@ -1,7 +1,7 @@
 /** node test/gallery.mjs <folder>: a picture of every row in both themes, for a look by eye. */
 import { join } from "node:path";
 import { environment, start } from "./browser.mjs";
-import { rows, stack } from "./fixture.mjs";
+import { rows } from "./fixture.mjs";
 
 const out = process.argv[2] ?? "/tmp",
   run = await start();

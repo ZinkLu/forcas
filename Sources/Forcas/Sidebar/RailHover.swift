@@ -73,24 +73,6 @@ final class RailHover: ObservableObject {
     }
   }
 
-  /// Opens the group's popover immediately and pins it so clicks work without hover timing;
-  /// clicking the same pinned icon again toggles it closed.
-  func togglePinned(_ target: CompanionTarget, anchor: CGRect) {
-    if group?.id == target, isGroupPinned {
-      closeGroup()
-      return
-    }
-    opening?.cancel()
-    exiting?.cancel()
-    exiting = nil
-    pendingGroup = nil
-    cancelLaunch()
-    isGroupPinned = true
-    overGroup = false
-    group = Target(id: target, anchor: anchor)
-    origin = initialOrigin(in: anchor)
-  }
-
   private func openGroup() {
     guard let target = pendingGroup else { return }
     pendingGroup = nil

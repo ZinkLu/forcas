@@ -21,15 +21,6 @@ final class MarkdownComposerTests: XCTestCase {
     XCTAssertEqual(ChatReferences("$review", editing: false).body, "")
   }
 
-  func testMarkdownTablesAndEscapedDelimiters() {
-    let input = "# Title\n\n|left|right|\n|:---|---:|\n|a\\|b|c|\n\n- [x] Done\n> Note"
-    XCTAssertEqual(
-      ChatMarkdown.parse(input),
-      [
-        .heading(1, "Title"),
-        .table(["left", "right"], [.leading, .trailing], [["a|b", "c"]]), .list("☑", "Done"), .quote("Note")
-      ])
-  }
   func testVisualDirectiveGrammarAndFenceIsolation() {
     let directive = "::orca-visual{file=\"a.html\" title=\" Chart \"}"
     XCTAssertEqual(
@@ -38,19 +29,16 @@ final class MarkdownComposerTests: XCTestCase {
     XCTAssertNil(ChatMarkdown.directive("x " + directive))
     XCTAssertNil(ChatMarkdown.directive("::orca-visual{file=\"valid.html\" file=\"two.html\"}"))
     XCTAssertNil(ChatMarkdown.directive("::orca-visual{file=\"a.html\"title=\"Chart\"}"))
-    XCTAssertEqual(
-      ChatMarkdown.parse("```txt\n" + directive + "\n```"), [.code(language: "txt", text: directive)])
-    XCTAssertEqual(ChatMarkdown.parse(directive, assistant: false), [.prose(directive)])
-    XCTAssertEqual(ChatMarkdown.parse("Hello\n::orca-vis", streaming: true), [.prose("Hello")])
-    XCTAssertEqual(ChatMarkdown.parse("Hello\n::orca-vis"), [.prose("Hello\n::orca-vis")])
+    XCTAssertEqual(ChatMarkdown.mountedCount("```txt\n" + directive + "\n```"), 0)
+    XCTAssertEqual(ChatMarkdown.idea("::orca-idea{text=\" Try this \"}"), "Try this")
+    XCTAssertNil(ChatMarkdown.idea("::orca-idea{text=\"   \"}"))
     for bad in [
       "../a.html", "a..html", "a/ok.html", "NUL.html", "com0.HTML", "Lpt7.x.html", "name.txt", "🤔.html"
     ] {
       XCTAssertFalse(ChatMarkdown.validVisualFile(bad))
     }
     let repeated = Array(repeating: directive, count: 10).joined(separator: "\n")
-    XCTAssertEqual(
-      ChatMarkdown.parse(repeated).filter { if case .visual = $0 { true } else { false } }.count, 8)
+    XCTAssertEqual(ChatMarkdown.mountedCount(repeated), 8)
     XCTAssertEqual(
       ChatMarkdown.directive("::orca-webhook{hook=\"wh_1234567890AbCdEf\"}"), .webhook("wh_1234567890AbCdEf"))
     XCTAssertNil(ChatMarkdown.directive("::orca-webhook{hook=\"wh_too-short\"}"))

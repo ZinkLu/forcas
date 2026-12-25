@@ -61,6 +61,7 @@ function ItemAnswer({ text }: { text: string }) {
     const reply = line.slice(at + 2).trimStart();
     return (
       reply && (
+        // biome-ignore lint/suspicious/noArrayIndexKey: static parsed prompt/reply lines are positional
         <div key={i} className={s.pair}>
           <small>{line.slice(0, at)}</small>
           <Linked text={reply} />
@@ -95,6 +96,7 @@ export const UserBubble = memo(({ id, m }: { id: string; m: User }) => {
         {!!m.refs?.length && (
           <span className={s.refs}>
             {m.refs.map((r, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: attachment pills may share display labels across paths
               <em key={i} data-skill={r.skill || undefined}>
                 {r.label}
               </em>
@@ -167,6 +169,7 @@ function Words({ m, open }: { m: Mail; open: boolean }) {
 }
 const Older = ({ list }: { list: Mail[] }) =>
   list.map((m, i) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: older mail updates have no per-entry id from host
     <section key={i} className={s.older}>
       <header>
         <Avatar agent={m.agent} bare />

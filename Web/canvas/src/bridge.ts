@@ -9,8 +9,8 @@ const dispatch = (a: Action | DevAction) =>
 export const post = (a: Action) => dispatch(a);
 export const postDev = (a: DevAction) => dispatch(a);
 
-export type Asset = { src: string; width?: number; height?: number } | null;
-export type State = {
+type Asset = { src: string; width?: number; height?: number } | null;
+type State = {
   rows: Row[];
   /** Older turns are drawn when nothing else happens. This many rows still wait. */
   waiting: number;

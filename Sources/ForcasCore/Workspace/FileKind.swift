@@ -37,7 +37,4 @@ public enum FileKind: String, CaseIterable, Sendable {
   }
 
   public var icon: String { "file-type-" + rawValue }
-
-  /// The host sends its bytes only for a preview, which this Mac then keeps.
-  public var isMedia: Bool { [.image, .pdf, .video, .audio].contains(self) }
 }

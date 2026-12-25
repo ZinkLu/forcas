@@ -81,19 +81,4 @@ final class TaskListTests: XCTestCase {
     XCTAssertNil(try frame("system", true).acceptedTasks)
     XCTAssertNil(try frame("system", false, "other").acceptedTasks)
   }
-
-  func testExecutionSummaryRequiresAnActualTestInvocationAndSuccessfulExit() throws {
-    func summary(_ command: String, exit: Int64 = 0) throws -> String {
-      ExecutionSummary([
-        try parse([
-          "kind": "tool-call", "name": "bash", "input": ["command": .string(command)],
-          "state": "completed", "exitCode": .int(exit)
-        ])
-      ]).title
-    }
-    XCTAssertEqual(try summary("swift test", exit: 1), "Summary · 1 failed")
-    XCTAssertEqual(try summary("echo test"), "Summary · 1 call")
-    XCTAssertEqual(try summary("pytest || true"), "Summary · 1 call")
-    XCTAssertEqual(try summary("python3 -m pytest"), "Summary · Tests passed")
-  }
 }
