@@ -2861,10 +2861,6 @@ export stickyConversation = frame {
         code: "Sources/ForcasChatUI/Transcript/ActivityCards.swift#ExecutionCard"
       },
 
-      summary {
-        contents: "3 steps · 12s"
-      }
-
       steps {
         overrides: [
           remove(activity.activityStack.steps.s7),
@@ -2929,22 +2925,6 @@ export stickyConversation = frame {
       meta: {
         code: "Sources/ForcasChatUI/Transcript/ActivityCards.swift#ExecutionCard"
       },
-
-      now {
-        elapsed {
-          contents: "0:08"
-        }
-
-        words {
-          target {
-            contents: "swift test --filter Reconnect"
-          }
-
-          verb {
-            contents: "Running"
-          }
-        }
-      }
 
       steps {
         overrides: [

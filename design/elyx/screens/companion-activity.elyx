@@ -113,13 +113,7 @@ export companionActivityOpen = frame : main.companionMain {
 
   opened = frame : activity.activityStackOpen {
     doc: .nil,
-    width: 100%,
-
-    strip {
-      summary {
-        contents: "8 steps · 31s"
-      }
-    }
+    width: 564px,
 
     events {
       check {
@@ -168,12 +162,12 @@ export companionActivityLive = frame : main.companionMainChat {
 
   live = frame : activity.activityStackLive {
     doc: .nil,
-    width: 100%
+    width: 564px
   }
 }
 
 export companionActivityLinked = frame : main.companionMain {
-  doc: "Collapsed icon stack with a linked edit card below. Click the stack to unfold and merge the card back into order.",
+  doc: "Collapsed pure-icon stack with the 3 whitelisted linked cards tethered below (worker dispatch, inline preview, compact item updated). Edits and failures stay folded inside; click to restore all items in order on the left rail.",
   left: 5120px,
   top: 80px,
 
@@ -192,13 +186,13 @@ export companionActivityLinked = frame : main.companionMain {
             after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trail
           ),
           remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workerResult
-          ),
-          remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.inlineVisual
+            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.inlineVisualSlot
           ),
           remove(
             main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trailAfter
+          ),
+          remove(
+            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workerResult
           )
         ],
 
@@ -211,7 +205,7 @@ export companionActivityLinked = frame : main.companionMain {
 
   linked = frame : activity.activityStackLinked {
     doc: .nil,
-    width: 100%,
+    width: 564px,
     connections[0].label: "Click stack",
     connections[0].target: companionActivityOpen
   }

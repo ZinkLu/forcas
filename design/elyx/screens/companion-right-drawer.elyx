@@ -12,6 +12,7 @@ import "controls/sidebar-subrow.elyx" as subrows
 import "blocks/sidebar.elyx" as sidebarBlock
 import "blocks/activity-stack.elyx" as activity
 import "resources/assets/chevron-down.svg" as down
+import "blocks/message-cards.elyx" as messages
 import "blocks/file-drawer.elyx" as editors
 import "resources/assets/layers-summary.svg" as layers
 import "resources/assets/panel-right.svg" as panelRight
@@ -320,32 +321,23 @@ export companionDrawerBotFiles = frame {
       padding: [16px, 16px, 20px],
       children: [asked, steps, answer],
 
-      asked = frame {
+      asked = frame : messages.userMessageRow {
+        doc: .nil,
         width: 100%,
-        layout: {stack: {justify-content: .end}},
-        children: bubble,
 
-        bubble = frame {
-          layout: {stack: {}},
-          fill: c.surface.sheet-hover,
-          corner-radius: l.radius.card,
-          padding: [8px, 12px],
-          children: words,
+        bubble {
+          pillMeta {
+            display: .none
+          }
 
-          words = text {
-            fill: c.ink.primary,
-            contents: "What is left before the release?",
-            font-size: n.typeSize.body,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: 1.5385,
-            vertical-align: .center
+          msgText {
+            contents: "What is left before the release?"
           }
         }
       }
 
       steps = frame {
-        width: 100%,
+        width: 572px,
         layout: {stack: {}},
         children: strip,
 
@@ -355,7 +347,7 @@ export companionDrawerBotFiles = frame {
       }
 
       answer = text {
-        width: 100%,
+        width: 572px,
         fill: c.ink.primary,
         contents: "The scroll fix is ready, and you choose what ships with it today. Two workers are still checking that a resumed chat keeps its place.",
         font-size: n.typeSize.body,

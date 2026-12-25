@@ -129,7 +129,7 @@ export projectWorktreeAgent = frame {
 
         questionGate = frame : decisions.askQuestionCard {
           doc: .nil,
-          width: 100%
+          width: 564px
         }
       }
 

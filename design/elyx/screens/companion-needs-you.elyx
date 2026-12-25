@@ -178,11 +178,7 @@ export companionNeedsYou = frame {
           }
 
           msgTool = frame : activity.activityStack {
-            doc: .nil,
-
-            summary {
-              contents: "8 steps · 38s"
-            }
+            doc: .nil
           }
 
           review = frame : messages.pullRequestCard {
@@ -222,6 +218,7 @@ export companionNeedsYou = frame {
           }
 
           scope = text {
+            width: 564px,
             fill: c.ink.primary,
             contents: "The merge will create a commit on main.",
             font-size: n.typeSize.body,
@@ -233,7 +230,7 @@ export companionNeedsYou = frame {
 
           approvalBlock = frame : cards.approvalCard {
             doc: .nil,
-            width: 100%
+            width: 564px
           }
         }
 
@@ -337,7 +334,7 @@ export companionWorkerApprovals = frame : workerScreens.companionWorkersAttentio
 
   mainApproval = frame : cards.approvalCard {
     doc: .nil,
-    width: 100%,
+    width: 564px,
     display: .none,
 
     command {
@@ -621,7 +618,7 @@ export companionWorkerOverflow = frame : companionWorkerApprovals {
   leftSidebar {}
 
   turn = frame : messages.turnWorking {
-    width: 100%,
+    width: 564px,
 
     workingBar {
       statusTxt {
@@ -704,39 +701,21 @@ export companionTaskItem = frame : main.companionMain {
             after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trail
           ),
           remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.liquidStream
-          ),
-          remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.inlineVisual
-          ),
-          remove(
             main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workingBar
           ),
           remove(
+            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.inlineVisualSlot
+          ),
+          remove(
             main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workerResult
+          ),
+          remove(
+            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.liquidStream
           )
         ],
 
         @with-variant(activity.activityStackRunning)
-        trailAfter {
-          now {
-            elapsed {
-              contents: "0:12"
-            }
-
-            words {
-              target {
-                contents: "CHANGELOG.md"
-              }
-            }
-          }
-        }
-
-        trail {
-          summary {
-            contents: "8 steps · 52s"
-          }
-        }
+        trailAfter {}
 
         msgUser {
           bubble {
@@ -834,7 +813,7 @@ export companionTaskItemChosen = frame : companionTaskItem {
   }
 
   reply = frame : messages.assistantMessageRow {
-    width: 100%,
+    width: 564px,
 
     detail {
       display: .none
@@ -847,7 +826,7 @@ export companionTaskItemChosen = frame : companionTaskItem {
 }
 
 export companionTaskItemAnswered = frame : companionTaskItem {
-  doc: "Answered here or on another device. The card folds to one line with the choice, the marks clear and the Bot continues with a new strip.",
+  doc: "Answered in place. The original item folds into its settled receipt while the user’s chosen answer renders as a right-aligned Human reply bubble (Answered · <Item Title> + denoised Q&A) with the 20×20 Human avatar.",
   meta: {
     card: "bot-item-note",
     needsYou: 0,
@@ -866,6 +845,7 @@ export companionTaskItemAnswered = frame : companionTaskItem {
             answer,
             after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trail
           ),
+          insert(humanReply, after = answer),
           insert(
             reply,
             after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trailAfter
@@ -894,6 +874,11 @@ export companionTaskItemAnswered = frame : companionTaskItem {
     }
   }
 
+  humanReply = frame : messages.itemReplyBubble {
+    doc: .nil,
+    width: 100%
+  }
+
   shipping = frame : activity.activityStackRunning {
     doc: .nil,
 
@@ -904,26 +889,10 @@ export companionTaskItemAnswered = frame : companionTaskItem {
         }
       }
     }
-
-    now {
-      words {
-        verb {
-          contents: "Running"
-        }
-
-        target {
-          contents: "make app"
-        }
-      }
-
-      elapsed {
-        contents: "0:09"
-      }
-    }
   }
 
   reply = frame : messages.assistantMessageRow {
-    width: 100%,
+    width: 564px,
 
     detail {
       display: .none

@@ -42,6 +42,15 @@ export companionCentered = frame : main.companionMain {
           insert(askedEarlier, after = .nil),
           insert(answeredEarlier, after = askedEarlier)
         ],
+
+        workingBar {
+          width: 820px
+        }
+
+        liquidStream {
+          width: 820px
+        }
+
         layout.stack.item-gap: 8px
       }
     }
@@ -71,7 +80,7 @@ export companionCentered = frame : main.companionMain {
   }
 
   answeredEarlier = frame : messages.assistantMessageRow {
-    width: 100%,
+    width: 820px,
 
     summary {
       contents: "The list loses its anchor when earlier rows arrive."

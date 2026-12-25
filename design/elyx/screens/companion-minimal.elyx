@@ -101,7 +101,7 @@ export minimalCompanionZen = frame {
         }
 
         liquidStream = frame : messages.streamingTextLiquidInk {
-          width: 100%,
+          width: 624px,
 
           settledLine {
             contents: "The rail is now 36 pt wide. A gray dot marks unread chats on each avatar."
@@ -255,10 +255,10 @@ export minimalCompanionHoverTerm = frame : minimalCompanionZen {
         insert(termTopBar, after = .nil),
         insert(wildTerm, after = termTopBar),
         remove(
-          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.composerDock
+          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.conversationStream
         ),
         remove(
-          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.conversationStream
+          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.composerDock
         ),
         remove(
           minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.sheetTopBar
@@ -349,8 +349,8 @@ export minimalCompanionCreateProject = frame : minimalCompanionHoverProjects {
   leftRail {
     level1Stack {
       addBtn {
-        border[0].color: colorTokens.accent.primary-border,
         fill[0].color: colorTokens.surface.lens-active,
+        border[0].color: colorTokens.accent.primary-border,
 
         glyph {
           fill[0].color: colorTokens.ink.primary
@@ -382,8 +382,8 @@ export minimalCompanionCreateLocked = frame : minimalCompanionHoverProjects {
   leftRail {
     level1Stack {
       addBtn {
-        border[0].color: colorTokens.accent.primary-border,
         fill[0].color: colorTokens.surface.lens-active,
+        border[0].color: colorTokens.accent.primary-border,
 
         glyph {
           fill[0].color: colorTokens.ink.primary
@@ -424,8 +424,8 @@ export minimalCompanionCreateTerminal = frame : minimalCompanionHoverTerm {
   leftRail {
     level1Stack {
       addBtn {
-        border[0].color: colorTokens.accent.primary-border,
         fill[0].color: colorTokens.surface.lens-active,
+        border[0].color: colorTokens.accent.primary-border,
 
         glyph {
           fill[0].color: colorTokens.ink.primary

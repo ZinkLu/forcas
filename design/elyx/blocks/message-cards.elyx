@@ -12,23 +12,44 @@ import "controls/icon-button.elyx" as icons
 import "resources/assets/external-open.svg" as externalOpenIcon
 import "resources/assets/activity.svg" as activityIcon
 import "resources/assets/alert-circle.svg" as alertCircleIcon
-import "resources/assets/chart.svg" as chartIcon
 import "resources/assets/chat-bubble.svg" as chatBubbleIcon
 import "resources/assets/check.svg" as checkIcon
 import "resources/assets/chevron-down.svg" as chevronDownIcon
 import "resources/assets/chevron-right.svg" as chevronRightIcon
 import "resources/assets/copy.svg" as copyIcon
+import "resources/assets/diff-file.svg" as diffFileIcon
 import "resources/assets/file-media.svg" as fileMediaIcon
-import "resources/assets/file-text.svg" as fileTextIcon
+import "resources/assets/file-output.svg" as fileOutputIcon
 import "resources/assets/git-pr.svg" as gitPrIcon
-import "resources/assets/layers-summary.svg" as layersSummaryIcon
 import "resources/assets/list-checks.svg" as listChecksIcon
 import "resources/assets/repo.svg" as repoIcon
-import "resources/assets/sparkles.svg" as sparklesIcon
-import "resources/assets/stop-square.svg" as stopSquareIcon
 import "resources/assets/flag.svg" as flagIcon
 import "resources/assets/terminal.svg" as terminalIcon
 import "resources/assets/wrench.svg" as wrenchIcon
+import "resources/assets/user.svg" as userIcon
+import "resources/assets/radio.svg" as radioIcon
+import "resources/assets/image.svg" as imageIcon
+import "resources/assets/mail-open.svg" as mailOpenIcon
+import "resources/assets/notebook-pen.svg" as notebookPenIcon
+import "resources/assets/brain-circuit.svg" as brainCircuitIcon
+import "resources/assets/memory-stick.svg" as memoryStickIcon
+import "resources/assets/circle-check.svg" as circleCheckIcon
+import "resources/assets/user-round.svg" as userRoundIcon
+import "resources/assets/arrow-right-left.svg" as arrowRightLeftIcon
+import "resources/assets/calendar-clock.svg" as calendarClockIcon
+import "resources/assets/alarm-clock-check.svg" as alarmClockCheckIcon
+import "resources/assets/file-check.svg" as fileCheckIcon
+import "resources/assets/layers.svg" as layersIcon
+import "resources/assets/square-terminal.svg" as squareTerminalIcon
+import "resources/assets/panels-top-left.svg" as panelsTopLeftIcon
+import "resources/assets/skip-forward.svg" as skipForwardIcon
+import "resources/assets/circle-stop.svg" as circleStopIcon
+import "resources/assets/fold-vertical.svg" as foldVerticalIcon
+import "resources/assets/bot-message-square.svg" as botMessageSquareIcon
+import "resources/assets/triangle-alert.svg" as triangleAlertIcon
+import "resources/assets/lock-keyhole.svg" as lockKeyholeIcon
+import "resources/assets/gauge.svg" as gaugeIcon
+import "resources/assets/send.svg" as sendIcon
 import "./activity-stack.elyx" as activity
 
 messageLibrary = frame {
@@ -73,7 +94,11 @@ messageLibrary = frame {
         harnessSwitchedDivider,
         harnessQueuedDivider,
         forkedFromDivider,
-        contextClearedDivider
+        contextClearedDivider,
+        compactingDivider,
+        compactedDivider,
+        compactionSkippedDivider,
+        stoppedDivider
       ],
 
       titleBar = frame {
@@ -284,13 +309,13 @@ messageLibrary = frame {
         userMessageShort,
         userMessageRow,
         userMessageLong,
+        itemReplyBubble,
         assistantMessageRow,
         streamingTextLiquidInk,
         streamingTextReduced,
         assistantProtocolReply,
         imageReference,
         turnReceipt,
-        historyLoading,
         jumpToLatest
       ],
 
@@ -392,7 +417,6 @@ messageLibrary = frame {
         titleBar,
         bodyLine,
         markdownReply,
-        earlierMessages,
         turnStopped,
         turnSuperseded,
         turnInterrupted
@@ -438,7 +462,7 @@ messageLibrary = frame {
 // Shown only between steps, while turn.working is set and no activity strip is running.
 export turnWorking = frame {
   meta: {card: "activity", renderer: "turn", source: "turn.working"},
-  width: 592px,
+  width: 564px,
   height: 28px,
   layout: {
     stack: {
@@ -453,7 +477,12 @@ export turnWorking = frame {
     layout: {stack: {align-items: .center, item-gap: 8px}},
     children: [dot, statusTxt, duration],
 
-    dot = frame : dots.statusDotRunning {}
+    dot = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.accent.running,
+      contents: radioIcon
+    }
 
     statusTxt = text {
       fill: c.ink.secondary,
@@ -482,7 +511,7 @@ export turnWorking = frame {
 @variants(processEventExpanded)
 export processEvent = frame {
   meta: {card: "memoryUpdated", expanded: .false, renderer: "card"},
-  max-width: 592px,
+  max-width: 564px,
   layout: {stack: {direction: .column, align-items: .stretch}},
   fill: c.surface.sheet-subtle,
   corner-radius: 8px,
@@ -499,7 +528,7 @@ export processEvent = frame {
       width: l.size.icon,
       height: l.size.icon,
       fill: c.ink.secondary,
-      contents: sparklesIcon
+      contents: brainCircuitIcon
     }
 
     title = text {
@@ -596,7 +625,7 @@ export importDoneCard = frame : processEvent {
 
   summary {
     eventIcon {
-      contents: checkIcon
+      contents: circleCheckIcon
     }
 
     title {
@@ -648,7 +677,7 @@ export agentStartedCard = frame : processEvent {
 
   summary {
     eventIcon {
-      contents: codexIcon
+      contents: userRoundIcon
     }
 
     title {
@@ -672,7 +701,7 @@ export agentHandoffCard = frame : processEvent {
 
   summary {
     eventIcon {
-      contents: botIcon
+      contents: arrowRightLeftIcon
     }
 
     title {
@@ -696,7 +725,7 @@ export automationSavedCard = frame : processEvent {
 
   summary {
     eventIcon {
-      contents: checkIcon
+      contents: calendarClockIcon
     }
 
     title {
@@ -720,7 +749,7 @@ export waitEndedCard = frame : processEvent {
 
   summary {
     eventIcon {
-      contents: activityIcon
+      contents: alarmClockCheckIcon
     }
 
     title {
@@ -744,15 +773,15 @@ export botItemNoteCard = frame : processEvent {
 
   summary {
     eventIcon {
-      contents: listChecksIcon
+      contents: notebookPenIcon
     }
 
     title {
-      contents: "Item updated"
+      contents: "#3 · Test plan"
     }
 
     result {
-      contents: "3 · Test plan"
+      contents: "In Progress"
     }
   }
 
@@ -768,7 +797,7 @@ export automationRunCard = frame : processEvent {
 
   summary {
     eventIcon {
-      contents: activityIcon
+      contents: calendarClockIcon
     }
 
     title {
@@ -792,7 +821,7 @@ export automationResultCard = frame : processEvent {
 
   summary {
     eventIcon {
-      contents: checkIcon
+      contents: fileCheckIcon
     }
 
     title {
@@ -836,11 +865,17 @@ export threadGoalCard = frame : processEvent {
 }
 
 export botContextCard = frame : processEvent {
-  meta: {card: "botContext", expanded: .false, renderer: "card"},
+  doc: "Context boundary (messageKind = divider). Always breaks adjacent activity stacks.",
+  meta: {
+    boundary: "divider",
+    card: "botContext",
+    expanded: .false,
+    renderer: "card"
+  },
 
   summary {
     eventIcon {
-      contents: fileTextIcon
+      contents: layersIcon
     }
 
     title {
@@ -864,7 +899,7 @@ export tidyUpCard = frame : processEvent {
 
   summary {
     eventIcon {
-      contents: layersSummaryIcon
+      contents: memoryStickIcon
     }
 
     title {
@@ -912,7 +947,7 @@ export subagentCard = frame : processEvent {
 
   summary {
     eventIcon {
-      contents: codexIcon
+      contents: botMessageSquareIcon
     }
 
     title {
@@ -940,7 +975,7 @@ export backgroundTaskCard = frame : processEvent {
 
   summary {
     eventIcon {
-      contents: terminalIcon
+      contents: squareTerminalIcon
     }
 
     title {
@@ -987,16 +1022,25 @@ export pullRequestCard = frame : processEvent {
   }
 }
 
-// A boundary the whole chat shares. Compaction is a step in the activity strip and never draws one.
-@variants(harnessQueuedDivider, forkedFromDivider, contextClearedDivider)
+// Standalone stack-breaking boundaries shared by the whole chat (messageKind = divider).
+// Compaction, cancellation, context clear, fork and harness switch always break adjacent activity stacks.
+@variants(
+  harnessQueuedDivider,
+  forkedFromDivider,
+  contextClearedDivider,
+  compactingDivider,
+  compactedDivider,
+  compactionSkippedDivider,
+  stoppedDivider
+)
 export harnessSwitchedDivider = frame {
   doc: "Drawn where the Agent changed. The chat, its files and its history stay the same. A side chat of a Bot adds This chat only.",
   meta: {
     presentation: "harness-switched",
-    renderer: "notice",
+    renderer: "divider",
     source: "status record"
   },
-  width: 592px,
+  width: 564px,
   height: 24px,
   layout: {
     grid: {
@@ -1057,7 +1101,7 @@ export harnessQueuedDivider = frame : harnessSwitchedDivider {
 
 export forkedFromDivider = frame : harnessSwitchedDivider {
   doc: .nil,
-  meta: {card: "forkedFrom", renderer: "card"},
+  meta: {card: "forkedFrom", renderer: "divider"},
 
   mark {
     agent {
@@ -1072,7 +1116,7 @@ export forkedFromDivider = frame : harnessSwitchedDivider {
 
 export contextClearedDivider = frame : harnessSwitchedDivider {
   doc: .nil,
-  meta: {presentation: "contextCleared", renderer: "notice"},
+  meta: {presentation: "contextCleared", renderer: "divider"},
 
   mark {
     agent {
@@ -1085,10 +1129,74 @@ export contextClearedDivider = frame : harnessSwitchedDivider {
   }
 }
 
+export compactingDivider = frame : harnessSwitchedDivider {
+  doc: "Compaction splits adjacent activity stacks into a standalone centered divider. Uses fold-vertical while running.",
+  meta: {presentation: "compacting", renderer: "divider"},
+
+  mark {
+    agent {
+      fill[0].color: c.accent.running,
+      contents: foldVerticalIcon
+    }
+
+    lbl {
+      contents: "Compacting context…"
+    }
+  }
+}
+
+export compactedDivider = frame : harnessSwitchedDivider {
+  doc: "Settled compaction swaps fold-vertical for panels-top-left.",
+  meta: {presentation: "compacted", renderer: "divider"},
+
+  mark {
+    agent {
+      fill[0].color: c.ink.secondary,
+      contents: panelsTopLeftIcon
+    }
+
+    lbl {
+      contents: "Context compacted"
+    }
+  }
+}
+
+export compactionSkippedDivider = frame : harnessSwitchedDivider {
+  doc: .nil,
+  meta: {presentation: "compactionSkipped", renderer: "divider"},
+
+  mark {
+    agent {
+      fill[0].color: c.ink.secondary,
+      contents: skipForwardIcon
+    }
+
+    lbl {
+      contents: "Compaction skipped"
+    }
+  }
+}
+
+export stoppedDivider = frame : harnessSwitchedDivider {
+  doc: "User cancellation breaks the activity stack as a standalone centered divider.",
+  meta: {presentation: "stopped", renderer: "divider"},
+
+  mark {
+    agent {
+      fill[0].color: c.ink.secondary,
+      contents: circleStopIcon
+    }
+
+    lbl {
+      contents: "Stopped after 8s"
+    }
+  }
+}
+
 // The goal of this chat. It stays above the history while the goal is active.
 export goalBanner = frame {
   meta: {scope: "Current thread"},
-  width: 592px,
+  width: 564px,
   height: 32px,
   layout: {
     grid: {
@@ -1144,7 +1252,7 @@ export goalBanner = frame {
 @variants(usageLimitCard, failureRecoveryCard, usageResume, rewindConfirm)
 export recoveryCard = frame {
   meta: {renderer: "card"},
-  width: 592px,
+  width: 564px,
   layout: {
     grid: {
       columns: [12px, 1fr, .auto],
@@ -1229,6 +1337,7 @@ export recoveryCard = frame {
 export usageLimitCard = frame : recoveryCard {
   doc: "Uses the reset time from the provider. Switch Agent opens the same panel as the editor.",
   meta: {card: "usageLimit", renderer: "card"},
+  overrides: [insert(lead, after = .nil), remove(recoveryCard.aIco)],
 
   uActions {
     handoffBtn {
@@ -1245,13 +1354,20 @@ export usageLimitCard = frame : recoveryCard {
   }
 
   uBody {
-    uTitle {
-      contents: "Rate limit reached"
-    }
-
     uSub {
       contents: "Codex usage resets today at 16:00."
     }
+
+    uTitle {
+      contents: "Rate limit reached"
+    }
+  }
+
+  lead = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: gaugeIcon
   }
 }
 
@@ -1285,15 +1401,23 @@ export failureRecoveryCard = frame : recoveryCard {
 
 export authCard = frame : recoveryCard {
   meta: {card: "auth", renderer: "card"},
+  overrides: [insert(lead, after = .nil), remove(recoveryCard.aIco)],
 
   uBody {
-    uTitle {
-      contents: "Sign in required"
-    }
-
     uSub {
       contents: "Sign in to GitHub to read the pull request."
     }
+
+    uTitle {
+      contents: "Sign in required"
+    }
+  }
+
+  lead = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: lockKeyholeIcon
   }
 }
 
@@ -1520,7 +1644,7 @@ export historyFailure = frame : failureRecoveryCard {
   agentMailWaiting
 )
 export workerCallbackRow = frame {
-  doc: "A worker reports as a person would, from the right with its own avatar. Click the bubble to open that worker in the middle pane. Long reports stop at eight lines and continue there.",
+  doc: "A worker reports as a person would, from the right with its own avatar and the same borderless grey bubble surface and body typography as UserBubble. Click to open that worker in the middle pane.",
   meta: {
     card: "mail",
     code: "Sources/ForcasChatUI/Transcript/AgentMessageCard.swift#AgentMessageCard",
@@ -1528,19 +1652,18 @@ export workerCallbackRow = frame {
     outcome: "succeeded",
     renderer: "mail",
     source: "from.senders",
-    web: "Scripts/Canvas/src/Bubbles.tsx#WorkerReport (new)"
+    web: "Web/canvas/src/Bubbles.tsx#WorkerReport"
   },
   width: 592px,
   layout: {stack: {justify-content: .end, item-gap: 8px}},
   children: [bubble, avatar],
 
   bubble = frame {
-    max-width: 428px,
+    max-width: 456px,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-    fill: c.surface.lens,
-    border: {color: c.accent.primary-border, width: l.size.hairline},
+    fill: c.surface.sheet-hover,
     corner-radius: 12px,
-    padding: [8px, 12px, 12px],
+    padding: [8px, 12px],
     children: [header, result, details, attachment],
 
     header = frame {
@@ -1548,21 +1671,28 @@ export workerCallbackRow = frame {
       height: 20px,
       layout: {
         grid: {
-          columns: [.auto, 1fr, .auto, 12px],
+          columns: [12px, .auto, 1fr, .auto, 12px],
           rows: 1fr,
           column-gap: 8px,
           align-items: .center
         }
       },
-      children: [sender, source, outcome, chev],
+      children: [mailGlyph, sender, source, outcome, chev],
+
+      mailGlyph = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.secondary,
+        contents: mailOpenIcon
+      }
 
       sender = text {
         fill: c.ink.primary,
         contents: "Atlas · Codex",
-        font-size: n.typeSize.label,
+        font-size: n.typeSize.body,
         font-family: f.family.ui,
         font-style: "Medium",
-        line-height: n.lineHeight.label,
+        line-height: 1.5385,
         vertical-align: .center
       }
 
@@ -1617,20 +1747,20 @@ export workerCallbackRow = frame {
       subject = text {
         fill: c.ink.primary,
         contents: "Transcript speed",
-        font-size: n.typeSize.label,
+        font-size: n.typeSize.body,
         font-family: f.family.ui,
         font-style: "Medium",
-        line-height: n.lineHeight.label,
+        line-height: 1.5385,
         vertical-align: .center
       }
 
       summary = text {
         fill: c.ink.primary,
         contents: "48 tests passed. History loads in 172 ms, down from 340 ms.",
-        font-size: n.typeSize.label,
+        font-size: n.typeSize.body,
         font-family: f.family.ui,
         font-style: "Regular",
-        line-height: n.lineHeight.label,
+        line-height: 1.5385,
         vertical-align: .center
       }
     }
@@ -1646,8 +1776,8 @@ export workerCallbackRow = frame {
       report = text : bodyLine {
         width: 100%,
         contents: "All five runs kept the same line in view.\nThe slowest load took 188 ms.",
-        font-size: n.typeSize.label,
-        line-height: 1.6667,
+        font-size: n.typeSize.body,
+        line-height: 1.5385,
         vertical-align: .top,
         fill[0].color: c.ink.secondary
       }
@@ -1663,14 +1793,14 @@ export workerCallbackRow = frame {
         width: l.size.icon,
         height: l.size.icon,
         fill: c.ink.secondary,
-        contents: fileTextIcon
+        contents: fileOutputIcon
       }
 
       link = text {
         fill: c.ink.primary,
         contents: "timings.md",
         font-size: n.typeSize.caption,
-        font-family: f.family.ui,
+        font-family: f.family.mono,
         font-style: "Regular",
         line-height: n.lineHeight.caption,
         vertical-align: .center
@@ -1777,7 +1907,7 @@ export agentMailRow = frame : workerCallbackRow {
         display: .none
       }
 
-      layout.grid.columns: [.auto, 1fr, 12px],
+      layout.grid.columns: [12px, .auto, 1fr, 12px],
 
       source {
         contents: "Agent mail"
@@ -1829,7 +1959,7 @@ export inlineVisualTrigger = frame {
     width: l.size.icon,
     height: l.size.icon,
     fill: c.ink.secondary,
-    contents: chartIcon
+    contents: imageIcon
   }
 
   name = text {
@@ -1872,13 +2002,12 @@ export inlineVisualTriggerHover = frame : inlineVisualTrigger {
 }
 
 export inlineVisualHover = frame {
-  doc: "Opens after 300 ms beside the row and flips at window edges. Hover and keyboard focus share it. Leaving the row or Esc closes it.",
-  meta: {state: "hover"},
+  doc: "Lightweight metadata glance card (Title, Format, File path, Click to open). Opens after 300 ms beside the row; clicking opens the separate preview window.",
+  meta: {state: "hover", web: "Web/canvas/src/Bubbles.tsx#PreviewTrigger"},
   width: 320px,
-  height: 220px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
   padding: 12px,
-  children: [material, topBar, legend, timings, footer],
+  children: [material, topBar, filePath, footer],
 
   material = frame : glass.hoverLens {
     left: 0px,
@@ -1895,7 +2024,7 @@ export inlineVisualHover = frame {
       stack: {
         justify-content: .space-between,
         align-items: .center,
-        item-gap: 4px
+        item-gap: 12px
       }
     },
     children: [title, format],
@@ -1921,423 +2050,26 @@ export inlineVisualHover = frame {
     }
   }
 
-  legend = frame {
+  filePath = text {
     width: 100%,
-    height: 16px,
-    layout: {stack: {align-items: .center, item-gap: 12px}},
-    children: [base, now, units],
-
-    base = frame {
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [key, value],
-
-      key = frame {
-        width: 8px,
-        height: 8px,
-        fill: c.ink.tertiary
-      }
-
-      value = text {
-        fill: c.ink.secondary,
-        contents: "Baseline",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-    }
-
-    now = frame {
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [key, value],
-
-      key = frame {
-        width: 8px,
-        height: 8px,
-        fill: c.accent.primary
-      }
-
-      value = text {
-        fill: c.ink.secondary,
-        contents: "Current",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-    }
-
-    units = text {
-      fill: c.ink.secondary,
-      contents: "Median · ms",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
+    fill: c.ink.secondary,
+    contents: "reports/transcript-timings.html",
+    font-size: n.typeSize.caption,
+    font-family: f.family.mono,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
   }
 
-  timings = frame {
+  footer = text {
     width: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch}},
-    children: [history, diff, search, paint],
-
-    history = frame {
-      width: 100%,
-      height: 32px,
-      layout: {
-        grid: {
-          columns: [52px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      children: [operation, pair],
-
-      operation = text {
-        fill: c.ink.primary,
-        contents: "History",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-
-      pair = frame {
-        width: 100%,
-        layout: {stack: {direction: .column, align-items: .stretch}},
-        children: [base, now],
-
-        base = frame {
-          width: 100%,
-          height: 16px,
-          layout: {stack: {align-items: .center, item-gap: 4px}},
-          children: [bar, value],
-
-          bar = frame {
-            width: 168px,
-            height: 8px,
-            fill: c.ink.tertiary,
-            corner-radius: 4px
-          }
-
-          value = text {
-            fill: c.ink.secondary,
-            contents: "340",
-            font-size: n.typeSize.micro,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.micro,
-            font-features: .tabular-figures,
-            vertical-align: .center
-          }
-        }
-
-        now = frame {
-          width: 100%,
-          height: 16px,
-          layout: {stack: {align-items: .center, item-gap: 4px}},
-          children: [bar, value],
-
-          bar = frame {
-            width: 84px,
-            height: 8px,
-            fill: c.accent.primary,
-            corner-radius: 4px
-          }
-
-          value = text {
-            fill: c.ink.primary,
-            contents: "172",
-            font-size: n.typeSize.micro,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.micro,
-            font-features: .tabular-figures,
-            vertical-align: .center
-          }
-        }
-      }
-    }
-
-    diff = frame {
-      width: 100%,
-      height: 32px,
-      layout: {
-        grid: {
-          columns: [52px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      children: [operation, pair],
-
-      operation = text {
-        fill: c.ink.primary,
-        contents: "Diff",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-
-      pair = frame {
-        width: 100%,
-        layout: {stack: {direction: .column, align-items: .stretch}},
-        children: [base, now],
-
-        base = frame {
-          width: 100%,
-          height: 16px,
-          layout: {stack: {align-items: .center, item-gap: 4px}},
-          children: [bar, value],
-
-          bar = frame {
-            width: 132px,
-            height: 8px,
-            fill: c.ink.tertiary,
-            corner-radius: 4px
-          }
-
-          value = text {
-            fill: c.ink.secondary,
-            contents: "264",
-            font-size: n.typeSize.micro,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.micro,
-            font-features: .tabular-figures,
-            vertical-align: .center
-          }
-        }
-
-        now = frame {
-          width: 100%,
-          height: 16px,
-          layout: {stack: {align-items: .center, item-gap: 4px}},
-          children: [bar, value],
-
-          bar = frame {
-            width: 72px,
-            height: 8px,
-            fill: c.accent.primary,
-            corner-radius: 4px
-          }
-
-          value = text {
-            fill: c.ink.primary,
-            contents: "148",
-            font-size: n.typeSize.micro,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.micro,
-            font-features: .tabular-figures,
-            vertical-align: .center
-          }
-        }
-      }
-    }
-
-    search = frame {
-      width: 100%,
-      height: 32px,
-      layout: {
-        grid: {
-          columns: [52px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      children: [operation, pair],
-
-      operation = text {
-        fill: c.ink.primary,
-        contents: "Search",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-
-      pair = frame {
-        width: 100%,
-        layout: {stack: {direction: .column, align-items: .stretch}},
-        children: [base, now],
-
-        base = frame {
-          width: 100%,
-          height: 16px,
-          layout: {stack: {align-items: .center, item-gap: 4px}},
-          children: [bar, value],
-
-          bar = frame {
-            width: 104px,
-            height: 8px,
-            fill: c.ink.tertiary,
-            corner-radius: 4px
-          }
-
-          value = text {
-            fill: c.ink.secondary,
-            contents: "212",
-            font-size: n.typeSize.micro,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.micro,
-            font-features: .tabular-figures,
-            vertical-align: .center
-          }
-        }
-
-        now = frame {
-          width: 100%,
-          height: 16px,
-          layout: {stack: {align-items: .center, item-gap: 4px}},
-          children: [bar, value],
-
-          bar = frame {
-            width: 56px,
-            height: 8px,
-            fill: c.accent.primary,
-            corner-radius: 4px
-          }
-
-          value = text {
-            fill: c.ink.primary,
-            contents: "116",
-            font-size: n.typeSize.micro,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.micro,
-            font-features: .tabular-figures,
-            vertical-align: .center
-          }
-        }
-      }
-    }
-
-    paint = frame {
-      width: 100%,
-      height: 32px,
-      layout: {
-        grid: {
-          columns: [52px, 1fr],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      children: [operation, pair],
-
-      operation = text {
-        fill: c.ink.primary,
-        contents: "Render",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
-      }
-
-      pair = frame {
-        width: 100%,
-        layout: {stack: {direction: .column, align-items: .stretch}},
-        children: [base, now],
-
-        base = frame {
-          width: 100%,
-          height: 16px,
-          layout: {stack: {align-items: .center, item-gap: 4px}},
-          children: [bar, value],
-
-          bar = frame {
-            width: 84px,
-            height: 8px,
-            fill: c.ink.tertiary,
-            corner-radius: 4px
-          }
-
-          value = text {
-            fill: c.ink.secondary,
-            contents: "168",
-            font-size: n.typeSize.micro,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.micro,
-            font-features: .tabular-figures,
-            vertical-align: .center
-          }
-        }
-
-        now = frame {
-          width: 100%,
-          height: 16px,
-          layout: {stack: {align-items: .center, item-gap: 4px}},
-          children: [bar, value],
-
-          bar = frame {
-            width: 44px,
-            height: 8px,
-            fill: c.accent.primary,
-            corner-radius: 4px
-          }
-
-          value = text {
-            fill: c.ink.primary,
-            contents: "92",
-            font-size: n.typeSize.micro,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.micro,
-            font-features: .tabular-figures,
-            vertical-align: .center
-          }
-        }
-      }
-    }
-  }
-
-  footer = frame {
-    width: 100%,
-    height: 20px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 4px
-      }
-    },
-    children: [sample, open],
-
-    sample = text {
-      fill: c.ink.secondary,
-      contents: "5 runs",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
-    }
-
-    open = text {
-      fill: c.ink.primary,
-      contents: "Click to open",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
-    }
+    fill: c.ink.primary,
+    contents: "Click to open",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
   }
 }
 
@@ -2352,20 +2084,20 @@ bodyLine = text {
   vertical-align: .center
 }
 
-// A bubble hugs its text up to 456 pt, then wraps. Above 600 UTF-16 units or at eight newlines the text folds at 176 pt.
-@variants(userMessageShort, userMessageLong)
+// A bubble hugs its text up to 456 pt, then wraps. Right-aligned 20 pt Human avatar occupies the shared 28 px right gutter.
+@variants(userMessageShort, userMessageLong, itemReplyBubble)
 export userMessageRow = frame {
-  doc: "Hug content. The bubble is as wide as its longest line and stops at 456 pt, where text wraps. Never give it a fixed or a filled width. Hover shows the time, Copy and Rewind.",
+  doc: "Hug content up to 456 pt. Right-side 20×20 Human avatar (user glyph, no permanent text label) occupies the shared 28 px right gutter so bubble right edges align with all agent content.",
   meta: {
     code: "Sources/ForcasChatUI/Transcript/UserBubble.swift#UserBubble",
     maxWidth: 456,
     renderer: "user",
     sizing: "hug content",
-    web: "Scripts/Canvas/src/Bubbles.tsx#UserBubble (new)"
+    web: "Web/canvas/src/Bubbles.tsx#UserBubble"
   },
   width: 592px,
-  layout: {stack: {justify-content: .end, align-items: .center}},
-  children: bubble,
+  layout: {stack: {justify-content: .end, item-gap: 8px}},
+  children: [bubble, avatar],
 
   bubble = frame {
     max-width: 456px,
@@ -2508,6 +2240,90 @@ export userMessageRow = frame {
       }
     }
   }
+
+  avatar = frame {
+    width: l.size.avatar,
+    height: l.size.avatar,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: c.surface.lens,
+    border: {color: c.accent.primary-border, width: l.size.hairline},
+    corner-radius: l.radius.avatar,
+    children: glyph,
+
+    glyph = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.agent-icon,
+      contents: userIcon
+    }
+  }
+}
+
+export itemReplyBubble = frame : userMessageRow {
+  doc: "Human reply receipt after clicking a Needs You Bot Item option. Renders as a right-side UserBubble with clickable Answered · <Item Title> (item:<n> jump) and denoised prompt/reply pairs.",
+  meta: {
+    itemReply: "#12",
+    renderer: "user",
+    web: "Web/canvas/src/Bubbles.tsx#ItemAnswer"
+  },
+
+  bubble {
+    overrides: [insert(context, after = .nil), insert(pair, after = context)],
+
+    pillMeta {
+      display: .none
+    }
+
+    msgText {
+      display: .none
+    }
+  }
+
+  context = frame {
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [prefix, link],
+
+    prefix = text {
+      fill: c.ink.secondary,
+      contents: "Answered ·",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    link = text {
+      fill: c.ink.secondary,
+      contents: "Ship the scroll fix",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      underline: .single,
+      vertical-align: .center
+    }
+  }
+
+  pair = frame {
+    layout: {stack: {direction: .column, item-gap: 2px}},
+    children: [prompt, reply],
+
+    prompt = text {
+      fill: c.ink.secondary,
+      contents: "Which changes go out today?",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    reply = text : bodyLine {
+      contents: "Scroll fix and search",
+      vertical-align: .top
+    }
+  }
 }
 
 export userMessageShort = frame : userMessageRow {
@@ -2542,7 +2358,7 @@ export userMessageLong = frame : userMessageRow {
 
 export assistantMessageRow = frame {
   meta: {node: "prose", renderer: "assistant"},
-  width: 592px,
+  width: 564px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
   children: [summary, detail],
 
@@ -2563,7 +2379,7 @@ export assistantMessageRow = frame {
 @variants(streamingTextReduced)
 export streamingTextLiquidInk = frame {
   meta: {renderer: "assistant", streaming: .true},
-  width: 592px,
+  width: 564px,
   layout: {stack: {direction: .column, align-items: .stretch}},
   children: [settledLine, activeRevealLine],
 
@@ -2661,7 +2477,7 @@ export assistantProtocolReply = frame {
   }
 
   message = frame : assistantMessageRow {
-    width: 100%
+    width: 564px
   }
 
   inlineVisualCard = frame : inlineVisualTrigger {}
@@ -2672,7 +2488,7 @@ export assistantProtocolReply = frame {
 // Image attachments use a 680 × 480 viewer with paging, zoom and pan. Render only supplied images. These are independent examples for generated, viewed and unavailable images.
 export imageReference = frame {
   meta: {block: "image-ref", origin: "generated", renderer: "image"},
-  width: 592px,
+  width: 564px,
   layout: {stack: {direction: .column, item-gap: 8px}},
   children: [media, others],
 
@@ -2876,7 +2692,7 @@ export imageReference = frame {
 // Cancellation, interruption and supersession preserve their actual result. Unconfirmed deliveries require separate attention.
 export turnReceipt = frame {
   meta: {renderer: "turn", state: "success"},
-  width: 592px,
+  width: 564px,
   height: 24px,
   layout: {stack: {align-items: .center, item-gap: 4px}},
   children: [eventIcon, result],
@@ -2900,31 +2716,10 @@ export turnReceipt = frame {
   }
 }
 
-export historyLoading = frame {
-  meta: {renderer: "notice", state: "loading"},
-  width: 592px,
-  height: 24px,
-  layout: {
-    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-  },
-  children: [dot, state],
-
-  dot = frame : dots.statusDotRunning {}
-
-  state = text {
-    fill: c.ink.secondary,
-    contents: "Loading earlier messages…",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
-  }
-}
-
 export jumpToLatest = frame {
-  meta: {distance: 48, restore: 4},
-  width: 592px,
+  doc: "Silent auto-prepend triggers within 320 px of the top (resets past 640 px, 15 s failure cooldown, no manual Earlier button). Floating Latest pill appears past 48 px from bottom and resumes follow within 4 px.",
+  meta: {autoPrependTopPx: 320, distance: 48, restore: 4},
+  width: 564px,
   height: 28px,
   layout: {
     stack: {justify-content: .center, align-items: .center, item-gap: 4px}
@@ -2952,12 +2747,9 @@ export jumpToLatest = frame {
 // Assistant content · Keep prose and attachments separate from activity. Only parsed directives get host actions or a visual trigger.
 // Code scrolls horizontally. Mermaid and HTML code previews have their own Preview and Code controls. A visual directive never mounts inside a code fence.
 export markdownReply = frame {
-  meta: {
-    renderer: "assistant",
-    web: "Scripts/Canvas/src/Markdown.tsx#Markdown (new)"
-  },
-  width: 592px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
+  meta: {renderer: "assistant", web: "Web/canvas/src/Markdown.tsx#Markdown"},
+  width: 564px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 10px}},
   children: [
     heading,
     quote,
@@ -2973,18 +2765,18 @@ export markdownReply = frame {
   heading = text {
     fill: c.ink.primary,
     contents: "Scroll restoration",
-    font-size: n.typeSize.heading,
+    font-size: 15,
     font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.tight,
+    font-style: "Semibold",
+    line-height: 1.4,
     vertical-align: .center
   }
 
   quote = frame {
     width: 100%,
     layout: {stack: {align-items: .center}},
-    border: {color: c.accent.primary-border, width: 2px, sides: .left},
-    padding: [4px, 12px],
+    border: {color: c.accent.primary-border, width: 3px, sides: .left},
+    padding: [2px, 0px, 2px, 12px],
     children: quoted,
 
     quoted = text {
@@ -3192,27 +2984,47 @@ export markdownReply = frame {
 
   testList = frame {
     width: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-    children: [first, second],
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 3px}},
+    padding: [0px, 0px, 0px, 20px],
+    children: [first, second, nested],
 
     first = text {
       fill: c.ink.primary,
-      contents: "1.  Load earlier messages during a reply.",
-      font-size: n.typeSize.label,
+      contents: "1. Load earlier messages silently at ≤320 px from top.",
+      font-size: n.typeSize.body,
       font-family: f.family.ui,
       font-style: "Regular",
-      line-height: n.lineHeight.label,
+      line-height: 1.5385,
       vertical-align: .center
     }
 
     second = text {
       fill: c.ink.primary,
-      contents: "2.  Keep the first visible message anchored.",
-      font-size: n.typeSize.label,
+      contents: "2. Keep the first visible message anchored with zero jump.",
+      font-size: n.typeSize.body,
       font-family: f.family.ui,
       font-style: "Regular",
-      line-height: n.lineHeight.label,
+      line-height: 1.5385,
       vertical-align: .center
+    }
+
+    nested = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 3px}
+      },
+      padding: [0px, 0px, 0px, 17px],
+      children: subItem,
+
+      subItem = text {
+        fill: c.ink.secondary,
+        contents: "• Nested lists indent 1.3 em and keep 3 px item rhythm.",
+        font-size: n.typeSize.body,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: 1.5385,
+        vertical-align: .center
+      }
     }
   }
 
@@ -3343,39 +3155,9 @@ export markdownReply = frame {
   }
 }
 
-export earlierMessages = frame {
-  meta: {renderer: "notice", state: "history"},
-  width: 592px,
-  height: 24px,
-  layout: {
-    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-  },
-  children: load,
-
-  load = frame {
-    height: 24px,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    fill: c.accent.primary-soft,
-    corner-radius: 8px,
-    padding: [0px, 8px],
-    children: label,
-
-    label = text {
-      fill: c.ink.primary,
-      contents: "Earlier messages",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      align: .center,
-      vertical-align: .center
-    }
-  }
-}
-
 export turnStopped = frame {
   meta: {renderer: "turn", state: "cancellation"},
-  width: 592px,
+  width: 564px,
   height: 24px,
   layout: {stack: {align-items: .center, item-gap: 4px}},
   children: [symbol, outcome],
@@ -3384,7 +3166,7 @@ export turnStopped = frame {
     width: l.size.icon,
     height: l.size.icon,
     fill: c.ink.secondary,
-    contents: stopSquareIcon
+    contents: circleStopIcon
   }
 
   outcome = text {
@@ -3401,7 +3183,7 @@ export turnStopped = frame {
 
 export turnSuperseded = frame {
   meta: {renderer: "turn", state: "superseded"},
-  width: 592px,
+  width: 564px,
   height: 24px,
   layout: {stack: {align-items: .center, item-gap: 4px}},
   children: [symbol, outcome],
@@ -3426,7 +3208,7 @@ export turnSuperseded = frame {
 
 export turnInterrupted = frame {
   meta: {renderer: "turn", state: "interruption"},
-  width: 592px,
+  width: 564px,
   height: 24px,
   layout: {stack: {align-items: .center, item-gap: 4px}},
   children: [symbol, outcome],
@@ -3435,7 +3217,7 @@ export turnInterrupted = frame {
     width: l.size.icon,
     height: l.size.icon,
     fill: c.ink.secondary,
-    contents: alertCircleIcon
+    contents: triangleAlertIcon
   }
 
   outcome = text {
@@ -3498,7 +3280,7 @@ export dispatchCard = frame {
     source: "sessionWorkers",
     state: "working"
   },
-  width: 592px,
+  width: 564px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
   fill: c.surface.sheet-subtle,
   corner-radius: l.radius.card,
@@ -3510,7 +3292,7 @@ export dispatchCard = frame {
     height: 24px,
     layout: {
       grid: {
-        columns: [20px, .auto, .auto, .auto, 1fr, .auto, .auto, 12px],
+        columns: [12px, .auto, .auto, .auto, 1fr, .auto, .auto, 12px],
         rows: 1fr,
         column-gap: 8px,
         align-items: .center
@@ -3519,11 +3301,9 @@ export dispatchCard = frame {
     children: [avatar, action, name, item, count, live, time, disclosure],
 
     avatar = frame {
-      width: l.size.avatar,
-      height: l.size.avatar,
+      width: l.size.icon,
+      height: l.size.icon,
       layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.surface.sheet,
-      corner-radius: l.radius.avatar,
       children: glyph,
 
       glyph = asset {
@@ -4392,7 +4172,7 @@ export itemOwnerMail = frame : dispatchMail {
         display: .hidden
       }
 
-      layout.grid.columns: [.auto, 1fr, 12px],
+      layout.grid.columns: [12px, .auto, 1fr, 12px],
 
       sender {
         contents: "Sam"
@@ -4470,7 +4250,7 @@ export agentMailWaiting = frame : workerCallbackRow {
         display: .none
       }
 
-      layout.grid.columns: [.auto, 1fr, .auto],
+      layout.grid.columns: [12px, .auto, 1fr, .auto],
 
       source {
         contents: "Report · #3"
@@ -4572,7 +4352,7 @@ export agentMailSending = frame : agentMailWaiting {
         display: .none
       }
 
-      layout.grid.columns: [.auto, 1fr]
+      layout.grid.columns: [12px, .auto, 1fr]
     }
 
     delivery {
@@ -4652,7 +4432,7 @@ export agentMailDelivered = frame : agentMailWaiting {
         }
       }
 
-      layout.grid.columns: [.auto, 1fr, .auto, 12px],
+      layout.grid.columns: [12px, .auto, 1fr, .auto, 12px],
 
       chev {
         display: .visible
@@ -4694,7 +4474,7 @@ responseLibrary = frame {
 @variants(sentHandoff)
 export sentSessionRequest = frame {
   meta: {card: "sentSessionRequest", type: "question"},
-  width: 592px,
+  width: 564px,
   layout: {
     grid: {
       columns: [12px, 1fr, .auto],
@@ -4712,7 +4492,7 @@ export sentSessionRequest = frame {
     width: l.size.icon,
     height: l.size.icon,
     fill: c.ink.secondary,
-    contents: chatBubbleIcon
+    contents: sendIcon
   }
 
   body = frame {
@@ -5023,7 +4803,7 @@ export restartResume = frame : usageResume {
 // Keep configuration, publishing and permissions in Orca. Only render this summary for an actual host event.
 export hostLink = frame {
   meta: {source: "mcp", state: "disconnected"},
-  width: 592px,
+  width: 564px,
   height: 36px,
   layout: {
     grid: {
@@ -5098,10 +4878,10 @@ export subagentHead = frame {
     source: "subagentRoster",
     state: "working"
   },
-  width: 592px,
+  width: 564px,
   layout: {
     grid: {
-      columns: [20px, 1fr, .auto, .auto, 12px],
+      columns: [12px, 1fr, .auto, .auto, 12px],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
@@ -5113,11 +4893,9 @@ export subagentHead = frame {
   children: [avatar, identity, state, elapsed, disclosure],
 
   avatar = frame {
-    width: l.size.avatar,
-    height: l.size.avatar,
+    width: l.size.icon,
+    height: l.size.icon,
     layout: {stack: {justify-content: .center, align-items: .center}},
-    fill: c.surface.sheet,
-    corner-radius: l.radius.avatar,
     children: glyph,
 
     glyph = asset {
@@ -5199,7 +4977,7 @@ export providerTasks = frame {
     supportsStopAll: .true,
     supportsTaskStop: .true
   },
-  width: 592px,
+  width: 564px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
   fill: c.surface.sheet-subtle,
   corner-radius: l.radius.card,
@@ -5410,7 +5188,7 @@ export providerIncomplete = frame : providerTasks {
 export turnChanges = frame {
   doc: "Ends a turn that changed files. The strip opens to one row per file, and a row opens its diff.",
   meta: {added: 39, expanded: .false, files: 3, removed: 8, scope: "turn"},
-  width: 592px,
+  width: 564px,
   layout: {stack: {direction: .column, item-gap: 4px}},
   children: [summary, changes],
 
@@ -5426,7 +5204,7 @@ export turnChanges = frame {
       width: l.size.icon,
       height: l.size.icon,
       fill: c.ink.secondary,
-      contents: layersSummaryIcon
+      contents: diffFileIcon
     }
 
     files = text {

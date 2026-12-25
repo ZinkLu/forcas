@@ -8,11 +8,11 @@ import "blocks/activity-stack.elyx" as activity
 import "resources/assets/sparkles.svg" as thoughtIcon
 import "resources/assets/file-text.svg" as readIcon
 import "resources/assets/search.svg" as searchIcon
-import "resources/assets/edit.svg" as editIcon
+import "resources/assets/pen-line.svg" as editIcon
 import "resources/assets/terminal.svg" as runIcon
-import "resources/assets/port-globe.svg" as webIcon
 import "resources/assets/message-square-text.svg" as noteIcon
 import "resources/assets/fold-vertical.svg" as foldIcon
+import "resources/assets/radio.svg" as radioIcon
 import "blocks/composer.elyx" as composer
 import "resources/assets/send-up.svg" as sendUpIcon
 import "resources/assets/stop-square.svg" as stopSquareIcon
@@ -246,11 +246,11 @@ export motionStreamingKit = frame {
         width: 100%,
 
         title {
-          contents: "Running step"
+          contents: "Running step · 1.85 s Bouncy SVG"
         }
 
         detail {
-          contents: "One per strip · Fades to gray in 180 ms"
+          contents: "--spring / --snap overshoot · Fades to gray in 180 ms"
         }
       }
 
@@ -308,7 +308,7 @@ export motionStreamingKit = frame {
 
           what = text {
             fill: c.ink.secondary,
-            contents: "Star turns, sparks dim in turn",
+            contents: "Star overshoots, sparks hop",
             font-size: n.typeSize.caption,
             font-family: f.family.ui,
             font-style: "Regular",
@@ -318,7 +318,7 @@ export motionStreamingKit = frame {
 
           time = text {
             fill: c.ink.secondary,
-            contents: "1.6 s",
+            contents: "2.16 s",
             font-size: n.typeSize.caption,
             font-family: f.family.ui,
             font-style: "Regular",
@@ -361,7 +361,7 @@ export motionStreamingKit = frame {
 
           what = text {
             fill: c.ink.secondary,
-            contents: "Lines light up from the top",
+            contents: "Corner bends, lines scan down",
             font-size: n.typeSize.caption,
             font-family: f.family.ui,
             font-style: "Regular",
@@ -371,7 +371,7 @@ export motionStreamingKit = frame {
 
           time = text {
             fill: c.ink.secondary,
-            contents: "1.35 s",
+            contents: "1.85 s",
             font-size: n.typeSize.caption,
             font-family: f.family.ui,
             font-style: "Regular",
@@ -414,7 +414,7 @@ export motionStreamingKit = frame {
 
           what = text {
             fill: c.ink.secondary,
-            contents: "Lens circles by 1 pt",
+            contents: "Lens probes with spring",
             font-size: n.typeSize.caption,
             font-family: f.family.ui,
             font-style: "Regular",
@@ -424,7 +424,7 @@ export motionStreamingKit = frame {
 
           time = text {
             fill: c.ink.secondary,
-            contents: "1.6 s",
+            contents: "1.85 s",
             font-size: n.typeSize.caption,
             font-family: f.family.ui,
             font-style: "Regular",
@@ -467,7 +467,7 @@ export motionStreamingKit = frame {
 
           what = text {
             fill: c.ink.secondary,
-            contents: "Pencil rocks on its tip",
+            contents: "Pen arcs, ink stroke draws in",
             font-size: n.typeSize.caption,
             font-family: f.family.ui,
             font-style: "Regular",
@@ -477,7 +477,7 @@ export motionStreamingKit = frame {
 
           time = text {
             fill: c.ink.secondary,
-            contents: "0.9 s",
+            contents: "1.85 s",
             font-size: n.typeSize.caption,
             font-family: f.family.ui,
             font-style: "Regular",
@@ -520,7 +520,7 @@ export motionStreamingKit = frame {
 
           what = text {
             fill: c.ink.secondary,
-            contents: "Cursor fades out and back",
+            contents: "Chevron thrusts, prompt taps",
             font-size: n.typeSize.caption,
             font-family: f.family.ui,
             font-style: "Regular",
@@ -530,7 +530,7 @@ export motionStreamingKit = frame {
 
           time = text {
             fill: c.ink.secondary,
-            contents: "1.2 s",
+            contents: "1.85 s",
             font-size: n.typeSize.caption,
             font-family: f.family.ui,
             font-style: "Regular",
@@ -573,7 +573,7 @@ export motionStreamingKit = frame {
 
           what = text {
             fill: c.ink.secondary,
-            contents: "Lines write in turn",
+            contents: "Lines scale in staggered",
             font-size: n.typeSize.caption,
             font-family: f.family.ui,
             font-style: "Regular",
@@ -583,7 +583,7 @@ export motionStreamingKit = frame {
 
           time = text {
             fill: c.ink.secondary,
-            contents: "1.8 s",
+            contents: "1.85 s",
             font-size: n.typeSize.caption,
             font-family: f.family.ui,
             font-style: "Regular",
@@ -626,7 +626,7 @@ export motionStreamingKit = frame {
 
           what = text {
             fill: c.ink.secondary,
-            contents: "Arrows press in",
+            contents: "Arrows press, core squeezes",
             font-size: n.typeSize.caption,
             font-family: f.family.ui,
             font-style: "Regular",
@@ -636,7 +636,7 @@ export motionStreamingKit = frame {
 
           time = text {
             fill: c.ink.secondary,
-            contents: "0.8 s",
+            contents: "1.85 s",
             font-size: n.typeSize.caption,
             font-family: f.family.ui,
             font-style: "Regular",
@@ -663,13 +663,13 @@ export motionStreamingKit = frame {
             doc: .nil,
 
             glyph {
-              contents: webIcon
+              contents: radioIcon
             }
           }
 
           verb = text {
             fill: c.ink.primary,
-            contents: "Others",
+            contents: "Working",
             font-size: n.typeSize.label,
             font-family: f.family.ui,
             font-style: "Medium",
@@ -679,7 +679,7 @@ export motionStreamingKit = frame {
 
           what = text {
             fill: c.ink.secondary,
-            contents: "Wash breathes to 35%",
+            contents: "Core pops, waves ripple",
             font-size: n.typeSize.caption,
             font-family: f.family.ui,
             font-style: "Regular",
@@ -689,7 +689,7 @@ export motionStreamingKit = frame {
 
           time = text {
             fill: c.ink.secondary,
-            contents: "1.5 s",
+            contents: "1.85 s",
             font-size: n.typeSize.caption,
             font-family: f.family.ui,
             font-style: "Regular",
@@ -758,25 +758,6 @@ export motionStreamingKit = frame {
         }
 
         strip = frame : activity.activityStackRunning {
-          now {
-            opacity: 0.5,
-            transform: [1, 0, -10, 0, 1, 0],
-
-            elapsed {
-              contents: "0:00"
-            }
-
-            words {
-              target {
-                contents: "swift build"
-              }
-
-              verb {
-                contents: "Running"
-              }
-            }
-          }
-
           steps {
             overrides: [insert(s6, after = activity.activityStack.steps.s5)],
 
@@ -818,22 +799,6 @@ export motionStreamingKit = frame {
         }
 
         strip = frame : activity.activityStackRunning {
-          now {
-            elapsed {
-              contents: "0:00"
-            }
-
-            words {
-              target {
-                contents: "swift build"
-              }
-
-              verb {
-                contents: "Running"
-              }
-            }
-          }
-
           steps {
             overrides: [insert(s6, after = activity.activityStack.steps.s5)],
 
@@ -910,7 +875,7 @@ export motionStreamingKit = frame {
   colInteraction = frame {
     width: 592px,
     layout: {stack: {direction: .column, item-gap: 24px}},
-    children: [action, editor, inlineVisual],
+    children: [action, editor, itemJumpFlash, inlineVisual],
 
     action = frame {
       width: 592px,
@@ -1134,6 +1099,68 @@ export motionStreamingKit = frame {
       }
     }
 
+    itemJumpFlash = frame {
+      width: 592px,
+      layout: {stack: {direction: .column, item-gap: 12px}},
+      children: [titleBar, jumpStage],
+
+      titleBar = frame : boards.boardTitle {
+        width: 100%,
+
+        title {
+          contents: "item:<n> Jump & Flash"
+        }
+
+        detail {
+          contents: "Scroll center + 1.5 s amber halo ([data-flash]) · 0.6 s Reduce Motion"
+        }
+      }
+
+      jumpStage = frame {
+        width: 592px,
+        layout: {
+          stack: {direction: .column, align-items: .stretch, item-gap: 12px}
+        },
+        fill: c.surface.sheet-subtle,
+        corner-radius: 12px,
+        padding: 12px,
+        children: [sourceReply, flashTarget],
+
+        sourceReply = frame : messages.itemReplyBubble {
+          doc: .nil,
+          width: 100%
+        }
+
+        flashTarget = frame {
+          width: 100%,
+          layout: {stack: {align-items: .center, item-gap: 12px}},
+          children: [highlighted, note],
+
+          highlighted = frame : cards.taskItemAnswered {
+            corner-radius: l.radius.card,
+            shadow[0].drop-shadow.blur-radius: 0px,
+            shadow[0].drop-shadow.color: c.accent.needs-you-border,
+            shadow[0].drop-shadow.offset: [0px, 0px],
+            shadow[0].drop-shadow.spread: 2px,
+            shadow[1].drop-shadow.blur-radius: 0px,
+            shadow[1].drop-shadow.color: c.accent.needs-you-soft,
+            shadow[1].drop-shadow.offset: [0px, 0px],
+            shadow[1].drop-shadow.spread: 7px
+          }
+
+          note = text {
+            fill: c.ink.secondary,
+            contents: "Expands stack, scrolls center, flashes 1.5 s",
+            font-size: n.typeSize.caption,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.caption,
+            vertical-align: .center
+          }
+        }
+      }
+    }
+
     inlineVisual = frame {
       width: 592px,
       layout: {stack: {direction: .column, item-gap: 12px}},
@@ -1147,7 +1174,7 @@ export motionStreamingKit = frame {
         }
 
         detail {
-          contents: "Page fades in over 180 ms · Chat stays still"
+          contents: "Lightweight glance card · Window fades in 180 ms"
         }
       }
 
@@ -1157,7 +1184,6 @@ export motionStreamingKit = frame {
 
       review = frame {
         width: 592px,
-        height: 220px,
         layout: {
           stack: {
             justify-content: .space-between,
@@ -1307,8 +1333,12 @@ export companionVisualHover = frame {
     sheetInsetWrapper {
       insetPaperSheet {
         conversationStream {
-          @with-variant(messages.inlineVisualTriggerHover)
-          inlineVisual {}
+          inlineVisualSlot {
+            cardSlot {
+              @with-variant(messages.inlineVisualTriggerHover)
+              inlineVisual {}
+            }
+          }
         }
       }
     }
@@ -1316,66 +1346,60 @@ export companionVisualHover = frame {
 
   preview = frame : messages.inlineVisualHover {
     doc: .nil,
-    left: 256px,
-    top: 128px,
+    left: 288px,
+    top: 300px,
     ignore-stack: .true
   }
 }
 
-// The sheet stays at 624 × 632. Only the middle grid track may shrink.
+// Full-bleed WKWebView behind floating header and composer with bidirectional 20 px CSS mask-image fades.
 export composerScrollEdges = frame {
-  doc: "Soft scroll edge on the full-bleed sheet. Compare a line crossing the input, the same line at rest, history and the taller fixed area. The header and bottom inset stay put.",
+  doc: "Full-bleed WebView with bidirectional 20 px top & bottom CSS mask-image fades (--canvas-inset-top/bottom, 230 ms transition). No hard divider under the header; silent top-scroll auto-prepend at ≤320 px.",
   left: 320px,
-  top: 1744px,
-  width: 1272px,
-  height: 1280px,
+  top: 2040px,
+  width: 1304px,
+  height: 1328px,
   layout: {
     grid: {
       columns: [1fr, 1fr],
       rows: [1fr, 1fr],
       column-gap: 24px,
-      row-gap: 16px
+      row-gap: 32px
     }
   },
+  padding: [32px, 16px, 16px],
   children: [crossing, atBottom, readingHistory, composerRaisedEdge]
 }
 
 @variants(atBottom, readingHistory, composerRaisedEdge)
 crossing = frame {
-  doc: "The last line moves through the 24 pt band in either direction. On macOS 26+ use safeAreaBar with scrollEdgeEffectStyle(.soft, for: .bottom).",
-  meta: {distanceToBottom: 24, following: .false},
+  doc: "Full-bleed stream passes behind floating Liquid Glass header and composer. Both top and bottom edges apply a 20 px CSS mask-image fade (0 → 0.28 → 1) tied to --canvas-inset-top/bottom.",
+  meta: {
+    autoPrependTopPx: 320,
+    distanceToBottom: 24,
+    following: .false,
+    topBottomMaskPx: 20
+  },
   width: 624px,
   height: 632px,
-  layout: {grid: {columns: 1fr, rows: [44px, 1fr, .auto]}},
   fill: opacity(c.surface.sheet, 100%),
   border: {color: c.border.strong, width: l.size.hairline},
   corner-radius: [0px, 24px, 24px, 0px],
   overflow: .clip,
-  children: [header, viewport, fixedArea],
-
-  header = frame : sheetHeaders.sheetHeaderBotQuiet {
-    doc: .nil,
-    width: 100%,
-
-    titleCluster {
-      sessionCluster {
-        sessionTitle {
-          contents: "Transcript speed"
-        }
-      }
-    }
-  }
+  children: [viewport, header, fixedArea],
 
   viewport = frame {
-    meta: {earlierThreshold: 600, followThreshold: 4, latestThreshold: 48},
+    meta: {autoPrependTopPx: 320, followThreshold: 4, latestThreshold: 48},
+    left: 0px,
+    top: 0px,
     width: 100%,
     height: 100%,
     overflow: .clip,
-    children: [transcript, softEdge, latestButton],
+    children: [transcript, topSoftEdge, softEdge, latestButton],
 
     transcript = frame {
       left: 16px,
-      bottom: 0px,
+      bottom: 104px,
       width: 592px,
       layout: {stack: {direction: .column, item-gap: 12px}},
       children: [
@@ -1390,6 +1414,7 @@ crossing = frame {
       ],
 
       earlier = frame : messages.assistantMessageRow {
+        width: 564px,
         display: .none,
 
         summary {
@@ -1401,10 +1426,13 @@ crossing = frame {
         }
       }
 
-      receipt = frame : messages.turnReceipt {}
+      receipt = frame : messages.turnReceipt {
+        width: 564px
+      }
 
       request = frame : messages.userMessageRow {
         doc: .nil,
+        width: 100%,
 
         bubble {
           pillMeta {
@@ -1422,6 +1450,8 @@ crossing = frame {
       }
 
       timings = frame : messages.markdownReply {
+        width: 564px,
+
         math {
           display: .none
         }
@@ -1448,6 +1478,8 @@ crossing = frame {
       }
 
       results = frame : messages.assistantMessageRow {
+        width: 564px,
+
         summary {
           contents: "All 48 tests passed."
         }
@@ -1458,8 +1490,10 @@ crossing = frame {
       }
 
       latest = frame : messages.assistantMessageRow {
+        width: 564px,
+
         summary {
-          contents: "Earlier messages now load without moving the first visible line."
+          contents: "Earlier messages load silently at ≤320 px without moving the anchor."
         }
 
         detail {
@@ -1468,20 +1502,40 @@ crossing = frame {
       }
     }
 
+    topSoftEdge = frame {
+      doc: "Top 20 px CSS mask-image fade (inset-top − 20 → inset-top: 0, 0.28, 1) keeps scrolled content soft behind floating Liquid Glass header capsules with no hard hairline.",
+      meta: {hitTesting: .false, maskEdge: "top", px: 20},
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 52px,
+      fill: {
+        linear-gradient: {
+          angle: 180deg,
+          stops: [
+            stop(0%, opacity(c.surface.sheet, 100%)),
+            stop(62%, opacity(c.surface.sheet, 100%)),
+            stop(81%, opacity(c.surface.sheet, 72%)),
+            stop(100%, opacity(c.surface.sheet, 0%))
+          ]
+        }
+      }
+    }
+
     softEdge = frame {
-      doc: "On macOS 14–15 use safeAreaInset and a transcript-only mask. End the fade exactly at the first fixed surface. This paper gradient represents the mask and never intercepts clicks.",
-      meta: {hitTesting: .false, style: "soft"},
+      doc: "Bottom 20 px CSS mask-image fade (inset-bottom − 20 → inset-bottom: 0, 0.28, 1) tracks --canvas-inset-bottom with a 230 ms transition.",
+      meta: {hitTesting: .false, maskEdge: "bottom", px: 20},
       left: 0px,
       bottom: 0px,
       width: 100%,
-      height: 24px,
+      height: 112px,
       fill: {
         linear-gradient: {
           angle: 180deg,
           stops: [
             stop(0%, opacity(c.surface.sheet, 0%)),
-            stop(28%, opacity(c.surface.sheet, 12%)),
-            stop(72%, opacity(c.surface.sheet, 76%)),
+            stop(9%, opacity(c.surface.sheet, 72%)),
+            stop(18%, opacity(c.surface.sheet, 100%)),
             stop(100%, opacity(c.surface.sheet, 100%))
           ]
         }
@@ -1490,7 +1544,8 @@ crossing = frame {
 
     latestButton = frame : messages.jumpToLatest {
       left: 16px,
-      bottom: 8px,
+      bottom: 112px,
+      width: 564px,
       display: .none,
 
       jump {
@@ -1503,7 +1558,25 @@ crossing = frame {
     }
   }
 
+  header = frame : sheetHeaders.sheetHeaderBotQuiet {
+    doc: .nil,
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    border[0].visible: .false,
+
+    titleCluster {
+      sessionCluster {
+        sessionTitle {
+          contents: "Transcript speed"
+        }
+      }
+    }
+  }
+
   fixedArea = frame {
+    left: 0px,
+    bottom: 0px,
     width: 100%,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
     padding: [0px, 16px, 12px],
@@ -1543,12 +1616,12 @@ crossing = frame {
 }
 
 atBottom = frame : crossing {
-  doc: "At the bottom the last line clears the fade. Hide Latest and resume following within 4 pt of the end, including after a change in input height.",
+  doc: "At the bottom the last line clears the 20 px bottom mask. Hide Latest and resume following within 4 px of the end, including after a 230 ms inset transition.",
   meta: {distanceToBottom: 0, following: .true},
 
   viewport {
     transcript {
-      bottom: 24px,
+      bottom: 116px,
 
       receipt {
         display: .none
@@ -1558,12 +1631,12 @@ atBottom = frame : crossing {
 }
 
 readingHistory = frame : crossing {
-  doc: "Show Latest only beyond 48 pt. Keep the first visible message and its offset when prepending history. The button floats above the mask and jumps to the tail.",
+  doc: "Scroll up within 320 px of the top to silently prepend earlier messages while keeping the anchor line fixed. Show Latest past 48 px from bottom.",
   meta: {distanceToBottom: 80, following: .false},
 
   viewport {
     transcript {
-      bottom: -56px,
+      bottom: 48px,
 
       earlier {
         display: .visible
@@ -1577,12 +1650,12 @@ readingHistory = frame : crossing {
 }
 
 export composerRaisedEdge = frame : crossing {
-  doc: "Two worker approvals, a queue and a three-line draft raise the edge from y540 to y276. Recompute the inset from the whole fixed stack. Preserve the reading anchor or follow the tail when already pinned.",
+  doc: "Two worker approvals, a queue and a three-line draft grow --canvas-inset-bottom smoothly over 230 ms. The 20 px bottom mask moves up with the floating dock.",
   meta: {distanceToBottom: 80, following: .false},
 
   viewport {
     transcript {
-      bottom: -56px,
+      bottom: 296px,
 
       timings {
         display: .none
@@ -1622,7 +1695,12 @@ export composerRaisedEdge = frame : crossing {
     }
 
     latestButton {
+      bottom: 368px,
       display: .visible
+    }
+
+    softEdge {
+      height: 364px
     }
   }
 

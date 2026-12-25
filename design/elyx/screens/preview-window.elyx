@@ -1179,8 +1179,12 @@ export previewBesideChat = frame : pills.menuPreview {
     sheetInsetWrapper {
       insetPaperSheet {
         conversationStream {
-          @with-variant(messages.inlineVisualTriggerHover)
-          inlineVisual {}
+          inlineVisualSlot {
+            cardSlot {
+              @with-variant(messages.inlineVisualTriggerHover)
+              inlineVisual {}
+            }
+          }
         }
       }
     }
