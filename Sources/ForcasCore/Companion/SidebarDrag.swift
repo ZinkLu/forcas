@@ -15,7 +15,8 @@ public enum SidebarMetrics {
 
   public static func height(of group: CompanionGroup, folded: Bool) -> CGFloat {
     guard !folded else { return header }
-    let rows = group.rows.isEmpty ? 0 : CGFloat(group.rows.count) * (gap + row) + gap
+    let count = group.sidebarRows.count
+    let rows = count == 0 ? 0 : CGFloat(count) * (gap + row) + gap
     return group.branches.reduce(header + rows) { $0 + gap + height(of: $1) }
   }
 }
@@ -52,13 +53,13 @@ public enum SidebarClick: Equatable, Sendable {
 }
 
 extension CompanionStore {
-  /// A Bot's row opens its Main Chat. Clicked again, it folds the Bot's other chats and brings them back.
-  /// Projects and hosts have nothing of their own to open, so they only fold.
+  /// Clicking any collapsible top-level row folds or unfolds its group across Bots, Projects and Term.
+  /// Bots without side chats stay a single row that opens Main Chat directly.
   public func click(on group: CompanionGroup) -> SidebarClick {
     let folds = !group.rows.isEmpty || !group.branches.isEmpty
-    guard case .bot = group.id else { return folds ? .fold : .open(group.id) }
-    let isShown = group.carries(selection) && files.document == nil && workerView == nil
-    return isShown && folds ? .fold : .open(group.main?.id ?? group.id)
+    if folds { return .fold }
+    if case .bot = group.id { return .open(group.main?.id ?? group.id) }
+    return .open(group.id)
   }
 
   /// The name of the paired host that a Bot lives on, also while it is offline. Nil for this Mac.

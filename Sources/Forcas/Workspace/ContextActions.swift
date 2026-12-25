@@ -11,8 +11,10 @@ struct ContextActions: View {
 
   static let width: CGFloat = 176
 
-  static func height(for target: CompanionTarget) -> CGFloat {
-    16 + 28 + (target.mode == .projects ? 32 : 0) + (target.isLeaf ? 40 : 0)
+  static func height(for target: CompanionTarget, canClose: Bool? = nil) -> CGFloat {
+    let closable = canClose ?? target.isLeaf
+    let hasSecond = target.mode == .projects || (target.mode == .bots && !target.isLeaf)
+    return 16 + 28 + (hasSecond ? 32 : 0) + (closable ? 40 : 0)
   }
 
   private var parent: CompanionTarget {
@@ -26,15 +28,23 @@ struct ContextActions: View {
 
   var body: some View {
     let parent = parent
+    let canClose = ui.store.canClose(target)
     VStack(spacing: 4) {
       switch parent.mode {
-      case .bots: ContextRow(title: "New Chat", icon: "plus", isMain: true) { ui.startChat(in: parent) }
+      case .bots:
+        if !target.isLeaf {
+          ContextRow(title: "Main Chat", icon: "bot-message-square") {
+            let main = ui.store.snapshot.parent(parent)?.main?.id ?? parent
+            ui.select(main)
+          }
+        }
+        ContextRow(title: "New Chat", icon: "plus", isMain: true) { ui.startChat(in: parent) }
       case .projects:
         ContextRow(title: "New Session", icon: "plus", isMain: true) { ui.create(parent) }
         ContextRow(title: "New Worktree", icon: "branch") { ui.create(parent, worktree: true) }
       case .term: ContextRow(title: "New Terminal", icon: "plus", isMain: true) { ui.create(parent) }
       }
-      if target.isLeaf {
+      if canClose {
         PanelRule(width: 1)
         ContextRow(
           title: target.isTerminal ? "Close Terminal" : "Close Chat", icon: "x-close", isDestructive: true

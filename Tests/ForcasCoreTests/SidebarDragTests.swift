@@ -31,8 +31,9 @@ final class SidebarDragTests: XCTestCase {
 
   /// The numbers are those of `sidebarBots` and `sidebarProjects` in `design/elyx/blocks/sidebar.elyx`.
   func testGroupsAreAsTallAsInTheDesign() {
-    XCTAssertEqual(SidebarMetrics.height(of: bot("forcass", chats: 2), folded: false), 100)
-    XCTAssertEqual(SidebarMetrics.height(of: bot("firebuddy", chats: 1), folded: false), 68)
+    // Collapsible Bots pin their non-closable Main Chat row above side chats; single-row Bots stay 32 pt.
+    XCTAssertEqual(SidebarMetrics.height(of: bot("forcass", chats: 2), folded: false), 132)
+    XCTAssertEqual(SidebarMetrics.height(of: bot("firebuddy", chats: 1), folded: false), 100)
     XCTAssertEqual(SidebarMetrics.height(of: bot("puzle-bot"), folded: false), 32)
     let forcas = project("Forcas", trees: [3, 2])
     XCTAssertEqual(SidebarMetrics.height(of: forcas, folded: false), 256)
@@ -44,9 +45,9 @@ final class SidebarDragTests: XCTestCase {
     let bots = [bot("forcass", chats: 2), bot("firebuddy", chats: 1), bot("puzle-bot"), bot("ops")]
     let drag = try XCTUnwrap(SidebarDrag(bots[0].id, in: bots, folded: []))
     XCTAssertEqual(drag.home, 0)
-    // Its own chats are folded, so the others stand 72 pt higher than on screen before.
-    XCTAssertEqual((0..<4).map(drag.top(of:)), [0, 72, 108, 144])
-    XCTAssertEqual([-50, 35, 37, 89, 91, 500].map { drag.place(at: $0) }, [0, 0, 1, 1, 2, 3])
+    // Its own chats (Main Chat + 2 side chats) fold while held; firebuddy takes 100 pt + 4 pt gap below it.
+    XCTAssertEqual((0..<4).map(drag.top(of:)), [0, 104, 140, 176])
+    XCTAssertEqual([-50, 51, 53, 121, 123, 500].map { drag.place(at: $0) }, [0, 0, 1, 1, 2, 3])
     XCTAssertEqual(drag.sibling(at: 2), bots[2].id)
     XCTAssertEqual(
       drag.arranged(bots, at: 2).map(\.header.title), ["firebuddy", "puzle-bot", "forcass", "ops"])
@@ -54,7 +55,7 @@ final class SidebarDragTests: XCTestCase {
 
     let folded = try XCTUnwrap(SidebarDrag(bots[3].id, in: bots, folded: [bots[0].id]))
     XCTAssertEqual(folded.home, 3)
-    XCTAssertEqual((0..<4).map(folded.top(of:)), [0, 36, 108, 144])
+    XCTAssertEqual((0..<4).map(folded.top(of:)), [0, 36, 140, 176])
     XCTAssertEqual(
       folded.arranged(bots, at: 0).map(\.header.title), ["ops", "forcass", "firebuddy", "puzle-bot"])
     XCTAssertNil(SidebarDrag(bot("gone").id, in: bots, folded: []))
@@ -92,30 +93,39 @@ final class SidebarDragTests: XCTestCase {
   }
 
   @MainActor
-  func testASecondClickOnABotFoldsItsOtherChats() throws {
+  func testSingleClickConsistentlyFoldsCollapsibleBotsProjectsAndHosts() throws {
     let main = CompanionRow(
       .bot(source: "mac", bot: "forcass", chat: "home"), title: "Main Chat", icon: .asset("chat-bubble"))
+    let aloneMain = CompanionRow(
+      .bot(source: "mac", bot: "quiet", chat: "quiet-home"), title: "Main Chat",
+      icon: .asset("chat-bubble"))
     let full = bot("forcass", chats: 2)
     let forcass = CompanionGroup(header: full.header, main: main, rows: full.rows)
-    let alone = CompanionGroup(header: bot("quiet").header)
+    let alone = CompanionGroup(header: bot("quiet").header, main: aloneMain)
     let forcas = project("Forcas", trees: [1])
     let store = CompanionStore(
       preferences: TestPreferences(), preview: .init(bots: [forcass, alone], projects: [forcas]))
-    XCTAssertEqual(store.click(on: forcass), .open(main.id))
+    // Single-clicking any collapsible Bot row always folds, regardless of current selection or Worker view.
+    XCTAssertEqual(store.click(on: forcass), .fold)
     store.selection = main.id
     XCTAssertEqual(store.click(on: forcass), .fold)
-    // Another chat of the same Bot is on screen, so the row opens the Main Chat first.
     store.selection = full.rows[0].id
-    XCTAssertEqual(store.click(on: forcass), .open(main.id))
+    XCTAssertEqual(store.click(on: forcass), .fold)
     store.selection = main.id
     store.workerView = WorkerView(
       link: try XCTUnwrap(WorkerLink(dispatch: "w")), content: .chat(session: "w"), worker: nil,
       source: "mac",
       host: "Local", workspace: nil)
-    XCTAssertEqual(store.click(on: forcass), .open(main.id), "a Worker covers the Main Chat")
+    XCTAssertEqual(store.click(on: forcass), .fold)
     store.workerView = nil
-    store.selection = alone.id
-    XCTAssertEqual(store.click(on: alone), .open(alone.id), "nothing to fold")
+    // A Bot without side chats has nothing to collapse, so clicking opens its Main Chat directly.
+    XCTAssertEqual(store.click(on: alone), .open(aloneMain.id))
+    XCTAssertTrue(alone.carries(aloneMain.id))
+    XCTAssertFalse(forcass.carries(main.id), "collapsible Bots highlight their pinned Main Chat subrow")
+    XCTAssertTrue(forcass.isMain(main.id))
+    XCTAssertEqual(forcass.sidebarRows.map(\.id), [main.id] + full.rows.map(\.id))
+    XCTAssertFalse(store.canClose(main.id))
+    XCTAssertTrue(store.canClose(full.rows[0].id))
     XCTAssertEqual(store.click(on: forcas), .fold)
     XCTAssertEqual(store.click(on: project("Empty", trees: [])), .open(project("Empty", trees: []).id))
   }

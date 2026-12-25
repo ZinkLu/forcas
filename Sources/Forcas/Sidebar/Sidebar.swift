@@ -76,7 +76,12 @@ private struct SidebarList: View {
         }
         .onChange(of: store.selection) { _, next in
           guard let next, carrier.held == nil else { return }
-          let row = store.group.flatMap { $0.carries(next) ? $0.id : nil } ?? next
+          let row =
+            store.group.flatMap { group in
+              if group.carries(next) { return group.id }
+              if group.showsMainRow, group.isMain(next) { return group.mainRow?.id }
+              return nil
+            } ?? next
           withAnimation(spring) { reader.scrollTo(row) }
         }
         .carriesRows(
@@ -109,9 +114,12 @@ private struct SidebarList: View {
         .highPriorityGesture(drag(group.id))
       if showsRows {
         VStack(spacing: SidebarMetrics.gap) {
-          if !group.rows.isEmpty {
-            SidebarLeaves(ui: ui, rows: group.rows, selected: store.selection)
-              .sidebarRail(glass.strong, width: 1, in: ui)
+          if !group.sidebarRows.isEmpty {
+            SidebarLeaves(
+              ui: ui, rows: group.sidebarRows, selected: store.selection,
+              mainChatID: group.mainRow?.id, groupID: group.id
+            )
+            .sidebarRail(glass.strong, width: 1, in: ui)
           }
           let branches = plan.flatMap { plan in place.map { plan.arranged(group.branches, at: $0) } }
           ForEach(branches ?? group.branches) { branch in worktree(branch) }

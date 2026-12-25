@@ -198,30 +198,42 @@ final class SidebarPolishTests: XCTestCase {
   }
 
   @MainActor
-  func testTheOpenBotFoldsOnClickAndMovesOnDrag() async throws {
+  func testCollapsibleBotFoldsOnFirstClickAndMovesOnDrag() async throws {
     let ui = try await RenderExamples.window(.bots)
     let groups = ui.store.groups
     let first = groups[0].id
+    let second = groups[1].id
     let last = groups[4].id
-    // The Main Chat has no row. The Bot's own row carries the selection.
+    // Collapsible Bots pin Main Chat as their first subrow; single-row Bots stay 32 pt without a subrow.
     let main = try XCTUnwrap(groups[0].main?.id)
-    ui.store.selection = main
+    let activeSide = groups[0].rows[0].id
+    ui.store.selection = activeSide
     try await withWindow(ui, .light, EmptyView()) { view in
       let send = try mouse(in: view)
       defer { view.window?.orderOut(nil) }
       XCTAssertEqual(ui.sidebarTargets[first], CGRect(x: 12, y: 90, width: 216, height: 32))
-      XCTAssertNil(ui.sidebarTargets[main])
+      XCTAssertEqual(ui.sidebarTargets[main], CGRect(x: 40, y: 126, width: 188, height: 28))
+      XCTAssertNil(ui.sidebarTargets[try XCTUnwrap(groups[2].main?.id)])
       @MainActor func click(_ target: CompanionTarget) async throws {
         let y = try XCTUnwrap(ui.sidebarTargets[target]).midY
         try send(.leftMouseDown, y)
         try send(.leftMouseUp, y)
         try await Task.sleep(for: .milliseconds(380))
       }
+      // Single-clicking another collapsible Bot folds it immediately without switching away from activeSide.
+      try await click(second)
+      XCTAssertEqual(ui.store.collapsed, [second])
+      XCTAssertEqual(ui.store.selection, activeSide)
+      XCTAssertNil(ui.sidebarTargets[groups[1].rows[0].id])
+      // Clicking again expands it cleanly.
+      try await click(second)
+      XCTAssertTrue(ui.store.collapsed.isEmpty)
+      // Clicking the active Bot's header also folds it on the first click without changing selection.
       try await click(first)
       XCTAssertEqual(ui.store.collapsed, [first])
-      XCTAssertNil(ui.sidebarTargets[groups[0].rows[0].id])
-      try await click(groups[1].id)
-      XCTAssertEqual(ui.store.collapsed, [first], "another Bot opens instead of folding")
+      XCTAssertEqual(ui.store.selection, activeSide)
+      XCTAssertNil(ui.sidebarTargets[main])
+      XCTAssertNil(ui.sidebarTargets[activeSide])
 
       let end = try XCTUnwrap(ui.sidebarTargets[last]).midY
       try send(.leftMouseDown, 104)
@@ -251,6 +263,42 @@ final class SidebarPolishTests: XCTestCase {
       XCTAssertNil(ui.rowDrag)
       XCTAssertEqual(ui.store.order.ids(.bots), (groups[1...].map(\.id) + [first]).map(\.orderKey))
       XCTAssertEqual(ui.store.collapsed, [first])
+    }
+  }
+
+  @MainActor
+  func testMainChatRowAndSingleRowBotEnterMainChatCleanly() async throws {
+    let ui = try await RenderExamples.window(.bots)
+    let groups = ui.store.groups
+    let forcass = groups[0]
+    let puzle = groups[2]
+    let forcassMain = try XCTUnwrap(forcass.main?.id)
+    let puzleMain = try XCTUnwrap(puzle.main?.id)
+    XCTAssertTrue(forcass.showsMainRow)
+    XCTAssertFalse(puzle.showsMainRow)
+    XCTAssertFalse(ui.store.canClose(forcassMain))
+    XCTAssertTrue(ui.store.canClose(forcass.rows[0].id))
+    XCTAssertEqual(ui.store.click(on: forcass), .fold)
+    XCTAssertEqual(ui.store.click(on: puzle), .open(puzleMain))
+    XCTAssertFalse(forcass.carries(forcassMain))
+    XCTAssertTrue(forcass.isMain(forcassMain))
+    XCTAssertTrue(puzle.carries(puzleMain))
+
+    // Reveal in Sidebar unfolds a collapsed Bot to highlight its pinned Main Chat row,
+    // and targets the header directly for a single-row Bot.
+    ui.store.selection = forcassMain
+    ui.store.collapsed = [forcass.id]
+    XCTAssertEqual(ui.store.revealSelectionInSidebar(), forcassMain)
+    XCTAssertTrue(ui.store.collapsed.isEmpty)
+    ui.store.selection = puzleMain
+    XCTAssertEqual(ui.store.revealSelectionInSidebar(), puzle.id)
+
+    ui.store.selection = forcassMain
+    try await withWindow(ui, .light, EmptyView()) { _ in
+      // Collapsible Bot exposes a dedicated pinned Main Chat row; single-row Bot does not.
+      let mainRow = try XCTUnwrap(ui.sidebarTargets[forcassMain])
+      XCTAssertEqual(mainRow, CGRect(x: 40, y: 126, width: 188, height: 28))
+      XCTAssertNil(ui.sidebarTargets[puzleMain])
     }
   }
 
@@ -557,7 +605,8 @@ final class SidebarPolishTests: XCTestCase {
             for group in groups {
               XCTAssertEqual(ui.sidebarTargets[group.id], CGRect(x: 12, y: top, width: 216, height: 32))
               top += SidebarMetrics.height(of: group, folded: false) + SidebarMetrics.gap
-              for row in group.leaves {
+              let childRows = group.sidebarRows + group.branches.flatMap(\.rows)
+              for row in childRows {
                 let frame = try XCTUnwrap(ui.sidebarTargets[row.id])
                 XCTAssertEqual(frame.minX, 40)
                 XCTAssertEqual(frame.size, CGSize(width: 188, height: 28))

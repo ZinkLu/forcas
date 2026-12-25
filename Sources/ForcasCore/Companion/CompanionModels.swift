@@ -160,18 +160,33 @@ public struct CompanionBranch: Identifiable, Equatable, Sendable {
 public struct CompanionGroup: Identifiable, Equatable, Sendable {
   public var id: CompanionTarget { header.id }
   public let header: CompanionRow
-  /// A Bot's Main Chat. The Bot's own row stands for it, so no list shows it.
+  /// A Bot's Main Chat.
   public let main: CompanionRow?
   public let rows: [CompanionRow]
   public let branches: [CompanionBranch]
   public let count: Int
-  /// The rows below the header.
+  /// The rows below the header (excluding Main Chat).
   public var leaves: [CompanionRow] { rows + branches.flatMap(\.rows) }
   /// Every chat and terminal of the group, the Main Chat first.
   public var entries: [CompanionRow] { (main.map { [$0] } ?? []) + leaves }
-  /// Whether the group's own row is the one to highlight. A Bot's row is, while its Main Chat is open.
-  public func carries(_ selection: CompanionTarget?) -> Bool {
+  /// Whether this Bot expands to show a pinned non-closable Main Chat row above its side chats/terminals.
+  public var showsMainRow: Bool { id.mode == .bots && !rows.isEmpty }
+  /// The pinned Main Chat row when `showsMainRow` is true, synthesized before `main` loads.
+  public var mainRow: CompanionRow? {
+    guard showsMainRow else { return nil }
+    if let main { return main }
+    return CompanionRow(id, title: "Main Chat", icon: .asset("bot-message-square"), agent: header.agent)
+  }
+  /// The subrows shown beneath the top-level header in the expanded sidebar.
+  public var sidebarRows: [CompanionRow] { (mainRow.map { [$0] } ?? []) + rows }
+  /// Whether `selection` refers to this group's Main Chat (whether or not it has a dedicated subrow).
+  public func isMain(_ selection: CompanionTarget?) -> Bool {
     selection == id || (main != nil && selection == main?.id)
+  }
+  /// Whether the group's own top-level header row carries the selection in the expanded sidebar.
+  /// Collapsible Bots highlight their pinned Main Chat subrow instead.
+  public func carries(_ selection: CompanionTarget?) -> Bool {
+    !showsMainRow && isMain(selection)
   }
   public init(
     header: CompanionRow, main: CompanionRow? = nil, rows: [CompanionRow] = [],

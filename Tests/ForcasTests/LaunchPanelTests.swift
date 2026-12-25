@@ -260,12 +260,14 @@ final class LaunchPanelTests: XCTestCase {
 
   func testARowsMenuIsAsHighAsWhatItOffers() {
     let bot = CompanionTarget.bot(source: "desktop", bot: "forcass", chat: nil)
-    let heights: [(CompanionTarget, CGFloat)] = [
-      (bot, 44), (.host("box"), 44), (RenderExamples.project, 76), (RenderExamples.branch, 76),
-      (RenderExamples.chat, 84), (RenderExamples.terminal, 84), (RenderExamples.agent, 116)
+    let botMain = CompanionTarget.bot(source: "desktop", bot: "forcass", chat: "forcass-home")
+    let heights: [(CompanionTarget, Bool?, CGFloat)] = [
+      (bot, nil, 76), (botMain, false, 44), (.host("box"), nil, 44), (RenderExamples.project, nil, 76),
+      (RenderExamples.branch, nil, 76), (RenderExamples.chat, true, 84), (RenderExamples.terminal, true, 84),
+      (RenderExamples.agent, true, 116)
     ]
-    for (target, height) in heights {
-      XCTAssertEqual(ContextActions.height(for: target), height, "\(target)")
+    for (target, closable, height) in heights {
+      XCTAssertEqual(ContextActions.height(for: target, canClose: closable), height, "\(target)")
     }
   }
 
