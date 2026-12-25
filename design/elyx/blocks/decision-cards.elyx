@@ -21,7 +21,7 @@ export decisionOption = frame {
   meta: {key: "1 to 8", maxOptions: 8},
   left: 320px,
   top: 80px,
-  width: 560px,
+  width: 532px,
   height: 36px,
   layout: {
     grid: {
@@ -131,7 +131,7 @@ export decisionOptionSelected = frame : decisionOption {
 export decisionReply = frame {
   left: 320px,
   top: 224px,
-  width: 560px,
+  width: 532px,
   height: 36px,
   layout: {
     grid: {
@@ -212,7 +212,7 @@ export decisionReplyFocused = frame : decisionReply {
 export decisionCard = frame {
   left: 2080px,
   top: 224px,
-  width: 592px,
+  width: 564px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
   fill: c.surface.sheet,
   border: c.accent.needs-you-border,
@@ -783,7 +783,7 @@ export taskItemAnswered = frame {
   left: 1200px,
   top: 1280px,
   height: 28px,
-  max-width: 592px,
+  max-width: 564px,
   layout: {stack: {align-items: .center, item-gap: 8px}},
   fill: c.surface.sheet-subtle,
   corner-radius: l.radius.sm,
@@ -851,7 +851,7 @@ export taskItemAnsweredOpen = frame {
   doc: "Several questions fold to a count. Opening the line shows each answer.",
   left: 2960px,
   top: 1280px,
-  width: 592px,
+  width: 564px,
   layout: {stack: {direction: .column, item-gap: 4px}},
   children: [strip, a1, a2],
 
@@ -892,7 +892,7 @@ export taskItemAnsweredOpen = frame {
 answerLine = frame {
   left: 2960px,
   top: 1712px,
-  width: 592px,
+  width: 564px,
   height: 24px,
   layout: {stack: {align-items: .center, item-gap: 8px}},
   padding: [0px, 8px, 0px, 28px],

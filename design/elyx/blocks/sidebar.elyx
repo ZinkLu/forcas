@@ -29,6 +29,7 @@ import "resources/assets/vite.svg" as viteIcon
 
 @variants(sidebarTabsProjects, sidebarTabsTerminals)
 export sidebarTabs = frame {
+  meta: {code: "Sources/Forcas/Sidebar/SidebarChrome.swift#ModeStrip"},
   left: 40px,
   top: 40px,
   width: 216px,
@@ -41,18 +42,17 @@ export sidebarTabs = frame {
       align-items: .center
     }
   },
-  fill: colorTokens.surface.segment-track,
-  border: {color: colorTokens.border.subtle, width: lengthTokens.size.hairline},
-  shadow: {
-    inner-shadow: {
-      color: colorTokens.border.hairline,
-      offset: point(0px, 0.5px),
-      blur-radius: 1px
-    }
-  },
   corner-radius: lengthTokens.radius.pill,
   padding: 4px,
-  children: [tabBots, tabProjects, tabTerminals],
+  children: [capsuleLens, tabBots, tabProjects, tabTerminals],
+
+  capsuleLens = frame : glass.controlLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
 
   tabBots = frame {
     width: 100%,
@@ -135,30 +135,36 @@ export sidebarTabs = frame {
     }
   }
 
-  botsLens = frame : glass.thumb {
+  botsLens = frame {
     left: 0px,
     top: 0px,
     width: 100%,
     height: 100%,
-    ignore-stack: .true
+    ignore-stack: .true,
+    fill: colorTokens.surface.lens-active,
+    corner-radius: lengthTokens.radius.pill
   }
 
-  projectsLens = frame : glass.thumb {
+  projectsLens = frame {
     left: 0px,
     top: 0px,
     width: 100%,
     height: 100%,
     display: .none,
-    ignore-stack: .true
+    ignore-stack: .true,
+    fill: colorTokens.surface.lens-active,
+    corner-radius: lengthTokens.radius.pill
   }
 
-  termLens = frame : glass.thumb {
+  termLens = frame {
     left: 0px,
     top: 0px,
     width: 100%,
     height: 100%,
     display: .none,
-    ignore-stack: .true
+    ignore-stack: .true,
+    fill: colorTokens.surface.lens-active,
+    corner-radius: lengthTokens.radius.pill
   }
 }
 
@@ -232,35 +238,34 @@ export sidebarTabsTerminals = frame : sidebarTabs {
   }
 }
 
-// Scheme A footer: bottom-left fixed tool pair (toggle + search, 24 × 24 each, 4 pt gap, 52 pt total,
-// left 12, bottom 12) + right-aligned hug-content Usage capsule (right 12, bottom 12, height 24, 8 pt
-// horizontal padding, 3 pt within item, 12 pt between items). 0 shown: 24 × 24 fallback trigger;
-// 1 shown: 48 pt; 3 shown: 124 pt; 4–10 shown: capped at 152 pt (>= 8 pt clear of search) with horizontal scroll.
+// Floating macOS 26 Liquid Glass footer: bottom-left circular tool pair (toggle + search, 28 × 28 each,
+// 8 pt gap, 64 pt total) + right-aligned 28 pt Usage Liquid Glass capsule (hug content [48..144 pt] at
+// 240 pt width, dynamic max(48, width - 96), 0 shown -> 28 × 28 circular Subscriptions button).
 @variants(sidebarFooterSingle, sidebarFooterOverflow, sidebarFooterEmpty)
 export sidebarFooter = frame {
-  doc: "Fixed 52 pt toggle+search pair at bottom-left. Right Usage pill hugs content: 0 -> 24 pt trigger, 1 -> 48 pt, 3 -> 124 pt, 4–10 -> max 152 pt.",
+  doc: "Floating 28 × 28 circular Liquid Glass toggle + search buttons (8 pt gap) on the left; 28 pt Usage Liquid Glass capsule hugs content on the right (0 -> 28 pt circle, 1 -> 48 pt, 3 -> 124 pt, 4+ -> max 144 pt).",
   meta: {
-    code: "Sources/Forcas/Sidebar/SidebarChrome.swift#SidebarFooter (new, replaces JumpButton)",
+    code: "Sources/Forcas/Sidebar/SidebarFooter.swift#SidebarFooter",
     searchShortcut: "Command K",
-    toolPairAnchor: "left 12, bottom 12, 24 × 24 + 4 + 24 × 24 (52 pt)",
-    usageRule: "right 12, bottom 12, hug content [48..152 pt], 0 shown -> 24 × 24 trigger"
+    toolPairAnchor: "left 12, bottom 8, 28 × 28 + 8 + 28 × 28 (64 pt)",
+    usageRule: "right 12, bottom 8, 28 pt Liquid Glass capsule [48..144 pt], 0 shown -> 28 × 28 circle"
   },
   left: 40px,
   top: 304px,
   width: lengthTokens.size.sidebar-w,
   height: 44px,
   layout: {stack: {direction: .column, align-items: .stretch}},
-  padding: [8px, 12px, 12px],
+  padding: [8px, 12px],
   children: bar,
 
   bar = frame {
     width: 100%,
-    height: lengthTokens.size.slot,
+    height: lengthTokens.size.icon-button,
     layout: {
       grid: {
-        columns: [24px, 24px, 1fr],
+        columns: [28px, 28px, 1fr],
         rows: 1fr,
-        column-gap: 4px,
+        column-gap: 8px,
         justify-items: .end,
         align-items: .center
       }
@@ -269,15 +274,23 @@ export sidebarFooter = frame {
 
     toggleBtn = frame {
       meta: {help: "Collapse Sidebar"},
-      width: lengthTokens.size.slot,
-      height: lengthTokens.size.slot,
+      width: lengthTokens.size.icon-button,
+      height: lengthTokens.size.icon-button,
       layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
-      children: glyph,
+      corner-radius: lengthTokens.radius.pill,
+      children: [lens, glyph],
+
+      lens = frame : glass.controlLens {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        ignore-stack: .true
+      }
 
       glyph = asset {
-        width: lengthTokens.size.icon,
-        height: lengthTokens.size.icon,
+        width: 14px,
+        height: 14px,
         fill: colorTokens.ink.on-glass,
         contents: sidebarToggleIcon
       }
@@ -285,58 +298,93 @@ export sidebarFooter = frame {
 
     searchBtn = frame {
       meta: {help: "Quick Jump ⌘K"},
-      width: lengthTokens.size.slot,
-      height: lengthTokens.size.slot,
+      width: lengthTokens.size.icon-button,
+      height: lengthTokens.size.icon-button,
       layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
-      children: glyph,
+      corner-radius: lengthTokens.radius.pill,
+      children: [lens, glyph],
+
+      lens = frame : glass.controlLens {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        ignore-stack: .true
+      }
 
       glyph = asset {
-        width: lengthTokens.size.icon,
-        height: lengthTokens.size.icon,
+        width: 14px,
+        height: 14px,
         fill: colorTokens.ink.on-glass,
         contents: searchIcon
       }
     }
 
     usageViewport = frame {
-      height: lengthTokens.size.slot,
+      height: lengthTokens.size.icon-button,
       min-width: 48px,
-      max-width: 152px,
+      max-width: 144px,
       layout: {stack: {align-items: .stretch}},
-      fill: colorTokens.surface.segment-track,
+      fill: colorTokens.surface.lens,
       border: {
-        color: colorTokens.border.hairline,
-        width: lengthTokens.size.hairline
+        color: colorTokens.border.glass-edge,
+        width: lengthTokens.size.hairline,
+        position: .outside
+      },
+      shadow: [
+        {
+          drop-shadow: {
+            color: colorTokens.chrome.shadow-sheet,
+            offset: point(0px, 1px),
+            blur-radius: 4px
+          }
+        },
+        {
+          inner-shadow: {
+            color: colorTokens.border.shell-rim,
+            offset: point(0px, 1px),
+            blur-radius: 1px
+          }
+        }
+      ],
+      filter: {
+        type: .glass,
+        radius: lengthTokens.frost.control,
+        depth: numTokens.optics.lens-depth,
+        refraction: numTokens.optics.lens-bend,
+        dispersion: numTokens.optics.fringe,
+        light-angle: 325deg,
+        light-intensity: numTokens.optics.lens-light
       },
       corner-radius: lengthTokens.radius.pill,
-      overflow: .clip,
+      corner-smoothing: 0.6,
       children: maskGroup,
 
       maskGroup = frame {
         height: 100%,
         min-width: 48px,
-        max-width: 152px,
+        max-width: 144px,
         opacity: 0.999,
         layout: {stack: {align-items: .stretch}},
+        corner-radius: lengthTokens.radius.pill,
         overflow: .clip,
         children: [usageStrip, leadingFade, edgeFade],
 
         usageStrip = frame {
-          doc: "Right-aligned hug-content pill (8 pt side padding, 3 pt in-item, 12 pt gap). Caps at 152 pt with scroll and inner fades.",
+          doc: "Right-aligned 28 pt Liquid Glass capsule (8 pt side padding, 3 pt in-item, 12 pt gap). Caps at max(48, width - 96) = 144 pt with scroll and inner fades.",
           meta: {
             axis: "horizontal",
-            code: "Sources/Forcas/Workspace/Subscriptions.swift#UsageStrip (new)",
-            emptyFallback: "24 × 24 Subscriptions trigger when 0 accounts shown",
+            code: "Sources/Forcas/Sidebar/SidebarFooter.swift#UsageStrip",
+            emptyFallback: "28 × 28 circular Liquid Glass Subscriptions button when 0 accounts shown",
             fadeEdges: "leading (20 pt) and trailing (28 pt) on overflow",
-            maxWidth: 152,
+            maxWidth: 144,
             minWidth: 48,
             order: "Shown accounts in Subscriptions order",
             scrollIndicators: .false
           },
           height: 100%,
           min-width: 48px,
-          max-width: 152px,
+          max-width: 144px,
           layout: {
             stack: {
               justify-content: .center,
@@ -449,7 +497,7 @@ export sidebarFooter = frame {
 }
 
 export sidebarFooterSingle = frame : sidebarFooter {
-  doc: "1 shown account: pill hugs to 48 pt wide on the right, visually balanced against the 52 pt toggle+search pair on the left.",
+  doc: "1 shown account: 28 pt Liquid Glass capsule hugs to 48 pt wide on the right, balanced against the 64 pt toggle + search pair on the left.",
   left: 320px,
   top: 3600px,
 
@@ -471,7 +519,7 @@ export sidebarFooterSingle = frame : sidebarFooter {
 }
 
 export sidebarFooterOverflow = frame : sidebarFooter {
-  doc: "4–10 shown accounts: pill caps at maxWidth 152 pt with 12 pt clearance from search (zero button shift) and soft inner edge fade.",
+  doc: "4–10 shown accounts: 28 pt Liquid Glass capsule caps at maxWidth 144 pt (max(48, width - 96)) with 8 pt clearance from search and soft inner edge fade.",
   left: 880px,
   top: 3600px,
 
@@ -512,19 +560,19 @@ export sidebarFooterOverflow = frame : sidebarFooter {
 }
 
 export sidebarFooterEmpty = frame : sidebarFooter {
-  doc: "0 shown accounts: Usage pill collapses to a quiet 24 × 24 Subscriptions entry on the right. Left tool pair stays fixed.",
+  doc: "0 shown accounts: Usage collapses to a 28 × 28 circular Liquid Glass Subscriptions button on the right. Left tool pair stays fixed.",
   left: 1440px,
   top: 3600px,
 
   bar {
     usageViewport {
-      min-width: 24px,
+      min-width: 28px,
 
       maskGroup {
-        min-width: 24px,
+        min-width: 28px,
 
         usageStrip {
-          min-width: 24px,
+          min-width: 28px,
 
           first {
             display: .none

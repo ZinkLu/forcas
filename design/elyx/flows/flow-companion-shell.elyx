@@ -1,0 +1,296 @@
+import "screens/companion-main.elyx" as mainScreen
+import "screens/companion-window.elyx" as windowScreen
+import "screens/companion-minimal.elyx" as minimalScreen
+import "screens/companion-reorder.elyx" as dragScreen
+import "screens/companion-projects.elyx" as projectsScreen
+import "screens/companion-header.elyx" as headerScreen
+import "screens/companion-bot-add.elyx" as botScreen
+import "screens/companion-new-task.elyx" as newTaskScreen
+import "screens/companion-command-k.elyx" as cmdkScreen
+import "screens/companion-subscriptions.elyx" as subsScreen
+
+file {
+  draw-connections: .true
+}
+
+// Thematic flow: Companion Shell, Drag-Resize, 36 pt Minimal Rail, Creation, Reorder, ⌘K & Usage.
+// Use `--context appearance=dark` to inspect every frame in Dark appearance.
+// Row 1: Standard shell, Main Chat, Centered Green window, Header menus
+companionMain = frame : mainScreen.companionMain {
+  left: 320px,
+  top: 80px,
+  connections[0].label: "Click Bot row",
+  connections[0].target: companionMainChat
+}
+
+companionMainChat = frame : mainScreen.companionMainChat {
+  left: 1620px,
+  top: 80px,
+  connections[0].label: "Click green",
+  connections[0].target: companionCentered
+}
+
+companionCentered = frame : windowScreen.companionCentered {
+  left: 2920px,
+  top: 80px,
+  connections[0]: .nil,
+  connections[1].label: "Click title",
+  connections[1].target: companionChatSwitcher
+}
+
+companionChatSwitcher = frame : headerScreen.companionChatSwitcher {
+  left: 4480px,
+  top: 80px,
+  connections[0].label: "More menu",
+  connections[0].target: companionMoreMenu
+}
+
+companionMoreMenu = frame : headerScreen.companionMoreMenu {
+  left: 5780px,
+  top: 80px,
+  connections[0].label: "Close ⌘W",
+  connections[0].target: companionChatClosed,
+
+  menu {
+    close {
+      connections[0]: .nil
+    }
+  }
+}
+
+companionChatClosed = frame : headerScreen.companionChatClosed {
+  left: 7080px,
+  top: 80px
+}
+
+// Row 2: Left sidebar & Right drawer drag-resize and auto-collapse thresholds
+sidebarResize = frame : windowScreen.sidebarResize {
+  left: 320px,
+  top: 1120px
+}
+
+drawerResize = frame : windowScreen.drawerResize {
+  left: 3320px,
+  top: 1120px
+}
+
+// Row 3: 36 pt Minimal Rail, hover popups & inline creation
+minimalZen = frame : minimalScreen.minimalCompanionZen {
+  left: 320px,
+  top: 2120px,
+  connections[0].label: "Hover Bot",
+  connections[0].target: minimalHoverBot
+}
+
+minimalHoverBot = frame : minimalScreen.minimalCompanionHoverBot {
+  left: 1480px,
+  top: 2120px,
+  connections[0].label: "Projects",
+  connections[0].target: minimalHoverProjects
+}
+
+minimalHoverProjects = frame : minimalScreen.minimalCompanionHoverProjects {
+  left: 2640px,
+  top: 2120px,
+  connections[0].label: "Hover +",
+  connections[0].target: minimalCreateProject
+}
+
+minimalCreateProject = frame : minimalScreen.minimalCompanionCreateProject {
+  left: 3800px,
+  top: 2120px,
+  connections[0].label: "Term",
+  connections[0].target: minimalHoverTerm
+}
+
+minimalHoverTerm = frame : minimalScreen.minimalCompanionHoverTerm {
+  left: 4960px,
+  top: 2120px
+}
+
+// Row 4: Projects, Bot creation, shared Launch Panel & Add Project
+projectWorktreeAgent = frame : projectsScreen.projectWorktreeAgent {
+  left: 320px,
+  top: 3080px,
+  connections[0].label: "+ Bot",
+  connections[0].target: createBot
+}
+
+createBot = frame : botScreen.companionCreateBot {
+  left: 1620px,
+  top: 3080px,
+  connections[0].label: "Bot row +",
+  connections[0].target: botAddPopover,
+
+  leftSidebar {
+    topChrome {
+      addTopPill {
+        connections[0]: .nil
+      }
+    }
+
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            trailingSlot {
+              newChatBtn {
+                connections[0]: .nil
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+botAddPopover = frame : botScreen.companionBotAdd {
+  left: 2920px,
+  top: 3080px,
+  connections[0].label: "Project +",
+  connections[0].target: launchFromProject,
+
+  leftSidebar {
+    topChrome {
+      addTopPill {
+        connections[0]: .nil
+      }
+    }
+
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            trailingSlot {
+              newChatBtn {
+                connections[0]: .nil
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+launchFromProject = frame : newTaskScreen.projectNewFromProject {
+  left: 4220px,
+  top: 3080px,
+  connections[0].label: "+ Project",
+  connections[0].target: addProjectClone,
+
+  leftSidebar {
+    navScroll {
+      projForcas {
+        projRow {
+          trailingSlot {
+            newTaskBtn {
+              connections[0]: .nil
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+addProjectClone = frame : newTaskScreen.projectAddClone {
+  left: 5520px,
+  top: 3080px,
+
+  leftSidebar {
+    navScroll {
+      projForcas {
+        projRow {
+          trailingSlot {
+            newTaskBtn {
+              connections[0]: .nil
+            }
+          }
+        }
+      }
+    }
+  }
+
+  modal {
+    form {
+      sourceSeg {
+        second {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+// Row 5: Drag reorder, Quick Jump ⌘K & Usage / Subscriptions
+reorderBots = frame : dragScreen.companionReorderBots {
+  left: 320px,
+  top: 4040px,
+  connections[0].label: "⌘K",
+  connections[0].target: commandK
+}
+
+commandK = frame : cmdkScreen.companionCommandK {
+  left: 1620px,
+  top: 4040px,
+  connections[0].label: "Usage",
+  connections[0].target: subscriptionsFull,
+
+  leftSidebar {
+    topChrome {
+      addTopPill {
+        connections[0]: .nil
+      }
+    }
+
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            trailingSlot {
+              newChatBtn {
+                connections[0]: .nil
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+subscriptionsFull = frame : subsScreen.companionSubscriptionsFull {
+  left: 2920px,
+  top: 4040px,
+  connections[0].label: "Minimal rail",
+  connections[0].target: subscriptionsMinimal,
+
+  leftSidebar {
+    topChrome {
+      addTopPill {
+        connections[0]: .nil
+      }
+    }
+
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            trailingSlot {
+              newChatBtn {
+                connections[0]: .nil
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+subscriptionsMinimal = frame : subsScreen.companionSubscriptionsMinimal {
+  left: 4220px,
+  top: 4040px
+}

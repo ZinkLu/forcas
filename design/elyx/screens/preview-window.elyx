@@ -13,7 +13,7 @@ import "resources/assets/chart.svg" as chartIcon
 import "resources/assets/refresh-cw.svg" as refreshIcon
 import "resources/assets/alert-circle.svg" as alertIcon
 import "blocks/message-cards.elyx" as messages
-import "screens/ambient-pills.elyx" as pills
+import "screens/companion-notch-dock.elyx" as pills
 import "screens/companion-main.elyx" as main
 
 // A separate macOS window, never a sheet or a modal of the chat. The page runs in its own nonpersistent
@@ -1179,8 +1179,12 @@ export previewBesideChat = frame : pills.menuPreview {
     sheetInsetWrapper {
       insetPaperSheet {
         conversationStream {
-          @with-variant(messages.inlineVisualTriggerHover)
-          inlineVisual {}
+          inlineVisualSlot {
+            cardSlot {
+              @with-variant(messages.inlineVisualTriggerHover)
+              inlineVisual {}
+            }
+          }
         }
       }
     }

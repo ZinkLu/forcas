@@ -192,13 +192,13 @@ export windowChromeTop = frame {
   lights = frame : trafficLights {}
 
   addTopPill = frame {
-    height: lengthTokens.size.slot,
+    height: 26px,
     min-width: 68px,
     layout: {
       stack: {justify-content: .center, align-items: .center, item-gap: 4px}
     },
     corner-radius: lengthTokens.radius.pill,
-    padding: [0px, 8px],
+    padding: [0px, 9px],
     children: [lens, plusIco, lbl],
 
     lens = frame : glass.controlLens {

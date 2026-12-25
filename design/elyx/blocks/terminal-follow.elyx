@@ -14,7 +14,8 @@ import "tokens/fonts.elyx" as f
 import "controls/icon-button.elyx" as buttons
 import "controls/glass.elyx" as glass
 
-// Colors come from `terminal` in tokens/colors.elyx, Tango Light or the dark canvas. Each row is 16pt with no leading.
+// Colors come from `terminal` in tokens/colors.elyx, Tango Light or the dark canvas.
+// 13 pt monospace with 16 pt row height (~1.99:1 cell ratio for crisp half-block & box-drawing geometry).
 // Native cells use the advance of M, rounding only painted edges to the display scale.
 // Blink every 560ms with a 120ms fade to 18%. Reduce Motion keeps the cursor solid.
 @variants(
@@ -42,11 +43,11 @@ export terminalPrompt = frame {
       {range: [10, 18], fill: c.terminal.blue},
       {range: [19, 20], fill: c.terminal.muted}
     ],
-    contents: "dev@lab-1 ~/Forcas $",
-    font-size: n.typeSize.caption,
+    contents: "dev@lab-1 ~/Forcas ❯",
+    font-size: n.typeSize.terminal,
     font-family: f.family.mono,
     font-style: "Regular",
-    line-height: n.lineHeight.caption,
+    line-height: n.lineHeight.terminal,
     font-features: {calt: 0, liga: 0},
     vertical-align: .center
   }
@@ -54,10 +55,10 @@ export terminalPrompt = frame {
   promptCmd = text {
     fill: c.terminal.ink,
     contents: " htop",
-    font-size: n.typeSize.caption,
+    font-size: n.typeSize.terminal,
     font-family: f.family.mono,
     font-style: "Regular",
-    line-height: n.lineHeight.caption,
+    line-height: n.lineHeight.terminal,
     font-features: {calt: 0, liga: 0},
     vertical-align: .center
   }
@@ -121,10 +122,10 @@ export terminalPromptWide = frame : terminalPrompt {
   wideCharacter = text {
     fill: c.terminal.cursor-ink,
     contents: "Ｗ",
-    font-size: n.typeSize.caption,
+    font-size: n.typeSize.terminal,
     font-family: f.family.mono,
     font-style: "Regular",
-    line-height: 1.3636,
+    line-height: n.lineHeight.terminal,
     align: .center,
     vertical-align: .center
   }
@@ -153,10 +154,10 @@ export terminalMarkedText = frame : terminalPrompt {
     preedit = text {
       fill: c.terminal.ink,
       contents: "feature/",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       underline: .single,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
@@ -171,10 +172,10 @@ export terminalMarkedText = frame : terminalPrompt {
       composition = text {
         fill: c.terminal.ink,
         contents: "terminal",
-        font-size: n.typeSize.caption,
+        font-size: n.typeSize.terminal,
         font-family: f.family.mono,
         font-style: "Regular",
-        line-height: n.lineHeight.caption,
+        line-height: n.lineHeight.terminal,
         underline: .single,
         font-features: {calt: 0, liga: 0},
         vertical-align: .center
@@ -209,10 +210,10 @@ export terminalSelectedText = frame : terminalPrompt {
     selectedText = text {
       fill: c.terminal.ink,
       contents: "Package.swift",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -221,7 +222,10 @@ export terminalSelectedText = frame : terminalPrompt {
 
 @variants(terminalComposition, terminalCompositionCommitted)
 export liveWildTerminalPanel = frame {
-  meta: {code: "Sources/Forcas/Terminal/TerminalCanvas.swift#TerminalCanvas"},
+  meta: {
+    cellRatio: "13 pt mono / 16 pt row (~1.99:1)",
+    code: "Sources/Forcas/Terminal/TerminalCanvas.swift#TerminalCanvas"
+  },
   left: 320px,
   top: 48px,
   width: 624px,
@@ -269,33 +273,33 @@ export liveWildTerminalPanel = frame {
         {range: [19, 20], fill: c.terminal.muted},
         {range: [21, 31], fill: c.terminal.cyan}
       ],
-      contents: "dev@lab-1 ~/Forcas $ nvidia-smi",
-      font-size: n.typeSize.caption,
+      contents: "dev@lab-1 ~/Forcas ❯ nvidia-smi",
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
 
     l2 = text {
       fill: c.terminal.muted,
-      contents: "Thu Jun 18 21:24:12 2026",
-      font-size: n.typeSize.caption,
+      contents: "Thu Jun 18 21:24:12 2026 · 13 pt / 16 pt geometric grid",
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
 
     l3 = text {
       fill: c.terminal.muted,
-      contents: "+-----------------------------------------------------------------------------+",
-      font-size: n.typeSize.caption,
+      contents: "┌──────────────────────────────────────────────────────────────────┐",
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -304,63 +308,64 @@ export liveWildTerminalPanel = frame {
       fill: c.terminal.ink,
       subrange: [
         {range: [2, 12], font-style: "Bold", fill: c.terminal.green-text},
-        {range: [29, 44], fill: c.terminal.blue},
-        {range: [59, 72], fill: c.terminal.blue}
+        {range: [25, 42], fill: c.terminal.blue},
+        {range: [49, 60], fill: c.terminal.blue}
       ],
-      contents: "| NVIDIA-SMI 535.183.01      Driver Version: 535.183.01    CUDA Version: 12.2 |",
-      font-size: n.typeSize.caption,
+      contents: "│ NVIDIA-SMI 535.183    Driver: 535.183.01      CUDA: 12.2         │",
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
 
     l5 = text {
       fill: c.terminal.muted,
-      contents: "|-------------------------------+----------------------+----------------------+",
-      font-size: n.typeSize.caption,
+      contents: "├───────────────────────────┬─────────────────────┬────────────────┤",
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
 
     l6 = text {
       fill: c.terminal.cyan,
-      contents: "| GPU  Name        Persistence-M| Bus-Id        Disp.A | Volatile Uncorr. ECC |\n| Fan  Temp  Perf  Pwr:Usage/Cap|         Memory-Usage | GPU-Util  Compute M. |",
-      font-size: n.typeSize.caption,
+      contents: "│ GPU  Device          Temp │ Memory-Usage        │ Load           │",
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
 
     l7 = text {
       fill: c.terminal.muted,
-      contents: "|===============================+======================+======================|",
-      font-size: n.typeSize.caption,
+      contents: "├───────────────────────────┼─────────────────────┼────────────────┤",
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
 
     l8 = text {
       fill: c.terminal.ink,
-      subrange: {
-        range: [7, 22],
-        font-style: "Bold",
-        fill: c.terminal.green-text
-      },
-      contents: "|   0  NVIDIA RTX 4090      On  | 00000000:01:00.0 Off |                  Off |",
-      font-size: n.typeSize.caption,
+      subrange: [
+        {range: [7, 20], font-style: "Bold", fill: c.terminal.green-text},
+        {range: [23, 26], fill: c.terminal.green-text},
+        {range: [30, 48], font-style: "Bold", fill: c.terminal.yellow-text},
+        {range: [52, 60], fill: c.terminal.green-text}
+      ],
+      contents: "│   0  RTX 4090        62°C │ 14.8 / 24.5 GiB     │ ██████░░  64%  │",
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -368,26 +373,27 @@ export liveWildTerminalPanel = frame {
     l9 = text {
       fill: c.terminal.ink,
       subrange: [
-        {range: [8, 11], fill: c.terminal.green-text},
-        {range: [35, 43], font-style: "Bold", fill: c.terminal.yellow-text},
-        {range: [61, 64], font-style: "Bold", fill: c.terminal.green-text}
+        {range: [7, 20], font-style: "Bold", fill: c.terminal.green-text},
+        {range: [23, 26], fill: c.terminal.green-text},
+        {range: [30, 48], fill: c.terminal.cyan},
+        {range: [52, 60], fill: c.terminal.cyan}
       ],
-      contents: "| 42%   62C    P2   216W / 450W |  14820MiB / 24564MiB |     64%      Default |",
-      font-size: n.typeSize.caption,
+      contents: "│   1  RTX 4090        48°C │  4.2 / 24.5 GiB     │ ██░░░░░░  18%  │",
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
 
     l10 = text {
       fill: c.terminal.muted,
-      contents: "+-------------------------------+----------------------+----------------------+\n",
-      font-size: n.typeSize.caption,
+      contents: "└───────────────────────────┴─────────────────────┴────────────────┘\n",
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -399,14 +405,14 @@ export liveWildTerminalPanel = frame {
         {range: [10, 18], fill: c.terminal.blue},
         {range: [19, 20], fill: c.terminal.muted},
         {range: [21, 23], fill: c.terminal.cyan},
-        {range: [71, 72], fill: c.terminal.magenta},
-        {range: [73, 77], fill: c.terminal.cyan}
+        {range: [56, 57], fill: c.terminal.magenta},
+        {range: [58, 62], fill: c.terminal.cyan}
       ],
-      contents: "dev@lab-1 ~/Forcas $ ps -eo pid,user,%cpu,%mem,etime,comm --sort=-%cpu | head -6",
-      font-size: n.typeSize.caption,
+      contents: "dev@lab-1 ~/Forcas ❯ ps -eo pid,user,%cpu,%mem,comm     | head -5",
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -421,10 +427,10 @@ export liveWildTerminalPanel = frame {
       run = text {
         fill: c.terminal.cyan,
         contents: "    PID USER       %CPU  %MEM      ELAPSED COMMAND",
-        font-size: n.typeSize.caption,
+        font-size: n.typeSize.terminal,
         font-family: f.family.mono,
         font-style: "Bold",
-        line-height: n.lineHeight.caption,
+        line-height: n.lineHeight.terminal,
         font-features: {calt: 0, liga: 0},
         vertical-align: .center
       }
@@ -437,10 +443,10 @@ export liveWildTerminalPanel = frame {
         {range: [43, 50], fill: c.terminal.green-text}
       ],
       contents: "  24011 dev        38.4   9.6     02:16:52 python3",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -452,10 +458,10 @@ export liveWildTerminalPanel = frame {
         {range: [43, 47], fill: c.terminal.green-text}
       ],
       contents: "  19304 dev        12.7   1.8        24:08 node",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -463,10 +469,10 @@ export liveWildTerminalPanel = frame {
     l15 = text {
       fill: c.terminal.ink,
       contents: "  19572 dev         3.2   0.6        24:07 esbuild\n    884 root        1.2   0.3   1-04:12:48 dockerd\n   1093 root        0.8   0.2   1-04:12:47 containerd\n",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -482,11 +488,11 @@ export liveWildTerminalPanel = frame {
         {range: [32, 36], fill: c.terminal.cyan},
         {range: [40, 51], fill: c.terminal.yellow-text}
       ],
-      contents: "dev@lab-1 ~/Forcas $ ss -tlpn | grep -E \"4187|8080\"",
-      font-size: n.typeSize.caption,
+      contents: "dev@lab-1 ~/Forcas ❯ ss -tlpn | grep -E \"4187|8080\"",
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -497,11 +503,11 @@ export liveWildTerminalPanel = frame {
         {range: [0, 6], fill: c.terminal.green-text},
         {range: [26, 30], font-style: "Bold", fill: c.terminal.yellow-text}
       ],
-      contents: "LISTEN  0  511  127.0.0.1:4187  0.0.0.0:*  users:((\"node\",pid=19304,fd=22))",
-      font-size: n.typeSize.caption,
+      contents: "LISTEN  0  511  127.0.0.1:4187  0.0.0.0:*  (\"node\",pid=19304)",
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -512,11 +518,11 @@ export liveWildTerminalPanel = frame {
         {range: [0, 6], fill: c.terminal.green-text},
         {range: [26, 30], font-style: "Bold", fill: c.terminal.yellow-text}
       ],
-      contents: "LISTEN  0  128  127.0.0.1:8080  0.0.0.0:*  users:((\"python3\",pid=24011,fd=7))\n",
-      font-size: n.typeSize.caption,
+      contents: "LISTEN  0  128  127.0.0.1:8080  0.0.0.0:*  (\"python3\",pid=24011)\n",
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -529,11 +535,11 @@ export liveWildTerminalPanel = frame {
         {range: [19, 20], fill: c.terminal.muted},
         {range: [21, 25], fill: c.terminal.cyan}
       ],
-      contents: "dev@lab-1 ~/Forcas $ tail -n 2 preview.log",
-      font-size: n.typeSize.caption,
+      contents: "dev@lab-1 ~/Forcas ❯ tail -n 2 preview.log",
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -546,10 +552,10 @@ export liveWildTerminalPanel = frame {
         {range: [17, 20], fill: c.terminal.blue}
       ],
       contents: "[21:24:12]  200  GET  /api/devices       8 ms",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -562,10 +568,10 @@ export liveWildTerminalPanel = frame {
         {range: [17, 20], fill: c.terminal.blue}
       ],
       contents: "[21:24:12]  200  GET  /api/metrics      14 ms\n",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -631,11 +637,11 @@ export liveWorktreeTerminalPanel = frame {
         {range: [20, 25], fill: c.terminal.cyan},
         {range: [31, 41], fill: c.terminal.yellow-text}
       ],
-      contents: "Forcas git:(main) $ swift test --parallel",
-      font-size: n.typeSize.caption,
+      contents: "Forcas git:(main) ❯ swift test --parallel",
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -643,10 +649,10 @@ export liveWorktreeTerminalPanel = frame {
     l2 = text {
       fill: c.terminal.muted,
       contents: "Building for debugging...",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -661,10 +667,10 @@ export liveWorktreeTerminalPanel = frame {
         {range: [156, 161], fill: c.terminal.blue}
       ],
       contents: "[1/5] Compiling ForcasCore ReconnectBackoff.swift\n[2/5] Emitting module ForcasCore\n[3/5] Compiling Forcas TerminalCanvas.swift\n[4/5] Emitting module Forcas\n[5/5] Linking ForcasPackageTests",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -672,10 +678,10 @@ export liveWorktreeTerminalPanel = frame {
     l4 = text {
       fill: c.terminal.green-text,
       contents: "Build complete! (1.28s)\n",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -690,10 +696,10 @@ export liveWorktreeTerminalPanel = frame {
       run = text {
         fill: c.terminal.cyan,
         contents: "Test Suite   ForcasPackageTests",
-        font-size: n.typeSize.caption,
+        font-size: n.typeSize.terminal,
         font-family: f.family.mono,
         font-style: "Bold",
-        line-height: n.lineHeight.caption,
+        line-height: n.lineHeight.terminal,
         font-features: {calt: 0, liga: 0},
         vertical-align: .center
       }
@@ -703,10 +709,10 @@ export liveWorktreeTerminalPanel = frame {
       fill: c.terminal.ink,
       subrange: {range: [13, 28], fill: c.terminal.blue},
       contents: "Test Suite   ForcasCoreTests started at 21:24:12.102",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -715,10 +721,10 @@ export liveWorktreeTerminalPanel = frame {
       fill: c.terminal.ink,
       subrange: {range: [2, 8], font-style: "Bold", fill: c.terminal.green-text},
       contents: "  Passed     ReconnectBackoffTests (4 tests, 0.012 s)",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -727,10 +733,10 @@ export liveWorktreeTerminalPanel = frame {
       fill: c.terminal.ink,
       subrange: {range: [2, 8], font-style: "Bold", fill: c.terminal.green-text},
       contents: "  Passed     WorkspaceExplorerTests (6 tests, 0.021 s)",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -739,10 +745,10 @@ export liveWorktreeTerminalPanel = frame {
       fill: c.terminal.ink,
       subrange: {range: [13, 24], fill: c.terminal.blue},
       contents: "Test Suite   ForcasTests started at 21:24:12.135",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -751,10 +757,10 @@ export liveWorktreeTerminalPanel = frame {
       fill: c.terminal.ink,
       subrange: {range: [2, 8], font-style: "Bold", fill: c.terminal.green-text},
       contents: "  Passed     TerminalLayoutTests (8 tests, 0.018 s)",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -763,10 +769,10 @@ export liveWorktreeTerminalPanel = frame {
       fill: c.terminal.ink,
       subrange: {range: [2, 8], font-style: "Bold", fill: c.terminal.green-text},
       contents: "  Passed     FileDrawerAndPreviewPolishTests (4 tests, 0.031 s)\n",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -774,10 +780,10 @@ export liveWorktreeTerminalPanel = frame {
     l12 = text {
       fill: c.terminal.green-text,
       contents: "Executed 22 tests, with 0 failures in 0.082 seconds\n",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -790,11 +796,11 @@ export liveWorktreeTerminalPanel = frame {
         {range: [20, 23], fill: c.terminal.cyan},
         {range: [31, 47], fill: c.terminal.yellow-text}
       ],
-      contents: "Forcas git:(main) $ git status --short --branch",
-      font-size: n.typeSize.caption,
+      contents: "Forcas git:(main) ❯ git status --short --branch",
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -802,10 +808,10 @@ export liveWorktreeTerminalPanel = frame {
     l14 = text {
       fill: c.terminal.blue,
       contents: "## main...origin/main",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -818,10 +824,10 @@ export liveWorktreeTerminalPanel = frame {
         fill: c.terminal.yellow-text
       },
       contents: " M Sources/Forcas/Terminal/TerminalCanvas.swift",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -830,10 +836,10 @@ export liveWorktreeTerminalPanel = frame {
       fill: c.terminal.ink,
       subrange: {range: [0, 1], font-style: "Bold", fill: c.terminal.green-text},
       contents: "A  Tests/ForcasTests/TerminalLayoutTests.swift\n",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -853,7 +859,7 @@ export liveWorktreeTerminalPanel = frame {
         subrange[1].fill[0].color: c.terminal.green-text,
         subrange[2].range: [18, 19],
         subrange[0].font-style: "Bold",
-        contents: "Forcas git:(main) $"
+        contents: "Forcas git:(main) ❯"
       }
 
       promptCmd {
@@ -906,11 +912,11 @@ export terminalAgentPanel = frame {
         {range: [26, 27], fill: c.terminal.muted},
         {range: [28, 33], fill: c.terminal.cyan}
       ],
-      contents: "Forcas git:(perf/history) $ codex\n",
-      font-size: n.typeSize.caption,
+      contents: "Forcas git:(perf/history) ❯ codex\n",
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -919,10 +925,10 @@ export terminalAgentPanel = frame {
       fill: c.terminal.ink,
       subrange: {range: [0, 1], font-style: "Bold", fill: c.terminal.cyan},
       contents: "› Compare five history loads with main and report the median.\n",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -934,10 +940,10 @@ export terminalAgentPanel = frame {
         {range: [2, 10], font-style: "Bold"}
       ],
       contents: "• Explored",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -952,10 +958,10 @@ export terminalAgentPanel = frame {
         {range: [77, 84], fill: c.terminal.ink}
       ],
       contents: "  └ Read ChatTranscript.swift, HistoryLoader.swift\n    Search loadEarlier in Sources\n",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -969,10 +975,10 @@ export terminalAgentPanel = frame {
         {range: [17, 25], fill: c.terminal.yellow-text}
       ],
       contents: "• Ran swift test --filter HistoryLoadTests",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -985,10 +991,10 @@ export terminalAgentPanel = frame {
         fill: c.terminal.green-text
       },
       contents: "  └ Executed 12 tests, with 0 failures in 0.41 seconds\n    main 338 ms   branch 171 ms\n",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -1002,10 +1008,10 @@ export terminalAgentPanel = frame {
         {range: [34, 36], fill: c.terminal.red}
       ],
       contents: "• Edited ChatTranscript.swift (+2 -1)",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -1019,10 +1025,10 @@ export terminalAgentPanel = frame {
         {range: [110, 131], fill: c.terminal.green-text}
       ],
       contents: "    212    let anchor = visibleRows.first\n    213 -  scroll.to(.bottom)\n    213 +  scroll.restore(anchor)\n    214 +  anchor.flash()\n",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -1034,10 +1040,10 @@ export terminalAgentPanel = frame {
         {range: [10, 34], fill: c.terminal.muted}
       ],
       contents: "◦ Working (31s • esc to interrupt)\n",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0},
       vertical-align: .center
     }
@@ -1051,10 +1057,10 @@ export terminalAgentPanel = frame {
       mark = text {
         fill: c.terminal.ink,
         contents: "› ",
-        font-size: n.typeSize.caption,
+        font-size: n.typeSize.terminal,
         font-family: f.family.mono,
         font-style: "Bold",
-        line-height: n.lineHeight.caption,
+        line-height: n.lineHeight.terminal,
         vertical-align: .center
       }
 
@@ -1067,10 +1073,10 @@ export terminalAgentPanel = frame {
       hint = text {
         fill: c.terminal.muted,
         contents: "Ask Codex to do anything",
-        font-size: n.typeSize.caption,
+        font-size: n.typeSize.terminal,
         font-family: f.family.mono,
         font-style: "Regular",
-        line-height: n.lineHeight.caption,
+        line-height: n.lineHeight.terminal,
         font-features: {calt: 0, liga: 0},
         vertical-align: .center
       }
@@ -1080,10 +1086,10 @@ export terminalAgentPanel = frame {
       fill: c.terminal.muted,
       subrange: {range: [3, 13], fill: c.terminal.bright-magenta-text},
       contents: "\n  gpt-5 high · 68% context left",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
       font-style: "Regular",
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0}
     }
   }
@@ -1325,9 +1331,9 @@ export terminalTest = frame : liveWorktreeTerminalPanel {
       {range: [70, 75], fill: c.terminal.blue}
     ],
     contents: "Building for debugging...\n[1/3] Compiling Forcas TerminalCanvas.swift\n[2/3] Linking ForcasPackageTests",
-    font-size: n.typeSize.caption,
+    font-size: n.typeSize.terminal,
     font-family: f.family.mono,
-    line-height: n.lineHeight.caption,
+    line-height: n.lineHeight.terminal,
     font-features: {calt: 0, liga: 0}
   }
 
@@ -1407,9 +1413,9 @@ export terminalTestResumed = frame : terminalTest {
       {range: [193, 199], font-style: "Bold", fill: c.terminal.green-text}
     ],
     contents: "[3/3] Build complete! (1.05s)\n  Passed     ReconnectBackoffTests (4 tests, 0.011 s)\n  Passed     WorkspaceExplorerTests (6 tests, 0.017 s)\n  Passed     TerminalLayoutTests (8 tests, 0.014 s)\n  Passed     FileDrawerAndPreviewPolishTests (4 tests, 0.028 s)",
-    font-size: n.typeSize.caption,
+    font-size: n.typeSize.terminal,
     font-family: f.family.mono,
-    line-height: n.lineHeight.caption,
+    line-height: n.lineHeight.terminal,
     font-features: {calt: 0, liga: 0}
   }
 }
@@ -1433,9 +1439,9 @@ export terminalTestFinished = frame : terminalTestResumed {
   total = text {
     fill: c.terminal.green-text,
     contents: "Executed 22 tests, with 0 failures in 0.070 seconds",
-    font-size: n.typeSize.caption,
+    font-size: n.typeSize.terminal,
     font-family: f.family.mono,
-    line-height: n.lineHeight.caption
+    line-height: n.lineHeight.terminal
   }
 
   nextPrompt = frame : shellPrompt {
@@ -1649,9 +1655,9 @@ export terminalFind = frame : terminalTestResumed {
   }
 
   selection = frame {
-    left: 36px,
+    left: 39px,
     top: 352px,
-    width: 292px,
+    width: 346px,
     height: 16px,
     ignore-stack: .true,
     fill: c.terminal.selection
@@ -1770,7 +1776,7 @@ export terminalFind = frame : terminalTestResumed {
 findMatch = frame {
   left: 3152px,
   top: 1504px,
-  width: 44px,
+  width: 48px,
   height: 16px,
   fill: c.terminal.match
 }
@@ -1831,9 +1837,9 @@ export terminalFindMatches = frame : terminalFind {
   }
 
   highlights = frame {
-    left: 28px,
+    left: 32px,
     top: 192px,
-    width: 44px,
+    width: 48px,
     height: 352px,
     ignore-stack: .true,
     children: [first, current, third, fourth, fifth, sixth, seventh, eighth],
@@ -1921,7 +1927,7 @@ shellPrompt = frame : terminalPrompt {
     subrange[1].range: [7, 17],
     subrange[1].fill[0].color: c.terminal.green-text,
     subrange[2].range: [18, 19],
-    contents: "Forcas git:(main) $"
+    contents: "Forcas git:(main) ❯"
   }
 
   promptCmd {
@@ -1963,9 +1969,9 @@ export terminalLinkText = frame : liveWorktreeTerminalPanel {
       {range: [26, 32], fill: c.terminal.muted}
     ],
     contents: "Build 184   Forcas / main\nCommit      2ab90e0",
-    font-size: n.typeSize.caption,
+    font-size: n.typeSize.terminal,
     font-family: f.family.mono,
-    line-height: n.lineHeight.caption
+    line-height: n.lineHeight.terminal
   }
 
   linkLine = frame {
@@ -1975,20 +1981,20 @@ export terminalLinkText = frame : liveWorktreeTerminalPanel {
     children: [label, value],
 
     label = text {
-      width: 80px,
+      width: 96px,
       fill: c.terminal.muted,
       contents: "Logs",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
-      line-height: n.lineHeight.caption
+      line-height: n.lineHeight.terminal
     }
 
     value = text {
       fill: c.terminal.blue,
       contents: "View build log",
-      font-size: n.typeSize.caption,
+      font-size: n.typeSize.terminal,
       font-family: f.family.mono,
-      line-height: n.lineHeight.caption,
+      line-height: n.lineHeight.terminal,
       font-features: {calt: 0, liga: 0}
     }
   }
@@ -2217,9 +2223,9 @@ export terminalCommandJump = frame : liveWorktreeTerminalPanel {
       {range: [61, 67], font-style: "Bold", fill: c.terminal.red}
     ],
     contents: "Building for debugging...\nTest Suite   TerminalLayoutTests\n  Failed     testWideCursor (0.009 s)\n  Expected two cells, got one\nExecuted 8 tests, with 1 failure in 0.028 seconds\n",
-    font-size: n.typeSize.caption,
+    font-size: n.typeSize.terminal,
     font-family: f.family.mono,
-    line-height: n.lineHeight.caption,
+    line-height: n.lineHeight.terminal,
     font-features: {calt: 0, liga: 0}
   }
 
@@ -2419,9 +2425,9 @@ export terminalWrappedLine = frame : liveWorktreeTerminalPanel {
     width: 100%,
     fill: c.terminal.ink,
     contents: "[34/39] Linking OrcaProtocolTests\n[35/39] Compiling ForcasCoreTests CompanionTests.swift\n[36/39] Compiling ForcasTests TerminalLayoutTests.swift\n[37/39] Wrapping AST for ForcasTests\n[38/39] Linking ForcasPackageTests\n[39/39] Generating test manifest\nBuild complete! (4.28s)\nWriting test results",
-    font-size: n.typeSize.caption,
+    font-size: n.typeSize.terminal,
     font-family: f.family.mono,
-    line-height: n.lineHeight.caption
+    line-height: n.lineHeight.terminal
   }
 
   wrapped = frame {
@@ -2439,10 +2445,10 @@ export terminalWrappedLine = frame : liveWorktreeTerminalPanel {
 
       line = text {
         fill: c.terminal.ink,
-        contents: "Results: ~/Projects/Forcas/.build/arm64-apple-macosx/debug/ForcasPackageTests.xctest/Cont",
-        font-size: n.typeSize.caption,
+        contents: "Results: ~/Projects/Forcas/.build/arm64-apple-macosx/debug/ForcasTest",
+        font-size: n.typeSize.terminal,
         font-family: f.family.mono,
-        line-height: n.lineHeight.caption
+        line-height: n.lineHeight.terminal
       }
     }
 
@@ -2454,10 +2460,10 @@ export terminalWrappedLine = frame : liveWorktreeTerminalPanel {
 
       line = text {
         fill: c.terminal.ink,
-        contents: "ents/Resources/TerminalLayoutTests/Results.json",
-        font-size: n.typeSize.caption,
+        contents: "s.xctest/Contents/Resources/TerminalLayoutTests/Results.json",
+        font-size: n.typeSize.terminal,
         font-family: f.family.mono,
-        line-height: n.lineHeight.caption
+        line-height: n.lineHeight.terminal
       }
     }
   }

@@ -155,7 +155,7 @@ export companionOverlayBase = frame {
       }
 
       reply = text {
-        width: 100%,
+        width: 564px,
         fill: c.ink.primary,
         contents: "The sidebar keeps the selected chat in view. Loading older messages now preserves the scroll position in the conversation.",
         font-size: n.typeSize.body,
@@ -188,22 +188,6 @@ export companionOverlayBase = frame {
             glyph {
               contents: run
             }
-          }
-        }
-
-        now {
-          words {
-            verb {
-              contents: "Running"
-            }
-
-            target {
-              contents: "make test"
-            }
-          }
-
-          elapsed {
-            contents: "0:12"
           }
         }
       }

@@ -50,7 +50,6 @@ export sheetHeaderBot = frame {
     }
   },
   fill: c.surface.sheet,
-  border: {color: c.border.subtle, width: l.size.hairline, sides: .bottom},
   padding: [0px, 16px],
   children: [titleCluster, actionCluster],
 
@@ -458,12 +457,13 @@ export sheetHeaderWorkerReadOnly = frame : sheetHeaderWorker {
   }
 }
 
-// A worker that runs in a terminal keeps the same header on the terminal background.
+// A worker that runs in a terminal keeps the same header on the terminal background with a hairline seam.
 export sheetHeaderWorkerTerminal = frame : sheetHeaderWorker {
-  doc: .nil,
   left: 320px,
   top: 1200px,
   border[0].color: c.terminal.header-line,
+  border[0].sides: .bottom,
+  border[0].width: l.size.hairline,
   fill[0].color: c.terminal.bg
 }
 
@@ -493,7 +493,6 @@ export sheetHeaderWorktreeAgent = frame {
     }
   },
   fill: c.surface.sheet,
-  border: {color: c.border.subtle, width: l.size.hairline, sides: .bottom},
   padding: [0px, 16px],
   children: [titleCluster, actionCluster],
 
@@ -680,12 +679,14 @@ export sheetHeaderMissingGroup = frame : sheetHeaderNoSelection {
   width: 624px
 }
 
-// The terminal header shares the PTY background in both appearances.
+// The terminal header shares the PTY background in both appearances and keeps a bottom hairline.
 export sheetHeaderWorktreeTerminal = frame : sheetHeaderWorktreeAgent {
   doc: "The header and the PTY share one background, white Tango Light or the dark canvas.",
   left: 320px,
   top: 1776px,
   border[0].color: c.terminal.header-line,
+  border[0].sides: .bottom,
+  border[0].width: l.size.hairline,
   fill[0].color: c.terminal.bg,
 
   titleCluster {
@@ -1076,8 +1077,8 @@ export chatMenuClosed = frame : chatMenu {
     insert(message, after = chatMenu.panel),
     insert(undo, after = message),
     remove(chatMenu.rule),
-    remove(chatMenu.close),
     remove(chatMenu.openInOrca),
+    remove(chatMenu.close),
     remove(chatMenu.reveal)
   ],
 

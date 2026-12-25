@@ -14,7 +14,7 @@ import "screens/companion-workers.elyx" as workers
 import "screens/chat-agent-detail.elyx" as agentDetail
 
 export orcaChatProtocolKit = frame {
-  doc: "Four patterns share one transcript width. Steps stack into a strip. Decisions, worker cards and previews never do.",
+  doc: "Three message kinds share one 592 px stream with a 28 px right avatar gutter (564 px agent column): Conversation bubbles & decisions, stack-breaking Dividers, and collapsible pure-icon Activity Stacks (only worker, inline preview and compact item updated tether below).",
   left: 320px,
   top: 80px,
   layout: {stack: {item-gap: 32px}},
@@ -38,7 +38,7 @@ export orcaChatProtocolKit = frame {
     ordinary = frame {
       width: 592px,
       layout: {stack: {direction: .column, item-gap: 8px}},
-      children: [titleBar, shortMsg, userMsg, assistant, attachment],
+      children: [titleBar, shortMsg, userMsg, itemReply, assistant, attachment],
 
       titleBar = frame : boards.boardTitle {
         width: 100%,
@@ -48,7 +48,7 @@ export orcaChatProtocolKit = frame {
         }
 
         detail {
-          contents: "Bubbles hug the text"
+          contents: "28 px right avatar gutter · Shared bubble surface"
         }
       }
 
@@ -62,12 +62,17 @@ export orcaChatProtocolKit = frame {
         width: 100%
       }
 
-      assistant = frame : messages.assistantMessageRow {
+      itemReply = frame : messages.itemReplyBubble {
+        doc: .nil,
         width: 100%
       }
 
+      assistant = frame : messages.assistantMessageRow {
+        width: 564px
+      }
+
       attachment = frame : messages.imageReference {
-        width: 100%,
+        width: 564px,
 
         others {
           display: .none
@@ -77,7 +82,7 @@ export orcaChatProtocolKit = frame {
   }
 }
 
-export protocolProcessCards = frame {
+protocolProcessCards = frame {
   width: 592px,
   layout: {stack: {direction: .column, item-gap: 8px}},
   children: [
@@ -89,6 +94,7 @@ export protocolProcessCards = frame {
     stopped,
     long,
     linked,
+    linkedFailed,
     open,
     mainActivity
   ],
@@ -101,7 +107,7 @@ export protocolProcessCards = frame {
     }
 
     detail {
-      contents: "Stacks into one strip"
+      contents: "Pure-icon stack · 3-card whitelist · Failures stay folded"
     }
   }
 
@@ -131,18 +137,23 @@ export protocolProcessCards = frame {
 
   linked = frame : activity.activityStackLinked {
     doc: .nil,
-    width: 100%
+    width: 564px
+  }
+
+  linkedFailed = frame : activity.activityStackLinkedMulti {
+    doc: .nil,
+    width: 564px
   }
 
   open = frame : activity.activityStackOpen {
     doc: .nil,
-    width: 100%
+    width: 564px
   }
 
   mainActivity = frame : messages.turnWorking {}
 }
 
-export protocolAttentionCards = frame {
+protocolAttentionCards = frame {
   width: 592px,
   layout: {stack: {direction: .column, item-gap: 8px}},
   children: [titleBar, taskItem, approvalGate, questionCard],
@@ -155,27 +166,27 @@ export protocolAttentionCards = frame {
     }
 
     detail {
-      contents: "Stays open until answered"
+      contents: "Stays open until answered · Aligns to 564 px"
     }
   }
 
   taskItem = frame : cards.taskItemCard {
     doc: .nil,
-    width: 100%
+    width: 564px
   }
 
   approvalGate = frame : cards.approvalCard {
     doc: .nil,
-    width: 100%
+    width: 564px
   }
 
   questionCard = frame : cards.askQuestionCard {
     doc: .nil,
-    width: 100%
+    width: 564px
   }
 }
 
-export protocolWorkerCallbacks = frame {
+protocolWorkerCallbacks = frame {
   width: 592px,
   layout: {stack: {direction: .column, item-gap: 8px}},
   children: [titleBar, started, completed, blocked, handoff],
@@ -188,12 +199,12 @@ export protocolWorkerCallbacks = frame {
     }
 
     detail {
-      contents: "Click to open the worker"
+      contents: "12 px bare icon dispatch · Shared grey callback bubble"
     }
   }
 
   started = frame : messages.dispatchCard {
-    width: 100%
+    width: 564px
   }
 
   completed = frame : messages.workerCallbackRow {
@@ -212,7 +223,7 @@ export protocolWorkerCallbacks = frame {
   }
 }
 
-export protocolInlineVisuals = frame {
+protocolInlineVisuals = frame {
   width: 592px,
   layout: {stack: {direction: .column, item-gap: 8px}},
   children: [titleBar, trigger, hovered, popover],
@@ -225,7 +236,7 @@ export protocolInlineVisuals = frame {
     }
 
     detail {
-      contents: "Click opens a separate window"
+      contents: "Lightweight metadata glance · Click opens window"
     }
   }
 
@@ -387,6 +398,10 @@ export orcaCardRegistry = frame {
       layout: {stack: {direction: .column, item-gap: 8px}},
       children: [
         titleBar,
+        compactingDividerView,
+        compactedDividerView,
+        compactionSkippedDividerView,
+        stoppedDividerView,
         harnessSwitchedDividerView,
         harnessQueuedDividerView,
         forkedFromDividerView,
@@ -401,26 +416,46 @@ export orcaCardRegistry = frame {
         }
 
         detail {
-          contents: "Change of context"
+          contents: "Stack-breaking boundaries · Never folded"
         }
+      }
+
+      compactingDividerView = frame : messages.compactingDivider {
+        doc: .nil,
+        width: 564px
+      }
+
+      compactedDividerView = frame : messages.compactedDivider {
+        doc: .nil,
+        width: 564px
+      }
+
+      compactionSkippedDividerView = frame : messages.compactionSkippedDivider {
+        doc: .nil,
+        width: 564px
+      }
+
+      stoppedDividerView = frame : messages.stoppedDivider {
+        doc: .nil,
+        width: 564px
       }
 
       harnessSwitchedDividerView = frame : messages.harnessSwitchedDivider {
         doc: .nil,
-        width: 100%
+        width: 564px
       }
 
       harnessQueuedDividerView = frame : messages.harnessQueuedDivider {
         doc: .nil,
-        width: 100%
+        width: 564px
       }
 
       forkedFromDividerView = frame : messages.forkedFromDivider {
-        width: 100%
+        width: 564px
       }
 
       contextClearedDividerView = frame : messages.contextClearedDivider {
-        width: 100%
+        width: 564px
       }
     }
   }
@@ -690,6 +725,7 @@ export orcaDecisionKit = frame {
         taskItemOfflineView,
         taskItemOlderHostView,
         taskItemAnsweredView,
+        taskItemAnsweredOpenView,
         taskItemClosedView
       ],
 
@@ -707,31 +743,36 @@ export orcaDecisionKit = frame {
 
       taskItemMultipleView = frame : cards.taskItemMultiple {
         doc: .nil,
-        width: 100%
+        width: 564px
       }
 
       taskItemReplyingView = frame : cards.taskItemReplying {
         doc: .nil,
-        width: 100%
+        width: 564px
       }
 
       taskItemUpdatedView = frame : cards.taskItemUpdated {
         doc: .nil,
-        width: 100%
+        width: 564px
       }
 
       taskItemOfflineView = frame : cards.taskItemOffline {
         doc: .nil,
-        width: 100%
+        width: 564px
       }
 
       taskItemOlderHostView = frame : cards.taskItemOlderHost {
         doc: .nil,
-        width: 100%
+        width: 564px
       }
 
       taskItemAnsweredView = frame : cards.taskItemAnswered {
         doc: .nil
+      }
+
+      taskItemAnsweredOpenView = frame : cards.taskItemAnsweredOpen {
+        doc: .nil,
+        width: 564px
       }
 
       taskItemClosedView = frame : cards.taskItemClosed {
@@ -742,7 +783,7 @@ export orcaDecisionKit = frame {
 }
 
 export orcaTranscriptKit = frame {
-  doc: "Loading history keeps the reading line. The jump button shows past 48 pt, and following resumes within 4 pt.",
+  doc: "Silent auto-prepend triggers within 320 px of the top (resets past 640 px, no manual Earlier button) and keeps the first visible line anchored. The floating Latest button shows past 48 px and resumes follow within 4 px.",
   left: 1904px,
   top: 1736px,
   layout: {stack: {item-gap: 32px}},
@@ -785,11 +826,11 @@ export orcaTranscriptKit = frame {
       }
 
       markdownReplyView = frame : messages.markdownReply {
-        width: 100%
+        width: 564px
       }
 
       imageReferenceView = frame : messages.imageReference {
-        width: 100%
+        width: 564px
       }
     }
 
@@ -798,8 +839,6 @@ export orcaTranscriptKit = frame {
       layout: {stack: {direction: .column, item-gap: 8px}},
       children: [
         titleBar,
-        earlierMessagesView,
-        historyLoadingView,
         jumpToLatestView,
         turnReceiptView,
         turnStoppedView,
@@ -815,20 +854,13 @@ export orcaTranscriptKit = frame {
         }
 
         detail {
-          contents: "Paging and outcome"
+          contents: "Silent ≤320 px auto-prepend · Latest past 48 px"
         }
       }
 
-      earlierMessagesView = frame : messages.earlierMessages {
-        width: 100%
-      }
-
-      historyLoadingView = frame : messages.historyLoading {
-        width: 100%
-      }
-
       jumpToLatestView = frame : messages.jumpToLatest {
-        width: 100%
+        doc: .nil,
+        width: 564px
       }
 
       turnReceiptView = frame : messages.turnReceipt {}

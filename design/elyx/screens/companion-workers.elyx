@@ -32,7 +32,7 @@ import "blocks/terminal-follow.elyx" as terminalBlock
   companionWorkerView
 )
 export companionWorkers = frame : main.companionMain {
-  doc: "The main turn is idle, so forcass stays unmarked in the sidebar. The header counts three running workers while the next draft stays editable.",
+  doc: "The main turn is idle, so forcass stays unmarked in the sidebar. Worker dispatch cards tether below the collapsed Activity Stack via the x=14 connector spine while the right 28 px gutter aligns them with user bubbles.",
   meta: {turnWorking: .false, workers: 3},
   left: 320px,
   top: 80px,
@@ -73,7 +73,7 @@ export companionWorkers = frame : main.companionMain {
     }
 
     conversationStream = frame {
-      meta: {earlierThreshold: 600, followThreshold: 4, latestThreshold: 48},
+      meta: {autoPrependTopPx: 320, followThreshold: 4, latestThreshold: 48},
       width: 100%,
       height: 100%,
       layout: {
@@ -109,87 +109,171 @@ export companionWorkers = frame : main.companionMain {
       }
 
       steps = frame : activity.activityStack {
-        doc: .nil,
-
-        summary {
-          contents: "8 steps · 14s"
-        }
+        doc: .nil
       }
 
-      mira = frame : messages.dispatchCard {
-        meta: {
-          card: "agent-start",
-          dispatchId: "restore",
-          source: "sessionWorkers",
-          state: "working"
-        },
-        width: 100%,
+      mira = frame {
+        width: 564px,
+        layout: {grid: {columns: [32px, 1fr], rows: 1fr}},
+        children: [connector, card],
 
-        header {
-          avatar {
-            glyph {
-              contents: claudeIcon
+        connector = frame {
+          width: 32px,
+          height: 100%,
+          children: [spine, elbow],
+
+          spine = frame {
+            left: 14px,
+            top: -12px,
+            bottom: -12px,
+            width: l.size.rule,
+            fill: opacity(c.ink.tertiary, 36%)
+          }
+
+          elbow = frame {
+            left: 14px,
+            top: -12px,
+            width: 18px,
+            height: 26px,
+            border: {
+              color: opacity(c.ink.tertiary, 36%),
+              width: l.size.rule,
+              sides: [.bottom, .left]
+            }
+          }
+        }
+
+        card = frame : messages.dispatchCard {
+          meta: {
+            card: "agent-start",
+            dispatchId: "restore",
+            source: "sessionWorkers",
+            state: "working"
+          },
+          width: 100%,
+
+          header {
+            avatar {
+              glyph {
+                contents: claudeIcon
+              }
+            }
+
+            name {
+              contents: "Mira"
+            }
+
+            time {
+              contents: "14:29"
             }
           }
 
-          name {
-            contents: "Mira"
+          task {
+            contents: "Test scroll restoration on macOS."
           }
 
-          time {
-            contents: "14:29"
+          progress {
+            contents: "Preparing the UI test suite."
           }
-        }
-
-        task {
-          contents: "Test scroll restoration on macOS."
-        }
-
-        progress {
-          contents: "Preparing the UI test suite."
         }
       }
 
-      atlas = frame : messages.dispatchCard {
-        width: 100%
+      atlas = frame {
+        width: 564px,
+        layout: {grid: {columns: [32px, 1fr], rows: 1fr}},
+        children: [connector, card],
+
+        connector = frame {
+          width: 32px,
+          height: 100%,
+          children: [spine, elbow],
+
+          spine = frame {
+            left: 14px,
+            top: -12px,
+            bottom: -12px,
+            width: l.size.rule,
+            fill: opacity(c.ink.tertiary, 36%)
+          }
+
+          elbow = frame {
+            left: 14px,
+            top: -12px,
+            width: 18px,
+            height: 26px,
+            border: {
+              color: opacity(c.ink.tertiary, 36%),
+              width: l.size.rule,
+              sides: [.bottom, .left]
+            }
+          }
+        }
+
+        card = frame : messages.dispatchCard {
+          width: 100%
+        }
       }
 
-      reed = frame : messages.dispatchCard {
-        meta: {
-          card: "agent-start",
-          dispatchId: "navigation",
-          source: "sessionWorkers",
-          state: "working"
-        },
-        width: 100%,
+      reed = frame {
+        width: 564px,
+        layout: {grid: {columns: [32px, 1fr], rows: 1fr}},
+        children: [connector, card],
 
-        header {
-          avatar {
-            glyph {
-              contents: claudeIcon
+        connector = frame {
+          width: 32px,
+          height: 100%,
+          children: elbow,
+
+          elbow = frame {
+            left: 14px,
+            top: -12px,
+            width: 18px,
+            height: 26px,
+            border: {
+              color: opacity(c.ink.tertiary, 36%),
+              width: l.size.rule,
+              sides: [.bottom, .left]
+            }
+          }
+        }
+
+        card = frame : messages.dispatchCard {
+          meta: {
+            card: "agent-start",
+            dispatchId: "navigation",
+            source: "sessionWorkers",
+            state: "working"
+          },
+          width: 100%,
+
+          header {
+            avatar {
+              glyph {
+                contents: claudeIcon
+              }
+            }
+
+            name {
+              contents: "Reed"
+            }
+
+            time {
+              contents: "14:31"
             }
           }
 
-          name {
-            contents: "Reed"
+          task {
+            contents: "Test keyboard navigation."
           }
 
-          time {
-            contents: "14:31"
+          progress {
+            contents: "Checking keyboard focus."
           }
-        }
-
-        task {
-          contents: "Test keyboard navigation."
-        }
-
-        progress {
-          contents: "Checking keyboard focus."
         }
       }
 
       provider = frame : messages.subagentHead {
-        width: 100%,
+        width: 564px,
         display: .none
       }
 
@@ -199,7 +283,7 @@ export companionWorkers = frame : main.companionMain {
       }
 
       reply = frame : messages.assistantMessageRow {
-        width: 100%,
+        width: 564px,
 
         detail {
           display: .none
@@ -211,7 +295,7 @@ export companionWorkers = frame : main.companionMain {
       }
 
       receipt = frame : messages.turnReceipt {
-        width: 100%,
+        width: 564px,
 
         result {
           contents: "Completed in 18s · 14:31"
@@ -323,10 +407,10 @@ export companionWorkerView = frame : companionWorkers {
         ),
         remove(companionWorkers.workerSheet.conversationStream.report),
         remove(companionWorkers.workerSheet.conversationStream.provider),
-        remove(companionWorkers.workerSheet.conversationStream.atlas),
         remove(companionWorkers.workerSheet.conversationStream.reed),
-        remove(companionWorkers.workerSheet.conversationStream.request),
-        remove(companionWorkers.workerSheet.conversationStream.mira)
+        remove(companionWorkers.workerSheet.conversationStream.atlas),
+        remove(companionWorkers.workerSheet.conversationStream.mira),
+        remove(companionWorkers.workerSheet.conversationStream.request)
       ],
 
       receipt {
@@ -410,22 +494,6 @@ export companionWorkerView = frame : companionWorkers {
         }
       }
     }
-
-    now {
-      words {
-        verb {
-          contents: "Running"
-        }
-
-        target {
-          contents: "swift test --filter HistoryLoadTests"
-        }
-      }
-
-      elapsed {
-        contents: "0:31"
-      }
-    }
   }
 
   steer = frame : composer.composerStreamingEmpty {
@@ -488,11 +556,7 @@ export companionWorkerViewDone = frame : companionWorkerView {
       }
 
       @with-variant(activity.activityStackLong)
-      steps {
-        summary {
-          contents: "24 steps · 3m 48s"
-        }
-      }
+      steps {}
     }
 
     @with-variant(headers.sheetHeaderWorkerDone)
@@ -559,12 +623,6 @@ export companionWorkerViewReadOnly = frame : companionWorkerView {
       reply {
         summary {
           contents: "The build passed on lab-1 with no warnings."
-        }
-      }
-
-      steps {
-        summary {
-          contents: "8 steps · 6m 8s"
         }
       }
 
@@ -642,26 +700,34 @@ export companionWorkersAttention = frame : companionWorkers {
         }
       }
 
-      @with-variant(messages.dispatchQuestion)
-      atlas {}
+      atlas {
+        @with-variant(messages.dispatchQuestion)
+        card {}
+      }
 
       mira {
-        progress {
-          fill[0].color: c.ink.primary,
-          contents: "Can I run the UI tests on this Mac?",
-          font-style: "Medium"
-        }
+        card {
+          progress {
+            fill[0].color: c.ink.primary,
+            contents: "Can I run the UI tests on this Mac?",
+            font-style: "Medium"
+          }
 
-        meta: {dispatchId: "restore", pendingQuestion: .true, state: "working"},
+          meta: {
+            dispatchId: "restore",
+            pendingQuestion: .true,
+            state: "working"
+          },
 
-        header {
-          live {
-            label {
-              contents: "Needs You"
+          header {
+            live {
+              label {
+                contents: "Needs You"
+              }
+
+              @with-variant(dots.statusDotNeedsYou)
+              mark {}
             }
-
-            @with-variant(dots.statusDotNeedsYou)
-            mark {}
           }
         }
       }
@@ -719,8 +785,16 @@ export companionWorkersCleared = frame : companionWorkers {
         display: .visible
       }
 
-      @with-variant(messages.dispatchCompleted)
-      atlas {}
+      atlas {
+        @with-variant(messages.dispatchCompleted)
+        card {}
+
+        connector {
+          spine {
+            display: .none
+          }
+        }
+      }
 
       mira {
         display: .none
@@ -850,12 +924,6 @@ export companionProviderOnly = frame : companionWorkers {
         }
       }
 
-      steps {
-        summary {
-          contents: "8 steps · 22s"
-        }
-      }
-
       request {
         bubble {
           msgText {
@@ -878,14 +946,20 @@ export stickyWorkerSummary = frame : notch.stickyPanel {
   sheet {
     composerDock {
       composer {
-        draft {
-          contents: "Compare the slowest run with main."
+        inputBox {
+          inputRow {
+            placeholderText {
+              contents: "Compare the slowest run with main."
+            }
+          }
         }
       }
     }
 
     conversation {
-      overrides: [insert(approvals, after = notch.stickyConversation.answer)],
+      overrides: [
+        insert(approvals, after = notch.stickyPanel.sheet.conversation.answer)
+      ],
 
       steps {
         display: .none
@@ -901,28 +975,32 @@ export stickyWorkerSummary = frame : notch.stickyPanel {
 
       question {
         bubble {
-          words {
+          msgText {
             contents: "Check scroll restoration and load times."
           }
         }
       }
 
       answer {
-        contents: "Mira needs to run the UI tests. Atlas needs to save a trace."
+        detail {
+          contents: "Mira needs to run the UI tests. Atlas needs to save a trace."
+        }
       }
     }
 
     header {
-      identity {
-        title {
-          contents: "Story Table"
+      titleCluster {
+        sessionCluster {
+          sessionTitle {
+            contents: "Story Table"
+          }
         }
       }
     }
   }
 
   approvals = frame {
-    width: 100%,
+    width: 332px,
     height: 44px,
     layout: {
       grid: {
@@ -958,12 +1036,12 @@ export stickyWorkerSummary = frame : notch.stickyPanel {
       height: 28px,
       min-width: 24px,
       padding-top: 0px,
-      padding-left: 12px,
+      padding-left: 10px,
       padding-bottom: 0px,
-      padding-right: 12px,
+      padding-right: 10px,
 
       label {
-        contents: "Open Full Window",
+        contents: "Open Window",
         font-size: n.typeSize.label,
         line-height: n.lineHeight.label
       }

@@ -21,35 +21,23 @@ export surface = tokens {
   sheet-hover: rgb(93.7255%, 94.902%, 97.2549%),
   pill-bg: rgb(98.4314%, 98.8235%, 100%, 82%),
   notch-glass: pill-bg,
-  pill-idle-bg: rgb(96.8627%, 97.6471%, 99.2157%, 72%),
-  pill-needs-you-bg: rgb(100%, 97.6%, 93.7%, 76%),
   // A group held during reorder. Lighter than the sidebar and its landing slot in both appearances.
   lift: rgb(98.5%, 99%, 100%),
   segment-track: rgb(6%, 11%, 23%, 7%),
   segment-thumb: rgb(100%, 100%, 100%, 76%),
-  // The notch keeps a fixed dark surface in both appearances. The terminal has its own group below.
+  // Fixed dark surfaces for the hardware camera housing and dark preview badges.
   notch-bg: rgb(2.7451%, 3.1373%, 4.3137%),
-  notch-card: rgb(8.2353%, 9.0196%, 11.3725%),
-  notch-border: rgb(100%, 100%, 100%, 14%),
   notch-ink: rgb(96.0784%, 96.8627%, 98.0392%),
-  notch-muted: rgb(96.0784%, 96.8627%, 98.0392%, 56%),
   notch-camera: rgb(8.2353%, 9.4118%, 12.549%),
-  notch-done-soft: rgb(18.8235%, 81.9608%, 34.5098%, 18%),
-  notch-done-ink: rgb(18.8235%, 81.9608%, 34.5098%),
-  notch-needs-you-bg: rgb(100%, 62.3529%, 3.9216%),
-  notch-needs-you-ink: rgb(5.8824%, 6.2745%, 8.2353%),
   // Panels stay readable over a black terminal. panelLens adds 8% behind this pass,
   // for an effective 94.5% base under every menu, hover list and picker.
   popover: rgb(98.8235%, 99.2157%, 99.6078%, 94%),
   scrim: rgb(5.8824%, 9.0196%, 16.4706%, 20%),
-  terminal-bg: rgb(96.0784%, 97.0588%, 98.4314%),
   // macOS desktop atmospheric backdrop tint
   backdrop-top: rgb(86.2745%, 89.4118%, 94.5098%),
   backdrop-bottom: rgb(92.1569%, 91.3725%, 94.1176%),
   menubar: rgb(97.2549%, 98.0392%, 99.2157%, 74%),
   shell-light: rgb(97%, 99%, 100%, 89%),
-  shell-base: rgb(91%, 90.5%, 96.5%, 80%),
-  drawer: rgb(93%, 95%, 98.5%, 67%),
   lens: rgb(90%, 93%, 98%, 53%),
   lens-active: rgb(67%, 74%, 85%, 37%),
   lens-raised: rgb(100%, 100%, 100%, 67%),
@@ -89,18 +77,12 @@ export border = tokens {
 export accent = tokens {
   // macOS 26 Liquid Glass Monochrome Ink Accent (color reserved strictly for live semantic signals!)
   primary: rgb(8.2353%, 9.0196%, 11.3725%),
-  primary-hover: rgb(16.4706%, 18.0392%, 21.9608%),
   primary-soft: rgb(8.2353%, 9.0196%, 11.3725%, 5.5%),
   primary-border: rgb(8.2353%, 9.0196%, 11.3725%, 14%),
   // Activity uses amber. Success and terminal output colors are for content only.
   running: needs-you,
-  running-halo: needs-you-border,
   done: rgb(4.3137%, 63.1373%, 41.5686%),
-  done-halo: rgb(4.3137%, 63.1373%, 41.5686%, 20%),
   done-soft: rgb(4.3137%, 63.1373%, 41.5686%, 10%),
-  terminal-active: rgb(4.3137%, 63.1373%, 41.5686%),
-  terminal-halo: rgb(4.3137%, 63.1373%, 41.5686%, 20%),
-  terminal-soft: rgb(4.3137%, 63.1373%, 41.5686%, 10%),
   needs-you: rgb(87.8431%, 48.2353%, 0%),
   needs-you-soft: rgb(87.8431%, 48.2353%, 0%, 9.5%),
   needs-you-border: rgb(87.8431%, 48.2353%, 0%, 22%),
@@ -121,7 +103,6 @@ export accent = tokens {
   quota-warn: rgb(82.7451%, 47.0588%, 5.8824%, 82%),
   quota-warn-ink: rgb(53%, 27%, 0%),
   quota-critical: rgb(80%, 13%, 12%, 88%),
-  quota-critical-ink: rgb(67%, 8%, 8%),
   // Code diff semantics (used strictly inside diff blocks)
   diff-add-bg: rgb(8.6275%, 63.9216%, 29.0196%, 10%),
   diff-add-ink: rgb(8.2353%, 50.1961%, 23.9216%),

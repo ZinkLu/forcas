@@ -9,20 +9,17 @@ import "resources/assets/port-globe.svg" as globe
 import "controls/sidebar-row.elyx" as rows
 import "resources/assets/more-dots.svg" as more
 import "controls/sidebar-subrow.elyx" as subrows
-import "resources/assets/terminal.svg" as run
 import "blocks/sidebar.elyx" as sidebarBlock
-import "resources/assets/file-text.svg" as read
-import "resources/assets/search.svg" as search
+import "blocks/activity-stack.elyx" as activity
+import "resources/assets/chevron-down.svg" as down
+import "blocks/message-cards.elyx" as messages
 import "blocks/file-drawer.elyx" as editors
 import "resources/assets/layers-summary.svg" as layers
 import "resources/assets/panel-right.svg" as panelRight
-import "resources/assets/chevron-right.svg" as next
-import "resources/assets/chevron-down.svg" as down
 import "resources/assets/shield.svg" as shield
 import "blocks/right-drawer-tree.elyx" as trees
 import "blocks/bot-items-drawer.elyx" as items
 import "blocks/bot-item-detail.elyx" as pages
-import "resources/assets/sparkles.svg" as thought
 import "resources/assets/paperclip.svg" as clip
 import "resources/assets/send-up.svg" as sendUp
 
@@ -324,93 +321,33 @@ export companionDrawerBotFiles = frame {
       padding: [16px, 16px, 20px],
       children: [asked, steps, answer],
 
-      asked = frame {
+      asked = frame : messages.userMessageRow {
+        doc: .nil,
         width: 100%,
-        layout: {stack: {justify-content: .end}},
-        children: bubble,
 
-        bubble = frame {
-          layout: {stack: {}},
-          fill: c.surface.sheet-hover,
-          corner-radius: l.radius.card,
-          padding: [8px, 12px],
-          children: words,
+        bubble {
+          pillMeta {
+            display: .none
+          }
 
-          words = text {
-            fill: c.ink.primary,
-            contents: "What is left before the release?",
-            font-size: n.typeSize.body,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: 1.5385,
-            vertical-align: .center
+          msgText {
+            contents: "What is left before the release?"
           }
         }
       }
 
       steps = frame {
-        width: 100%,
+        width: 572px,
         layout: {stack: {}},
         children: strip,
 
-        strip = frame {
-          height: l.size.subrow-h,
-          layout: {stack: {align-items: .center, item-gap: 8px}},
-          fill: c.surface.sheet-subtle,
-          corner-radius: l.radius.sm,
-          padding: [0px, 8px],
-          children: [s1, s2, s3, s4, total, opens],
-
-          s1 = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.ink.secondary,
-            contents: thought
-          }
-
-          s2 = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.ink.secondary,
-            contents: read
-          }
-
-          s3 = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.ink.secondary,
-            contents: search
-          }
-
-          s4 = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.ink.secondary,
-            contents: run
-          }
-
-          total = text {
-            fill: c.ink.secondary,
-            contents: "4 steps · 21s",
-            font-size: n.typeSize.label,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.label,
-            font-features: .tabular-figures,
-            vertical-align: .center
-          }
-
-          opens = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.ink.tertiary,
-            contents: next
-          }
+        strip = frame : activity.activityStackShort {
+          doc: .nil
         }
       }
 
       answer = text {
-        width: 100%,
+        width: 572px,
         fill: c.ink.primary,
         contents: "The scroll fix is ready, and you choose what ships with it today. Two workers are still checking that a resumed chat keeps its place.",
         font-size: n.typeSize.body,
@@ -614,41 +551,6 @@ export companionDrawerBotNeedsYou = frame : companionDrawerBotFiles {
     width: 100%,
     height: 100%
   }
-}
-
-@with-context(appearance="dark")
-export companionDrawerProjectDark = frame : companionDrawerProject {
-  doc: .nil,
-  left: 320px,
-  top: 856px
-}
-
-@with-context(appearance="dark")
-export companionDrawerBotFilesDark = frame : companionDrawerBotFiles {
-  doc: .nil,
-  left: 1720px,
-  top: 856px
-}
-
-@with-context(appearance="dark")
-export companionDrawerBotItemsDark = frame : companionDrawerBotItems {
-  doc: .nil,
-  left: 3120px,
-  top: 856px
-}
-
-@with-context(appearance="dark")
-export companionDrawerBotItemDark = frame : companionDrawerBotItem {
-  doc: .nil,
-  left: 4520px,
-  top: 856px
-}
-
-@with-context(appearance="dark")
-export companionDrawerBotNeedsYouDark = frame : companionDrawerBotNeedsYou {
-  doc: .nil,
-  left: 5920px,
-  top: 856px
 }
 
 // Finder actions exist only for files on this Mac. The menu sits 4 pt below its row.
@@ -858,32 +760,4 @@ export companionDrawerRemoteTransfers = frame : companionDrawerRemoteMenu {
       width: 100%
     }
   }
-}
-
-@with-context(appearance="dark")
-export companionDrawerFinderDark = frame : companionDrawerFinder {
-  doc: .nil,
-  left: 320px,
-  top: 2408px
-}
-
-@with-context(appearance="dark")
-export companionDrawerRemoteMenuDark = frame : companionDrawerRemoteMenu {
-  doc: .nil,
-  left: 1720px,
-  top: 2408px
-}
-
-@with-context(appearance="dark")
-export companionDrawerRemoteDropDark = frame : companionDrawerRemoteDrop {
-  doc: .nil,
-  left: 3120px,
-  top: 2408px
-}
-
-@with-context(appearance="dark")
-export companionDrawerRemoteTransfersDark = frame : companionDrawerRemoteTransfers {
-  doc: .nil,
-  left: 4520px,
-  top: 2408px
 }

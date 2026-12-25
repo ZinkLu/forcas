@@ -20,14 +20,15 @@ export overTerminalLaunch = frame : terminal.terminalMinimalProjectRunning {
   meta: {contrast: "4.5:1 or higher for every label", panelOpacity: 0.94},
   left: 320px,
   top: 80px,
-  connections[0]: .nil,
-  overrides: [insert(create, after = terminal.terminalMinimalProjectIdle.popup)],
+  overrides: [
+    insert(create, after = terminal.terminalMinimalProjectRunning.popup)
+  ],
 
   leftRail {
     level1Stack {
       addBtn {
-        border[0].color: c.accent.primary-border,
         fill[0].color: c.surface.lens-active,
+        border[0].color: c.accent.primary-border,
 
         glyph {
           fill[0].color: c.ink.primary
@@ -70,8 +71,9 @@ export overTerminalProjects = frame : terminal.terminalMinimalProjectRunning {
   meta: {contrast: "4.5:1 or higher for every label", panelOpacity: 0.94},
   left: 1380px,
   top: 80px,
-  connections[0]: .nil,
-  overrides: [insert(create, after = terminal.terminalMinimalProjectIdle.popup)],
+  overrides: [
+    insert(create, after = terminal.terminalMinimalProjectRunning.popup)
+  ],
 
   popup {
     wtNotchBlock {
@@ -134,7 +136,7 @@ export overTerminalHosts = frame : terminal.terminalMinimalHostRunning {
   left: 2440px,
   top: 80px,
   connections[0]: .nil,
-  overrides: [insert(create, after = terminal.terminalMinimalHostIdle.popup)],
+  overrides: [insert(create, after = terminal.terminalMinimalHostRunning.popup)],
 
   leftRail {
     level1Stack {
@@ -169,7 +171,9 @@ export overTerminalUsage = frame : terminal.terminalMinimalHostRunning {
   left: 3500px,
   top: 80px,
   connections[0]: .nil,
-  overrides: [insert(tooltip, after = terminal.terminalMinimalHostIdle.popup)],
+  overrides: [
+    insert(tooltip, after = terminal.terminalMinimalHostRunning.popup)
+  ],
 
   leftRail {
     bottomActions {

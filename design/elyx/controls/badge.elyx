@@ -143,62 +143,6 @@ export usageRailItem = frame : usageItem {
   }
 }
 
-export statusPillRunning = frame {
-  left: 40px,
-  top: 280px,
-  height: lengthTokens.size.chip-h,
-  layout: {
-    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-  },
-  fill: colorTokens.accent.primary-soft,
-  corner-radius: lengthTokens.radius.pill,
-  padding: [0px, 8px],
-  children: [dot, statusText],
-
-  dot = frame : dots.statusDotRunning {}
-
-  statusText = text {
-    fill: colorTokens.accent.primary,
-    contents: "Working",
-    font-size: numTokens.typeSize.micro,
-    font-family: fontTokens.family.ui,
-    font-style: "Medium",
-    line-height: numTokens.lineHeight.micro,
-    align: .center,
-    vertical-align: .center
-  }
-}
-
-export statusPillNeedsYou = frame {
-  left: 180px,
-  top: 280px,
-  height: lengthTokens.size.chip-h,
-  layout: {
-    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-  },
-  fill: colorTokens.accent.needs-you-soft,
-  border: {
-    color: colorTokens.accent.needs-you-border,
-    width: lengthTokens.size.hairline
-  },
-  corner-radius: lengthTokens.radius.pill,
-  padding: [0px, 8px],
-  children: [dot, statusText],
-
-  dot = frame : dots.statusDotNeedsYou {}
-
-  statusText = text {
-    fill: colorTokens.ink.primary,
-    contents: "Needs You",
-    font-size: numTokens.typeSize.micro,
-    font-family: fontTokens.family.ui,
-    font-style: "Medium",
-    line-height: numTokens.lineHeight.micro,
-    align: .center,
-    vertical-align: .center
-  }
-}
-
 // An 8 pt slot shared by all marks. It overhangs an avatar by 2 pt at the lower right.
 @variants(railBadgeWorking, railBadgeNeedsYou, railBadgeUnread)
 export railBadge = frame {

@@ -1,0 +1,286 @@
+import "screens/companion-activity.elyx" as activityScreen
+import "screens/companion-needs-you.elyx" as needsScreen
+import "screens/companion-workers.elyx" as workerScreens
+import "screens/chat-agent-detail.elyx" as agentDetail
+import "screens/companion-harness.elyx" as harnessScreen
+import "screens/preview-window.elyx" as previewScreen
+
+file {
+  draw-connections: .true
+}
+
+// Thematic flow: ChatUI Protocol — Activity Stack, 3-card tether whitelist, 28 px avatar gutter,
+// Needs You & Human answer receipt bubble, Workers, Subagents, Harness switcher & Preview window.
+// Row 1: Activity Stack (3-card whitelist + folded errors, hover, per-step hover, chronological expand, live)
+activityLinked = frame : activityScreen.companionActivityLinked {
+  left: 320px,
+  top: 80px,
+  connections[0].label: "Hover strip",
+  connections[0].target: activityHover,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        linked {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+activityHover = frame : activityScreen.companionActivityHover {
+  left: 1620px,
+  top: 80px,
+  connections[0].label: "Hover glyph",
+  connections[0].target: activityStep,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        trail {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+activityStep = frame : activityScreen.companionActivityStep {
+  left: 2920px,
+  top: 80px,
+  connections[0].label: "Click strip",
+  connections[0].target: activityOpen,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        trail {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+activityOpen = frame : activityScreen.companionActivityOpen {
+  left: 4220px,
+  top: 80px,
+  connections[0].label: "Live turn",
+  connections[0].target: activityLive
+}
+
+activityLive = frame : activityScreen.companionActivityLive {
+  left: 5520px,
+  top: 80px
+}
+
+// Row 2: Needs You permissions, Bot Task Items, Human reply receipt bubble & Worker approvals
+needsYouApproval = frame : needsScreen.companionNeedsYou {
+  left: 320px,
+  top: 1040px,
+  connections[0].label: "Task item",
+  connections[0].target: taskItemPending
+}
+
+taskItemPending = frame : needsScreen.companionTaskItem {
+  left: 1620px,
+  top: 1040px,
+  connections[0].label: "Choose option",
+  connections[0].target: taskItemChosen,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        item {
+          options {
+            o2 {
+              connections[0]: .nil
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+taskItemChosen = frame : needsScreen.companionTaskItemChosen {
+  left: 2920px,
+  top: 1040px,
+  connections[0].label: "Submit",
+  connections[0].target: taskItemAnswered,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        item {
+          options {
+            o2 {
+              connections[0]: .nil
+            }
+          }
+
+          footer {
+            actions {
+              submit {
+                connections[0]: .nil
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+taskItemAnswered = frame : needsScreen.companionTaskItemAnswered {
+  left: 4220px,
+  top: 1040px,
+  connections[0].label: "Worker approvals",
+  connections[0].target: workerApprovals
+}
+
+workerApprovals = frame : needsScreen.companionWorkerApprovals {
+  left: 5520px,
+  top: 1040px
+}
+
+// Row 3: Workers roster, Worker view, Keep Open countdown, Failed callback & Provider Subagent detail
+workersRoster = frame : workerScreens.companionWorkersOpen {
+  left: 320px,
+  top: 2000px,
+  connections[0].label: "Open worker",
+  connections[0].target: workerChatView,
+
+  workerSheet {
+    sheetTopBar {
+      actionCluster {
+        workersTrigger {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+
+  workersList {
+    atlas {
+      connections[0]: .nil
+    }
+  }
+}
+
+workerChatView = frame : workerScreens.companionWorkerView {
+  left: 1620px,
+  top: 2000px,
+  connections[0].label: "Finished",
+  connections[0].target: workerDoneCountdown,
+
+  workerSheet {
+    sheetTopBar {
+      actionCluster {
+        workersTrigger {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+workerDoneCountdown = frame : workerScreens.companionWorkerViewDone {
+  left: 2920px,
+  top: 2000px,
+  connections[0].label: "Failure",
+  connections[0].target: workerFailed,
+
+  workerSheet {
+    sheetTopBar {
+      actionCluster {
+        workersTrigger {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+workerFailed = frame : workerScreens.companionWorkerFailed {
+  left: 4220px,
+  top: 2000px,
+  connections[0].label: "Subagent",
+  connections[0].target: subagentDetail,
+
+  workerSheet {
+    sheetTopBar {
+      actionCluster {
+        workersTrigger {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+subagentDetail = frame : agentDetail.chatAgentDetail {
+  left: 5520px,
+  top: 2000px,
+
+  conversation {
+    workerSheet {
+      conversationStream {
+        provider {
+          connections[0]: .nil
+        }
+      }
+    }
+  }
+}
+
+// Row 4: Harness switcher & standalone Preview window
+harnessOpen = frame : harnessScreen.companionHarnessOpen {
+  left: 320px,
+  top: 2960px,
+  connections[0].label: "Stage next",
+  connections[0].target: harnessStaged,
+
+  panel {
+    agentGrid {
+      claude {
+        connections[0]: .nil
+      }
+    }
+  }
+}
+
+harnessStaged = frame : harnessScreen.companionHarnessStaged {
+  left: 1620px,
+  top: 2960px,
+  connections[0].label: "Main Chat confirm",
+  connections[0].target: harnessConfirm,
+
+  panel {
+    agentGrid {
+      claude {
+        connections[0]: .nil
+      }
+    }
+  }
+}
+
+harnessConfirm = frame : harnessScreen.companionHarnessConfirm {
+  left: 2920px,
+  top: 2960px,
+  connections[0].label: "Open preview",
+  connections[0].target: previewBesideChat
+}
+
+previewBesideChat = frame : previewScreen.previewBesideChat {
+  left: 4220px,
+  top: 2960px,
+  connections[0].label: "Preview window",
+  connections[0].target: previewWindow
+}
+
+previewWindow = frame : previewScreen.previewWindow {
+  left: 6580px,
+  top: 2960px
+}
