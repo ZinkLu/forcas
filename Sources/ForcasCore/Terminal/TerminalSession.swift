@@ -97,15 +97,26 @@ public final class TerminalSession: ObservableObject {
     return recentDirectories.first(where: { $0.0.isSameProcess(as: terminal) })?.1 ?? TerminalLiveState()
   }
 
-  /// Rotate through visible rows in bounded batches so a large host cannot monopolize inspection.
-  func inspectionBatch(_ rows: [OrcaTerminal], priority: OrcaTerminal?) -> [OrcaTerminal] {
-    let limit = 6
+  /// Rotate through visible rows in bounded batches so a large host cannot monopolize inspection,
+  /// prioritizing uninspected terminals first so newly visible Projects terminals resolve immediately.
+  func inspectionBatch(
+    _ rows: [OrcaTerminal], priority: OrcaTerminal?, uninspected: Set<String> = []
+  ) -> [OrcaTerminal] {
+    let limit = 12
     var batch = Array(rows.filter { priority?.isSameProcess(as: $0) == true }.prefix(1))
     let remaining = rows.filter { priority?.isSameProcess(as: $0) != true }
     guard !remaining.isEmpty else { return batch }
-    let count = min(limit - batch.count, remaining.count)
-    for index in 0..<count { batch.append(remaining[(inspectOffset + index) % remaining.count]) }
-    inspectOffset = (inspectOffset + count) % remaining.count
+    if !uninspected.isEmpty {
+      for row in remaining where batch.count < limit && uninspected.contains(row.id) {
+        batch.append(row)
+      }
+    }
+    let rotated = remaining.filter { row in !batch.contains(where: { $0.isSameProcess(as: row) }) }
+    guard !rotated.isEmpty, batch.count < limit else { return batch }
+    let count = min(limit - batch.count, rotated.count)
+    let start = inspectOffset % rotated.count
+    for index in 0..<count { batch.append(rotated[(start + index) % rotated.count]) }
+    inspectOffset = (start + count) % rotated.count
     return batch
   }
 

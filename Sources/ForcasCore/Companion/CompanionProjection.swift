@@ -184,8 +184,12 @@ extension CompanionStore {
       if let tty = tab.terminal, tty.connected {
         let current = inventories[source.id]?.first { $0.isSameProcess(as: tty) }
         if inventories[source.id] != nil && current == nil { return nil }
+        // Cached tab snapshots can outlive an exited TUI agent; once fresh terminal.list clears
+        // agentIdentity, do not resurrect the stale tab-level agent.
+        let tabAgent =
+          (tty.agentIdentity != nil && current != nil && current?.agentIdentity == nil) ? nil : tab.agent
         return terminalRow(
-          route, tty: current ?? tty, source: source.id, agent: tab.agent, worktree: tree.workspace.path)
+          route, tty: current ?? tty, source: source.id, agent: tabAgent, worktree: tree.workspace.path)
       }
       return nil
     }

@@ -53,31 +53,25 @@ public struct TerminalLiveState: Equatable, Sendable {
     agent: String?, worktree: String?
   ) -> CompanionRow {
     let atPrompt = phase == .prompt || phase == .finished
-    let idle = atPrompt || (phase == .unknown && inspection?.idle == true)
+    let shellAtPrompt =
+      phase == .unknown && inspection?.work != .running
+      && inspection?.command.map(CommandIcons.isShell) == true
+    let idle = atPrompt || (phase == .unknown && inspection?.idle == true) || shellAtPrompt
     let detectedAgent = idle ? nil : terminal.agentIdentity ?? agent
     let foreground = inspection?.idle == true ? nil : inspection?.command
     let process = idle ? nil : command ?? foreground ?? detectedAgent
     let enriched = terminal.withMetadata(title: title, directory: directoryPath, command: process)
     let name = CommandIcons.title(enriched, worktree: worktree)
     let known = CommandIcons.name(process, detectedAgent: command == nil ? detectedAgent : nil)
-    let running = !idle && (phase == .running || inspection?.work == .running || known != "terminal")
-    let icon = running && known == "terminal" ? Self.utilityIcon(process == nil ? "" : name) : known
+    let utility = process.flatMap(CommandIcons.utility)
+    let running =
+      !idle
+      && (phase == .running || inspection?.work == .running || known != "terminal" || utility != nil)
+    let icon = running && known == "terminal" ? (utility ?? "code-2") : known
     // The session picker prefers row.agent over row.icon. Keep both projections in sync
     // when a shell starts a new foreground command before Orca refreshes its agent identity.
     return CompanionRow(
       id, title: name, icon: .asset(icon), activity: running ? .working : .idle,
       agent: CommandIcons.agent(icon))
-  }
-
-  private static func utilityIcon(_ name: String) -> String {
-    switch name.lowercased() {
-    case "vi", "vim", "nvim", "nano", "emacs", "hx", "micro": "pencil"
-    case "fzf", "fd", "find", "ag": "search"
-    case "ssh", "mosh", "sftp", "scp": "server"
-    case "curl", "wget", "http": "globe"
-    case "psql", "sqlite3", "mysql", "redis-cli": "database"
-    case "make", "cmake", "ninja", "just": "wrench"
-    default: "code-2"
-    }
   }
 }

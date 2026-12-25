@@ -129,9 +129,26 @@ public enum CommandIcons {
     return id
   }
 
+  /// Generic interpreter/runtime executables that commonly host a TUI agent process.
+  /// Live agent identity overrides these runtimes, while explicit non-runtime commands
+  /// (e.g. swift, docker, vite, git, vim, another agent) retain their own program icon.
+  private static let agentRuntimes: Set<String> = [
+    "node", "nodejs", "bun", "bunx", "deno", "npx", "tsx",
+    "python", "python3", "python2", "uv", "uvx", "electron", "mainthread"
+  ]
+
+  private static func isAgentRuntime(_ name: String) -> Bool {
+    agentRuntimes.contains(name) || name.hasPrefix("python3.")
+  }
+
+  private static let commandWrappers: Set<String> = [
+    "sudo", "command", "exec", "env", "time", "nohup", "nice", "arch", "caffeinate"
+  ]
+
   public static func name(_ command: String?, detectedAgent: String? = nil) -> String {
-    if let provider = agent(detectedAgent) { return provider }
-    guard let command else { return "terminal" }
+    let provider = agent(detectedAgent)
+    guard let command else { return provider ?? "terminal" }
+    if isShell(command) { return "terminal" }
     let parts = command.split(whereSeparator: \.isWhitespace)
     for (index, part) in parts.enumerated() {
       if part.contains("=") || part.hasPrefix("-") { continue }
@@ -151,11 +168,12 @@ public enum CommandIcons {
         let package = parts.dropFirst(index + 1).first(where: { !$0.hasPrefix("-") })
       {
         let tool = package.split(separator: "/").last?.split(separator: "@").first
-        if let tool, let provider = agent(String(tool)) { return provider }
+        if let tool, let explicit = agent(String(tool)) { return explicit }
       }
-      if let provider = agent(name) { return provider }
+      if let explicit = agent(name) { return explicit }
+      if isAgentRuntime(name), let provider { return provider }
       switch name {
-      case "sudo", "command", "exec", "env", "time", "nohup", "nice", "arch", "caffeinate": continue
+      case let wrapper where commandWrappers.contains(wrapper): continue
       case "swift", "swiftc", "xcodebuild", "xcrun": return "swift"
       case "docker", "docker-compose", "kubectl", "helm", "podman": return "docker"
       case "vite", "vitest": return "vite"
@@ -170,10 +188,43 @@ public enum CommandIcons {
       case "bun", "bunx": return "bun"
       case "deno": return "deno"
       case "tsc": return "typescript"
-      default: return name.hasPrefix("python3.") ? "python" : "terminal"
+      default:
+        if name.hasPrefix("python3.") { return "python" }
+        if shells.contains(name) || utilityIcon(for: name) != nil { return "terminal" }
+        return provider ?? "terminal"
       }
     }
-    return "terminal"
+    return provider ?? "terminal"
+  }
+
+  static func utility(_ command: String) -> String? {
+    for part in command.split(whereSeparator: \.isWhitespace) {
+      if part.contains("=") || part.hasPrefix("-") { continue }
+      let name = (String(part) as NSString).lastPathComponent.lowercased()
+      if commandWrappers.contains(name) { continue }
+      return utilityIcon(for: name)
+    }
+    return nil
+  }
+
+  private static func utilityIcon(for name: String) -> String? {
+    switch name {
+    case "vi", "vim", "nvim", "nano", "emacs", "hx", "micro": "pencil"
+    case "fzf", "fd", "find", "ag": "search"
+    case "ssh", "mosh", "sftp", "scp": "server"
+    case "curl", "wget", "http": "globe"
+    case "psql", "sqlite3", "mysql", "redis-cli": "database"
+    case "make", "cmake", "ninja", "just": "wrench"
+    default: nil
+    }
+  }
+
+  static func isShell(_ command: String) -> Bool {
+    let parts = command.split(whereSeparator: \.isWhitespace)
+    guard parts.count == 1, let first = parts.first else { return false }
+    let raw = (String(first) as NSString).lastPathComponent.lowercased()
+    let normalized = raw.hasPrefix("-") ? String(raw.dropFirst()) : raw
+    return shells.contains(normalized)
   }
 
   private static let shells: Set<String> = [

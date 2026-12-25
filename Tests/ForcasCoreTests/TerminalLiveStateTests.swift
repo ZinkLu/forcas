@@ -136,4 +136,50 @@ final class TerminalLiveStateTests: XCTestCase {
     XCTAssertEqual(current().icon, .asset("terminal"))
     XCTAssertEqual(current().title, "vim")
   }
+
+  func testExplicitForegroundCommandsAndIdleShellsOverrideStaleAgentIdentity() throws {
+    let terminal = try XCTUnwrap(
+      OrcaTerminal([
+        "handle": "t", "worktreeId": "w", "executionHostId": "local", "ptyId": "pty",
+        "incarnationId": "i", "connected": true, "worktreePath": "/home/dev/vim", "agentIdentity": "codex"
+      ]))
+    let state = TerminalLiveState()
+    func project(_ process: [String: JSONValue]) -> CompanionRow {
+      let reading = TerminalForeground(["process": .object(process)], terminal: terminal)
+      return state.row(
+        .worktree(source: "local", key: terminal.workspace, tab: .handle("t")),
+        terminal: terminal, inspection: reading, agent: "codex", worktree: "/home/dev/vim")
+    }
+    let commands: [(String, String, String?)] = [
+      ("swift", "swift", nil),
+      ("pnpm", "nodedotjs", nil),
+      ("vite", "vite", nil),
+      ("docker", "docker", nil),
+      ("git", "branch", nil),
+      ("htop", "activity", nil),
+      ("vim", "pencil", nil),
+      ("make", "wrench", nil),
+      ("ssh", "server", nil),
+      ("psql", "database", nil),
+      ("claude", "claude", "claude"),
+      ("node", "codex", "codex")
+    ]
+    for (command, expectedIcon, expectedAgent) in commands {
+      let row = project(["foregroundProcess": .string(command), "runningWork": "running"])
+      XCTAssertEqual(row.icon, .asset(expectedIcon), command)
+      XCTAssertEqual(row.agent, expectedAgent, command)
+    }
+    // Linux/SSH shells without proven-idle still report the shell process with unverifiable work.
+    for shell in ["zsh", "-zsh", "/bin/bash", "fish"] {
+      let idle = project(["foregroundProcess": .string(shell)])
+      XCTAssertEqual(idle.icon, .asset("terminal"), shell)
+      XCTAssertNil(idle.agent, shell)
+      XCTAssertEqual(idle.activity, .idle, shell)
+      XCTAssertEqual(idle.title, "vim", shell)
+    }
+    // A running shell without an explicit command must not treat the worktree folder name ("vim") as a command.
+    let shellRunning = project(["foregroundProcess": "zsh", "runningWork": "running"])
+    XCTAssertEqual(shellRunning.icon, .asset("code-2"))
+    XCTAssertEqual(shellRunning.title, "vim")
+  }
 }
