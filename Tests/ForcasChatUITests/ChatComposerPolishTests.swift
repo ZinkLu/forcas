@@ -555,4 +555,197 @@ extension ChatComposerPolishTests {
     try await wait { dismiss == nil }
     XCTAssertNil(dismiss)
   }
+
+  @MainActor
+  func testNewlineShortcutsInsertPlainLFWithoutLeadingSpaceOrHeightDoubleCount() throws {
+    _ = NSApplication.shared
+    let handle = ComposerEditorHandle()
+    var input = ""
+    var keys: [ComposerKey] = []
+    let field = ComposerEditor(
+      text: Binding(get: { input }, set: { input = $0 }), handle: handle, editable: true,
+      placeholder: "",
+      onKey: {
+        keys.append($0)
+        return true
+      })
+    let window = NSWindow(
+      contentRect: .init(x: 0, y: 0, width: 500, height: 180), styleMask: .borderless, backing: .buffered,
+      defer: false)
+    window.isReleasedWhenClosed = false
+    defer { window.close() }
+    let host = NSHostingView(rootView: field.frame(width: 480, height: 140))
+    window.contentView = host
+    host.layoutSubtreeIfNeeded()
+    let view = try XCTUnwrap(handle.view)
+    let scroll = try XCTUnwrap(view.enclosingScrollView)
+    handle.focus()
+
+    XCTAssertFalse(view.smartInsertDeleteEnabled)
+    XCTAssertFalse(view.isAutomaticTextReplacementEnabled)
+    XCTAssertFalse(view.isAutomaticTextCompletionEnabled)
+    XCTAssertFalse(view.isGrammarCheckingEnabled)
+    XCTAssertFalse(scroll.automaticallyAdjustsContentInsets)
+
+    func key(_ code: UInt16, _ flags: NSEvent.ModifierFlags = []) throws {
+      let event = try XCTUnwrap(
+        NSEvent.keyEvent(
+          with: .keyDown, location: .zero, modifierFlags: flags,
+          timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "\r",
+          charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: code))
+      view.keyDown(with: event)
+    }
+
+    // 1 -> 2 lines via Shift+Return: plain "\n", no leading space, height 18 -> 36 (not 54).
+    view.insertText("hello", replacementRange: view.selectedRange())
+    XCTAssertEqual(view.height(for: 480, lines: 6), 18)
+    try key(36, .shift)
+    XCTAssertEqual(input, "hello\n")
+    XCTAssertEqual(view.height(for: 480, lines: 6), 36)
+    XCTAssertEqual(scroll.contentView.bounds.origin, .zero)
+    view.insertText("world", replacementRange: view.selectedRange())
+    XCTAssertEqual(input, "hello\nworld")
+    XCTAssertEqual(view.height(for: 480, lines: 6), 36)
+
+    // Option+Return and Control+Return both insert plain "\n" (never U+2028) without leading space.
+    try key(36, .option)
+    XCTAssertEqual(input, "hello\nworld\n")
+    XCTAssertEqual(view.height(for: 480, lines: 6), 54)
+    view.insertText("three", replacementRange: view.selectedRange())
+    try key(36, .control)
+    XCTAssertEqual(input, "hello\nworld\nthree\n")
+    XCTAssertFalse(input.contains("\u{2028}"))
+    XCTAssertEqual(view.height(for: 480, lines: 6), 72)
+
+    // Command selectors normalize line/paragraph separators to plain "\n".
+    view.insertLineBreak(nil)
+    RunLoop.main.run(until: .now)
+    view.breakUndoCoalescing()
+    view.insertParagraphSeparator(nil)
+    RunLoop.main.run(until: .now)
+    XCTAssertEqual(input, "hello\nworld\nthree\n\n\n")
+    XCTAssertFalse(input.contains("\u{2028}"))
+    XCTAssertFalse(input.contains("\u{2029}"))
+    XCTAssertEqual(view.height(for: 480, lines: 6), 108)
+
+    // Undo cleanly reverts the last inserted newline.
+    let undoManager = try XCTUnwrap(view.undoManager)
+    XCTAssertTrue(undoManager.canUndo)
+    undoManager.undo()
+    XCTAssertEqual(input, "hello\nworld\nthree\n\n")
+
+    // While composing (Chinese IME), Return is passed through and never intercepted as submit.
+    view.insertText("", replacementRange: NSRange(location: 0, length: view.string.utf16.count))
+    view.setMarkedText(
+      "nihao", selectedRange: .init(location: 5, length: 0), replacementRange: view.selectedRange())
+    XCTAssertTrue(view.hasMarkedText())
+    try key(36)
+    XCTAssertTrue(keys.isEmpty)
+
+    // Chinese IME commit + Shift+Return + pill on line 2 + normal line 3 stay aligned with no leaked indent/kern.
+    view.insertText("", replacementRange: NSRange(location: 0, length: view.string.utf16.count))
+    view.setMarkedText(
+      "nihao", selectedRange: .init(location: 5, length: 0), replacementRange: view.selectedRange())
+    view.insertText("你好", replacementRange: view.markedRange())
+    XCTAssertFalse(view.hasMarkedText())
+    try key(36, .shift)
+    XCTAssertEqual(input, "你好\n")
+    XCTAssertEqual(view.height(for: 480, lines: 6), 36)
+
+    view.insertText("@ov", replacementRange: view.selectedRange())
+    let token = try XCTUnwrap(view.token)
+    XCTAssertTrue(handle.insert(.init(.file, name: "overview.elyx"), for: token))
+    XCTAssertEqual(input, "你好\n@overview.elyx ")
+    try key(36, .shift)
+    view.insertText("第三行", replacementRange: view.selectedRange())
+    XCTAssertEqual(input, "你好\n@overview.elyx \n第三行")
+    XCTAssertEqual(view.height(for: 480, lines: 6), 54)
+    XCTAssertNil(view.typingAttributes[.kern])
+
+    let manager = try XCTUnwrap(view.layoutManager)
+    let container = try XCTUnwrap(view.textContainer)
+    manager.ensureLayout(for: container)
+    let line1 = manager.lineFragmentUsedRect(forGlyphAt: 0, effectiveRange: nil)
+    let line2Glyph = manager.glyphIndexForCharacter(at: "你好\n".utf16.count)
+    let line2 = manager.lineFragmentUsedRect(forGlyphAt: line2Glyph, effectiveRange: nil)
+    let line3Glyph = manager.glyphIndexForCharacter(at: "你好\n@overview.elyx \n".utf16.count)
+    let line3 = manager.lineFragmentUsedRect(forGlyphAt: line3Glyph, effectiveRange: nil)
+    XCTAssertEqual(line1.minX, 0, accuracy: 0.1)
+    XCTAssertEqual(line2.minX, 6, accuracy: 0.1)
+    XCTAssertEqual(line3.minX, 0, accuracy: 0.1)
+
+    // Exceeding maxLines clamps height to 6 * 18 = 108 and allows scrolling.
+    XCTAssertTrue(view.fitsWithoutScrolling)
+    view.insertText("\n4\n5\n6\n7\n8", replacementRange: view.selectedRange())
+    XCTAssertEqual(view.height(for: 480, lines: 6), 108)
+    XCTAssertFalse(view.fitsWithoutScrolling)
+  }
+
+  @MainActor
+  func testComposerUpwardExpansionGrowsMonotonicallyWithoutClipJump() async throws {
+    _ = NSApplication.shared
+    final class DraftBox: ObservableObject {
+      @Published var text = "hello"
+    }
+    struct HostView: View {
+      @ObservedObject var draft: DraftBox
+      let state: ChatComposerState
+      let onHeight: (CGFloat) -> Void
+      var body: some View {
+        ChatComposer(text: $draft.text, state: state)
+          .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+          } action: {
+            onHeight($0)
+          }
+          .frame(width: 584, height: 240, alignment: .bottom)
+      }
+    }
+    let draft = DraftBox()
+    var heights: [CGFloat] = []
+    let bounds = NSRect(x: 0, y: 0, width: 584, height: 240)
+    let host = NSHostingView(
+      rootView: HostView(draft: draft, state: sample(working: false)) { heights.append($0) }
+        .environment(\.glassTier, .solid))
+    host.sizingOptions = []
+    let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = host
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    host.frame = bounds
+    host.layoutSubtreeIfNeeded()
+    let field = try XCTUnwrap(editor(in: host))
+    let scroll = try XCTUnwrap(field.enclosingScrollView)
+    XCTAssertTrue(window.makeFirstResponder(field))
+    field.setSelectedRange(.init(location: field.string.utf16.count, length: 0))
+
+    let shiftReturn = try XCTUnwrap(
+      NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: .shift, timestamp: 0,
+        windowNumber: window.windowNumber, context: nil, characters: "\r",
+        charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+    field.keyDown(with: shiftReturn)
+
+    var maxClipY: CGFloat = 0
+    for _ in 0..<15 {
+      try await Task.sleep(for: .milliseconds(20))
+      host.layoutSubtreeIfNeeded()
+      maxClipY = max(maxClipY, abs(scroll.contentView.bounds.origin.y))
+    }
+    XCTAssertEqual(draft.text, "hello\n")
+    XCTAssertEqual(heights.first ?? 0, 80, accuracy: 0.5)
+    XCTAssertEqual(heights.last ?? 0, 96, accuracy: 0.5)
+    XCTAssertFalse(heights.contains { $0 > 96.5 }, "Newline must expand 80 -> 96 without jumping to 114")
+    XCTAssertLessThan(maxClipY, 1.0, "Clip view must stay pinned near y=0 while expanding upward")
+
+    // Typing on line 2 keeps the composer height steady at 96 without shrinking back.
+    field.insertText("world", replacementRange: field.selectedRange())
+    try await Task.sleep(for: .milliseconds(40))
+    host.layoutSubtreeIfNeeded()
+    XCTAssertEqual(draft.text, "hello\nworld")
+    XCTAssertEqual(heights.last ?? 0, 96, accuracy: 0.5)
+  }
 }

@@ -242,8 +242,8 @@ public struct QueueEditor: View {
             }
             return false
           }
-        ).frame(maxWidth: .infinity, minHeight: 20)
-          .animation(spring, value: text).accessibilityLabel("Queued message")
+        ).frame(maxWidth: .infinity, minHeight: 20, alignment: .topLeading)
+          .accessibilityLabel("Queued message")
         Button(action: cancel) {
           Text("Cancel").padding(.horizontal, 12).frame(height: 24).glassBox(
             glass.card, radius: 6, stroke: glass.strong)

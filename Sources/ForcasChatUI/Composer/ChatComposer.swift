@@ -124,8 +124,7 @@ public struct ChatComposer: View {
         state.editable && actions.paste(board, selection: selection, images: state.canAttach)
       }
     )
-    .frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
-    .animation(spring, value: text)
+    .frame(maxWidth: .infinity, minHeight: 20, alignment: .topLeading)
   }
 
   private var content: some View {

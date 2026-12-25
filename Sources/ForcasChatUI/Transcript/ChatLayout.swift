@@ -38,7 +38,7 @@ struct ChatLayout<Composer: View>: View {
   /// `padding-bottom` and the "Latest message" button so the two can never disagree.
   private var bottomInset: CGFloat { max(0, (barHeight + (model.isCompact ? 12 : 16)).rounded()) }
   private var insetAnimation: Animation? {
-    reduce ? nil : .timingCurve(0.22, 1, 0.36, 1, duration: 0.23)
+    reduce ? nil : ComposerMotion.growth
   }
 
   var body: some View {
