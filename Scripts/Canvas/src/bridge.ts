@@ -1,11 +1,13 @@
 import { flushSync } from "react-dom";
 import { closeMenu } from "./menus";
 import { hold, shift } from "./shift";
-import type { Action, AssetKind, Batch, Op, Row } from "./types";
+import type { Action, AssetKind, Batch, DevAction, Op, Row } from "./types";
 
 type Host = { webkit?: { messageHandlers?: { canvas?: { postMessage(m: string): void } } } };
-export const post = (a: Action) =>
+const dispatch = (a: Action | DevAction) =>
   (window as unknown as Host).webkit?.messageHandlers?.canvas?.postMessage(JSON.stringify(a));
+export const post = (a: Action) => dispatch(a);
+export const postDev = (a: DevAction) => dispatch(a);
 
 export type Asset = { src: string; width?: number; height?: number } | null;
 export type State = {

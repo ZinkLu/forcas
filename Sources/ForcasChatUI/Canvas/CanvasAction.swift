@@ -40,7 +40,7 @@ enum CanvasAction: Equatable {
   case disclosure(key: String, open: Bool)
   case menu(Bool)
   case latest(Bool)
-  case painted(session: String)
+  case painted(session: String, rev: Int)
   case resync(session: String)
   #if DEBUG
     case ready
@@ -94,10 +94,6 @@ enum CanvasAction: Equatable {
           result = Self.path(text).map { .openPath($0) }
         }
       }
-    case "openItem":
-      if let number = raw["number"]?.intValue, Self.isItemNumber(number) {
-        result = .openItem(number: number)
-      }
     case "openOrca": result = .openOrca
     case "copy": result = word("text", most: Self.longestMessage).map { .copy($0) }
     case "loadOlder": result = word("session").map { .loadOlder(session: $0) }
@@ -116,7 +112,10 @@ enum CanvasAction: Equatable {
       }
     case "menu": result = raw["open"]?.boolValue.map { .menu($0) }
     case "latest": result = raw["show"]?.boolValue.map { .latest($0) }
-    case "painted": result = word("session").map { .painted(session: $0) }
+    case "painted":
+      if let session = word("session"), let rev = raw["rev"]?.intValue, rev >= 0 {
+        result = .painted(session: session, rev: rev)
+      }
     case "resync": result = word("session").map { .resync(session: $0) }
     #if DEBUG
       case "ready": result = .ready

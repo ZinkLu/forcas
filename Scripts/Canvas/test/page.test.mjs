@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { environment, start } from "./browser.mjs";
-import { answer, ask, item, rows, stack, steps } from "./fixture.mjs";
+import { answer, ask, item, rows, stack, steps, swiftBatch } from "./fixture.mjs";
 
 let run;
 before(async () => { run = await start(); });
@@ -39,6 +39,18 @@ describe("messages from Swift", { concurrency: 6 }, () => {
     await page.apply({ op: "reset", rows, open: ["activity:c1", "activity:r1", "activity:g1", "activity:o1"] });
     const drawn = new Set(await ids(page));
     for (const row of rows) assert.ok(drawn.has(row.id), `missing row ${row.id}`);
+  });
+  on("real Swift-projected batch applies all 18 row kinds and 13 op kinds without resync", async page => {
+    await page.raw(swiftBatch);
+    await page.waitForFunction(() => window.sent.some(a => a.action === "painted" && a.rev === 1));
+    await settle(page);
+    const sent = await page.taken();
+    assert.deepEqual(sent.filter(a => a.action === "resync"), []);
+    assert.ok(sent.some(a => a.action === "painted" && a.session === swiftBatch.session && a.rev === 1));
+    assert.match(await page.innerText("[data-id=stream1]"), /Hello world/);
+    assert.equal(await page.$("[data-id=temp1]"), null);
+    assert.ok(await page.$("[data-id=m0]"));
+    await page.evaluate(() => window.forcas?.wheel(0, -2, 200, 200, false));
   });
   on("an old batch is dropped, a gap asks for everything again", async page => {
     await page.reset([user("a")]);

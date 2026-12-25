@@ -4,14 +4,16 @@ import { tail } from "./fold";
 import { lastSmoothWheelInputAt } from "./smoothWheel";
 import type { Row } from "./types";
 
-/** The item number a row belongs to (`taskItem` cards carry it, item cards and receipts get it from Swift). */
+/** The item number a row belongs to (`taskItem`, `card`, and `receipt` rows receive it from Swift). */
 function rowNumber(row: Row): number | undefined {
-  if ("number" in row && typeof row.number === "number") return row.number;
-  if (row.kind === "card") {
-    const match = /^#(\d+) · /.exec(row.title);
-    if (match?.[1]) return Number(match[1]);
+  switch (row.kind) {
+    case "taskItem":
+    case "card":
+    case "receipt":
+      return row.number;
+    default:
+      return undefined;
   }
-  return undefined;
 }
 
 function score(row: Row, number: number): number {

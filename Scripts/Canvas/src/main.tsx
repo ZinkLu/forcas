@@ -15,7 +15,7 @@ import { Images } from "./Images";
 import { Markdown } from "./Markdown";
 import { AttentionCard, CardLine, ChangesStrip, DividerLine, NoticeLine, WorkingLine } from "./Notes";
 import { createSmoothWheel } from "./smoothWheel";
-import type { Batch, Row } from "./types";
+import type { Batch, ForcasGlobal, Row } from "./types";
 
 function body(r: Row, rail = false): ReactNode {
   switch (r.kind) {
@@ -90,11 +90,11 @@ function App() {
   );
 }
 
-// Drawn at once, so `end` exists before Swift can call apply().
+// Drawn at once, so `tailControl` exists before Swift can call apply().
 flushSync(() => createRoot(document.getElementById("root")!).render(<App />));
-Object.assign(window, {
-  forcas: {
-    apply: (m: Batch) => apply(m, tailControl),
-    wheel: (dx: number, dy: number, x: number, y: number, shift = false) => wheel?.nativeWheel(dx, dy, x, y, shift),
-  },
-});
+const forcasGlobal: ForcasGlobal = {
+  apply: (m: Batch) => apply(m, tailControl),
+  wheel: (dx: number, dy: number, x: number, y: number, shift = false) =>
+    wheel?.nativeWheel(dx, dy, x, y, shift),
+};
+window.forcas = forcasGlobal;

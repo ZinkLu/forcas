@@ -1,4 +1,27 @@
-/** One of every row, as Swift sends them. The contract test, the behavior test and the gallery share it. */
+/** One of every row, reusing real Swift-projected samples from `swift-samples.ts` alongside Elyx contract fixtures. */
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+function loadSwiftSample() {
+  const raw = readFileSync(join(here, "swift-samples.ts"), "utf8");
+  const start = "/* @swift-sample-start */";
+  const end = "/* @swift-sample-end */";
+  const from = raw.indexOf(start);
+  const to = raw.indexOf(end, from + start.length);
+  if (from < 0 || to < 0) throw new Error("Missing swift-sample markers in swift-samples.ts");
+  return JSON.parse(raw.slice(from + start.length, to));
+}
+
+export const swiftBatch = loadSwiftSample();
+export const swiftRows = swiftBatch.ops.find(o => o.op === "reset").rows;
+const fromSwift = (id, overrides = {}) => {
+  const found = swiftRows.find(r => r.id === id);
+  if (!found) throw new Error(`Missing Swift sample row '${id}'`);
+  return { ...structuredClone(found), ...overrides };
+};
+
 const chips = [{ number: 3, title: "Make scrolling smooth" }];
 const step = (id, kind, verb, more = {}) => ({ id, kind, verb, ...more });
 export const patch = [
@@ -49,8 +72,7 @@ let end = view.maxY // the tail
 
 The mean is $\\bar{x} = \\frac{1}{n}\\sum x_i$.`;
 export const rows = [
-  { kind: "user", id: "m1", text: "Fix the scrolling", refs: [{ label: "@ChatTranscript.swift" }, { label: "$review", skill: true }],
-    images: [], time: "14:02", rewind: "Rewind" },
+  fromSwift("m1", { images: [], rewind: "Rewind" }),
   stack("k1"),
   { kind: "answer", id: "x1", markdown: answer },
   { kind: "changes", id: "c1", summary: "2 files changed", add: 39, del: 8, files: [
@@ -59,35 +81,41 @@ export const rows = [
     images: [{ key: "i1", alt: "Before" }, { key: "i2", alt: "After" }], time: "14:05" },
   item,
   { ...item, id: "t2", uid: "u2", phase: "host", note: "Update Orca to answer here." },
-  { kind: "approval", id: "p1", icon: "shield", title: "Run a command", prompt: "Push the branch to origin.",
-    code: [{ text: "git push origin main", mono: true }], notes: [], phase: "open",
-    choices: [{ id: "a", label: "Allow Once", primary: true }, { id: "b", label: "Always Allow" }, { id: "c", label: "Deny" }] },
+  fromSwift("p1", {
+    prompt: "Push the branch to origin.",
+    choices: [{ id: "a", label: "Allow Once", primary: true }, { id: "b", label: "Always Allow" }, { id: "c", label: "Deny" }],
+  }),
   { kind: "question", id: "q1", phase: "open", asks: [
     { id: "x", prompt: "Which tests?", header: "Tests", multiple: true, text: true, skippable: true,
       options: [{ label: "Scroll" }, { label: "Keyboard" }] },
     { id: "y", prompt: "Where?", header: "Tests", options: [{ label: "Here" }, { label: "On the Mac" }] }] },
-  { kind: "receipt", id: "r1", icon: "check", lead: "Allowed once", code: "git push origin main", time: "14:32" },
-  { kind: "receipt", id: "r2", icon: "check", lead: "Answered", strong: "2 questions", time: "14:33",
-    lines: [{ ask: "Which tests?", reply: "Scroll" }, { ask: "Where?", reply: "Here" }] },
-  { kind: "dispatch", id: "d1", label: "Started", name: "Atlas", agent: "codex", chips, older: [],
-    badge: { label: "Working", mark: "working" }, time: "2:14", text: "Measure how long opening a chat takes.",
-    link: { address: "dispatch:d1" } },
+  fromSwift("r1", { time: "14:32" }),
+  fromSwift("r2", {
+    strong: "2 questions", time: "14:33",
+    lines: [{ ask: "Which tests?", reply: "Scroll" }, { ask: "Where?", reply: "Here" }],
+  }),
+  fromSwift("start", {
+    id: "d1", chips, badge: { label: "Working", mark: "working" }, time: "2:14",
+    text: "Measure how long opening a chat takes.", link: { address: "dispatch:d1" },
+  }),
   { kind: "report", id: "w1", label: "Report · #3", name: "Atlas", agent: "codex", chips, older: [],
     badge: { label: "Completed", mark: "done" }, subject: "Opening is four times faster", link: { address: "dispatch:d1" },
     text: "Median 90 ms, before 420 ms.", report: { dispatchId: "d1", name: "timings.md" } },
-  { kind: "report", id: "w2", label: "Agent mail", name: "Vega", agent: "claude", chips: [], older: [],
-    badge: { label: "Awaiting delivery", mark: "needsYou" }, text: "The port is in use.",
-    queue: [{ id: "send", label: "Steer", primary: true }, { id: "edit", label: "Edit" }, { id: "delete", label: "Delete" }] },
-  { kind: "subagent", id: "g1", agentId: "g1", title: "Focus review", detail: "Reading", tokens: "12.4k tok",
-    badge: { label: "Working", mark: "working" } },
-  { kind: "visual", id: "v1", file: "timings.html", title: "Open times", format: "HTML" },
+  fromSwift("\u001fqueued:w2", {
+    id: "w2", label: "Agent mail", name: "Vega", agent: "claude", subject: undefined, payload: undefined,
+    report: undefined, link: undefined, text: "The port is in use.",
+  }),
+  fromSwift("\u001fagent:sub1", {
+    id: "g1", agentId: "g1", agent: undefined, fallbackAgent: undefined, detail: "Reading",
+    badge: { label: "Working", mark: "working" },
+  }),
+  fromSwift("x1#1", { id: "v1" }),
   { kind: "divider", id: "h1", text: "Switched from Codex to Claude", agent: "claude" },
-  { kind: "card", id: "o1", icon: "history", title: "Automation · Nightly", lines: ["Runs at 02:00"] },
-  { kind: "card", id: "o2", icon: "plug", title: "Connect · Linear", lines: [], host: true },
+  fromSwift("o1"),
+  fromSwift("o2", { lines: [], state: undefined }),
   { kind: "attention", id: "e1", tone: "error", title: "Approval failed", detail: "The decision was not saved.",
     buttons: [{ id: "retry", label: "Retry", primary: true }] },
-  { kind: "attention", id: "e2", tone: "needs", title: "Rate limit reached", detail: "Resets 18:00",
-    buttons: [{ id: "openOrca", label: "Open in Orca" }] },
-  { kind: "notice", id: "n1", icon: "minus", text: "Stopped after 8s" },
-  { kind: "working", id: "live", label: "Working · Running tests", ms: 42000 },
+  fromSwift("e2", { detail: "Resets 18:00", buttons: [{ id: "openOrca", label: "Open in Orca" }] }),
+  fromSwift("n1", { icon: "minus" }),
+  fromSwift("\u001fworking", { id: "live", tokens: undefined }),
 ];

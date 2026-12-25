@@ -8,9 +8,10 @@ TARGET="$ROOT/Sources/ForcasChatUI/Resources/Canvas"
 STAGE="$(mktemp -d "${TMPDIR:-/tmp}/forcas-canvas.XXXXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 
-mkdir "$STAGE/page"
+mkdir -p "$STAGE/page/test"
 cd "$ROOT/Scripts/Canvas"
-cp -R code scripts src index.html package.json package-lock.json tsconfig.json vite.config.ts "$STAGE/page/"
+cp -R code scripts src index.html dev-entry.ts package.json package-lock.json tsconfig.json tsconfig.node.json vite.config.ts vite.dev.config.ts "$STAGE/page/"
+cp test/swift-samples.ts test/action-samples.ts "$STAGE/page/test/"
 cd "$STAGE/page"
 npm ci --ignore-scripts --no-audit --no-fund
 npm run --silent types

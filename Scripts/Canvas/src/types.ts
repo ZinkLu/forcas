@@ -39,6 +39,7 @@ export type Approval = {
 /** What stays of a card that was answered: `Allowed once `git push` 14:32`. */
 export type Receipt = {
   icon: "check" | "x-close" | "minus"; lead: string; strong?: string; code?: string; time?: string;
+  number?: number;
   lines?: { ask: string; reply: string }[];
 };
 export type Mail = {
@@ -62,6 +63,7 @@ export type FileChange = { path: string; name: string; add?: number; del?: numbe
 export type Notice = { icon?: "check" | "minus" | "alert-circle"; text: string; failed?: boolean };
 export type Card = {
   icon: Glyphs; title: string; state?: Badge; lines: string[];
+  number?: number;
   agent?: string; fallbackAgent?: string;
   /** Orca is the only place where this goes on. */
   host?: boolean;
@@ -123,7 +125,7 @@ export type Action =
   | { action: "openDiagram"; text: string }
   /** One picture large, with the others of its row beside it. */
   | { action: "openImage"; key: string }
-  | { action: "openFile"; path: string; line?: number }
+  | { action: "openFile"; path: string }
   | { action: "openLink"; url: string }
   | { action: "openOrca"; itemId: string }
   | { action: "copy"; text: string }
@@ -137,3 +139,18 @@ export type Action =
   | { action: "latest"; show: boolean }
   | { action: "painted"; session: string; rev: number }
   | { action: "resync"; session: string };
+
+/** DEBUG-only lifecycle handshake sent by `dev-entry.ts` on Vite HMR load/reload. */
+export type DevAction = { action: "ready" };
+
+/** Methods exposed on `window.forcas` for Swift's `CanvasBridge` and `CanvasWebView`. */
+export type ForcasGlobal = {
+  apply: (batch: Batch) => void;
+  wheel: (dx: number, dy: number, x: number, y: number, shift?: boolean) => void;
+};
+
+declare global {
+  interface Window {
+    forcas?: ForcasGlobal;
+  }
+}

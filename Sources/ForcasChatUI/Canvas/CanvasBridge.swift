@@ -200,8 +200,11 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   private var update: Update?
   private var memory = CanvasProjection.Memory()
   /// Stands for the chat in the page. The real id stays here.
-  private var token = UUID().uuidString
-  private var revision = 0
+  private(set) var token = UUID().uuidString
+  private(set) var revision = 0
+  /// Minimum `painted.rev` accepted to reveal the current navigation/reset; prevents stale frames from
+  /// lifting the curtain early while still allowing newer streaming batches to reveal without starving.
+  private(set) var minimumPaintedRevision: Int?
   /// What the page has. Nil until it was sent as a whole.
   private var sent: [CanvasRow]?
   private var sentLook: Look?
@@ -282,6 +285,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     immediateFlush = false
     needsFlush = true
     isPainted = false
+    minimumPaintedRevision = nil
     webView?.alphaValue = 0
     sent = nil
     sentLook = nil
@@ -337,6 +341,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     offered = []
     memory = .init()
     isPainted = false
+    minimumPaintedRevision = nil
     onReveal = nil
     view.alphaValue = 0
     view.isHidden = true
@@ -373,6 +378,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     linkedImages = [:]
     isWaitingForOlder = false
     isPainted = false
+    minimumPaintedRevision = nil
     webView?.alphaValue = 0
     reveal = nil
     curtain?.cancel()
@@ -504,6 +510,9 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 
   private func send(_ ops: [JSONValue]) {
     revision += 1
+    if ops.first?["op"] == "reset" {
+      minimumPaintedRevision = revision
+    }
     let batch: JSONValue = [
       "session": .string(token), "rev": .int(Int64(revision)), "ops": .array(ops)
     ]
@@ -754,6 +763,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       isReady = false
       isSending = false
       isPainted = false
+      minimumPaintedRevision = nil
       screen.isRevealed = false
       self.webView?.alphaValue = 0
       sent = nil
@@ -810,6 +820,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       isReady = true
       isSending = false
       isPainted = false
+      minimumPaintedRevision = nil
       screen.isRevealed = false
       webView?.alphaValue = 0
       sent = nil
@@ -826,8 +837,10 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 
   func receive(_ action: CanvasAction) {
     switch action {
-    case .painted(let session):
-      if session == token { painted() }
+    case .painted(let session, let rev):
+      if session == token, let minimum = minimumPaintedRevision, rev >= minimum, rev <= revision {
+        painted()
+      }
       return
     case .resync(let session):
       if session == token {
