@@ -159,8 +159,6 @@ public struct WorkspaceSource: Identifiable {
 public final class WorkspaceDirectory: ObservableObject {
   @Published public private(set) var additional: [WorkspaceSource] = []
   @Published public private(set) var selectedID = "primary"
-  @Published public private(set) var expandedProjects = Set<WorkspaceProjectGroup.ID>()
-  private var lastSource: [WorkspaceNavigation.Sidebar: String] = [:]
   private var observers: [AnyCancellable] = []
   @Published public private(set) var registryIssue: String?
   @Published private var primaryName = "This Mac"
@@ -195,10 +193,6 @@ public final class WorkspaceDirectory: ObservableObject {
       session.roster.botsChanged
         .sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &observers)
     }
-  }
-
-  public func toggleProject(_ id: WorkspaceProjectGroup.ID) {
-    if !expandedProjects.insert(id).inserted { expandedProjects.remove(id) }
   }
 
   public var sources: [WorkspaceSource] {
@@ -328,7 +322,6 @@ public final class WorkspaceDirectory: ObservableObject {
       if old.id == selectedID {
         selectedID = "primary"
       }
-      lastSource = lastSource.filter { $0.value != old.id }
     }
     let previous = additional
     additional = next
@@ -411,7 +404,6 @@ public final class WorkspaceDirectory: ObservableObject {
         || host.session.outline.chats[bot.id]?.contains(where: { $0.sessionID == sessionID }) == true,
       activate(host)
     else { return }
-    lastSource[.bots] = host.id
     // A cold outline can be empty while the shared status feed already knows
     // the active session. openBotChat validates it against the bot's live list.
     let lead = preferActivity ? host.session.activeRows.first { $0.id == bot.id }?.activeSessionId : nil
@@ -426,14 +418,12 @@ public final class WorkspaceDirectory: ObservableObject {
       let row = group.trees.first(where: { $0.id == tree.id }),
       tree.source.session === row.source.session, row.project.id == tree.project.id
     else { return }
-    expandedProjects.insert(group.id)
     row.source.session.outline.reveal(.worktree(row.workspace.id))
     await open(row.project, worktree: row.workspace, on: row.source)
   }
 
   public func open(_ project: OrcaProject, worktree: OrcaWorkspace, on host: WorkspaceSource) async {
     guard host.session.connectionStatus.isConnected, activate(host) else { return }
-    lastSource[.projects] = host.id
     await host.session.openProject(project, worktree: worktree)
   }
 
@@ -445,30 +435,7 @@ public final class WorkspaceDirectory: ObservableObject {
           && $0.isTerminal == tab.isTerminal
       }) == true, activate(row.source)
     else { return }
-    lastSource[.projects] = row.source.id
     await session.selectTab(tab, in: row.workspace, project: row.project)
-  }
-
-  public func showSidebar(
-    _ sidebar: WorkspaceNavigation.Sidebar, in session: ForcasStore
-  ) async {
-    guard session === active?.session else { return }
-    if session.navigation.sidebar == sidebar {
-      return
-    }
-    lastSource[session.navigation.sidebar] = selectedID
-    let destination = sources.first { $0.id == lastSource[sidebar] && $0.available }
-    if let destination, destination.session !== session, activate(destination) {
-      if destination.session.navigation.sidebar == sidebar {
-        await destination.session.resumeWorkspace()
-      } else {
-        destination.session.prepareWorkspaceSelection()
-        await destination.session.showSidebar(sidebar)
-      }
-    } else {
-      session.prepareWorkspaceSelection()
-      await session.showSidebar(sidebar)
-    }
   }
 
   public func leave() { active?.session.suspendWorkspace() }
@@ -484,8 +451,6 @@ public final class WorkspaceDirectory: ObservableObject {
     installedPrimary = nil
     for source in additional { source.session.stop() }
     additional = []
-    lastSource = [:]
-    expandedProjects = []
     observeSources()
     selectedID = "primary"
   }

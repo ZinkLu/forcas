@@ -198,7 +198,7 @@ struct CanvasProjection {
       }
     }
     messages[row.id] = row
-    let references = ChatReferences(text, editing: false)
+    let references = ChatReferences(text)
     let refs = references.parts.map { part in
       JSONValue.record(["label": .string(part.title), "skill": .flag(part.skill)])
     }
@@ -467,7 +467,7 @@ struct CanvasProjection {
     let asked = note.questions
     for (index, question) in asked.enumerated() {
       guard let entry = note.entries.last(where: { $0.uid == question.uid }) else { continue }
-      append(taskItem(question, entry, id: "\(row.id)#q\(index)", owner: note.ownerName, item: row.item))
+      append(taskItem(question, entry, id: "\(row.id)#q\(index)", item: row.item))
     }
     // A note can hold questions, plain comments and changes to other items.
     for (index, entry) in note.entries.enumerated() {
@@ -499,7 +499,7 @@ struct CanvasProjection {
       id, "card",
       [
         "name": "bot-item-note",
-        "icon": "list-checks", "title": .string("#\(entry.number) · \(entry.title)"),
+        "title": .string("#\(entry.number) · \(entry.title)"),
         "number": .int(Int64(entry.number)),
         "entries": .array([structured]),
         "state": ["label": .string(status), "mark": "idle"],
@@ -508,16 +508,16 @@ struct CanvasProjection {
   }
 
   private mutating func taskItem(
-    _ asked: BotItemNote.Question, _ entry: BotItemNote.Entry, id: String, owner: String?, item: OrcaChatItem
+    _ asked: BotItemNote.Question, _ entry: BotItemNote.Entry, id: String, item: OrcaChatItem
   ) -> CanvasRow {
     let state: BotItemQuestionState
     if source.callbacks.botQuestion == nil {
-      return host(asked, entry, id: id, owner: owner, note: "Update Orca to answer here.")
+      return host(asked, entry, id: id, note: "Update Orca to answer here.")
     }
     switch memory.questions[entry.uid] {
     case .known(let value): state = value
     case .unavailable:
-      return host(asked, entry, id: id, owner: owner, note: "Couldn’t load this question")
+      return host(asked, entry, id: id, note: "Couldn’t load this question")
     case nil:
       // One quiet line until the item is read. Most questions in an old chat are long answered.
       items.append(entry.uid)
@@ -544,11 +544,11 @@ struct CanvasProjection {
     case .waiting: break
     }
     guard let question = state.question, source.callbacks.answerItem != nil else {
-      return host(asked, entry, id: id, owner: owner, note: "Update Orca to answer here.")
+      return host(asked, entry, id: id, note: "Update Orca to answer here.")
     }
     let status = source.callbacks.itemAnswer(entry.uid, question)
     if status?.problem == .needsUpdate {
-      return host(asked, entry, id: id, owner: owner, note: status?.problem?.text())
+      return host(asked, entry, id: id, note: status?.problem?.text())
     }
     questions[entry.uid] = question
     return CanvasRow(
@@ -556,7 +556,7 @@ struct CanvasProjection {
       [
         "uid": .string(entry.uid), "number": .int(Int64(entry.number)), "title": .string(entry.title),
         "questionId": .string(question.eventId), "asks": .array(Self.asks(question)),
-        "phase": .string(status?.isLocked == true ? "submitting" : "open"), "owner": .words(owner),
+        "phase": .string(status?.isLocked == true ? "submitting" : "open"),
         "note": .words(status?.problem?.text())
       ])
   }
@@ -582,13 +582,13 @@ struct CanvasProjection {
   }
 
   private func host(
-    _ asked: BotItemNote.Question, _ entry: BotItemNote.Entry, id: String, owner: String?, note: String?
+    _ asked: BotItemNote.Question, _ entry: BotItemNote.Entry, id: String, note: String?
   ) -> CanvasRow {
     CanvasRow(
       id, "taskItem",
       [
         "uid": .string(entry.uid), "number": .int(Int64(entry.number)), "title": .string(entry.title),
-        "questionId": .string(asked.eventId ?? ""), "phase": "host", "owner": .words(owner),
+        "questionId": .string(asked.eventId ?? ""), "phase": "host",
         "asks": [["id": "0", "prompt": .string(asked.text), "options": []]], "note": .words(note)
       ])
   }

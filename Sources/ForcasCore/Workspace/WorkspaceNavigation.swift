@@ -12,7 +12,6 @@ public struct WorkspaceNavigation: Sendable, Equatable {
   public var surface: Surface { terminalTab == nil ? .gui : .terminal }
   public internal(set) var terminalTab: OrcaWorkspaceTab?
   public internal(set) var terminalIssue: String?
-  public internal(set) var terminalVisit: UInt64 = 0
   public internal(set) var currentTabs: [OrcaWorkspaceTab] = []
   public internal(set) var catalog: WorkspaceCatalog?
   public internal(set) var projectID: String?
@@ -20,7 +19,6 @@ public struct WorkspaceNavigation: Sendable, Equatable {
   public internal(set) var error: String?
   public internal(set) var sessionIssue: String?
   public internal(set) var loading = false
-  var lastTab: [OrcaWorkspace.Key: OrcaWorkspaceTab] = [:]
   // Each paired runtime reports its own worktrees as "local". A nested execution
   // host is a different namespace. Its bare worktree/session IDs are unsafe here.
   var routeIssue: String? {
@@ -49,7 +47,6 @@ public struct WorkspaceNavigation: Sendable, Equatable {
     guard routeIssue == nil else { return [] }
     return currentTabs.compactMap(\.chat)
   }
-  var lastBot: String?
   var botSession: [String: String] = [:]
 
   public var project: OrcaProject? { catalog?.projects.first { $0.id == projectID } }
@@ -139,8 +136,6 @@ extension ForcasStore {
         }
         navigation.catalog = catalog
         outline.reconcile(trees: catalog.workspaces)
-        let keys = Set(catalog.workspaces.map(\.id))
-        navigation.lastTab = navigation.lastTab.filter { keys.contains($0.key) }
       }
       resolveProjectArtwork(catalog)
       let problem: String? =
@@ -157,40 +152,6 @@ extension ForcasStore {
     } catch {
       guard request == catalogRequest, !Task.isCancelled else { return }
       if navigation.error != "Couldn’t load workspaces" { navigation.error = "Couldn’t load workspaces" }
-    }
-  }
-
-  public func showSidebar(_ sidebar: WorkspaceNavigation.Sidebar) async {
-    guard sidebar != navigation.sidebar else { return }
-    closeChatView()
-    navigation.sidebar = sidebar
-    if sidebar == .bots {
-      if let bot = bots.first(where: { $0.id == navigation.lastBot }),
-        let remembered = navigation.botSession[bot.id]
-      {
-        await openBotChat(bot, selecting: remembered, reveal: false)
-      }
-    } else if let project = navigation.project, let tree = navigation.worktree {
-      let remembered = navigation.lastTab[tree.id]
-      guard focusProject(project, worktree: tree), navigation.routeIssue == nil else { return }
-      let selection = selectionID
-      guard await loadProjectTabs(tree, replacing: true), selection == selectionID, !workspaceSuspended,
-        let remembered, navigation.sidebar == .projects, navigation.worktreeID == tree.id,
-        activeSessionId == nil, navigation.terminalTab == nil, creation == nil,
-        let current = navigation.currentTabs.first(where: { $0.id == remembered.id })
-      else { return }
-      let sameProcess = remembered.terminal.map { old in current.terminal?.isSameProcess(as: old) == true }
-      if remembered.isTerminal && sameProcess != true {
-        navigation.terminalTab = remembered
-        navigation.terminalIssue = "Terminal changed. Select its tab again."
-        return
-      }
-      guard current.isTerminal == remembered.isTerminal, current.chat?.id == remembered.chat?.id else {
-        return
-      }
-      await selectTab(current, in: tree, project: project)
-    } else if navigation.catalog == nil {
-      await reloadWorkspaces()
     }
   }
 
@@ -233,11 +194,9 @@ extension ForcasStore {
       return
     }
     guard focusProject(project, worktree: tree) else { return }
-    navigation.lastTab[tree.id] = current
     switch current.content {
     case .chat(let row): await selectChat(sessionId: row.id)
     case .terminal(let tty):
-      navigation.terminalVisit &+= 1
       navigation.terminalTab = current
       if tty == nil {
         navigation.terminalIssue = "Terminal unavailable. Refresh to retry."
@@ -274,10 +233,6 @@ extension ForcasStore {
   func rememberSession(_ session: String) {
     if navigation.sidebar == .bots, let bot = selectedBotId {
       navigation.botSession[bot] = session
-    } else if navigation.sidebar == .projects, let tree = navigation.worktreeID,
-      let tab = navigation.currentTabs.first(where: { $0.chat?.id == session })
-    {
-      navigation.lastTab[tree] = tab
     }
   }
 }

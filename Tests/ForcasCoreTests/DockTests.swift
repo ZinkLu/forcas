@@ -478,26 +478,6 @@ final class SmallPanelTests: XCTestCase {
     XCTAssertEqual(store.panelTarget, selected.id)
   }
 
-  func testTheRailListsOnlyWhatOpensAndPrefersAWaitingChat() {
-    let host = CompanionRow(.host("h"), title: "Mac", icon: .host(local: true))
-    let tty = CompanionRow(.terminal(host: "h", handle: "t"), title: "zsh", icon: .asset("terminal"))
-    let snapshot = CompanionSnapshot(
-      bots: [bot("reed", .needsYou, 3, [chat("reed", "x", .needsYou, 1), chat("reed", "y", .needsYou, 2)])],
-      projects: [
-        project("site", [work("old", .idle, 1), work("new", .working, 2)]), project("empty", [])
-      ],
-      terminals: [
-        .init(header: host, rows: [tty]),
-        .init(header: .init(.host("bare"), title: "Bare", icon: .host(local: false)))
-      ])
-    XCTAssertEqual(snapshot.railGroups(.projects).map(\.header.title), ["site"])
-    XCTAssertEqual(snapshot.railGroups(.term).map(\.header.title), ["Mac"])
-    XCTAssertEqual(snapshot.railTarget(snapshot.bots[0]), chat("reed", "y", .needsYou, 2).id)
-    XCTAssertEqual(snapshot.railTarget(snapshot.projects[0]), work("new", .working, 2).id)
-    XCTAssertEqual(snapshot.railTarget(snapshot.terminals[0]), tty.id)
-    XCTAssertEqual(snapshot.railTarget(bot("atlas", .idle, 1)), chat("atlas", "atlas-main", .idle, 0).id)
-  }
-
   func testTheTitleNamesTheChatAndNeverTheBot() {
     let group = bot("Reed", .idle, 3, [chat("Reed", "Plan the release", .idle, 1)])
     let snapshot = CompanionSnapshot(

@@ -234,37 +234,8 @@ public struct StickyDockMemory: Equatable, Sendable {
   }
 }
 
-/// What the small panel lists and opens. It shows the same chat as the window.
+/// What the small panel opens. It shows the same chat as the window.
 extension CompanionSnapshot {
-  /// Chats of a row, without its terminals.
-  private func chats(_ group: CompanionGroup) -> [CompanionRow] {
-    group.entries.filter { !$0.id.isTerminal && $0.id.session != nil }
-  }
-
-  /// The newest chat among these that waits for the person.
-  private func asking(_ groups: [CompanionGroup]) -> CompanionTarget? {
-    groups.flatMap(chats).filter { $0.activity == .needsYou }.max { $0.updated < $1.updated }?.id
-  }
-
-  /// A project without chats and a host without terminals have nothing to open here.
-  public func railGroups(_ mode: CompanionMode) -> [CompanionGroup] {
-    switch mode {
-    case .bots: bots
-    case .projects: projects.filter { !chats($0).isEmpty }
-    case .term: terminals.filter { !$0.entries.isEmpty }
-    }
-  }
-
-  /// What a click on an avatar of the rail opens. A chat that waits for the person comes first.
-  public func railTarget(_ group: CompanionGroup) -> CompanionTarget {
-    if let asking = asking([group]) { return asking }
-    switch group.id.mode {
-    case .bots: return group.main?.id ?? group.id
-    case .projects: return chats(group).max { $0.updated < $1.updated }?.id ?? group.id
-    case .term: return group.entries.max { $0.updated < $1.updated }?.id ?? group.id
-    }
-  }
-
   func opened(_ target: CompanionTarget) -> CompanionTarget {
     guard target.session == nil, let group = parent(target) else { return target }
     return group.main?.id ?? group.id

@@ -179,52 +179,38 @@ public final class ChatSession {
   }
 
   public func clearTransientForDisconnect() {
-    releaseTranscript()
-    lastInstalledPage = nil
-    batchWindow.reset()
-    chatReady = false
-    liveTurn = ChatLiveTurn()
-    if !activeDraft.submitting { activeDraft.releaseDispatch() }
-    activeDraft.followUps = nil
-    activeDraft.followUpEpoch = nil
-    activeDraft.pendingResponse = false
-    historyID = UUID()
-    historyTask?.cancel()
-    historyTask = nil
-    olderTask?.cancel()
-    olderTask = nil
-    subscriptionTask?.cancel()
-    subscriptionTask = nil
+    resetTransientState()
     requestsTask?.cancel()
     requestsTask = nil
-    isSendingMessage = false
-    isLoadingChat = false
     chatStreamId = nil
-    pendingSubscription = nil
   }
 
   public func stopObservation(unsubscribe: (String, String) -> Void) {
-    releaseTranscript()
-    lastInstalledPage = nil
-    batchWindow.reset()
-    chatReady = false
-    liveTurn = ChatLiveTurn()
-    if !activeDraft.submitting { activeDraft.releaseDispatch() }
-    activeDraft.followUps = nil
-    activeDraft.followUpEpoch = nil
-    activeDraft.pendingResponse = false
-    pendingSubscription = nil
-    historyID = UUID()
-    historyTask?.cancel()
-    historyTask = nil
-    olderTask?.cancel()
-    olderTask = nil
-    subscriptionTask?.cancel()
-    subscriptionTask = nil
+    resetTransientState()
     if let stream = chatStreamId, let session = activeSessionId {
       unsubscribe(session, stream)
     }
     chatStreamId = nil
+  }
+
+  private func resetTransientState() {
+    releaseTranscript()
+    lastInstalledPage = nil
+    batchWindow.reset()
+    chatReady = false
+    liveTurn = ChatLiveTurn()
+    if !activeDraft.submitting { activeDraft.releaseDispatch() }
+    activeDraft.followUps = nil
+    activeDraft.followUpEpoch = nil
+    activeDraft.pendingResponse = false
+    pendingSubscription = nil
+    historyID = UUID()
+    historyTask?.cancel()
+    historyTask = nil
+    olderTask?.cancel()
+    olderTask = nil
+    subscriptionTask?.cancel()
+    subscriptionTask = nil
     isLoadingChat = false
     isSendingMessage = false
   }

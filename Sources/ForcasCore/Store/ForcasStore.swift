@@ -24,17 +24,6 @@ public enum OrcaConnectionStatus: Equatable, Sendable {
     case .offline: return "Offline"
     }
   }
-
-  public var detailSummary: String {
-    switch self {
-    case .liveWebSocket(let endpoint):
-      let address = URL(string: endpoint)?.host ?? "paired host"
-      return "Encrypted E2EE v2 stream · \(address)"
-    case .liveUnix(let id): return "Direct local Unix RPC · \(id.prefix(12))…"
-    case .connecting(let msg): return msg
-    case .offline(let reason): return reason
-    }
-  }
 }
 
 /// Composition root coordinating `HostConnection`, `BotRoster`, `ChatSession`,
@@ -1049,7 +1038,6 @@ public final class ForcasStore: ObservableObject {
     prepareWorkspaceSelection()
     closeChatView()
     navigation.sidebar = .bots
-    navigation.lastBot = bot.id
     selectedBotId = bot.id
     activeBotChats = outline.chats[bot.id] ?? []
     return true

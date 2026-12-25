@@ -10,15 +10,14 @@ final class MarkdownComposerTests: XCTestCase {
     let draft = escaped + "$review  Check punctuation."
     let display = ChatReferences(draft)
     XCTAssertEqual(display.parts.map(\.title), ["@Docs/Week \"one\".md", "$review"])
+    XCTAssertEqual(display.parts.map(\.skill), [false, true])
     XCTAssertEqual(display.body, " Check punctuation.")
-    XCTAssertEqual(display.prefix + display.body, draft)
-    XCTAssertEqual(display.removing(0), "$review  Check punctuation.")
-    XCTAssertEqual(display.removing(1), escaped + " Check punctuation.")
-    for text in ["$", "@look", "$(test) run", "@\"incomplete path", "one @two ", "@file\nend"] {
+    for text in ["$", "$(test) run", "@\"incomplete path", "one @two "] {
       XCTAssertEqual(ChatReferences(text).body, text)
     }
-    XCTAssertEqual(ChatReferences("@foo\n$bar\ntext", editing: false).parts.count, 2)
-    XCTAssertEqual(ChatReferences("$review", editing: false).body, "")
+    XCTAssertEqual(ChatReferences("@foo\n$bar\ntext").parts.count, 2)
+    XCTAssertEqual(ChatReferences("$review").body, "")
+    XCTAssertEqual(ChatReferences("@look").parts.map(\.title), ["@look"])
   }
 
   func testVisualDirectiveGrammarAndFenceIsolation() {

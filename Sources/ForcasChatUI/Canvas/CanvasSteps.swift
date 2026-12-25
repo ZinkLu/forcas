@@ -583,7 +583,7 @@ extension CanvasProjection {
         id, "card",
         [
           "name": .string(name),
-          "icon": .string(Self.glyphs[name] ?? "activity"), "title": .string(card.title), "state": state,
+          "title": .string(card.title), "state": state,
           "number": .number(singleItemNumber),
           "entries": .list(structuredEntries),
           "lines": .array(card.lines.map(JSONValue.string)), "host": .flag(opensHost),
@@ -596,17 +596,4 @@ extension CanvasProjection {
     guard let text = value?.stringValue, !text.isEmpty else { return nil }
     return text
   }
-
-  /// Names of `Web/canvas/src/glyphs.tsx`.
-  static let glyphs = [
-    "memoryUpdated": "sparkles", "tidyUp": "sparkles", "connectorOffer": "plug", "googleSetup": "plug",
-    "composioSetup": "plug", "toolAdded": "plug", "webhook": "plug", "importPlan": "list-checks",
-    "importDone": "check", "botRequest": "message-square-text", "sentSessionRequest": "external-open",
-    "createOffer": "bot", "agent-start": "bot", "agent-handoff": "bot", "subagent": "bot",
-    "subagent-group": "bot", "automation-saved": "history", "automationRun": "history",
-    "automationResult": "history", "wait-ended": "history", "automation-run-not-started": "alert-circle",
-    "bot-item-note": "list-checks", "tasks": "list-checks", "threadGoal": "flag", "botContext": "file-text",
-    "tookOver": "repo", "background-task": "terminal", "pullRequest": "branch",
-    "mail": "message-square-text"
-  ]
 }

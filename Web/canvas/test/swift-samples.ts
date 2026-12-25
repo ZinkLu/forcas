@@ -135,7 +135,6 @@ export const swiftBatchSample = /* @swift-sample-start */ {
               "title" : "Archive notes"
             }
           ],
-          "icon" : "list-checks",
           "id" : "t1#e1",
           "kind" : "card",
           "lines" : [
@@ -261,7 +260,6 @@ export const swiftBatchSample = /* @swift-sample-start */ {
           "text" : "Compaction skipped"
         },
         {
-          "icon" : "history",
           "id" : "o1",
           "kind" : "card",
           "lines" : [
@@ -272,7 +270,6 @@ export const swiftBatchSample = /* @swift-sample-start */ {
         },
         {
           "host" : true,
-          "icon" : "plug",
           "id" : "o2",
           "kind" : "card",
           "lines" : [

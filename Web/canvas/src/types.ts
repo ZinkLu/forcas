@@ -44,7 +44,6 @@ export type TaskItem = {
   questionId: string;
   asks: Ask[];
   phase: Phase;
-  owner?: string;
   note?: string;
   /** The note is about something still going on. */
   waiting?: boolean;
@@ -113,7 +112,6 @@ export type CardItemEntry = { number: number; title: string; status: string; com
 export type Card = {
   /** Stable semantic identifier from Swift `ChatCardRegistry`. Drives icon, grouping, and failure state. */
   name?: string;
-  icon: Glyphs;
   title: string;
   state?: Badge;
   lines: string[];
@@ -132,7 +130,6 @@ export type Attention = {
   buttons: Choice[];
 };
 export type Working = { label: string; ms: number; tokens?: string };
-type Glyphs = keyof typeof import("./glyphs").glyphs;
 
 export type Row = { id: string; live?: boolean } & (
   | ({ kind: "user" } & User)

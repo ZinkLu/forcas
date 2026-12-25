@@ -1,22 +1,18 @@
 import Foundation
 
-/// A presentation of committed leading mentions. Keep each delimiter and escape so that
-/// editing the remaining draft cannot change the command or file expression sent to Orca.
+/// Committed leading `@file` and `$skill` mentions parsed out of a sent user message.
 struct ChatReferences: Equatable, Sendable {
   struct Part: Equatable, Sendable {
-    let raw: String
     let title: String
-    var skill: Bool { raw.hasPrefix("$") }
+    let skill: Bool
   }
   let parts: [Part]
   let body: String
-  var prefix: String { parts.map(\.raw).joined() }
 
-  init(_ text: String, editing: Bool = true) {
+  init(_ text: String) {
     var rest = text[...]
     var refs: [Part] = []
-    let limit = editing ? 2 : 8
-    while refs.count < limit, let marker = rest.first, marker == "@" || marker == "$" {
+    while refs.count < 8, let marker = rest.first, marker == "@" || marker == "$" {
       var tail = rest.dropFirst()
       var title = String(marker)
       if marker == "@", tail.first == "\"" {
@@ -42,17 +38,12 @@ struct ChatReferences: Equatable, Sendable {
         title += name
         tail = tail.dropFirst(name.count)
       }
-      guard title.count > 1, (!editing && tail.isEmpty) || tail.first?.isWhitespace == true else { break }
-      if editing && tail.first?.isNewline == true { break }
+      guard title.count > 1, tail.isEmpty || tail.first?.isWhitespace == true else { break }
       if !tail.isEmpty { tail = tail.dropFirst() }
-      refs.append(Part(raw: String(rest[..<tail.startIndex]), title: title))
+      refs.append(Part(title: title, skill: marker == "$"))
       rest = tail
     }
     parts = refs
     body = String(rest)
-  }
-
-  func removing(_ index: Int) -> String {
-    parts.indices.compactMap { $0 == index ? nil : parts[$0].raw }.joined() + body
   }
 }

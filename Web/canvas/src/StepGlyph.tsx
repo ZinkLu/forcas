@@ -44,11 +44,7 @@ export function cardIcon(card: Card): EventIcon {
   if (name === "automation-saved" || name === "automationRun") {
     return card.state?.mark === "working" ? "clock" : "calendar-clock";
   }
-  if (name) {
-    const mapped = cardIcons.get(name);
-    if (mapped) return mapped;
-  }
-  return card.icon === "sparkles" ? "brain-circuit" : card.icon;
+  return (name && cardIcons.get(name)) || "activity";
 }
 
 // Named motion, delay in ms, then zero-based SVG children that move together.

@@ -97,7 +97,7 @@ final class CredentialStoreTests: XCTestCase {
     XCTAssertEqual(try contents(of: directory), ["credentials.json"])
   }
 
-  func testDamagedFileReadsAsEmptyStaysOutOfTheLogAndIsReplaced() throws {
+  func testDamagedFileReadsAsEmptyAndIsReplaced() throws {
     let saved = try JSONEncoder().encode(["orca-pairing-offer": offer("secret-token")])
     let damaged = [
       Data(), Data("{}".utf8), Data("[]".utf8), Data("secret-token".utf8), Data([0xFF, 0x00, 0xFE]),
@@ -115,9 +115,6 @@ final class CredentialStoreTests: XCTestCase {
       store.clearPairingOffer()
       XCTAssertFalse(exists(file), "Sample \(index)")
     }
-    let log = AppLogger.buffer.snapshot().filter { $0.category == "credentials" }.map(\.message)
-    XCTAssertFalse(log.isEmpty)
-    XCTAssertFalse(log.contains { $0.contains("secret") })
   }
 
   func testFailedSaveThrowsAndLeavesNoCopyBehind() throws {

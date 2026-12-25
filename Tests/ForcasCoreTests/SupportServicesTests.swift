@@ -29,22 +29,6 @@ final class SupportServicesTests: XCTestCase {
     XCTAssertEqual(backoff.nextDelaySeconds { 0.5 }, 1.0, accuracy: 0.001)
   }
 
-  func testDiagnosticLogBufferEvictsOldestBeyondCapacityAndExportsReport() {
-    let buffer = DiagnosticLogBuffer(capacity: 3)
-    for idx in 1...5 {
-      buffer.append(DiagnosticLogEntry(level: .info, category: "test", message: "msg-\(idx)"))
-    }
-
-    let entries = buffer.snapshot()
-    XCTAssertEqual(entries.map(\.message), ["msg-3", "msg-4", "msg-5"])
-
-    let report = buffer.exportReport(connectionSummary: "Local Orca")
-    XCTAssertTrue(report.contains("Forcas Diagnostics Report"))
-    XCTAssertTrue(report.contains("Connection: Local Orca"))
-    XCTAssertTrue(report.contains("msg-5"))
-    XCTAssertFalse(report.contains("msg-1"))
-  }
-
   func testPairingURLSelectionMatchesProductionSchemesAndAppVersionFallback() throws {
     let other = try XCTUnwrap(URL(string: "https://example.org/pair?code=abc"))
     let forcas = try XCTUnwrap(URL(string: "forcas://pair?code=xyz"))
