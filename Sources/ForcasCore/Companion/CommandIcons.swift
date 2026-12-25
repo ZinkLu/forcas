@@ -232,8 +232,13 @@ public enum CommandIcons {
 /// Resolve icons through the registry. Only files on its HTTPS origin are eligible for disk caching.
 public actor AgentIconRegistry {
   public static let shared = AgentIconRegistry()
-  public static let endpoint = URL(
-    string: "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json")!
+  public static let endpoint: URL = {
+    guard let url = URL(string: "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json")
+    else {
+      preconditionFailure("Invalid ACP registry endpoint")
+    }
+    return url
+  }()
   private let directory: URL
   private var index: [String: URL] = [:]
   private var catalog: Task<[String: URL], Never>?

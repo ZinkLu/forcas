@@ -1,4 +1,5 @@
 import AppKit
+import ForcasChatUI
 import ForcasCore
 import OrcaProtocol
 import SwiftUI
@@ -54,15 +55,12 @@ final class EditorBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   }
 
   func makeView() -> WKWebView {
-    let configuration = WKWebViewConfiguration()
-    configuration.websiteDataStore = .nonPersistent()
-    configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+    let configuration = WebHost.makeConfiguration()
     configuration.userContentController.add(self, name: "forcas")
     let view = CodeEditor.EditorView(frame: .zero, configuration: configuration)
     webView = view
     view.navigationDelegate = self
-    view.focusRingType = .none
-    view.allowsLinkPreview = false
+    WebHost.configure(view)
     if let page = AppResources.url("index", extension: "html", folder: "Editor") {
       source = page.standardizedFileURL
       view.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())

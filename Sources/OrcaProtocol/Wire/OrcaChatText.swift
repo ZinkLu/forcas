@@ -64,10 +64,13 @@ public enum OrcaChatText {
     return block["text"]?.stringValue == "\(provider) · \(kind)"
   }
 
+  private static let imagePromptTokenRegex = try? NSRegularExpression(
+    pattern: #"(`+)|@"(?:\\"|[^"])*"|@'[^']*'|\[Image #([0-9]+)\]"#
+  )
+
   /// Quoted file chips, paired inline ticks and fenced examples are literal.
   static func withoutSentImagePromptMarkers(_ text: String, count: Int) -> String {
-    guard count > 0, text.contains("[Image #") else { return text }
-    let tokens = try! NSRegularExpression(pattern: #"(`+)|@"(?:\\"|[^"])*"|@'[^']*'|\[Image #([0-9]+)\]"#)
+    guard count > 0, text.contains("[Image #"), let tokens = Self.imagePromptTokenRegex else { return text }
     func prose(_ value: String) -> String {
       let matches = tokens.matches(in: value, range: NSRange(value.startIndex..., in: value))
       var closing: [Int: Int] = [:]

@@ -150,14 +150,19 @@ final class ChatVisualRenderer: NSObject, WKNavigationDelegate {
 
     _ = NSApplication.shared
     let initialBounds = CGRect(x: 0, y: 0, width: 540, height: 260)
-    let config = WKWebViewConfiguration()
-    config.websiteDataStore = VisualFrame.sharedDataStore
-    config.preferences.javaScriptCanOpenWindowsAutomatically = false
-    config.mediaTypesRequiringUserActionForPlayback = .all
+    let config = WebHost.makeConfiguration(
+      dataStore: VisualFrame.sharedDataStore,
+      requiresUserActionForMedia: true
+    )
 
     let web = WKWebView(frame: initialBounds, configuration: config)
     web.navigationDelegate = self
-    web.allowsMagnification = false
+    WebHost.configure(
+      web,
+      allowsMagnification: false,
+      clearFocusRing: false,
+      inspectableInDebug: WebHost.inspectsOffscreenInDebug
+    )
 
     let offscreen = NSWindow(
       contentRect: initialBounds,

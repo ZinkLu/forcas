@@ -20,7 +20,7 @@ enum ChatRenderScripts {
   /// Packaged `.app` bundles copy `Render/` into `Contents/Resources/Render`;
   /// SwiftPM debug and test runs resolve via `Bundle.module`.
   static func resourceURL(_ name: String, in bundle: Bundle? = nil) -> URL? {
-    let source = bundle ?? (Bundle.main.bundleIdentifier == "ai.forcas.app" ? Bundle.main : Bundle.module)
+    let source = bundle ?? WebHost.resourceBundle(module: .module)
     if let direct = source.url(forResource: name, withExtension: "js", subdirectory: "Render") {
       return direct
     }

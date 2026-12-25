@@ -1,5 +1,7 @@
 # Forcas 右边栏：调研与设计规格
 
+> **历史基线说明**：本文档记录 Forcas v4 的设计调研与实现基线规格，部分旧代码行号和早期原型细节已随迭代演进。当前权威实现请以仓库内 `Sources/`、`design/elyx/` 与 `Tests/` 为准。
+
 供后续 Swift 实现使用。范围：右边栏（Right Drawer）里的文件树 Files、在 Finder 中打开、和服务器之间的上传下载，以及 Bot 的事项列表 Items。
 
 ## 审计基线

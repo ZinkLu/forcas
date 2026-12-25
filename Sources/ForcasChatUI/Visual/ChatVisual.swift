@@ -188,17 +188,13 @@ struct VisualFrame: NSViewRepresentable {
   var openLink: ((URL) -> Void)?
   func makeCoordinator() -> Policy { Policy() }
   static func configuration() -> WKWebViewConfiguration {
-    let config = WKWebViewConfiguration()
-    config.websiteDataStore = sharedDataStore
-    config.preferences.javaScriptCanOpenWindowsAutomatically = false
-    config.mediaTypesRequiringUserActionForPlayback = .all
-    return config
+    WebHost.makeConfiguration(dataStore: sharedDataStore, requiresUserActionForMedia: true)
   }
 
   func makeNSView(context: Context) -> VisualWebView {
     let web = VisualWebView(frame: .zero, configuration: Self.configuration())
     web.navigationDelegate = context.coordinator
-    web.allowsMagnification = zooms
+    WebHost.configure(web, allowsMagnification: zooms, clearFocusRing: false)
     return web
   }
 

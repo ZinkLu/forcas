@@ -149,7 +149,8 @@ final class LocalUploadSource: OrcaUploadSource {
     var filled = 0
     while filled < count {
       let read = data.withUnsafeMutableBytes { buffer in
-        pread(file, buffer.baseAddress! + filled, count - filled, off_t(offset + Int64(filled)))
+        guard let base = buffer.baseAddress else { return 0 }
+        return pread(file, base + filled, count - filled, off_t(offset + Int64(filled)))
       }
       if read < 0, errno == EINTR { continue }
       guard read >= 0 else { throw OrcaTransferProblem(errno: errno) }
@@ -178,7 +179,8 @@ final class LandingFile: Sendable {
     var written = 0
     while written < data.count {
       let count = data.withUnsafeBytes { buffer in
-        pwrite(file, buffer.baseAddress! + written, data.count - written, off_t(offset + Int64(written)))
+        guard let base = buffer.baseAddress else { return 0 }
+        return pwrite(file, base + written, data.count - written, off_t(offset + Int64(written)))
       }
       if count < 0, errno == EINTR { continue }
       guard count > 0 else { throw OrcaTransferProblem(errno: count == 0 ? ENOSPC : errno) }

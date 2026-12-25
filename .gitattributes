@@ -1,0 +1,14 @@
+# Built web bundles and vendored minified scripts
+Sources/ForcasChatUI/Resources/Canvas/** linguist-generated=true -diff
+Sources/ForcasChatUI/Resources/Render/** linguist-generated=true -diff
+Sources/Forcas/Resources/Editor/editor.js linguist-generated=true -diff
+Sources/Forcas/Resources/Editor/Licenses.txt linguist-generated=true -diff
+
+# Generated design tokens and glyphs (regenerated via `make tokens`)
+Sources/ForcasChatUI/Theme/DesignTokens.swift linguist-generated=true
+Sources/ForcasChatUI/Theme/DesignGlyphs.swift linguist-generated=true
+Scripts/Canvas/src/tokens.css linguist-generated=true
+Scripts/Canvas/src/glyphs.tsx linguist-generated=true
+
+# Lockfiles
+**/package-lock.json linguist-generated=true -diff

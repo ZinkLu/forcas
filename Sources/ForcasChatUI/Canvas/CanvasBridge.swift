@@ -26,13 +26,9 @@ final class CanvasScreen {
 /// The bundled page. Nothing else is ever loaded into the canvas.
 enum CanvasPage {
   /// Packaged apps have `Canvas/` in `Contents/Resources`, debug and test runs in the module's bundle.
-  static let url: URL? = {
-    let isApp = Bundle.main.bundleIdentifier == "ai.forcas.app"
-    let bundles = isApp ? [Bundle.main] : [Bundle.module, Bundle.main]
-    return bundles.lazy.compactMap {
-      $0.url(forResource: "index", withExtension: "html", subdirectory: "Canvas")
-    }.first?.standardizedFileURL
-  }()
+  static let url: URL? = WebHost.resourceBundles(module: .module).lazy.compactMap {
+    $0.url(forResource: "index", withExtension: "html", subdirectory: "Canvas")
+  }.first?.standardizedFileURL
 
   /// Formulas come from `Render/`, next to `Canvas/`.
   static var folder: URL? { url?.deletingLastPathComponent().deletingLastPathComponent() }
@@ -260,22 +256,15 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   // MARK: - The view
 
   func makeView() -> CanvasWebView {
-    let configuration = WKWebViewConfiguration()
-    configuration.websiteDataStore = .nonPersistent()
-    configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+    let configuration = WebHost.makeConfiguration()
     configuration.userContentController.add(self, name: "canvas")
     let view = CanvasWebView(frame: .zero, configuration: configuration)
     webView = view
     view.navigationDelegate = self
-    view.focusRingType = .none
-    view.allowsLinkPreview = false
-    view.allowsMagnification = false
+    WebHost.configure(view)
     // Hidden until the page says its first rows are drawn and scrolled into place.
     view.alphaValue = 0
     view.clearBackground()
-    #if DEBUG
-      if activeDevURL != nil { view.isInspectable = true }
-    #endif
     // Files that are dropped on the chat belong to the composer.
     view.unregisterDraggedTypes()
     load()

@@ -82,7 +82,25 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     guard !ui.store.files.saving else {
+      #if DEBUG
+        if devReloadExiting {
+          devReloadExiting = false
+          devHotReload?.deferReloadUntilSaved()
+        }
+      #endif
       ui.store.error = "Saving file"
+      return .terminateCancel
+    }
+    if ui.store.files.dirty {
+      #if DEBUG
+        if devReloadExiting {
+          devReloadExiting = false
+          devHotReload?.deferReloadUntilSaved()
+          return .terminateCancel
+        }
+      #endif
+      controller?.expand()
+      ui.show(.discardAndQuit)
       return .terminateCancel
     }
     #if DEBUG
@@ -91,11 +109,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         return .terminateNow
       }
     #endif
-    if ui.store.files.dirty {
-      controller?.expand()
-      ui.show(.discardAndQuit)
-      return .terminateCancel
-    }
     return .terminateNow
   }
   func applicationWillTerminate(_ notification: Notification) {
