@@ -275,6 +275,29 @@ final class LaunchPanelTests: XCTestCase {
     XCTAssertEqual(SSHHostPicker.height(rows: 20), 372)
   }
 
+  func testHostPickerConnectionMenuOpensTheChosenRoute() throws {
+    let hosts: [CompanionHost] = [
+      .init(id: "mac", source: "mac", title: "Local", connected: true, local: true),
+      .init(id: "mac|ssh:a", source: "mac", title: "box", connected: true, executionHost: "ssh:a"),
+      .init(id: "mac|ssh:b", source: "mac", title: "box", connected: true, executionHost: "ssh:b"),
+      .init(id: "box", source: "box", title: "box", connected: true),
+      .init(
+        id: "alias:box", source: "mac", title: "box", connected: false, sshAlias: "box", hostname: "box.lan")
+    ]
+    let row = try XCTUnwrap(QuickDestination.hostPicker("box", hosts: hosts).rows.first)
+    let choices = InlineChoices()
+    var opened: String?
+    choices.open("Connection", at: .zero) {
+      SSHHostPicker.connections(for: row, in: hosts) { opened = $0 }
+    }
+    XCTAssertEqual(choices.cursor, AnyHashable("box"))
+    XCTAssertEqual(choices.items.map(\.title), ["Orca", "SSH", "Orca SSH", "Orca SSH"])
+    XCTAssertEqual(choices.items.map(\.note), ["box", "box.lan", "ssh:a", "ssh:b"])
+    choices.step(1)
+    XCTAssertTrue(choices.confirm())
+    XCTAssertEqual(opened, "alias:box")
+  }
+
   // MARK: - Sizes, in a real window
 
   /// Waits until the panel has stopped moving.

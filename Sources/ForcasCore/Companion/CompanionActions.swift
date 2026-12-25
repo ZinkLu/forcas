@@ -190,6 +190,8 @@ public struct QuickDestination: Identifiable, Equatable, Sendable {
   public let detail: String
   public let icon: CompanionIcon
   public var activity: CompanionActivity = .idle
+  /// Only the terminal host picker groups routes. The first one is the default for Return.
+  public private(set) var hostChoices: [CompanionHost] = []
   public var primary: Bool {
     if case .show(let target) = id { return target.mode != .term }
     return false
@@ -240,22 +242,68 @@ public struct QuickDestination: Identifiable, Equatable, Sendable {
             id: .port(port.local), title: "Open \(port.endpoint) ← \(port.target)", detail: "Ports",
             icon: .asset("port-globe")))
       }
+      for host in snapshot.hosts {
+        let prefix = host.isSSH ? "New SSH Terminal" : "New Terminal"
+        append(
+          .init(
+            id: .start(host.id), title: "\(prefix) · \(host.title)", detail: host.searchDetail,
+            icon: .host(local: host.local)))
+      }
+      return entries.sorted { $0.0 > $1.0 }.map(\.1)
     }
-    for host in snapshot.hosts {
-      let prefix = host.isSSH ? "New SSH Terminal" : "New Terminal"
-      let name = host.hostname.flatMap { $0.lowercased() == host.title.lowercased() ? nil : $0 }
-      append(
-        .init(
-          id: .start(host.id), title: hostsOnly ? host.title : "\(prefix) · \(host.title)",
-          detail: name ?? (host.isSSH ? "SSH" : host.local ? "Local" : "Orca"), icon: .host(local: host.local)
-        ))
+    return hostPicker(query, hosts: snapshot.hosts).rows
+  }
+
+  /// A name groups rows for display only. Keep the original IDs for launching, including when
+  /// two different servers happen to have the same label. This Mac is always its own destination.
+  public static func hostPicker(_ query: String, hosts: [CompanionHost]) -> (rows: [Self], total: Int) {
+    var seen = Set<String>()
+    var groups: [[CompanionHost]] = []
+    var positions: [String: Int] = [:]
+    for host in hosts where seen.insert(host.id).inserted {
+      let name = host.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+      if !host.local, let index = positions[name] {
+        groups[index].append(host)
+      } else {
+        if !host.local { positions[name] = groups.count }
+        groups.append([host])
+      }
     }
-    if hostsOnly, query.contains("@"), SSHHost.isSafeAlias(query),
-      !snapshot.hosts.contains(where: { $0.title.caseInsensitiveCompare(query) == .orderedSame })
+
+    var entries: [(Int, Self)] = []
+    for group in groups {
+      let available = group.filter { !$0.isOffline }
+      let choices = available.isEmpty ? group : available
+      let matches = choices.compactMap { host -> (host: CompanionHost, score: Int)? in
+        let label = [host.title, host.connectionKind, host.distinctHostname].compactMap { $0 }.joined(
+          separator: " ")
+        return FuzzySearch.score(query, in: label).map { (host, $0) }
+      }.sorted { $0.host.pickerPriority < $1.host.pickerPriority }
+      guard let (host, score) = matches.first else { continue }
+      let row = Self(
+        id: .start(host.id), title: host.title, detail: host.searchDetail, icon: .host(local: host.local),
+        hostChoices: matches.map(\.host))
+      entries.append((score, row))
+    }
+    if query.contains("@"), SSHHost.isSafeAlias(query), positions[query.lowercased()] == nil,
+      let score = FuzzySearch.score(query, in: query)
     {
-      append(.init(id: .ssh(query), title: query, detail: "SSH", icon: .host(local: false)))
+      entries.append((score, .init(id: .ssh(query), title: query, detail: "SSH", icon: .host(local: false))))
     }
-    return entries.sorted { $0.0 > $1.0 }.map(\.1)
+    return (entries.sorted { $0.0 > $1.0 }.map(\.1), groups.count)
+  }
+}
+
+private extension CompanionHost {
+  var connectionKind: String { isSSH ? "SSH" : local ? "Local" : "Orca" }
+
+  var distinctHostname: String? { hostname.flatMap { $0.lowercased() == title.lowercased() ? nil : $0 } }
+  var searchDetail: String { distinctHostname ?? connectionKind }
+
+  /// A registered SSH target still needs to resolve to a verified local alias at launch.
+  var pickerPriority: Int {
+    if !isSSH { return 0 }
+    return sshAlias != nil ? 1 : 2
   }
 }
 

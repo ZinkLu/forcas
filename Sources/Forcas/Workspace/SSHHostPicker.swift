@@ -15,12 +15,14 @@ struct SSHHostPicker: View {
   @Environment(\.glassPalette) private var glass
   @Environment(\.allowsRuntimeRequests) private var runtime
 
-  private var matches: [QuickDestination] {
-    store.quickJump(query.trimmingCharacters(in: .whitespacesAndNewlines), hostsOnly: true)
+  private var results: (rows: [QuickDestination], total: Int) {
+    QuickDestination.hostPicker(query.trimmingCharacters(in: .whitespacesAndNewlines), hosts: store.hosts)
   }
 
   private func current(in rows: [QuickDestination]) -> QuickDestination? {
-    rows.first { $0.id == cursor } ?? rows.first
+    guard let cursor else { return rows.first }
+    // A refresh may promote a newly connected pairing above the selected SSH alias.
+    return rows.first { $0.id == cursor || $0.hostChoices.contains { .start($0.id) == cursor } } ?? rows.first
   }
 
   /// The search, two rules and the footer around the list.
@@ -30,16 +32,18 @@ struct SSHHostPicker: View {
   }
 
   var body: some View {
-    let rows = matches
+    let (rows, total) = results
     let active = current(in: rows)
-    let host = store.hosts.first { .start($0.id) == active?.id }
     VStack(spacing: 4) {
       search
       PanelRule()
       ScrollViewReader { reader in
         ScrollView {
           LazyVStack(spacing: 4) {
-            ForEach(rows) { item in row(item, isActive: item.id == active?.id).id(item.id) }
+            ForEach(rows) { item in
+              HostPickerRow(ui: ui, item: item, isActive: item.id == active?.id)
+                .onHover { if $0 { cursor = item.id } }.id(item.id)
+            }
           }
         }.scrollIndicators(.never, axes: [.vertical, .horizontal])
           .frame(height: Self.listHeight(rows: rows.count))
@@ -47,23 +51,26 @@ struct SSHHostPicker: View {
       }
       PanelRule()
       HStack(spacing: 8) {
-        Text(verbatim: "\(rows.count { $0.isHost }) of \(store.hosts.count) hosts").fixedSize()
-        Text(verbatim: Self.preview(active, host: host)).font(CompanionType.micro.mono)
+        Text(verbatim: "\(rows.count { $0.isHost }) of \(total) hosts").fixedSize()
+        Text(verbatim: Self.preview(active, host: active?.hostChoices.first)).font(CompanionType.micro.mono)
           .lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .trailing)
       }.font(CompanionType.micro.regular).foregroundStyle(glass.secondary)
         .padding(.horizontal, 8).frame(height: 16)
     }.padding(8).frame(width: 256).panelSurface(radius: 16)
       .onAppear {
         ui.onNavigate = { step in
-          let rows = matches
+          let rows = results.rows
           guard let active = current(in: rows), let index = rows.firstIndex(of: active) else { return }
           cursor = rows[(index + step + rows.count) % rows.count].id
         }
-        ui.onConfirm = { if let active = current(in: matches) { ui.navigate(active) } }
+        ui.onConfirm = { if let active = current(in: results.rows) { ui.navigate(active) } }
       }
       .onChange(of: isLocked, initial: true) { _, locked in if locked && runtime { focused = true } }
       .onChange(of: focused) { _, now in if now { ui.hover.lock() } }
-      .onChange(of: query) { cursor = nil }
+      .onChange(of: query) {
+        cursor = nil
+        ui.choices.close()
+      }
       .task { if runtime { await store.refreshHosts() } }
   }
 
@@ -83,29 +90,6 @@ struct SSHHostPicker: View {
       .contentShape(Rectangle()).simultaneousGesture(TapGesture().onEnded { focused = true })
   }
 
-  private func row(_ item: QuickDestination, isActive: Bool) -> some View {
-    let host = store.hosts.first { .start($0.id) == item.id }
-    let isLocal = host?.local == true
-    let kind =
-      host?.connected == false
-      ? "Offline" : isLocal ? "This Mac" : host?.isSSH == false ? "Orca" : "SSH"
-    let type = CompanionType.caption
-    return Button {
-      ui.navigate(item)
-    } label: {
-      HStack(spacing: 8) {
-        IdentityGlyph(icon: item.icon)
-        Text(verbatim: item.title)
-          .font(isLocal ? isActive ? type.medium : type.regular : isActive ? type.monoBold : type.mono)
-          .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
-        Text(verbatim: isActive ? kind + "  ↩" : kind).font(CompanionType.micro.regular)
-          .foregroundStyle(isActive ? glass.inkOnGlass : glass.secondary).fixedSize()
-      }.foregroundStyle(isActive ? glass.primary : glass.secondary)
-        .padding(.horizontal, 8).frame(height: 32).contentShape(Rectangle())
-        .rowSurface(selected: isActive, hovered: false, inPanel: true)
-    }.glassControl().onHover { if $0 { cursor = item.id } }
-  }
-
   /// Where the terminal really goes, because a name can hide that. Else what can be typed here too.
   static func preview(_ active: QuickDestination?, host: CompanionHost?) -> String {
     if let active, case .ssh(let address) = active.id { return address }
@@ -114,6 +98,77 @@ struct SSHHostPicker: View {
       if let name = host.hostname, !name.isEmpty, name != host.title { return name }
     }
     return "user@host"
+  }
+
+  static func connections(
+    for item: QuickDestination, in hosts: [CompanionHost], open: @escaping @MainActor (String) -> Void
+  ) -> [ChoiceItem] {
+    let routes = item.hostChoices.map { host in
+      let kind = host.sshAlias != nil ? "SSH" : host.isSSH ? "Orca SSH" : "Orca"
+      let source = hosts.first { $0.id == host.source }
+      return (host: host, kind: kind, note: host.hostname ?? host.sshAlias ?? source?.title ?? host.title)
+    }
+    return routes.map { host, kind, note in
+      // Only show IDs if the connection type and address or source still look identical.
+      let same = routes.filter { $0.kind == kind && $0.note == note }
+      let sameSource = same.allSatisfy { $0.host.source == host.source }
+      let identity = sameSource && host.executionHost != "local" ? host.executionHost : host.id
+      return ChoiceItem(
+        id: host.id, title: kind, note: same.count > 1 ? identity : note, isNoteMono: true,
+        isSelected: item.id == .start(host.id)
+      ) { open(host.id) }
+    }
+  }
+}
+
+/// The name and Return open the preferred connection. The disclosure keeps other routes explicit.
+private struct HostPickerRow: View {
+  let ui: CompanionUI
+  let item: QuickDestination
+  let isActive: Bool
+  @State private var box: CGRect = .zero
+  @Environment(\.glassPalette) private var glass
+
+  var body: some View {
+    let host = item.hostChoices.first
+    let isLocal = host?.local == true
+    let kind =
+      host?.isOffline == true ? "Offline" : isLocal ? "This Mac" : host?.isSSH == false ? "Orca" : "SSH"
+    let type = CompanionType.caption
+    let menu = "host." + (host?.id ?? item.title)
+    HStack(spacing: 0) {
+      Button {
+        ui.navigate(item)
+      } label: {
+        HStack(spacing: 8) {
+          IdentityGlyph(icon: item.icon)
+          Text(verbatim: item.title)
+            .font(isLocal ? isActive ? type.medium : type.regular : isActive ? type.monoBold : type.mono)
+            .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
+          Text(verbatim: isActive ? kind + "  ↩" : kind).font(CompanionType.micro.regular)
+            .foregroundStyle(isActive ? glass.inkOnGlass : glass.secondary).fixedSize()
+        }.foregroundStyle(isActive ? glass.primary : glass.secondary)
+          .padding(.horizontal, 8).frame(height: 32).contentShape(Rectangle())
+      }.glassControl()
+      if item.hostChoices.count > 1 {
+        let open = ui.choices.active == menu
+        RowButton("Choose Connection", "chevron-down", active: open, tint: glass.secondary) {
+          if open {
+            ui.choices.close()
+          } else {
+            ui.choices.open(menu, at: box) {
+              SSHHostPicker.connections(for: item, in: ui.store.hosts) { ui.create(.host($0)) }
+            }
+          }
+        }.padding(.trailing, 4)
+      }
+    }.rowSurface(selected: isActive, hovered: false, inPanel: true)
+      .frameInCompanion {
+        box = $0
+        ui.choices.move(menu, to: $0)
+      }
+      .onChange(of: item.hostChoices) { ui.choices.close(menu) }
+      .onDisappear { ui.choices.close(menu) }
   }
 }
 

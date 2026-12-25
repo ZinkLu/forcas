@@ -194,6 +194,8 @@ public struct CompanionHost: Identifiable, Equatable, Sendable {
   public let hostname: String?
   public let executionHost: String
   public var isSSH: Bool { sshAlias != nil || executionHost.hasPrefix("ssh:") }
+  /// A local SSH alias is available even before its first terminal connects.
+  public var isOffline: Bool { !connected && sshAlias == nil }
   public let local: Bool
 
   public init(
