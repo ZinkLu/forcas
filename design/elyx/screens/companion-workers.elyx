@@ -405,9 +405,9 @@ export companionWorkerView = frame : companionWorkers {
           current,
           after = companionWorkers.workerSheet.conversationStream.receipt
         ),
+        remove(companionWorkers.workerSheet.conversationStream.report),
         remove(companionWorkers.workerSheet.conversationStream.provider),
         remove(companionWorkers.workerSheet.conversationStream.reed),
-        remove(companionWorkers.workerSheet.conversationStream.report),
         remove(companionWorkers.workerSheet.conversationStream.atlas),
         remove(companionWorkers.workerSheet.conversationStream.mira),
         remove(companionWorkers.workerSheet.conversationStream.request)
@@ -946,14 +946,20 @@ export stickyWorkerSummary = frame : notch.stickyPanel {
   sheet {
     composerDock {
       composer {
-        draft {
-          contents: "Compare the slowest run with main."
+        inputBox {
+          inputRow {
+            placeholderText {
+              contents: "Compare the slowest run with main."
+            }
+          }
         }
       }
     }
 
     conversation {
-      overrides: [insert(approvals, after = notch.stickyConversation.answer)],
+      overrides: [
+        insert(approvals, after = notch.stickyPanel.sheet.conversation.answer)
+      ],
 
       steps {
         display: .none
@@ -969,28 +975,32 @@ export stickyWorkerSummary = frame : notch.stickyPanel {
 
       question {
         bubble {
-          words {
+          msgText {
             contents: "Check scroll restoration and load times."
           }
         }
       }
 
       answer {
-        contents: "Mira needs to run the UI tests. Atlas needs to save a trace."
+        detail {
+          contents: "Mira needs to run the UI tests. Atlas needs to save a trace."
+        }
       }
     }
 
     header {
-      identity {
-        title {
-          contents: "Story Table"
+      titleCluster {
+        sessionCluster {
+          sessionTitle {
+            contents: "Story Table"
+          }
         }
       }
     }
   }
 
   approvals = frame {
-    width: 100%,
+    width: 332px,
     height: 44px,
     layout: {
       grid: {
@@ -1026,12 +1036,12 @@ export stickyWorkerSummary = frame : notch.stickyPanel {
       height: 28px,
       min-width: 24px,
       padding-top: 0px,
-      padding-left: 12px,
+      padding-left: 10px,
       padding-bottom: 0px,
-      padding-right: 12px,
+      padding-right: 10px,
 
       label {
-        contents: "Open Full Window",
+        contents: "Open Window",
         font-size: n.typeSize.label,
         line-height: n.lineHeight.label
       }

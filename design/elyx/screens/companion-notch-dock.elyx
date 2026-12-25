@@ -3,6 +3,7 @@ import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "controls/glass.elyx" as glass
+import "controls/badge.elyx" as badges
 import "blocks/notch-dock.elyx" as notch
 import "resources/assets/search.svg" as searchIcon
 import "resources/assets/terminal.svg" as terminalIcon
@@ -369,17 +370,17 @@ export housingUsage = frame : housingWorkers {
 // Menu bar
 // ---------------------------------------------------------------------------------------------
 export menuBarAnywhere = frame {
-  doc: "The notch borrows the menu bar's own material. Only a 4 pt chin shows below the bar. Drag along the bar to rest at any x. Content stays on the bar's text line.",
+  doc: "28 pt frosted notch with 8 pt concave shoulders hanging flush below the system Menu Bar (unstroked top seam, HUD frost gradient 46% -> 64%). Drag along the bar to rest at any x.",
   left: 320px,
   top: 512px,
   width: 1120px,
-  height: 232px,
+  height: 280px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 20px}},
   children: [leading, middle, trailing],
 
   leading = frame {
     width: 100%,
-    height: 64px,
+    height: 80px,
     corner-radius: l.radius.md,
     overflow: .clip,
     children: [desktop, bar, item],
@@ -388,7 +389,7 @@ export menuBarAnywhere = frame {
       left: 0px,
       top: 0px,
       width: 100%,
-      height: 232px
+      height: 280px
     }
 
     bar = frame : menuStrip {
@@ -399,13 +400,13 @@ export menuBarAnywhere = frame {
 
     item = frame : notch.menuBarNotch {
       left: 336px,
-      top: 0px
+      top: 24px
     }
   }
 
   middle = frame {
     width: 100%,
-    height: 64px,
+    height: 80px,
     corner-radius: l.radius.md,
     overflow: .clip,
     children: [desktop, bar, item],
@@ -414,7 +415,7 @@ export menuBarAnywhere = frame {
       left: 0px,
       top: 0px,
       width: 100%,
-      height: 232px
+      height: 280px
     }
 
     bar = frame : menuStrip {
@@ -425,13 +426,13 @@ export menuBarAnywhere = frame {
 
     item = frame : notch.menuBarNotchUsage {
       left: 468px,
-      top: 0px
+      top: 24px
     }
   }
 
   trailing = frame {
     width: 100%,
-    height: 64px,
+    height: 80px,
     corner-radius: l.radius.md,
     overflow: .clip,
     children: [desktop, bar, item],
@@ -440,7 +441,7 @@ export menuBarAnywhere = frame {
       left: 0px,
       top: 0px,
       width: 100%,
-      height: 232px
+      height: 280px
     }
 
     bar = frame : menuStrip {
@@ -451,7 +452,7 @@ export menuBarAnywhere = frame {
 
     item = frame : notch.menuBarNotch {
       left: 856px,
-      top: 0px
+      top: 24px
     }
   }
 }
@@ -571,14 +572,14 @@ export edgeBottom = frame : edgeRight {
 // Click to unfold
 // ---------------------------------------------------------------------------------------------
 export stickyFromHousing = frame {
-  doc: "Click the island. The black band widens into the top of the panel: chat title on the left wing, Expand on the right. Click outside or press Escape to fold it.",
+  doc: "Click the hardware island. The exact same unified Minimal-mode StickyChat unfolds cleanly below the physical camera housing (no black camera band) and follows system Light/Dark appearance. Click outside or press Escape to fold.",
   left: 320px,
   top: 2760px,
   width: 864px,
   height: 464px,
   corner-radius: l.radius.md,
   overflow: .clip,
-  children: [desktop, bar, panel, lens],
+  children: [desktop, bar, cameraHousing, panel, lens],
 
   desktop = frame : wallpaper {
     left: 0px,
@@ -593,9 +594,22 @@ export stickyFromHousing = frame {
     width: 100%
   }
 
-  panel = frame : notch.stickyHardware {
+  // Physical MacBook camera cutout only; never widens into a black bar above StickyChat.
+  cameraHousing = frame {
+    meta: {sample: "physical MacBook camera housing"},
+    left: 340px,
+    top: 0px,
+    width: notch.dock.camera-w,
+    height: notch.dock.camera-h,
+    fill: notch.hardware.body,
+    corner-radius: [0px, 0px, 10px, 10px],
+    corner-smoothing: 0.6
+  }
+
+  panel = frame : notch.stickyPanel {
+    doc: .nil,
     left: 222px,
-    top: 0px
+    top: 32px
   }
 
   lens = shape : housingLens {
@@ -605,14 +619,14 @@ export stickyFromHousing = frame {
 }
 
 export stickyFromMenuBar = frame {
-  doc: "Click a menu bar notch. The panel drops from the bar, centered on the notch and 8 pt inside the screen. Expand is its only top button.",
+  doc: "Click a menu bar notch. The exact same unified Minimal-mode StickyChat unfolds flush below the bar with 8 pt concave shoulders, centered on the notch and following system Light/Dark appearance.",
   left: 320px,
   top: 3320px,
   width: 864px,
   height: 464px,
   corner-radius: l.radius.md,
   overflow: .clip,
-  children: [desktop, bar, panel, item],
+  children: [desktop, bar, panel],
 
   desktop = frame : wallpaper {
     left: 0px,
@@ -627,14 +641,275 @@ export stickyFromMenuBar = frame {
     width: 100%
   }
 
-  item = frame : notch.menuBarNotchOpen {
-    left: 560px,
-    top: 0px
-  }
-
   panel = frame : notch.stickyPanel {
+    doc: .nil,
     left: 414px,
     top: 24px
+  }
+}
+
+// StickyDockMemory: a Bot replying while folded promotes itself to index 0 of the notch and
+// becomes the direct open target on click (otherwise restoring the exact last viewed page).
+export stickyFoldedReply = frame {
+  doc: "StickyDockMemory: when a Bot replies while folded in the notch, it promotes to the front of the avatar stack and clicking opens directly onto its replying chat. With no new reply, clicking restores the exact last viewed page.",
+  meta: {code: "Sources/ForcasCore/Companion/SmallPanel.swift#StickyDockMemory"},
+  left: 1400px,
+  top: 3320px,
+  layout: {stack: {item-gap: 20px}},
+  fill: c.surface.sheet,
+  border: {color: c.border.subtle, width: l.size.hairline},
+  corner-radius: l.radius.sheet,
+  padding: 20px,
+  children: [stepFolded, stepPromoted, stepOpened],
+
+  stepFolded = frame {
+    width: 240px,
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    children: [label, crop],
+
+    label = text : caption {
+      contents: "1. Folded · forcass in front"
+    }
+
+    crop = frame {
+      width: 240px,
+      height: 80px,
+      corner-radius: l.radius.md,
+      overflow: .clip,
+      children: [desktop, bar, item],
+
+      desktop = frame : wallpaperPlain {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%
+      }
+
+      bar = frame : menuStripBlank {
+        left: 0px,
+        top: 0px,
+        width: 100%
+      }
+
+      item = frame : notch.menuBarNotch {
+        left: 60px,
+        top: 24px
+      }
+    }
+  }
+
+  stepPromoted = frame {
+    width: 240px,
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    children: [label, crop],
+
+    label = text : caption {
+      contents: "2. puzle-bot replies -> promoted first"
+    }
+
+    crop = frame {
+      width: 240px,
+      height: 80px,
+      corner-radius: l.radius.md,
+      overflow: .clip,
+      children: [desktop, bar, item],
+
+      desktop = frame : wallpaperPlain {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%
+      }
+
+      bar = frame : menuStripBlank {
+        left: 0px,
+        top: 0px,
+        width: 100%
+      }
+
+      item = frame : notch.menuBarNotch {
+        left: 60px,
+        top: 24px,
+
+        content {
+          bots {
+            @with-variant(badges.avatarNotchNeedsYou)
+            third {
+              avatarBg {
+                fill[0].color: opacity(c.avatar.plum, 20%),
+
+                leadingIcon {
+                  fill[0].color: c.avatar.plum
+                }
+
+                tileEdge {
+                  border[0].color: opacity(c.avatar.plum, 24%)
+                }
+              }
+            }
+
+            @with-variant(badges.avatarNotchWorking)
+            second {
+              avatarBg {
+                fill[0].color: opacity(c.avatar.indigo, 20%),
+
+                leadingIcon {
+                  fill[0].color: c.avatar.indigo
+                }
+
+                tileEdge {
+                  border[0].color: opacity(c.avatar.indigo, 24%)
+                }
+              }
+            }
+
+            @with-variant(badges.avatarNotchUnread)
+            front {
+              avatarBg {
+                fill[0].color: opacity(c.avatar.teal, 20%),
+
+                leadingIcon {
+                  fill[0].color: c.avatar.teal
+                }
+
+                tileEdge {
+                  border[0].color: opacity(c.avatar.teal, 24%)
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  stepOpened = frame {
+    width: 468px,
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    children: [label, crop],
+
+    label = text : caption {
+      contents: "3. Click notch -> opens puzle-bot’s replying chat"
+    }
+
+    crop = frame {
+      width: 468px,
+      height: 444px,
+      corner-radius: l.radius.md,
+      overflow: .clip,
+      children: [desktop, bar, panel],
+
+      desktop = frame : wallpaper {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%
+      }
+
+      bar = frame : menuStripBlank {
+        left: 0px,
+        top: 0px,
+        width: 100%
+      }
+
+      panel = frame : notch.stickyPanel {
+        doc: .nil,
+        left: 24px,
+        top: 24px,
+
+        rail {
+          level1Stack {
+            item1Active {
+              activeLens {
+                display: .none
+              }
+            }
+
+            itemUnread {
+              overrides: [insert(activeSelection, after = .nil)]
+            }
+          }
+        }
+
+        sheet {
+          header {
+            titleCluster {
+              botBadge {
+                bIco {
+                  avatarBg {
+                    fill[0].color: opacity(c.avatar.teal, 20%),
+
+                    leadingIcon {
+                      fill[0].color: c.avatar.teal
+                    }
+
+                    tileEdge {
+                      border[0].color: opacity(c.avatar.teal, 24%)
+                    }
+                  }
+                }
+
+                bName {
+                  contents: "puzle-bot"
+                }
+              }
+
+              sessionCluster {
+                sessionTitle {
+                  contents: "Release build"
+                }
+              }
+            }
+          }
+
+          composerDock {
+            composer {
+              inputBox {
+                inputRow {
+                  placeholderText {
+                    fill[0].color: c.ink.secondary,
+                    contents: "Reply to puzle-bot…"
+                  }
+                }
+              }
+            }
+          }
+
+          conversation {
+            followUp {
+              display: .none
+            }
+
+            live {
+              display: .none
+            }
+
+            question {
+              bubble {
+                msgText {
+                  contents: "Ping me once the DMG finishes signing."
+                }
+              }
+            }
+
+            answer {
+              detail {
+                contents: "Signed and notarized Forcas-0.2.0.dmg. Checksums are ready to upload."
+              }
+            }
+          }
+        }
+
+        activeSelection = frame : glass.rowSelection {
+          left: 0px,
+          top: 0px,
+          width: 100%,
+          height: 100%,
+          ignore-stack: .true,
+          corner-radius: l.radius.sm
+        }
+      }
+    }
   }
 }
 
@@ -798,15 +1073,11 @@ export unfold = frame {
         height: 222px,
 
         rail {
-          avatars {
+          level1Stack {
             display: .none
           }
 
-          divider {
-            display: .none
-          }
-
-          modes {
+          modeCapsule {
             display: .none
           }
         }
@@ -1503,12 +1774,16 @@ export dragOut = frame {
     }
 
     tile = frame : dragTile {
-      doc: "Under 4 pt in any direction it is still a click. Past that, a menu bar notch switches to its own glass and the drag begins.",
+      doc: "Under 4 pt in any direction it is still a click. Past that, the notch detaches along its pull curve and the drag begins.",
       overrides: [insert(item, after = dragTile.bar)],
 
+      hand {
+        top: 36px
+      }
+
       item = frame : notch.menuBarNotch {
-        left: 28px,
-        top: 0px
+        left: 32px,
+        top: 24px
       }
     }
   }
@@ -1526,12 +1801,12 @@ export dragOut = frame {
       overrides: [insert(item, after = dragTile.bar)],
 
       hand {
-        top: 42px
+        top: 56px
       }
 
       item = frame : notch.topEdgeNotchPull {
         left: 38px,
-        top: 0px
+        top: 24px
       }
     }
   }
@@ -2173,7 +2448,7 @@ export menuPreview = frame {
 
   notchAnchor = frame {
     left: 0px,
-    top: 0px,
+    top: 24px,
     width: 100%,
     height: 28px,
     layout: {stack: {justify-content: .center}},

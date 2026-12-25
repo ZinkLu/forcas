@@ -6,7 +6,6 @@ import "tokens/lengths.elyx" as lengthTokens
   statusDotRunning,
   statusDotDone,
   statusDotUnread,
-  statusDotTerminal,
   statusDotNeedsYou,
   statusDotError
 )
@@ -75,12 +74,6 @@ export statusDotUnread = frame : statusDot {
       display: .visible
     }
   }
-}
-
-export statusDotTerminal = frame : statusDot {
-  left: 1376px,
-  top: 40px,
-  display: .none
 }
 
 // Needs You remains solid and stationary.

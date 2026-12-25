@@ -6,6 +6,8 @@ import "resources/assets/cursor.svg" as cursorIcon
 import "controls/traffic-lights.elyx" as trafficControls
 import "blocks/message-cards.elyx" as messages
 import "screens/companion-main.elyx" as main
+import "screens/companion-minimal.elyx" as minimal
+import "screens/companion-right-drawer.elyx" as drawers
 import "./companion-notch-dock.elyx" as pills
 
 // Red hides the window, yellow minimizes to the notch and green toggles the centered size.
@@ -660,6 +662,305 @@ miniWindow = frame {
       height: 20px,
       border: {color: c.border.strong, width: l.size.hairline},
       corner-radius: 4px
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Column drag-resize & over-narrow auto-collapse (CompanionColumnSizing)
+// ---------------------------------------------------------------------------------------------
+export sidebarResize = frame {
+  doc: "Left sidebar drag-resize (180–360 pt; default 240 pt). Below 212 pt ModeStrip switches to compact spacing; dragging past 136 pt shows collapse anticipation and snaps to the 36 pt minimal rail without overwriting persisted expanded width. Center pane always preserves ≥360 pt.",
+  meta: {
+    code: "Sources/ForcasCore/Companion/ColumnSizing.swift#CompanionColumnSizing",
+    collapseThreshold: 136,
+    compactThreshold: 212,
+    range: "180–360 pt"
+  },
+  left: 320px,
+  top: 1760px,
+  layout: {stack: {item-gap: 48px}},
+  padding: [32px, 0px, 0px],
+  children: [narrowCompact, wideDrag, collapsedRail],
+
+  narrowCompact = frame {
+    layout: {stack: {direction: .column, item-gap: 12px}},
+    children: [heading, window],
+
+    heading = text : stateLabel {
+      contents: "196 pt (< 212 pt compact ModeStrip · 2 pt seam highlight)"
+    }
+
+    window = frame : main.companionMain {
+      doc: .nil,
+      layout.grid.columns: [196px, 1fr],
+      overrides: [
+        insert(seamLine, after = main.companionMain.sheetInsetWrapper)
+      ],
+
+      windowMaterial {
+        width: 196px
+      }
+
+      leftSidebar {
+        width: 196px,
+
+        topChrome {
+          width: 196px
+        }
+
+        footer {
+          width: 196px,
+
+          bar {
+            usageViewport {
+              max-width: 100px,
+
+              maskGroup {
+                max-width: 100px,
+
+                usageStrip {
+                  max-width: 100px,
+                  layout.stack.justify-content: .start
+                }
+
+                edgeFade {
+                  display: .visible
+                }
+              }
+            }
+          }
+        }
+
+        tabsWrap {
+          seg {
+            layout.grid.columns: [52px, 68px, 50px],
+            layout.grid.column-gap: 2px,
+            padding-top: 3px,
+            padding-left: 3px,
+            padding-bottom: 3px,
+            padding-right: 3px
+          }
+
+          padding-left: 8px,
+          padding-right: 8px
+        }
+
+        navScroll {
+          botsList {
+            botForcass {
+              chatsRailWrap {
+                chatsRail {
+                  chat1 {
+                    chatTitle {
+                      contents: "Transcript sp…"
+                    }
+                  }
+
+                  chat2 {
+                    chatTitle {
+                      contents: "Critique of…"
+                    }
+                  }
+                }
+              }
+            }
+
+            botFirebuddy {
+              chatsRailWrap {
+                chatsRail {
+                  chatNeeds {
+                    chatTitle {
+                      contents: "Story Table…"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      seamLine = frame {
+        left: 195px,
+        top: 0px,
+        width: 2px,
+        height: 100%,
+        ignore-stack: .true,
+        fill: c.accent.primary-border
+      }
+    }
+  }
+
+  wideDrag = frame {
+    layout: {stack: {direction: .column, item-gap: 12px}},
+    children: [heading, window],
+
+    heading = text : stateLabel {
+      contents: "312 pt (180–360 pt drag · center ≥ 360 pt)"
+    }
+
+    window = frame : main.companionMain {
+      doc: .nil,
+      layout.grid.columns: [312px, 1fr],
+      overrides: [
+        insert(seamLine, after = main.companionMain.sheetInsetWrapper)
+      ],
+
+      windowMaterial {
+        width: 312px
+      }
+
+      leftSidebar {
+        width: 312px,
+
+        topChrome {
+          width: 312px
+        }
+
+        footer {
+          width: 312px,
+
+          bar {
+            usageViewport {
+              max-width: 216px,
+
+              maskGroup {
+                max-width: 216px,
+
+                usageStrip {
+                  max-width: 216px
+                }
+              }
+            }
+          }
+        }
+
+        tabsWrap {
+          seg {
+            layout.grid.columns: [90px, 100px, 90px]
+          }
+        }
+      }
+
+      sheetInsetWrapper {
+        insetPaperSheet {
+          conversationStream {
+            inlineVisualSlot {
+              width: 492px
+            }
+
+            liquidStream {
+              width: 492px
+            }
+
+            workingBar {
+              width: 492px
+            }
+          }
+        }
+      }
+
+      seamLine = frame {
+        left: 311px,
+        top: 0px,
+        width: 2px,
+        height: 100%,
+        ignore-stack: .true,
+        fill: c.accent.primary-border
+      }
+    }
+  }
+
+  collapsedRail = frame {
+    layout: {stack: {direction: .column, item-gap: 12px}},
+    children: [heading, window],
+
+    heading = text : stateLabel {
+      contents: "≤ 136 pt -> auto-collapses to 36 pt minimal rail (keeps saved width)"
+    }
+
+    window = frame : minimal.minimalCompanionZen {
+      doc: .nil,
+      overrides: [
+        insert(seamCue, after = minimal.minimalCompanionZen.sheetInsetWrapper)
+      ],
+
+      seamCue = frame {
+        left: 35px,
+        top: 0px,
+        width: 2px,
+        height: 100%,
+        ignore-stack: .true,
+        fill: c.accent.needs-you
+      }
+    }
+  }
+}
+
+export drawerResize = frame {
+  doc: "Right drawer drag-resize (200–560 pt; default 208 pt). Dragging the divider shows a 2 pt highlight line; dragging past 156 pt signals collapse anticipation in amber and auto-closes the drawer while preserving its last valid width.",
+  meta: {
+    code: "Sources/ForcasCore/Companion/ColumnSizing.swift#CompanionColumnSizing",
+    collapseThreshold: 156,
+    range: "200–560 pt"
+  },
+  left: 320px,
+  top: 2580px,
+  layout: {stack: {item-gap: 48px}},
+  padding: [32px, 0px, 0px],
+  children: [widenedDrawer, collapseThreshold],
+
+  widenedDrawer = frame {
+    layout: {stack: {direction: .column, item-gap: 12px}},
+    children: [heading, window],
+
+    heading = text : stateLabel {
+      contents: "320 pt right drawer (200–560 pt · 2 pt focus seam highlight)"
+    }
+
+    window = frame : drawers.companionDrawerProject {
+      doc: .nil,
+      width: 1192px,
+      layout.grid.columns: [240px, 1fr, 320px],
+      overrides: [
+        insert(seamLine, after = drawers.companionDrawerProject.drawer)
+      ],
+
+      seamLine = frame {
+        top: 0px,
+        right: 319px,
+        width: 2px,
+        height: 100%,
+        ignore-stack: .true,
+        fill: c.accent.primary-border
+      }
+    }
+  }
+
+  collapseThreshold = frame {
+    layout: {stack: {direction: .column, item-gap: 12px}},
+    children: [heading, window],
+
+    heading = text : stateLabel {
+      contents: "≤ 156 pt collapse anticipation (amber seam -> auto-closes, keeps saved width)"
+    }
+
+    window = frame : drawers.companionDrawerProject {
+      doc: .nil,
+      layout.grid.columns: [240px, 1fr, 200px],
+      overrides: [
+        insert(seamWarn, after = drawers.companionDrawerProject.drawer)
+      ],
+
+      seamWarn = frame {
+        top: 0px,
+        right: 199px,
+        width: 2px,
+        height: 100%,
+        ignore-stack: .true,
+        fill: c.accent.needs-you
+      }
     }
   }
 }

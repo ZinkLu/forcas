@@ -12,8 +12,6 @@ extension Glass {
   public var accentDiffDelInk: Color { ink(0xB91C1C, 0xFCA5A5) }
   /// `accent.done`
   public var accentDone: Color { ink(0x0BA16A, 0x30D158) }
-  /// `accent.done-halo`
-  public var accentDoneHalo: Color { ink(0x0BA16A, 0x30D158, 0.2, 0.24) }
   /// `accent.done-soft`
   public var accentDoneSoft: Color { ink(0x0BA16A, 0x30D158, 0.1, 0.15) }
   /// `accent.error`
@@ -32,14 +30,10 @@ extension Glass {
   public var accentPrimary: Color { ink(0x15171D, 0xF5F7FB) }
   /// `accent.primary-border`
   public var accentPrimaryBorder: Color { ink(0x15171D, 0xFFFFFF, 0.14, 0.24) }
-  /// `accent.primary-hover`
-  public var accentPrimaryHover: Color { ink(0x2A2E38, 0xFFFFFF) }
   /// `accent.primary-soft`
   public var accentPrimarySoft: Color { ink(0x15171D, 0xFFFFFF, 0.055, 0.1) }
   /// `accent.quota-critical`
   public var accentQuotaCritical: Color { ink(0xCC211F, 0xF87171, 0.88, 0.9) }
-  /// `accent.quota-critical-ink`
-  public var accentQuotaCriticalInk: Color { ink(0xAB1414, 0xFC9494) }
   /// `accent.quota-fill`
   public var accentQuotaFill: Color { ink(0x3E4554, 0xE1E6F0, 0.72) }
   /// `accent.quota-track`
@@ -50,14 +44,6 @@ extension Glass {
   public var accentQuotaWarnInk: Color { ink(0x874500, 0xFAB34D) }
   /// `accent.running`
   public var accentRunning: Color { ink(0xE07B00, 0xFF9F0A) }
-  /// `accent.running-halo`
-  public var accentRunningHalo: Color { ink(0xE07B00, 0xFF9F0A, 0.22, 0.34) }
-  /// `accent.terminal-active`
-  public var accentTerminalActive: Color { ink(0x0BA16A, 0x30D158) }
-  /// `accent.terminal-halo`
-  public var accentTerminalHalo: Color { ink(0x0BA16A, 0x30D158, 0.2, 0.24) }
-  /// `accent.terminal-soft`
-  public var accentTerminalSoft: Color { ink(0x0BA16A, 0x30D158, 0.1, 0.14) }
   /// `accent.wt-rail-1`
   public var accentWtRail1: Color { ink(0x6E72A8, 0x9498C8, 0.52) }
   /// `accent.wt-rail-1-line`
@@ -176,8 +162,6 @@ extension Glass {
   public var surfaceComposer: Color { ink(0xF0F5FC, 0x262B36, 0.78, 0.84) }
   /// `surface.composer-focus`
   public var surfaceComposerFocus: Color { ink(0xFAFCFF, 0x2B303D, 0.87, 0.9) }
-  /// `surface.drawer`
-  public var surfaceDrawer: Color { ink(0xEDF2FB, 0x292E3B, 0.67, 0.6) }
   /// `surface.group-inset`
   public var surfaceGroupInset: Color { ink(0x293B5E, 0x000308, 0.045, 0.16) }
   /// `surface.lens`
@@ -194,32 +178,14 @@ extension Glass {
   public var surfaceMenubar: Color { ink(0xF8FAFD, 0x16181E, 0.74, 0.78) }
   /// `surface.notch-bg`
   public var surfaceNotchBg: Color { ink(0x07080B, 0x07080B) }
-  /// `surface.notch-border`
-  public var surfaceNotchBorder: Color { ink(0xFFFFFF, 0xFFFFFF, 0.14) }
   /// `surface.notch-camera`
   public var surfaceNotchCamera: Color { ink(0x151820, 0x151820) }
-  /// `surface.notch-card`
-  public var surfaceNotchCard: Color { ink(0x15171D, 0x15171D) }
-  /// `surface.notch-done-ink`
-  public var surfaceNotchDoneInk: Color { ink(0x30D158, 0x30D158) }
-  /// `surface.notch-done-soft`
-  public var surfaceNotchDoneSoft: Color { ink(0x30D158, 0x30D158, 0.18) }
   /// `surface.notch-glass`
   public var surfaceNotchGlass: Color { ink(0xFBFCFF, 0x1C1E25, 0.82, 0.84) }
   /// `surface.notch-ink`
   public var surfaceNotchInk: Color { ink(0xF5F7FA, 0xF5F7FA) }
-  /// `surface.notch-muted`
-  public var surfaceNotchMuted: Color { ink(0xF5F7FA, 0xF5F7FA, 0.56) }
-  /// `surface.notch-needs-you-bg`
-  public var surfaceNotchNeedsYouBg: Color { ink(0xFF9F0A, 0xFF9F0A) }
-  /// `surface.notch-needs-you-ink`
-  public var surfaceNotchNeedsYouInk: Color { ink(0x0F1015, 0x0F1015) }
   /// `surface.pill-bg`
   public var surfacePillBg: Color { ink(0xFBFCFF, 0x1C1E25, 0.82, 0.84) }
-  /// `surface.pill-idle-bg`
-  public var surfacePillIdleBg: Color { ink(0xF7F9FD, 0x191B21, 0.72, 0.74) }
-  /// `surface.pill-needs-you-bg`
-  public var surfacePillNeedsYouBg: Color { ink(0xFFF9EF, 0x2B2117, 0.76, 0.8) }
   /// `surface.popover`
   public var surfacePopover: Color { ink(0xFCFDFE, 0x1E2128, 0.94) }
   /// `surface.scrim`
@@ -238,8 +204,6 @@ extension Glass {
   public var surfaceSheetSubtle: Color { ink(0xF5F7FB, 0x1C1F26) }
   /// `surface.shell`
   public var surfaceShell: Color { ink(0xECF0F6, 0x1B1D23, 0.78, 0.82) }
-  /// `surface.shell-base`
-  public var surfaceShellBase: Color { ink(0xE8E7F6, 0x22212F, 0.8, 0.87) }
   /// `surface.shell-elevated`
   public var surfaceShellElevated: Color { ink(0xF6F8FC, 0x24272E) }
   /// `surface.shell-hover`
@@ -250,8 +214,6 @@ extension Glass {
   public var surfaceShellSelected: Color { ink(0xFFFFFF, 0xF2F7FF, 0.69, 0.115) }
   /// `surface.sidebar`
   public var surfaceSidebar: Color { ink(0xEBF2FC, 0x212630, 0.76, 0.82) }
-  /// `surface.terminal-bg`
-  public var surfaceTerminalBg: Color { ink(0xF5F7FB, 0x101216) }
   /// `syntax.active`
   public var syntaxActive: Color { ink(0xF6F8FA, 0x151B23) }
   /// `syntax.added`

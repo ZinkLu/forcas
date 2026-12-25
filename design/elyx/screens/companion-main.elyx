@@ -282,19 +282,19 @@ export companionMainChat = frame : companionMain {
           insert(plan, after = trailBefore),
           insert(goAhead, after = plan),
           remove(
-            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workingBar
-          ),
-          remove(
             companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.liquidStream
           ),
           remove(
             companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.inlineVisualSlot
           ),
           remove(
+            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trailAfter
+          ),
+          remove(
             companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workerResult
           ),
           remove(
-            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trailAfter
+            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workingBar
           )
         ],
 
@@ -452,7 +452,7 @@ export companionMainChatOnly = frame : companionMainChat {
 }
 
 export companionUsageOverflow = frame : companionMain {
-  doc: "4–10 accounts cap the right-aligned Usage pill at 152 pt with horizontal scroll and trailing fade. The bottom-left toggle and search pair never shifts.",
+  doc: "4–10 accounts cap the right-aligned 28 pt Usage Liquid Glass capsule at 144 pt with horizontal scroll and trailing fade. The bottom-left 28 × 28 toggle and search pair never shifts.",
   left: 320px,
   top: 896px,
 

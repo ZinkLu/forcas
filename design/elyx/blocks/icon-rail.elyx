@@ -22,15 +22,16 @@ import "resources/assets/search.svg" as searchIcon
 import "resources/assets/sidebar-toggle.svg" as sidebarToggleIcon
 import "resources/assets/chart.svg" as chartIcon
 
-// 36 pt rail. Lights at y 12, modes at 56, items from 148, bottom-anchored Usage capsule hugging upward above
-// the fixed 16 pt hairline (y 552), search (y 560) and expand toggle (y 592, bottom 12).
-// Items are 28 pt slots with 4 pt between them. Hovering an item opens its popup 4 pt to the right.
+// 36 pt minimal rail. Top floating Liquid Glass 3-mode capsule (28 × 84), scrolling avatars + `+`,
+// bottom floating 28 pt Usage Liquid Glass capsule above 28 × 28 circular Liquid Glass search & expand buttons.
+// Reused directly by StickyChat via `iconRailSticky` (`MinimalSidebar(isSticky: true)`).
 @variants(
   iconRailProjects,
   iconRailTerm,
   iconRailBotNeedsYou,
   iconRailUsageSingle,
-  iconRailUsageEmpty
+  iconRailUsageEmpty,
+  iconRailSticky
 )
 export iconRailBots = frame {
   meta: {
@@ -40,8 +41,8 @@ export iconRailBots = frame {
     hoverEnterMs: 90,
     hoverExitMs: 140,
     hoverPath: "diagonal safe triangle",
-    toggleAnchor: "left 4, bottom 12, 28 × 28 (unfolds in place to bottom-left tool pair when expanded)",
-    usageRule: "bottom-anchored above 16 pt hairline, hugs upward: 0 -> 28 × 28 trigger, 1 -> 37 pt, 3 -> 103 pt, 4–10 -> max 120 pt"
+    toggleAnchor: "left 4, bottom 12, 28 × 28 circular Liquid Glass button",
+    usageRule: "bottom-anchored 28 pt vertical Liquid Glass capsule: 0 -> 28 × 28 circle, 1 -> 37 pt, 3 -> 103 pt, 4–10 -> max 120 pt"
   },
   left: 320px,
   top: 40px,
@@ -50,32 +51,28 @@ export iconRailBots = frame {
   layout: {
     grid: {
       columns: 1fr,
-      rows: [44px, .auto, .auto, 1fr, .auto, .auto],
+      rows: [44px, .auto, 1fr, .auto],
       justify-items: .center
     }
   },
   padding: [12px, 4px],
-  children: [
-    trafficMini,
-    modeCapsule,
-    divTop,
-    level1Stack,
-    divBottom,
-    bottomActions
-  ],
+  children: [trafficMini, modeCapsule, level1Stack, bottomActions],
 
   trafficMini = frame : chrome.trafficLightsRail {}
 
   modeCapsule = frame {
     width: lengthTokens.size.icon-button,
     layout: {stack: {direction: .column, align-items: .center}},
-    fill: colorTokens.surface.segment-track,
-    border: {
-      color: colorTokens.border.hairline,
-      width: lengthTokens.size.hairline
-    },
     corner-radius: lengthTokens.radius.pill,
-    children: [mBots, mProjects, mTerm],
+    children: [capsuleLens, mBots, mProjects, mTerm],
+
+    capsuleLens = frame : glass.controlLens {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true
+    }
 
     mBots = frame {
       width: lengthTokens.size.icon-button,
@@ -83,12 +80,14 @@ export iconRailBots = frame {
       layout: {stack: {justify-content: .center, align-items: .center}},
       children: [modeLens, ico],
 
-      modeLens = frame : glass.thumb {
+      modeLens = frame {
         left: 2px,
         top: 2px,
         width: 24px,
         height: 24px,
-        ignore-stack: .true
+        ignore-stack: .true,
+        fill: colorTokens.surface.lens-active,
+        corner-radius: lengthTokens.radius.pill
       }
 
       ico = asset {
@@ -105,13 +104,15 @@ export iconRailBots = frame {
       layout: {stack: {justify-content: .center, align-items: .center}},
       children: [modeLens, ico],
 
-      modeLens = frame : glass.thumb {
+      modeLens = frame {
         left: 2px,
         top: 2px,
         width: 24px,
         height: 24px,
         display: .none,
-        ignore-stack: .true
+        ignore-stack: .true,
+        fill: colorTokens.surface.lens-active,
+        corner-radius: lengthTokens.radius.pill
       }
 
       ico = asset {
@@ -128,13 +129,15 @@ export iconRailBots = frame {
       layout: {stack: {justify-content: .center, align-items: .center}},
       children: [modeLens, ico],
 
-      modeLens = frame : glass.thumb {
+      modeLens = frame {
         left: 2px,
         top: 2px,
         width: 24px,
         height: 24px,
         display: .none,
-        ignore-stack: .true
+        ignore-stack: .true,
+        fill: colorTokens.surface.lens-active,
+        corner-radius: lengthTokens.radius.pill
       }
 
       ico = asset {
@@ -146,24 +149,12 @@ export iconRailBots = frame {
     }
   }
 
-  divTop = frame {
-    width: lengthTokens.size.icon-button,
-    height: 8px,
-    layout: {stack: {align-items: .center}},
-    children: divider,
-
-    divider = frame {
-      width: 100%,
-      height: lengthTokens.size.rule,
-      fill: colorTokens.border.strong
-    }
-  }
-
   level1Stack = frame {
     width: 100%,
     height: 100%,
     layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
     overflow: .scroll,
+    padding: [6px, 0px],
     children: [
       item1Active,
       item2NeedsYou,
@@ -328,36 +319,49 @@ export iconRailBots = frame {
     }
   }
 
-  divBottom = frame {
-    width: lengthTokens.size.icon-button,
-    height: 8px,
-    layout: {stack: {align-items: .center}},
-    children: divider,
-
-    divider = frame {
-      width: 100%,
-      height: lengthTokens.size.rule,
-      fill: colorTokens.border.strong
-    }
-  }
-
   bottomActions = frame {
     width: 100%,
-    layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
-    children: [usageViewport, utilDiv, searchBtn, expandBtn],
+    layout: {stack: {direction: .column, align-items: .center, item-gap: 8px}},
+    padding: [8px, 0px, 0px],
+    children: [usageViewport, searchBtn, expandBtn],
 
     usageViewport = frame {
       width: lengthTokens.size.icon-button,
       max-height: 120px,
       layout: {stack: {direction: .column, align-items: .stretch}},
-      fill: colorTokens.surface.segment-track,
+      fill: colorTokens.surface.lens,
       border: {
-        color: colorTokens.border.hairline,
-        width: lengthTokens.size.hairline
+        color: colorTokens.border.glass-edge,
+        width: lengthTokens.size.hairline,
+        position: .outside
       },
-      corner-radius: lengthTokens.radius.md,
+      shadow: [
+        {
+          drop-shadow: {
+            color: colorTokens.chrome.shadow-sheet,
+            offset: point(0px, 1px),
+            blur-radius: 4px
+          }
+        },
+        {
+          inner-shadow: {
+            color: colorTokens.border.shell-rim,
+            offset: point(0px, 1px),
+            blur-radius: 1px
+          }
+        }
+      ],
+      filter: {
+        type: .glass,
+        radius: lengthTokens.frost.control,
+        depth: numTokens.optics.lens-depth,
+        refraction: numTokens.optics.lens-bend,
+        dispersion: numTokens.optics.fringe,
+        light-angle: 325deg,
+        light-intensity: numTokens.optics.lens-light
+      },
+      corner-radius: lengthTokens.radius.pill,
       corner-smoothing: 0.6,
-      overflow: .clip,
       children: maskGroup,
 
       maskGroup = frame {
@@ -365,15 +369,16 @@ export iconRailBots = frame {
         max-height: 120px,
         opacity: 0.999,
         layout: {stack: {direction: .column, align-items: .stretch}},
+        corner-radius: lengthTokens.radius.pill,
         overflow: .clip,
         children: [usageStack, topFade, edgeFade],
 
         usageStack = frame {
-          doc: "Bottom-anchored above the fixed 16 pt hairline, search and expand buttons; hugs upward (0 -> 28 pt trigger, 1 -> 37 pt, 3 -> 103 pt, 4–10 -> max 120 pt scrollable with 18 pt inner top/bottom fades).",
+          doc: "Bottom-anchored 28 pt vertical Liquid Glass capsule above search and expand buttons; hugs upward (0 -> 28 × 28 circle, 1 -> 37 pt, 3 -> 103 pt, 4–10 -> max 120 pt scrollable with 18 pt inner top/bottom fades).",
           meta: {
             axis: "vertical",
-            code: "Sources/Forcas/Workspace/Subscriptions.swift#UsageStack (new)",
-            emptyFallback: "28 × 28 Subscriptions trigger when 0 accounts shown",
+            code: "Sources/Forcas/Sidebar/SidebarFooter.swift#UsageStrip",
+            emptyFallback: "28 × 28 circular Liquid Glass Subscriptions button when 0 accounts shown",
             fadeEdges: "top (18 pt) and bottom (18 pt) on overflow",
             maxHeight: 120,
             order: "Shown accounts in Subscriptions order",
@@ -497,30 +502,25 @@ export iconRailBots = frame {
       }
     }
 
-    utilDiv = frame {
-      width: 16px,
-      height: 4px,
-      layout: {stack: {align-items: .center}},
-      children: line,
-
-      line = frame {
-        width: 100%,
-        height: lengthTokens.size.hairline,
-        fill: colorTokens.border.strong
-      }
-    }
-
     searchBtn = frame {
       meta: {help: "Quick Jump ⌘K"},
       width: lengthTokens.size.icon-button,
       height: lengthTokens.size.icon-button,
       layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
-      children: glyph,
+      corner-radius: lengthTokens.radius.pill,
+      children: [lens, glyph],
+
+      lens = frame : glass.controlLens {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        ignore-stack: .true
+      }
 
       glyph = asset {
-        width: lengthTokens.size.icon,
-        height: lengthTokens.size.icon,
+        width: 14px,
+        height: 14px,
         fill: colorTokens.ink.on-glass,
         contents: searchIcon
       }
@@ -531,12 +531,20 @@ export iconRailBots = frame {
       width: lengthTokens.size.icon-button,
       height: lengthTokens.size.icon-button,
       layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
-      children: glyph,
+      corner-radius: lengthTokens.radius.pill,
+      children: [lens, glyph],
+
+      lens = frame : glass.controlLens {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        ignore-stack: .true
+      }
 
       glyph = asset {
-        width: lengthTokens.size.icon,
-        height: lengthTokens.size.icon,
+        width: 14px,
+        height: 14px,
         fill: colorTokens.ink.on-glass,
         contents: sidebarToggleIcon
       }
@@ -554,11 +562,11 @@ export iconRailProjects = frame : iconRailBots {
       insert(projFireside, after = projForcasHover),
       insert(projOrca, after = projFireside),
       insert(projPuzle, after = projOrca),
-      remove(iconRailBots.level1Stack.item1Active),
       remove(iconRailBots.level1Stack.item4Idle),
       remove(iconRailBots.level1Stack.item3Idle),
+      remove(iconRailBots.level1Stack.item2NeedsYou),
       remove(iconRailBots.level1Stack.itemUnread),
-      remove(iconRailBots.level1Stack.item2NeedsYou)
+      remove(iconRailBots.level1Stack.item1Active)
     ],
 
     addBtn {
@@ -716,11 +724,11 @@ export iconRailTerm = frame : iconRailBots {
       insert(hostRemoteHover, after = .nil),
       insert(hostLocal, after = hostRemoteHover),
       insert(hostJump, after = hostLocal),
-      remove(iconRailBots.level1Stack.item1Active),
       remove(iconRailBots.level1Stack.item4Idle),
       remove(iconRailBots.level1Stack.item3Idle),
+      remove(iconRailBots.level1Stack.item2NeedsYou),
       remove(iconRailBots.level1Stack.itemUnread),
-      remove(iconRailBots.level1Stack.item2NeedsYou)
+      remove(iconRailBots.level1Stack.item1Active)
     ],
 
     addBtn {
@@ -849,7 +857,7 @@ export iconRailUsageSingle = frame : iconRailBots {
 }
 
 export iconRailUsageEmpty = frame : iconRailBots {
-  doc: "0 shown accounts: rail Usage capsule collapses to a quiet 28 × 28 Subscriptions trigger above the fixed hairline, search and expand buttons.",
+  doc: "0 shown accounts: rail Usage collapses to a 28 × 28 circular Liquid Glass Subscriptions button above search and expand.",
   left: 1024px,
   top: 856px,
 
@@ -883,6 +891,59 @@ export iconRailUsageEmpty = frame : iconRailBots {
         }
       }
     }
+  }
+}
+
+// Reused directly by StickyChat (`MinimalSidebar(isSticky: true)`): hides traffic lights, Usage,
+// Search and Expand Sidebar while keeping the floating 3-mode Liquid Glass capsule, Bot avatars and `+`.
+@variants(iconRailStickyNeedsYou)
+export iconRailSticky = frame : iconRailBots {
+  doc: "MinimalSidebar(isSticky: true) reused by StickyChat. Hides window controls, Usage, Search and Expand while keeping the 3-mode capsule, avatars and `+`.",
+  meta: {
+    code: "Sources/Forcas/Sidebar/Sidebar.swift#MinimalSidebar",
+    isSticky: .true
+  },
+  left: 1200px,
+  top: 856px,
+  height: 400px,
+  padding-top: 8px,
+  padding-left: 4px,
+  padding-bottom: 8px,
+  padding-right: 4px,
+  layout.grid.rows: [.auto, 1fr],
+
+  trafficMini {
+    display: .none
+  }
+
+  bottomActions {
+    display: .none
+  }
+}
+
+export iconRailStickyNeedsYou = frame : iconRailSticky {
+  left: 1280px,
+  top: 856px,
+
+  level1Stack {
+    item1Active {
+      activeLens {
+        display: .none
+      }
+    }
+
+    item2NeedsYou {
+      overrides: [insert(activeLens, after = .nil)]
+    }
+  }
+
+  activeLens = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    corner-radius: lengthTokens.radius.sm
   }
 }
 

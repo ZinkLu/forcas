@@ -32,14 +32,23 @@ export windowFrost = frame {
   corner-smoothing: 0.6
 }
 
+// Restrained native .sidebar material. Floating top/bottom controls carry Liquid Glass above it.
 export sidebarLens = frame : windowFrost {
+  meta: {
+    code: "Sources/Forcas/Components/GlassSurface.swift#glassSurface(.sidebar)"
+  },
   left: 544px,
   top: 40px,
   width: l.size.sidebar-w,
   height: 272px,
   corner-radius: [24px, 0px, 0px, 24px],
+  border[0].color: c.border.glass-edge,
   fill[0].color: c.surface.sidebar,
-  filter[0].radius: l.frost.sidebar
+  filter[0]: .nil,
+  filter[0].radius: l.frost.sidebar,
+  filter[0].saturation: n.optics.vibrancy,
+  filter[0].type: .background-blur,
+  shadow[0].inner-shadow.visible: .false
 }
 
 // Attached to the menu bar. Foreground icons use the current appearance.
