@@ -218,7 +218,7 @@ export function apply(m: Batch, tail: Tail) {
 
   const target = m.ops.find((o) => o.op === "reveal" || o.op === "focus");
   if (target && "id" in target && next.findIndex((r) => r.id === target.id) < waiting) waiting = 0;
-  const notify = () => set({ rows: next, waiting, older, theme, said: said || state.said });
+  const notify = () => set({ rows: next, waiting, older, theme, said: reset ? "" : said || state.said });
   const { rows } = state;
   const changed = next !== rows || older !== state.older || theme !== state.theme || pictures.size > 0;
   if (reset || target)

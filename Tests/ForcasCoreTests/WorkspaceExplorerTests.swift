@@ -10,6 +10,8 @@ private actor ExplorerTransport: WorkspaceFileTransport {
   private var version: Int64 = 1
   private var changeOnRead = false
   private var delay: Duration = .zero
+  private var statDelay: Duration = .zero
+  private var statusDelay: Duration = .zero
 
   func replace(_ data: Data) {
     content = data
@@ -17,6 +19,10 @@ private actor ExplorerTransport: WorkspaceFileTransport {
   }
   func invalidateNextRead() { changeOnRead = true }
   func saveDelay(_ delay: Duration) { self.delay = delay }
+  func setWatchDelays(stat: Duration = .zero, status: Duration = .zero) {
+    statDelay = stat
+    statusDelay = status
+  }
   func list(_ path: [String]) -> [OrcaFileEntry] {
     let entries: [JSONValue] =
       path.isEmpty
@@ -26,8 +32,11 @@ private actor ExplorerTransport: WorkspaceFileTransport {
       ] : [["name": "Application.swift", "isDirectory": false]]
     return entries.compactMap(OrcaFileEntry.init)
   }
-  func stat(_ path: [String]) throws -> OrcaFileInfo {
-    try OrcaFileInfo(["size": .int(Int64(content.count)), "mtime": .int(version), "isDirectory": false])
+  func stat(_ path: [String]) async throws -> OrcaFileInfo {
+    if statDelay > .zero { try await Task.sleep(for: statDelay) }
+    return try OrcaFileInfo([
+      "size": .int(Int64(content.count)), "mtime": .int(version), "isDirectory": false
+    ])
   }
   func data(_ path: [String], size: Int) -> Data {
     reads += 1
@@ -37,7 +46,10 @@ private actor ExplorerTransport: WorkspaceFileTransport {
     }
     return content
   }
-  func status() -> [String: String] { ["Sources/Application.swift": "M", "README.md": "A"] }
+  func status() async -> [String: String] {
+    if statusDelay > .zero { try? await Task.sleep(for: statusDelay) }
+    return ["Sources/Application.swift": "M", "README.md": "A"]
+  }
   func search(_ query: String) -> [String] {
     [
       "Sources/Application.swift", "../Application.swift", ".git/Application.swift",
@@ -269,5 +281,61 @@ final class WorkspaceExplorerTests: XCTestCase {
     }
     let after = await rpc.reads
     XCTAssertEqual(after, before, "nothing outside of the folder is read")
+  }
+
+  @MainActor
+  func testSensitiveRemoteBinaryNeverCachesOrOpensViaBinaryURL() async throws {
+    let explorer = WorkspaceExplorer()
+    let secret = Data([0x30, 0x82, 0x00, 0x01, 0xff])
+    await rpc.replace(secret)
+    await explorer.bind(service)
+    let file = WorkspaceFile(components: ["certs", "signing.p12"], isDirectory: false, canOpen: true)
+    await explorer.select(file)
+    let selected = try XCTUnwrap(explorer.document)
+    XCTAssertEqual(selected.content, .binary)
+    XCTAssertNil(selected.url)
+    XCTAssertFalse(selected.cached)
+    let readsAfterSelect = await rpc.reads
+    let resolved = await explorer.binaryURL(for: selected.id)
+    XCTAssertNil(resolved)
+    let readsAfterOpen = await rpc.reads
+    XCTAssertEqual(
+      readsAfterOpen, readsAfterSelect, "sensitive remote binary must not re-fetch for disk cache")
+    XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+  }
+
+  @MainActor
+  func testObserveDocumentKeepsWatchingAfterMidPollEditAndClear() async throws {
+    let model = WorkspaceExplorer()
+    await model.bind(service)
+    let file = WorkspaceFile(components: path, isDirectory: false, canOpen: true)
+    await model.select(file)
+    let initial = try XCTUnwrap(model.document)
+    XCTAssertEqual(initial.text, "import Foundation\nlet value = 2\n")
+
+    // Slow down stat/status so an edit occurs mid-poll while an external change is detected.
+    await rpc.setWatchDelays(stat: .milliseconds(30), status: .milliseconds(30))
+    let watcher = Task {
+      await model.observeDocument(pollInterval: .milliseconds(15), tolerance: .zero)
+    }
+    defer { watcher.cancel() }
+
+    await rpc.replace(Data("import Foundation\nlet value = 3\n".utf8))
+    try await Task.sleep(for: .milliseconds(25))
+    // User starts editing while stat/status is in flight: watcher must NOT exit or overwrite the draft.
+    model.changed(true, in: initial.id)
+    try await Task.sleep(for: .milliseconds(80))
+    XCTAssertEqual(model.document?.id, initial.id)
+    XCTAssertEqual(model.document?.text, "import Foundation\nlet value = 2\n")
+
+    // User reverts edits so dirty clears (document.id is unchanged). The SAME watcher task must
+    // still be alive and pick up the pending disk revision without needing a restart.
+    await rpc.setWatchDelays(stat: .zero, status: .zero)
+    model.changed(false, in: initial.id)
+    for _ in 0..<40 where model.document?.text != "import Foundation\nlet value = 3\n" {
+      try await Task.sleep(for: .milliseconds(15))
+    }
+    XCTAssertEqual(model.document?.text, "import Foundation\nlet value = 3\n")
+    watcher.cancel()
   }
 }

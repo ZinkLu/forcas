@@ -567,6 +567,10 @@ describe("text", { concurrency: 6 }, () => {
     assert.match(await page.textContent("#said"), /Second/);
     await page.waitForTimeout(500);
     assert.equal(await page.locator("[data-id=x] span").count(), 0);
+    // Switching sessions via reset must clear stale aria-live announcements from the previous chat.
+    page.sync("s2", 0);
+    await page.reset([text("y", "Other chat")]);
+    assert.equal(await page.textContent("#said"), "");
   });
   on("one selection can run across messages, and buttons are not part of it", async (page) => {
     await page.reset([user("a", "Question"), stack("k"), text("b", "Answer one"), text("c", "Answer two")]);

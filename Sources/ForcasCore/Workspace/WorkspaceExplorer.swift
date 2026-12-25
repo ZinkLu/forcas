@@ -122,6 +122,7 @@ public struct WorkspaceExplorerService: Sendable {
     if let localScope {
       return try await WorkspaceFileReader().previewURL(scope: localScope, path: document.path)
     }
+    guard !RemoteFileCache.isSensitivePath(document.path) else { throw OrcaFileProblem.unsupported }
     guard let revision = document.revision else { throw OrcaFileProblem.changed }
     let key = cacheKey(document.path, revision: revision)
     if let cached = await cache.lookup(key, size: document.bytes) { return cached }
@@ -218,6 +219,7 @@ public struct WorkspaceExplorerService: Sendable {
     let before = try await transport.stat(doc.path)
     try await transport.save(doc.path, baseline: baseline, content: text)
     await cache.remove(cacheKey(doc.path, revision: before.revision))
+    let after = try? await transport.stat(doc.path)
     let original = status == "A" ? nil : try? await transport.original(doc.path)
     return .init(
       id: doc.id, path: doc.path,
@@ -225,7 +227,7 @@ public struct WorkspaceExplorerService: Sendable {
         text,
         markers: LineMarkers.calculate(
           original: original, latest: text, status: status ?? "M")), url: nil, cached: false,
-      bytes: text.utf8.count)
+      bytes: text.utf8.count, revision: after?.revision)
   }
 }
 
@@ -437,28 +439,33 @@ public final class WorkspaceExplorer: ObservableObject {
 
   /// Watch the active file only. Background checks do not replace a dirty editor or move
   /// the cursor when disk metadata changes without changing content.
-  public func observeDocument() async {
+  public func observeDocument(
+    pollInterval: Duration? = nil, tolerance: Duration? = nil
+  ) async {
     guard let service, let document else { return }
     let ticket = generation
-    let delay: Duration = service.transport is SSHFileTransport ? .seconds(10) : .seconds(4)
-    let tolerance: Duration = service.transport is SSHFileTransport ? .seconds(1) : .milliseconds(500)
+    let delay = pollInterval ?? (service.transport is SSHFileTransport ? .seconds(10) : .seconds(4))
+    let jitter =
+      tolerance ?? (service.transport is SSHFileTransport ? .seconds(1) : .milliseconds(500))
     var revision = document.revision
     while !Task.isCancelled, ticket == generation, self.document?.id == document.id {
-      do { try await Task.sleep(for: delay, tolerance: tolerance) } catch { return }
+      do { try await Task.sleep(for: delay, tolerance: jitter) } catch { return }
+      guard !Task.isCancelled, ticket == generation, self.document?.id == document.id else { return }
+      if let current = self.document?.revision, !dirty, !saving {
+        revision = current
+      }
       guard !saving, !dirty else { continue }
       guard let next = try? await service.transport.stat(document.path), next.revision != revision else {
         continue
       }
-      guard ticket == generation, self.document?.id == document.id, !Task.isCancelled, !dirty, !saving else {
-        return
-      }
+      guard !Task.isCancelled, ticket == generation, self.document?.id == document.id else { return }
+      guard !dirty, !saving else { continue }
       let metadata = try? await service.transport.status()
-      guard ticket == generation, self.document?.id == document.id, !Task.isCancelled, !dirty, !saving else {
-        return
-      }
+      guard !Task.isCancelled, ticket == generation, self.document?.id == document.id else { return }
+      guard !dirty, !saving else { continue }
       if let metadata, metadata != status { status = metadata }
       await open(document.path, updating: true)
-      if issue == nil { revision = next.revision }
+      if issue == nil, !dirty, !saving { revision = self.document?.revision ?? next.revision }
     }
   }
 

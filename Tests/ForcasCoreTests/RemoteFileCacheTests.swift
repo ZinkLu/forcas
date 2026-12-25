@@ -86,10 +86,21 @@ final class RemoteFileCacheTests: XCTestCase {
     XCTAssertTrue(RemoteFileCache.isSensitivePath(["certs", "server.pem"]))
     XCTAssertTrue(RemoteFileCache.isSensitivePath(["secrets", "private.key"]))
     XCTAssertTrue(RemoteFileCache.isSensitivePath(["pairing.json"]))
+    XCTAssertTrue(RemoteFileCache.isSensitivePath(["certs", "signing.p12"]))
     XCTAssertFalse(RemoteFileCache.isSensitivePath(["Sources", "App.swift"]))
     XCTAssertFalse(RemoteFileCache.isSensitivePath(["README.md"]))
 
     let cache = RemoteFileCache(directory: root, byteLimit: 4096, countLimit: 16)
+    for sensitive in [".env", "certs/signing.p12", "secrets/private.key", "pairing.json"] {
+      let sensitiveKey = Key(host: "work", path: sensitive, revision: "1")
+      do {
+        _ = try await cache.store(Data("secret".utf8), for: sensitiveKey)
+        XCTFail("Sensitive path \(sensitive) must never be written to disk cache")
+      } catch OrcaFileProblem.unsupported {}
+      let cached = await cache.lookup(sensitiveKey)
+      XCTAssertNil(cached)
+    }
+    XCTAssertFalse(FileManager.default.fileExists(atPath: root.path))
     let workA = Key(host: "work", path: "Sources/A.swift", revision: "1")
     let workB = Key(host: "work", path: "Sources/B.swift", revision: "1")
     let homeA = Key(host: "home", path: "Sources/A.swift", revision: "1")

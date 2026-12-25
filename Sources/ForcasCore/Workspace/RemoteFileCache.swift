@@ -62,7 +62,12 @@ public actor RemoteFileCache {
     lastAccess = max(Date(), lastAccess.addingTimeInterval(0.000_01))
     try? manager.setAttributes([.modificationDate: lastAccess], ofItemAtPath: url.path)
   }
+  private static func isSensitiveKey(_ key: Key) -> Bool {
+    isSensitivePath(key.path.split(separator: "/").map(String.init))
+  }
+
   public func lookup(_ key: Key, size: Int? = nil) -> URL? {
+    guard !Self.isSensitiveKey(key) else { return nil }
     let url = directory.appendingPathComponent(key.name)
     guard
       let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
@@ -90,6 +95,7 @@ public actor RemoteFileCache {
   }
   @discardableResult
   public func store(_ data: Data, for key: Key) throws -> URL {
+    guard !Self.isSensitiveKey(key) else { throw OrcaFileProblem.unsupported }
     guard data.count <= byteLimit else { throw OrcaFileProblem.large }
     try manager.createDirectory(
       at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
