@@ -3,6 +3,125 @@ import ForcasCore
 import OrcaProtocol
 import SwiftUI
 
+/// Unified Projects tab + creation popover: New Task and Add Project share one 288 pt shell.
+// elyx: blocks/new-task-panel.elyx#launchRail
+struct ProjectsCreatePanel: View {
+  let ui: CompanionUI
+  @ObservedObject var store: CompanionStore
+  @Bindable var draft: ProjectsCreateDraft
+  let place: LaunchPlace
+  let isLocked: Bool
+  @State private var showsAgentPicker = false
+  @Environment(\.accessibilityReduceMotion) private var reduce
+
+  private var hasProjects: Bool { !draft.form.projects.isEmpty }
+  private var project: NewProject { draft.project }
+  private var isCloning: Bool { project.clones && project.clone?.state == .cloning }
+
+  private struct Outline: Equatable {
+    let tab: ProjectsCreateDraft.Tab
+    let picking: Bool
+    let clones: Bool
+    let conflict: String?
+    let status: String?
+    let isCloning: Bool
+  }
+
+  private var outline: Outline {
+    .init(
+      tab: draft.tab, picking: showsAgentPicker, clones: project.clones,
+      conflict: project.clones ? project.conflict?.text : nil,
+      status: project.problem ?? (project.clones ? project.clone?.note : nil),
+      isCloning: isCloning)
+  }
+
+  var body: some View {
+    Group {
+      if showsAgentPicker {
+        AgentPickerModal(
+          ui: ui, pick: draft.form.pick, title: "Agents", host: currentHost, isLocked: isLocked
+        ) {
+          showsAgentPicker = false
+        }
+        .padding(12).frame(width: 288).panelSurface(radius: 16)
+      } else {
+        VStack(spacing: 8) {
+          Segments(
+            values: [ProjectsCreateDraft.Tab.newTask, .addProject], selection: draft.tab,
+            width: { _ in 126 }, icon: { $0 == .newTask ? "sparkles" : "repo" },
+            isEnabled: { $0 == .addProject || hasProjects },
+            title: { $0 == .newTask ? "New Task" : "Add Project" }
+          ) { draft.tab = $0 }
+          if draft.tab == .newTask && hasProjects {
+            LaunchFormContent(
+              ui: ui, store: store, form: draft.form, place: place, isLocked: isLocked,
+              onAddProject: { draft.tab = .addProject },
+              onOpenAgentPicker: {
+                ui.hover.lock()
+                showsAgentPicker = true
+              })
+          } else {
+            addProjectBody
+          }
+        }.padding(12).frame(width: 288).panelSurface(radius: 16)
+      }
+    }
+    .animation(reduce ? nil : .sidebar, value: outline)
+    .onChange(of: hasProjects) { _, available in
+      if !available { draft.tab = .addProject }
+    }
+    .onChange(of: draft.tab, initial: true) { _, tab in
+      if tab == .addProject && !showsAgentPicker { installAddProjectKeys() }
+    }
+    .onChange(of: showsAgentPicker) { _, picking in
+      if !picking && draft.tab == .addProject { installAddProjectKeys() }
+    }
+    .loadsAgents(of: draft.form.pick)
+  }
+
+  private var currentHost: LaunchHost? {
+    guard let id = draft.form.pick.hostID else { return draft.form.host }
+    return store.launchHosts().first { $0.id == id }
+  }
+
+  @ViewBuilder private var addProjectBody: some View {
+    AddProjectFields(
+      ui: ui, store: store, form: project, column: 56, segmentWidth: 126, isActive: isLocked,
+      locksHoverOnFocus: true)
+    addProjectAction
+  }
+
+  @ViewBuilder private var addProjectAction: some View {
+    if isCloning, let clone = project.clone {
+      HStack(spacing: 8) {
+        ActionButton(
+          title: !clone.canCancel ? "Close" : clone.isCancelling ? "Stopping…" : "Cancel", isMain: false
+        ) {
+          if clone.canCancel { Task { await store.cancel(clone) } } else { ui.hover.cancelLaunch() }
+        }.disabled(clone.isCancelling)
+        ActionButton(title: "Cloning…", isMain: true) {}.disabled(true)
+      }
+    } else if project.clones {
+      let isRetry = project.clone.map { $0.state != .cloning && $0.state != .cancelled } ?? false
+      ActionButton(title: isRetry ? "Retry" : "Clone & Add", showsReturn: project.canClone) {
+        ui.submit(project)
+      }.disabled(!project.canClone)
+    } else {
+      ActionButton(
+        title: project.isAdding ? "Adding…" : "Add Project", showsReturn: !project.isAdding
+      ) {
+        ui.submit(project)
+      }.disabled(!project.canAdd)
+    }
+  }
+
+  private func installAddProjectKeys() {
+    ui.onNavigate = nil
+    ui.onConfirm = { ui.submit(project) }
+    ui.onBack = nil
+  }
+}
+
 /// Starts a terminal or an Agent, in a worktree that is there or in a new one.
 // elyx: blocks/new-task-panel.elyx#launchPanel
 struct LaunchPanel: View {
@@ -12,6 +131,48 @@ struct LaunchPanel: View {
   let place: LaunchPlace
   /// It was clicked, so it takes the keyboard.
   let isLocked: Bool
+  @State private var showsAgentPicker = false
+  @Environment(\.accessibilityReduceMotion) private var reduce
+
+  private var currentHost: LaunchHost? {
+    guard let id = form.pick.hostID else { return form.host }
+    return store.launchHosts().first { $0.id == id }
+  }
+
+  var body: some View {
+    Group {
+      if showsAgentPicker {
+        AgentPickerModal(
+          ui: ui, pick: form.pick, title: "Agents", host: currentHost, isLocked: isLocked
+        ) {
+          showsAgentPicker = false
+        }
+      } else {
+        LaunchFormContent(
+          ui: ui, store: store, form: form, place: place, isLocked: isLocked,
+          onAddProject: { ui.show(.addProject) },
+          onOpenAgentPicker: {
+            ui.hover.lock()
+            showsAgentPicker = true
+          })
+      }
+    }
+    .padding(12).frame(width: 288).panelSurface(radius: 16)
+    .animation(reduce ? nil : .sidebar, value: showsAgentPicker)
+    .onChange(of: form.project == nil) { _, isGone in if isGone { ui.hover.cancelLaunch() } }
+    .loadsAgents(of: form.pick)
+  }
+}
+
+/// Core launch form body reused by both `LaunchPanel` (row +) and `ProjectsCreatePanel` (tab +).
+private struct LaunchFormContent: View {
+  let ui: CompanionUI
+  @ObservedObject var store: CompanionStore
+  let form: LaunchForm
+  let place: LaunchPlace
+  let isLocked: Bool
+  let onAddProject: () -> Void
+  let onOpenAgentPicker: () -> Void
   @FocusState private var focus: Field?
   @Environment(\.allowsRuntimeRequests) private var runtime
   @Environment(\.glassPalette) private var glass
@@ -39,29 +200,31 @@ struct LaunchPanel: View {
       destination
       PanelRule()
       Segments(
-        values: [LaunchForm.Tool.terminal, .agent], selection: form.tool, width: { _ in 126 },
-        icon: { $0 == .terminal ? "terminal" : "sparkles" }, title: { $0 == .terminal ? "Terminal" : "Agent" }
+        values: [LaunchForm.Tool.agent, .terminal], selection: form.tool, width: { _ in 126 },
+        icon: { $0 == .agent ? "sparkles" : "terminal" }, title: { $0 == .agent ? "Agent" : "Terminal" }
       ) { form.tool = $0 }
       if form.tool == .agent {
-        AgentGrid(pick: form.pick)
+        AgentQuickGrid(pick: form.pick, onOpenPicker: onOpenAgentPicker)
         VStack(spacing: 4) { AgentRows(pick: form.pick) }
       }
       if let problem = form.problem { FormProblem(text: problem) }
       ActionButton(title: form.isStarting ? "Starting…" : "Start", showsReturn: !form.isStarting) { start() }
         .disabled(!form.canStart)
-    }.padding(12).frame(width: 288).panelSurface(radius: 16)
-      .animation(reduce ? nil : .sidebar, value: outline)
-      .onAppear { ui.onConfirm = { start() } }
-      .onChange(of: isLocked && form.isNew, initial: true) { _, wanted in
-        if wanted && runtime { focus = .branch }
-      }
-      .onChange(of: focus) { _, next in if next != nil { ui.hover.lock() } }
-      .onChange(of: form.project == nil) { _, isGone in if isGone { ui.hover.cancelLaunch() } }
-      .loadsAgents(of: form.pick)
-      .task(id: form.source) { if runtime { await form.loadBases() } }
-      .task(id: form.setupQuery) { if runtime { await form.loadSetup() } }
-      .task(id: form.branchQuery) { if runtime { await form.checkBranch() } }
-      .task(id: form.revisionQuery) { if runtime { await form.findRevisions() } }
+    }
+    .animation(reduce ? nil : .sidebar, value: outline)
+    .onAppear {
+      ui.onNavigate = nil
+      ui.onConfirm = { start() }
+      ui.onBack = nil
+    }
+    .onChange(of: isLocked && form.isNew, initial: true) { _, wanted in
+      if wanted && runtime { focus = .branch }
+    }
+    .onChange(of: focus) { _, next in if next != nil { ui.hover.lock() } }
+    .task(id: form.source) { if runtime { await form.loadBases() } }
+    .task(id: form.setupQuery) { if runtime { await form.loadSetup() } }
+    .task(id: form.branchQuery) { if runtime { await form.checkBranch() } }
+    .task(id: form.revisionQuery) { if runtime { await form.findRevisions() } }
   }
 
   private func start() { ui.start(form, at: place) }
@@ -113,7 +276,7 @@ struct LaunchPanel: View {
       ) { form.choose(project: group.id) }
     }
     let add = ChoiceItem(id: "add", title: "Add Project…", icon: .asset("plus"), isApart: true) {
-      ui.show(.addProject)
+      onAddProject()
     }
     return known + [add]
   }
@@ -234,87 +397,7 @@ struct HostField: View {
   }
 }
 
-/// The usual Agents, and a cell with all the others.
-// elyx: blocks/new-task-panel.elyx#launchPanel.agentGrid
-private struct AgentGrid: View {
-  let pick: AgentPick
-  @State private var box: CGRect = .zero
-  @State private var hovered: String?
-  @Environment(\.inlineChoices) private var choices
-
-  private static let more = "More Agents…"
-
-  var body: some View {
-    let quick = pick.quick
-    // Before the host has answered, the last one used can already be known.
-    let other = pick.agent.flatMap { id in quick.contains { $0.id == id } ? nil : id }
-    let cells = quick.map { Optional($0) } + (pick.others.isEmpty && other == nil ? [] : [nil])
-    VStack(spacing: 4) {
-      if cells.isEmpty { MenuRow(title: "No agents", isEnabled: false) }
-      ForEach(Array(stride(from: 0, to: cells.count, by: 2)), id: \.self) { index in
-        HStack(spacing: 4) {
-          cell(cells[index], other: other)
-          if index + 1 < cells.count {
-            cell(cells[index + 1], other: other)
-          } else {
-            Color.clear.frame(height: 28)
-          }
-        }
-      }
-    }.frameInCompanion {
-      // Its list begins where the next part of the panel does.
-      box = .init(x: $0.minX, y: $0.minY, width: $0.width, height: $0.height + 4)
-      choices?.move(Self.more, to: box)
-    }.onDisappear { choices?.close(Self.more) }
-  }
-
-  @ViewBuilder private func cell(_ agent: LaunchAgent?, other: String?) -> some View {
-    if let agent {
-      // Until the host has answered, nothing says that the others are there.
-      let isEnabled = pick.agents == nil ? pick.agent == agent.id : pick.canStart(agent)
-      button(
-        AgentLabel.name(agent.id, short: true), AgentLabel.icon(agent.id), id: agent.id,
-        isActive: pick.agent == agent.id, isEnabled: isEnabled, help: isEnabled ? nil : agent.note
-      ) { pick.choose(agent: agent.id) }
-    } else {
-      button(
-        other.map { AgentLabel.name($0, short: true) } ?? Self.more,
-        other.map { AgentLabel.icon($0) } ?? .asset("plug"), id: Self.more, isActive: other != nil,
-        isEnabled: !pick.others.isEmpty, help: nil
-      ) {
-        if choices?.active == Self.more {
-          choices?.close()
-        } else {
-          choices?.open(Self.more, at: box) { others }
-        }
-      }
-    }
-  }
-
-  private func button(
-    _ title: String, _ icon: CompanionIcon, id: String, isActive: Bool, isEnabled: Bool, help: String?,
-    action: @escaping () -> Void
-  ) -> some View {
-    Button(action: action) {
-      MenuRow(
-        title: title, icon: icon, isActive: isActive, isHovered: hovered == id,
-        isEnabled: isEnabled || isActive)
-    }.buttonStyle(.plain).focusEffectDisabled().allowsHitTesting(isEnabled)
-      .onHover { if $0 { hovered = id } else if hovered == id { hovered = nil } }
-      .help(help ?? "").accessibilityAddTraits(isActive ? .isSelected : [])
-  }
-
-  private var others: [ChoiceItem] {
-    pick.others.map { agent in
-      ChoiceItem(
-        id: agent.id, title: AgentLabel.name(agent.id, short: true), icon: AgentLabel.icon(agent.id),
-        note: agent.note, isSelected: agent.id == pick.agent, isEnabled: pick.canStart(agent)
-      ) { pick.choose(agent: agent.id) }
-    }
-  }
-}
-
-/// How the Agent opens, its model and its effort. What it does not take is dimmed.
+/// How the Agent opens, its model and its inline effort strip. What it does not take is dimmed.
 // elyx: blocks/new-task-panel.elyx#launchPanel.config
 struct AgentRows: View {
   let pick: AgentPick
@@ -335,7 +418,7 @@ struct AgentRows: View {
       ChoiceField(name: "Model", value: pick.takesModel ? pick.modelLabel : "—") { models }
     }.disabled(!pick.takesModel)
     FormRow(label: "Effort", column: column) {
-      ChoiceField(name: "Effort", value: pick.takesEffort ? pick.effortLabel : "—") { efforts }
+      EffortStrip(pick: pick)
     }.disabled(!pick.takesEffort)
   }
 
@@ -352,15 +435,6 @@ struct AgentRows: View {
       return ChoiceItem(
         id: model.id, title: model.label, note: note, isSelected: model.id == pick.model?.id
       ) { pick.choose(model: model.id) }
-    }
-    return rows.isEmpty ? [empty] : rows
-  }
-
-  private var efforts: [ChoiceItem] {
-    let rows = pick.efforts.map { effort in
-      ChoiceItem(id: effort.id, title: effort.label, isSelected: effort.id == pick.effort) {
-        pick.choose(effort: effort.id)
-      }
     }
     return rows.isEmpty ? [empty] : rows
   }

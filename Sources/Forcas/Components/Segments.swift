@@ -23,9 +23,9 @@ struct Segments<Value: Hashable>: View {
   private var isHeading: Bool { height == 24 }
 
   var body: some View {
-    HStack(spacing: 4) {
+    HStack(spacing: isHeading && width == nil ? 2 : 4) {
       ForEach(values, id: \.self) { value in choice(value) }
-    }.padding(.horizontal, 4).frame(height: height)
+    }.padding(.horizontal, isHeading && width == nil ? 2 : 4).frame(height: height)
       .background(glass.track, in: Capsule())
       .overlay {
         if !isHeading {

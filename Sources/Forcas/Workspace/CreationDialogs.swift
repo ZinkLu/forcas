@@ -34,71 +34,83 @@ struct CreateBotDialog: View {
   let ui: CompanionUI
   @ObservedObject var store: CompanionStore
   let form: BotForm
+  @State private var showsAgentPicker = false
   @FocusState private var focus: BotFields.Field?
   @Environment(\.allowsRuntimeRequests) private var runtime
   @Environment(\.accessibilityReduceMotion) private var reduce
 
   var body: some View {
-    CreationDialog(ui: ui, title: "New Bot", top: 204) {
-      VStack(spacing: 8) {
-        BotFields(form: form, column: 64, focus: $focus) { ui.create(form) }
+    Group {
+      if showsAgentPicker {
+        AgentPickerModal(
+          ui: ui, pick: form.pick, title: "Agents", host: form.host, isLocked: true
+        ) {
+          showsAgentPicker = false
+        }
+        .padding(16)
+        .frame(width: 384)
+        .panelSurface(radius: 16)
+        .saveAnchor("dialog", in: ui)
+        .padding(.top, max(16, 148 + (ui.companion.size.height - CompanionLayout.height) / 2))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+      } else {
+        CreationDialog(ui: ui, title: "New Bot", top: 204) {
+          VStack(spacing: 8) {
+            BotFields(
+              form: form, column: 64, focus: $focus,
+              onOpenAgentPicker: {
+                showsAgentPicker = true
+              }
+            ) { ui.create(form) }
+          }
+          if let problem = form.problem { FormProblem(text: problem) }
+        } actions: {
+          ActionButton(title: "Cancel", isMain: false, width: 76) { ui.cancelDialog() }
+          ActionButton(title: form.isCreating ? "Creating…" : "Create Bot", width: 100) { ui.create(form) }
+            .disabled(!form.canCreate)
+        }
       }
-      if let problem = form.problem { FormProblem(text: problem) }
-    } actions: {
-      ActionButton(title: "Cancel", isMain: false, width: 76) { ui.cancelDialog() }
-      ActionButton(title: form.isCreating ? "Creating…" : "Create Bot", width: 100) { ui.create(form) }
-        .disabled(!form.canCreate)
-    }.animation(reduce ? nil : .sidebar, value: form.pick.agent)
-      .animation(reduce ? nil : .sidebar, value: form.problem)
-      .onAppear { if runtime { focus = .name } }
-      .loadsAgents(of: form.pick)
+    }
+    .animation(reduce ? nil : .sidebar, value: showsAgentPicker)
+    .animation(reduce ? nil : .sidebar, value: form.pick.agent)
+    .animation(reduce ? nil : .sidebar, value: form.problem)
+    .onChange(of: showsAgentPicker, initial: true) { _, picking in
+      if !picking {
+        ui.onNavigate = nil
+        ui.onConfirm = { ui.create(form) }
+        ui.onBack = nil
+        if runtime { focus = .name }
+      }
+    }
+    .loadsAgents(of: form.pick)
   }
 }
 
-/// Adds a folder that is there, or clones a repository, on any of the hosts.
-// elyx: blocks/new-task-panel.elyx#addProjectModal
-struct AddProjectDialog: View {
+/// Shared Add Project fields (Existing Path + Clone URL) used by both the unified Projects + popover
+/// and `AddProjectDialog`.
+struct AddProjectFields: View {
   let ui: CompanionUI
   @ObservedObject var store: CompanionStore
   @Bindable var form: NewProject
+  var column: CGFloat = 56
+  var segmentWidth: CGFloat? = 126
+  var isActive = true
+  var locksHoverOnFocus = false
   @FocusState private var focus: Field?
   @Environment(\.glassPalette) private var glass
   @Environment(\.allowsRuntimeRequests) private var runtime
-  @Environment(\.accessibilityReduceMotion) private var reduce
 
   private enum Field { case path, url, destination }
 
-  /// What makes the dialog longer or shorter.
-  private struct Outline: Equatable {
-    let clones: Bool
-    let conflict: String?
-    let status: String?
-    let isCloning: Bool
-  }
-
-  /// The folder to look into while a path is typed. Local has the picker of macOS for that.
   private struct Browse: Hashable {
     let host: String
     let text: String
   }
 
-  init(ui: CompanionUI, store: CompanionStore, form: NewProject) {
-    self.ui = ui
-    self.store = store
-    self.form = form
-  }
-
   private var host: LaunchHost? { store.launchHosts().first { $0.id == form.source } }
   private var clones: Bool { form.clones }
   private var isCloning: Bool { form.clone?.state == .cloning }
-  /// The clone of this form runs. Another project can be added meanwhile.
   private var isBusy: Bool { clones && isCloning }
-
-  private var outline: Outline {
-    .init(
-      clones: clones, conflict: clones ? form.conflict?.text : nil,
-      status: form.problem ?? (clones ? form.clone?.note : nil), isCloning: isBusy)
-  }
 
   private var browse: Browse? {
     guard host?.isLocal == false else { return nil }
@@ -110,35 +122,38 @@ struct AddProjectDialog: View {
   }
 
   var body: some View {
-    CreationDialog(ui: ui, title: "Add Project", top: 184) {
-      VStack(spacing: 8) {
-        FormRow(label: "Host", column: 80) {
-          HostField(hosts: store.launchHosts(), host: host) { form.move(to: $0) }
-        }.modifier(Held(isHeld: isBusy))
-        Segments(
-          values: [false, true], selection: clones, width: { _ in 170 },
-          isEnabled: { !$0 || form.hasGit }, title: { $0 ? "Clone URL" : "Existing Path" }
-        ) { form.clones = $0 }
-        if clones { clone.modifier(Held(isHeld: isBusy)) } else { path }
-      }
+    VStack(spacing: 8) {
+      FormRow(label: "Host", column: column) {
+        HostField(hosts: store.launchHosts(), host: host) { form.move(to: $0) }
+      }.modifier(Held(isHeld: isBusy))
+      Segments(
+        values: [false, true], selection: clones, height: column == 56 ? 28 : 32,
+        width: segmentWidth.map { w in { _ in w } },
+        isEnabled: { !$0 || form.hasGit }, title: { $0 ? "Clone URL" : "Existing Path" }
+      ) { form.clones = $0 }
+      if clones { clone.modifier(Held(isHeld: isBusy)) } else { path }
       status
-    } actions: {
-      actions
-    }.animation(reduce ? nil : .sidebar, value: outline)
-      .onChange(of: clones, initial: true) { _, next in if runtime { focus = next ? .url : .path } }
-      .onChange(of: isBusy) { _, next in if next { focus = nil } }
-      .onChange(of: form.clone?.state) { _, next in if next == .done { ui.finish(form) } }
-      .task(id: form.source) { if runtime { await store.prepare(form) } }
-      .task(id: clones && !isCloning ? form.draft : nil) {
-        if runtime && clones && !isCloning { await store.check(form) }
-      }
-      .task(id: browse) { if runtime, let browse { await store.browse(browse.text, in: form) } }
+    }
+    .onChange(of: isActive && !isBusy, initial: true) { _, wanted in
+      if wanted && runtime { focus = clones ? .url : .path }
+    }
+    .onChange(of: clones) { _, next in
+      if isActive && !isBusy && runtime { focus = next ? .url : .path }
+    }
+    .onChange(of: isBusy) { _, next in if next { focus = nil } }
+    .onChange(of: focus) { _, next in
+      if locksHoverOnFocus && next != nil { ui.hover.lock() }
+    }
+    .onChange(of: form.clone?.state) { _, next in if next == .done { ui.finish(form) } }
+    .task(id: form.source) { if runtime { await store.prepare(form) } }
+    .task(id: clones && !isCloning ? form.draft : nil) {
+      if runtime && clones && !isCloning { await store.check(form) }
+    }
+    .task(id: browse) { if runtime, let browse { await store.browse(browse.text, in: form) } }
   }
 
-  // MARK: - Fields
-
   private var path: some View {
-    FormRow(label: "Path", column: 80) {
+    FormRow(label: "Path", column: column) {
       folder("Path", $form.path, id: .path, offers: { items(for: form.path) { form.choose($0) } }) {
         form.path = $0
       }
@@ -147,18 +162,20 @@ struct AddProjectDialog: View {
 
   // elyx: blocks/new-task-panel.elyx#addProjectClone.form
   private var clone: some View {
-    VStack(spacing: 8) {
-      FormRow(label: "Repository", column: 80) {
+    VStack(spacing: column == 56 ? 4 : 8) {
+      FormRow(label: column == 56 ? "Repo" : "Repository", column: column) {
         EntryField(
           name: "Repository", text: $form.url, isMono: true, focus: $focus, id: .url, submit: confirm)
       }
-      FormRow(label: "Clone to", column: 80) {
+      FormRow(label: "Clone to", column: column) {
         folder(
           "Clone to", $form.destination, id: .destination, isWrong: form.conflict != nil,
           offers: { items(for: form.destination) { form.cloneInto($0.path) } }
         ) { form.cloneInto($0) }
       }
-      if let conflict = form.conflict { FolderConflict(conflict: conflict) { form.rename(to: $0) } }
+      if let conflict = form.conflict {
+        FolderConflict(conflict: conflict, indent: column) { form.rename(to: $0) }
+      }
     }
   }
 
@@ -202,8 +219,6 @@ struct AddProjectDialog: View {
     }
   }
 
-  // MARK: - Status and actions
-
   @ViewBuilder private var status: some View {
     if let problem = form.problem {
       FormProblem(text: problem)
@@ -216,9 +231,44 @@ struct AddProjectDialog: View {
     }
   }
 
+  private func confirm() { ui.submit(form) }
+}
+
+/// Adds a folder that is there, or clones a repository, on any of the hosts.
+// elyx: blocks/new-task-panel.elyx#addProjectModal
+struct AddProjectDialog: View {
+  let ui: CompanionUI
+  @ObservedObject var store: CompanionStore
+  @Bindable var form: NewProject
+  @Environment(\.accessibilityReduceMotion) private var reduce
+
+  private struct Outline: Equatable {
+    let clones: Bool
+    let conflict: String?
+    let status: String?
+    let isCloning: Bool
+  }
+
+  private var clones: Bool { form.clones }
+  private var isCloning: Bool { form.clone?.state == .cloning }
+  private var isBusy: Bool { clones && isCloning }
+
+  private var outline: Outline {
+    .init(
+      clones: clones, conflict: clones ? form.conflict?.text : nil,
+      status: form.problem ?? (clones ? form.clone?.note : nil), isCloning: isBusy)
+  }
+
+  var body: some View {
+    CreationDialog(ui: ui, title: "Add Project", top: 184) {
+      AddProjectFields(ui: ui, store: store, form: form, column: 80, segmentWidth: 170)
+    } actions: {
+      actions
+    }.animation(reduce ? nil : .sidebar, value: outline)
+  }
+
   @ViewBuilder private var actions: some View {
     if isBusy, let clone = form.clone {
-      // An older host can't stop a clone. It goes on by itself then.
       ActionButton(
         title: !clone.canCancel ? "Close" : clone.isCancelling ? "Stopping…" : "Cancel", isMain: false,
         width: 76
@@ -230,15 +280,13 @@ struct AddProjectDialog: View {
     }
     if clones {
       let isRetry = form.clone.map { $0.state != .cloning && $0.state != .cancelled } ?? false
-      ActionButton(title: isRetry ? "Retry" : "Clone & Add", width: isRetry ? 76 : 112) { confirm() }
+      ActionButton(title: isRetry ? "Retry" : "Clone & Add", width: isRetry ? 76 : 112) { ui.submit(form) }
         .disabled(!form.canClone)
     } else {
-      ActionButton(title: form.isAdding ? "Adding…" : "Add Project", width: 108) { confirm() }
+      ActionButton(title: form.isAdding ? "Adding…" : "Add Project", width: 108) { ui.submit(form) }
         .disabled(!form.canAdd)
     }
   }
-
-  private func confirm() { ui.submit(form) }
 }
 
 /// A clone runs with what is in these fields, so they wait.
@@ -254,6 +302,7 @@ private struct Held: ViewModifier {
 // elyx: blocks/new-task-panel.elyx#launchBranchConflict
 private struct FolderConflict: View {
   let conflict: (text: String, suggestion: String?)
+  var indent: CGFloat = 80
   let rename: (String) -> Void
   @Environment(\.glassPalette) private var glass
 
@@ -269,7 +318,7 @@ private struct FolderConflict: View {
         }.glassControl()
       }
       Spacer(minLength: 0)
-    }.font(CompanionType.micro.regular).lineLimit(1).padding(.leading, 80).frame(height: 16)
+    }.font(CompanionType.micro.regular).lineLimit(1).padding(.leading, indent).frame(height: 16)
   }
 }
 

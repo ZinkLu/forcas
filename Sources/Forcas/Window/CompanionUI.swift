@@ -54,19 +54,42 @@ enum CompanionOverlay: Equatable {
   }
 }
 
+/// Unified draft for the Projects tab + popover: New Task and Add Project live in one shell.
+@MainActor
+@Observable
+final class ProjectsCreateDraft {
+  enum Tab: Hashable { case newTask, addProject }
+
+  let form: LaunchForm
+  let project: NewProject
+  var tab: Tab
+
+  init(in store: CompanionStore, resuming project: NewProject? = nil) {
+    form = LaunchForm(.anyProject, in: store)
+    let resolved = project ?? store.clones.last.map(NewProject.init(resuming:)) ?? NewProject(in: store)
+    resolved.reopen()
+    self.project = resolved
+    tab = form.projects.isEmpty || resolved.clone != nil ? .addProject : .newTask
+  }
+
+  var isUnfinished: Bool { form.isUnfinished || project.isUnfinished }
+}
+
 /// What the panel of a + is filled in with.
 @MainActor
 enum LaunchDraft {
   case task(LaunchForm)
+  /// Projects tab +: New Task and Add Project in one unified popover.
+  case projects(ProjectsCreateDraft)
   /// In a Bot's folder, or a chat with the Bot.
   case session(BotLaunch)
   case bot(BotForm)
   case host
 
-  init(_ place: LaunchPlace, in store: CompanionStore) {
+  init(_ place: LaunchPlace, in store: CompanionStore, resuming project: NewProject? = nil) {
     switch place {
     case .add(.bots): self = .bot(BotForm(in: store))
-    case .add(.projects): self = .task(LaunchForm(.anyProject, in: store))
+    case .add(.projects): self = .projects(ProjectsCreateDraft(in: store, resuming: project))
     case .add(.term): self = .host
     case .row(let target):
       switch target {
@@ -80,6 +103,7 @@ enum LaunchDraft {
   var isUnfinished: Bool {
     switch self {
     case .task(let form): form.isUnfinished
+    case .projects(let draft): draft.isUnfinished
     case .bot(let form): form.isUnfinished
     case .session(let menu): menu.isStarting
     case .host: false
@@ -257,7 +281,14 @@ final class CompanionUI: ObservableObject {
   }
 
   private func openDraft(_ place: LaunchPlace) {
-    if drafts[place] == nil { drafts[place] = LaunchDraft(place, in: store) }
+    if drafts[place] == nil {
+      drafts[place] = LaunchDraft(
+        place, in: store, resuming: place == .add(.projects) ? newProject : nil)
+    }
+    if case .projects(let draft)? = drafts[place] {
+      draft.project.clone?.opensWhenDone = true
+      if draft.form.projects.isEmpty { draft.tab = .addProject }
+    }
   }
 
   /// A clone that still runs, or failed after its form was closed, comes back with it.
@@ -299,20 +330,36 @@ final class CompanionUI: ObservableObject {
 
   private func addFolder(_ form: NewProject) {
     guard form.canAdd else { return }
+    hover.lock()
     Task {
       if await store.addFolder(form) {
         finish(form)
-      } else if overlay != .addProject {
+      } else if !isShowingProjectForm(form) {
         store.error = form.problem
       }
     }
   }
 
+  private func isShowingProjectForm(_ form: NewProject) -> Bool {
+    if overlay == .addProject && newProject === form { return true }
+    if hover.launch?.place == .add(.projects), case .projects(let draft)? = drafts[.add(.projects)],
+      draft.project === form
+    {
+      return true
+    }
+    return false
+  }
+
   /// The project is there, so its form has nothing left to say.
   func finish(_ form: NewProject) {
-    guard newProject === form else { return }
-    newProject = nil
-    if overlay == .addProject { show(nil) }
+    if newProject === form {
+      newProject = nil
+      if overlay == .addProject { show(nil) }
+    }
+    if case .projects(let draft)? = drafts[.add(.projects)], draft.project === form {
+      if hover.launch?.place == .add(.projects) { hover.clear() }
+      drafts[.add(.projects)] = nil
+    }
   }
 
   func show(_ next: CompanionOverlay?, from opener: CGRect? = nil) {
@@ -496,14 +543,10 @@ final class CompanionUI: ObservableObject {
     show(nil)
     Task { await store.changeMode(value) }
   }
-  /// The sidebar's own +, and the empty window's button.
+  /// The sidebar's own +, and the empty window's button. All three tabs share one unified creation popover.
   func add() {
     store.sidebarAction()
-    switch store.mode {
-    case .bots: show(.addBot)
-    case .projects: show(.addProject)
-    case .term: launch(.add(.term), beside: anchors["sidebarAdd"])
-    }
+    launch(.add(store.mode), beside: anchors["sidebarAdd"])
   }
 
   /// The panel of a +, as a click opens it.
@@ -541,6 +584,12 @@ final class CompanionUI: ObservableObject {
   /// - Parameter agent: Nil opens a terminal in the Bot's folder.
   func start(_ agent: LaunchAgent?, in menu: BotLaunch) {
     launch(at: .row(menu.bot)) { await menu.start(agent) }
+  }
+
+  /// Starts the selected Agent in a Bot's folder with its chosen mode, model, and effort.
+  func startAgent(in menu: BotLaunch) {
+    guard menu.canStartAgent else { return }
+    launch(at: .row(menu.bot)) { await menu.startAgent() }
   }
 
   /// The panel stays until something started. Closed earlier, the window's own bar says what went wrong.

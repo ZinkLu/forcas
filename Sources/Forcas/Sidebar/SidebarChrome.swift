@@ -165,10 +165,19 @@ struct SidebarChrome: View {
   let ui: CompanionUI
   let mode: CompanionMode
   var width: CGFloat = CompanionLayout.sidebar
+  @ObservedObject private var hover: RailHover
   @State private var hoveredAdd = false
   @Environment(\.glassPalette) private var glass
 
+  init(ui: CompanionUI, mode: CompanionMode, width: CGFloat = CompanionLayout.sidebar) {
+    self.ui = ui
+    self.mode = mode
+    self.width = width
+    hover = ui.hover
+  }
+
   private var compact: Bool { width < 212 }
+  private var isAddActive: Bool { hover.launch?.place == .add(mode) }
 
   var body: some View {
     VStack(spacing: 0) {
@@ -178,15 +187,16 @@ struct SidebarChrome: View {
         Button(action: ui.add) {
           HStack(spacing: 4) {
             Glyph("plus")
-            Text(verbatim: mode.creationLabel).font(CompanionType.micro.medium).lineLimit(1).fixedSize()
-          }.foregroundStyle(hoveredAdd ? glass.primary : glass.inkOnGlass)
+            Text("New").font(CompanionType.micro.medium).lineLimit(1).fixedSize()
+          }.foregroundStyle(isAddActive ? glass.accent : hoveredAdd ? glass.primary : glass.inkOnGlass)
             .padding(.horizontal, 9).frame(minWidth: 68).frame(height: 26)
             .contentShape(Capsule())
         }.liquidGlassControl()
-          .liquidGlass(in: Capsule(), interactive: true)
+          .liquidGlass(in: Capsule(), interactive: true, tint: isAddActive ? glass.accent.opacity(0.14) : nil)
           .fixedSize()
           .onHover { hoveredAdd = $0 }
-          .accessibilityLabel("New " + mode.creationLabel)
+          .help(mode.railAddition)
+          .accessibilityLabel(mode.railAddition)
           .saveAnchor("sidebarAdd", in: ui)
       }.padding(.leading, 16).padding(.trailing, 12).frame(height: CompanionLayout.header)
         .contentShape(Rectangle()).windowDrag(ui)

@@ -13,8 +13,14 @@ struct ControlLens<S: InsettableShape>: View {
 
   var body: some View {
     ZStack {
-      ShadowOnly(shape: shape, color: glass.sheetShadow, radius: 2, y: 1)
-      shape.fill(fill.shadow(.inner(color: rim ?? glass.rim, radius: 0.5, y: 1)))
+      shape.fill(fill)
+        .shadow(color: glass.dark ? .clear : glass.sheetShadow, radius: 2, y: 1)
+        .overlay {
+          shape.strokeBorder(
+            LinearGradient(
+              colors: [rim ?? glass.rim, .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.3)),
+            lineWidth: 1)
+        }
       OuterEdge(shape: shape, color: edge)
     }.allowsHitTesting(false)
   }
@@ -29,8 +35,8 @@ struct LiftedSurface: View {
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     ZStack {
-      ShadowOnly(shape: shape, color: glass.chromeShadowDrag, radius: 6, y: 4, inset: 2)
       shape.fill(glass.surfaceLift)
+        .shadow(color: glass.chromeShadowDrag, radius: 6, y: 4)
       OuterEdge(shape: shape, color: glass.strong)
     }.allowsHitTesting(false)
   }
@@ -46,8 +52,14 @@ struct FieldSurface: View {
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
     ZStack {
-      ShadowOnly(shape: shape, color: glass.sheetShadow, radius: 2, y: 1)
-      shape.fill(glass.raised.shadow(.inner(color: glass.rim, radius: 0.5, y: 1)))
+      shape.fill(glass.raised)
+        .shadow(color: glass.dark ? .clear : glass.sheetShadow, radius: 2, y: 1)
+        .overlay {
+          shape.strokeBorder(
+            LinearGradient(
+              colors: [glass.rim, .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.3)),
+            lineWidth: 1)
+        }
       shape.strokeBorder(
         isWrong ? glass.error : isActive ? glass.borderDropSlot : glass.strong,
         lineWidth: isWrong || isActive || glass.increased ? 1 : CompanionLayout.hairline)
@@ -66,21 +78,6 @@ struct DropSlot: View {
     shape.fill(glass.groupInset)
       .strokeBorder(glass.borderDropSlot, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
       .allowsHitTesting(false)
-  }
-}
-
-/// The fills are translucent, so a shadow must not show through them.
-private struct ShadowOnly<S: InsettableShape>: View {
-  let shape: S
-  let color: Color
-  let radius: CGFloat
-  let y: CGFloat
-  var inset: CGFloat = 0
-
-  var body: some View {
-    shape.inset(by: inset).fill(.black).shadow(color: color, radius: radius, y: y)
-      .overlay { shape.fill(.black).blendMode(.destinationOut) }
-      .compositingGroup()
   }
 }
 

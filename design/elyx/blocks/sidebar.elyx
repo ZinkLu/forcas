@@ -857,13 +857,7 @@ export sidebarProjects = frame {
   layout: {grid: {columns: 1fr, rows: [.auto, .auto, 1fr, .auto]}},
   children: [topChrome, tabsWrap, navScroll, footer],
 
-  topChrome = frame : chrome.windowChromeTop {
-    addTopPill {
-      lbl {
-        contents: "Project"
-      }
-    }
-  }
+  topChrome = frame : chrome.windowChromeTop {}
 
   tabsWrap = frame {
     width: 100%,
@@ -1178,13 +1172,7 @@ export sidebarTerminals = frame {
   layout: {grid: {columns: 1fr, rows: [.auto, .auto, 1fr, .auto]}},
   children: [topChrome, tabsWrap, navScroll, footer],
 
-  topChrome = frame : chrome.windowChromeTop {
-    addTopPill {
-      lbl {
-        contents: "Host"
-      }
-    }
-  }
+  topChrome = frame : chrome.windowChromeTop {}
 
   tabsWrap = frame {
     width: 100%,

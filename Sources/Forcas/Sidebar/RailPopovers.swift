@@ -80,16 +80,22 @@ struct RailPopovers: View {
     switch draft {
     case .task(let form):
       LaunchPanel(ui: ui, store: store, form: form, place: place, isLocked: hover.isLocked)
-    case .session(let menu): SessionPopup(ui: ui, store: store, menu: menu)
+    case .projects(let draft):
+      ProjectsCreatePanel(ui: ui, store: store, draft: draft, place: place, isLocked: hover.isLocked)
+    case .session(let menu): SessionPopup(ui: ui, store: store, menu: menu, isLocked: hover.isLocked)
     case .bot(let form): BotCreatePanel(ui: ui, store: store, form: form, isLocked: hover.isLocked)
-    case .host: SSHHostPicker(ui: ui, store: store, isLocked: hover.isLocked)
+    case .host:
+      SSHHostPicker(
+        ui: ui, store: store, isLocked: hover.isLocked,
+        maxRows: effectiveSize.height < 480 ? 4 : ChoiceList.limit)
     }
   }
 
   /// A search shortens the list of hosts, but its field stays where it is.
   private func room(of draft: LaunchDraft) -> CGFloat {
     guard case .host = draft else { return 0 }
-    return SSHHostPicker.height(rows: store.quickJump("", hostsOnly: true).count)
+    let limit = effectiveSize.height < 480 ? 4 : ChoiceList.limit
+    return SSHHostPicker.height(rows: store.quickJump("", hostsOnly: true).count, limit: limit)
   }
 
   /// Beside a popup it leaves 4 pt. Beside the sidebar it covers the last 8 pt.
@@ -98,10 +104,10 @@ struct RailPopovers: View {
     let rail = CompanionLayout.rail + 4
     let sidebarEdge = ui.companion.leading - 8
     switch launch.place {
-    case .add(let mode):
-      // The first control of a panel is level with the + of the rail.
+    case .add:
+      // Every tab's + creation popover shares the exact same 12 pt padding and anchor alignment.
       guard effectiveMinimal else { return .init(x: sidebarEdge, y: 12) }
-      return .init(x: rail, y: anchor.minY - (mode == .term ? 8 : 12))
+      return .init(x: rail, y: anchor.minY - 12)
     case .row:
       guard !effectiveMinimal else {
         return .init(x: hover.group == nil ? rail : hover.groupPanel.maxX + 4, y: anchor.minY - 8)

@@ -98,6 +98,42 @@ public final class AgentPick {
     return (agents ?? []).filter { !shown.contains($0.id) }
   }
 
+  /// Bots can leave their Agent to the host's own default.
+  public var allowsDefault: Bool { purpose == .bot }
+
+  /// The workspace source ID where these Agents run.
+  public var hostID: String? { place()?.host }
+
+  /// All Agents reported by the host, ranked with favorites and startable Agents first.
+  public var allAgents: [LaunchAgent] {
+    guard let agents else { return [] }
+    let ranked = Self.favorites.compactMap { id in agents.first { $0.id == id } }
+    let rest = agents.filter { !Self.favorites.contains($0.id) }
+    let ordered = ranked + rest
+    return ordered.filter(canStart) + ordered.filter { !canStart($0) }
+  }
+
+  public var availableCount: Int { (agents ?? []).count(where: canStart) }
+
+  /// Up to `limit` quick-access cells for the 2x2 grid. If the active Agent lies outside the top
+  /// `limit`, it swaps into the last slot so the selection stays visible beside "All Agents".
+  public func quickSlots(limit: Int) -> [LaunchAgent] {
+    guard limit > 0 else { return [] }
+    let pool = agents == nil ? quick : allAgents
+    var slots = Array(pool.prefix(limit))
+    if let selected = agent, !slots.contains(where: { $0.id == selected }) {
+      let chosen =
+        pool.first(where: { $0.id == selected })
+        ?? LaunchAgent(id: selected, runsInTerminal: true, chat: nil)
+      if slots.count == limit {
+        slots[limit - 1] = chosen
+      } else {
+        slots.append(chosen)
+      }
+    }
+    return slots
+  }
+
   /// The rest follows the Agent, unless it was the one already.
   public func choose(agent: String?) {
     let isSame = agent == self.agent

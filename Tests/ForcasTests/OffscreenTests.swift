@@ -152,6 +152,7 @@ final class OffscreenTests: XCTestCase {
       ("launch", .projects, false, nil, worktree), ("launch-project", .projects, false, nil, project),
       ("launch-worktree", .projects, false, nil, project),
       ("launch-rail", .projects, true, nil, .add(.projects)),
+      ("projects-add", .projects, false, nil, .add(.projects)),
       ("bot-add", .bots, false, nil, .row(RenderExamples.bots()[0].id)),
       ("bot-create", .bots, true, nil, .add(.bots)), ("bot-dialog", .bots, false, .addBot, nil),
       ("project-dialog", .projects, false, .addProject, nil),
@@ -180,6 +181,10 @@ final class OffscreenTests: XCTestCase {
         if name == "launch-worktree", case .task(let form)? = ui.drafts[launch] {
           form.isNew = true
           form.branch = "feat/file-preview"
+        }
+        if name == "projects-add", case .projects(let draft)? = ui.drafts[launch] {
+          draft.tab = .addProject
+          draft.project.path = "~/projects/fireside"
         }
         await Task.yield()
       }
@@ -227,14 +232,28 @@ final class OffscreenTests: XCTestCase {
     let add = try XCTUnwrap(ui.anchors["sidebarAdd"])
     let picker = ui.hover.launchPanel
     let height = SSHHostPicker.height(rows: ui.store.quickJump("", hostsOnly: true).count)
-    XCTAssertEqual(picker.size, CGSize(width: 256, height: height))
+    XCTAssertEqual(picker.size, CGSize(width: 288, height: height))
     XCTAssertEqual(picker.minX, CompanionLayout.rail + 4)
     XCTAssertGreaterThanOrEqual(picker.minY, 8)
     XCTAssertLessThanOrEqual(picker.maxY, CompanionLayout.height - 8)
-    // The search field is level with the +, unless the window ends first.
-    let level = add.minY - 8
+    // The header aligns with the +, unless the window ends first.
+    let level = add.minY - 12
     XCTAssertEqual(picker.minY, low ? CompanionLayout.height - 8 - height : level)
     if low { XCTAssertLessThan(picker.minY, level) }
+  }
+
+  @MainActor
+  func testAgentPickerModalLightAndDark() async throws {
+    let ui = try await RenderExamples.window(.projects)
+    let form = LaunchForm(.project(RenderExamples.project), in: ui.store)
+    let view = ZStack {
+      Color.clear
+      AgentPickerModal(ui: ui, pick: form.pick, title: "Agents", host: form.host, isLocked: true) {}
+        .padding(12).frame(width: 288).panelSurface(radius: 16)
+    }
+    for scheme in [ColorScheme.light, .dark] {
+      try await render("agent-picker", scheme: scheme, size: .init(width: 340, height: 480), view)
+    }
   }
 
   @MainActor

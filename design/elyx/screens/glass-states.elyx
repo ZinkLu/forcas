@@ -358,7 +358,7 @@ liquid = frame {
       }
 
       targetSeg {
-        second {
+        first {
           thumb {
             filter[0].visible: .false
           }
@@ -367,9 +367,11 @@ liquid = frame {
     }
 
     bot = frame : creation.botAddPopover {
-      newBotChat {
-        highlight {
-          filter[0].visible: .false
+      modeSeg {
+        first {
+          thumb {
+            filter[0].visible: .false
+          }
         }
       }
     }

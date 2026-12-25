@@ -87,15 +87,11 @@ struct RailLaunchButton: View {
   }
 
   private var place: LaunchPlace { .add(store.mode) }
-  /// Without a project there is nothing to start in yet.
-  private var opensDialog: Bool {
-    store.mode == .projects && !store.snapshot.projects.contains { $0.id.mode == .projects }
-  }
 
   var body: some View {
     LensButton(store.mode.railAddition, "plus", active: hover.launch?.place == place) {
       store.sidebarAction()
-      if opensDialog { ui.show(.addProject) } else { ui.launch(place, beside: anchor) }
+      ui.launch(place, beside: anchor)
     }
     .frameInCompanion { box in
       anchor = box
@@ -103,7 +99,7 @@ struct RailLaunchButton: View {
       hover.updateLaunchAnchor(place, to: box)
     }
     .onHover { inside in
-      if inside && ui.overlay == nil && !opensDialog {
+      if inside && ui.overlay == nil {
         hover.enterLaunch(place, anchor: anchor)
       } else {
         hover.leaveLaunch(place)
