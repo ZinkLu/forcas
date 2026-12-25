@@ -1,0 +1,60 @@
+import "screens/glass-states.elyx" as glassScreen
+import "screens/chat-protocol-kit.elyx" as protocolScreen
+import "screens/motion-streaming-kit.elyx" as motionScreen
+import "controls/file-icon.elyx" as fileIcons
+
+// Thematic flow: Design System Kits — macOS 26 Liquid Glass tiers & accessibility,
+// ChatUI Protocol Kit & Lucide registry, 1.85 s bouncy SVG motion & full-bleed scroll fades,
+// and Material Icon Theme file-type legend.
+// Row 1: macOS 26 Liquid Glass Tiers, Accessibility Matrix & Window Focus
+glassTierMatrix = frame : glassScreen.glassTierMatrix {
+  left: 320px,
+  top: 80px
+}
+
+glassAccessibility = frame : glassScreen.glassAccessibility {
+  left: 2740px,
+  top: 80px
+}
+
+glassWindowFocus = frame : glassScreen.glassWindowFocus {
+  left: 5140px,
+  top: 80px
+}
+
+// Row 2: ChatUI Protocol Kit, Event Card Registry, Decision Kit & Transcript Kit
+orcaChatProtocolKit = frame : protocolScreen.orcaChatProtocolKit {
+  left: 320px,
+  top: 2240px
+}
+
+orcaCardRegistry = frame : protocolScreen.orcaCardRegistry {
+  left: 2040px,
+  top: 2240px
+}
+
+orcaDecisionKit = frame : protocolScreen.orcaDecisionKit {
+  left: 3760px,
+  top: 2240px
+}
+
+orcaTranscriptKit = frame : protocolScreen.orcaTranscriptKit {
+  left: 5480px,
+  top: 2240px
+}
+
+// Row 3: 1.85 s Bouncy Motion, Full-Bleed Bidirectional Scroll Fades & File Icon Legend
+motionStreamingKit = frame : motionScreen.motionStreamingKit {
+  left: 320px,
+  top: 4240px
+}
+
+composerScrollEdges = frame : motionScreen.composerScrollEdges {
+  left: 2040px,
+  top: 4240px
+}
+
+fileIconLegend = frame : fileIcons.fileIconLegend {
+  left: 3800px,
+  top: 4240px
+}

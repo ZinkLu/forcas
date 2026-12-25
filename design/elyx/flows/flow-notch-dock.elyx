@@ -1,0 +1,112 @@
+import "screens/companion-notch-dock.elyx" as dockScreen
+import "screens/companion-workers.elyx" as workerScreens
+
+file {
+  draw-connections: .true
+}
+
+// Thematic flow: Notch & Edge Docking — camera housing, 28 pt concave-shoulder Menu Bar notch,
+// screen edges, press-and-drag stages, unified Minimal-mode StickyChat & StickyDockMemory.
+// Row 1: Resting hosts (Camera housing, 28 pt concave Menu Bar, Clear/Hidden bar & Edges)
+housingWorkers = frame : dockScreen.housingWorkers {
+  left: 320px,
+  top: 80px,
+  connections[0].label: "Scroll slot",
+  connections[0].target: housingUsage
+}
+
+housingUsage = frame : dockScreen.housingUsage {
+  left: 1620px,
+  top: 80px
+}
+
+menuBarAnywhere = frame : dockScreen.menuBarAnywhere {
+  left: 2920px,
+  top: 80px,
+  connections[0].label: "Clear bar",
+  connections[0].target: menuBarClear
+}
+
+menuBarClear = frame : dockScreen.menuBarClear {
+  left: 4480px,
+  top: 80px,
+  connections[0].label: "Right edge",
+  connections[0].target: edgeRight
+}
+
+edgeRight = frame : dockScreen.edgeRight {
+  left: 5780px,
+  top: 80px
+}
+
+// Row 2: Unified Minimal-mode StickyChat & StickyDockMemory folded-reply promotion
+stickyFromHousing = frame : dockScreen.stickyFromHousing {
+  left: 320px,
+  top: 760px,
+  connections[0].label: "Same UI on bar",
+  connections[0].target: stickyFromMenuBar
+}
+
+stickyFromMenuBar = frame : dockScreen.stickyFromMenuBar {
+  left: 1620px,
+  top: 760px,
+  connections[0].label: "Edge Needs You",
+  connections[0].target: stickyFromRightEdge
+}
+
+stickyFromRightEdge = frame : dockScreen.stickyFromRightEdge {
+  left: 2920px,
+  top: 760px,
+  connections[0].label: "Worker approvals",
+  connections[0].target: stickyWorkerSummary
+}
+
+stickyWorkerSummary = frame : workerScreens.stickyWorkerSummary {
+  left: 4220px,
+  top: 760px
+}
+
+stickyFoldedReply = frame : dockScreen.stickyFoldedReply {
+  left: 5120px,
+  top: 760px
+}
+
+// Row 3: Unfold spring, Press & Drag three stages, Edge capture & slide
+unfoldSpring = frame : dockScreen.unfold {
+  left: 320px,
+  top: 1580px,
+  connections[0].label: "Drag lift",
+  connections[0].target: dragOutStages
+}
+
+dragOutStages = frame : dockScreen.dragOut {
+  left: 2120px,
+  top: 1580px,
+  connections[0].label: "Dock on edge",
+  connections[0].target: edgeDocking
+}
+
+edgeDocking = frame : dockScreen.edgeDocking {
+  left: 4120px,
+  top: 1580px
+}
+
+// Row 4: Full state matrix, Slot paging & Magnetic release zones
+dockStates = frame : dockScreen.dockStates {
+  left: 320px,
+  top: 2220px,
+  connections[0].label: "Scroll paging",
+  connections[0].target: slotPaging
+}
+
+slotPaging = frame : dockScreen.slotPaging {
+  left: 1880px,
+  top: 2220px,
+  connections[0].label: "Magnet zones",
+  connections[0].target: magnetMap
+}
+
+magnetMap = frame : dockScreen.magnetMap {
+  left: 3180px,
+  top: 2220px
+}

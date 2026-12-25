@@ -1,0 +1,154 @@
+import "screens/companion-right-drawer.elyx" as drawerScreen
+import "screens/companion-files.elyx" as filesScreen
+import "screens/companion-needs-you.elyx" as needsScreen
+import "screens/companion-terminal.elyx" as termScreen
+import "screens/terminal-contrast.elyx" as contrastScreen
+
+file {
+  draw-connections: .true
+}
+
+// Thematic flow: Workspace Tools — Right Drawer Files & Bot Items, Finder & Remote Transfers,
+// CodeMirror Editor & Media Previews, 344 pt Port Forward, 13 pt Ghostty Terminal & Contrast Set.
+// Row 1: Right Drawer (Project tree, Bot Files / Items, Item detail, Finder & Remote Transfers)
+drawerProject = frame : drawerScreen.companionDrawerProject {
+  left: 320px,
+  top: 80px,
+  connections[0].label: "Bot Files",
+  connections[0].target: drawerBotFiles
+}
+
+drawerBotFiles = frame : drawerScreen.companionDrawerBotFiles {
+  left: 1840px,
+  top: 80px,
+  connections[0].label: "Items tab",
+  connections[0].target: drawerBotItems
+}
+
+drawerBotItems = frame : drawerScreen.companionDrawerBotItems {
+  left: 3360px,
+  top: 80px,
+  connections[0].label: "Open item",
+  connections[0].target: drawerBotItemDetail
+}
+
+drawerBotItemDetail = frame : drawerScreen.companionDrawerBotItem {
+  left: 4880px,
+  top: 80px,
+  connections[0].label: "Local Finder",
+  connections[0].target: drawerFinderMenu
+}
+
+drawerFinderMenu = frame : drawerScreen.companionDrawerFinder {
+  left: 6400px,
+  top: 80px,
+  connections[0].label: "Remote transfer",
+  connections[0].target: drawerRemoteTransfers
+}
+
+drawerRemoteTransfers = frame : drawerScreen.companionDrawerRemoteTransfers {
+  left: 7920px,
+  top: 80px
+}
+
+// Row 2: CodeMirror editor, Media & Binary previews, Read-only Bot dir & 344 pt Port Forward
+fileCodePreview = frame : filesScreen.companionFileCodePreview {
+  left: 320px,
+  top: 1040px,
+  connections[0].label: "Media preview",
+  connections[0].target: fileMediaPreview
+}
+
+fileMediaPreview = frame : filesScreen.companionFileMediaPreview {
+  left: 1840px,
+  top: 1040px,
+  connections[0].label: "Binary / >8 MB",
+  connections[0].target: fileBinaryPreview
+}
+
+fileBinaryPreview = frame : filesScreen.companionFileBinaryPreview {
+  left: 3360px,
+  top: 1040px,
+  connections[0].label: "Bot directory",
+  connections[0].target: botDirectoryReadOnly
+}
+
+botDirectoryReadOnly = frame : filesScreen.companionBotDirectory {
+  left: 4880px,
+  top: 1040px,
+  connections[0].label: "Ports popover",
+  connections[0].target: portsPopover344
+}
+
+portsPopover344 = frame : needsScreen.companionNeedsYouPorts {
+  left: 6400px,
+  top: 1040px
+}
+
+// Row 3: 13 pt / 16 pt Geometric Ghostty Terminal core representative states
+terminalWild = frame : termScreen.companionTerminal {
+  left: 320px,
+  top: 2000px,
+  connections[0].label: "+ Host ⌘T",
+  connections[0].target: terminalConnectHost
+}
+
+terminalConnectHost = frame : termScreen.companionTerminalConnectHost {
+  left: 1620px,
+  top: 2000px,
+  connections[0].label: "Worktree job",
+  connections[0].target: terminalProjectRunning
+}
+
+terminalProjectRunning = frame : termScreen.terminalProjectRunning {
+  left: 2920px,
+  top: 2000px,
+  connections[0]: .nil,
+  connections[1].label: "Reconnect",
+  connections[1].target: terminalHostReconnecting
+}
+
+terminalHostReconnecting = frame : termScreen.terminalHostReconnecting {
+  left: 4220px,
+  top: 2000px,
+  connections[0]: .nil,
+  connections[1]: .nil,
+  connections[2].label: "Find ⌘F",
+  connections[2].target: terminalSearchMatches
+}
+
+terminalSearchMatches = frame : termScreen.terminalSearchMatches {
+  left: 5520px,
+  top: 2000px,
+  connections[0]: .nil,
+  connections[1]: .nil,
+  connections[2].label: "OSC 8 ⌘-hover",
+  connections[2].target: terminalLinkOSC8
+}
+
+terminalLinkOSC8 = frame : termScreen.terminalLinkOSC8 {
+  left: 6820px,
+  top: 2000px,
+  connections[0]: .nil
+}
+
+// Row 4: Terminal Contrast Acceptance Set (Light & Dark paired intentionally per AGENTS.md)
+contrastOverPortsLight = frame : contrastScreen.overTerminalPorts {
+  left: 320px,
+  top: 2960px
+}
+
+contrastOverPortsDark = frame : contrastScreen.overTerminalPortsDark {
+  left: 1620px,
+  top: 2960px
+}
+
+terminalPaletteLight = frame : contrastScreen.terminalPalette {
+  left: 2920px,
+  top: 2960px
+}
+
+terminalPaletteDark = frame : contrastScreen.terminalPaletteDark {
+  left: 4220px,
+  top: 2960px
+}
