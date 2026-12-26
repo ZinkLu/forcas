@@ -17,6 +17,12 @@ enum ComposerKey: Equatable {
   case submit(command: Bool)
 }
 
+enum ComposerMotion {
+  /// Matches `ChatLayout.insetAnimation` and the WebView's `--fx-inset` (`230ms cubic-bezier(0.22, 1, 0.36, 1)`)
+  /// so the composer glass shell, docked summaries, "Latest message" button, and chat stream move in lockstep.
+  static let growth: Animation = .timingCurve(0.22, 1, 0.36, 1, duration: 0.23)
+}
+
 /// The editor owns selection, undo and input method state. Suggestions never replace an unrelated draft.
 @MainActor
 final class ComposerEditorHandle {
@@ -93,13 +99,18 @@ struct ComposerEditor: NSViewRepresentable {
   var onKey: (ComposerKey) -> Bool = { _ in false }
   var onPaste: ((NSPasteboard, NSRange) -> Bool)?
   @Environment(\.glassPalette) private var glass
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   func makeNSView(context: Context) -> NSScrollView {
     let scroll = NSScrollView()
+    let clip = ComposerClipView()
+    clip.drawsBackground = false
+    scroll.contentView = clip
     scroll.drawsBackground = false
     scroll.borderType = .noBorder
     scroll.hasVerticalScroller = false
     scroll.hasHorizontalScroller = false
+    scroll.automaticallyAdjustsContentInsets = false
     scroll.focusRingType = .none
     let view = ComposerTextView(frame: .zero)
     view.configure()
@@ -110,18 +121,31 @@ struct ComposerEditor: NSViewRepresentable {
 
   func updateNSView(_ scroll: NSScrollView, context: Context) {
     guard let view = scroll.documentView as? ComposerTextView else { return }
-    view.update(self, glass: glass)
+    view.update(self, glass: glass, reduceMotion: reduceMotion)
   }
 
   func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
     guard let width = proposal.width, width.isFinite,
       let view = nsView.documentView as? ComposerTextView
     else { return nil }
-    return .init(width: width, height: view.height(for: width, lines: maxLines))
+    let height = view.height(for: width, lines: maxLines)
+    view.recordMeasuredHeight(height)
+    return .init(width: width, height: height)
   }
 
   static func dismantleNSView(_ scroll: NSScrollView, coordinator: ()) {
     (scroll.documentView as? ComposerTextView)?.editor = nil
+  }
+}
+
+/// Pins the clip origin to `(0, 0)` whenever the draft fits without scrolling so animating the scroll
+/// view's height upward never scrolls the top line out of view or introduces bounds jitter.
+private final class ComposerClipView: NSClipView {
+  override func constrainBoundsRect(_ proposedBounds: NSRect) -> NSRect {
+    if let view = documentView as? ComposerTextView, view.fitsWithoutScrolling {
+      return NSRect(origin: .zero, size: proposedBounds.size)
+    }
+    return super.constrainBoundsRect(proposedBounds)
   }
 }
 
@@ -137,13 +161,25 @@ enum ComposerPills {
 }
 
 final class ComposerTextView: NSTextView, NSTextViewDelegate {
+  private static let bodyFont = NSFont.systemFont(ofSize: 13, weight: .regular)
   var editor: ComposerEditor?
   private var glass = Glass(.light)
+  private var reduceMotion = false
   private var pills: [NSRange] = []
   private var updating = false
   private let lineHeight: CGFloat = 18
+  private var lastMeasuredHeight: CGFloat = 18
   private let history = UndoManager()
   private var focused: Bool { window?.firstResponder === self }
+  private var effectiveWidth: CGFloat {
+    bounds.width > 1 ? bounds.width : (enclosingScrollView?.contentSize.width ?? 0)
+  }
+  var fitsWithoutScrolling: Bool {
+    let width = effectiveWidth
+    guard width > 1 else { return true }
+    let lines = editor?.maxLines ?? 6
+    return contentHeight(for: width, lines: lines) <= lineHeight * CGFloat(lines)
+  }
   var token: ComposerToken? {
     guard selectedRange().length == 0, !hasMarkedText() else { return nil }
     return ComposerToken(string, caret: selectedRange().location)
@@ -167,13 +203,23 @@ final class ComposerTextView: NSTextView, NSTextViewDelegate {
     isAutomaticTextReplacementEnabled = false
     isAutomaticSpellingCorrectionEnabled = false
     isContinuousSpellCheckingEnabled = false
+    isGrammarCheckingEnabled = false
+    isAutomaticTextCompletionEnabled = false
+    isAutomaticLinkDetectionEnabled = false
+    isAutomaticDataDetectionEnabled = false
+    smartInsertDeleteEnabled = false
+    font = Self.bodyFont
+    defaultParagraphStyle = baseParagraphStyle()
+    typingAttributes = baseAttributes()
     delegate = self
     setAccessibilityLabel("Message")
   }
 
   func undoManager(for view: NSTextView) -> UndoManager? { history }
 
-  func update(_ input: ComposerEditor, glass: Glass) {
+  func recordMeasuredHeight(_ height: CGFloat) { lastMeasuredHeight = height }
+
+  func update(_ input: ComposerEditor, glass: Glass, reduceMotion: Bool = false) {
     updating = true
     defer { updating = false }
     let restyle =
@@ -181,6 +227,7 @@ final class ComposerTextView: NSTextView, NSTextViewDelegate {
       || editor?.placeholder != input.placeholder
     editor = input
     self.glass = glass
+    self.reduceMotion = reduceMotion
     if isEditable != input.editable { isEditable = input.editable }
     guard !hasMarkedText() else { return }
     if string != input.text {
@@ -188,23 +235,49 @@ final class ComposerTextView: NSTextView, NSTextViewDelegate {
       string = input.text
       setSelectedRange(.init(location: string.utf16.count, length: 0))
       restyleText()
-      scrollRangeToVisible(selectedRange())
+      let width = effectiveWidth
+      if width > 1 { lastMeasuredHeight = height(for: width, lines: input.maxLines) }
+      if fitsWithoutScrolling {
+        if let clip = enclosingScrollView?.contentView, clip.bounds.origin != .zero {
+          clip.setBoundsOrigin(.zero)
+        }
+      } else {
+        scrollRangeToVisible(selectedRange())
+      }
     } else if restyle {
       restyleText()
     }
   }
 
-  private func restyleText() {
-    guard let storage = textStorage, !hasMarkedText() else { return }
+  private func baseParagraphStyle() -> NSMutableParagraphStyle {
     let paragraph = NSMutableParagraphStyle()
     paragraph.minimumLineHeight = lineHeight
     paragraph.maximumLineHeight = lineHeight
+    paragraph.firstLineHeadIndent = 0
+    paragraph.headIndent = 0
+    return paragraph
+  }
+
+  private func baseAttributes() -> [NSAttributedString.Key: Any] {
+    [
+      .font: Self.bodyFont,
+      .foregroundColor: NSColor(glass.primary),
+      .paragraphStyle: baseParagraphStyle()
+    ]
+  }
+
+  private func restyleText() {
+    guard let storage = textStorage, !hasMarkedText() else { return }
+    let paragraph = baseParagraphStyle()
     let ink = NSColor(glass.primary)
     let base: [NSAttributedString.Key: Any] = [
-      .font: NSFont.systemFont(ofSize: 13, weight: .regular),
+      .font: Self.bodyFont,
       .foregroundColor: ink,
       .paragraphStyle: paragraph
     ]
+    font = Self.bodyFont
+    textColor = ink
+    defaultParagraphStyle = paragraph
     insertionPointColor = ink
     pills = ComposerPills.ranges(in: string)
     storage.beginEditing()
@@ -217,7 +290,9 @@ final class ComposerTextView: NSTextView, NSTextViewDelegate {
         ], range: range)
       // Keep real spaces as the insertion and selection boundaries. The kerning pays for both insets.
       storage.addAttribute(.kern, value: 10, range: .init(location: NSMaxRange(range), length: 1))
-      if range.location == 0 {
+      let startsLine =
+        range.location == 0 || (storage.string as NSString).character(at: range.location - 1) == 10
+      if startsLine {
         let leading = paragraph.mutableCopy() as? NSMutableParagraphStyle
         leading?.firstLineHeadIndent = 6
         if let leading { storage.addAttribute(.paragraphStyle, value: leading, range: range) }
@@ -232,13 +307,28 @@ final class ComposerTextView: NSTextView, NSTextViewDelegate {
     needsDisplay = true
   }
 
-  func height(for width: CGFloat, lines: Int) -> CGFloat {
+  func contentHeight(for width: CGFloat, lines: Int) -> CGFloat {
     guard let storage = textStorage, storage.length > 0 else { return lineHeight }
+    // `boundingRect` with `.usesLineFragmentOrigin` already includes the extra line for a trailing
+    // newline; adding `lineHeight` on top would jump 1 -> 3 lines on Return and snap back to 2 on typing.
     let bounds = storage.boundingRect(
-      with: NSSize(width: max(1, width), height: lineHeight * CGFloat(lines + 1)),
+      with: NSSize(width: max(1, width), height: lineHeight * CGFloat(max(lines, 1) + 2)),
       options: [.usesLineFragmentOrigin])
-    let extra = string.last?.isNewline == true ? lineHeight : 0
-    return min(lineHeight * CGFloat(lines), max(lineHeight, ceil(bounds.height) + extra))
+    return max(lineHeight, ceil(bounds.height))
+  }
+
+  func height(for width: CGFloat, lines: Int) -> CGFloat {
+    min(lineHeight * CGFloat(lines), contentHeight(for: width, lines: lines))
+  }
+
+  override func scrollToVisible(_ rect: NSRect) -> Bool {
+    if fitsWithoutScrolling {
+      if let clip = enclosingScrollView?.contentView, clip.bounds.origin != .zero {
+        clip.setBoundsOrigin(.zero)
+      }
+      return false
+    }
+    return super.scrollToVisible(rect)
   }
 
   override func draw(_ dirtyRect: NSRect) {
@@ -276,7 +366,7 @@ final class ComposerTextView: NSTextView, NSTextViewDelegate {
     }
     guard bounds.width - offset > 60 else { return }
     let attributes: [NSAttributedString.Key: Any] = [
-      .font: NSFont.systemFont(ofSize: 13),
+      .font: Self.bodyFont,
       .foregroundColor: NSColor(glass.secondary)
     ]
     let hint = NSAttributedString(string: editor.placeholder, attributes: attributes)
@@ -300,18 +390,48 @@ final class ComposerTextView: NSTextView, NSTextViewDelegate {
     return true
   }
 
-  func textViewDidChangeSelection(_ notification: Notification) { reportToken() }
+  func textViewDidChangeSelection(_ notification: Notification) {
+    if !hasMarkedText() { typingAttributes = baseAttributes() }
+    reportToken()
+  }
 
   private func reportToken() {
     guard !updating, focused else { return }
     editor?.onToken(token)
   }
 
+  override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+    super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+    guard let editor else { return }
+    let width = effectiveWidth
+    guard width > 1 else { return }
+    let nextHeight = height(for: width, lines: editor.maxLines)
+    if abs(nextHeight - lastMeasuredHeight) > 0.5 {
+      lastMeasuredHeight = nextHeight
+      enclosingScrollView?.invalidateIntrinsicContentSize()
+    }
+  }
+
   override func didChangeText() {
     super.didChangeText()
     guard !updating, let editor else { return }
     if !hasMarkedText() { restyleText() }
-    if editor.text != string { editor.text = string }
+    let width = effectiveWidth
+    let nextHeight = width > 1 ? height(for: width, lines: editor.maxLines) : lastMeasuredHeight
+    let heightChanged = abs(nextHeight - lastMeasuredHeight) > 0.5
+    lastMeasuredHeight = nextHeight
+    if fitsWithoutScrolling, let clip = enclosingScrollView?.contentView, clip.bounds.origin != .zero {
+      clip.setBoundsOrigin(.zero)
+    }
+    if editor.text != string {
+      if heightChanged, !reduceMotion {
+        withAnimation(ComposerMotion.growth) {
+          editor.text = string
+        }
+      } else {
+        editor.text = string
+      }
+    }
     reportToken()
   }
 
@@ -323,6 +443,44 @@ final class ComposerTextView: NSTextView, NSTextViewDelegate {
   /// NSTextView answers an unhandled Escape (and F5) with its word-completion window. Escape
   /// belongs to the composer's own menus, so that native popup never appears in a chat.
   override func complete(_ sender: Any?) {}
+
+  private func insertPlainNewline() {
+    guard isEditable, !hasMarkedText() else { return }
+    insertText("\n", replacementRange: selectedRange())
+    if !fitsWithoutScrolling { scrollRangeToVisible(selectedRange()) }
+  }
+
+  override func insertNewline(_ sender: Any?) {
+    guard isEditable, !hasMarkedText() else {
+      super.insertNewline(sender)
+      return
+    }
+    insertPlainNewline()
+  }
+
+  override func insertNewlineIgnoringFieldEditor(_ sender: Any?) {
+    guard isEditable, !hasMarkedText() else {
+      super.insertNewlineIgnoringFieldEditor(sender)
+      return
+    }
+    insertPlainNewline()
+  }
+
+  override func insertLineBreak(_ sender: Any?) {
+    guard isEditable, !hasMarkedText() else {
+      super.insertLineBreak(sender)
+      return
+    }
+    insertPlainNewline()
+  }
+
+  override func insertParagraphSeparator(_ sender: Any?) {
+    guard isEditable, !hasMarkedText() else {
+      super.insertParagraphSeparator(sender)
+      return
+    }
+    insertPlainNewline()
+  }
 
   static func steersHead(_ event: NSEvent) -> Bool {
     let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
@@ -359,8 +517,10 @@ final class ComposerTextView: NSTextView, NSTextViewDelegate {
       if !event.isARepeat { _ = editor.onKey(.steerHead) }
       return
     }
-    if enter, modifiers == .shift {
-      insertNewline(nil)
+    if enter,
+      modifiers == .shift || modifiers == .option || modifiers == .control || modifiers == [.option, .shift]
+    {
+      insertPlainNewline()
       return
     }
     if enter, modifiers == .command || modifiers.isEmpty {

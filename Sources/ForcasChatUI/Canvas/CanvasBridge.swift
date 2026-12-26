@@ -348,6 +348,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 
   func show(_ next: Update) {
     let isOther = update.map { $0.session != next.session } ?? true
+    let insetsChanged = !isOther && sentInsets != nil && sentInsets != next.insets
     update = next
     if isOther { begin() }
     if next.source.callbacks.canLoadImages, !waitingImages.isEmpty {
@@ -355,7 +356,8 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       waitingImages = []
       for (key, text) in waiting { loadAsset(key, .image, text: text, width: 0) }
     }
-    flushSoon()
+    if insetsChanged { immediateFlush = true }
+    flushSoon(immediate: insetsChanged)
   }
 
   private func begin() {
