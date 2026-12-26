@@ -209,6 +209,7 @@ public final class ChatSession {
     historyTask = nil
     olderTask?.cancel()
     olderTask = nil
+    activeDraft.loadingEarlier = false
     subscriptionTask?.cancel()
     subscriptionTask = nil
     isLoadingChat = false

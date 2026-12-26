@@ -97,6 +97,9 @@ struct ChatLayout<Composer: View>: View {
     }
     .environment(\.showWorkerDetail, presenter)
     .modifier(VisualOverlays(presenter: visuals))
+    .onChange(of: screen.readingOffset) { _, offset in
+      if tailReady { model.callbacks.readingOffset?.wrappedValue = offset }
+    }
     .onChange(of: presenter.detail != nil && visuals.popup == nil) { _, isFront in
       // A visual in the panel has said itself how it closes.
       if isFront {

@@ -137,7 +137,15 @@ public final class ChatDraft {
   public var disclosures: [String: Bool] = [:]
   @ObservationIgnored public var readingOffset: Double?
   public internal(set) var loadingEarlier = false
-  @ObservationIgnored var history = ChatHistoryWindow()
+  // A page can advance entirely inside a folded row. Publish availability separately
+  // so the canvas gets its new paging state even when the visible messages are identical.
+  private(set) var hasEarlier = false
+  @ObservationIgnored var history = ChatHistoryWindow() {
+    didSet {
+      let available = history.hasOlder && history.head != nil
+      if hasEarlier != available { hasEarlier = available }
+    }
+  }
   @ObservationIgnored var submissions = ChatSubmissions()
   public internal(set) var followUps: OrcaFollowUps?
   public internal(set) var queue = ChatQueue()

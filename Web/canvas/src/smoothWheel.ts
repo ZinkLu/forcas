@@ -169,7 +169,8 @@ export function createSmoothWheel(box: HTMLElement, onWheelDelta?: (dy: number) 
       node = node.parentElement;
     }
     if (hit && !box.contains(hit)) return null; // floating portal outside the message stream
-    return canScroll(box, "y", dy) ? { el: box, axis: "y" as Axis, delta: dy } : null;
+    // An upward notch at the boundary still asks for history, even if there is no distance to move.
+    return dy < 0 || canScroll(box, "y", dy) ? { el: box, axis: "y" as Axis, delta: dy } : null;
   };
 
   const handle = (dxIn: number, dyIn: number, x: number, y: number, shift: boolean) => {
@@ -185,7 +186,7 @@ export function createSmoothWheel(box: HTMLElement, onWheelDelta?: (dy: number) 
     const target = pickTarget(hit, dx, dy);
     if (!target) return;
     // Match `follow`'s native wheel semantics synchronously, before the first animated frame runs.
-    if (target.axis === "y") onWheelDelta?.(target.delta);
+    if (target.el === box) onWheelDelta?.(target.delta);
     step(target.el, target.axis, target.delta);
   };
 
@@ -202,6 +203,9 @@ export function createSmoothWheel(box: HTMLElement, onWheelDelta?: (dy: number) 
     if (e.deltaMode === 0) {
       // Trackpad, Magic Mouse, or any pixel-precision native scroll takes over immediately.
       cancel();
+      if (!inactive() && !e.ctrlKey && !e.shiftKey && e.deltaY < 0 && e.target instanceof Element) {
+        if (pickTarget(e.target, e.deltaX, e.deltaY)?.el === box) onWheelDelta?.(e.deltaY);
+      }
       return;
     }
     if (e.ctrlKey || inactive()) return; // Ctrl+wheel is pinch/zoom, never touch it

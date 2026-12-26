@@ -263,9 +263,11 @@ extension ForcasStore {
 
   func installChatPage(_ raw: JSONValue, items: [OrcaChatItem], polling: Bool) {
     ForcasSignposts.measure("chat.install") {
+      // The first backfill is already anchored at the old head, even before it adds a row.
+      let readingHistory = activeDraft.readingOffset != nil || activeDraft.loadingEarlier
       let fingerprint = ChatPageFingerprint(
         sessionID: activeSessionId, fence: currentFence, raw: raw, items: items,
-        pausedReading: activeDraft.readingOffset != nil,
+        pausedReading: readingHistory,
         hasLastOperation: activeDraft.lastOperation != nil,
         hasEchoes: !activeDraft.submissions.echoes.isEmpty
       )
@@ -309,7 +311,7 @@ extension ForcasStore {
         }
         let rows = activeDraft.history.integrate(
           raw, rows: items, existing: chatItems,
-          paused: activeDraft.readingOffset != nil)
+          paused: readingHistory)
         observeSubmissions(raw, items: rows)
         if activeDraft.submissions.hidden != priorSubmissionHidden
           || activeDraft.submissions.aliases != priorSubmissionAliases
@@ -320,7 +322,7 @@ extension ForcasStore {
       }
       lastInstalledPage = ChatPageFingerprint(
         sessionID: activeSessionId, fence: currentFence, raw: raw, items: items,
-        pausedReading: activeDraft.readingOffset != nil,
+        pausedReading: readingHistory,
         hasLastOperation: activeDraft.lastOperation != nil,
         hasEchoes: !activeDraft.submissions.echoes.isEmpty
       )

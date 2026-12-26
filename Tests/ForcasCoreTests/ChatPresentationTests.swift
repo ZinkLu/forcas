@@ -1,6 +1,8 @@
 import Foundation
+import Observation
 import OrcaProtocol
 import XCTest
+import os
 
 @testable import ForcasCore
 
@@ -276,6 +278,49 @@ final class ChatPresentationTests: XCTestCase {
     ]
     _ = window.integrate(boundary, rows: [item(15)], existing: replacement, paused: true)
     XCTAssertFalse(window.hasOlder)
+  }
+
+  func testReturningAfterAClearCanPageBackToTheBoundaryButNotPastIt() throws {
+    var window = ChatHistoryWindow()
+    let clear = try XCTUnwrap(
+      OrcaChatItem.parse([
+        "itemId": "clear", "sequence": 2, "body": ["kind": "status", "contextClear": ["command": "clear"]]
+      ]))
+    let recent = OrcaChatItem(itemId: "6", sequence: 6, kind: .userMessage(text: "Recent"))
+    let raw: JSONValue = [
+      "epoch": "e", "window": ["oldest": ["epoch": "e", "sequence": 6]], "hasOlder": true
+    ]
+    _ = window.trim([clear], epoch: "e")
+    _ = window.integrate(raw, rows: [recent], existing: [], paused: false)
+    XCTAssertTrue(window.hasOlder, "Rows 3 through 5 are still available after the clear")
+    XCTAssertEqual(window.head?.sequence, 6)
+    let stale = OrcaChatItem(itemId: "1", sequence: 1, kind: .userMessage(text: "Cleared"))
+    XCTAssertTrue(window.trim([stale]).isEmpty)
+    XCTAssertEqual(window.head?.sequence, 6)
+    XCTAssertEqual(window.trim([stale, clear, recent]).map(\.id), ["clear", "6"])
+    XCTAssertNil(window.head)
+    XCTAssertFalse(window.hasOlder)
+  }
+
+  func testHistoryAvailabilityChangesWithoutAVisibleRowDiff() {
+    let store = ForcasStore()
+    store.activeSessionId = "worker"
+    let rows = [response("Same content")]
+    let page: JSONValue = [
+      "epoch": "e", "window": ["oldest": ["epoch": "e", "sequence": 3]], "hasOlder": true
+    ]
+    store.installChatPage(page, items: rows, polling: false)
+    let changes = OSAllocatedUnfairLock(initialState: 0)
+    withObservationTracking {
+      XCTAssertTrue(store.canLoadEarlier)
+    } onChange: {
+      changes.withLock { $0 += 1 }
+    }
+    store.installChatPage(page, items: rows, polling: false)
+    XCTAssertEqual(changes.withLock { $0 }, 0)
+    store.installChatPage(["epoch": "e", "hasOlder": false], items: rows, polling: false)
+    XCTAssertFalse(store.canLoadEarlier)
+    XCTAssertEqual(changes.withLock { $0 }, 1)
   }
 
   func testInstallChatPageShortCircuitsUnchangedPollsAndBatchesProjection() {

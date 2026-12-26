@@ -15,7 +15,8 @@ final class CanvasScreen {
   }
 
   /// The reader has moved away from the newest message.
-  var isAway = false
+  var readingOffset: Double?
+  var isAway: Bool { readingOffset != nil }
   /// The page has loaded, committed its rows and settled at its position without animation.
   /// Cached pages that already revealed stay revealed, so returning to one never shows a veil.
   var isRevealed = false
@@ -220,7 +221,13 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   private var timer: Task<Void, Never>?
   private var curtain: Task<Void, Never>?
   private var extra: [JSONValue] = []
-  private var isWaitingForOlder = false
+  private enum OlderRead: Equatable {
+    case idle
+    case loading(UUID)
+    case finished(failed: Bool, request: UUID? = nil)
+  }
+
+  private var olderRead = OlderRead.idle
   private var isMenuOpen = false
   private var reveal: String?
   private var offered: Set<String> = []
@@ -326,6 +333,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     immediateFlush = false
     isBackgrounded = false
     update = nil
+    olderRead = .idle
     projection = nil
     sent = nil
     sentLook = nil
@@ -379,7 +387,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     waitingImages = []
     parkedDiagrams = []
     linkedImages = [:]
-    isWaitingForOlder = false
+    olderRead = .idle
     isPainted = false
     minimumPaintedRevision = nil
     webView?.alphaValue = 0
@@ -390,7 +398,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     Task { [weak self] in
       guard let self else { return }
       setMenu(open: false)
-      if screen.isAway { screen.isAway = false }
+      if screen.isAway { screen.readingOffset = nil }
       if !isPainted { screen.isRevealed = false }
     }
   }
@@ -402,6 +410,8 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     isBackgrounded = hidden
     queueBackground(hidden)
     if hidden {
+      // A parked page can outlive the store selection that started the read.
+      if olderRead != .idle { olderRead = .finished(failed: false) }
       timer?.cancel()
       timer = nil
       curtain?.cancel()
@@ -462,9 +472,18 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       projection = next
       if let sent {
         ops = CanvasDiff.ops(from: sent, to: next.rows, older: canLoadOlder, now: now)
-        let hasPrepended = ops.contains { $0["op"] == "prepend" }
-        if hasPrepended { isWaitingForOlder = false }
-        if !hasPrepended, !isWaitingForOlder, sentOlder != canLoadOlder {
+        // A live update can prepend rows before the history read returns. Only the
+        // completed request can rearm paging, even if it folded into an existing row.
+        let prepended = ops.contains { $0["op"] == "prepend" }
+        if case .finished(let failed, _) = olderRead {
+          if !prepended {
+            ops.append([
+              "op": "prepend", "rows": [], "older": .bool(canLoadOlder),
+              "failed": .bool(failed && canLoadOlder)
+            ])
+          }
+          olderRead = .idle
+        } else if !prepended, olderRead == .idle, sentOlder != canLoadOlder {
           ops.append(["op": "prepend", "rows": [], "older": .bool(canLoadOlder)])
         }
       } else {
@@ -477,9 +496,9 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         sentLook = nil
         sentInsets = nil
         sentIcons = []
-        isWaitingForOlder = false
+        olderRead = .idle
       }
-      if !isWaitingForOlder { sentOlder = canLoadOlder }
+      if olderRead == .idle { sentOlder = canLoadOlder }
       for agent in next.iconAgents.sorted() where !sentIcons.contains(agent) {
         if let cached = icons[agent] {
           ops.append(["op": "asset", "key": .string("agent:" + agent), "src": .string(cached)])
@@ -776,7 +795,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       sentLook = nil
       sentInsets = nil
       sentIcons = []
-      isWaitingForOlder = false
+      olderRead = .idle
       waitingImages = []
       parkedDiagrams = []
     }
@@ -834,7 +853,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       sentLook = nil
       sentInsets = nil
       sentIcons = []
-      isWaitingForOlder = false
+      olderRead = .idle
       waitingImages = []
       parkedDiagrams = []
       needsFlush = true
@@ -860,6 +879,10 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     case .menu(let isOpen):
       if !isBackgrounded { setMenu(open: isOpen) }
       return
+    case .loadOlder(let session):
+      // History, like assets, can be requested before the first painted handshake.
+      if session == token { loadOlder() }
+      return
     case .asset(let key, let kind, let text, let width):
       // Assets are requested immediately on commit, before the two-frame `painted` handshake lands.
       guard update != nil, projection != nil else { return }
@@ -880,11 +903,11 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     guard isPainted, !isBackgrounded, let update, let projection else { return }
     let callbacks = update.source.callbacks
     switch action {
-    case .painted, .resync, .menu: break
+    case .painted, .resync, .menu, .loadOlder: break
     #if DEBUG
       case .ready: break
     #endif
-    case .latest(let isShown): if screen.isAway != isShown { screen.isAway = isShown }
+    case .latest(let isShown, let gap): screen.readingOffset = isShown ? gap : nil
     case .answerItem(let uid, let id, let answers):
       guard let question = projection.questions[uid], question.eventId == id,
         answers.count == max(1, question.decisions.count),
@@ -939,7 +962,6 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     case .openPath(let path): callbacks.openPath?(path)
     case .openOrca: callbacks.openOrca()
     case .copy(let text): callbacks.copy(text)
-    case .loadOlder(let session): if session == token { loadOlder(callbacks) }
     case .asset: break
     case .detail(let step):
       memory.asked.insert(step)
@@ -1002,24 +1024,26 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     flushSoon()
   }
 
-  private func loadOlder(_ callbacks: ChatCallbacks) {
-    guard !isWaitingForOlder, canLoadOlder, !isBackgrounded else { return }
-    isWaitingForOlder = true
-    let session = token
-    Task { [weak self] in
-      var isLoaded = true
-      if let load = callbacks.loadEarlier { isLoaded = await load() }
-      // Rows that arrived reach the page with the next update of the view, and answer it themselves.
-      try? await Task.sleep(for: Self.pace * 2)
-      guard let self, session == token, isWaitingForOlder else { return }
-      isWaitingForOlder = false
-      sentOlder = canLoadOlder
-      // Reaching the first message is no failure.
-      let hasFailed = !isLoaded && canLoadOlder
-      extra.append([
-        "op": "prepend", "rows": [], "older": .bool(canLoadOlder), "failed": .bool(hasFailed)
-      ])
+  private func loadOlder() {
+    if case .loading = olderRead { return }
+    guard !isBackgrounded, update?.isLoaded == true, let load = callbacks?.loadEarlier else {
+      // A click can race with parking or a cached page waking before its new tail.
+      // Report the current availability on the next foreground flush.
+      olderRead = .finished(failed: false)
       flushSoon()
+      return
+    }
+    let request = UUID()
+    olderRead = .loading(request)
+    Task { [weak self] in
+      guard self?.olderRead == .loading(request) else { return }
+      let isLoaded = await load()
+      guard self?.olderRead == .loading(request) else { return }
+      let result = OlderRead.finished(failed: !isLoaded, request: request)
+      self?.olderRead = result
+      // Give SwiftUI the next projection. If no rows changed, send just the paging state.
+      try? await Task.sleep(for: Self.pace * 2)
+      if self?.olderRead == result { self?.flushSoon() }
     }
   }
 

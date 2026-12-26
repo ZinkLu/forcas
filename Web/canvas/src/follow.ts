@@ -2,7 +2,6 @@ const TAU = 80;
 const INSET_MS = 240; // matches --fx-inset (230ms) plus one frame
 const SETTLE_WINDOW_MS = 320; // keep a fresh reset at rest while insets and tail rows settle
 const TOP_TRIGGER_PX = 320; // near the top: load the next older page silently
-const TOP_REARM_PX = 640; // leave the top zone before another auto-load can arm
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
 /** Keeps the end of the stream in view. New text pulls the view down in one smooth glide.
@@ -10,7 +9,7 @@ const still = matchMedia("(prefers-reduced-motion: reduce)");
 export function follow(
   box: HTMLElement,
   stream: HTMLElement,
-  onLatest: (show: boolean) => void,
+  onLatest: (show: boolean, gap: number) => void,
   onNearTop?: () => void,
 ) {
   let on = true,
@@ -28,22 +27,9 @@ export function follow(
   let suspended = false,
     snapWindowUntil = 0,
     instantInsetsUntil = 0;
-  let topArmed = true,
-    coldReady = false;
-  let coldTimer: ReturnType<typeof setTimeout> | undefined;
   let lastWidth = box.clientWidth;
   let layoutDirty = false;
   let anchor: { id: string; topFromInset: number; ratio: number } | null = null;
-
-  const scheduleColdReady = () => {
-    if (coldTimer !== undefined) clearTimeout(coldTimer);
-    coldReady = false;
-    coldTimer = setTimeout(() => {
-      coldReady = true;
-      coldTimer = undefined;
-    }, SETTLE_WINDOW_MS + 140);
-  };
-  scheduleColdReady();
 
   const end = () => box.scrollHeight - box.clientHeight;
   const read = () => ({
@@ -103,7 +89,7 @@ export function follow(
     const show = !on && last.gap > 48;
     if (show !== shown) {
       shown = show;
-      onLatest(shown);
+      onLatest(shown, last.gap);
     }
   };
   const selecting = () => {
@@ -173,19 +159,6 @@ export function follow(
     }
   };
 
-  const checkTop = () => {
-    if (!onNearTop || suspended || !coldReady || insetActive) return;
-    const top = box.scrollTop;
-    // Rearm only after scrolling well back into the stream, so one visit never chain-fires requests.
-    if (top > TOP_REARM_PX) {
-      topArmed = true;
-      return;
-    }
-    if (!topArmed || top > TOP_TRIGGER_PX) return;
-    topArmed = false;
-    onNearTop();
-  };
-
   const onScroll = () => {
     if (suspended) return;
     const now = read(),
@@ -195,17 +168,22 @@ export function follow(
       settle();
       return;
     }
-    if (on && !resized && now.top < last.top && now.gap > 4) on = false;
+    const upward = !resized && now.top < last.top;
+    if (on && upward && now.gap > 4) on = false;
     else if (!on && now.gap <= 4 && now.gap <= last.gap) on = true;
     settle();
-    checkTop();
+    // Only movement toward history can page. Layout, bottom pinning and anchor compensation cannot.
+    if (upward && now.top <= TOP_TRIGGER_PX) onNearTop?.();
   };
   const wheelBy = (deltaY: number) => {
-    if (deltaY >= 0 || box.scrollTop <= 0) return;
+    if (suspended || deltaY >= 0) return;
+    // Folded worker steps can fit a whole history page into one line. At the top there may
+    // be no scroll event at all, including during the first frames after a session switch.
+    if (box.scrollTop <= TOP_TRIGGER_PX) onNearTop?.();
+    if (box.scrollTop <= 0) return;
     on = false; // leave before the next frame can pull back
     settle();
   };
-  const onWheel = (e: WheelEvent) => wheelBy(e.deltaY);
   const size = new ResizeObserver(() => {
     if (suspended) {
       if (box.clientWidth !== lastWidth) layoutDirty = true;
@@ -235,7 +213,6 @@ export function follow(
   });
 
   box.addEventListener("scroll", onScroll, { passive: true });
-  box.addEventListener("wheel", onWheel, { passive: true });
   size.observe(box);
   size.observe(stream);
   return {
@@ -325,7 +302,7 @@ export function follow(
       cancelInset();
       captureAnchor();
     }, // before a strip opens
-    wheelBy, // synchronous leave for native smooth wheel
+    wheelBy, // synchronous leave for both precise and discrete wheels
     jump: () => {
       on = true;
       anchor = null;
@@ -337,18 +314,14 @@ export function follow(
       anchor = null;
       layoutDirty = false;
       lastWidth = box.clientWidth;
-      topArmed = true;
       snapWindowUntil = performance.now() + SETTLE_WINDOW_MS;
-      scheduleColdReady();
     }, // another chat: start at the end, no glide
     dispose: () => {
       suspended = true;
-      if (coldTimer !== undefined) clearTimeout(coldTimer);
       cancelAnimationFrame(frame);
       cancelInset();
       size.disconnect();
       box.removeEventListener("scroll", onScroll);
-      box.removeEventListener("wheel", onWheel);
     },
   };
 }

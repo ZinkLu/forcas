@@ -190,10 +190,93 @@ describe("messages from Swift", { concurrency: 6 }, () => {
     await page.waitForFunction(() => document.querySelectorAll("[data-id]").length === 70);
     assert.equal(await top(), was);
   });
+  on("Open Worker can page a folded transcript with no scroll range, even after parking", async (page) => {
+    await page.reset(rows.filter((r) => r.id === "d1"));
+    await page.getByRole("button", { name: "Open Worker" }).click();
+    assert.deepEqual(await page.taken("openWorker"), [{ action: "openWorker", address: "dispatch:d1" }]);
+
+    page.sync("worker", 0);
+    const request = [{ action: "loadOlder", session: "worker" }];
+    const wheelUp = () => page.evaluate(() => window.forcas.wheel(0, -2, 200, 200));
+    await page.reset([stack("tools"), text("end", "Done")], { older: true });
+    assert.equal(await gap(page), 0);
+    assert.equal(await page.$eval("#scroll", (e) => e.scrollHeight - e.clientHeight), 0);
+    await wheelUp();
+    await wheelUp();
+    assert.deepEqual(await page.taken("loadOlder"), request);
+    // The worker can be parked before Swift receives or completes the read.
+    await page.apply({ op: "background", hidden: true });
+    await wheelUp();
+    assert.deepEqual(await page.taken("loadOlder"), []);
+    await page.apply({ op: "background", hidden: false });
+    await wheelUp();
+    assert.deepEqual(await page.taken("loadOlder"), request);
+    // A page of steps can merge into the same collapsed strip.
+    await page.apply({ op: "prepend", rows: [], older: true });
+    await page.mouse.move(200, 200);
+    await page.mouse.wheel(0, -100);
+    await page.waitForFunction(() => window.sent.some((a) => a.action === "loadOlder"), null, { timeout: 2000 });
+    assert.deepEqual(await page.taken("loadOlder"), request);
+    await page.apply({ op: "prepend", rows: [user("start")], older: false });
+    await wheelUp();
+    assert.deepEqual(await ids(page), ["start", "tools", "end"]);
+    assert.deepEqual(await page.taken("loadOlder"), []);
+  });
+  on("a cold upward scroll and a short prepend can both reach the next page", async (page) => {
+    await page.reset(turns(9, 2), { older: true });
+    const top = async () => {
+      await page.$eval("#scroll", (box) => {
+        box.scrollTop = 0;
+        box.dispatchEvent(new Event("scroll"));
+      });
+      assert.deepEqual(await page.taken("loadOlder"), [{ action: "loadOlder", session: "s" }]);
+    };
+    await top();
+    await page.apply({ op: "prepend", rows: turns(1, 1), older: true });
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const distance = await page.$eval("#scroll", (e) => e.scrollTop);
+    assert.ok(distance > 0 && distance < 320);
+    await top();
+    await page.apply({ op: "prepend", rows: turns(1), older: false });
+    await page.$eval("#scroll", (box) => {
+      box.scrollTop = 0;
+    });
+    assert.deepEqual(
+      await ids(page),
+      turns(11).map((r) => r.id),
+    );
+    assert.ok(await page.isVisible("[data-id=u0]"));
+  });
+  on("streaming updates cannot starve progressive history rendering", async (page) => {
+    const count = await page.evaluate(async (rows) => {
+      window.forcas.apply({ session: "s", rev: 0, ops: [{ op: "reset", rows }] });
+      for (let rev = 1; rev <= 20; rev++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        const row = { ...rows.at(-1), markdown: String(rev) };
+        window.forcas.apply({ session: "s", rev, ops: [{ op: "upsert", row }] });
+      }
+      return document.querySelectorAll("[data-row]").length;
+    }, turns(30));
+    assert.equal(count, 60);
+    assert.equal(await page.innerText("[data-id=a29]"), "20");
+  });
+  on("a prepend that regroups the first activity keeps the next visible message anchored", async (page) => {
+    await page.reset([stack("newer"), ...turns(8, 1)], { older: true });
+    await page.$eval("#scroll", (e) => {
+      e.scrollTop = 0;
+    });
+    const top = () => page.$eval("[data-id=u1]", (e) => e.getBoundingClientRect().top);
+    const before = await top();
+    await page.apply(
+      { op: "remove", id: "newer" },
+      { op: "prepend", rows: [...turns(1), stack("merged")], older: false },
+    );
+    assert.ok(Math.abs((await top()) - before) < 1);
+  });
   on("earlier messages auto-load near the top, preserve position, and guard retries", async (page) => {
     await page.reset(turns(18, 20), { older: true });
     await page.waitForFunction(() => document.querySelectorAll("[data-id]").length === 36);
-    // Cold settle window prevents automatic pagination before initial layout rests.
+    // Initial layout alone does not request older history.
     await page.waitForTimeout(520);
     assert.deepEqual(await page.taken("loadOlder"), []);
     // Scrolling within the 320px top trigger zone requests the next older page automatically.
@@ -202,7 +285,7 @@ describe("messages from Swift", { concurrency: 6 }, () => {
     });
     await page.waitForFunction(() => window.sent.some((a) => a.action === "loadOlder"));
     assert.deepEqual(await page.taken("loadOlder"), [{ action: "loadOlder", session: "s" }]);
-    // Staying inside the top zone does not re-fire while loading or before re-arming past 640px.
+    // Staying inside the top zone does not re-fire while loading.
     await page.evaluate(() => {
       document.querySelector("#scroll").scrollTop = 80;
     });
@@ -226,7 +309,7 @@ describe("messages from Swift", { concurrency: 6 }, () => {
     assert.ok(Math.abs((await top()) - was) < 1);
     await page.waitForFunction(() => document.querySelectorAll("[data-id]").length === 76);
     assert.ok(Math.abs((await top()) - was) < 1);
-    // Scrolling back past the 640px rearm line and returning into the 320px zone triggers the next page.
+    // Returning into the 320px zone triggers the next page.
     await page.evaluate(() => {
       document.querySelector("#scroll").scrollTop = 1000;
     });

@@ -325,6 +325,7 @@ private struct SessionTranscriptPane<Dock: View>: View {
       }
     }
     output.copy = ExternalLink.copy
+    output.readingOffset = $draft.readingOffset
     if session.canLoadEarlier {
       output.loadEarlier = { [session, draft] in await session.loadEarlier(for: draft) }
     }
