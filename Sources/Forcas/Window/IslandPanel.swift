@@ -516,6 +516,9 @@ final class IslandPanel: NSPanel {
   init(rect: CGRect) {
     super.init(
       contentRect: rect, styleMask: [.borderless, .fullSizeContentView], backing: .buffered, defer: false)
+    // NSPanel rounds both edges outward at init. A half-point origin can add a point
+    // to the canvas until the first resize.
+    if frame.size != rect.size { setFrame(rect, display: false) }
     isReleasedWhenClosed = false
     isOpaque = false
     backgroundColor = .clear

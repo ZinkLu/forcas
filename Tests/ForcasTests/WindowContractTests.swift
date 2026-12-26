@@ -28,6 +28,16 @@ final class WindowContractTests: XCTestCase {
     }
   }
 
+  func testPanelKeepsItsSizeAtAHalfPointOrigin() {
+    let rect = CGRect(x: 100.5, y: 100.5, width: 864, height: 632)
+    let panel = IslandPanel(rect: rect)
+    defer { panel.close() }
+    let initial = panel.frame
+    XCTAssertEqual(initial.size, rect.size)
+    panel.setFrame(rect, display: false)
+    XCTAssertEqual(panel.frame, initial)
+  }
+
   func testColumnsShareTheWidthOfACenteredWindow() {
     let large = CGSize(width: 1120, height: 760)
     for (minimal, files, center) in [
