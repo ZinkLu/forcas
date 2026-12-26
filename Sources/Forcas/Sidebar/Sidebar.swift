@@ -43,7 +43,8 @@ private struct SidebarList: View {
   private var spring: Animation? { reduce ? nil : .sidebar }
 
   private func plan(_ id: CompanionTarget) -> SidebarDrag? {
-    SidebarDrag(id, in: store.groups, folded: store.collapsed)
+    SidebarDrag(
+      id, in: store.groups, folded: store.collapsed, expandedIdle: store.expandedIdleProjects)
   }
 
   var body: some View {
@@ -55,6 +56,7 @@ private struct SidebarList: View {
           // Keep a newly inserted Working ring from starting a second animation during reveal.
           .environment(\.pauseActivityAnimation, paused || ui.sidebarReveal != nil)
           .animation(spring, value: store.collapsed)
+          .animation(spring, value: store.expandedIdleProjects)
           .animation(spring, value: store.retention.retained)
           .animation(spring, value: place)
           .frameInCompanion { carrier.listMoved(to: $0.minY) }
@@ -104,9 +106,12 @@ private struct SidebarList: View {
 
   private func block(_ group: CompanionGroup, _ plan: SidebarDrag?, _ place: Int?) -> some View {
     let isHeld = carrier.held?.id == group.id
-    let folded = store.collapsed.contains(group.id)
+    let expanded = store.isProjectExpanded(group)
+    let folded = !expanded
     // An empty list would still take the gap above it, which `SidebarMetrics` does not count.
-    let showsRows = !folded && !isHeld && !(group.rows.isEmpty && group.branches.isEmpty)
+    let hasBody = !group.rows.isEmpty || group.hasWorktrees
+    let showsRows = expanded && !isHeld && hasBody
+    let idleExpanded = store.expandedIdleProjects.contains(group.id)
     return VStack(spacing: SidebarMetrics.gap) {
       GroupHeader(ui: ui, group: group, selected: group.carries(store.selection), folded: folded)
         .hiddenAtOnce(isHeld)
@@ -121,43 +126,64 @@ private struct SidebarList: View {
             )
             .sidebarRail(glass.strong, width: 1, in: ui)
           }
-          let branches = plan.flatMap { plan in place.map { plan.arranged(group.branches, at: $0) } }
-          ForEach(branches ?? group.branches) { branch in worktree(branch) }
+          if !group.branches.isEmpty {
+            let branches = arrangedBranches(group.branches, plan: plan, place: place)
+            ForEach(branches) { branch in
+              worktree(branch, plan: plan, place: place, isIdle: false)
+            }
+            if !group.idleBranches.isEmpty {
+              IdleWorktreesToggle(count: group.idleBranches.count, expanded: idleExpanded) {
+                store.toggleIdleWorktrees(for: group.id)
+              }.padding(.leading, 28)
+              if idleExpanded {
+                ForEach(group.idleBranches) { branch in
+                  worktree(branch, plan: nil, place: nil, isIdle: true)
+                }
+              }
+            }
+          } else if !group.idleBranches.isEmpty {
+            ForEach(group.idleBranches) { branch in
+              worktree(branch, plan: nil, place: nil, isIdle: true)
+            }
+          }
         }.transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
       }
     }
   }
 
-  @ViewBuilder private func worktree(_ branch: CompanionBranch) -> some View {
-    let isHeld = carrier.held?.id == branch.id
-    VStack(spacing: SidebarMetrics.gap) {
-      WorktreeCap(ui: ui, branch: branch)
-        .hiddenAtOnce(isHeld)
-        .frame(height: isHeld ? SidebarMetrics.row : SidebarMetrics.cap)
-        .background { if isHeld { DropSlot() } }
-        .highPriorityGesture(drag(branch.id))
-      if !isHeld, !branch.rows.isEmpty {
-        SidebarLeaves(ui: ui, rows: branch.rows, selected: store.selection)
-      }
-    }.sidebarRail(isHeld ? .clear : glass.rail(branch.rail, line: true), width: 2, in: ui)
-      .id(branch.id)
+  private func arrangedBranches(
+    _ branches: [CompanionBranch], plan: SidebarDrag?, place: Int?
+  ) -> [CompanionBranch] {
+    guard let plan, let place, branches.contains(where: { $0.id == plan.id }) else { return branches }
+    return plan.arranged(branches, at: place)
+  }
+
+  private func worktree(
+    _ branch: CompanionBranch, plan: SidebarDrag?, place: Int?, isIdle: Bool
+  ) -> some View {
+    WorktreeBranchView(
+      store: store, ui: ui, branch: branch, plan: plan, place: place, isIdle: isIdle,
+      heldID: carrier.held?.id, drag: drag)
   }
 
   /// The row itself, above the list. It never leaves the list's own space.
   private func lifted(_ row: RowCarrier<CompanionTarget>.Row, _ plan: SidebarDrag) -> some View {
     let group = store.snapshot.parent(row.id)
-    let branch = group?.branches.first { $0.id == row.id }
+    let branch = group?.allWorktrees.first { $0.id == row.id }
     let height = branch == nil ? SidebarMetrics.header : SidebarMetrics.row
+    let childIndent = CGFloat(min(branch?.depth ?? 0, 2) * 12)
     return ZStack {
       if let branch {
-        WorktreeCap(ui: ui, branch: branch, lifted: true).frame(width: max(80, width - 52))
+        WorktreeCap(ui: ui, branch: branch, lifted: true)
+          .frame(width: max(80, width - 52 - childIndent))
       } else if let group {
         GroupHeader(ui: ui, group: group, selected: false, folded: true, lifted: true)
           .frame(width: max(108, width - 24))
       }
     }
     .offset(
-      x: (branch == nil ? 12 : 40) + (row.isLanding ? 0 : 8), y: carrier.offset(in: plan, height: height)
+      x: (branch == nil ? 12 : 40 + childIndent) + (row.isLanding ? 0 : 8),
+      y: carrier.offset(in: plan, height: height)
     )
     .allowsHitTesting(false).accessibilityHidden(true)
     .transition(.asymmetric(insertion: .offset(x: -8), removal: .identity))
@@ -199,6 +225,82 @@ private struct SidebarList: View {
       guard ui.sidebarReveal == request else { return }
       withAnimation(reduce ? nil : .easeOut(duration: 0.35)) { ui.sidebarReveal = nil }
     }
+  }
+}
+
+/// Recursive worktree branch container preserving concrete SwiftUI view identity inside LazyVStack.
+private struct WorktreeBranchView<Drag: Gesture>: View {
+  @ObservedObject var store: CompanionStore
+  let ui: CompanionUI
+  let branch: CompanionBranch
+  let plan: SidebarDrag?
+  let place: Int?
+  let isIdle: Bool
+  let heldID: CompanionTarget?
+  let drag: (CompanionTarget) -> Drag
+  @Environment(\.glassPalette) private var glass
+
+  private var isHeld: Bool { !isIdle && heldID == branch.id }
+  private var isFolded: Bool { !branch.isEmpty && store.collapsed.contains(branch.id) }
+  private var isSelected: Bool {
+    (isFolded && branch.carries(store.selection)) || store.selection == branch.id
+  }
+
+  private var railColor: Color {
+    if isHeld { return .clear }
+    if isIdle { return glass.strong }
+    return branch.depth > 0
+      ? glass.rail(branch.rail, line: true).opacity(0.55)
+      : glass.rail(branch.rail, line: true)
+  }
+
+  private var children: [CompanionBranch] {
+    guard let plan, let place, branch.children.contains(where: { $0.id == plan.id }) else {
+      return branch.children
+    }
+    return plan.arranged(branch.children, at: place)
+  }
+
+  var body: some View {
+    let cap = WorktreeCap(
+      ui: ui, branch: branch, folded: isFolded, selected: isSelected, isIdle: isIdle
+    ) {
+      Task { await store.toggle(branch.id) }
+    }
+    let stack = VStack(spacing: SidebarMetrics.gap) {
+      if isIdle {
+        cap
+      } else {
+        cap
+          .hiddenAtOnce(isHeld)
+          .frame(height: isHeld ? SidebarMetrics.row : SidebarMetrics.cap)
+          .background { if isHeld { DropSlot() } }
+          .highPriorityGesture(drag(branch.id))
+      }
+      if !isHeld, !isFolded {
+        if !branch.rows.isEmpty {
+          SidebarLeaves(ui: ui, rows: branch.rows, selected: store.selection)
+        }
+        if !branch.children.isEmpty {
+          ForEach(children) { child in
+            WorktreeBranchView(
+              store: store, ui: ui, branch: child, plan: plan, place: place, isIdle: isIdle,
+              heldID: heldID, drag: drag)
+          }
+        }
+      }
+    }
+    Group {
+      if branch.depth == 0 {
+        stack.sidebarRail(railColor, width: 2, in: ui)
+      } else {
+        stack
+          .padding(.leading, 12)
+          .overlay(alignment: .leading) {
+            RailLine(ui: ui, color: railColor, width: 2).padding(.leading, 4)
+          }
+      }
+    }.id(branch.id)
   }
 }
 

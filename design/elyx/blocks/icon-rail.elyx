@@ -15,9 +15,9 @@ import "resources/assets/swift.svg" as swiftIcon
 import "resources/assets/server.svg" as serverIcon
 import "resources/assets/terminal.svg" as termIcon
 import "resources/assets/laptop.svg" as laptopIcon
-import "resources/assets/activity.svg" as activityIcon
-import "resources/assets/git-pr.svg" as reviewIcon
 import "resources/assets/repo.svg" as repoIcon
+import "resources/assets/git-pr.svg" as reviewIcon
+import "resources/assets/activity.svg" as activityIcon
 import "resources/assets/search.svg" as searchIcon
 import "resources/assets/sidebar-toggle.svg" as sidebarToggleIcon
 import "resources/assets/chart.svg" as chartIcon
@@ -562,10 +562,10 @@ export iconRailProjects = frame : iconRailBots {
       insert(projFireside, after = projForcasHover),
       insert(projOrca, after = projFireside),
       insert(projPuzle, after = projOrca),
-      remove(iconRailBots.level1Stack.item4Idle),
       remove(iconRailBots.level1Stack.item3Idle),
-      remove(iconRailBots.level1Stack.item2NeedsYou),
       remove(iconRailBots.level1Stack.itemUnread),
+      remove(iconRailBots.level1Stack.item4Idle),
+      remove(iconRailBots.level1Stack.item2NeedsYou),
       remove(iconRailBots.level1Stack.item1Active)
     ],
 
@@ -724,10 +724,10 @@ export iconRailTerm = frame : iconRailBots {
       insert(hostRemoteHover, after = .nil),
       insert(hostLocal, after = hostRemoteHover),
       insert(hostJump, after = hostLocal),
-      remove(iconRailBots.level1Stack.item4Idle),
       remove(iconRailBots.level1Stack.item3Idle),
-      remove(iconRailBots.level1Stack.item2NeedsYou),
       remove(iconRailBots.level1Stack.itemUnread),
+      remove(iconRailBots.level1Stack.item4Idle),
+      remove(iconRailBots.level1Stack.item2NeedsYou),
       remove(iconRailBots.level1Stack.item1Active)
     ],
 
@@ -957,7 +957,7 @@ export railPopupProjectForcas = frame {
   corner-radius: lengthTokens.radius.sheet,
   corner-smoothing: 0.6,
   padding: 12px,
-  children: [lens, popHeader, sep, wtMainBlock, wtNotchBlock],
+  children: [lens, popHeader, sep, wtMainBlock, wtNotchBlock, idleToggleWrap],
 
   popHeader = frame {
     width: 100%,
@@ -991,9 +991,9 @@ export railPopupProjectForcas = frame {
     }
 
     wtCount = text {
-      meta: {accessibilityLabel: "2 worktrees"},
+      meta: {accessibilityLabel: "4 worktrees"},
       fill: colorTokens.ink.on-glass,
-      contents: "2",
+      contents: "4",
       font-size: numTokens.typeSize.micro,
       font-family: fontTokens.family.ui,
       font-style: "Regular",
@@ -1141,6 +1141,17 @@ export railPopupProjectForcas = frame {
     }
   }
 
+  idleToggleWrap = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    padding: [0px, 0px, 0px, 12px],
+    children: idleToggle,
+
+    idleToggle = frame : subrows.worktreeIdleToggle {
+      width: 100%
+    }
+  }
+
   lens = frame : glass.hoverLens {
     left: 0px,
     top: 0px,
@@ -1153,7 +1164,7 @@ export railPopupProjectForcas = frame {
 @variants(emptyHost, railPopupHostIdle)
 export railPopupHostRemote = frame {
   left: 1440px,
-  top: 360px,
+  top: 424px,
   width: 224px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
   corner-radius: lengthTokens.radius.sheet,
@@ -1446,7 +1457,7 @@ export railPopupBotMainOnly = frame : railPopupBotForcass {
 
 emptyHost = frame : railPopupHostRemote {
   left: 1440px,
-  top: 576px,
+  top: 640px,
 
   sep {
     display: .none
@@ -1473,8 +1484,9 @@ longProjectList = frame : railPopupProjectForcas {
   top: 40px,
   overrides: [
     insert(viewport, after = railPopupProjectForcas.sep),
-    remove(railPopupProjectForcas.wtNotchBlock),
-    remove(railPopupProjectForcas.wtMainBlock)
+    remove(railPopupProjectForcas.idleToggleWrap),
+    remove(railPopupProjectForcas.wtMainBlock),
+    remove(railPopupProjectForcas.wtNotchBlock)
   ],
 
   viewport = frame {

@@ -121,9 +121,25 @@ struct SessionList: View {
   /// Read through the store, so the keys follow sessions that open or close while the list is up.
   private var targets: [CompanionTarget] { (ui.store.group ?? liveGroup).entries.map(\.id) }
 
+  /// Worktrees that have sessions to display in a grouped project switcher.
+  private func sections(in group: CompanionGroup) -> [CompanionBranch] {
+    guard group.id.mode == .projects else { return [] }
+    return group.branches.flatMap(\.allBranches).filter { !$0.rows.isEmpty }
+  }
+
+  private func listHeight(rows: Int, headers: Int) -> CGFloat {
+    let items = rows + headers
+    guard items > 0 else { return 0 }
+    return min(
+      maxListHeight,
+      CGFloat(rows) * SidebarMetrics.row + CGFloat(headers) * SidebarMetrics.cap
+        + CGFloat(max(0, items - 1)) * SidebarMetrics.gap)
+  }
+
   var body: some View {
     let current = liveGroup
     let rows = current.leaves
+    let groups = sections(in: current)
     let selection = ui.store.selection
     let active = cursor.current(in: current.entries.map(\.id), selected: selection)
     VStack(spacing: SidebarMetrics.gap) {
@@ -135,20 +151,21 @@ struct SessionList: View {
         ScrollViewReader { proxy in
           ScrollView {
             LazyVStack(spacing: SidebarMetrics.gap) {
-              ForEach(rows) { row in
-                SidebarLeaf(ui: ui, row: row, selected: selection == row.id, active: active == row.id)
-                  .id(row.id)
-                  .onContinuousHover(coordinateSpace: .global) { phase in
-                    guard case .active = phase, keyboardPointer != NSEvent.mouseLocation,
-                      cursor.id != row.id
-                    else { return }
-                    keyboardPointer = nil
-                    cursor.id = row.id
+              if !groups.isEmpty {
+                ForEach(groups) { branch in
+                  SessionWorktreeHeading(branch: branch)
+                  ForEach(branch.rows) { row in
+                    sessionRow(row, selection: selection, active: active)
                   }
+                }
+              } else {
+                ForEach(rows) { row in
+                  sessionRow(row, selection: selection, active: active)
+                }
               }
             }
           }.scrollIndicators(.never, axes: [.vertical, .horizontal])
-            .frame(height: min(maxListHeight, CGFloat(rows.count) * 32 - 4))
+            .frame(height: listHeight(rows: rows.count, headers: groups.count))
             .onAppear {
               if let selection { proxy.scrollTo(selection) }
             }
@@ -169,6 +186,20 @@ struct SessionList: View {
       }
   }
 
+  private func sessionRow(
+    _ row: CompanionRow, selection: CompanionTarget?, active: CompanionTarget?
+  ) -> some View {
+    SidebarLeaf(ui: ui, row: row, selected: selection == row.id, active: active == row.id)
+      .id(row.id)
+      .onContinuousHover(coordinateSpace: .global) { phase in
+        guard case .active = phase, keyboardPointer != NSEvent.mouseLocation,
+          cursor.id != row.id
+        else { return }
+        keyboardPointer = nil
+        cursor.id = row.id
+      }
+  }
+
   /// ↑ and ↓ move through the sessions and Return opens one. The window routes these keys here
   /// first, so they never reach a composer that still holds the keyboard behind the list.
   private func installKeys() {
@@ -180,6 +211,34 @@ struct SessionList: View {
     ui.onConfirm = {
       if let target = cursor.current(in: targets, selected: ui.store.selection) { ui.select(target) }
     }
+  }
+}
+
+/// Non-interactive worktree section heading inside the grouped project session switcher.
+// elyx: blocks/sheet-header.elyx#sessionListProjects
+private struct SessionWorktreeHeading: View {
+  let branch: CompanionBranch
+  @Environment(\.glassPalette) private var glass
+
+  var body: some View {
+    HStack(spacing: 8) {
+      Glyph(branch.isMain ? "repo" : "branch")
+        .foregroundStyle(glass.rail(branch.rail, line: true))
+      Text(verbatim: branch.title)
+        .font(branch.isBranchTitle ? CompanionType.caption.mono : CompanionType.caption.regular)
+        .foregroundStyle(glass.secondary)
+        .lineLimit(1).truncationMode(.tail)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      if let pr = branch.pullRequest {
+        PullRequestTag(pr: pr).fixedSize()
+      }
+      if branch.showsHost {
+        TagWidth(limit: 68) { HostTag(title: branch.host) }.fixedSize()
+      }
+    }
+    .padding(.leading, 8 + CGFloat(min(branch.depth, 2) * 12))
+    .padding(.trailing, 4)
+    .frame(height: SidebarMetrics.cap)
   }
 }
 

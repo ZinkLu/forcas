@@ -142,17 +142,67 @@ public struct CompanionBranch: Identifiable, Equatable, Sendable {
   public let title: String
   public let baseBranch: OrcaBranch?
   public let host: String
+  /// True when the host badge should display (remote host, or local disambiguating a same-named remote sibling).
+  public let showsHost: Bool
   public let rail: Int
+  public let isMain: Bool
+  public let isPinned: Bool
+  /// True when `title` is a Git branch / slug (SF Mono); false for human display names (SF Pro).
+  public let isBranchTitle: Bool
+  public let pullRequest: OrcaLinkedPR?
+  /// Nesting depth within the project's worktree hierarchy (0 = root, 1+ = child worktree).
+  public let depth: Int
+  /// Parent worktree target when nested beneath a sibling worktree in the same project.
+  public let parentID: CompanionTarget?
+  /// Nested child worktrees belonging to this worktree.
+  public let children: [CompanionBranch]
+  public let updated: Double
   public let rows: [CompanionRow]
+
+  /// All direct and descendant session/terminal rows in preorder.
+  public var allRows: [CompanionRow] { rows + children.flatMap(\.allRows) }
+
+  /// This worktree followed by all nested descendant worktrees in preorder.
+  public var allBranches: [CompanionBranch] { [self] + children.flatMap(\.allBranches) }
+
+  public var hasSessions: Bool { !rows.isEmpty || children.contains(where: \.hasSessions) }
+  public var isEmpty: Bool { rows.isEmpty && children.isEmpty }
+  public var sessionCount: Int { allRows.count }
+
+  /// Highest non-terminal activity rolled up across direct sessions and nested children.
+  public var activity: CompanionActivity {
+    allRows.lazy.filter { !$0.id.isTerminal }.map(\.activity).max() ?? .idle
+  }
+
+  /// Whether this worktree or any of its rows/children carries `selection`.
+  public func carries(_ selection: CompanionTarget?) -> Bool {
+    guard let selection else { return false }
+    if selection == id { return true }
+    if rows.contains(where: { $0.id == selection }) { return true }
+    return children.contains(where: { $0.carries(selection) })
+  }
+
   public init(
-    _ id: CompanionTarget, title: String, baseBranch: OrcaBranch? = nil, host: String, rail: Int,
+    _ id: CompanionTarget, title: String, baseBranch: OrcaBranch? = nil, host: String,
+    showsHost: Bool? = nil, rail: Int, isMain: Bool = false, isPinned: Bool = false,
+    isBranchTitle: Bool = true, pullRequest: OrcaLinkedPR? = nil, depth: Int = 0,
+    parentID: CompanionTarget? = nil, children: [CompanionBranch] = [], updated: Double = 0,
     rows: [CompanionRow]
   ) {
     self.id = id
     self.title = title
     self.baseBranch = baseBranch
     self.host = host
+    self.showsHost = showsHost ?? (host != "Local")
     self.rail = rail
+    self.isMain = isMain
+    self.isPinned = isPinned
+    self.isBranchTitle = isBranchTitle
+    self.pullRequest = pullRequest
+    self.depth = depth
+    self.parentID = parentID
+    self.children = children
+    self.updated = updated
     self.rows = rows
   }
 }
@@ -163,10 +213,18 @@ public struct CompanionGroup: Identifiable, Equatable, Sendable {
   /// A Bot's Main Chat.
   public let main: CompanionRow?
   public let rows: [CompanionRow]
+  /// Active (or retained) worktree trees shown directly below the project header.
   public let branches: [CompanionBranch]
+  /// Idle/empty worktrees tucked into the project's collapsible idle section.
+  public let idleBranches: [CompanionBranch]
   public let count: Int
-  /// The rows below the header (excluding Main Chat).
-  public var leaves: [CompanionRow] { rows + branches.flatMap(\.rows) }
+  /// The rows below the header (excluding Main Chat), including nested child worktrees.
+  public var leaves: [CompanionRow] { rows + branches.flatMap(\.allRows) }
+  /// Every worktree of this project in preorder (active and idle).
+  public var allWorktrees: [CompanionBranch] {
+    branches.flatMap(\.allBranches) + idleBranches.flatMap(\.allBranches)
+  }
+  public var hasWorktrees: Bool { !branches.isEmpty || !idleBranches.isEmpty }
   /// Every chat and terminal of the group, the Main Chat first.
   public var entries: [CompanionRow] { (main.map { [$0] } ?? []) + leaves }
   /// Whether this Bot expands to show a pinned non-closable Main Chat row above its side chats/terminals.
@@ -190,13 +248,17 @@ public struct CompanionGroup: Identifiable, Equatable, Sendable {
   }
   public init(
     header: CompanionRow, main: CompanionRow? = nil, rows: [CompanionRow] = [],
-    branches: [CompanionBranch] = [], count: Int? = nil
+    branches: [CompanionBranch] = [], idleBranches: [CompanionBranch] = [], count: Int? = nil
   ) {
     self.header = header
     self.main = main
     self.rows = rows
     self.branches = branches
-    self.count = count ?? branches.count
+    self.idleBranches = idleBranches
+    self.count =
+      count
+      ?? (branches.reduce(0) { $0 + $1.allBranches.count }
+        + idleBranches.reduce(0) { $0 + $1.allBranches.count })
   }
 }
 
@@ -333,14 +395,16 @@ public struct CompanionSnapshot: Equatable, Sendable {
   public func parent(_ item: CompanionTarget) -> CompanionGroup? {
     groups(item.page).first { group in
       group.id == item || group.entries.contains(where: { $0.id == item })
-        || group.branches.contains(where: { $0.id == item })
+        || group.allWorktrees.contains(where: { $0.id == item })
     }
   }
   public func row(_ id: CompanionTarget?) -> CompanionRow? {
     guard let id, let group = parent(id) else { return nil }
     if group.id == id { return group.header }
     if let entry = group.entries.first(where: { $0.id == id }) { return entry }
-    guard let branch = group.branches.first(where: { $0.id == id }) else { return nil }
-    return .init(id, title: branch.title, icon: .asset("branch"))
+    guard let branch = group.allWorktrees.first(where: { $0.id == id }) else { return nil }
+    return .init(
+      id, title: branch.title, icon: .asset(branch.isMain ? "repo" : "branch"),
+      activity: branch.activity, updated: branch.updated)
   }
 }

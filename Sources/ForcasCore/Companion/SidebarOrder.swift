@@ -116,7 +116,17 @@ extension CompanionStore {
     case .hosts: shown = snapshot.terminals.map(\.id.orderKey)
     case .worktrees:
       guard let parent = snapshot.parent(item), parent.id == snapshot.parent(other)?.id else { return }
-      shown = parent.branches.map(\.id.orderKey)
+      if parent.branches.contains(where: { $0.id == item })
+        && parent.branches.contains(where: { $0.id == other })
+      {
+        shown = parent.branches.map(\.id.orderKey)
+      } else if let owner = parent.branches.flatMap(\.allBranches).first(where: { branch in
+        branch.children.contains { $0.id == item } && branch.children.contains { $0.id == other }
+      }) {
+        shown = owner.children.map(\.id.orderKey)
+      } else {
+        return
+      }
     }
     var next = order
     next.move(item.orderKey, onto: other.orderKey, among: shown, level)

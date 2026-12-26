@@ -533,3 +533,20 @@ export projectWorktreeTerminal = frame {
     border[1].width: lengthTokens.size.hairline
   }
 }
+
+export projectWorktreeHierarchy = frame : projectWorktreeAgent {
+  doc: "Worktree hierarchy with nested child, PR chip, folded rollup, idle disclosure, host disambiguation, and grouped session switcher.",
+  left: 2720px,
+  top: 80px,
+  overrides: [insert(switcher, after = projectWorktreeAgent.sheetInsetWrapper)],
+
+  @with-variant(sidebarBlock.sidebarProjectsHierarchy)
+  leftSidebar {}
+
+  switcher = frame : headerBlock.sessionListProjects {
+    doc: .nil,
+    left: 364px,
+    top: 40px,
+    ignore-stack: .true
+  }
+}

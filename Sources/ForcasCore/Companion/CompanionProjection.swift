@@ -3,6 +3,7 @@ import OrcaProtocol
 
 extension CompanionStore {
   func rebuild() {
+    guard !preview else { return }
     var waiting: [CompanionTarget: Int] = [:]
     var groups: [CompanionGroup] = []
     var botSignals: [StickyDockMemory.BotGroupSignal] = []
@@ -102,23 +103,24 @@ extension CompanionStore {
         }
         return nil
       }
-      let trees = project.trees.enumerated().map { index, tree in
-        branch(tree, index: index, activity: statuses[tree.source.id]?[tree.workspace.id.worktree] ?? [])
+      let inputs = project.trees.map { tree in
+        worktreeInput(tree, activity: statuses[tree.source.id]?[tree.workspace.id.worktree] ?? [])
       }
-      let all = order.arranged(trees, .worktrees, id: \.id.orderKey)
-      let branches = all.filter { item in
-        guard let key = item.id.groupKey else { return false }
-        return retention.visible(key, count: item.rows.count)
+      let organized = WorktreeDisplay.organize(inputs, order: order) { target in
+        guard let key = target.groupKey else { return false }
+        return retention.visible(key, count: 0)
       }
-      let rows = branches.flatMap(\.rows)
+      let rows = organized.active.flatMap(\.allRows)
       let id = CompanionTarget.project(source: first.source.id, id: first.project.id)
-      allBranches[id] = all
+      allBranches[id] = organized.all
       let header = CompanionRow(
         id, title: project.title,
         icon: .project(icon: first.source.session.icon(for: first.project), color: first.project.badgeColor),
         activity: rows.lazy.filter { !$0.id.isTerminal }.map(\.activity).max() ?? .idle,
         updated: rows.map(\.updated).max() ?? 0)
-      return .init(header: header, branches: branches, count: all.count)
+      return .init(
+        header: header, branches: organized.active, idleBranches: organized.idle,
+        count: organized.totalCount)
     }
     catalogBranches = allBranches
     let shown = shownHosts()
@@ -144,8 +146,8 @@ extension CompanionStore {
     recolorTerminal()
   }
 
-  private func branch(_ tree: WorkspaceProjectGroup.Tree, index: Int, activity: [OrcaSessionStatus])
-    -> CompanionBranch
+  private func worktreeInput(_ tree: WorkspaceProjectGroup.Tree, activity: [OrcaSessionStatus])
+    -> WorktreeDisplay.Input
   {
     let key = tree.workspace.id
     let source = tree.source
@@ -189,9 +191,14 @@ extension CompanionStore {
       }
       return nil
     }
-    return .init(
-      identity, title: tree.title, baseBranch: tree.baseBranch,
-      host: hostLabel(for: key.host, source: source), rail: index % 3, rows: rows)
+    return WorktreeDisplay.Input(
+      id: identity, source: source.id, key: key, title: tree.title, baseBranch: tree.baseBranch,
+      host: hostLabel(for: key.host, source: source), isMain: tree.workspace.isMain,
+      isPinned: tree.workspace.isPinned, isBranchTitle: tree.workspace.isBranchTitle,
+      pullRequest: tree.workspace.linkedPR, parentWorktreeId: tree.workspace.parentWorktreeId,
+      childWorktreeIds: tree.workspace.childWorktreeIds, instanceId: tree.workspace.instanceId,
+      parentInstanceId: tree.workspace.parentInstanceId, lastActivityAt: tree.workspace.lastActivityAt,
+      manualOrder: tree.workspace.manualOrder, rows: rows)
   }
 
   /// The tabs of a worktree. A terminal can run there before its tab is listed, or without any.

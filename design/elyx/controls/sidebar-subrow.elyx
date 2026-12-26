@@ -14,6 +14,11 @@ import "resources/assets/terminal.svg" as termIcon
 import "resources/assets/chat-bubble.svg" as chatIcon
 import "resources/assets/laptop.svg" as laptopIcon
 import "resources/assets/x-close.svg" as closeIcon
+import "resources/assets/repo.svg" as repoIcon
+import "resources/assets/branch.svg" as branchIcon
+import "resources/assets/chevron-right.svg" as chevronRightIcon
+import "resources/assets/chevron-down.svg" as chevronDownIcon
+import "resources/assets/git-pr.svg" as gitPrIcon
 
 @variants(
   botChatRowHover,
@@ -416,11 +421,15 @@ export projectSessionRowSelectedTermActive = frame : projectSessionRow {
   }
 }
 
-// Branch, quiet rule and host. The 2 pt marker beside the group carries the color.
-// Drag the cap to reorder worktrees inside their project.
+// Worktree row header. Leading repo/branch icon reflects checkout role (or chevron-right when folded).
+// Host tag shows only for remote hosts or when local disambiguates a same-named remote sibling.
+// Drag the row to reorder sibling worktrees inside their project.
 @variants(
   worktreeRailCapRemote,
   worktreeRailCapRemoteHover,
+  worktreeRailCapCollapsed,
+  worktreeRailCapPR,
+  worktreeRailCapIdle,
   worktreeRailCapDragging
 )
 export worktreeRailCap = frame {
@@ -431,42 +440,74 @@ export worktreeRailCap = frame {
   height: lengthTokens.size.slot,
   layout: {
     grid: {
-      columns: [.auto, 1fr, .auto],
+      columns: [12px, 1fr, .auto],
       rows: 1fr,
       column-gap: 8px,
       align-items: .center
     }
   },
-  padding: [0px, 8px],
-  children: [wtName, inlineRule, trailingCluster],
+  corner-radius: lengthTokens.radius.row,
+  padding: [0px, 4px, 0px, 8px],
+  children: [wtIco, wtName, trailingCluster],
+
+  wtIco = asset {
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    fill: colorTokens.accent.wt-rail-1-line,
+    contents: repoIcon
+  }
 
   wtName = text {
     meta: {lineLimit: 1, truncation: "tail"},
-    fill: colorTokens.ink.glass-caption,
+    fill: colorTokens.ink.secondary,
     contents: "main",
-    font-size: numTokens.typeSize.micro,
+    font-size: numTokens.typeSize.caption,
     font-family: fontTokens.family.mono,
     font-style: "Regular",
-    line-height: numTokens.lineHeight.micro,
+    line-height: numTokens.lineHeight.caption,
     vertical-align: .center
-  }
-
-  inlineRule = frame {
-    width: 100%,
-    height: lengthTokens.size.rule,
-    min-width: 4px,
-    opacity: 0.28,
-    fill: colorTokens.accent.wt-rail-1-line
   }
 
   trailingCluster = frame {
     layout: {
       stack: {justify-content: .center, align-items: .center, item-gap: 4px}
     },
-    children: [hostTag, hoverAddBtn],
+    children: [prTag, hostTag, countText, statusDot, hoverAddBtn],
+
+    prTag = frame {
+      height: 16px,
+      display: .none,
+      layout: {
+        stack: {justify-content: .center, align-items: .center, item-gap: 2px}
+      },
+      fill: colorTokens.surface.shell-hover,
+      corner-radius: lengthTokens.radius.pill,
+      padding: [0px, 4px],
+      children: [prIco, prNum],
+
+      prIco = asset {
+        width: 10px,
+        height: 10px,
+        fill: colorTokens.ink.glass-caption,
+        contents: gitPrIcon
+      }
+
+      prNum = text {
+        fill: colorTokens.ink.glass-caption,
+        contents: "#42",
+        font-size: numTokens.typeSize.micro,
+        font-family: fontTokens.family.mono,
+        font-style: "Regular",
+        line-height: numTokens.lineHeight.micro,
+        font-features: .tabular-figures,
+        align: .center,
+        vertical-align: .center
+      }
+    }
 
     hostTag = frame {
       height: 16px,
+      display: .none,
       layout: {
         stack: {justify-content: .center, align-items: .center, item-gap: 4px}
       },
@@ -494,6 +535,22 @@ export worktreeRailCap = frame {
       }
     }
 
+    countText = text {
+      display: .none,
+      fill: colorTokens.ink.glass-caption,
+      contents: "2",
+      font-size: numTokens.typeSize.micro,
+      font-family: fontTokens.family.ui,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.micro,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
+
+    statusDot = frame : dots.statusDotNeedsYou {
+      display: .none
+    }
+
     hoverAddBtn = frame {
       meta: {help: "New", opens: "launchPanel scope: worktree"},
       width: lengthTokens.size.slot,
@@ -516,7 +573,12 @@ export worktreeRailCap = frame {
 
 export worktreeRailCapRemote = frame : worktreeRailCap {
   left: 320px,
-  top: 920px,
+  top: 840px,
+
+  wtIco {
+    fill[0].color: colorTokens.accent.wt-rail-2-line,
+    contents: branchIcon
+  }
 
   trailingCluster {
     hostTag {
@@ -531,11 +593,9 @@ export worktreeRailCapRemote = frame : worktreeRailCap {
         contents: "lab-1",
         font-family: fontTokens.family.mono
       }
-    }
-  }
 
-  inlineRule {
-    fill[0].color: colorTokens.accent.wt-rail-2-line
+      display: .visible
+    }
   }
 
   wtName {
@@ -545,8 +605,8 @@ export worktreeRailCapRemote = frame : worktreeRailCap {
 
 export worktreeRailCapRemoteHover = frame : worktreeRailCap {
   left: 320px,
-  top: 1000px,
-  padding-right: 4px,
+  top: 920px,
+  fill[0].color: colorTokens.surface.shell-hover,
   layout.grid.column-gap: 4px,
 
   trailingCluster {
@@ -562,6 +622,8 @@ export worktreeRailCapRemoteHover = frame : worktreeRailCap {
         contents: "lab-1",
         font-family: fontTokens.family.mono
       }
+
+      display: .visible
     }
 
     hoverAddBtn {
@@ -569,18 +631,88 @@ export worktreeRailCapRemoteHover = frame : worktreeRailCap {
     }
   }
 
-  inlineRule {
-    fill[0].color: colorTokens.accent.wt-rail-2-line
+  wtName {
+    fill[0].color: colorTokens.ink.primary,
+    contents: "feat/notch"
+  }
+
+  wtIco {
+    fill[0].color: colorTokens.accent.wt-rail-2-line,
+    contents: branchIcon
+  }
+}
+
+export worktreeRailCapCollapsed = frame : worktreeRailCap {
+  doc: "Folded worktree rolls up session count and highest non-terminal status indicator.",
+  left: 320px,
+  top: 1000px,
+
+  wtIco {
+    fill[0].color: colorTokens.ink.tertiary,
+    contents: chevronRightIcon
   }
 
   wtName {
-    contents: "feat/notch"
+    fill[0].color: colorTokens.ink.primary,
+    contents: "feat/auth"
+  }
+
+  trailingCluster {
+    countText {
+      display: .visible,
+      contents: "3"
+    }
+
+    statusDot {
+      display: .visible
+    }
+  }
+}
+
+export worktreeRailCapPR = frame : worktreeRailCap {
+  doc: "Human display names use SF Pro while git branch slugs stay in SF Mono. Linked PRs show a compact chip.",
+  left: 320px,
+  top: 1080px,
+
+  wtIco {
+    fill[0].color: colorTokens.accent.wt-rail-3-line,
+    contents: branchIcon
+  }
+
+  wtName {
+    contents: "Redesign agent picker",
+    font-family: fontTokens.family.ui
+  }
+
+  trailingCluster {
+    prTag {
+      prNum {
+        contents: "#42"
+      }
+
+      display: .visible
+    }
+  }
+}
+
+export worktreeRailCapIdle = frame : worktreeRailCap {
+  left: 320px,
+  top: 1160px,
+  opacity: 0.72,
+
+  wtIco {
+    fill[0].color: colorTokens.ink.tertiary,
+    contents: branchIcon
+  }
+
+  wtName {
+    contents: "fix-slash-commands"
   }
 }
 
 export worktreeRailCapDragging = frame : worktreeRailCap {
   left: 320px,
-  top: 1080px,
+  top: 1240px,
   height: lengthTokens.size.subrow-h,
   corner-radius: lengthTokens.radius.row,
   border[0].color: colorTokens.border.strong,
@@ -592,8 +724,56 @@ export worktreeRailCapDragging = frame : worktreeRailCap {
   shadow[0].drop-shadow.offset: [0px, 4px],
   shadow[0].drop-shadow.spread: -2px,
 
-  inlineRule {
-    opacity: 0.72
+  wtName {
+    fill[0].color: colorTokens.ink.primary
+  }
+}
+
+// Disclosure row tucking idle/empty worktrees below active worktrees inside a project.
+@variants(worktreeIdleToggleExpanded)
+export worktreeIdleToggle = frame {
+  meta: {code: "Sources/Forcas/Sidebar/WorktreeCap.swift#IdleWorktreesToggle"},
+  left: 320px,
+  top: 1320px,
+  width: lengthTokens.size.subrow-w,
+  height: lengthTokens.size.slot,
+  layout: {
+    grid: {
+      columns: [12px, 1fr],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  corner-radius: lengthTokens.radius.row,
+  padding: [0px, 8px],
+  children: [chev, lbl],
+
+  chev = asset {
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    fill: colorTokens.ink.tertiary,
+    contents: chevronRightIcon
+  }
+
+  lbl = text {
+    fill: colorTokens.ink.tertiary,
+    contents: "2 idle",
+    font-size: numTokens.typeSize.micro,
+    font-family: fontTokens.family.ui,
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.micro,
+    font-features: .tabular-figures,
+    vertical-align: .center
+  }
+}
+
+export worktreeIdleToggleExpanded = frame : worktreeIdleToggle {
+  left: 320px,
+  top: 1400px,
+
+  chev {
+    contents: chevronDownIcon
   }
 }
 

@@ -92,7 +92,7 @@ enum RenderExamples {
       }
       return .init(
         id, title: label, baseBranch: OrcaBranch("refs/heads/" + label),
-        host: remote ? "lab-1" : "Local", rail: remote ? 1 : 0, rows: tasks)
+        host: remote ? "lab-1" : "Local", rail: remote ? 1 : 0, isMain: label == "main", rows: tasks)
     }
     func repo(_ name: String, _ count: Int, _ branches: [CompanionBranch] = []) -> CompanionGroup {
       .init(

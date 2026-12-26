@@ -18,10 +18,10 @@ import "resources/assets/bot-message-square.svg" as botMainChatIcon
 import "resources/assets/swift.svg" as swiftIcon
 import "resources/assets/terminal.svg" as termIcon
 import "resources/assets/laptop.svg" as laptopIcon
-import "resources/assets/activity.svg" as activityIcon
 import "resources/assets/branch.svg" as branchIcon
-import "resources/assets/file-text.svg" as fileTextIcon
 import "resources/assets/git-pr.svg" as reviewIcon
+import "resources/assets/activity.svg" as activityIcon
+import "resources/assets/file-text.svg" as fileTextIcon
 import "resources/assets/pointer.svg" as pointerIcon
 import "resources/assets/search.svg" as searchIcon
 import "resources/assets/sidebar-toggle.svg" as sidebarToggleIcon
@@ -860,7 +860,12 @@ export sidebarBots = frame {
   footer = frame : sidebarFooter {}
 }
 
-@variants(sidebarProjectIdle, sidebarProjectsReorder, sidebarWorktreesReorder)
+@variants(
+  sidebarProjectIdle,
+  sidebarProjectsReorder,
+  sidebarWorktreesReorder,
+  sidebarProjectsHierarchy
+)
 export sidebarProjects = frame {
   left: 880px,
   top: 416px,
@@ -895,7 +900,7 @@ export sidebarProjects = frame {
       layout: {
         stack: {direction: .column, align-items: .stretch, item-gap: 4px}
       },
-      children: [projRow, wtGroupMain, wtGroupNotch],
+      children: [projRow, wtGroupMain, wtGroupNotch, idleWrap],
 
       projRow = frame : rows.projectRowNeedsYou {
         width: 100%,
@@ -916,8 +921,8 @@ export sidebarProjects = frame {
 
         trailingSlot {
           wtCount {
-            meta: {accessibilityLabel: "2 worktrees"},
-            contents: "2"
+            meta: {accessibilityLabel: "4 worktrees"},
+            contents: "4"
           }
         }
 
@@ -1031,6 +1036,17 @@ export sidebarProjects = frame {
           }
         }
       }
+
+      idleWrap = frame {
+        width: 100%,
+        layout: {stack: {direction: .column, align-items: .stretch}},
+        padding: [0px, 0px, 0px, 28px],
+        children: idleToggle,
+
+        idleToggle = frame : subrows.worktreeIdleToggle {
+          width: 100%
+        }
+      }
     }
 
     projFireside = frame {
@@ -1099,7 +1115,7 @@ export sidebarProjects = frame {
           wtCap = frame : subrows.worktreeRailCapRemote {
             width: 100%,
 
-            inlineRule {
+            wtIco {
               fill[0].color: colorTokens.accent.wt-rail-3-line
             }
 
@@ -1173,6 +1189,278 @@ export sidebarProjects = frame {
   }
 
   footer = frame : sidebarFooter {}
+}
+
+export sidebarProjectsHierarchy = frame : sidebarProjects {
+  doc: "Worktree hierarchy: main checkout anchored first, nested child with PR chip, folded rollup status, expanded idle disclosure, and host disambiguation on collisions.",
+  left: 2000px,
+  top: 416px,
+
+  navScroll {
+    projPuzle {
+      display: .none
+    }
+
+    projOrca {
+      display: .none
+    }
+
+    projFireside {
+      overrides: [
+        insert(
+          wtGroupMainLocal,
+          after = sidebarProjects.navScroll.projFireside.projRow
+        )
+      ],
+
+      wtGroupGlass {
+        rowsCol {
+          wtCap {
+            wtIco {
+              fill[0].color: colorTokens.accent.wt-rail-1-line,
+              contents: repoIcon
+            }
+
+            wtName {
+              contents: "main"
+            }
+          }
+
+          sessVite {
+            display: .none
+          }
+        }
+
+        railCol {
+          railBar {
+            fill[0].color: colorTokens.accent.wt-rail-1-line
+          }
+        }
+      }
+
+      projRow {
+        trailingSlot {
+          wtCount {
+            meta: {accessibilityLabel: "2 worktrees"},
+            contents: "2"
+          }
+        }
+      }
+    }
+
+    projForcas {
+      overrides: [
+        insert(
+          wtGroupAuthFolded,
+          after = sidebarProjects.navScroll.projForcas.wtGroupNotch
+        ),
+        insert(
+          idleExpandedList,
+          after = sidebarProjects.navScroll.projForcas.idleWrap
+        )
+      ],
+
+      idleWrap {
+        @with-variant(subrows.worktreeIdleToggleExpanded)
+        idleToggle {}
+      }
+
+      wtGroupNotch {
+        rowsCol {
+          overrides: [
+            insert(
+              wtChildTests,
+              after = sidebarProjects.navScroll.projForcas.wtGroupNotch.rowsCol.sessNotch
+            )
+          ],
+
+          sessXcode {
+            display: .none
+          }
+        }
+      }
+
+      projRow {
+        trailingSlot {
+          wtCount {
+            meta: {accessibilityLabel: "6 worktrees"},
+            contents: "6"
+          }
+        }
+      }
+
+      wtGroupMain {
+        rowsCol {
+          sessSwiftTest {
+            display: .none
+          }
+
+          sessCodex {
+            display: .none
+          }
+        }
+      }
+    }
+  }
+
+  wtChildTests = frame {
+    width: 100%,
+    layout: {grid: {columns: [12px, 1fr], rows: 1fr, align-items: .stretch}},
+    padding: 0px,
+    children: [childRailCol, childRowsCol],
+
+    childRailCol = frame {
+      width: 12px,
+      height: 100%,
+      layout: {stack: {justify-content: .center, align-items: .stretch}},
+      children: childRailBar,
+
+      childRailBar = frame {
+        width: lengthTokens.size.wt-rail,
+        height: 100%,
+        opacity: 0.55,
+        fill: colorTokens.accent.wt-rail-2-line,
+        corner-radius: lengthTokens.radius.rail
+      }
+    }
+
+    childRowsCol = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+      },
+      children: [childCap, childSession],
+
+      childCap = frame : subrows.worktreeRailCapPR {
+        doc: .nil,
+        width: 100%,
+
+        wtIco {
+          fill[0].color: colorTokens.accent.wt-rail-2-line
+        }
+
+        wtName {
+          contents: "snap-tests",
+          font-family: fontTokens.family.mono
+        }
+      }
+
+      childSession = frame : subrows.projectSessionRowRunning {
+        width: 100%,
+
+        sessionTitle {
+          contents: "Verify snap math"
+        }
+      }
+    }
+  }
+
+  wtGroupAuthFolded = frame {
+    width: 100%,
+    layout: {grid: {columns: [20px, 1fr], rows: 1fr, align-items: .stretch}},
+    padding: [0px, 0px, 4px, 8px],
+    children: [railCol, rowsCol],
+
+    railCol = frame {
+      width: 20px,
+      height: 100%,
+      layout: {stack: {justify-content: .center, align-items: .stretch}},
+      children: railBar,
+
+      railBar = frame {
+        width: lengthTokens.size.wt-rail,
+        height: 100%,
+        fill: colorTokens.accent.wt-rail-3-line,
+        corner-radius: lengthTokens.radius.rail
+      }
+    }
+
+    rowsCol = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, align-items: .stretch}},
+      children: wtCap,
+
+      wtCap = frame : subrows.worktreeRailCapCollapsed {
+        doc: .nil,
+        width: 100%
+      }
+    }
+  }
+
+  idleExpandedList = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    padding: [0px, 0px, 4px, 28px],
+    children: [idleHuman, idleBranch],
+
+    idleHuman = frame : subrows.worktreeRailCapIdle {
+      width: 100%,
+
+      wtName {
+        contents: "Redesign agent picker",
+        font-family: fontTokens.family.ui
+      }
+    }
+
+    idleBranch = frame : subrows.worktreeRailCapIdle {
+      width: 100%,
+
+      wtName {
+        contents: "fix-slash-commands"
+      }
+    }
+  }
+
+  wtGroupMainLocal = frame {
+    width: 100%,
+    layout: {grid: {columns: [20px, 1fr], rows: 1fr, align-items: .stretch}},
+    padding: [0px, 0px, 4px, 8px],
+    children: [railCol, rowsCol],
+
+    railCol = frame {
+      width: 20px,
+      height: 100%,
+      layout: {stack: {justify-content: .center, align-items: .stretch}},
+      children: railBar,
+
+      railBar = frame {
+        width: lengthTokens.size.wt-rail,
+        height: 100%,
+        fill: colorTokens.accent.wt-rail-1-line,
+        corner-radius: lengthTokens.radius.rail
+      }
+    }
+
+    rowsCol = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+      },
+      children: [wtCap, sessLocal],
+
+      wtCap = frame : subrows.worktreeRailCap {
+        width: 100%,
+
+        trailingCluster {
+          hostTag {
+            display: .visible
+          }
+        }
+      }
+
+      sessLocal = frame : subrows.projectSessionRowTermActive {
+        width: 100%,
+
+        sessionGlyph {
+          contents: viteIcon
+        }
+
+        sessionTitle {
+          contents: "vite dev"
+        }
+      }
+    }
+  }
 }
 
 @variants(emptyHost, sidebarHostIdle, sidebarHostsReorder)
@@ -1722,12 +2010,16 @@ export sidebarWorktreesReorder = frame : sidebarProjects {
     top: 44px,
     ignore-stack: .true,
 
-    inlineRule {
-      fill[0].color: colorTokens.accent.wt-rail-2-line
+    wtIco {
+      fill[0].color: colorTokens.accent.wt-rail-2-line,
+      contents: branchIcon
     }
 
     trailingCluster {
       hostTag {
+        border[0].color: colorTokens.border.subtle,
+        border[0].width: lengthTokens.size.hairline,
+
         hostIco {
           contents: serverIcon
         }
@@ -1736,6 +2028,8 @@ export sidebarWorktreesReorder = frame : sidebarProjects {
           contents: "lab-1",
           font-family: fontTokens.family.mono
         }
+
+        display: .visible
       }
     }
 

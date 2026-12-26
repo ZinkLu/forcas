@@ -37,7 +37,7 @@ struct GroupHeader: View {
   @Environment(\.accessibilityReduceMotion) private var reduce
 
   private var activity: CompanionActivity { group.header.visibleActivity() }
-  private var folds: Bool { !group.rows.isEmpty || !group.branches.isEmpty }
+  private var folds: Bool { !group.rows.isEmpty || group.hasWorktrees }
 
   var body: some View {
     if lifted {
@@ -90,7 +90,7 @@ struct GroupHeader: View {
       if activity == .unread {
         ActivityDot(.unread).frame(width: 8, height: 8)
       }
-      if group.id.mode == .projects {
+      if group.id.mode == .projects, group.count > 0 {
         Text(verbatim: String(group.count)).font(CompanionType.micro.regular)
           .foregroundStyle(glass.inkGlassCaption)
           .accessibilityLabel(group.count == 1 ? "1 worktree" : "\(group.count) worktrees")

@@ -55,6 +55,59 @@ final class SidebarPolishTests: XCTestCase {
   }
 
   @MainActor
+  func testWorktreeFoldsExpandsIdleDisclosureAndGroupsProjectSessionSwitcher() async throws {
+    let ui = try await RenderExamples.window(.projects)
+    let base = try XCTUnwrap(ui.store.snapshot.projects.first)
+    let idleKey = OrcaWorkspace.Key(host: "local", worktree: "idle-docs")
+    let idleTarget = CompanionTarget.worktree(source: "desktop", key: idleKey, tab: nil)
+    let idleBranch = CompanionBranch(
+      idleTarget, title: "Redesign agent picker", host: "Local", showsHost: false, rail: 2,
+      isBranchTitle: false, rows: [])
+    let withIdle = CompanionGroup(
+      header: base.header, branches: base.branches, idleBranches: [idleBranch])
+    ui.store.snapshot = .init(projects: [withIdle] + Array(ui.store.snapshot.projects.dropFirst()))
+
+    try await withWindow(ui, .light, EmptyView()) { view in
+      let send = try mouse(in: view, x: 80)
+      defer { view.window?.orderOut(nil) }
+      let mainBranch = base.branches[0]
+      let mainCap = try XCTUnwrap(ui.sidebarTargets[mainBranch.id])
+      XCTAssertNotNil(ui.sidebarTargets[mainBranch.rows[0].id])
+      XCTAssertNil(ui.sidebarTargets[idleTarget], "Idle worktree starts tucked behind N idle")
+
+      // Click worktree cap to fold it.
+      try send(.leftMouseDown, mainCap.midY)
+      try send(.leftMouseUp, mainCap.midY)
+      try await Task.sleep(for: .milliseconds(320))
+      view.layoutSubtreeIfNeeded()
+      XCTAssertTrue(ui.store.collapsed.contains(mainBranch.id))
+      XCTAssertNil(ui.sidebarTargets[mainBranch.rows[0].id])
+
+      // Click again to unfold it.
+      let foldedCap = try XCTUnwrap(ui.sidebarTargets[mainBranch.id])
+      try send(.leftMouseDown, foldedCap.midY)
+      try send(.leftMouseUp, foldedCap.midY)
+      try await Task.sleep(for: .milliseconds(320))
+      view.layoutSubtreeIfNeeded()
+      XCTAssertFalse(ui.store.collapsed.contains(mainBranch.id))
+      XCTAssertNotNil(ui.sidebarTargets[mainBranch.rows[0].id])
+
+      // Expand idle disclosure and verify idle worktree becomes visible.
+      ui.store.toggleIdleWorktrees(for: base.id)
+      try await Task.sleep(for: .milliseconds(320))
+      view.layoutSubtreeIfNeeded()
+      XCTAssertNotNil(ui.sidebarTargets[idleTarget])
+
+      // Project session switcher groups sessions by worktree (2 headers + 5 leaves).
+      ui.overlay = .sessionList
+      try await Task.sleep(for: .milliseconds(160))
+      view.layoutSubtreeIfNeeded()
+      // 8 top + 28 heading + 4 + (2*24 + 5*28 + 6*4 = 212) + 8 bottom = 260
+      XCTAssertEqual(ui.overlayFrame.size, .init(width: 240, height: 260))
+    }
+  }
+
+  @MainActor
   func testLocateExpandsOnlyTheActiveRouteAndKeepsSession() async throws {
     for mode in CompanionMode.allCases {
       let ui = try await RenderExamples.window(mode, minimal: true)

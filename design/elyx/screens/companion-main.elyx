@@ -283,10 +283,10 @@ export companionMainChat = frame : companionMain {
           insert(plan, after = trailBefore),
           insert(goAhead, after = plan),
           remove(
-            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.liquidStream
+            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workingBar
           ),
           remove(
-            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workingBar
+            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.liquidStream
           ),
           remove(
             companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.inlineVisualSlot

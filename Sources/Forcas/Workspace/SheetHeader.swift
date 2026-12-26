@@ -169,7 +169,7 @@ struct HeaderTitle: View {
 
   private var branch: CompanionBranch? {
     guard let selected = store.selection, case .worktree = selected else { return nil }
-    return store.group?.branches.first { $0.id.groupKey == selected.groupKey }
+    return store.branch(for: selected)
   }
 
   var body: some View {
@@ -214,8 +214,10 @@ struct HeaderTitle: View {
       HStack(spacing: 8) {
         Circle().fill(glass.rail(branch.rail, line: true)).frame(width: 6, height: 6)
         name(group.header.title + " / " + branch.title)
-        Text(verbatim: branch.host).font(CompanionType.micro.regular).foregroundStyle(glass.secondary)
-          .fixedSize()
+        if branch.showsHost {
+          Text(verbatim: branch.host).font(CompanionType.micro.regular).foregroundStyle(glass.secondary)
+            .fixedSize()
+        }
       }.padding(.horizontal, 8)
     } else if group.id.mode == .term {
       HStack(spacing: 4) {
