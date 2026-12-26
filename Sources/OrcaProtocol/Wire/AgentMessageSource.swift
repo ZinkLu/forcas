@@ -95,6 +95,12 @@ public struct AgentMessageSource: Equatable, Sendable {
     return nil
   }
 
+  /// True when every entry on a mail notice comes from Orca's reserved item-mail sender (`orca:items`).
+  public var isBotItemMail: Bool {
+    guard let mail, !mail.messages.isEmpty else { return false }
+    return mail.messages.allSatisfy { $0.from == "orca:items" }
+  }
+
   public init?(_ raw: JSONValue) {
     guard raw["kind"] == "agent" || raw["kind"] == nil else { return nil }
     let list = raw.entries("senders", AgentMessageSender.init)

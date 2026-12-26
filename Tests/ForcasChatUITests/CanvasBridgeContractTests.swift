@@ -126,7 +126,7 @@ final class CanvasBridgeContractTests: XCTestCase {
           ],
           [
             "uid": "u2", "number": 13, "title": "Archive notes", "status": "done",
-            "event": "commented", "text": "Archived after release."
+            "event": "status", "note": "Archived after release."
           ]
         ]
       ],
@@ -749,5 +749,188 @@ final class CanvasBridgeContractTests: XCTestCase {
 
     let failRow = try XCTUnwrap(projection.rows.first { $0.id == "a-fail" })
     XCTAssertEqual(failRow.fields["name"], "automation-run-not-started")
+  }
+
+  func testBotItemNoteFilteringDeduplicationAndItemMailSuppression() throws {
+    // 1. Non-status/non-ask bot notes and non-bot notes are suppressed.
+    let commentNote = try item(
+      "n-comment",
+      [
+        "kind": "bot-item-note", "by": "bot", "noteId": "w1",
+        "entries": [
+          [
+            "uid": "u42", "number": 42, "title": "Fix dupes", "status": "working",
+            "event": "commented", "text": "Investigating..."
+          ]
+        ]
+      ],
+      seq: 1)
+    let editNote = try item(
+      "n-edit",
+      [
+        "kind": "bot-item-note", "by": "bot", "noteId": "w2",
+        "entries": [
+          ["uid": "u42", "number": 42, "title": "Fix dupes", "status": "working", "event": "edited"]
+        ]
+      ],
+      seq: 2)
+    let linkNote = try item(
+      "n-link",
+      [
+        "kind": "bot-item-note", "by": "bot", "noteId": "w3",
+        "entries": [
+          [
+            "uid": "u42", "number": 42, "title": "Fix dupes", "status": "working",
+            "event": "linked", "refs": ["pr:org/repo#17"]
+          ]
+        ]
+      ],
+      seq: 3)
+    let ownerStatusNote = try item(
+      "n-owner",
+      [
+        "kind": "bot-item-note", "by": "owner", "noteId": "w4",
+        "entries": [
+          ["uid": "u42", "number": 42, "title": "Fix dupes", "status": "done", "event": "status"]
+        ]
+      ],
+      seq: 4)
+    // 2. Multi-event single bot write (`edited` + `commented` + `status`) coalesces to 1 entry.
+    let multiEventStatus = try item(
+      "n-multi",
+      [
+        "kind": "bot-item-note", "by": "bot", "noteId": "w5",
+        "entries": [
+          ["uid": "u42", "number": 42, "title": "Old title", "status": "planned", "event": "edited"],
+          [
+            "uid": "u42", "number": 42, "title": "Fix dupes", "status": "working",
+            "event": "commented", "text": "Started fix"
+          ],
+          ["uid": "u42", "number": 42, "title": "Fix dupes", "status": "working", "event": "status"]
+        ]
+      ],
+      seq: 5)
+    // 3. Mixed ask note drops plain non-status comment entries on other items.
+    let mixedAsk = try item(
+      "n-ask",
+      [
+        "kind": "bot-item-note", "by": "bot", "noteId": "w6",
+        "entries": [
+          [
+            "uid": "u42", "number": 42, "title": "Fix dupes", "status": "needs_you",
+            "event": "commented", "question": ["id": "e10", "text": "Option A or B?"]
+          ],
+          ["uid": "u42", "number": 42, "title": "Fix dupes", "status": "needs_you", "event": "status"],
+          [
+            "uid": "u43", "number": 43, "title": "Other item", "status": "working",
+            "event": "commented", "text": "Side remark"
+          ]
+        ]
+      ],
+      seq: 6)
+
+    // 4. Non-answer `orca:items` mail is suppressed, while owner answer `orca:items` mail renders `itemReply`.
+    let nonAnswerText = """
+      ──── From: ORCA:ITEMS (status) ────
+      Subject: Your owner moved it to Done (item 42 "Fix dupes")
+      Your owner changed item 42 "Fix dupes":
+      - item 42 "Fix dupes": marked it Done (event e11)
+      """
+    let nonAnswerRange = (nonAnswerText as NSString).range(
+      of: "Your owner moved it to Done (item 42 \"Fix dupes\")")
+    let nonAnswerBodyRange = (nonAnswerText as NSString).range(
+      of: "Your owner changed item 42 \"Fix dupes\":\n- item 42 \"Fix dupes\": marked it Done (event e11)")
+    let nonAnswerItemMail = try item(
+      "m-non-answer",
+      [
+        "kind": "message", "role": "user",
+        "blocks": [["type": "text", "text": .string(nonAnswerText)]],
+        "from": [
+          "kind": "agent",
+          "senders": [["name": "ORCA:ITEMS", "party": ["address": "orca:items"]]],
+          "orchestration": [
+            "message": "mail-notice", "mailbox": "orca_session_id:s1",
+            "messages": [
+              [
+                "messageId": "msg_item_e11", "runId": "r1", "from": "orca:items", "ownerSourced": true,
+                "content": [
+                  "subject": [.int(Int64(nonAnswerRange.location)), .int(Int64(NSMaxRange(nonAnswerRange)))],
+                  "body": [
+                    .int(Int64(nonAnswerBodyRange.location)), .int(Int64(NSMaxRange(nonAnswerBodyRange)))
+                  ]
+                ]
+              ]
+            ]
+          ]
+        ]
+      ],
+      seq: 7)
+
+    let answerText = """
+      ──── From: ORCA:ITEMS (status) ────
+      Subject: Your owner answered your question e10 (item 42 "Fix dupes")
+      Your owner changed item 42 "Fix dupes":
+      - item 42 "Fix dupes": answered your question e10 (event e12): <<<
+      Option A
+      >>>
+      """
+    let ansSubRange = (answerText as NSString).range(
+      of: "Your owner answered your question e10 (item 42 \"Fix dupes\")")
+    let ansBodyRange = (answerText as NSString).range(
+      of:
+        "Your owner changed item 42 \"Fix dupes\":\n- item 42 \"Fix dupes\": answered your question e10 (event e12): <<<\nOption A\n>>>"
+    )
+    let answerItemMail = try item(
+      "m-answer",
+      [
+        "kind": "message", "role": "user",
+        "blocks": [["type": "text", "text": .string(answerText)]],
+        "from": [
+          "kind": "agent",
+          "senders": [["name": "ORCA:ITEMS", "party": ["address": "orca:items"]]],
+          "orchestration": [
+            "message": "mail-notice", "mailbox": "orca_session_id:s1",
+            "messages": [
+              [
+                "messageId": "msg_item_e12", "runId": "r1", "from": "orca:items", "ownerSourced": true,
+                "content": [
+                  "subject": [.int(Int64(ansSubRange.location)), .int(Int64(NSMaxRange(ansSubRange)))],
+                  "body": [.int(Int64(ansBodyRange.location)), .int(Int64(NSMaxRange(ansBodyRange)))]
+                ]
+              ]
+            ]
+          ]
+        ]
+      ],
+      seq: 8)
+
+    let items = [
+      commentNote, editNote, linkNote, ownerStatusNote, multiEventStatus, mixedAsk,
+      nonAnswerItemMail, answerItemMail
+    ]
+    let projection = CanvasProjection(
+      .init(
+        segments: ActivitySegment.segments(items, working: false),
+        rows: items.map { ChatRow(item: $0) }, turn: .init(working: false), heads: [:],
+        queue: .init([], transcript: true), queueActions: .init(), callbacks: .init()))
+
+    XCTAssertEqual(projection.rows.map(\.id), ["n-multi", "n-ask#q0", "m-answer"])
+
+    let multiRow = try XCTUnwrap(projection.rows.first { $0.id == "n-multi" })
+    XCTAssertEqual(multiRow.fields["number"], 42)
+    let entries = try XCTUnwrap(multiRow.fields["entries"]?.arrayValue)
+    XCTAssertEqual(entries.count, 1)
+    XCTAssertEqual(entries[0]["number"], 42)
+    XCTAssertEqual(entries[0]["title"], "Fix dupes")
+    XCTAssertEqual(entries[0]["status"], "In Progress")
+    XCTAssertEqual(entries[0]["comment"], "Started fix")
+
+    let content = ChatCardContent(try XCTUnwrap(multiEventStatus.card))
+    XCTAssertEqual(content.lines.count, 1)
+
+    let replyRow = try XCTUnwrap(projection.rows.first { $0.id == "m-answer" })
+    XCTAssertEqual(replyRow.kind, "user")
+    XCTAssertEqual(replyRow.fields["itemReply"]?["number"], 42)
+    XCTAssertEqual(replyRow.fields["text"], "Option A")
   }
 }

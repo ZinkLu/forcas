@@ -70,7 +70,28 @@ public struct ChatCardContent: Equatable, Sendable {
           line("\(used) tokens")
         }
       }
-    case "bot-item-note", "tasks":
+    case "bot-item-note":
+      if let note = BotItemNote(card) {
+        let list = note.isAgentOwnStatusNote ? note.statusItems : note.coalescedEntries
+        for item in list {
+          line("#\(item.number)", item.title, item.status, item.text)
+        }
+      } else {
+        var seen = Set<String>()
+        var deduped: [JSONValue] = []
+        for item in (raw["entries"]?.arrayValue?.prefix(100) ?? []).reversed() {
+          let uid = item["uid"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 }
+          let key = uid ?? item["number"]?.intValue.map { "#\($0)" }
+          if let key, !seen.insert(key).inserted { continue }
+          deduped.append(item)
+        }
+        for item in deduped.reversed() {
+          line(
+            item["number"]?.intValue.map { "#\($0)" }, item["title"]?.stringValue,
+            item["status"]?.stringValue, item["note"]?.stringValue ?? item["text"]?.stringValue)
+        }
+      }
+    case "tasks":
       for item in raw["entries"]?.arrayValue?.prefix(100) ?? [] {
         line(
           item["number"]?.intValue.map { "#\($0)" }, item["title"]?.stringValue, item["status"]?.stringValue,

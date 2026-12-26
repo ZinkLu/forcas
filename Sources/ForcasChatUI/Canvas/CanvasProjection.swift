@@ -131,8 +131,16 @@ struct CanvasProjection {
       let parts = AgentMessagePart.mergedParts(actions, workerState: source.turn.workerState)
       if !parts.isEmpty {
         for entry in message(parts, row: row) { append(entry) }
-      } else if let note = item.card.flatMap(BotItemNote.init), !note.questions.isEmpty {
-        add(note, row: row)
+      } else if let note = item.card.flatMap(BotItemNote.init) {
+        if !note.questions.isEmpty {
+          add(note, row: row)
+        } else if note.isAgentOwnStatusNote, let card = item.card {
+          for entry in self.card(
+            ChatCardContent(card, fallback: Self.note(item)), id: row.id, raw: card, item: item)
+          {
+            append(entry)
+          }
+        }
       } else if let card = item.card {
         for entry in self.card(
           ChatCardContent(card, fallback: Self.note(item)), id: row.id, raw: card, item: item)
@@ -469,12 +477,11 @@ struct CanvasProjection {
       guard let entry = note.entries.last(where: { $0.uid == question.uid }) else { continue }
       append(taskItem(question, entry, id: "\(row.id)#q\(index)", item: row.item))
     }
-    // A note can hold questions, plain comments and changes to other items.
-    for (index, entry) in note.entries.enumerated() {
-      let own = asked.filter { $0.uid == entry.uid }
-      let isRemark =
-        entry.question == nil && entry.event == .commented && !own.contains { $0.text == entry.text }
-      guard own.isEmpty || isRemark else { continue }
+    // Only emit deduplicated status transitions for other items in a bot-authored mixed note;
+    // plain comments, edits, links, and duplicate entries for asked items are suppressed.
+    guard note.isAgentOwnStatusNote else { return }
+    let askedUids = Set(asked.map(\.uid))
+    for (index, entry) in note.statusItems.enumerated() where !askedUids.contains(entry.uid) {
       append(quiet(entry, text: entry.text, id: "\(row.id)#e\(index)"))
     }
   }

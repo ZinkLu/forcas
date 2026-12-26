@@ -142,7 +142,11 @@ function ItemUpdate({ m, open, toggle, rail }: { m: Card; open: boolean; toggle:
         <b>{title}</b>
         <Glyph name="chevron-right" tone="ink-tertiary" />
       </button>
-      {open && entries.map((entry) => <ItemEntry key={entry.number} entry={entry} />)}
+      {open &&
+        entries.map((entry, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: index disambiguates defensive multi-event entries for one item
+          <ItemEntry key={`${entry.number}:${index}`} entry={entry} />
+        ))}
       {open &&
         fallbackLines.map((line, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: static fallback lines have no stable identifier

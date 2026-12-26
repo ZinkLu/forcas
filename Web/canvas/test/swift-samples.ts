@@ -135,7 +135,7 @@ export const swiftBatchSample = /* @swift-sample-start */ {
               "title" : "Archive notes"
             }
           ],
-          "id" : "t1#e1",
+          "id" : "t1#e0",
           "kind" : "card",
           "lines" : [
             "Archived after release."
