@@ -1,6 +1,7 @@
 import AppKit
 import OrcaProtocol
 import SwiftUI
+import WebKit
 import XCTest
 
 @testable import ForcasChatUI
@@ -196,6 +197,85 @@ final class ChatComposerPolishTests: XCTestCase {
       if let field = editor(in: child) { return field }
     }
     return nil
+  }
+
+  @MainActor
+  func testMarkedTextKeepsRunningChatWithinPane() async throws {
+    struct Chat: View {
+      let compact: Bool
+      let state: ChatComposerState
+      let row: ChatRow
+      let callbacks: ChatCallbacks
+      @State private var draft = ""
+
+      var body: some View {
+        ChatTranscript(rows: [row], callbacks: callbacks, isCompact: compact)
+          .composerDock(transcriptID: "ime") {
+            ChatComposer(text: $draft, state: state).padding(.horizontal, compact ? 12 : 16)
+          }
+      }
+    }
+
+    _ = NSApplication.shared
+    let text = String(repeating: "窄窗口中文输入测试", count: 100)
+    let row = try AgentFixtures.row(
+      ["kind": "message", "role": "assistant", "blocks": [["type": "text", "text": .string(text)]]], "reply")
+    for compact in [true, false] {
+      let width: CGFloat = compact ? 384 : 360
+      let pool = CanvasPagePool()
+      var height: CGFloat = 0
+      var callbacks = ChatCallbacks()
+      callbacks.dockHeight = { height = $0 }
+      let chat = Chat(compact: compact, state: sample(working: true), row: row, callbacks: callbacks)
+        .environment(\.canvasPagePool, pool)
+      let host = NSHostingView(rootView: chat)
+      host.sizingOptions = []
+      let window = NSWindow(
+        contentRect: .init(x: 0, y: 0, width: width, height: 400), styleMask: .borderless,
+        backing: .buffered, defer: false)
+      window.isReleasedWhenClosed = false
+      defer {
+        pool.evictAll()
+        window.close()
+      }
+      window.contentView = host
+      host.layoutSubtreeIfNeeded()
+      let field = try XCTUnwrap(editor(in: host))
+      let entry = pool.entry(forKey: "ime")
+      for _ in 0..<200 where !entry.bridge.isPainted { try await Task.sleep(for: .milliseconds(20)) }
+      XCTAssertTrue(entry.bridge.isPainted)
+      XCTAssertTrue(window.makeFirstResponder(field))
+      let initialWidth = field.bounds.width
+      let initialHeight = height
+      XCTAssertEqual(entry.webView.bounds.width, width)
+
+      func checkWidths() async throws {
+        host.layoutSubtreeIfNeeded()
+        XCTAssertEqual(field.bounds.width, initialWidth)
+        let scroll = try XCTUnwrap(field.enclosingScrollView)
+        XCTAssertFalse(scroll.hasHorizontalScroller || scroll.hasVerticalScroller)
+        XCTAssertEqual(entry.webView.bounds.width, width)
+        let widths = try await entry.webView.evaluateJavaScript(
+          """
+          (() => {
+            const box = document.getElementById('scroll');
+            return [innerWidth, box.clientWidth, box.scrollWidth, box.scrollLeft];
+          })()
+          """)
+        XCTAssertEqual(widths as? [Int], [Int(width), Int(width), Int(width), 0])
+      }
+
+      // The first marked character already makes Queue and Steer visible.
+      field.setMarkedText(
+        "zhong", selectedRange: .init(location: 5, length: 0), replacementRange: field.selectedRange())
+      for _ in 0..<100 where height <= initialHeight { try await Task.sleep(for: .milliseconds(10)) }
+      XCTAssertGreaterThan(height, initialHeight)
+      XCTAssertTrue(field.hasMarkedText())
+      try await checkWidths()
+      field.insertText("中", replacementRange: field.markedRange())
+      XCTAssertFalse(field.hasMarkedText())
+      try await checkWidths()
+    }
   }
 
   @MainActor

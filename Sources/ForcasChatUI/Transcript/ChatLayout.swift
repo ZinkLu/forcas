@@ -57,18 +57,18 @@ struct ChatLayout<Composer: View>: View {
       let requests = model.isCompact ? 0 : state.pinned.count
       let limits = ChatDockMetrics(
         height: proxy.size.height, composer: composerHeight, requests: requests)
-      // The web view fills the whole pane from top to bottom. The floating header, bottom dock,
-      // and "Latest" button sit above it; the page pads its own stream from the measured insets.
-      ZStack(alignment: .bottom) {
-        ChatCanvas(
-          source: model.canvas, session: key, isLoaded: tailReady,
-          insets: CanvasBridge.Insets(
-            top: Double(max(0, topChromeInset + (model.isCompact ? 6 : 8)).rounded()),
-            bottom: Double(bottomInset)),
-          isCompact: model.isCompact, isActive: slotActive && !detailClaimsCanvas,
-          entry: entry, details: presenter)
-        bar(state, limits)
-
+      // Only the pane sizes the WebView. A dock sharing its ZStack can widen the viewport
+      // when the first marked character brings up Queue and Steer.
+      ChatCanvas(
+        source: model.canvas, session: key, isLoaded: tailReady,
+        insets: CanvasBridge.Insets(
+          top: Double(max(0, topChromeInset + (model.isCompact ? 6 : 8)).rounded()),
+          bottom: Double(bottomInset)),
+        isCompact: model.isCompact, isActive: slotActive && !detailClaimsCanvas,
+        entry: entry, details: presenter
+      )
+      .overlay(alignment: .bottom) { bar(state, limits) }
+      .overlay(alignment: .bottom) {
         if screen.isAway {
           Button {
             screen.bridge?.jumpToLatest()
@@ -79,14 +79,11 @@ struct ChatLayout<Composer: View>: View {
           }
           .glassControl().accessibilityLabel("Latest message").help("Latest message")
           .frame(width: latestButtonSize, height: latestButtonSize)
-          // Bottom-aligned in the same ZStack: its bottom edge lands at `bottomInset` above the pane
-          // bottom — the exact line of the web stream's bottom padding.
           .padding(.bottom, bottomInset)
           .animation(insetAnimation, value: bottomInset)
           .transition(.opacity.combined(with: .scale(scale: 0.92)))
         }
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
       .animation(reduce ? nil : .easeOut(duration: 0.16), value: screen.isAway)
     }
     .disabled(presenter.detail != nil)

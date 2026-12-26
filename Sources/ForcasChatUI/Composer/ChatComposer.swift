@@ -141,7 +141,7 @@ public struct ChatComposer: View {
       ViewThatFits(in: .horizontal) {
         toolbar(compact: false)
         toolbar(compact: true)
-      }.frame(height: 28)
+      }
     }.padding(12)
       .background {
         Color.clear.contentShape(.rect(cornerRadius: 16, style: .continuous)).onTapGesture {
@@ -221,7 +221,7 @@ public struct ChatComposer: View {
   }
 
   private func toolbar(compact: Bool) -> some View {
-    HStack(spacing: 4) {
+    ComposerToolbarLayout {
       Button(action: actions.attach) {
         DesignIcon("paperclip").foregroundStyle(glass.secondary).frame(width: 28, height: 28)
       }.composerControl().fixedSize().help("Attach image").accessibilityLabel("Attach image")
@@ -253,7 +253,6 @@ public struct ChatComposer: View {
           .onHover { track(.context, over: $0) }
           .modifier(ComposerAnchor(space: Self.space) { anchors[.context] = $0 })
       }
-      Spacer(minLength: 4)
       ComposerDeliveryControls(
         state: state, hasContent: hasContent, commandDown: commandDown,
         escapeShortcut: !focused && menu == nil && state.editable, submit: submit, stop: stop)
@@ -499,6 +498,55 @@ private struct ComposerDrop: ViewModifier {
       }
     } else {
       content
+    }
+  }
+}
+
+/// Keep the delivery buttons together at the trailing edge. Even the icon-only permission
+/// variant can run out of space in a narrow pane, so wrap when a single row cannot fit.
+private struct ComposerToolbarLayout: Layout {
+  private let rowHeight: CGFloat = 28
+  private let gap: CGFloat = 4
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let frames = frames(subviews, width: proposal.width ?? .infinity)
+    return CGSize(width: frames.map(\.maxX).max() ?? 0, height: frames.last?.maxY ?? 0)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    for (view, frame) in zip(subviews, frames(subviews, width: bounds.width)) {
+      view.place(
+        at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.midY),
+        anchor: .leading, proposal: ProposedViewSize(frame.size))
+    }
+  }
+
+  private func frames(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
+    var widths = subviews.map { $0.sizeThatFits(.unspecified).width }
+    // Try truncating the model label before wrapping. Allow two extra gaps before delivery.
+    let excess = widths.reduce(0, +) + CGFloat(widths.count + 1) * gap - width
+    if excess > 0 {
+      for index in subviews.indices where widths[index] > excess {
+        let proposed = widths[index] - excess
+        if subviews[index].sizeThatFits(.init(width: proposed, height: rowHeight)).width <= proposed {
+          widths[index] = proposed
+          break
+        }
+      }
+    }
+    var x: CGFloat = 0
+    var y: CGFloat = 0
+    return subviews.indices.map { index in
+      let delivery = index == subviews.indices.last
+      let itemWidth = widths[index]
+      if delivery { x += 2 * gap }
+      if x > 0, x + itemWidth > width {
+        x = 0
+        y += rowHeight + gap
+      }
+      if delivery, width.isFinite { x = max(0, width - itemWidth) }
+      defer { x += itemWidth + gap }
+      return CGRect(x: x, y: y, width: itemWidth, height: rowHeight)
     }
   }
 }
