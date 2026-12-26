@@ -40,8 +40,7 @@ public struct ChatCallbacks {
   public var openPath: ((String) -> Void)?
   /// Opens a page the Agent drew, by its file name and title. Nil: it opens over the chat.
   public var openPreview: ((String, String) -> Void)?
-  /// Opens what the message itself holds: its pictures, a diagram or a page. Nil: pictures open over the
-  /// chat, and the others stay in their block.
+  /// Opens what the message itself holds. Without a window, pictures and diagrams open over the chat.
   public var openContent: ((PreviewContent) -> Void)?
   /// Supplied only by hosts with the corresponding command. A child stop
   /// must never fall through to cancellation of the parent turn.

@@ -35,13 +35,10 @@ public struct PreviewSurface: View {
 
   public var body: some View {
     switch content {
-    case .page, .diagram:
-      VisualFrame(
-        html: content.html(isDark: glass.dark) ?? "", zooms: true, ready: { isReady = true },
-        openLink: callbacks.openURL
-      )
-      .opacity(isReady ? 1 : 0)
-      .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: isReady)
+    case .page(let html):
+      frame(ChatDocumentHTML.page(html, dark: glass.dark))
+    case .diagram:
+      frame(content.html(isDark: glass.dark) ?? "")
     case .markdown(let text):
       MarkdownCanvasPreview(text: text, callbacks: callbacks)
     case .pictures(let images, let index):
@@ -49,6 +46,12 @@ public struct PreviewSurface: View {
         ImageLightbox(images: images, callbacks: callbacks, fillsWindow: true, index: index)
       }
     }
+  }
+
+  private func frame(_ html: String) -> some View {
+    VisualFrame(html: html, zooms: true, ready: { isReady = true }, openLink: callbacks.openURL)
+      .opacity(isReady ? 1 : 0)
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: isReady)
   }
 }
 
@@ -59,6 +62,7 @@ private struct MarkdownCanvasPreview: View {
   let callbacks: ChatCallbacks
   @State private var pool = CanvasPagePool(capacity: 1)
   @State private var details = WorkerPanelPresenter()
+  @State private var visuals = VisualPresenter()
 
   private var source: CanvasProjection.Source {
     let item = OrcaChatItem(
@@ -80,6 +84,7 @@ private struct MarkdownCanvasPreview: View {
       entry: entry, details: details
     )
     .environment(\.canvasPagePool, pool)
+    .modifier(VisualOverlays(presenter: visuals))
     .onDisappear { pool.evictAll() }
   }
 }

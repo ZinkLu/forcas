@@ -6,16 +6,32 @@ enum VisualGeometry {
 }
 
 struct VisualTarget: Identifiable {
-  let id: UUID
-  let file: String
-  let title: String
+  enum Source {
+    case page(file: String, title: String)
+    case diagram(String)
+  }
+
+  let id = UUID()
+  let source: Source
   let callbacks: ChatCallbacks
 
-  @MainActor func load() async -> String? {
-    guard ChatMarkdown.validVisualFile(file), let page = await callbacks.readVisual(file),
-      !Task.isCancelled, page.utf8.count <= OrcaVisualImages.longestPage
-    else { return nil }
-    return page
+  var title: String {
+    switch source {
+    case .page(_, let title): title
+    case .diagram: "Diagram"
+    }
+  }
+
+  @MainActor func load() async -> PreviewContent? {
+    switch source {
+    case .page(let file, _):
+      guard ChatMarkdown.validVisualFile(file), let page = await callbacks.readVisual(file),
+        !Task.isCancelled, page.utf8.count <= OrcaVisualImages.longestPage
+      else { return nil }
+      return .page(page)
+    case .diagram(let source):
+      return .diagram(source)
+    }
   }
 }
 
@@ -25,9 +41,17 @@ final class VisualPresenter {
   private(set) var popup: VisualTarget?
 
   func open(_ target: VisualTarget) {
-    if let open = target.callbacks.openPreview {
-      open(target.file, target.title)
-      return
+    switch target.source {
+    case .page(let file, let title):
+      if let open = target.callbacks.openPreview {
+        open(file, title)
+        return
+      }
+    case .diagram(let source):
+      if let open = target.callbacks.openContent {
+        open(.diagram(source))
+        return
+      }
     }
     guard popup == nil else { return }
     popup = target
@@ -94,11 +118,13 @@ private struct VisualPopup: View {
       VisualDocument(target: target)
         .clipShape(.rect(cornerRadius: 12, style: .continuous))
         .glassBox(glass.sheetSubtle, radius: 12, stroke: glass.subtle)
-      HStack(spacing: 8) {
-        Text(verbatim: target.file).font(.chatMono(11)).lineLimit(1).truncationMode(.middle)
-        Spacer(minLength: 0)
-        OpenInOrca(size: .regular, action: target.callbacks.openOrca)
-      }.frame(height: 28)
+      if case .page(let file, _) = target.source {
+        HStack(spacing: 8) {
+          Text(verbatim: file).font(.chatMono(11)).lineLimit(1).truncationMode(.middle)
+          Spacer(minLength: 0)
+          OpenInOrca(size: .regular, action: target.callbacks.openOrca)
+        }.frame(height: 28)
+      }
     }
     .foregroundStyle(glass.secondary).padding(16).glassSurface(.panel)
     .accessibilityAddTraits(.isModal)
@@ -109,13 +135,13 @@ private struct VisualPopup: View {
 
 private struct VisualDocument: View {
   let target: VisualTarget
-  @State private var page: String?
+  @State private var content: PreviewContent?
   @State private var loaded = false
 
   var body: some View {
     ZStack {
-      if let page {
-        VisualFrame(html: page, openLink: target.callbacks.openURL)
+      if let content {
+        PreviewSurface(content, callbacks: target.callbacks)
       } else if loaded {
         VStack(spacing: 8) {
           Image(systemName: "exclamationmark.circle").font(.system(size: 20))
@@ -126,9 +152,9 @@ private struct VisualDocument: View {
       }
     }.frame(maxWidth: .infinity, maxHeight: .infinity)
       .task(id: target.id) {
-        let html = await target.load()
+        let result = await target.load()
         guard !Task.isCancelled else { return }
-        page = html
+        content = result
         loaded = true
       }
   }

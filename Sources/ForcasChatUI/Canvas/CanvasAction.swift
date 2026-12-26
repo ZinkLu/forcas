@@ -47,6 +47,7 @@ enum CanvasAction: Equatable {
   #endif
 
   static let longestMessage = 8 * 1_048_576
+  private static let longestDiagram = 49_152
 
   init?(_ raw: JSONValue) {
     func word(_ key: String, most: Int = 4096) -> String? {
@@ -77,8 +78,7 @@ enum CanvasAction: Equatable {
       if let file = word("file"), ChatMarkdown.validVisualFile(file) {
         result = .openPreview(file: file, title: word("title") ?? file)
       }
-    // As long as Mermaid takes it.
-    case "openDiagram": result = word("text", most: 49_152).map { .openDiagram($0) }
+    case "openDiagram": result = word("text", most: Self.longestDiagram).map { .openDiagram($0) }
     case "openImage": result = word("key").map { .openImage($0) }
     case "openFile": result = word("path").map { .openFile($0) }
     case "openLink":
@@ -100,7 +100,9 @@ enum CanvasAction: Equatable {
     case "asset":
       if let key = word("key"), let kind = raw["kind"]?.stringValue.flatMap(Asset.init) {
         let width = min(2000, max(160, raw["width"]?.doubleValue ?? 640))
-        result = .asset(key: key, kind: kind, text: word("text", most: 262_144), width: width)
+        // The canvas should only offer a clickable snapshot when the same source can be opened.
+        let limit = kind == .mermaid ? Self.longestDiagram : 262_144
+        result = .asset(key: key, kind: kind, text: word("text", most: limit), width: width)
       }
     case "detail": result = item.map { .detail(step: $0) }
     case "rewind": result = item.map { .rewind(item: $0) }

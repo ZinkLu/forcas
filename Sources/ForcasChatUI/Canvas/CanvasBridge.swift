@@ -232,6 +232,8 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   private var loadingIcons: Set<String> = []
   /// Pictures that the page asked for before the chat was connected.
   private var waitingImages: [(key: String, text: String?)] = []
+  /// The page asks only once per diagram. Its debounce can expire while a cached chat is parked.
+  private var parkedDiagrams: [CanvasAction] = []
   /// Pictures that a text names, by the keys of the page.
   private var linkedImages: [String: OrcaChatImage] = [:]
 
@@ -272,6 +274,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 
   private func load() {
     navigationEpoch &+= 1
+    parkedDiagrams = []
     timer?.cancel()
     timer = nil
     curtain?.cancel()
@@ -329,6 +332,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     sentInsets = nil
     extra = []
     waitingImages = []
+    parkedDiagrams = []
     linkedImages = [:]
     readItems = [:]
     readOutputs = [:]
@@ -371,6 +375,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     readOutputs = [:]
     sentIcons = []
     waitingImages = []
+    parkedDiagrams = []
     linkedImages = [:]
     isWaitingForOlder = false
     isPainted = false
@@ -402,6 +407,8 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       if isMenuOpen { closeMenu() }
       flushSoon(immediate: true)
     } else {
+      for request in parkedDiagrams { receive(request) }
+      parkedDiagrams = []
       immediateFlush = true
       flushSoon(immediate: true)
       if !isPainted, isReady { lift(after: Self.patience) }
@@ -690,7 +697,8 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
           picture = await CanvasPicture.thumbnail(data)
         }
       case .mermaid:
-        let snapshot = VisualSnapshotKey(kind: .diagram(text ?? ""), dark: isDark, width: width)
+        guard let text else { break }
+        let snapshot = VisualSnapshotKey(kind: .diagram(text), dark: isDark, width: width)
         if let drawn = await ChatVisualRenderer.shared.render(snapshot) {
           picture = await CanvasPicture.png(drawn.image, size: drawn.size)
         }
@@ -768,6 +776,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       sentIcons = []
       isWaitingForOlder = false
       waitingImages = []
+      parkedDiagrams = []
     }
 
     func webView(
@@ -825,6 +834,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       sentIcons = []
       isWaitingForOlder = false
       waitingImages = []
+      parkedDiagrams = []
       needsFlush = true
       flushSoon(immediate: true)
       if !isBackgrounded { lift(after: Self.patience) }
@@ -850,8 +860,11 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       return
     case .asset(let key, let kind, let text, let width):
       // Assets are requested immediately on commit, before the two-frame `painted` handshake lands.
-      if !isBackgrounded, update != nil, projection != nil {
+      guard update != nil, projection != nil else { return }
+      if !isBackgrounded {
         loadAsset(key, kind, text: text, width: width)
+      } else if kind == .mermaid {
+        parkedDiagrams.append(action)
       }
       return
     #if DEBUG
@@ -904,12 +917,9 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     case .openAgent(let id):
       if projection.agents.contains(id) { update.details(.subagent(id)) }
     case .openPreview(let file, let title):
-      if let open = callbacks.openPreview {
-        open(file, title)
-      } else {
-        update.visuals.open(VisualTarget(id: UUID(), file: file, title: title, callbacks: callbacks))
-      }
-    case .openDiagram(let source): callbacks.openContent?(.diagram(source))
+      update.visuals.open(VisualTarget(source: .page(file: file, title: title), callbacks: callbacks))
+    case .openDiagram(let source):
+      update.visuals.open(VisualTarget(source: .diagram(source), callbacks: callbacks))
     case .openImage(let key):
       let linked = linkedImages[key].map { (images: [$0], index: 0) }
       guard let picture = projection.pictures[key] ?? linked else { return }

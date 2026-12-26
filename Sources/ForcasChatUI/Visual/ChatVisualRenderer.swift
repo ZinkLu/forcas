@@ -31,7 +31,7 @@ struct RenderedVisualSnapshot: Sendable {
   }
 }
 
-/// Shared offscreen headless `WKWebView` renderer for KaTeX equations and Mermaid diagrams.
+/// Shared offscreen `WKWebView` renderer for Mermaid diagrams in Markdown.
 /// Loads bundled scripts once in an opaque-origin, network-denied WebKit host, serializes renders,
 /// snapshots at 2× Retina into a bounded LRU `CGImage` cache, recovers cleanly if WebContent crashes,
 /// and tears down the offscreen host after idle inactivity to bound memory usage.
@@ -316,7 +316,6 @@ final class ChatVisualRenderer: NSObject, WKNavigationDelegate {
       html,body{margin:0;padding:0;width:100%;overflow:hidden}
       body{font:13px/1.45 -apple-system;white-space:pre-wrap;overflow-wrap:anywhere}
       #stage{display:block;width:100%}
-      pre{margin:0;white-space:pre-wrap;font:11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
       svg{display:block;margin:auto;max-width:100%;height:auto}
     </style>
     <div id="stage"></div>
