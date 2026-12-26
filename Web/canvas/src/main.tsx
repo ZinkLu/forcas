@@ -100,7 +100,12 @@ function App() {
     stream = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
-    const f = follow(box.current!, stream.current!, (show) => post({ action: "latest", show }), loadOlderAtTop);
+    const f = follow(
+      box.current!,
+      stream.current!,
+      (show, gap) => post({ action: "latest", show, gap }),
+      loadOlderAtTop,
+    );
     tail.stop = f.stop;
     const glide = createSmoothWheel(box.current!, f.wheelBy);
     wheel = glide;

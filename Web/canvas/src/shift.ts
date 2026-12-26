@@ -36,13 +36,21 @@ export function shift(update: () => void, ms = 220) {
  *  so the scroller moves by the same amount. */
 export function hold(update: () => void) {
   const box = document.querySelector("#scroll")!;
-  const row = [...box.querySelectorAll("[data-row]")].find((r) => r.getBoundingClientRect().bottom > 0);
-  const top = row?.getBoundingClientRect().top ?? 0;
-  const before = box.scrollTop;
+  // The leading stack can be replaced when an earlier page starts the same run of steps.
+  // Keep the other visible rows as anchors in case React unmounts that first one.
+  const anchors = [],
+    height = box.clientHeight;
+  for (const row of box.querySelectorAll("[data-row]")) {
+    const { top, bottom } = row.getBoundingClientRect();
+    if (bottom > 0) anchors.push({ row, top });
+    if (top >= height) break;
+  }
   flushSync(update);
-  // One exact compensation from the pre-insert offset: the anchor row lands on the very same pixel.
-  if (row?.isConnected) {
-    box.scrollTop = before + (row.getBoundingClientRect().top - top);
+  for (const { row, top } of anchors) {
+    if (!row.isConnected) continue;
+    const before = box.scrollTop;
+    box.scrollTop += row.getBoundingClientRect().top - top;
     offsetSmoothWheel(box.scrollTop - before);
+    break;
   }
 }

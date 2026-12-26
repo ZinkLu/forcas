@@ -117,7 +117,7 @@
 | 侧栏 240 pt 和窄栏 36 pt | SwiftUI | 设计已验收，本次不改 |
 | Header 和它的下拉 | SwiftUI | `Sources/Forcas/Workspace/SheetHeader.swift`、`ContextActions.swift`、`PortPopover.swift` |
 | **消息区** | 透明 `WKWebView` + React | 新增 `Sources/ForcasChatUI/Canvas/ChatCanvas.swift`（建议名） |
-| “回到最新”圆钮 | SwiftUI 玻璃 | 盖在画布上面，贴着固定区。画布只报告该不该显示，见 1.4 的 `latest` |
+| “回到最新”圆钮 | SwiftUI 玻璃 | 盖在画布上面，贴着固定区。画布报告显示状态和距末尾的距离，见 1.4 的 `latest` |
 | 输入框、附件、队列、`@` 和 `/` 菜单、输入法 | SwiftUI + AppKit | `Sources/ForcasChatUI/Composer/`，共 2,024 行，保留 |
 | Worker 审批、根任务摘要 | SwiftUI | `Sources/ForcasChatUI/Transcript/WorkerApprovals.swift`、`ChatTasks.swift` |
 | Agent 切换器 | SwiftUI | 新增 `Sources/ForcasChatUI/Composer/HarnessSwitcher.swift` |
@@ -327,13 +327,13 @@ type StepKind = "thought" | "read" | "search" | "edit" | "run" | "web" | "mcp"
 | `openFile` | `path`、`line?` | `openFile` |
 | `openLink` | `url` | `openURL`，只放行 `https`、`http`、`mailto` |
 | `copy` | `text` | `copy` |
-| `loadOlder` | `session` | `earlier` |
+| `loadOlder` | `session` | 向上滚动接近顶部时调用当前会话的 `loadEarlier`。折叠后不足一屏时，向上滚动也能请求上一页 |
 | `asset` | `key`、`kind`（`image`、`mermaid`）、`text?`、`width?` | `loadImage` 或 `ChatVisualRenderer`，结果用 `asset` 发回 |
 | `detail` | `itemId` | `viewDetails`，读取完整输出，再用 `upsert` 补上 `body` |
 | `rewind` | `itemId` | `rewind` |
 | `disclosure` | `key`、`open` | `disclosures`。下次 `reset` 时从 `open` 带回来 |
 | `openOrca` | `itemId` | `openOrca` |
-| `latest` | `show` | 显示或收起原生的“回到最新”圆钮 |
+| `latest` | `show`、`gap` | 显示或收起原生的“回到最新”圆钮，记录离开末尾时的距离。切换会话时保留正在阅读的历史 |
 | `painted` | `session`、`rev` | 切换会话时撤下旧画面 |
 | `resync` | `session` | 重新发一次 `reset` |
 

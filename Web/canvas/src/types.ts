@@ -202,7 +202,7 @@ export type Action =
   | { action: "choose"; itemId: string; choice: string }
   | { action: "disclosure"; key: string; open: boolean }
   | { action: "menu"; open: boolean }
-  | { action: "latest"; show: boolean }
+  | { action: "latest"; show: boolean; gap: number }
   | { action: "painted"; session: string; rev: number }
   | { action: "resync"; session: string };
 

@@ -39,7 +39,7 @@ enum CanvasAction: Equatable {
   case choose(item: String, choice: String)
   case disclosure(key: String, open: Bool)
   case menu(Bool)
-  case latest(Bool)
+  case latest(Bool, gap: Double = 0)
   case painted(session: String, rev: Int)
   case resync(session: String)
   #if DEBUG
@@ -111,7 +111,8 @@ enum CanvasAction: Equatable {
         result = .disclosure(key: key, open: open)
       }
     case "menu": result = raw["open"]?.boolValue.map { .menu($0) }
-    case "latest": result = raw["show"]?.boolValue.map { .latest($0) }
+    case "latest":
+      result = raw["show"]?.boolValue.map { .latest($0, gap: max(0, raw["gap"]?.doubleValue ?? 0)) }
     case "painted":
       if let session = word("session"), let rev = raw["rev"]?.intValue, rev >= 0 {
         result = .painted(session: session, rev: rev)

@@ -32,12 +32,16 @@ struct ChatHistoryWindow {
     }
     for item in items where item.detail.contextClear {
       let position = (item.sequence, item.sequenceIndex)
-      if let floor, position <= floor { continue }
+      if let floor, position < floor { continue }
       floor = position
+      hasOlder = false
+      head = nil
     }
     guard let floor else { return items }
-    hasOlder = false
-    head = nil
+    if let head, head.sequence <= floor.sequence {
+      self.head = nil
+      hasOlder = false
+    }
     return items.filter { ($0.sequence, $0.sequenceIndex) >= floor }
   }
 
@@ -56,21 +60,22 @@ struct ChatHistoryWindow {
     defer { saved.removeAll() }
     let prior = existing.isEmpty ? saved : existing
     let rows = trim(rows, epoch: raw["epoch"]?.stringValue)
-    if let floor {
-      guard let first = rows.first, first.sequence > floor.sequence,
-        prior.contains(where: { $0.id == first.id })
-      else { return rows }
-      let removed = Set(raw["removedItemIds"]?.stringArrayValue ?? [])
-      return prior.filter {
-        ($0.sequence, $0.sequenceIndex) >= floor && $0.sequence < first.sequence && $0.revision >= 0
-          && !removed.contains($0.id)
-      } + rows
-    }
     let first = HistoryAnchor(raw)
-    let more = first != nil && raw["hasOlder"]?.boolValue == true && !Self.containsBoundary(raw)
-    if more, expanded || paused, let head, let first, head.epoch == first.epoch,
-      head.sequence < first.sequence, !prior.isEmpty
-    {
+    // A remembered clear limits the journal, not every later tail. A new visit can start
+    // many pages after that boundary. Only stop paging when we actually reach it.
+    guard let first, first.sequence > (floor?.sequence ?? 0) else {
+      head = nil
+      hasOlder = false
+      expanded = false
+      return rows
+    }
+    let more = raw["hasOlder"]?.boolValue == true && !Self.containsBoundary(raw)
+    let keptBoundary =
+      floor.map { floor in
+        prior.contains { $0.detail.contextClear && ($0.sequence, $0.sequenceIndex) == floor }
+      } ?? false
+    let priorHead = head.map { $0.epoch == first.epoch && $0.sequence < first.sequence } ?? false
+    if more, !prior.isEmpty, keptBoundary || ((expanded || paused) && priorHead) {
       let seen = Set(rows.map(\.id))
       if prior.contains(where: { seen.contains($0.id) }) {
         let removed = Set(raw["removedItemIds"]?.stringArrayValue ?? [])
@@ -90,7 +95,7 @@ struct ChatHistoryWindow {
 
 extension ForcasStore {
   public var canLoadEarlier: Bool {
-    chatReady && activeDraft.history.hasOlder && activeDraft.history.head != nil && !transcriptOnly
+    chatReady && activeDraft.hasEarlier && !transcriptOnly
   }
 
   /// Does not replace the current live cursor, prompt state, latest turn or fence.
@@ -98,9 +103,14 @@ extension ForcasStore {
     guard draft === activeDraft, canLoadEarlier, !draft.loadingEarlier,
       let cursor = draft.history.head, let sid = activeSessionId, let client = transport
     else { return false }
-    draft.loadingEarlier = true
-    defer { draft.loadingEarlier = false }
     let selected = selectionID
+    draft.loadingEarlier = true
+    defer {
+      if selected == selectionID {
+        draft.loadingEarlier = false
+        olderTask = nil
+      }
+    }
     do {
       let read = Task {
         try Task.checkCancellation()
@@ -111,31 +121,37 @@ extension ForcasStore {
           ], timeoutSeconds: 8)
       }
       olderTask = read
-      defer { if selected == selectionID { olderTask = nil } }
       let reply = try await withTaskCancellationHandler {
         try await read.value
       } onCancel: {
         read.cancel()
       }
-      guard selected == selectionID, draft === activeDraft, cursor == draft.history.head,
-        draft.history.floor == nil, !Task.isCancelled
+      guard selected == selectionID, draft === activeDraft, cursor == draft.history.head, !Task.isCancelled
       else { return false }
-      guard let page = reply["page"], page["sessionId"]?.stringValue == sid,
-        page["epoch"]?.stringValue == cursor.epoch
+      guard reply["ok"] != false, let page = reply["page"], page["sessionId"]?.stringValue == sid,
+        page["epoch"]?.stringValue == cursor.epoch,
+        page["direction"] == nil || page["direction"] == "before"
       else { throw OrcaRpcError.invalidResponse }
       let earlier = HistoryAnchor(page)
       if let earlier, earlier.sequence >= cursor.sequence { throw OrcaRpcError.invalidResponse }
       let parsed = OrcaHistoryPage.parse(page)
+      if parsed.hasOlder && earlier == nil { throw OrcaRpcError.invalidResponse }
       let existing = Set(chatItems.map(\.id))
       let prefix = parsed.items.filter { $0.sequence < cursor.sequence && !existing.contains($0.id) }
       draft.history.expanded = true
       draft.history.head = earlier ?? cursor
       draft.history.hasOlder = earlier != nil && parsed.hasOlder && !ChatHistoryWindow.containsBoundary(page)
-      let combined = draft.history.trim(BotStatusReducer.sortChatItems(prefix) + chatItems)
+      // A live revision may already sit before the requested cursor. Merge only
+      // that overlapping range, leaving the rest of a long transcript in place.
+      let overlap = chatItems.prefix { $0.sequence < cursor.sequence }
+      let merged = BotStatusReducer.sortChatItems(prefix + overlap)
+      let combined = draft.history.trim(merged + chatItems.dropFirst(overlap.count))
       lastInstalledPage = nil
       observeSubmissions(page, items: combined)
       chatItems = combined
-      return !prefix.isEmpty
+      // A live batch may have delivered this whole page already. Cursor progress still
+      // completes the read, so the canvas can immediately ask for the next page.
+      return earlier != nil || !prefix.isEmpty
     } catch {
       guard selected == selectionID, draft === activeDraft, !Task.isCancelled else { return false }
       lastErrorMessage = "Couldn’t load earlier messages."

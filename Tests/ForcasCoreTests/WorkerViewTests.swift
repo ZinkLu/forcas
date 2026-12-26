@@ -170,6 +170,71 @@ final class WorkerViewTests: XCTestCase {
 
   private func methods(_ server: PairedServer) async -> [String] { await server.peer.calls.map(\.method) }
 
+  func testWorkerButtonPagesItsOwnHistoryWhileTheTailMoves() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let store = try await opened(rig)
+    let parent = store.activeDraft
+    @Sendable func page(_ range: ClosedRange<Int>) -> JSONValue {
+      let items = range.map { index -> JSONValue in
+        let id = JSONValue.string("worker-\(index)")
+        return [
+          "sequence": .int(Int64(index)), "itemId": id,
+          "body": ["kind": "message", "role": "user", "blocks": [["type": "text", "text": id]]]
+        ]
+      }
+      return [
+        "sessionId": "worker-chat", "epoch": "worker", "items": .array(items),
+        "window": ["oldest": ["epoch": "worker", "sequence": .int(Int64(range.lowerBound))]],
+        "hasOlder": .bool(range.lowerBound > 1), "liveCursor": ["epoch": "worker", "sequence": 7]
+      ]
+    }
+    await rig.east.peer.on("agentSession.history") { params in
+      guard params?["sessionId"] == "worker-chat" else { return Self.page("review-chat", "Parent") }
+      switch params?["cursor"]?["sequence"]?.intValue {
+      case 5: return ["page": page(3...4)]
+      case 3: return ["page": page(2...2)]
+      case 2: return ["page": page(1...1)]
+      default: return ["page": page(5...6)]
+      }
+    }
+    await rig.app.openWorker(try link("chat"), source: rig.east.id)
+    XCTAssertEqual(rig.app.shownSession, "worker-chat")
+    let worker = store.activeDraft
+    XCTAssertFalse(parent === worker)
+    let stale = await store.loadEarlier(for: parent)
+    XCTAssertFalse(stale)
+    XCTAssertTrue(store.canLoadEarlier)
+    await rig.east.peer.setDelay(sessionID: "worker-chat", duration: .milliseconds(150))
+    let read = Task { await store.loadEarlier(for: worker) }
+    try await until { await rig.east.peer.calls.contains { $0.params?["direction"] == "before" } }
+    store.handleChatStreamFrame(
+      ["type": "snapshot", "page": page(6...7)], expectedSessionId: "worker-chat")
+    let loaded = await read.value
+    XCTAssertTrue(loaded)
+    XCTAssertEqual(store.chatItems.map(\.sequence), Array(3...7))
+    await rig.east.peer.setDelay(sessionID: "worker-chat", duration: .zero)
+    // A live revision can already have installed every item in a short older page.
+    store.handleChatStreamFrame(
+      ["type": "batch", "batch": ["items": page(2...2)["items"] ?? []]], expectedSessionId: "worker-chat")
+    let advanced = await store.loadEarlier(for: worker)
+    XCTAssertTrue(advanced, "An advancing cursor is progress even with no new row")
+    XCTAssertTrue(store.canLoadEarlier)
+    let first = await store.loadEarlier(for: worker)
+    XCTAssertTrue(first)
+    XCTAssertFalse(store.canLoadEarlier)
+    XCTAssertEqual(store.presentedRows.map(\.id), (1...7).map { "worker-\($0)" })
+    let calls = await rig.east.peer.calls.filter {
+      $0.method == "agentSession.history" && $0.params?["sessionId"] == "worker-chat"
+    }
+    XCTAssertEqual(calls.map { $0.params?["direction"] }, ["tail", "before", "before", "before"])
+    XCTAssertEqual(calls.compactMap { $0.params?["cursor"]?["sequence"]?.intValue }, [5, 3, 2])
+    XCTAssertEqual(store.batchWindow.cursor?.sequence, 7)
+    await rig.app.closeWorker()
+    XCTAssertTrue(store.activeDraft === parent)
+    XCTAssertEqual(texts(store), ["Parent"])
+  }
+
   func testAWorkersChatReplacesItsParentAndBackRestoresTheDraft() async throws {
     let rig = try await Rig()
     defer { rig.stop() }

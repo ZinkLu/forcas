@@ -101,7 +101,8 @@ export const actionSamplesByKind = /* @ts-actions-start */ {
   },
   "latest": {
     "action": "latest",
-    "show": true
+    "show": true,
+    "gap": 120
   },
   "painted": {
     "action": "painted",

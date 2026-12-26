@@ -12,7 +12,7 @@ export const postDev = (a: DevAction) => dispatch(a);
 type Asset = { src: string; width?: number; height?: number } | null;
 type State = {
   rows: Row[];
-  /** Older turns are drawn when nothing else happens. This many rows still wait. */
+  /** Older turns are drawn in chunks. This many rows still wait. */
   waiting: number;
   older: "none" | "more" | "loading" | "failed";
   /** Read aloud once: a finished answer, or a card that waits for the user. */
@@ -60,29 +60,24 @@ export const store = {
     else opened.delete(key);
     post({ action: "disclosure", key, open });
   },
-  loadOlder: () => {
-    if (state.older === "loading") return;
-    lastOlderAttemptAt = Date.now();
-    set({ older: "loading" });
-    post({ action: "loadOlder", session });
-  },
 };
 
 /** Commits every row still held back by progressive fill so an in-page jump can find and land on it. */
 export function revealWaitingRows() {
   if (!state.waiting) return;
-  clearTimeout(idle);
+  cancelFill();
   flushSync(() => set({ waiting: 0 }));
 }
 
-/** Automatic infinite scroll near the top, silent and guarded. A failed load never retries in a loop:
- *  it needs both a fresh approach to the top (handled by follow) and a cooldown. */
+/** The request itself is the guard. A short page need not move the reader out of the top zone. */
 export function loadOlderAtTop() {
-  if (backgrounded || state.older === "loading") return;
+  if (backgrounded || state.waiting) return;
   if (state.older === "failed") {
     if (Date.now() - lastOlderAttemptAt < 15_000) return;
   } else if (state.older !== "more") return;
-  store.loadOlder();
+  lastOlderAttemptAt = Date.now();
+  set({ older: "loading" });
+  post({ action: "loadOlder", session });
 }
 
 /** How many rows stand before the last `turns` turns. */
@@ -91,14 +86,20 @@ const before = (rows: Row[], end = rows.length) => {
   for (let i = end - 1, turns = 0; i > 0; i--) if (rows[i]!.kind === "user" && ++turns === TURNS) return i;
   return 0;
 };
-let idle = 0;
-const fill = () => {
+let idle: ReturnType<typeof setTimeout> | undefined;
+const cancelFill = () => {
   clearTimeout(idle);
-  if (!state.waiting) return;
+  idle = undefined;
+};
+const fill = () => {
+  // Swift can stream every 60 ms. Never postpone an already scheduled chunk on the next batch.
+  if (idle !== undefined || !state.waiting) return;
   idle = setTimeout(() => {
+    idle = undefined;
+    if (backgrounded || !state.waiting) return;
     hold(() => set({ waiting: before(state.rows, state.waiting) }));
     fill();
-  }, 80) as unknown as number;
+  }, 80);
 };
 
 const place = (list: Row[], row: Row, after?: string) => {
@@ -207,6 +208,7 @@ export function apply(m: Batch, tail: Tail) {
   // CSS transition, so the stream is already at its true height when its scroll anchor is settled.
   if (inset) tail.insets?.(inset.top, inset.bottom, !!reset || layoutChanged);
   if (reset) {
+    cancelFill();
     opened = new Set(reset.open);
     if (m.session !== session) [assets, wanted] = [new Map(), new Set()];
     tail.snap();
@@ -217,6 +219,8 @@ export function apply(m: Batch, tail: Tail) {
   rev = m.rev;
 
   const target = m.ops.find((o) => o.op === "reveal" || o.op === "focus");
+  // Swift cancels the outgoing session's read. The pooled page must not wake up still waiting for it.
+  if (nextBackground && older === "loading") older = "more";
   if (target && "id" in target && next.findIndex((r) => r.id === target.id) < waiting) waiting = 0;
   const notify = () => set({ rows: next, waiting, older, theme, said: reset ? "" : said || state.said });
   const { rows } = state;
@@ -241,8 +245,7 @@ export function apply(m: Batch, tail: Tail) {
     backgrounded = nextBackground;
     document.documentElement.dataset.motion = backgrounded || motionPaused ? "off" : "";
     if (backgrounded) {
-      clearTimeout(idle);
-      idle = 0;
+      cancelFill();
       tail.suspend?.();
     } else {
       tail.resume?.();

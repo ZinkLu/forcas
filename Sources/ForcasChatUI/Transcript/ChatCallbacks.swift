@@ -27,6 +27,8 @@ public struct ChatCallbacks {
   public var submissionProblems: [String: String] = [:]
   /// Loads an older page of history for the canvas. False: nothing could be read.
   public var loadEarlier: (() async -> Bool)?
+  /// Distance from the end when the reader left it. The canvas owns the exact position.
+  public var readingOffset: Binding<Double?>?
   /// Takes what closes the menu or card that is open in the canvas, and nil once it is closed.
   public var menuChanged: ((@MainActor () -> Void)?) -> Void = { _ in }
   public var openFile: ((String) -> Void)?
