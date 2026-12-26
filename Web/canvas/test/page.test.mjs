@@ -192,6 +192,64 @@ describe("messages from Swift", { concurrency: 6 }, () => {
     assert.match(await page.innerText("[data-id=reply-1]"), /Answered ·\s*Clean dead code/);
     assert.match(await page.innerText("[data-id=reply-1]"), /Yes, ship it/);
   });
+  on("repeated item updates in one activity run show only the newest card per item when collapsed", async (page) => {
+    await page.reset([
+      stack("s-run", { steps: steps.slice(0, 1) }),
+      {
+        kind: "card",
+        id: "item-1-planned",
+        name: "bot-item-note",
+        title: "Item",
+        number: 42,
+        lines: [],
+        entries: [{ number: 42, title: "Fix duplicate cards", status: "Planned" }],
+      },
+      {
+        kind: "card",
+        id: "item-2-working",
+        name: "bot-item-note",
+        title: "Item",
+        number: 43,
+        lines: [],
+        entries: [{ number: 43, title: "Keep other item visible", status: "In Progress" }],
+      },
+      {
+        kind: "card",
+        id: "item-1-working",
+        name: "bot-item-note",
+        title: "Item",
+        number: 42,
+        lines: [],
+        entries: [{ number: 42, title: "Fix duplicate cards", status: "In Progress" }],
+      },
+      {
+        kind: "card",
+        id: "item-1-done",
+        name: "bot-item-note",
+        title: "Item",
+        number: 42,
+        lines: [],
+        entries: [
+          { number: 42, title: "Fix duplicate cards", status: "Done", comment: "Merged" },
+          { number: 42, title: "Fix duplicate cards", status: "Done", comment: "Verified" },
+        ],
+      },
+    ]);
+    // Collapsed: only the newest card per item (#43 In Progress and #42 Done) hangs visibly below the strip.
+    assert.equal(await page.$("[data-id=item-1-planned]"), null);
+    assert.equal(await page.$("[data-id=item-1-working]"), null);
+    assert.ok(await page.$("[data-id=item-2-working]"));
+    assert.ok(await page.$("[data-id=item-1-done]"));
+    // Expanding the winning card renders defensive multi-entry same-number rows without key warnings.
+    await page.click("[data-id=item-1-done] button");
+    assert.match(await page.innerText("[data-id=item-1-done]"), /Merged/);
+    assert.match(await page.innerText("[data-id=item-1-done]"), /Verified/);
+    // Expanding the activity strip reveals earlier transitions in chronological order.
+    await page.click("[data-id=s-run] button[aria-expanded=false]");
+    await settle(page);
+    assert.ok(await page.$("[data-id=item-1-planned]"));
+    assert.ok(await page.$("[data-id=item-1-working]"));
+  });
   on("an old batch is dropped, a gap asks for everything again", async (page) => {
     await page.reset([user("a")]);
     await page.raw({ session: "s", rev: 0, ops: [{ op: "remove", id: "a" }] });

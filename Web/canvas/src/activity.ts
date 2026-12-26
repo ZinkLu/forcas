@@ -2,7 +2,7 @@ import { isFailedCard, isItemUpdate, isLinked, messageKind } from "./activityPol
 import { receiptIcon } from "./DecisionCard";
 import { cardIcon, type EventIcon } from "./StepGlyph";
 import type { Step, Strip } from "./steps";
-import type { Row } from "./types";
+import type { Card, Row } from "./types";
 
 export type Entry = Step & { row?: Row; glyph?: EventIcon; folded?: boolean; ms?: number };
 export type Timeline = Omit<Strip, "steps"> & { steps: Entry[] };
@@ -63,10 +63,33 @@ function entry(row: Row): Entry {
   }
 }
 
+function itemUpdateNumbers(card: Card): number[] {
+  if (card.entries?.length) {
+    return [...new Set(card.entries.map((e) => e.number))];
+  }
+  if (card.number !== undefined) return [card.number];
+  const match = /^#(\d+)\b/.exec(card.title);
+  return match ? [Number(match[1])] : [];
+}
+
 export function timeline(rows: Row[]): Timeline {
   const steps = rows.flatMap<Entry>((r) =>
     r.kind === "stack" ? r.steps.map((x) => (x.state === "running" ? { ...x, ms: r.ms } : x)) : [entry(r)],
   );
+  // Within one uninterrupted activity run, keep only the newest visible card per item below the
+  // collapsed strip; earlier transitions on the same item remain visible when the strip is opened.
+  const seenItems = new Set<number>();
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const step = steps[i]!;
+    if (step.folded || !step.row || step.row.kind !== "card" || !isItemUpdate(step.row)) continue;
+    const numbers = itemUpdateNumbers(step.row);
+    if (!numbers.length) continue;
+    if (numbers.every((n) => seenItems.has(n))) {
+      steps[i] = { ...step, folded: true };
+    } else {
+      for (const n of numbers) seenItems.add(n);
+    }
+  }
   const summary = steps.length + (steps.length === 1 ? " step" : " steps");
   const head = rows[0]!;
   const id = head.kind === "stack" ? head.id : `activity:${head.id}`;

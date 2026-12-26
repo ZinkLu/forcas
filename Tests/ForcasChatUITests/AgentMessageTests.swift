@@ -195,4 +195,65 @@ final class AgentMessageTests: XCTestCase {
     XCTAssertEqual(part.label, "Agent mail")
   }
 
+  func testJoinLinksBridgesActivityStacksAndMixedThreadTurnScopes() throws {
+    // Orca writes `agent-start` with `thread` scope and `bot-item-note` (`by: bot`) with `turn` scope,
+    // often separated by an ActivityStack placeholder or another non-ask item note.
+    let threadStart = ChatRow(
+      item: try XCTUnwrap(
+        OrcaChatItem.parse([
+          "itemId": "start-thread", "observedAt": 25,
+          "turnScope": ["kind": "thread"],
+          "body": [
+            "kind": "agent-start", "dispatchId": "d", "task": "Investigate issue #17",
+            "worker": AgentFixtures.sender
+          ]
+        ])))
+    let stackPlaceholder = ChatRow(
+      item: OrcaChatItem(
+        itemId: "stack:tool1", sequence: 2, observedAt: 26, kind: .systemNote(text: "Activity"),
+        scope: OrcaChatScope(["turnScope": ["kind": "turn", "turnItemId": "turn1"]])))
+    let statusNote = try AgentFixtures.row(
+      [
+        "kind": "bot-item-note", "by": "bot", "noteId": "n-status",
+        "entries": [
+          [
+            "uid": "u", "number": 17, "title": "Verify the worker protocol", "status": "working",
+            "event": "status"
+          ]
+        ]
+      ], "note-status", turn: "turn1")
+    let turnLink = try AgentFixtures.row(
+      [
+        "kind": "bot-item-note", "by": "bot", "noteId": "n-link",
+        "entries": [
+          [
+            "uid": "u", "number": 17, "title": "Verify the worker protocol", "status": "working",
+            "event": "linked", "refs": ["dispatch:d"]
+          ]
+        ]
+      ], "note-link", turn: "turn1")
+
+    let joined = ChatRow.sections([threadStart, stackPlaceholder, statusNote, turnLink])
+    XCTAssertEqual(joined.map(\.id), ["start-thread", "stack:tool1", "note-status"])
+    XCTAssertEqual(joined.first?.agentItems.map(\.number), [17])
+
+    // Mixed `[linked, status]` write attaches the item chip to `agent-start` AND keeps its status row.
+    let mixedNote = try AgentFixtures.row(
+      [
+        "kind": "bot-item-note", "by": "bot", "noteId": "n-mixed",
+        "entries": [
+          [
+            "uid": "u", "number": 17, "title": "Verify the worker protocol", "status": "working",
+            "event": "linked", "refs": ["dispatch:d"]
+          ],
+          [
+            "uid": "u", "number": 17, "title": "Verify the worker protocol", "status": "working",
+            "event": "status"
+          ]
+        ]
+      ], "note-mixed", turn: "turn1")
+    let joinedMixed = ChatRow.sections([threadStart, stackPlaceholder, mixedNote])
+    XCTAssertEqual(joinedMixed.map(\.id), ["start-thread", "stack:tool1", "note-mixed"])
+    XCTAssertEqual(joinedMixed.first?.agentItems.map(\.number), [17])
+  }
 }

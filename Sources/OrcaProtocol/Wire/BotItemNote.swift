@@ -56,6 +56,26 @@ public struct BotItemNote: Equatable, Sendable {
         question = nil
       }
     }
+
+    private init(
+      uid: String, number: Int, title: String, status: String, event: Event, refs: [String],
+      text: String?, question: Question?
+    ) {
+      self.uid = uid
+      self.number = number
+      self.title = title
+      self.status = status
+      self.event = event
+      self.refs = refs
+      self.text = text
+      self.question = question
+    }
+
+    fileprivate func withText(_ text: String?) -> Self {
+      Self(
+        uid: uid, number: number, title: title, status: status, event: event, refs: refs,
+        text: text, question: question)
+    }
   }
 
   public let noteId: String?
@@ -97,6 +117,66 @@ public struct BotItemNote: Equatable, Sendable {
     let prefix = "dispatch:"
     guard refs.allSatisfy({ $0.hasPrefix(prefix) && $0.count > prefix.count }) else { return nil }
     return refs.map { String($0.dropFirst(prefix.count)) }
+  }
+
+  /// True only for this chat's own bot creating an item or changing its status (matches Orca's `isAgentOwnItemStatusNote`).
+  public var isAgentOwnStatusNote: Bool {
+    by == .bot && entries.contains { $0.event == .made || $0.event == .status }
+  }
+
+  /// True when this note should stay visible in the chat transcript (matches Orca's `keepsNote`).
+  public var isKeptInChat: Bool {
+    !questions.isEmpty || isAgentOwnStatusNote
+  }
+
+  /// Each item whose creation or status this note recorded, deduplicated by `uid` in first-seen order
+  /// with its latest state and latest non-empty comment/note (matches Orca's `botItemNoteStatusItems`).
+  public var statusItems: [Entry] {
+    var order: [String] = []
+    var statusUids = Set<String>()
+    var latest: [String: Entry] = [:]
+    var latestText: [String: String] = [:]
+    for entry in entries {
+      if entry.event == .made || entry.event == .status, statusUids.insert(entry.uid).inserted {
+        order.append(entry.uid)
+      }
+      if let text = entry.text, !text.isEmpty { latestText[entry.uid] = text }
+      latest[entry.uid] = entry
+    }
+    return order.compactMap { uid in
+      latest[uid]?.withText(latest[uid]?.text ?? latestText[uid])
+    }
+  }
+
+  /// All entries deduplicated by `uid` in first-seen order, keeping each item's latest state and text.
+  public var coalescedEntries: [Entry] {
+    var order: [String] = []
+    var seen = Set<String>()
+    var latest: [String: Entry] = [:]
+    var latestText: [String: String] = [:]
+    for entry in entries {
+      if seen.insert(entry.uid).inserted { order.append(entry.uid) }
+      if let text = entry.text, !text.isEmpty { latestText[entry.uid] = text }
+      latest[entry.uid] = entry
+    }
+    return order.compactMap { uid in
+      latest[uid]?.withText(latest[uid]?.text ?? latestText[uid])
+    }
+  }
+
+  /// All worker dispatch IDs linked by this chat's bot in this note, including mixed `[linked, status]` writes.
+  public var dispatchLinks: [String] {
+    guard by == .bot else { return [] }
+    let prefix = "dispatch:"
+    var seen = Set<String>()
+    var ids: [String] = []
+    for entry in entries where entry.event == .linked {
+      for ref in entry.refs where ref.hasPrefix(prefix) && ref.count > prefix.count {
+        let id = String(ref.dropFirst(prefix.count))
+        if seen.insert(id).inserted { ids.append(id) }
+      }
+    }
+    return ids
   }
 }
 

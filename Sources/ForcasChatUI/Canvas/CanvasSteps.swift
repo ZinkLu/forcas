@@ -374,31 +374,45 @@ extension CanvasProjection {
           text: part.body,
           subject: part.subject,
           payload: part.payload,
-          fromAddress: part.link?.address,
+          fromAddress: part.link?.address ?? (part.isItemMail ? "orca:items" : nil),
           ownerSourced: part.ownerSourced
         )
       }
-      if parsedReplies.contains(where: { !$0.isEmpty }) {
+      let suppressNonReplyItemMail = waiting == nil
+      let hasReplies = parsedReplies.contains { !$0.isEmpty }
+      let hasSuppressedItemMail =
+        suppressNonReplyItemMail
+        && zip(parts, parsedReplies).contains { $0.isItemMail && $1.isEmpty }
+
+      if hasReplies || hasSuppressedItemMail {
+        var kept: [(part: AgentMessagePart, replies: [OwnerItemReply])] = []
+        for (part, replies) in zip(parts, parsedReplies) {
+          if replies.isEmpty, suppressNonReplyItemMail, part.isItemMail { continue }
+          kept.append((part, replies))
+        }
+        guard !kept.isEmpty else { return [] }
+        if !hasReplies {
+          return reportRow(kept.map(\.part), row: row, items: items, waiting: waiting, queued: queued)
+        }
         var rows: [CanvasRow] = []
         let rowTime = time(row.item)
         let rowImages = gallery(waiting?.images ?? row.images, of: row.id)
-        for (index, part) in parts.enumerated() {
-          let isLast = index == parts.count - 1
+        for (index, entry) in kept.enumerated() {
+          let isLast = index == kept.count - 1
           let partId = isLast ? row.id : "\(row.id)#mail\(index)"
-          let replies = parsedReplies[index]
-          if !replies.isEmpty {
+          if !entry.replies.isEmpty {
             rows.append(
               contentsOf: ownerReplyRows(
-                replies,
+                entry.replies,
                 id: partId,
                 time: isLast ? rowTime : nil,
                 images: isLast ? rowImages : [],
                 queue: isLast ? waiting?.buttons : nil
               ))
           } else {
-            let badge = isLast && waiting != nil ? queued : (part.start ? nil : part.badge)
+            let badge = isLast && waiting != nil ? queued : (entry.part.start ? nil : entry.part.badge)
             var values = JSONValue.fields(
-              fields(part, items: items, time: isLast ? rowTime : nil, badge: badge))
+              fields(entry.part, items: items, time: isLast ? rowTime : nil, badge: badge))
             values["chips"] = .array([])
             values["older"] = .array([])
             if isLast {
@@ -412,6 +426,14 @@ extension CanvasProjection {
       }
     }
 
+    return reportRow(parts, row: row, items: items, waiting: waiting, queued: queued)
+  }
+
+  private mutating func reportRow(
+    _ parts: [AgentMessagePart], row: ChatRow, items: [BotItemNote.Entry],
+    waiting: (images: [OrcaChatImage], buttons: [JSONValue])?, queued: WorkerBadge
+  ) -> [CanvasRow] {
+    guard let latest = parts.last else { return [] }
     let older = parts.dropLast().reversed().map { part in
       JSONValue.record(fields(part, items: items, time: nil, badge: part.start ? nil : part.badge))
     }
@@ -532,11 +554,27 @@ extension CanvasProjection {
     let structuredEntries: [JSONValue]
     let singleItemNumber: Int?
     if name == "bot-item-note" {
-      let parsed: [(number: Int, json: JSONValue)] = (body?["entries"]?.arrayValue?.prefix(100) ?? [])
-        .compactMap { entry in
+      let entries: [(number: Int, json: JSONValue)]
+      if let note = raw.flatMap(BotItemNote.init) {
+        let list = note.isAgentOwnStatusNote ? note.statusItems : note.coalescedEntries
+        entries = list.map { entry in
+          let record: JSONValue = .record([
+            "number": .int(Int64(entry.number)),
+            "title": .string(entry.title),
+            "status": .string(Self.itemStatusLabel(entry.status)),
+            "comment": .words(entry.text)
+          ])
+          return (entry.number, record)
+        }
+      } else {
+        var seen = Set<String>()
+        var parsed: [(number: Int, json: JSONValue)] = []
+        for entry in (body?["entries"]?.arrayValue?.prefix(100) ?? []).reversed() {
           guard let number = entry["number"]?.intValue, let title = entry["title"]?.stringValue,
             let rawStatus = entry["status"]?.stringValue, !rawStatus.isEmpty
-          else { return nil }
+          else { continue }
+          let key = Self.nonEmpty(entry["uid"]) ?? "#\(number)"
+          guard seen.insert(key).inserted else { continue }
           let comment = entry["note"]?.stringValue ?? entry["text"]?.stringValue
           let record: JSONValue = .record([
             "number": .int(Int64(number)),
@@ -544,10 +582,12 @@ extension CanvasProjection {
             "status": .string(Self.itemStatusLabel(rawStatus)),
             "comment": .words(comment)
           ])
-          return (number, record)
+          parsed.append((number, record))
         }
-      structuredEntries = parsed.map(\.json)
-      singleItemNumber = parsed.count == 1 ? parsed[0].number : nil
+        entries = parsed.reversed()
+      }
+      structuredEntries = entries.map(\.json)
+      singleItemNumber = entries.count == 1 ? entries[0].number : nil
     } else {
       structuredEntries = []
       singleItemNumber = nil

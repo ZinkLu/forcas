@@ -48,4 +48,113 @@ final class BotItemNoteTests: XCTestCase {
     let unrelated = OrcaChatCard("bot-item-note", ["by": "bot", "entries": [legacy]])
     XCTAssertEqual(BotItemNote(unrelated)?.questions, [])
   }
+
+  func testStatusPredicatesCoalescingAndDispatchLinks() throws {
+    // Multi-event single write on one item (`edited` + `commented` + `status`) coalesces to 1 entry.
+    let multiWrite = OrcaChatCard(
+      "bot-item-note",
+      [
+        "by": "bot",
+        "entries": [
+          ["uid": "u1", "number": 42, "title": "Old title", "status": "planned", "event": "edited"],
+          [
+            "uid": "u1", "number": 42, "title": "New title", "status": "working", "event": "commented",
+            "text": "Starting work"
+          ],
+          ["uid": "u1", "number": 42, "title": "New title", "status": "working", "event": "status"],
+          [
+            "uid": "u2", "number": 43, "title": "Plain note", "status": "working", "event": "commented",
+            "text": "Ignored from statusItems"
+          ]
+        ]
+      ])
+    let parsedMulti = try XCTUnwrap(BotItemNote(multiWrite))
+    XCTAssertTrue(parsedMulti.isAgentOwnStatusNote)
+    XCTAssertTrue(parsedMulti.isKeptInChat)
+    XCTAssertEqual(parsedMulti.statusItems.count, 1)
+    XCTAssertEqual(parsedMulti.statusItems[0].uid, "u1")
+    XCTAssertEqual(parsedMulti.statusItems[0].number, 42)
+    XCTAssertEqual(parsedMulti.statusItems[0].title, "New title")
+    XCTAssertEqual(parsedMulti.statusItems[0].status, "working")
+    XCTAssertEqual(parsedMulti.statusItems[0].text, "Starting work")
+    XCTAssertEqual(parsedMulti.coalescedEntries.map(\.uid), ["u1", "u2"])
+
+    // Mixed `[linked, status]` write from `linkStartedWorker` exposes `dispatchLinks` and status.
+    let mixedLink = OrcaChatCard(
+      "bot-item-note",
+      [
+        "by": "bot",
+        "entries": [
+          [
+            "uid": "u1", "number": 42, "title": "Fix bug", "status": "working", "event": "linked",
+            "refs": ["dispatch:d1", "pr:org/repo#9"]
+          ],
+          ["uid": "u1", "number": 42, "title": "Fix bug", "status": "working", "event": "status"]
+        ]
+      ])
+    let parsedMixed = try XCTUnwrap(BotItemNote(mixedLink))
+    XCTAssertNil(parsedMixed.linkedDispatches)
+    XCTAssertEqual(parsedMixed.dispatchLinks, ["d1"])
+    XCTAssertTrue(parsedMixed.isAgentOwnStatusNote)
+    XCTAssertEqual(parsedMixed.statusItems.count, 1)
+
+    // Non-status bot notes and non-bot status notes are not kept in chat.
+    let commentOnly = try XCTUnwrap(
+      BotItemNote(
+        OrcaChatCard(
+          "bot-item-note",
+          [
+            "by": "bot",
+            "entries": [
+              [
+                "uid": "u1", "number": 42, "title": "Fix bug", "status": "working", "event": "commented",
+                "text": "Progress update"
+              ]
+            ]
+          ])))
+    XCTAssertFalse(commentOnly.isAgentOwnStatusNote)
+    XCTAssertFalse(commentOnly.isKeptInChat)
+    XCTAssertTrue(commentOnly.statusItems.isEmpty)
+
+    let ownerMove = try XCTUnwrap(
+      BotItemNote(
+        OrcaChatCard(
+          "bot-item-note",
+          [
+            "by": "owner",
+            "entries": [
+              ["uid": "u1", "number": 42, "title": "Fix bug", "status": "done", "event": "status"]
+            ]
+          ])))
+    XCTAssertFalse(ownerMove.isAgentOwnStatusNote)
+    XCTAssertFalse(ownerMove.isKeptInChat)
+    XCTAssertEqual(ownerMove.dispatchLinks, [])
+  }
+
+  func testAgentMessageSourceDetectsBotItemMail() throws {
+    let itemMail = try XCTUnwrap(
+      AgentMessageSource([
+        "kind": "agent",
+        "senders": [["name": "ORCA:ITEMS", "party": ["address": "orca:items"]]],
+        "orchestration": [
+          "message": "mail-notice", "mailbox": "orca_session_id:s1",
+          "messages": [["messageId": "msg_item_e1", "runId": "r1", "from": "orca:items"]]
+        ]
+      ]))
+    XCTAssertTrue(itemMail.isBotItemMail)
+
+    let mixedMail = try XCTUnwrap(
+      AgentMessageSource([
+        "kind": "agent",
+        "senders": [["name": "Atlas", "party": ["address": "dispatch:d1"]]],
+        "orchestration": [
+          "message": "mail-notice", "mailbox": "orca_session_id:s1",
+          "messages": [
+            ["messageId": "msg_item_e1", "runId": "r1", "from": "orca:items"],
+            ["messageId": "msg_2", "runId": "r1", "from": "dispatch:d1"]
+          ]
+        ]
+      ]))
+    XCTAssertFalse(mixedMail.isBotItemMail)
+  }
 }

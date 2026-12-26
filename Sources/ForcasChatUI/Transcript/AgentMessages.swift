@@ -18,6 +18,7 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
   let reportName: String?
   let shortened: Bool
   let ownerSourced: Bool?
+  let isItemMail: Bool
 
   /// Use only a linked Bot item number. Dispatch and message identifiers are opaque.
   func sourceLabel(items: [BotItemNote.Entry]) -> String {
@@ -55,7 +56,7 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
           id: part.id, name: part.name, agent: shared, label: part.label, start: part.start,
           subject: part.subject, body: part.body, payload: part.payload, badge: part.badge,
           link: part.link, report: part.report, reportName: part.reportName, shortened: part.shortened,
-          ownerSourced: part.ownerSourced)
+          ownerSourced: part.ownerSourced, isItemMail: part.isItemMail)
       }
     }
     return resolved
@@ -120,7 +121,8 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
           body: start.task, payload: nil, badge: worker.map(WorkerBadge.session),
           link: start.dispatchId.flatMap { WorkerLink(dispatch: $0) }
             ?? sender.party.flatMap { WorkerLink(address: $0.address) },
-          report: nil, reportName: nil, shortened: item.detail.shortened, ownerSourced: nil)
+          report: nil, reportName: nil, shortened: item.detail.shortened, ownerSourced: nil,
+          isItemMail: false)
       ]
     }
     guard let source = item.detail.agentSource else { return [] }
@@ -188,7 +190,7 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
             subject: fields.subject, body: fields.body ?? "", payload: fields.payload, badge: badge,
             link: sender?.party.flatMap { WorkerLink(address: $0.address, messageIds: [member.messageId]) },
             report: validResult ? dispatch : nil, reportName: reportName, shortened: shortened,
-            ownerSourced: member.explicitOwnerSourced))
+            ownerSourced: member.explicitOwnerSourced, isItemMail: member.from == "orca:items"))
       }
       if !parts.isEmpty { return parts }
     }
@@ -216,7 +218,8 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
         link: sender?.party.flatMap {
           WorkerLink(address: $0.address, messageIds: source.mail?.messages.map(\.messageId) ?? [])
         },
-        report: nil, reportName: nil, shortened: shortened, ownerSourced: nil)
+        report: nil, reportName: nil, shortened: shortened, ownerSourced: nil,
+        isItemMail: source.isBotItemMail)
     ]
   }
 
@@ -305,8 +308,27 @@ enum AgentTranscript {
     return result
   }
 
-  /// Only remove a link-only note if every reference has a matching start in the same turn
-  /// or directly beside it. Mixed notes and notes from other chats always retain their own row.
+  /// Non-conversational rows that may sit between an `agent-start` and its async worker-link note
+  /// (which Orca records with `thread` vs `turn` scopes respectively).
+  private static func isTransparentBetween(_ row: ChatRow) -> Bool {
+    let item = row.item
+    if item.id.hasPrefix("stack:") { return true }
+    if let card = item.card, let note = BotItemNote(card), note.questions.isEmpty {
+      return true
+    }
+    if case .turn(_, let state, _) = item.annotation, state == "running" {
+      return true
+    }
+    switch ChatBlockRegistry.resolve(item) {
+    case .tool, .thinking, .diff, .tasks: return true
+    default: return false
+    }
+  }
+
+  /// Attach worker-link item chips to matching `agent-start` rows across intervening activity rows
+  /// (`stack`, tool/thinking steps, or non-ask `bot-item-note` rows). Only pure-link notes where
+  /// every referenced dispatch matches are hidden here; mixed `[linked, status]` notes keep their
+  /// status row while still attaching their item chip.
   private static func joinLinks(_ rows: [ChatRow]) -> [ChatRow] {
     var starts: [String: [Int]] = [:]
     var notes: [(Int, BotItemNote)] = []
@@ -314,7 +336,7 @@ enum AgentTranscript {
       guard let card = row.item.card, row.images.isEmpty else { continue }
       if let id = AgentStart(card)?.dispatchId {
         starts[id, default: []].append(index)
-      } else if let note = BotItemNote(card), note.linkedDispatches != nil {
+      } else if let note = BotItemNote(card), !note.dispatchLinks.isEmpty {
         notes.append((index, note))
       }
     }
@@ -322,26 +344,36 @@ enum AgentTranscript {
     var result = rows
     var hidden = Set<Int>()
     for (index, note) in notes {
-      guard let ids = note.linkedDispatches else { continue }
+      let pureIds = note.linkedDispatches
+      let ids = pureIds ?? note.dispatchLinks
       let scope = rows[index].item.scope
       let matches = ids.compactMap { id -> (String, Int)? in
         guard
-          let position = starts[id]?.first(where: {
-            let candidate = rows[$0].item.scope
-            return scope.agent == candidate.agent && scope.attempt == candidate.attempt
-              && (abs(index - $0) == 1 || scope.turn != nil && scope.turn == candidate.turn)
+          let position = starts[id]?.first(where: { candidateIndex in
+            let candidate = rows[candidateIndex].item.scope
+            guard scope.agent == candidate.agent && scope.attempt == candidate.attempt else {
+              return false
+            }
+            if scope.turn != nil && scope.turn == candidate.turn { return true }
+            let low = min(index, candidateIndex)
+            let high = max(index, candidateIndex)
+            return ((low + 1)..<high).allSatisfy { isTransparentBetween(rows[$0]) }
           })
         else { return nil }
         return (id, position)
       }
-      guard matches.count == ids.count else { continue }
+      if pureIds != nil {
+        guard matches.count == ids.count else { continue }
+      } else if matches.isEmpty {
+        continue
+      }
       for (id, position) in matches {
-        for entry in note.entries where entry.refs.contains("dispatch:" + id) {
+        for entry in note.entries where entry.event == .linked && entry.refs.contains("dispatch:" + id) {
           result[position].agentItems.removeAll { $0.uid == entry.uid }
           result[position].agentItems.append(entry)
         }
       }
-      hidden.insert(index)
+      if pureIds != nil { hidden.insert(index) }
     }
     return result.indices.compactMap { hidden.contains($0) ? nil : result[$0] }
   }
