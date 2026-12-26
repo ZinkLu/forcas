@@ -281,6 +281,48 @@ final class BotItemsTests: XCTestCase {
       ["Needs You", "In Progress", "Waiting", "Planned", "Done", "Canceled"])
   }
 
+  func testAnItemDecodesItsLinkedChatAndSupportsStatusAndSnoozeWrites() async throws {
+    let raw: JSONValue = [
+      "uid": "u1", "number": 12, "title": "Ship the scroll fix", "status": "working",
+      "chat": ["id": "chat-release", "kind": "chat", "title": "Release prep"]
+    ]
+    let item = try XCTUnwrap(BotItem(raw))
+    XCTAssertEqual(item.chat, .init(id: "chat-release", kind: .chat, title: "Release prep", gone: false))
+
+    let transport = CompanionRPCFixture([
+      "bots.items.owner.status": [[:], [:], [:]],
+      "bots.items.owner.snooze": [[:], [:]]
+    ])
+    let client = BotItemsClient(transport)
+    try await client.setStatus(.done, of: "u1", bot: "b")
+    try await client.setStatus(.canceled, of: "u1", bot: "b", cancelWithoutReason: false)
+    try await client.setStatus(.waiting, of: "u1", bot: "b", note: "CI")
+    try await client.snooze(
+      "u1", othersLastEventId: "e41", until: Date(timeIntervalSince1970: 1_766_400), bot: "b")
+    try await client.snooze("u1", othersLastEventId: "e41", until: nil, bot: "b")
+
+    let calls = await transport.calls
+    XCTAssertEqual(
+      calls.map(\.method),
+      [
+        "bots.items.owner.status", "bots.items.owner.status", "bots.items.owner.status",
+        "bots.items.owner.snooze", "bots.items.owner.snooze"
+      ])
+    XCTAssertEqual(calls[0].params, ["botId": "b", "items": ["u1"], "status": "done"])
+    XCTAssertEqual(
+      calls[1].params, ["botId": "b", "items": ["u1"], "status": "canceled", "reason": "Canceled"])
+    XCTAssertEqual(calls[2].params, ["botId": "b", "items": ["u1"], "status": "waiting", "note": "CI"])
+    XCTAssertEqual(
+      calls[3].params,
+      [
+        "botId": "b", "items": [["item": "u1", "othersLastEventId": "e41"]],
+        "until": 1_766_400_000
+      ])
+    XCTAssertEqual(
+      calls[4].params,
+      ["botId": "b", "items": [["item": "u1", "othersLastEventId": "e41"]], "until": .null])
+  }
+
   func testAnsweringNeedsAPairedConnectionAndANewEnoughHost() {
     func access(_ flags: [JSONValue], paired: Bool = true) -> BotItemAccess {
       BotItemAccess(OrcaHostCapabilities(status: ["capabilities": .array(flags)]), paired: paired)

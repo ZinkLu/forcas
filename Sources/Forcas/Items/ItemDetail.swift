@@ -19,6 +19,7 @@ struct ItemDetail: View {
   /// The question that got the last answer from here.
   @State private var answered: BotItemQuestion?
   @State private var hoveredBack = false
+  @State private var statusFrame: CGRect = .zero
   @Environment(\.glassPalette) private var glass
 
   private var items: BotItemsStore { source.session.botItems }
@@ -32,7 +33,8 @@ struct ItemDetail: View {
         if let page { question(page) }
         if let goal = item?.doneMeans { block("Done means") { goalText(goal) } }
         if let page {
-          if !page.chips.isEmpty { block("Links") { links(page) } }
+          let chat = linkedChat(of: page.item)
+          if chat != nil || !page.chips.isEmpty { block("Links") { links(page, chat: chat) } }
           if !page.activity.isEmpty { block("Activity") { activity(page) } }
         }
         if case .failed(let reason) = items.readingPage(of: uid) {
@@ -70,7 +72,7 @@ struct ItemDetail: View {
         .onHover { hoveredBack = $0 }
         .help("Back to Items").accessibilityLabel("Back to Items")
       Spacer(minLength: 4)
-      if let item { ItemPill(status: item.status) }
+      if let item { statusControl(item) }
     }
     .glassGroup(spacing: 6)
     .frame(maxHeight: .infinity).contentShape(Rectangle()).windowDrag(ui).drawerHeader()
@@ -99,6 +101,29 @@ struct ItemDetail: View {
   }
 
   private func openOrca(_ item: BotItem) { ui.openItem(item.number, of: bot.id) }
+
+  @ViewBuilder private func statusControl(_ item: BotItem) -> some View {
+    if items.access.canManageStatus {
+      Button {
+        let place = ItemStatusPlace(botID: bot.id, sourceID: source.id, item: item, anchor: statusFrame)
+        ui.toggle(.itemStatus(place), from: statusFrame)
+      } label: {
+        ItemPill(status: item.status, showsChevron: true).contentShape(Capsule())
+      }.glassControl()
+        .frameInCompanion { statusFrame = $0 }
+        .help("Change Status")
+        .accessibilityLabel("Status: \(item.status.label)")
+    } else {
+      ItemPill(status: item.status)
+    }
+  }
+
+  private func linkedChat(of item: BotItem) -> BotItem.Chat? {
+    guard let chat = item.chat, ui.canJumpToItemChat(chat, bot: bot.id, source: source.id) else {
+      return nil
+    }
+    return chat
+  }
 
   @ViewBuilder private func question(_ page: BotItemPageView) -> some View {
     if let question = page.question {
@@ -148,9 +173,12 @@ struct ItemDetail: View {
 
   // MARK: - Links
 
-  @ViewBuilder private func links(_ page: BotItemPageView) -> some View {
+  @ViewBuilder private func links(_ page: BotItemPageView, chat: BotItem.Chat?) -> some View {
     let hidden = showsAllLinks ? 0 : page.chips.count - BotItemChip.preview
     ChipFlow(limit: .infinity) {
+      if let chat {
+        ItemChatChip(chat: chat) { ui.openItemChat(chat, bot: bot.id, source: source.id) }
+      }
       ForEach(hidden > 0 ? Array(page.chips.prefix(BotItemChip.preview)) : page.chips) { chip in
         ItemLink(chip: chip) { follow(chip) }
       }
@@ -283,6 +311,28 @@ private struct ItemLink: View {
     // The record could not be read, which says nothing about the work.
     case .unknown, .missing: EmptyView()
     }
+  }
+}
+
+/// Direct jump chip to the Bot chat where this item lives.
+// elyx: blocks/bot-item-detail.elyx#itemLinkChat
+private struct ItemChatChip: View {
+  let chat: BotItem.Chat
+  let open: () -> Void
+  @State private var hovered = false
+  @Environment(\.glassPalette) private var glass
+
+  private var title: String { chat.title ?? (chat.kind == .home ? "Main Chat" : "Chat") }
+
+  var body: some View {
+    Button(action: open) {
+      HStack(spacing: 4) {
+        Glyph("chat-bubble").foregroundStyle(glass.secondary)
+        Text(verbatim: title).font(CompanionType.caption.regular).foregroundStyle(glass.primary)
+          .lineLimit(1).truncationMode(.tail)
+      }.padding(.horizontal, 8).frame(height: 24).contentShape(Rectangle())
+        .glassBox(hovered ? glass.active : glass.accentPrimarySoft)
+    }.glassControl().onHover { hovered = $0 }.help("Open chat: " + title)
   }
 }
 

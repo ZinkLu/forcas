@@ -3,9 +3,21 @@ import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "controls/drawer-tabs.elyx" as switches
+import "controls/glass.elyx" as glass
+import "controls/icon-button.elyx" as buttons
+import "resources/assets/external-open.svg" as openOrca
 import "resources/assets/item-waiting.svg" as waiting
 import "resources/assets/item-cancelled.svg" as cancelled
 import "resources/assets/check.svg" as done
+import "resources/assets/chevron-down.svg" as chevronDown
+import "resources/assets/chevron-right.svg" as chevronRight
+import "resources/assets/bot.svg" as botGlyph
+import "resources/assets/claude.svg" as claudeGlyph
+import "resources/assets/git-pr.svg" as pullRequest
+import "resources/assets/more-dots.svg" as moreDots
+import "resources/assets/search.svg" as magnifier
+import "resources/assets/x-close.svg" as cross
+import "resources/assets/chat-bubble.svg" as chatBubble
 
 // Item status in the shared 12 pt slot. Needs You and In Progress are the marks used everywhere else.
 // The rest stay grey, so amber always means a person or an Agent has something to do.
@@ -105,7 +117,7 @@ export itemMarkDone = frame : itemMark {
 }
 
 export itemMarkCancelled = frame : itemMark {
-  meta: {label: "Cancelled", wire: "canceled"},
+  meta: {label: "Canceled", wire: "canceled"},
   left: 240px,
   top: 40px,
 
@@ -119,7 +131,7 @@ export itemMarkCancelled = frame : itemMark {
   }
 }
 
-// The same mark with its word. Only the item page uses it. On the tinted fill a gray mark takes ink.secondary.
+// The same mark with its word. On the detail page it doubles as a custom status switcher trigger.
 @variants(
   itemPillProgress,
   itemPillWaiting,
@@ -129,13 +141,13 @@ export itemMarkCancelled = frame : itemMark {
 )
 export itemPill = frame {
   left: 40px,
-  top: 92px,
+  top: 96px,
   height: 20px,
   layout: {stack: {align-items: .center, item-gap: 4px}},
   fill: c.accent.needs-you-soft,
   corner-radius: l.radius.pill,
   padding: [0px, 8px, 0px, 4px],
-  children: [mark, label],
+  children: [mark, label, chevron],
 
   mark = frame : itemMark {}
 
@@ -148,11 +160,19 @@ export itemPill = frame {
     line-height: n.lineHeight.micro,
     vertical-align: .center
   }
+
+  chevron = asset {
+    width: 10px,
+    height: 10px,
+    display: .none,
+    fill: c.ink.secondary,
+    contents: chevronDown
+  }
 }
 
 export itemPillProgress = frame : itemPill {
   left: 200px,
-  top: 92px,
+  top: 96px,
   fill[0].color: c.accent.primary-soft,
 
   label {
@@ -165,7 +185,7 @@ export itemPillProgress = frame : itemPill {
 
 export itemPillWaiting = frame : itemPill {
   left: 360px,
-  top: 92px,
+  top: 96px,
   fill[0].color: c.accent.primary-soft,
 
   label {
@@ -182,7 +202,7 @@ export itemPillWaiting = frame : itemPill {
 
 export itemPillPlanned = frame : itemPill {
   left: 520px,
-  top: 92px,
+  top: 96px,
   fill[0].color: c.accent.primary-soft,
 
   label {
@@ -199,7 +219,7 @@ export itemPillPlanned = frame : itemPill {
 
 export itemPillDone = frame : itemPill {
   left: 680px,
-  top: 92px,
+  top: 96px,
   fill[0].color: c.accent.primary-soft,
 
   label {
@@ -216,11 +236,11 @@ export itemPillDone = frame : itemPill {
 
 export itemPillCancelled = frame : itemPill {
   left: 840px,
-  top: 92px,
+  top: 96px,
   fill[0].color: c.accent.primary-soft,
 
   label {
-    contents: "Cancelled"
+    contents: "Canceled"
   }
 
   @with-variant(itemMarkCancelled)
@@ -231,44 +251,218 @@ export itemPillCancelled = frame : itemPill {
   }
 }
 
-// One status, one title of up to two lines, one line of facts. Worker count, pull request and age come from
-// the same list read. Medium weight marks only Needs You and unread.
-@variants(
-  itemRowHover,
-  itemRowProgress,
-  itemRowWaiting,
-  itemRowPlanned,
-  itemRowDone,
-  itemRowCancelled
-)
-export itemRow = frame {
+// Compact interactive metadata badge inside a task row (live worker count, pull request, or link).
+// Clicking jumps directly to the worker in the center pane or opens the PR/URL in the browser.
+@variants(itemMetaChipPR, itemMetaChipHover)
+export itemMetaChip = frame {
   meta: {
-    click: "Open the item in place",
-    code: "Sources/Forcas/Items/ItemList.swift#ItemRow (new)",
-    facts: "links.dispatch, links.pr, lastActivityAt",
+    click: "Jump directly to the live worker or pull request",
+    code: "Sources/Forcas/Items/ItemList.swift#ItemMetaChip"
+  },
+  left: 40px,
+  top: 156px,
+  height: l.size.chip-h,
+  layout: {stack: {align-items: .center, item-gap: 4px}},
+  fill: c.accent.primary-soft,
+  corner-radius: l.radius.xs,
+  padding: [0px, 4px],
+  children: [glyph, label],
+
+  glyph = asset {
+    width: 10px,
+    height: 10px,
+    fill: c.ink.agent-icon,
+    contents: botGlyph
+  }
+
+  label = text {
+    fill: c.ink.secondary,
+    contents: "2",
+    font-size: n.typeSize.micro,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.micro,
+    font-features: .tabular-figures,
+    vertical-align: .center
+  }
+}
+
+export itemMetaChipPR = frame : itemMetaChip {
+  left: 180px,
+  top: 156px,
+
+  glyph {
+    fill[0].color: c.ink.secondary,
+    contents: pullRequest
+  }
+
+  label {
+    contents: "#45"
+  }
+}
+
+export itemMetaChipHover = frame : itemMetaChip {
+  left: 340px,
+  top: 156px,
+  fill[0].color: c.surface.lens-active,
+
+  glyph {
+    fill[0].color: c.ink.primary,
+    contents: pullRequest
+  }
+
+  label {
+    fill[0].color: c.ink.primary,
+    contents: "#45"
+  }
+}
+
+// Collapsible status group header with title and tabular count. No all-caps eyebrows.
+@variants(itemSectionHeaderCollapsed, itemSectionHeaderNeedsYou)
+export itemSectionHeader = frame {
+  meta: {
+    click: "Collapse or expand this status group",
+    code: "Sources/Forcas/Items/ItemList.swift#ItemSectionHeader"
+  },
+  left: 520px,
+  top: 152px,
+  width: 192px,
+  height: l.size.slot,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
+  corner-radius: l.radius.xs,
+  padding: [0px, 8px],
+  children: [chevron, heading],
+
+  chevron = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.tertiary,
+    contents: chevronDown
+  }
+
+  heading = frame {
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [title, count, countPill],
+
+    title = text {
+      fill: c.ink.secondary,
+      contents: "In Progress",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.caption,
+      vertical-align: .center
+    }
+
+    count = text {
+      fill: c.ink.tertiary,
+      contents: "2",
+      font-size: n.typeSize.micro,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.micro,
+      font-features: .tabular-figures,
+      vertical-align: .center
+    }
+
+    countPill = frame {
+      height: l.size.chip-h,
+      display: .none,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: c.accent.needs-you-soft,
+      corner-radius: l.radius.pill,
+      padding: [0px, 6px],
+      children: value,
+
+      value = text {
+        fill: c.accent.quota-warn-ink,
+        contents: "1",
+        font-size: n.typeSize.micro,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.micro,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+    }
+  }
+}
+
+export itemSectionHeaderCollapsed = frame : itemSectionHeader {
+  left: 780px,
+  top: 152px,
+
+  chevron {
+    contents: chevronRight
+  }
+
+  heading {
+    title {
+      contents: "Closed"
+    }
+
+    count {
+      contents: "3"
+    }
+  }
+}
+
+export itemSectionHeaderNeedsYou = frame : itemSectionHeader {
+  left: 1040px,
+  top: 152px,
+
+  heading {
+    title {
+      fill[0].color: c.ink.primary,
+      contents: "Needs You"
+    }
+
+    count {
+      display: .none
+    }
+
+    countPill {
+      display: .visible
+    }
+  }
+
+  chevron {
+    display: .none
+  }
+}
+
+// Elevated decision card for Needs You items. Surfaces the question prompt directly and offers
+// a clear Answer action without requiring the user to hunt through a flat list.
+@variants(itemCardNeedsYouHover)
+export itemCardNeedsYou = frame {
+  meta: {
+    click: "Open item detail focused on the pending question",
+    code: "Sources/Forcas/Items/ItemList.swift#NeedsYouItemCard",
     tooltip: "#12 · Needs You · Updated 12:41"
   },
   left: 40px,
-  top: 152px,
+  top: 224px,
   width: 192px,
-  layout: {grid: {columns: [12px, 1fr], rows: .auto, column-gap: 8px}},
-  corner-radius: l.radius.sm,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  fill: c.surface.sheet,
+  border: {color: c.accent.needs-you-border, width: l.size.hairline},
+  corner-radius: l.radius.card,
   padding: 8px,
-  children: [slot, words],
+  children: [topRow, promptRow, footRow],
 
-  slot = frame {
-    width: 12px,
-    height: 16px,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    children: mark,
-
-    mark = frame : itemMark {}
-  }
-
-  words = frame {
+  topRow = frame {
     width: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch}},
-    children: [title, facts],
+    layout: {grid: {columns: [12px, 1fr, .auto], rows: .auto, column-gap: 8px}},
+    children: [slot, title, trailing],
+
+    slot = frame {
+      width: 12px,
+      height: 16px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      children: mark,
+
+      mark = frame : itemMark {}
+    }
 
     title = text {
       meta: {lineLimit: 2, truncation: "tail"},
@@ -281,39 +475,378 @@ export itemRow = frame {
       line-height: n.lineHeight.label
     }
 
-    facts = text {
-      width: 100%,
+    trailing = frame {
       height: 16px,
+      min-width: 20px,
+      layout: {stack: {justify-content: .end, align-items: .center}},
+      children: [age, moreBtn],
+
+      age = text {
+        fill: c.ink.tertiary,
+        contents: "4m",
+        font-size: n.typeSize.micro,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.micro,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      moreBtn = frame {
+        width: 20px,
+        height: 16px,
+        display: .none,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        corner-radius: l.radius.xs,
+        children: ico,
+
+        ico = asset {
+          width: l.size.icon,
+          height: l.size.icon,
+          fill: c.ink.secondary,
+          contents: moreDots
+        }
+      }
+    }
+  }
+
+  promptRow = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    padding: [0px, 0px, 4px, 20px],
+    children: prompt,
+
+    prompt = text {
+      meta: {lineLimit: 2, truncation: "tail"},
+      width: 100%,
       fill: c.ink.secondary,
-      contents: "PR #42 · 4m",
-      font-size: n.typeSize.micro,
+      contents: "Which changes go out today?",
+      font-size: n.typeSize.caption,
       font-family: f.family.ui,
       font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      line-height: n.lineHeight.caption
+    }
+  }
+
+  footRow = frame {
+    width: 100%,
+    height: 20px,
+    layout: {
+      grid: {
+        columns: [1fr, .auto],
+        rows: 1fr,
+        column-gap: 4px,
+        align-items: .center
+      }
+    },
+    padding: [0px, 0px, 0px, 20px],
+    children: [meta, answerBtn],
+
+    meta = frame {
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [number, prChip],
+
+      number = text {
+        fill: c.ink.tertiary,
+        contents: "#12",
+        font-size: n.typeSize.micro,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.micro,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      prChip = frame : itemMetaChipPR {
+        label {
+          contents: "#42"
+        }
+      }
+    }
+
+    answerBtn = frame {
+      height: 20px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: c.accent.needs-you-soft,
+      border: {color: c.accent.needs-you-border, width: l.size.hairline},
+      corner-radius: l.radius.pill,
+      padding: [0px, 8px],
+      children: label,
+
+      label = text {
+        fill: c.ink.primary,
+        contents: "Answer",
+        font-size: n.typeSize.micro,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.micro,
+        vertical-align: .center
+      }
+    }
+  }
+}
+
+export itemCardNeedsYouHover = frame : itemCardNeedsYou {
+  left: 280px,
+  top: 224px,
+  border[0].color: c.accent.needs-you,
+
+  topRow {
+    trailing {
+      moreBtn {
+        fill[0].color: c.surface.shell-hover,
+
+        ico {
+          fill[0].color: c.ink.primary
+        }
+
+        display: .visible
+      }
+
+      age {
+        display: .none
+      }
+    }
+  }
+}
+
+// Standard task row for In Progress, Waiting, Planned, Snoozed, Done and Canceled items.
+// Metadata line collapses completely when empty so backlog and closed items stay ultra-scannable.
+@variants(
+  itemRowHover,
+  itemRowProgress,
+  itemRowWaiting,
+  itemRowPlanned,
+  itemRowDone,
+  itemRowCancelled
+)
+export itemRow = frame {
+  meta: {
+    click: "Open the item in place; chips jump directly to workers or PRs",
+    code: "Sources/Forcas/Items/ItemList.swift#ItemRow",
+    facts: "links.dispatch, links.pr, wait, lastActivityAt",
+    tooltip: "#12 · Needs You · Updated 12:41"
+  },
+  left: 40px,
+  top: 368px,
+  width: 192px,
+  layout: {grid: {columns: [12px, 1fr], rows: .auto, column-gap: 8px}},
+  corner-radius: l.radius.sm,
+  padding: 8px,
+  children: [slot, words, hoverActions],
+
+  slot = frame {
+    width: 12px,
+    height: 16px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: mark,
+
+    mark = frame : itemMark {}
+  }
+
+  words = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    children: [head, meta],
+
+    head = frame {
+      width: 100%,
+      layout: {grid: {columns: [1fr, .auto], rows: .auto, column-gap: 4px}},
+      children: [title, age],
+
+      title = text {
+        meta: {lineLimit: 2, truncation: "tail"},
+        width: 100%,
+        fill: c.ink.primary,
+        contents: "Ship the scroll fix",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.label
+      }
+
+      age = text {
+        height: 16px,
+        fill: c.ink.tertiary,
+        contents: "4m",
+        font-size: n.typeSize.micro,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.micro,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+    }
+
+    meta = frame {
+      width: 100%,
+      height: l.size.chip-h,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [wait, number, workerChip, prChip],
+
+      wait = text {
+        display: .none,
+        fill: c.ink.secondary,
+        contents: "CI",
+        font-size: n.typeSize.micro,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.micro,
+        vertical-align: .center
+      }
+
+      number = text {
+        fill: c.ink.tertiary,
+        contents: "#12",
+        font-size: n.typeSize.micro,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.micro,
+        font-features: .tabular-figures,
+        vertical-align: .center
+      }
+
+      workerChip = frame : itemMetaChip {
+        display: .none
+      }
+
+      prChip = frame : itemMetaChipPR {
+        label {
+          contents: "#42"
+        }
+      }
+    }
+  }
+
+  // Floats cleanly over the trailing edge on hover so title text never reflows.
+  hoverActions = frame {
+    top: 4px,
+    right: 4px,
+    height: l.size.slot,
+    display: .none,
+    ignore-stack: .true,
+    layout: {stack: {align-items: .center, item-gap: 2px}},
+    fill: c.surface.popover,
+    border: {color: c.border.subtle, width: l.size.hairline},
+    shadow: {
+      drop-shadow: {
+        color: c.chrome.shadow-sheet,
+        offset: point(0px, 1px),
+        blur-radius: 4px
+      }
+    },
+    corner-radius: l.radius.sm,
+    padding: 2px,
+    children: [doneBtn, moreBtn],
+
+    doneBtn = frame {
+      meta: {help: "Mark Done"},
+      width: 20px,
+      height: 20px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      corner-radius: l.radius.xs,
+      children: ico,
+
+      ico = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.secondary,
+        contents: done
+      }
+    }
+
+    moreBtn = frame {
+      meta: {help: "More Actions"},
+      width: 20px,
+      height: 20px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      corner-radius: l.radius.xs,
+      children: ico,
+
+      ico = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.secondary,
+        contents: moreDots
+      }
     }
   }
 }
 
 export itemRowHover = frame : itemRow {
   left: 280px,
-  top: 152px,
-  fill[0].color: c.surface.shell-hover
+  top: 368px,
+  fill[0].color: c.surface.shell-hover,
+
+  words {
+    head {
+      age {
+        display: .none
+      }
+
+      title {
+        contents: "Keep the transcript in place after resume",
+        font-style: "Regular"
+      }
+    }
+
+    meta {
+      prChip {
+        label {
+          contents: "#45"
+        }
+      }
+
+      number {
+        contents: "#18"
+      }
+
+      workerChip {
+        display: .visible
+      }
+    }
+  }
+
+  hoverActions {
+    display: .visible
+  }
+
+  slot {
+    @with-variant(itemMarkProgress)
+    mark {}
+  }
 }
 
 export itemRowProgress = frame : itemRow {
   left: 520px,
-  top: 152px,
+  top: 368px,
 
   words {
-    facts {
-      contents: "2 workers · PR #45 · 12m"
+    meta {
+      prChip {
+        label {
+          contents: "#45"
+        }
+      }
+
+      number {
+        contents: "#18"
+      }
+
+      workerChip {
+        display: .visible
+      }
     }
 
-    title {
-      contents: "Keep the transcript in place after resume",
-      font-style: "Regular"
+    head {
+      age {
+        contents: "12m"
+      }
+
+      title {
+        contents: "Keep the transcript in place after resume",
+        font-style: "Regular"
+      }
     }
   }
 
@@ -325,16 +858,34 @@ export itemRowProgress = frame : itemRow {
 
 export itemRowWaiting = frame : itemRow {
   left: 760px,
-  top: 152px,
+  top: 368px,
 
   words {
-    facts {
-      contents: "CI · PR #41 · 2h"
+    meta {
+      number {
+        display: .none
+      }
+
+      prChip {
+        label {
+          contents: "#41"
+        }
+      }
+
+      wait {
+        display: .visible
+      }
     }
 
-    title {
-      contents: "Publish the signed build",
-      font-style: "Regular"
+    head {
+      age {
+        contents: "2h"
+      }
+
+      title {
+        contents: "Publish the signed build",
+        font-style: "Regular"
+      }
     }
   }
 
@@ -346,16 +897,22 @@ export itemRowWaiting = frame : itemRow {
 
 export itemRowPlanned = frame : itemRow {
   left: 1000px,
-  top: 152px,
+  top: 368px,
 
   words {
-    facts {
-      contents: "3d"
+    meta {
+      display: .none
     }
 
-    title {
-      contents: "Write the upgrade notes",
-      font-style: "Regular"
+    head {
+      age {
+        contents: "3d"
+      }
+
+      title {
+        contents: "Write the upgrade notes",
+        font-style: "Regular"
+      }
     }
   }
 
@@ -367,17 +924,31 @@ export itemRowPlanned = frame : itemRow {
 
 export itemRowDone = frame : itemRow {
   left: 1240px,
-  top: 152px,
+  top: 368px,
 
   words {
-    title {
-      fill[0].color: c.ink.secondary,
-      contents: "Match the sidebar icon sizes",
-      font-style: "Regular"
+    head {
+      title {
+        fill[0].color: c.ink.secondary,
+        contents: "Match the sidebar icon sizes",
+        font-style: "Regular"
+      }
+
+      age {
+        contents: "1d"
+      }
     }
 
-    facts {
-      contents: "PR #38 · 1d"
+    meta {
+      prChip {
+        label {
+          contents: "#38"
+        }
+      }
+
+      number {
+        contents: "#9"
+      }
     }
   }
 
@@ -389,17 +960,23 @@ export itemRowDone = frame : itemRow {
 
 export itemRowCancelled = frame : itemRow {
   left: 1480px,
-  top: 152px,
+  top: 368px,
 
   words {
-    title {
-      fill[0].color: c.ink.secondary,
-      contents: "Detach the notch on drag",
-      font-style: "Regular"
+    head {
+      title {
+        fill[0].color: c.ink.secondary,
+        contents: "Detach the notch on drag",
+        font-style: "Regular"
+      }
+
+      age {
+        contents: "4d"
+      }
     }
 
-    facts {
-      contents: "4d"
+    meta {
+      display: .none
     }
   }
 
@@ -409,23 +986,29 @@ export itemRowCancelled = frame : itemRow {
   }
 }
 
-// Two words, no track. The choice is weight and ink alone, so the switch above stays the only control with a shape.
+// Pinned filter strip below the floating Files | Items header. Custom soft pill selection keeps
+// visual hierarchy quieter than the Liquid Glass tab capsule above.
 @variants(itemFilterAll)
 export itemFilter = frame {
   meta: {
-    all: "adds Done and Cancelled, 50 at a time",
-    open: "every open status"
+    all: "adds Snoozed and Closed groups, 50 at a time",
+    open: "Needs You, In Progress, Waiting, Planned"
   },
   left: 40px,
-  top: 240px,
+  top: 488px,
   width: 208px,
   height: 32px,
-  layout: {stack: {align-items: .center, item-gap: 12px}},
-  padding: [4px, 16px, 0px],
+  layout: {stack: {align-items: .center, item-gap: 4px}},
+  padding: [4px, 12px],
   children: [openTab, allTab],
 
   openTab = frame {
+    height: l.size.slot,
     layout: {stack: {align-items: .center, item-gap: 4px}},
+    fill: c.surface.shell-selected,
+    border: {color: c.border.subtle, width: l.size.hairline},
+    corner-radius: l.radius.sm,
+    padding: [0px, 8px],
     children: [label, count],
 
     label = text {
@@ -451,7 +1034,10 @@ export itemFilter = frame {
   }
 
   allTab = frame {
+    height: l.size.slot,
     layout: {stack: {align-items: .center, item-gap: 4px}},
+    corner-radius: l.radius.sm,
+    padding: [0px, 8px],
     children: [label, count],
 
     label = text {
@@ -465,7 +1051,7 @@ export itemFilter = frame {
     }
 
     count = text {
-      fill: c.ink.secondary,
+      fill: c.ink.tertiary,
       contents: "9",
       font-size: n.typeSize.micro,
       font-family: f.family.ui,
@@ -479,31 +1065,47 @@ export itemFilter = frame {
 
 export itemFilterAll = frame : itemFilter {
   left: 312px,
-  top: 240px,
+  top: 488px,
+
+  allTab {
+    border[0].color: c.border.subtle,
+    fill[0].color: c.surface.shell-selected,
+
+    count {
+      fill[0].color: c.ink.secondary
+    }
+
+    label {
+      fill[0].color: c.ink.primary,
+      font-style: "Medium"
+    }
+
+    border[0].width: l.size.hairline
+  }
 
   openTab {
+    border[0]: .nil,
+    fill[0]: .nil,
+
+    count {
+      fill[0].color: c.ink.tertiary
+    }
+
     label {
       fill[0].color: c.ink.secondary,
       font-style: "Regular"
     }
   }
-
-  allTab {
-    label {
-      fill[0].color: c.ink.primary,
-      font-style: "Medium"
-    }
-  }
 }
 
-// The last row of All while the host still has older closed items. Orca sends 50 at a time.
+// The last row of Closed while the host still has older closed items. Orca sends 50 at a time.
 export itemShowMore = frame {
   meta: {
     click: "bots.items.owner.list with closedOnly and closedCursor",
     shown: "while nextClosedCursor is present"
   },
   left: 584px,
-  top: 240px,
+  top: 488px,
   width: 192px,
   height: 28px,
   layout: {stack: {align-items: .center}},
@@ -522,17 +1124,207 @@ export itemShowMore = frame {
   }
 }
 
-// The Items tab of a Bot chat. Order is Needs You, In Progress, Waiting, Planned, then newest activity.
-// The marks already say where one status ends, so there are no group headings.
-@variants(rightDrawerItemsAll, rightDrawerItemsEmpty)
+// Custom Elyx action menu for a task item row (triggered by hover More button or right click).
+// Provides direct jumps to linked chats/workers/PRs and clean status transitions.
+itemMenuRow = frame {
+  left: 840px,
+  top: 488px,
+  width: 176px,
+  height: l.size.subrow-h,
+  layout: {
+    grid: {
+      columns: [12px, 1fr],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  corner-radius: l.radius.sm,
+  padding: [0px, 8px],
+  children: [lens, glyph, label],
+
+  lens = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    display: .none,
+    ignore-stack: .true,
+    filter[0].visible: .false
+  }
+
+  glyph = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: chatBubble
+  }
+
+  label = text {
+    fill: c.ink.primary,
+    contents: "Open Chat",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Regular",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+}
+
+export itemRowMenu = frame {
+  meta: {
+    code: "Sources/Forcas/Items/ItemActions.swift#ItemActionMenu",
+    rpc: "bots.items.owner.status, bots.items.owner.snooze"
+  },
+  left: 1072px,
+  top: 488px,
+  width: 192px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  padding: 8px,
+  children: [
+    material,
+    openChat,
+    openWorker,
+    openPR,
+    rule1,
+    statusDone,
+    statusPlanned,
+    statusCanceled,
+    rule2,
+    openInOrca
+  ],
+
+  material = frame : glass.compactPanel {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  openChat = frame : itemMenuRow {
+    width: 100%,
+
+    glyph {
+      fill[0].color: c.ink.primary
+    }
+
+    lens {
+      display: .visible
+    }
+  }
+
+  openWorker = frame : itemMenuRow {
+    width: 100%,
+
+    glyph {
+      fill[0].color: c.ink.agent-icon,
+      contents: claudeGlyph
+    }
+
+    label {
+      contents: "Fix the anchor"
+    }
+  }
+
+  openPR = frame : itemMenuRow {
+    width: 100%,
+
+    glyph {
+      contents: pullRequest
+    }
+
+    label {
+      contents: "Open PR #45"
+    }
+  }
+
+  rule1 = frame {
+    width: 100%,
+    height: 4px,
+    layout: {stack: {align-items: .center}},
+    children: line,
+
+    line = frame {
+      width: 100%,
+      height: l.size.hairline,
+      fill: c.border.strong
+    }
+  }
+
+  statusDone = frame : itemMenuRow {
+    width: 100%,
+
+    glyph {
+      contents: done
+    }
+
+    label {
+      contents: "Mark Done"
+    }
+  }
+
+  statusPlanned = frame : itemMenuRow {
+    width: 100%,
+
+    glyph {
+      contents: waiting
+    }
+
+    label {
+      contents: "Snooze 1d"
+    }
+  }
+
+  statusCanceled = frame : itemMenuRow {
+    width: 100%,
+
+    glyph {
+      contents: cancelled
+    }
+
+    label {
+      contents: "Cancel"
+    }
+  }
+
+  rule2 = frame {
+    width: 100%,
+    height: 4px,
+    layout: {stack: {align-items: .center}},
+    children: line,
+
+    line = frame {
+      width: 100%,
+      height: l.size.hairline,
+      fill: c.border.strong
+    }
+  }
+
+  openInOrca = frame : itemMenuRow {
+    width: 100%,
+
+    glyph {
+      contents: openOrca
+    }
+
+    label {
+      contents: "Open in Orca"
+    }
+  }
+}
+
+// The Items tab of a Bot chat. Actionable Needs You cards lead at top, followed by collapsible
+// In Progress, Waiting and Planned groups. Search button mirrors the Files tab header.
+@variants(rightDrawerItemsAll, rightDrawerItemsEmpty, rightDrawerItemsSearch)
 export rightDrawerItems = frame {
   meta: {
-    code: "Sources/Forcas/Items/ItemList.swift#ItemList (new)",
+    code: "Sources/Forcas/Items/ItemList.swift#ItemList",
     live: "botsChanged with kinds items or workers",
     read: "bots.items.owner.list, summary: true"
   },
   left: 40px,
-  top: 320px,
+  top: 840px,
   width: l.size.drawer-w,
   height: l.size.window-h,
   layout: {grid: {columns: 1fr, rows: [44px, 32px, 1fr]}},
@@ -543,12 +1335,55 @@ export rightDrawerItems = frame {
   itemsHeader = frame {
     width: 100%,
     height: l.size.sheet-header-h,
-    layout: {stack: {align-items: .center}},
-    border: {color: c.border.subtle, width: l.size.hairline, sides: .bottom},
+    layout: {
+      grid: {
+        columns: [1fr, 28px],
+        rows: 1fr,
+        column-gap: 4px,
+        align-items: .center
+      }
+    },
     padding: [0px, 12px],
-    children: tabs,
+    children: [tabs, searchField, searchBtn],
 
     tabs = frame : switches.drawerTabsItems {}
+
+    searchField = frame {
+      width: 100%,
+      height: l.size.icon-button,
+      display: .none,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      fill: c.surface.sheet,
+      border: {color: c.border.strong, width: l.size.hairline},
+      corner-radius: l.radius.pill,
+      padding: [0px, 10px],
+      children: [lens, query],
+
+      lens = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.tertiary,
+        contents: magnifier
+      }
+
+      query = text {
+        fill: c.ink.primary,
+        contents: "scroll",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption,
+        vertical-align: .center
+      }
+    }
+
+    searchBtn = frame : buttons.iconButton {
+      meta: {label: "Search Items"},
+
+      glyph {
+        contents: magnifier
+      }
+    }
   }
 
   filter = frame : itemFilter {
@@ -558,51 +1393,139 @@ export rightDrawerItems = frame {
   list = frame {
     width: 100%,
     height: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch}},
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
     overflow: .clip,
-    padding: [0px, 8px, 8px],
-    children: [i1, i2, i3, i4, i5, i6],
+    padding: [4px, 8px, 12px],
+    children: [needsYouGroup, progressGroup, waitingGroup, plannedGroup],
 
-    i1 = frame : itemRow {
-      width: 100%
-    }
-
-    i2 = frame : itemRowProgress {
-      width: 100%
-    }
-
-    i3 = frame : itemRowProgress {
+    needsYouGroup = frame {
       width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+      },
+      children: [head, i1],
 
-      words {
-        title {
-          contents: "Search archived chats"
-        }
+      head = frame : itemSectionHeaderNeedsYou {
+        width: 100%
+      }
 
-        facts {
-          contents: "1 worker · 26m"
+      i1 = frame : itemCardNeedsYou {
+        width: 100%
+      }
+    }
+
+    progressGroup = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+      },
+      children: [head, i2, i3],
+
+      head = frame : itemSectionHeader {
+        width: 100%
+      }
+
+      i2 = frame : itemRowProgress {
+        width: 100%
+      }
+
+      i3 = frame : itemRowProgress {
+        width: 100%,
+
+        words {
+          meta {
+            prChip {
+              display: .none
+            }
+
+            number {
+              contents: "#15"
+            }
+
+            workerChip {
+              label {
+                contents: "1"
+              }
+            }
+          }
+
+          head {
+            title {
+              contents: "Search archived chats"
+            }
+
+            age {
+              contents: "26m"
+            }
+          }
         }
       }
     }
 
-    i4 = frame : itemRowWaiting {
-      width: 100%
-    }
-
-    i5 = frame : itemRowPlanned {
-      width: 100%
-    }
-
-    i6 = frame : itemRowPlanned {
+    waitingGroup = frame {
       width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+      },
+      children: [head, i4],
 
-      words {
-        title {
-          contents: "Trim the launch log"
+      head = frame : itemSectionHeader {
+        width: 100%,
+
+        heading {
+          title {
+            contents: "Waiting"
+          }
+
+          count {
+            contents: "1"
+          }
         }
+      }
 
-        facts {
-          contents: "5d"
+      i4 = frame : itemRowWaiting {
+        width: 100%
+      }
+    }
+
+    plannedGroup = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+      },
+      children: [head, i5, i6],
+
+      head = frame : itemSectionHeader {
+        width: 100%,
+
+        heading {
+          title {
+            contents: "Planned"
+          }
+
+          count {
+            contents: "2"
+          }
+        }
+      }
+
+      i5 = frame : itemRowPlanned {
+        width: 100%
+      }
+
+      i6 = frame : itemRowPlanned {
+        width: 100%,
+
+        words {
+          head {
+            title {
+              contents: "Trim the launch log"
+            }
+
+            age {
+              contents: "5d"
+            }
+          }
         }
       }
     }
@@ -611,56 +1534,100 @@ export rightDrawerItems = frame {
 
 export rightDrawerItemsAll = frame : rightDrawerItems {
   meta: {more: "itemShowMore"},
-  left: 312px,
-  top: 320px,
+  left: 320px,
+  top: 840px,
 
   list {
-    overrides: [
-      insert(i7, after = rightDrawerItems.list.i6),
-      insert(i8, after = i7),
-      insert(i9, after = i8)
-    ]
+    overrides: [insert(closedGroup, after = rightDrawerItems.list.plannedGroup)],
+
+    plannedGroup {
+      overrides: [
+        remove(rightDrawerItems.list.plannedGroup.i5),
+        remove(rightDrawerItems.list.plannedGroup.i6)
+      ],
+
+      @with-variant(itemSectionHeaderCollapsed)
+      head {
+        heading {
+          count {
+            contents: "2"
+          }
+        }
+      }
+    }
   }
 
   @with-variant(itemFilterAll)
   filter {}
 
-  i7 = frame : itemRowDone {
-    width: 100%
-  }
-
-  i8 = frame : itemRowDone {
+  closedGroup = frame {
     width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    children: [head, i7, i8, i9],
 
-    words {
-      title {
-        contents: "Cache remote file lists"
-      }
+    head = frame : itemSectionHeader {
+      width: 100%,
 
-      facts {
-        contents: "PR #36 · 2d"
+      heading {
+        title {
+          contents: "Closed"
+        }
+
+        count {
+          contents: "3"
+        }
       }
     }
-  }
 
-  i9 = frame : itemRowCancelled {
-    width: 100%
+    i7 = frame : itemRowDone {
+      width: 100%
+    }
+
+    i8 = frame : itemRowDone {
+      width: 100%,
+
+      words {
+        head {
+          title {
+            contents: "Cache remote file lists"
+          }
+
+          age {
+            contents: "2d"
+          }
+        }
+
+        meta {
+          number {
+            contents: "#7"
+          }
+
+          prChip {
+            label {
+              contents: "#36"
+            }
+          }
+        }
+      }
+    }
+
+    i9 = frame : itemRowCancelled {
+      width: 100%
+    }
   }
 }
 
 export rightDrawerItemsEmpty = frame : rightDrawerItems {
-  left: 584px,
-  top: 320px,
+  left: 600px,
+  top: 840px,
 
   list {
     overrides: [
       insert(none, after = .nil),
-      remove(rightDrawerItems.list.i6),
-      remove(rightDrawerItems.list.i5),
-      remove(rightDrawerItems.list.i4),
-      remove(rightDrawerItems.list.i3),
-      remove(rightDrawerItems.list.i2),
-      remove(rightDrawerItems.list.i1)
+      remove(rightDrawerItems.list.plannedGroup),
+      remove(rightDrawerItems.list.waitingGroup),
+      remove(rightDrawerItems.list.progressGroup),
+      remove(rightDrawerItems.list.needsYouGroup)
     ]
   }
 
@@ -692,6 +1659,37 @@ export rightDrawerItemsEmpty = frame : rightDrawerItems {
       font-style: "Regular",
       line-height: n.lineHeight.caption,
       vertical-align: .center
+    }
+  }
+}
+
+export rightDrawerItemsSearch = frame : rightDrawerItems {
+  left: 880px,
+  top: 840px,
+  layout.grid.rows: [44px, 1fr],
+  overrides: [remove(rightDrawerItems.filter)],
+
+  list {
+    overrides: [
+      remove(rightDrawerItems.list.plannedGroup),
+      remove(rightDrawerItems.list.waitingGroup),
+      remove(rightDrawerItems.list.progressGroup)
+    ]
+  }
+
+  itemsHeader {
+    tabs {
+      display: .none
+    }
+
+    searchBtn {
+      glyph {
+        contents: cross
+      }
+    }
+
+    searchField {
+      display: .visible
     }
   }
 }

@@ -128,10 +128,37 @@ public enum BotItemLink: Equatable, Sendable {
 }
 
 public struct BotItem: Equatable, Sendable, Identifiable {
+  /// The Bot chat where an item lives.
+  public struct Chat: Equatable, Sendable {
+    public enum Kind: String, Sendable { case home, chat, thread, automation }
+
+    public let id: String
+    public let kind: Kind
+    public let title: String?
+    public let gone: Bool
+
+    public init(id: String, kind: Kind = .chat, title: String? = nil, gone: Bool = false) {
+      self.id = id
+      self.kind = kind
+      self.title = title
+      self.gone = gone
+    }
+
+    init?(_ raw: JSONValue) {
+      guard let id = raw.nonemptyString("id") else { return nil }
+      self.id = id
+      kind = raw["kind"]?.stringValue.flatMap(Kind.init) ?? .chat
+      title = raw.nonemptyString("title")
+      gone = raw["gone"] == true
+    }
+  }
+
   public let uid: String
   public let number: Int
   public let title: String
   public let status: BotItemStatus
+  /// The chat this item belongs to, when the host includes it.
+  public let chat: Chat?
   /// Only a single item's own read has it.
   public let doneMeans: String?
   public let question: BotItemQuestion?
@@ -155,6 +182,7 @@ public struct BotItem: Equatable, Sendable, Identifiable {
     self.number = number
     self.title = title
     self.status = BotItemStatus(wire: status)
+    chat = raw["chat"].flatMap(Chat.init)
     doneMeans = raw.nonemptyString("doneMeans")
     question = raw["question"].flatMap(BotItemQuestion.init(item:))
     waitingAsk = raw.nonemptyString("waitingAsk")

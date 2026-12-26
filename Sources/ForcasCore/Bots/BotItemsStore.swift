@@ -19,6 +19,13 @@ public final class BotItemsStore {
   struct Link: Sendable {
     let client: any OrcaUnaryRpcTransport
     let access: BotItemAccess
+    let cancelWithoutReason: Bool
+
+    init(client: any OrcaUnaryRpcTransport, access: BotItemAccess, cancelWithoutReason: Bool = true) {
+      self.client = client
+      self.access = access
+      self.cancelWithoutReason = cancelWithoutReason
+    }
   }
 
   private struct List {
@@ -55,6 +62,7 @@ public final class BotItemsStore {
   private var pages: [String: Page] = [:]
   private var readings: [String: Reading] = [:]
   private var older: Set<String> = []
+  private var updating: Set<String> = []
   private var answers: [Asked: BotItemAnswerStatus] = [:]
   private var panes: [String: Pane] = [:]
   /// The page that is open in each Bot's drawer. It stays open while the drawer is closed.
@@ -100,6 +108,7 @@ public final class BotItemsStore {
 
   public func reading(_ bot: String) -> Reading { readings[bot] ?? .idle }
   public func isReadingOlder(_ bot: String) -> Bool { older.contains(bot) }
+  public func isUpdating(_ uid: String) -> Bool { updating.contains(uid) }
   public func page(of uid: String) -> BotItemPageView? { pages[uid]?.view }
   public func readingPage(of uid: String) -> Reading { pages[uid]?.reading ?? .idle }
 
@@ -191,6 +200,7 @@ public final class BotItemsStore {
     pages = [:]
     readings = [:]
     stale = [:]
+    updating = []
     answers = [:]
     requests = [:]
     panes = [:]
@@ -414,6 +424,74 @@ public final class BotItemsStore {
   public func dismissProblem(with question: BotItemQuestion, of uid: String) {
     let asked = Asked(item: uid, question: question.eventId)
     if answers[asked]?.problem != nil { answers[asked] = nil }
+  }
+
+  // MARK: - Status & Snooze
+
+  /// Moves an item to a new status and refreshes the list and detail page. Returns a concise error on failure.
+  @discardableResult
+  public func setStatus(
+    _ status: BotItemStatus, of uid: String, bot: String, note: String? = nil
+  ) async -> String? {
+    guard updating.insert(uid).inserted else { return nil }
+    defer { updating.remove(uid) }
+    guard let link = await link(), link.access.canManageStatus else { return "Host offline" }
+    let client = BotItemsClient(link.client)
+    let epoch = epoch
+    do {
+      try await client.setStatus(
+        status, of: uid, bot: bot, note: note, cancelWithoutReason: link.cancelWithoutReason)
+      guard self.epoch == epoch else { return nil }
+      await refreshAfterMutation(uid, bot: bot, client: client, during: epoch)
+      return nil
+    } catch {
+      guard self.epoch == epoch else { return nil }
+      if (error as? OrcaRpcError)?.situation == "not_found" {
+        drop(uid)
+        return "Item removed"
+      }
+      return (error as? OrcaRpcError)?.hostMessage ?? "Couldn’t update item"
+    }
+  }
+
+  /// Snoozes an item until `until`, or unsnoozes when `until` is nil. Returns a concise error on failure.
+  @discardableResult
+  public func snooze(
+    _ uid: String, othersLastEventId: String, until: Date?, bot: String
+  ) async -> String? {
+    guard updating.insert(uid).inserted else { return nil }
+    defer { updating.remove(uid) }
+    guard let link = await link(), link.access.canManageStatus else { return "Host offline" }
+    let client = BotItemsClient(link.client)
+    let epoch = epoch
+    do {
+      try await client.snooze(uid, othersLastEventId: othersLastEventId, until: until, bot: bot)
+      guard self.epoch == epoch else { return nil }
+      await refreshAfterMutation(uid, bot: bot, client: client, during: epoch)
+      return nil
+    } catch {
+      guard self.epoch == epoch else { return nil }
+      if (error as? OrcaRpcError)?.situation == "not_found" {
+        drop(uid)
+        return "Item removed"
+      }
+      return (error as? OrcaRpcError)?.hostMessage ?? "Couldn’t snooze item"
+    }
+  }
+
+  private func refreshAfterMutation(
+    _ uid: String, bot: String, client: BotItemsClient, during epoch: Int
+  ) async {
+    if pages[uid] != nil, let detail = try? await client.show(uid), self.epoch == epoch {
+      install(detail, asOf: sends)
+    }
+    if let page = try? await client.items([uid], bot: bot), self.epoch == epoch {
+      lists[bot]?.items[uid] = nil
+      add(page, to: bot)
+    } else if self.epoch == epoch {
+      mark(bot, .some([uid], workers: false))
+      wake()
+    }
   }
 
   deinit { task?.cancel() }

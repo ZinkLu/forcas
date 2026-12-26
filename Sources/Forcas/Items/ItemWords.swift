@@ -22,6 +22,15 @@ enum ItemWords {
     return parts.joined(separator: " · ")
   }
 
+  static func accessibilityValue(_ row: BotItemRow, at now: Date) -> String {
+    var parts = [row.item.status.label]
+    if row.isSnoozed { parts.append("Snoozed") }
+    if let prompt = row.questionPrompt { parts.append(prompt) }
+    let summary = facts(row, at: now)
+    if !summary.isEmpty { parts.append(summary) }
+    return parts.joined(separator: ", ")
+  }
+
   static func name(_ author: BotItemTrace.Author, bot: String) -> String {
     switch author {
     case .you: "You"

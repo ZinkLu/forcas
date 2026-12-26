@@ -1416,6 +1416,10 @@ final class IslandWindowController: NSObject {
       ui.show(.fileMenu(place))
       return true
     }
+    if let place = ui.itemMenu(at: local) {
+      ui.show(.itemMenu(place))
+      return true
+    }
     return false
   }
 }

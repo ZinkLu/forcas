@@ -101,6 +101,30 @@ extension CompanionUI {
 
   // MARK: - Bot and chat jumps
 
+  /// True when the item's chat is reachable and differs from the currently displayed Bot chat.
+  func canJumpToItemChat(_ chat: BotItem.Chat, bot botID: String, source sourceID: String) -> Bool {
+    guard !chat.gone, let source = store.workspaceSource(sourceID) else { return false }
+    let session = source.session
+    if case .bot(let currentSource, let currentBot, let currentChat)? = store.selection,
+      currentSource == sourceID, currentBot == botID
+    {
+      if chat.kind == .home, currentChat == nil { return false }
+      if currentChat == chat.id { return false }
+    }
+    if chat.kind == .home { return true }
+    let inActive =
+      session.selectedBotId == botID
+      && session.activeBotChats.contains(where: { $0.sessionID == chat.id && !$0.closed })
+    let inOutline =
+      session.outline.chats[botID]?.contains(where: { $0.sessionID == chat.id && !$0.closed }) ?? false
+    return inActive || inOutline
+  }
+
+  func openItemChat(_ chat: BotItem.Chat, bot botID: String, source sourceID: String) {
+    guard canJumpToItemChat(chat, bot: botID, source: sourceID) else { return }
+    select(.bot(source: sourceID, bot: botID, chat: chat.kind == .home ? nil : chat.id))
+  }
+
   private func jumpToBot(_ botID: String) async {
     guard let source = store.drawerBot?.source ?? store.source,
       source.session.bots.contains(where: { $0.id == botID })

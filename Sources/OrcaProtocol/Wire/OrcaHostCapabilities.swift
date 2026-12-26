@@ -8,6 +8,8 @@ import Foundation
 public struct OrcaHostCapabilities: Sendable, Equatable {
   public enum Feature: String, Sendable, CaseIterable {
     case botItems = "bots.items.v1"
+    case itemWaiting = "bots.item-waiting.v1"
+    case cancelWithoutReason = "bots.item-cancel-no-reason.v1"
     case answerNamesQuestion = "bots.item-comment-question-id.v1"
     case answerNamesRequest = "bots.item-comment-request-id.v1"
     case answerSkips = "bots.item-comment-skipped.v1"
