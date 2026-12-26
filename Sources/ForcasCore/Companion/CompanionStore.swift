@@ -21,6 +21,7 @@ public final class CompanionStore: ObservableObject {
   @Published public internal(set) var selection: CompanionTarget?
   @Published public internal(set) var collapsed = Set<CompanionTarget>()
   @Published public internal(set) var retention: GroupRetention
+  /// The main window owns these choices even when the notch or the small panel is on screen.
   @Published public internal(set) var minimal: Bool
   @Published public internal(set) var showingFiles = false
   @Published public internal(set) var sidebarWidth: CGFloat
@@ -29,6 +30,9 @@ public final class CompanionStore: ObservableObject {
   @Published public var error: String?
   @Published public internal(set) var onlineRevision = 0
   @Published public private(set) var visible = true
+  public private(set) var showsPanel = false
+  /// The small panel can show a session without displaying either of the window's sidebars.
+  public var drawerVisible: Bool { visible && !showsPanel && showingFiles }
   /// The page of the notch's slot that the person turned to.
   @Published public private(set) var slotPage: SlotPage
   /// Where the person put the notch. Nil until it was moved for the first time.
@@ -247,17 +251,39 @@ public final class CompanionStore: ObservableObject {
     stickyMemory.enterNotch(
       currentPage: selection, bots: latestBotSignals, connectedSources: connected)
     if hadPromoted { rebuild() }
+    setVisible(false)
   }
 
-  public func didLeaveNotch(opening target: CompanionTarget? = nil) {
+  /// Only a new selection needs opening. Otherwise resume the existing chat and its draft.
+  @discardableResult
+  public func didLeaveNotch(inPanel: Bool = false, opening target: CompanionTarget? = nil)
+    -> CompanionTarget?
+  {
+    let next = target == selection ? nil : target
     let hadPromoted = !stickyMemory.promotedBots.isEmpty
     stickyMemory.leaveNotch(currentPage: target ?? selection)
     if hadPromoted { rebuild() }
+    setVisible(true, inPanel: inPanel, resume: next == nil)
+    return next
   }
 
-  public func setVisible(_ shown: Bool, resume: Bool = true) {
-    guard visible != shown else { return }
+  public func setVisible(_ shown: Bool, inPanel: Bool = false, resume: Bool = true) {
+    let wasVisible = visible
+    let panel = shown && inPanel
+    guard wasVisible != shown || showsPanel != panel else { return }
+    showsPanel = panel
     visible = shown
+    followItems()
+    // Expanding the small panel keeps the chat live. Only the drawer needs to resume.
+    if wasVisible && shown {
+      if drawerVisible, opening == nil {
+        Task { [weak self, routeID] in
+          guard let self, self.routeID == routeID, files.document == nil else { return }
+          await refreshDrawerFiles()
+        }
+      }
+      return
+    }
     visibilityTask?.cancel()
     if !shown {
       routeID = UUID()
@@ -283,6 +309,7 @@ public final class CompanionStore: ObservableObject {
 
   private func resumeDetail() {
     let route = routeID
+    let inPanel = showsPanel
     visibilityTask?.cancel()
     visibilityTask = Task { [weak self] in
       guard let self, visible, routeID == route, !Task.isCancelled else { return }
@@ -303,7 +330,7 @@ public final class CompanionStore: ObservableObject {
       }
       guard visible, routeID == route, !Task.isCancelled else { return }
       observeProjectTabs()
-      if showingFiles, files.document == nil, drawerPane == .files { await files.refresh() }
+      if !inPanel, files.document == nil { await refreshDrawerFiles() }
       if running { await refreshTerminals() }
       rebuild()
     }
@@ -559,15 +586,6 @@ public final class CompanionStore: ObservableObject {
     showingFiles = false
     followItems()
     files.cancelLoading()
-  }
-
-  /// A drag out of the notch always lands on the full sidebar. Preserve an open document.
-  public func prepareFullWindow() {
-    if minimal { setMinimal(false) }
-    if showingFiles {
-      showingFiles = false
-      files.cancelLoading()
-    }
   }
 
   public func toggleFiles() async {

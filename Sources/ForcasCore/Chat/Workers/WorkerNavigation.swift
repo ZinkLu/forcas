@@ -224,7 +224,7 @@ extension CompanionStore {
     }
     guard routeID == request, !Task.isCancelled else { return }
     rebuild()
-    if showingFiles { await bindFiles() }
+    if drawerVisible { await bindFiles() }
   }
 
   /// The view ends. Whoever calls this decides what takes its place.

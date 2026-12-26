@@ -172,7 +172,7 @@ final class CompanionUI: ObservableObject {
   @Published var chatReveal: ChatReveal?
   @Published var sidebarReveal: SidebarReveal?
   /// The chat is in the small panel, where an open file does not cover it.
-  var showsPanel = false
+  var showsPanel: Bool { store.showsPanel }
   /// The size of the window while it does not follow from its columns: centered by the green button, or
   /// pulled by the person.
   @Published var enlarged: CGSize?

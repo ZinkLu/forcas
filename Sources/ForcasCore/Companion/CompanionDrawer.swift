@@ -35,13 +35,18 @@ extension CompanionStore {
     guard let drawer = drawerBot else { return }
     drawer.source.session.botItems.setPane(pane, of: drawer.bot.id)
     followItems()
-    guard pane == .files else { return }
+    if pane == .files { await refreshDrawerFiles() }
+  }
+
+  /// Keep expanded folders on a simple fold. A selection change in the panel unbinds the old tree.
+  func refreshDrawerFiles() async {
+    guard drawerVisible, selection != nil, drawerPane == .files else { return }
     if files.isBound { await files.refresh() } else { await bindFiles() }
   }
 
   /// Only the items on screen are read, on the host they belong to.
   func followItems() {
-    let drawer = visible && showingFiles ? drawerBot : nil
+    let drawer = drawerVisible ? drawerBot : nil
     for source in directory.sources {
       let items = source.session.botItems
       let bot = drawer?.source.id == source.id ? drawer?.bot.id : nil

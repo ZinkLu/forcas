@@ -482,7 +482,9 @@ final class NotchFormTests: XCTestCase {
     draft.text = "Only half of the answer"
     XCTAssertEqual(ui.store.panelTarget, RenderExamples.chat, "An unsent draft keeps its chat")
     XCTAssertFalse(ui.store.session.quickState(of: draft).canSend, "There is no host in this test")
-    ui.store.prepareFullWindow()
+    ui.store.didEnterNotch()
+    XCTAssertNil(ui.store.didLeaveNotch(inPanel: true, opening: ui.store.panelTarget))
+    ui.store.didLeaveNotch()
     XCTAssertTrue(ui.store.session.activeDraft === draft)
   }
 }

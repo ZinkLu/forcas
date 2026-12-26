@@ -94,7 +94,7 @@ struct FileTree: View {
         guard runtime else { return }
         while !Task.isCancelled {
           do { try await Task.sleep(for: .seconds(30), tolerance: .seconds(3)) } catch { return }
-          guard store.visible, store.showingFiles else { return }
+          guard store.drawerVisible else { return }
           await explorer.refresh()
         }
       }

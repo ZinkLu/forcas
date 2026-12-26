@@ -45,7 +45,7 @@ extension CompanionStore {
     mode = next
     selection = nil
     terminalSelection = nil
-    showingFiles = false
+    if drawerVisible { showingFiles = false }
     files.unbind()
     if let last = previous[next], snapshot.row(last) != nil, !isOffline(last) {
       await select(last, sidebar: false)
@@ -139,7 +139,7 @@ extension CompanionStore {
     previewReturn = nil
     leaveWorker()
     session.suspendWorkspace()
-    if mode != target.page { showingFiles = false }
+    if mode != target.page, drawerVisible { showingFiles = false }
     mode = target.page
     files.unbind()
     error = nil
@@ -260,7 +260,7 @@ extension CompanionStore {
     }
     rebuild()
     observeProjectTabs()
-    if showingFiles, files.document == nil { await bindFiles() }
+    if drawerVisible, files.document == nil { await bindFiles() }
   }
 
   /// Only authoritative removal consumes a selection. An offline source, a partial
