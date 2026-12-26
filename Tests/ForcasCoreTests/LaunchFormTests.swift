@@ -152,6 +152,13 @@ final class LaunchFormTests: XCTestCase {
     XCTAssertFalse(pick.takesEffort)
     pick.choose(agent: "pi")
     XCTAssertEqual(pick.agent, "codex", "one that can't start is never chosen")
+
+    // Quick slots always keep the active agent visible beside "All Agents".
+    XCTAssertEqual(pick.allAgents.map(\.id), ["claude", "codex", "opencode", "gemini", "pi"])
+    XCTAssertEqual(pick.availableCount, 4)
+    XCTAssertEqual(pick.quickSlots(limit: 3).map(\.id), ["claude", "codex", "opencode"])
+    pick.choose(agent: "gemini")
+    XCTAssertEqual(pick.quickSlots(limit: 3).map(\.id), ["claude", "codex", "gemini"])
   }
 
   func testAnAgentKeepsItsPlaceOnlyWhereItCanStart() async throws {
@@ -457,6 +464,22 @@ final class LaunchFormTests: XCTestCase {
     let sent = await calls(rig.east, "agent.launch").last
     XCTAssertEqual(sent?["agent"], "gemini")
     XCTAssertNil(sent?["sessionOptions"], "the menu shows no model")
+
+    // Unified Bot Agent launch sends chosen surface, model, and effort too.
+    await rig.east.peer.on("agentSession.create") { params in
+      ["ok": true, "value": ["sessionId": params?["sessionId"] ?? "s-claude"]]
+    }
+    menu.pick.choose(agent: "claude")
+    await menu.pick.loadModels()
+    menu.pick.choose(surface: .chat)
+    menu.pick.choose(model: "big")
+    menu.pick.choose(effort: "max")
+    XCTAssertTrue(menu.canStartAgent)
+    let configured = await menu.startAgent()
+    XCTAssertNotNil(configured)
+    let configuredCall = await calls(rig.east, "agentSession.create").last
+    XCTAssertEqual(configuredCall?["agent"], "claude")
+    XCTAssertEqual(configuredCall?["options"], ["model": "big", "effort": "max"])
 
     await rig.east.peer.on("bots.list") { _ in
       [

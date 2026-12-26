@@ -4,6 +4,7 @@ import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "screens/companion-bot-add.elyx" as companion
 import "blocks/sidebar.elyx" as sidebar
+import "resources/assets/server.svg" as serverIcon
 import "controls/sidebar-subrow.elyx" as subrows
 import "blocks/sheet-header.elyx" as headers
 import "controls/action-button.elyx" as buttons
@@ -166,7 +167,7 @@ export projectOverlayBase = frame : companion.companionOverlayBase {
     topChrome {
       addTopPill {
         connections[0].target: projectAddPath,
-        connections[0].label: "+ Project"
+        connections[0].label: "+ New"
       }
     }
   }
@@ -398,12 +399,11 @@ export projectEmptyWorktree = frame : projectOverlayBase {
 }
 
 export projectAddPath = frame : projectOverlayBase {
-  doc: "Toolbar + Project adds a repository on Local or a paired Orca server. Local offers the folder picker. The heading stays put while the form grows downward.",
+  doc: "Toolbar + New opens the unified 288 pt Projects creation popover with New Task | Add Project.",
   left: 320px,
   top: 3536px,
   overrides: [
-    insert(dimScrim, after = companion.companionOverlayBase.contentCanvas),
-    insert(modal, after = dimScrim)
+    insert(createPopover, after = companion.companionOverlayBase.contentCanvas)
   ],
 
   leftSidebar {
@@ -416,24 +416,11 @@ export projectAddPath = frame : projectOverlayBase {
     }
   }
 
-  dimScrim = frame {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    fill: c.surface.scrim
-  }
-
-  modal = frame : add.addProjectModal {
-    left: 240px,
-    top: 184px,
+  createPopover = frame : add.projectsAddPanel {
+    left: 232px,
+    top: 12px,
 
     form {
-      hostField {
-        connections[0].target: projectAddHosts,
-        connections[0].label: "Host"
-      }
-
       sourceSeg {
         second {
           connections[0].target: projectAddClone,
@@ -444,59 +431,39 @@ export projectAddPath = frame : projectOverlayBase {
   }
 }
 
-export projectAddHosts = frame : projectAddPath {
-  doc: "The same registered hosts as New Bot.",
+export projectAgentPicker = frame : projectNewFromWorktree {
+  doc: "All Agents opens the redesigned 288 pt Agent picker in place with search and capability filters.",
   left: 1600px,
   top: 3536px,
+  overrides: [
+    insert(picker, after = companion.companionOverlayBase.contentCanvas),
+    remove(projectNewFromWorktree.launch)
+  ],
 
-  @with-variant(add.addProjectHosts)
-  modal {
-    add.addProjectHosts.hostMenu {
-      connections[0].target: projectAddRemote,
-      connections[0].label: "lab-1"
-    }
-  }
-}
+  picker = frame : add.agentPickerModal {
+    left: 232px,
+    top: 168px,
 
-export projectAddRemote = frame : projectAddPath {
-  doc: "A remote host takes a typed path. The folder picker stays with Local.",
-  left: 320px,
-  top: 4400px,
+    header {
+      host {
+        ico {
+          contents: serverIcon
+        }
 
-  @with-variant(add.addProjectRemote)
-  modal {}
-}
-
-export projectAddClone = frame : projectAddPath {
-  doc: "Clone URL runs on the chosen Orca host, then adds the project there.",
-  left: 1600px,
-  top: 4400px,
-
-  @with-variant(add.addProjectCloneRemote)
-  modal {
-    actions {
-      createBtn {
-        connections[0].target: projectAddCloning,
-        connections[0].label: "Clone & Add"
+        txt {
+          contents: "lab-1",
+          font-family: f.family.mono
+        }
       }
     }
   }
 }
 
-export projectAddCloning = frame : projectAddPath {
-  doc: "Activity stays in the dialog. Cancel stops the clone and removes the partial folder.",
+export projectAddClone = frame : projectAddPath {
+  doc: "Clone URL runs inside the same unified 288 pt Projects creation popover.",
   left: 320px,
-  top: 5264px,
+  top: 4400px,
 
-  @with-variant(add.addProjectCloning)
-  modal {}
-}
-
-export projectAddCloneFailed = frame : projectAddPath {
-  doc: "The error names the host and keeps every field for a retry.",
-  left: 1600px,
-  top: 5264px,
-
-  @with-variant(add.addProjectCloneFailed)
-  modal {}
+  @with-variant(add.projectsAddClone)
+  createPopover {}
 }

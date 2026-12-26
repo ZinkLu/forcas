@@ -98,7 +98,7 @@ export companionOverlayBase = frame {
     topChrome {
       addTopPill {
         connections[0].target: companionCreateBot,
-        connections[0].label: "+ Bot"
+        connections[0].label: "+ New"
       }
     }
   }
@@ -239,15 +239,17 @@ export companionBotAdd = frame : companionOverlayBase {
     left: 232px,
     top: 88px,
 
-    newAgentChat {
-      connections[0].target: companionBotAddAgent,
-      connections[0].label: "New Agent Chat"
+    modeSeg {
+      second {
+        connections[0].target: companionBotAddAgent,
+        connections[0].label: "Agent"
+      }
     }
   }
 }
 
 export companionBotAddAgent = frame : companionBotAdd {
-  doc: "Choose a coding agent for the same bot folder.",
+  doc: "All Agents opens the unified Agent picker scoped to the bot's host.",
   left: 1520px,
   top: 944px,
   overrides: [
@@ -260,20 +262,19 @@ export companionBotAddAgent = frame : companionBotAdd {
     top: 88px,
 
     header {
-      connections[0].target: companionBotAdd,
-      connections[0].label: "Back"
+      backBtn {
+        connections[0].target: companionBotAdd,
+        connections[0].label: "Back"
+      }
     }
   }
 }
 
 export companionCreateBot = frame : companionOverlayBase {
-  doc: "Toolbar + Bot creates a separate bot on Local or a paired Orca server.",
+  doc: "Toolbar + New opens the unified 288 pt Bots creation popover beside the sidebar.",
   left: 320px,
   top: 944px,
-  overrides: [
-    insert(dimScrim, after = companionOverlayBase.contentCanvas),
-    insert(modal, after = dimScrim)
-  ],
+  overrides: [insert(createPopover, after = companionOverlayBase.contentCanvas)],
 
   leftSidebar {
     topChrome {
@@ -285,60 +286,48 @@ export companionCreateBot = frame : companionOverlayBase {
     }
   }
 
-  dimScrim = frame {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    fill: c.surface.scrim
-  }
-
-  modal = frame : add.createBotModal {
-    left: 240px,
-    top: 204px,
+  createPopover = frame : add.botCreatePanel {
+    left: 232px,
+    top: 12px,
 
     form {
-      hostField {
+      agentGrid {
+        more {
+          connections[0].target: companionCreateBotRemote,
+          connections[0].label: "All Agents"
+        }
+      }
+    }
+
+    kindSeg {
+      second {
         connections[0].target: companionCreateBotHosts,
-        connections[0].label: "Host"
-      }
-    }
-
-    actions {
-      cancelBtn {
-        connections[0].target: companionOverlayBase,
-        connections[0].label: "Cancel"
-      }
-    }
-
-    heading {
-      closeBtn {
-        connections[0].target: companionOverlayBase,
-        connections[0].label: "Close"
+        connections[0].label: "New Chat"
       }
     }
   }
 }
 
 export companionCreateBotHosts = frame : companionCreateBot {
-  doc: "The host list holds Local and paired Orca servers. SSH targets without Orca are not offered.",
+  doc: "New Chat lists existing Bots inside the same unified 288 pt popover.",
   left: 320px,
   top: 1808px,
 
-  @with-variant(add.createBotHosts)
-  modal {
-    add.createBotHosts.hostMenu {
-      connections[0].target: companionCreateBotRemote,
-      connections[0].label: "lab-1"
-    }
-  }
+  @with-variant(add.botCreateChats)
+  createPopover {}
 }
 
 export companionCreateBotRemote = frame : companionCreateBot {
-  doc: "Changing the host reloads the agents installed on it and keeps the typed name.",
+  doc: "All Agents opens the unified Agent picker with Default Agent pinned at top.",
   left: 1520px,
   top: 1808px,
+  overrides: [
+    insert(agentPicker, after = companionOverlayBase.contentCanvas),
+    remove(companionCreateBot.createPopover)
+  ],
 
-  @with-variant(add.createBotRemote)
-  modal {}
+  agentPicker = frame : add.agentPickerBot {
+    left: 232px,
+    top: 12px
+  }
 }

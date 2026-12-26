@@ -219,7 +219,7 @@ export windowChromeTop = frame {
 
     lbl = text {
       fill: colorTokens.ink.on-glass,
-      contents: "Bot",
+      contents: "New",
       font-size: numTokens.typeSize.micro,
       font-family: fontTokens.family.ui,
       font-style: "Medium",

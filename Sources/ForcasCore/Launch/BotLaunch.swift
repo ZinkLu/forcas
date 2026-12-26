@@ -48,6 +48,40 @@ public final class BotLaunch {
     return isOwn ? "TUI · Own permissions" : "TUI"
   }
 
+  /// Whether the chosen Agent, mode, model, and effort can start in this Bot's folder.
+  public var canStartAgent: Bool {
+    guard issue == nil, !isStarting, !store.isStarting, !store.busy,
+      let agent = pick.agent, pick.offers(pick.surface)
+    else { return false }
+    return pick.agents?.first(where: { $0.id == agent }).map(pick.canStart) ?? true
+  }
+
+  /// Shown when the selected Agent opens in a terminal that uses its own permission settings.
+  public var permissionNote: String? {
+    guard pick.surface == .terminal, let agent = pick.agent,
+      store.permission(of: agent, in: .terminal, at: bot) == .own
+    else { return nil }
+    return "TUI · Own permissions"
+  }
+
+  /// Starts the selected Agent in this Bot's folder with the chosen mode, model, and effort.
+  @discardableResult
+  public func startAgent() async -> LaunchReport? {
+    guard canStartAgent, let agent = pick.agent else { return nil }
+    let use = pick.use
+    isStarting = true
+    problem = nil
+    defer { isStarting = false }
+    let tool = NewTask.Tool.agent(agent, pick.surface, pick.selection)
+    let report = await store.start(NewTask(tool, in: .existing(bot)))
+    if let report {
+      if let use { store.launches.record(use) }
+      return report
+    }
+    problem = store.error ?? "Couldn’t start it"
+    return nil
+  }
+
   /// - Parameter agent: Nil opens a terminal.
   @discardableResult
   public func start(_ agent: LaunchAgent?) async -> LaunchReport? {

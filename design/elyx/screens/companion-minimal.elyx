@@ -255,10 +255,10 @@ export minimalCompanionHoverTerm = frame : minimalCompanionZen {
         insert(termTopBar, after = .nil),
         insert(wildTerm, after = termTopBar),
         remove(
-          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.conversationStream
+          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.composerDock
         ),
         remove(
-          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.composerDock
+          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.conversationStream
         ),
         remove(
           minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.sheetTopBar
@@ -342,15 +342,15 @@ export minimalCompanionCreateProject = frame : minimalCompanionHoverProjects {
   top: 896px,
   overrides: [
     insert(create, after = minimalCompanionZen.sheetInsetWrapper),
-    remove(minimalCompanionHoverProjects.hoverPopupLevel2),
-    remove(minimalCompanionHoverProjects.hoverPopupLevel1)
+    remove(minimalCompanionHoverProjects.hoverPopupLevel1),
+    remove(minimalCompanionHoverProjects.hoverPopupLevel2)
   ],
 
   leftRail {
     level1Stack {
       addBtn {
-        fill[0].color: colorTokens.surface.lens-active,
         border[0].color: colorTokens.accent.primary-border,
+        fill[0].color: colorTokens.surface.lens-active,
 
         glyph {
           fill[0].color: colorTokens.ink.primary
@@ -363,7 +363,7 @@ export minimalCompanionCreateProject = frame : minimalCompanionHoverProjects {
 
   create = frame : add.launchRail {
     left: 40px,
-    top: 236px,
+    top: 196px,
     ignore-stack: .true
   }
 }
@@ -375,15 +375,15 @@ export minimalCompanionCreateLocked = frame : minimalCompanionHoverProjects {
   top: 896px,
   overrides: [
     insert(create, after = minimalCompanionZen.sheetInsetWrapper),
-    remove(minimalCompanionHoverProjects.hoverPopupLevel2),
-    remove(minimalCompanionHoverProjects.hoverPopupLevel1)
+    remove(minimalCompanionHoverProjects.hoverPopupLevel1),
+    remove(minimalCompanionHoverProjects.hoverPopupLevel2)
   ],
 
   leftRail {
     level1Stack {
       addBtn {
-        fill[0].color: colorTokens.surface.lens-active,
         border[0].color: colorTokens.accent.primary-border,
+        fill[0].color: colorTokens.surface.lens-active,
 
         glyph {
           fill[0].color: colorTokens.ink.primary
@@ -424,8 +424,8 @@ export minimalCompanionCreateTerminal = frame : minimalCompanionHoverTerm {
   leftRail {
     level1Stack {
       addBtn {
-        fill[0].color: colorTokens.surface.lens-active,
         border[0].color: colorTokens.accent.primary-border,
+        fill[0].color: colorTokens.surface.lens-active,
 
         glyph {
           fill[0].color: colorTokens.ink.primary

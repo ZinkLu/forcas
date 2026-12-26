@@ -272,9 +272,39 @@ final class LaunchPanelTests: XCTestCase {
   }
 
   func testTheHostPickerShowsEightHostsAtMost() {
-    XCTAssertEqual(SSHHostPicker.height(rows: 0), 88)
-    XCTAssertEqual(SSHHostPicker.height(rows: 4), 228)
-    XCTAssertEqual(SSHHostPicker.height(rows: 20), 372)
+    XCTAssertEqual(SSHHostPicker.height(rows: 0), 212)
+    XCTAssertEqual(SSHHostPicker.height(rows: 4), 324)
+    XCTAssertEqual(SSHHostPicker.height(rows: 20), 468)
+  }
+
+  func testAllThreeSidebarTabsShareOneUnifiedCreationPopover() async throws {
+    for mode in CompanionMode.allCases {
+      let ui = try await RenderExamples.window(mode)
+      ui.anchors["sidebarAdd"] = .init(x: 160, y: 9, width: 68, height: 26)
+      ui.add()
+      XCTAssertNil(ui.overlay, "\(mode) + opens the unified creation popover, not a dimmed modal")
+      XCTAssertEqual(ui.hover.launch?.place, .add(mode))
+      XCTAssertTrue(ui.hover.isLocked)
+      switch mode {
+      case .bots:
+        guard case .bot? = ui.drafts[.add(.bots)] else { return XCTFail("Missing BotForm draft") }
+      case .projects:
+        guard case .projects(let draft)? = ui.drafts[.add(.projects)] else {
+          return XCTFail("Missing ProjectsCreateDraft")
+        }
+        XCTAssertEqual(draft.tab, .newTask)
+      case .term:
+        guard case .host? = ui.drafts[.add(.term)] else { return XCTFail("Missing host draft") }
+      }
+    }
+
+    // With zero projects, the unified Projects + popover opens directly on Add Project.
+    let emptyProjects = try await RenderExamples.window(.projects, snapshot: .init(projects: []))
+    emptyProjects.add()
+    guard case .projects(let draft)? = emptyProjects.drafts[.add(.projects)] else {
+      return XCTFail("Missing ProjectsCreateDraft")
+    }
+    XCTAssertEqual(draft.tab, .addProject)
   }
 
   // MARK: - Sizes, in a real window
@@ -321,21 +351,21 @@ final class LaunchPanelTests: XCTestCase {
 
   func testTheRailsPanelsHaveTheSizesOfTheDesign() async throws {
     let sizes: [CompanionMode: CGSize] = [
-      .bots: .init(width: 288, height: 196), .projects: .init(width: 288, height: 388),
-      .term: .init(width: 256, height: 228)
+      .bots: .init(width: 288, height: 244), .projects: .init(width: 288, height: 428),
+      .term: .init(width: 288, height: 324)
     ]
     for (mode, size) in sizes {
       let ui = try await RenderExamples.window(mode, minimal: true)
       try await withWindow(ui, .dark, EmptyView()) { _ in
         let add = try XCTUnwrap(ui.anchors["sidebarAdd"])
         ui.launch(.add(mode), beside: add)
-        let top = ui.companion.popoverTop(add.minY - (mode == .term ? 8 : 12), height: size.height)
+        let top = ui.companion.popoverTop(add.minY - 12, height: size.height)
         try await settle(.init(origin: .init(x: 40, y: top), size: size), { ui.hover.launchPanel }, "\(mode)")
       }
     }
   }
 
-  func testABotsPlusOpensItsMenuAndEscapeLeadsBackFromItsAgents() async throws {
+  func testABotsPlusOpensItsUnifiedPopoverAndEscapeLeadsBackFromAgentPicker() async throws {
     // An Agent starts in the Bot's folder, so the Bot needs a host that is connected.
     let bot = CompanionTarget.bot(source: "primary", bot: "forcass", chat: nil)
     let header = CompanionRow(bot, title: "forcass", icon: .asset("bot"), agent: "claude")
@@ -350,13 +380,28 @@ final class LaunchPanelTests: XCTestCase {
       let row = try XCTUnwrap(ui.sidebarTargets[bot])
       let frame = { ui.hover.launchPanel }
       try clickCompanion(view, at: .init(x: row.maxX - 16, y: row.midY))
-      let menu = CGRect(x: 232, y: row.minY, width: 264, height: 152)
+      let menu = CGRect(x: 232, y: row.minY, width: 288, height: 144)
       try await settle(menu, frame, "botAddPopover")
-      try clickCompanion(view, at: .init(x: menu.midX, y: menu.minY + 98))
-      // Six Agents run on this host.
-      try await settle(.init(x: 232, y: row.minY, width: 264, height: 248), frame, "botAddAgentPicker")
+      // Click the middle "Agent" segment.
+      try clickCompanion(view, at: .init(x: menu.midX, y: menu.minY + 68))
+      let agentPanel = CGRect(x: 232, y: row.minY, width: 288, height: 312)
+      try await settle(agentPanel, frame, "botAddAgent")
+      // Click "All Agents" (bottom-right cell of the 2x2 Agent grid).
+      try clickCompanion(view, at: .init(x: agentPanel.maxX - 48, y: agentPanel.minY + 138))
+      for _ in 0..<80 where ui.onBack == nil { try await Task.sleep(for: .milliseconds(10)) }
+      XCTAssertNotNil(ui.onBack, "AgentPickerModal installs Escape-back handler")
+      try await Task.sleep(for: .milliseconds(280))
+      XCTAssertEqual(frame().width, 288, accuracy: 0.5)
+      // Escape returns from AgentPickerModal back to the Bot popover.
       XCTAssertTrue(press(ShellKeyCode.escape, in: ui))
-      try await settle(menu, frame, "back")
+      try await settle(agentPanel, frame, "back")
+      // Re-open AgentPickerModal, navigate down with arrow key, and confirm with Return.
+      try clickCompanion(view, at: .init(x: agentPanel.maxX - 48, y: agentPanel.minY + 138))
+      for _ in 0..<80 where ui.onBack == nil { try await Task.sleep(for: .milliseconds(10)) }
+      XCTAssertTrue(press(ShellKeyCode.downArrow, in: ui))
+      XCTAssertTrue(press(ShellKeyCode.returnKey, in: ui))
+      try await settle(agentPanel, frame, "selected-and-returned")
+      XCTAssertNil(ui.onBack, "Return selects the highlighted agent and closes the picker")
       XCTAssertTrue(press(ShellKeyCode.escape, in: ui))
       XCTAssertNil(ui.hover.launch)
     }
@@ -370,7 +415,7 @@ final class LaunchPanelTests: XCTestCase {
       }
       let frame = { ui.anchors["dialog"] ?? .zero }
       ui.show(.addBot)
-      try await settle(dialog(204, 220), frame, "createBotModal")
+      try await settle(dialog(204, 260), frame, "createBotModal")
       ui.show(.addProject)
       try await settle(dialog(184, 224), frame, "addProjectModal")
       ui.newProject?.url = "https://git.example.com/fireside.git"

@@ -112,7 +112,7 @@ minimalHoverTerm = frame : minimalScreen.minimalCompanionHoverTerm {
 projectWorktreeAgent = frame : projectsScreen.projectWorktreeAgent {
   left: 320px,
   top: 3080px,
-  connections[0].label: "+ Bot",
+  connections[0].label: "+ New",
   connections[0].target: createBot
 }
 
@@ -177,7 +177,7 @@ botAddPopover = frame : botScreen.companionBotAdd {
 launchFromProject = frame : newTaskScreen.projectNewFromProject {
   left: 4220px,
   top: 3080px,
-  connections[0].label: "+ Project",
+  connections[0].label: "+ New",
   connections[0].target: addProjectClone,
 
   leftSidebar {
@@ -213,7 +213,7 @@ addProjectClone = frame : newTaskScreen.projectAddClone {
     }
   }
 
-  modal {
+  createPopover {
     form {
       sourceSeg {
         second {

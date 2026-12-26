@@ -47,9 +47,9 @@ extension CompanionMode {
   }
   var creationLabel: String {
     switch self {
-    case .bots: "Bot"
-    case .projects: "Project"
-    case .term: "Host"
+    case .bots: "New Bot"
+    case .projects: "Add Project"
+    case .term: "New Terminal"
     }
   }
 }
