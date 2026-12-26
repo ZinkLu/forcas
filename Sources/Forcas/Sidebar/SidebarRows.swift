@@ -34,8 +34,10 @@ struct GroupHeader: View {
   @State private var hovered = false
   @State private var more: CGRect = .zero
   @Environment(\.glassPalette) private var glass
+  @Environment(\.accessibilityReduceMotion) private var reduce
 
   private var activity: CompanionActivity { group.header.visibleActivity() }
+  private var folds: Bool { !group.rows.isEmpty || !group.branches.isEmpty }
 
   var body: some View {
     if lifted {
@@ -58,13 +60,24 @@ struct GroupHeader: View {
           // Unread stands at the end of the row, where it does not hide a part of the picture.
           SidebarAvatar(row: group.header, mark: activity == .unread ? .idle : activity.mark)
             .saveAnchor("avatar", in: ui)
-          Text(verbatim: group.header.title)
-            .font(
-              selected || activity == .unread ? CompanionType.label.medium : CompanionType.label.regular
-            )
-            .foregroundStyle(glass.primary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }.lineLimit(1).truncationMode(.tail).frame(height: SidebarMetrics.header)
+          HStack(spacing: 4) {
+            Text(verbatim: group.header.title)
+              .font(
+                selected || activity == .unread ? CompanionType.label.medium : CompanionType.label.regular
+              )
+              .foregroundStyle(glass.primary)
+              .lineLimit(1).truncationMode(.tail)
+            if folds && !lifted && (folded || hovered) {
+              Glyph("chevron-down")
+                .foregroundStyle(hovered ? glass.secondary : glass.tertiary)
+                .rotationEffect(.degrees(folded ? -90 : 0))
+                .fixedSize()
+            }
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .animation(reduce ? nil : .sidebar, value: folded)
+          .animation(reduce ? nil : .easeOut(duration: 0.14), value: hovered)
+        }.frame(height: SidebarMetrics.header)
       }.glassControl()
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityValue(spoken)
@@ -104,8 +117,7 @@ struct GroupHeader: View {
   private var showsTerminals: Bool { group.id.mode == .term && !group.rows.isEmpty }
 
   private var spoken: String {
-    let folds = !group.rows.isEmpty || !group.branches.isEmpty
-    return [activity.label, folds ? folded ? "Collapsed" : "Expanded" : nil].compactMap { $0 }
+    [activity.label, folds ? folded ? "Collapsed" : "Expanded" : nil].compactMap { $0 }
       .joined(separator: ", ")
   }
 }
@@ -139,17 +151,26 @@ struct SidebarLeaf: View {
   let selected: Bool
   /// In a list with a keyboard cursor, whether that is on it. The sidebar has none.
   var active: Bool?
+  /// Pinned non-closable Main Chat row at the top of a collapsible Bot group.
+  var isMainChat = false
+  /// Avoid colliding with the parent header's anchor when Main Chat is synthesized before `main` loads.
+  var suppressAnchor = false
   @Environment(\.glassPalette) private var glass
   @State private var hovered = false
 
   var body: some View {
     let activity = row.visibleActivity(selected: selected)
+    let canClose = !isMainChat && ui.store.canClose(row.id)
     HStack(spacing: 8) {
       Button {
         ui.select(row.id)
       } label: {
         HStack(spacing: 8) {
-          if row.id.mode == .bots && row.icon == .asset("chat-bubble") {
+          if isMainChat {
+            Glyph("bot-message-square")
+              .foregroundStyle(
+                selected ? glass.accent : activity == .unread ? glass.secondary : glass.tertiary)
+          } else if row.id.mode == .bots && row.icon == .asset("chat-bubble") {
             Glyph("chat-bubble")
               .foregroundStyle(
                 selected ? glass.accent : activity == .unread ? glass.secondary : glass.tertiary)
@@ -167,7 +188,7 @@ struct SidebarLeaf: View {
         }.lineLimit(1).truncationMode(.tail).frame(height: SidebarMetrics.row)
       }.glassControl().accessibilityAddTraits(selected ? .isSelected : [])
       ZStack {
-        if hovered {
+        if hovered && canClose {
           RowButton(
             row.id.isTerminal ? "Close Terminal" : "Close Chat", "x-close", tint: glass.secondary
           ) {
@@ -179,7 +200,8 @@ struct SidebarLeaf: View {
       }.frame(width: 24, height: 24)
     }.padding(.leading, 8).padding(.trailing, 4).frame(height: SidebarMetrics.row)
       .rowSurface(selected: selected, hovered: active ?? hovered)
-      .contentShape(Rectangle()).onHover { hovered = $0 }.sidebarAnchor(active == nil ? row.id : nil)
+      .contentShape(Rectangle()).onHover { hovered = $0 }
+      .sidebarAnchor(active == nil && !suppressAnchor ? row.id : nil)
   }
 }
 
@@ -187,11 +209,18 @@ struct SidebarLeaves: View {
   let ui: CompanionUI
   let rows: [CompanionRow]
   let selected: CompanionTarget?
+  var mainChatID: CompanionTarget?
+  var groupID: CompanionTarget?
 
   var body: some View {
     VStack(spacing: SidebarMetrics.gap) {
       ForEach(rows) { row in
-        SidebarLeaf(ui: ui, row: row, selected: selected == row.id).id(row.id)
+        let isMain = row.id == mainChatID
+        let isSelected = selected == row.id || (isMain && groupID != nil && selected == groupID)
+        let synthetic = isMain && row.id == groupID
+        SidebarLeaf(
+          ui: ui, row: row, selected: isSelected, isMainChat: isMain, suppressAnchor: synthetic
+        ).id(synthetic ? AnyHashable("main:\(row.id)") : AnyHashable(row.id))
       }
     }
   }

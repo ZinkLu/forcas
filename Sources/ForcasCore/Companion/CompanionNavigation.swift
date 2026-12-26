@@ -3,7 +3,7 @@ import OrcaProtocol
 
 extension CompanionStore {
   /// Reveal the existing route without suspending its session or reclaiming its retained empty group.
-  /// - Returns: The row to scroll to. That is the Bot's own one for its Main Chat, folded or not.
+  /// - Returns: The row to scroll to (the Bot row for a single-row Bot, or the pinned Main Chat row).
   public func revealSelectionInSidebar() -> CompanionTarget? {
     guard let selection, let group else { return nil }
     if minimal {
@@ -13,6 +13,9 @@ extension CompanionStore {
     if mode != selection.page { mode = selection.page }
     if group.carries(selection) { return group.id }
     if collapsed.contains(group.id) { collapsed.remove(group.id) }
+    if group.showsMainRow, group.isMain(selection), let mainRow = group.mainRow {
+      return mainRow.id
+    }
     if case .worktree(let source, let key, _) = selection {
       let branch = CompanionTarget.worktree(source: source, key: key, tab: nil)
       if collapsed.contains(branch) { collapsed.remove(branch) }
@@ -147,7 +150,7 @@ extension CompanionStore {
     selection = target
     previous[mode] = target
     stickyMemory.recordVisibleSelection(target)
-    // A Bot's row carries the selection of its Main Chat, folded or not.
+    // Unfold any collapsed parent when selecting one of its child rows (including a pinned Main Chat row).
     if let parent, target.mode != .bots || !parent.carries(target) { collapsed.remove(parent.id) }
     terminalSelection = nil
     var actual = target

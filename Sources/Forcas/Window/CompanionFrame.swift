@@ -235,7 +235,7 @@ struct OverlayHost: View {
     case .chatMenu: return .init(width: max(8, right - ChatMenu.width), height: top)
     case .quickJump: return .init(width: max(8, (size.width - 528) / 2), height: 96)
     case .context(let target, let point):
-      let height = ContextActions.height(for: target)
+      let height = ContextActions.height(for: target, canClose: store.canClose(target))
       return .init(
         width: max(8, min(point.x, size.width - 8 - ContextActions.width)),
         height: max(topInset + 8, min(point.y, size.height - 8 - height)))

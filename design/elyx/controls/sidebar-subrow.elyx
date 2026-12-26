@@ -1,3 +1,4 @@
+import "resources/assets/bot-message-square.svg" as botMainChatIcon
 import "resources/assets/swift.svg" as swiftGlyph
 import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
@@ -23,7 +24,7 @@ import "resources/assets/x-close.svg" as closeIcon
   botChatRowUnread
 )
 export botChatRow = frame {
-  doc: "A side chat. The Bot’s Main Chat never appears as a row.",
+  doc: "A closable side chat under a Bot group.",
   meta: {
     code: "Sources/Forcas/Sidebar/SidebarRows.swift#SidebarLeaf",
     excludes: "chat.home",
@@ -606,6 +607,205 @@ export botChatRowHover = frame : botChatRow {
       display: .visible
     }
   }
+}
+
+@variants(
+  botMainChatRowHover,
+  botMainChatRowSelected,
+  botMainChatRowRunning,
+  botMainChatRowSelectedRunning,
+  botMainChatRowNeedsYou,
+  botMainChatRowSelectedNeedsYou,
+  botMainChatRowUnread
+)
+export botMainChatRow = frame {
+  doc: "Pinned non-closable Main Chat row at the top of a collapsible Bot group. Bots with no side chats stay a single header row.",
+  meta: {
+    closable: .false,
+    code: "Sources/Forcas/Sidebar/SidebarRows.swift#SidebarLeaf",
+    scope: "main chat"
+  },
+  left: 820px,
+  top: 40px,
+  width: lengthTokens.size.subrow-w,
+  height: lengthTokens.size.subrow-h,
+  layout: {
+    grid: {
+      columns: [12px, 1fr, 24px],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  corner-radius: lengthTokens.radius.row,
+  padding: [0px, 4px, 0px, 8px],
+  children: [selection, chatGlyph, chatTitle, statusWrap],
+
+  chatGlyph = asset {
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    fill: colorTokens.ink.tertiary,
+    contents: botMainChatIcon
+  }
+
+  chatTitle = text {
+    meta: {lineLimit: 1, truncation: "tail"},
+    fill: colorTokens.ink.secondary,
+    contents: "Main Chat",
+    font-size: numTokens.typeSize.caption,
+    font-family: fontTokens.family.ui,
+    font-style: "Regular",
+    line-height: numTokens.lineHeight.caption,
+    vertical-align: .center
+  }
+
+  statusWrap = frame {
+    width: lengthTokens.size.slot,
+    height: lengthTokens.size.slot,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: dot,
+
+    dot = frame : dots.statusDot {
+      display: .none
+    }
+  }
+
+  selection = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    display: .none,
+    ignore-stack: .true
+  }
+}
+
+export botMainChatRowSelected = frame : botMainChatRow {
+  left: 820px,
+  top: 120px,
+
+  chatTitle {
+    fill[0].color: colorTokens.ink.primary,
+    font-style: "Regular"
+  }
+
+  chatGlyph {
+    fill[0].color: colorTokens.accent.primary
+  }
+
+  selection {
+    display: .visible
+  }
+}
+
+export botMainChatRowRunning = frame : botMainChatRow {
+  left: 820px,
+  top: 200px,
+
+  statusWrap {
+    @with-variant(dots.statusDotRunning)
+    dot {
+      display: .visible
+    }
+  }
+
+  chatTitle {
+    fill[0].color: colorTokens.ink.primary
+  }
+}
+
+export botMainChatRowSelectedRunning = frame : botMainChatRow {
+  left: 820px,
+  top: 280px,
+
+  statusWrap {
+    @with-variant(dots.statusDotRunning)
+    dot {
+      display: .visible
+    }
+  }
+
+  chatTitle {
+    fill[0].color: colorTokens.ink.primary
+  }
+
+  chatGlyph {
+    fill[0].color: colorTokens.accent.primary
+  }
+
+  selection {
+    display: .visible
+  }
+}
+
+export botMainChatRowNeedsYou = frame : botMainChatRow {
+  left: 820px,
+  top: 360px,
+
+  statusWrap {
+    @with-variant(dots.statusDotNeedsYou)
+    dot {
+      display: .visible
+    }
+  }
+
+  chatTitle {
+    fill[0].color: colorTokens.ink.primary,
+    font-style: "Medium"
+  }
+}
+
+export botMainChatRowSelectedNeedsYou = frame : botMainChatRow {
+  left: 820px,
+  top: 440px,
+
+  statusWrap {
+    @with-variant(dots.statusDotNeedsYou)
+    dot {
+      display: .visible
+    }
+  }
+
+  chatTitle {
+    fill[0].color: colorTokens.ink.primary,
+    font-style: "Medium"
+  }
+
+  chatGlyph {
+    fill[0].color: colorTokens.accent.primary
+  }
+
+  selection {
+    display: .visible
+  }
+}
+
+export botMainChatRowUnread = frame : botMainChatRow {
+  left: 820px,
+  top: 520px,
+
+  statusWrap {
+    @with-variant(dots.statusDotUnread)
+    dot {
+      display: .visible
+    }
+  }
+
+  chatTitle {
+    fill[0].color: colorTokens.ink.primary,
+    font-style: "Medium"
+  }
+
+  chatGlyph {
+    fill[0].color: colorTokens.ink.secondary
+  }
+}
+
+export botMainChatRowHover = frame : botMainChatRow {
+  doc: "Main Chat cannot be closed, so hover never swaps the status slot for a close button.",
+  left: 820px,
+  top: 600px,
+  fill[0].color: colorTokens.surface.shell-hover
 }
 
 export projectSessionRowHover = frame : projectSessionRow {

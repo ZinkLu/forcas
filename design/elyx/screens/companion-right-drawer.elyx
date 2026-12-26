@@ -7,11 +7,11 @@ import "controls/badge.elyx" as badges
 import "resources/assets/claude.svg" as claude
 import "resources/assets/port-globe.svg" as globe
 import "controls/sidebar-row.elyx" as rows
+import "resources/assets/chevron-down.svg" as down
 import "resources/assets/more-dots.svg" as more
 import "controls/sidebar-subrow.elyx" as subrows
 import "blocks/sidebar.elyx" as sidebarBlock
 import "blocks/activity-stack.elyx" as activity
-import "resources/assets/chevron-down.svg" as down
 import "blocks/message-cards.elyx" as messages
 import "blocks/file-drawer.elyx" as editors
 import "resources/assets/layers-summary.svg" as layers
@@ -134,7 +134,14 @@ export companionDrawerBotFiles = frame {
     navScroll {
       botsList {
         botForcass {
-          @with-variant(rows.sidebarRowSelectedNeedsYou)
+          chatsRailWrap {
+            chatsRail {
+              @with-variant(subrows.botMainChatRowSelectedNeedsYou)
+              mainChat {}
+            }
+          }
+
+          @with-variant(rows.sidebarRowNeedsYou)
           botRow {}
         }
       }

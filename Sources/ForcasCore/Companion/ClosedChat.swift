@@ -40,6 +40,7 @@ extension CompanionStore {
   /// Main Chat stays for as long as its Bot does.
   public func canClose(_ target: CompanionTarget) -> Bool {
     guard case .bot(let sourceID, let bot, let chat?) = target else { return target.isLeaf }
+    if snapshot.parent(target)?.isMain(target) == true { return false }
     return source(sourceID)?.session.mainChat(of: bot) != chat
   }
 

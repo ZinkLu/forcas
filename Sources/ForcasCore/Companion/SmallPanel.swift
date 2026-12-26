@@ -298,7 +298,7 @@ extension CompanionStore {
   public var panelTitle: String {
     if let workerView { return workerView.title }
     guard let selection, let group, let selected else { return mode.rawValue }
-    if selection.mode == .bots, group.carries(selection) { return "Main Chat" }
+    if selection.mode == .bots, group.isMain(selection) { return "Main Chat" }
     return selection.isLeaf ? selected.title : mode.rawValue
   }
 

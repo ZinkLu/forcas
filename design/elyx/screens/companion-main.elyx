@@ -248,13 +248,14 @@ export companionMain = frame {
   }
 }
 
-// Clicking a Bot's avatar or row opens its Main Chat. It has no row of its own because it cannot be closed.
+// Collapsible Bot groups pin a non-closable Main Chat row at the top so clicking the Bot row
+// consistently collapses/expands the group. Single-row Bots (no side chats) open Main Chat directly.
 @variants(companionMainChatOnly)
 export companionMainChat = frame : companionMain {
-  doc: "forcass’s Main Chat is open. The Bot row is selected and the header names the Bot once. Both user bubbles hug their text. The strip shows the current step in place of the working line.",
+  doc: "forcass’s Main Chat is open on the pinned Main Chat row, while the forcass header stays a collapse toggle and the top header names the Bot once.",
   meta: {
     chat: "main",
-    click: "Bot avatar or row",
+    click: "pinned Main Chat row",
     sideChats: 2,
     turnWorking: .true,
     workers: 0
@@ -285,6 +286,9 @@ export companionMainChat = frame : companionMain {
             companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.liquidStream
           ),
           remove(
+            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workingBar
+          ),
+          remove(
             companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.inlineVisualSlot
           ),
           remove(
@@ -292,9 +296,6 @@ export companionMainChat = frame : companionMain {
           ),
           remove(
             companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workerResult
-          ),
-          remove(
-            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workingBar
           )
         ],
 

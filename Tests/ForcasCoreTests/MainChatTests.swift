@@ -3,7 +3,7 @@ import XCTest
 
 @testable import ForcasCore
 
-/// A Bot's own row stands for its Main Chat, so no list names that chat again.
+/// Collapsible Bots pin a non-closable Main Chat subrow at the top; single-row Bots carry Main Chat directly.
 @MainActor
 final class MainChatTests: XCTestCase {
   private let side = "side-chat"
@@ -46,18 +46,22 @@ final class MainChatTests: XCTestCase {
     XCTAssertEqual(bot.rows.map(\.id), [target(rig, side)])
     XCTAssertEqual(bot.leaves.map(\.id), [target(rig, side)])
     XCTAssertEqual(bot.entries.map(\.id), [rig.east.chat, target(rig, side)])
+    XCTAssertTrue(bot.showsMainRow)
+    XCTAssertEqual(bot.sidebarRows.map(\.id), [rig.east.chat, target(rig, side)])
 
     // The Main Chat opens even though another one was used later.
     await rig.app.select(bot.id)
     XCTAssertEqual(rig.app.selection, rig.east.chat)
     XCTAssertEqual(try rig.store(rig.east).activeSessionId, "daily")
-    XCTAssertTrue(bot.carries(rig.app.selection))
+    XCTAssertTrue(bot.isMain(rig.app.selection))
+    XCTAssertFalse(bot.carries(rig.app.selection))
     await rig.app.select(target(rig, side))
+    XCTAssertFalse(bot.isMain(rig.app.selection))
     XCTAssertFalse(bot.carries(rig.app.selection))
     XCTAssertEqual(rig.app.selected?.title, "Release notes")
   }
 
-  func testAFoldedBotStaysFoldedWhileItsMainChatOpens() async throws {
+  func testAFoldedBotUnfoldsWhenItsMainChatOrSideChatIsRevealed() async throws {
     let rig = try await Rig()
     defer { rig.stop() }
     let bot = try await show(
@@ -65,13 +69,16 @@ final class MainChatTests: XCTestCase {
       on: rig)
     await rig.app.toggle(bot.id)
     XCTAssertTrue(rig.app.collapsed.contains(bot.id))
+    // Selecting Main Chat unfolds the collapsible Bot so the pinned Main Chat row is visible.
     await rig.app.select(bot.id)
     XCTAssertEqual(rig.app.selection, rig.east.chat)
+    XCTAssertFalse(rig.app.collapsed.contains(bot.id))
+    await rig.app.toggle(bot.id)
     XCTAssertTrue(rig.app.collapsed.contains(bot.id))
-    XCTAssertEqual(rig.app.revealSelectionInSidebar(), bot.id)
-    XCTAssertTrue(rig.app.collapsed.contains(bot.id))
+    XCTAssertEqual(rig.app.revealSelectionInSidebar(), rig.east.chat)
+    XCTAssertFalse(rig.app.collapsed.contains(bot.id))
 
-    // The row of the chat that opens has to be on screen.
+    // The row of the side chat that opens has to be on screen too.
     await rig.app.select(target(rig, side))
     XCTAssertFalse(rig.app.collapsed.contains(bot.id))
     await rig.app.toggle(bot.id)

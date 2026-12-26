@@ -2,6 +2,8 @@ import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
+import "resources/assets/chevron-down.svg" as chevronDownIcon
+import "resources/assets/chevron-right.svg" as chevronRightIcon
 import "resources/assets/more-dots.svg" as moreIcon
 import "resources/assets/repo.svg" as repoIcon
 import "resources/assets/plus.svg" as plusIcon
@@ -10,7 +12,8 @@ import "controls/glass.elyx" as glass
 import "controls/badge.elyx" as badges
 
 // Level 1 rows share a 20 pt avatar, a 12 pt title and 24 pt action slots.
-// Clicking a Bot's avatar or row opens its Main Chat, and the row itself carries the selection.
+// Clicking any collapsible top-level row folds or unfolds its group across Bots, Projects and Term.
+// Bots without side chats stay a single row that opens Main Chat directly.
 // The avatar mark reports the Bot's own chats and items. Worker activity never changes it.
 @variants(
   sidebarRowSelected,
@@ -20,12 +23,13 @@ import "controls/badge.elyx" as badges
   sidebarRowSelectedNeedsYou,
   sidebarRowUnread,
   sidebarRowHover,
+  sidebarRowCollapsed,
   sidebarRowDragging
 )
 export sidebarRow = frame {
   meta: {
     code: "Sources/Forcas/Sidebar/SidebarRows.swift#GroupHeader",
-    primaryAction: "openMainChat",
+    primaryAction: "toggleGroupOrOpenMainChat",
     statusScope: "own conversations"
   },
   left: 40px,
@@ -119,7 +123,7 @@ export sidebarRow = frame {
 }
 
 export sidebarRowSelected = frame : sidebarRow {
-  doc: "The Main Chat is open.",
+  doc: "Single-row Bot (no side chats): Main Chat is open.",
   meta: {selectedChat: "main"},
   left: 40px,
   top: 120px,
@@ -158,7 +162,7 @@ export sidebarRowRunning = frame : sidebarRow {
 }
 
 export sidebarRowSelectedRunning = frame : sidebarRow {
-  doc: "The Main Chat is open and the Bot is working.",
+  doc: "Single-row Bot (no side chats): Main Chat is open and working.",
   meta: {selectedChat: "main"},
   left: 40px,
   top: 280px,
@@ -200,7 +204,7 @@ export sidebarRowNeedsYou = frame : sidebarRow {
 }
 
 export sidebarRowSelectedNeedsYou = frame : sidebarRow {
-  doc: "The Main Chat is open and the Bot is waiting for you.",
+  doc: "Single-row Bot (no side chats): Main Chat is open and waiting for you.",
   meta: {selectedChat: "main"},
   left: 320px,
   top: 120px,
@@ -244,6 +248,8 @@ export sidebarRowHover = frame : sidebarRow {
   left: 40px,
   top: 440px,
   fill[0].color: colorTokens.surface.shell-hover,
+  layout.grid.columns: [20px, .auto, 1fr, .auto],
+  overrides: [insert(disclosureChevron, after = sidebarRow.titleText)],
 
   trailingSlot {
     overrides: [insert(hostHint, after = .nil)],
@@ -261,6 +267,13 @@ export sidebarRowHover = frame : sidebarRow {
     }
   }
 
+  disclosureChevron = asset {
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    fill: colorTokens.ink.secondary,
+    contents: chevronDownIcon
+  }
+
   hostHint = text {
     fill: colorTokens.ink.glass-caption,
     contents: "lab-1",
@@ -270,6 +283,22 @@ export sidebarRowHover = frame : sidebarRow {
     line-height: numTokens.lineHeight.micro,
     align: .center,
     vertical-align: .center
+  }
+}
+
+export sidebarRowCollapsed = frame : sidebarRow {
+  doc: "Collapsed Bot group. Single click expands its Main Chat and side chats without switching the active conversation.",
+  meta: {folded: .true},
+  left: 40px,
+  top: 684px,
+  layout.grid.columns: [20px, .auto, 1fr, .auto],
+  overrides: [insert(disclosureChevron, after = sidebarRow.titleText)],
+
+  disclosureChevron = asset {
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    fill: colorTokens.ink.tertiary,
+    contents: chevronRightIcon
   }
 }
 
@@ -319,6 +348,7 @@ export reorderDropSlot = frame {
   projectRowUnread,
   projectRowTermActive,
   projectRowHover,
+  projectRowCollapsed,
   projectRowDragging
 )
 export projectRow = frame {
@@ -465,6 +495,8 @@ export projectRowHover = frame : projectRow {
   left: 600px,
   top: 440px,
   fill[0].color: colorTokens.surface.shell-hover,
+  layout.grid.columns: [20px, .auto, 1fr, .auto],
+  overrides: [insert(disclosureChevron, after = projectRow.titleText)],
 
   trailingSlot {
     newTaskBtn {
@@ -474,6 +506,28 @@ export projectRowHover = frame : projectRow {
         fill[0].color: colorTokens.ink.primary
       }
     }
+  }
+
+  disclosureChevron = asset {
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    fill: colorTokens.ink.secondary,
+    contents: chevronDownIcon
+  }
+}
+
+export projectRowCollapsed = frame : projectRow {
+  meta: {folded: .true},
+  left: 600px,
+  top: 604px,
+  layout.grid.columns: [20px, .auto, 1fr, .auto],
+  overrides: [insert(disclosureChevron, after = projectRow.titleText)],
+
+  disclosureChevron = asset {
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    fill: colorTokens.ink.tertiary,
+    contents: chevronRightIcon
   }
 }
 
@@ -491,7 +545,7 @@ export projectRowDragging = frame : projectRow {
 }
 
 // Hosts never show a status mark. Their order is set by dragging, like every other group.
-@variants(hostRowActive, hostRowHover, hostRowDragging)
+@variants(hostRowActive, hostRowHover, hostRowCollapsed, hostRowDragging)
 export hostRow = frame {
   meta: {code: "Sources/Forcas/Sidebar/SidebarRows.swift#GroupHeader"},
   left: 880px,
@@ -573,6 +627,8 @@ export hostRowHover = frame : hostRow {
   left: 880px,
   top: 200px,
   fill[0].color: colorTokens.surface.shell-hover,
+  layout.grid.columns: [20px, .auto, 1fr, .auto],
+  overrides: [insert(disclosureChevron, after = hostRow.titleText)],
 
   trailingSlot {
     newTermBtn {
@@ -582,6 +638,28 @@ export hostRowHover = frame : hostRow {
         fill[0].color: colorTokens.ink.primary
       }
     }
+  }
+
+  disclosureChevron = asset {
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    fill: colorTokens.ink.secondary,
+    contents: chevronDownIcon
+  }
+}
+
+export hostRowCollapsed = frame : hostRow {
+  meta: {folded: .true},
+  left: 880px,
+  top: 360px,
+  layout.grid.columns: [20px, .auto, 1fr, .auto],
+  overrides: [insert(disclosureChevron, after = hostRow.titleText)],
+
+  disclosureChevron = asset {
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    fill: colorTokens.ink.tertiary,
+    contents: chevronRightIcon
   }
 }
 

@@ -115,7 +115,7 @@ struct RailPopovers: View {
   private func parent(_ group: CompanionGroup, container: CGSize) -> some View {
     let maxHeight = min(460, max(120, container.height - topInset - 88))
     return VStack(spacing: 8) {
-      GroupHeading(ui: ui, group: group, selected: group.main?.id == store.selection && group.main != nil)
+      GroupHeading(ui: ui, group: group, selected: group.isMain(store.selection))
       if !group.branches.isEmpty || !group.rows.isEmpty {
         Rectangle().fill(glass.strong).frame(height: 1).frame(height: 4)
         ScrollView {

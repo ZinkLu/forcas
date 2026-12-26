@@ -164,7 +164,7 @@ struct HeaderTitle: View {
   /// The Main Chat belongs to its Bot, so the Bot is named once.
   private var isMain: Bool {
     guard let group = store.group, group.id.mode == .bots else { return false }
-    return group.carries(store.selection)
+    return group.isMain(store.selection)
   }
 
   private var branch: CompanionBranch? {
