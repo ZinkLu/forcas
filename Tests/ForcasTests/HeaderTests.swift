@@ -45,11 +45,11 @@ final class HeaderTests: XCTestCase {
 
   func testWorkersAndPortsShowNumbersOnlyWhenThereAreSome() {
     let busy = HeaderControls(workers: 3, ports: 2, hasSelection: true)
-    XCTAssertEqual(busy.parts, [.workers, .ports, .files, .more])
+    XCTAssertEqual(busy.parts, [.find, .workers, .ports, .files, .more])
     XCTAssertEqual(busy.workers, "3")
     XCTAssertEqual(busy.ports, "2")
     let quiet = HeaderControls(workers: 0, ports: 0, hasSelection: true)
-    XCTAssertEqual(quiet.parts, [.ports, .files, .more])
+    XCTAssertEqual(quiet.parts, [.find, .ports, .files, .more])
     XCTAssertNil(quiet.workers)
     XCTAssertNil(quiet.ports)
     XCTAssertEqual(HeaderControls(workers: 120, ports: 0, hasSelection: true).workers, "99+")
@@ -67,17 +67,17 @@ final class HeaderTests: XCTestCase {
 
   func testAWorkerShowsTheOthersAndKeepOpenOnlyWhileItCloses() {
     let running = HeaderControls(workers: 2, ports: 1, hasSelection: true, isWorker: true)
-    XCTAssertEqual(running.parts, [.workers, .files, .more])
+    XCTAssertEqual(running.parts, [.find, .workers, .files, .more])
     let done = HeaderControls(workers: 1, ports: 1, hasSelection: true, isWorker: true, closes: true)
-    XCTAssertEqual(done.parts, [.keepOpen, .workers, .files, .more])
+    XCTAssertEqual(done.parts, [.keepOpen, .find, .workers, .files, .more])
     // Only a Worker is ever closed by Orca.
     let chat = HeaderControls(workers: 1, ports: 1, hasSelection: true, closes: true)
-    XCTAssertEqual(chat.parts, [.workers, .ports, .files, .more])
+    XCTAssertEqual(chat.parts, [.find, .workers, .ports, .files, .more])
   }
 
   func testAFileTakesTheCapsuleOver() {
     let text = HeaderControls(workers: 2, ports: 2, hasSelection: true, hasFile: true, canWrap: true)
-    XCTAssertEqual(text.parts, [.wrap, .files, .more])
+    XCTAssertEqual(text.parts, [.wrap, .find, .files, .more])
     let image = HeaderControls(workers: 2, ports: 2, hasSelection: true, hasFile: true)
     XCTAssertEqual(image.parts, [.files, .more])
   }
@@ -117,7 +117,7 @@ final class HeaderTests: XCTestCase {
     let atlas = try worker("one", state: "running")
     store.workerView = try view(.chat(session: "worker"), atlas)
     XCTAssertEqual(HeaderTitle.identity(of: try XCTUnwrap(store.workerView)), "Atlas · Codex")
-    XCTAssertEqual(HeaderControls(store).parts, [.files, .more])
+    XCTAssertEqual(HeaderControls(store).parts, [.find, .files, .more])
 
     let end = Date().addingTimeInterval(110).formatted(.iso8601)
     let host = Host(answers: [
@@ -129,7 +129,7 @@ final class HeaderTests: XCTestCase {
     defer { closing.stop() }
     try await wait { closing.closing.countdown() != nil }
     store.workerClosing = closing
-    XCTAssertEqual(HeaderControls(store).parts, [.keepOpen, .files, .more])
+    XCTAssertEqual(HeaderControls(store).parts, [.keepOpen, .find, .files, .more])
     try await withWindow(ui, .light, EmptyView()) { view in
       let back = try XCTUnwrap(ui.anchors["headerBack"])
       XCTAssertEqual(back.minX, 256, accuracy: 0.5)
@@ -140,7 +140,7 @@ final class HeaderTests: XCTestCase {
       try clickCompanion(view, at: .init(x: actions.minX + 24, y: actions.midY))
       try await wait { closing.closing == .kept }
       XCTAssertEqual(closing.closing, .kept)
-      XCTAssertEqual(HeaderControls(store).parts, [.files, .more])
+      XCTAssertEqual(HeaderControls(store).parts, [.find, .files, .more])
       try clickCompanion(view, at: .init(x: back.midX, y: back.midY))
       try await wait { store.workerView == nil }
       XCTAssertNil(store.workerView)

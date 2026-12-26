@@ -6,7 +6,7 @@ import SwiftUI
 /// What the right capsule of the header holds, from left to right. A part that leaves shortens the capsule
 /// from the left, so the drawer and More always stay where they are.
 struct HeaderControls: Equatable {
-  enum Part: Hashable { case wrap, keepOpen, workers, ports, files, more }
+  enum Part: Hashable { case wrap, keepOpen, find, workers, ports, files, more }
 
   var parts: [Part] = [.files, .more]
   /// Workers at work. One that waits for a person is not counted.
@@ -18,12 +18,12 @@ struct HeaderControls: Equatable {
 
   init(
     workers: Int, ports: Int, hasSelection: Bool, isTerminal: Bool = false, isWorker: Bool = false,
-    closes: Bool = false, hasFile: Bool = false, canWrap: Bool = false
+    closes: Bool = false, hasFile: Bool = false, canWrap: Bool = false, showsChat: Bool = true
   ) {
     canOpenFiles = hasSelection
     canOpenMenu = hasSelection
     if hasFile {
-      if canWrap { parts.insert(.wrap, at: 0) }
+      if canWrap { parts.insert(contentsOf: [.wrap, .find], at: 0) }
       return
     }
     if hasSelection, !isWorker {
@@ -35,6 +35,7 @@ struct HeaderControls: Equatable {
       self.workers = count
       parts.insert(.workers, at: 0)
     }
+    if hasSelection, !isTerminal, showsChat { parts.insert(.find, at: 0) }
     if isWorker, closes { parts.insert(.keepOpen, at: 0) }
   }
 
@@ -45,7 +46,7 @@ struct HeaderControls: Equatable {
       workers: store.workers.running, ports: store.forwards.active.count,
       hasSelection: store.selection != nil, isTerminal: store.showsTerminal,
       isWorker: store.workerView != nil, closes: closes, hasFile: document != nil,
-      canWrap: document?.text != nil)
+      canWrap: document?.text != nil, showsChat: showsChatSurface(store, store.session))
   }
 }
 
@@ -57,6 +58,7 @@ struct SheetHeader: View {
   @ObservedObject var files: WorkspaceExplorer
   @ObservedObject private var forwards: PortForwardCenter
   let isSticky: Bool
+  @Environment(\.isCanvasSlotActive) private var active
   @Environment(\.glassPalette) private var glass
 
   init(ui: CompanionUI, store: CompanionStore, files: WorkspaceExplorer, isSticky: Bool = false) {
@@ -72,29 +74,30 @@ struct SheetHeader: View {
   var body: some View {
     let previewing = !isSticky && files.document != nil
     HStack(spacing: isSticky ? 8 : 12) {
-      HStack(spacing: isSticky ? 6 : 8) {
-        if previewing, let document = files.document {
-          HeaderBack(help: "Back to Session", action: ui.dismissFile)
-          fileTitle(document)
-        } else {
-          if store.workerView != nil {
-            HeaderBack(help: "Back to Chat") { Task { await store.closeWorker() } }
-              .saveAnchor("headerBack", in: ui)
-          }
-          HeaderTitle(ui: ui, store: store, isSticky: isSticky)
-        }
-      }.frame(maxWidth: .infinity, alignment: .leading)
-      if isSticky {
-        ExpandButton(ui: ui)
+      if active, ui.find.isOpen {
+        // Use the header's own height so the search field never covers the first match.
+        ViewThatFits(in: .horizontal) {
+          title.fixedSize()
+          Spacer(minLength: 0)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+        PaneFindBar(find: ui.find)
       } else {
-        actions(controls).fixedSize()
+        title.frame(maxWidth: .infinity, alignment: .leading)
+        if isSticky {
+          if showsChatSurface(store, store.session) {
+            GlassIconButton("Find ⌘F", "search", side: 28, action: ui.openFind)
+          }
+          ExpandButton(ui: ui)
+        } else {
+          actions(controls).fixedSize()
+        }
       }
     }
     .glassGroup(spacing: 8)
     .padding(.horizontal, isSticky ? 12 : 16)
     .frame(height: CompanionLayout.header)
     .contentShape(Rectangle())
-    .modifier(HeaderWindowDrag(ui: ui, enabled: !isSticky))
+    .modifier(HeaderWindowDrag(ui: ui, enabled: !isSticky && !ui.find.isOpen))
     .overlay(alignment: .bottom) {
       if store.showsTerminal && !previewing {
         Rectangle().fill(glass.increased ? glass.subtle : glass.terminalHeaderLine)
@@ -102,6 +105,24 @@ struct SheetHeader: View {
       }
     }
     .saveAnchor("sheetHeader", in: ui)
+    .onChange(of: SurfaceID(store)) { if active { ui.find.close(restoreFocus: false) } }
+    .onChange(of: files.document?.id) { if active, !isSticky { ui.find.close(restoreFocus: false) } }
+    .onChange(of: active) { if !active { ui.find.close(restoreFocus: false) } }
+  }
+
+  private var title: some View {
+    HStack(spacing: isSticky ? 6 : 8) {
+      if !isSticky, let document = files.document {
+        HeaderBack(help: "Back to Session", action: ui.dismissFile)
+        fileTitle(document)
+      } else {
+        if store.workerView != nil {
+          HeaderBack(help: "Back to Chat") { Task { await store.closeWorker() } }
+            .saveAnchor("headerBack", in: ui)
+        }
+        HeaderTitle(ui: ui, store: store, isSticky: isSticky)
+      }
+    }
   }
 
   private func fileTitle(_ document: WorkspaceDocument) -> some View {
@@ -124,6 +145,9 @@ struct SheetHeader: View {
 
   @ViewBuilder private func segment(_ part: HeaderControls.Part, _ controls: HeaderControls) -> some View {
     switch part {
+    case .find:
+      HeaderAction(label: "Find ⌘F", icon: "search", action: ui.openFind)
+        .saveAnchor("paneFind", in: ui)
     case .wrap:
       HeaderAction(label: "Wrap Lines", icon: "text-wrap", isOpen: ui.wrapLines) { ui.wrapLines.toggle() }
         .accessibilityValue(ui.wrapLines ? "On" : "Off")

@@ -152,6 +152,7 @@ final class PreviewWindow: NSWindow, NSWindowDelegate {
   }
 
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    if routeFind(event) { return true }
     let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
     if event.type == .keyDown, modifiers == .command, event.charactersIgnoringModifiers == "r" {
       model.load()
@@ -161,12 +162,25 @@ final class PreviewWindow: NSWindow, NSWindowDelegate {
   }
 
   override func sendEvent(_ event: NSEvent) {
+    if routeFind(event) { return }
     // The page has the keyboard, so Escape has to be taken before it.
-    if event.type == .keyDown, event.keyCode == ShellKeyCode.escape, model.isFullScreen {
+    if event.type == .keyDown, event.keyCode == ShellKeyCode.escape, model.isFullScreen,
+      (firstResponder as? any NSTextInputClient)?.hasMarkedText() != true
+    {
       toggleFullScreen(nil)
       return
     }
     super.sendEvent(event)
+  }
+
+  private func routeFind(_ event: NSEvent) -> Bool {
+    guard event.type == .keyDown, (firstResponder as? any NSTextInputClient)?.hasMarkedText() != true
+    else { return false }
+    if event.keyCode == ShellKeyCode.escape, model.find.isOpen {
+      model.find.close()
+      return true
+    }
+    return model.find.shortcut(event, canOpen: model.canFind)
   }
 
   func windowWillEnterFullScreen(_ notification: Notification) {
@@ -205,10 +219,11 @@ private struct PreviewScene: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
-    let isHidden = model.isFullScreen && !showsBar
+    let isHidden = model.isFullScreen && !showsBar && !model.find.isOpen
     ZStack(alignment: .top) {
       PreviewStage(model: model)
-        .padding(.top, model.isFullScreen ? 0 : CompanionLayout.header)
+        .environment(\.paneFind, model.find)
+        .padding(.top, model.isFullScreen && !model.find.isOpen ? 0 : CompanionLayout.header)
       if model.isFullScreen {
         Color.clear.contentShape(Rectangle()).frame(height: 4)
           .onHover { if $0 { showsBar = true } }
@@ -240,9 +255,15 @@ struct PreviewBar: View {
 
   var body: some View {
     HStack(spacing: 16) {
-      lights.frame(maxWidth: .infinity, alignment: .leading)
-      name.layoutPriority(1)
-      capsule.fixedSize().frame(maxWidth: .infinity, alignment: .trailing)
+      if model.find.isOpen {
+        lights
+        name.frame(maxWidth: .infinity, alignment: .leading)
+        PaneFindBar(find: model.find)
+      } else {
+        lights.frame(maxWidth: .infinity, alignment: .leading)
+        name.layoutPriority(1)
+        capsule.fixedSize().frame(maxWidth: .infinity, alignment: .trailing)
+      }
     }
     .padding(.horizontal, 12).frame(height: CompanionLayout.header)
     .background(PreviewDrag()).background(glass.sheet)
@@ -279,6 +300,9 @@ struct PreviewBar: View {
 
   private var capsule: some View {
     HStack(spacing: 0) {
+      if model.canFind {
+        HeaderAction(label: "Find ⌘F", icon: "search", action: model.find.open)
+      }
       HeaderAction(label: "Refresh ⌘R", icon: "refresh", action: model.load)
       HeaderAction(label: "Open in Browser", icon: "external-open") {
         model.openInBrowser(isDark: glass.dark)

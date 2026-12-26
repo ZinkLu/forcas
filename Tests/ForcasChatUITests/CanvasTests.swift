@@ -238,11 +238,59 @@ final class CanvasTests: XCTestCase {
   func testThePageIsBundledAndLoadsNothingFromOutside() throws {
     let page = try XCTUnwrap(CanvasPage.url)
     let folder = page.deletingLastPathComponent()
-    for name in ["index.html", "chat.js", "chat.css", "code.js", "Licenses.txt"] {
+    for name in ["index.html", "chat.js", "chat.css", "code.js", "find.js", "Licenses.txt"] {
       let size = try folder.appendingPathComponent(name).resourceValues(forKeys: [.fileSizeKey]).fileSize
       XCTAssertGreaterThan(size ?? 0, 0, name)
     }
     XCTAssertTrue(try String(contentsOf: page, encoding: .utf8).contains("Content-Security-Policy"))
+  }
+
+  func testFindAcrossFormattedMessagesTracksNewRowsAndClearsWhenParked() async throws {
+    _ = NSApplication.shared
+    let bridge = CanvasBridge(screen: CanvasScreen())
+    let view = bridge.makeView()
+    let window = window(around: view)
+    defer {
+      bridge.dismantle(view)
+      window.close()
+    }
+    let find = PaneFind()
+    bridge.findPage.bind(find)
+    find.open()
+    find.query = "hello there"
+    func show(_ items: [OrcaChatItem]) {
+      bridge.show(
+        .init(
+          session: "one", isLoaded: true, source: source(items), look: .init(), visuals: .init(),
+          details: .init()))
+    }
+    func wait(_ position: Int, _ count: Int) async throws {
+      for _ in 0..<150 where find.count != count || find.position != position {
+        try await Task.sleep(for: .milliseconds(20))
+      }
+      XCTAssertEqual([find.position, find.count], [position, count])
+    }
+    let items = [
+      try message("u", "Hello there", role: "user"), try message("a", "Hello **there**")
+    ]
+    show(items)
+    try await wait(1, 2)
+    find.step(backwards: true)
+    try await wait(2, 2)
+    show(items + [try message("b", "HELLO there")])
+    try await wait(2, 3)
+    let marked =
+      try await view.evaluateJavaScript(
+        """
+        [CSS.highlights.get('forcas-match')?.size, CSS.highlights.get('forcas-current')?.size,
+         document.querySelectorAll('#stream mark').length]
+        """, in: nil, contentWorld: .defaultClient) as? [Int]
+    XCTAssertEqual(marked, [3, 1, 0])
+    bridge.setBackgrounded(true)
+    let cleared =
+      try await view.evaluateJavaScript(
+        "CSS.highlights.size", in: nil, contentWorld: .defaultClient) as? Int
+    XCTAssertEqual(cleared, 0)
   }
 
   func testTheBridgeDrawsRowsInATransparentPageAndTakesClicks() async throws {

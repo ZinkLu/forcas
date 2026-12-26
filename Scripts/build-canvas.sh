@@ -23,13 +23,15 @@ npm --workspace=forcas-shared run --silent types
 npm --workspace=forcas-canvas run --silent types
 OUT="$STAGE/out" DEPS_MANIFEST="$STAGE/chat.deps.json" npm --workspace=forcas-canvas exec -- vite build
 OUT="$STAGE/out" PART=code DEPS_MANIFEST="$STAGE/code.deps.json" npm --workspace=forcas-canvas exec -- vite build
+OUT="$STAGE/out" PART=find DEPS_MANIFEST="$STAGE/find.deps.json" npm --workspace=forcas-canvas exec -- vite build
 cp canvas/index.html "$STAGE/out/index.html"
 node shared/licenses.mjs \
   "Third-party software in the chat canvas" \
   "$STAGE/out/Licenses.txt" \
   "$STAGE/chat.deps.json" \
-  "$STAGE/code.deps.json"
-for file in index.html chat.js chat.css code.js Licenses.txt; do
+  "$STAGE/code.deps.json" \
+  "$STAGE/find.deps.json"
+for file in index.html chat.js chat.css code.js find.js Licenses.txt; do
   test -s "$STAGE/out/$file"
 done
 
@@ -45,6 +47,6 @@ fi
 rm -rf "$TARGET"
 mkdir -p "$TARGET"
 cp "$STAGE/out/"* "$TARGET/"
-for file in chat.js code.js; do
+for file in chat.js code.js find.js; do
   echo "$file: $(wc -c < "$TARGET/$file") bytes, $(gzip -9c "$TARGET/$file" | wc -c) gzip"
 done

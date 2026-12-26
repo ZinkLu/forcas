@@ -173,7 +173,7 @@ final class VisualWebView: WKWebView {
 }
 
 /// Author-supplied visual content only runs in an opaque sandbox origin.
-/// There is no native message bridge, persistent store, network or file access. A link that a person clicks
+/// Page scripts have no native message bridge, persistent store, network or file access. A link that a person clicks
 /// goes to the browser.
 struct VisualFrame: NSViewRepresentable {
   /// Share one ephemeral in-memory data store across sandboxed visual frames so WebKit
@@ -192,13 +192,16 @@ struct VisualFrame: NSViewRepresentable {
   }
 
   func makeNSView(context: Context) -> VisualWebView {
-    let web = VisualWebView(frame: .zero, configuration: Self.configuration())
+    let configuration = Self.configuration()
+    context.coordinator.findPage.install(in: configuration)
+    let web = VisualWebView(frame: .zero, configuration: configuration)
     web.navigationDelegate = context.coordinator
     WebHost.configure(web, allowsMagnification: zooms, clearFocusRing: false)
     return web
   }
 
   func updateNSView(_ web: VisualWebView, context: Context) {
+    context.coordinator.findPage.bind(context.environment.paneFind)
     context.coordinator.ready = ready
     context.coordinator.openLink = openLink
     guard context.coordinator.document != html else { return }
@@ -224,7 +227,17 @@ struct VisualFrame: NSViewRepresentable {
       """
     // Without a base of its own, `#part` would lead out of the page. A page can't set another one.
     let base = #"<base href="about:srcdoc">"#
-    let content = escapeAttribute(base + linkScript + html + scrollStyle)
+    let findStyle = """
+      <style>
+      ::highlight(forcas-match){background-color:#ffeebd;color:#2e3434}
+      ::highlight(forcas-current){background-color:#ffcc42;color:#2e3434}
+      @media(prefers-color-scheme:dark){
+        ::highlight(forcas-match){background-color:#423521;color:#ffe8ad}
+        ::highlight(forcas-current){background-color:#ffcf57;color:#07080b}
+      }
+      </style>
+      """
+    let content = escapeAttribute(base + linkScript + html + scrollStyle + findStyle)
     return """
       <!doctype html><meta charset="utf-8">
       <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src about:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data: blob:; base-uri about:; form-action 'none'">
@@ -262,6 +275,7 @@ struct VisualFrame: NSViewRepresentable {
     return String(decoding: out, as: UTF8.self)
   }
   static func dismantleNSView(_ view: VisualWebView, coordinator: Policy) {
+    coordinator.findPage.bind(nil)
     coordinator.endRender()
     coordinator.ready = nil
     coordinator.openLink = nil
@@ -269,6 +283,7 @@ struct VisualFrame: NSViewRepresentable {
     view.navigationDelegate = nil
   }
   final class Policy: NSObject, WKNavigationDelegate {
+    let findPage = WebFindPage(.preview)
     var document: String?
     var ready: (@MainActor () -> Void)?
     var openLink: ((URL) -> Void)?

@@ -186,6 +186,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   static let patience = Duration.milliseconds(300)
 
   let screen: CanvasScreen
+  let findPage = WebFindPage(.canvas)
   /// When a pool owns visibility, `painted()` only marks the screen revealed and calls `onReveal`;
   /// the pool chooses when and how the page's opacity rises.
   var externalAlphaControl = false
@@ -265,6 +266,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 
   func makeView() -> CanvasWebView {
     let configuration = WebHost.makeConfiguration()
+    findPage.install(in: configuration)
     configuration.userContentController.add(self, name: "canvas")
     let view = CanvasWebView(frame: .zero, configuration: configuration)
     webView = view
@@ -316,6 +318,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   /// Final teardown, on LRU eviction or when a standalone bridge is done. Parking a page in the pool
   /// never calls this, so a cached WebView keeps its handlers, DOM and scroll position.
   func dismantle(_ view: CanvasWebView) {
+    findPage.bind(nil)
     timer?.cancel()
     timer = nil
     curtain?.cancel()
@@ -412,6 +415,7 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     if hidden {
       // A parked page can outlive the store selection that started the read.
       if olderRead != .idle { olderRead = .finished(failed: false) }
+      findPage.bind(nil)
       timer?.cancel()
       timer = nil
       curtain?.cancel()

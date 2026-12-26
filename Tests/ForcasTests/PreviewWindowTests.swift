@@ -74,6 +74,42 @@ final class PreviewWindowTests: XCTestCase {
 
   // MARK: - The life of a window
 
+  func testFindInSandboxAndMarkdownUsesTheKeyPreviewOnly() async throws {
+    let desk = Desk()
+    let previews = try windows(desk)
+    defer { previews.closeAll() }
+    let html = """
+      <style>body{margin:0}#box{overflow:auto;width:140px;height:40px}</style>
+      <div id="box"><p>Safe <b>page</b></p><p hidden>Safe page</p><p>SAFE PAGE</p></div>
+      <script>
+      if (window.webkit?.messageHandlers?.forcasFind || window.forcasFind) document.body.textContent = 'exposed'
+      </script>
+      """
+    previews.open(page("a.html") { .page(html) })
+    previews.open(.content(.markdown("Safe page"), callbacks: .init()))
+    let first = try XCTUnwrap(desk.presented.first)
+    let second = try XCTUnwrap(desk.presented.last)
+    try await wait { first.model.canFind && second.model.canFind }
+    for window in [first, second] {
+      window.contentView?.layoutSubtreeIfNeeded()
+      XCTAssertTrue(window.performKeyEquivalent(with: try key("f", 3, in: window)))
+      XCTAssertTrue(window.model.find.isOpen)
+      window.model.find.query = "safe page"
+    }
+    let find = first.model.find
+    try await wait { find.count == 2 && second.model.find.count == 1 }
+    XCTAssertEqual([find.position, find.count], [1, 2])
+    XCTAssertEqual(second.model.find.count, 1)
+    XCTAssertTrue(first.performKeyEquivalent(with: try key("g", 5, in: first)))
+    try await wait { find.position == 2 }
+    XCTAssertEqual(find.position, 2)
+    first.model.isFullScreen = true
+    first.sendEvent(try key("\u{1b}", ShellKeyCode.escape, in: first))
+    XCTAssertFalse(find.isOpen)
+    XCTAssertTrue(first.model.isFullScreen)
+    XCTAssertTrue(second.model.find.isOpen)
+  }
+
   func testTheSameThingHasOneWindow() async throws {
     let desk = Desk()
     let previews = try windows(desk)

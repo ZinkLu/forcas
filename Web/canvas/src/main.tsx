@@ -106,6 +106,7 @@ function App() {
       (show, gap) => post({ action: "latest", show, gap }),
       loadOlderAtTop,
     );
+    window.addEventListener("forcas-find", f.stop);
     tail.stop = f.stop;
     const glide = createSmoothWheel(box.current!, f.wheelBy);
     wheel = glide;
@@ -121,6 +122,7 @@ function App() {
       },
     };
     return () => {
+      window.removeEventListener("forcas-find", f.stop);
       glide.dispose();
       if (wheel === glide) wheel = undefined;
       f.dispose();

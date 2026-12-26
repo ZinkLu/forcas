@@ -108,3 +108,21 @@ body .cm-editor .cm-stripes .modified {
 .cm-content ::selection {
   background: var(--elyx-syntax-selection);
 }
+
+body .cm-editor .cm-findMatch,
+body .cm-editor .cm-findMatch * {
+  color: var(--elyx-terminal-match-ink);
+}
+
+.cm-findMatch {
+  background-color: var(--elyx-terminal-match);
+}
+
+body .cm-editor .cm-findCurrent,
+body .cm-editor .cm-findCurrent * {
+  color: var(--elyx-terminal-match-current-ink);
+}
+
+.cm-findCurrent {
+  background-color: var(--elyx-terminal-match-current);
+}

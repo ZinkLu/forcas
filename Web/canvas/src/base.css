@@ -17,6 +17,14 @@
 [data-theme="dark"] {
   --fx-pop-shadow: 0 8px 20px -4px rgb(0 0 0 / 0.45);
 }
+::highlight(forcas-match) {
+  color: var(--elyx-terminal-match-ink);
+  background-color: var(--elyx-terminal-match);
+}
+::highlight(forcas-current) {
+  color: var(--elyx-terminal-match-current-ink);
+  background-color: var(--elyx-terminal-match-current);
+}
 /* Increase Contrast. The same exchange as `Glass.increased` in Swift, design spec 2.1. */
 [data-contrast="more"] {
   --elyx-ink-secondary: var(--elyx-ink-primary);

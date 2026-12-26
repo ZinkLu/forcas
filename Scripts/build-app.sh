@@ -60,7 +60,7 @@ done
 canvas_src="$CHAT_RESOURCES/Contents/Resources/Canvas"
 [[ -d "$canvas_src" ]] || canvas_src="$CHAT_RESOURCES/Canvas"
 ditto "$canvas_src" "$APP_DIR/Contents/Resources/Canvas"
-for file in index.html chat.js chat.css code.js Licenses.txt; do
+for file in index.html chat.js chat.css code.js find.js Licenses.txt; do
   test -s "$APP_DIR/Contents/Resources/Canvas/$file"
   cmp "$ROOT_DIR/Sources/ForcasChatUI/Resources/Canvas/$file" \
     "$APP_DIR/Contents/Resources/Canvas/$file"

@@ -341,6 +341,7 @@ final class IslandWindowController: NSObject {
 
   private func leaveSticky() {
     if sticky {
+      ui.find.close(restoreFocus: false)
       ui.show(nil)
       presentation = .notch
     }
@@ -377,12 +378,14 @@ final class IslandWindowController: NSObject {
   /// leaves the panel key, so keystrokes would still reach a hidden composer, terminal or
   /// editor. Drop the first responder and give activation back to the app the user came from.
   private func releaseKeyboard() {
+    ui.find.close(restoreFocus: false)
     panel.acceptsKeyboard = false
     panel.makeFirstResponder(nil)
     if NSApp.isActive { NSApp.deactivate() }
   }
   func hide() {
     cancelDrag()
+    ui.find.close(restoreFocus: false)
     ui.show(nil)
     ui.cancelComposerFocus()
     if expanded { place.keep(destination) }
@@ -1373,7 +1376,7 @@ final class IslandWindowController: NSObject {
     }
     if sticky, event.type == .keyDown {
       let composing = (panel.firstResponder as? any NSTextInputClient)?.hasMarkedText() == true
-      if ui.routeKey(event.keyCode, composing: composing) { return true }
+      if ui.routeKey(event, composing: composing) { return true }
       if event.keyCode == ShellKeyCode.escape, !composing {
         // A program in a terminal needs Escape itself once the person has clicked into it.
         if ui.store.showsTerminal, ui.store.session.terminal.controlling { return false }
@@ -1390,7 +1393,7 @@ final class IslandWindowController: NSObject {
     guard expanded else { return false }
     if event.type == .keyDown {
       let composing = (panel.firstResponder as? any NSTextInputClient)?.hasMarkedText() == true
-      return ui.routeKey(event.keyCode, composing: composing)
+      return ui.routeKey(event, composing: composing)
     }
     guard animation == nil, event.type == .rightMouseDown || event.type == .leftMouseDown else {
       return false

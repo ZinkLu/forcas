@@ -106,6 +106,7 @@ struct CompanionFrame<Content: View>: View {
         }
         .padding(.top, overlaysHeader ? 0 : headerHeight)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .environment(\.paneFind, ui.find)
         .environment(\.canvasTopChromeInset, overlaysHeader ? headerHeight : 0)
         .overlay(alignment: .bottomTrailing) {
           ClosedChatNotice(

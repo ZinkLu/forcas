@@ -209,7 +209,7 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 fi
 
 # 9. Bundled web artifacts ship as built files. SwiftPM copies whatever is there, so a missing one would show an empty surface.
-for file in index.html chat.js chat.css code.js Licenses.txt; do
+for file in index.html chat.js chat.css code.js find.js Licenses.txt; do
   if [[ ! -s "Sources/ForcasChatUI/Resources/Canvas/$file" ]]; then
     fail "Sources/ForcasChatUI/Resources/Canvas/$file is missing. Run 'make canvas'."
   fi

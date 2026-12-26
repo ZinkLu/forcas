@@ -31,6 +31,59 @@ const turns = (n, from = 0) =>
 const gap = (page) => page.$eval("#scroll", (e) => e.scrollHeight - e.clientHeight - e.scrollTop);
 const settle = (page) => page.waitForTimeout(450);
 
+on("Find navigates rendered text without changing the stream, its selection or scrollbars", async (page) => {
+  await page.reset([
+    user("first", "Prefix a+b test"),
+    ...turns(6),
+    text("last", "A+B **test**"),
+    text("live", "Streaming", { streaming: true }),
+  ]);
+  await settle(page);
+  await page.evaluate(() => {
+    window.webkit.messageHandlers.forcasFind = { postMessage: (result) => (window.matches = result) };
+    const selection = new Range();
+    selection.selectNodeContents(document.querySelector("[data-id=u1]"));
+    getSelection().addRange(selection);
+  });
+  await page.addScriptTag({ url: new URL("find.js", page.url()).href });
+  const geometry = () =>
+    page.$eval("#scroll", (box) => [
+      box.scrollWidth,
+      box.scrollHeight,
+      box.clientWidth,
+      box.clientHeight,
+      getSelection().toString(),
+    ]);
+  const before = await geometry();
+  const find = (query, step = 0) =>
+    page.evaluate(
+      ([q, delta]) => {
+        window.forcasFind(q, delta, 1);
+        return window.matches;
+      },
+      [query, step],
+    );
+  const current = () =>
+    page.evaluate(() => {
+      const range = [...CSS.highlights.get("forcas-current")][0];
+      const rect = range.getBoundingClientRect();
+      return [range.toString(), rect.top >= 51 && rect.bottom <= innerHeight - 107];
+    });
+  assert.deepEqual(await find("a+b test"), [1, 1, 2]);
+  assert.deepEqual(await current(), ["a+b test", true]);
+  assert.deepEqual(await find("a+b test", -1), [1, 2, 2]);
+  await settle(page);
+  assert.deepEqual(await current(), ["A+B test", true]);
+  assert.deepEqual(await geometry(), before);
+  await page.apply({ op: "append", id: "live", base: 9, text: " a+b test" });
+  await page.waitForFunction(() => window.matches[2] === 3);
+  assert.deepEqual(await find("a+b test", 1), [1, 3, 3]);
+  assert.deepEqual(await find("a+b test", 1), [1, 1, 3]);
+  assert.deepEqual(await find("not in the transcript"), [1, 0, 0]);
+  await find("");
+  assert.equal(await page.evaluate(() => CSS.highlights.size), 0);
+});
+
 describe("messages from Swift", { concurrency: 6 }, () => {
   on("every kind of row is drawn, in both themes, without an error", async (page) => {
     await page.apply({ op: "reset", rows, older: true }, environment("dark", { contrast: true, solid: true }));

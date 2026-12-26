@@ -36,6 +36,7 @@ import {
 } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { swiftStreamMode, syntaxRoles } from "../../shared/syntax";
+import { bindFind, findPlugin } from "./find";
 
 type StripeStatus = "A" | "M";
 type StripeMarker = [line: number, status: StripeStatus];
@@ -209,6 +210,7 @@ window.setFile = ({ id, text, suffix, name, markers, dark, writable, wrapLines }
       }),
       lineNumbers(),
       changedLines(markers),
+      findPlugin,
       highlightActiveLine(),
       highlightActiveLineGutter(),
       history(),
@@ -232,6 +234,7 @@ window.setFile = ({ id, text, suffix, name, markers, dark, writable, wrapLines }
   });
   baselineDoc = initialState.doc;
   editor = new EditorView({ parent: document.body, state: initialState });
+  bindFind(editor);
   // WebKit can defer the first animation frame of an inset or hidden window. Read
   // the first line once so CodeMirror synchronizes gutter heights before first paint.
   editor.coordsAtPos(0);
