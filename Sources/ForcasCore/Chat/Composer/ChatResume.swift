@@ -111,14 +111,15 @@ extension ForcasStore {
     return path
   }
 
-  /// Opens the panel when the draft says `/resume` or `/sessions`. The Agent never gets that text, not even
-  /// when the panel can't open.
+  /// When the panel is unavailable, only an explicitly reported command or a picked skill goes out.
   /// - Returns: False for an ordinary message.
   @discardableResult
   public func openPastChats(from draft: ChatDraft) -> Bool {
     guard draft === activeDraft, let query = OrcaResumeText.query(draft.text),
-      // A skill can have this name. Picked from the menu, it goes out like any other.
-      !draft.chosenSkills.contains(where: { OrcaResumeText.isName($0.name) })
+      let word = draft.text.split(whereSeparator: \.isWhitespace).first,
+      !draft.chosenSkills.contains(where: { $0.token == word }),
+      draft.commandState.resumes
+        || !currentCommandRows.contains(where: { $0.category == .command && $0.token == word })
     else { return false }
     guard pastChatsFolder != nil, let session = activeSessionId, let agent = chatModelContext.agent else {
       draft.actionError = "Past chats can’t be opened here."

@@ -142,7 +142,7 @@ extension ForcasStore {
 
   public var replyActions: ChatReplyActions {
     ChatReplyActions(
-      working: isActiveSessionWorking, permissions: followUps, compacting: compacting,
+      working: isActiveSessionWorking, permissions: followUps, compacting: compacting || typedCompact != nil,
       blocked: waitingForAction || activeDraft.stopping || activeSessionStatus?.stopping == true
         || activeDraft.queue.pause != nil || readOnlyReason != nil,
       switching: nextAgent != nil)
@@ -156,7 +156,7 @@ extension ForcasStore {
       !activeDraft.stopping, activeSessionStatus?.stopping != true, !waitingForAction,
       chatReady
     else { return false }
-    if let compact = ChatCompactInput(activeDraft.text) {
+    if let compact = typedCompact {
       return activeDraft.textAttachments.isEmpty && activeDraft.attachments.items.isEmpty
         && canCompact(compact, delivery: delivery)
     }

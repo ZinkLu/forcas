@@ -383,9 +383,12 @@ final class AgentSwitchTests: XCTestCase {
     let store = try await opened(rig)
     let draft = store.activeDraft
     try await until { draft.commands.map(\.token) == ["/review", "$deploy"] }
+    XCTAssertTrue(store.composerCommands.contains { $0.token == "/review" })
     await store.loadAgentMenu(for: draft)
     await store.chooseAgent(claude, for: draft)
     XCTAssertEqual(draft.commands.map(\.token), ["/deploy"])
+    XCTAssertTrue(store.composerCommands.contains { $0.token == "/deploy" })
+    XCTAssertFalse(store.composerCommands.contains { $0.token == "/review" || $0.token == "$deploy" })
     // The chat's own Agent still reports its list.
     await rig.east.peer.emit(
       method: "agentSession.subscribe",

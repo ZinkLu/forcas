@@ -4,7 +4,9 @@ import Foundation
 /// There is intentionally no path to rebuild an edit with send + delete.
 public enum OrcaChatAction: Equatable, Sendable {
   case resume
-  case clear
+  /// A host-listed, argument-free conversation operation. Only compact has queue and instruction fields.
+  case conversation(String)
+  public static let clear = Self.conversation("clear")
   case move(id: String, anchor: String, after: Bool)
   case sendNow(String)
   case remove(String)
@@ -36,7 +38,7 @@ public enum OrcaChatAction: Equatable, Sendable {
 
   public var method: String {
     switch self {
-    case .clear: "agentSession.conversationCommand"
+    case .conversation: "agentSession.conversationCommand"
     case .move: "agentSession.queuedMessageMove"
     case .resume: "agentSession.queuedMessagesResume"
     case .sendNow: "agentSession.queuedMessageSend"
@@ -48,7 +50,7 @@ public enum OrcaChatAction: Equatable, Sendable {
 
   public var fields: [String: JSONValue] {
     switch self {
-    case .clear: return ["command": "clear"]
+    case .conversation(let name): return ["command": .string(name)]
     case .move(let id, let anchor, let after):
       return ["messageId": .string(id), after ? "afterMessageId" : "beforeMessageId": .string(anchor)]
     case .resume: return [:]
@@ -77,8 +79,8 @@ public enum OrcaChatAction: Equatable, Sendable {
     }
     guard reply["ok"]?.boolValue == true, let value = reply["value"] else { throw Failure.unconfirmed }
     switch self {
-    case .clear:
-      guard value["command"] == "clear", value["state"] == "completed", value["failure"] == nil,
+    case .conversation(let name):
+      guard value["command"]?.stringValue == name, value["state"] == "completed", value["failure"] == nil,
         value["queued"] == nil, value["error"] == nil
       else { throw Failure.unconfirmed }
       return .updated

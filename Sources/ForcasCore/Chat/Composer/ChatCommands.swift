@@ -1,40 +1,55 @@
 import Foundation
 import OrcaProtocol
 
-enum ChatCommand: String {
-  case clear = "/clear"
-  case fork = "/fork"
-  init?(_ text: String) {
-    guard let word = text.split(whereSeparator: \.isWhitespace).first else { return nil }
-    self.init(rawValue: word.lowercased())
-  }
-}
-
 extension ForcasStore {
-  func run(_ command: ChatCommand, draft: ChatDraft) async {
+  func run(_ command: ChatCommandMenu.Control, draft: ChatDraft) async {
     let text = draft.text
-    guard draft === activeDraft, let source = activeSessionId, let agent = followUpAgent,
+    let argument =
+      text.split(maxSplits: 1, whereSeparator: \.isWhitespace).dropFirst().first?
+      .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    guard draft === activeDraft, let source = activeSessionId,
       let client = transport, !expectsReply, !draft.submitting, !waitingForAction,
       draft.action == nil, allowsChatActions, draft.queue.cards.isEmpty,
       draft.attachments.items.isEmpty, draft.textAttachments.isEmpty,
-      text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == command.rawValue
+      argument.isEmpty || command == .model || command == .effort
     else {
       draft.actionError = "This command requires an idle chat and no attachments or arguments."
       return
     }
-    guard draft.models.epoch == connectionID, let catalog = draft.models.catalog else {
-      draft.actionError = "Chat commands unavailable."
-      return
-    }
     switch command {
-    case .clear:
-      guard catalog.canClear else {
-        draft.actionError = "Clear is unavailable for this chat."
+    case .conversation(let name):
+      await perform(.conversation(name), on: draft, commandText: text)
+    case .interaction(let mode):
+      if await setComposerOption("interactionMode", value: mode, for: draft), draft.text == text {
+        draft.text = ""
+      }
+    case .model, .effort:
+      if argument.isEmpty {
+        draft.text = ""
+        draft.modelPickerRequest = UUID()
         return
       }
-      await perform(.clear, on: draft, commandText: text)
+      let models = shownModels
+      let choice: OrcaChatSelection
+      func matches(_ value: String) -> Bool { value.caseInsensitiveCompare(argument) == .orderedSame }
+      if command == .model,
+        let row = models.catalog?.models.first(where: { matches($0.id) || matches($0.label) })
+      {
+        choice = .init(model: row.id)
+      } else if command == .effort, let row = models.row,
+        let effort = row.efforts.first(where: { matches($0.id) || matches($0.label) })
+      {
+        choice = .init(model: row.id, effort: effort.id)
+      } else {
+        draft.actionError = command == .model ? "Unknown model." : "Unknown reasoning effort."
+        return
+      }
+      await choose(choice, for: draft)
+      if draft === activeDraft, draft.text == text, shownModels.choice == choice, !shownModels.invalid {
+        draft.text = ""
+      }
     case .fork:
-      guard followUps?.fork == true, catalog.forkSupported, let target = Self.latestForkItem(in: chatItems)
+      guard let agent = followUpAgent, let target = Self.latestForkItem(in: chatItems)
       else {
         draft.actionError = "No forkable response in this chat."
         return

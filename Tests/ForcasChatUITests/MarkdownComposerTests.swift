@@ -67,7 +67,7 @@ final class MarkdownComposerTests: XCTestCase {
       XCTAssertEqual(rows.map { token.inserting($0) }, [written], agent)
     }
     let many = (0..<60).map { OrcaComposerCommand(.command, name: "c\($0)") }
-    XCTAssertEqual(try XCTUnwrap(ComposerToken("/")).filter(many).count, 50)
+    XCTAssertEqual(try XCTUnwrap(ComposerToken("/")).filter(many), many)
   }
   func testComposerDeliveryRequiresSeparateCapabilities() {
     var state = ChatComposerState()

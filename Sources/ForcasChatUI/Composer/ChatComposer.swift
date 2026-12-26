@@ -46,13 +46,13 @@ public struct ChatComposer: View {
   }
   private var suggestions: [OrcaComposerCommand] {
     guard let candidate else { return [] }
-    return candidate.category == .file ? files : candidate.filter(state.availableCommands)
+    return candidate.category == .file ? files : candidate.filter(state.commands)
   }
 
   private var listsCommands: Bool { candidate.map { $0.category != .file } ?? false }
   /// The menu of an Agent that has not answered yet says so, instead of staying away.
   private var awaitsCommands: Bool {
-    listsCommands && state.commandsLoading && state.availableCommands.isEmpty
+    listsCommands && state.commandsLoading && suggestions.isEmpty
   }
 
   /// What `⌘W` closes first.
@@ -66,7 +66,7 @@ public struct ChatComposer: View {
   /// The best match, which can be a skill below every command.
   private func preferredRow(for token: ComposerToken?) -> Int {
     guard let token, token.category != .file else { return 0 }
-    return OrcaComposerCatalog.preferred(token.filter(state.availableCommands), query: token.query) ?? 0
+    return OrcaComposerCatalog.preferred(token.filter(state.commands), query: token.query) ?? 0
   }
 
   public init(text: Binding<String>, state: ChatComposerState, actions: ChatComposerActions = .init()) {
@@ -189,6 +189,7 @@ public struct ChatComposer: View {
         }
       }
       .onChange(of: text) { close() }
+      .onChange(of: state.modelPickerRequest) { present(.harness) }
       // What the pointer alone holds open goes with it.
       .onChange(of: openPanel, initial: true) { old, panel in
         switch panel {
@@ -205,7 +206,7 @@ public struct ChatComposer: View {
         if hover == .context { hover = nil }
         if menu == .context { close() }
       }
-      .onChange(of: state.availableCommands) { old, new in
+      .onChange(of: state.commands) { old, new in
         guard let token, token.category != .file else { return }
         highlighted =
           ComposerSuggestions.follow(highlighted, from: token.filter(old), to: token.filter(new))

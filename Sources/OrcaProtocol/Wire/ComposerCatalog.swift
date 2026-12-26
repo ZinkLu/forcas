@@ -56,7 +56,6 @@ public struct OrcaSkillScan: Equatable, Sendable {
 
 /// Everything the `/` menu lists for one chat, commands before skills.
 public struct OrcaComposerCatalog: Equatable, Sendable {
-  public static let mostCommands = 50
   public static let mostSkills = 500
   /// Runs in Forcas and never reaches the Agent.
   public static let resume = OrcaComposerCommand(
@@ -66,12 +65,11 @@ public struct OrcaComposerCatalog: Equatable, Sendable {
 
   /// - Parameters:
   ///   - reported: The chat's own list. Once it holds a skill, the scan only fills in descriptions.
-  ///   - resumes: This host can list past chats. The Agent's own `/resume` is never listed: it would open a
-  ///     menu nobody can see.
+  ///   - resumes: This host can open past chats in Forcas, taking over the Agent's history commands.
   public init(
     agent: String?, reported: [OrcaComposerCommand], scanned: [OrcaScannedSkill] = [], resumes: Bool = false
   ) {
-    let commands = reported.filter { $0.category == .command && !OrcaResumeText.names.contains($0.name) }
+    let commands = reported.filter { $0.category == .command && !(resumes && OrcaResumeText.isName($0.name)) }
     let skills = Self.skills(
       agent: agent, reported: reported.filter { $0.category == .skill }, scanned: scanned,
       unclassified: commands.filter(\.isUnclassified))
@@ -113,7 +111,8 @@ public struct OrcaComposerCatalog: Equatable, Sendable {
         (
           OrcaComposerCommand(
             .skill, name: name, description: file.description ?? hint?.description, token: sigil + name,
-            argumentHint: hint?.argumentHint, unavailableReason: hint?.unavailableReason), file.scope
+            argumentHint: hint?.argumentHint, isMCP: hint?.isMCP == true,
+            unavailableReason: hint?.unavailableReason), file.scope
         ))
     }
     return rows.enumerated().sorted { left, right in
@@ -150,7 +149,7 @@ public struct OrcaComposerCatalog: Equatable, Sendable {
       let usable = entries.filter { trigger.isLeading || !$0.isMCP }
       let commands = ranked(usable.filter { $0.category == .command }, descriptions: true)
       let skills = ranked(usable.filter { $0.category == .skill }, descriptions: true)
-      return Array(commands.prefix(mostCommands)) + Array(skills.prefix(mostSkills))
+      return commands + skills.prefix(mostSkills)
     }
   }
 
@@ -190,11 +189,13 @@ public struct OrcaComposerCatalog: Equatable, Sendable {
   }
 }
 
-private extension OrcaComposerCommand {
-  func described(by text: String?) -> Self {
-    guard description == nil, let text else { return self }
+extension OrcaComposerCommand {
+  /// Fill gaps in a host row without displacing its wording or identity.
+  public func described(by text: String?, hint: String? = nil) -> Self {
+    guard (description == nil && text != nil) || (argumentHint == nil && hint != nil) else { return self }
     return Self(
-      category, name: name, description: text, path: path, token: token, argumentHint: argumentHint,
+      category, name: name, description: description ?? text, path: path, token: token,
+      argumentHint: argumentHint ?? hint,
       isBuiltin: isBuiltin, isUnclassified: isUnclassified, isMCP: isMCP,
       unavailableReason: unavailableReason)
   }
@@ -244,7 +245,7 @@ public struct OrcaComposerTrigger: Equatable, Sendable {
   ]
 }
 
-/// `/resume` and `/sessions` open past chats in Forcas. The Agent never sees them.
+/// `/resume` and `/sessions` open past chats where Forcas has a history panel.
 public enum OrcaResumeText {
   static let names: Set<String> = ["resume", "sessions"]
 
