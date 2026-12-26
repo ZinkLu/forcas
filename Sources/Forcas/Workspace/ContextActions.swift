@@ -13,6 +13,7 @@ struct ContextActions: View {
 
   static func height(for target: CompanionTarget) -> CGFloat {
     16 + 28 + (target.mode == .projects ? 32 : 0) + (target.isLeaf ? 40 : 0)
+      + (target.botHeader == target ? 72 : 0)
   }
 
   private var parent: CompanionTarget {
@@ -28,7 +29,15 @@ struct ContextActions: View {
     let parent = parent
     VStack(spacing: 4) {
       switch parent.mode {
-      case .bots: ContextRow(title: "New Chat", icon: "plus", isMain: true) { ui.startChat(in: parent) }
+      case .bots:
+        ContextRow(title: "New Chat", icon: "plus", isMain: true) { ui.startChat(in: parent) }
+        if target == parent {
+          ContextRow(title: "Change Avatar…", icon: "pencil") { ui.manageBot(parent) }
+          PanelRule(width: 1)
+          ContextRow(title: "Delete Bot…", icon: "trash", isDestructive: true) {
+            ui.manageBot(parent, deleting: true)
+          }
+        }
       case .projects:
         ContextRow(title: "New Session", icon: "plus", isMain: true) { ui.create(parent) }
         ContextRow(title: "New Worktree", icon: "branch") { ui.create(parent, worktree: true) }
@@ -61,7 +70,8 @@ struct ContextRow: View {
     let type = CompanionType.caption
     Button(action: action) {
       HStack(spacing: 8) {
-        Glyph(icon).foregroundStyle(isDestructive ? glass.error : isMain ? glass.primary : glass.secondary)
+        Glyph(icon, fallback: icon).foregroundStyle(
+          isDestructive ? glass.error : isMain ? glass.primary : glass.secondary)
         Text(verbatim: title).font(isMain ? type.medium : type.regular)
           .foregroundStyle(isDestructive ? glass.error : glass.primary).lineLimit(1)
           .frame(maxWidth: .infinity, alignment: .leading)

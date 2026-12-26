@@ -14,6 +14,13 @@ public struct SidebarOrder: Equatable, Sendable {
 
   func ids(_ level: Level) -> [String] { lists[level] ?? [] }
 
+  @MainActor
+  mutating func forgetBot(_ id: String, in preferences: any PreferencesStoring) {
+    guard ids(.bots).contains(id) else { return }
+    lists[.bots]?.removeAll { $0 == id }
+    save(.bots, to: preferences)
+  }
+
   /// Rows that were never dragged follow in the order given.
   func arranged<Element>(_ items: [Element], _ level: Level, id: (Element) -> String) -> [Element] {
     guard let saved = lists[level], !saved.isEmpty else { return items }

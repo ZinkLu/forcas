@@ -267,7 +267,7 @@ struct OverlayHost: View {
         let limit = containerSize == nil ? 348 : max(120, size.height - top - 64)
         SessionList(ui: ui, group: group, maxListHeight: limit)
       }
-    case .settings, .addBot, .addProject, .discard, .discardAndQuit:
+    case .settings, .addBot, .botAvatar, .deleteBot, .addProject, .discard, .discardAndQuit:
       Group {
         switch value {
         case .settings: PreferencesSheet(ui: ui, store: store, primary: store.primary)
@@ -275,6 +275,13 @@ struct OverlayHost: View {
           if case .bot(let form)? = ui.drafts[.add(.bots)] {
             CreateBotDialog(ui: ui, store: store, form: form)
           }
+        case .botAvatar(let bot):
+          if let bot {
+            BotAvatarDialog(ui: ui, bot: bot)
+          } else if case .bot(let form)? = ui.drafts[.add(.bots)] {
+            BotAvatarDialog(ui: ui, form: form)
+          }
+        case .deleteBot(let bot): DeleteBotDialog(ui: ui, store: store, bot: bot)
         case .addProject:
           if let form = ui.newProject { AddProjectDialog(ui: ui, store: store, form: form) }
         default: DiscardChanges(ui: ui)

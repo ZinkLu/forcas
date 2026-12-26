@@ -4,11 +4,13 @@ import OrcaProtocol
 extension CompanionStore {
   /// The Bot starts its first turn by itself, so nothing is sent to it.
   /// - Returns: The Bot as its host made it. A taken name gets another one.
-  public func createBot(_ draft: NewOrcaBot, sourceID: String? = nil) async -> OrcaBot? {
+  public func createBot(
+    _ draft: NewOrcaBot, sourceID: String? = nil, picture: OrcaBotPicture? = nil
+  ) async -> OrcaBot? {
     var draft = draft
     draft.name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !draft.name.isEmpty, !busy, canNavigate else { return nil }
-    guard let owner = owner(sourceID), owner.isReachable, let client = owner.session.transport else {
+    guard let owner = owner(sourceID), owner.isReachable else {
       error = "Host unavailable"
       return nil
     }
@@ -20,19 +22,44 @@ extension CompanionStore {
     defer { busy = false }
     let route = routeID
     error = nil
+    guard let client = await botOwnerClient(owner) else { return nil }
+    let epoch = owner.session.connectionID
     do {
       let rpc = CompanionRPC(client)
       // Without a name for it, Orca takes Claude and not the host's default.
       if draft.agent == nil { draft.agent = try? await rpc.agentChoices().defaultAgent }
-      let bot = try await rpc.createBot(draft)
+      guard connection(of: owner.id) == epoch, !Task.isCancelled else { throw OrcaRpcError.notSent }
+      var bot = try await rpc.createBot(draft)
+      var notes: [String] = []
+      if let picture, connection(of: owner.id) == epoch {
+        // Creation has committed. A failed upload must never invite a second bots.create.
+        do {
+          bot = try await rpc.uploadAvatar(picture, for: bot.id)
+          if let scope = owner.session.currentIdentity, connection(of: owner.id) == epoch {
+            await owner.session.artwork.remember(picture, for: bot, scope: scope)
+          }
+        } catch {
+          notes.append("Bot created. Couldn’t save its avatar. Use Change Avatar to retry.")
+        }
+      }
+      guard connection(of: owner.id) == epoch else { return bot }
       await owner.session.refreshBots()
+      guard connection(of: owner.id) == epoch else { return bot }
+      if let picture, notes.isEmpty,
+        owner.session.bots.contains(where: {
+          $0.id == bot.id && $0.avatar == bot.avatar && $0.avatarRevision == bot.avatarRevision
+        })
+      {
+        owner.session.botAvatarData[bot.id] = picture.png
+      }
       rebuild()
       if route == routeID, owner.session.bots.contains(where: { $0.id == bot.id }) {
         await select(.bot(source: owner.id, bot: bot.id, chat: nil))
       }
       if let wanted = draft.permission, wanted != .own, bot.permission != wanted {
-        self.error = "This host can’t limit Bots yet. This one follows the host’s default permission."
+        notes.append("This host can’t limit Bots yet. This one follows the host’s default permission.")
       }
+      if !notes.isEmpty { self.error = notes.joined(separator: " ") }
       return bot
     } catch {
       let problem = error as? OrcaRpcError

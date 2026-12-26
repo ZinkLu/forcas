@@ -191,7 +191,7 @@ struct BotCreatePanel: View {
       if chats {
         list
       } else {
-        VStack(spacing: 4) { BotFields(form: form, focus: $focus) { ui.create(form) } }
+        VStack(spacing: 4) { BotFields(ui: ui, form: form, focus: $focus) { ui.create(form) } }
         if let problem = form.problem { FormProblem(text: problem) }
         ActionButton(
           title: form.isCreating ? "Creating…" : "Create Bot", showsReturn: !form.isCreating
@@ -263,6 +263,7 @@ private struct BotRow: View {
 /// Where a Bot is made, its name and its Agent. What can be set for an Agent follows once there is one.
 // elyx: blocks/new-task-panel.elyx#createBotModal.form
 struct BotFields: View {
+  let ui: CompanionUI
   @Bindable var form: BotForm
   var column: CGFloat = 56
   let focus: FocusState<Field?>.Binding
@@ -275,7 +276,10 @@ struct BotFields: View {
       HostField(hosts: form.hosts, host: form.host) { form.choose(host: $0) }
     }
     FormRow(label: "Name", column: column) {
-      EntryField(name: "Name", text: $form.name, focus: focus, id: .name, submit: submit)
+      HStack(spacing: 8) {
+        BotAvatarButton(draft: form.avatar) { ui.show(.botAvatar(nil)) }.disabled(form.isCreating)
+        EntryField(name: "Name", text: $form.name, focus: focus, id: .name, submit: submit)
+      }
     }
     FormRow(label: "Agent", column: column) {
       ChoiceField(

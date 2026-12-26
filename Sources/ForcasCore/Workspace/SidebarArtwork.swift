@@ -46,30 +46,38 @@ public actor SidebarArtwork {
     return try? Data(contentsOf: url)
   }
 
-  func bot(_ bot: OrcaBot, scope: String, client: any OrcaUnaryRpcTransport) async -> Data? {
-    guard let avatar = bot.avatar else { return nil }
-    if avatar.hasPrefix("mascot:") {
-      let id = String(avatar.dropFirst(7))
-      guard id.count == 2, id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else {
-        return nil
-      }
-      for root in resourceRoots {
-        let file = root.appending(path: "Assets/BotMascots/\(id).webp")
-        if let data = try? Data(contentsOf: file) { return data }
-      }
+  public func mascot(_ id: String) -> Data? {
+    guard id.count == 2, id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else {
       return nil
     }
-    guard avatar.hasPrefix("upload:") else { return nil }
-    let key = RemoteFileCache.Key(
+    for root in resourceRoots {
+      let file = root.appending(path: "Assets/BotMascots/\(id).webp")
+      if let data = try? Data(contentsOf: file) { return data }
+    }
+    return nil
+  }
+
+  private func uploadKey(_ bot: OrcaBot, scope: String) -> RemoteFileCache.Key? {
+    guard let avatar = bot.avatar, avatar.hasPrefix("upload:") else { return nil }
+    return .init(
       host: scope, path: "bot/\(bot.id).png",
       revision: avatar + "|" + (bot.avatarRevision ?? ""))
+  }
+
+  func remember(_ picture: OrcaBotPicture, for bot: OrcaBot, scope: String) async {
+    guard let key = uploadKey(bot, scope: scope) else { return }
+    missed[key] = nil
+    _ = try? await cache.store(picture.png, for: key)
+  }
+
+  func bot(_ bot: OrcaBot, scope: String, client: any OrcaUnaryRpcTransport) async -> Data? {
+    if let avatar = bot.avatar, avatar.hasPrefix("mascot:") {
+      return mascot(String(avatar.dropFirst(7)))
+    }
+    guard let key = uploadKey(bot, scope: scope) else { return nil }
     if let data = await read(key) { return data }
     guard !Task.isCancelled, shouldRead(key),
-      let reply = try? await client.call(
-        method: "bots.avatar.read", params: ["botId": .string(bot.id)], timeoutSeconds: 4),
-      let encoded = reply["png"]?.stringValue, encoded.utf8.count <= 2_796_204,
-      let data = Data(base64Encoded: encoded), data.count <= 2_097_152,
-      data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]), !Task.isCancelled
+      let data = try? await CompanionRPC(client).readAvatar(for: bot), !Task.isCancelled
     else { return nil }
     missed[key] = nil
     _ = try? await cache.store(data, for: key)
@@ -112,20 +120,33 @@ public actor SidebarArtwork {
 }
 
 extension ForcasStore {
-  func resolveBotArtwork() {
-    guard let client = transport, let scope = currentIdentity, artworkTask == nil else { return }
-    let missing = bots.filter {
+  private var missingBotArtwork: [OrcaBot] {
+    bots.filter {
       $0.hostId == "local" && botAvatarData[$0.id] == nil
         && ($0.avatar?.hasPrefix("upload:") == true || $0.avatar?.hasPrefix("mascot:") == true)
     }
+  }
+
+  func resolveBotArtwork() {
+    guard let client = transport, let scope = currentIdentity, artworkTask == nil else { return }
+    let missing = missingBotArtwork
     guard !missing.isEmpty else { return }
     let epoch = connectionID
+    let artwork = artwork
     artworkTask = Task(priority: .utility) { [weak self] in
-      defer { if self?.connectionID == epoch { self?.artworkTask = nil } }
+      defer {
+        if let self, self.connectionID == epoch {
+          self.artworkTask = nil
+          // Another list may have arrived while the previous versions were being read.
+          if !Task.isCancelled, self.missingBotArtwork.contains(where: { !missing.contains($0) }) {
+            self.resolveBotArtwork()
+          }
+        }
+      }
       await withTaskGroup(of: (OrcaBot, Data?).self) { group in
         for offset in stride(from: 0, to: missing.count, by: 4) {
           for bot in missing.dropFirst(offset).prefix(4) {
-            group.addTask { (bot, await SidebarArtwork.shared.bot(bot, scope: scope, client: client)) }
+            group.addTask { (bot, await artwork.bot(bot, scope: scope, client: client)) }
           }
           for await (bot, data) in group {
             guard let self, !Task.isCancelled, self.connectionID == epoch else {

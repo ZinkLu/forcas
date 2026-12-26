@@ -41,7 +41,7 @@ struct CreateBotDialog: View {
   var body: some View {
     CreationDialog(ui: ui, title: "New Bot", top: 204) {
       VStack(spacing: 8) {
-        BotFields(form: form, column: 64, focus: $focus) { ui.create(form) }
+        BotFields(ui: ui, form: form, column: 64, focus: $focus) { ui.create(form) }
       }
       if let problem = form.problem { FormProblem(text: problem) }
     } actions: {

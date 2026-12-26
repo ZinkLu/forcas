@@ -309,7 +309,12 @@ extension CompanionStore {
     case .project, .host: retired = false
     }
     guard retired else { return }
+    retireRoute()
+  }
+
+  func retireRoute() {
     routeID = UUID()
+    opening = nil
     leaveWorker()
     previous[mode] = nil
     previewReturn = nil
@@ -376,6 +381,24 @@ extension CompanionStore {
     return true
   }
 
+  /// Orca already closed this terminal, individually or with its Bot's folder workspace.
+  func forgetTerminal(_ terminal: OrcaTerminal, on item: WorkspaceSource) {
+    inventoryTickets[item.id] = nil
+    sshLinks.forget(terminal, runtime: item.session.localRuntimeID)
+    inventories[item.id]?.removeAll { $0.isSameProcess(as: terminal) }
+    let key = terminalKey(terminal, source: item.id)
+    sshSessions[key] = nil
+    commandInfo[key] = nil
+    if let current = terminalSelection, current.isSameProcess(as: terminal), item.session === session {
+      item.session.terminal.unbind()
+      terminalSelection = nil
+    }
+    if let rows = item.session.outline.tabs[terminal.workspace] {
+      item.session.outline.install(
+        rows.filter { $0.terminal?.isSameProcess(as: terminal) != true }, tree: terminal.workspace)
+    }
+  }
+
   /// Closes it on its host.
   /// - Returns: Whether Orca can bring it back. Nil when it is still there.
   private func shut(_ target: CompanionTarget) async -> Bool? {
@@ -386,20 +409,7 @@ extension CompanionStore {
         let epoch = item.session.connectionID
         try await CompanionRPC(client).close(terminal)
         guard item.session.connectionID == epoch else { return nil }
-        inventoryTickets[item.id] = nil
-        sshLinks.forget(terminal, runtime: item.session.localRuntimeID)
-        inventories[item.id]?.removeAll { $0.isSameProcess(as: terminal) }
-        let key = terminalKey(terminal, source: item.id)
-        sshSessions[key] = nil
-        commandInfo[key] = nil
-        if let current = terminalSelection, current.isSameProcess(as: terminal), item.session === session {
-          item.session.terminal.unbind()
-          terminalSelection = nil
-        }
-        if let rows = item.session.outline.tabs[terminal.workspace] {
-          item.session.outline.install(
-            rows.filter { $0.terminal?.isSameProcess(as: terminal) != true }, tree: terminal.workspace)
-        }
+        forgetTerminal(terminal, on: item)
       } else if let chat = target.session {
         switch target {
         case .bot(let sourceID, let id, _):

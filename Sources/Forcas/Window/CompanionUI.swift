@@ -21,6 +21,9 @@ enum CompanionOverlay: Equatable {
   case chatMenu
   case quickJump
   case addBot
+  /// Nil edits the picture on the New Bot form.
+  case botAvatar(ManagedBot?)
+  case deleteBot(ManagedBot)
   case addProject
   case settings
   case context(CompanionTarget, CGPoint)
@@ -48,7 +51,7 @@ enum CompanionOverlay: Equatable {
 
   var requiresFullWindow: Bool {
     switch self {
-    case .subscriptions, .quickJump, .addBot, .addProject, .settings: true
+    case .subscriptions, .quickJump, .addBot, .botAvatar, .deleteBot, .addProject, .settings: true
     default: false
     }
   }
@@ -139,7 +142,9 @@ final class CompanionUI: ObservableObject {
     willSet {
       guard newValue != overlay else { return }
       if overlay == .addProject { closeProject() }
-      if overlay == .addBot, drafts[.add(.bots)]?.isUnfinished == false { drafts[.add(.bots)] = nil }
+      if overlay == .addBot, newValue != .botAvatar(nil), drafts[.add(.bots)]?.isUnfinished == false {
+        drafts[.add(.bots)] = nil
+      }
       if newValue == .addBot { openDraft(.add(.bots)) }
       if newValue == .addProject { openProject() }
     }
@@ -315,8 +320,12 @@ final class CompanionUI: ObservableObject {
     if overlay == .addProject { show(nil) }
   }
 
-  func show(_ next: CompanionOverlay?, from opener: CGRect? = nil) {
+  func show(_ proposed: CompanionOverlay?, from opener: CGRect? = nil) {
+    let next = proposed == nil && overlay == .botAvatar(nil) ? .addBot : proposed
+    // Clearing a rail panel normally drops an untouched form. Its picker still needs that form.
+    let botDraft = next == .botAvatar(nil) ? drafts[.add(.bots)] : nil
     hover.clear()
+    if let botDraft { drafts[.add(.bots)] = botDraft }
     guard next != overlay else { return }
     if showsPanel, let next, next.requiresFullWindow { onExpand() }
     self.opener = opener
@@ -577,6 +586,15 @@ final class CompanionUI: ObservableObject {
       drafts[place] = nil
       finishArrival(epoch)
     }
+  }
+
+  func manageBot(_ target: CompanionTarget, deleting: Bool = false) {
+    guard let bot = store.managedBot(target) else {
+      show(nil)
+      store.error = "Bot unavailable"
+      return
+    }
+    show(deleting ? .deleteBot(bot) : .botAvatar(bot))
   }
 
   /// Start a chat, then hand its composer the keyboard.
