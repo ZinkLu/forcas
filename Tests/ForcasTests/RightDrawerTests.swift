@@ -12,21 +12,44 @@ import XCTest
 private actor ItemsPeer: OrcaStreamingRpcTransport {
   private(set) var answers: [[String: JSONValue]] = []
 
-  private static let items: [JSONValue] = [
+  private static func recent(_ minutesAgo: Double) -> JSONValue {
+    .double((Date.now.timeIntervalSince1970 - minutesAgo * 60) * 1000)
+  }
+
+  private static var items: [JSONValue] {
     [
-      "uid": "u1", "number": 12, "title": "Pick what goes out today", "status": "needs_you",
-      "lastActivityAt": 9_000_000, "doneMeans": "It ships", "waitingAsk": "e5", "question": question,
-      "links": [
-        ["kind": "file", "ref": "../../etc/hosts"], ["kind": "file", "ref": "notes/plan.md"],
-        ["kind": "pr", "ref": "acme/app#45"]
+      [
+        "uid": "u1", "number": 12, "title": "Pick what goes out today", "status": "needs_you",
+        "lastActivityAt": recent(4), "doneMeans": "It ships", "waitingAsk": "e5", "question": question,
+        "chat": ["id": "release", "kind": "chat", "title": "Release prep"],
+        "links": [
+          ["kind": "file", "ref": "../../etc/hosts"], ["kind": "file", "ref": "notes/plan.md"],
+          ["kind": "pr", "ref": "acme/app#45"]
+        ]
+      ],
+      [
+        "uid": "u2", "number": 13, "title": "Search archived chats", "status": "working",
+        "lastActivityAt": recent(12), "othersLastEventId": "e4",
+        "links": [
+          ["kind": "dispatch", "ref": "ctx_1", "title": "Fix anchor", "state": "working", "agent": "claude"],
+          ["kind": "pr", "ref": "acme/app#46"]
+        ]
+      ],
+      [
+        "uid": "u4", "number": 14, "title": "Publish the signed build", "status": "waiting",
+        "wait": ["text": "CI"], "lastActivityAt": recent(120),
+        "links": [["kind": "pr", "ref": "acme/app#41"]]
+      ],
+      [
+        "uid": "u5", "number": 15, "title": "Write the upgrade notes", "status": "planned",
+        "lastActivityAt": recent(3 * 1440)
+      ],
+      [
+        "uid": "u3", "number": 9, "title": "Old idea", "status": "canceled",
+        "lastActivityAt": recent(5 * 1440)
       ]
-    ],
-    [
-      "uid": "u2", "number": 13, "title": "Search archived chats", "status": "working",
-      "lastActivityAt": 8_000_000
-    ],
-    ["uid": "u3", "number": 9, "title": "Old idea", "status": "canceled", "lastActivityAt": 1_000_000]
-  ]
+    ]
+  }
 
   private static let question: JSONValue = [
     "eventId": "e5", "text": "When?",
@@ -43,7 +66,12 @@ private actor ItemsPeer: OrcaStreamingRpcTransport {
         ]
       ]
     case "bots.items.owner.list":
-      return ["items": .array(Self.items), "counts": ["needs_you": 1, "working": 1, "canceled": 1]]
+      return [
+        "items": .array(Self.items),
+        "counts": ["needs_you": 1, "working": 1, "waiting": 1, "planned": 1, "canceled": 1]
+      ]
+    case "bots.items.owner.status":
+      return ["items": []]
     case "bots.items.owner.show":
       guard let item = Self.items.first(where: { $0["uid"] == params?["item"] }) else {
         throw OrcaRpcError.invalidResponse
@@ -390,14 +418,19 @@ final class RightDrawerTests: XCTestCase {
     await ui.store.showDrawer(.items)
     try await wait { items.board(of: "forcass") != nil }
     let board = try XCTUnwrap(items.board(of: "forcass"))
-    XCTAssertEqual(board.open.map(\.item.number), [12, 13])
+    XCTAssertEqual(board.open.map(\.item.number), [12, 13, 14, 15])
     XCTAssertEqual(board.all.last?.item.status.label, "Canceled")
     try await withWindow(ui, .light, EmptyView()) { view in
       let drawer = try XCTUnwrap(ui.anchors["drawer"])
       XCTAssertEqual(drawer, CGRect(x: 872, y: 0, width: 208, height: 632))
       XCTAssertNil(ui.fileRows, "the tree is gone")
-      // The first row lies below the header and the filter.
-      try clickCompanion(view, at: .init(x: drawer.midX, y: 44 + 32 + 20))
+      try await wait { ui.itemRowTargets["u1"] != nil }
+      let firstCard = try XCTUnwrap(ui.itemRowTargets["u1"]?.frame)
+      // Right-clicking a row resolves its action menu placement.
+      let menuPlace = try XCTUnwrap(ui.itemMenu(at: CGPoint(x: firstCard.midX, y: firstCard.midY)))
+      XCTAssertEqual(menuPlace.row.id, "u1")
+      // Clicking the Needs You card opens its detail view in place.
+      try clickCompanion(view, at: CGPoint(x: firstCard.midX, y: firstCard.midY))
       try await wait { items.page(of: "u1") != nil }
       XCTAssertEqual(items.openItem(of: "forcass"), "u1")
       try await wait { ui.onEscape != nil }
@@ -409,6 +442,59 @@ final class RightDrawerTests: XCTestCase {
     let answers = await peer.answers
     XCTAssertEqual(answers.first?["text"], "Friday")
     XCTAssertEqual(answers.first?["questionId"], "e5")
+  }
+
+  func testRedesignedItemListMenusStayInWindowAndRenderLightAndDark() async throws {
+    let ui = try await botWindow(ItemsPeer())
+    ui.store.primary.needsYouCounts["forcass"] = 1
+    let items = ui.store.primary.botItems
+    await ui.store.showDrawer(.items)
+    try await wait { items.board(of: "forcass") != nil }
+    let board = try XCTUnwrap(items.board(of: "forcass"))
+    let row = try XCTUnwrap(board.open.first)
+    let size = CGSize(width: 1080, height: 632)
+
+    let bottomPlace = ItemMenuPlace(
+      botID: "forcass", sourceID: "primary", row: row,
+      anchor: CGRect(x: 880, y: 580, width: 192, height: 48), point: CGPoint(x: 1040, y: 600))
+    let menuOrigin = ItemActionMenu.origin(bottomPlace, in: size)
+    XCTAssertGreaterThanOrEqual(menuOrigin.x, 8)
+    XCTAssertLessThanOrEqual(menuOrigin.x + ItemActionMenu.width, size.width - 8)
+    XCTAssertLessThan(menuOrigin.y, 580, "flips above near bottom edge")
+
+    let statusPlace = ItemStatusPlace(
+      botID: "forcass", sourceID: "primary", item: row.item,
+      anchor: CGRect(x: 980, y: 12, width: 88, height: 20))
+    let statusOrigin = ItemStatusMenu.origin(statusPlace, in: size)
+    XCTAssertGreaterThanOrEqual(statusOrigin.x, 8)
+    XCTAssertLessThanOrEqual(statusOrigin.x + ItemStatusMenu.width, size.width - 8)
+    XCTAssertEqual(statusOrigin.y, 36)
+
+    let renderDir = ProcessInfo.processInfo.environment["FORCAS_ITEMS_RENDER_DIR"]
+    for scheme in [ColorScheme.light, .dark] {
+      try await withWindow(ui, scheme, EmptyView()) { view in
+        try await wait { ui.itemRowTargets["u1"] != nil }
+        XCTAssertNotNil(ui.itemRowTargets["u2"])
+        XCTAssertNotNil(ui.itemRowTargets["u4"])
+        XCTAssertNotNil(ui.itemRowTargets["u5"])
+        if let renderDir {
+          let bounds = view.bounds
+          let bitmap = try XCTUnwrap(
+            NSBitmapImageRep(
+              bitmapDataPlanes: nil, pixelsWide: Int(bounds.width) * 2,
+              pixelsHigh: Int(bounds.height) * 2, bitsPerSample: 8, samplesPerPixel: 4,
+              hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0,
+              bitsPerPixel: 0))
+          bitmap.size = bounds.size
+          view.cacheDisplay(in: bounds, to: bitmap)
+          let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+          let dir = URL(fileURLWithPath: renderDir, isDirectory: true)
+          try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+          let name = scheme == .dark ? "bot-items-swift-dark.png" : "bot-items-swift-light.png"
+          try data.write(to: dir.appendingPathComponent(name), options: .atomic)
+        }
+      }
+    }
   }
 
   func testALinkOutOfTheFolderIsRefusedHere() async throws {

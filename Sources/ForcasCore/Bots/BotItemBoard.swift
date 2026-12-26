@@ -3,6 +3,20 @@ import OrcaProtocol
 
 /// One line in the list of a Bot's items.
 public struct BotItemRow: Identifiable, Equatable, Sendable {
+  /// A directly jumpable Worker linked to this item.
+  public struct WorkerJump: Equatable, Sendable {
+    public let title: String
+    public let link: WorkerLink
+    public let agent: String?
+    public let isRunning: Bool
+  }
+
+  /// A directly jumpable non-PR web page linked to this item.
+  public struct WebJump: Equatable, Sendable {
+    public let title: String
+    public let url: URL
+  }
+
   public let item: BotItem
   /// Drawn in gray between the open and the closed ones.
   public let isSnoozed: Bool
@@ -10,12 +24,22 @@ public struct BotItemRow: Identifiable, Equatable, Sendable {
   public let isUnread: Bool
   /// Workers still at it. A chain of follow-ups is one Worker.
   public let workers: Int
+  /// Best Worker to jump to directly from the row (newest live Worker first, else newest clickable Worker).
+  public let primaryWorker: WorkerJump?
   public let pullRequest: BotItemPullRequest?
+  public let primaryWebURL: WebJump?
+  /// First pending question line for Needs You cards.
+  public let questionPrompt: String?
   public let activity: Date
 
   public var id: String { item.uid }
+  public var chat: BotItem.Chat? { item.chat }
   /// Only a Waiting item waits on anything. It gives way first when the line is short.
   public var wait: String? { item.status == .waiting ? item.wait : nil }
+  /// True when the row carries active secondary metadata worth its own compact strip.
+  public var hasContextLine: Bool {
+    wait != nil || workers > 0 || pullRequest != nil || primaryWebURL != nil
+  }
 
   init(_ item: BotItem, unread: Bool, now: Date) {
     self.item = item
@@ -28,6 +52,52 @@ public struct BotItemRow: Identifiable, Equatable, Sendable {
     workers = Set(running).count
     pullRequest = item.pullRequests.last
     activity = item.activity(at: now)
+    if item.status == .needsYou, let question = item.question {
+      let raw = question.decisions.first?.question ?? question.text
+      let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+      questionPrompt = trimmed.isEmpty ? nil : trimmed
+    } else {
+      questionPrompt = nil
+    }
+    let chips = BotItemChip.list(item)
+    let jumps: [WorkerJump] = chips.compactMap { chip in
+      guard case .worker(let link?, let state, let agent) = chip.target else { return nil }
+      return WorkerJump(title: chip.title, link: link, agent: agent, isRunning: state == .working)
+    }
+    primaryWorker = jumps.last(where: \.isRunning) ?? jumps.last
+    primaryWebURL =
+      chips.compactMap { chip -> WebJump? in
+        guard case .web(let url) = chip.target else { return nil }
+        return WebJump(title: chip.title, url: url)
+      }.first
+  }
+
+  /// Matches titles, `#number`, wait text, question prompt, PR ref, worker titles, web host, and chat title.
+  public func matches(_ query: String) -> Bool {
+    let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !needle.isEmpty else { return true }
+    let normalized = needle.hasPrefix("#") ? String(needle.dropFirst()) : needle
+    if !normalized.isEmpty, String(item.number) == normalized { return true }
+    if item.title.localizedCaseInsensitiveContains(needle) { return true }
+    if let wait, wait.localizedCaseInsensitiveContains(needle) { return true }
+    if let questionPrompt, questionPrompt.localizedCaseInsensitiveContains(needle) { return true }
+    if let pullRequest {
+      if pullRequest.ref.localizedCaseInsensitiveContains(needle)
+        || "#\(pullRequest.number)".localizedCaseInsensitiveContains(needle)
+      {
+        return true
+      }
+    }
+    if let primaryWebURL, primaryWebURL.title.localizedCaseInsensitiveContains(needle) { return true }
+    if let title = item.chat?.title, title.localizedCaseInsensitiveContains(needle) { return true }
+    for link in item.links {
+      if case .worker(let worker) = link, let title = worker.title,
+        title.localizedCaseInsensitiveContains(needle)
+      {
+        return true
+      }
+    }
+    return false
   }
 
   /// `2 workers · PR #45`, without the wait and the age beside it.
@@ -48,6 +118,44 @@ public struct BotItemRow: Identifiable, Equatable, Sendable {
     if minutes < 60 { return "\(minutes)m" }
     return minutes < 1440 ? "\(minutes / 60)h" : "\(minutes / 1440)d"
   }
+}
+
+/// One status group in the Bot Items list.
+public struct BotItemSection: Identifiable, Equatable, Sendable {
+  public enum Group: String, Sendable, CaseIterable {
+    case needsYou, working, waiting, planned, snoozed, closed
+
+    public var title: String {
+      switch self {
+      case .needsYou: "Needs You"
+      case .working: "In Progress"
+      case .waiting: "Waiting"
+      case .planned: "Planned"
+      case .snoozed: "Snoozed"
+      case .closed: "Closed"
+      }
+    }
+
+    /// Needs You always stays visible at the top so pending owner decisions are never folded away.
+    public var isCollapsible: Bool { self != .needsYou }
+
+    static func of(_ row: BotItemRow) -> Self {
+      if !row.item.status.isOpen { return .closed }
+      if row.isSnoozed { return .snoozed }
+      switch row.item.status {
+      case .needsYou: return .needsYou
+      case .working: return .working
+      case .waiting: return .waiting
+      case .planned: return .planned
+      case .done, .canceled: return .closed
+      }
+    }
+  }
+
+  public let id: Group
+  public let rows: [BotItemRow]
+  public var title: String { id.title }
+  public var isCollapsible: Bool { id.isCollapsible }
 }
 
 /// A Bot's items as its drawer lists them.
@@ -80,6 +188,20 @@ public struct BotItemBoard: Equatable, Sendable {
     all = open + snoozed + rows.filter { !$0.item.status.isOpen }.sorted(by: recent)
     total = max(all.count, counts.values.reduce(0, +))
     self.hasMoreClosed = hasMoreClosed
+  }
+
+  /// Groups rows by status in priority order. A non-empty query filters across all loaded items.
+  public func sections(showingAll: Bool, query: String = "") -> [BotItemSection] {
+    let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    let source = trimmed.isEmpty ? (showingAll ? all : open) : all.filter { $0.matches(trimmed) }
+    var buckets: [BotItemSection.Group: [BotItemRow]] = [:]
+    for row in source {
+      buckets[BotItemSection.Group.of(row), default: []].append(row)
+    }
+    return BotItemSection.Group.allCases.compactMap { group in
+      guard let rows = buckets[group], !rows.isEmpty else { return nil }
+      return BotItemSection(id: group, rows: rows)
+    }
   }
 }
 

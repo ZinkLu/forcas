@@ -3,19 +3,21 @@ import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "controls/action-button.elyx" as buttons
+import "controls/glass.elyx" as glass
 import "controls/file-icon.elyx" as files
 import "blocks/bot-items-drawer.elyx" as items
-import "resources/assets/check.svg" as check
-import "resources/assets/arrow-left.svg" as arrow
 import "resources/assets/external-open.svg" as openOrca
+import "resources/assets/check.svg" as check
 import "resources/assets/claude.svg" as claude
-import "resources/assets/codex.svg" as codex
 import "resources/assets/git-pr.svg" as pullRequest
+import "resources/assets/chat-bubble.svg" as chatBubble
+import "resources/assets/arrow-left.svg" as arrow
+import "resources/assets/codex.svg" as codex
 import "resources/assets/edit.svg" as pencil
 
 // One linked thing, 24 pt high. A click opens it: a worker in the center pane, a file from the local cache,
-// a pull request in the browser. Only a worker carries a state mark.
-@variants(itemLinkHover, itemLinkDone, itemLinkPull, itemLinkFile)
+// a pull request in the browser, or a linked Bot chat. Only a worker carries a state mark.
+@variants(itemLinkHover, itemLinkDone, itemLinkPull, itemLinkFile, itemLinkChat)
 export itemLink = frame {
   meta: {
     click: "orchestration.partyOpen, dispatch:<latest>",
@@ -120,6 +122,25 @@ export itemLinkFile = frame : itemLink {
   }
 
   kind = asset : files.fileIconMarkdown {}
+}
+
+export itemLinkChat = frame : itemLink {
+  meta: {click: "Switch to the linked Bot chat", source: "item.chat"},
+  left: 864px,
+  top: 40px,
+
+  glyph {
+    fill[0].color: c.ink.secondary,
+    contents: chatBubble
+  }
+
+  state {
+    display: .none
+  }
+
+  label {
+    contents: "Release prep"
+  }
 }
 
 // Read-only history, newest first. A status move, a link and a worker each take one quiet line.
@@ -593,17 +614,24 @@ export rightDrawerItemProgress = frame {
     layout: {
       grid: {columns: [.auto, 1fr, .auto], rows: 1fr, align-items: .center}
     },
-    border: {color: c.border.subtle, width: l.size.hairline, sides: .bottom},
     padding: [0px, 12px],
     children: [back, gap, status],
 
     back = frame {
       meta: {help: "Back to Items", key: "Esc"},
-      height: l.size.slot,
+      height: l.size.icon-button,
       layout: {stack: {align-items: .center, item-gap: 4px}},
       corner-radius: l.radius.pill,
-      padding: [0px, 8px, 0px, 4px],
-      children: [glyph, label],
+      padding: [0px, 10px, 0px, 8px],
+      children: [lens, glyph, label],
+
+      lens = frame : glass.controlLens {
+        left: 0px,
+        top: 0px,
+        width: 100%,
+        height: 100%,
+        ignore-stack: .true
+      }
 
       glyph = asset {
         width: l.size.icon,
@@ -615,10 +643,10 @@ export rightDrawerItemProgress = frame {
       label = text {
         fill: c.ink.primary,
         contents: "Items",
-        font-size: n.typeSize.caption,
+        font-size: n.typeSize.label,
         font-family: f.family.ui,
         font-style: "Medium",
-        line-height: n.lineHeight.caption,
+        line-height: n.lineHeight.label,
         vertical-align: .center
       }
     }
@@ -628,7 +656,13 @@ export rightDrawerItemProgress = frame {
       height: 1px
     }
 
-    status = frame : items.itemPillProgress {}
+    status = frame : items.itemPillProgress {
+      meta: {click: "Open custom status picker popover"},
+
+      chevron {
+        display: .visible
+      }
+    }
   }
 
   page = frame {
@@ -855,8 +889,8 @@ export rightDrawerItemNeedsYou = frame : rightDrawerItemProgress {
     activity {
       events {
         overrides: [
-          remove(rightDrawerItemProgress.page.activity.events.e4),
-          remove(rightDrawerItemProgress.page.activity.events.e5)
+          remove(rightDrawerItemProgress.page.activity.events.e5),
+          remove(rightDrawerItemProgress.page.activity.events.e4)
         ],
 
         e3 {

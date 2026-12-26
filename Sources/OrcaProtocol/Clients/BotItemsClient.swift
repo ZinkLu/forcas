@@ -26,6 +26,8 @@ public enum BotItemAccess: Equatable, Sendable {
     guard case .answers = self else { return false }
     return true
   }
+
+  public var canManageStatus: Bool { self != .hidden }
 }
 
 public struct BotItemsClient: Sendable {
@@ -79,6 +81,38 @@ public struct BotItemsClient: Sendable {
     let reply = try await transport.call(
       method: "bots.items.owner.comment", params: params, timeoutSeconds: 15)
     return reply.nonemptyString("eventId")
+  }
+
+  /// Moves one item to a new status. Older hosts require a reason on Cancel; pass `cancelWithoutReason`
+  /// from host capabilities so older hosts never refuse a clean cancel.
+  public func setStatus(
+    _ status: BotItemStatus, of uid: String, bot: String, note: String? = nil,
+    cancelWithoutReason: Bool = true
+  ) async throws {
+    var params: [String: JSONValue] = [
+      "botId": .string(bot), "items": .array([.string(uid)]), "status": .string(status.rawValue)
+    ]
+    let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+    if status == .waiting {
+      if let trimmed, !trimmed.isEmpty { params["note"] = .string(trimmed) }
+    } else if let trimmed, !trimmed.isEmpty {
+      params["reason"] = .string(trimmed)
+    } else if status == .canceled, !cancelWithoutReason {
+      params["reason"] = .string("Canceled")
+    }
+    _ = try await transport.call(method: "bots.items.owner.status", params: params, timeoutSeconds: 15)
+  }
+
+  /// Snoozes an item until `until`, or unsnoozes when `until` is nil.
+  public func snooze(_ uid: String, othersLastEventId: String, until: Date?, bot: String) async throws {
+    let untilValue: JSONValue =
+      until.map { .int(Int64(($0.timeIntervalSince1970 * 1000).rounded())) } ?? .null
+    let params: [String: JSONValue] = [
+      "botId": .string(bot),
+      "items": .array([["item": .string(uid), "othersLastEventId": .string(othersLastEventId)]]),
+      "until": untilValue
+    ]
+    _ = try await transport.call(method: "bots.items.owner.snooze", params: params, timeoutSeconds: 15)
   }
 
   private func page(_ params: [String: JSONValue]) async throws -> BotItemPage {

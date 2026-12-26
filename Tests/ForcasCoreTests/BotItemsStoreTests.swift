@@ -523,4 +523,107 @@ final class BotItemsStoreTests: XCTestCase {
     await items.send([.init(picks: [0])], to: question, of: "u1")
     XCTAssertEqual(items.answer(to: question, of: "u1"), .sent)
   }
+
+  // MARK: - Sections, search and status mutations
+
+  func testBoardGroupsItemsIntoPrioritySectionsAndMatchesSearchQueries() throws {
+    let now = Date(timeIntervalSince1970: 20 * 3600)
+    let rows = [
+      ItemsHost.item(1, "planned", at: 9),
+      ItemsHost.item(
+        2, "working", at: 8,
+        [
+          "title": "Keep the transcript in place",
+          "links": [
+            [
+              "kind": "dispatch", "ref": "ctx_1", "title": "Fix anchor", "state": "working", "agent": "claude"
+            ],
+            ["kind": "pr", "ref": "acme/app#45"]
+          ]
+        ]),
+      ItemsHost.item(
+        3, "waiting", at: 7,
+        ["title": "Publish build", "wait": ["text": "CI"], "links": [["kind": "pr", "ref": "acme/app#41"]]]),
+      ItemsHost.asking(4, "e5"),
+      ItemsHost.item(5, "done", at: 10, ["title": "Match sidebar icons"]),
+      ItemsHost.item(6, "planned", at: 11, ["snoozedUntil": .double(30 * 3_600_000)])
+    ]
+    let board = BotItemBoard(
+      rows.compactMap(BotItem.init), counts: [.done: 1], hasMoreClosed: false,
+      isUnread: { _ in false }, now: now)
+
+    let openSections = board.sections(showingAll: false)
+    XCTAssertEqual(openSections.map(\.id), [.needsYou, .working, .waiting, .planned])
+    XCTAssertEqual(openSections.first?.isCollapsible, false)
+    XCTAssertEqual(openSections.first?.rows.first?.questionPrompt, "When?")
+    XCTAssertEqual(openSections[1].rows.first?.primaryWorker?.title, "Fix anchor")
+    XCTAssertEqual(openSections[1].rows.first?.hasContextLine, true)
+    XCTAssertEqual(openSections[3].rows.first?.hasContextLine, false)
+
+    let allSections = board.sections(showingAll: true)
+    XCTAssertEqual(allSections.map(\.id), [.needsYou, .working, .waiting, .planned, .snoozed, .closed])
+
+    // Search spans both open and closed items and matches title, #number, wait text, PR and worker title.
+    XCTAssertEqual(
+      board.sections(showingAll: false, query: "sidebar").flatMap(\.rows).map(\.item.number), [5])
+    XCTAssertEqual(board.sections(showingAll: false, query: "#45").flatMap(\.rows).map(\.item.number), [2])
+    XCTAssertEqual(
+      board.sections(showingAll: false, query: "Fix anchor").flatMap(\.rows).map(\.item.number), [2])
+    XCTAssertEqual(board.sections(showingAll: false, query: "CI").flatMap(\.rows).map(\.item.number), [3])
+    XCTAssertEqual(board.sections(showingAll: false, query: "#1").flatMap(\.rows).map(\.item.number), [1])
+    XCTAssertEqual(
+      board.sections(showingAll: false, query: "#4").flatMap(\.rows).map(\.item.number), [4, 2, 3])
+  }
+
+  func testSetStatusAndSnoozeUpdateTheBoardAndReportHostRefusals() async throws {
+    let host = await ItemsHost(
+      ItemsHost.item(1, "working", at: 9, ["othersLastEventId": "e12"]),
+      ItemsHost.item(2, "planned", at: 8))
+    let state = host.state
+    await host.peer.on("bots.items.owner.status") { params in
+      try state.withLock { state in
+        if let refusal = state.refusal {
+          throw OrcaRpcError.rpcError(code: refusal, message: "Item still has open work", refusal: nil)
+        }
+        guard let uid = params?["items"]?.arrayValue?.first?.stringValue,
+          let next = params?["status"]?.stringValue
+        else { throw OrcaRpcError.invalidResponse }
+        state.items[uid] = ItemsHost.item(1, next, at: 10, ["othersLastEventId": "e13"])
+        return ["items": [["uid": .string(uid), "eventId": "e13"]]]
+      }
+    }
+    await host.peer.on("bots.items.owner.snooze") { params in
+      state.withLock { state in
+        let until = params?["until"]
+        if let entry = params?["items"]?.arrayValue?.first, let uid = entry["item"]?.stringValue {
+          var more: [String: JSONValue] = ["othersLastEventId": "e12"]
+          if let until, until != .null { more["snoozedUntil"] = until }
+          state.items[uid] = ItemsHost.item(1, "working", at: 9, more)
+        }
+        return ["items": []]
+      }
+    }
+
+    let items = store(host)
+    items.watch("b")
+    try await until { items.board(of: "b") != nil }
+
+    let future = Date().addingTimeInterval(3600)
+    let snoozeProblem = await items.snooze("u1", othersLastEventId: "e12", until: future, bot: "b")
+    XCTAssertNil(snoozeProblem)
+    XCTAssertEqual(numbers(items.board(of: "b")?.open ?? []), [2])
+
+    let unsnoozeProblem = await items.snooze("u1", othersLastEventId: "e12", until: nil, bot: "b")
+    XCTAssertNil(unsnoozeProblem)
+    XCTAssertEqual(numbers(items.board(of: "b")?.open ?? []), [1, 2])
+
+    let doneProblem = await items.setStatus(.done, of: "u1", bot: "b")
+    XCTAssertNil(doneProblem)
+    XCTAssertEqual(numbers(items.board(of: "b")?.open ?? []), [2])
+    XCTAssertEqual(items.board(of: "b")?.all.first(where: { $0.id == "u1" })?.item.status, .done)
+
+    host.state.withLock { $0.refusal = "item_has_open_work" }
+    let refusal = await items.setStatus(.canceled, of: "u2", bot: "b")
+    XCTAssertEqual(refusal, "Item still has open work")
+  }
 }

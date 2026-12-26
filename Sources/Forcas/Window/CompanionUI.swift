@@ -25,6 +25,8 @@ enum CompanionOverlay: Equatable {
   case settings
   case context(CompanionTarget, CGPoint)
   case fileMenu(FileMenuPlace)
+  case itemMenu(ItemMenuPlace)
+  case itemStatus(ItemStatusPlace)
   case discard
   case discardAndQuit
   case sessionList
@@ -41,7 +43,9 @@ enum CompanionOverlay: Equatable {
 
   var dim: Bool {
     switch self {
-    case .subscriptions, .workers, .ports, .chatMenu, .context, .fileMenu, .sessionList: false
+    case .subscriptions, .workers, .ports, .chatMenu, .context, .fileMenu, .itemMenu, .itemStatus,
+      .sessionList:
+      false
     default: true
     }
   }
@@ -220,6 +224,8 @@ final class CompanionUI: ObservableObject {
   var rowDrag: RowDrag?
   var anchors: [String: CGRect] = [:]
   var sidebarTargets: [CompanionTarget: CGRect] = [:]
+  /// Live Bot item row frames for right-click menus. Cleared when the list is not on screen.
+  var itemRowTargets: [String: ItemRowTarget] = [:]
   /// The rows of the file tree. Nil while it is not on screen.
   var fileRows: FileRows?
   var showInFinder: @MainActor (FinderTarget) -> Void = { FinderTarget.show($0) }

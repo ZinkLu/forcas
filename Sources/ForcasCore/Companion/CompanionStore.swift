@@ -481,6 +481,7 @@ public final class CompanionStore: ObservableObject {
     }
   }
 
+  public func workspaceSource(_ id: String) -> WorkspaceSource? { source(id) }
   func source(_ id: String) -> WorkspaceSource? { directory.sources.first { $0.id == id } }
   /// A worktree that can be acted on now. An offline host still shows its rows, but none resolve here.
   func tree(_ id: String, _ key: OrcaWorkspace.Key) -> WorkspaceProjectGroup.Tree? {

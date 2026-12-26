@@ -242,6 +242,12 @@ struct OverlayHost: View {
     case .fileMenu(let place):
       let origin = FileMenu.origin(place, in: size)
       return .init(width: origin.x, height: origin.y)
+    case .itemMenu(let place):
+      let origin = ItemActionMenu.origin(place, in: size)
+      return .init(width: origin.x, height: origin.y)
+    case .itemStatus(let place):
+      let origin = ItemStatusMenu.origin(place, in: size)
+      return .init(width: origin.x, height: origin.y)
     case .sessionList:
       let leading = containerSize != nil ? CompanionLayout.rail + 6 : ui.companion.leading + 16
       let left = ui.anchors["sessions"]?.minX ?? leading
@@ -261,6 +267,8 @@ struct OverlayHost: View {
     case .quickJump: QuickJump(ui: ui, store: store, ports: store.forwards)
     case .context(let target, _): ContextActions(ui: ui, target: target)
     case .fileMenu(let place): FileMenu(ui: ui, place: place)
+    case .itemMenu(let place): ItemActionMenu(ui: ui, store: store, place: place)
+    case .itemStatus(let place): ItemStatusMenu(ui: ui, store: store, place: place)
     case .sessionList:
       if let group = store.group {
         let top = max(topInset + 4, (ui.anchors["sessions"]?.maxY ?? (topInset + 40)) + 4)
