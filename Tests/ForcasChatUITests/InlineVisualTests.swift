@@ -13,8 +13,8 @@ final class InlineVisualTests: XCTestCase {
     var callback: (@MainActor () -> Bool)?
     var callbacks = ChatCallbacks()
     callbacks.visualEscape = { callback = $0 }
-    let one = VisualTarget(id: UUID(), file: "plot.html", title: "First", callbacks: callbacks)
-    let two = VisualTarget(id: UUID(), file: "plot.html", title: "Second", callbacks: callbacks)
+    let one = VisualTarget(source: .page(file: "plot.html", title: "First"), callbacks: callbacks)
+    let two = VisualTarget(source: .page(file: "plot.html", title: "Second"), callbacks: callbacks)
     presenter.open(two)
     presenter.open(one)
     XCTAssertEqual(presenter.popup?.id, two.id)
@@ -30,7 +30,7 @@ final class InlineVisualTests: XCTestCase {
     var callbacks = ChatCallbacks()
     callbacks.openPreview = { opened = [$0, $1] }
     callbacks.visualEscape = { _ in XCTFail("The chat has nothing to close") }
-    let target = VisualTarget(id: UUID(), file: "plot.html", title: "Plot", callbacks: callbacks)
+    let target = VisualTarget(source: .page(file: "plot.html", title: "Plot"), callbacks: callbacks)
     presenter.open(target)
     XCTAssertEqual(opened, ["plot.html", "Plot"])
     XCTAssertNil(presenter.popup)
@@ -39,6 +39,9 @@ final class InlineVisualTests: XCTestCase {
   @MainActor
   func testOnlyPagesAndDiagramsHaveHTML() throws {
     XCTAssertEqual(PreviewContent.page("<p>").html(isDark: true), "<p>")
+    XCTAssertEqual(ChatDocumentHTML.page("<p>Simple page</p>", dark: false), "<p>Simple page</p>")
+    let page = "<div class=mermaid>flowchart LR; A-->B</div>"
+    XCTAssertEqual(PreviewContent.page(page).html(isDark: false), page)
     let source = "flowchart LR\nA --> B"
     let diagram = try XCTUnwrap(PreviewContent.diagram(source).html(isDark: false))
     XCTAssertTrue(diagram.contains("A --&gt; B"))
@@ -49,6 +52,48 @@ final class InlineVisualTests: XCTestCase {
   }
 
   @MainActor
+  func testMarkdownFileOpensDiagramInItsOwnOverlay() async throws {
+    _ = NSApplication.shared
+    let markdown = "```Mermaid\nflowchart LR\nA[Read] --> B[Run]\n```"
+    let surface = PreviewSurface(.markdown(markdown), callbacks: .init())
+    let host = NSHostingView(rootView: surface.frame(width: 540, height: 380))
+    let window = NSWindow(
+      contentRect: CGRect(x: 0, y: 0, width: 540, height: 380), styleMask: .borderless, backing: .buffered,
+      defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = host
+    window.alphaValue = 0
+    window.orderFrontRegardless()
+    defer { window.close() }
+    func find<T: NSView>(_ type: T.Type, in view: NSView) -> T? {
+      if let match = view as? T { return match }
+      for child in view.subviews {
+        if let match = find(type, in: child) { return match }
+      }
+      return nil
+    }
+    for _ in 0..<200 {
+      try await Task.sleep(for: .milliseconds(25))
+      guard let canvas = find(CanvasWebView.self, in: host) else { continue }
+      let clicked = try await canvas.evaluateJavaScript(
+        "(() => { const b = document.querySelector('button[title=\"Open in Window\"]'); b?.click(); return !!b })()"
+      )
+      if clicked as? Bool == true { break }
+    }
+    for _ in 0..<150 {
+      try await Task.sleep(for: .milliseconds(25))
+      guard let frame = find(VisualWebView.self, in: host), !frame.isLoading else { continue }
+      let hasDiagram = try await frame.evaluateJavaScript(
+        "document.querySelector('iframe')?.srcdoc.includes('A[Read] --&gt; B[Run]')")
+      if hasDiagram as? Bool == true {
+        XCTAssertGreaterThan(frame.bounds.height, 100)
+        return
+      }
+    }
+    XCTFail("The Markdown file did not present its diagram")
+  }
+
+  @MainActor
   func testDocumentReadIsDeferredLocalAndSizeLimited() async {
     var requests: [String] = []
     var callbacks = ChatCallbacks()
@@ -56,10 +101,10 @@ final class InlineVisualTests: XCTestCase {
       requests.append(file)
       return String(repeating: "a", count: OrcaVisualImages.longestPage + 1)
     }
-    let invalid = VisualTarget(id: UUID(), file: "../a.html", title: "Plot", callbacks: callbacks)
+    let invalid = VisualTarget(source: .page(file: "../a.html", title: "Plot"), callbacks: callbacks)
     let bad = await invalid.load()
     XCTAssertNil(bad)
-    let valid = VisualTarget(id: UUID(), file: "a.html", title: "Plot", callbacks: callbacks)
+    let valid = VisualTarget(source: .page(file: "a.html", title: "Plot"), callbacks: callbacks)
     XCTAssertTrue(requests.isEmpty)
     let large = await valid.load()
     XCTAssertEqual(requests, ["a.html"])
@@ -92,6 +137,55 @@ final class InlineVisualTests: XCTestCase {
       try await Task.sleep(for: .milliseconds(20))
     }
     XCTFail("The page never said \(title)", line: line)
+  }
+
+  @MainActor
+  func testInlineHTMLRendersMermaidOfflineWithoutOpeningTheSandbox() async throws {
+    let policy = VisualFrame.Policy()
+    defer { withExtendedLifetime(policy) {} }
+    for dark in [false, true] {
+      let html = """
+        <script>
+        let blocked = false;
+        addEventListener('securitypolicyviolation', e => {
+          if (e.effectiveDirective.startsWith('script-src')) blocked = true;
+        });
+        </script>
+        <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+        <script>mermaid.initialize({startOnLoad:true})</script>
+        <pre class="mermaid">flowchart LR
+          A[Read] --&gt; B[Run]</pre>
+        <div class="mermaid" id="bad">invalid diagram</div>
+        <div class="mermaid"><svg id="existing"></svg></div>
+        <pre><code class="language-mermaid">graph TD; X--&gt;Y</code></pre>
+        <pre><code class="language-js">ordinary code</code></pre>
+        <script>
+        const poll = setInterval(() => {
+          const diagrams = document.querySelectorAll(':is(.mermaid, .language-mermaid) > svg .nodes');
+          if (diagrams.length !== 2 || !blocked) return;
+          const visible = [...diagrams].every(g => {
+            const r = g.getBoundingClientRect();
+            return r.width > 20 && r.height > 20 && r.width <= innerWidth;
+          });
+          const source = document.querySelector('#existing')
+            && document.querySelector('#bad').textContent === 'invalid diagram'
+            && document.querySelector('.language-js').textContent === 'ordinary code';
+          const config = mermaid.mermaidAPI.getConfig();
+          const configured = config.theme === '\(dark ? "dark" : "neutral")'
+            && getComputedStyle(document.documentElement).colorScheme === '\(dark ? "dark" : "light")'
+            && config.securityLevel === 'strict' && config.htmlLabels === false;
+          clearInterval(poll);
+          parent.postMessage(visible && source && configured && !window.webkit?.messageHandlers?.canvas
+            ? 'ready' : 'failed', '*');
+        }, 20);
+        </script>
+        """
+      let (view, window) = try await load(ChatDocumentHTML.page(html, dark: dark), policy: policy)
+      defer { window.close() }
+      let inFrame = try await view.evaluateJavaScript(
+        "document.querySelector('iframe').contentDocument === null && !window.mermaid")
+      XCTAssertEqual(inFrame as? Bool, true)
+    }
   }
 
   /// How many pixels of the view are red. The colors of a snapshot depend on the display, so this is loose.

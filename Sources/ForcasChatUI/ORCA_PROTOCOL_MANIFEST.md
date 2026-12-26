@@ -119,7 +119,11 @@ Only the host can execute `rewind`, `openWorker` and `stopWorker`. Without those
 
 ## Offline rendering
 
-`Resources/Render/` bundles two upstream distributions (`katex.min.js` and `mermaid.min.js`) as SwiftPM package resources copied into `Contents/Resources/Render` by `Scripts/build-app.sh`. `ChatRenderScripts` loads them once from `Bundle.main` (packaged app) or `Bundle.module` (dev/test) and caches them in memory. No runtime fetch or package dependency is required. `ChatVisualRenderer` executes both inside a single shared offscreen, opaque-origin, network-denied `WKWebView` (strict CSP, `trust: false` for KaTeX, `securityLevel: "strict"` and `htmlLabels: false` for Mermaid), snapshots the rendered output at 2× into a bounded LRU `CGImage` cache keyed by `(content, appearance, width)`, and falls back to the sandboxed `VisualFrame` if needed. Author text enters each renderer only as data/escaped text.
+`Resources/Render/` bundles two upstream distributions (`katex.min.js` and `mermaid.min.js`) as SwiftPM package resources copied into `Contents/Resources/Render` by `Scripts/build-app.sh`. The canvas loads KaTeX on demand with `trust: false`. `ChatRenderScripts` caches Mermaid and its host script from `Bundle.main` (packaged app) or `Bundle.module` (dev/test).
+
+For Markdown fences, `ChatVisualRenderer` renders Mermaid in a shared, network-denied offscreen `WKWebView` and caches 2× snapshots by content, appearance and width. Failed renders leave the copyable code block in place. Opening a diagram uses the host window when available and the inline overlay otherwise.
+
+HTML visuals with Mermaid and standalone diagrams run the same bundled library inside the opaque `VisualFrame` iframe. The host renders `.mermaid` and Markdown-generated `language-mermaid` blocks with `securityLevel: "strict"` and `htmlLabels: false`. The CSP still blocks CDN scripts, and the frame has no native message bridge.
 
 | Distribution under the upstream checkout's node_modules | SHA-256 of the original minified file | License files in order |
 | --- | --- | --- |

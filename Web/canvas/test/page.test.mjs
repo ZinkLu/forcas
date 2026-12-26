@@ -289,6 +289,18 @@ describe("messages from Swift", { concurrency: 6 }, () => {
     await open.click();
     assert.deepEqual(await page.taken("openDiagram"), [{ action: "openDiagram", text: "graph TD; A-->B" }]);
   });
+  on("Mermaid fences accept case variants and redraw with the theme", async (page) => {
+    await page.reset([text("x", "~~~Mermaid\ngraph LR; A-->B\n~~~\n\n```mermaid-js\nplain code\n```")]);
+    for (const theme of ["light", "dark"]) {
+      await page.apply(environment(theme));
+      await page.waitForFunction(() => window.sent.some((a) => a.kind === "mermaid"));
+      const requests = await page.taken("asset");
+      assert.equal(requests.length, 1);
+      assert.ok(requests[0].key.startsWith(`mermaid:${theme}:`));
+      assert.equal(requests[0].text, "graph LR; A-->B");
+      assert.match(await page.innerText("[data-id=x]"), /plain code/);
+    }
+  });
   on("a wish to see one message leaves the end", async (page) => {
     await page.reset(turns(40));
     await page.apply({ op: "reveal", id: "u3" });

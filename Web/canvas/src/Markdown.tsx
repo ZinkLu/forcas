@@ -175,7 +175,7 @@ const components: Components = {
     if (names.includes("math-display")) return <Formula tex={text(code!)} display />;
     const lang = names[0]?.slice("language-".length),
       source = code ? text(code).replace(/\n$/, "") : "";
-    return lang === "mermaid" ? <Diagram code={source} /> : <CodeBlock lang={lang} code={source} />;
+    return lang?.toLowerCase() === "mermaid" ? <Diagram code={source} /> : <CodeBlock lang={lang} code={source} />;
   },
   span: ({ node, children }) => {
     const { "data-ink": born, "data-bead": bead } = (node?.properties ?? {}) as Record<string, unknown>;

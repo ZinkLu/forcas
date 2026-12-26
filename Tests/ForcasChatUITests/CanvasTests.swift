@@ -151,6 +151,9 @@ final class CanvasTests: XCTestCase {
     XCTAssertNil(CanvasAction(["action": "openDiagram", "text": ""]))
     let long = String(repeating: "a", count: 49_153)
     XCTAssertNil(CanvasAction(["action": "openDiagram", "text": .string(long)]))
+    XCTAssertEqual(
+      CanvasAction(["action": "asset", "key": "long", "kind": "mermaid", "text": .string(long)]),
+      .asset(key: "long", kind: .mermaid, text: nil, width: 640))
     let picks: JSONValue = [["picks": [0, 2], "reply": "Own words"]]
     XCTAssertEqual(
       CanvasAction(["action": "answerQuestion", "itemId": "q", "answers": picks]),
@@ -321,6 +324,59 @@ final class CanvasTests: XCTestCase {
     window.isReleasedWhenClosed = false
     window.contentView = view
     return window
+  }
+
+  func testInlineMermaidUsesTheRealCanvasAndKeepsInvalidSource() async throws {
+    _ = NSApplication.shared
+    let bridge = CanvasBridge(screen: CanvasScreen())
+    let view = bridge.makeView()
+    let window = self.window(around: view)
+    window.alphaValue = 0
+    window.orderFrontRegardless()
+    defer {
+      bridge.dismantle(view)
+      window.close()
+    }
+    let chart = "flowchart LR\nA[Read] --> B[Verify]"
+    let items = [try message("a", "```mermaid\n\(chart)\n```\n\n```mermaid\nnonsense\n```")]
+    let visuals = VisualPresenter()
+    var lastImage = ""
+    for dark in [false, true] {
+      bridge.show(
+        .init(
+          session: "one", isLoaded: true, source: source(items),
+          look: .init(isDark: dark), visuals: visuals, details: .init()))
+      if !dark {
+        // Park after mounting but before the diagram's 500 ms debounce expires.
+        for _ in 0..<200 where !bridge.isPainted { try await Task.sleep(for: .milliseconds(10)) }
+        bridge.setBackgrounded(true)
+        try await Task.sleep(for: .milliseconds(800))
+        bridge.setBackgrounded(false)
+      }
+      let script = """
+        (() => {
+          const image = document.querySelector('button[title="Open in Window"] img');
+          return image?.naturalWidth && image.width > 0 && image.height > 0 ? image.src : '';
+        })()
+        """
+      var result = ""
+      for _ in 0..<200 {
+        try await Task.sleep(for: .milliseconds(25))
+        result = try await view.evaluateJavaScript(script) as? String ?? ""
+        if !result.isEmpty, result != lastImage { break }
+      }
+      XCTAssertTrue(result.hasPrefix("data:image/png;base64,"))
+      XCTAssertTrue(result != lastImage, "The theme change must request a fresh diagram")
+      lastImage = result
+      _ = try await view.evaluateJavaScript(
+        "document.querySelector('button[title=\"Open in Window\"]')?.click()")
+      for _ in 0..<100 where visuals.popup == nil { try await Task.sleep(for: .milliseconds(10)) }
+      let content = await visuals.popup?.load()
+      XCTAssertEqual(content, .diagram(chart))
+      visuals.dismiss()
+    }
+    let code = try await view.evaluateJavaScript("document.querySelector('pre code')?.textContent")
+    XCTAssertEqual(code as? String, "nonsense")
   }
 
   /// Every link of a message can be reached with the pointer, and its click arrives in Swift.
