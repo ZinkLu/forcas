@@ -39,6 +39,29 @@ final class TerminalPlacesTests: XCTestCase {
     XCTAssertEqual(terminals(shown.bots), [rig.east.botTerminal("luna")])
   }
 
+  func testDeletingABotClosesItsSelectedTerminalWithoutClosingOtherWorkspaces() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    try await rig.start()
+    let app = rig.app
+    let row = rig.east.botTerminal("luna")
+    try await list(terminal("luna", in: "folder:home"), on: rig)
+    await app.select(row)
+    XCTAssertEqual(app.terminalSelection?.id, "luna")
+    let item = try XCTUnwrap(app.managedBot(rig.east.bot))
+    await rig.east.peer.on("bots.delete") { _ in ["deleted": true] }
+    let deleted = await app.deleteBot(item)
+    XCTAssertTrue(deleted)
+    XCTAssertNil(app.terminalSelection)
+    XCTAssertNil(app.snapshot.row(row))
+    XCTAssertFalse(app.quickJump("").contains { $0.id == .show(row) })
+    XCTAssertNotNil(app.snapshot.row(rig.east.terminal))
+    XCTAssertNotNil(app.selection?.botHeader)
+    XCTAssertNotEqual(app.selection?.botHeader, rig.east.bot)
+    let closes = await rig.east.peer.calls.filter { $0.method == "terminal.close" }
+    XCTAssertTrue(closes.isEmpty, "Only bots.delete owns cleanup on the host")
+  }
+
   func testATerminalOfABotOpensAndClosesBelowItsBot() async throws {
     let rig = try await Rig()
     defer { rig.stop() }

@@ -78,9 +78,12 @@ private struct ShadowOnly<S: InsettableShape>: View {
   var inset: CGFloat = 0
 
   var body: some View {
+    // Keep destinationOut inside the shadow. Otherwise an offscreen window can punch through
+    // the panel itself and its translucent button fills lose contrast with their labels.
+    let bleed = 2 * radius + abs(y)
     shape.inset(by: inset).fill(.black).shadow(color: color, radius: radius, y: y)
       .overlay { shape.fill(.black).blendMode(.destinationOut) }
-      .compositingGroup()
+      .padding(bleed).drawingGroup().padding(-bleed)
   }
 }
 

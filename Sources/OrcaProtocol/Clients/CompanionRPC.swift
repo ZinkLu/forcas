@@ -88,15 +88,17 @@ public struct NewOrcaBot: Equatable, Sendable {
   public var agent: String?
   public var launch: OrcaChatSelection?
   public var permission: OrcaPermissionMode?
+  public var mascot: OrcaBotMascot?
 
   public init(
     name: String, agent: String? = nil, launch: OrcaChatSelection? = nil,
-    permission: OrcaPermissionMode? = nil
+    permission: OrcaPermissionMode? = nil, mascot: OrcaBotMascot? = nil
   ) {
     self.name = name
     self.agent = agent
     self.launch = launch
     self.permission = permission
+    self.mascot = mascot
   }
 
   var fields: [String: JSONValue] {
@@ -108,6 +110,7 @@ public struct NewOrcaBot: Equatable, Sendable {
       ]
     }
     if let permission, permission != .own { params["permissionMode"] = .string(permission.rawValue) }
+    if let mascot { params["avatar"] = .string(mascot.avatar) }
     return params
   }
 }

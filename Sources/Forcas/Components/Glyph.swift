@@ -168,7 +168,7 @@ enum GlyphCache {
   }
 
   static func avatar(_ data: Data) -> NSImage? {
-    guard data.count <= 1_048_576 else { return nil }
+    guard data.count <= OrcaBotPicture.maxBytes else { return nil }
     let key = "avatar.\(data.hashValue).\(data.count)" as NSString
     if let existing = images.object(forKey: key) { return existing }
     guard let image = NSImage(data: data), image.size.width > 0, image.size.height > 0,

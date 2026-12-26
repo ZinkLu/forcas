@@ -13,6 +13,7 @@ public final class BotForm {
   }
   /// No Agent leaves it to the host, and its model with it.
   public let pick: AgentPick
+  public var avatar = BotAvatarDraft()
   public private(set) var isCreating = false
   /// Why the last try failed, mostly in the host's own words.
   public private(set) var problem: String?
@@ -46,7 +47,7 @@ public final class BotForm {
   public func choose(permission: OrcaPermissionMode?) { chosenPermission = permission }
 
   /// Somebody typed a name that is not used yet, or has to know how it ended.
-  public var isUnfinished: Bool { isCreating || problem != nil || !name.isEmpty }
+  public var isUnfinished: Bool { isCreating || problem != nil || !name.isEmpty || avatar.changed }
 
   public var canCreate: Bool {
     !isCreating && !store.busy && host?.availability.isUsable == true
@@ -61,8 +62,10 @@ public final class BotForm {
     problem = nil
     defer { isCreating = false }
     let bot = await store.createBot(
-      NewOrcaBot(name: name, agent: pick.agent, launch: pick.selection, permission: permission),
-      sourceID: host.id)
+      NewOrcaBot(
+        name: name, agent: pick.agent, launch: pick.selection, permission: permission,
+        mascot: avatar.mascot),
+      sourceID: host.id, picture: avatar.upload)
     if bot == nil { problem = store.error ?? "Couldn’t create the Bot" }
     return bot
   }

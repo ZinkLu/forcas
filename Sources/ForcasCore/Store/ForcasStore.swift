@@ -203,6 +203,7 @@ public final class ForcasStore: ObservableObject {
   var repoMetadata: JSONValue?
   var drivesSidebar = false
   var catalogRefresh: Task<Void, Never>?
+  var artwork = SidebarArtwork.shared
   var artworkTask: Task<Void, Never>?
   var repoArtworkTask: Task<Void, Never>?
   @Published var repoIcons: [String: OrcaProjectIcon] = [:]
@@ -989,6 +990,33 @@ public final class ForcasStore: ObservableObject {
   // MARK: - Bot & Chat RPC Actions
 
   public func refreshBots() async { await refreshBots(changed: nil) }
+
+  /// A list request started before this write must not bring back the previous picture or Bot.
+  func installBotPicture(_ bot: OrcaBot, data: Data?) {
+    guard
+      let index = bots.firstIndex(where: {
+        $0.id == bot.id && $0.hostId == bot.hostId && $0.folderWorkspaceId == bot.folderWorkspaceId
+      })
+    else { return }
+    refreshID = UUID()
+    bots[index] = bot
+    botAvatarData[bot.id] = data
+    if data == nil { resolveBotArtwork() }
+  }
+
+  func forgetBot(_ bot: OrcaBot, sessions: Set<String>) {
+    refreshID = UUID()
+    if selectedBotId == bot.id { closeChatView() }
+    drafts.forget(bot: bot.id, sessions: sessions)
+    navigation.botSession[bot.id] = nil
+    botItems.forget(bot: bot.id)
+    bots.removeAll { $0.id == bot.id }
+    botAvatarData[bot.id] = nil
+    needsYouCounts[bot.id] = nil
+    sessionStatuses = sessionStatuses.filter { !sessions.contains($0.key) }
+    outline.reconcile(bots: bots)
+    scheduleCatalogRefresh(metadata: false)
+  }
 
   private func refreshBots(changed: Set<String>?) async {
     guard let client = transport else { return }

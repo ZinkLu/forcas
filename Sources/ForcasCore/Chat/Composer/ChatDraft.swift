@@ -404,6 +404,11 @@ struct ChatDraftCache {
   private var recent: [(id: String, draft: ChatDraft)] = []
   private(set) var active = ChatDraft()
 
+  mutating func forget(bot: String, sessions: Set<String>) {
+    recent.removeAll { sessions.contains($0.id) }
+    uncreated = uncreated.filter { $0.key.bot != bot }
+  }
+
   mutating func select(_ session: String?) {
     active.pastChats = nil
     guard let session else {

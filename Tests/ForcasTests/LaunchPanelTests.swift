@@ -241,6 +241,31 @@ final class LaunchPanelTests: XCTestCase {
     XCTAssertNil(ui.drafts[.add(.bots)])
   }
 
+  func testAvatarPickerKeepsTheRailDraftAndRequiresExplicitAcceptance() async throws {
+    let ui = try await RenderExamples.window(.bots)
+    ui.launch(.add(.bots), beside: plus)
+    guard case .bot(let form)? = ui.drafts[.add(.bots)] else { return XCTFail("Missing Bot form") }
+    ui.show(.botAvatar(nil))
+    XCTAssertNil(ui.hover.launch)
+    XCTAssertTrue(press(ShellKeyCode.escape, in: ui))
+    XCTAssertEqual(ui.overlay, .addBot)
+    guard case .bot(let same)? = ui.drafts[.add(.bots)] else { return XCTFail("Lost Bot form") }
+    XCTAssertIdentical(form, same)
+    XCTAssertFalse(form.avatar.changed)
+    form.name = "Notes"
+    ui.show(.botAvatar(nil))
+    try await withWindow(ui, .light, EmptyView()) { view in
+      let dialog = try XCTUnwrap(ui.anchors["dialog"])
+      try clickCompanion(view, at: .init(x: dialog.midX - 144, y: dialog.minY + 152))
+      try await Task.sleep(for: .milliseconds(100))
+      XCTAssertFalse(form.avatar.changed)
+      try clickCompanion(view, at: .init(x: dialog.maxX - 64, y: dialog.maxY - 32))
+      XCTAssertEqual(ui.overlay, .addBot)
+      XCTAssertEqual(form.avatar.mascot?.avatar, "mascot:A1")
+      XCTAssertEqual(form.name, "Notes")
+    }
+  }
+
   // MARK: - Where they open
 
   func testARowsMenuOpensTheSamePanels() async throws {
@@ -261,7 +286,7 @@ final class LaunchPanelTests: XCTestCase {
   func testARowsMenuIsAsHighAsWhatItOffers() {
     let bot = CompanionTarget.bot(source: "desktop", bot: "forcass", chat: nil)
     let heights: [(CompanionTarget, CGFloat)] = [
-      (bot, 44), (.host("box"), 44), (RenderExamples.project, 76), (RenderExamples.branch, 76),
+      (bot, 116), (.host("box"), 44), (RenderExamples.project, 76), (RenderExamples.branch, 76),
       (RenderExamples.chat, 84), (RenderExamples.terminal, 84), (RenderExamples.agent, 116)
     ]
     for (target, height) in heights {

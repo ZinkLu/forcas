@@ -184,6 +184,24 @@ public final class BotItemsStore {
     for (uid, page) in pages where page.reading == .loading { markPage(uid) }
   }
 
+  func forget(bot: String) {
+    if watched == bot { watch(nil) }
+    let removed = Set(pages.compactMap { $0.value.bot == bot ? $0.key : nil })
+      .union(lists[bot]?.items.keys.map { $0 } ?? [])
+    for uid in removed {
+      pages[uid] = nil
+      looked[uid] = nil
+    }
+    answers = answers.filter { !removed.contains($0.key.item) }
+    requests = requests.filter { !removed.contains($0.key.item) }
+    lists[bot] = nil
+    readings[bot] = nil
+    older.remove(bot)
+    stale[bot] = nil
+    panes[bot] = nil
+    opened[bot] = nil
+  }
+
   /// Another host answers under this connection now.
   func forget() {
     disconnected()
@@ -260,7 +278,7 @@ public final class BotItemsStore {
         guard self.epoch == epoch else { return }
         readings[bot] = nil
       } catch {
-        guard self.epoch == epoch else { return }
+        guard self.epoch == epoch, readings[bot] == .loading else { return }
         stale[bot] = (stale[bot] ?? .none).joined(with: rows)
         readings[bot] = .failed((error as? OrcaRpcError)?.hostMessage)
       }
@@ -276,7 +294,7 @@ public final class BotItemsStore {
 
   private func read(_ rows: OrcaBotChange.Rows, of bot: String, during epoch: Int) async throws {
     let client = try await client()
-    guard self.epoch == epoch else { return }
+    guard self.epoch == epoch, readings[bot] == .loading else { return }
     if case .some(var uids, let workers) = rows, let list = lists[bot] {
       if workers { uids.formUnion(list.items.values.filter(\.linksWorker).map(\.uid)) }
       guard !uids.isEmpty else { return }
@@ -289,7 +307,7 @@ public final class BotItemsStore {
       }
     }
     let page = try await client.list(bot: bot)
-    guard self.epoch == epoch else { return }
+    guard self.epoch == epoch, readings[bot] == .loading else { return }
     let last = lists[bot]
     lists[bot] = List()
     add(page, to: bot)
@@ -369,8 +387,8 @@ public final class BotItemsStore {
     requests[asked] = request
     let epoch = epoch
     let status = await send(answer, to: question, of: uid, request: request)
-    // Another host answers now. Its items have nothing to do with this one.
-    guard self.epoch == epoch || answers[asked] != nil else { return }
+    // A deleted Bot or a replacement host no longer owns this request.
+    guard requests[asked] == request else { return }
     answers[asked] = status
     if let detail = try? await client().show(uid), self.epoch == epoch {
       install(detail, asOf: sends)
