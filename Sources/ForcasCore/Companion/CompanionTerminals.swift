@@ -59,9 +59,13 @@ extension CompanionStore {
     guard visible else { return }
     let selected = source?.id == item.id ? shownTerminal : nil
     let visibleRows = instances.filter { tty in
-      selected?.isSameProcess(as: tty) == true || (!minimal && isOnPage(tty, of: item.id))
+      sshSessions[terminalKey(tty, source: item.id)] == nil
+        && (selected?.isSameProcess(as: tty) == true || (!minimal && isOnPage(tty, of: item.id)))
     }
-    let batch = item.session.terminal.inspectionBatch(visibleRows, priority: selected)
+    let uninspected = Set(
+      visibleRows.filter { commandInfo[terminalKey($0, source: item.id)] == nil }.map(\.id))
+    let batch = item.session.terminal.inspectionBatch(
+      visibleRows, priority: selected, uninspected: uninspected)
     var changed = false
     await withTaskGroup(of: (OrcaTerminal, TerminalForeground?).self) { tasks in
       for tty in batch {
@@ -74,6 +78,59 @@ extension CompanionStore {
           return
         }
         let key = terminalKey(tty, source: item.id)
+        if commandInfo[key] != observation {
+          commandInfo[key] = observation
+          changed = true
+        }
+      }
+    }
+    if changed { rebuild() }
+  }
+
+  /// Inspect uninspected live terminals under a newly expanded or hovered sidebar group.
+  func inspectTerminals(in target: CompanionTarget) async {
+    guard visible else { return }
+    let candidates: [(WorkspaceSource, OrcaTerminal)]
+    switch target {
+    case .project:
+      candidates = worktrees(for: target).flatMap { branch -> [(WorkspaceSource, OrcaTerminal)] in
+        guard case .worktree(let sourceID, let key, _) = branch.id,
+          let item = source(sourceID), item.session.connectionStatus.isConnected
+        else { return [] }
+        return (inventories[sourceID] ?? []).filter { $0.connected && $0.workspace == key }
+          .map { (item, $0) }
+      }
+    case .worktree(let sourceID, let key, _):
+      guard let item = source(sourceID), item.session.connectionStatus.isConnected else { return }
+      candidates = (inventories[sourceID] ?? []).filter { $0.connected && $0.workspace == key }
+        .map { (item, $0) }
+    case .host(let place):
+      guard let item = server(at: place), item.session.connectionStatus.isConnected else { return }
+      candidates = (inventories[item.id] ?? []).filter {
+        $0.connected && hostFor($0, source: item.id) == place
+      }.map { (item, $0) }
+    default:
+      return
+    }
+    let pending = candidates.filter { item, tty in
+      let key = terminalKey(tty, source: item.id)
+      return sshSessions[key] == nil && commandInfo[key] == nil
+    }.prefix(12)
+    guard !pending.isEmpty else { return }
+    var changed = false
+    await withTaskGroup(of: (String, UUID, OrcaTerminal, TerminalForeground?).self) { tasks in
+      for (item, tty) in pending {
+        guard let client = item.session.transport else { continue }
+        let sourceID = item.id
+        let epoch = item.session.connectionID
+        let rpc = CompanionRPC(client)
+        tasks.addTask { (sourceID, epoch, tty, try? await rpc.inspect(tty)) }
+      }
+      for await (sourceID, epoch, tty, observation) in tasks {
+        guard let item = source(sourceID), item.session.connectionID == epoch, !Task.isCancelled else {
+          continue
+        }
+        let key = terminalKey(tty, source: sourceID)
         if commandInfo[key] != observation {
           commandInfo[key] = observation
           changed = true
@@ -121,9 +178,8 @@ extension CompanionStore {
     let store = session
     let epoch = store.connectionID
     let sourceID = source.id
-    let local =
-      source.isLocal && store.runtimeIsLocal && tty.workspace.host == "local"
-      && sshSessions[terminalKey(tty, source: sourceID)] == nil
+    let isSSHRelay = sshSessions[terminalKey(tty, source: sourceID)] != nil
+    let local = source.isLocal && store.runtimeIsLocal && tty.workspace.host == "local" && !isSSHRelay
     store.terminal.localFileScope = local ? tty : nil
     store.terminal.onStateChange = { [weak self, weak store] current, state in
       guard let self, store?.connectionID == epoch else { return }
@@ -132,14 +188,17 @@ extension CompanionStore {
       }
       self.rebuild()
     }
-    store.terminal.onInspection = { [weak self, weak store] current, reading in
-      guard let self, store?.connectionID == epoch else { return }
-      let key = self.terminalKey(current, source: sourceID)
-      if self.commandInfo[key] != reading {
-        self.commandInfo[key] = reading
-        self.rebuild()
+    store.terminal.onInspection =
+      isSSHRelay
+      ? nil
+      : { [weak self, weak store] current, reading in
+        guard let self, store?.connectionID == epoch else { return }
+        let key = self.terminalKey(current, source: sourceID)
+        if self.commandInfo[key] != reading {
+          self.commandInfo[key] = reading
+          self.rebuild()
+        }
       }
-    }
     recolorTerminal()
     await store.observeStandalone(tty)
   }

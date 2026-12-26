@@ -149,4 +149,34 @@ final class WorkspaceTabTests: XCTestCase {
     let rows = tree.tabs(snapshot: nil, agents: nil, terminals: terminals, besides: listed)
     XCTAssertEqual(rows.map(\.id), [.pane("shell:two"), .handle("h3")])
   }
+
+  func testUnattestedLaunchAgentDoesNotTagTerminalTabAsLiveAgent() throws {
+    let tree = try XCTUnwrap(OrcaWorkspace(["worktreeId": "tree", "hostId": "local"]))
+    let snapshot: JSONValue = [
+      "worktree": "tree",
+      "tabs": [
+        [
+          "type": "terminal", "id": "exited-codex", "parentTabId": "shell", "leafId": "one",
+          "terminal": "h1", "launchAgent": "codex", "title": "dev@box: ~"
+        ],
+        [
+          "type": "terminal", "id": "live-attested", "parentTabId": "shell", "leafId": "two",
+          "terminal": "h2", "launchAgent": "claude", "launchAttested": true, "title": "Claude Code"
+        ],
+        [
+          "type": "terminal", "id": "live-status", "parentTabId": "shell", "leafId": "three",
+          "terminal": "h3", "launchAgent": "codex",
+          "agentStatus": ["agentType": "minimax-code", "state": "done"], "title": "MCode"
+        ]
+      ]
+    ]
+    let rows = tree.tabs(
+      snapshot: snapshot, agents: nil,
+      terminals: [
+        try terminal("h1", pane: "one"),
+        try terminal("h2", pane: "two"),
+        try terminal("h3", pane: "three")
+      ])
+    XCTAssertEqual(rows.map(\.agent), [nil, "claude", "minimax-code"])
+  }
 }

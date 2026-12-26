@@ -167,11 +167,16 @@ extension OrcaWorkspace {
         surface?["customTitle"]?.stringValue?.nonEmpty
         ?? surface?["title"]?.stringValue?.nonEmpty
         ?? agent?["title"]?.stringValue?.nonEmpty
+      // `launchAgent` is historical tab-creation metadata that stays set after a TUI agent exits.
+      // Only treat it as live when attested or backed by active `agentStatus`/explicit agent fields.
+      let liveSurfaceAgent =
+        surface?["agentStatus"]?.agentIdentifier()
+        ?? surface?.agentIdentifier(preferring: ["agent", "agentType"])
+        ?? (surface?["launchAttested"] == true ? surface?.agentIdentifier(preferring: ["launchAgent"]) : nil)
       result.append(
         .init(
           key: key, terminal: process, label: title,
-          agent: agent?.agentIdentifier()
-            ?? surface?.agentIdentifier(preferring: ["launchAgent", "agent", "agentType"]),
+          agent: agent?.agentIdentifier() ?? liveSurfaceAgent,
           active: active, palette: TerminalPalette(surface?["terminalTheme"]),
           identifiers: [rawID, sid, handle, pane, process?.ptyID]))
     }

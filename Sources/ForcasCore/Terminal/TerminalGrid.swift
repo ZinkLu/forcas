@@ -361,6 +361,7 @@ final class TerminalGrid {
       selectionID = nil
       didReset = false
     }
+    state.alternate = activeScreen == GHOSTTY_TERMINAL_SCREEN_ALTERNATE
   }
 
   func writeLive(_ bytes: Data) -> Data {

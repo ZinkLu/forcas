@@ -1924,11 +1924,20 @@ extension ForcasStoreTests {
     let key = app.terminalKey(terminal, source: source.id)
     app.inventories[source.id] = [terminal]
     app.commandInfo[key] = TerminalForeground(
+      ["process": ["foregroundProcess": "swift", "runningWork": "running"]], terminal: terminal)
+    app.rebuild()
+    XCTAssertEqual(app.snapshot.terminals.flatMap(\.rows).first?.title, "swift")
+
+    // On a direct SSH wild terminal, local `/usr/bin/ssh` transport inspection and local worktreePath are
+    // ignored in favor of remote signals while the alias owns the row.
+    app.commandInfo[key] = TerminalForeground(
       ["process": ["foregroundProcess": "ssh"]], terminal: terminal)
     app.sshSessions[key] = "example"
     app.directAliases = [.init(alias: "example")]
     app.rebuild()
-    XCTAssertEqual(app.snapshot.terminals.flatMap(\.rows).first?.title, "ssh")
+    XCTAssertEqual(app.snapshot.terminals.first?.id, .host("alias:example"))
+    XCTAssertEqual(app.snapshot.terminals.flatMap(\.rows).first?.title, "Terminal")
+    XCTAssertEqual(app.snapshot.terminals.flatMap(\.rows).first?.icon, .asset("terminal"))
     var values = try XCTUnwrap(original.objectValue)
     values["incarnationId"] = "next"
     let next = JSONValue.object(values)
@@ -1936,6 +1945,7 @@ extension ForcasStoreTests {
     await app.refreshTerminals(on: source)
     XCTAssertNil(app.commandInfo[key])
     XCTAssertNil(app.sshSessions[key])
+    XCTAssertEqual(app.snapshot.terminals.first?.id, .host(source.id))
     XCTAssertEqual(app.snapshot.terminals.flatMap(\.rows).first?.title, "scratch")
   }
 

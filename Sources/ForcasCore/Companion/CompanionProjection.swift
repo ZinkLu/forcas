@@ -184,8 +184,12 @@ extension CompanionStore {
       if let tty = tab.terminal, tty.connected {
         let current = inventories[source.id]?.first { $0.isSameProcess(as: tty) }
         if inventories[source.id] != nil && current == nil { return nil }
+        // Cached tab snapshots can outlive an exited TUI agent; once fresh terminal.list clears
+        // agentIdentity, do not resurrect the stale tab-level agent.
+        let tabAgent =
+          (tty.agentIdentity != nil && current != nil && current?.agentIdentity == nil) ? nil : tab.agent
         return terminalRow(
-          route, tty: current ?? tty, source: source.id, agent: tab.agent, worktree: tree.workspace.path)
+          route, tty: current ?? tty, source: source.id, agent: tabAgent, worktree: tree.workspace.path)
       }
       return nil
     }
@@ -304,10 +308,13 @@ extension CompanionStore {
   private func terminalRow(
     _ id: CompanionTarget, tty: OrcaTerminal, source: String, agent: String?, worktree: String? = nil
   ) -> CompanionRow {
-    let reading = commandInfo[terminalKey(tty, source: source)]
+    let key = terminalKey(tty, source: source)
+    let reading = commandInfo[key]
+    let sshAlias = sshSessions[key]
     let owner = self.source(source)
     let state = owner?.session.terminal.state(for: tty) ?? TerminalLiveState()
-    let row = state.row(id, terminal: tty, inspection: reading, agent: agent, worktree: worktree)
+    let row = state.row(
+      id, terminal: tty, inspection: reading, agent: agent, worktree: worktree, sshAlias: sshAlias)
     guard owner?.isOffline == true else { return row }
     return .init(id, title: row.title, icon: row.icon, agent: row.agent)
   }

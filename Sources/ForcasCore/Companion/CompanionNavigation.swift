@@ -53,7 +53,7 @@ extension CompanionStore {
       let target = first.entries.first { !isOffline($0.id) }?.id ?? first.id
       await select(target, sidebar: false)
     }
-    if next == .term { await refreshTerminals(includeHosts: true) }
+    if next == .term || next == .projects { await refreshTerminals(includeHosts: next == .term) }
   }
 
   public func toggle(_ id: CompanionTarget) async {
@@ -74,13 +74,17 @@ extension CompanionStore {
       item.session.outline.reveal(.bot(id))
       _ = await item.session.loadBotChats(bot)
     case .project:
-      // Worktrees and their active sessions already came from worktree.ps.
-      break
+      // Worktrees and their active sessions already came from worktree.ps; inspect any
+      // uninspected terminals so expanded projects and rail popovers show live program icons.
+      await inspectTerminals(in: target)
     case .worktree(let id, let key, _):
       if let row = tree(id, key) {
         row.source.session.outline.reveal(.worktree(key))
         _ = await row.source.session.loadProjectTabs(row.workspace)
       }
+      await inspectTerminals(in: target)
+    case .host:
+      await inspectTerminals(in: target)
     default: break
     }
     rebuild()

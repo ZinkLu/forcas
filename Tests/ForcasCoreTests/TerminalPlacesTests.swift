@@ -129,4 +129,152 @@ final class TerminalPlacesTests: XCTestCase {
     XCTAssertNil(app.selection)
     XCTAssertNil(app.snapshot.row(row))
   }
+
+  func testProjectsTerminalsResolveRunningCommandIconsAndIdleFallbackDespiteStaleLaunchAgent()
+    async throws
+  {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    try await rig.start()
+    let app = rig.app
+    let peer = rig.east.peer
+    await peer.on("session.tabs.list") { _ in
+      [
+        "worktree": "main", "hostId": "local",
+        "tabs": [
+          [
+            "id": "t-idle", "type": "terminal", "parentTabId": "p", "leafId": "idle",
+            "terminal": "idle-term", "launchAgent": "codex", "title": "dev@east: ~/app"
+          ],
+          [
+            "id": "t-pnpm", "type": "terminal", "parentTabId": "p", "leafId": "pnpm",
+            "terminal": "pnpm-term", "launchAgent": "codex", "title": "pnpm"
+          ],
+          [
+            "id": "t-py", "type": "terminal", "parentTabId": "p", "leafId": "py",
+            "terminal": "py-term", "launchAgent": "codex", "title": "python3"
+          ],
+          [
+            "id": "t-vim", "type": "terminal", "parentTabId": "p", "leafId": "vim",
+            "terminal": "vim-term", "launchAgent": "codex", "title": "vim"
+          ],
+          [
+            "id": "t-claude", "type": "terminal", "parentTabId": "p", "leafId": "claude",
+            "terminal": "claude-term", "launchAgent": "claude", "launchAttested": true, "title": "Claude"
+          ],
+          [
+            "id": "t-codex", "type": "terminal", "parentTabId": "p", "leafId": "codex",
+            "terminal": "codex-term", "launchAgent": "codex", "launchAttested": true, "title": "Codex"
+          ]
+        ]
+      ]
+    }
+    await peer.on("terminal.inspectProcess") { params in
+      switch params?["terminal"]?.stringValue {
+      case "idle-term":
+        return ["process": ["idleShellProven": true]]
+      case "pnpm-term":
+        return ["process": ["foregroundProcess": "pnpm", "runningWork": "running"]]
+      case "py-term":
+        return ["process": ["foregroundProcess": "python3", "runningWork": "running"]]
+      case "vim-term":
+        return ["process": ["foregroundProcess": "vim", "runningWork": "running"]]
+      case "claude-term":
+        return ["process": ["foregroundProcess": "claude", "runningWork": "running"]]
+      case "codex-term":
+        return ["process": ["foregroundProcess": "node", "runningWork": "running"]]
+      default:
+        return ["process": ["idleShellProven": true]]
+      }
+    }
+    try await list(
+      terminal("idle-term", in: "main", ["tabId": "p", "leafId": "idle", "title": "dev@east: ~/app"]),
+      terminal("pnpm-term", in: "main", ["tabId": "p", "leafId": "pnpm", "title": "pnpm"]),
+      terminal("py-term", in: "main", ["tabId": "p", "leafId": "py", "title": "python3"]),
+      terminal("vim-term", in: "main", ["tabId": "p", "leafId": "vim", "title": "vim"]),
+      terminal(
+        "claude-term", in: "main",
+        ["tabId": "p", "leafId": "claude", "agentIdentity": "claude", "title": "Claude"]),
+      terminal(
+        "codex-term", in: "main",
+        ["tabId": "p", "leafId": "codex", "agentIdentity": "codex", "title": "Codex"]),
+      on: rig)
+    await app.loadChildren(rig.east.tree)
+    await app.changeMode(.projects)
+
+    func icon(for leaf: String) -> CompanionIcon? {
+      app.snapshot.row(rig.east.target(.pane("p:" + leaf)))?.icon
+    }
+    XCTAssertEqual(icon(for: "idle"), .asset("terminal"))
+    XCTAssertEqual(icon(for: "pnpm"), .asset("nodedotjs"))
+    XCTAssertEqual(icon(for: "py"), .asset("python"))
+    XCTAssertEqual(icon(for: "vim"), .asset("pencil"))
+    XCTAssertEqual(icon(for: "claude"), .asset("claude"))
+    XCTAssertEqual(icon(for: "codex"), .asset("codex"))
+
+    // Once Codex exits (terminal.list clears agentIdentity and inspectProcess reports an idle shell),
+    // the cached Projects tab must fall back to the idle terminal glyph rather than sticking on Codex.
+    await peer.on("terminal.inspectProcess") { params in
+      if params?["terminal"]?.stringValue == "codex-term" {
+        return ["process": ["foregroundProcess": "zsh"]]
+      }
+      return ["process": ["idleShellProven": true]]
+    }
+    try await list(
+      terminal("codex-term", in: "main", ["tabId": "p", "leafId": "codex", "title": "dev@east: ~/app"]),
+      on: rig)
+    XCTAssertEqual(icon(for: "codex"), .asset("terminal"))
+    XCTAssertEqual(app.snapshot.row(rig.east.target(.pane("p:codex")))?.title, "app")
+  }
+
+  func testDirectSSHWildTerminalSkipsLocalSSHInspectionAndTracksRemoteTitles() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    try await rig.start()
+    let app = rig.app
+    let local = try XCTUnwrap(app.directory.sources.first(where: \.isLocal))
+    let sshTerminal: @Sendable (String) -> JSONValue = { paneTitle in
+      [
+        "handle": "ssh-1", "ptyId": "pty-ssh-1", "incarnationId": "i-ssh",
+        "worktreeId": "global-floating-terminal", "executionHostId": "local",
+        "connected": true, "writable": true, "paneTitle": .string(paneTitle),
+        "worktreePath": "/Users/mac/local-only"
+      ]
+    }
+    await rig.unix.on("terminal.inspectProcess") { _ in
+      ["process": ["foregroundProcess": "ssh", "runningWork": "running"]]
+    }
+    await rig.unix.on("terminal.list") { _ in ["terminals": [sshTerminal("ssh gpu-01")]] }
+    app.aliases = [SSHHost(alias: "gpu-01", hostname: "gpu-01.internal")]
+    let created = try XCTUnwrap(OrcaTerminal(sshTerminal("ssh gpu-01")))
+    app.sshSessions[app.terminalKey(created, source: local.id)] = "gpu-01"
+    await app.changeMode(.term)
+    await app.refreshTerminals(on: local)
+
+    let target = CompanionTarget.terminal(host: "alias:gpu-01", handle: "ssh-1")
+    XCTAssertEqual(app.snapshot.row(target)?.icon, .asset("terminal"))
+    XCTAssertEqual(app.snapshot.row(target)?.title, "Terminal")
+    XCTAssertEqual(app.snapshot.row(target)?.activity, .idle)
+    let inspectedSSH = await rig.unix.calls.filter {
+      $0.method == "terminal.inspectProcess" && $0.params?["terminal"] == "ssh-1"
+    }
+    XCTAssertTrue(inspectedSSH.isEmpty)
+
+    for (paneTitle, expectedIcon, expectedTitle, expectedActivity, expectedAgent) in [
+      ("dev@gpu-01: ~/train", "terminal", "train", CompanionActivity.idle, nil as String?),
+      ("✳ Claude Code", "claude", "claude", .working, "claude"),
+      ("main.py (~/train) - VIM", "pencil", "vim", .working, nil),
+      ("python3 train.py", "python", "python3", .working, nil),
+      ("Codex", "codex", "codex", .working, "codex"),
+      ("dev@gpu-01: ~/train", "terminal", "train", .idle, nil)
+    ] {
+      await rig.unix.on("terminal.list") { _ in ["terminals": [sshTerminal(paneTitle)]] }
+      await app.refreshTerminals(on: local)
+      let row = try XCTUnwrap(app.snapshot.row(target), paneTitle)
+      XCTAssertEqual(row.icon, .asset(expectedIcon), paneTitle)
+      XCTAssertEqual(row.title, expectedTitle, paneTitle)
+      XCTAssertEqual(row.activity, expectedActivity, paneTitle)
+      XCTAssertEqual(row.agent, expectedAgent, paneTitle)
+    }
+  }
 }
