@@ -14,8 +14,20 @@ extension CompanionStore {
     if group.carries(selection) { return group.id }
     if collapsed.contains(group.id) { collapsed.remove(group.id) }
     if case .worktree(let source, let key, _) = selection {
-      let branch = CompanionTarget.worktree(source: source, key: key, tab: nil)
-      if collapsed.contains(branch) { collapsed.remove(branch) }
+      let targetBranch = CompanionTarget.worktree(source: source, key: key, tab: nil)
+      if group.idleBranches.flatMap(\.allBranches).contains(where: { $0.id == targetBranch })
+        || (group.branches.isEmpty && !group.idleBranches.isEmpty)
+      {
+        expandedIdleProjects.insert(group.id)
+      }
+      // Unfold the worktree itself (for nested sessions) and every ancestor worktree above it.
+      var cursor: CompanionTarget? = targetBranch
+      var guardDepth = 0
+      while let current = cursor, guardDepth < 16 {
+        collapsed.remove(current)
+        cursor = branch(for: current)?.parentID
+        guardDepth += 1
+      }
     }
     return selection
   }
@@ -58,6 +70,13 @@ extension CompanionStore {
 
   public func toggle(_ id: CompanionTarget) async {
     sidebarAction()
+    if case .project = id,
+      let group = snapshot.projects.first(where: { $0.id == id }),
+      group.branches.isEmpty && !group.idleBranches.isEmpty
+    {
+      if expandedIdleProjects.remove(id) == nil { expandedIdleProjects.insert(id) }
+      return
+    }
     if collapsed.remove(id) != nil {
       await loadChildren(id)
     } else {
@@ -66,6 +85,7 @@ extension CompanionStore {
   }
 
   public func loadChildren(_ target: CompanionTarget) async {
+    guard !preview else { return }
     switch target {
     case .bot(let sourceID, let id, _):
       guard let item = source(sourceID), let bot = item.session.bots.first(where: { $0.id == id }) else {

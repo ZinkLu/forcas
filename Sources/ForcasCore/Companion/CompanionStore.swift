@@ -20,6 +20,8 @@ public final class CompanionStore: ObservableObject {
   @Published public internal(set) var mode: CompanionMode = .bots
   @Published public internal(set) var selection: CompanionTarget?
   @Published public internal(set) var collapsed = Set<CompanionTarget>()
+  /// Projects whose idle worktrees disclosure is expanded (or idle-only projects expanded by the user).
+  @Published public internal(set) var expandedIdleProjects = Set<CompanionTarget>()
   @Published public internal(set) var retention: GroupRetention
   @Published public internal(set) var minimal: Bool
   @Published public internal(set) var showingFiles = false
@@ -116,7 +118,7 @@ public final class CompanionStore: ObservableObject {
   }
   private var subscriptionTask: Task<Void, Never>?
   private(set) var running = false
-  private let preview: Bool
+  let preview: Bool
 
   public init(
     primary: ForcasStore = .init(), preferences: any PreferencesStoring = UserDefaults.standard,
@@ -489,20 +491,46 @@ public final class CompanionStore: ObservableObject {
     }
   }
 
-  /// The project of a worktree or of a row in it. The sidebar leaves out a worktree where nothing runs, but
-  /// it can still be open, or have a panel beside it.
+  /// The project of a worktree or of a row in it. Searches both the full catalog and preview snapshots.
   func project(of target: CompanionTarget) -> CompanionGroup? {
     if let group = snapshot.projects.first(where: { $0.id == target }) { return group }
-    guard let key = target.groupKey,
-      let owner = catalogBranches.first(where: { $0.value.contains { $0.id.groupKey == key } })?.key
-    else { return nil }
-    return snapshot.projects.first { $0.id == owner }
+    if let key = target.groupKey,
+      let owner = catalogBranches.first(where: { $0.value.contains { $0.id.groupKey == key } })?.key,
+      let found = snapshot.projects.first(where: { $0.id == owner })
+    {
+      return found
+    }
+    return snapshot.parent(target)
   }
 
-  /// Every worktree of a project, also those that the sidebar leaves out.
+  /// Every worktree of a project in preorder, including nested children and idle worktrees.
   public func worktrees(for target: CompanionTarget) -> [CompanionBranch] {
     guard let group = project(of: target) else { return [] }
-    return catalogBranches[group.id] ?? group.branches
+    return catalogBranches[group.id] ?? group.allWorktrees
+  }
+
+  /// Resolves the `CompanionBranch` for any worktree or session target across active, nested, and idle trees.
+  public func branch(for target: CompanionTarget) -> CompanionBranch? {
+    guard let key = target.groupKey else { return nil }
+    return worktrees(for: target).first { $0.id.groupKey == key }
+  }
+
+  /// Whether a project group is currently expanded in the sidebar.
+  /// Projects with active worktrees start expanded (collapsed via `collapsed`); idle-only projects start
+  /// collapsed and expand on click via `expandedIdleProjects`.
+  public func isProjectExpanded(_ group: CompanionGroup) -> Bool {
+    guard group.id.mode == .projects else { return !collapsed.contains(group.id) }
+    if !group.branches.isEmpty { return !collapsed.contains(group.id) }
+    if !group.idleBranches.isEmpty { return expandedIdleProjects.contains(group.id) }
+    return false
+  }
+
+  /// Toggles visibility of the collapsible `N idle` worktrees section for a project.
+  public func toggleIdleWorktrees(for project: CompanionTarget) {
+    sidebarAction()
+    if expandedIdleProjects.remove(project) == nil {
+      expandedIdleProjects.insert(project)
+    }
   }
 
   /// Where a new session can start.

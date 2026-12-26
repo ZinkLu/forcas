@@ -201,8 +201,12 @@ public struct QuickDestination: Identifiable, Equatable, Sendable {
   ) -> [Self] {
     var entries: [(Int, Self)] = []
     var keys = Set<ID>()
-    func append(_ item: Self) {
-      guard !keys.contains(item.id), let score = FuzzySearch.score(query, in: item.title + " " + item.detail)
+    func append(_ item: Self, extraSearch: String = "") {
+      let haystack =
+        extraSearch.isEmpty
+        ? item.title + " " + item.detail
+        : item.title + " " + item.detail + " " + extraSearch
+      guard !keys.contains(item.id), let score = FuzzySearch.score(query, in: haystack)
       else { return }
       entries.append((score, item))
       keys.insert(item.id)
@@ -223,14 +227,22 @@ public struct QuickDestination: Identifiable, Equatable, Sendable {
               detail: group.header.title,
               icon: isBot && !row.id.isTerminal ? group.header.icon : row.icon, activity: row.activity))
         }
-        for branch in allBranches[group.id] ?? group.branches {
+        let worktrees = (allBranches[group.id] ?? group.allWorktrees).flatMap(\.allBranches)
+        for branch in worktrees {
           let context = group.header.title + " · " + branch.title
-          append(.init(id: .show(branch.id), title: context, detail: branch.host, icon: .asset("repo")))
+          let extra = [branch.baseBranch?.label, branch.pullRequest?.label]
+            .compactMap { $0 }.joined(separator: " ")
+          append(
+            .init(
+              id: .show(branch.id), title: context, detail: branch.host,
+              icon: .asset(branch.isMain ? "repo" : "branch"), activity: branch.activity),
+            extraSearch: extra)
           for row in branch.rows {
             append(
               .init(
                 id: .show(row.id), title: context + " · " + row.title, detail: branch.host,
-                icon: row.icon, activity: row.activity))
+                icon: row.icon, activity: row.activity),
+              extraSearch: extra)
           }
         }
       }

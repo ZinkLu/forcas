@@ -120,9 +120,12 @@ struct LaunchPanel: View {
 
   private var trees: [ChoiceItem] {
     let known = form.trees.map { tree in
-      ChoiceItem(
-        id: tree.id, title: tree.title, icon: .asset("branch"), tint: glass.rail(tree.rail, line: true),
-        isMono: true, note: tree.host, isNoteMono: tree.host != "Local", isSelected: tree.id == form.tree?.id
+      let prefix = tree.depth > 0 ? String(repeating: "  ", count: min(tree.depth, 2)) : ""
+      return ChoiceItem(
+        id: tree.id, title: prefix + tree.title,
+        icon: .asset(tree.isMain ? "repo" : "branch"), tint: glass.rail(tree.rail, line: true),
+        isMono: tree.isBranchTitle, note: tree.host, isNoteMono: tree.host != "Local",
+        isSelected: tree.id == form.tree?.id
       ) { form.choose(tree: tree.id) }
     }
     guard form.canMakeNew else { return known }
@@ -201,7 +204,9 @@ private struct WorktreeLabel: View {
       if let tree {
         Circle().fill(glass.rail(tree.rail, line: true)).frame(width: 6, height: 6)
           .frame(width: 12, height: 12)
-        Text(verbatim: tree.title).font(CompanionType.caption.monoBold).foregroundStyle(glass.primary)
+        Text(verbatim: tree.title)
+          .font(tree.isBranchTitle ? CompanionType.caption.monoBold : CompanionType.caption.medium)
+          .foregroundStyle(glass.primary)
           .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
         TagWidth(limit: 96) { HostTag(title: tree.host, inPanel: true) }.layoutPriority(1)
       } else {

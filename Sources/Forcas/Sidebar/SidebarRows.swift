@@ -77,7 +77,7 @@ struct GroupHeader: View {
       if activity == .unread {
         ActivityDot(.unread).frame(width: 8, height: 8)
       }
-      if group.id.mode == .projects {
+      if group.id.mode == .projects, group.count > 0 {
         Text(verbatim: String(group.count)).font(CompanionType.micro.regular)
           .foregroundStyle(glass.inkGlassCaption)
           .accessibilityLabel(group.count == 1 ? "1 worktree" : "\(group.count) worktrees")
@@ -104,7 +104,7 @@ struct GroupHeader: View {
   private var showsTerminals: Bool { group.id.mode == .term && !group.rows.isEmpty }
 
   private var spoken: String {
-    let folds = !group.rows.isEmpty || !group.branches.isEmpty
+    let folds = !group.rows.isEmpty || group.hasWorktrees
     return [activity.label, folds ? folded ? "Collapsed" : "Expanded" : nil].compactMap { $0 }
       .joined(separator: ", ")
   }

@@ -12,7 +12,7 @@ extension OrcaBot {
 public enum OrcaSidebarIndex {
   static func isOpen(_ row: JSONValue) -> Bool {
     guard row["tab"] != false, row["open"] != false, row["isOpen"] != false else { return false }
-    for flag in ["closed", "archived", "deleted", "hidden", "removed"] {
+    for flag in ["closed", "archived", "isArchived", "deleted", "hidden", "removed"] {
       if row[flag] == true { return false }
       if let stamp = row[flag + "At"], stamp != .null { return false }
     }

@@ -25,6 +25,35 @@ public struct OrcaBranch: Hashable, Sendable {
   }
 }
 
+public struct OrcaLinkedPR: Equatable, Hashable, Sendable {
+  public enum State: String, Equatable, Hashable, Sendable {
+    case open, draft, merged, closed
+  }
+
+  public let number: Int
+  public let state: State
+  public let title: String?
+  public let url: String?
+
+  public init(number: Int, state: State = .open, title: String? = nil, url: String? = nil) {
+    self.number = number
+    self.state = state
+    self.title = title
+    self.url = url
+  }
+
+  public init?(_ raw: JSONValue?) {
+    guard let raw, let number = raw["number"]?.intValue, number > 0 else { return nil }
+    self.number = Int(number)
+    let rawState = raw["state"]?.stringValue?.lowercased()
+    self.state = rawState.flatMap(State.init(rawValue:)) ?? .open
+    self.title = raw["title"]?.stringValue?.nonEmpty
+    self.url = raw["url"]?.stringValue?.nonEmpty
+  }
+
+  public var label: String { "#\(number)" }
+}
+
 public struct OrcaWorkspace: Identifiable, Equatable, Sendable {
   public struct Key: Hashable, Sendable {
     public let host: String
@@ -45,6 +74,16 @@ public struct OrcaWorkspace: Identifiable, Equatable, Sendable {
   public let path: String?
   public let branch: String?
   public let isFolder: Bool
+  public let isMain: Bool
+  public let isPinned: Bool
+  public let isBranchTitle: Bool
+  public let parentWorktreeId: String?
+  public let childWorktreeIds: [String]
+  public let instanceId: String?
+  public let parentInstanceId: String?
+  public let lastActivityAt: Double
+  public let manualOrder: Double?
+  public let linkedPR: OrcaLinkedPR?
   public let sessions: [OrcaBotChatRow]
 
   /// Freshly created or sleeping native chats may have a tab without a worktree.ps agent row.
@@ -102,11 +141,38 @@ public struct OrcaWorkspace: Identifiable, Equatable, Sendable {
     path = row["path"]?.stringValue
     branch = row["branch"]?.stringValue?.nonEmpty
     let display = row["displayName"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines)
+    let displayLabel = display.flatMap { OrcaBranch($0).label.nonEmpty }
+    let branchLabel = branch.flatMap { OrcaBranch($0).label.nonEmpty }
     name =
-      display.flatMap { OrcaBranch($0).label.nonEmpty }
-      ?? branch.flatMap { OrcaBranch($0).label.nonEmpty }
+      displayLabel
+      ?? branchLabel
       ?? path?.nonEmpty.map { URL(fileURLWithPath: $0).lastPathComponent } ?? OrcaBranch(key).label
     isFolder = row["workspaceKind"]?.stringValue == "folder-workspace"
+    isMain = !isFolder && (row["isMainWorktree"]?.boolValue ?? row["isPrimary"]?.boolValue ?? false)
+    isPinned = row["isPinned"]?.boolValue == true
+    if let displayLabel {
+      if let branchLabel {
+        isBranchTitle =
+          displayLabel.caseInsensitiveCompare(branchLabel) == .orderedSame
+          || branchLabel.lowercased().hasSuffix("/" + displayLabel.lowercased())
+      } else {
+        isBranchTitle =
+          !displayLabel.contains(where: \.isWhitespace) && OrcaBranch.isName(displayLabel)
+          && (displayLabel.contains("/") || displayLabel.contains("-") || displayLabel.contains("_")
+            || displayLabel == displayLabel.lowercased())
+      }
+    } else {
+      isBranchTitle = true
+    }
+    parentWorktreeId = row["parentWorktreeId"]?.stringValue?.nonEmpty
+    childWorktreeIds = row["childWorktreeIds"]?.stringArrayValue ?? []
+    instanceId =
+      row["worktreeInstanceId"]?.stringValue?.nonEmpty
+      ?? row["identity"]?["instanceId"]?.stringValue?.nonEmpty
+    parentInstanceId = row["workspaceLineage"]?["parentInstanceId"]?.stringValue?.nonEmpty
+    lastActivityAt = row["lastActivityAt"]?.doubleValue ?? 0
+    manualOrder = row["manualOrder"]?.doubleValue
+    linkedPR = OrcaLinkedPR(row["linkedPR"])
     var seen = Set<String>()
     sessions = (row["agents"]?.arrayValue ?? []).compactMap { agent in
       guard OrcaSidebarIndex.isOpen(agent), agent["activity"]?["listed"] != false,

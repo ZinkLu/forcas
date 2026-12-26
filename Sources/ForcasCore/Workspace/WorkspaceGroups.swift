@@ -96,10 +96,10 @@ extension WorkspaceDirectory {
       var rows: [Group.Tree] = []
       for setup in list {
         let (source, project) = (setup.source, setup.project)
-        // The protocol layer resolves displayName and shortens refs before numbering peers.
-        let sameName = Dictionary(grouping: project.workspaces, by: \.name)
+        // Disambiguate only peers on the same host; cross-host duplicates disambiguate via host tags.
+        let sameName = Dictionary(grouping: project.workspaces) { $0.id.host + "\0" + $0.name }
         for tree in project.workspaces {
-          let peers = sameName[tree.name] ?? []
+          let peers = sameName[tree.id.host + "\0" + tree.name] ?? []
           let name = Self.distinctTitle(
             tree.name, index: peers.firstIndex { $0.id == tree.id }, count: peers.count)
           rows.append(

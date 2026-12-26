@@ -116,7 +116,7 @@ struct RailPopovers: View {
     let maxHeight = min(460, max(120, container.height - topInset - 88))
     return VStack(spacing: 8) {
       GroupHeading(ui: ui, group: group, selected: group.main?.id == store.selection && group.main != nil)
-      if !group.branches.isEmpty || !group.rows.isEmpty {
+      if group.hasWorktrees || !group.rows.isEmpty {
         Rectangle().fill(glass.strong).frame(height: 1).frame(height: 4)
         ScrollView {
           list(group).fixedSize(horizontal: false, vertical: true)
@@ -134,18 +134,73 @@ struct RailPopovers: View {
   }
 
   private func list(_ group: CompanionGroup) -> some View {
-    VStack(spacing: 8) {
+    let idleExpanded = store.expandedIdleProjects.contains(group.id)
+    return VStack(spacing: 8) {
       if !group.rows.isEmpty { SidebarLeaves(ui: ui, rows: group.rows, selected: store.selection) }
-      ForEach(group.branches) { branch in
-        VStack(spacing: SidebarMetrics.gap) {
-          WorktreeCap(ui: ui, branch: branch)
-          if !branch.rows.isEmpty { SidebarLeaves(ui: ui, rows: branch.rows, selected: store.selection) }
+      if !group.branches.isEmpty {
+        ForEach(group.branches) { branch in railBranch(branch, isIdle: false) }
+        if !group.idleBranches.isEmpty {
+          VStack(spacing: SidebarMetrics.gap) {
+            IdleWorktreesToggle(count: group.idleBranches.count, expanded: idleExpanded) {
+              store.toggleIdleWorktrees(for: group.id)
+            }.padding(.leading, 12)
+            if idleExpanded {
+              ForEach(group.idleBranches) { branch in railBranch(branch, isIdle: true) }
+            }
+          }
         }
-        .padding(.leading, 12)
-        .overlay(alignment: .leading) {
-          RailLine(ui: ui, color: glass.rail(branch.rail, line: true), width: 2).padding(.leading, 4)
+      } else if !group.idleBranches.isEmpty {
+        ForEach(group.idleBranches) { branch in railBranch(branch, isIdle: true) }
+      }
+    }
+  }
+
+  private func railBranch(_ branch: CompanionBranch, isIdle: Bool) -> some View {
+    RailWorktreeBranchView(store: store, ui: ui, branch: branch, isIdle: isIdle)
+  }
+}
+
+/// Recursive worktree branch row inside the compact 36 pt rail project popover.
+private struct RailWorktreeBranchView: View {
+  @ObservedObject var store: CompanionStore
+  let ui: CompanionUI
+  let branch: CompanionBranch
+  let isIdle: Bool
+  @Environment(\.glassPalette) private var glass
+
+  private var isFolded: Bool { !branch.isEmpty && store.collapsed.contains(branch.id) }
+  private var isSelected: Bool {
+    (isFolded && branch.carries(store.selection)) || store.selection == branch.id
+  }
+
+  private var railColor: Color {
+    if isIdle { return glass.strong }
+    return branch.depth > 0
+      ? glass.rail(branch.rail, line: true).opacity(0.55)
+      : glass.rail(branch.rail, line: true)
+  }
+
+  var body: some View {
+    VStack(spacing: SidebarMetrics.gap) {
+      WorktreeCap(
+        ui: ui, branch: branch, folded: isFolded, selected: isSelected, isIdle: isIdle
+      ) {
+        Task { await store.toggle(branch.id) }
+      }
+      if !isFolded {
+        if !branch.rows.isEmpty {
+          SidebarLeaves(ui: ui, rows: branch.rows, selected: store.selection)
+        }
+        if !branch.children.isEmpty {
+          ForEach(branch.children) { child in
+            RailWorktreeBranchView(store: store, ui: ui, branch: child, isIdle: isIdle)
+          }
         }
       }
+    }
+    .padding(.leading, 12)
+    .overlay(alignment: .leading) {
+      RailLine(ui: ui, color: railColor, width: 2).padding(.leading, 4)
     }
   }
 }
@@ -199,7 +254,7 @@ struct GroupHeading: View {
       } else {
         title
       }
-      if group.id.mode == .projects {
+      if group.id.mode == .projects, group.count > 0 {
         Text(verbatim: String(group.count)).font(CompanionType.micro.regular)
           .foregroundStyle(glass.inkOnGlass)
           .accessibilityLabel(group.count == 1 ? "1 worktree" : "\(group.count) worktrees")
