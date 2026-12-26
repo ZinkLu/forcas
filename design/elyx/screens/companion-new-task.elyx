@@ -325,7 +325,8 @@ export projectEmptyWorktree = frame : projectOverlayBase {
           }
 
           wtHost {
-            contents: "lab-1"
+            contents: "lab-1",
+            display: .visible
           }
 
           wtPath {
