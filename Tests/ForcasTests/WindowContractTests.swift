@@ -42,6 +42,110 @@ final class WindowContractTests: XCTestCase {
     }
   }
 
+  func testDraggingOutOfTheCapsuleKeepsBothColumnsOnEveryEdge() throws {
+    let display = try XCTUnwrap(NSScreen.main ?? NSScreen.screens.first).displayGeometry
+    let point = CGPoint(x: display.visible.midX, y: display.visible.maxY - 60)
+    let preferences = WindowPreferences()
+    let store = CompanionStore(preferences: preferences, preview: .init())
+    store.setSidebarWidth(273)
+    store.setDrawerWidth(327)
+    let ui = CompanionUI(store: store)
+    let controller = try XCTUnwrap(IslandWindowController(ui: ui))
+    defer { controller.stop() }
+    controller.panel.alphaValue = 0
+    for minimal in [false, true] {
+      for files in [true, false] {
+        store.setMinimal(minimal)
+        store.showingFiles = files
+        let layout = ui.companion
+        let size = display.companion(minimal: minimal, files: files).size
+        for edge in DockEdge.allCases {
+          ui.onMove(edge)
+          ui.onMinimize()
+          XCTAssertEqual(controller.presentation, .notch)
+          XCTAssertEqual(controller.notchEdge, edge)
+          XCTAssertNil(controller.state.sample.pose.viewport)
+          controller.expand(from: (point, display))
+          controller.panel.orderOut(nil)
+          XCTAssertEqual(controller.presentation, .window)
+          XCTAssertEqual(ui.companion, layout)
+          XCTAssertEqual(controller.state.sample.pose.viewport, CompanionViewport(layout, size: size))
+          XCTAssertEqual(preferences.bool(forKey: "companion.minimal"), minimal)
+          XCTAssertEqual(preferences.double(forKey: CompanionColumnSizing.sidebarWidthKey), 273)
+          XCTAssertEqual(preferences.double(forKey: CompanionColumnSizing.drawerWidthKey), 327)
+        }
+      }
+    }
+  }
+
+  func testDividerCollapsesSurviveHidingAndReopeningTheCapsule() throws {
+    let store = CompanionStore(preferences: WindowPreferences(), preview: .init())
+    store.setSidebarWidth(263)
+    store.setDrawerWidth(307)
+    store.showingFiles = true
+    let ui = CompanionUI(store: store)
+    let controller = try XCTUnwrap(IslandWindowController(ui: ui))
+    defer { controller.stop() }
+    controller.panel.alphaValue = 0
+    for side in [CompanionColumnSizing.DividerSide.left, .right] {
+      let frame = controller.panel.frame
+      let x = side == .left ? frame.minX + ui.companion.leading : frame.maxX - ui.companion.drawer
+      controller.beginDividerDrag(side, at: CGPoint(x: x, y: frame.midY))
+      let edge = side == .left ? frame.minX : frame.maxX
+      controller.updateDividerDrag(to: CGPoint(x: edge, y: frame.midY))
+      controller.endDividerDrag()
+    }
+    XCTAssertTrue(store.minimal)
+    XCTAssertFalse(store.showingFiles)
+    ui.onMinimize()
+    ui.onClose()
+    ui.onToggle()
+    let columns = try XCTUnwrap(controller.state.sample.pose.viewport)
+    XCTAssertEqual(columns.leading, CompanionColumnSizing.rail)
+    XCTAssertEqual(columns.drawer, 0)
+    XCTAssertEqual(columns.expandedSidebar, 263)
+    XCTAssertEqual(columns.expandedDrawer, 307)
+  }
+
+  func testNarrowWindowAndRepeatedPanelFoldsDoNotSaveCompressedWidths() throws {
+    let preferences = WindowPreferences()
+    let store = CompanionStore(preferences: preferences, preview: .init())
+    store.setSidebarWidth(312)
+    store.setDrawerWidth(364)
+    store.showingFiles = true
+    let ui = CompanionUI(store: store)
+    let controller = try XCTUnwrap(IslandWindowController(ui: ui))
+    defer { controller.stop() }
+    let panel = controller.panel
+    panel.alphaValue = 0
+    let original = panel.frame
+    let full = try XCTUnwrap(controller.state.sample.pose.viewport)
+    var narrow = original
+    narrow.size.width = panel.minSize.width
+    panel.setFrame(narrow, display: false)
+    let compressed = try XCTUnwrap(controller.state.sample.pose.viewport)
+    XCTAssertLessThan(compressed.leading, store.sidebarWidth)
+    XCTAssertLessThan(compressed.drawer, store.drawerWidth)
+
+    ui.onMinimize()
+    for _ in 0..<2 {
+      ui.onSticky()
+      XCTAssertEqual(controller.presentation, .sticky)
+      XCTAssertFalse(store.drawerVisible)
+      panel.orderOut(nil)
+      ui.onMinimize()
+    }
+    ui.onExpand()
+    panel.orderOut(nil)
+    XCTAssertEqual(controller.state.sample.pose.viewport, compressed)
+    panel.setFrame(original, display: false)
+    XCTAssertEqual(controller.state.sample.pose.viewport, full)
+    let reopened = CompanionStore(preferences: preferences, preview: .init())
+    XCTAssertFalse(reopened.minimal)
+    XCTAssertEqual(reopened.sidebarWidth, 312)
+    XCTAssertEqual(reopened.drawerWidth, 364)
+  }
+
   func testTheGreenButtonCentersTheWindowOnItsDisplayAndBringsItBack() async throws {
     let ui = try await RenderExamples.window(.bots)
     let controller = try XCTUnwrap(IslandWindowController(ui: ui))
@@ -236,11 +340,18 @@ final class WindowContractTests: XCTestCase {
     ui.store.session.activeSessionId = RenderExamples.chat.session
     let draft = ui.store.session.activeDraft
     draft.text = "Continue with the selected test"
-    ui.store.setVisible(false)
-    ui.store.setVisible(true)
     ui.store.showingFiles = true
-    ui.store.prepareFullWindow()
-    XCTAssertEqual(ui.companion.size, .init(width: 864, height: 632))
+    let controller = try XCTUnwrap(IslandWindowController(ui: ui))
+    defer { controller.stop() }
+    controller.panel.alphaValue = 0
+    ui.onMinimize()
+    ui.onSticky()
+    XCTAssertTrue(ui.showsPanel)
+    XCTAssertFalse(ui.store.drawerVisible)
+    ui.onExpand()
+    XCTAssertFalse(ui.showsPanel)
+    XCTAssertTrue(ui.store.drawerVisible)
+    XCTAssertEqual(ui.companion.size, .init(width: 936, height: 632))
     XCTAssertTrue(ui.store.session.activeDraft === draft)
     XCTAssertEqual(ui.store.session.activeDraft.text, "Continue with the selected test")
     XCTAssertEqual(ui.store.snapshot.recentChat, RenderExamples.agent)

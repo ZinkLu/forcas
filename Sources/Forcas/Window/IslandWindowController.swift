@@ -254,15 +254,20 @@ final class IslandWindowController: NSObject {
   func toggle() {
     if panel.isVisible, presentation.toggled == .notch { collapse() } else { expand() }
   }
-  func expand() {
+  /// A drag changes where the window opens. All paths use the same saved columns.
+  func expand(from drag: (point: CGPoint, display: DisplayGeometry)? = nil) {
     let changed = !expanded || !panel.isVisible
     cancelDrag()
-    if sticky, let berth { openWindow(over: berth) }
+    if let drag {
+      show(on: drag.display)
+      place.open(at: .init(x: drag.point.x, y: drag.point.y + 6))
+    } else if sticky, let berth {
+      openWindow(over: berth)
+    }
     leaveSticky()
     presentation = .window
     panel.acceptsKeyboard = true
     ui.store.didLeaveNotch()
-    ui.store.setVisible(true)
     if changed { animate(to: expandedPose()) }
     panel.makeKeyAndOrderFront(nil)
     NSApp.activate()
@@ -288,16 +293,11 @@ final class IslandWindowController: NSObject {
       return
     case .sticky: presentation = .sticky
     }
-    let target = ui.store.panelTarget
-    let switches = target != nil && ui.store.selection != target
-    ui.showsPanel = true
     panel.acceptsKeyboard = true
     var next = moor()
     next.opened = next.rect
     berth = next
-    ui.store.didLeaveNotch(opening: target)
-    ui.store.setVisible(true, resume: !switches)
-    if let target, switches {
+    if let target = ui.store.didLeaveNotch(inPanel: true, opening: ui.store.panelTarget) {
       ui.select(target)
     } else {
       ui.requestComposerFocus()
@@ -344,7 +344,6 @@ final class IslandWindowController: NSObject {
       ui.show(nil)
       presentation = .notch
     }
-    ui.showsPanel = false
     berth?.opened = nil
     if let outsideClick {
       NSEvent.removeMonitor(outsideClick)
@@ -369,7 +368,6 @@ final class IslandWindowController: NSObject {
     presentation = .notch
     releaseKeyboard()
     ui.store.didEnterNotch()
-    ui.store.setVisible(false)
     animate(to: foldedPose())
     #if DEBUG
       onDevStateChange?()
@@ -556,7 +554,7 @@ final class IslandWindowController: NSObject {
 
   @objc private func systemDidWake(_ note: Notification) {
     ui.store.systemDidWake()
-    if (expanded || sticky) && panel.isVisible { ui.store.setVisible(true) }
+    if (expanded || sticky) && panel.isVisible { ui.store.setVisible(true, inPanel: sticky) }
   }
 
   @objc private func accessibilityChanged(_ note: Notification) { scheduleReflow() }
@@ -861,7 +859,7 @@ final class IslandWindowController: NSObject {
 
   // MARK: - Column dividers
 
-  private func beginDividerDrag(_ side: CompanionColumnSizing.DividerSide, at screenPoint: CGPoint) {
+  func beginDividerDrag(_ side: CompanionColumnSizing.DividerSide, at screenPoint: CGPoint) {
     let columns = state.sample.pose.viewport ?? CompanionViewport(ui.companion, size: rect.size)
     let initialWidth: CGFloat
     let otherWidth: CGFloat
@@ -884,7 +882,7 @@ final class IslandWindowController: NSObject {
     NSCursor.resizeLeftRight.set()
   }
 
-  private func updateDividerDrag(to screenPoint: CGPoint) {
+  func updateDividerDrag(to screenPoint: CGPoint) {
     guard var activeDrag = dividerDrag else { return }
     if activeDrag.didCollapse { return }
     NSCursor.resizeLeftRight.set()
@@ -938,7 +936,7 @@ final class IslandWindowController: NSObject {
     present(.init(pose: pose, canvas: pose.footprint, moving: true))
   }
 
-  private func endDividerDrag() {
+  func endDividerDrag() {
     guard let finished = dividerDrag else { return }
     removeDividerMouseUpMonitor()
     dividerDrag = nil
@@ -1197,10 +1195,7 @@ final class IslandWindowController: NSObject {
     case .notch(_, let sample?):
       switch sample.release {
       case .openWindow:
-        show(on: current.display)
-        place.open(at: .init(x: current.last.x, y: current.last.y + 6))
-        ui.store.prepareFullWindow()
-        expand()
+        expand(from: (current.last, current.display))
         return
       case .dock(let placement): ui.store.keepNotch(at: placement)
       }
@@ -1215,7 +1210,6 @@ final class IslandWindowController: NSObject {
         presentation = .notch
         releaseKeyboard()
         ui.store.didEnterNotch()
-        ui.store.setVisible(false)
       } else {
         let frame = active.constrained(sample.free)
         place.drop(at: .init(x: frame.midX, y: frame.maxY))
@@ -1271,20 +1265,16 @@ final class IslandWindowController: NSObject {
         presentation = .window
         panel.acceptsKeyboard = true
         ui.store.didLeaveNotch()
-        ui.store.setVisible(true)
         finish(expandedPose())
       case .notch:
         presentation = .notch
         panel.acceptsKeyboard = false
         ui.store.didEnterNotch()
-        ui.store.setVisible(false)
         finish(foldedPose())
       case .sticky:
         presentation = .sticky
-        ui.showsPanel = true
         panel.acceptsKeyboard = true
-        ui.store.didLeaveNotch()
-        ui.store.setVisible(true)
+        ui.store.didLeaveNotch(inPanel: true)
         var next = moor()
         next.opened = next.rect
         berth = next

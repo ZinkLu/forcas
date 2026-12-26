@@ -129,6 +129,68 @@ final class BotDrawerTests: XCTestCase {
     XCTAssertNil(rig.app.drawerBot)
   }
 
+  func testStickyNavigationKeepsTheWindowDrawerAndEachBotsPane() async throws {
+    let rig = try await rig()
+    defer { rig.stop() }
+    let app = rig.app
+    let items = try rig.store(rig.east).botItems
+    await app.select(rig.east.chat)
+    await app.toggleFiles()
+    await app.showDrawer(.items)
+    XCTAssertEqual(items.watched, "bot")
+
+    app.didEnterNotch()
+    XCTAssertNil(items.watched)
+    XCTAssertNil(app.didLeaveNotch(inPanel: true, opening: rig.east.chat))
+    await app.select(rig.west.chat)
+    XCTAssertEqual(app.drawerPane, .files, "The other host has its own choice for the same Bot id")
+    await app.changeMode(.projects)
+    XCTAssertTrue(app.showingFiles)
+    XCTAssertFalse(app.drawerVisible)
+    XCTAssertFalse(app.files.isBound)
+
+    // A reply can switch the small panel back to Bots while the window stays folded.
+    app.didEnterNotch()
+    let reply = try XCTUnwrap(app.didLeaveNotch(inPanel: true, opening: rig.east.chat))
+    await app.select(reply)
+    XCTAssertEqual(app.drawerPane, .items)
+    XCTAssertNil(items.watched)
+    app.didLeaveNotch()
+    XCTAssertTrue(app.drawerVisible)
+    XCTAssertEqual(items.watched, "bot")
+    XCTAssertEqual(app.drawerPane, .items)
+
+    app.closeFilesDrawer()
+    app.didEnterNotch()
+    app.didLeaveNotch()
+    XCTAssertFalse(app.showingFiles)
+    XCTAssertNil(items.watched)
+    await app.toggleFiles()
+    XCTAssertEqual(app.drawerPane, .items)
+    XCTAssertEqual(items.watched, "bot")
+  }
+
+  func testFilesBindToTheNewSelectionWhenTheSmallPanelExpands() async throws {
+    let rig = try await rig()
+    defer { rig.stop() }
+    let app = rig.app
+    await app.select(rig.east.session)
+    await app.toggleFiles()
+    app.didEnterNotch()
+    let reply = try XCTUnwrap(app.didLeaveNotch(inPanel: true, opening: rig.west.chat))
+    await app.select(reply)
+    XCTAssertFalse(app.files.isBound)
+    let hiddenReads = await calls(rig.west, "files.readDir")
+    XCTAssertTrue(hiddenReads.isEmpty)
+    app.didLeaveNotch()
+    XCTAssertTrue(app.drawerVisible)
+    XCTAssertEqual(app.drawerPane, .files)
+    try await until { app.files.visibleFiles.count == 3 }
+    let reads = await calls(rig.west, "files.readDir")
+    XCTAssertEqual(reads.count, 1)
+    XCTAssertEqual(reads.first?["worktree"], "folder:home")
+  }
+
   func testItemsAreReadOnlyWhileTheColumnShowsThem() async throws {
     let rig = try await rig()
     defer { rig.stop() }

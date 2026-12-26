@@ -124,7 +124,7 @@ extension CompanionStore {
     previous[mode] = selection
     rebuild()
     if let group { collapsed.remove(group.id) }
-    if showingFiles { await bindFiles() }
+    if drawerVisible { await bindFiles() }
     return true
   }
 
@@ -156,7 +156,11 @@ extension CompanionStore {
     let parts = path.components(separatedBy: "/")
     guard parts.allSatisfy(OrcaFileClient.valid) else { return }
     let route = routeID
-    if !showingFiles { await toggleFiles() }
+    if !showingFiles {
+      await toggleFiles()
+    } else if !files.isBound {
+      await bindFiles()
+    }
     guard route == routeID, showingFiles, !Task.isCancelled else { return }
     await files.select(.init(components: parts, isDirectory: false, canOpen: true))
   }
