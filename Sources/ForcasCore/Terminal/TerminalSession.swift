@@ -94,7 +94,16 @@ public final class TerminalSession: ObservableObject {
 
   func state(for terminal: OrcaTerminal) -> TerminalLiveState {
     if let selection, terminal.isSameProcess(as: selection) { return liveState }
-    return recentDirectories.first(where: { $0.0.isSameProcess(as: terminal) })?.1 ?? TerminalLiveState()
+    guard let cached = recentDirectories.first(where: { $0.0.isSameProcess(as: terminal) }) else {
+      return TerminalLiveState()
+    }
+    var state = cached.1
+    // When Orca's headless VT reports a fresher OSC title while unselected, prefer it over the retired snapshot.
+    if terminal.title != cached.0.title, terminal.title != "Terminal" {
+      state.title = nil
+      state.titleSource = nil
+    }
+    return state
   }
 
   /// Rotate through visible rows in bounded batches so a large host cannot monopolize inspection,
@@ -791,8 +800,9 @@ public final class TerminalSession: ObservableObject {
         var last = liveState
         last.phase = .unknown
         last.command = nil
+        last.alternate = false
         recentDirectories.insert((selection, last), at: 0)
-        if recentDirectories.count > 8 { recentDirectories.removeLast() }
+        if recentDirectories.count > 16 { recentDirectories.removeLast() }
         retained.insert(
           .init(
             terminal: selection, screen: screen, decoder: decoder, state: liveState, palette: palette,

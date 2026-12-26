@@ -308,10 +308,13 @@ extension CompanionStore {
   private func terminalRow(
     _ id: CompanionTarget, tty: OrcaTerminal, source: String, agent: String?, worktree: String? = nil
   ) -> CompanionRow {
-    let reading = commandInfo[terminalKey(tty, source: source)]
+    let key = terminalKey(tty, source: source)
+    let reading = commandInfo[key]
+    let sshAlias = sshSessions[key]
     let owner = self.source(source)
     let state = owner?.session.terminal.state(for: tty) ?? TerminalLiveState()
-    let row = state.row(id, terminal: tty, inspection: reading, agent: agent, worktree: worktree)
+    let row = state.row(
+      id, terminal: tty, inspection: reading, agent: agent, worktree: worktree, sshAlias: sshAlias)
     guard owner?.isOffline == true else { return row }
     return .init(id, title: row.title, icon: row.icon, agent: row.agent)
   }

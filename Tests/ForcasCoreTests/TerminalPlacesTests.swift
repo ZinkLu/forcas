@@ -226,4 +226,55 @@ final class TerminalPlacesTests: XCTestCase {
     XCTAssertEqual(icon(for: "codex"), .asset("terminal"))
     XCTAssertEqual(app.snapshot.row(rig.east.target(.pane("p:codex")))?.title, "app")
   }
+
+  func testDirectSSHWildTerminalSkipsLocalSSHInspectionAndTracksRemoteTitles() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    try await rig.start()
+    let app = rig.app
+    let local = try XCTUnwrap(app.directory.sources.first(where: \.isLocal))
+    let sshTerminal: @Sendable (String) -> JSONValue = { paneTitle in
+      [
+        "handle": "ssh-1", "ptyId": "pty-ssh-1", "incarnationId": "i-ssh",
+        "worktreeId": "global-floating-terminal", "executionHostId": "local",
+        "connected": true, "writable": true, "paneTitle": .string(paneTitle),
+        "worktreePath": "/Users/mac/local-only"
+      ]
+    }
+    await rig.unix.on("terminal.inspectProcess") { _ in
+      ["process": ["foregroundProcess": "ssh", "runningWork": "running"]]
+    }
+    await rig.unix.on("terminal.list") { _ in ["terminals": [sshTerminal("ssh gpu-01")]] }
+    app.aliases = [SSHHost(alias: "gpu-01", hostname: "gpu-01.internal")]
+    let created = try XCTUnwrap(OrcaTerminal(sshTerminal("ssh gpu-01")))
+    app.sshSessions[app.terminalKey(created, source: local.id)] = "gpu-01"
+    await app.changeMode(.term)
+    await app.refreshTerminals(on: local)
+
+    let target = CompanionTarget.terminal(host: "alias:gpu-01", handle: "ssh-1")
+    XCTAssertEqual(app.snapshot.row(target)?.icon, .asset("terminal"))
+    XCTAssertEqual(app.snapshot.row(target)?.title, "Terminal")
+    XCTAssertEqual(app.snapshot.row(target)?.activity, .idle)
+    let inspectedSSH = await rig.unix.calls.filter {
+      $0.method == "terminal.inspectProcess" && $0.params?["terminal"] == "ssh-1"
+    }
+    XCTAssertTrue(inspectedSSH.isEmpty)
+
+    for (paneTitle, expectedIcon, expectedTitle, expectedActivity, expectedAgent) in [
+      ("dev@gpu-01: ~/train", "terminal", "train", CompanionActivity.idle, nil as String?),
+      ("✳ Claude Code", "claude", "claude", .working, "claude"),
+      ("main.py (~/train) - VIM", "pencil", "vim", .working, nil),
+      ("python3 train.py", "python", "python3", .working, nil),
+      ("Codex", "codex", "codex", .working, "codex"),
+      ("dev@gpu-01: ~/train", "terminal", "train", .idle, nil)
+    ] {
+      await rig.unix.on("terminal.list") { _ in ["terminals": [sshTerminal(paneTitle)]] }
+      await app.refreshTerminals(on: local)
+      let row = try XCTUnwrap(app.snapshot.row(target), paneTitle)
+      XCTAssertEqual(row.icon, .asset(expectedIcon), paneTitle)
+      XCTAssertEqual(row.title, expectedTitle, paneTitle)
+      XCTAssertEqual(row.activity, expectedActivity, paneTitle)
+      XCTAssertEqual(row.agent, expectedAgent, paneTitle)
+    }
+  }
 }

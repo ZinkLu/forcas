@@ -59,7 +59,8 @@ extension CompanionStore {
     guard visible else { return }
     let selected = source?.id == item.id ? shownTerminal : nil
     let visibleRows = instances.filter { tty in
-      selected?.isSameProcess(as: tty) == true || (!minimal && isOnPage(tty, of: item.id))
+      sshSessions[terminalKey(tty, source: item.id)] == nil
+        && (selected?.isSameProcess(as: tty) == true || (!minimal && isOnPage(tty, of: item.id)))
     }
     let uninspected = Set(
       visibleRows.filter { commandInfo[terminalKey($0, source: item.id)] == nil }.map(\.id))
@@ -112,7 +113,8 @@ extension CompanionStore {
       return
     }
     let pending = candidates.filter { item, tty in
-      commandInfo[terminalKey(tty, source: item.id)] == nil
+      let key = terminalKey(tty, source: item.id)
+      return sshSessions[key] == nil && commandInfo[key] == nil
     }.prefix(12)
     guard !pending.isEmpty else { return }
     var changed = false
@@ -176,9 +178,8 @@ extension CompanionStore {
     let store = session
     let epoch = store.connectionID
     let sourceID = source.id
-    let local =
-      source.isLocal && store.runtimeIsLocal && tty.workspace.host == "local"
-      && sshSessions[terminalKey(tty, source: sourceID)] == nil
+    let isSSHRelay = sshSessions[terminalKey(tty, source: sourceID)] != nil
+    let local = source.isLocal && store.runtimeIsLocal && tty.workspace.host == "local" && !isSSHRelay
     store.terminal.localFileScope = local ? tty : nil
     store.terminal.onStateChange = { [weak self, weak store] current, state in
       guard let self, store?.connectionID == epoch else { return }
@@ -187,14 +188,17 @@ extension CompanionStore {
       }
       self.rebuild()
     }
-    store.terminal.onInspection = { [weak self, weak store] current, reading in
-      guard let self, store?.connectionID == epoch else { return }
-      let key = self.terminalKey(current, source: sourceID)
-      if self.commandInfo[key] != reading {
-        self.commandInfo[key] = reading
-        self.rebuild()
+    store.terminal.onInspection =
+      isSSHRelay
+      ? nil
+      : { [weak self, weak store] current, reading in
+        guard let self, store?.connectionID == epoch else { return }
+        let key = self.terminalKey(current, source: sourceID)
+        if self.commandInfo[key] != reading {
+          self.commandInfo[key] = reading
+          self.rebuild()
+        }
       }
-    }
     recolorTerminal()
     await store.observeStandalone(tty)
   }

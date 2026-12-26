@@ -104,6 +104,7 @@ public enum CommandIcons {
     "qwen-cli": "qwen", "rovo-dev": "rovo", "rovodev": "rovo", "amazonq": "amazon-q",
     "amazon-q-developer": "amazon-q", "q-chat": "amazon-q", "blackbox-ai": "blackbox",
     "open-hands": "openhands", "hermes-agent": "hermes", "minimax": "minimax-code",
+    "mcode": "minimax-code", "minimax-code-cli": "minimax-code",
     "glm": "glm-acp-agent", "cn": "continue", "continue-cli": "continue"
   ]
 
@@ -179,12 +180,16 @@ public enum CommandIcons {
       case "vite", "vitest": return "vite"
       case "node", "nodejs", "yarn", "pnpm", "npm", "npx", "tsx": return "nodedotjs"
       case "git", "gh", "lazygit": return "branch"
-      case "htop", "top", "btop", "nvidia-smi", "nvtop", "ps", "vm_stat": return "activity"
-      case "tail", "less", "more", "cat", "bat", "head", "grep", "rg": return "file-text"
+      case "htop", "top", "btop", "btop++", "glances", "nvidia-smi", "nvtop", "ps", "vm_stat", "iostat",
+        "dstat", "sar":
+        return "activity"
+      case "tail", "less", "more", "cat", "bat", "head", "grep", "rg", "journalctl", "man":
+        return "file-text"
       case "cargo", "rustc", "rustup": return "rust"
       case "go", "gofmt": return "go"
       case "ruby", "bundle", "gem": return "ruby"
-      case "python", "python3", "python2", "pip", "pip3", "uv", "uvx", "poetry", "pytest": return "python"
+      case "python", "python3", "python2", "ipython", "pip", "pip3", "uv", "uvx", "poetry", "pytest":
+        return "python"
       case "bun", "bunx": return "bun"
       case "deno": return "deno"
       case "tsc": return "typescript"
@@ -271,12 +276,317 @@ public enum CommandIcons {
     return path
   }
 
+  enum RemoteTitleSignal: Equatable, Sendable {
+    case command(String)
+    case idle(directory: String?, insideMultiplexer: Bool = false)
+  }
+
+  /// Remote SSH sessions cannot be inspected via local PTY process tables (which only see `/usr/bin/ssh`).
+  /// Parse in-band OSC 0/2 window titles emitted by remote shells, editors, multiplexers, and TUI agents.
+  static func remoteTitleSignal(_ rawTitle: String?, sshAlias: String? = nil) -> RemoteTitleSignal? {
+    guard let rawTitle else { return nil }
+    let trimmed = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty, !trimmed.contains(where: \.isNewline) else { return nil }
+    let lower = trimmed.lowercased()
+    if lower == "terminal" { return nil }
+    if let alias = sshAlias?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !alias.isEmpty,
+      lower == "ssh \(alias)" || lower == "ssh -- \(alias)" || lower == alias
+    {
+      return nil
+    }
+    if let mux = tmuxTitleSignal(trimmed, sshAlias: sshAlias) { return mux }
+    if let idleOrPrefixed = userHostTitleSignal(trimmed, sshAlias: sshAlias) { return idleOrPrefixed }
+    let stripped = stripLeadingStatusGlyphs(trimmed)
+    if stripped != trimmed, let idleOrPrefixed = userHostTitleSignal(stripped, sshAlias: sshAlias) {
+      return idleOrPrefixed
+    }
+    if isShell(stripped) { return .idle(directory: nil) }
+    if let fishDirectory = shellDirectoryTitle(stripped) { return .idle(directory: fishDirectory) }
+    if let dash = emDashTitleSignal(trimmed, sshAlias: sshAlias) { return dash }
+    if isPathTitle(stripped) { return .idle(directory: stripped) }
+    if let explicit = explicitProgramTitle(stripped) { return .command(explicit) }
+    if let cli = directCommandTitle(stripped) { return .command(cli) }
+    return nil
+  }
+
+  static func isSSHTransportCommand(_ command: String?) -> Bool {
+    guard let command else { return false }
+    for part in command.split(whereSeparator: \.isWhitespace) {
+      if part.contains("=") || part.hasPrefix("-") { continue }
+      let name = (String(part) as NSString).lastPathComponent.lowercased()
+      if commandWrappers.contains(name) { continue }
+      return name == "ssh"
+    }
+    return false
+  }
+
+  private static func stripLeadingStatusGlyphs(_ text: String) -> String {
+    let statusScalars: Set<Unicode.Scalar> = [
+      "\u{2733}", "\u{2726}", "\u{2727}", "\u{25C7}", "\u{25C6}", "\u{25CF}", "\u{25CB}", "\u{25C9}",
+      "\u{25D0}", "\u{25D1}", "\u{25D2}", "\u{25D3}", "\u{23F3}", "\u{231B}", "\u{2713}", "\u{2714}",
+      "\u{2717}", "\u{2718}", "\u{270B}", "\u{26A1}", "\u{2728}", "\u{1F916}", "\u{1F525}", "\u{1F4A4}",
+      "\u{25B6}", "\u{25B8}", "\u{2605}", "\u{2606}", "\u{2022}", "\u{00B7}", "\u{279C}", "\u{276F}",
+      "\u{203A}", "\u{FE0F}"
+    ]
+    var index = text.unicodeScalars.startIndex
+    while index < text.unicodeScalars.endIndex {
+      let scalar = text.unicodeScalars[index]
+      let isBraille = (0x2800...0x28FF).contains(scalar.value)
+      if isBraille || statusScalars.contains(scalar) || scalar.properties.isWhitespace {
+        index = text.unicodeScalars.index(after: index)
+      } else {
+        break
+      }
+    }
+    return String(text.unicodeScalars[index...]).trimmingCharacters(in: .whitespaces)
+  }
+
+  /// Parses tmux `set-titles` formats: `<index>:<window>[flags]`, `<session>:<index>:<window>[flags]`,
+  /// and `<prefix> - "<paneTitle>" [alerts]`.
+  private static func tmuxTitleSignal(_ title: String, sshAlias: String?) -> RemoteTitleSignal? {
+    var header = title
+    var paneTitle: String?
+    if let range = title.range(of: " - \"") {
+      let afterOpen = range.upperBound
+      if let close = title[afterOpen...].lastIndex(of: "\"") {
+        header = String(title[..<range.lowerBound]).trimmingCharacters(in: .whitespaces)
+        paneTitle = String(title[afterOpen..<close])
+      }
+    }
+    guard let window = tmuxWindowName(header) else { return nil }
+    if let paneTitle, let inner = remoteTitleSignal(paneTitle, sshAlias: sshAlias) {
+      switch inner {
+      case .command:
+        return inner
+      case .idle(let directory, _):
+        if !isShell(window), let known = directCommandTitle(window) ?? explicitProgramTitle(window) {
+          return .command(known)
+        }
+        return .idle(directory: directory, insideMultiplexer: true)
+      }
+    }
+    if isShell(window) { return .idle(directory: nil, insideMultiplexer: true) }
+    if let known = directCommandTitle(window) ?? explicitProgramTitle(window) {
+      return .command(known)
+    }
+    return nil
+  }
+
+  private static func tmuxWindowName(_ header: String) -> String? {
+    guard !header.contains(" "), !header.contains("/") else { return nil }
+    let parts = header.split(separator: ":", omittingEmptySubsequences: false)
+    let indexPart: Substring
+    let rawWindow: Substring
+    if parts.count == 2 {
+      indexPart = parts[0]
+      rawWindow = parts[1]
+    } else if parts.count == 3, !parts[0].isEmpty {
+      indexPart = parts[1]
+      rawWindow = parts[2]
+    } else {
+      return nil
+    }
+    guard (1...3).contains(indexPart.count), indexPart.allSatisfy(\.isASCII),
+      indexPart.allSatisfy(\.isNumber)
+    else { return nil }
+    let flags: Set<Character> = ["*", "-", "!", "~", "#"]
+    var cleaned = String(rawWindow)
+    while let last = cleaned.last, flags.contains(last) { cleaned.removeLast() }
+    guard let first = cleaned.first, !cleaned.isEmpty, !(cleaned.allSatisfy(\.isNumber)),
+      first.isLetter || first == "_" || first == "-" || first == "."
+    else { return nil }
+    return cleaned
+  }
+
+  private static func isValidUserHost(_ prefix: Substring) -> Bool {
+    let address = prefix.split(separator: "@", omittingEmptySubsequences: false)
+    guard address.count == 2 else { return false }
+    return address.allSatisfy { part in
+      !part.isEmpty && part.allSatisfy { $0.isLetter || $0.isNumber || "._-".contains($0) }
+    }
+  }
+
+  private static func userHostTitleSignal(_ title: String, sshAlias: String?) -> RemoteTitleSignal? {
+    if !title.contains(":"), !title.contains(where: \.isWhitespace), isValidUserHost(Substring(title)) {
+      return .idle(directory: nil)
+    }
+    guard let separator = title.firstIndex(of: ":") else { return nil }
+    guard isValidUserHost(title[..<separator]) else { return nil }
+    let rest = title[title.index(after: separator)...].trimmingCharacters(in: .whitespaces)
+    guard !rest.isEmpty else { return .idle(directory: nil) }
+    if isPathTitle(rest) { return .idle(directory: rest) }
+    if isShell(rest) { return .idle(directory: nil) }
+    if let fishDirectory = shellDirectoryTitle(rest) { return .idle(directory: fishDirectory) }
+    if let nested = remoteTitleSignal(rest, sshAlias: sshAlias) { return nested }
+    if !rest.contains(where: \.isWhitespace), rest != "." && rest != ".." {
+      return .idle(directory: rest)
+    }
+    return .idle(directory: nil)
+  }
+
+  private static func shellDirectoryTitle(_ title: String) -> String? {
+    let parts = title.split(maxSplits: 1, whereSeparator: \.isWhitespace)
+    guard parts.count == 2, isShell(String(parts[0])) else { return nil }
+    let rest = parts[1].trimmingCharacters(in: .whitespaces)
+    guard isPathLike(rest) else { return nil }
+    return rest
+  }
+
+  /// Handles macOS / zsh em-dash titles such as `~/repo — -zsh — 120×34` or `Forcas — vim main.swift`.
+  private static func emDashTitleSignal(_ title: String, sshAlias: String?) -> RemoteTitleSignal? {
+    let rawParts = title.components(separatedBy: " — ").map { $0.trimmingCharacters(in: .whitespaces) }
+      .filter { !$0.isEmpty }
+    guard rawParts.count >= 2 else { return nil }
+    var parts = rawParts
+    while parts.count >= 2, let last = parts.last, isDimensionToken(last) { parts.removeLast() }
+    guard parts.count >= 2, let last = parts.last else { return nil }
+    if isShell(last) {
+      let directory = parts.first.flatMap { isShell($0) ? nil : $0 }
+      return .idle(directory: directory)
+    }
+    // Check explicit agent/editor titles across segments (e.g. `✳ Fix icons — Claude Code` or `Codex — app`).
+    for part in parts.reversed() {
+      let clean = stripLeadingStatusGlyphs(part)
+      if let alias = sshAlias?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !alias.isEmpty,
+        clean.lowercased() == "ssh \(alias)" || clean.lowercased() == "ssh -- \(alias)"
+      {
+        return nil
+      }
+      if let explicit = explicitProgramTitle(clean) { return .command(explicit) }
+    }
+    if let last = parts.last {
+      let clean = stripLeadingStatusGlyphs(last)
+      if let cli = directCommandTitle(clean) { return .command(cli) }
+    }
+    return nil
+  }
+
+  private static func isDimensionToken(_ text: String) -> Bool {
+    let separator: Character? = text.contains("×") ? "×" : text.contains("x") ? "x" : nil
+    guard let separator else { return false }
+    let parts = text.split(separator: separator, omittingEmptySubsequences: false)
+    guard parts.count == 2 else { return false }
+    return parts.allSatisfy { !$0.isEmpty && $0.count <= 4 && $0.allSatisfy(\.isNumber) }
+  }
+
+  private static func isPathLike(_ text: String) -> Bool {
+    guard !text.isEmpty, !text.contains(where: \.isNewline), text != ".." else { return false }
+    return text == "~" || text.hasPrefix("~/") || text.hasPrefix("/") || text.hasPrefix("..")
+  }
+
+  /// Path-like titles represent idle shell directories unless they invoke an executable in a bin path
+  /// with arguments (e.g. `/usr/bin/python3 train.py`, `/opt/homebrew/bin/nvim init.lua`).
+  private static func isPathTitle(_ text: String) -> Bool {
+    guard isPathLike(text) else { return false }
+    if text.hasPrefix("/"), text.contains(where: \.isWhitespace),
+      let first = text.split(maxSplits: 1, whereSeparator: \.isWhitespace).first,
+      first.contains("/bin/") || first.contains("/sbin/") || first.hasPrefix("/bin/")
+        || first.hasPrefix("/sbin/"),
+      directCommandTitle(text) != nil
+    {
+      return false
+    }
+    return true
+  }
+
+  /// Unambiguous Title-Case brand titles for TUI coding agents, safe to recognize in window titles
+  /// without matching generic English words like "Continue" or "Bob".
+  private static let explicitTitleAgents: Set<String> = [
+    "aider", "amazon-q", "antigravity", "augment", "autohand", "blackbox", "claude", "cline", "codebuddy",
+    "codebuff", "codex", "command-code", "copilot", "cortex-code", "corust-agent", "crow-cli", "crush",
+    "cursor", "deepagents", "devin", "dimcode", "dirac", "droid", "fast-agent", "freebuff", "gemini",
+    "gitlab-duo", "glm-acp-agent", "goose", "grok", "hermes", "jcode", "junie", "kilo", "kimchi", "kimi",
+    "kiro", "mimo-code", "minimax-code", "minion-code", "mistral-vibe", "muse", "openclaude", "openclaw",
+    "opencode", "openhands", "plandex", "poolside", "prime-agent", "qoder", "qwen", "roo", "rovo", "sigit",
+    "stakpak", "trae", "vtcode", "warp", "windsurf", "zcode", "zed"
+  ]
+
+  private static func explicitProgramTitle(_ stripped: String) -> String? {
+    let lower = stripped.lowercased()
+    if lower.contains("claude code") { return "claude" }
+    if lower == "opencode" || lower.hasPrefix("oc |") || lower.hasPrefix("oc|")
+      || lower.hasSuffix("| opencode") || lower.hasSuffix("— opencode") || lower.hasSuffix("- opencode")
+    {
+      return "opencode"
+    }
+    if lower == "mcode" || lower.hasSuffix("| mcode") || lower.hasSuffix("— mcode")
+      || lower.hasSuffix("- mcode") || lower.contains("minimax code") || lower.contains("minimax-code")
+    {
+      return "minimax-code"
+    }
+    if lower == "codex" || lower == "openai codex" || lower.hasSuffix("| codex")
+      || lower.hasSuffix("— codex") || lower.hasSuffix("- codex")
+      || hasCommandPrefix(lower, "codex")
+    {
+      return "codex"
+    }
+    if lower == "gemini" || lower == "gemini cli" || lower.hasSuffix("| gemini")
+      || lower.hasSuffix("— gemini") || lower.hasSuffix("- gemini")
+      || hasCommandPrefix(lower, "gemini")
+    {
+      return "gemini"
+    }
+    if stripped == "π" || stripped.hasPrefix("π ") || stripped.hasPrefix("π-") || stripped.hasPrefix("π—") {
+      return "pi"
+    }
+    if lower == "aider" || hasCommandPrefix(lower, "aider") { return "aider" }
+    if lower.hasSuffix(" - nvim") || lower.hasSuffix(" - neovim") { return "nvim" }
+    if lower.hasSuffix(" - vim") || lower.hasSuffix(" - gvim") { return "vim" }
+    if lower.hasPrefix("emacs@") || lower.hasPrefix("gnu emacs") { return "emacs" }
+    if lower == "btop++" || lower.hasPrefix("btop++ ") { return "btop" }
+    if let matched = agent(stripped), explicitTitleAgents.contains(matched) { return matched }
+    for separator in [" | ", " — ", " - "] {
+      let segments = stripped.components(separatedBy: separator).map {
+        $0.trimmingCharacters(in: .whitespaces)
+      }
+      guard segments.count >= 2 else { continue }
+      if let last = segments.last, let matched = agent(last),
+        separator != " - " || explicitTitleAgents.contains(matched)
+      {
+        return matched
+      }
+      if let first = segments.first, let matched = agent(first), explicitTitleAgents.contains(matched) {
+        return matched
+      }
+    }
+    return nil
+  }
+
+  private static func hasCommandPrefix(_ lower: String, _ prefix: String) -> Bool {
+    guard lower.hasPrefix(prefix), lower.count > prefix.count else { return false }
+    let next = lower[lower.index(lower.startIndex, offsetBy: prefix.count)]
+    return next.isWhitespace || ":·—-|(".contains(next)
+  }
+
+  /// Recognizes lowercase CLI invocations (from zsh `preexec`, fish `fish_title`, or direct process titles)
+  /// only when they map to a known bundled icon so arbitrary folder names or prose never false-match.
+  private static func directCommandTitle(_ text: String) -> String? {
+    guard !text.isEmpty, !isShell(text) else { return nil }
+    guard let firstToken = firstExecutableToken(text), firstToken == firstToken.lowercased() else {
+      return nil
+    }
+    if name(text) != "terminal" || utility(text) != nil { return text }
+    return nil
+  }
+
+  private static func firstExecutableToken(_ command: String) -> String? {
+    for part in command.split(whereSeparator: \.isWhitespace) {
+      if part.contains("=") || part.hasPrefix("-") { continue }
+      let base = (String(part) as NSString).lastPathComponent
+      guard !base.isEmpty else { continue }
+      if commandWrappers.contains(base.lowercased()) { continue }
+      return base
+    }
+    return nil
+  }
+
   public static func title(
-    _ terminal: OrcaTerminal, process: String? = nil, cwd: String? = nil, worktree: String? = nil
+    _ terminal: OrcaTerminal, process: String? = nil, cwd: String? = nil, worktree: String? = nil,
+    includeWorktreePath: Bool = true
   ) -> String {
     if let command = process ?? terminal.command, let name = executable(command) { return name }
     return folder(cwd) ?? folder(terminal.currentDirectory) ?? folder(promptDirectory(terminal.title))
-      ?? folder(terminal.worktreePath) ?? folder(worktree) ?? "Terminal"
+      ?? (includeWorktreePath ? folder(terminal.worktreePath) : nil) ?? folder(worktree) ?? "Terminal"
   }
 }
 
