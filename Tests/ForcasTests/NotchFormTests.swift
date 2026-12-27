@@ -336,7 +336,7 @@ final class NotchFormTests: XCTestCase {
       XCTAssertEqual(panel.level, .floating)
     }
     XCTAssertTrue(controller.host.acceptsFirstMouse(for: nil), "The first click counts in any app")
-    XCTAssertFalse(panel.styleMask.contains(.resizable), "Only the window can be resized")
+    XCTAssertFalse(panel.styleMask.contains(.resizable), "The collapsed notch has no resize grips")
 
     panel.alphaValue = 0
     panel.orderFrontRegardless()
@@ -422,8 +422,8 @@ final class NotchFormTests: XCTestCase {
       let motion = IslandTransition(from: folded, to: opened, began: 0, velocity: 0, display: laptop)
       XCTAssertEqual(motion.spring.response, 0.34)
       XCTAssertFalse(motion.includesCompanion)
-      // A menu bar without a background stays visible too, and the panel hangs from its lower side.
-      let ceiling: CGFloat = form.bar == .hidden && host != .hardware ? 982 : 950
+      // A hidden menu bar still reserves the physical camera strip on this display.
+      let ceiling = laptop.visible.maxY
       if host.edge == .top { XCTAssertEqual(opened.frame.maxY, ceiling, form.name) }
       var top = folded.frame.maxY
       for tick in 1...60 {

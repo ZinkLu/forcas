@@ -51,6 +51,8 @@ public struct DockMetrics: Equatable, Sendable {
   /// Each concave shoulder extends this far beyond the content along the attached edge.
   public static let shoulder: CGFloat = 8
   public static let panelSize = CGSize(width: 420, height: 400)
+  public static let panelMinimum = CGSize(
+    width: CompanionColumnSizing.rail + CompanionColumnSizing.centerMin, height: 360)
   /// Hot corners, the Apple menu and the corners of windows stay free.
   static let corner: CGFloat = 48
   static let gap: CGFloat = 16
@@ -256,35 +258,69 @@ public struct DockMetrics: Equatable, Sendable {
 
   // MARK: - The small panel
 
-  /// The panel grows out of the notch with one unified geometry regardless of host: aligned to the
-  /// host track, centered under the notch, and always clear of the visible Menu Bar and physical
-  /// camera housing.
-  public func panel(from notch: CGRect, on host: DockHost) -> CGRect {
-    func inside(_ start: CGFloat, _ length: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
-      display.pixel(max(low + Self.shoulder, min(start, high - Self.shoulder - length)))
+  /// Do not move the seam when a widening panel reaches the camera with the menu bar hidden.
+  private var panelRoom: CGRect {
+    var room = display.visible
+    room.size.height = min(menuBarDockTop, display.notch?.minY ?? frame.maxY) - room.minY
+    return room
+  }
+
+  /// The saved size is in points, before fitting it to this display. Leave room for both shoulders.
+  public func panel(from notch: CGRect, on host: DockHost, preferred: CGSize = panelSize) -> CGRect {
+    let room = panelRoom
+    func length(_ wanted: CGFloat, minimum: CGFloat, available: CGFloat) -> CGFloat {
+      let limit = max(1, available - 2 * Self.shoulder)
+      return min(limit, display.pixel(max(minimum, wanted)))
     }
-    let width = min(Self.panelSize.width, frame.width - Self.gap)
+    func centered(_ middle: CGFloat, _ length: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
+      display.pixel(max(low + Self.shoulder, min(middle - length / 2, high - Self.shoulder - length)))
+    }
+    let width = length(preferred.width, minimum: Self.panelMinimum.width, available: room.width)
     let anchorX = host == .hardware ? (display.notch?.midX ?? notch.midX) : notch.midX
-    let x = inside(anchorX - width / 2, width, frame.minX, frame.maxX)
-    // Stay below the visible Menu Bar and never overlap the physical camera housing.
-    let isUnderCamera = display.notch.map { x < $0.maxX && $0.minX < x + width } ?? false
-    var ceiling = hasMenuBar ? menuBarDockTop : frame.maxY
-    if isUnderCamera, let housing = display.notch {
-      ceiling = min(ceiling, hasMenuBar ? menuBarDockTop : display.pixel(housing.minY))
+    var x = centered(anchorX, width, room.minX, room.maxX)
+    if host.edge == .left { x = room.minX }
+    if host.edge == .right { x = room.maxX - width }
+    let height = length(preferred.height, minimum: Self.panelMinimum.height, available: room.height)
+    let y: CGFloat
+    switch host.edge {
+    case .top: y = room.maxY - height
+    case .bottom: y = room.minY
+    case .left, .right: y = centered(notch.midY, height, room.minY, room.maxY)
     }
-    let floorY = frame.minY
-    let room = ceiling - floorY
-    let size = CGSize(width: width, height: min(Self.panelSize.height, max(200, room - Self.gap)))
-    let y = inside(notch.midY - size.height / 2, size.height, floorY, ceiling)
-    switch host {
-    case .hardware, .menuBar, .glass(.top):
-      return CGRect(x: x, y: ceiling - size.height, width: size.width, height: size.height)
-    case .glass(.bottom):
-      return CGRect(x: x, y: floorY, width: size.width, height: size.height)
-    case .glass(.left):
-      return CGRect(x: frame.minX, y: y, width: size.width, height: size.height)
-    case .glass(.right):
-      return CGRect(x: frame.maxX - size.width, y: y, width: size.width, height: size.height)
+    return CGRect(x: x, y: y, width: width, height: height)
+  }
+
+  /// Perpendicular to the seam only the free edge moves. Along it both sides move about the original
+  /// notch until one reaches the screen margin. From there the other side tracks the pointer alone.
+  public func resizedPanel(
+    _ initial: CGRect, from notch: CGRect, on host: DockHost, grip: WindowGrip, by delta: CGVector
+  ) -> CGRect {
+    func stretched(_ length: CGFloat, by change: CGFloat, oppositeRoom: CGFloat) -> CGFloat {
+      let room = max(0, oppositeRoom - Self.shoulder)
+      let reach = max(length / 2, length - room) + change
+      return reach + min(reach, room)
     }
+    let room = panelRoom
+    var size = initial.size
+    if let x = grip.x {
+      let change = x == .high ? delta.dx : -delta.dx
+      if host.edge.isVertical {
+        size.width += change
+      } else {
+        let center = host == .hardware ? (display.notch?.midX ?? notch.midX) : notch.midX
+        size.width = stretched(
+          size.width, by: change, oppositeRoom: x == .high ? center - room.minX : room.maxX - center)
+      }
+    }
+    if let y = grip.y {
+      let change = y == .high ? delta.dy : -delta.dy
+      if host.edge.isVertical {
+        size.height = stretched(
+          size.height, by: change, oppositeRoom: y == .high ? notch.midY - room.minY : room.maxY - notch.midY)
+      } else {
+        size.height += change
+      }
+    }
+    return panel(from: notch, on: host, preferred: size)
   }
 }

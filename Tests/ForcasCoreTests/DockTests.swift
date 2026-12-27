@@ -222,10 +222,10 @@ final class DockTests: XCTestCase {
     XCTAssertEqual(panel(corner, plain, .clear), CGRect(x: 852, y: 0, width: 420, height: 400))
     XCTAssertEqual(
       panel(.first(on: laptop), laptop, .clear), CGRect(x: 546, y: 548, width: 420, height: 400))
-    // Without a menu bar the panel hugs the display, unless its header would end up behind the camera.
+    // The collapsed notch can sit beside the camera. The panel keeps the same seam as it grows past it.
     let beside = DockPlacement(edge: .top, position: 0.25, display: "laptop")
     XCTAssertEqual(panel(beside, laptop, .clear).maxY, 948)
-    XCTAssertEqual(panel(beside, laptop, .hidden), CGRect(x: 168, y: 582, width: 420, height: 400))
+    XCTAssertEqual(panel(beside, laptop, .hidden), CGRect(x: 168, y: 548, width: 420, height: 400))
     let near = DockPlacement(edge: .top, position: 0.35, display: "laptop")
     XCTAssertEqual(panel(near, laptop, .hidden).maxY, 948)
 

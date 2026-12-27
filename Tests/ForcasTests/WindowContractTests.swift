@@ -156,6 +156,75 @@ final class WindowContractTests: XCTestCase {
     XCTAssertEqual(reopened.drawerWidth, 364)
   }
 
+  func testStickyCornerResizeSurvivesFoldsAndRelaunchWithoutChangingWindowColumns() throws {
+    let preferences = WindowPreferences()
+    let store = CompanionStore(preferences: preferences, preview: .init())
+    store.setSidebarWidth(258)
+    store.setDrawerWidth(306)
+    store.showingFiles = true
+    let controller = try XCTUnwrap(IslandWindowController(ui: CompanionUI(store: store)))
+    defer { controller.stop() }
+    let panel = controller.panel
+    panel.alphaValue = 0
+    let window = controller.state.sample.pose
+    controller.collapse()
+    XCTAssertFalse(controller.beginStretch(at: .zero))
+    controller.toggleSticky()
+    let original = controller.state.sample.pose
+    let frame = original.frame
+    XCTAssertEqual(original.panelSize, DockMetrics.panelSize)
+    XCTAssertFalse(controller.beginStretch(at: .init(x: frame.midX, y: frame.maxY - 1)))
+    XCTAssertFalse(controller.beginStretch(at: .init(x: frame.midX, y: frame.midY)))
+    XCTAssertFalse(controller.beginStretch(at: .init(x: frame.minX - 2, y: frame.midY)))
+
+    let start = CGPoint(x: frame.maxX - 8, y: frame.minY + 8)
+    XCTAssertTrue(controller.beginStretch(at: start))
+    controller.pull(to: .init(x: start.x + 12, y: start.y - 5))
+    controller.pull(to: .init(x: start.x + 38, y: start.y - 25))
+    let live = controller.state.sample.pose
+    XCTAssertEqual(live.panelSize, CGSize(width: 496, height: 425))
+    XCTAssertEqual(live.anchor, original.anchor)
+    XCTAssertEqual(live.frame.maxY, frame.maxY)
+    XCTAssertEqual(live.frame.midX, frame.midX)
+    XCTAssertEqual(panel.frame, live.footprint)
+    XCTAssertEqual(store.panelSize, DockMetrics.panelSize, "Do not write preferences during the drag")
+    controller.endStretch()
+    XCTAssertTrue(controller.sticky)
+    XCTAssertEqual(controller.state.sample.pose, live)
+    XCTAssertEqual(store.panelSize, live.panelSize)
+    XCTAssertNil(controller.ui.enlarged)
+
+    panel.orderOut(nil)
+    controller.collapse()
+    controller.toggleSticky()
+    XCTAssertEqual(controller.state.sample.pose, live)
+    panel.orderOut(nil)
+    controller.expand()
+    XCTAssertEqual(controller.state.sample.pose.viewport, window.viewport)
+    XCTAssertFalse(store.minimal)
+    XCTAssertTrue(store.showingFiles)
+    XCTAssertEqual(store.sidebarWidth, 258)
+    XCTAssertEqual(store.drawerWidth, 306)
+
+    let fresh = CompanionStore(preferences: preferences, preview: .init())
+    let relaunched = try XCTUnwrap(IslandWindowController(ui: CompanionUI(store: fresh)))
+    defer { relaunched.stop() }
+    relaunched.panel.alphaValue = 0
+    relaunched.collapse()
+    relaunched.toggleSticky()
+    XCTAssertEqual(relaunched.state.sample.pose.panelSize, live.panelSize)
+    XCTAssertTrue(relaunched.beginStretch(at: .init(x: frame.midX, y: live.frame.minY + 1)))
+    relaunched.pull(to: .init(x: frame.midX, y: live.frame.minY - 44))
+    let escape = try XCTUnwrap(
+      NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+        windowNumber: relaunched.panel.windowNumber, context: nil, characters: "\u{1b}",
+        charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: ShellKeyCode.escape))
+    relaunched.panel.sendEvent(escape)
+    XCTAssertEqual(relaunched.state.sample.pose.panelSize, live.panelSize)
+    XCTAssertEqual(fresh.panelSize, live.panelSize)
+  }
+
   func testTheGreenButtonCentersTheWindowOnItsDisplayAndBringsItBack() async throws {
     let ui = try await RenderExamples.window(.bots)
     let controller = try XCTUnwrap(IslandWindowController(ui: ui))

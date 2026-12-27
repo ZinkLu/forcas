@@ -65,6 +65,11 @@ final class IslandWindowController: NSObject {
     var rect: CGRect
     /// The notch as it was when the panel unfolded from it. The panel does not follow its length.
     var opened: CGRect?
+    var anchor: CGRect { opened ?? rect }
+
+    func panel(size: CGSize) -> CGRect {
+      metrics.panel(from: anchor, on: host, preferred: size)
+    }
   }
 
   /// One pull at a side or a corner of the window.
@@ -107,8 +112,8 @@ final class IslandWindowController: NSObject {
   private var hoveredGrip: WindowGrip?
   /// The column divider under the pointer.
   private var hoveredDivider: CompanionColumnSizing.DividerSide?
-  /// Failsafe monitor installed only while dragging a divider so mouseUp outside the window never sticks.
-  private var dividerMouseUpMonitor: Any?
+  /// A mouse-up delivered to another application must also end the resize.
+  private var resizeMouseUpMonitor: Any?
   private var cursorRectsDisabled = false
   /// The panel moves because this controller moves it.
   private var isPresenting = false
@@ -281,7 +286,7 @@ final class IslandWindowController: NSObject {
   /// The window grows out of the small panel, from the middle of its upper side.
   private func openWindow(over berth: Berth) {
     show(on: berth.metrics.display)
-    let small = berth.metrics.panel(from: berth.opened ?? berth.rect, on: berth.host)
+    let small = berth.panel(size: ui.store.panelSize)
     if !place.isEnlarged { place.drop(at: .init(x: small.midX, y: small.maxY)) }
   }
 
@@ -470,9 +475,7 @@ final class IslandWindowController: NSObject {
     let berth = moor()
     guard sticky else { return .notch(berth.rect, on: berth.host) }
     // Changes to the folded length must not restart an open chat or its switcher.
-    let anchor = berth.opened ?? berth.rect
-    let small = berth.metrics.panel(from: anchor, on: berth.host)
-    return .small(small, from: anchor, on: berth.host)
+    return .small(berth.panel(size: ui.store.panelSize), from: berth.anchor, on: berth.host)
   }
 
   var notchEdge: DockEdge { moor().placement.edge }
@@ -699,8 +702,14 @@ final class IslandWindowController: NSObject {
   }
 
   private func findGrip(at point: CGPoint) -> WindowGrip? {
-    guard expanded, panel.isVisible, animation == nil, drag == nil, dividerDrag == nil else { return nil }
-    return WindowGrip(at: point, of: rect, radius: CompanionLayout.windowRadius)
+    guard expanded || sticky, panel.isVisible, animation == nil, drag == nil, dividerDrag == nil,
+      ui.rowDrag == nil
+    else { return nil }
+    let grip = WindowGrip(
+      at: point, of: rect, radius: CompanionLayout.windowRadius, attachedTo: state.sample.pose.host?.edge)
+    // The panel's canvas also contains transparent space beside the shoulders.
+    if sticky, grip != nil, !shows(point) { return nil }
+    return grip
   }
 
   private func findDivider(at point: CGPoint) -> CompanionColumnSizing.DividerSide? {
@@ -764,30 +773,33 @@ final class IslandWindowController: NSObject {
     }
   }
 
-  private func disableDividerCursorRects() {
+  private func disableResizeCursorRects() {
     guard !cursorRectsDisabled else { return }
     panel.disableCursorRects()
     cursorRectsDisabled = true
   }
 
-  private func enableDividerCursorRects() {
+  private func enableResizeCursorRects() {
     guard cursorRectsDisabled else { return }
     cursorRectsDisabled = false
     panel.enableCursorRects()
     panel.resetCursorRects()
   }
 
-  private func installDividerMouseUpMonitor() {
-    guard dividerMouseUpMonitor == nil else { return }
-    dividerMouseUpMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseUp]) { [weak self] _ in
-      MainActor.assumeIsolated { self?.endDividerDrag() }
+  private func installResizeMouseUpMonitor() {
+    guard resizeMouseUpMonitor == nil else { return }
+    resizeMouseUpMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseUp]) { [weak self] _ in
+      MainActor.assumeIsolated {
+        self?.endStretch()
+        self?.endDividerDrag()
+      }
     }
   }
 
-  private func removeDividerMouseUpMonitor() {
-    guard let monitor = dividerMouseUpMonitor else { return }
+  private func removeResizeMouseUpMonitor() {
+    guard let monitor = resizeMouseUpMonitor else { return }
     NSEvent.removeMonitor(monitor)
-    dividerMouseUpMonitor = nil
+    resizeMouseUpMonitor = nil
   }
 
   /// - Returns: Whether the press is on a side or a corner. Nothing under it gets the click then.
@@ -796,30 +808,50 @@ final class IslandWindowController: NSObject {
     // Their places come from the size. A dialog stays in the middle.
     if ui.overlay?.dim != true { ui.show(nil) }
     clearHoveredDivider(restoreCursor: false)
+    press = nil
     stretch = Stretch(grip: grip, start: point, initial: rect)
+    disableResizeCursorRects()
+    installResizeMouseUpMonitor()
     grip.cursor.set()
     return true
   }
 
   func pull(to point: CGPoint) {
     guard let stretch else { return }
+    stretch.grip.cursor.set()
+    let delta = CGVector(dx: point.x - stretch.start.x, dy: point.y - stretch.start.y)
+    if sticky {
+      guard let berth else { return }
+      let frame = berth.metrics.resizedPanel(
+        stretch.initial, from: berth.anchor, on: berth.host, grip: stretch.grip, by: delta)
+      guard frame != rect else { return }
+      let pose = IslandPose.small(frame, from: berth.anchor, on: berth.host)
+      present(.init(pose: pose, canvas: pose.footprint, moving: true))
+      return
+    }
     let frame = stretch.grip.pull(
-      stretch.initial, by: CGVector(dx: point.x - stretch.start.x, dy: point.y - stretch.start.y),
+      stretch.initial, by: delta,
       smallest: WindowPlace.smallest(
         minimal: ui.store.minimal, files: ui.store.showingFiles,
         sidebar: ui.store.sidebarWidth, drawer: ui.store.drawerWidth),
       on: active)
-    stretch.grip.cursor.set()
     if frame != rect { take(frame, moving: true) }
   }
 
   func endStretch() {
-    guard stretch != nil else { return }
-    stretch = nil
-    finish(expandedPose())
+    guard let stretch else { return }
+    if sticky { ui.store.keepPanelSize(from: stretch.initial.size, to: rect.size) }
+    clearStretch()
+    finish(sticky ? foldedPose() : expandedPose())
     #if DEBUG
       onDevStateChange?()
     #endif
+  }
+
+  private func clearStretch() {
+    stretch = nil
+    removeResizeMouseUpMonitor()
+    enableResizeCursorRects()
   }
 
   private func take(_ frame: CGRect, moving: Bool = false) {
@@ -855,6 +887,9 @@ final class IslandWindowController: NSObject {
     case .leftMouseUp where stretch != nil:
       pull(to: NSEvent.mouseLocation)
       endStretch()
+    case .keyDown where sticky && stretch != nil && event.keyCode == ShellKeyCode.escape:
+      clearStretch()
+      finish(foldedPose())
     default: return false
     }
     return true
@@ -880,8 +915,8 @@ final class IslandWindowController: NSObject {
       side: side, startX: screenPoint.x, initialWidth: initialWidth, otherWidth: otherWidth,
       windowWidth: rect.width, railOpacity: columns.railOpacity, liveWidth: initialWidth)
     ui.dividerFeedback = .init(phase: .dragging(side, collapseProgress: 0))
-    disableDividerCursorRects()
-    installDividerMouseUpMonitor()
+    disableResizeCursorRects()
+    installResizeMouseUpMonitor()
     NSCursor.resizeLeftRight.set()
   }
 
@@ -899,7 +934,7 @@ final class IslandWindowController: NSObject {
       activeDrag.didCollapse = true
       activeDrag.collapseProgress = 1
       dividerDrag = activeDrag
-      enableDividerCursorRects()
+      enableResizeCursorRects()
       hoveredDivider = nil
       ui.dividerFeedback = .idle
       NSCursor.arrow.set()
@@ -941,12 +976,12 @@ final class IslandWindowController: NSObject {
 
   func endDividerDrag() {
     guard let finished = dividerDrag else { return }
-    removeDividerMouseUpMonitor()
+    removeResizeMouseUpMonitor()
     dividerDrag = nil
     hoveredDivider = nil
     if ui.dividerFeedback != .idle { ui.dividerFeedback = .idle }
     NSCursor.arrow.set()
-    enableDividerCursorRects()
+    enableResizeCursorRects()
     if !finished.didCollapse {
       if finished.hasMoved {
         switch finished.side {
@@ -968,8 +1003,8 @@ final class IslandWindowController: NSObject {
       clearHoveredDivider()
       return
     }
-    removeDividerMouseUpMonitor()
-    enableDividerCursorRects()
+    removeResizeMouseUpMonitor()
+    enableResizeCursorRects()
     dividerDrag = nil
     hoveredDivider = nil
     if ui.dividerFeedback != .idle { ui.dividerFeedback = .idle }
@@ -1082,7 +1117,7 @@ final class IslandWindowController: NSObject {
   private func cancelDrag() {
     cancelDividerDrag(restore: false)
     if stretch != nil {
-      stretch = nil
+      clearStretch()
       state.sample.moving = false
     }
     guard let drag else { return }
@@ -1295,6 +1330,7 @@ final class IslandWindowController: NSObject {
   #endif
 
   @objc private func resignedKey(_ note: Notification) {
+    if stretch != nil { endStretch() }
     if dividerDrag != nil {
       endDividerDrag()
     } else {

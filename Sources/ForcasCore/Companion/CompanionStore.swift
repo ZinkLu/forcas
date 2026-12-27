@@ -37,6 +37,9 @@ public final class CompanionStore: ObservableObject {
   @Published public private(set) var slotPage: SlotPage
   /// Where the person put the notch. Nil until it was moved for the first time.
   @Published public private(set) var notchPlace: DockPlacement?
+  /// The panel's content size, independent of the main window and the current display.
+  public private(set) var panelSize = DockMetrics.panelSize
+  private static let panelSizeKey = "notch.panelSize"
   /// The host whose chat or terminal is on screen. For a Worker that can be another one than its parent's.
   public var session: ForcasStore { directory.active?.session ?? primary }
   /// A Worker in place of the selected chat. `selection` stays on that chat.
@@ -144,6 +147,12 @@ public final class CompanionStore: ObservableObject {
       .map { CompanionColumnSizing.clampDrawer(CGFloat($0)) } ?? CompanionColumnSizing.drawerDefault
     slotPage = preferences.bool(forKey: "notch.usage") ? .usage : .workers
     notchPlace = preferences.stringArray(forKey: DockPlacement.key).flatMap(DockPlacement.init(stored:))
+    if let saved = preferences.stringArray(forKey: Self.panelSizeKey), saved.count == 2,
+      let width = Double(saved[0]), let height = Double(saved[1]),
+      width.isFinite, height.isFinite, width > 0, height > 0
+    {
+      panelSize = CGSize(width: width, height: height)
+    }
     var order = SidebarOrder(preferences)
     order.adoptPins(from: preferences)
     self.order = order
@@ -218,6 +227,16 @@ public final class CompanionStore: ObservableObject {
     guard place != notchPlace else { return }
     notchPlace = place
     preferences.save(place.stored, key: DockPlacement.key)
+  }
+
+  /// A drag on a smaller display must not save a temporary constraint on the untouched axis.
+  public func keepPanelSize(from initial: CGSize, to final: CGSize) {
+    var size = panelSize
+    if initial.width != final.width { size.width = final.width }
+    if initial.height != final.height { size.height = final.height }
+    guard size != panelSize else { return }
+    panelSize = size
+    preferences.save([String(Double(size.width)), String(Double(size.height))], key: Self.panelSizeKey)
   }
 
   public func stop() {

@@ -19,12 +19,21 @@ public struct WindowGrip: Equatable, Sendable {
   }
 
   /// - Parameter radius: Of the corners. A corner is as long as its curve, so it is easy to meet.
-  public init?(at point: CGPoint, of frame: CGRect, radius: CGFloat) {
+  public init?(at point: CGPoint, of frame: CGRect, radius: CGFloat, attachedTo edge: DockEdge? = nil) {
     guard frame.insetBy(dx: -Self.reach, dy: -Self.reach).contains(point) else { return nil }
     let sideways = min(point.x - frame.minX, frame.maxX - point.x)
     let upright = min(point.y - frame.minY, frame.maxY - point.y)
     let x: Side = point.x < frame.midX ? .low : .high
     let y: Side = point.y < frame.midY ? .low : .high
+    // An attached edge has flat corners. Only its adjoining sides can move.
+    if edge == (x == .low ? .left : .right) {
+      self.init(x: nil, y: upright <= Self.reach ? y : nil)
+      return
+    }
+    if edge == (y == .low ? .bottom : .top) {
+      self.init(x: sideways <= Self.reach ? x : nil, y: nil)
+      return
+    }
     if sideways < radius, upright < radius {
       guard hypot(radius - sideways, radius - upright) >= radius - Self.reach else { return nil }
       self.init(x: x, y: y)

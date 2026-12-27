@@ -536,7 +536,7 @@ final class IslandPanel: NSPanel {
     title = "Forcas"
   }
 
-  /// Nil takes the resizing away. The notch and the small panel have sizes of their own.
+  /// Only the main window opts into system resizing. The panel has a fixed seam and custom grips.
   func allowSizes(from smallest: CGSize?, to largest: CGSize) {
     if (smallest != nil) != styleMask.contains(.resizable) {
       let responder = firstResponder
