@@ -1,0 +1,301 @@
+import "tokens/colors.elyx" as c
+import "screens/companion-bot-add.elyx" as botAdd
+import "blocks/sidebar.elyx" as sidebarBlock
+import "blocks/sheet-header.elyx" as headers
+import "blocks/new-task-panel.elyx" as panels
+import "blocks/bot-avatar-picker.elyx" as avatar
+
+file {
+  draw-connections: .true
+}
+
+// Issue #18: Bot avatar selection, customization, 3-engine AI generation, and Bot deletion.
+// Row 1: New Bot with random avatar tile -> 19-preset picker -> 9 outfits -> Custom color
+export botNewWithAvatar = frame : botAdd.companionOverlayBase {
+  doc: "Toolbar + New opens the unified 288 pt New Bot popover with a 44 pt random mascot tile beside Name. Click the tile to customize, or paste/drop directly.",
+  left: 320px,
+  top: 80px,
+  overrides: [
+    insert(createPopover, after = botAdd.companionOverlayBase.contentCanvas)
+  ],
+
+  leftSidebar {
+    topChrome {
+      addTopPill {
+        lens {
+          fill[0].color: c.surface.lens-active
+        }
+      }
+    }
+  }
+
+  createPopover = frame : panels.botCreatePanel {
+    doc: .nil,
+    left: 232px,
+    top: 12px,
+
+    form {
+      topFields {
+        identityRow {
+          avatarBtn {
+            connections[0].target: botNewAvatarPicker,
+            connections[0].label: "Edit avatar"
+          }
+        }
+      }
+    }
+  }
+}
+
+export botNewAvatarPicker = frame : botAdd.companionOverlayBase {
+  doc: "Clicking the New Bot avatar drills in place to the 288 pt Avatar Picker (19 mascots, 11 preset tint swatches + custom color, Upload, and Generate).",
+  left: 1560px,
+  top: 80px,
+  overrides: [insert(picker, after = botAdd.companionOverlayBase.contentCanvas)],
+
+  picker = frame : avatar.botAvatarPicker {
+    doc: .nil,
+    left: 232px,
+    top: 12px,
+
+    header {
+      backBtn {
+        connections[0].target: botNewWithAvatar,
+        connections[0].label: "Back"
+      }
+    }
+
+    carousel {
+      outfitBadge {
+        connections[0].target: botAvatarOutfits,
+        connections[0].label: "Outfits"
+      }
+    }
+
+    colorRow {
+      sCustomAdd {
+        connections[0].target: botAvatarCustomColor,
+        connections[0].label: "Custom"
+      }
+    }
+
+    actionRow {
+      generateBtn {
+        connections[0].target: botAvatarGenerate,
+        connections[0].label: "Generate"
+      }
+    }
+  }
+}
+
+export botAvatarOutfits = frame : botAdd.companionOverlayBase {
+  doc: "Hanger badge expands the 5 × 2 outfit grid (No outfit + 9 Orca outfits) rendered live on the chosen mascot and tint.",
+  left: 2800px,
+  top: 80px,
+  overrides: [insert(picker, after = botAdd.companionOverlayBase.contentCanvas)],
+
+  picker = frame : avatar.botAvatarPickerOutfits {
+    doc: .nil,
+    left: 232px,
+    top: 12px,
+
+    carousel {
+      outfitBadge {
+        connections[0].target: botNewAvatarPicker,
+        connections[0].label: "Collapse"
+      }
+    }
+  }
+}
+
+export botAvatarCustomColor = frame : botAdd.companionOverlayBase {
+  doc: "Clicking + on the swatch row opens the compact hex/spectrum tint picker directly below the swatches.",
+  left: 4040px,
+  top: 80px,
+  overrides: [insert(picker, after = botAdd.companionOverlayBase.contentCanvas)],
+
+  picker = frame : avatar.botAvatarPickerCustomColor {
+    doc: .nil,
+    left: 232px,
+    top: 12px
+  }
+}
+
+// Row 2: Multi-engine AI generation (Codex / Grok / Antigravity) -> Generating -> Preview -> Error
+export botAvatarGenerate = frame : botAdd.companionOverlayBase {
+  doc: "Generate replaces swatches with a 500-char prompt field and 3-engine picker (Codex, Grok, Antigravity) with inline Sign in on signed-out engines.",
+  left: 320px,
+  top: 960px,
+  overrides: [insert(picker, after = botAdd.companionOverlayBase.contentCanvas)],
+
+  picker = frame : avatar.botAvatarPickerGenerate {
+    doc: .nil,
+    left: 232px,
+    top: 12px,
+
+    generateBox {
+      promptShell {
+        bar {
+          sendBtn {
+            connections[0].target: botAvatarGenerating,
+            connections[0].label: "Run"
+          }
+        }
+      }
+    }
+  }
+}
+
+export botAvatarGenerating = frame : botAdd.companionOverlayBase {
+  doc: "Active generation replaces the center tile with a dashed progress state. Hovering swaps to Cancel; closing continues in the background.",
+  left: 1560px,
+  top: 960px,
+  overrides: [insert(picker, after = botAdd.companionOverlayBase.contentCanvas)],
+
+  picker = frame : avatar.botAvatarPickerGenerating {
+    doc: .nil,
+    left: 232px,
+    top: 12px,
+    connections[0].label: "Done",
+    connections[0].target: botAvatarPreview
+  }
+}
+
+export botAvatarPreview = frame : botAdd.companionOverlayBase {
+  doc: "Generated preview waits for explicit Use or Discard confirmation while keeping the prompt and Try again button ready.",
+  left: 2800px,
+  top: 960px,
+  overrides: [insert(picker, after = botAdd.companionOverlayBase.contentCanvas)],
+
+  picker = frame : avatar.botAvatarPickerPreview {
+    doc: .nil,
+    left: 232px,
+    top: 12px,
+
+    actionRow {
+      discardBtn {
+        connections[0].target: botNewAvatarPicker,
+        connections[0].label: "Discard"
+      }
+
+      useBtn {
+        connections[0].target: botEditAvatarPopover,
+        connections[0].label: "Use"
+      }
+    }
+  }
+}
+
+export botAvatarSetupError = frame : botAdd.companionOverlayBase {
+  doc: "Generation failures keep the prompt and engine switcher editable with a concise inline destructive error note.",
+  left: 4040px,
+  top: 960px,
+  overrides: [insert(picker, after = botAdd.companionOverlayBase.contentCanvas)],
+
+  picker = frame : avatar.botAvatarPickerError {
+    doc: .nil,
+    left: 232px,
+    top: 12px
+  }
+}
+
+// Row 3: Context menu & header More entry points -> Edit Avatar auto-save -> Delete Bot confirmation
+export botRowContextEditDelete = frame : botAdd.companionOverlayBase {
+  doc: "Right-clicking a Bot row (or opening the header More menu) exposes Edit Avatar and safe Delete Bot alongside Main Chat and New Chat.",
+  left: 320px,
+  top: 1840px,
+  overrides: [
+    insert(rowMenu, after = botAdd.companionOverlayBase.contentCanvas),
+    insert(headerMore, after = rowMenu)
+  ],
+
+  rowMenu = frame : sidebarBlock.rowContextPopover {
+    doc: .nil,
+    left: 164px,
+    top: 116px,
+
+    menuEditAvatar {
+      connections[0].target: botEditAvatarPopover,
+      connections[0].label: "Edit Avatar"
+    }
+
+    deleteBot {
+      connections[0].target: botDeleteConfirm,
+      connections[0].label: "Delete Bot"
+    }
+  }
+
+  headerMore = frame : headers.chatMenuBot {
+    doc: .nil,
+    left: 640px,
+    top: 44px
+  }
+}
+
+export botEditAvatarPopover = frame : botAdd.companionOverlayBase {
+  doc: "Standalone Edit Avatar popover opened from a Bot row or header menu. Picks, colors, outfits, uploads, and generated images auto-save with Undo.",
+  left: 1560px,
+  top: 1840px,
+  overrides: [insert(picker, after = botAdd.companionOverlayBase.contentCanvas)],
+
+  picker = frame : avatar.botAvatarPickerSaved {
+    doc: .nil,
+    left: 232px,
+    top: 88px
+  }
+}
+
+export botDeleteConfirm = frame : botAdd.companionOverlayBase {
+  doc: "Safe Bot deletion confirmation over a subtle window scrim. Explicitly shows the preserved local folder path and uses a non-default destructive button.",
+  left: 2800px,
+  top: 1840px,
+  overrides: [
+    insert(scrim, after = botAdd.companionOverlayBase.contentCanvas),
+    insert(modal, after = scrim)
+  ],
+
+  scrim = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    fill: c.surface.scrim
+  }
+
+  modal = frame : avatar.deleteBotModal {
+    doc: .nil,
+    left: 262px,
+    top: 214px,
+
+    actions {
+      cancelBtn {
+        connections[0].target: botRowContextEditDelete,
+        connections[0].label: "Cancel"
+      }
+    }
+  }
+}
+
+export botDeleteConfirmRemote = frame : botAdd.companionOverlayBase {
+  doc: "Deleting a Bot on a paired Orca host badges the remote machine (lab-1) and names its remote folder path.",
+  left: 4040px,
+  top: 1840px,
+  overrides: [
+    insert(scrim, after = botAdd.companionOverlayBase.contentCanvas),
+    insert(modal, after = scrim)
+  ],
+
+  scrim = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    fill: c.surface.scrim
+  }
+
+  modal = frame : avatar.deleteBotModalRemote {
+    doc: .nil,
+    left: 262px,
+    top: 214px
+  }
+}

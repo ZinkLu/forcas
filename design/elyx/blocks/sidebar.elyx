@@ -27,6 +27,8 @@ import "resources/assets/search.svg" as searchIcon
 import "resources/assets/sidebar-toggle.svg" as sidebarToggleIcon
 import "resources/assets/chart.svg" as chartIcon
 import "resources/assets/vite.svg" as viteIcon
+import "resources/assets/edit.svg" as editIcon
+import "resources/assets/trash-2.svg" as trashIcon
 
 @variants(sidebarTabsProjects, sidebarTabsTerminals)
 export sidebarTabs = frame {
@@ -2104,9 +2106,11 @@ export rowContextPopover = frame {
     menuMaterial,
     menuMainChat,
     menuNewChat,
+    menuEditAvatar,
     newWorktree,
     separator,
-    closeSession
+    closeSession,
+    deleteBot
   ],
 
   menuMaterial = frame : glass.compactPanel {
@@ -2176,6 +2180,31 @@ export rowContextPopover = frame {
     }
   }
 
+  menuEditAvatar = frame {
+    height: 28px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    padding: [0px, 8px],
+    children: [glyph, label],
+
+    glyph = asset {
+      width: lengthTokens.size.icon,
+      height: lengthTokens.size.icon,
+      fill: colorTokens.ink.secondary,
+      contents: editIcon
+    }
+
+    label = text {
+      meta: {lineLimit: 1, truncation: "tail"},
+      fill: colorTokens.ink.primary,
+      contents: "Edit Avatar…",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
+
   newWorktree = frame {
     height: 28px,
     display: .none,
@@ -2204,7 +2233,6 @@ export rowContextPopover = frame {
 
   separator = frame {
     height: 4px,
-    display: .none,
     layout: {stack: {align-items: .center}},
     children: rule,
 
@@ -2240,18 +2268,47 @@ export rowContextPopover = frame {
       vertical-align: .center
     }
   }
+
+  deleteBot = frame {
+    height: 28px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    padding: [0px, 8px],
+    children: [glyph, label],
+
+    glyph = asset {
+      width: lengthTokens.size.icon,
+      height: lengthTokens.size.icon,
+      fill: colorTokens.accent.error,
+      contents: trashIcon
+    }
+
+    label = text {
+      meta: {lineLimit: 1, truncation: "tail"},
+      fill: colorTokens.accent.error,
+      contents: "Delete Bot…",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.caption,
+      vertical-align: .center
+    }
+  }
 }
 
 export botChatContext = frame : rowContextPopover {
   left: 360px,
-  top: 184px,
+  top: 248px,
 
   menuMainChat {
     display: .none
   }
 
-  separator {
-    display: .visible
+  menuEditAvatar {
+    display: .none
+  }
+
+  deleteBot {
+    display: .none
   }
 
   closeSession {
@@ -2265,6 +2322,18 @@ projectContext = frame : rowContextPopover {
   top: 40px,
 
   menuMainChat {
+    display: .none
+  }
+
+  menuEditAvatar {
+    display: .none
+  }
+
+  separator {
+    display: .none
+  }
+
+  deleteBot {
     display: .none
   }
 
@@ -2327,6 +2396,18 @@ hostContext = frame : rowContextPopover {
   top: 40px,
 
   menuMainChat {
+    display: .none
+  }
+
+  menuEditAvatar {
+    display: .none
+  }
+
+  separator {
+    display: .none
+  }
+
+  deleteBot {
     display: .none
   }
 

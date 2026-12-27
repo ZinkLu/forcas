@@ -29,6 +29,7 @@ import "resources/assets/gemini.svg" as geminiIcon
 import "resources/assets/opencode.svg" as opencodeIcon
 import "resources/assets/plug.svg" as plugIcon
 import "resources/assets/sparkles.svg" as sparklesIcon
+import "blocks/bot-avatar-picker.elyx" as avatarPicker
 
 // A 28 pt row for menus, agents and hosts. The panel supplies the only glass pass.
 export choiceRow = frame {
@@ -4345,9 +4346,53 @@ export botCreatePanel = frame {
     topFields = frame {
       width: 100%,
       layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
       },
-      children: [hostField, nameField],
+      children: [identityRow, hostField],
+
+      identityRow = frame {
+        width: 100%,
+        layout: {
+          grid: {
+            columns: [44px, 1fr],
+            rows: .auto,
+            column-gap: 10px,
+            align-items: .center
+          }
+        },
+        children: [avatarBtn, nameCol],
+
+        avatarBtn = frame : avatarPicker.botIdentityTile {
+          doc: .nil
+        }
+
+        nameCol = frame {
+          width: 100%,
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 3px}
+          },
+          children: [lbl, field],
+
+          lbl = text {
+            fill: c.ink.secondary,
+            contents: "Name",
+            font-size: n.typeSize.micro,
+            font-family: f.family.ui,
+            font-style: "Regular",
+            line-height: n.lineHeight.micro,
+            vertical-align: .center
+          }
+
+          field = frame : inputField {
+            width: 100%,
+
+            val {
+              contents: "release-notes",
+              font-family: f.family.ui
+            }
+          }
+        }
+      }
 
       hostField = frame : formRow {
         width: 100%,
@@ -4367,38 +4412,6 @@ export botCreatePanel = frame {
 
         lbl {
           contents: "Host"
-        }
-      }
-
-      nameField = frame {
-        width: 100%,
-        layout: {
-          grid: {
-            columns: [48px, 1fr],
-            rows: .auto,
-            column-gap: 8px,
-            align-items: .center
-          }
-        },
-        children: [lbl, field],
-
-        lbl = text {
-          fill: c.ink.secondary,
-          contents: "Name",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
-        }
-
-        field = frame : inputField {
-          width: 100%,
-
-          val {
-            contents: "release-notes",
-            font-family: f.family.ui
-          }
         }
       }
     }

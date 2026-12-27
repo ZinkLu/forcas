@@ -1116,7 +1116,7 @@ menuRow = frame {
 }
 
 // Close removes the tab and can be undone. It never stops an agent, so the word Stop must not appear here.
-@variants(chatMenuClosed)
+@variants(chatMenuClosed, chatMenuBot)
 export chatMenu = frame {
   doc: "The More menu. Close removes only this tab. A Bot chat keeps working in the background after Close. A Main Chat and a worker view have no Close.",
   meta: {
@@ -1219,6 +1219,47 @@ export chatMenuClosed = frame : chatMenu {
       contents: "Undo",
       font-size: n.typeSize.caption,
       line-height: n.lineHeight.caption
+    }
+  }
+}
+
+// Bot header More menu adds Edit Avatar and Delete Bot alongside standard chat actions.
+export chatMenuBot = frame : chatMenu {
+  doc: "Header More menu on a Bot conversation exposes Edit Avatar and safe Delete Bot alongside Reveal, Open in Orca, and Close.",
+  left: 1840px,
+  top: 416px,
+  overrides: [
+    insert(editAvatar, after = chatMenu.openInOrca),
+    insert(deleteBot, after = chatMenu.close)
+  ],
+
+  reveal {
+    fill[0].color: .transparent
+  }
+
+  editAvatar = frame : menuRow {
+    width: 100%,
+    fill[0].color: c.surface.shell-hover,
+
+    keys {
+      display: .none
+    }
+
+    label {
+      contents: "Edit Avatar…"
+    }
+  }
+
+  deleteBot = frame : menuRow {
+    width: 100%,
+
+    label {
+      fill[0].color: c.accent.error,
+      contents: "Delete Bot…"
+    }
+
+    keys {
+      display: .none
     }
   }
 }

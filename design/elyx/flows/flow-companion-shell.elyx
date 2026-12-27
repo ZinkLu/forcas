@@ -5,6 +5,7 @@ import "screens/companion-reorder.elyx" as dragScreen
 import "screens/companion-projects.elyx" as projectsScreen
 import "screens/companion-header.elyx" as headerScreen
 import "screens/companion-bot-add.elyx" as botScreen
+import "screens/companion-bot-avatar.elyx" as botAvatarScreen
 import "screens/companion-new-task.elyx" as newTaskScreen
 import "screens/companion-command-k.elyx" as cmdkScreen
 import "screens/companion-subscriptions.elyx" as subsScreen
@@ -293,4 +294,45 @@ subscriptionsFull = frame : subsScreen.companionSubscriptionsFull {
 subscriptionsMinimal = frame : subsScreen.companionSubscriptionsMinimal {
   left: 4220px,
   top: 4040px
+}
+
+// Row 6: Bot Avatar Customization, 3-Engine AI Generation & Bot Deletion (#18)
+botNewWithAvatar = frame : botAvatarScreen.botNewWithAvatar {
+  left: 320px,
+  top: 5000px,
+  connections[0].label: "Click avatar",
+  connections[0].target: botAvatarPickerFlow
+}
+
+botAvatarPickerFlow = frame : botAvatarScreen.botNewAvatarPicker {
+  left: 1620px,
+  top: 5000px,
+  connections[0].label: "Outfits",
+  connections[0].target: botAvatarOutfitsFlow
+}
+
+botAvatarOutfitsFlow = frame : botAvatarScreen.botAvatarOutfits {
+  left: 2920px,
+  top: 5000px,
+  connections[0].label: "Generate",
+  connections[0].target: botAvatarGenerateFlow
+}
+
+botAvatarGenerateFlow = frame : botAvatarScreen.botAvatarGenerate {
+  left: 4220px,
+  top: 5000px,
+  connections[0].label: "Preview",
+  connections[0].target: botAvatarPreviewFlow
+}
+
+botAvatarPreviewFlow = frame : botAvatarScreen.botAvatarPreview {
+  left: 5520px,
+  top: 5000px,
+  connections[0].label: "Delete Bot",
+  connections[0].target: botDeleteConfirmFlow
+}
+
+botDeleteConfirmFlow = frame : botAvatarScreen.botDeleteConfirm {
+  left: 6820px,
+  top: 5000px
 }
