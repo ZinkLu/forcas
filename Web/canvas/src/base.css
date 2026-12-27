@@ -97,6 +97,13 @@ textarea {
   padding: 0;
   margin: 0;
 }
+/* Move the mask with the animated padding. Jumping straight to the new inset hides the last line
+   while the composer is still growing. */
+@property --fx-fade-bottom-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
 /* `overflow-y: auto` alone lets the page scroll sideways too. Only code, tables and formulas do, each in itself.
    Softly mask scrolled messages approaching the floating header pills and bottom composer dock so text
    never clashes behind translucent Liquid Glass chrome. */
@@ -110,9 +117,10 @@ textarea {
   --fx-fade-top-zero: max(0px, calc(var(--canvas-inset-top) - 20px));
   --fx-fade-top-mid: max(0px, calc(var(--canvas-inset-top) - 10px));
   --fx-fade-top-end: var(--canvas-inset-top);
-  --fx-fade-bottom-zero: max(0px, calc(var(--canvas-inset-bottom) - 20px));
-  --fx-fade-bottom-mid: max(0px, calc(var(--canvas-inset-bottom) - 10px));
+  --fx-fade-bottom-zero: max(0px, calc(var(--fx-fade-bottom-end) - 20px));
+  --fx-fade-bottom-mid: max(0px, calc(var(--fx-fade-bottom-end) - 10px));
   --fx-fade-bottom-end: var(--canvas-inset-bottom);
+  transition: --fx-fade-bottom-end var(--fx-inset) var(--fx-out);
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent 0,

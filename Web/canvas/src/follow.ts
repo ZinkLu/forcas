@@ -1,5 +1,4 @@
 const TAU = 80;
-const INSET_MS = 240; // matches --fx-inset (230ms) plus one frame
 const SETTLE_WINDOW_MS = 320; // keep a fresh reset at rest while insets and tail rows settle
 const TOP_TRIGGER_PX = 320; // near the top: load the next older page silently
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -21,9 +20,7 @@ export function follow(
     put = -1; // WebKit keeps whole points, so `y` carries the fraction
   let curTop = -1,
     curBottom = -1;
-  let insetFrame = 0,
-    insetUntil = 0,
-    insetActive = false;
+  let lastPadding = 0;
   let suspended = false,
     snapWindowUntil = 0,
     instantInsetsUntil = 0;
@@ -61,7 +58,6 @@ export function follow(
   const restoreAnchor = () => {
     if (on && !selecting()) {
       snap = false;
-      cancelInset();
       pinEnd();
       settle(false);
       return;
@@ -117,15 +113,10 @@ export function follow(
     box.scrollTop = y;
     put = box.scrollTop;
     last = read();
-    if (y < to && !insetActive) frame = requestAnimationFrame(glide);
+    if (y < to) frame = requestAnimationFrame(glide);
   };
   const chase = () => {
     if (suspended) return;
-    // While the dock insets transition, stepInset alone rides the curve with the bottom.
-    if (insetActive && !still.matches) {
-      settle();
-      return;
-    }
     if (snap || still.matches || performance.now() < snapWindowUntil) {
       snap = false;
       pinEnd();
@@ -136,38 +127,10 @@ export function follow(
     }
   };
 
-  const stepInset = (now: number) => {
-    insetFrame = 0;
-    if (suspended) {
-      insetActive = false;
-      return;
-    }
-    if (on && !selecting()) {
-      // Ride along with the CSS padding curve itself, so the last message moves with the dock.
-      box.scrollTop = Math.max(0, box.scrollHeight - box.clientHeight);
-      put = box.scrollTop;
-      last = read();
-    }
-    if (now < insetUntil) insetFrame = requestAnimationFrame(stepInset);
-    else insetActive = false;
-  };
-  const cancelInset = () => {
-    insetActive = false;
-    if (insetFrame) {
-      cancelAnimationFrame(insetFrame);
-      insetFrame = 0;
-    }
-  };
-
   const onScroll = () => {
     if (suspended) return;
     const now = read(),
       resized = now.height !== last.height || now.view !== last.view;
-    if (insetActive && Math.abs(now.top - put) < 1) {
-      last = now;
-      settle();
-      return;
-    }
     const upward = !resized && now.top < last.top;
     if (on && upward && now.gap > 4) on = false;
     else if (!on && now.gap <= 4 && now.gap <= last.gap) on = true;
@@ -184,37 +147,36 @@ export function follow(
     on = false; // leave before the next frame can pull back
     settle();
   };
-  const size = new ResizeObserver(() => {
+  const size = new ResizeObserver((entries) => {
     if (suspended) {
       if (box.clientWidth !== lastWidth) layoutDirty = true;
       last = read();
       return;
     }
-    const widthChanged = box.clientWidth !== lastWidth;
-    if (widthChanged) {
+    // The stream's content box excludes the composer padding. Its border box follows the actual
+    // CSS curve, even when a width change or a suspended frame interrupts the transition.
+    const measured = entries.find((entry) => entry.target === stream);
+    const padding = measured ? measured.borderBoxSize[0]!.blockSize - measured.contentRect.height : lastPadding;
+    const dockMoved = padding !== lastPadding;
+    lastPadding = padding;
+    if (box.clientWidth !== lastWidth) {
       lastWidth = box.clientWidth;
       layoutDirty = false;
       restoreAnchor();
       return;
     }
     if (on && selecting()) on = false;
-    if (insetActive && !still.matches) {
-      if (!on && read().gap <= 4) on = true;
-      last = read();
-      settle();
-      return;
-    }
     if (on) {
-      // The input box grew: its share moves at once, only new text glides.
-      box.scrollTop += last.view - box.clientHeight;
-      chase();
+      // The last message rides with the dock and viewport. Only new text needs a separate glide.
+      if (dockMoved || last.view !== box.clientHeight) pinEnd();
+      else chase();
     } else if (read().gap <= 4) on = true;
     settle();
   });
 
   box.addEventListener("scroll", onScroll, { passive: true });
   size.observe(box);
-  size.observe(stream);
+  size.observe(stream, { box: "border-box" });
   return {
     insets: (top: number, bottom: number, forceInstant = false) => {
       const t = Math.max(0, Math.round(top * 2) / 2),
@@ -224,38 +186,31 @@ export function follow(
       curBottom = b;
       if (forceInstant) instantInsetsUntil = performance.now() + SETTLE_WINDOW_MS;
       const style = document.documentElement.style;
-      if (still.matches || forceInstant || performance.now() < instantInsetsUntil) {
+      const instant =
+        suspended || document.hidden || still.matches || forceInstant || performance.now() < instantInsetsUntil;
+      if (instant) {
         // Commit padding without a CSS transition and pin the end at once, so the first visible frame
         // never animates from default insets to measured ones.
-        cancelInset();
+        box.style.transition = "none";
         stream.style.transition = "none";
-        style.setProperty("--canvas-inset-top", `${t}px`);
-        style.setProperty("--canvas-inset-bottom", `${b}px`);
+      }
+      style.setProperty("--canvas-inset-top", `${t}px`);
+      style.setProperty("--canvas-inset-bottom", `${b}px`);
+      if (instant) {
         void stream.offsetHeight;
+        box.style.transition = "";
         stream.style.transition = "";
-        if (on && !suspended) {
+        if (on && !suspended && !selecting()) {
           snap = false;
           pinEnd();
         } else last = read();
         settle();
-        return;
       }
-      style.setProperty("--canvas-inset-top", `${t}px`);
-      style.setProperty("--canvas-inset-bottom", `${b}px`);
-      if (suspended) {
-        last = read();
-        settle();
-        return;
-      }
-      insetActive = true;
-      insetUntil = performance.now() + INSET_MS;
-      if (!insetFrame) insetFrame = requestAnimationFrame(stepInset);
     },
     snapToEnd: () => {
       if (suspended) return;
       if (on && !selecting()) {
         snap = false;
-        cancelInset();
         pinEnd();
       } else settle();
     },
@@ -278,28 +233,24 @@ export function follow(
       suspended = true;
       cancelAnimationFrame(frame);
       frame = 0;
-      cancelInset();
     },
     resume: () => {
-      // Wake in place: preserve the exact scroll frame when width/compact did not change;
-      // re-anchor cleanly when resuming in a different window mode (StickyChat <-> Main Window).
+      // Reopening at the same width can still change the composer, viewport height or last row.
+      // Keep a reader's exact position when no rewrap is necessary.
       suspended = false;
-      cancelInset();
-      if (layoutDirty || box.clientWidth !== lastWidth) {
+      if (on || layoutDirty || box.clientWidth !== lastWidth) {
         void stream.offsetHeight;
         lastWidth = box.clientWidth;
         layoutDirty = false;
         restoreAnchor();
         return;
       }
-      last = read();
       settle();
     },
     stop: () => {
       on = false;
       cancelAnimationFrame(frame);
       frame = 0;
-      cancelInset();
       captureAnchor();
     }, // before a strip opens
     wheelBy, // synchronous leave for both precise and discrete wheels
@@ -319,7 +270,6 @@ export function follow(
     dispose: () => {
       suspended = true;
       cancelAnimationFrame(frame);
-      cancelInset();
       size.disconnect();
       box.removeEventListener("scroll", onScroll);
     },

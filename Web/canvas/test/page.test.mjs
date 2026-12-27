@@ -31,6 +31,96 @@ const turns = (n, from = 0) =>
 const gap = (page) => page.$eval("#scroll", (e) => e.scrollHeight - e.clientHeight - e.scrollTop);
 const settle = (page) => page.waitForTimeout(450);
 
+describe("floating chat", () => {
+  const panel = { width: 384, height: 400 };
+  const dock = (bottom) => ({ op: "insets", top: 50, bottom });
+  const park = (hidden) => ({ op: "background", hidden });
+  const open = async (page) => {
+    await page.apply({ op: "reset", rows: turns(8) }, environment("light", { compact: true }), dock(102));
+    await settle(page);
+  };
+  const checkTail = async (page, bottom) => {
+    const [padding, space, width] = await page.evaluate(() => {
+      const stream = document.getElementById("stream");
+      const box = document.getElementById("scroll");
+      return [
+        parseFloat(getComputedStyle(stream).paddingBottom),
+        innerHeight - stream.lastElementChild.getBoundingClientRect().bottom,
+        box.scrollWidth - box.clientWidth,
+      ];
+    });
+    assert.equal(padding, bottom);
+    assert.ok(Math.abs(space - bottom) <= 1, `Last message has ${space}px clear, expected ${bottom}px`);
+    assert.equal(width, 0);
+    assert.ok(Math.abs(await gap(page)) <= 1);
+  };
+
+  on(
+    "a returning panel follows its measured composer and the next reply at the same width",
+    async (page) => {
+      await open(page);
+      await checkTail(page, 102);
+      await page.apply(park(true));
+      await page.apply(dock(190), park(false));
+      await settle(page);
+      await checkTail(page, 190);
+      await page.apply(park(true));
+      await page.apply({ op: "upsert", row: text("new", "Reply while folded") }, dock(238), park(false));
+      await settle(page);
+      await checkTail(page, 238);
+    },
+    panel,
+  );
+
+  on(
+    "resizing during multiline growth keeps the last message above the dock",
+    async (page) => {
+      await open(page);
+      await page.apply(dock(202));
+      const maskDelta = await page.evaluate(() => {
+        const mask = getComputedStyle(document.getElementById("scroll")).getPropertyValue("--fx-fade-bottom-end");
+        const padding = getComputedStyle(document.getElementById("stream")).paddingBottom;
+        return Math.abs(parseFloat(mask) - parseFloat(padding));
+      });
+      assert.ok(maskDelta < 1, "The fade must not cover the last message during growth");
+      await page.setViewportSize({ width: 500, height: 450 });
+      await settle(page);
+      await checkTail(page, 202);
+      await page.apply(dock(102));
+      await page.setViewportSize({ width: 360, height: 360 });
+      await settle(page);
+      await checkTail(page, 102);
+    },
+    panel,
+  );
+
+  on(
+    "composer and queue changes leave a reader in history until Latest",
+    async (page) => {
+      await open(page);
+      const position = () => page.$eval("#scroll", (box) => box.scrollTop);
+      await page.$eval("#scroll", (box) => {
+        box.scrollTop -= 240;
+        box.dispatchEvent(new Event("scroll"));
+      });
+      const before = await position();
+      await page.apply(park(true));
+      await page.apply(dock(150), park(false));
+      await page.apply(dock(238), { op: "upsert", row: text("new", "Incoming reply") });
+      await settle(page);
+      assert.equal(await position(), before);
+      assert.equal((await page.taken("latest")).at(-1).show, true);
+      await page.apply({ op: "latest" });
+      await page.waitForFunction(() => {
+        const box = document.getElementById("scroll");
+        return box.scrollHeight - box.clientHeight - box.scrollTop <= 1;
+      });
+      await checkTail(page, 238);
+    },
+    panel,
+  );
+});
+
 on("Find navigates rendered text without changing the stream, its selection or scrollbars", async (page) => {
   await page.reset([
     user("first", "Prefix a+b test"),

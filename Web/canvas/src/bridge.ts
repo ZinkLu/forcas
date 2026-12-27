@@ -225,13 +225,16 @@ export function apply(m: Batch, tail: Tail) {
   const notify = () => set({ rows: next, waiting, older, theme, said: reset ? "" : said || state.said });
   const { rows } = state;
   const changed = next !== rows || older !== state.older || theme !== state.theme || pictures.size > 0;
+  // An unparked WKWebView can still be occluded while its panel moves on screen. WebKit pauses
+  // animation frames and resize notifications there, so commit and position the pending rows together.
+  const hiddenUpdate = changed && document.hidden && !(nextBackground ?? backgrounded);
   if (reset || target)
     flushSync(notify); // committed in DOM before we position it
   else if (has("prepend") || waiting !== state.waiting) {
     // Older rows arrive above the reader: stop chasing the tail and compensate the scroll offset.
     if (prependRows) tail.stop();
     hold(notify);
-  } else if (nextBackground === false && changed) flushSync(notify);
+  } else if ((nextBackground === false && changed) || hiddenUpdate) flushSync(notify);
   else if (has("remove") || m.ops.some((o) => o.op === "upsert" && folding.has(o.row.kind))) shift(notify);
   else if (changed) notify();
   if (target && "id" in target) {
@@ -250,7 +253,7 @@ export function apply(m: Batch, tail: Tail) {
     } else {
       tail.resume?.();
     }
-  } else if (reset && !target) tail.snapToEnd?.();
+  } else if ((reset || hiddenUpdate) && !target) tail.snapToEnd?.();
   if (layoutChanged && !reset && !target) tail.afterLayoutChange?.();
   if (has("latest")) tail.jump();
   if (!backgrounded) {
