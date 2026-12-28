@@ -4,9 +4,9 @@ import SwiftUI
 /// What the draft's `/`, `$` or `@` can become.
 struct ComposerSuggestions: View {
   static let width: CGFloat = 288
-  let title: String
+  let token: ComposerToken?
   let items: [OrcaComposerCommand]
-  @Binding var highlighted: Int
+  @Binding var highlighted: OrcaComposerCommand.ID?
   let insert: (OrcaComposerCommand) -> Void
   @Environment(\.glassPalette) private var glass
 
@@ -18,10 +18,13 @@ struct ComposerSuggestions: View {
     }
   }
 
-  /// The list grows while the Agent loads. The highlight stays on the row it is on.
-  static func follow(_ index: Int, from old: [OrcaComposerCommand], to new: [OrcaComposerCommand]) -> Int? {
-    guard old.indices.contains(index) else { return nil }
-    return new.firstIndex { $0.id == old[index].id }
+  /// Arrow keys and hover follow a row by identity. The default follows the best available match.
+  static func selection(
+    _ id: OrcaComposerCommand.ID?, in items: [OrcaComposerCommand], for token: ComposerToken?
+  ) -> Int? {
+    if let id, let index = items.firstIndex(where: { $0.isAvailable && $0.id == id }) { return index }
+    guard let token, token.category != .file else { return items.firstIndex(where: \.isAvailable) }
+    return OrcaComposerCatalog.preferred(items, query: token.query)
   }
 
   static func icon(for command: OrcaComposerCommand) -> String {
@@ -42,7 +45,7 @@ struct ComposerSuggestions: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      ComposerPanelTitle(text: title)
+      ComposerPanelTitle(text: Self.title(token))
       if items.isEmpty {
         ComposerPanelNote(text: "Loading…", isLoading: true)
       } else {
@@ -52,21 +55,23 @@ struct ComposerSuggestions: View {
   }
 
   private var rows: some View {
-    ScrollViewReader { proxy in
+    let selectedID = Self.selection(highlighted, in: items, for: token).map { items[$0].id }
+    return ScrollViewReader { proxy in
       ScrollView {
         LazyVStack(spacing: 0) {
-          ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+          // A position can refer to a different command on every keystroke.
+          ForEach(items) { item in
             Button {
               insert(item)
             } label: {
-              row(item, isHighlighted: index == highlighted)
+              row(item, isHighlighted: item.id == selectedID)
             }.composerControl(disabled: 0.45).disabled(!item.isAvailable)
               .help(item.unavailableReason ?? item.description ?? "")
-              .onHover { if $0, item.isAvailable { highlighted = index } }.id(index)
+              .onHover { if $0, item.isAvailable { highlighted = item.id } }
           }
         }
       }.scrollIndicators(.never, axes: [.vertical, .horizontal])
-        .onChange(of: highlighted) { proxy.scrollTo(highlighted) }
+        .onChange(of: selectedID, initial: true) { if let selectedID { proxy.scrollTo(selectedID) } }
     }.frame(height: CGFloat(min(6, items.count) * 28))
   }
 

@@ -14,7 +14,8 @@ public struct ChatComposer: View {
   @State private var token: ComposerToken?
   @State private var dismissed: ComposerToken?
   @State private var files: [OrcaComposerCommand] = []
-  @State private var highlighted = 0
+  /// Only an explicit pick overrides the current best match as commands arrive.
+  @State private var highlighted: OrcaComposerCommand.ID?
   @State private var menu: ComposerMenu?
   @State private var hover: ComposerMenu?
   @State private var contextPreview = false
@@ -61,12 +62,6 @@ public struct ChatComposer: View {
     if menu != nil { return contextPreview ? nil : .menu }
     if state.pastChats != nil { return .pastChats }
     return suggestions.isEmpty && !awaitsCommands ? nil : .list
-  }
-
-  /// The best match, which can be a skill below every command.
-  private func preferredRow(for token: ComposerToken?) -> Int {
-    guard let token, token.category != .file else { return 0 }
-    return OrcaComposerCatalog.preferred(token.filter(state.commands), query: token.query) ?? 0
   }
 
   public init(text: Binding<String>, state: ChatComposerState, actions: ChatComposerActions = .init()) {
@@ -116,7 +111,7 @@ public struct ChatComposer: View {
         if token != next {
           token = next
           files = []
-          highlighted = preferredRow(for: next)
+          highlighted = nil
           dismissed = nil
         }
       }, onKey: handleKey,
@@ -205,12 +200,6 @@ public struct ChatComposer: View {
         guard hidden else { return }
         if hover == .context { hover = nil }
         if menu == .context { close() }
-      }
-      .onChange(of: state.commands) { old, new in
-        guard let token, token.category != .file else { return }
-        highlighted =
-          ComposerSuggestions.follow(highlighted, from: token.filter(old), to: token.filter(new))
-          ?? preferredRow(for: token)
       }
       .onChange(of: state.pastChats == nil) { pastChat = nil }
       .task(id: menu == .harness) { if menu == .harness { await actions.openHarness() } }
@@ -329,12 +318,9 @@ public struct ChatComposer: View {
         PastChatsPanel(chats: chats, highlighted: $pastChat, actions: actions, open: openPastChat)
           .transition(popupTransition)
       } else if !suggestions.isEmpty || awaitsCommands {
-        ComposerSuggestions(
-          title: ComposerSuggestions.title(candidate), items: suggestions, highlighted: $highlighted,
-          insert: insert
-        )
-        .background { ComposerEventRegion(outside: dismissAll) }
-        .transition(popupTransition)
+        ComposerSuggestions(token: candidate, items: suggestions, highlighted: $highlighted, insert: insert)
+          .background { ComposerEventRegion(outside: dismissAll) }
+          .transition(popupTransition)
       }
     }.frame(maxWidth: .infinity, alignment: .leading)
       .fixedSize(horizontal: false, vertical: true)
@@ -366,12 +352,15 @@ public struct ChatComposer: View {
       return true
     case .up, .down:
       guard !choices.isEmpty else { return false }
-      highlighted =
-        OrcaComposerCatalog.step(from: highlighted, by: key == .up ? -1 : 1, in: choices) ?? highlighted
+      let current = ComposerSuggestions.selection(highlighted, in: choices, for: candidate)
+      if let next = OrcaComposerCatalog.step(from: current, by: key == .up ? -1 : 1, in: choices) {
+        highlighted = choices[next].id
+      }
       return true
     case .tab where !choices.isEmpty, .submit(command: false) where !choices.isEmpty:
-      guard choices.indices.contains(highlighted) else { return false }
-      insert(choices[highlighted])
+      if let current = ComposerSuggestions.selection(highlighted, in: choices, for: candidate) {
+        insert(choices[current])
+      }
       return true
     case .tab: return false
     case .submit(let command):
