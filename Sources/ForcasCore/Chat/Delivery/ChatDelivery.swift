@@ -202,6 +202,7 @@ extension ForcasStore {
         if repeats { chatItems.removeAll { $0.id == tempID && $0.revision == -1 } }
         chatItems.append(echo)
       }
+      draft.localSendID = UUID()
       handedOff = true
       let reply = try await client.call(method: "agentSession.send", params: params, timeoutSeconds: 15)
       if draft.observedOperation == operation { return draft.dispatchConfirmed }

@@ -94,6 +94,129 @@ describe("floating chat", () => {
     panel,
   );
 
+  const scrollUp = (page, pixels) =>
+    page.$eval(
+      "#scroll",
+      (box, dy) => {
+        box.scrollTop -= dy;
+        box.dispatchEvent(new Event("scroll"));
+      },
+      pixels,
+    );
+  const send = async (page, ...ops) => {
+    await page.apply(...ops, { op: "upsert", row: user("echo", "Send now") }, { op: "latest" });
+    await page.waitForFunction(
+      () => {
+        const box = document.getElementById("scroll");
+        return box.scrollHeight - box.clientHeight - box.scrollTop <= 1;
+      },
+      null,
+      { timeout: 2500 },
+    );
+    await checkTail(page, 102);
+    await page.apply({ op: "upsert", row: text("reply", "Streaming", { streaming: true }) });
+    await settle(page);
+    await checkTail(page, 102);
+  };
+  for (const pixels of [240, 20]) {
+    on(
+      `sending resumes follow from ${pixels}px above the end only once`,
+      async (page) => {
+        await open(page);
+        await scrollUp(page, pixels);
+        assert.equal(await gap(page), pixels);
+        assert.equal(
+          (await page.taken("latest")).some((event) => event.show),
+          pixels > 48,
+        );
+        await send(page);
+        await scrollUp(page, 160);
+        const at = await page.$eval("#scroll", (box) => box.scrollTop);
+        await page.apply({ op: "append", id: "reply", base: 9, text: " more".repeat(100) });
+        await settle(page);
+        assert.equal(await page.$eval("#scroll", (box) => box.scrollTop), at);
+      },
+      panel,
+    );
+  }
+  on(
+    "sending after expanding a card restores follow",
+    async (page) => {
+      await open(page);
+      await page.apply({ op: "upsert", row: stack("tools") });
+      await settle(page);
+      await page.locator("[data-id=tools] > button[aria-expanded]").click();
+      await settle(page);
+      assert.ok((await gap(page)) > 48);
+      await send(page);
+    },
+    panel,
+  );
+  on(
+    "sending clears a lingering selection and survives a late history page",
+    async (page) => {
+      await open(page);
+      await page.evaluate(() => getSelection().selectAllChildren(document.querySelector("[data-id=a7]")));
+      assert.ok(await page.evaluate(() => getSelection().toString()));
+      await send(page, { op: "prepend", rows: turns(1, 30), older: true });
+      assert.ok(await page.evaluate(() => getSelection().isCollapsed));
+      await page.apply({ op: "prepend", rows: turns(2, 31), older: false });
+      await settle(page);
+      await page.apply({ op: "append", id: "reply", base: 9, text: " more".repeat(100) });
+      await settle(page);
+      await checkTail(page, 102);
+    },
+    panel,
+  );
+  on(
+    "a late page during a send glide cannot stop follow or replay Latest",
+    async (page) => {
+      await open(page);
+      await scrollUp(page, 340);
+      await page.apply({ op: "upsert", row: user("echo") }, { op: "latest" });
+      await page.apply({ op: "prepend", rows: turns(13, 30), older: false });
+      await page.waitForFunction(() => document.querySelectorAll("[data-id]").length === 43);
+      await page.waitForFunction(() => {
+        const box = document.getElementById("scroll");
+        return box.scrollHeight - box.clientHeight - box.scrollTop <= 1;
+      });
+      await checkTail(page, 102);
+      await scrollUp(page, 180);
+      const before = await gap(page);
+      await page.apply({ op: "prepend", rows: turns(1, 60), older: false });
+      await settle(page);
+      assert.equal(await gap(page), before);
+    },
+    panel,
+  );
+  on(
+    "sending while Find is moving cancels the old scroll",
+    async (page) => {
+      await open(page);
+      await page.addScriptTag({ url: new URL("find.js", page.url()).href });
+      await page.evaluate(() => {
+        window.webkit.messageHandlers.forcasFind = { postMessage() {} };
+        window.forcasFind("Answer", 0, 1);
+        window.forcasFind("Answer", -1, 2);
+      });
+      await send(page);
+    },
+    panel,
+  );
+  on(
+    "a long send stays above the shrinking composer after the bubble folds",
+    async (page) => {
+      await open(page);
+      await page.apply(dock(190));
+      await settle(page);
+      await page.apply({ op: "upsert", row: user("long", "Line\n".repeat(100)) }, dock(102), { op: "latest" });
+      await settle(page);
+      await checkTail(page, 102);
+      assert.ok(await page.getByRole("button", { name: "Show More" }).isVisible());
+    },
+    panel,
+  );
+
   on(
     "composer and queue changes leave a reader in history until Latest",
     async (page) => {
@@ -261,7 +384,7 @@ describe("messages from Swift", { concurrency: 6 }, () => {
           kind: "user",
           id: "reply-1",
           itemReply: { number: 42, title: "Clean dead code" },
-          text: "Proceed? → Yes, ship it",
+          text: "Proceed? → Yes, ship it\nWhen? → Today\nWhy? →",
         },
       ],
       { open: ["activity:fail-auto", "note-1"] },
@@ -280,7 +403,16 @@ describe("messages from Swift", { concurrency: 6 }, () => {
     assert.match(await page.innerText("[data-id=mail-1]"), /Build green\./);
     // Structured itemReply user bubble renders Answered context link and Q->A pairs.
     assert.match(await page.innerText("[data-id=reply-1]"), /Answered ·\s*Clean dead code/);
-    assert.match(await page.innerText("[data-id=reply-1]"), /Yes, ship it/);
+    const reply = await page.innerText("[data-id=reply-1]");
+    assert.match(reply, /Yes, ship it/);
+    assert.match(reply, /Today/);
+    assert.doesNotMatch(reply, /Why/);
+    await page.locator('[data-id=reply-1] [title="Go to item #42"]').click();
+    assert.ok(await page.$("[data-id=note-1][data-flash]"));
+    assert.deepEqual(await page.taken("openLink"), []);
+    await page.apply({ op: "remove", id: "note-1" });
+    await page.locator('[data-id=reply-1] [title="Go to item #42"]').click();
+    assert.deepEqual(await page.taken("openLink"), [{ action: "openLink", url: "item:42" }]);
   });
   on("repeated item updates in one activity run show only the newest card per item when collapsed", async (page) => {
     await page.reset([

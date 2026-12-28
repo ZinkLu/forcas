@@ -126,9 +126,16 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
       ]
     }
     guard let source = item.detail.agentSource else { return [] }
+    let containsItemMail = source.mail?.messages.contains(where: { $0.from == "orca:items" }) == true
     let text: String
     if case .userMessage(let value) = item.kind {
-      text = value
+      // Display fragments can lose [Image #n] markers. Item mail offsets always refer to
+      // the original text block, including the markers in attachment instructions.
+      if containsItemMail, item.detail.textBlocks.count == 1 {
+        text = item.detail.textBlocks.first?["text"]?.stringValue ?? value
+      } else {
+        text = value
+      }
     } else if let card = item.card, card.name == "mail", let detail = card.detail {
       text = detail
     } else {
@@ -144,7 +151,7 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
         guard let range = member.content, range.subject.lowerBound >= end,
           let fields = range.fields(in: text, shortened: shortened)
         else {
-          if shortened && !parts.isEmpty { return parts }
+          if shortened && !parts.isEmpty && !containsItemMail { return parts }
           parts = []
           break
         }
@@ -205,6 +212,9 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
       taskDispatch = nil
     }
     let task = taskDispatch != nil
+    let singleItemMail =
+      (source.isBotItemMail && source.mail?.messages.count == 1)
+      || (source.orchestration == nil && sender?.party?.address == "orca:items")
     let resolvedAgent =
       sender?.agent ?? source.senders.compactMap(\.agent).first ?? worker?.agent
       ?? taskDispatch.flatMap { dispatchAgents[$0] }
@@ -218,8 +228,9 @@ struct AgentMessagePart: Identifiable, Equatable, Sendable {
         link: sender?.party.flatMap {
           WorkerLink(address: $0.address, messageIds: source.mail?.messages.map(\.messageId) ?? [])
         },
-        report: nil, reportName: nil, shortened: shortened, ownerSourced: nil,
-        isItemMail: source.isBotItemMail)
+        report: nil, reportName: nil, shortened: shortened,
+        ownerSourced: singleItemMail ? source.mail?.messages.first?.explicitOwnerSourced : nil,
+        isItemMail: singleItemMail)
     ]
   }
 

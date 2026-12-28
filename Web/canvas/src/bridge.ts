@@ -78,6 +78,7 @@ export function loadOlderAtTop() {
   lastOlderAttemptAt = Date.now();
   set({ older: "loading" });
   post({ action: "loadOlder", session });
+  return true;
 }
 
 /** How many rows stand before the last `turns` turns. */
@@ -134,6 +135,7 @@ type Tail = {
   suspend?(): void;
   resume?(): void;
   snapToEnd?(): void;
+  beforePrepend?(): void;
   beforeLayoutChange?(): void;
   afterLayoutChange?(): void;
 };
@@ -154,7 +156,7 @@ export function apply(m: Batch, tail: Tail) {
   let inset: { top: number; bottom: number } | undefined;
   let nextBackground: boolean | undefined;
   let layoutChanged = false;
-  let prependRows = false;
+  const latest = has("latest");
   const pictures = new Map<string, Asset>();
   for (const o of m.ops) {
     if (o.op === "reset") {
@@ -162,7 +164,6 @@ export function apply(m: Batch, tail: Tail) {
       waiting = before(next);
       older = o.older ? "more" : "none";
     } else if (o.op === "prepend") {
-      if (o.rows.length) prependRows = true;
       next = [...o.rows, ...next];
       waiting = waiting ? waiting + o.rows.length : before(next, o.rows.length);
       older = o.failed ? "failed" : o.older ? "more" : "none";
@@ -228,11 +229,12 @@ export function apply(m: Batch, tail: Tail) {
   // An unparked WKWebView can still be occluded while its panel moves on screen. WebKit pauses
   // animation frames and resize notifications there, so commit and position the pending rows together.
   const hiddenUpdate = changed && document.hidden && !(nextBackground ?? backgrounded);
-  if (reset || target)
+  if (reset || target || latest)
     flushSync(notify); // committed in DOM before we position it
   else if (has("prepend") || waiting !== state.waiting) {
-    // Older rows arrive above the reader: stop chasing the tail and compensate the scroll offset.
-    if (prependRows) tail.stop();
+    // Compensate history without changing intent. The reader may have sent a message
+    // or returned to the end since requesting this page.
+    tail.beforePrepend?.();
     hold(notify);
   } else if ((nextBackground === false && changed) || hiddenUpdate) flushSync(notify);
   else if (has("remove") || m.ops.some((o) => o.op === "upsert" && folding.has(o.row.kind))) shift(notify);
@@ -255,7 +257,7 @@ export function apply(m: Batch, tail: Tail) {
     }
   } else if ((reset || hiddenUpdate) && !target) tail.snapToEnd?.();
   if (layoutChanged && !reset && !target) tail.afterLayoutChange?.();
-  if (has("latest")) tail.jump();
+  if (latest) tail.jump();
   if (!backgrounded) {
     fill();
     const atSession = session,

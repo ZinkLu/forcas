@@ -675,14 +675,14 @@ final class CanvasBridgeContractTests: XCTestCase {
         OwnerItemReply(number: 13, title: "Review PR", text: "Looks good to merge")
       ])
 
-    // Unresumed comment must be ignored.
+    // An owner can also comment without changing the status.
     let unresumed = """
       Your owner changed item 13 "Review PR":
       - item 13 "Review PR": commented: <<<
       Just a note
       >>>
       """
-    XCTAssertEqual(OwnerItemReply.parse(text: unresumed), [])
+    XCTAssertEqual(OwnerItemReply.parse(text: unresumed).first?.text, "Just a note")
 
     // Explicit ownerSourced: false or non-orca:items address must be rejected.
     XCTAssertEqual(
@@ -711,6 +711,89 @@ final class CanvasBridgeContractTests: XCTestCase {
     XCTAssertEqual(projection.rows[0].fields["text"], "Keep >>> literal inside answer")
     XCTAssertEqual(projection.rows[1].id, "r-mail")
     XCTAssertEqual(projection.rows[1].fields["itemReply"]?["number"], 13)
+  }
+
+  func testItemMailAttributionImagesAndFallback() throws {
+    func project(_ body: String, owner: Bool, image: Bool = false, offsets: Bool = true) throws -> [CanvasRow]
+    {
+      let subject = "Update"
+      let text = subject + "\n" + body
+      var blocks: [JSONValue] = [["type": "text", "text": .string(text)]]
+      if image { blocks.append(["type": "image-ref", "path": "example.png", "alt": "Example"]) }
+      let content: JSONValue = [
+        "subject": [0, 6], "body": [7, .int(Int64(text.utf16.count))]
+      ]
+      let mail = try item(
+        "mail",
+        [
+          "kind": "message", "role": "user", "blocks": .array(blocks),
+          "from": [
+            "kind": "agent", "senders": [["name": "Items", "party": ["address": "orca:items"]]],
+            "orchestration": [
+              "message": "mail-notice", "mailbox": "orca_session_id:other",
+              "messages": [
+                [
+                  "messageId": "m", "runId": "r", "from": "orca:items", "ownerSourced": .bool(owner),
+                  "content": offsets ? content : .null
+                ]
+              ]
+            ]
+          ]
+        ])
+      let parts = mail.fragments
+      return CanvasProjection(
+        .init(
+          segments: ActivitySegment.segments(parts, working: false), rows: parts.map { ChatRow(item: $0) },
+          turn: .init(working: false), heads: [:], queue: .init([], transcript: true),
+          queueActions: .init(), callbacks: .init())
+      ).rows
+    }
+
+    let answer = """
+      Alice changed item 3 "Test":
+      - item 3 "Test": answered your question e5 (event e6):
+      The question:
+      <<<
+      Where?
+      >>>
+      The answer:
+      <<<
+      Here 📷 [Image #1]
+      >>>
+        [Orca: they attached an image, sent with this message. If you can't see it, open with your image tool: [Image #1] "example.png"]
+      - item 3 "Test": moved it to In progress (event e7)
+      """
+    let bubble = try XCTUnwrap(project(answer, owner: true, image: true).first)
+    XCTAssertEqual(bubble.kind, "user")
+    XCTAssertEqual(bubble.fields["text"], "Here 📷")
+    XCTAssertEqual(bubble.fields["itemReply"]?["number"], 3)
+    XCTAssertEqual(bubble.fields["images"]?.arrayValue?.count, 1)
+    let mixed = answer + "\n- item 4 \"Next\": commented (event e9):\n<<<\nSecond\n>>>"
+    let replies = try project(mixed, owner: true, image: true)
+    XCTAssertEqual(replies.map { $0.fields["text"] }, ["Here 📷", "Second"])
+    XCTAssertEqual(replies.first?.fields["images"]?.arrayValue?.count, 1)
+    XCTAssertNil(replies.last?.fields["images"])
+    let comment = """
+      Your other chat changed item 3 "Test":
+      - item 3 "Test": commented (event e8):
+      <<<
+      A comment
+      >>>
+      """
+    let unknown = answer.replacingOccurrences(of: "The answer:", with: "New format:")
+    for (mail, owner) in [(comment, false), (unknown, true), (answer + "\n" + unknown, true)] {
+      let fallback = try XCTUnwrap(project(mail, owner: owner).first)
+      XCTAssertEqual(fallback.kind, "report")
+      XCTAssertEqual(fallback.fields["text"], .string(mail))
+    }
+    let other = answer.replacingOccurrences(of: "Alice", with: "Your owner")
+    XCTAssertEqual(try project(other, owner: false, offsets: false).first?.kind, "report")
+    let status = """
+      Your owner changed item 3 "Test":
+      - item 3 "Test": moved it to In progress (event e7)
+      - item 3 "Test": canceled it (event e9)
+      """
+    XCTAssertTrue(try project(status, owner: true).isEmpty)
   }
 
   func testCardSemanticNamesAndStructuredEntriesAreEmitted() throws {
