@@ -1,18 +1,18 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "controls/action-button.elyx" as buttons
-import "controls/glass.elyx" as glass
 import "controls/file-icon.elyx" as files
 import "blocks/bot-items-drawer.elyx" as items
 import "resources/assets/check.svg" as check
 import "resources/assets/claude.svg" as claude
 import "resources/assets/git-pr.svg" as pullRequest
 import "resources/assets/chat-bubble.svg" as chatBubble
-import "resources/assets/arrow-left.svg" as arrow
 import "resources/assets/codex.svg" as codex
 import "resources/assets/edit.svg" as pencil
 import "controls/text.elyx" as t
 import "resources/assets/external-open.svg" as openOrca
+import "controls/header-group.elyx" as headers
+import "resources/assets/chevron-down.svg" as chevronDown
 
 // One linked thing, 24 pt high. A click opens it: a worker in the center pane, a file from the local cache,
 // a pull request in the browser, or a linked Bot chat. Only a worker carries a state mark.
@@ -60,7 +60,7 @@ export itemLinkDone = frame : itemLink {
 
   @with-variant(items.itemMarkDone)
   state {
-    glyph {
+    items.itemMarkWaiting.glyph {
       fill[0].color: c.ink.secondary
     }
   }
@@ -539,30 +539,11 @@ export rightDrawerItemProgress = frame {
     padding: [0px, 12px],
     children: [back, gap, status],
 
-    back = frame {
+    back = frame : headers.headerPill {
       meta: {help: "Back to Items", key: "Esc"},
-      height: l.size.icon-button,
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      corner-radius: l.radius.pill,
-      padding: [0px, 10px, 0px, 8px],
-      children: [lens, glyph, label],
+      padding-right: 10px,
 
-      lens = frame : glass.controlLens {
-        left: 0px,
-        top: 0px,
-        width: 100%,
-        height: 100%,
-        ignore-stack: .true
-      }
-
-      glyph = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: arrow
-      }
-
-      label = text : t.labelMedium {
+      label {
         contents: "Items"
       }
     }
@@ -574,9 +555,13 @@ export rightDrawerItemProgress = frame {
 
     status = frame : items.itemPillProgress {
       meta: {click: "Open custom status picker popover"},
+      overrides: [insert(chevron, after = items.itemPill.label)],
 
-      chevron {
-        display: .visible
+      chevron = asset {
+        width: 10px,
+        height: 10px,
+        fill: c.ink.secondary,
+        contents: chevronDown
       }
     }
   }

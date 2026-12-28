@@ -1,13 +1,10 @@
 import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
-import "tokens/numbers.elyx" as numTokens
-import "tokens/fonts.elyx" as fontTokens
 import "controls/status-dot.elyx" as dots
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
 import "resources/assets/antigravity.svg" as antigravityIcon
 import "resources/assets/bot.svg" as botIcon
-import "controls/glass.elyx" as glass
 import "controls/text.elyx" as t
 
 // Counts, hosts, usage and shortcuts share a 16 pt label with 10 pt figures.
@@ -170,6 +167,7 @@ export railBadgeUnread = frame : railBadge {
 
 // A real hole in the avatar, never a painted disc. It erases only the avatar's own
 // offscreen group, so the glass behind shows through around the mark.
+// Holes are 12, 10 and 8 pt around the 8, 6 and 4.5 pt marks, on 20, 18 and 16 pt avatars alike.
 @variants(knockoutNeedsYou, knockoutUnread)
 export knockoutCutout = shape {
   meta: {
@@ -287,7 +285,7 @@ export avatarTileTeal = frame : avatarTile {
 // One avatar for Bots, projects and hosts in every density. Swap the whole variant so the
 // mark and its cutout always change together. The mark describes the item's own conversation.
 // Without a mark there is neither a slot nor a cutout.
-@variants(avatarWorking, avatarNeedsYou, avatarUnread, avatarRail, avatarNotch)
+@variants(avatarWorking, avatarNeedsYou, avatarRail, avatarNotch)
 export avatar = frame {
   meta: {
     code: "Sources/Forcas/Components/Glyph.swift#Avatar",
@@ -345,26 +343,6 @@ export avatarNeedsYou = frame : avatar {
   cutout = shape : knockoutNeedsYou {
     left: 13px,
     top: 13px
-  }
-}
-
-export avatarUnread = frame : avatar {
-  left: 768px,
-  top: 600px,
-  overrides: [insert(statusPip, after = avatar.avatarBg)],
-
-  avatarBg {
-    overrides: [insert(cutout, after = avatarTile.leadingIcon)]
-  }
-
-  statusPip = frame : railBadgeUnread {
-    left: 14px,
-    top: 14px
-  }
-
-  cutout = shape : knockoutUnread {
-    left: 14px,
-    top: 14px
   }
 }
 
@@ -501,171 +479,5 @@ export avatarNotchUnread = frame : avatarNotch {
   cutout = shape : knockoutUnread {
     left: 10px,
     top: 10px
-  }
-}
-
-// Check every mark on neutral, tinted, dark and light avatars. The glass must show through each cutout.
-avatarCutouts = frame {
-  doc: "20, 18 and 16 pt avatars over sidebar glass. Cutouts are 12, 10 and 8 pt around the 8, 6 and 4.5 pt marks.",
-  left: 1160px,
-  top: 40px,
-  width: 280px,
-  height: 160px,
-  fill: {
-    linear-gradient: {
-      angle: 135deg,
-      stops: [
-        stop(0%, colorTokens.avatar.indigo),
-        stop(52%, colorTokens.avatar.plum),
-        stop(100%, colorTokens.avatar.teal)
-      ]
-    }
-  },
-  corner-radius: lengthTokens.radius.card,
-  overflow: .clip,
-  children: [backing, samples],
-
-  backing = frame : glass.sidebarLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
-
-  samples = frame {
-    left: 20px,
-    top: 20px,
-    layout: {stack: {direction: .column, item-gap: 24px}},
-    children: [expanded, compact, notch],
-
-    expanded = frame {
-      height: 24px,
-      layout: {stack: {align-items: .center, item-gap: 24px}},
-      children: [neutral, tinted, deep, plum, pale, teal],
-
-      neutral = frame : avatarWorking {}
-
-      tinted = frame : avatarWorking {
-        @with-variant(avatarTileIndigo)
-        avatarBg {}
-      }
-
-      deep = frame : avatarNeedsYou {
-        avatarBg {
-          fill[0].color: colorTokens.surface.notch-bg,
-
-          leadingIcon {
-            fill[0].color: colorTokens.primary.white
-          }
-        }
-      }
-
-      plum = frame : avatarNeedsYou {
-        @with-variant(avatarTilePlum)
-        avatarBg {}
-      }
-
-      pale = frame : avatarUnread {
-        avatarBg {
-          fill[0].color: colorTokens.primary.white,
-
-          leadingIcon {
-            fill[0].color: colorTokens.surface.notch-bg
-          }
-        }
-      }
-
-      teal = frame : avatarUnread {
-        @with-variant(avatarTileTeal)
-        avatarBg {}
-      }
-    }
-
-    compact = frame {
-      height: 24px,
-      layout: {stack: {align-items: .center, item-gap: 24px}},
-      children: [neutral, tinted, deep, plum, pale, teal],
-
-      neutral = frame : avatarRailWorking {}
-
-      tinted = frame : avatarRailWorking {
-        @with-variant(avatarTileIndigo)
-        avatarBg {}
-      }
-
-      deep = frame : avatarRailNeedsYou {
-        avatarBg {
-          fill[0].color: colorTokens.surface.notch-bg,
-
-          leadingIcon {
-            fill[0].color: colorTokens.primary.white
-          }
-        }
-      }
-
-      plum = frame : avatarRailNeedsYou {
-        @with-variant(avatarTilePlum)
-        avatarBg {}
-      }
-
-      pale = frame : avatarRailUnread {
-        avatarBg {
-          fill[0].color: colorTokens.primary.white,
-
-          leadingIcon {
-            fill[0].color: colorTokens.surface.notch-bg
-          }
-        }
-      }
-
-      teal = frame : avatarRailUnread {
-        @with-variant(avatarTileTeal)
-        avatarBg {}
-      }
-    }
-
-    notch = frame {
-      height: 24px,
-      layout: {stack: {align-items: .center, item-gap: 24px}},
-      children: [neutral, tinted, deep, plum, pale, teal],
-
-      neutral = frame : avatarNotchWorking {}
-
-      tinted = frame : avatarNotchWorking {
-        @with-variant(avatarTileIndigo)
-        avatarBg {}
-      }
-
-      deep = frame : avatarNotchNeedsYou {
-        avatarBg {
-          fill[0].color: colorTokens.surface.notch-bg,
-
-          leadingIcon {
-            fill[0].color: colorTokens.primary.white
-          }
-        }
-      }
-
-      plum = frame : avatarNotchNeedsYou {
-        @with-variant(avatarTilePlum)
-        avatarBg {}
-      }
-
-      pale = frame : avatarNotchUnread {
-        avatarBg {
-          fill[0].color: colorTokens.primary.white,
-
-          leadingIcon {
-            fill[0].color: colorTokens.surface.notch-bg
-          }
-        }
-      }
-
-      teal = frame : avatarNotchUnread {
-        @with-variant(avatarTileTeal)
-        avatarBg {}
-      }
-    }
   }
 }

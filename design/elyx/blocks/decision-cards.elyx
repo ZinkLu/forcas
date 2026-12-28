@@ -259,17 +259,7 @@ export decisionCard = frame {
     children: [o1, o2, o3, reply],
 
     o1 = frame : decisionOption {
-      width: 100%,
-
-      words {
-        label {
-          contents: "Scroll fix only"
-        }
-
-        detail {
-          contents: "48 tests pass"
-        }
-      }
+      width: 100%
     }
 
     o2 = frame : decisionOption {
@@ -892,11 +882,7 @@ export approvalCard = frame : decisionCard {
   }
 
   deny = frame : buttons.secondaryButtonSmall {
-    width: 64px,
-
-    label {
-      contents: "Deny"
-    }
+    width: 64px
   }
 
   never = frame : buttons.secondaryButtonSmall {

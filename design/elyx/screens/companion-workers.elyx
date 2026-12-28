@@ -140,7 +140,6 @@ export companionWorkers = frame : main.companionChat {
 
   reply = frame : messages.assistantMessageRow {
     overrides: [remove(messages.assistantMessageRow.detail)],
-    width: 564px,
 
     summary {
       contents: "Mira is testing scroll restoration. Atlas and Reed are checking timing and focus."
@@ -148,8 +147,6 @@ export companionWorkers = frame : main.companionChat {
   }
 
   receipt = frame : messages.turnReceipt {
-    width: 564px,
-
     result {
       contents: "Completed in 18s · 14:31"
     }
@@ -275,8 +272,6 @@ export companionWorkerView = frame : main.companionChat {
   }
 
   reply = frame : messages.assistantMessageRow {
-    width: 564px,
-
     detail {
       display: .none
     }
@@ -349,8 +344,6 @@ export companionWorkerViewDone = frame : companionWorkerView {
   }
 
   receipt = frame : messages.turnReceipt {
-    width: 564px,
-
     result {
       contents: "Completed in 4m 2s · 14:38"
     }
@@ -418,8 +411,6 @@ export companionWorkerViewReadOnly = frame : companionWorkerView {
   }
 
   receipt = frame : messages.turnReceipt {
-    width: 564px,
-
     result {
       contents: "Completed in 6m 20s · 14:36"
     }
@@ -588,7 +579,6 @@ export companionWorkerFailed = frame : companionWorkersCleared {
   }
 
   failure = frame : messages.workerCallbackBlocked {
-    doc: .nil,
     meta: {card: "worker-report", dispatchId: "release", state: "failed"},
     width: 100%,
 
@@ -991,7 +981,6 @@ export companionIrisQuestion = frame : companionWorkerView {
   }
 
   question = frame : cards.askQuestionFreeText {
-    doc: .nil,
     width: 100%,
 
     footer {
@@ -1089,7 +1078,6 @@ export protocolMailWaiting = frame : companionWorkersCleared {
   }
 
   mail = frame : messages.agentMailWaiting {
-    doc: .nil,
     width: 100%
   }
 

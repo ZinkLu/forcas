@@ -125,10 +125,6 @@ export sidebarTabs = frame {
     width: 100%,
     height: 100%,
 
-    ico {
-      contents: repoIcon
-    }
-
     lbl {
       contents: "Projects"
     }
@@ -222,7 +218,6 @@ export sidebarFooter = frame {
 
     usageViewport = frame : glass.controlLens {
       width: .auto,
-      height: lengthTokens.size.icon-button,
       min-width: 48px,
       max-width: 144px,
       layout: {stack: {align-items: .stretch}},
@@ -510,16 +505,12 @@ export sidebarBots = frame {
             width: 100%,
 
             chatTitle {
-              contents: "Forcas v2 protocol"
+              contents: "Transcript speed"
             }
           }
 
           chat2 = frame : subrows.botChatRowUnread {
-            width: 100%,
-
-            chatTitle {
-              contents: "Critique of Forcas"
-            }
+            width: 100%
           }
         }
       }
@@ -677,10 +668,6 @@ export sidebarProjects = frame {
             meta: {accessibilityLabel: "4 worktrees"},
             contents: "4"
           }
-        }
-
-        titleText {
-          contents: "Forcas"
         }
       }
 
@@ -878,13 +865,6 @@ export sidebarProjects = frame {
       avatarBox {
         @with-variant(badges.avatarTileTeal)
         avatarBg {}
-      }
-
-      trailingSlot {
-        wtCount {
-          meta: {accessibilityLabel: "2 worktrees"},
-          contents: "2"
-        }
       }
 
       titleText {
@@ -1117,11 +1097,7 @@ export sidebarProjectsHierarchy = frame : sidebarProjects {
     }
 
     idleBranch = frame : subrows.worktreeRailCapIdle {
-      width: 100%,
-
-      wtName {
-        contents: "fix-slash-commands"
-      }
+      width: 100%
     }
   }
 
@@ -1624,89 +1600,6 @@ export sidebarBotsMainCollapsed = frame : sidebarBotsMainChat {
   chevron = asset : rows.rowChevron {}
 }
 
-// Editor comparison. The same sidebar in a one-Bot workspace isolates the avatar hit area.
-botSidebarSample = frame {
-  left: 3520px,
-  top: 40px,
-  width: lengthTokens.size.sidebar-w,
-  height: 252px,
-  fill: colorTokens.surface.sheet,
-  corner-radius: lengthTokens.radius.sheet,
-  overflow: .clip,
-  children: [material, sidebar],
-
-  material = frame : glass.sidebarLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    corner-radius: lengthTokens.radius.sheet
-  }
-
-  sidebar = frame : sidebarBots {
-    doc: .nil,
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-
-    navScroll {
-      overrides: [
-        remove(sidebarBots.navScroll.botFirebuddy),
-        remove(sidebarBots.navScroll.botPuzle),
-        remove(sidebarBots.navScroll.botOps),
-        remove(sidebarBots.navScroll.botReviewer)
-      ]
-    }
-  }
-}
-
-export botMainChatStates = frame {
-  doc: "Expanded above, folded below. From left to right, compare the active side chat, avatar-only hover and Main Chat. Click the avatar at any time without changing disclosure.",
-  left: 2560px,
-  top: 40px,
-  width: 816px,
-  layout: {
-    grid: {
-      columns: [240px, 240px, 240px],
-      rows: [252px, 252px],
-      column-gap: 24px,
-      row-gap: 24px
-    }
-  },
-  fill: colorTokens.surface.sheet-subtle,
-  corner-radius: lengthTokens.radius.window,
-  padding: 24px,
-  children: [expanded, hover, main, folded, hoverFolded, mainFolded],
-
-  expanded = frame : botSidebarSample {}
-
-  hover = frame : botSidebarSample {
-    @with-variant(sidebarBotsAvatarHover)
-    sidebar {}
-  }
-
-  main = frame : botSidebarSample {
-    @with-variant(sidebarBotsMainChat)
-    sidebar {}
-  }
-
-  folded = frame : botSidebarSample {
-    @with-variant(sidebarBotsCollapsed)
-    sidebar {}
-  }
-
-  hoverFolded = frame : botSidebarSample {
-    @with-variant(sidebarBotsAvatarHoverCollapsed)
-    sidebar {}
-  }
-
-  mainFolded = frame : botSidebarSample {
-    @with-variant(sidebarBotsMainCollapsed)
-    sidebar {}
-  }
-}
-
 export sidebarBotsReorder = frame : sidebarBots {
   doc: "Bot groups. forcass is lifted with its chats folded. firebuddy springs up and the landing slot opens below it.",
   meta: {level: "bot", scope: "siblings only"},
@@ -1987,10 +1880,6 @@ export rowContextPopover = frame : menus.contextMenu {
 
     glyph {
       contents: trashIcon
-    }
-
-    label {
-      contents: "Delete Bot…"
     }
   }
 }

@@ -91,7 +91,6 @@ export companionActivityOpen = frame : main.companionMain {
 
   opened = frame : activity.activityStackOpen {
     doc: .nil,
-    width: 564px,
 
     events {
       check {
@@ -131,8 +130,7 @@ export companionActivityLive = frame : main.companionMainChat {
   }
 
   live = frame : activity.activityStackLive {
-    doc: .nil,
-    width: 564px
+    doc: .nil
   }
 }
 
@@ -158,7 +156,6 @@ export companionActivityLinked = frame : main.companionMain {
   }
 
   linked = frame : activity.activityStackLinked {
-    doc: .nil,
-    width: 564px
+    doc: .nil
   }
 }

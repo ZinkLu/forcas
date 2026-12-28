@@ -40,7 +40,6 @@ export sidebarLens = frame : windowFrost {
   left: 544px,
   top: 40px,
   width: l.size.sidebar-w,
-  height: 272px,
   corner-radius: [24px, 0px, 0px, 24px],
   border[0].color: c.border.glass-edge,
   fill[0].color: c.surface.sidebar,
@@ -139,7 +138,6 @@ export hoverLens = frame : panelLens {
   left: 592px,
   top: 392px,
   width: 288px,
-  height: 188px,
 
   frostPass {
     filter[0].radius: l.frost.menu
@@ -167,7 +165,7 @@ export floatingLens = frame : panelLens {
   }
 }
 
-@variants(thumb, inkButton, rowSelection, inputLens, toolLens, fieldLens)
+@variants(thumb, inkButton, rowSelection, inputLens, fieldLens)
 export controlLens = frame {
   left: 40px,
   top: 656px,
@@ -230,9 +228,7 @@ export rowSelection = frame : controlLens {
   width: l.size.row-w,
   corner-radius: l.radius.row,
   border[0].color: c.border.subtle,
-  fill[0].color: c.surface.shell-selected,
-  filter[0].light-intensity: n.optics.glint,
-  filter[0].refraction: n.optics.panel-bend
+  fill[0].color: c.surface.shell-selected
 }
 
 @variants(focusedLens)
@@ -260,21 +256,7 @@ export focusedLens = frame : inputLens {
   border[0].color: c.accent.primary-border,
   border[0].width: l.size.rule,
   fill[0].color: c.surface.composer-focus,
-  filter[0].light-intensity: n.optics.lens-light,
   shadow[0].drop-shadow.blur-radius: 16px
-}
-
-export toolLens = frame : controlLens {
-  left: 800px,
-  top: 656px,
-  width: 96px,
-  height: 24px,
-  corner-radius: l.radius.xs,
-  border[0].color: c.border.subtle,
-  border[0].position: .inside,
-  fill[0].color: c.surface.lens-raised,
-  filter[0].light-intensity: n.optics.glint,
-  filter[0].refraction: n.optics.panel-bend
 }
 
 export fieldLens = frame : controlLens {
@@ -285,7 +267,5 @@ export fieldLens = frame : controlLens {
   corner-radius: l.radius.sm,
   border[0].color: c.border.strong,
   border[0].position: .inside,
-  fill[0].color: c.surface.lens-raised,
-  filter[0].light-intensity: n.optics.glint,
-  filter[0].refraction: n.optics.panel-bend
+  fill[0].color: c.surface.lens-raised
 }

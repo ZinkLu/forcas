@@ -1,14 +1,12 @@
 import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "tokens/numbers.elyx" as numTokens
-import "tokens/fonts.elyx" as fontTokens
 import "controls/glass.elyx" as glass
 import "controls/text.elyx" as t
 
 // 32 pt in panels and dialogs, 28 pt in cards (Small), 24 pt in rows and strips (Compact).
 @variants(
   secondaryButton,
-  ghostButton,
   disabledButton,
   returnButton,
   actionButtonSmall,
@@ -56,22 +54,6 @@ export secondaryButton = frame : actionButton {
   @with-variant(glass.controlLens)
   actionSurface {
     fill[0].color: colorTokens.surface.lens-raised
-  }
-}
-
-export ghostButton = frame : actionButton {
-  left: 360px,
-  top: 40px,
-  min-width: 112px,
-
-  label {
-    fill[0].color: colorTokens.ink.on-glass,
-    contents: "Open in Orca"
-  }
-
-  @with-variant(glass.controlLens)
-  actionSurface {
-    border[0].color: colorTokens.border.subtle
   }
 }
 

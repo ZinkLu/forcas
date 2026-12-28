@@ -158,7 +158,6 @@ export botChatRowUnread = frame : botChatRow {
 }
 
 @variants(
-  projectSessionRowHover,
   projectSessionRowSelected,
   projectSessionRowRunning,
   projectSessionRowNeedsYou,
@@ -590,7 +589,6 @@ export worktreeRailCapDragging = frame : worktreeRailCapPlain {
   left: 320px,
   top: 1240px,
   height: lengthTokens.size.subrow-h,
-  corner-radius: lengthTokens.radius.row,
   border[0].color: colorTokens.border.strong,
   border[0].position: .outside,
   border[0].width: lengthTokens.size.hairline,
@@ -664,33 +662,10 @@ export botChatRowHover = frame : botChatRow {
   }
 }
 
-export projectSessionRowHover = frame : projectSessionRow {
-  left: 320px,
-  top: 680px,
-  fill[0].color: colorTokens.surface.shell-hover,
-
-  statusWrap {
-    overrides: [insert(closeGlyph, after = .nil)]
-  }
-
-  closeGlyph = asset {
-    width: lengthTokens.size.icon,
-    height: lengthTokens.size.icon,
-    fill: colorTokens.ink.secondary,
-    contents: closeIcon
-  }
-}
-
 // Shared terminal leaves. Resolve the label once per PTY for the row, popover
 // and header. Only trusted foreground evidence replaces an idle directory.
 // No activity or unread mark is inherited, including after detach or exit.
-@variants(
-  terminalRowRunning,
-  terminalRowUnknown,
-  terminalRowDeepPath,
-  terminalRowLongCommand,
-  terminalRowSSH
-)
+@variants(terminalRowRunning)
 export terminalRowIdle = frame : projectSessionRowSelected {
   left: 1160px,
   top: 456px,
@@ -713,45 +688,5 @@ export terminalRowRunning = frame : terminalRowIdle {
 
   sessionTitle {
     contents: "swift test"
-  }
-}
-
-export terminalRowUnknown = frame : terminalRowIdle {
-  left: 1160px,
-  top: 648px,
-
-  sessionTitle {
-    contents: "benchctl trace"
-  }
-}
-
-export terminalRowDeepPath = frame : terminalRowIdle {
-  left: 1160px,
-  top: 744px,
-
-  sessionTitle {
-    contents: "~/…/Forcas/Terminal"
-  }
-}
-
-export terminalRowLongCommand = frame : terminalRowIdle {
-  left: 1160px,
-  top: 840px,
-
-  sessionGlyph {
-    contents: swiftGlyph
-  }
-
-  sessionTitle {
-    contents: "swift test --filter…"
-  }
-}
-
-export terminalRowSSH = frame : terminalRowIdle {
-  left: 1160px,
-  top: 936px,
-
-  sessionTitle {
-    contents: "lab-1"
   }
 }

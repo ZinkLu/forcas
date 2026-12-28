@@ -65,12 +65,6 @@ export companionChatSwitcher = frame : main.companionMain {
     ignore-stack: .true,
 
     sessions {
-      selected {
-        chatTitle {
-          contents: "Transcript speed"
-        }
-      }
-
       unread {
         chatTitle {
           contents: "Critique of Forcas"

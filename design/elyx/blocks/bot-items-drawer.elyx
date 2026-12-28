@@ -1,7 +1,5 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
 import "controls/drawer-tabs.elyx" as switches
 import "controls/icon-button.elyx" as buttons
 import "resources/assets/external-open.svg" as openOrca
@@ -22,13 +20,7 @@ import "controls/text.elyx" as t
 
 // Item status in the shared 12 pt slot. Needs You and In Progress are the marks used everywhere else.
 // The rest stay grey, so amber always means a person or an Agent has something to do.
-@variants(
-  itemMarkProgress,
-  itemMarkWaiting,
-  itemMarkPlanned,
-  itemMarkDone,
-  itemMarkCancelled
-)
+@variants(itemMarkProgress, itemMarkWaiting, itemMarkPlanned)
 export itemMark = frame {
   meta: {label: "Needs You", wire: "needs_you"},
   left: 40px,
@@ -36,21 +28,13 @@ export itemMark = frame {
   width: 12px,
   height: 12px,
   layout: {stack: {justify-content: .center, align-items: .center}},
-  children: [dot, glyph],
+  children: dot,
 
   dot = shape {
     width: l.size.activity-dot,
     height: l.size.activity-dot,
     fill: c.accent.needs-you,
     type: .ellipse
-  }
-
-  glyph = asset {
-    width: l.size.icon,
-    height: l.size.icon,
-    display: .none,
-    fill: c.ink.tertiary,
-    contents: waiting
   }
 }
 
@@ -73,14 +57,18 @@ export itemMarkProgress = frame : itemMark {
   }
 }
 
+@variants(itemMarkDone, itemMarkCancelled)
 export itemMarkWaiting = frame : itemMark {
-  overrides: [remove(itemMark.dot)],
+  overrides: [insert(glyph, after = .nil), remove(itemMark.dot)],
   meta: {label: "Waiting", wire: "waiting"},
   left: 120px,
   top: 40px,
 
-  glyph {
-    display: .visible
+  glyph = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.tertiary,
+    contents: waiting
   }
 }
 
@@ -99,26 +87,22 @@ export itemMarkPlanned = frame : itemMark {
   }
 }
 
-export itemMarkDone = frame : itemMark {
-  overrides: [remove(itemMark.dot)],
+export itemMarkDone = frame : itemMarkWaiting {
   meta: {label: "Done", wire: "done"},
   left: 200px,
   top: 40px,
 
   glyph {
-    display: .visible,
     contents: done
   }
 }
 
-export itemMarkCancelled = frame : itemMark {
-  overrides: [remove(itemMark.dot)],
+export itemMarkCancelled = frame : itemMarkWaiting {
   meta: {label: "Canceled", wire: "canceled"},
   left: 240px,
   top: 40px,
 
   glyph {
-    display: .visible,
     contents: cancelled
   }
 }
@@ -139,21 +123,13 @@ export itemPill = frame {
   fill: c.accent.needs-you-soft,
   corner-radius: l.radius.pill,
   padding: [0px, 8px, 0px, 4px],
-  children: [mark, label, chevron],
+  children: [mark, label],
 
   mark = frame : itemMark {}
 
   label = text : t.microMedium {
     fill: c.ink.primary,
     contents: "Needs You"
-  }
-
-  chevron = asset {
-    width: 10px,
-    height: 10px,
-    display: .none,
-    fill: c.ink.secondary,
-    contents: chevronDown
   }
 }
 
@@ -181,7 +157,7 @@ export itemPillWaiting = frame : itemPill {
 
   @with-variant(itemMarkWaiting)
   mark {
-    glyph {
+    itemMarkWaiting.glyph {
       fill[0].color: c.ink.secondary
     }
   }
@@ -215,7 +191,7 @@ export itemPillDone = frame : itemPill {
 
   @with-variant(itemMarkDone)
   mark {
-    glyph {
+    itemMarkWaiting.glyph {
       fill[0].color: c.ink.secondary
     }
   }
@@ -232,7 +208,7 @@ export itemPillCancelled = frame : itemPill {
 
   @with-variant(itemMarkCancelled)
   mark {
-    glyph {
+    itemMarkWaiting.glyph {
       fill[0].color: c.ink.secondary
     }
   }
@@ -387,6 +363,24 @@ export itemSectionHeaderNeedsYou = frame : itemSectionHeader {
   }
 }
 
+// Mark Done and More on a hovered item.
+itemAction = frame {
+  left: 280px,
+  top: 156px,
+  width: 20px,
+  height: 20px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  corner-radius: l.radius.xs,
+  children: ico,
+
+  ico = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: moreDots
+  }
+}
+
 // Elevated decision card for Needs You items. Surfaces the question prompt directly and offers
 // a clear Answer action without requiring the user to hunt through a flat list.
 @variants(itemCardNeedsYouHover)
@@ -430,27 +424,11 @@ export itemCardNeedsYou = frame {
       height: 16px,
       min-width: 20px,
       layout: {stack: {justify-content: .end, align-items: .center}},
-      children: [age, moreBtn],
+      children: age,
 
       age = text : t.microTabular {
         fill: c.ink.tertiary,
         contents: "4m"
-      }
-
-      moreBtn = frame {
-        width: 20px,
-        height: 16px,
-        display: .none,
-        layout: {stack: {justify-content: .center, align-items: .center}},
-        corner-radius: l.radius.xs,
-        children: ico,
-
-        ico = asset {
-          width: l.size.icon,
-          height: l.size.icon,
-          fill: c.ink.secondary,
-          contents: moreDots
-        }
       }
     }
   }
@@ -522,17 +500,19 @@ export itemCardNeedsYouHover = frame : itemCardNeedsYou {
 
   topRow {
     trailing {
-      overrides: [remove(itemCardNeedsYou.topRow.trailing.age)],
+      overrides: [
+        insert(moreBtn, after = itemCardNeedsYou.topRow.trailing.age),
+        remove(itemCardNeedsYou.topRow.trailing.age)
+      ]
+    }
+  }
 
-      moreBtn {
-        fill[0].color: c.surface.shell-hover,
+  moreBtn = frame : itemAction {
+    height: 16px,
+    fill: c.surface.shell-hover,
 
-        ico {
-          fill[0].color: c.ink.primary
-        }
-
-        display: .visible
-      }
+    ico {
+      fill[0].color: c.ink.primary
     }
   }
 }
@@ -671,36 +651,16 @@ export itemRowHover = frame : itemRow {
     padding: 2px,
     children: [doneBtn, moreBtn],
 
-    doneBtn = frame {
+    doneBtn = frame : itemAction {
       meta: {help: "Mark Done"},
-      width: 20px,
-      height: 20px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: l.radius.xs,
-      children: ico,
 
-      ico = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
+      ico {
         contents: done
       }
     }
 
-    moreBtn = frame {
-      meta: {help: "More Actions"},
-      width: 20px,
-      height: 20px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: l.radius.xs,
-      children: ico,
-
-      ico = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: moreDots
-      }
+    moreBtn = frame : itemAction {
+      meta: {help: "More Actions"}
     }
   }
 }
@@ -1244,10 +1204,6 @@ export rightDrawerItems = frame {
         heading {
           title {
             contents: "Planned"
-          }
-
-          count {
-            contents: "2"
           }
         }
       }

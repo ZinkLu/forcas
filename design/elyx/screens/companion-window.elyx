@@ -116,17 +116,7 @@ export centerSequence = frame {
   padding: 24px,
   children: [start, moving, centered, restored],
 
-  start = frame : keyframeTile {
-    caption {
-      title {
-        contents: "Click green"
-      }
-
-      detail {
-        contents: "864 × 632"
-      }
-    }
-  }
+  start = frame : keyframeTile {}
 
   moving = frame : keyframeTile {
     desktop {
@@ -228,9 +218,7 @@ export trafficLightStates = frame {
       layout: {stack: {direction: .column, item-gap: 12px}},
       children: [label, stage],
 
-      label = text : stateLabel {
-        contents: "Expanded"
-      }
+      label = text : stateLabel {}
 
       stage = frame {
         width: 180px,

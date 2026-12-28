@@ -1,7 +1,5 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
 import "controls/glass.elyx" as glass
 import "resources/assets/copy.svg" as copyIcon
 import "controls/text.elyx" as t

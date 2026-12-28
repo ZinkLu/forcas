@@ -1,7 +1,6 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
 import "controls/badge.elyx" as badges
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
@@ -237,30 +236,15 @@ export usageRingGemini = frame : usageRing {
   top: 80px,
 
   arc {
-    head {
-      fill[0].color: opacity(c.accent.quota-fill, 100%)
-    }
-
     tail {
-      fill[0].color: opacity(c.accent.quota-fill, 100%),
       left: 14.49px,
       top: 6.79px
     }
 
     sweep {
       border[0].angular-gradient.stops[1].position: 24%,
-      border[0].angular-gradient.stops[2].position: 24%,
-      border[0].angular-gradient.stops[0].color: opacity(
-        c.accent.quota-fill,
-        100%
-      ),
-      border[0].angular-gradient.stops[1].color: opacity(
-        c.accent.quota-fill,
-        100%
-      )
+      border[0].angular-gradient.stops[2].position: 24%
     }
-
-    opacity: 0.72
   }
 
   provider {
@@ -278,30 +262,15 @@ export usageRingAntigravity = frame : usageRing {
   top: 80px,
 
   arc {
-    head {
-      fill[0].color: opacity(c.accent.quota-fill, 100%)
-    }
-
     tail {
-      fill[0].color: opacity(c.accent.quota-fill, 100%),
       left: 9.05px,
       top: 14.27px
     }
 
     sweep {
       border[0].angular-gradient.stops[1].position: 46%,
-      border[0].angular-gradient.stops[2].position: 46%,
-      border[0].angular-gradient.stops[0].color: opacity(
-        c.accent.quota-fill,
-        100%
-      ),
-      border[0].angular-gradient.stops[1].color: opacity(
-        c.accent.quota-fill,
-        100%
-      )
+      border[0].angular-gradient.stops[2].position: 46%
     }
-
-    opacity: 0.72
   }
 
   provider {
@@ -372,14 +341,10 @@ export usageRingBlack = frame : usageRing {
     }
 
     tail {
-      fill[0].color: hardware.quota-fill,
-      left: 0.69px,
-      top: 10.34px
+      fill[0].color: hardware.quota-fill
     }
 
     sweep {
-      border[0].angular-gradient.stops[1].position: 68%,
-      border[0].angular-gradient.stops[2].position: 68%,
       border[0].angular-gradient.stops[0].color: hardware.quota-fill,
       border[0].angular-gradient.stops[1].color: hardware.quota-fill
     }
@@ -441,24 +406,15 @@ export usageRingGeminiBlack = frame : usageRingBlack {
   top: 80px,
 
   arc {
-    head {
-      fill[0].color: hardware.quota-fill
-    }
-
     tail {
-      fill[0].color: hardware.quota-fill,
       left: 14.49px,
       top: 6.79px
     }
 
     sweep {
       border[0].angular-gradient.stops[1].position: 24%,
-      border[0].angular-gradient.stops[2].position: 24%,
-      border[0].angular-gradient.stops[0].color: hardware.quota-fill,
-      border[0].angular-gradient.stops[1].color: hardware.quota-fill
+      border[0].angular-gradient.stops[2].position: 24%
     }
-
-    opacity: 0.8
   }
 
   provider {
@@ -476,24 +432,15 @@ export usageRingAntigravityBlack = frame : usageRingBlack {
   top: 80px,
 
   arc {
-    head {
-      fill[0].color: hardware.quota-fill
-    }
-
     tail {
-      fill[0].color: hardware.quota-fill,
       left: 9.05px,
       top: 14.27px
     }
 
     sweep {
       border[0].angular-gradient.stops[1].position: 46%,
-      border[0].angular-gradient.stops[2].position: 46%,
-      border[0].angular-gradient.stops[0].color: hardware.quota-fill,
-      border[0].angular-gradient.stops[1].color: hardware.quota-fill
+      border[0].angular-gradient.stops[2].position: 46%
     }
-
-    opacity: 0.8
   }
 
   provider {
@@ -1745,10 +1692,7 @@ export topEdgeNotchMax = frame : topEdgeNotch {
 export topEdgeNotchClear = frame : topEdgeNotch {
   left: 2024px,
   top: 1096px,
-  padding-top: 0px,
-  padding-left: 12px,
-  padding-bottom: 4px,
-  padding-right: 12px
+  padding-bottom: 4px
 }
 
 // Lifted 24 pt off the bezel and still attached. Thickness grows by 20 pt × (lift ÷ 32)².
@@ -1758,9 +1702,7 @@ export topEdgeNotchPull = frame : topEdgeNotch {
   top: 1096px,
   width: 108px,
   height: 40px,
-  padding-top: 0px,
   padding-left: 14px,
-  padding-bottom: 0px,
   padding-right: 14px,
 
   lens {
@@ -1783,7 +1725,6 @@ export bottomEdgeNotch = frame : topEdgeNotch {
       pane {
         shadow[0].inner-shadow.offset: [0px, 1px],
         shadow[1].drop-shadow.offset: [0px, -2px],
-        border[0].sides: [.top, .left, .right],
         top: 0px,
         corner-radius: [16px, 16px, 0px, 0px]
       }
@@ -1856,7 +1797,6 @@ export rightEdgeNotch = frame {
         width: 36px,
         height: 100%,
         corner-radius: [16px, 0px, 0px, 16px],
-        border[0].sides: [.top, .bottom, .left],
         shadow[0].inner-shadow.offset: [1px, 0px],
         shadow[1].drop-shadow.offset: [-2px, 2px]
       }
@@ -1978,9 +1918,7 @@ export rightEdgeNotchPull = frame : rightEdgeNotch {
   width: 40px,
   height: 108px,
   padding-top: 14px,
-  padding-left: 0px,
   padding-bottom: 14px,
-  padding-right: 0px,
 
   lens {
     room {
@@ -2002,7 +1940,6 @@ export leftEdgeNotch = frame : rightEdgeNotch {
       pane {
         shadow[0].inner-shadow.offset: [-1px, 0px],
         shadow[1].drop-shadow.offset: [2px, 2px],
-        border[0].sides: [.top, .bottom, .right],
         left: -8px,
         corner-radius: [0px, 16px, 16px, 0px]
       }
@@ -2475,7 +2412,6 @@ export stickyPanel = frame {
 
       answer = frame : messages.assistantMessageRow {
         overrides: [remove(messages.assistantMessageRow.summary)],
-        doc: .nil,
         width: 332px,
 
         detail {
@@ -2516,7 +2452,6 @@ export stickyPanel = frame {
       children: composer,
 
       composer = frame : composerBlock.composerFocused {
-        doc: .nil,
         width: 100%,
 
         draftInput {
@@ -2554,10 +2489,8 @@ export stickyPanelRight = frame : stickyPanel {
   left: 784px,
   top: 2240px,
   corner-radius: [24px, 0px, 0px, 24px],
-  border[0].sides: [.top, .bottom, .left],
 
   rim {
-    border[0].sides: [.top, .bottom, .left],
     corner-radius: [24px, 0px, 0px, 24px]
   }
 
@@ -2638,11 +2571,7 @@ export stickyPanelRight = frame : stickyPanel {
     }
 
     command {
-      overrides: [remove(decisions.approvalCard.command.line2)],
-
-      line1 {
-        contents: "git merge --no-ff feature/story-table"
-      }
+      overrides: [remove(decisions.approvalCard.command.line2)]
     }
 
     footer {
@@ -2663,10 +2592,8 @@ export stickyPanelBottom = frame : stickyPanel {
   left: 1248px,
   top: 2240px,
   corner-radius: [24px, 24px, 0px, 0px],
-  border[0].sides: [.top, .left, .right],
 
   rim {
-    border[0].sides: [.top, .left, .right],
     corner-radius: [24px, 24px, 0px, 0px]
   }
 

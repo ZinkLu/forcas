@@ -1,7 +1,5 @@
 import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
-import "tokens/numbers.elyx" as numTokens
-import "tokens/fonts.elyx" as fontTokens
 import "resources/assets/plus.svg" as plusIcon
 import "resources/assets/x-close.svg" as closeIcon
 import "resources/assets/minus.svg" as minimizeIcon

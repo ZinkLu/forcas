@@ -44,7 +44,6 @@ export windowShell = frame {
   windowMaterial = frame : glass.sidebarLens {
     left: 0px,
     top: 0px,
-    width: l.size.sidebar-w,
     height: 100%,
     ignore-stack: .true
   }

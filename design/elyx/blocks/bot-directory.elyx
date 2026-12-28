@@ -21,7 +21,7 @@ export botSoulEditor = frame : files.centerCodePreview {
 
   previewHeader {
     leftCluster {
-      fileName {
+      label {
         contents: "SOUL.md"
       }
     }
@@ -60,10 +60,6 @@ export botSoulEditor = frame : files.centerCodePreview {
         fill[0].color: c.syntax.number,
         contents: "# forcass",
         font-style: "Bold"
-      }
-
-      n {
-        contents: "1"
       }
     }
 

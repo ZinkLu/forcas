@@ -749,9 +749,7 @@ export activityNote = frame : activityEvent {
   content {
     overrides: [insert(words, after = .nil), remove(activityEvent.content.line)],
     padding-top: 6px,
-    padding-left: 0px,
-    padding-bottom: 6px,
-    padding-right: 0px
+    padding-bottom: 6px
   }
 
   rail {
@@ -833,10 +831,7 @@ export activityThoughtOpen = frame : activityThought {
       }
     }
 
-    padding-top: 0px,
-    padding-left: 0px,
-    padding-bottom: 8px,
-    padding-right: 0px
+    padding-bottom: 8px
   }
 
   body = text : t.label {
@@ -1019,10 +1014,7 @@ export activityEditOpen = frame : activityEdit {
       }
     }
 
-    padding-top: 0px,
-    padding-left: 0px,
-    padding-bottom: 8px,
-    padding-right: 0px
+    padding-bottom: 8px
   }
 
   diff = frame : activityDiff {
@@ -1077,10 +1069,7 @@ export activityTasks = frame : activityEvent {
       }
     }
 
-    padding-top: 0px,
-    padding-left: 0px,
-    padding-bottom: 8px,
-    padding-right: 0px
+    padding-bottom: 8px
   }
 
   entries = frame {
@@ -1659,50 +1648,6 @@ export activityStackOpen = frame {
   }
 }
 
-export activityStackLinkedMulti = frame {
-  doc: "Failure inside a collapsed stack never hangs on the wire. The strip quietly notes 1 failed at 48% opacity while only whitelisted cards (worker) tether below.",
-  left: 320px,
-  top: 2320px,
-  width: 564px,
-  layout: {stack: {direction: .column}},
-  children: [strip, workerBranch],
-
-  strip = frame : activityStackFailed {
-    doc: .nil,
-
-    steps {
-      s3 {
-        border[0].color: c.border.glass-edge,
-
-        glyph {
-          fill[0].color: c.ink.primary,
-          contents: workerGlyph
-        }
-      }
-    }
-  }
-
-  workerBranch = frame {
-    width: 100%,
-    layout: {grid: {columns: [32px, 1fr], rows: 1fr}},
-    children: [connector, cardSlot],
-
-    connector = frame : stepConnectorLast {}
-
-    cardSlot = frame {
-      width: 100%,
-      layout: {stack: {direction: .column, align-items: .stretch}},
-      padding: [8px, 0px, 0px],
-      children: card,
-
-      card = frame : activityLinkedWorker {
-        doc: .nil,
-        width: 100%
-      }
-    }
-  }
-}
-
 export activityStackLive = frame : activityStackOpen {
   doc: "Open while running. New rows join at the end, and the newest shows its last output. Rows above never move.",
   left: 2160px,
@@ -1736,10 +1681,7 @@ export activityStackLive = frame : activityStackOpen {
           }
         }
 
-        padding-top: 0px,
-        padding-left: 0px,
-        padding-bottom: 8px,
-        padding-right: 0px
+        padding-bottom: 8px
       }
 
       rail {

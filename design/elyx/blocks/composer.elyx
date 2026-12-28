@@ -729,13 +729,7 @@ export queueUnconfirmed = frame : queueChanged {
   top: 616px,
 
   actions {
-    overrides: [remove(queueChanged.actions.action2)],
-
-    action1 {
-      label {
-        contents: "Reload"
-      }
-    }
+    overrides: [remove(queueChanged.actions.action2)]
   }
 
   title {
@@ -1282,7 +1276,6 @@ export composerWithModes = frame : composerFocused {
   composerQueueOnly
 )
 export composerStreaming = frame : composerFocused {
-  doc: .nil,
   meta: {primary: "steer", state: "streaming"},
   left: 760px,
   top: 40px,

@@ -106,7 +106,6 @@ export companionNeedsYou = frame : main.companionChat {
   }
 
   workerResult = frame : messages.workerCallbackBlocked {
-    doc: .nil,
     width: 100%,
 
     bubble {
@@ -124,7 +123,6 @@ export companionNeedsYou = frame : main.companionChat {
 
   scope = frame : messages.assistantMessageRow {
     overrides: [remove(messages.assistantMessageRow.detail)],
-    width: 564px,
 
     summary {
       contents: "The merge will create a commit on main."
@@ -132,8 +130,7 @@ export companionNeedsYou = frame : main.companionChat {
   }
 
   approvalBlock = frame : cards.approvalCard {
-    doc: .nil,
-    width: 564px
+    doc: .nil
   }
 }
 
@@ -306,7 +303,6 @@ export companionMixedApprovals = frame : companionWorkerApprovals {
 
   mainApproval = frame : cards.approvalCard {
     doc: .nil,
-    width: 564px,
 
     command {
       line1 {
@@ -416,8 +412,6 @@ export companionWorkerOverflow = frame : companionWorkerApprovals {
   leftSidebar {}
 
   turn = frame : messages.turnWorking {
-    width: 564px,
-
     workingBar {
       statusTxt {
         contents: "Working · Preparing the report"

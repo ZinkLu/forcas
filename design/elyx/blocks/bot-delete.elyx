@@ -2,7 +2,6 @@ import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
-import "controls/glass.elyx" as glass
 import "controls/action-button.elyx" as buttons
 import "resources/assets/loader-circle.svg" as spinnerIcon
 import "resources/assets/alert-circle.svg" as alertIcon

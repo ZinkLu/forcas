@@ -953,13 +953,7 @@ export chooseAvatar = frame : add.createBotModal {
       }
 
       pickF1 = frame : mascotCell {
-        meta: {help: "Mascot F1"},
-
-        tile {
-          picture {
-            contents: mF1
-          }
-        }
+        meta: {help: "Mascot F1"}
       }
 
       pickG1 = frame : mascotCell {
@@ -1192,9 +1186,7 @@ export chooseAvatarCodex = frame : chooseAvatar {
       meta: {busy: "Stop", requires: "Nonempty description within the limit"},
       width: 148px,
       opacity: 0.45,
-      padding-top: 0px,
       padding-left: 12px,
-      padding-bottom: 0px,
       padding-right: 12px,
 
       label {

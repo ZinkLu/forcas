@@ -92,10 +92,7 @@ oddQuotaWindow = frame : quotaWindow {
   left: 2136px,
   top: 624px,
   width: 352px,
-  padding-top: 0px,
-  padding-left: 16px,
-  padding-bottom: 0px,
-  padding-right: 0px
+  padding-left: 16px
 }
 
 // One account once, however many hosts are signed in to it. The host label lists every source.
@@ -446,10 +443,6 @@ export subscriptionsPopover = frame : menus.floatingPanel {
             v {
               contents: "41%"
             }
-
-            k {
-              contents: "7d weekly"
-            }
           }
 
           track {
@@ -492,10 +485,6 @@ export subscriptionsPopover = frame : menus.floatingPanel {
         nameWrap {
           pName {
             contents: "Antigravity"
-          }
-
-          acct {
-            contents: "dev@"
           }
         }
       }

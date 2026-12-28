@@ -1,6 +1,5 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "controls/status-dot.elyx" as dots
 import "resources/assets/claude.svg" as claudeIcon
@@ -28,7 +27,6 @@ import "resources/assets/terminal.svg" as terminalIcon
 import "resources/assets/wrench.svg" as wrenchIcon
 import "resources/assets/user.svg" as userIcon
 import "resources/assets/radio.svg" as radioIcon
-import "resources/assets/image.svg" as imageIcon
 import "resources/assets/mail-open.svg" as mailOpenIcon
 import "resources/assets/notebook-pen.svg" as notebookPenIcon
 import "resources/assets/brain-circuit.svg" as brainCircuitIcon
@@ -1132,10 +1130,6 @@ export unknownCard = frame : recoveryCard {
   top: 1480px,
 
   uBody {
-    uTitle {
-      contents: "Review in Orca"
-    }
-
     uSub {
       contents: "Update Forcas to see this item here."
     }
@@ -1467,7 +1461,7 @@ export agentMailRow = frame : workerCallbackRow {
 // D · Render only complete, validated visual directives. Keep the row mounted throughout. Incomplete or invalid input stays text.
 // Respect the per-origin limit with webhook directives. Read at most 512 KiB from the session.
 @variants(inlineVisualTriggerHover)
-export inlineVisualTrigger = frame {
+export inlineVisualTrigger = frame : activity.activityLinkedPreview {
   doc: "One light row in the history. Hover or focus shows a small preview. Click or Return opens a separate macOS window, so the chat keeps its place.",
   meta: {
     node: "visual",
@@ -1477,35 +1471,9 @@ export inlineVisualTrigger = frame {
   },
   left: 40px,
   top: 2120px,
-  height: 28px,
-  layout: {stack: {align-items: .center, item-gap: 8px}},
-  fill: c.surface.sheet-subtle,
-  border: {color: c.border.strong, width: l.size.hairline},
-  corner-radius: l.radius.sm,
-  padding: [0px, 8px],
-  children: [glyph, name, kind, open],
 
-  glyph = asset {
-    width: l.size.icon,
-    height: l.size.icon,
-    fill: c.ink.secondary,
-    contents: imageIcon
-  }
-
-  name = text : t.labelMedium {
-    contents: "Transcript timings"
-  }
-
-  kind = text : t.micro {
-    contents: "HTML"
-  }
-
-  open = asset {
-    meta: {help: "Open Preview"},
-    width: l.size.icon,
-    height: l.size.icon,
-    fill: c.ink.tertiary,
-    contents: externalOpenIcon
+  open {
+    meta: {help: "Open Preview"}
   }
 }
 
@@ -1762,17 +1730,9 @@ export userMessageLong = frame : userMessage {
       layout: {stack: {align-items: .center, item-gap: 4px}},
       children: [more, copy, rewind],
 
-      more = frame {
-        height: 24px,
-        layout: {stack: {justify-content: .center, align-items: .center}},
-        fill: c.accent.primary-soft,
-        corner-radius: 8px,
-        padding: [0px, 8px],
-        children: label,
-
-        label = text : t.captionMedium {
-          contents: "Show More",
-          align: .center
+      more = frame : buttons.textButton {
+        label {
+          contents: "Show More"
         }
       }
 
@@ -1781,22 +1741,13 @@ export userMessageLong = frame : userMessage {
         height: 24px,
 
         glyph {
-          fill[0].color: c.ink.secondary,
           contents: copyIcon
         }
       }
 
-      rewind = frame {
-        height: 24px,
-        layout: {stack: {justify-content: .center, align-items: .center}},
-        fill: c.accent.primary-soft,
-        corner-radius: 8px,
-        padding: [0px, 8px],
-        children: label,
-
-        label = text : t.captionMedium {
-          contents: "Rewind",
-          align: .center
+      rewind = frame : buttons.textButton {
+        label {
+          contents: "Rewind"
         }
       }
     }
@@ -1901,9 +1852,7 @@ export assistantProtocolReply = frame {
     width: 100%
   }
 
-  message = frame : assistantMessageRow {
-    width: 564px
-  }
+  message = frame : assistantMessageRow {}
 
   inlineVisualCard = frame : inlineVisualTrigger {}
 
@@ -2016,12 +1965,7 @@ export imageReference = frame {
 
       open = frame : icons.iconButton {
         width: 24px,
-        height: 24px,
-
-        glyph {
-          fill[0].color: c.ink.secondary,
-          contents: externalOpenIcon
-        }
+        height: 24px
       }
     }
   }
@@ -2139,6 +2083,40 @@ export jumpToLatest = frame {
   }
 }
 
+tableRow = frame {
+  left: 40px,
+  top: 2536px,
+  width: 564px,
+  height: 32px,
+  layout: {
+    grid: {
+      columns: [1fr, 120px, 120px],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  border: {color: c.border.strong, width: l.size.hairline, sides: .top},
+  padding: [0px, 12px],
+  children: [operation, baseline, current],
+
+  operation = text : t.label {
+    contents: "History"
+  }
+
+  baseline = text : t.labelTabular {
+    width: 100%,
+    contents: "340 ms",
+    align: .right
+  }
+
+  current = text : t.labelTabular {
+    width: 100%,
+    contents: "172 ms",
+    align: .right
+  }
+}
+
 // Assistant content · Keep prose and attachments separate from activity. Only parsed directives get host actions or a visual trigger.
 // Code scrolls horizontally. Mermaid and HTML code previews have their own Preview and Code controls. A visual directive never mounts inside a code fence.
 export markdownReply = frame {
@@ -2226,67 +2204,23 @@ export markdownReply = frame {
       }
     }
 
-    load = frame {
-      width: 100%,
-      height: 32px,
-      layout: {
-        grid: {
-          columns: [1fr, 120px, 120px],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      border: {color: c.border.strong, width: l.size.hairline, sides: .top},
-      padding: [0px, 12px],
-      children: [operation, baseline, current],
-
-      operation = text : t.label {
-        contents: "History"
-      }
-
-      baseline = text : t.labelTabular {
-        width: 100%,
-        contents: "340 ms",
-        align: .right
-      }
-
-      current = text : t.labelTabular {
-        width: 100%,
-        contents: "172 ms",
-        align: .right
-      }
+    load = frame : tableRow {
+      width: 100%
     }
 
-    draw = frame {
+    draw = frame : tableRow {
       width: 100%,
-      height: 32px,
-      layout: {
-        grid: {
-          columns: [1fr, 120px, 120px],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      border: {color: c.border.strong, width: l.size.hairline, sides: .top},
-      padding: [0px, 12px],
-      children: [operation, baseline, current],
 
-      operation = text : t.label {
+      operation {
         contents: "Render"
       }
 
-      baseline = text : t.labelTabular {
-        width: 100%,
-        contents: "168 ms",
-        align: .right
+      baseline {
+        contents: "168 ms"
       }
 
-      current = text : t.labelTabular {
-        width: 100%,
-        contents: "92 ms",
-        align: .right
+      current {
+        contents: "92 ms"
       }
     }
   }
@@ -2364,7 +2298,6 @@ export markdownReply = frame {
         height: 24px,
 
         glyph {
-          fill[0].color: c.ink.secondary,
           contents: copyIcon
         }
       }
@@ -2637,12 +2570,6 @@ export dispatchReopened = frame : dispatchCard {
     time {
       contents: "14:40"
     }
-
-    live {
-      label {
-        contents: "Working"
-      }
-    }
   }
 
   task {
@@ -2672,12 +2599,6 @@ export dispatchFollowUp = frame : dispatchCard {
 
     time {
       contents: "14:32"
-    }
-
-    live {
-      label {
-        contents: "Working"
-      }
     }
   }
 
@@ -2866,23 +2787,11 @@ export dispatchWaiting = frame : dispatchCard {
   top: 1144px,
 
   header {
-    action {
-      contents: "Started"
-    }
-
-    time {
-      contents: "14:30"
-    }
-
     live {
       label {
         contents: "Waiting"
       }
     }
-  }
-
-  task {
-    contents: "Compare history loading with main."
   }
 
   progress {
@@ -2999,14 +2908,6 @@ export dispatchMail = frame : workerCallbackRow {
 
   bubble {
     header {
-      outcome {
-        fill[0].color: c.surface.group-inset,
-
-        txt {
-          fill[0].color: c.ink.secondary
-        }
-      }
-
       source {
         contents: "3 messages · #3"
       }
@@ -3302,11 +3203,7 @@ export agentMailWaiting = frame : workerCallbackRow {
         display: .none
       }
 
-      layout.grid.columns: [12px, .auto, 1fr, .auto],
-
-      source {
-        contents: "Report · #3"
-      }
+      layout.grid.columns: [12px, .auto, 1fr, .auto]
     }
 
     result {

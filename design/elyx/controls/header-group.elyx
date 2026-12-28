@@ -1,7 +1,5 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
 import "controls/glass.elyx" as glass
 import "resources/assets/layers-summary.svg" as layers
 import "resources/assets/port-globe.svg" as globe
@@ -175,14 +173,11 @@ export headerActionsQuiet = frame : headerActions {
   top: 288px
 }
 
-// Leading capsule of its own. It returns to the parent chat, or from a file to its session.
-export headerBack = frame {
-  meta: {
-    code: "Sources/Forcas/Workspace/SheetHeader.swift#HeaderBack (new)",
-    label: "Back"
-  },
+// An icon and a label on the 28 pt lens: the way back, or the file that is open.
+@variants(headerBack)
+export headerPill = frame {
   left: 880px,
-  top: 288px,
+  top: 368px,
   height: l.size.icon-button,
   layout: {stack: {align-items: .center, item-gap: 4px}},
   padding: [0px, 12px, 0px, 8px],
@@ -204,6 +199,20 @@ export headerBack = frame {
   }
 
   label = text : t.labelMedium {
+    contents: "Label"
+  }
+}
+
+// Leading capsule of its own. It returns to the parent chat, or from a file to its session.
+export headerBack = frame : headerPill {
+  meta: {
+    code: "Sources/Forcas/Workspace/SheetHeader.swift#HeaderBack (new)",
+    label: "Back"
+  },
+  left: 880px,
+  top: 288px,
+
+  label {
     contents: "Back"
   }
 }

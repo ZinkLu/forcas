@@ -1,5 +1,4 @@
 import "tokens/colors.elyx" as c
-import "controls/glass.elyx" as glass
 import "resources/mascots/outfit-scientist.png" as scientist
 import "blocks/sidebar.elyx" as sidebarBlock
 import "resources/mascots/mascot-a1.png" as mascotA1
@@ -41,7 +40,6 @@ export botRowContextEditDelete = frame : main.companionMain {
   overrides: [insert(rowMenu, after = main.companionChat.paper)],
 
   rowMenu = frame : sidebarBlock.rowContextPopover {
-    doc: .nil,
     left: 164px,
     top: 116px,
     ignore-stack: .true,

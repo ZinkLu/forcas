@@ -730,7 +730,7 @@ export sessionListPopover = frame : menus.floatingPanel {
       width: 100%,
 
       chatTitle {
-        contents: "Forcas v2 protocol"
+        contents: "Transcript speed"
       }
     }
 

@@ -126,11 +126,7 @@ export workerApproval = frame {
     layout: {stack: {align-items: .center, item-gap: 8px}},
     children: [allow, session, deny, feedback],
 
-    allow = frame : buttons.actionButtonSmall {
-      label {
-        contents: "Allow"
-      }
-    }
+    allow = frame : buttons.actionButtonSmall {}
 
     session = frame : buttons.secondaryButtonSmall {
       label {
@@ -138,11 +134,7 @@ export workerApproval = frame {
       }
     }
 
-    deny = frame : buttons.secondaryButtonSmall {
-      label {
-        contents: "Deny"
-      }
-    }
+    deny = frame : buttons.secondaryButtonSmall {}
 
     feedback = text : t.caption {
       contents: "Session access is limited to Mira."
@@ -346,10 +338,7 @@ export workerApprovalQueued = frame : workerApproval {
   meta: {collapsed: .true, state: "open"},
   left: 760px,
   top: 488px,
-  padding-top: 8px,
-  padding-left: 12px,
   padding-bottom: 8px,
-  padding-right: 12px,
   border[0].color: c.border.strong,
   border[0].width: l.size.hairline,
   fill[0].color: c.surface.sheet-subtle,

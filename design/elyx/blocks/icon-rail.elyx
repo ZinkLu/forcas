@@ -149,11 +149,7 @@ export iconRailBots = frame {
       }
     }
 
-    mProjects = frame : railMode {
-      ico {
-        contents: repoIcon
-      }
-    }
+    mProjects = frame : railMode {}
 
     mTerm = frame : railMode {
       ico {
@@ -552,9 +548,7 @@ export iconRailSticky = frame : iconRailBots {
   top: 856px,
   height: 400px,
   padding-top: 8px,
-  padding-left: 4px,
   padding-bottom: 8px,
-  padding-right: 4px,
   layout.grid.rows: [.auto, 1fr],
   overrides: [
     remove(iconRailBots.trafficMini),
@@ -937,16 +931,12 @@ export railPopupBotForcass = frame : menus.floatingPanel {
       }
 
       chatTitle {
-        contents: "Forcas v2 protocol"
+        contents: "Transcript speed"
       }
     }
 
     c2 = frame : subrows.botChatRowUnread {
-      width: 100%,
-
-      chatTitle {
-        contents: "Critique of Forcas"
-      }
+      width: 100%
     }
 
     c3 = frame : subrows.botChatRowHover {
@@ -1097,10 +1087,6 @@ export longProjectList = frame : railPopupProjectForcas {
         sessionGlyph {
           contents: swiftIcon
         }
-
-        sessionTitle {
-          contents: "swift test"
-        }
       }
 
       auth = frame : subrows.projectSessionRowNeedsYou {
@@ -1121,10 +1107,6 @@ export longProjectList = frame : railPopupProjectForcas {
 
       review = frame : subrows.projectSessionRowUnread {
         width: 100%,
-
-        sessionGlyph {
-          contents: codexIcon
-        }
 
         sessionTitle {
           contents: "Review PR #98"
@@ -1188,10 +1170,6 @@ export longProjectList = frame : railPopupProjectForcas {
       gesture = frame : subrows.projectSessionRowRunning {
         width: 100%,
 
-        sessionGlyph {
-          contents: claudeIcon
-        }
-
         sessionTitle {
           contents: "Snap behavior"
         }
@@ -1211,10 +1189,6 @@ export longProjectList = frame : railPopupProjectForcas {
 
       tint = frame : subrows.projectSessionRowUnread {
         width: 100%,
-
-        sessionGlyph {
-          contents: codexIcon
-        }
 
         sessionTitle {
           contents: "Dark appearance"

@@ -78,8 +78,7 @@ export projectWorktreeAgent = frame : shell.windowShell {
   }
 
   questionGate = frame : decisions.askQuestionCard {
-    doc: .nil,
-    width: 564px
+    doc: .nil
   }
 }
 
@@ -231,9 +230,7 @@ export projectChatUnavailable = frame : projectWorktreeAgent {
       layout.stack.justify-content: .center,
       layout.stack.align-items: .center,
       padding-top: 16px,
-      padding-left: 16px,
-      padding-bottom: 16px,
-      padding-right: 16px
+      padding-bottom: 16px
     }
   }
 

@@ -1,7 +1,5 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
 import "tokens/file-icons.elyx" as files
 import "resources/assets/file-type-text.svg" as textGlyph
 import "resources/assets/file-type-folder.svg" as folderGlyph
@@ -143,16 +141,14 @@ export fileIconCode = asset : fileIcon {
   meta: {match: "py, go, rs, rb, java, kt, c, cpp, h, css, html, vue, sql"},
   left: 80px,
   top: 80px,
-  contents: codeGlyph,
-  fill[0].color: files.fileTint.neutral
+  contents: codeGlyph
 }
 
 export fileIconConfig = asset : fileIcon {
   meta: {match: "yml, yaml, toml, plist, ini, conf, env, lock"},
   left: 120px,
   top: 80px,
-  contents: configGlyph,
-  fill[0].color: files.fileTint.neutral
+  contents: configGlyph
 }
 
 export fileIconImage = asset : fileIcon {
@@ -191,16 +187,14 @@ export fileIconArchive = asset : fileIcon {
   meta: {match: "zip, gz, tar, 7z, dmg"},
   left: 320px,
   top: 80px,
-  contents: archiveGlyph,
-  fill[0].color: files.fileTint.neutral
+  contents: archiveGlyph
 }
 
 export fileIconUnknown = asset : fileIcon {
   meta: {match: "unknown extension, binary"},
   left: 360px,
   top: 80px,
-  contents: unknownGlyph,
-  fill[0].color: files.fileTint.neutral
+  contents: unknownGlyph
 }
 
 legendCell = frame {

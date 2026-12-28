@@ -298,8 +298,7 @@ export terminalPalette = frame {
       }
 
       label {
-        fill[0].color: c.terminal.black-text,
-        contents: "Black"
+        fill[0].color: c.terminal.black-text
       }
     }
 
@@ -402,8 +401,7 @@ export terminalPalette = frame {
       }
 
       label {
-        fill[0].color: c.terminal.bright-black,
-        contents: "Black"
+        fill[0].color: c.terminal.bright-black
       }
     }
 

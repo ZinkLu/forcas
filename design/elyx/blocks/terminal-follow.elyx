@@ -1427,7 +1427,6 @@ export terminalFindNoMatches = frame : terminalFind {
 shellPrompt = frame : terminalPrompt {
   left: 4096px,
   top: 1504px,
-  width: 624px,
   height: 16px,
   padding-top: 0px,
   padding-left: 0px,
@@ -1628,9 +1627,6 @@ export terminalRemotePath = frame : terminalLocalPath {
   top: 3640px,
 
   destination {
-    left: .auto,
-    right: 16px,
-
     kind {
       contents: remote
     }

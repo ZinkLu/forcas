@@ -44,8 +44,6 @@ export companionHarnessOpen = frame : main.companionChat {
   }
 
   answer = frame : messages.assistantMessageRow {
-    width: 564px,
-
     detail {
       contents: "All five runs kept the same line in view."
     }
@@ -55,9 +53,7 @@ export companionHarnessOpen = frame : main.companionChat {
     }
   }
 
-  receipt = frame : messages.turnReceipt {
-    width: 564px
-  }
+  receipt = frame : messages.turnReceipt {}
 
   panel = frame : harness.harnessMenu {
     doc: .nil,
@@ -132,7 +128,6 @@ export companionHarnessSwitched = frame : companionHarnessOpen {
 
   divider = frame : messages.harnessSwitchedDivider {
     doc: .nil,
-    width: 564px,
 
     mark {
       lbl {

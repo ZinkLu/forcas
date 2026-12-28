@@ -881,12 +881,6 @@ export agentPickerModal = frame : menus.floatingPanel {
     claude = frame : agentPickerRowSelectedMode {
       width: 100%,
 
-      badge {
-        ico {
-          contents: claudeIcon
-        }
-      }
-
       lbl {
         contents: "Claude Code"
       }
@@ -1593,7 +1587,6 @@ botCodex = frame : botClaude {
 agentModelMenu = frame : choiceMenu {
   left: 2400px,
   top: 3640px,
-  width: 208px,
   overrides: [
     insert(opus, after = menus.floatingPanel.panel),
     insert(sonnet, after = opus),
@@ -2199,7 +2192,6 @@ export launchBases = frame : launchNewWorktree {
   baseMenu = frame : choiceMenu {
     left: 68px,
     top: 148px,
-    width: 208px,
     ignore-stack: .true,
     overrides: [
       insert(main, after = menus.floatingPanel.panel),
@@ -2256,7 +2248,6 @@ projectsTabs = frame : segments.segmentPair {
 
   first {
     ico {
-      contents: sparklesIcon,
       display: .visible
     }
 
@@ -2613,7 +2604,6 @@ export botAddAgent = frame : launchPanel {
 
     second {
       ico {
-        contents: sparklesIcon,
         display: .visible
       }
 
@@ -3729,33 +3719,25 @@ export botCreatePanel = frame : menus.floatingPanel {
         agentGrid {
           inherit {
             layout.grid.column-gap: 4px,
-            padding-top: 0px,
             padding-left: 6px,
-            padding-bottom: 0px,
             padding-right: 6px
           }
 
           claude {
             layout.grid.column-gap: 4px,
-            padding-top: 0px,
             padding-left: 6px,
-            padding-bottom: 0px,
             padding-right: 6px
           }
 
           codex {
             layout.grid.column-gap: 4px,
-            padding-top: 0px,
             padding-left: 6px,
-            padding-bottom: 0px,
             padding-right: 6px
           }
 
           more {
             layout.grid.column-gap: 4px,
-            padding-top: 0px,
             padding-left: 6px,
-            padding-bottom: 0px,
             padding-right: 6px
           }
         }

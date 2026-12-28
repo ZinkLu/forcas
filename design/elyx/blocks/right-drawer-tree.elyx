@@ -1,7 +1,5 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
 import "tokens/file-icons.elyx" as files
 import "controls/file-icon.elyx" as kinds
 import "controls/drawer-tabs.elyx" as switches
@@ -346,11 +344,7 @@ export rightDrawerFiles = frame {
     }
 
     dirSources = frame : treeFolderOpen {
-      width: 100%,
-
-      name {
-        contents: "Sources"
-      }
+      width: 100%
     }
 
     dirCompanion = frame : treeFolderOpen {

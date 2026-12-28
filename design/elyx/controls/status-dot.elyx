@@ -2,13 +2,7 @@ import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 
 // The default slot reserves space without showing a mark.
-@variants(
-  statusDotRunning,
-  statusDotDone,
-  statusDotUnread,
-  statusDotNeedsYou,
-  statusDotError
-)
+@variants(statusDotRunning, statusDotUnread, statusDotNeedsYou, statusDotError)
 export statusDot = frame {
   meta: {code: "Sources/ForcasChatUI/Theme/Glass.swift#ActivityDot"},
   left: 40px,
@@ -54,17 +48,6 @@ export statusDotRunning = frame : statusDot {
 }
 
 // A settled item uses the same mark as unread activity.
-export statusDotDone = frame : statusDot {
-  left: 800px,
-  top: 40px,
-
-  halo {
-    core {
-      display: .visible
-    }
-  }
-}
-
 export statusDotUnread = frame : statusDot {
   left: 992px,
   top: 40px,

@@ -25,7 +25,7 @@ export iconButton = frame {
 }
 
 // On its own glass. At rest a button is only its glyph.
-@variants(iconButtonActive, iconButtonFloating)
+@variants(iconButtonFloating)
 export iconButtonHover = frame : iconButton {
   left: 200px,
   top: 40px,
@@ -41,20 +41,6 @@ export iconButtonHover = frame : iconButton {
     width: 100%,
     height: 100%,
     ignore-stack: .true
-  }
-}
-
-export iconButtonActive = frame : iconButtonHover {
-  left: 360px,
-  top: 40px,
-
-  glyph {
-    fill[0].color: colorTokens.accent.primary
-  }
-
-  iconLens {
-    border[0].color: colorTokens.accent.primary-border,
-    fill[0].color: colorTokens.surface.lens-active
   }
 }
 
