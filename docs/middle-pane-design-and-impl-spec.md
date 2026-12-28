@@ -1911,7 +1911,7 @@ elyx find screens/companion-main.elyx --at 640,240      # 从坐标找到图层
 | `sheetHeaderWorktreeTerminal` | 工作区终端 |
 | `sheetHeaderWildTerminal`、`sheetHeaderWildTerminalFilesOpen`、`sheetHeaderWildTerminalPortsOpen` | 主机终端 |
 | `sheetHeaderNoSelection`、`sheetHeaderMissingGroup` | 没有选中，或者选中的分组已经不在 |
-| `sessionListPopover`、`sessionListEmpty` | 会话列表，以及没有其他会话 |
+| `sessionListPopover`、`sessionListProjects`、`sessionListEmpty` | Bot 的会话列表、项目的会话列表（按 Worktree 分组），以及没有其他会话 |
 | `chatMenu`、`chatMenuClosed` | More 菜单，以及关闭后的撤销通知 |
 | `groupContextEmpty`、`groupContextProject` | 侧栏分组的右键菜单 |
 
@@ -2014,7 +2014,7 @@ elyx find screens/companion-main.elyx --at 640,240      # 从坐标找到图层
 | `blocks/bot-directory.elyx` **新** | `botSoulEditor`：打开 `SOUL.md` 时的编辑器 |
 | `blocks/window-shell.elyx` **新** | 主窗口外框：`windowShell`、`windowShellDrawer`（带右边栏）、`windowShellMinimal`（窄栏）。中间栏：`chatSheet`，有 Header、空的消息区和输入框，画板只插入要展示的行。对话框背后的遮罩：`windowScrim` |
 | `blocks/new-task-panel.elyx` | 列表的行：`choiceRow`、`choiceRowActive`（键盘或指针所在）、`choiceRowSelected`（当前选项），行尾带说明的是 `choiceRowNote`、`choiceRowActiveNote`、`choiceRowSelectedNote`。列表外壳：`choiceMenu`。表单：`selectField`、`selectFieldOpen`、`inputField`、`inputFieldRest`。对话框：`dialogPanel`、`dialogProblem`（失败原因）、`mascotPicture`（选好的头像） |
-| `blocks/bot-create-avatar.elyx`、`blocks/bot-delete.elyx` | Bot 头像对话框，新建和已有的 Bot 共用；删除 Bot 的确认 |
+| `blocks/bot-create-avatar.elyx`、`blocks/bot-delete.elyx` | Bot 头像对话框，新建和已有的 Bot 共用；删除 Bot 的确认、删除中和主机离线 |
 | `blocks/right-drawer-tree.elyx`、`blocks/bot-items-drawer.elyx`、`blocks/bot-item-detail.elyx` **新** | 右边栏的文件树和事项，见 `docs/right-drawer-design-and-impl-spec.md` 第 3 节 |
 | `blocks/notch-dock.elyx` **新** | Notch 和小窗，见 `docs/notch-and-edge-dock-spec.md` 第 8 节 |
 
@@ -2034,7 +2034,7 @@ elyx find screens/companion-main.elyx --at 640,240      # 从坐标找到图层
 | | `companionBotOwnStatus`、`companionMiraApproval`、`companionIrisQuestion` | 两个 Worker 在等人，在 Worker 自己的会话里回答审批和提问 |
 | | `protocolMailWaiting`、`protocolMailDelivered` | 等待中的 Agent Mail、已送达 |
 | | `companionProviderOnly`、`stickyWorkerSummary` | 只有 subagent、小窗里的 Worker 审批入口 |
-| `screens/companion-activity.elyx` | `companionActivityHover`、`companionActivityStep`、`companionActivityOpen`、`companionActivityLive`、`companionActivityLinked` | 悬停整条、悬停图标、展开、运行中展开、下面挂着卡片 |
+| `screens/companion-activity.elyx` | `companionActivityHover`、`companionActivityStep`、`companionActivityOpen`、`companionActivityLive`、`companionActivityLinked`、`companionActivityWriting` | 悬停整条、悬停图标、展开、运行中展开、下面挂着卡片、下面正在写文字 |
 | `screens/companion-needs-you.elyx` | `companionTaskItem`、`companionTaskItemChosen`、`companionTaskItemAnswered`、`companionDrawerBotItems` | Task Item：等待、已选、已回答，以及右边栏里的同一条 |
 | | `companionNeedsYou`、`companionNeedsYouPorts` | 主会话的 Permission，以及同时打开 Ports |
 | | `companionWorkerApprovals`、`companionWorkerSwitch`、`companionWorkerSubmitting`、`companionWorkerReceipt`、`companionWorkerOverflow`、`companionMixedApprovals` | Worker 审批：等待、切换、提交中、结果、超出高度、与主会话同时出现 |
@@ -2061,7 +2061,8 @@ elyx find screens/companion-main.elyx --at 640,240      # 从坐标找到图层
 | `screens/companion-new-task.elyx` | `companionBotAdd`、`projectNewFromProject`、`projectNewFromWorktree`、`projectEmptyWorktree`、`projectAddPath` | 三种行上的 +、空的 Worktree、工具栏的 New。面板的其他状态见 `blocks/new-task-panel.elyx#rowLaunchStates` |
 | `screens/companion-bot-add.elyx` | `companionCreateBot`、`companionBotCreated`、`companionBotCreatedWithAvatar` | New Bot 对话框，以及创建之后。对话框的其他状态见 `blocks/new-task-panel.elyx#createBotModal` |
 | `screens/companion-bot-avatar.elyx` | `botRowMore`、`botRowContextEditDelete`、`botChangeAvatar`、`botDeleteConfirm` | Bot 行的 More 和右键菜单、换头像、删除确认 |
-| | `botWearingChat`、`botAvatarSaved`、`botOutfitRemoved` | 已经穿着装饰、保存后可撤销、取下装饰后可撤销 |
+| | `botWearingChat` | 已经穿着 Scientist |
+| | `botAvatarSaved`、`botDetectiveSaved`、`botMascotSaved`、`botGeneratedSaved` | 保存后可撤销：Scientist、Detective、没有装饰的形象、生成的图片 |
 | `screens/companion-reorder.elyx` | `companionReorderBots`、`reorderLevels` | 拖动 Bot 排序，以及四种行的同一个动作 |
 | `screens/companion-subscriptions.elyx` | `companionUsageHover`、`companionSubscriptionsFull`、`companionUsageOverflow` | 侧栏 Usage：悬停、列表、溢出 |
 | | `companionUsageHoverMinimal`、`companionSubscriptionsMinimal`、`minimalUsageOverflow`、`minimalUsageMidScroll` | 窄栏里的同样几种，以及滚动位置 |
