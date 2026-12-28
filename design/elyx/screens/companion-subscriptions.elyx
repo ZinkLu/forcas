@@ -8,7 +8,7 @@ export companionSubscriptionsFull = frame : main.companionMain {
   doc: "Click Usage to open Subscriptions. The eye shows or hides each account in the lower-left sidebar and rail. Show in Notch is independent.",
   left: 320px,
   top: 80px,
-  overrides: [insert(panel, after = main.companionMain.paper)],
+  overrides: [insert(panel, after = main.companionChat.paper)],
 
   leftSidebar {
     footer {
@@ -33,7 +33,7 @@ export companionUsageHover = frame : main.companionMain {
   doc: "Hover shows the merged limit and the hosts that report it, anchored directly above the hovered Usage item in the right-aligned capsule.",
   left: 1520px,
   top: 80px,
-  overrides: [insert(tooltip, after = main.companionMain.paper)],
+  overrides: [insert(tooltip, after = main.companionChat.paper)],
 
   leftSidebar {
     footer {

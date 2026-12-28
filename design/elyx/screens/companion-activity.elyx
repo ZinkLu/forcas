@@ -13,7 +13,7 @@ export companionActivityHover = frame : main.companionMain {
   },
   left: 320px,
   top: 80px,
-  overrides: [insert(totals, after = main.companionMain.paper)],
+  overrides: [insert(totals, after = main.companionChat.paper)],
 
   paper {
     conversationStream {
@@ -43,11 +43,10 @@ export companionActivityStep = frame : companionActivityHover {
   meta: {delayOpen: "0 ms after the first card", primitive: "Radix HoverCard"},
   left: 1520px,
   top: 80px,
-  overrides: [insert(step, after = main.companionMain.paper)],
-
-  totals {
-    display: .none
-  }
+  overrides: [
+    insert(step, after = main.companionChat.paper),
+    remove(companionActivityHover.totals)
+  ],
 
   paper {
     conversationStream {
@@ -76,27 +75,15 @@ export companionActivityOpen = frame : main.companionMain {
 
   paper {
     composerDock {
-      personal {
-        display: .none
-      }
+      overrides: [remove(main.companionMain.personal)]
     }
 
     conversationStream {
       overrides: [
-        insert(
-          opened,
-          after = main.companionMain.paper.conversationStream.trail
-        ),
-        insert(
-          latest,
-          after = main.companionMain.paper.conversationStream.workingBar
-        )
+        insert(opened, after = main.companionChat.msgUser),
+        insert(latest, after = main.companionMain.workingBar),
+        remove(main.companionChat.trail)
       ],
-
-      trail {
-        display: .none
-      }
-
       layout.stack.justify-content: .start,
       padding-top: 56px
     }
@@ -137,12 +124,9 @@ export companionActivityLive = frame : main.companionMainChat {
   paper {
     conversationStream {
       overrides: [
-        insert(live, after = main.companionMain.paper.conversationStream.trail)
-      ],
-
-      trail {
-        display: .none
-      }
+        insert(live, after = main.companionMainChat.goAhead),
+        remove(main.companionMainChat.current)
+      ]
     }
   }
 
@@ -159,25 +143,17 @@ export companionActivityLinked = frame : main.companionMain {
 
   paper {
     composerDock {
-      personal {
-        display: .none
-      }
+      overrides: [remove(main.companionMain.personal)]
     }
 
     conversationStream {
       overrides: [
-        insert(
-          linked,
-          after = main.companionMain.paper.conversationStream.trail
-        ),
-        remove(main.companionMain.paper.conversationStream.inlineVisualSlot),
-        remove(main.companionMain.paper.conversationStream.trailAfter),
-        remove(main.companionMain.paper.conversationStream.workerResult)
-      ],
-
-      trail {
-        display: .none
-      }
+        insert(linked, after = main.companionChat.msgUser),
+        remove(main.companionChat.trail),
+        remove(main.companionMain.inlineVisualSlot),
+        remove(main.companionMain.trailAfter),
+        remove(main.companionMain.workerResult)
+      ]
     }
   }
 

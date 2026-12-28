@@ -1,7 +1,5 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
 import "resources/assets/cursor.svg" as cursorIcon
 import "controls/traffic-lights.elyx" as trafficControls
 import "blocks/message-cards.elyx" as messages
@@ -62,14 +60,10 @@ export companionCentered = frame : main.companionMain {
     }
   }
 
-  askedEarlier = frame : messages.userMessageRow {
+  askedEarlier = frame : messages.userMessage {
     width: 100%,
 
     bubble {
-      pillMeta {
-        display: .none
-      }
-
       msgText {
         contents: "Loading older messages moves my place. Can you fix it?"
       }
@@ -665,7 +659,7 @@ export sidebarResize = frame {
     window = frame : main.companionMain {
       doc: .nil,
       layout.grid.columns: [196px, 1fr],
-      overrides: [insert(seamLine, after = main.companionMain.paper)],
+      overrides: [insert(seamLine, after = main.companionChat.paper)],
 
       windowMaterial {
         width: 196px
@@ -770,7 +764,7 @@ export sidebarResize = frame {
     window = frame : main.companionMain {
       doc: .nil,
       layout.grid.columns: [312px, 1fr],
-      overrides: [insert(seamLine, after = main.companionMain.paper)],
+      overrides: [insert(seamLine, after = main.companionChat.paper)],
 
       windowMaterial {
         width: 312px

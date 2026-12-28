@@ -162,14 +162,10 @@ sidebarDetail = frame {
       padding: 16px,
       children: [request, reply],
 
-      request = frame : messages.userMessageRow {
+      request = frame : messages.userMessage {
         width: 100%,
 
         bubble {
-          pillMeta {
-            display: .none
-          }
-
           msgText {
             contents: "Any failures?"
           }
@@ -303,7 +299,7 @@ liquid = frame {
 
     resting = frame : editor.composerIdle {}
 
-    focused = frame : editor.composerFocused {}
+    focused = frame : editor.composerWithFile {}
   }
 
   popovers = frame : desktop.menuPreview {
@@ -444,24 +440,20 @@ frost = frame : liquid {
 
   composer {
     resting {
-      inputBox {
-        inputMaterial {
-          filter[0]: .nil,
-          filter[0].type: .background-blur,
-          filter[0].radius: l.frost.input,
-          filter[0].saturation: 1.15
-        }
+      inputMaterial {
+        filter[0]: .nil,
+        filter[0].type: .background-blur,
+        filter[0].radius: l.frost.input,
+        filter[0].saturation: 1.15
       }
     }
 
     focused {
-      inputBox {
-        inputMaterial {
-          filter[0]: .nil,
-          filter[0].type: .background-blur,
-          filter[0].radius: l.frost.input,
-          filter[0].saturation: 1.15
-        }
+      inputMaterial {
+        filter[0]: .nil,
+        filter[0].type: .background-blur,
+        filter[0].radius: l.frost.input,
+        filter[0].saturation: 1.15
       }
     }
   }
@@ -606,21 +598,17 @@ solid = frame : liquid {
 
   composer {
     resting {
-      inputBox {
-        inputMaterial {
-          fill[0].color: opacity(c.surface.composer, 100%),
-          border[0].color: c.border.strong,
-          filter[0].visible: .false
-        }
+      inputMaterial {
+        fill[0].color: opacity(c.surface.composer, 100%),
+        border[0].color: c.border.strong,
+        filter[0].visible: .false
       }
     }
 
     focused {
-      inputBox {
-        inputMaterial {
-          fill[0].color: opacity(c.surface.composer-focus, 100%),
-          filter[0].visible: .false
-        }
+      inputMaterial {
+        fill[0].color: opacity(c.surface.composer-focus, 100%),
+        filter[0].visible: .false
       }
     }
   }
@@ -734,16 +722,8 @@ normal = frame : desktop.menuPreview {
       composerDock {
         @with-variant(editor.composerFocused)
         activeComposer {
-          editor.composerIdle.inputBox {
-            inputRow {
-              filePill {
-                display: .none
-              }
-
-              placeholderText {
-                contents: "Wait for review before merging."
-              }
-            }
+          draftInput {
+            contents: "Wait for review before merging."
           }
         }
       }
@@ -1059,19 +1039,15 @@ increaseContrast = frame : normal {
 
       composerDock {
         activeComposer {
-          editor.composerIdle.inputBox {
-            inputMaterial {
-              fill[0].color: opacity(c.surface.composer-focus, 94%),
-              border[0].color: c.ink.primary,
-              border[0].width: l.size.rule,
-              shadow[1].inner-shadow.visible: .false
-            }
+          inputMaterial {
+            fill[0].color: opacity(c.surface.composer-focus, 94%),
+            border[0].color: c.ink.primary,
+            border[0].width: l.size.rule,
+            shadow[1].inner-shadow.visible: .false
+          }
 
-            inputRow {
-              placeholderText {
-                font-style: "Medium"
-              }
-            }
+          draftInput {
+            font-style: "Medium"
           }
         }
       }
@@ -1122,11 +1098,9 @@ reduceTransparency = frame : normal {
 
       composerDock {
         activeComposer {
-          editor.composerIdle.inputBox {
-            inputMaterial {
-              fill[0].color: opacity(c.surface.composer-focus, 100%),
-              filter[0].visible: .false
-            }
+          inputMaterial {
+            fill[0].color: opacity(c.surface.composer-focus, 100%),
+            filter[0].visible: .false
           }
         }
       }
@@ -1190,11 +1164,9 @@ export glassHighContrastSolid = frame : increaseContrast {
 
       composerDock {
         activeComposer {
-          editor.composerIdle.inputBox {
-            inputMaterial {
-              fill[0].color: opacity(c.surface.composer-focus, 100%),
-              filter[0].visible: .false
-            }
+          inputMaterial {
+            fill[0].color: opacity(c.surface.composer-focus, 100%),
+            filter[0].visible: .false
           }
         }
       }
@@ -1340,18 +1312,16 @@ export glassUnfocused = frame : normal {
         activeComposer {
           meta: {state: "unfocused"},
 
-          editor.composerIdle.inputBox {
-            inputMaterial {
-              filter[0]: .nil,
-              filter[0].type: .background-blur,
-              fill[0].color: c.surface.composer,
-              border[0].color: c.border.subtle,
-              filter[0].radius: l.frost.input,
-              shadow[0].drop-shadow.blur-radius: 8px,
-              border[0].width: l.size.hairline,
-              shadow[1].inner-shadow.visible: .false,
-              filter[0].saturation: 1.15
-            }
+          inputMaterial {
+            filter[0]: .nil,
+            filter[0].type: .background-blur,
+            fill[0].color: c.surface.composer,
+            border[0].color: c.border.subtle,
+            filter[0].radius: l.frost.input,
+            shadow[0].drop-shadow.blur-radius: 8px,
+            border[0].width: l.size.hairline,
+            shadow[1].inner-shadow.visible: .false,
+            filter[0].saturation: 1.15
           }
         }
       }

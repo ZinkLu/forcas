@@ -36,7 +36,7 @@ export botRowContextEditDelete = frame : main.companionMain {
   doc: "Right-click a Bot row or open its More button. Changing its picture preserves the open conversation.",
   left: 1520px,
   top: 80px,
-  overrides: [insert(rowMenu, after = main.companionMain.paper)],
+  overrides: [insert(rowMenu, after = main.companionChat.paper)],
 
   rowMenu = frame : sidebarBlock.rowContextPopover {
     doc: .nil,
@@ -71,7 +71,7 @@ export botChangeAvatar = frame : main.companionMain {
   left: 320px,
   top: 896px,
   overrides: [
-    insert(scrim, after = main.companionMain.paper),
+    insert(scrim, after = main.companionChat.paper),
     insert(dialog, after = scrim)
   ],
 
@@ -140,7 +140,7 @@ export botAvatarSaved = frame : botWearingChat {
   doc: "Use Avatar saves and returns to the same chat. Undo restores the previous picture. Presets, outfits, colors and generated pictures all end here.",
   left: 2720px,
   top: 896px,
-  overrides: [insert(updated, after = main.companionMain.paper)],
+  overrides: [insert(updated, after = main.companionChat.paper)],
 
   updated = frame : headers.chatMenuClosed {
     doc: .nil,
@@ -198,7 +198,7 @@ export botDeleteConfirm = frame : main.companionMain {
   left: 320px,
   top: 1712px,
   overrides: [
-    insert(scrim, after = main.companionMain.paper),
+    insert(scrim, after = main.companionChat.paper),
     insert(modal, after = scrim)
   ],
 

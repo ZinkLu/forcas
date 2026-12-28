@@ -1,6 +1,5 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "controls/badge.elyx" as badges
 import "resources/assets/claude.svg" as claude
@@ -19,27 +18,23 @@ import "resources/assets/chevron-down.svg" as down
 import "resources/assets/activity.svg" as activity
 import "controls/text.elyx" as t
 
-// Both capsules come from controls/header-group.elyx. The context segment and the title segment
-// are separate targets inside the leading capsule. The title truncates before the trailing capsule.
+// The bar above every chat, terminal and worker. Both capsules come from controls/header-group.elyx.
+// Each view inserts its own badge after the lens. The badge and the title are separate targets inside
+// the leading capsule. The title truncates before the trailing capsule.
 @variants(
-  sheetHeaderBotWorkersOpen,
-  sheetHeaderBotPortsOpen,
-  sheetHeaderBotSessionsOpen,
-  sheetHeaderBotFilesOpen,
-  sheetHeaderBotMenuOpen,
-  sheetHeaderBotQuiet,
-  sheetHeaderBotMain,
-  sheetHeaderWorker
+  sheetHeaderBot,
+  sheetHeaderWorker,
+  sheetHeaderWorktreeAgent,
+  sheetHeaderNoSelection,
+  sheetHeaderWildTerminal
 )
-export sheetHeaderBot = frame {
-  doc: "Click the Bot to reveal and highlight its tab in the sidebar. Click the title to switch chats. Files opens this Bot’s working directory.",
+export sheetHeader = frame {
   meta: {
     code: "Sources/Forcas/Workspace/SheetHeader.swift#SheetHeader",
-    contextClick: "Reveal in Sidebar",
-    drawerRoot: "bot.folderKey"
+    contextClick: "Reveal in Sidebar"
   },
   left: 320px,
-  top: 48px,
+  top: 2160px,
   width: 624px,
   height: l.size.sheet-header-h,
   layout: {
@@ -58,7 +53,7 @@ export sheetHeaderBot = frame {
     height: 28px,
     layout: {stack: {align-items: .center}},
     padding: [0px, 2px],
-    children: [lens, botBadge, rule, sessionCluster],
+    children: [lens, rule, sessionCluster],
 
     lens = frame : glass.controlLens {
       left: 0px,
@@ -68,26 +63,6 @@ export sheetHeaderBot = frame {
       ignore-stack: .true
     }
 
-    botBadge = frame {
-      meta: {help: "Reveal in Sidebar", source: "row.icon.bot"},
-      height: l.size.slot,
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      corner-radius: l.radius.pill,
-      padding: [0px, 8px, 0px, 4px],
-      children: [bIco, bName],
-
-      bIco = frame : badges.avatarNotch {
-        @with-variant(badges.avatarTileIndigo)
-        avatarBg {}
-      }
-
-      bName = text : t.labelMedium {
-        meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.secondary,
-        contents: "forcass"
-      }
-    }
-
     rule = frame {
       width: l.size.hairline,
       height: 12px,
@@ -95,7 +70,6 @@ export sheetHeaderBot = frame {
     }
 
     sessionCluster = frame {
-      meta: {help: "Switch Chat"},
       height: l.size.slot,
       layout: {stack: {align-items: .center, item-gap: 4px}},
       corner-radius: l.radius.pill,
@@ -104,7 +78,7 @@ export sheetHeaderBot = frame {
 
       sessionTitle = text : t.labelMedium {
         meta: {lineLimit: 1, truncation: "tail"},
-        contents: "Forcas v2 protocol"
+        contents: "Transcript speed"
       }
 
       threadChevron = asset {
@@ -117,6 +91,46 @@ export sheetHeaderBot = frame {
   }
 
   actionCluster = frame : hdr.headerActions {}
+}
+
+@variants(
+  sheetHeaderBotWorkersOpen,
+  sheetHeaderBotPortsOpen,
+  sheetHeaderBotSessionsOpen,
+  sheetHeaderBotFilesOpen,
+  sheetHeaderBotMenuOpen,
+  sheetHeaderBotQuiet,
+  sheetHeaderBotMain
+)
+export sheetHeaderBot = frame : sheetHeader {
+  doc: "Click the Bot to reveal and highlight its tab in the sidebar. Click the title to switch chats. Files opens this Bot’s working directory.",
+  meta: {drawerRoot: "bot.folderKey", title: "Switch Chat"},
+  left: 320px,
+  top: 48px,
+
+  titleCluster {
+    overrides: [insert(botBadge, after = sheetHeader.titleCluster.lens)]
+  }
+
+  botBadge = frame {
+    meta: {help: "Reveal in Sidebar", source: "row.icon.bot"},
+    height: l.size.slot,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    corner-radius: l.radius.pill,
+    padding: [0px, 8px, 0px, 4px],
+    children: [bIco, bName],
+
+    bIco = frame : badges.avatarNotch {
+      @with-variant(badges.avatarTileIndigo)
+      avatarBg {}
+    }
+
+    bName = text : t.labelMedium {
+      meta: {lineLimit: 1, truncation: "tail"},
+      fill: c.ink.secondary,
+      contents: "forcass"
+    }
+  }
 }
 
 export sheetHeaderBotWorkersOpen = frame : sheetHeaderBot {
@@ -227,7 +241,7 @@ export sheetHeaderBotMain = frame : sheetHeaderBot {
   sheetHeaderWorkerReadOnly,
   sheetHeaderWorkerTerminal
 )
-export sheetHeaderWorker = frame : sheetHeaderBot {
+export sheetHeaderWorker = frame : sheetHeader {
   doc: "A worker opened in the middle pane. Back returns to the parent chat and its scroll position. The sidebar keeps the parent selected, and Workers still lists the parent’s workers, so the next one is a click away. ⌘W goes Back.",
   meta: {
     back: "parent chat, previous scroll anchor",
@@ -247,10 +261,7 @@ export sheetHeaderWorker = frame : sheetHeaderBot {
   }
 
   titleCluster {
-    overrides: [
-      insert(workerBadge, after = sheetHeaderBot.titleCluster.lens),
-      remove(sheetHeaderBot.titleCluster.botBadge)
-    ],
+    overrides: [insert(workerBadge, after = sheetHeader.titleCluster.lens)],
 
     sessionCluster {
       threadChevron {
@@ -388,7 +399,7 @@ export sheetHeaderWorkerReadOnly = frame : sheetHeaderWorker {
       overrides: [
         insert(
           readOnly,
-          after = sheetHeaderBot.titleCluster.sessionCluster.sessionTitle
+          after = sheetHeader.titleCluster.sessionCluster.sessionTitle
         )
       ],
 
@@ -428,112 +439,64 @@ export sheetHeaderWorkerTerminal = frame : sheetHeaderWorker {
 @variants(
   sheetHeaderWorktreeTerminal,
   sheetHeaderWorktreePortsOpen,
-  sheetHeaderWorktreeFilesOpen,
-  sheetHeaderNoSelection
+  sheetHeaderWorktreeFilesOpen
 )
-export sheetHeaderWorktreeAgent = frame {
+export sheetHeaderWorktreeAgent = frame : sheetHeader {
   doc: "Click the worktree to reveal and highlight it in the sidebar. Files opens the worktree root.",
-  meta: {
-    code: "Sources/Forcas/Workspace/SheetHeader.swift#SheetHeader",
-    contextClick: "Reveal in Sidebar",
-    drawerRoot: "worktree.path"
-  },
+  meta: {drawerRoot: "worktree.path", title: "Switch Session"},
   left: 320px,
   top: 1296px,
-  width: 624px,
-  height: l.size.sheet-header-h,
-  layout: {
-    grid: {
-      columns: [1fr, .auto],
-      rows: 1fr,
-      column-gap: 12px,
-      align-items: .center
-    }
-  },
-  fill: c.surface.sheet,
-  padding: [0px, 16px],
-  children: [titleCluster, actionCluster],
 
-  titleCluster = frame {
-    height: 28px,
-    layout: {stack: {align-items: .center}},
-    padding: [0px, 2px],
-    children: [lens, worktreeBadge, rule, sessionCluster],
+  titleCluster {
+    overrides: [insert(worktreeBadge, after = sheetHeader.titleCluster.lens)],
 
-    lens = frame : glass.controlLens {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true
-    }
+    sessionCluster {
+      overrides: [insert(sessionIco, after = .nil)],
 
-    worktreeBadge = frame {
-      meta: {help: "Reveal in Sidebar"},
-      height: l.size.slot,
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      corner-radius: l.radius.pill,
-      padding: [0px, 8px],
-      children: [wtDot, wtPath, wtHost],
-
-      wtDot = shape {
-        width: l.size.activity-dot,
-        height: l.size.activity-dot,
-        fill: c.accent.wt-rail-1-line,
-        type: .ellipse
-      }
-
-      wtPath = text : t.labelMedium {
-        meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.secondary,
-        contents: "Forcas / main"
-      }
-
-      wtHost = text : t.micro {
-        display: .none,
-        contents: "Local"
-      }
-    }
-
-    rule = frame {
-      width: l.size.hairline,
-      height: 12px,
-      fill: c.border.drop-slot
-    }
-
-    sessionCluster = frame {
-      meta: {help: "Switch Session"},
-      height: l.size.slot,
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      corner-radius: l.radius.pill,
-      padding: [0px, 8px],
-      children: [sessionIco, sessionTitle, threadChevron],
-
-      sessionIco = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.agent-icon,
-        contents: claude
-      }
-
-      sessionTitle = text : t.labelMedium {
-        meta: {lineLimit: 1, truncation: "tail"},
+      sessionTitle {
         contents: "Phase 0 architecture"
-      }
-
-      threadChevron = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.tertiary,
-        contents: down
       }
     }
   }
 
-  actionCluster = frame : hdr.headerActions {
+  actionCluster {
     workersTrigger {
       display: .none
     }
+  }
+
+  worktreeBadge = frame {
+    meta: {help: "Reveal in Sidebar"},
+    height: l.size.slot,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    corner-radius: l.radius.pill,
+    padding: [0px, 8px],
+    children: [wtDot, wtPath, wtHost],
+
+    wtDot = shape {
+      width: l.size.activity-dot,
+      height: l.size.activity-dot,
+      fill: c.accent.wt-rail-1-line,
+      type: .ellipse
+    }
+
+    wtPath = text : t.labelMedium {
+      meta: {lineLimit: 1, truncation: "tail"},
+      fill: c.ink.secondary,
+      contents: "Forcas / main"
+    }
+
+    wtHost = text : t.micro {
+      display: .none,
+      contents: "Local"
+    }
+  }
+
+  sessionIco = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.agent-icon,
+    contents: claude
   }
 }
 
@@ -567,7 +530,7 @@ export sheetHeaderWorktreeFilesOpen = frame : sheetHeaderWorktreeAgent {
 }
 
 @variants(sheetHeaderMissingGroup)
-export sheetHeaderNoSelection = frame : sheetHeaderWorktreeAgent {
+export sheetHeaderNoSelection = frame : sheetHeader {
   doc: "Nothing is selected. Files and More stay in place and wait for a session.",
   left: 320px,
   top: 1584px,
@@ -583,17 +546,17 @@ export sheetHeaderNoSelection = frame : sheetHeaderWorktreeAgent {
     portsTrigger {
       display: .none
     }
+
+    workersTrigger {
+      display: .none
+    }
   }
 
   titleCluster {
-    sessionCluster {
-      threadChevron {
-        display: .none
-      }
+    overrides: [remove(sheetHeader.titleCluster.rule)],
 
-      sessionIco {
-        display: .none
-      }
+    sessionCluster {
+      overrides: [remove(sheetHeader.titleCluster.sessionCluster.threadChevron)],
 
       sessionTitle {
         contents: "Projects"
@@ -601,14 +564,6 @@ export sheetHeaderNoSelection = frame : sheetHeaderWorktreeAgent {
 
       padding-left: 12px,
       padding-right: 12px
-    }
-
-    rule {
-      display: .none
-    }
-
-    worktreeBadge {
-      display: .none
     }
   }
 }
@@ -645,108 +600,62 @@ export sheetHeaderWorktreeTerminal = frame : sheetHeaderWorktreeAgent {
 }
 
 @variants(sheetHeaderWildTerminalFilesOpen, sheetHeaderWildTerminalPortsOpen)
-export sheetHeaderWildTerminal = frame {
+export sheetHeaderWildTerminal = frame : sheetHeader {
   doc: "Click the host to reveal and highlight it in the sidebar. Files opens the terminal’s working directory.",
-  meta: {
-    code: "Sources/Forcas/Workspace/SheetHeader.swift#SheetHeader",
-    contextClick: "Reveal in Sidebar",
-    drawerRoot: "terminal.cwd"
-  },
+  meta: {drawerRoot: "terminal.cwd", title: "Switch Terminal"},
   left: 320px,
   top: 1872px,
-  width: 624px,
-  height: l.size.sheet-header-h,
-  layout: {
-    grid: {
-      columns: [1fr, .auto],
-      rows: 1fr,
-      column-gap: 12px,
-      align-items: .center
-    }
-  },
-  fill: c.terminal.bg,
+  fill[0].color: c.terminal.bg,
   border: {
     color: c.terminal.header-line,
     width: l.size.hairline,
     sides: .bottom
   },
-  padding: [0px, 16px],
-  children: [titleCluster, actionCluster],
 
-  titleCluster = frame {
-    height: 28px,
-    layout: {stack: {align-items: .center}},
-    padding: [0px, 2px],
-    children: [lens, hostBadge, rule, sessionCluster],
+  titleCluster {
+    overrides: [insert(hostBadge, after = sheetHeader.titleCluster.lens)],
 
-    lens = frame : glass.controlLens {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true
-    }
+    sessionCluster {
+      overrides: [insert(sessionIco, after = .nil)],
 
-    hostBadge = frame {
-      meta: {help: "Reveal in Sidebar"},
-      height: l.size.slot,
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      corner-radius: l.radius.pill,
-      padding: [0px, 8px],
-      children: [hIco, hTxt],
-
-      hIco = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: server
-      }
-
-      hTxt = text : t.labelMedium {
-        fill: c.ink.secondary,
-        contents: "lab-1"
-      }
-    }
-
-    rule = frame {
-      width: l.size.hairline,
-      height: 12px,
-      fill: c.border.drop-slot
-    }
-
-    sessionCluster = frame {
-      meta: {help: "Switch Terminal"},
-      height: l.size.slot,
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      corner-radius: l.radius.pill,
-      padding: [0px, 8px],
-      children: [termIco, termTitle, threadChevron],
-
-      termIco = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.agent-icon,
-        contents: activity
-      }
-
-      termTitle = text : t.labelMedium {
-        meta: {lineLimit: 1, truncation: "tail"},
+      sessionTitle {
         contents: "htop · gpu check"
-      }
-
-      threadChevron = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.tertiary,
-        contents: down
       }
     }
   }
 
-  actionCluster = frame : hdr.headerActions {
+  actionCluster {
     workersTrigger {
       display: .none
     }
+  }
+
+  hostBadge = frame {
+    meta: {help: "Reveal in Sidebar"},
+    height: l.size.slot,
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    corner-radius: l.radius.pill,
+    padding: [0px, 8px],
+    children: [hIco, hTxt],
+
+    hIco = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.secondary,
+      contents: server
+    }
+
+    hTxt = text : t.labelMedium {
+      fill: c.ink.secondary,
+      contents: "lab-1"
+    }
+  }
+
+  sessionIco = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.agent-icon,
+    contents: activity
   }
 }
 
@@ -1095,16 +1004,11 @@ export chatMenuClosed = frame : chatMenu {
     contents: "Chat closed"
   }
 
-  undo = frame : actions.secondaryButton {
-    height: 24px,
+  undo = frame : actions.secondaryButtonCompact {
     min-width: 48px,
-    padding-left: 8px,
-    padding-right: 8px,
 
     label {
-      contents: "Undo",
-      font-size: n.typeSize.caption,
-      line-height: n.lineHeight.caption
+      contents: "Undo"
     }
   }
 }

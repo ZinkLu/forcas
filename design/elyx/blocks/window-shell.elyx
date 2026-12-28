@@ -1,6 +1,8 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "controls/glass.elyx" as glass
+import "blocks/sheet-header.elyx" as headers
+import "blocks/composer.elyx" as composer
 
 // The one window outline: size, edge, two shadows, 24 pt corners and the sidebar backing.
 // Screens insert their sidebar and content after windowMaterial. They never draw a second outline.
@@ -76,4 +78,40 @@ export windowScrim = frame {
   width: l.size.window-w,
   height: l.size.window-h,
   fill: c.surface.scrim
+}
+
+// The chat column of a window: header, history and composer. The history is empty, so a board inserts only the rows it shows.
+export chatSheet = frame {
+  left: 40px,
+  top: 1520px,
+  width: 624px,
+  height: l.size.window-h,
+  layout: {grid: {columns: 1fr, rows: [44px, 1fr, .auto]}},
+  fill: c.surface.sheet,
+  children: [sheetTopBar, conversationStream, composerDock],
+
+  sheetTopBar = frame : headers.sheetHeaderBot {
+    doc: .nil,
+    width: 100%
+  }
+
+  conversationStream = frame {
+    meta: {autoPrependTopPx: 320, followThreshold: 4, latestThreshold: 48},
+    width: 100%,
+    height: 100%,
+    layout: {stack: {direction: .column, justify-content: .end, item-gap: 12px}},
+    overflow: .scroll,
+    padding: [12px, 16px, 8px]
+  }
+
+  composerDock = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+    padding: [8px, 16px, 12px],
+    children: activeComposer,
+
+    activeComposer = frame : composer.composerIdle {
+      width: 100%
+    }
+  }
 }

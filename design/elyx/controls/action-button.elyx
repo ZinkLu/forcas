@@ -5,7 +5,14 @@ import "tokens/fonts.elyx" as fontTokens
 import "controls/glass.elyx" as glass
 import "controls/text.elyx" as t
 
-@variants(secondaryButton, ghostButton, disabledButton)
+// 32 pt in panels and dialogs, 28 pt in cards (Small), 24 pt in rows and strips (Compact).
+@variants(
+  secondaryButton,
+  ghostButton,
+  disabledButton,
+  actionButtonSmall,
+  actionButtonCompact
+)
 export actionButton = frame {
   meta: {code: "Sources/ForcasChatUI/Transcript/ChatPrompt.swift#GateButton"},
   left: 40px,
@@ -35,6 +42,7 @@ export actionButton = frame {
   }
 }
 
+@variants(secondaryButtonSmall, secondaryButtonCompact)
 export secondaryButton = frame : actionButton {
   left: 192px,
   top: 40px,
@@ -66,6 +74,7 @@ export ghostButton = frame : actionButton {
   }
 }
 
+@variants(disabledButtonSmall, disabledButtonCompact)
 export disabledButton = frame : actionButton {
   left: 536px,
   top: 40px,
@@ -82,5 +91,97 @@ export disabledButton = frame : actionButton {
 
   actionSurface {
     display: .none
+  }
+}
+
+export actionButtonSmall = frame : actionButton {
+  left: 40px,
+  top: 112px,
+  height: 28px,
+  min-width: 24px,
+  padding: [0px, 12px]
+}
+
+export secondaryButtonSmall = frame : secondaryButton {
+  left: 192px,
+  top: 112px,
+  height: 28px,
+  min-width: 24px,
+  padding: [0px, 12px]
+}
+
+export disabledButtonSmall = frame : disabledButton {
+  left: 536px,
+  top: 112px,
+  height: 28px,
+  min-width: 24px,
+  padding: [0px, 12px]
+}
+
+export actionButtonCompact = frame : actionButton {
+  left: 40px,
+  top: 184px,
+  height: 24px,
+  min-width: 24px,
+  padding: [0px, 8px],
+
+  label {
+    font-size: numTokens.typeSize.caption,
+    line-height: numTokens.lineHeight.caption
+  }
+}
+
+export secondaryButtonCompact = frame : secondaryButton {
+  left: 192px,
+  top: 184px,
+  height: 24px,
+  min-width: 24px,
+  padding: [0px, 8px],
+
+  label {
+    font-size: numTokens.typeSize.caption,
+    line-height: numTokens.lineHeight.caption
+  }
+}
+
+export disabledButtonCompact = frame : disabledButton {
+  left: 536px,
+  top: 184px,
+  height: 24px,
+  min-width: 24px,
+  padding: [0px, 8px],
+
+  label {
+    font-size: numTokens.typeSize.caption,
+    line-height: numTokens.lineHeight.caption
+  }
+}
+
+// A flat word on a tint, for surfaces that already carry glass.
+@variants(textButtonPrimary)
+export textButton = frame {
+  left: 40px,
+  top: 256px,
+  height: 24px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  fill: colorTokens.accent.primary-soft,
+  corner-radius: 8px,
+  padding: [0px, 8px],
+  children: label,
+
+  label = text : t.captionMedium {
+    contents: "Retry",
+    align: .center
+  }
+}
+
+export textButtonPrimary = frame : textButton {
+  left: 192px,
+  top: 256px,
+  fill[0].color: colorTokens.accent.primary,
+
+  label {
+    fill[0].color: colorTokens.ink.on-accent,
+    contents: "Save"
   }
 }

@@ -16,7 +16,7 @@ export companionBotAdd = frame : main.companionMain {
   meta: {anchor: "row +", scope: "bot"},
   left: 320px,
   top: 80px,
-  overrides: [insert(launch, after = main.companionMain.paper)],
+  overrides: [insert(launch, after = main.companionChat.paper)],
 
   leftSidebar {
     navScroll {

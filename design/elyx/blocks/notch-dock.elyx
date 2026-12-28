@@ -2584,8 +2584,8 @@ export stickyPanel = frame {
       padding-right: 12px,
       layout.grid.column-gap: 8px,
       overrides: [
-        insert(expand, after = headerBlock.sheetHeaderBot.titleCluster),
-        remove(headerBlock.sheetHeaderBot.actionCluster)
+        insert(expand, after = headerBlock.sheetHeader.titleCluster),
+        remove(headerBlock.sheetHeader.actionCluster)
       ],
 
       titleCluster {
@@ -2694,22 +2694,14 @@ export stickyPanel = frame {
         doc: .nil,
         width: 100%,
 
-        inputBox {
-          inputRow {
-            filePill {
-              display: .none
-            }
-
-            placeholderText {
-              contents: "Show me the log if it fails again."
-            }
-          }
-
-          padding-top: 10px,
-          padding-left: 10px,
-          padding-bottom: 10px,
-          padding-right: 10px
+        draftInput {
+          contents: "Show me the log if it fails again."
         }
+
+        padding-top: 10px,
+        padding-left: 10px,
+        padding-bottom: 10px,
+        padding-right: 10px
       }
     }
   }
@@ -2749,12 +2741,8 @@ export stickyPanelRight = frame : stickyPanel {
     composerDock {
       @with-variant(composerBlock.composerIdle)
       composer {
-        inputBox {
-          inputRow {
-            placeholderText {
-              contents: "Message or reply…"
-            }
-          }
+        draftInput {
+          contents: "Message or reply…"
         }
       }
     }

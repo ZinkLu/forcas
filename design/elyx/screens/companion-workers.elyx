@@ -1,7 +1,4 @@
 import "tokens/colors.elyx" as c
-import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
 import "controls/status-dot.elyx" as dots
 import "controls/action-button.elyx" as buttons
 import "resources/assets/claude.svg" as claudeIcon
@@ -22,219 +19,142 @@ import "blocks/terminal-follow.elyx" as terminalBlock
 import "blocks/decision-cards.elyx" as cards
 import "blocks/harness-menu.elyx" as harness
 import "controls/text.elyx" as t
+import "blocks/window-shell.elyx" as shell
 
 // Workers live in the header count, the history and their own views. Nothing sits between the header and the history.
-// A separate sheet isolates these boards from the live turn of companionMain.
 @variants(
   companionWorkersOpen,
   companionWorkersAttention,
   companionWorkersCleared,
-  companionProviderOnly,
-  companionWorkerView
+  companionProviderOnly
 )
-export companionWorkers = frame : main.companionMain {
+export companionWorkers = frame : main.companionChat {
   doc: "The main turn is idle, so forcass stays unmarked in the sidebar. Worker dispatch cards tether below the collapsed Activity Stack via the x=14 connector spine while the right 28 px gutter aligns them with user bubbles.",
   meta: {turnWorking: .false, workers: 3},
   left: 320px,
   top: 80px,
-  overrides: [
-    insert(workerSheet, after = main.companionMain.leftSidebar),
-    remove(main.companionMain.paper)
-  ],
 
-  @with-variant(sidebarBlock.sidebarBotsIdle)
-  leftSidebar {}
-
-  workerSheet = frame {
-    width: 100%,
-    height: 100%,
-    layout: {grid: {columns: 1fr, rows: [44px, 1fr, .auto]}},
-    fill: c.surface.sheet,
-    border: {color: c.border.strong, width: l.size.hairline, sides: .left},
-    children: [sheetTopBar, conversationStream, composerDock],
-
-    sheetTopBar = frame : headers.sheetHeaderBot {
-      doc: .nil,
-      width: 100%,
-
-      titleCluster {
-        sessionCluster {
-          sessionTitle {
-            contents: "Transcript speed"
-          }
-        }
-      }
-    }
-
-    conversationStream = frame {
-      meta: {autoPrependTopPx: 320, followThreshold: 4, latestThreshold: 48},
-      width: 100%,
-      height: 100%,
-      layout: {
-        stack: {direction: .column, justify-content: .end, item-gap: 12px}
-      },
-      overflow: .scroll,
-      padding: [12px, 16px, 8px],
-      children: [
-        request,
-        steps,
-        mira,
-        atlas,
-        reed,
-        provider,
-        report,
-        reply,
-        receipt
+  paper {
+    conversationStream {
+      overrides: [
+        insert(mira, after = main.companionChat.trail),
+        insert(atlas, after = mira),
+        insert(reed, after = atlas),
+        insert(reply, after = reed),
+        insert(receipt, after = reply)
       ],
 
-      request = frame : messages.userMessageRow {
-        doc: .nil,
-        width: 100%,
-
+      msgUser {
         bubble {
-          pillMeta {
-            display: .none
-          }
-
           msgText {
             contents: "Check scroll restoration, load times and keyboard focus."
           }
         }
       }
+    }
 
-      steps = frame : activity.activityStack {
-        doc: .nil
-      }
-
-      mira = frame : dispatchRow {
-        card {
-          meta: {
-            card: "agent-start",
-            dispatchId: "restore",
-            source: "sessionWorkers",
-            state: "working"
-          },
-
-          header {
-            avatar {
-              glyph {
-                contents: claudeIcon
-              }
-            }
-
-            name {
-              contents: "Mira"
-            }
-
-            time {
-              contents: "14:29"
-            }
-          }
-
-          task {
-            contents: "Test scroll restoration on macOS."
-          }
-
-          progress {
-            contents: "Preparing the UI test suite."
-          }
-        }
-      }
-
-      atlas = frame : dispatchRow {}
-
-      reed = frame : dispatchRow {
-        @with-variant(activity.stepConnectorStreamLast)
-        connector {}
-
-        card {
-          meta: {
-            card: "agent-start",
-            dispatchId: "navigation",
-            source: "sessionWorkers",
-            state: "working"
-          },
-
-          header {
-            avatar {
-              glyph {
-                contents: claudeIcon
-              }
-            }
-
-            name {
-              contents: "Reed"
-            }
-
-            time {
-              contents: "14:31"
-            }
-          }
-
-          task {
-            contents: "Test keyboard navigation."
-          }
-
-          progress {
-            contents: "Checking keyboard focus."
-          }
-        }
-      }
-
-      provider = frame : messages.subagentHead {
-        width: 564px,
-        display: .none
-      }
-
-      report = frame : messages.dispatchMail {
-        width: 100%,
-        display: .none
-      }
-
-      reply = frame : messages.assistantMessageRow {
-        width: 564px,
-
-        detail {
-          display: .none
-        }
-
-        summary {
-          contents: "Mira is testing scroll restoration. Atlas and Reed are checking timing and focus."
-        }
-      }
-
-      receipt = frame : messages.turnReceipt {
-        width: 564px,
-
-        result {
-          contents: "Completed in 18s · 14:31"
+    composerDock {
+      @with-variant(composer.composerFocused)
+      activeComposer {
+        draftInput {
+          contents: "Compare the slowest run with main."
         }
       }
     }
+  }
 
-    composerDock = frame {
-      width: 100%,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+  mira = frame : dispatchRow {
+    card {
+      meta: {
+        card: "agent-start",
+        dispatchId: "restore",
+        source: "sessionWorkers",
+        state: "working"
       },
-      padding: [8px, 16px, 12px],
-      children: editor,
 
-      editor = frame : composer.composerFocused {
-        width: 100%,
-
-        inputBox {
-          inputRow {
-            filePill {
-              display: .none
-            }
-
-            placeholderText {
-              contents: "Compare the slowest run with main."
-            }
+      header {
+        avatar {
+          glyph {
+            contents: claudeIcon
           }
         }
+
+        name {
+          contents: "Mira"
+        }
+
+        time {
+          contents: "14:29"
+        }
       }
+
+      task {
+        contents: "Test scroll restoration on macOS."
+      }
+
+      progress {
+        contents: "Preparing the UI test suite."
+      }
+    }
+  }
+
+  atlas = frame : dispatchRow {}
+
+  reed = frame : dispatchRow {
+    @with-variant(activity.stepConnectorStreamLast)
+    connector {}
+
+    card {
+      meta: {
+        card: "agent-start",
+        dispatchId: "navigation",
+        source: "sessionWorkers",
+        state: "working"
+      },
+
+      header {
+        avatar {
+          glyph {
+            contents: claudeIcon
+          }
+        }
+
+        name {
+          contents: "Reed"
+        }
+
+        time {
+          contents: "14:31"
+        }
+      }
+
+      task {
+        contents: "Test keyboard navigation."
+      }
+
+      progress {
+        contents: "Checking keyboard focus."
+      }
+    }
+  }
+
+  reply = frame : messages.assistantMessageRow {
+    width: 564px,
+
+    detail {
+      display: .none
+    }
+
+    summary {
+      contents: "Mira is testing scroll restoration. Atlas and Reed are checking timing and focus."
+    }
+  }
+
+  receipt = frame : messages.turnReceipt {
+    width: 564px,
+
+    result {
+      contents: "Completed in 18s · 14:31"
     }
   }
 }
@@ -243,9 +163,9 @@ export companionWorkersOpen = frame : companionWorkers {
   doc: "The list drops from the Workers segment, right edges aligned. One row per running worker. A row opens that worker here in the middle pane. Settled workers leave the list and stay in the history.",
   left: 1520px,
   top: 80px,
-  overrides: [insert(workersList, after = companionWorkers.workerSheet)],
+  overrides: [insert(workersList, after = main.companionChat.paper)],
 
-  workerSheet {
+  paper {
     @with-variant(headers.sheetHeaderBotWorkersOpen)
     sheetTopBar {}
   }
@@ -283,7 +203,7 @@ export companionWorkersOpen = frame : companionWorkers {
   companionMiraApproval,
   companionIrisQuestion
 )
-export companionWorkerView = frame : companionWorkers {
+export companionWorkerView = frame : main.companionChat {
   doc: "Atlas opened in the middle pane, live and ready for a message. Back returns to the parent chat at the same scroll position. The sidebar keeps that chat selected.",
   meta: {
     rpc: "agentSession.history, agentSession.subscribe",
@@ -293,41 +213,23 @@ export companionWorkerView = frame : companionWorkers {
   left: 2720px,
   top: 80px,
 
-  workerSheet {
+  paper {
     composerDock {
-      overrides: [
-        insert(steer, after = companionWorkers.workerSheet.composerDock.editor)
-      ],
-
-      editor {
-        display: .none
+      @with-variant(composer.composerStreamingEmpty)
+      activeComposer {
+        draftInput {
+          contents: "Message Atlas…"
+        }
       }
     }
 
     conversationStream {
       overrides: [
         insert(assignment, after = .nil),
-        insert(
-          current,
-          after = companionWorkers.workerSheet.conversationStream.receipt
-        ),
-        remove(companionWorkers.workerSheet.conversationStream.report),
-        remove(companionWorkers.workerSheet.conversationStream.provider),
-        remove(companionWorkers.workerSheet.conversationStream.reed),
-        remove(companionWorkers.workerSheet.conversationStream.atlas),
-        remove(companionWorkers.workerSheet.conversationStream.mira),
-        remove(companionWorkers.workerSheet.conversationStream.request)
-      ],
-
-      receipt {
-        display: .none
-      }
-
-      reply {
-        summary {
-          contents: "Run 3 loads in 171 ms against 338 ms on main."
-        }
-      }
+        insert(reply, after = main.companionChat.trail),
+        insert(current, after = reply),
+        remove(main.companionChat.msgUser)
+      ]
     }
 
     @with-variant(headers.sheetHeaderWorker)
@@ -379,6 +281,18 @@ export companionWorkerView = frame : companionWorkers {
     }
   }
 
+  reply = frame : messages.assistantMessageRow {
+    width: 564px,
+
+    detail {
+      display: .none
+    }
+
+    summary {
+      contents: "Run 3 loads in 171 ms against 338 ms on main."
+    }
+  }
+
   current = frame : activity.activityStackRunning {
     doc: .nil,
 
@@ -390,14 +304,6 @@ export companionWorkerView = frame : companionWorkers {
       }
     }
   }
-
-  steer = frame : composer.composerStreamingEmpty {
-    width: 100%,
-
-    draftInput {
-      contents: "Message Atlas…"
-    }
-  }
 }
 
 export companionWorkerViewDone = frame : companionWorkerView {
@@ -406,38 +312,17 @@ export companionWorkerViewDone = frame : companionWorkerView {
   left: 3920px,
   top: 80px,
 
-  workerSheet {
+  paper {
     composerDock {
-      steer {
-        display: .none
-      }
-
       @with-variant(composer.composerWaiting)
-      editor {
-        inputBox {
-          inputRow {
-            placeholderText {
-              contents: "Message Atlas…"
-            }
-          }
-        }
-
-        display: .visible
-      }
+      activeComposer {}
     }
 
     conversationStream {
-      current {
-        display: .none
-      }
-
-      receipt {
-        result {
-          contents: "Completed in 4m 2s · 14:38"
-        }
-
-        display: .visible
-      }
+      overrides: [
+        insert(receipt, after = companionWorkerView.reply),
+        remove(companionWorkerView.current)
+      ],
 
       reply {
         detail {
@@ -451,7 +336,7 @@ export companionWorkerViewDone = frame : companionWorkerView {
       }
 
       @with-variant(activity.activityStackLong)
-      steps {}
+      trail {}
     }
 
     @with-variant(headers.sheetHeaderWorkerDone)
@@ -469,6 +354,14 @@ export companionWorkerViewDone = frame : companionWorkerView {
       }
     }
   }
+
+  receipt = frame : messages.turnReceipt {
+    width: 564px,
+
+    result {
+      contents: "Completed in 4m 2s · 14:38"
+    }
+  }
 }
 
 export companionWorkerViewReadOnly = frame : companionWorkerView {
@@ -482,38 +375,21 @@ export companionWorkerViewReadOnly = frame : companionWorkerView {
   left: 5120px,
   top: 80px,
 
-  workerSheet {
+  paper {
     composerDock {
-      steer {
-        display: .none
-      }
-
       @with-variant(composer.composerReadOnly)
-      editor {
-        inputBox {
-          inputRow {
-            placeholderText {
-              contents: "This worker has closed"
-            }
-          }
+      activeComposer {
+        draftInput {
+          contents: "This worker has closed"
         }
-
-        display: .visible
       }
     }
 
     conversationStream {
-      current {
-        display: .none
-      }
-
-      receipt {
-        result {
-          contents: "Completed in 6m 20s · 14:36"
-        }
-
-        display: .visible
-      }
+      overrides: [
+        insert(receipt, after = companionWorkerView.reply),
+        remove(companionWorkerView.current)
+      ],
 
       reply {
         summary {
@@ -547,6 +423,14 @@ export companionWorkerViewReadOnly = frame : companionWorkerView {
       }
     }
   }
+
+  receipt = frame : messages.turnReceipt {
+    width: 564px,
+
+    result {
+      contents: "Completed in 6m 20s · 14:36"
+    }
+  }
 }
 
 // A worker that runs in a terminal shows its live PTY in the same place.
@@ -561,11 +445,11 @@ export companionWorkerTerminal = frame : companionWorkerView {
   left: 320px,
   top: 1680px,
 
-  workerSheet {
+  paper {
     overrides: [
-      insert(pty, after = companionWorkers.workerSheet.sheetTopBar),
-      remove(companionWorkers.workerSheet.composerDock),
-      remove(companionWorkers.workerSheet.conversationStream)
+      insert(pty, after = shell.chatSheet.sheetTopBar),
+      remove(shell.chatSheet.composerDock),
+      remove(shell.chatSheet.conversationStream)
     ],
     fill[0].color: c.terminal.bg,
     layout.grid.rows: [44px, 1fr],
@@ -588,7 +472,7 @@ export companionWorkersAttention = frame : companionWorkers {
   left: 320px,
   top: 880px,
 
-  workerSheet {
+  paper {
     conversationStream {
       reply {
         summary {
@@ -637,19 +521,15 @@ export companionWorkersCleared = frame : companionWorkers {
   left: 1520px,
   top: 880px,
 
-  workerSheet {
+  paper {
     conversationStream {
       overrides: [
-        insert(
-          grant,
-          after = companionWorkers.workerSheet.conversationStream.atlas
-        ),
-        insert(denial, after = grant)
+        insert(grant, after = companionWorkers.atlas),
+        insert(denial, after = grant),
+        insert(report, after = denial),
+        remove(companionWorkers.mira),
+        remove(companionWorkers.reed)
       ],
-
-      reed {
-        display: .none
-      }
 
       receipt {
         result {
@@ -663,20 +543,12 @@ export companionWorkersCleared = frame : companionWorkers {
         }
       }
 
-      report {
-        display: .visible
-      }
-
       atlas {
         @with-variant(messages.dispatchCompleted)
         card {}
 
         @with-variant(activity.stepConnectorStreamLast)
         connector {}
-      }
-
-      mira {
-        display: .none
       }
     }
 
@@ -687,6 +559,10 @@ export companionWorkersCleared = frame : companionWorkers {
   grant = frame : decisions.workerApprovalReceipt {}
 
   denial = frame : decisions.workerDenialReceipt {}
+
+  report = frame : messages.dispatchMail {
+    width: 100%
+  }
 }
 
 export companionWorkerFailed = frame : companionWorkersCleared {
@@ -695,26 +571,14 @@ export companionWorkerFailed = frame : companionWorkersCleared {
   left: 2720px,
   top: 880px,
 
-  workerSheet {
+  paper {
     conversationStream {
       overrides: [
-        insert(
-          failure,
-          after = companionWorkers.workerSheet.conversationStream.report
-        )
+        insert(failure, after = companionWorkersCleared.report),
+        remove(companionWorkers.atlas),
+        remove(companionWorkersCleared.grant),
+        remove(companionWorkersCleared.denial)
       ],
-
-      denial {
-        display: .none
-      }
-
-      grant {
-        display: .none
-      }
-
-      atlas {
-        display: .none
-      }
 
       reply {
         summary {
@@ -777,23 +641,14 @@ export companionProviderOnly = frame : companionWorkers {
   left: 3920px,
   top: 880px,
 
-  workerSheet {
+  paper {
     conversationStream {
-      provider {
-        display: .visible
-      }
-
-      reed {
-        display: .none
-      }
-
-      atlas {
-        display: .none
-      }
-
-      mira {
-        display: .none
-      }
+      overrides: [
+        insert(provider, after = main.companionChat.trail),
+        remove(companionWorkers.mira),
+        remove(companionWorkers.atlas),
+        remove(companionWorkers.reed)
+      ],
 
       reply {
         summary {
@@ -801,7 +656,7 @@ export companionProviderOnly = frame : companionWorkers {
         }
       }
 
-      request {
+      msgUser {
         bubble {
           msgText {
             contents: "Check keyboard focus after loading earlier messages."
@@ -813,6 +668,10 @@ export companionProviderOnly = frame : companionWorkers {
     @with-variant(headers.sheetHeaderBotQuiet)
     sheetTopBar {}
   }
+
+  provider = frame : messages.subagentHead {
+    width: 564px
+  }
 }
 
 export stickyWorkerSummary = frame : notch.stickyPanel {
@@ -823,32 +682,19 @@ export stickyWorkerSummary = frame : notch.stickyPanel {
   sheet {
     composerDock {
       composer {
-        inputBox {
-          inputRow {
-            placeholderText {
-              contents: "Compare the slowest run with main."
-            }
-          }
+        draftInput {
+          contents: "Compare the slowest run with main."
         }
       }
     }
 
     conversation {
       overrides: [
-        insert(approvals, after = notch.stickyPanel.sheet.conversation.answer)
+        insert(approvals, after = notch.stickyPanel.sheet.conversation.answer),
+        remove(notch.stickyPanel.sheet.conversation.steps),
+        remove(notch.stickyPanel.sheet.conversation.followUp),
+        remove(notch.stickyPanel.sheet.conversation.live)
       ],
-
-      steps {
-        display: .none
-      }
-
-      followUp {
-        display: .none
-      }
-
-      live {
-        display: .none
-      }
 
       question {
         bubble {
@@ -898,18 +744,12 @@ export stickyWorkerSummary = frame : notch.stickyPanel {
       contents: "Mira and Atlas · 2 approvals"
     }
 
-    open = frame : buttons.secondaryButton {
-      height: 28px,
-      min-width: 24px,
-      padding-top: 0px,
+    open = frame : buttons.secondaryButtonSmall {
       padding-left: 10px,
-      padding-bottom: 0px,
       padding-right: 10px,
 
       label {
-        contents: "Open Window",
-        font-size: n.typeSize.label,
-        line-height: n.lineHeight.label
+        contents: "Open Window"
       }
     }
   }
@@ -922,8 +762,10 @@ export companionBotOwnStatus = frame : companionWorkersAttention {
   left: 1520px,
   top: 1680px,
 
-  workerSheet {
+  paper {
     conversationStream {
+      overrides: [remove(companionWorkers.reed)],
+
       atlas {
         card {
           header {
@@ -957,17 +799,13 @@ export companionBotOwnStatus = frame : companionWorkersAttention {
         }
       }
 
-      reed {
-        display: .none
-      }
-
       reply {
         summary {
           contents: "The snapshots and the scroll check are waiting for your answers."
         }
       }
 
-      request {
+      msgUser {
         bubble {
           msgText {
             contents: "Check transcript scrolling and update the snapshots."
@@ -987,39 +825,18 @@ export companionMiraApproval = frame : companionWorkerView {
   left: 2720px,
   top: 1680px,
 
-  workerSheet {
+  paper {
     composerDock {
-      steer {
-        display: .none
-      }
-
-      @with-variant(composer.composerWaiting)
-      editor {
-        inputBox {
-          inputRow {
-            placeholderText {
-              contents: "Add a note…"
-            }
-          }
-
-          toolbarRow {
-            leftTools {
-              @with-variant(harness.harnessControlClaude)
-              harnessBtn {}
-            }
-          }
-        }
-
-        display: .visible
-      }
+      overrides: [
+        insert(note, after = .nil),
+        remove(shell.chatSheet.composerDock.activeComposer)
+      ]
     }
 
     conversationStream {
       overrides: [
-        insert(
-          permission,
-          after = companionWorkers.workerSheet.conversationStream.reply
-        )
+        insert(permission, after = companionWorkerView.reply),
+        remove(companionWorkerView.current)
       ],
 
       assignment {
@@ -1034,10 +851,6 @@ export companionMiraApproval = frame : companionWorkerView {
             }
           }
         }
-      }
-
-      current {
-        display: .none
       }
 
       reply {
@@ -1114,6 +927,17 @@ export companionMiraApproval = frame : companionWorkerView {
       }
     }
   }
+
+  note = frame : composer.composerWaiting {
+    width: 100%,
+
+    toolbarRow {
+      leftTools {
+        @with-variant(harness.harnessControlClaude)
+        harnessBtn {}
+      }
+    }
+  }
 }
 
 export companionIrisQuestion = frame : companionWorkerView {
@@ -1122,32 +946,18 @@ export companionIrisQuestion = frame : companionWorkerView {
   left: 3920px,
   top: 1680px,
 
-  workerSheet {
+  paper {
     composerDock {
-      steer {
-        display: .none
-      }
-
-      @with-variant(composer.composerWaiting)
-      editor {
-        inputBox {
-          inputRow {
-            placeholderText {
-              contents: "Add a note…"
-            }
-          }
-        }
-
-        display: .visible
-      }
+      overrides: [
+        insert(note, after = .nil),
+        remove(shell.chatSheet.composerDock.activeComposer)
+      ]
     }
 
     conversationStream {
       overrides: [
-        insert(
-          question,
-          after = companionWorkers.workerSheet.conversationStream.reply
-        )
+        insert(question, after = companionWorkerView.reply),
+        remove(companionWorkerView.current)
       ],
 
       assignment {
@@ -1162,10 +972,6 @@ export companionIrisQuestion = frame : companionWorkerView {
             }
           }
         }
-      }
-
-      current {
-        display: .none
       }
 
       reply {
@@ -1240,6 +1046,10 @@ export companionIrisQuestion = frame : companionWorkerView {
       }
     }
   }
+
+  note = frame : composer.composerWaiting {
+    width: 100%
+  }
 }
 
 // One dispatch card in the history, tied to the strip that started it.
@@ -1265,55 +1075,35 @@ export protocolMailWaiting = frame : companionWorkersCleared {
   left: 320px,
   top: 2480px,
 
-  workerSheet {
-    composerDock {
-      overrides: [insert(active, after = .nil)],
+  @with-variant(sidebarBlock.sidebarBots)
+  leftSidebar {}
 
-      editor {
-        display: .none
-      }
+  paper {
+    composerDock {
+      overrides: [insert(personal, after = .nil)],
+
+      @with-variant(composer.composerStreaming)
+      activeComposer {}
     }
 
     conversationStream {
       overrides: [
-        insert(
-          mail,
-          after = companionWorkers.workerSheet.conversationStream.atlas
-        ),
-        insert(
-          turn,
-          after = companionWorkers.workerSheet.conversationStream.reply
-        )
+        insert(mail, after = companionWorkers.atlas),
+        insert(turn, after = companionWorkers.reply),
+        remove(companionWorkersCleared.grant),
+        remove(companionWorkersCleared.denial),
+        remove(companionWorkersCleared.report),
+        remove(companionWorkers.receipt)
       ],
-
-      receipt {
-        display: .none
-      }
-
-      report {
-        display: .none
-      }
-
-      denial {
-        display: .none
-      }
-
-      grant {
-        display: .none
-      }
+      layout.stack.justify-content: .start,
 
       reply {
         summary {
           contents: "I’m reviewing the last two runs before updating the pull request."
         }
       }
-
-      layout.stack.justify-content: .start
     }
   }
-
-  @with-variant(sidebarBlock.sidebarBots)
-  leftSidebar {}
 
   mail = frame : messages.agentMailWaiting {
     doc: .nil,
@@ -1328,20 +1118,12 @@ export protocolMailWaiting = frame : companionWorkersCleared {
     }
   }
 
-  active = frame : composer.composerStreamingWithQueue {
+  personal = frame : composer.queueStrip {
     width: 100%,
 
-    queueCard {
-      queueBadge {
-        badgeText {
-          contents: "Queued · 3"
-        }
-      }
-    }
-
-    inputShell {
-      draftInput {
-        contents: "Compare the slowest run with main."
+    queueBadge {
+      badgeText {
+        contents: "Queued · 3"
       }
     }
   }
@@ -1358,7 +1140,7 @@ export protocolMailDelivered = frame : protocolMailWaiting {
   left: 1520px,
   top: 2480px,
 
-  workerSheet {
+  paper {
     conversationStream {
       @with-variant(messages.agentMailDelivered)
       mail {}

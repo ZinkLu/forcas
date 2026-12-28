@@ -886,34 +886,17 @@ export recoveryCard = frame {
     layout: {stack: {align-items: .center, item-gap: 8px}},
     children: [switchBtn, handoffBtn],
 
-    switchBtn = frame : buttons.secondaryButton {
-      height: 24px,
-      min-width: 24px,
+    switchBtn = frame : buttons.secondaryButtonCompact {
       display: .none,
-      padding-top: 0px,
-      padding-left: 8px,
-      padding-bottom: 0px,
-      padding-right: 8px,
 
       label {
-        contents: "Retry",
-        font-size: n.typeSize.caption,
-        line-height: n.lineHeight.caption
+        contents: "Retry"
       }
     }
 
-    handoffBtn = frame : buttons.secondaryButton {
-      height: 24px,
-      min-width: 24px,
-      padding-top: 0px,
-      padding-left: 8px,
-      padding-bottom: 0px,
-      padding-right: 8px,
-
+    handoffBtn = frame : buttons.secondaryButtonCompact {
       label {
-        contents: "Open in Orca",
-        font-size: n.typeSize.caption,
-        line-height: n.lineHeight.caption
+        contents: "Open in Orca"
       }
     }
   }
@@ -1634,10 +1617,10 @@ export inlineVisualHover = frame {
 }
 
 // Transcript · Markdown, user content, inline notices and image-ref keep independent semantics.
-// A bubble hugs its text up to 456 pt, then wraps. Right-aligned 20 pt Human avatar occupies the shared 28 px right gutter.
-@variants(userMessageShort, userMessageLong, itemReplyBubble)
-export userMessageRow = frame {
-  doc: "Hug content up to 456 pt. Right-side 20×20 Human avatar (user glyph, no permanent text label) occupies the shared 28 px right gutter so bubble right edges align with all agent content.",
+// A bubble hugs its text up to 456 pt, then wraps. Right-aligned 20 pt Human avatar occupies the shared 28 px right gutter,
+// so the right edge of a bubble lines up with all agent content. The avatar has no text label.
+@variants(userMessageRow, userMessageShort, userMessageLong, itemReplyBubble)
+export userMessage = frame {
   meta: {
     code: "Sources/ForcasChatUI/Transcript/UserBubble.swift#UserBubble",
     maxWidth: 456,
@@ -1646,7 +1629,7 @@ export userMessageRow = frame {
     web: "Web/canvas/src/Bubbles.tsx#UserBubble"
   },
   left: 40px,
-  top: 40px,
+  top: 2440px,
   width: 592px,
   layout: {stack: {justify-content: .end, item-gap: 8px}},
   children: [bubble, avatar],
@@ -1657,109 +1640,12 @@ export userMessageRow = frame {
     fill: c.surface.sheet-hover,
     corner-radius: 12px,
     padding: [8px, 12px],
-    children: [pillMeta, msgText, longActions],
-
-    pillMeta = frame {
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [filePill, skillPill],
-
-      filePill = frame {
-        height: l.size.chip-h,
-        layout: {
-          stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-        },
-        fill: c.accent.primary-soft,
-        corner-radius: 8px,
-        padding: [0px, 8px],
-        children: txt,
-
-        txt = text : t.microMono {
-          fill: c.ink.primary,
-          contents: "@ChatTranscript.swift"
-        }
-      }
-
-      skillPill = frame {
-        height: l.size.chip-h,
-        layout: {
-          stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-        },
-        fill: c.surface.sheet,
-        corner-radius: 8px,
-        padding: [0px, 8px],
-        children: txt,
-
-        txt = text : t.microMono {
-          contents: "$review"
-        }
-      }
-    }
+    children: msgText,
 
     msgText = text : t.body {
       max-width: 432px,
-      contents: "Check that loading older messages keeps my place. Compare timings with main.",
+      contents: "Check scroll restoration and compare timings with main.",
       vertical-align: .top
-    }
-
-    longActions = frame {
-      width: 100%,
-      height: 24px,
-      display: .none,
-      layout: {
-        stack: {
-          justify-content: .space-between,
-          align-items: .center,
-          item-gap: 8px
-        }
-      },
-      children: [time, controls],
-
-      time = text : t.captionTabular {
-        contents: "14:28"
-      }
-
-      controls = frame {
-        layout: {stack: {align-items: .center, item-gap: 4px}},
-        children: [more, copy, rewind],
-
-        more = frame {
-          height: 24px,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: c.accent.primary-soft,
-          corner-radius: 8px,
-          padding: [0px, 8px],
-          children: label,
-
-          label = text : t.captionMedium {
-            contents: "Show More",
-            align: .center
-          }
-        }
-
-        copy = frame : icons.iconButton {
-          width: 24px,
-          height: 24px,
-
-          glyph {
-            fill[0].color: c.ink.secondary,
-            contents: copyIcon
-          }
-        }
-
-        rewind = frame {
-          height: 24px,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: c.accent.primary-soft,
-          corner-radius: 8px,
-          padding: [0px, 8px],
-          children: label,
-
-          label = text : t.captionMedium {
-            contents: "Rewind",
-            align: .center
-          }
-        }
-      }
     }
   }
 
@@ -1781,7 +1667,57 @@ export userMessageRow = frame {
   }
 }
 
-export itemReplyBubble = frame : userMessageRow {
+export userMessageRow = frame : userMessage {
+  doc: "Attached files and skills sit above the words.",
+  left: 40px,
+  top: 40px,
+
+  bubble {
+    overrides: [insert(pillMeta, after = .nil)],
+
+    msgText {
+      contents: "Check that loading older messages keeps my place. Compare timings with main."
+    }
+  }
+
+  pillMeta = frame {
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [filePill, skillPill],
+
+    filePill = frame {
+      height: l.size.chip-h,
+      layout: {
+        stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+      },
+      fill: c.accent.primary-soft,
+      corner-radius: 8px,
+      padding: [0px, 8px],
+      children: txt,
+
+      txt = text : t.microMono {
+        fill: c.ink.primary,
+        contents: "@ChatTranscript.swift"
+      }
+    }
+
+    skillPill = frame {
+      height: l.size.chip-h,
+      layout: {
+        stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+      },
+      fill: c.surface.sheet,
+      corner-radius: 8px,
+      padding: [0px, 8px],
+      children: txt,
+
+      txt = text : t.microMono {
+        contents: "$review"
+      }
+    }
+  }
+}
+
+export itemReplyBubble = frame : userMessage {
   doc: "Human reply receipt after clicking a Needs You Bot Item option. Renders as a right-side UserBubble with clickable Answered · <Item Title> (item:<n> jump) and denoised prompt/reply pairs.",
   meta: {
     itemReply: "#12",
@@ -1792,15 +1728,11 @@ export itemReplyBubble = frame : userMessageRow {
   top: 536px,
 
   bubble {
-    overrides: [insert(context, after = .nil), insert(pair, after = context)],
-
-    pillMeta {
-      display: .none
-    }
-
-    msgText {
-      display: .none
-    }
+    overrides: [
+      insert(context, after = .nil),
+      insert(pair, after = context),
+      remove(userMessage.bubble.msgText)
+    ]
   }
 
   context = frame {
@@ -1832,37 +1764,87 @@ export itemReplyBubble = frame : userMessageRow {
   }
 }
 
-export userMessageShort = frame : userMessageRow {
+export userMessageShort = frame : userMessage {
   doc: "Two words make a small bubble. It never stretches.",
   left: 40px,
   top: 176px,
 
   bubble {
-    pillMeta {
-      display: .none
-    }
-
     msgText {
       contents: "Ship it."
     }
   }
 }
 
-export userMessageLong = frame : userMessageRow {
+export userMessageLong = frame : userMessage {
   left: 40px,
   top: 272px,
 
   bubble {
-    pillMeta {
-      display: .none
-    }
+    overrides: [insert(longActions, after = userMessage.bubble.msgText)],
 
     msgText {
       contents: "Before merging, check the following.\n1. Load earlier messages.\n2. Keep the same anchor.\n3. Wait for a reply.\n4. Scroll back to the bottom.\n5. Check follow mode.\n6. Repeat with a long transcript.\n7. Record the timings."
     }
+  }
 
-    longActions {
-      display: .visible
+  longActions = frame {
+    width: 100%,
+    height: 24px,
+    layout: {
+      stack: {
+        justify-content: .space-between,
+        align-items: .center,
+        item-gap: 8px
+      }
+    },
+    children: [time, controls],
+
+    time = text : t.captionTabular {
+      contents: "14:28"
+    }
+
+    controls = frame {
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [more, copy, rewind],
+
+      more = frame {
+        height: 24px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        fill: c.accent.primary-soft,
+        corner-radius: 8px,
+        padding: [0px, 8px],
+        children: label,
+
+        label = text : t.captionMedium {
+          contents: "Show More",
+          align: .center
+        }
+      }
+
+      copy = frame : icons.iconButton {
+        width: 24px,
+        height: 24px,
+
+        glyph {
+          fill[0].color: c.ink.secondary,
+          contents: copyIcon
+        }
+      }
+
+      rewind = frame {
+        height: 24px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        fill: c.accent.primary-soft,
+        corner-radius: 8px,
+        padding: [0px, 8px],
+        children: label,
+
+        label = text : t.captionMedium {
+          contents: "Rewind",
+          align: .center
+        }
+      }
     }
   }
 }
@@ -3355,16 +3337,12 @@ export itemOwnerMail = frame : dispatchMail {
 }
 
 // No trusted sender or offsets. Keep the original readable text without manufacturing identity or actions.
-export unverifiedMail = frame : userMessageRow {
+export unverifiedMail = frame : userMessage {
   meta: {renderer: "plain-text", trustedSender: .false},
   left: 3480px,
   top: 1344px,
 
   bubble {
-    pillMeta {
-      display: .none
-    }
-
     msgText {
       contents: "The host disconnected before the upload finished. Please check the local report."
     }
@@ -3428,48 +3406,21 @@ export agentMailWaiting = frame : workerCallbackRow {
     children: [send, edit, remove, ring, status],
 
     // The one send action. It reads Steer while a turn runs, Send while the chat is idle and Retry after a failure.
-    send = frame : buttons.actionButton {
-      height: 24px,
-      min-width: 24px,
-      padding-top: 0px,
-      padding-left: 8px,
-      padding-bottom: 0px,
-      padding-right: 8px,
-
+    send = frame : buttons.actionButtonCompact {
       label {
-        contents: "Steer",
-        font-size: n.typeSize.caption,
-        line-height: n.lineHeight.caption
+        contents: "Steer"
       }
     }
 
-    edit = frame : buttons.secondaryButton {
-      height: 24px,
-      min-width: 24px,
-      padding-top: 0px,
-      padding-left: 8px,
-      padding-bottom: 0px,
-      padding-right: 8px,
-
+    edit = frame : buttons.secondaryButtonCompact {
       label {
-        contents: "Edit",
-        font-size: n.typeSize.caption,
-        line-height: n.lineHeight.caption
+        contents: "Edit"
       }
     }
 
-    remove = frame : buttons.secondaryButton {
-      height: 24px,
-      min-width: 24px,
-      padding-top: 0px,
-      padding-left: 8px,
-      padding-bottom: 0px,
-      padding-right: 8px,
-
+    remove = frame : buttons.secondaryButtonCompact {
       label {
-        contents: "Delete",
-        font-size: n.typeSize.caption,
-        line-height: n.lineHeight.caption
+        contents: "Delete"
       }
     }
 
@@ -3638,18 +3589,9 @@ export sentSessionRequest = frame {
     }
   }
 
-  open = frame : buttons.secondaryButton {
-    height: 24px,
-    min-width: 24px,
-    padding-top: 0px,
-    padding-left: 8px,
-    padding-bottom: 0px,
-    padding-right: 8px,
-
+  open = frame : buttons.secondaryButtonCompact {
     label {
-      contents: "Open",
-      font-size: n.typeSize.caption,
-      line-height: n.lineHeight.caption
+      contents: "Open"
     }
   }
 }
@@ -3682,7 +3624,7 @@ export rewindConfirm = frame : recoveryCard {
   top: 640px,
 
   uActions {
-    @with-variant(buttons.actionButton)
+    @with-variant(buttons.actionButtonCompact)
     handoffBtn {
       label {
         contents: "Rewind"
@@ -3717,7 +3659,7 @@ export rewindUnavailable = frame : rewindConfirm {
   border[0].width: l.size.hairline,
 
   uActions {
-    @with-variant(buttons.secondaryButton)
+    @with-variant(buttons.secondaryButtonCompact)
     handoffBtn {
       label {
         contents: "Open in Orca"
@@ -3817,18 +3759,9 @@ export usageResume = frame : recoveryCard {
     }
   }
 
-  resume = frame : buttons.actionButton {
-    height: 24px,
-    min-width: 24px,
-    padding-top: 0px,
-    padding-left: 8px,
-    padding-bottom: 0px,
-    padding-right: 8px,
-
+  resume = frame : buttons.actionButtonCompact {
     label {
-      contents: "Continue",
-      font-size: n.typeSize.caption,
-      line-height: n.lineHeight.caption
+      contents: "Continue"
     }
   }
 }
@@ -3967,18 +3900,9 @@ export hostLink = frame {
     contents: "MCP · Linear disconnected"
   }
 
-  open = frame : buttons.secondaryButton {
-    height: 24px,
-    min-width: 24px,
-    padding-top: 0px,
-    padding-left: 8px,
-    padding-bottom: 0px,
-    padding-right: 8px,
-
+  open = frame : buttons.secondaryButtonCompact {
     label {
-      contents: "Open in Orca",
-      font-size: n.typeSize.caption,
-      line-height: n.lineHeight.caption
+      contents: "Open in Orca"
     }
   }
 }
@@ -4145,18 +4069,9 @@ export providerTasks = frame {
       contents: "Background tasks · Codex"
     }
 
-    all = frame : buttons.secondaryButton {
-      height: 24px,
-      min-width: 24px,
-      padding-top: 0px,
-      padding-left: 8px,
-      padding-bottom: 0px,
-      padding-right: 8px,
-
+    all = frame : buttons.secondaryButtonCompact {
       label {
-        contents: "Stop All",
-        font-size: n.typeSize.caption,
-        line-height: n.lineHeight.caption
+        contents: "Stop All"
       }
     }
   }
@@ -4198,18 +4113,9 @@ export providerTasks = frame {
       contents: "0:28"
     }
 
-    stop = frame : buttons.secondaryButton {
-      height: 24px,
-      min-width: 24px,
-      padding-top: 0px,
-      padding-left: 8px,
-      padding-bottom: 0px,
-      padding-right: 8px,
-
+    stop = frame : buttons.secondaryButtonCompact {
       label {
-        contents: "Stop",
-        font-size: n.typeSize.caption,
-        line-height: n.lineHeight.caption
+        contents: "Stop"
       }
     }
   }

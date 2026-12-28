@@ -1,7 +1,5 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
 import "controls/status-dot.elyx" as dots
 import "controls/action-button.elyx" as buttons
 import "resources/assets/codex.svg" as codexIcon
@@ -128,48 +126,21 @@ export workerApproval = frame {
     layout: {stack: {align-items: .center, item-gap: 8px}},
     children: [allow, session, deny, spinner, feedback, retry, open],
 
-    allow = frame : buttons.actionButton {
-      height: 28px,
-      min-width: 24px,
-      padding-top: 0px,
-      padding-left: 12px,
-      padding-bottom: 0px,
-      padding-right: 12px,
-
+    allow = frame : buttons.actionButtonSmall {
       label {
-        contents: "Allow",
-        font-size: n.typeSize.label,
-        line-height: n.lineHeight.label
+        contents: "Allow"
       }
     }
 
-    session = frame : buttons.secondaryButton {
-      height: 28px,
-      min-width: 24px,
-      padding-top: 0px,
-      padding-left: 12px,
-      padding-bottom: 0px,
-      padding-right: 12px,
-
+    session = frame : buttons.secondaryButtonSmall {
       label {
-        contents: "Allow for Session",
-        font-size: n.typeSize.label,
-        line-height: n.lineHeight.label
+        contents: "Allow for Session"
       }
     }
 
-    deny = frame : buttons.secondaryButton {
-      height: 28px,
-      min-width: 24px,
-      padding-top: 0px,
-      padding-left: 12px,
-      padding-bottom: 0px,
-      padding-right: 12px,
-
+    deny = frame : buttons.secondaryButtonSmall {
       label {
-        contents: "Deny",
-        font-size: n.typeSize.label,
-        line-height: n.lineHeight.label
+        contents: "Deny"
       }
     }
 
@@ -181,35 +152,19 @@ export workerApproval = frame {
       contents: "Session access is limited to Mira."
     }
 
-    retry = frame : buttons.secondaryButton {
-      height: 28px,
-      min-width: 24px,
+    retry = frame : buttons.secondaryButtonSmall {
       display: .none,
-      padding-top: 0px,
-      padding-left: 12px,
-      padding-bottom: 0px,
-      padding-right: 12px,
 
       label {
-        contents: "Retry",
-        font-size: n.typeSize.label,
-        line-height: n.lineHeight.label
+        contents: "Retry"
       }
     }
 
-    open = frame : buttons.secondaryButton {
-      height: 28px,
-      min-width: 24px,
+    open = frame : buttons.secondaryButtonSmall {
       display: .none,
-      padding-top: 0px,
-      padding-left: 12px,
-      padding-bottom: 0px,
-      padding-right: 12px,
 
       label {
-        contents: "Open in Orca",
-        font-size: n.typeSize.label,
-        line-height: n.lineHeight.label
+        contents: "Open in Orca"
       }
     }
   }
@@ -650,18 +605,9 @@ export pairedServerAsk = frame {
     }
   }
 
-  open = frame : buttons.secondaryButton {
-    height: 28px,
-    min-width: 24px,
-    padding-top: 0px,
-    padding-left: 12px,
-    padding-bottom: 0px,
-    padding-right: 12px,
-
+  open = frame : buttons.secondaryButtonSmall {
     label {
-      contents: "Open in Orca",
-      font-size: n.typeSize.label,
-      line-height: n.lineHeight.label
+      contents: "Open in Orca"
     }
   }
 }

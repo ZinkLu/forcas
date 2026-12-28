@@ -1,12 +1,9 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
 import "controls/action-button.elyx" as buttons
 import "controls/glass.elyx" as glass
 import "controls/file-icon.elyx" as files
 import "blocks/bot-items-drawer.elyx" as items
-import "resources/assets/external-open.svg" as openOrca
 import "resources/assets/check.svg" as check
 import "resources/assets/claude.svg" as claude
 import "resources/assets/git-pr.svg" as pullRequest
@@ -15,6 +12,7 @@ import "resources/assets/arrow-left.svg" as arrow
 import "resources/assets/codex.svg" as codex
 import "resources/assets/edit.svg" as pencil
 import "controls/text.elyx" as t
+import "resources/assets/external-open.svg" as openOrca
 
 // One linked thing, 24 pt high. A click opens it: a worker in the center pane, a file from the local cache,
 // a pull request in the browser, or a linked Bot chat. Only a worker carries a state mark.
@@ -434,19 +432,11 @@ export itemQuestion = frame {
       contents: ""
     }
 
-    submit = frame : buttons.disabledButton {
+    submit = frame : buttons.disabledButtonCompact {
       width: 64px,
-      height: l.size.slot,
-      min-width: 48px,
-      padding-top: 0px,
-      padding-left: 8px,
-      padding-bottom: 0px,
-      padding-right: 8px,
 
       label {
-        contents: "Submit",
-        font-size: n.typeSize.caption,
-        line-height: n.lineHeight.caption
+        contents: "Submit"
       }
     }
   }
@@ -457,7 +447,7 @@ export itemQuestionChosen = frame : itemQuestion {
   top: 296px,
 
   foot {
-    @with-variant(buttons.actionButton)
+    @with-variant(buttons.actionButtonCompact)
     submit {}
   }
 
@@ -518,7 +508,7 @@ export itemQuestionOlderHost = frame : itemQuestion {
   top: 296px,
 
   foot {
-    @with-variant(buttons.secondaryButton)
+    @with-variant(buttons.secondaryButtonCompact)
     submit {
       width: 48px,
 

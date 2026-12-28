@@ -1,7 +1,5 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
 import "controls/board-title.elyx" as boards
 import "controls/status-dot.elyx" as dots
 import "blocks/activity-stack.elyx" as activity
@@ -23,6 +21,95 @@ import "blocks/worker-approvals.elyx" as decisions
 import "screens/companion-main.elyx" as mainScreen
 import "screens/preview-window.elyx" as visuals
 import "controls/text.elyx" as t
+
+runningStep = frame {
+  left: 320px,
+  top: 3424px,
+  width: 280px,
+  height: 28px,
+  layout: {
+    grid: {
+      columns: [20px, .auto, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  children: [mark, verb, what, time],
+
+  mark = frame : activity.activityStepActive {
+    doc: .nil,
+
+    glyph {
+      contents: thoughtIcon
+    }
+  }
+
+  verb = text : t.labelMedium {
+    contents: "Thinking"
+  }
+
+  what = text : t.caption {
+    contents: "Star overshoots, sparks hop"
+  }
+
+  time = text : t.captionTabular {
+    contents: "1.85 s"
+  }
+}
+
+sendStage = frame {
+  left: 320px,
+  top: 3512px,
+  width: 132px,
+  height: 32px,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 8px}
+  },
+  children: [btn, stage],
+
+  btn = frame {
+    width: 28px,
+    height: 28px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: c.accent.primary-soft,
+    corner-radius: l.radius.pill,
+    children: glyph,
+
+    glyph = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.secondary,
+      contents: sendUpIcon
+    }
+  }
+
+  stage = text : t.caption {
+    contents: "Empty"
+  }
+}
+
+bindingRow = frame {
+  left: 320px,
+  top: 3600px,
+  width: 244px,
+  layout: {
+    stack: {
+      justify-content: .space-between,
+      align-items: .center,
+      item-gap: 8px
+    }
+  },
+  children: [event, effect],
+
+  event = text : t.labelMedium {
+    contents: "Hover or focus"
+  }
+
+  effect = text : t.caption {
+    contents: "Quick preview"
+  }
+}
 
 export motionStreamingKit = frame {
   doc: "Static keyframes. Web motion animates opacity and transform only, at 60 fps. Reduce Motion holds the working ring and the running step still, shows new text at once and swaps without scale or spring.",
@@ -232,275 +319,137 @@ export motionStreamingKit = frame {
           others
         ],
 
-        thinking = frame {
+        thinking = frame : runningStep {
           width: 100%,
-          height: 28px,
-          layout: {
-            grid: {
-              columns: [20px, .auto, 1fr, .auto],
-              rows: 1fr,
-              column-gap: 8px,
-              align-items: .center
-            }
-          },
-          children: [mark, verb, what, time],
 
-          mark = frame : activity.activityStepActive {
-            doc: .nil,
-
-            glyph {
-              contents: thoughtIcon
-            }
-          }
-
-          verb = text : t.labelMedium {
-            contents: "Thinking"
-          }
-
-          what = text : t.caption {
-            contents: "Star overshoots, sparks hop"
-          }
-
-          time = text : t.captionTabular {
+          time {
             contents: "2.16 s"
           }
         }
 
-        reading = frame {
+        reading = frame : runningStep {
           width: 100%,
-          height: 28px,
-          layout: {
-            grid: {
-              columns: [20px, .auto, 1fr, .auto],
-              rows: 1fr,
-              column-gap: 8px,
-              align-items: .center
-            }
-          },
-          children: [mark, verb, what, time],
 
-          mark = frame : activity.activityStepActive {
-            doc: .nil,
-
+          mark {
             glyph {
               contents: readIcon
             }
           }
 
-          verb = text : t.labelMedium {
+          verb {
             contents: "Reading"
           }
 
-          what = text : t.caption {
+          what {
             contents: "Corner bends, lines scan down"
-          }
-
-          time = text : t.captionTabular {
-            contents: "1.85 s"
           }
         }
 
-        searching = frame {
+        searching = frame : runningStep {
           width: 100%,
-          height: 28px,
-          layout: {
-            grid: {
-              columns: [20px, .auto, 1fr, .auto],
-              rows: 1fr,
-              column-gap: 8px,
-              align-items: .center
-            }
-          },
-          children: [mark, verb, what, time],
 
-          mark = frame : activity.activityStepActive {
-            doc: .nil,
-
+          mark {
             glyph {
               contents: searchIcon
             }
           }
 
-          verb = text : t.labelMedium {
+          verb {
             contents: "Searching"
           }
 
-          what = text : t.caption {
+          what {
             contents: "Lens probes with spring"
-          }
-
-          time = text : t.captionTabular {
-            contents: "1.85 s"
           }
         }
 
-        editing = frame {
+        editing = frame : runningStep {
           width: 100%,
-          height: 28px,
-          layout: {
-            grid: {
-              columns: [20px, .auto, 1fr, .auto],
-              rows: 1fr,
-              column-gap: 8px,
-              align-items: .center
-            }
-          },
-          children: [mark, verb, what, time],
 
-          mark = frame : activity.activityStepActive {
-            doc: .nil,
-
+          mark {
             glyph {
               contents: editIcon
             }
           }
 
-          verb = text : t.labelMedium {
+          verb {
             contents: "Editing"
           }
 
-          what = text : t.caption {
+          what {
             contents: "Pen arcs, ink stroke draws in"
-          }
-
-          time = text : t.captionTabular {
-            contents: "1.85 s"
           }
         }
 
-        running = frame {
+        running = frame : runningStep {
           width: 100%,
-          height: 28px,
-          layout: {
-            grid: {
-              columns: [20px, .auto, 1fr, .auto],
-              rows: 1fr,
-              column-gap: 8px,
-              align-items: .center
-            }
-          },
-          children: [mark, verb, what, time],
 
-          mark = frame : activity.activityStepActive {
-            doc: .nil,
-
+          mark {
             glyph {
               contents: runIcon
             }
           }
 
-          verb = text : t.labelMedium {
+          verb {
             contents: "Running"
           }
 
-          what = text : t.caption {
+          what {
             contents: "Chevron thrusts, prompt taps"
-          }
-
-          time = text : t.captionTabular {
-            contents: "1.85 s"
           }
         }
 
-        writing = frame {
+        writing = frame : runningStep {
           width: 100%,
-          height: 28px,
-          layout: {
-            grid: {
-              columns: [20px, .auto, 1fr, .auto],
-              rows: 1fr,
-              column-gap: 8px,
-              align-items: .center
-            }
-          },
-          children: [mark, verb, what, time],
 
-          mark = frame : activity.activityStepActive {
-            doc: .nil,
-
+          mark {
             glyph {
               contents: noteIcon
             }
           }
 
-          verb = text : t.labelMedium {
+          verb {
             contents: "Writing"
           }
 
-          what = text : t.caption {
+          what {
             contents: "Lines scale in staggered"
-          }
-
-          time = text : t.captionTabular {
-            contents: "1.85 s"
           }
         }
 
-        compacting = frame {
+        compacting = frame : runningStep {
           width: 100%,
-          height: 28px,
-          layout: {
-            grid: {
-              columns: [20px, .auto, 1fr, .auto],
-              rows: 1fr,
-              column-gap: 8px,
-              align-items: .center
-            }
-          },
-          children: [mark, verb, what, time],
 
-          mark = frame : activity.activityStepActive {
-            doc: .nil,
-
+          mark {
             glyph {
               contents: foldIcon
             }
           }
 
-          verb = text : t.labelMedium {
+          verb {
             contents: "Compacting"
           }
 
-          what = text : t.caption {
+          what {
             contents: "Arrows press, core squeezes"
-          }
-
-          time = text : t.captionTabular {
-            contents: "1.85 s"
           }
         }
 
-        others = frame {
+        others = frame : runningStep {
           width: 100%,
-          height: 28px,
-          layout: {
-            grid: {
-              columns: [20px, .auto, 1fr, .auto],
-              rows: 1fr,
-              column-gap: 8px,
-              align-items: .center
-            }
-          },
-          children: [mark, verb, what, time],
 
-          mark = frame : activity.activityStepActive {
-            doc: .nil,
-
+          mark {
             glyph {
               contents: radioIcon
             }
           }
 
-          verb = text : t.labelMedium {
+          verb {
             contents: "Working"
           }
 
-          what = text : t.caption {
+          what {
             contents: "Core pops, waves ripple"
-          }
-
-          time = text : t.captionTabular {
-            contents: "1.85 s"
           }
         }
       }
@@ -692,136 +641,48 @@ export motionStreamingKit = frame {
         padding: [8px, 12px],
         children: [stIdle, stReady, stRunning, stStopping],
 
-        stIdle = frame {
-          width: 132px,
-          height: 32px,
-          layout: {
-            stack: {
-              justify-content: .center,
-              align-items: .center,
-              item-gap: 8px
-            }
-          },
-          children: [btn, stage],
+        stIdle = frame : sendStage {}
 
-          btn = frame {
-            width: 28px,
-            height: 28px,
-            layout: {stack: {justify-content: .center, align-items: .center}},
-            fill: c.accent.primary-soft,
-            corner-radius: l.radius.pill,
-            children: glyph,
+        stReady = frame : sendStage {
+          btn {
+            fill[0].color: c.accent.primary,
 
-            glyph = asset {
-              width: l.size.icon,
-              height: l.size.icon,
-              fill: c.ink.secondary,
-              contents: sendUpIcon
+            glyph {
+              fill[0].color: c.ink.on-accent
             }
           }
 
-          stage = text : t.caption {
-            contents: "Empty"
-          }
-        }
-
-        stReady = frame {
-          width: 132px,
-          height: 32px,
-          layout: {
-            stack: {
-              justify-content: .center,
-              align-items: .center,
-              item-gap: 8px
-            }
-          },
-          children: [btn, stage],
-
-          btn = frame {
-            width: 28px,
-            height: 28px,
-            layout: {stack: {justify-content: .center, align-items: .center}},
-            fill: c.accent.primary,
-            corner-radius: l.radius.pill,
-            children: glyph,
-
-            glyph = asset {
-              width: l.size.icon,
-              height: l.size.icon,
-              fill: c.ink.on-accent,
-              contents: sendUpIcon
-            }
-          }
-
-          stage = text : t.caption {
+          stage {
             contents: "Send"
           }
         }
 
-        stRunning = frame {
-          width: 132px,
-          height: 32px,
-          layout: {
-            stack: {
-              justify-content: .center,
-              align-items: .center,
-              item-gap: 8px
-            }
-          },
-          children: [btn, stage],
-
-          btn = frame {
-            width: 28px,
-            height: 28px,
-            layout: {stack: {justify-content: .center, align-items: .center}},
-            fill: c.accent.primary-soft,
+        stRunning = frame : sendStage {
+          btn {
             corner-radius: 8px,
-            children: glyph,
 
-            glyph = asset {
-              width: l.size.icon,
-              height: l.size.icon,
-              fill: c.ink.secondary,
+            glyph {
               contents: stopSquareIcon
             }
           }
 
-          stage = text : t.caption {
+          stage {
             contents: "Stop · Esc"
           }
         }
 
-        stStopping = frame {
-          width: 132px,
-          height: 32px,
-          layout: {
-            stack: {
-              justify-content: .center,
-              align-items: .center,
-              item-gap: 8px
-            }
-          },
-          children: [btn, stage],
-
-          btn = frame {
-            width: 28px,
-            height: 28px,
+        stStopping = frame : sendStage {
+          btn {
+            corner-radius: 8px,
             opacity: 0.45,
             transform: [0.94, 0, 0, 0, 0.94, 0],
-            layout: {stack: {justify-content: .center, align-items: .center}},
-            fill: c.accent.primary-soft,
-            corner-radius: 8px,
-            children: glyph,
 
-            glyph = asset {
-              width: l.size.icon,
-              height: l.size.icon,
-              fill: c.ink.secondary,
+            glyph {
               contents: stopSquareIcon
             }
           }
 
-          stage = text : t.caption {
+          stage {
             contents: "Stopping"
           }
         }
@@ -954,62 +815,30 @@ export motionStreamingKit = frame {
           },
           children: [hover, expand, close],
 
-          hover = frame {
-            width: 100%,
-            layout: {
-              stack: {
-                justify-content: .space-between,
-                align-items: .center,
-                item-gap: 8px
-              }
-            },
-            children: [event, effect],
-
-            event = text : t.labelMedium {
-              contents: "Hover or focus"
-            }
-
-            effect = text : t.caption {
-              contents: "Quick preview"
-            }
+          hover = frame : bindingRow {
+            width: 100%
           }
 
-          expand = frame {
+          expand = frame : bindingRow {
             width: 100%,
-            layout: {
-              stack: {
-                justify-content: .space-between,
-                align-items: .center,
-                item-gap: 8px
-              }
-            },
-            children: [event, effect],
 
-            event = text : t.labelMedium {
+            event {
               contents: "Click or Return"
             }
 
-            effect = text : t.caption {
+            effect {
               contents: "Preview window"
             }
           }
 
-          close = frame {
+          close = frame : bindingRow {
             width: 100%,
-            layout: {
-              stack: {
-                justify-content: .space-between,
-                align-items: .center,
-                item-gap: 8px
-              }
-            },
-            children: [event, effect],
 
-            event = text : t.labelMedium {
+            event {
               contents: "⌘W or red"
             }
 
-            effect = text : t.caption {
+            effect {
               contents: "Back to the chat"
             }
           }
@@ -1051,10 +880,8 @@ export companionVisualHover = frame {
     paper {
       conversationStream {
         inlineVisualSlot {
-          cardSlot {
-            @with-variant(messages.inlineVisualTriggerHover)
-            inlineVisual {}
-          }
+          @with-variant(messages.inlineVisualTriggerHover)
+          inlineVisual {}
         }
       }
     }
@@ -1146,19 +973,8 @@ crossing = frame {
         width: 564px
       }
 
-      request = frame : messages.userMessageRow {
-        doc: .nil,
-        width: 100%,
-
-        bubble {
-          pillMeta {
-            display: .none
-          }
-
-          msgText {
-            contents: "Check scroll restoration and compare timings with main."
-          }
-        }
+      request = frame : messages.userMessage {
+        width: 100%
       }
 
       tests = frame : activity.activityStack {
@@ -1301,16 +1117,8 @@ crossing = frame {
     input = frame : composer.composerFocused {
       doc: .nil,
 
-      inputBox {
-        inputRow {
-          filePill {
-            display: .none
-          }
-
-          placeholderText {
-            contents: "Push the patch and attach the report."
-          }
-        }
+      draftInput {
+        contents: "Push the patch and attach the report."
       }
     }
 

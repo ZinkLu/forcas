@@ -1,6 +1,5 @@
 import "blocks/activity-stack.elyx" as activity
 import "blocks/composer.elyx" as composer
-import "resources/assets/claude.svg" as claudeIcon
 import "blocks/harness-menu.elyx" as harness
 import "blocks/message-cards.elyx" as messages
 import "blocks/sheet-header.elyx" as headers
@@ -9,7 +8,7 @@ import "screens/companion-main.elyx" as main
 
 // The panel opens 8 pt above the composer, left edge on the control. The draft underneath stays readable.
 @variants(companionHarnessStaged, companionHarnessSwitched)
-export companionHarnessOpen = frame : main.companionMain {
+export companionHarnessOpen = frame : main.companionChat {
   doc: "Agent, model and effort share one glass panel. Agents come from the host this chat runs on. Picking a model or an effort applies to the next message. No native picker.",
   meta: {
     agents: "bots.agentChoices, agentSession.agents",
@@ -18,50 +17,31 @@ export companionHarnessOpen = frame : main.companionMain {
   },
   left: 320px,
   top: 80px,
-  overrides: [insert(panel, after = main.companionMain.paper)],
+  overrides: [insert(panel, after = main.companionChat.paper)],
 
   paper {
     composerDock {
-      overrides: [
-        insert(
-          draft,
-          after = main.companionMain.paper.composerDock.activeComposer
-        )
-      ],
-
+      @with-variant(composer.composerFocused)
       activeComposer {
-        display: .none
-      }
-
-      personal {
-        display: .none
+        toolbarRow {
+          leftTools {
+            @with-variant(harness.harnessControlOpen)
+            harnessBtn {}
+          }
+        }
       }
     }
 
     conversationStream {
       overrides: [
-        insert(
-          answer,
-          after = main.companionMain.paper.conversationStream.trail
-        ),
-        insert(receipt, after = answer),
-        remove(main.companionMain.paper.conversationStream.workingBar),
-        remove(main.companionMain.paper.conversationStream.liquidStream),
-        remove(main.companionMain.paper.conversationStream.inlineVisualSlot),
-        remove(main.companionMain.paper.conversationStream.workerResult)
-      ],
-
-      trailAfter {
-        display: .none
-      }
+        insert(answer, after = main.companionChat.trail),
+        insert(receipt, after = answer)
+      ]
     }
 
     @with-variant(headers.sheetHeaderBotQuiet)
     sheetTopBar {}
   }
-
-  @with-variant(sidebarBlock.sidebarBotsIdle)
-  leftSidebar {}
 
   answer = frame : messages.assistantMessageRow {
     width: 564px,
@@ -77,29 +57,6 @@ export companionHarnessOpen = frame : main.companionMain {
 
   receipt = frame : messages.turnReceipt {
     width: 564px
-  }
-
-  draft = frame : composer.composerFocused {
-    width: 100%,
-
-    inputBox {
-      toolbarRow {
-        leftTools {
-          @with-variant(harness.harnessControlOpen)
-          harnessBtn {}
-        }
-      }
-
-      inputRow {
-        filePill {
-          display: .none
-        }
-
-        placeholderText {
-          contents: "Review the scroll fix before it ships."
-        }
-      }
-    }
   }
 
   panel = frame : harness.harnessMenu {
@@ -125,13 +82,11 @@ export companionHarnessStaged = frame : companionHarnessOpen {
 
   paper {
     composerDock {
-      draft {
-        inputBox {
-          toolbarRow {
-            leftTools {
-              @with-variant(harness.harnessControlStaged)
-              harnessBtn {}
-            }
+      activeComposer {
+        toolbarRow {
+          leftTools {
+            @with-variant(harness.harnessControlStaged)
+            harnessBtn {}
           }
         }
       }
@@ -144,43 +99,28 @@ export companionHarnessSwitched = frame : companionHarnessOpen {
   meta: {divider: "harness-switched", turnWorking: .true},
   left: 2720px,
   top: 80px,
-
-  panel {
-    display: .none
-  }
+  overrides: [remove(companionHarnessOpen.panel)],
 
   paper {
     composerDock {
-      draft {
-        display: .none
-      }
-
       @with-variant(composer.composerStreamingEmpty)
       activeComposer {
-        composer.composerStreaming.controlsRow {
-          leftMeta {
+        toolbarRow {
+          leftTools {
+            @with-variant(harness.harnessControlClaude)
             harnessBtn {
-              agent {
-                contents: claudeIcon
-              }
-
               words {
                 contents: "Sonnet · High"
               }
             }
           }
         }
-
-        display: .visible
       }
     }
 
     conversationStream {
       overrides: [
-        insert(
-          divider,
-          after = main.companionMain.paper.conversationStream.trailAfter
-        ),
+        insert(divider, after = companionHarnessOpen.receipt),
         insert(followUp, after = divider),
         insert(running, after = followUp)
       ]
@@ -201,15 +141,10 @@ export companionHarnessSwitched = frame : companionHarnessOpen {
     }
   }
 
-  followUp = frame : messages.userMessageRow {
-    doc: .nil,
+  followUp = frame : messages.userMessage {
     width: 100%,
 
     bubble {
-      pillMeta {
-        display: .none
-      }
-
       msgText {
         contents: "Review the scroll fix before it ships."
       }
@@ -226,17 +161,15 @@ export companionHarnessQueued = frame : main.companionMain {
   meta: {error: "backgroundTasksRunning, workerTaskOpen", turnWorking: .true},
   left: 3920px,
   top: 80px,
-  overrides: [insert(panel, after = main.companionMain.paper)],
+  overrides: [insert(panel, after = main.companionChat.paper)],
 
   paper {
     composerDock {
       activeComposer {
-        inputShell {
-          controlsRow {
-            leftMeta {
-              @with-variant(harness.harnessControlStaged)
-              harnessBtn {}
-            }
+        toolbarRow {
+          leftTools {
+            @with-variant(harness.harnessControlStaged)
+            harnessBtn {}
           }
         }
       }
@@ -260,17 +193,15 @@ export companionHarnessConfirm = frame : main.companionMainChatOnly {
   },
   left: 320px,
   top: 880px,
-  overrides: [insert(question, after = main.companionMain.paper)],
+  overrides: [insert(question, after = main.companionChat.paper)],
 
   paper {
     composerDock {
-      nextDraft {
-        inputBox {
-          toolbarRow {
-            leftTools {
-              @with-variant(harness.harnessControlOpen)
-              harnessBtn {}
-            }
+      activeComposer {
+        toolbarRow {
+          leftTools {
+            @with-variant(harness.harnessControlOpen)
+            harnessBtn {}
           }
         }
       }

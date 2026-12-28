@@ -106,6 +106,149 @@ previewBar = frame {
   }
 }
 
+barGroup = frame {
+  left: 320px,
+  top: 3384px,
+  height: 64px,
+  layout: {
+    grid: {
+      columns: [64px, 1fr],
+      rows: 1fr,
+      column-gap: 16px,
+      align-items: .center
+    }
+  },
+  children: [operation, pair],
+  width: 880px,
+
+  operation = text : t.label {
+    width: 100%,
+    contents: "History",
+    align: .right
+  }
+
+  pair = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: 2px}},
+    children: [base, now],
+
+    base = frame {
+      height: 20px,
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [bar, value],
+
+      bar = frame {
+        width: 680px,
+        height: 20px,
+        fill: c.ink.tertiary,
+        corner-radius: [0px, 4px, 4px, 0px]
+      }
+
+      value = text : t.captionTabular {
+        contents: "340"
+      }
+    }
+
+    now = frame {
+      height: 20px,
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [bar, value],
+
+      bar = frame {
+        width: 344px,
+        height: 20px,
+        fill: c.accent.primary,
+        corner-radius: [0px, 4px, 4px, 0px]
+      }
+
+      value = text : t.captionMediumTabular {
+        contents: "172"
+      }
+    }
+  }
+}
+
+axisTick = frame {
+  left: 320px,
+  top: 3504px,
+  width: 48px,
+  height: 16px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  children: lbl,
+
+  lbl = text : t.captionTabular {
+    contents: "0 ms"
+  }
+}
+
+gridLine = frame {
+  left: 320px,
+  top: 3576px,
+  width: 1px,
+  fill: c.border.hairline,
+  height: 288px
+}
+
+timingRow = frame {
+  left: 320px,
+  top: 3920px,
+  height: 32px,
+  layout: {
+    grid: {
+      columns: [1fr, 96px, 96px, 96px],
+      rows: 1fr,
+      column-gap: 16px,
+      align-items: .center
+    }
+  },
+  border: {color: c.border.hairline, width: l.size.hairline, sides: .top},
+  children: [operation, base, now, change],
+  width: 880px,
+
+  operation = text : t.labelTabular {
+    width: 100%,
+    contents: "History"
+  }
+
+  base = text : t.labelTabular {
+    width: 100%,
+    fill: c.ink.secondary,
+    contents: "340 ms",
+    align: .right
+  }
+
+  now = text : t.labelMediumTabular {
+    width: 100%,
+    contents: "172 ms",
+    align: .right
+  }
+
+  change = text : t.labelTabular {
+    width: 100%,
+    contents: "−45%",
+    align: .right
+  }
+}
+
+legendKey = frame {
+  left: 320px,
+  top: 4008px,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
+  children: [key, value],
+
+  key = frame {
+    width: 12px,
+    height: 12px,
+    fill: c.ink.tertiary,
+    corner-radius: l.radius.xs
+  }
+
+  value = text : t.label {
+    fill: c.ink.secondary,
+    contents: "Baseline"
+  }
+}
+
 // The page itself. Everything inside is the visual's own HTML, drawn on the sheet color it receives.
 timingsPage = frame {
   meta: {source: "transcript-timings.html"},
@@ -154,36 +297,14 @@ timingsPage = frame {
       layout: {stack: {align-items: .center, item-gap: 16px}},
       children: [base, now],
 
-      base = frame {
-        layout: {stack: {align-items: .center, item-gap: 8px}},
-        children: [key, value],
+      base = frame : legendKey {}
 
-        key = frame {
-          width: 12px,
-          height: 12px,
-          fill: c.ink.tertiary,
-          corner-radius: l.radius.xs
+      now = frame : legendKey {
+        key {
+          fill[0].color: c.accent.primary
         }
 
-        value = text : t.label {
-          fill: c.ink.secondary,
-          contents: "Baseline"
-        }
-      }
-
-      now = frame {
-        layout: {stack: {align-items: .center, item-gap: 8px}},
-        children: [key, value],
-
-        key = frame {
-          width: 12px,
-          height: 12px,
-          fill: c.accent.primary,
-          corner-radius: l.radius.xs
-        }
-
-        value = text : t.label {
-          fill: c.ink.secondary,
+        value {
           contents: "Current"
         }
       }
@@ -204,49 +325,40 @@ timingsPage = frame {
       ignore-stack: .true,
       children: [g0, g100, g200, g300, g400],
 
-      g0 = frame {
+      g0 = frame : gridLine {
         left: 0px,
         top: 0px,
-        width: 1px,
         height: 100%,
         ignore-stack: .true,
-        fill: c.border.strong
+        fill[0].color: c.border.strong
       }
 
-      g100 = frame {
+      g100 = frame : gridLine {
         left: 200px,
         top: 0px,
-        width: 1px,
         height: 100%,
-        ignore-stack: .true,
-        fill: c.border.hairline
+        ignore-stack: .true
       }
 
-      g200 = frame {
+      g200 = frame : gridLine {
         left: 400px,
         top: 0px,
-        width: 1px,
         height: 100%,
-        ignore-stack: .true,
-        fill: c.border.hairline
+        ignore-stack: .true
       }
 
-      g300 = frame {
+      g300 = frame : gridLine {
         left: 600px,
         top: 0px,
-        width: 1px,
         height: 100%,
-        ignore-stack: .true,
-        fill: c.border.hairline
+        ignore-stack: .true
       }
 
-      g400 = frame {
+      g400 = frame : gridLine {
         left: 800px,
         top: 0px,
-        width: 1px,
         height: 100%,
-        ignore-stack: .true,
-        fill: c.border.hairline
+        ignore-stack: .true
       }
     }
 
@@ -262,240 +374,94 @@ timingsPage = frame {
       },
       children: [history, diff, search, paint],
 
-      history = frame {
-        width: 100%,
-        height: 64px,
-        layout: {
-          grid: {
-            columns: [64px, 1fr],
-            rows: 1fr,
-            column-gap: 16px,
-            align-items: .center
-          }
-        },
-        children: [operation, pair],
-
-        operation = text : t.label {
-          width: 100%,
-          contents: "History",
-          align: .right
-        }
-
-        pair = frame {
-          width: 100%,
-          layout: {stack: {direction: .column, item-gap: 2px}},
-          children: [base, now],
-
-          base = frame {
-            height: 20px,
-            layout: {stack: {align-items: .center, item-gap: 8px}},
-            children: [bar, value],
-
-            bar = frame {
-              width: 680px,
-              height: 20px,
-              fill: c.ink.tertiary,
-              corner-radius: [0px, 4px, 4px, 0px]
-            }
-
-            value = text : t.captionTabular {
-              contents: "340"
-            }
-          }
-
-          now = frame {
-            height: 20px,
-            layout: {stack: {align-items: .center, item-gap: 8px}},
-            children: [bar, value],
-
-            bar = frame {
-              width: 344px,
-              height: 20px,
-              fill: c.accent.primary,
-              corner-radius: [0px, 4px, 4px, 0px]
-            }
-
-            value = text : t.captionMediumTabular {
-              contents: "172"
-            }
-          }
-        }
+      history = frame : barGroup {
+        width: 100%
       }
 
-      diff = frame {
+      diff = frame : barGroup {
         width: 100%,
-        height: 64px,
-        layout: {
-          grid: {
-            columns: [64px, 1fr],
-            rows: 1fr,
-            column-gap: 16px,
-            align-items: .center
-          }
-        },
-        children: [operation, pair],
 
-        operation = text : t.label {
-          width: 100%,
-          contents: "Diff",
-          align: .right
+        operation {
+          contents: "Diff"
         }
 
-        pair = frame {
-          width: 100%,
-          layout: {stack: {direction: .column, item-gap: 2px}},
-          children: [base, now],
-
-          base = frame {
-            height: 20px,
-            layout: {stack: {align-items: .center, item-gap: 8px}},
-            children: [bar, value],
-
-            bar = frame {
-              width: 528px,
-              height: 20px,
-              fill: c.ink.tertiary,
-              corner-radius: [0px, 4px, 4px, 0px]
+        pair {
+          base {
+            bar {
+              width: 528px
             }
 
-            value = text : t.captionTabular {
+            value {
               contents: "264"
             }
           }
 
-          now = frame {
-            height: 20px,
-            layout: {stack: {align-items: .center, item-gap: 8px}},
-            children: [bar, value],
-
-            bar = frame {
-              width: 296px,
-              height: 20px,
-              fill: c.accent.primary,
-              corner-radius: [0px, 4px, 4px, 0px]
+          now {
+            bar {
+              width: 296px
             }
 
-            value = text : t.captionMediumTabular {
+            value {
               contents: "148"
             }
           }
         }
       }
 
-      search = frame {
+      search = frame : barGroup {
         width: 100%,
-        height: 64px,
-        layout: {
-          grid: {
-            columns: [64px, 1fr],
-            rows: 1fr,
-            column-gap: 16px,
-            align-items: .center
-          }
-        },
-        children: [operation, pair],
 
-        operation = text : t.label {
-          width: 100%,
-          contents: "Search",
-          align: .right
+        operation {
+          contents: "Search"
         }
 
-        pair = frame {
-          width: 100%,
-          layout: {stack: {direction: .column, item-gap: 2px}},
-          children: [base, now],
-
-          base = frame {
-            height: 20px,
-            layout: {stack: {align-items: .center, item-gap: 8px}},
-            children: [bar, value],
-
-            bar = frame {
-              width: 424px,
-              height: 20px,
-              fill: c.ink.tertiary,
-              corner-radius: [0px, 4px, 4px, 0px]
+        pair {
+          base {
+            bar {
+              width: 424px
             }
 
-            value = text : t.captionTabular {
+            value {
               contents: "212"
             }
           }
 
-          now = frame {
-            height: 20px,
-            layout: {stack: {align-items: .center, item-gap: 8px}},
-            children: [bar, value],
-
-            bar = frame {
-              width: 232px,
-              height: 20px,
-              fill: c.accent.primary,
-              corner-radius: [0px, 4px, 4px, 0px]
+          now {
+            bar {
+              width: 232px
             }
 
-            value = text : t.captionMediumTabular {
+            value {
               contents: "116"
             }
           }
         }
       }
 
-      paint = frame {
+      paint = frame : barGroup {
         width: 100%,
-        height: 64px,
-        layout: {
-          grid: {
-            columns: [64px, 1fr],
-            rows: 1fr,
-            column-gap: 16px,
-            align-items: .center
-          }
-        },
-        children: [operation, pair],
 
-        operation = text : t.label {
-          width: 100%,
-          contents: "Render",
-          align: .right
+        operation {
+          contents: "Render"
         }
 
-        pair = frame {
-          width: 100%,
-          layout: {stack: {direction: .column, item-gap: 2px}},
-          children: [base, now],
-
-          base = frame {
-            height: 20px,
-            layout: {stack: {align-items: .center, item-gap: 8px}},
-            children: [bar, value],
-
-            bar = frame {
-              width: 336px,
-              height: 20px,
-              fill: c.ink.tertiary,
-              corner-radius: [0px, 4px, 4px, 0px]
+        pair {
+          base {
+            bar {
+              width: 336px
             }
 
-            value = text : t.captionTabular {
+            value {
               contents: "168"
             }
           }
 
-          now = frame {
-            height: 20px,
-            layout: {stack: {align-items: .center, item-gap: 8px}},
-            children: [bar, value],
-
-            bar = frame {
-              width: 184px,
-              height: 20px,
-              fill: c.accent.primary,
-              corner-radius: [0px, 4px, 4px, 0px]
+          now {
+            bar {
+              width: 184px
             }
 
-            value = text : t.captionMediumTabular {
+            value {
               contents: "92"
             }
           }
@@ -515,72 +481,48 @@ timingsPage = frame {
         height: 16px,
         children: [t0, t100, t200, t300, t400],
 
-        t0 = frame {
+        t0 = frame : axisTick {
           left: -24px,
           top: 0px,
-          width: 48px,
-          height: 16px,
-          ignore-stack: .true,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          children: lbl,
-
-          lbl = text : t.captionTabular {
-            contents: "0 ms"
-          }
+          ignore-stack: .true
         }
 
-        t100 = frame {
+        t100 = frame : axisTick {
           left: 176px,
           top: 0px,
-          width: 48px,
-          height: 16px,
           ignore-stack: .true,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          children: lbl,
 
-          lbl = text : t.captionTabular {
+          lbl {
             contents: "100"
           }
         }
 
-        t200 = frame {
+        t200 = frame : axisTick {
           left: 376px,
           top: 0px,
-          width: 48px,
-          height: 16px,
           ignore-stack: .true,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          children: lbl,
 
-          lbl = text : t.captionTabular {
+          lbl {
             contents: "200"
           }
         }
 
-        t300 = frame {
+        t300 = frame : axisTick {
           left: 576px,
           top: 0px,
-          width: 48px,
-          height: 16px,
           ignore-stack: .true,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          children: lbl,
 
-          lbl = text : t.captionTabular {
+          lbl {
             contents: "300"
           }
         }
 
-        t400 = frame {
+        t400 = frame : axisTick {
           left: 776px,
           top: 0px,
-          width: 48px,
-          height: 16px,
           ignore-stack: .true,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          children: lbl,
 
-          lbl = text : t.captionTabular {
+          lbl {
             contents: "400"
           }
         }
@@ -634,159 +576,63 @@ timingsPage = frame {
       }
     }
 
-    rhistory = frame {
+    rhistory = frame : timingRow {
       width: 100%,
-      height: 32px,
-      layout: {
-        grid: {
-          columns: [1fr, 96px, 96px, 96px],
-          rows: 1fr,
-          column-gap: 16px,
-          align-items: .center
-        }
-      },
-      border: {color: c.border.hairline, width: l.size.hairline, sides: .top},
-      children: [operation, base, now, change],
 
-      operation = text : t.labelTabular {
-        width: 100%,
-        contents: "History"
-      }
-
-      base = text : t.labelTabular {
-        width: 100%,
-        fill: c.ink.secondary,
-        contents: "340 ms",
-        align: .right
-      }
-
-      now = text : t.labelMediumTabular {
-        width: 100%,
-        contents: "172 ms",
-        align: .right
-      }
-
-      change = text : t.labelTabular {
-        width: 100%,
-        contents: "−49%",
-        align: .right
+      change {
+        contents: "−49%"
       }
     }
 
-    rdiff = frame {
+    rdiff = frame : timingRow {
       width: 100%,
-      height: 32px,
-      layout: {
-        grid: {
-          columns: [1fr, 96px, 96px, 96px],
-          rows: 1fr,
-          column-gap: 16px,
-          align-items: .center
-        }
-      },
-      border: {color: c.border.hairline, width: l.size.hairline, sides: .top},
-      children: [operation, base, now, change],
 
-      operation = text : t.labelTabular {
-        width: 100%,
+      operation {
         contents: "Diff"
       }
 
-      base = text : t.labelTabular {
-        width: 100%,
-        fill: c.ink.secondary,
-        contents: "264 ms",
-        align: .right
+      base {
+        contents: "264 ms"
       }
 
-      now = text : t.labelMediumTabular {
-        width: 100%,
-        contents: "148 ms",
-        align: .right
+      now {
+        contents: "148 ms"
       }
 
-      change = text : t.labelTabular {
-        width: 100%,
-        contents: "−44%",
-        align: .right
+      change {
+        contents: "−44%"
       }
     }
 
-    rsearch = frame {
+    rsearch = frame : timingRow {
       width: 100%,
-      height: 32px,
-      layout: {
-        grid: {
-          columns: [1fr, 96px, 96px, 96px],
-          rows: 1fr,
-          column-gap: 16px,
-          align-items: .center
-        }
-      },
-      border: {color: c.border.hairline, width: l.size.hairline, sides: .top},
-      children: [operation, base, now, change],
 
-      operation = text : t.labelTabular {
-        width: 100%,
+      operation {
         contents: "Search"
       }
 
-      base = text : t.labelTabular {
-        width: 100%,
-        fill: c.ink.secondary,
-        contents: "212 ms",
-        align: .right
+      base {
+        contents: "212 ms"
       }
 
-      now = text : t.labelMediumTabular {
-        width: 100%,
-        contents: "116 ms",
-        align: .right
-      }
-
-      change = text : t.labelTabular {
-        width: 100%,
-        contents: "−45%",
-        align: .right
+      now {
+        contents: "116 ms"
       }
     }
 
-    rpaint = frame {
+    rpaint = frame : timingRow {
       width: 100%,
-      height: 32px,
-      layout: {
-        grid: {
-          columns: [1fr, 96px, 96px, 96px],
-          rows: 1fr,
-          column-gap: 16px,
-          align-items: .center
-        }
-      },
-      border: {color: c.border.hairline, width: l.size.hairline, sides: .top},
-      children: [operation, base, now, change],
 
-      operation = text : t.labelTabular {
-        width: 100%,
+      operation {
         contents: "Render"
       }
 
-      base = text : t.labelTabular {
-        width: 100%,
-        fill: c.ink.secondary,
-        contents: "168 ms",
-        align: .right
+      base {
+        contents: "168 ms"
       }
 
-      now = text : t.labelMediumTabular {
-        width: 100%,
-        contents: "92 ms",
-        align: .right
-      }
-
-      change = text : t.labelTabular {
-        width: 100%,
-        contents: "−45%",
-        align: .right
+      now {
+        contents: "92 ms"
       }
     }
   }
@@ -906,10 +752,8 @@ export previewBesideChat = frame : pills.menuPreview {
     paper {
       conversationStream {
         inlineVisualSlot {
-          cardSlot {
-            @with-variant(messages.inlineVisualTriggerHover)
-            inlineVisual {}
-          }
+          @with-variant(messages.inlineVisualTriggerHover)
+          inlineVisual {}
         }
       }
     }
@@ -984,13 +828,9 @@ export previewLoading = frame : previewWindow {
       }
     }
 
-    retry = frame : buttons.secondaryButton {
-      height: 28px,
+    retry = frame : buttons.secondaryButtonSmall {
+      min-width: 64px,
       display: .none,
-      padding-top: 0px,
-      padding-left: 12px,
-      padding-bottom: 0px,
-      padding-right: 12px,
 
       label {
         contents: "Retry"

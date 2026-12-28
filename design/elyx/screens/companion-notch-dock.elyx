@@ -845,13 +845,9 @@ export stickyFoldedReply = frame {
 
           composerDock {
             composer {
-              inputBox {
-                inputRow {
-                  placeholderText {
-                    fill[0].color: c.ink.secondary,
-                    contents: "Reply to puzle-bot…"
-                  }
-                }
+              draftInput {
+                fill[0].color: c.ink.secondary,
+                contents: "Reply to puzle-bot…"
               }
             }
           }

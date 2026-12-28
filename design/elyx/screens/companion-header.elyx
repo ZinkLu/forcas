@@ -10,7 +10,7 @@ export companionChatSwitcher = frame : main.companionMain {
   meta: {click: "title segment"},
   left: 320px,
   top: 80px,
-  overrides: [insert(switcher, after = main.companionMain.paper)],
+  overrides: [insert(switcher, after = main.companionChat.paper)],
 
   paper {
     @with-variant(headers.sheetHeaderBotSessionsOpen)
@@ -85,7 +85,7 @@ export companionMoreMenu = frame : main.companionMain {
   meta: {click: "More", shortcuts: "⇧⌘L, ⌘W"},
   left: 1520px,
   top: 80px,
-  overrides: [insert(menu, after = main.companionMain.paper)],
+  overrides: [insert(menu, after = main.companionChat.paper)],
 
   paper {
     @with-variant(headers.sheetHeaderBotMenuOpen)
@@ -109,7 +109,7 @@ export companionChatClosed = frame : main.companionMainChat {
   },
   left: 2720px,
   top: 80px,
-  overrides: [insert(closed, after = main.companionMain.paper)],
+  overrides: [insert(closed, after = main.companionChat.paper)],
 
   leftSidebar {
     navScroll {
@@ -137,7 +137,7 @@ export companionChatMenu = frame : main.companionMain {
   doc: "Right-click a chat to start another chat or close this one. The Bot header offers only New Chat.",
   left: 320px,
   top: 896px,
-  overrides: [insert(rowMenu, after = main.companionMain.paper)],
+  overrides: [insert(rowMenu, after = main.companionChat.paper)],
 
   rowMenu = frame : sidebarBlock.botChatContext {
     left: 180px,

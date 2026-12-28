@@ -1,7 +1,5 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
 import "controls/status-dot.elyx" as dots
 import "controls/action-button.elyx" as buttons
 import "controls/glass.elyx" as glass
@@ -31,6 +29,7 @@ import "resources/assets/x-close.svg" as xCloseIcon
 import "controls/text.elyx" as t
 
 // Toolbar · Use the measured percentage. The amber threshold is inclusive at 80%, red at 90%.
+@variants(contextRingWarning, contextRingCritical)
 export contextRing = frame {
   meta: {minPercent: 0},
   left: 2920px,
@@ -66,74 +65,38 @@ export contextRing = frame {
   }
 }
 
-export contextRingWarning = frame {
+export contextRingWarning = frame : contextRing {
   meta: {minPercent: 80},
   left: 2920px,
   top: 1240px,
-  width: 56px,
-  height: 24px,
-  layout: {
-    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-  },
-  children: [arc, pctTxt],
 
-  arc = shape {
-    width: 16px,
-    height: 16px,
-    border: {
-      width: 2px,
-      angular-gradient: {
-        at: point(50%, 50%),
-        angle: 0deg,
-        stops: [
-          stop(0%, c.accent.needs-you),
-          stop(80%, c.accent.needs-you),
-          stop(80%, c.accent.quota-track),
-          stop(100%, c.accent.quota-track)
-        ]
-      }
-    },
-    type: .ellipse
+  arc {
+    border[0].angular-gradient.stops[0].color: c.accent.needs-you,
+    border[0].angular-gradient.stops[1].color: c.accent.needs-you,
+    border[0].angular-gradient.stops[1].position: 80%,
+    border[0].angular-gradient.stops[2].position: 80%
   }
 
-  pctTxt = text : t.captionTabular {
-    fill: c.accent.needs-you,
+  pctTxt {
+    fill[0].color: c.accent.needs-you,
     contents: "80%"
   }
 }
 
-export contextRingCritical = frame {
+export contextRingCritical = frame : contextRing {
   meta: {minPercent: 90},
   left: 2920px,
   top: 1320px,
-  width: 56px,
-  height: 24px,
-  layout: {
-    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-  },
-  children: [arc, pctTxt],
 
-  arc = shape {
-    width: 16px,
-    height: 16px,
-    border: {
-      width: 2px,
-      angular-gradient: {
-        at: point(50%, 50%),
-        angle: 0deg,
-        stops: [
-          stop(0%, c.accent.error),
-          stop(90%, c.accent.error),
-          stop(90%, c.accent.quota-track),
-          stop(100%, c.accent.quota-track)
-        ]
-      }
-    },
-    type: .ellipse
+  arc {
+    border[0].angular-gradient.stops[0].color: c.accent.error,
+    border[0].angular-gradient.stops[1].color: c.accent.error,
+    border[0].angular-gradient.stops[1].position: 90%,
+    border[0].angular-gradient.stops[2].position: 90%
   }
 
-  pctTxt = text : t.captionTabular {
-    fill: c.accent.error,
+  pctTxt {
+    fill[0].color: c.accent.error,
     contents: "90%"
   }
 }
@@ -182,6 +145,25 @@ export rootTaskDock = frame {
   }
 }
 
+// A step of the open plan. Each state inserts its own mark before the title.
+taskRow = frame {
+  left: 1480px,
+  top: 1120px,
+  width: 592px,
+  height: 28px,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
+  padding: [0px, 12px],
+  children: [title, state],
+
+  title = text : t.caption {
+    contents: "Attach report"
+  }
+
+  state = text : t.caption {
+    contents: "· Pending"
+  }
+}
+
 export rootTaskDockExpanded = frame {
   left: 1480px,
   top: 128px,
@@ -200,12 +182,17 @@ export rootTaskDockExpanded = frame {
     }
   }
 
-  done = frame {
+  done = frame : taskRow {
     width: 100%,
-    height: 28px,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    padding: [0px, 12px],
-    children: [tick, title, state],
+    overrides: [insert(tick, after = .nil)],
+
+    title {
+      contents: "Compare test runs"
+    }
+
+    state {
+      contents: "· Completed"
+    }
 
     tick = asset {
       width: l.size.icon,
@@ -213,40 +200,27 @@ export rootTaskDockExpanded = frame {
       fill: c.ink.secondary,
       contents: checkIcon
     }
-
-    title = text : t.caption {
-      contents: "Compare test runs"
-    }
-
-    state = text : t.caption {
-      contents: "· Completed"
-    }
   }
 
-  working = frame {
+  working = frame : taskRow {
     width: 100%,
-    height: 28px,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    padding: [0px, 12px],
-    children: [dot, title, state],
+    overrides: [insert(dot, after = .nil)],
 
-    dot = frame : dots.statusDotRunning {}
-
-    title = text : t.captionMedium {
+    @with-variant(t.captionMedium)
+    title {
       contents: "Check keyboard navigation"
     }
 
-    state = text : t.caption {
+    state {
       contents: "· In progress"
     }
+
+    dot = frame : dots.statusDotRunning {}
   }
 
-  next = frame {
+  next = frame : taskRow {
     width: 100%,
-    height: 28px,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    padding: [0px, 12px],
-    children: [pending, title, state],
+    overrides: [insert(pending, after = .nil)],
 
     pending = frame {
       width: 12px,
@@ -260,14 +234,6 @@ export rootTaskDockExpanded = frame {
         border: {color: c.ink.tertiary, width: l.size.rule},
         type: .ellipse
       }
-    }
-
-    title = text : t.caption {
-      contents: "Attach report"
-    }
-
-    state = text : t.caption {
-      contents: "· Pending"
     }
   }
 }
@@ -324,63 +290,37 @@ export queueStrip = frame {
     layout: {stack: {align-items: .center, item-gap: 4px}},
     children: [editBtn, sendBtn, steerBtn, resumeBtn, removeBtn],
 
-    editBtn = frame : icons.iconButton {
-      width: 24px,
-      height: 24px,
-
+    editBtn = frame : icons.iconButtonSmall {
       glyph {
-        fill[0].color: c.ink.secondary,
         contents: editIcon
       }
     }
 
-    sendBtn = frame : icons.iconButton {
-      width: 24px,
-      height: 24px,
+    sendBtn = frame : icons.iconButtonSmall {
       display: .none,
 
       glyph {
-        fill[0].color: c.ink.secondary,
         contents: sendUpIcon
       }
     }
 
-    steerBtn = frame {
-      height: 24px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary-soft,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
-
-      label = text : t.captionMedium {
-        contents: "Steer",
-        align: .center
+    steerBtn = frame : buttons.textButton {
+      label {
+        contents: "Steer"
       }
     }
 
-    resumeBtn = frame {
+    resumeBtn = frame : buttons.textButton {
       width: 60px,
-      height: 24px,
       display: .none,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary-soft,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
 
-      label = text : t.captionMedium {
-        contents: "Resume",
-        align: .center
+      label {
+        contents: "Resume"
       }
     }
 
-    removeBtn = frame : icons.iconButton {
-      width: 24px,
-      height: 24px,
-
+    removeBtn = frame : icons.iconButtonSmall {
       glyph {
-        fill[0].color: c.ink.secondary,
         contents: xCloseIcon
       }
     }
@@ -427,6 +367,73 @@ export queueBusy = frame : queueStrip {
   }
 }
 
+// One message of the open queue. Drag it by the grip.
+queueRow = frame {
+  left: 1480px,
+  top: 1184px,
+  width: 592px,
+  height: 40px,
+  layout: {
+    grid: {
+      columns: [.auto, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  border: {color: c.border.strong, width: l.size.hairline, sides: .top},
+  padding: [0px, 12px],
+  children: [metaRow, summary, tools],
+
+  metaRow = frame {
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [move, badge],
+
+    move = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.secondary,
+      contents: gripIcon
+    }
+
+    badge = frame {
+      height: l.size.chip-h,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: c.accent.primary-soft,
+      corner-radius: 8px,
+      padding: [0px, 8px],
+      children: txt,
+
+      txt = text : t.micro {
+        fill: c.ink.primary,
+        contents: "Steer"
+      }
+    }
+  }
+
+  summary = text : t.label {
+    fill: c.ink.secondary,
+    contents: "Run the additional checks."
+  }
+
+  tools = frame {
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [edit, remove],
+
+    edit = frame : icons.iconButtonSmall {
+      glyph {
+        contents: editIcon
+      }
+    }
+
+    remove = frame : icons.iconButtonSmall {
+      glyph {
+        contents: xCloseIcon
+      }
+    }
+  }
+}
+
 export queueExpanded = frame {
   meta: {excludesAgentMail: .true, scope: "personal"},
   left: 1480px,
@@ -453,166 +460,30 @@ export queueExpanded = frame {
     }
   }
 
-  personal = frame {
-    width: 100%,
-    height: 40px,
-    layout: {
-      grid: {
-        columns: [.auto, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    border: {color: c.border.strong, width: l.size.hairline, sides: .top},
-    padding: [0px, 12px],
-    children: [metaRow, summary, tools],
-
-    metaRow = frame {
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [move, badge],
-
-      move = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: gripIcon
-      }
-
-      badge = frame {
-        height: l.size.chip-h,
-        layout: {
-          stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-        },
-        fill: c.accent.primary-soft,
-        corner-radius: 8px,
-        padding: [0px, 8px],
-        children: txt,
-
-        txt = text : t.micro {
-          fill: c.ink.primary,
-          contents: "Steer"
-        }
-      }
-    }
-
-    summary = text : t.label {
-      fill: c.ink.secondary,
-      contents: "Run the additional checks."
-    }
-
-    tools = frame {
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [edit, remove],
-
-      edit = frame : icons.iconButton {
-        width: 24px,
-        height: 24px,
-
-        glyph {
-          fill[0].color: c.ink.secondary,
-          contents: editIcon
-        }
-      }
-
-      remove = frame : icons.iconButton {
-        width: 24px,
-        height: 24px,
-
-        glyph {
-          fill[0].color: c.ink.secondary,
-          contents: xCloseIcon
-        }
-      }
-    }
+  personal = frame : queueRow {
+    width: 100%
   }
 
-  returned = frame {
+  returned = frame : queueRow {
     width: 100%,
-    height: 40px,
-    layout: {
-      grid: {
-        columns: [.auto, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    border: {color: c.border.strong, width: l.size.hairline, sides: .top},
-    padding: [0px, 12px],
-    children: [metaRow, summary, tools],
 
-    metaRow = frame {
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [move, badge],
-
-      move = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: gripIcon
-      }
-
-      badge = frame {
-        height: l.size.chip-h,
-        layout: {
-          stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-        },
-        fill: c.accent.primary-soft,
-        corner-radius: 8px,
-        padding: [0px, 8px],
-        children: txt,
-
-        txt = text : t.micro {
-          fill: c.ink.primary,
+    metaRow {
+      badge {
+        txt {
           contents: "Returned"
         }
       }
     }
 
-    summary = text : t.label {
-      fill: c.ink.secondary,
+    summary {
       contents: "Recheck the timings."
     }
 
-    tools = frame {
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [edit, action, remove],
-
-      edit = frame : icons.iconButton {
-        width: 24px,
-        height: 24px,
-
-        glyph {
-          fill[0].color: c.ink.secondary,
-          contents: editIcon
-        }
-      }
-
-      action = frame {
-        height: 24px,
-        layout: {stack: {justify-content: .center, align-items: .center}},
-        fill: c.accent.primary-soft,
-        corner-radius: 8px,
-        padding: [0px, 8px],
-        children: label,
-
-        label = text : t.captionMedium {
-          contents: "Retry",
-          align: .center
-        }
-      }
-
-      remove = frame : icons.iconButton {
-        width: 24px,
-        height: 24px,
-
-        glyph {
-          fill[0].color: c.ink.secondary,
-          contents: xCloseIcon
-        }
-      }
+    tools {
+      overrides: [insert(action, after = queueRow.tools.edit)]
     }
+
+    action = frame : buttons.textButton {}
   }
 }
 
@@ -682,105 +553,57 @@ export queueEditor = frame {
       contents: "Your current draft is saved."
     }
 
-    cancel = frame {
+    cancel = frame : buttons.textButton {
       width: 68px,
-      height: 24px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary-soft,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
 
-      label = text : t.captionMedium {
-        contents: "Cancel",
-        align: .center
+      label {
+        contents: "Cancel"
       }
     }
 
-    save = frame {
-      width: 68px,
-      height: 24px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
-
-      label = text : t.captionMedium {
-        fill: c.ink.on-accent,
-        contents: "Save",
-        align: .center
-      }
+    save = frame : buttons.textButtonPrimary {
+      width: 68px
     }
   }
 }
 
 @variants(uploadFailure)
-export queueFailed = frame {
+export queueFailed = frame : queueChanged {
   left: 2200px,
   top: 40px,
-  width: 592px,
-  layout: {
-    grid: {
-      columns: [12px, 1fr, .auto],
-      rows: 1fr,
-      column-gap: 8px,
-      align-items: .center
-    }
-  },
-  fill: c.surface.sheet,
-  border: opacity(c.accent.error, 32%),
-  corner-radius: 8px,
-  padding: [8px, 12px],
-  children: [mark, title, actions],
+  border[0].color: opacity(c.accent.error, 32%),
 
-  mark = frame : dots.statusDotError {}
+  @with-variant(dots.statusDotError)
+  mark {}
 
-  title = text : t.caption {
-    fill: c.ink.primary,
+  title {
     contents: "Message failed to send. The draft is still available."
   }
 
-  actions = frame {
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [action1, action2],
-
-    action1 = frame {
-      height: 24px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary-soft,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
-
-      label = text : t.captionMedium {
-        contents: "Retry",
-        align: .center
+  actions {
+    action1 {
+      label {
+        contents: "Retry"
       }
     }
 
-    action2 = frame {
-      height: 24px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary-soft,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
-
-      label = text : t.captionMedium {
-        contents: "Restore",
-        align: .center
+    action2 {
+      label {
+        contents: "Restore"
       }
     }
   }
 }
 
+// Feedback above the input, one line with up to two actions.
 @variants(
+  queueFailed,
   queueLeaseExpired,
   queueGone,
   queueUndo,
   recoverDraft,
-  queueUnconfirmed
+  queueUnconfirmed,
+  uploadProgress
 )
 export queueChanged = frame {
   left: 2200px,
@@ -811,31 +634,15 @@ export queueChanged = frame {
     layout: {stack: {align-items: .center, item-gap: 4px}},
     children: [action1, action2],
 
-    action1 = frame {
-      height: 24px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary-soft,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
-
-      label = text : t.captionMedium {
-        contents: "Reload",
-        align: .center
+    action1 = frame : buttons.textButton {
+      label {
+        contents: "Reload"
       }
     }
 
-    action2 = frame {
-      height: 24px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary-soft,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
-
-      label = text : t.captionMedium {
-        contents: "Cancel",
-        align: .center
+    action2 = frame : buttons.textButton {
+      label {
+        contents: "Cancel"
       }
     }
   }
@@ -949,46 +756,26 @@ export queueUnconfirmed = frame : queueChanged {
 }
 
 @variants(reconnectFeedback)
-export uploadProgress = frame {
+export uploadProgress = frame : queueChanged {
   left: 2200px,
   top: 712px,
-  width: 592px,
-  layout: {
-    grid: {
-      columns: [12px, 1fr, .auto],
-      rows: 1fr,
-      column-gap: 8px,
-      align-items: .center
-    }
-  },
-  fill: c.surface.sheet-subtle,
-  border: c.border.strong,
-  corner-radius: 8px,
-  padding: [8px, 12px],
-  children: [mark, title, actions],
+  fill[0].color: c.surface.sheet-subtle,
+  border[0].color: c.border.strong,
 
-  mark = frame : dots.statusDotRunning {}
+  @with-variant(dots.statusDotRunning)
+  mark {}
 
-  title = text : t.captionTabular {
-    fill: c.ink.primary,
+  @with-variant(t.captionTabular)
+  title {
     contents: "Uploading image 1 of 2…"
   }
 
-  actions = frame {
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: action1,
+  actions {
+    overrides: [remove(queueChanged.actions.action2)],
 
-    action1 = frame {
-      height: 24px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary-soft,
-      corner-radius: 8px,
-      padding: [0px, 8px],
-      children: label,
-
-      label = text : t.captionMedium {
-        contents: "Cancel",
-        align: .center
+    action1 {
+      label {
+        contents: "Cancel"
       }
     }
   }
@@ -1014,18 +801,111 @@ export uploadFailure = frame : queueFailed {
 export reconnectFeedback = frame : uploadProgress {
   left: 2200px,
   top: 904px,
-
-  actions {
-    display: .none
-  }
+  overrides: [remove(queueChanged.actions)],
 
   title {
     contents: "Reconnecting… Your draft is saved."
   }
 }
 
-// Editor · The input owns one glass pass. Toolbar actions use plain fills on that surface.
 // Paste or drop images. Up to 20 items and 64 MiB total, PNG or JPEG up to 10 MB each. Remove by attachment ID.
+// An image with its place in the message.
+imageThumb = frame {
+  left: 40px,
+  top: 1436px,
+  width: 80px,
+  height: 60px,
+  fill: c.surface.sheet,
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: 8px,
+  children: [preview, order, remove],
+
+  preview = frame {
+    left: 4px,
+    top: 4px,
+    width: 72px,
+    height: 52px,
+    ignore-stack: .true,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    fill: c.surface.sheet-code,
+    corner-radius: 8px,
+    padding: 4px,
+    children: [header, lineA, lineB, lineC],
+
+    header = frame {
+      width: 100%,
+      height: 12px,
+      layout: {
+        stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+      },
+      children: file,
+
+      file = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.secondary,
+        contents: listChecksIcon
+      }
+    }
+
+    lineA = frame {
+      width: 40px,
+      height: 4px,
+      fill: c.ink.tertiary,
+      corner-radius: 4px
+    }
+
+    lineB = frame {
+      width: 44px,
+      height: 8px,
+      fill: c.accent.done-soft,
+      corner-radius: 4px
+    }
+
+    lineC = frame {
+      width: 56px,
+      height: 8px,
+      fill: c.accent.primary-soft,
+      corner-radius: 4px
+    }
+  }
+
+  order = frame {
+    left: 4px,
+    top: 4px,
+    width: 16px,
+    height: 16px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: c.accent.primary,
+    corner-radius: 8px,
+    children: index,
+
+    index = text : t.microTabular {
+      fill: c.ink.on-accent,
+      contents: "1"
+    }
+  }
+
+  remove = frame {
+    left: 52px,
+    top: 4px,
+    width: 24px,
+    height: 24px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: c.surface.sheet,
+    border: {color: c.border.strong, width: l.size.hairline},
+    corner-radius: l.radius.pill,
+    children: glyph,
+
+    glyph = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.secondary,
+      contents: xCloseIcon
+    }
+  }
+}
+
 export composerAttachments = frame {
   meta: {maxBytes: 67108864, maxCount: 20},
   left: 40px,
@@ -1034,194 +914,30 @@ export composerAttachments = frame {
   layout: {stack: {align-items: .center, item-gap: 8px}},
   children: [first, second, textAttachment],
 
-  first = frame {
-    width: 80px,
-    height: 60px,
-    fill: c.surface.sheet,
-    border: {color: c.border.strong, width: l.size.hairline},
-    corner-radius: 8px,
-    children: [preview, order, remove],
+  first = frame : imageThumb {}
 
-    preview = frame {
-      left: 4px,
-      top: 4px,
-      width: 72px,
-      height: 52px,
-      ignore-stack: .true,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
-      },
-      fill: c.surface.sheet-code,
-      corner-radius: 8px,
-      padding: 4px,
-      children: [header, lineA, lineB, lineC],
-
-      header = frame {
-        width: 100%,
-        height: 12px,
-        layout: {
-          stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-        },
-        children: file,
-
-        file = asset {
-          width: l.size.icon,
-          height: l.size.icon,
-          fill: c.ink.secondary,
-          contents: listChecksIcon
-        }
-      }
-
-      lineA = frame {
-        width: 40px,
-        height: 4px,
-        fill: c.ink.tertiary,
-        corner-radius: 4px
-      }
-
-      lineB = frame {
-        width: 44px,
-        height: 8px,
-        fill: c.accent.done-soft,
-        corner-radius: 4px
-      }
-
-      lineC = frame {
-        width: 56px,
-        height: 8px,
-        fill: c.accent.primary-soft,
-        corner-radius: 4px
-      }
-    }
-
-    order = frame {
-      left: 4px,
-      top: 4px,
-      width: 16px,
-      height: 16px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary,
-      corner-radius: 8px,
-      children: index,
-
-      index = text : t.microTabular {
-        fill: c.ink.on-accent,
-        contents: "1"
-      }
-    }
-
-    remove = frame {
-      left: 52px,
-      top: 4px,
-      width: 24px,
-      height: 24px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.surface.sheet,
-      border: {color: c.border.strong, width: l.size.hairline},
-      corner-radius: l.radius.pill,
-      children: glyph,
-
-      glyph = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: xCloseIcon
-      }
-    }
-  }
-
-  second = frame {
-    width: 80px,
-    height: 60px,
-    fill: c.surface.sheet,
-    border: {color: c.border.strong, width: l.size.hairline},
-    corner-radius: 8px,
-    children: [preview, order, remove],
-
-    preview = frame {
-      left: 4px,
-      top: 4px,
-      width: 72px,
-      height: 52px,
-      ignore-stack: .true,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
-      },
-      fill: c.surface.sheet-code,
-      corner-radius: 8px,
-      padding: 4px,
-      children: [header, lineA, lineB, lineC],
-
-      header = frame {
-        width: 100%,
-        height: 12px,
-        layout: {
-          stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-        },
-        children: file,
-
-        file = asset {
-          width: l.size.icon,
-          height: l.size.icon,
-          fill: c.ink.secondary,
+  second = frame : imageThumb {
+    preview {
+      header {
+        file {
           contents: diffFileIcon
         }
       }
 
-      lineA = frame {
-        width: 40px,
-        height: 4px,
-        fill: c.ink.tertiary,
-        corner-radius: 4px
-      }
-
-      lineB = frame {
+      lineB {
         width: 56px,
-        height: 8px,
-        fill: c.accent.diff-del-bg,
-        corner-radius: 4px
+        fill[0].color: c.accent.diff-del-bg
       }
 
-      lineC = frame {
+      lineC {
         width: 44px,
-        height: 8px,
-        fill: c.accent.diff-add-bg,
-        corner-radius: 4px
+        fill[0].color: c.accent.diff-add-bg
       }
     }
 
-    order = frame {
-      left: 4px,
-      top: 4px,
-      width: 16px,
-      height: 16px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.primary,
-      corner-radius: 8px,
-      children: index,
-
-      index = text : t.microTabular {
-        fill: c.ink.on-accent,
+    order {
+      index {
         contents: "2"
-      }
-    }
-
-    remove = frame {
-      left: 52px,
-      top: 4px,
-      width: 24px,
-      height: 24px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.surface.sheet,
-      border: {color: c.border.strong, width: l.size.hairline},
-      corner-radius: l.radius.pill,
-      children: glyph,
-
-      glyph = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: xCloseIcon
       }
     }
   }
@@ -1254,7 +970,8 @@ export composerAttachments = frame {
   }
 }
 
-// The hidden tasksDockStrip preserves existing overrides. Mount the independent dock outside idle input. Grow the native editor to six lines.
+// Editor · The input owns one glass pass. Toolbar actions use plain fills on that surface.
+// Every state is this one field, so a board changes state with a variant. Grow the native editor to six lines.
 @variants(
   composerFocused,
   composerWaiting,
@@ -1271,237 +988,123 @@ export composerIdle = frame {
   top: 40px,
   width: 592px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  children: [tasksDockStrip, inputBox],
+  padding: 12px,
+  children: [inputMaterial, draftInput, toolbarRow],
 
-  tasksDockStrip = frame : rootTaskDock {
+  inputMaterial = frame : glass.inputLens {
+    left: 0px,
+    top: 0px,
     width: 100%,
-    display: .none
+    height: 100%,
+    ignore-stack: .true
   }
 
-  inputBox = frame {
+  draftInput = text : t.body {
+    fill: c.ink.secondary,
+    contents: "Message, /command, or @file…"
+  }
+
+  toolbarRow = frame {
     width: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-    padding: 12px,
-    children: [inputMaterial, attachments, inputRow, toolbarRow],
+    height: 28px,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    children: [leftTools, rightTools],
 
-    inputMaterial = frame : glass.inputLens {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true
-    }
+    leftTools = frame {
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: [attachBtn, permPicker, harnessBtn, contextRing],
 
-    attachments = frame : composerAttachments {
-      width: 100%,
-      display: .none
-    }
+      attachBtn = frame : icons.iconButton {
+        glyph {
+          contents: paperclipIcon
+        }
+      }
 
-    inputRow = frame {
-      width: 100%,
-      height: 20px,
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [filePill, caretLine, placeholderText],
-
-      filePill = frame {
-        height: l.size.chip-h,
-        display: .none,
+      permPicker = frame {
+        height: 24px,
         layout: {stack: {align-items: .center, item-gap: 4px}},
         fill: c.accent.primary-soft,
         corner-radius: 8px,
         padding: [0px, 8px],
-        children: txt,
+        children: [sIco, sTxt, chev],
 
-        txt = text : t.microMono {
-          fill: c.ink.primary,
-          contents: "@ChatDiff.swift"
+        sIco = asset {
+          width: l.size.icon,
+          height: l.size.icon,
+          fill: c.ink.secondary,
+          contents: shieldIcon
+        }
+
+        sTxt = text : t.captionMedium {
+          contents: "Ask"
+        }
+
+        chev = asset {
+          width: l.size.icon,
+          height: l.size.icon,
+          fill: c.ink.secondary,
+          contents: chevronDownIcon
         }
       }
 
-      caretLine = frame {
-        width: 1px,
-        height: 16px,
-        display: .none,
-        fill: c.ink.primary
-      }
+      harnessBtn = frame : harness.harnessControl {}
 
-      placeholderText = text : t.body {
-        fill: c.ink.secondary,
-        contents: "Message, /command, or @file…"
-      }
+      contextRing = frame : ::contextRing {}
     }
 
-    toolbarRow = frame {
-      width: 100%,
-      height: 28px,
-      layout: {
-        grid: {
-          columns: [.auto, 1fr, .auto],
-          rows: 1fr,
-          column-gap: 4px,
-          align-items: .center
-        }
-      },
-      children: [leftTools, spacer, rightTools],
+    rightTools = frame {
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      children: sendBtn,
 
-      leftTools = frame {
-        layout: {stack: {align-items: .center, item-gap: 4px}},
-        children: [
-          attachBtn,
-          permPicker,
-          planChip,
-          goalChip,
-          harnessBtn,
-          contextRing
-        ],
+      sendBtn = frame {
+        width: 28px,
+        height: 28px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        fill: c.accent.primary-border,
+        corner-radius: l.radius.pill,
+        children: sendGlyph,
 
-        harnessBtn = frame : harness.harnessControl {}
-
-        contextRing = frame : ::contextRing {}
-
-        attachBtn = frame : icons.iconButton {
-          width: 28px,
-          height: 28px,
-
-          glyph {
-            fill[0].color: c.ink.secondary,
-            contents: paperclipIcon
-          }
-        }
-
-        permPicker = frame {
-          height: 24px,
-          layout: {stack: {align-items: .center, item-gap: 4px}},
-          fill: c.accent.primary-soft,
-          corner-radius: 8px,
-          padding: [0px, 8px],
-          children: [sIco, sTxt, chev],
-
-          sIco = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.ink.secondary,
-            contents: shieldIcon
-          }
-
-          sTxt = text : t.captionMedium {
-            contents: "Ask"
-          }
-
-          chev = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.ink.secondary,
-            contents: chevronDownIcon
-          }
-        }
-
-        planChip = frame {
-          height: 24px,
-          display: .none,
-          layout: {stack: {align-items: .center, item-gap: 4px}},
-          fill: c.accent.primary-soft,
-          corner-radius: 8px,
-          padding: [0px, 8px],
-          children: [pTxt, xIco],
-
-          pTxt = text : t.microMono {
-            fill: c.ink.primary,
-            contents: "/plan"
-          }
-
-          xIco = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.ink.secondary,
-            contents: xCloseIcon
-          }
-        }
-
-        goalChip = frame {
-          height: 24px,
-          display: .none,
-          layout: {stack: {align-items: .center, item-gap: 4px}},
-          fill: c.accent.primary-soft,
-          corner-radius: 8px,
-          padding: [0px, 8px],
-          children: [gTxt, xIco],
-
-          gTxt = text : t.microMono {
-            fill: c.ink.primary,
-            contents: "/goal"
-          }
-
-          xIco = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.ink.secondary,
-            contents: xCloseIcon
-          }
-        }
-      }
-
-      spacer = frame {
-        width: 100%,
-        height: 4px
-      }
-
-      rightTools = frame {
-        layout: {stack: {align-items: .center, item-gap: 4px}},
-        children: sendBtn,
-
-        sendBtn = frame {
-          width: 28px,
-          height: 28px,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: c.accent.primary-border,
-          corner-radius: l.radius.pill,
-          children: sendGlyph,
-
-          sendGlyph = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.ink.secondary,
-            contents: sendUpIcon
-          }
+        sendGlyph = asset {
+          width: l.size.icon,
+          height: l.size.icon,
+          fill: c.ink.secondary,
+          contents: sendUpIcon
         }
       }
     }
   }
 }
 
-@variants(composerHarnessStaged, composerWithAttachments, composerWithModes)
+@variants(
+  composerHarnessStaged,
+  composerWithFile,
+  composerWithAttachments,
+  composerWithModes,
+  composerStreaming
+)
 export composerFocused = frame : composerIdle {
   meta: {state: "focused"},
   left: 40px,
   top: 176px,
 
-  inputBox {
-    toolbarRow {
-      rightTools {
-        sendBtn {
-          fill[0].color: c.accent.primary,
+  @with-variant(glass.focusedLens)
+  inputMaterial {}
 
-          sendGlyph {
-            fill[0].color: c.ink.on-accent
-          }
+  draftInput {
+    fill[0].color: c.ink.primary,
+    contents: "Review the scroll fix before it ships."
+  }
+
+  toolbarRow {
+    rightTools {
+      sendBtn {
+        fill[0].color: c.accent.primary,
+
+        sendGlyph {
+          fill[0].color: c.ink.on-accent
         }
       }
     }
-
-    inputRow {
-      placeholderText {
-        fill[0].color: c.ink.primary,
-        contents: "Check the patch against main."
-      }
-
-      filePill {
-        display: .visible
-      }
-    }
-
-    @with-variant(glass.focusedLens)
-    inputMaterial {}
   }
 }
 
@@ -1510,12 +1113,8 @@ export composerWaiting = frame : composerIdle {
   left: 40px,
   top: 312px,
 
-  inputBox {
-    inputRow {
-      placeholderText {
-        contents: "Add a note…"
-      }
-    }
+  draftInput {
+    contents: "Add a note…"
   }
 }
 
@@ -1524,20 +1123,16 @@ export composerReadOnly = frame : composerIdle {
   left: 40px,
   top: 448px,
 
-  inputBox {
-    toolbarRow {
-      opacity: 0.45,
+  draftInput {
+    contents: "Read-only session"
+  }
 
-      leftTools {
-        @with-variant(harness.harnessControlFixed)
-        harnessBtn {}
-      }
-    }
+  toolbarRow {
+    opacity: 0.45,
 
-    inputRow {
-      placeholderText {
-        contents: "Read-only session"
-      }
+    leftTools {
+      @with-variant(harness.harnessControlFixed)
+      harnessBtn {}
     }
   }
 }
@@ -1547,19 +1142,15 @@ export composerDropTarget = frame : composerIdle {
   left: 40px,
   top: 584px,
 
-  inputBox {
-    inputRow {
-      placeholderText {
-        fill[0].color: c.ink.primary,
-        contents: "Drop PNG or JPEG images · 10 MB each"
-      }
-    }
+  @with-variant(glass.focusedLens)
+  inputMaterial {
+    border[0].color: c.ink.secondary,
+    border[0].dash: 4px
+  }
 
-    @with-variant(glass.focusedLens)
-    inputMaterial {
-      border[0].color: c.ink.secondary,
-      border[0].dash: 4px
-    }
+  draftInput {
+    fill[0].color: c.ink.primary,
+    contents: "Drop PNG or JPEG images · 10 MB each"
   }
 }
 
@@ -1569,22 +1160,49 @@ export composerHarnessStaged = frame : composerFocused {
   left: 40px,
   top: 720px,
 
-  inputBox {
-    toolbarRow {
-      leftTools {
-        @with-variant(harness.harnessControlStaged)
-        harnessBtn {}
+  draftInput {
+    contents: "Review the scroll fix."
+  }
+
+  toolbarRow {
+    leftTools {
+      @with-variant(harness.harnessControlStaged)
+      harnessBtn {}
+    }
+  }
+}
+
+// A mentioned file is a chip in front of the words.
+export composerWithFile = frame : composerFocused {
+  meta: {state: "file"},
+  left: 40px,
+  top: 1300px,
+  overrides: [
+    insert(mention, after = composerIdle.inputMaterial),
+    remove(composerIdle.draftInput)
+  ],
+
+  mention = frame {
+    width: 100%,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [filePill, words],
+
+    filePill = frame {
+      height: l.size.chip-h,
+      layout: {stack: {align-items: .center}},
+      fill: c.accent.primary-soft,
+      corner-radius: 8px,
+      padding: [0px, 8px],
+      children: txt,
+
+      txt = text : t.microMono {
+        fill: c.ink.primary,
+        contents: "@ChatDiff.swift"
       }
     }
 
-    inputRow {
-      filePill {
-        display: .none
-      }
-
-      placeholderText {
-        contents: "Review the scroll fix."
-      }
+    words = text : t.body {
+      contents: "Check the patch against main."
     }
   }
 }
@@ -1593,21 +1211,38 @@ export composerWithAttachments = frame : composerFocused {
   meta: {state: "attachments"},
   left: 40px,
   top: 856px,
+  overrides: [insert(attachments, after = composerIdle.inputMaterial)],
 
-  inputBox {
-    inputRow {
-      filePill {
-        display: .none
-      }
+  draftInput {
+    contents: "Compare these screenshots."
+  }
 
-      placeholderText {
-        contents: "Compare these screenshots."
-      }
-    }
+  attachments = frame : composerAttachments {
+    width: 100%
+  }
+}
 
-    attachments {
-      display: .visible
-    }
+// A mode the next message starts in, such as /plan or /goal.
+modeChip = frame {
+  left: 160px,
+  top: 1436px,
+  height: 24px,
+  layout: {stack: {align-items: .center, item-gap: 4px}},
+  fill: c.accent.primary-soft,
+  corner-radius: 8px,
+  padding: [0px, 8px],
+  children: [word, clear],
+
+  word = text : t.microMono {
+    fill: c.ink.primary,
+    contents: "/plan"
+  }
+
+  clear = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: xCloseIcon
   }
 }
 
@@ -1616,39 +1251,36 @@ export composerWithModes = frame : composerFocused {
   left: 40px,
   top: 1064px,
 
-  inputBox {
-    inputRow {
-      filePill {
-        display: .none
+  draftInput {
+    contents: "Keep the current reading position."
+  }
+
+  toolbarRow {
+    leftTools {
+      overrides: [
+        insert(planChip, after = composerIdle.toolbarRow.leftTools.permPicker),
+        insert(goalChip, after = planChip)
+      ],
+
+      permPicker {
+        sTxt {
+          contents: "Accept edits"
+        }
       }
 
-      placeholderText {
-        contents: "Keep the current reading position."
+      harnessBtn {
+        words {
+          contents: "GPT-5 · High · Fast"
+        }
       }
     }
+  }
 
-    toolbarRow {
-      leftTools {
-        permPicker {
-          sTxt {
-            contents: "Accept edits"
-          }
-        }
+  planChip = frame : modeChip {}
 
-        harnessBtn {
-          words {
-            contents: "GPT-5 · High · Fast"
-          }
-        }
-
-        planChip {
-          display: .visible
-        }
-
-        goalChip {
-          display: .visible
-        }
-      }
+  goalChip = frame : modeChip {
+    word {
+      contents: "/goal"
     }
   }
 }
@@ -1661,156 +1293,100 @@ export composerWithModes = frame : composerFocused {
   composerSteerOnly,
   composerQueueOnly
 )
-export composerStreaming = frame {
+export composerStreaming = frame : composerFocused {
+  doc: .nil,
   meta: {primary: "steer", state: "streaming"},
   left: 760px,
   top: 40px,
-  width: 592px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  padding: 12px,
-  children: [inputMaterial, draftInput, controlsRow],
 
-  inputMaterial = frame : glass.focusedLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
-
-  draftInput = text : t.body {
+  draftInput {
     contents: "Include the keyboard test results."
   }
 
-  controlsRow = frame {
-    width: 100%,
-    height: 28px,
-    layout: {
-      grid: {
-        columns: [.auto, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 4px,
-        align-items: .center
-      }
-    },
-    children: [leftMeta, spacer, streamingButtons],
-
-    leftMeta = frame {
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [attachBtn, permChip, harnessBtn, ctxRing],
-
-      harnessBtn = frame : harness.harnessControl {}
-
-      attachBtn = frame : icons.iconButton {
-        width: 28px,
-        height: 28px,
-
-        glyph {
-          fill[0].color: c.ink.secondary,
-          contents: paperclipIcon
-        }
-      }
-
-      permChip = frame {
-        height: 24px,
-        layout: {stack: {align-items: .center, item-gap: 4px}},
-        fill: c.accent.primary-soft,
-        corner-radius: 8px,
-        padding: [0px, 8px],
-        children: [sIco, sTxt, chev],
-
-        chev = asset {
-          width: l.size.icon,
-          height: l.size.icon,
-          opacity: 0.45,
-          fill: c.ink.secondary,
-          contents: chevronDownIcon
-        }
-
-        sIco = asset {
-          width: l.size.icon,
-          height: l.size.icon,
-          fill: c.ink.secondary,
-          contents: shieldIcon
-        }
-
-        sTxt = text : t.captionMedium {
+  toolbarRow {
+    leftTools {
+      permPicker {
+        sTxt {
           contents: "Auto"
         }
+
+        chev {
+          opacity: 0.45
+        }
       }
 
-      ctxRing = frame : contextRingWarning {}
+      @with-variant(contextRingWarning)
+      contextRing {}
     }
 
-    spacer = frame {
-      width: 100%,
-      height: 4px
+    rightTools {
+      overrides: [
+        insert(stopBtn, after = .nil),
+        insert(queueBtn, after = stopBtn),
+        insert(steerBtn, after = queueBtn),
+        remove(composerIdle.toolbarRow.rightTools.sendBtn)
+      ]
+    }
+  }
+
+  stopBtn = frame {
+    meta: {key: "Esc", label: "Stop"},
+    width: 28px,
+    height: 28px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: c.accent.primary-soft,
+    border: {color: c.border.strong, width: l.size.hairline},
+    corner-radius: 8px,
+    children: stopGlyph,
+
+    stopGlyph = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.primary,
+      contents: stopSquareIcon
+    }
+  }
+
+  queueBtn = frame {
+    width: 96px,
+    height: 28px,
+    layout: {
+      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+    },
+    fill: c.accent.primary-soft,
+    border: {color: c.border.strong, width: l.size.hairline},
+    corner-radius: 8px,
+    children: [queueLabel, queueKey],
+
+    queueLabel = text : t.captionMedium {
+      contents: "Queue"
     }
 
-    streamingButtons = frame {
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [stopBtn, queueBtn, steerBtn],
-
-      stopBtn = frame {
-        meta: {key: "Esc", label: "Stop"},
-        width: 28px,
-        height: 28px,
-        layout: {stack: {justify-content: .center, align-items: .center}},
-        fill: c.accent.primary-soft,
-        border: {color: c.border.strong, width: l.size.hairline},
-        corner-radius: 8px,
-        children: stopGlyph,
-
-        stopGlyph = asset {
-          width: l.size.icon,
-          height: l.size.icon,
-          fill: c.ink.primary,
-          contents: stopSquareIcon
-        }
+    queueKey = frame : badges.kbdChip {
+      keyLabel {
+        contents: "⌘↩"
       }
+    }
+  }
 
-      queueBtn = frame {
-        width: 96px,
-        height: 28px,
-        layout: {
-          stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-        },
-        fill: c.accent.primary-soft,
-        border: {color: c.border.strong, width: l.size.hairline},
-        corner-radius: 8px,
-        children: [queueLabel, queueKey],
+  steerBtn = frame {
+    width: 76px,
+    height: 28px,
+    layout: {
+      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+    },
+    fill: c.accent.primary,
+    corner-radius: l.radius.pill,
+    children: [steerLabel, steerKey],
 
-        queueLabel = text : t.captionMedium {
-          contents: "Queue"
-        }
+    steerLabel = text : t.captionMedium {
+      fill: c.ink.on-accent,
+      contents: "Steer"
+    }
 
-        queueKey = frame : badges.kbdChip {
-          keyLabel {
-            contents: "⌘↩"
-          }
-        }
-      }
-
-      steerBtn = frame {
-        width: 76px,
-        height: 28px,
-        layout: {
-          stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-        },
-        fill: c.accent.primary,
-        corner-radius: l.radius.pill,
-        children: [steerLabel, steerKey],
-
-        steerLabel = text : t.captionMedium {
-          fill: c.ink.on-accent,
-          contents: "Steer"
-        }
-
-        steerKey = text : t.label {
-          fill: c.ink.on-accent,
-          contents: "↩"
-        }
-      }
+    steerKey = text : t.label {
+      fill: c.ink.on-accent,
+      contents: "↩"
     }
   }
 }
@@ -1826,8 +1402,8 @@ export composerStreamingEmpty = frame : composerStreaming {
     contents: "Message while working…"
   }
 
-  controlsRow {
-    streamingButtons {
+  toolbarRow {
+    rightTools {
       queueBtn {
         display: .none
       }
@@ -1844,8 +1420,8 @@ export composerStopping = frame : composerStreamingEmpty {
   left: 760px,
   top: 312px,
 
-  controlsRow {
-    streamingButtons {
+  toolbarRow {
+    rightTools {
       stopBtn {
         opacity: 0.45
       }
@@ -1862,8 +1438,8 @@ export composerQueuePrimary = frame : composerStreaming {
   left: 760px,
   top: 448px,
 
-  controlsRow {
-    streamingButtons {
+  toolbarRow {
+    rightTools {
       queueBtn {
         fill[0].color: c.accent.primary,
 
@@ -1900,8 +1476,8 @@ export composerSteerOnly = frame : composerStreaming {
   left: 760px,
   top: 584px,
 
-  controlsRow {
-    streamingButtons {
+  toolbarRow {
+    rightTools {
       queueBtn {
         display: .none
       }
@@ -1914,8 +1490,8 @@ export composerQueueOnly = frame : composerStreaming {
   left: 760px,
   top: 720px,
 
-  controlsRow {
-    streamingButtons {
+  toolbarRow {
+    rightTools {
       queueBtn {
         fill[0].color: c.accent.primary,
 
@@ -1969,15 +1545,7 @@ export composerQueueEditing = frame {
   }
 
   inputBox = frame : composerIdle {
-    width: 100%,
-
-    inputBox {
-      inputRow {
-        placeholderText {
-          contents: "Message, /command, or @file…"
-        }
-      }
-    }
+    width: 100%
   }
 }
 
@@ -2063,6 +1631,37 @@ export permissionMenu = frame {
   }
 }
 
+// What fills the context, in tokens.
+usageLine = frame {
+  left: 2920px,
+  top: 1400px,
+  width: 260px,
+  height: 24px,
+  layout: {
+    stack: {
+      justify-content: .space-between,
+      align-items: .center,
+      item-gap: 8px
+    }
+  },
+  children: [start, count],
+
+  start = frame {
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: title,
+
+    title = text : t.caption {
+      meta: {lineLimit: 1, truncation: "tail"},
+      contents: "Messages"
+    }
+  }
+
+  count = text : t.captionTabular {
+    fill: c.ink.primary,
+    contents: "72,000"
+  }
+}
+
 export contextUsageMenu = frame {
   meta: {hoverDismiss: 230, hoverShow: 180},
   left: 2920px,
@@ -2143,119 +1742,55 @@ export contextUsageMenu = frame {
     }
   }
 
-  history = frame {
-    width: 100%,
-    height: 24px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    children: [start, count],
-
-    start = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: title,
-
-      title = text : t.caption {
-        meta: {lineLimit: 1, truncation: "tail"},
-        contents: "Messages"
-      }
-    }
-
-    count = text : t.captionTabular {
-      fill: c.ink.primary,
-      contents: "72,000"
-    }
+  history = frame : usageLine {
+    width: 100%
   }
 
-  tools = frame {
+  tools = frame : usageLine {
     width: 100%,
-    height: 24px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    children: [start, count],
 
-    start = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: title,
-
-      title = text : t.caption {
-        meta: {lineLimit: 1, truncation: "tail"},
+    start {
+      title {
         contents: "Tool output"
       }
     }
 
-    count = text : t.captionTabular {
-      fill: c.ink.primary,
+    count {
       contents: "22,000"
     }
   }
 
-  instructions = frame {
+  instructions = frame : usageLine {
     width: 100%,
-    height: 24px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    children: [start, count],
 
-    start = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: title,
-
-      title = text : t.caption {
-        meta: {lineLimit: 1, truncation: "tail"},
+    start {
+      title {
         contents: "Instructions"
       }
     }
 
-    count = text : t.captionTabular {
-      fill: c.ink.primary,
+    count {
       contents: "8,400"
     }
   }
 
-  skills = frame {
+  skills = frame : usageLine {
     width: 100%,
-    height: 24px,
-    layout: {
-      stack: {
-        justify-content: .space-between,
-        align-items: .center,
-        item-gap: 8px
-      }
-    },
-    children: [start, count],
 
-    start = frame {
-      layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [title, status],
+    start {
+      overrides: [insert(status, after = usageLine.start.title)],
 
-      title = text : t.caption {
-        meta: {lineLimit: 1, truncation: "tail"},
+      title {
         contents: "Skills"
-      }
-
-      status = text : t.micro {
-        contents: "Deferred"
       }
     }
 
-    count = text : t.captionTabular {
-      fill: c.ink.primary,
+    count {
       contents: "0"
+    }
+
+    status = text : t.micro {
+      contents: "Deferred"
     }
   }
 }
@@ -2561,18 +2096,9 @@ export asyncQuestion = frame {
     contents: "Your next message answers this question."
   }
 
-  skip = frame : buttons.secondaryButton {
-    height: 24px,
-    min-width: 24px,
-    padding-top: 0px,
-    padding-left: 8px,
-    padding-bottom: 0px,
-    padding-right: 8px,
-
+  skip = frame : buttons.secondaryButtonCompact {
     label {
-      contents: "Skip",
-      font-size: n.typeSize.caption,
-      line-height: n.lineHeight.caption
+      contents: "Skip"
     }
   }
 }

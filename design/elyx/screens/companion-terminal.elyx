@@ -196,11 +196,11 @@ export terminalHostIdle = frame : companionTerminal {
     sheetTopBar {
       titleCluster {
         sessionCluster {
-          termIco {
+          sessionIco {
             contents: terminalGlyph
           }
 
-          termTitle {
+          sessionTitle {
             contents: "~/Forcas"
           }
         }
@@ -235,11 +235,11 @@ export terminalHostRunning = frame : terminalHostIdle {
     sheetTopBar {
       titleCluster {
         sessionCluster {
-          termIco {
+          sessionIco {
             contents: swiftGlyph
           }
 
-          termTitle {
+          sessionTitle {
             contents: "swift test"
           }
         }

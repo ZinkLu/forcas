@@ -1,7 +1,5 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
 import "blocks/new-task-panel.elyx" as add
 import "controls/header-group.elyx" as capsule
 import "blocks/subscriptions-popover.elyx" as subs
@@ -14,6 +12,9 @@ import "screens/companion-minimal.elyx" as minimal
 import "blocks/icon-rail.elyx" as rail
 import "blocks/terminal-follow.elyx" as terminals
 import "controls/text.elyx" as t
+import "screens/companion-main.elyx" as mainScreens
+import "blocks/window-shell.elyx" as shell
+import "controls/sidebar-subrow.elyx" as subrows
 
 // Acceptance boards for panels that float over the terminal, white Tango Light in the first row and the dark canvas
 // in the second. The panel fill is 94% opaque, so the terminal cannot shift the text. Each board names its own appearance.
@@ -51,44 +52,43 @@ export overTerminalProjects = frame : minimal.minimalCompanionHoverProjects {
 
   paper {
     overrides: [
-      insert(pty, after = minimal.minimalCompanionHoverProjects.projectTopBar),
-      remove(minimal.minimalCompanionZen.paper.composerDock),
-      remove(minimal.minimalCompanionZen.paper.conversationStream)
+      insert(pty, after = shell.chatSheet.sheetTopBar),
+      remove(shell.chatSheet.composerDock),
+      remove(shell.chatSheet.conversationStream)
     ],
     fill[0].color: c.terminal.bg,
     layout.grid.rows: [44px, 1fr],
 
     @with-variant(headers.sheetHeaderWorktreeTerminal)
-    projectTopBar {}
+    sheetTopBar {}
   }
 
   // The list selects the terminal shown behind it and keeps every status mark.
-  @with-variant(rail.railPopupProjectRunning)
   hoverPopupLevel1 {
     wtMainBlock {
       col {
-        rowAgent {
-          statusWrap {
-            display: .visible
-          }
-        }
+        overrides: [
+          insert(
+            openTerminal,
+            after = rail.railPopupProjectForcas.wtMainBlock.col.rowCodex
+          ),
+          remove(rail.railPopupProjectForcas.wtMainBlock.col.rowTerm)
+        ],
 
-        rowCodex {
-          statusWrap {
-            display: .visible
+        rowAgent {
+          selection {
+            display: .none
           }
         }
       }
     }
+  }
 
-    wtNotchBlock {
-      col {
-        rowMotion {
-          statusWrap {
-            display: .visible
-          }
-        }
-      }
+  openTerminal = frame : subrows.terminalRowRunning {
+    width: 100%,
+
+    selection {
+      filter[0].visible: .false
     }
   }
 
@@ -143,9 +143,9 @@ export overTerminalWorkers = frame : workerScreens.companionWorkerTerminal {
   meta: {contrast: "4.5:1 or higher for every label", panelOpacity: 0.94},
   left: 4560px,
   top: 80px,
-  overrides: [insert(list, after = workerScreens.companionWorkers.workerSheet)],
+  overrides: [insert(list, after = mainScreens.companionChat.paper)],
 
-  workerSheet {
+  paper {
     sheetTopBar {
       actionCluster {
         @with-variant(capsule.headerCountOpen)

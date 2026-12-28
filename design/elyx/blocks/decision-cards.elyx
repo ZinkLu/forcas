@@ -1,19 +1,19 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
 import "controls/status-dot.elyx" as dots
 import "controls/badge.elyx" as badges
 import "controls/action-button.elyx" as buttons
 import "resources/assets/list-checks.svg" as itemGlyph
 import "resources/assets/shield.svg" as shield
 import "resources/assets/chat-bubble.svg" as question
-import "resources/assets/external-open.svg" as openPage
 import "resources/assets/edit.svg" as pencil
 import "resources/assets/check.svg" as check
 import "resources/assets/x-close.svg" as cross
 import "resources/assets/chevron-down.svg" as opened
 import "controls/text.elyx" as t
+import "tokens/fonts.elyx" as f
+import "resources/assets/external-open.svg" as openPage
 
 // One 36 pt choice. The whole row is the target and its number is the shortcut.
 @variants(decisionOptionHover, decisionOptionSelected)
@@ -350,44 +350,26 @@ export decisionCard = frame {
       layout: {stack: {align-items: .center, item-gap: 8px}},
       children: [back, skip, submit],
 
-      back = frame : buttons.secondaryButton {
+      back = frame : buttons.secondaryButtonSmall {
         width: 64px,
-        height: 28px,
-        min-width: 48px,
         display: .none,
-        padding-top: 0px,
-        padding-left: 12px,
-        padding-bottom: 0px,
-        padding-right: 12px,
 
         label {
           contents: "Back"
         }
       }
 
-      skip = frame : buttons.secondaryButton {
+      skip = frame : buttons.secondaryButtonSmall {
         width: 64px,
-        height: 28px,
-        min-width: 48px,
         display: .none,
-        padding-top: 0px,
-        padding-left: 12px,
-        padding-bottom: 0px,
-        padding-right: 12px,
 
         label {
           contents: "Skip"
         }
       }
 
-      submit = frame : buttons.actionButton {
+      submit = frame : buttons.actionButtonSmall {
         width: 80px,
-        height: 28px,
-        min-width: 48px,
-        padding-top: 0px,
-        padding-left: 12px,
-        padding-bottom: 0px,
-        padding-right: 12px,
 
         label {
           contents: "Submit"
@@ -416,7 +398,7 @@ export taskItemCard = frame : decisionCard {
 
   footer {
     actions {
-      @with-variant(buttons.disabledButton)
+      @with-variant(buttons.disabledButtonSmall)
       submit {}
     }
   }
@@ -445,7 +427,7 @@ export taskItemChosen = frame : taskItemCard {
 
   footer {
     actions {
-      @with-variant(buttons.actionButton)
+      @with-variant(buttons.actionButtonSmall)
       submit {}
     }
   }
@@ -478,7 +460,7 @@ export taskItemSubmitting = frame : taskItemChosen {
 
   footer {
     actions {
-      @with-variant(buttons.disabledButton)
+      @with-variant(buttons.disabledButtonSmall)
       submit {}
     }
   }
@@ -509,7 +491,7 @@ export taskItemUpdated = frame : taskItemChosen {
 
   footer {
     actions {
-      @with-variant(buttons.disabledButton)
+      @with-variant(buttons.disabledButtonSmall)
       submit {}
     }
 
@@ -562,7 +544,7 @@ export taskItemOffline = frame : taskItemChosen {
 
   footer {
     actions {
-      @with-variant(buttons.disabledButton)
+      @with-variant(buttons.disabledButtonSmall)
       submit {}
     }
 
@@ -587,7 +569,7 @@ export taskItemMultiple = frame : taskItemCard {
 
   footer {
     actions {
-      @with-variant(buttons.actionButton)
+      @with-variant(buttons.actionButtonSmall)
       submit {
         label {
           contents: "Next"
@@ -693,7 +675,7 @@ export taskItemOlderHost = frame : taskItemCard {
 
   footer {
     actions {
-      @with-variant(buttons.secondaryButton)
+      @with-variant(buttons.secondaryButtonSmall)
       submit {
         width: 112px,
 
@@ -920,42 +902,24 @@ export approvalCard = frame : decisionCard {
     }
   }
 
-  always = frame : buttons.secondaryButton {
+  always = frame : buttons.secondaryButtonSmall {
     width: 104px,
-    height: 28px,
-    min-width: 48px,
-    padding-top: 0px,
-    padding-left: 12px,
-    padding-bottom: 0px,
-    padding-right: 12px,
 
     label {
       contents: "Always Allow"
     }
   }
 
-  deny = frame : buttons.secondaryButton {
+  deny = frame : buttons.secondaryButtonSmall {
     width: 64px,
-    height: 28px,
-    min-width: 48px,
-    padding-top: 0px,
-    padding-left: 12px,
-    padding-bottom: 0px,
-    padding-right: 12px,
 
     label {
       contents: "Deny"
     }
   }
 
-  never = frame : buttons.secondaryButton {
+  never = frame : buttons.secondaryButtonSmall {
     width: 100px,
-    height: 28px,
-    min-width: 48px,
-    padding-top: 0px,
-    padding-left: 12px,
-    padding-bottom: 0px,
-    padding-right: 12px,
 
     label {
       contents: "Always Deny"

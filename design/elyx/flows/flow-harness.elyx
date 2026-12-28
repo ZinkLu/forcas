@@ -24,15 +24,13 @@ staged = frame : harnessScreens.companionHarnessStaged {
 
   paper {
     composerDock {
-      draft {
-        inputBox {
-          toolbarRow {
-            rightTools {
-              sendBtn {
-                connections: [
-                  {target: switched, label: "Send", route: [{x: -243px}]}
-                ]
-              }
+      activeComposer {
+        toolbarRow {
+          rightTools {
+            sendBtn {
+              connections: [
+                {target: switched, label: "Send", route: [{x: -243px}]}
+              ]
             }
           }
         }

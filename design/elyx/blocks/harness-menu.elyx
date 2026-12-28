@@ -1,7 +1,5 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
 import "controls/glass.elyx" as glass
 import "controls/action-button.elyx" as buttons
 import "blocks/new-task-panel.elyx" as launch
@@ -844,24 +842,16 @@ export harnessConfirm = frame {
     },
     children: [cancel, confirm],
 
-    cancel = frame : buttons.secondaryButton {
-      height: 28px,
-      padding-top: 0px,
-      padding-left: 12px,
-      padding-bottom: 0px,
-      padding-right: 12px,
+    cancel = frame : buttons.secondaryButtonSmall {
+      min-width: 64px,
 
       label {
         contents: "Cancel"
       }
     }
 
-    confirm = frame : buttons.actionButton {
-      height: 28px,
-      padding-top: 0px,
-      padding-left: 12px,
-      padding-bottom: 0px,
-      padding-right: 12px,
+    confirm = frame : buttons.actionButtonSmall {
+      min-width: 64px,
 
       label {
         contents: "Switch"
