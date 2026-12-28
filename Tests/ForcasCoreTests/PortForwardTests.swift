@@ -10,7 +10,7 @@ final class LoopbackEndpoint: Sendable {
   let descriptor: Int32
   let port: UInt16
 
-  init(connectingTo port: UInt16 = 0) throws {
+  init(connectingTo port: UInt16 = 0, listeningOn local: UInt16 = 0) throws {
     let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
     guard fd >= 0 else { throw Self.failure() }
     do {
@@ -21,7 +21,7 @@ final class LoopbackEndpoint: Sendable {
       address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
       address.sin_family = sa_family_t(AF_INET)
       address.sin_addr.s_addr = inet_addr("127.0.0.1")
-      address.sin_port = port.bigEndian
+      address.sin_port = (port == 0 ? local : port).bigEndian
       var length = socklen_t(MemoryLayout<sockaddr_in>.size)
       try withUnsafeMutablePointer(to: &address) { ptr in
         try ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { ptr in
@@ -170,14 +170,16 @@ final class PortForwardTests: XCTestCase {
   }
 }
 
-private actor EchoPortRuntime: PortTunnelTransport {
+actor EchoPortRuntime: PortTunnelTransport {
   private let receive: @Sendable (Data) -> Void
   private let approved: Bool
+  private let gate: AsyncStream<Void>?
   private let generation: UInt32 = 72
   private(set) var frames: [PortForwardFrame] = []
   private(set) var disconnected = false
 
-  init(approved: Bool = true, receive: @escaping @Sendable (Data) -> Void) {
+  init(approved: Bool = true, gate: AsyncStream<Void>? = nil, receive: @escaping @Sendable (Data) -> Void) {
+    self.gate = gate
     self.approved = approved
     self.receive = receive
   }
@@ -196,6 +198,10 @@ private actor EchoPortRuntime: PortTunnelTransport {
     onFrame: @escaping @Sendable (OrcaRpcStreamFrame) -> Void
   ) async throws -> String {
     guard method == "network.portForward", params == [:] else { throw OrcaRpcError.invalidResponse }
+    if let gate {
+      for await _ in gate { break }
+      try Task.checkCancellation()
+    }
     onFrame(
       OrcaRpcStreamFrame(
         id: "ports", ok: approved,

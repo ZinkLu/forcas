@@ -110,6 +110,9 @@ struct StickyChat: View {
     if let issue = store.error, ui.overlay == nil {
       HStack(spacing: 8) {
         Text(verbatim: issue).font(CompanionType.caption.regular).foregroundStyle(glass.primary).lineLimit(2)
+        if let url = store.failedLink {
+          PillButton("Copy Link", height: 24) { ExternalLink.copy(url.absoluteString) }.fixedSize()
+        }
         IconAction("Dismiss", "x-close", side: 20, size: 12, svg: true) { store.error = nil }
       }.padding(.horizontal, 12).frame(minHeight: 32).panelSurface().padding(8)
     }

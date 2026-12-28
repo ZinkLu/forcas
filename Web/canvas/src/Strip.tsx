@@ -6,6 +6,7 @@ import { Diff } from "./Diff";
 import { fold } from "./fold";
 import { Glyph } from "./glyph";
 import { Images } from "./Images";
+import { Linked } from "./links";
 import { Markdown } from "./Markdown";
 import { Clock } from "./Notes";
 import { EventGlyph, StepGlyph } from "./StepGlyph";
@@ -130,8 +131,10 @@ function Output({ text, failed }: { text: string; failed?: boolean }) {
         </button>
       )}
       <pre>
-        {shown.slice(0, cut)}
-        <b>{shown.slice(cut)}</b>
+        <Linked text={shown.slice(0, cut)} />
+        <b>
+          <Linked text={shown.slice(cut)} />
+        </b>
       </pre>
     </div>
   );

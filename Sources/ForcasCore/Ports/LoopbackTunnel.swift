@@ -3,13 +3,15 @@ import Network
 import OrcaProtocol
 
 enum PortIssue: Error, LocalizedError {
-  case invalidPort, inUse, unavailable, disconnected
+  case invalidPort, inUse, unavailable, disconnected, timedOut, unknownHost
   var errorDescription: String? {
     switch self {
     case .invalidPort: "Use ports from 1 to 65535"
     case .inUse: "Local port unavailable"
     case .unavailable: "Forwarding unavailable on this host"
     case .disconnected: "Port forward disconnected"
+    case .timedOut: "Port forwarding timed out"
+    case .unknownHost: "Can’t identify the link’s host"
     }
   }
 }
@@ -34,6 +36,11 @@ actor LoopbackTunnel {
     self.remote = remote
     self.paired = paired
     self.onFailure = onFailure
+  }
+
+  func isReady() async -> Bool {
+    if let paired, !(await paired.isReady) { return false }
+    return !stopped && listener?.state == .ready
   }
 
   func start() async throws {

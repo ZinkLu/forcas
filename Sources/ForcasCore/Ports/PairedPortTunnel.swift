@@ -61,6 +61,8 @@ actor PairedPortTunnel {
     }
   }
 
+  var isReady: Bool { !stopped && generation != 0 }
+
   func start() async throws {
     guard !started, !stopped else { throw PortIssue.unavailable }
     started = true
@@ -91,7 +93,7 @@ actor PairedPortTunnel {
     guard !stopped else { throw PortIssue.disconnected }
     let deadline = Task { [weak self] in
       do { try await Task.sleep(for: .seconds(12)) } catch { return }
-      await self?.stop()
+      await self?.stop(reason: .timedOut)
     }
     defer { deadline.cancel() }
     try await withTaskCancellationHandler {
@@ -117,10 +119,10 @@ actor PairedPortTunnel {
     if active { onFailure() }
   }
 
-  func stop() async {
+  func stop(reason: PortIssue = .unavailable) async {
     guard !stopped else { return }
     stopped = true
-    ready?.resume(throwing: PortIssue.unavailable)
+    ready?.resume(throwing: reason)
     ready = nil
     continuation.finish()
     consume?.cancel()

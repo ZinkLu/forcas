@@ -239,7 +239,7 @@ struct OrcaProfileReader: Sendable {
   }
 }
 
-/// Only inspect Orca's descriptors. Never connect to a user's forwarded service to test it.
+/// Inspect the owning process (Orca or a Forcas SSH child), without connecting to the service.
 enum LoopbackListeners {
   static func ports(pid: Int) -> Set<Int>? {
     guard let pid = Int32(exactly: pid), pid > 0 else { return nil }

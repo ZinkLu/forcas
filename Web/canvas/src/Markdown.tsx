@@ -191,7 +191,8 @@ const components: Components = {
 };
 
 /** `Link` decides what an address may do. The usual filter would empty those of files. */
-const keep = (url: string) => url;
+// remark encodes IPv6 brackets even in the authority. Restore only that host, leaving the path untouched.
+const keep = (url: string) => url.replace(/^(https?:\/\/)%5B::1%5D(?=[:/?#]|$)/i, "$1[::1]");
 const Block = memo(({ source, tail, ledger }: { source: string; tail: boolean; ledger: InkLedger }) => {
   const rehype = useMemo(() => (tail ? [literal, ink(ledger)] : [literal]), [tail, ledger]);
   return (
