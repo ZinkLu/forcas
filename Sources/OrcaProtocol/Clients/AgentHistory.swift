@@ -198,7 +198,7 @@ public struct AgentHistoryClient: Sendable {
   }
 
   /// Puts back the tab of a chat Orca still has, without touching Orca's window.
-  public func reveal(_ session: String) async throws {
+  public func reveal(_ session: String, in workspace: OrcaWorkspace.Key? = nil) async throws {
     let result: JSONValue
     do {
       result = try await client.call(
@@ -206,6 +206,11 @@ public struct AgentHistoryClient: Sendable {
     } catch { throw OrcaResumeFailure(error, usesHostText: true) }
     guard result["ok"] == true else {
       throw OrcaResumeFailure(refusal: result["refusal"] ?? result["error"], usesHostText: true)
+    }
+    guard result["readable"] != false, result["sessionId"] == nil || result["sessionId"] == .string(session)
+    else { throw OrcaResumeFailure.other }
+    if let workspace, let id = result["workspaceId"], id != .string(workspace.worktree) {
+      throw OrcaResumeFailure.other
     }
   }
 

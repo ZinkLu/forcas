@@ -424,19 +424,14 @@ extension CompanionStore {
           let folder = store.bots.first { $0.id == id }?.folderKey
           canUndo = try await CompanionRPC(client).closeBotChat(chat, in: folder)
           guard epoch == store.connectionID else { return nil }
-          store.sessionStatuses.removeValue(forKey: chat)
-          store.outline.install((store.outline.chats[id] ?? []).filter { $0.sessionID != chat }, botID: id)
-          store.activeBotChats.removeAll { $0.sessionID == chat }
+          store.forgetBotChat(chat, bot: id)
         case .worktree(let id, let key, _):
           guard let row = tree(id, key), let client = row.source.session.transport else { return nil }
           let store = row.source.session
           let epoch = store.connectionID
           canUndo = try await CompanionRPC(client).closeChat(chat, in: row.workspace)
           guard epoch == store.connectionID else { return nil }
-          if store.sessionStatuses[chat]?.workspaceId == key.worktree {
-            store.sessionStatuses.removeValue(forKey: chat)
-          }
-          store.outline.install((store.outline.tabs[key] ?? []).filter { $0.id != target.tabKey }, tree: key)
+          store.forgetProjectChat(chat, in: key)
         default: return nil
         }
       } else {
@@ -450,9 +445,19 @@ extension CompanionStore {
   }
 }
 
-extension CompanionTarget {
-  var tabKey: OrcaWorkspaceTab.Key? {
-    if case .worktree(_, _, let tab) = self { return tab }
-    return nil
+extension ForcasStore {
+  /// A tab close can finish after a switch. Only update the lists that owned it.
+  func forgetBotChat(_ session: String, bot: String) {
+    sessionStatuses.removeValue(forKey: session)
+    outline.install((outline.chats[bot] ?? []).filter { $0.sessionID != session }, botID: bot)
+    if selectedBotId == bot { activeBotChats.removeAll { $0.sessionID == session } }
+  }
+
+  func forgetProjectChat(_ session: String, in key: OrcaWorkspace.Key) {
+    if sessionStatuses[session]?.workspaceId == key.worktree {
+      sessionStatuses.removeValue(forKey: session)
+    }
+    outline.install((outline.tabs[key] ?? []).filter { $0.id != .chat(session) }, tree: key)
+    if navigation.worktreeID == key { navigation.currentTabs.removeAll { $0.id == .chat(session) } }
   }
 }

@@ -50,14 +50,37 @@ public final class ChatResume {
   /// Rows from an earlier scan stay.
   func fail() { phase = chats == nil ? .failed : .ready }
 
-  func attempt(_ past: OrcaPastChat) -> (session: String, operation: String) {
+  private func attempt(_ past: OrcaPastChat) -> (session: String, operation: String) {
     if let known = attempts[past.id] { return known }
     let next = (UUID().uuidString.lowercased(), CanonicalFingerprint.makeOperationId())
     attempts[past.id] = next
     return next
   }
 
-  func settle(_ past: OrcaPastChat) { attempts[past.id] = nil }
+  /// A stale history row may already have an owner. Reveal its tab just like a structured row.
+  func open(
+    _ past: OrcaPastChat, using history: AgentHistoryClient, in folder: OrcaWorkspace.Key,
+    permission: OrcaPermissionMode?, current: () -> Bool
+  ) async throws -> String {
+    let target: String
+    switch past.route {
+    case .reveal(let id): target = id
+    case .resume:
+      let ids = attempt(past)
+      do {
+        try await history.resume(
+          past, agent: agent, worktree: folder.selector, session: ids.session,
+          operation: ids.operation, permission: permission)
+        return ids.session
+      } catch let failure as OrcaResumeFailure {
+        if failure != .unconfirmed { attempts[past.id] = nil }
+        guard case .owned(let owner) = failure else { throw failure }
+        target = owner
+      }
+    }
+    if target != session && current() { try await history.reveal(target, in: folder) }
+    return target
+  }
 }
 
 public extension OrcaPastChat {
@@ -177,44 +200,130 @@ extension ForcasStore {
     }
   }
 
-  /// Shows a past chat in place of the open one. It works while the open one runs.
-  public func openPastChat(_ past: OrcaPastChat, from draft: ChatDraft) async {
+  /// An already open chat is a jump. A new or reopened tab takes the source tab's place.
+  public func openPastChat(
+    _ past: OrcaPastChat, from draft: ChatDraft, confirmReplacement: () async -> Bool = { false },
+    didOpen: () -> Void = {}
+  ) async {
     guard let panel = draft.pastChats, panel.opening == nil, draft === activeDraft, let client = wsClient,
-      let folder = chatWorkspace
+      let workspace = focusedWorkspace, workspace.id == chatWorkspace, !workspaceSuspended
     else { return }
+    let source = panel.session
+    let folder = workspace.id
+    let epoch = connectionID
+    let selection = selectionID
+    func current() -> Bool {
+      !Task.isCancelled && epoch == connectionID && selection == selectionID && !workspaceSuspended
+        && draft.pastChats === panel && draft === activeDraft && activeSessionId == source
+        && chatWorkspace == folder
+    }
+    guard current() else { return }
     panel.opening = past.id
     panel.problem = nil
     defer { panel.opening = nil }
-    let epoch = connectionID
+
+    // Capture the original tab before create/reveal can publish a new one to the live sidebar.
+    let rpc = CompanionRPC(client)
+    let before = canReplaceChat(source) ? try? await rpc.chatTabs(in: workspace) : nil
+    guard current() else { return }
+    let tab = before?[source]
+    func replaces(_ id: String) -> Bool {
+      tab != nil && before?[id] == nil && !id.hasPrefix("bot-group-member-")
+    }
+    let needsConfirmation =
+      switch past.route {
+      case .reveal(let id): replaces(id) && busyForReplacement
+      case .resume: tab != nil && busyForReplacement
+      }
+    if needsConfirmation {
+      let confirmed = await confirmReplacement()
+      guard current() else { return }
+      guard confirmed else {
+        closePastChats(of: draft)
+        return
+      }
+    }
+
     let target: String
+    let tail: ChatTail
     do {
       let capabilities = try await connection.readCapabilities()
+      guard current() else { return }
       guard let history = AgentHistoryClient(client, capabilities: capabilities) else {
         throw OrcaResumeFailure.other
       }
-      switch past.route {
-      case .reveal(let session):
-        try await history.reveal(session)
-        target = session
-      case .resume:
-        let ids = panel.attempt(past)
-        try await history.resume(
-          past, agent: panel.agent, worktree: folder.selector, session: ids.session,
-          operation: ids.operation, permission: permission(in: folder))
-        target = ids.session
-      }
-    } catch {
-      let failure = OrcaResumeFailure(error)
-      if failure != .unconfirmed { panel.settle(past) }
-      guard case .owned(let session) = failure else {
-        panel.problem = failure.text(agent: panel.agent)
+      target = try await panel.open(
+        past, using: history, in: folder, permission: permission(in: folder), current: current)
+      guard current() else { return }
+      guard target != source else {
+        closePastChats(of: draft)
         return
       }
-      target = session
+      tail = try await readChatTail(target)
+      guard tail.raw["items"]?.arrayValue != nil else { throw OrcaRpcError.invalidResponse }
+    } catch {
+      if current() { panel.problem = OrcaResumeFailure(error).text(agent: panel.agent) }
+      return
     }
-    guard draft.pastChats === panel, draft === activeDraft, epoch == connectionID else { return }
+    guard current() else { return }
+    // If the source started work during the open, leave it running unless replacement was confirmed.
+    let replace = replaces(target) && canReplaceChat(source) && (needsConfirmation || !busyForReplacement)
     draft.pastChats = nil
-    await showSibling(target, title: past.title, agent: panel.agent)
+    await showSibling(target, title: past.title, agent: panel.agent, tail: tail, replacing: replace)
+    guard !Task.isCancelled, epoch == connectionID, activeSessionId == target, !workspaceSuspended,
+      chatWorkspace == folder, chatReady
+    else { return }
+    didOpen()
+    if replace, let tab {
+      await closeReplacedChat(tab, source: source, target: target, in: workspace, using: rpc)
+    }
+  }
+
+  /// The target is selected before closing so a live tab removal never selects an interim sibling.
+  private func closeReplacedChat(
+    _ tab: CompanionRPC.ChatTab, source: String, target: String, in workspace: OrcaWorkspace,
+    using rpc: CompanionRPC
+  ) async {
+    let bot = selectedBotId
+    let epoch = connectionID
+    let arrival = selectionID
+    do {
+      let after = try await rpc.chatTabs(in: workspace)
+      guard epoch == connectionID, arrival == selectionID, after[source] == tab, after[target] != nil,
+        canReplaceChat(source)
+      else { return }
+      try await rpc.close(tab)
+      guard epoch == connectionID else { return }
+      if let bot {
+        forgetBotChat(source, bot: bot)
+      } else {
+        forgetProjectChat(source, in: workspace.id)
+      }
+    } catch {
+      if epoch == connectionID, arrival == selectionID {
+        activeDraft.actionError = "Couldn’t close the previous chat."
+      }
+    }
+  }
+
+  private func canReplaceChat(_ session: String) -> Bool {
+    guard guest == nil, !session.hasPrefix("bot-group-member-") else { return false }
+    if let bot = selectedBotId {
+      return mainChat(of: bot) != session && activeBotChats.contains { $0.sessionID == session && !$0.home }
+    }
+    guard !bots.contains(where: { $0.folderKey == navigation.worktreeID && mainChat(of: $0.id) == session })
+    else { return false }
+    return navigation.projectChats.contains { $0.id == session && !$0.home }
+  }
+
+  private var busyForReplacement: Bool {
+    if expectsReply || waitingForAction || isSendingMessage || activeDraft.submitting
+      || !activeDraft.queue.cards.isEmpty || !chatReady
+    {
+      return true
+    }
+    guard let work = chat.backgroundTasks else { return false }
+    return work.incomplete || !work.tasks.isEmpty || work.children.contains { $0.membership == .live }
   }
 
   /// How careful the Bot of this folder is. Orca keeps it to the chats that the Bot starts itself.
@@ -222,27 +331,33 @@ extension ForcasStore {
     bots.first { $0.folderKey == folder }?.permission
   }
 
-  /// Replaces the open chat with another one of its workspace, which its list may not have yet.
-  func showSibling(_ id: String, title: String, agent: String) async {
+  /// Selects a chat the sidebar may not have yet. A fork always leaves its source open.
+  func showSibling(
+    _ id: String, title: String, agent: String, tail: ChatTail? = nil, replacing: Bool = false
+  ) async {
     guard let source = activeSessionId else { return }
     if let guest {
       chatRedirects.send((source, id))
-      await visit(GuestChat(session: id, workspace: guest.workspace, agent: agent))
+      await visit(GuestChat(session: id, workspace: guest.workspace, agent: agent), tail: tail)
       return
     }
     let row = OrcaBotChatRow(
       id: id, title: title, lastActivityAt: Date().timeIntervalSince1970 * 1000, lastAsked: nil,
       lastSaid: nil, home: false, closed: false, agent: agent)
     if let bot = selectedBotId, navigation.sidebar == .bots {
-      if !activeBotChats.contains(where: { $0.sessionID == id }) { activeBotChats.insert(row, at: 0) }
+      if !activeBotChats.contains(where: { $0.sessionID == id }) {
+        let slot = replacing ? activeBotChats.firstIndex { $0.sessionID == source } : nil
+        activeBotChats.insert(row, at: slot ?? 0)
+      }
       outline.install(activeBotChats, botID: bot)
     } else if let key = navigation.worktreeID {
       if !navigation.projectChats.contains(where: { $0.id == id }) {
-        navigation.currentTabs.append(.init(chat: row))
+        let slot = replacing ? navigation.currentTabs.firstIndex { $0.id == .chat(source) } : nil
+        navigation.currentTabs.insert(.init(chat: row), at: slot ?? navigation.currentTabs.endIndex)
       }
       outline.install(navigation.currentTabs, tree: key)
     }
     chatRedirects.send((source, id))
-    await selectChat(sessionId: id)
+    await selectChat(sessionId: id, tail: tail)
   }
 }

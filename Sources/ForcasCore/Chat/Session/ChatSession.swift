@@ -216,7 +216,7 @@ public final class ChatSession {
     isSendingMessage = false
   }
 
-  public func retire(resetFence: () -> Void) {
+  public func retire(replacingWith next: String? = nil, resetFence: () -> Void) {
     if activeDraft.readingOffset != nil, activeDraft.history.head != nil {
       // Bound inactive chat memory. A page beyond this limit is available again on demand.
       activeDraft.history.saved = Array(chatItems.suffix(240))
@@ -225,7 +225,7 @@ public final class ChatSession {
         activeDraft.readingOffset = nil
       }
     }
-    activeSessionId = nil
+    activeSessionId = next
     if !submissionProblems.isEmpty { submissionProblems.removeAll() }
     resetFence()
     chatItems = []

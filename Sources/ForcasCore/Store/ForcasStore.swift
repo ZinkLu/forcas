@@ -277,7 +277,7 @@ public final class ForcasStore: ObservableObject {
   public var canSubmitDraft: Bool {
     replyActions.primary.map(canSubmit) ?? false
   }
-  /// Only explicit forks and host-confirmed successors may redirect the companion selection.
+  /// Only explicit forks, resumes and host-confirmed successors may redirect the companion selection.
   let chatRedirects = PassthroughSubject<(from: String, to: String), Never>()
   /// Something about the Workers of this host changed. It names the chat that dispatched them, if one did.
   let workersChanged = PassthroughSubject<String?, Never>()
@@ -1153,10 +1153,10 @@ public final class ForcasStore: ObservableObject {
     }
   }
 
-  private func retireChat() {
+  private func retireChat(replacingWith next: String? = nil) {
     stopChatObservation()
     guest = nil
-    chat.retire { [weak self] in self?.currentFence = 1 }
+    chat.retire(replacingWith: next) { [weak self] in self?.currentFence = 1 }
     lastErrorMessage = nil
   }
 
@@ -1175,7 +1175,7 @@ public final class ForcasStore: ObservableObject {
     await selectChat(sessionId: sessionId)
   }
 
-  func selectChat(sessionId: String) async {
+  func selectChat(sessionId: String, tail: ChatTail? = nil) async {
     if navigation.sidebar == .projects {
       guard navigation.projectChats.contains(where: { $0.id == sessionId }) else { return }
     } else {
@@ -1186,25 +1186,31 @@ public final class ForcasStore: ObservableObject {
     terminal.unbind()
     navigation.terminalTab = nil
     navigation.terminalIssue = nil
-    retireChat()
+    retireChat(replacingWith: tail == nil ? nil : sessionId)
     rememberSession(sessionId)
-    await showChat(sessionId)
+    await showChat(sessionId, tail: tail)
   }
 
   /// Opens a Worker's chat, or what is left of it. The chat that dispatched it keeps its draft.
-  func visit(_ chat: GuestChat) async {
+  func visit(_ chat: GuestChat, tail: ChatTail? = nil) async {
     prepareWorkspaceSelection()
     closeChatView()
     guest = chat
-    await showChat(chat.session)
+    await showChat(chat.session, tail: tail)
   }
 
-  private func showChat(_ sessionId: String) async {
+  private func showChat(_ sessionId: String, tail: ChatTail?) async {
     let selection = selectionID
     activeSessionId = sessionId
     isLoadingChat = true
     defer { if selection == selectionID { isLoadingChat = false } }
-    await reloadActiveChatHistory(sessionId: sessionId)
+    if let tail {
+      currentFence = tail.fence
+      installChatPage(tail.raw, items: tail.items, polling: false)
+      settleLostAnswer(in: sessionId)
+    } else {
+      await reloadActiveChatHistory(sessionId: sessionId)
+    }
     guard selection == selectionID, !Task.isCancelled else { return }
     if wsClient != nil { await subscribeActiveChat(sessionId: sessionId) }
   }
@@ -1279,6 +1285,33 @@ public final class ForcasStore: ObservableObject {
     if historyID == request { historyTask = nil }
   }
 
+  struct ChatTail: Sendable {
+    let raw: JSONValue
+    let fence: Int
+    let items: [OrcaChatItem]
+  }
+
+  /// A resume can read the new chat before retiring the current chat and its live stream.
+  func readChatTail(_ sessionId: String) async throws -> ChatTail {
+    let res = try await ForcasSignposts.measureAsync("history.read") {
+      try await callRPC(
+        method: "agentSession.history",
+        params: ["sessionId": .string(sessionId), "direction": "tail", "limit": 60])
+    }
+    try Task.checkCancellation()
+    guard res["ok"] != false, let raw = res["page"], raw.objectValue != nil,
+      raw["sessionId"] == nil || raw["sessionId"] == .string(sessionId)
+    else { throw OrcaRpcError.invalidResponse }
+    // A live update may have advanced this chat's fence during the read. Never carry it to another chat.
+    let fallbackFence = activeSessionId == sessionId ? currentFence : 1
+    return await Task.detached(priority: .userInitiated) {
+      ForcasSignposts.measure("history.parse") {
+        let page = OrcaHistoryPage.parse(raw, fallbackFence: fallbackFence)
+        return ChatTail(raw: raw, fence: page.fence, items: BotStatusReducer.sortChatItems(page.items))
+      }
+    }.value
+  }
+
   private func readActiveTail(sessionId: String, request: UUID) async {
     if let record = guest?.record {
       transcriptOnly = true
@@ -1290,29 +1323,11 @@ public final class ForcasStore: ObservableObject {
       return
     }
     do {
-      let res = try await ForcasSignposts.measureAsync("history.read") {
-        try await callRPC(
-          method: "agentSession.history",
-          params: [
-            "sessionId": .string(sessionId),
-            "direction": .string("tail"),
-            "limit": .int(60)
-          ]
-        )
-      }
+      let tail = try await readChatTail(sessionId)
       guard historyID == request, !Task.isCancelled else { return }
-      guard let pageVal = res["page"],
-        pageVal["sessionId"]?.stringValue == nil || pageVal["sessionId"]?.stringValue == sessionId
-      else { throw OrcaRpcError.invalidResponse }
-      let fallbackFence = currentFence
-      let (page, items) = await Task.detached(priority: .userInitiated) {
-        ForcasSignposts.measure("history.parse") {
-          let parsed = OrcaHistoryPage.parse(pageVal, fallbackFence: fallbackFence)
-          return (parsed, BotStatusReducer.sortChatItems(parsed.items))
-        }
-      }.value
-      guard historyID == request, !Task.isCancelled else { return }
-      currentFence = page.fence
+      let pageVal = tail.raw
+      let items = tail.items
+      currentFence = tail.fence
       lastChatFailure = nil
       // Structured history is back. The chat leaves the read-only projection and can reply again.
       if transcriptOnly { transcriptOnly = false }
