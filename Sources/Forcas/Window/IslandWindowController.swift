@@ -29,8 +29,8 @@ enum IslandPresentation {
   }
 }
 
-/// All motion here uses global screen coordinates. A display link is active only for the
-/// spring, and each frame updates the visible content inside an already expanded NSPanel.
+/// All motion here uses global screen coordinates. A display link drives the springs and
+/// the short wait at a shared top edge, even when the pointer stops moving.
 @MainActor
 final class IslandWindowController: NSObject {
   private struct Drag {
@@ -54,6 +54,12 @@ final class IslandWindowController: NSObject {
     var display: DisplayGeometry
     var morph: Morph?
     let signpost: ForcasSignposts.Interval
+
+    var dwellDeadline: CFTimeInterval? {
+      guard case .window(_, let sample?) = subject, case .waiting(let deadline) = sample.capture
+      else { return nil }
+      return deadline
+    }
   }
 
   /// Where the notch rests. It is kept while only its content changes.
@@ -104,10 +110,13 @@ final class IslandWindowController: NSObject {
   private var place = WindowPlace()
   private var berth: Berth?
   private var link: CADisplayLink?
+  var isMotionClockRunning: Bool { link != nil }
   private var animation: IslandTransition?
   private var transitionSignpost: ForcasSignposts.Interval?
   private var drag: Drag?
   private let dragLocation: () -> CGPoint
+  private let mediaTime: () -> CFTimeInterval
+  private let displays: () -> [DisplayGeometry]
   private var stretch: Stretch?
   private var dividerDrag: DividerDrag?
   /// The grip under the pointer.
@@ -133,17 +142,23 @@ final class IslandWindowController: NSObject {
   private var keepsLength = false
   private var leaving: Task<Void, Never>?
   private var rect: CGRect { state.sample.pose.frame }
-  private var screens: [DisplayGeometry] { NSScreen.screens.map(\.displayGeometry) }
+  private var screens: [DisplayGeometry] { displays() }
   private var isReduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
   #if DEBUG
     var onDevStateChange: (() -> Void)?
     private var devInitiallyHidden = false
   #endif
 
-  init?(ui: CompanionUI, dragLocation: @escaping () -> CGPoint = { NSEvent.mouseLocation }) {
+  init?(
+    ui: CompanionUI, dragLocation: @escaping () -> CGPoint = { NSEvent.mouseLocation },
+    mediaTime: @escaping () -> CFTimeInterval = CACurrentMediaTime,
+    displays: @escaping () -> [DisplayGeometry] = { NSScreen.screens.map(\.displayGeometry) }
+  ) {
     guard let display = (NSScreen.main ?? NSScreen.screens.first)?.displayGeometry else { return nil }
     self.ui = ui
     self.dragLocation = dragLocation
+    self.mediaTime = mediaTime
+    self.displays = displays
     active = display
     let frame = place.frame(
       minimal: ui.store.minimal, files: ui.store.showingFiles,
@@ -591,7 +606,10 @@ final class IslandWindowController: NSObject {
     return home(start) != home(end)
   }
 
-  private func animate(to target: IslandPose, velocity: Double = 0, spring: IslandTransition.Spring? = nil) {
+  private func animate(
+    to target: IslandPose, velocity: Double = 0, spring: IslandTransition.Spring? = nil,
+    fromSharedEdge: Bool = false
+  ) {
     clearHoveredDivider()
     let origin = state.sample.pose
     if !expanded { settleSize() }
@@ -604,10 +622,11 @@ final class IslandWindowController: NSObject {
     }
     if target.host == .menuBar { barInk.follow(true) }
     if !casts(target) { panel.hasShadow = false }
+    // The dragged window can straddle the seam. Its center must not turn this drop into a fade.
     let transition = IslandTransition(
-      from: origin, to: target, began: CACurrentMediaTime(), velocity: velocity,
+      from: origin, to: target, began: mediaTime(), velocity: velocity,
       display: expanded ? active : berth?.metrics.display ?? active, spring: spring,
-      reduced: isReduced || crossesDisplays(origin.frame, target.frame))
+      reduced: isReduced || (!fromSharedEdge && crossesDisplays(origin.frame, target.frame)))
     animation = transition
     endSignpost()
     let isPanel = origin.panel > 0 || target.panel > 0
@@ -645,12 +664,17 @@ final class IslandWindowController: NSObject {
   @objc private func step(_ clock: CADisplayLink) {
     // Drag events and display ticks can alternate. Use the same time base so the next event
     // never rewinds a frame that was drawn for a future presentation timestamp.
-    advanceMotion(at: drag == nil ? clock.targetTimestamp : CACurrentMediaTime())
+    advanceMotion(at: drag == nil ? clock.targetTimestamp : mediaTime())
   }
 
   func advanceMotion(at time: CFTimeInterval) {
-    if drag?.morph != nil {
-      showDrag(at: time)
+    if let drag {
+      if let deadline = drag.dwellDeadline, time >= deadline {
+        // Check the live pointer again before arming, including a crossing since the last event.
+        trackDrag(at: time)
+      } else if drag.morph != nil {
+        showDrag(at: time)
+      }
       return
     }
     guard let animation else {
@@ -1137,12 +1161,17 @@ final class IslandWindowController: NSObject {
     state.sample.landing = nil
   }
 
-  private func trackDrag() {
+  private func trackDrag(at timestamp: CFTimeInterval? = nil) {
     guard animation == nil, stretch == nil, dividerDrag == nil, !sticky, let press else { return }
-    let now = CACurrentMediaTime()
+    let now = timestamp ?? mediaTime()
     let mouse = dragLocation()
-    let screen = MagneticSnapEngine.screen(at: mouse, on: screens) ?? active
-    if let drag, drag.last == mouse { return }
+    if let drag, drag.last == mouse {
+      guard let deadline = drag.dwellDeadline, now >= deadline else { return }
+    }
+    let screen =
+      (expanded
+        ? MagneticSnapEngine.windowScreen(at: mouse, on: screens)
+        : MagneticSnapEngine.screen(at: mouse, on: screens)) ?? active
     var current = drag ?? beginDrag(from: press, on: screen)
     let duration = max(1.0 / 240, now - current.time)
     let filter = 1 - exp(-duration / 0.022)
@@ -1165,17 +1194,18 @@ final class IslandWindowController: NSObject {
       }
       current.subject = .notch(notch, sample)
     case .window(let initial, let last):
-      let wasCaptured = last?.placement != nil && current.display.frame == screen.frame
+      let sameDisplay = current.display.frame == screen.frame && current.display.id == screen.id
       let sample = WindowDragSample(
         initial: initial, start: current.start, pointer: mouse, velocity: current.velocity, metrics: metrics,
-        extent: NotchExtent(ui.store.notch), reduceMotion: isReduced, wasCaptured: wasCaptured)
+        extent: NotchExtent(ui.store.notch), reduceMotion: isReduced,
+        previous: sameDisplay ? last?.capture ?? .free : .free, at: now)
       if last?.target?.host != sample.target?.host {
         // Keep the grab point under the hand. Only the change in shape springs, even on reversal.
         current.morph = Drag.Morph(
           from: state.sample.pose, pointer: current.last, began: now,
           spring: .init(response: 0.28, damping: 0.8))
       }
-      if sample.target != nil, !wasCaptured { tap() }
+      if sample.target != nil, !sameDisplay || last?.placement == nil { tap() }
       current.subject = .window(initial, sample)
     }
     current.display = screen
@@ -1206,10 +1236,8 @@ final class IslandWindowController: NSObject {
     let spring = morph.spring
     guard !isReduced, elapsed < spring.response * 1.65 else {
       drag?.morph = nil
-      stopClock()
       return target
     }
-    startClock()
     var start = morph.from
     start.frame = start.frame.offsetBy(
       dx: current.last.x - morph.pointer.x, dy: current.last.y - morph.pointer.y)
@@ -1251,6 +1279,11 @@ final class IslandWindowController: NSObject {
       }
     case .notch(_, nil), .window(_, nil): break
     }
+    if drag?.morph != nil || drag?.dwellDeadline != nil {
+      startClock()
+    } else {
+      stopClock()
+    }
   }
 
   private func endDrag() {
@@ -1259,6 +1292,7 @@ final class IslandWindowController: NSObject {
     trackDrag()
     guard let current = drag else { return }
     cancelDrag()
+    var fromSharedEdge = false
     switch current.subject {
     case .notch(_, let sample?):
       switch sample.release {
@@ -1271,6 +1305,7 @@ final class IslandWindowController: NSObject {
       let changedScreen = active.frame != current.display.frame
       show(on: current.display)
       if let placement = sample.placement {
+        fromSharedEdge = sample.capture == .shared
         if !changedScreen { place.keep(initial.frame) }
         ui.store.keepNotch(at: placement)
         ui.show(nil)
@@ -1288,7 +1323,7 @@ final class IslandWindowController: NSObject {
     let dx = target.frame.midX - rect.midX
     let dy = target.frame.midY - rect.midY
     let speed = (current.velocity.x * dx + current.velocity.y * dy) / max(64, dx * dx + dy * dy)
-    animate(to: target, velocity: speed)
+    animate(to: target, velocity: speed, fromSharedEdge: fromSharedEdge)
     #if DEBUG
       onDevStateChange?()
     #endif
@@ -1410,7 +1445,7 @@ final class IslandWindowController: NSObject {
       ui.cancelComposerFocus()
     }
     if event.type == .leftMouseDown {
-      press = (dragLocation(), CACurrentMediaTime())
+      press = (dragLocation(), mediaTime())
     } else if event.type == .leftMouseUp {
       endDrag()
       press = nil

@@ -9,17 +9,20 @@ struct WindowDragSample {
   /// The notch it becomes when it is let go here.
   let target: IslandPose?
   let placement: DockPlacement?
+  let capture: MagneticSnapEngine.Capture
   /// Where the window follows the hand, without the pull of the edge.
   let free: CGRect
 
   init(
     initial: IslandPose, start: CGPoint, pointer: CGPoint, velocity: CGPoint, metrics: DockMetrics,
-    extent: NotchExtent, reduceMotion: Bool, wasCaptured: Bool = false
+    extent: NotchExtent, reduceMotion: Bool, previous: MagneticSnapEngine.Capture = .free,
+    at time: TimeInterval
   ) {
     let display = metrics.display
     let motion = MagneticSnapEngine.drag(
       initial: initial.frame, start: start, pointer: pointer, velocity: velocity, on: metrics, extent: extent,
-      wasCaptured: wasCaptured)
+      previous: previous, at: time)
+    capture = motion.capture
     placement = motion.placement
     if let rect = motion.target, let placement {
       target = .notch(rect, on: placement.host(on: display, bar: metrics.bar))
