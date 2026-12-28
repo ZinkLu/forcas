@@ -43,6 +43,7 @@ final class IslandWindowController: NSObject {
       let from: IslandPose
       let pointer: CGPoint
       let began: CFTimeInterval
+      var spring = IslandTransition.Spring(response: 0.28)
     }
 
     let start: CGPoint
@@ -642,18 +643,24 @@ final class IslandWindowController: NSObject {
   }
 
   @objc private func step(_ clock: CADisplayLink) {
+    // Drag events and display ticks can alternate. Use the same time base so the next event
+    // never rewinds a frame that was drawn for a future presentation timestamp.
+    advanceMotion(at: drag == nil ? clock.targetTimestamp : CACurrentMediaTime())
+  }
+
+  func advanceMotion(at time: CFTimeInterval) {
     if drag?.morph != nil {
-      showDrag(at: clock.targetTimestamp)
+      showDrag(at: time)
       return
     }
     guard let animation else {
       stopClock()
       return
     }
-    if let pose = animation.pose(at: clock.targetTimestamp) {
+    if let pose = animation.pose(at: time) {
       state.sample = .init(
         pose: pose, canvas: state.sample.canvas,
-        opacity: animation.reduced ? min(1, max(0, (clock.targetTimestamp - animation.began) / 0.16)) : 1,
+        opacity: animation.reduced ? min(1, max(0, (time - animation.began) / 0.16)) : 1,
         transition: true,
         includesCompanion: animation.includesCompanion)
     } else {
@@ -1162,6 +1169,12 @@ final class IslandWindowController: NSObject {
       let sample = WindowDragSample(
         initial: initial, start: current.start, pointer: mouse, velocity: current.velocity, metrics: metrics,
         extent: NotchExtent(ui.store.notch), reduceMotion: isReduced, wasCaptured: wasCaptured)
+      if last?.target?.host != sample.target?.host {
+        // Keep the grab point under the hand. Only the change in shape springs, even on reversal.
+        current.morph = Drag.Morph(
+          from: state.sample.pose, pointer: current.last, began: now,
+          spring: .init(response: 0.28, damping: 0.8))
+      }
       if sample.target != nil, !wasCaptured { tap() }
       current.subject = .window(initial, sample)
     }
@@ -1185,27 +1198,31 @@ final class IslandWindowController: NSObject {
     NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
   }
 
+  private func dragPose(toward target: IslandPose, during current: Drag, at time: CFTimeInterval)
+    -> IslandPose
+  {
+    guard let morph = current.morph else { return target }
+    let elapsed = max(0, time - morph.began)
+    let spring = morph.spring
+    guard !isReduced, elapsed < spring.response * 1.65 else {
+      drag?.morph = nil
+      stopClock()
+      return target
+    }
+    startClock()
+    var start = morph.from
+    start.frame = start.frame.offsetBy(
+      dx: current.last.x - morph.pointer.x, dy: current.last.y - morph.pointer.y)
+    let progress = MagneticSnapEngine.progress(
+      elapsed: elapsed, response: spring.response, damping: spring.damping)
+    return start.interpolated(to: target, progress: progress, screen: current.display)
+  }
+
   private func showDrag(at time: CFTimeInterval) {
     guard let current = drag else { return }
     switch current.subject {
     case .notch(_, let sample?):
-      var pose = IslandPose.dragged(sample)
-      if let morph = current.morph {
-        let spring = IslandTransition.Spring(response: 0.28)
-        let elapsed = max(0, time - morph.began)
-        if isReduced || elapsed >= spring.response * 1.65 {
-          drag?.morph = nil
-          stopClock()
-        } else {
-          var start = morph.from
-          start.frame = start.frame.offsetBy(
-            dx: current.last.x - morph.pointer.x, dy: current.last.y - morph.pointer.y)
-          let progress = MagneticSnapEngine.progress(
-            elapsed: elapsed, response: spring.response, damping: spring.damping)
-          pose = start.interpolated(to: pose, progress: progress, screen: current.display)
-          startClock()
-        }
-      }
+      let pose = dragPose(toward: .dragged(sample), during: current, at: time)
       if pose.host == .menuBar { barInk.follow(true) }
       updateLook(current.display)
       let landing: IslandPose?
@@ -1223,8 +1240,15 @@ final class IslandWindowController: NSObject {
         .init(
           pose: pose, canvas: canvas.isEmpty ? pose.footprint : canvas, moving: true, landing: landing))
     case .window(_, let sample?):
-      present(
-        .init(pose: sample.pose, canvas: sample.pose.frame, pull: sample.attraction, moving: true))
+      let pose = dragPose(toward: sample.pose, during: current, at: time)
+      // Reserve the full window while it shrinks. A stationary pointer normally needs no AppKit layout.
+      let canvas = sample.free.union(pose.footprint)
+      let frame = CanvasState.Sample(pose: pose, canvas: canvas, moving: true)
+      if canvas == state.sample.canvas {
+        state.sample = frame
+      } else {
+        present(frame)
+      }
     case .notch(_, nil), .window(_, nil): break
     }
   }

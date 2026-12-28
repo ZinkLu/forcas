@@ -80,7 +80,7 @@ final class IndicatorsAndShellPolishTests: XCTestCase {
     XCTAssertEqual(camera.target, .notch(island, on: .hardware))
     XCTAssertEqual(camera.placement, .first(on: laptop))
     XCTAssertLessThan(camera.pose.companion, 1)
-    XCTAssertGreaterThan(camera.attraction, try approach(.init(x: 760, y: 930)).attraction)
+    XCTAssertGreaterThan(camera.pose.pull, try approach(.init(x: 760, y: 930)).pose.pull)
     XCTAssertEqual(try approach(.init(x: 760, y: 980), reduced: true).pose.companion, 1)
     XCTAssertNil(try approach(.init(x: 760, y: 978), velocity: .init(x: 0, y: -600)).target)
     XCTAssertNil(try approach(.init(x: -1880, y: 1270)).target)

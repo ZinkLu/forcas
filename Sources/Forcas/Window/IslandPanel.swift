@@ -13,6 +13,8 @@ struct IslandPose: Equatable {
   var corners: RectangleCornerRadii { outline.corners }
   /// 1 is the main window.
   var companion: CGFloat = 0
+  /// The edge highlight follows the shape through preview, reversal and release.
+  var pull: CGFloat = 0
   /// 1 is the small panel.
   var panel: CGFloat = 0
   /// The panel is laid out in its final size while it unfolds.
@@ -104,7 +106,7 @@ struct IslandPose: Equatable {
     let pinned = panel > 0 && next.openness == 0 ? next.frame : next.anchor
     return .init(
       frame: rect, outline: outline.interpolated(to: next.outline, progress: unit),
-      companion: mix(\.companion), panel: mix(\.panel),
+      companion: mix(\.companion), pull: mix(\.pull), panel: mix(\.panel),
       panelSize: next.panel > 0 ? next.panelSize : panelSize, preview: mix(\.preview),
       host: next.host ?? (opens ? host : nil), black: mix(\.black), borrowed: mix(\.borrowed),
       anchor: pinned, band: max(band, next.band), viewport: columns)
@@ -174,7 +176,6 @@ final class CanvasState: ObservableObject {
   struct Sample: Equatable {
     var pose: IslandPose
     var canvas: CGRect
-    var pull: CGFloat = 0
     var opacity: CGFloat = 1
     var moving = false
     var transition = false
@@ -257,7 +258,7 @@ struct PanelCanvas: View {
       // glassGroup, and a root container hoists ungrouped glass layers above scrims and popover text.
       .environment(\.glassTier, sample.transition && sample.includesCompanion ? .frost : .supported)
       .overlay {
-        if pose.black < 1, windowOpacity < 1 || sample.pull > 0 {
+        if pose.black < 1, windowOpacity < 1 || pose.pull > 0 {
           let rim = pose.outline.exposed(in: CGRect(origin: .zero, size: rect.size))
           let sheen = chromeGlass.increased ? 0 : (pose.openness == 0 ? pose.borrowed : 0)
           let rimColor =
@@ -273,8 +274,12 @@ struct PanelCanvas: View {
                     startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2 / scale
                 ).opacity(sheen * (1 - windowOpacity))
               }
-              if sample.pull > 0 {
-                rim.stroke(chromeGlass.focus.opacity(sample.pull * 0.5), lineWidth: 2)
+              if pose.pull > 0 {
+                rim.stroke(
+                  LinearGradient(
+                    colors: [chromeGlass.focus.opacity(0.8), chromeGlass.focus.opacity(0.12)],
+                    startPoint: .top, endPoint: .bottom), lineWidth: 2
+                ).opacity(pose.pull)
               }
             }
             .allowsHitTesting(false)

@@ -29,28 +29,58 @@ final class WindowInteractionTests: XCTestCase {
       _ = panel.route?(event)
     }
     func begin() throws {
-      pointer = CGPoint(x: panel.frame.midX, y: panel.frame.maxY - 22)
+      let window = controller.state.sample.pose.frame
+      pointer = CGPoint(x: window.midX, y: window.maxY - 22)
       try route(.leftMouseDown)
       pointer = CGPoint(x: display.frame.midX, y: display.visible.maxY - 22)
       ui.onDrag()
       XCTAssertEqual(controller.state.sample.pose.frame.maxY, display.visible.maxY)
-      XCTAssertEqual(controller.state.sample.pull, 0)
+      XCTAssertEqual(controller.state.sample.pose.pull, 0)
     }
 
     try begin()
+    let size = controller.state.sample.pose.frame.size
+    let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     pointer.y = top
+    let entry = CACurrentMediaTime()
     try route(.leftMouseDragged)
-    XCTAssertGreaterThan(controller.state.sample.pull, 0)
+    XCTAssertEqual(controller.state.sample.pose.frame.size, size, "No jump on contact")
+    if !reduced {
+      XCTAssertEqual(controller.state.sample.pose.pull, 0)
+      controller.advanceMotion(at: entry + 0.08)
+      let entering = controller.state.sample
+      XCTAssertGreaterThan(entering.pose.pull, 0)
+      XCTAssertLessThan(entering.pose.pull, 1)
+      XCTAssertLessThan(entering.pose.frame.height, size.height)
+      XCTAssertEqual(entering.canvas.size, size)
+    }
+    controller.advanceMotion(at: entry + 1)
+    let held = controller.state.sample.pose
+    XCTAssertEqual(held.pull, 1)
     pointer.y = top - 5
     try route(.leftMouseDragged)
-    XCTAssertGreaterThan(controller.state.sample.pull, 0)
+    XCTAssertEqual(controller.state.sample.pose.pull, 1)
+    let beforeCancel = controller.state.sample.pose
     pointer.y = top - 12
+    let exit = CACurrentMediaTime()
     try route(.leftMouseDragged)
-    XCTAssertEqual(controller.state.sample.pull, 0)
+    XCTAssertEqual(controller.state.sample.pose.frame, beforeCancel.frame.offsetBy(dx: 0, dy: -7))
+    if !reduced {
+      XCTAssertEqual(controller.state.sample.pose.pull, 1)
+      controller.advanceMotion(at: exit + 0.08)
+      let returning = controller.state.sample.pose
+      XCTAssertGreaterThan(returning.pull, 0)
+      XCTAssertLessThan(returning.pull, 1)
+      XCTAssertGreaterThan(returning.frame.height, beforeCancel.frame.height)
+      XCTAssertLessThan(returning.frame.height, size.height)
+    }
+    controller.advanceMotion(at: exit + 1)
+    XCTAssertEqual(controller.state.sample.pose.frame.size, size)
+    XCTAssertEqual(controller.state.sample.pose.pull, 0)
     pointer.y = top - 4
     try route(.leftMouseUp)
     XCTAssertEqual(controller.presentation, .window)
-    XCTAssertEqual(controller.state.sample.pull, 0)
+    XCTAssertEqual(controller.state.sample.pose.pull, 0)
     XCTAssertNil(store.notchPlace)
 
     // A release may be the only event at the final location, in either direction.
@@ -69,6 +99,68 @@ final class WindowInteractionTests: XCTestCase {
     XCTAssertEqual(store.notchPlace?.display, display.id)
     XCTAssertEqual(store.notchPlace?.edge, .top)
     XCTAssertEqual(store.notchPlace?.onHousing, display.notch != nil)
+  }
+
+  @MainActor
+  func testReversalAndReleaseContinueFromTheDisplayedPreview() throws {
+    try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    let display = try XCTUnwrap(NSScreen.screens.max { $0.frame.maxY < $1.frame.maxY }).displayGeometry
+    let ui = CompanionUI(store: CompanionStore(preferences: WindowPreferences(), preview: .init()))
+    var pointer = CGPoint.zero
+    let controller = try XCTUnwrap(IslandWindowController(ui: ui, dragLocation: { pointer }))
+    defer { controller.stop() }
+    let panel = controller.panel
+    // A hidden panel finishes synchronously. Keep this one transparent to exercise the normal handoff.
+    panel.alphaValue = 0
+    panel.orderFrontRegardless()
+    let header = CGPoint(x: panel.frame.width / 2, y: panel.frame.height - 22)
+    pointer = panel.convertPoint(toScreen: header)
+    let press = try XCTUnwrap(
+      NSEvent.mouseEvent(
+        with: .leftMouseDown, location: header, modifierFlags: [], timestamp: CACurrentMediaTime(),
+        windowNumber: panel.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+    _ = panel.route?(press)
+    pointer = CGPoint(x: display.frame.midX, y: display.frame.maxY)
+    let entry = CACurrentMediaTime()
+    ui.onDrag()
+    controller.advanceMotion(at: entry + 0.06)
+    let entering = controller.state.sample.pose
+    XCTAssertGreaterThan(entering.pull, 0)
+    XCTAssertLessThan(entering.pull, 1)
+    pointer.y -= 12
+    ui.onDrag()
+    XCTAssertEqual(controller.state.sample.pose.pull, entering.pull)
+    controller.advanceMotion(at: CACurrentMediaTime() + 0.04)
+    let leaving = controller.state.sample.pose
+    XCTAssertLessThan(leaving.pull, entering.pull)
+    pointer.y += 12
+    ui.onDrag()
+    XCTAssertEqual(controller.state.sample.pose.pull, leaving.pull)
+    controller.advanceMotion(at: CACurrentMediaTime() + 0.05)
+    let preview = controller.state.sample.pose
+    XCTAssertGreaterThan(preview.pull, leaving.pull)
+
+    ui.onRelease()
+    let start = controller.state.sample
+    XCTAssertEqual(controller.presentation, .notch)
+    XCTAssertEqual(start.pose, preview)
+    XCTAssertTrue(start.transition)
+    XCTAssertTrue(start.canvas.contains(preview.footprint))
+    let release = CACurrentMediaTime()
+    controller.advanceMotion(at: release + 0.06)
+    let middle = controller.state.sample
+    XCTAssertEqual(middle.canvas, start.canvas)
+    XCTAssertLessThan(middle.pose.frame.height, preview.frame.height)
+    XCTAssertGreaterThan(middle.pose.pull, 0)
+    XCTAssertLessThan(middle.pose.pull, preview.pull)
+    controller.advanceMotion(at: release + 1)
+    let end = controller.state.sample
+    XCTAssertTrue(end.isNotch)
+    XCTAssertFalse(end.transition)
+    XCTAssertEqual(end.pose.pull, 0)
+    XCTAssertEqual(end.canvas, end.pose.footprint)
+    XCTAssertTrue(start.canvas.contains(end.canvas))
+    XCTAssertLessThan(end.pose.frame.height, middle.pose.frame.height)
   }
 
   @MainActor
