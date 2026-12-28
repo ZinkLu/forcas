@@ -166,17 +166,13 @@ export headerActions = frame {
 }
 
 export headerActionsQuiet = frame : headerActions {
+  overrides: [
+    remove(headerActions.workersTrigger),
+    remove(headerActions.portsTrigger)
+  ],
   doc: "No running workers and no ports. The two permanent controls remain.",
   left: 704px,
-  top: 288px,
-
-  workersTrigger {
-    display: .none
-  }
-
-  portsTrigger {
-    display: .none
-  }
+  top: 288px
 }
 
 // Leading capsule of its own. It returns to the parent chat, or from a file to its session.

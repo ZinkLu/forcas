@@ -46,9 +46,9 @@ export companionBotCreated = frame : main.companionMainChatOnly {
       activeComposer {
         toolbarRow {
           leftTools {
-            contextRing {
-              display: .none
-            }
+            overrides: [
+              remove(composer.composerIdle.toolbarRow.leftTools.contextRing)
+            ]
           }
         }
       }

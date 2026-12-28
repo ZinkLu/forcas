@@ -42,15 +42,12 @@ export companionFileCodePreview = frame : shell.windowShellDrawer {
 
 // Collapsing the drawer preserves the file, edits, wrap setting and caret.
 export companionFileDrawerClosed = frame : companionFileCodePreview {
+  overrides: [remove(companionFileCodePreview.rightFileTree)],
   doc: "The editor stays open after closing the drawer.",
   left: 1720px,
   top: 80px,
   width: l.size.window-w,
   layout.grid.columns: [240px, 1fr],
-
-  rightFileTree {
-    display: .none
-  }
 
   centerPreview {
     previewHeader {
@@ -72,28 +69,8 @@ export companionFileTerminalDrawer = frame : terminals.companionTerminal {
     insert(rightFileTree, after = terminals.companionTerminal.terminalCanvas)
   ],
 
-  // Every host and terminal, where the single-terminal window shows one of each.
-  leftSidebar {
-    navScroll {
-      hostRemote {
-        termsRailWrap {
-          termsRail {
-            termGpu {
-              display: .visible
-            }
-          }
-        }
-      }
-
-      hostLocal {
-        display: .visible
-      }
-
-      hostJump {
-        display: .visible
-      }
-    }
-  }
+  @with-variant(sidebarBlock.sidebarTerminals)
+  leftSidebar {}
 
   terminalCanvas {
     @with-variant(headers.sheetHeaderWildTerminalFilesOpen)

@@ -68,9 +68,7 @@ export drawerTabsQuiet = frame : drawerTabs {
   top: 40px,
 
   itemsTab {
-    needsYou {
-      display: .none
-    }
+    overrides: [remove(drawerTabs.itemsTab.needsYou)]
   }
 }
 
@@ -95,8 +93,6 @@ export drawerTabsItemsQuiet = frame : drawerTabsItems {
   top: 100px,
 
   itemsTab {
-    needsYou {
-      display: .none
-    }
+    overrides: [remove(drawerTabs.itemsTab.needsYou)]
   }
 }

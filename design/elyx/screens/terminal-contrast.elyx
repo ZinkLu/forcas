@@ -76,9 +76,7 @@ export overTerminalProjects = frame : minimal.minimalCompanionHoverProjects {
         ],
 
         rowAgent {
-          selection {
-            display: .none
-          }
+          overrides: [remove(subrows.projectSessionRowSelected.selection)]
         }
       }
     }

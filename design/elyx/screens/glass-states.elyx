@@ -60,6 +60,13 @@ sidebarDetail = frame {
     height: 100%,
 
     navScroll {
+      overrides: [
+        remove(side.sidebarBots.navScroll.botFirebuddy),
+        remove(side.sidebarBots.navScroll.botPuzle),
+        remove(side.sidebarBots.navScroll.botOps),
+        remove(side.sidebarBots.navScroll.botReviewer)
+      ],
+
       botForcass {
         chatsRailWrap {
           chatsRail {
@@ -75,52 +82,27 @@ sidebarDetail = frame {
           }
         }
       }
-
-      botFirebuddy {
-        display: .none
-      }
-
-      botPuzle {
-        display: .none
-      }
-
-      botOps {
-        display: .none
-      }
-
-      botReviewer {
-        display: .none
-      }
     }
   }
 
   icons = frame : rail.iconRailBots {
+    overrides: [remove(rail.iconRailBots.bottomActions)],
     height: 100%,
     display: .none,
     layout.grid.rows: [44px, .auto, 1fr],
 
     level1Stack {
+      overrides: [
+        remove(rail.iconRailBots.level1Stack.item3Idle),
+        remove(rail.iconRailBots.level1Stack.item4Idle),
+        remove(rail.iconRailBots.level1Stack.addBtn)
+      ],
+
       item1Active {
         activeLens {
           filter[0].visible: .false
         }
       }
-
-      item3Idle {
-        display: .none
-      }
-
-      item4Idle {
-        display: .none
-      }
-
-      addBtn {
-        display: .none
-      }
-    }
-
-    bottomActions {
-      display: .none
     }
   }
 
@@ -133,27 +115,21 @@ sidebarDetail = frame {
     children: [header, thread],
 
     header = frame : headers.sheetHeaderBot {
+      overrides: [remove(headers.sheetHeader.actionCluster)],
       width: 100%,
       layout.grid.columns: 1fr,
 
       titleCluster {
-        botBadge {
-          display: .none
-        }
-
-        rule {
-          display: .none
-        }
+        overrides: [
+          remove(headers.sheetHeaderBot.botBadge),
+          remove(headers.sheetHeader.titleCluster.rule)
+        ],
 
         sessionCluster {
           sessionTitle {
             contents: "Test results"
           }
         }
-      }
-
-      actionCluster {
-        display: .none
       }
     }
 
@@ -190,15 +166,12 @@ sidebarDetail = frame {
 }
 
 railDetail = frame : sidebarDetail {
+  overrides: [remove(sidebarDetail.sidebar)],
   width: 180px,
   layout.grid.columns: [36px, 1fr],
 
   backing {
     width: l.size.rail-w
-  }
-
-  sidebar {
-    display: .none
   }
 
   icons {
@@ -223,16 +196,10 @@ liquid = frame {
     layout.stack.justify-content: .center,
     overrides: [
       insert(sidebarDetail, after = .nil),
-      insert(railDetail, after = sidebarDetail)
-    ],
-
-    bar {
-      display: .none
-    }
-
-    notchAnchor {
-      display: .none
-    }
+      insert(railDetail, after = sidebarDetail),
+      remove(desktop.menuPreview.bar),
+      remove(desktop.menuPreview.notchAnchor)
+    ]
   }
 
   attached = frame {
@@ -244,14 +211,13 @@ liquid = frame {
     idle = frame : desktop.menuPreview {
       width: 100%,
       height: 68px,
-      overrides: [insert(edge, after = desktop.menuPreview.notchAnchor)],
+      overrides: [
+        insert(edge, after = desktop.menuPreview.notchAnchor),
+        remove(desktop.menuPreview.notchAnchor)
+      ],
 
       @with-variant(desktop.menuStripApp)
       bar {}
-
-      notchAnchor {
-        display: .none
-      }
 
       edge = frame : notch.menuBarNotch {
         doc: .nil,
@@ -263,11 +229,10 @@ liquid = frame {
     sticky = frame : desktop.menuPreview {
       width: 100%,
       height: 448px,
-      overrides: [insert(chat, after = desktop.menuPreview.bar)],
-
-      notchAnchor {
-        display: .none
-      }
+      overrides: [
+        insert(chat, after = desktop.menuPreview.bar),
+        remove(desktop.menuPreview.notchAnchor)
+      ],
 
       @with-variant(desktop.menuStripApp)
       bar {}
@@ -288,15 +253,12 @@ liquid = frame {
     layout.stack.direction: .column,
     layout.stack.item-gap: 16px,
     layout.stack.justify-content: .center,
-    overrides: [insert(resting, after = .nil), insert(focused, after = resting)],
-
-    bar {
-      display: .none
-    }
-
-    notchAnchor {
-      display: .none
-    }
+    overrides: [
+      insert(resting, after = .nil),
+      insert(focused, after = resting),
+      remove(desktop.menuPreview.bar),
+      remove(desktop.menuPreview.notchAnchor)
+    ],
 
     resting = frame : editor.composerIdle {}
 
@@ -324,16 +286,10 @@ liquid = frame {
       insert(launch, after = .nil),
       insert(bot, after = launch),
       insert(hover, after = bot),
-      insert(compact, after = hover)
+      insert(compact, after = hover),
+      remove(desktop.menuPreview.bar),
+      remove(desktop.menuPreview.notchAnchor)
     ],
-
-    bar {
-      display: .none
-    }
-
-    notchAnchor {
-      display: .none
-    }
 
     launch = frame : creation.launchWorktree {
       startBtn {
@@ -373,15 +329,12 @@ liquid = frame {
     layout.stack.align-items: .center,
     layout.stack.item-gap: 12px,
     layout.stack.justify-content: .center,
-    overrides: [insert(mode, after = .nil), insert(capsules, after = mode)],
-
-    bar {
-      display: .none
-    }
-
-    notchAnchor {
-      display: .none
-    }
+    overrides: [
+      insert(mode, after = .nil),
+      insert(capsules, after = mode),
+      remove(desktop.menuPreview.bar),
+      remove(desktop.menuPreview.notchAnchor)
+    ],
 
     mode = frame : side.sidebarTabs {}
 
@@ -1326,14 +1279,11 @@ export glassUnfocused = frame : normal {
     shadow[0].drop-shadow.blur-radius: 28px
   }
 
+  @with-variant(desktop.menuStrip)
   bar {
     menus {
       app {
         contents: "Finder"
-      }
-
-      go {
-        display: .visible
       }
     }
   }

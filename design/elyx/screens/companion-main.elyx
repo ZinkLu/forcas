@@ -221,9 +221,7 @@ export companionMainChat = frame : companionChat {
     @with-variant(headerBlock.sheetHeaderBotMain)
     sheetTopBar {
       actionCluster {
-        workersTrigger {
-          display: .none
-        }
+        overrides: [remove(headerBlock.hdr.headerActions.workersTrigger)]
       }
     }
   }
@@ -295,9 +293,7 @@ export companionMainChatOnly = frame : companionMainChat {
       ],
 
       plan {
-        detail {
-          display: .none
-        }
+        overrides: [remove(messages.assistantMessageRow.detail)],
 
         summary {
           contents: "The build passed. No alerts since 21:14."
@@ -332,9 +328,7 @@ export companionMainChatOnly = frame : companionMainChat {
       }
 
       actionCluster {
-        portsTrigger {
-          display: .none
-        }
+        overrides: [remove(headerBlock.hdr.headerActions.portsTrigger)]
       }
     }
   }

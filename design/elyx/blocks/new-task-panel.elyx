@@ -36,7 +36,7 @@ import "controls/text.elyx" as t
 import "controls/segments.elyx" as segments
 
 // A 28 pt row for menus, agents and hosts. The panel supplies the only glass pass.
-@variants(choiceRowSelected)
+@variants(choiceRowNote, choiceRowActive)
 export choiceRow = frame {
   left: 40px,
   top: 40px,
@@ -52,18 +52,7 @@ export choiceRow = frame {
   },
   corner-radius: l.radius.sm,
   padding: [0px, 8px],
-  children: [highlight, ico, lbl, trail],
-
-  highlight = frame : glass.rowSelection {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    display: .none,
-    ignore-stack: .true,
-    fill[0].color: c.surface.lens-active,
-    filter[0].visible: .false
-  }
+  children: [ico, lbl],
 
   ico = asset {
     width: l.size.icon,
@@ -77,49 +66,103 @@ export choiceRow = frame {
     fill: c.ink.primary,
     contents: "Terminal"
   }
-
-  trail = frame {
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    children: [note, mark],
-
-    note = text : t.micro {
-      meta: {lineLimit: 1, truncation: "tail"},
-      display: .none,
-      contents: "Local"
-    }
-
-    mark = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      display: .none,
-      fill: c.ink.primary,
-      contents: checkIcon
-    }
-  }
 }
 
-// The current choice. A list ends it with a check, a grid of agents only highlights it.
-export choiceRowSelected = frame : choiceRow {
-  left: 40px,
-  top: 4720px,
+// What marks a row: the lens of the active one, the check of the chosen one and the quiet words at the end.
+choiceLens = frame : glass.rowSelection {
+  left: 320px,
+  top: 4924px,
+  width: 248px,
+  height: l.size.subrow-h,
+  fill[0].color: c.surface.lens-active,
+  filter[0].visible: .false
+}
 
-  highlight {
-    display: .visible
-  }
+choiceMark = asset {
+  left: 320px,
+  top: 4992px,
+  width: l.size.icon,
+  height: l.size.icon,
+  fill: c.ink.primary,
+  contents: checkIcon
+}
+
+choiceNote = text : t.micro {
+  meta: {lineLimit: 1, truncation: "tail"},
+  left: 320px,
+  top: 5060px,
+  contents: "Local"
+}
+
+// The row the keyboard or the pointer is on. In a grid of agents, the current one.
+@variants(choiceRowSelected)
+export choiceRowActive = frame : choiceRow {
+  left: 40px,
+  top: 4924px,
+  overrides: [insert(highlight, after = .nil)],
 
   lbl {
     font-style: "Medium"
   }
 
-  trail {
-    note {
-      fill[0].color: c.ink.on-glass
-    }
-
-    mark {
-      display: .visible
-    }
+  highlight = frame : choiceLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
   }
+}
+
+// The current choice of a list ends with a check.
+export choiceRowSelected = frame : choiceRowActive {
+  left: 40px,
+  top: 4720px,
+  overrides: [insert(mark, after = choiceRow.lbl)],
+
+  mark = asset : choiceMark {}
+}
+
+// The same three with a note.
+@variants(choiceRowActiveNote)
+export choiceRowNote = frame : choiceRow {
+  left: 40px,
+  top: 4856px,
+  overrides: [insert(note, after = choiceRow.lbl)],
+
+  note = text : choiceNote {}
+}
+
+@variants(choiceRowSelectedNote)
+export choiceRowActiveNote = frame : choiceRowNote {
+  left: 40px,
+  top: 4992px,
+  overrides: [insert(highlight, after = .nil)],
+
+  lbl {
+    font-style: "Medium"
+  }
+
+  note {
+    fill[0].color: c.ink.on-glass
+  }
+
+  highlight = frame : choiceLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+}
+
+export choiceRowSelectedNote = frame : choiceRowActiveNote {
+  left: 40px,
+  top: 5060px,
+  layout.grid.columns: [12px, 1fr, .auto, .auto],
+  overrides: [insert(mark, after = choiceRowNote.note)],
+
+  mark = asset : choiceMark {}
 }
 
 // The panel of every choice list. A list inserts its rows after the lens.
@@ -129,14 +172,13 @@ export choiceMenu = frame : menus.floatingPanel {
   width: 208px,
   layout.stack.item-gap: 0px,
   padding: 4px,
-  overrides: [],
 
   @with-variant(glass.compactPanel)
   panel {}
 }
 
 // A paired Orca host.
-hostChoice = frame : choiceRow {
+hostChoice = frame : choiceRowNote {
   left: 40px,
   top: 4788px,
 
@@ -149,11 +191,8 @@ hostChoice = frame : choiceRow {
     font-family: f.family.mono
   }
 
-  trail {
-    note {
-      display: .visible,
-      contents: "Orca"
-    }
+  note {
+    contents: "Orca"
   }
 }
 
@@ -167,7 +206,7 @@ hostChoices = frame : choiceMenu {
     insert(gpu, after = lab)
   ],
 
-  local = frame : choiceRow {
+  local = frame : choiceRowNote {
     width: 100%,
 
     ico {
@@ -178,19 +217,25 @@ hostChoices = frame : choiceMenu {
       contents: "Local"
     }
 
-    trail {
-      note {
-        display: .visible,
-        contents: "This Mac"
-      }
+    note {
+      contents: "This Mac"
     }
   }
 
-  lab = frame : hostChoice {
+  lab = frame : choiceRowNote {
     width: 100%,
 
+    ico {
+      contents: serverIcon
+    }
+
     lbl {
-      contents: "lab-1"
+      contents: "lab-1",
+      font-family: f.family.mono
+    }
+
+    note {
+      contents: "Orca"
     }
   }
 
@@ -228,15 +273,7 @@ selectField = frame {
 
   value = frame {
     layout: {stack: {align-items: .center, item-gap: 8px}},
-    children: [ico, val],
-
-    ico = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      display: .none,
-      fill: c.ink.secondary,
-      contents: laptopIcon
-    }
+    children: val,
 
     val = text : t.caption {
       meta: {lineLimit: 1, truncation: "tail"},
@@ -304,16 +341,13 @@ export inputField = frame {
 
 // Filled in, without the focus.
 inputFieldRest = frame : inputField {
+  overrides: [remove(inputField.caret)],
   left: 1220px,
   top: 4720px,
 
   surface {
     border[0].color: c.border.strong,
     border[0].width: l.size.hairline
-  }
-
-  caret {
-    display: .none
   }
 }
 
@@ -353,14 +387,19 @@ hostRow = frame : formRow {
 
   field {
     value {
-      ico {
-        display: .visible
-      }
+      overrides: [insert(ico, after = .nil)],
 
       val {
         contents: "Local"
       }
     }
+  }
+
+  ico = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: laptopIcon
   }
 }
 
@@ -604,6 +643,23 @@ pickerFooter = frame {
   }
 }
 
+// What an agent can run in, or why it cannot start.
+modeChip = frame {
+  left: 2192px,
+  top: 4720px,
+  height: l.size.chip-h,
+  layout: {stack: {align-items: .center}},
+  fill: c.surface.shell-hover,
+  corner-radius: l.radius.pill,
+  padding: [0px, 6px],
+  children: txt,
+
+  txt = text : t.micro {
+    contents: "Chat · TUI"
+  }
+}
+
+@variants(agentPickerRowMode, agentPickerRowActive)
 agentPickerRow = frame {
   left: 340px,
   top: 108px,
@@ -619,51 +675,76 @@ agentPickerRow = frame {
   },
   corner-radius: l.radius.sm,
   padding: [0px, 8px],
-  children: [highlight, badge, lbl, trail],
-
-  highlight = frame : glass.rowSelection {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    display: .none,
-    ignore-stack: .true,
-    fill[0].color: c.surface.lens-active,
-    filter[0].visible: .false
-  }
+  children: [badge, lbl],
 
   badge = frame : agentBadge {}
 
   lbl = text : t.label {
     meta: {lineLimit: 1, truncation: "tail"},
-    contents: "Claude Code"
+    contents: "Agent"
+  }
+}
+
+// Return picks this one.
+@variants(agentPickerRowSelected)
+agentPickerRowActive = frame : agentPickerRow {
+  left: 1880px,
+  top: 4804px,
+  overrides: [insert(highlight, after = .nil)],
+
+  highlight = frame : choiceLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+}
+
+agentPickerRowSelected = frame : agentPickerRowActive {
+  left: 1880px,
+  top: 4888px,
+  overrides: [insert(mark, after = agentPickerRow.lbl)],
+
+  lbl {
+    font-style: "Medium"
   }
 
-  trail = frame {
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    children: [capPill, mark],
+  mark = asset : choiceMark {}
+}
 
-    capPill = frame {
-      height: l.size.chip-h,
-      layout: {stack: {align-items: .center}},
-      fill: c.surface.shell-hover,
-      corner-radius: l.radius.pill,
-      padding: [0px, 6px],
-      children: capTxt,
+// With the modes the agent runs in.
+@variants(agentPickerRowSelectedMode)
+agentPickerRowMode = frame : agentPickerRow {
+  left: 1880px,
+  top: 4720px,
+  overrides: [insert(mode, after = agentPickerRow.lbl)],
 
-      capTxt = text : t.micro {
-        contents: "Chat · TUI"
-      }
-    }
+  mode = frame : modeChip {}
+}
 
-    mark = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      display: .none,
-      fill: c.ink.primary,
-      contents: checkIcon
-    }
+agentPickerRowSelectedMode = frame : agentPickerRowMode {
+  left: 1880px,
+  top: 4972px,
+  layout.grid.columns: [24px, 1fr, .auto, .auto],
+  overrides: [
+    insert(highlight, after = .nil),
+    insert(mark, after = agentPickerRowMode.mode)
+  ],
+
+  lbl {
+    font-style: "Medium"
   }
+
+  highlight = frame : choiceLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  mark = asset : choiceMark {}
 }
 
 // One host catalog, scoped for either row launches or the New Bot draft.
@@ -788,7 +869,6 @@ export agentPickerModal = frame : menus.floatingPanel {
     width: 100%,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
     children: [
-      defaultAgent,
       claude,
       codex,
       antigravity,
@@ -798,30 +878,7 @@ export agentPickerModal = frame : menus.floatingPanel {
       pi
     ],
 
-    defaultAgent = frame : agentPickerRow {
-      width: 100%,
-      display: .none,
-
-      badge {
-        ico {
-          contents: botIcon
-        }
-      }
-
-      lbl {
-        contents: "Default Agent"
-      }
-
-      trail {
-        capPill {
-          capTxt {
-            contents: "Host"
-          }
-        }
-      }
-    }
-
-    claude = frame : agentPickerRow {
+    claude = frame : agentPickerRowSelectedMode {
       width: 100%,
 
       badge {
@@ -831,22 +888,11 @@ export agentPickerModal = frame : menus.floatingPanel {
       }
 
       lbl {
-        contents: "Claude Code",
-        font-style: "Medium"
-      }
-
-      highlight {
-        display: .visible
-      }
-
-      trail {
-        mark {
-          display: .visible
-        }
+        contents: "Claude Code"
       }
     }
 
-    codex = frame : agentPickerRow {
+    codex = frame : agentPickerRowMode {
       width: 100%,
 
       badge {
@@ -860,7 +906,7 @@ export agentPickerModal = frame : menus.floatingPanel {
       }
     }
 
-    antigravity = frame : agentPickerRow {
+    antigravity = frame : agentPickerRowMode {
       width: 100%,
 
       badge {
@@ -873,16 +919,14 @@ export agentPickerModal = frame : menus.floatingPanel {
         contents: "Antigravity"
       }
 
-      trail {
-        capPill {
-          capTxt {
-            contents: "Chat"
-          }
+      mode {
+        txt {
+          contents: "Chat"
         }
       }
     }
 
-    gemini = frame : agentPickerRow {
+    gemini = frame : agentPickerRowMode {
       width: 100%,
 
       badge {
@@ -895,16 +939,14 @@ export agentPickerModal = frame : menus.floatingPanel {
         contents: "Gemini"
       }
 
-      trail {
-        capPill {
-          capTxt {
-            contents: "TUI"
-          }
+      mode {
+        txt {
+          contents: "TUI"
         }
       }
     }
 
-    opencode = frame : agentPickerRow {
+    opencode = frame : agentPickerRowMode {
       width: 100%,
 
       badge {
@@ -922,19 +964,9 @@ export agentPickerModal = frame : menus.floatingPanel {
       width: 100%
     }
 
-    pi = frame : agentPickerRow {
+    pi = frame : agentPickerRowMode {
       width: 100%,
       opacity: 0.45,
-
-      trail {
-        capPill {
-          fill[0].color: c.surface.sheet-subtle,
-
-          capTxt {
-            contents: "Not installed"
-          }
-        }
-      }
 
       badge {
         ico {
@@ -944,6 +976,14 @@ export agentPickerModal = frame : menus.floatingPanel {
 
       lbl {
         contents: "Pi"
+      }
+
+      mode {
+        fill[0].color: c.surface.sheet-subtle,
+
+        txt {
+          contents: "Not installed"
+        }
       }
     }
   }
@@ -967,83 +1007,8 @@ export newBotAgentPicker = frame : agentPickerModal {
   left: 2920px,
   top: 3640px,
   width: 384px,
-  padding-top: 16px,
-  padding-left: 16px,
-  padding-bottom: 16px,
-  padding-right: 16px,
-
-  filterSeg {
-    display: .none
-  }
-
-  agentsList {
-    claude {
-      highlight {
-        display: .none
-      }
-
-      trail {
-        capPill {
-          display: .none
-        }
-
-        mark {
-          display: .none
-        }
-      }
-
-      lbl {
-        font-style: "Regular"
-      }
-    }
-
-    codex {
-      trail {
-        capPill {
-          display: .none
-        }
-      }
-    }
-
-    antigravity {
-      trail {
-        capPill {
-          display: .none
-        }
-      }
-    }
-
-    gemini {
-      display: .none
-    }
-
-    opencode {
-      trail {
-        capPill {
-          display: .none
-        }
-      }
-    }
-
-    defaultAgent {
-      lbl {
-        contents: "Default",
-        font-style: "Medium"
-      }
-
-      display: .visible,
-
-      highlight {
-        display: .visible
-      }
-
-      trail {
-        mark {
-          display: .visible
-        }
-      }
-    }
-  }
+  padding: 16px,
+  overrides: [remove(agentPickerModal.filterSeg)],
 
   header {
     title {
@@ -1051,9 +1016,49 @@ export newBotAgentPicker = frame : agentPickerModal {
     }
   }
 
+  // A Bot runs its agent as a chat, so an agent's row names no mode.
+  agentsList {
+    overrides: [
+      insert(defaultAgent, after = .nil),
+      remove(agentPickerModal.agentsList.gemini)
+    ],
+
+    @with-variant(agentPickerRow)
+    claude {}
+
+    @with-variant(agentPickerRow)
+    codex {}
+
+    @with-variant(agentPickerRow)
+    antigravity {}
+
+    @with-variant(agentPickerRow)
+    opencode {}
+  }
+
   footerMeta {
     countTxt {
       contents: "4 available"
+    }
+  }
+
+  defaultAgent = frame : agentPickerRowSelectedMode {
+    width: 100%,
+
+    badge {
+      ico {
+        contents: botIcon
+      }
+    }
+
+    lbl {
+      contents: "Default"
+    }
+
+    mode {
+      txt {
+        contents: "Host"
+      }
     }
   }
 }
@@ -1063,37 +1068,11 @@ export newBotPickerClaude = frame : newBotAgentPicker {
   top: 3640px,
 
   agentsList {
-    defaultAgent {
-      highlight {
-        display: .none
-      }
+    @with-variant(agentPickerRowMode)
+    defaultAgent {}
 
-      trail {
-        mark {
-          display: .none
-        }
-      }
-
-      lbl {
-        font-style: "Regular"
-      }
-    }
-
-    claude {
-      lbl {
-        font-style: "Medium"
-      }
-
-      highlight {
-        display: .visible
-      }
-
-      trail {
-        mark {
-          display: .visible
-        }
-      }
-    }
+    @with-variant(agentPickerRowSelected)
+    claude {}
   }
 }
 
@@ -1118,35 +1097,17 @@ export newBotPickerSearch = frame : newBotAgentPicker {
   }
 
   agentsList {
-    defaultAgent {
-      display: .none
-    }
+    overrides: [
+      remove(newBotAgentPicker.defaultAgent),
+      remove(agentPickerModal.agentsList.claude),
+      remove(agentPickerModal.agentsList.codex),
+      remove(agentPickerModal.agentsList.antigravity),
+      remove(agentPickerModal.agentsList.unavailableRule),
+      remove(agentPickerModal.agentsList.pi)
+    ],
 
-    claude {
-      display: .none
-    }
-
-    codex {
-      display: .none
-    }
-
-    antigravity {
-      display: .none
-    }
-
-    unavailableRule {
-      display: .none
-    }
-
-    pi {
-      display: .none
-    }
-
-    opencode {
-      highlight {
-        display: .visible
-      }
-    }
+    @with-variant(agentPickerRowActive)
+    opencode {}
   }
 
   footerMeta {
@@ -1161,9 +1122,7 @@ export newBotPickerRemote = frame : newBotAgentPicker {
   top: 3640px,
 
   agentsList {
-    antigravity {
-      display: .none
-    }
+    overrides: [remove(agentPickerModal.agentsList.antigravity)]
   }
 
   header {
@@ -1227,7 +1186,7 @@ terminalType = frame : agentType {
 
 // Shared by the three row + scopes, New Bot and the compact rail.
 // These are host samples. A runtime must rebuild dependent choices on every change.
-@variants(botDefaults)
+@variants(botClaude)
 export agentSettings = frame {
   meta: {
     catalog: "Available agents, models, efforts and access options come from the target host.",
@@ -1244,20 +1203,7 @@ export agentSettings = frame {
   choices = frame {
     width: 100%,
     layout: {grid: {columns: 1fr, rows: .auto, column-gap: 8px}},
-    children: [caption, agentGrid],
-
-    caption = frame {
-      width: 100%,
-      height: 28px,
-      display: .none,
-      layout: {stack: {align-items: .center}},
-      children: lbl,
-
-      lbl = text : t.captionMedium {
-        fill: c.ink.secondary,
-        contents: "Agent"
-      }
-    }
+    children: agentGrid,
 
     agentGrid = frame {
       width: 100%,
@@ -1269,37 +1215,9 @@ export agentSettings = frame {
           row-gap: 4px
         }
       },
-      children: [inherit, claude, codex, other, antigravity, more],
+      children: [claude, codex, antigravity, more],
 
-      inherit = frame : choiceRowSelected {
-        width: 100%,
-        display: .none,
-
-        ico {
-          contents: botIcon
-        }
-
-        lbl {
-          contents: "Default",
-          font-style: "Semibold"
-        }
-      }
-
-      other = frame : choiceRowSelected {
-        width: 100%,
-        display: .none,
-
-        ico {
-          contents: opencodeIcon
-        }
-
-        lbl {
-          contents: "OpenCode",
-          font-style: "Semibold"
-        }
-      }
-
-      claude = frame : choiceRow {
+      claude = frame : choiceRowActive {
         width: 100%,
 
         ico {
@@ -1307,12 +1225,7 @@ export agentSettings = frame {
         }
 
         lbl {
-          contents: "Claude",
-          font-style: "Medium"
-        }
-
-        highlight {
-          display: .visible
+          contents: "Claude"
         }
       }
 
@@ -1342,28 +1255,32 @@ export agentSettings = frame {
 
       more = frame : choiceRow {
         width: 100%,
+        overrides: [insert(trail, after = choiceRow.lbl)],
 
         ico {
           fill[0].color: c.ink.secondary,
           contents: plugIcon
         }
 
-        trail {
-          mark {
-            fill[0].color: c.ink.secondary,
-            contents: rightIcon,
-            display: .visible
-          }
-
-          note {
-            contents: "6",
-            font-features: .tabular-figures,
-            display: .visible
-          }
-        }
-
         lbl {
           contents: "All Agents"
+        }
+
+        trail = frame {
+          layout: {stack: {align-items: .center, item-gap: 8px}},
+          children: [note, chev],
+
+          note = text : choiceNote {
+            contents: "6",
+            font-features: .tabular-figures
+          }
+
+          chev = asset {
+            width: l.size.icon,
+            height: l.size.icon,
+            fill: c.ink.secondary,
+            contents: rightIcon
+          }
         }
       }
     }
@@ -1372,7 +1289,7 @@ export agentSettings = frame {
   config = frame {
     width: 100%,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-    children: [modeRow, modelRow, effortRow, accessRow],
+    children: [modeRow, modelRow, effortRow],
 
     modeRow = frame : fieldRow {
       width: 100%,
@@ -1418,10 +1335,7 @@ export agentSettings = frame {
 
     effortRow = frame : fieldRow {
       width: 100%,
-      overrides: [
-        insert(strip, after = fieldRow.lbl),
-        insert(emptyField, after = strip)
-      ],
+      overrides: [insert(strip, after = fieldRow.lbl)],
 
       lbl {
         contents: "Effort"
@@ -1430,78 +1344,31 @@ export agentSettings = frame {
       strip = frame : effortStrip {
         width: 100%
       }
-
-      emptyField = frame : selectField {
-        width: 100%,
-        display: .none,
-
-        chev {
-          display: .none
-        }
-
-        value {
-          val {
-            contents: "—"
-          }
-        }
-      }
-    }
-
-    accessRow = frame : formRow {
-      width: 100%,
-      display: .none,
-      layout.grid.columns: [56px, 1fr],
-
-      lbl {
-        contents: "Access",
-        font-style: "Medium"
-      }
-
-      field {
-        value {
-          val {
-            font-style: "Medium"
-          }
-        }
-      }
     }
   }
 }
 
-@variants(botClaude, botOpenCode, botCodex)
-botDefaults = frame : agentSettings {
-  meta: {
-    inherit: "Default uses the host preference. Do not persist an explicit model, effort or permission."
-  },
-  left: 440px,
+// New Bot puts each caption beside its control and Default before the agents.
+@variants(botDefaults, botOpenCode, botCodex)
+botClaude = frame : agentSettings {
+  left: 940px,
   top: 3640px,
   width: 352px,
 
   choices {
+    layout.grid.columns: [56px, 1fr],
+    overrides: [insert(caption, after = .nil)],
+
     agentGrid {
+      overrides: [
+        insert(inherit, after = .nil),
+        remove(agentSettings.choices.agentGrid.antigravity)
+      ],
+
+      @with-variant(choiceRowSelected)
       claude {
-        highlight {
-          display: .none
-        }
-
         lbl {
-          font-style: "Medium"
-        }
-      }
-
-      antigravity {
-        display: .none
-      }
-
-      more {
-        trail {
-          note {
-            display: .none
-          }
-        }
-
-        lbl {
-          font-style: "Medium"
+          font-style: "Semibold"
         }
       }
 
@@ -1511,24 +1378,24 @@ botDefaults = frame : agentSettings {
         }
       }
 
-      inherit {
-        display: .visible
+      more {
+        lbl {
+          font-style: "Medium"
+        }
+
+        trail {
+          overrides: [remove(agentSettings.choices.agentGrid.more.trail.note)]
+        }
       }
-    }
-
-    layout.grid.columns: [56px, 1fr],
-
-    caption {
-      display: .visible
     }
   }
 
   config {
-    display: .none,
-
-    modeRow {
-      display: .none
-    }
+    layout.stack.item-gap: 8px,
+    overrides: [
+      remove(agentSettings.config.modeRow),
+      insert(accessRow, after = agentSettings.config.effortRow)
+    ],
 
     modelRow {
       layout.grid.columns: [56px, 1fr],
@@ -1540,6 +1407,7 @@ botDefaults = frame : agentSettings {
       field {
         value {
           val {
+            contents: "Opus",
             font-style: "Medium"
           }
         }
@@ -1553,71 +1421,81 @@ botDefaults = frame : agentSettings {
         font-style: "Medium"
       }
     }
+  }
 
-    layout.stack.item-gap: 8px
+  caption = frame {
+    width: 100%,
+    height: 28px,
+    layout: {stack: {align-items: .center}},
+    children: lbl,
+
+    lbl = text : t.captionMedium {
+      fill: c.ink.secondary,
+      contents: "Agent"
+    }
+  }
+
+  inherit = frame : choiceRow {
+    width: 100%,
+
+    ico {
+      contents: botIcon
+    }
+
+    lbl {
+      contents: "Default",
+      font-style: "Medium"
+    }
+  }
+
+  accessRow = frame : formRow {
+    width: 100%,
+    layout.grid.columns: [56px, 1fr],
+
+    lbl {
+      contents: "Access",
+      font-style: "Medium"
+    }
+
+    field {
+      value {
+        val {
+          font-style: "Medium"
+        }
+      }
+    }
   }
 }
 
-botClaude = frame : botDefaults {
-  left: 940px,
+// Default uses the host preference, so the model, effort and access rows leave.
+botDefaults = frame : botClaude {
+  meta: {
+    inherit: "Default uses the host preference. Do not persist an explicit model, effort or permission."
+  },
+  left: 440px,
   top: 3640px,
+  overrides: [remove(agentSettings.config)],
 
   choices {
     agentGrid {
+      @with-variant(choiceRowSelected)
       inherit {
-        highlight {
-          display: .none
+        lbl {
+          font-style: "Semibold"
         }
+      }
 
-        trail {
-          mark {
-            display: .none
-          }
-        }
-
+      @with-variant(choiceRow)
+      claude {
         lbl {
           font-style: "Medium"
         }
       }
-
-      claude {
-        lbl {
-          font-style: "Semibold"
-        }
-
-        highlight {
-          display: .visible
-        }
-
-        trail {
-          mark {
-            display: .visible
-          }
-        }
-      }
-    }
-  }
-
-  config {
-    modelRow {
-      field {
-        value {
-          val {
-            contents: "Opus"
-          }
-        }
-      }
-    }
-
-    display: .visible,
-
-    accessRow {
-      display: .visible
     }
   }
 }
 
-botOpenCode = frame : botDefaults {
+botOpenCode = frame : botClaude {
   meta: {
     capabilities: "This host advertises a model choice only. Clear effort and access."
   },
@@ -1626,36 +1504,33 @@ botOpenCode = frame : botDefaults {
 
   choices {
     agentGrid {
-      inherit {
-        highlight {
-          display: .none
-        }
-
-        trail {
-          mark {
-            display: .none
-          }
-        }
-
+      @with-variant(choiceRow)
+      claude {
         lbl {
           font-style: "Medium"
         }
       }
 
+      // The third place shows a choice from All Agents.
+      @with-variant(choiceRowSelected)
       codex {
-        display: .none
-      }
+        ico {
+          contents: opencodeIcon
+        }
 
-      other {
-        display: .visible
+        lbl {
+          contents: "OpenCode",
+          font-style: "Semibold"
+        }
       }
     }
   }
 
   config {
-    effortRow {
-      display: .none
-    }
+    overrides: [
+      remove(agentSettings.config.effortRow),
+      remove(botClaude.accessRow)
+    ],
 
     modelRow {
       field {
@@ -1666,36 +1541,35 @@ botOpenCode = frame : botDefaults {
         }
       }
     }
-
-    display: .visible
   }
 }
 
-botCodex = frame : botDefaults {
+botCodex = frame : botClaude {
   meta: {
     capabilities: "Example model with three effort levels and host permission options."
   },
   left: 1940px,
   top: 3640px,
 
-  config {
-    display: .visible,
-
-    accessRow {
-      display: .visible
-    }
-
-    effortRow {
-      @with-variant(mediumEffort)
-      strip {
-        max {
-          display: .none
+  choices {
+    agentGrid {
+      @with-variant(choiceRow)
+      claude {
+        lbl {
+          font-style: "Medium"
         }
+      }
 
-        layout.grid.columns: [1fr, 1fr, 1fr]
+      @with-variant(choiceRowSelected)
+      codex {
+        lbl {
+          font-style: "Semibold"
+        }
       }
     }
+  }
 
+  config {
     modelRow {
       field {
         value {
@@ -1705,40 +1579,12 @@ botCodex = frame : botDefaults {
         }
       }
     }
-  }
 
-  choices {
-    agentGrid {
-      inherit {
-        trail {
-          mark {
-            display: .none
-          }
-        }
-
-        highlight {
-          display: .none
-        }
-
-        lbl {
-          font-style: "Medium"
-        }
-      }
-
-      codex {
-        lbl {
-          font-style: "Semibold"
-        }
-
-        trail {
-          mark {
-            display: .visible
-          }
-        }
-
-        highlight {
-          display: .visible
-        }
+    effortRow {
+      @with-variant(mediumEffort)
+      strip {
+        layout.grid.columns: [1fr, 1fr, 1fr],
+        overrides: [remove(effortStrip.max)]
       }
     }
   }
@@ -1757,59 +1603,44 @@ agentModelMenu = frame : choiceMenu {
   opus = frame : choiceRow {
     width: 100%,
     layout.grid.columns: [1fr, .auto],
-
-    ico {
-      display: .none
-    }
+    overrides: [remove(choiceRow.ico)],
 
     lbl {
       contents: "Opus"
     }
   }
 
-  sonnet = frame : choiceRowSelected {
+  sonnet = frame : choiceRowSelectedNote {
     width: 100%,
-    layout.grid.columns: [1fr, .auto],
-
-    trail {
-      note {
-        contents: "Last used",
-        display: .visible
-      }
-    }
-
-    ico {
-      display: .none
-    }
+    layout.grid.columns: [1fr, .auto, .auto],
+    overrides: [remove(choiceRow.ico)],
 
     lbl {
       contents: "Sonnet"
     }
+
+    note {
+      contents: "Last used"
+    }
   }
 
-  haiku = frame : choiceRow {
+  haiku = frame : choiceRowNote {
     width: 100%,
     layout.grid.columns: [1fr, .auto],
-
-    ico {
-      display: .none
-    }
+    overrides: [remove(choiceRow.ico)],
 
     lbl {
       contents: "Haiku"
     }
 
-    trail {
-      note {
-        display: .visible,
-        contents: "No effort"
-      }
+    note {
+      contents: "No effort"
     }
   }
 }
 
 // Single source for the three row + scopes. Keep context and type controls separate from the shared launcher.
-@variants(launchWorktree, launchProject, botAddPopover)
+@variants(launchWorktree, launchProject, botAddAgent)
 export launchPanel = frame : menus.floatingPanel {
   doc: "Row + uses a 288 pt panel. Switch type in place, easing the height to the visible rows. Preserve the context, agent choices and hover path.",
   meta: {
@@ -1826,87 +1657,12 @@ export launchPanel = frame : menus.floatingPanel {
   left: 960px,
   top: 40px,
   overrides: [
-    insert(projectsTabSeg, after = menus.floatingPanel.panel),
-    insert(projectField, after = projectsTabSeg),
-    insert(sourceSeg, after = projectField),
-    insert(contextBar, after = sourceSeg),
-    insert(worktreeField, after = contextBar),
-    insert(worktreeForm, after = worktreeField),
-    insert(divider, after = worktreeForm),
+    insert(contextBar, after = menus.floatingPanel.panel),
+    insert(divider, after = contextBar),
     insert(targetSeg, after = divider),
     insert(settings, after = targetSeg),
     insert(startBtn, after = settings)
   ],
-
-  // Projects tab + switcher: New Task | Add Project.
-  projectsTabSeg = frame : segments.segmentPair {
-    width: 100%,
-    display: .none,
-
-    first {
-      ico {
-        contents: sparklesIcon,
-        display: .visible
-      }
-
-      txt {
-        contents: "New Task"
-      }
-    }
-
-    second {
-      ico {
-        contents: repoIcon,
-        display: .visible
-      }
-
-      txt {
-        contents: "Add Project"
-      }
-    }
-  }
-
-  // Rail only. The rail has one +, so it names the project first.
-  projectField = frame : selectField {
-    width: 100%,
-    display: .none,
-
-    value {
-      ico {
-        fill[0].color: c.avatar.indigo,
-        contents: repoIcon,
-        display: .visible
-      }
-
-      val {
-        contents: "Forcas",
-        font-style: "Medium"
-      }
-    }
-  }
-
-  sourceSeg = frame : segments.segmentPair {
-    meta: {scope: "project"},
-    width: 100%,
-    display: .none,
-
-    second {
-      ico {
-        contents: plusIcon,
-        display: .visible
-      }
-
-      txt {
-        contents: "New Worktree"
-      }
-    }
-
-    first {
-      txt {
-        contents: "Existing"
-      }
-    }
-  }
 
   contextBar = frame {
     meta: {editable: .false, scope: "worktree"},
@@ -1938,11 +1694,171 @@ export launchPanel = frame : menus.floatingPanel {
     host = frame : hostTag {}
   }
 
+  divider = frame : menus.panelRule {
+    width: 100%
+  }
+
+  targetSeg = frame : agentType {
+    width: 100%
+  }
+
+  settings = frame : agentSettings {
+    width: 100%
+  }
+
+  startBtn = frame : buttons.returnButton {
+    width: 100%,
+
+    label {
+      contents: "Start"
+    }
+  }
+}
+
+@variants(launchTerminal, launchSingleMode, launchModels)
+export launchWorktree = frame : launchPanel {
+  doc: "Worktree + keeps the current branch and host fixed. Choose Agent or Terminal. Return starts.",
+  left: 40px,
+  top: 640px
+}
+
+export launchTerminal = frame : launchWorktree {
+  overrides: [remove(launchPanel.settings)],
+  doc: "Terminal needs no agent, mode, model or effort. The panel closes up and Return starts a shell in this worktree.",
+  left: 644px,
+  top: 640px,
+
+  @with-variant(terminalType)
+  targetSeg {}
+}
+
+export launchSingleMode = frame : launchWorktree {
+  doc: "Antigravity runs only as a TUI and its model has no effort setting. Both choices dim in place, so the panel keeps its size.",
+  left: 1248px,
+  top: 640px,
+
+  settings {
+    choices {
+      agentGrid {
+        @with-variant(choiceRow)
+        claude {}
+
+        @with-variant(choiceRowActive)
+        antigravity {}
+      }
+    }
+
+    config {
+      modeRow {
+        @with-variant(segments.segmentPairSecond)
+        modeSeg {
+          meta: {disabled: "Chat"},
+
+          first {
+            txt {
+              fill[0].color: c.ink.disabled
+            }
+          }
+        }
+      }
+
+      modelRow {
+        field {
+          value {
+            val {
+              contents: "Default"
+            }
+          }
+        }
+      }
+
+      effortRow {
+        meta: {disabled: "Model has no effort levels"},
+        opacity: 0.45,
+        overrides: [
+          remove(agentSettings.config.effortRow.strip),
+          insert(emptyField, after = fieldRow.lbl)
+        ]
+      }
+    }
+  }
+
+  emptyField = frame : selectField {
+    width: 100%,
+    overrides: [remove(selectField.chev)],
+
+    value {
+      val {
+        contents: "—"
+      }
+    }
+  }
+}
+
+export launchModels = frame : launchWorktree {
+  doc: "Models come from the chosen agent on this host. The last used model is preselected.",
+  left: 4560px,
+  top: 640px,
+  overrides: [insert(modelMenu, after = launchPanel.startBtn)],
+
+  settings {
+    config {
+      modelRow {
+        @with-variant(selectFieldOpen)
+        field {}
+      }
+    }
+  }
+
+  modelMenu = frame : agentModelMenu {
+    left: 68px,
+    top: 228px,
+    ignore-stack: .true
+  }
+}
+
+@variants(
+  launchProjectWorktrees,
+  launchNewWorktree,
+  launchRail,
+  launchProjectTerminal
+)
+export launchProject = frame : launchPanel {
+  doc: "Project scope. The same panel plus one worktree choice. It opens on the current or most recent worktree.",
+  left: 40px,
+  top: 1144px,
+  overrides: [
+    remove(launchPanel.contextBar),
+    insert(sourceSeg, after = menus.floatingPanel.panel),
+    insert(worktreeField, after = sourceSeg)
+  ],
+
+  sourceSeg = frame : segments.segmentPair {
+    meta: {scope: "project"},
+    width: 100%,
+
+    first {
+      txt {
+        contents: "Existing"
+      }
+    }
+
+    second {
+      ico {
+        contents: plusIcon,
+        display: .visible
+      }
+
+      txt {
+        contents: "New Worktree"
+      }
+    }
+  }
+
   worktreeField = frame {
     meta: {scope: "project", selection: "current or most recent worktree"},
     width: 100%,
     height: l.size.icon-button,
-    display: .none,
     layout: {
       grid: {
         columns: [12px, 1fr, .auto, 12px],
@@ -1990,246 +1906,13 @@ export launchPanel = frame : menus.floatingPanel {
       contents: downIcon
     }
   }
-
-  // Hosts are the Orca runtimes where this project is registered. SSH-only targets never appear.
-  worktreeForm = frame {
-    meta: {
-      hosts: "Local and paired Orca servers with this project",
-      scope: "project"
-    },
-    width: 100%,
-    display: .none,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-    children: [hostRow, branchRow, issue, baseRow],
-
-    hostRow = frame : ::hostRow {
-      width: 100%,
-
-      field {
-        value {
-          ico {
-            contents: serverIcon
-          }
-
-          val {
-            contents: "lab-1",
-            font-family: f.family.mono
-          }
-        }
-      }
-    }
-
-    branchRow = frame : inputRow {
-      width: 100%,
-
-      lbl {
-        contents: "Branch"
-      }
-
-      field {
-        val {
-          contents: "feat/launch-panel"
-        }
-      }
-    }
-
-    issue = frame {
-      width: 100%,
-      display: .none,
-      layout: {stack: {align-items: .center}},
-      padding: [0px, 0px, 0px, 56px],
-      children: message,
-
-      message = text : t.micro {
-        fill: c.accent.error,
-        contents: "Branch already exists"
-      }
-    }
-
-    baseRow = frame : formRow {
-      width: 100%,
-
-      lbl {
-        contents: "Base"
-      }
-
-      field {
-        value {
-          val {
-            contents: "main",
-            font-family: f.family.mono
-          }
-        }
-      }
-    }
-  }
-
-  divider = frame : menus.panelRule {
-    width: 100%
-  }
-
-  targetSeg = frame : agentType {
-    width: 100%
-  }
-
-  settings = frame : agentSettings {
-    width: 100%
-  }
-
-  startBtn = frame : buttons.returnButton {
-    width: 100%,
-
-    label {
-      contents: "Start"
-    }
-  }
-}
-
-@variants(launchTerminal, launchSingleMode, launchModels)
-export launchWorktree = frame : launchPanel {
-  doc: "Worktree + keeps the current branch and host fixed. Choose Agent or Terminal. Return starts.",
-  left: 40px,
-  top: 640px
-}
-
-export launchTerminal = frame : launchWorktree {
-  doc: "Terminal needs no agent, mode, model or effort. The panel closes up and Return starts a shell in this worktree.",
-  left: 644px,
-  top: 640px,
-
-  settings {
-    display: .none
-  }
-
-  @with-variant(terminalType)
-  targetSeg {}
-}
-
-export launchSingleMode = frame : launchWorktree {
-  doc: "Antigravity runs only as a TUI and its model has no effort setting. Both choices dim in place, so the panel keeps its size.",
-  left: 1248px,
-  top: 640px,
-
-  settings {
-    config {
-      modeRow {
-        @with-variant(segments.segmentPairSecond)
-        modeSeg {
-          first {
-            txt {
-              fill[0].color: c.ink.disabled
-            }
-          }
-
-          meta: {disabled: "Chat"}
-        }
-      }
-
-      effortRow {
-        meta: {disabled: "Model has no effort levels"},
-
-        strip {
-          display: .none
-        }
-
-        opacity: 0.45,
-
-        emptyField {
-          display: .visible
-        }
-      }
-
-      modelRow {
-        field {
-          value {
-            val {
-              contents: "Default"
-            }
-          }
-        }
-      }
-    }
-
-    choices {
-      agentGrid {
-        claude {
-          highlight {
-            display: .none
-          }
-
-          lbl {
-            font-style: "Regular"
-          }
-        }
-
-        antigravity {
-          lbl {
-            font-style: "Medium"
-          }
-
-          highlight {
-            display: .visible
-          }
-        }
-      }
-    }
-  }
-}
-
-export launchModels = frame : launchWorktree {
-  doc: "Models come from the chosen agent on this host. The last used model is preselected.",
-  left: 4560px,
-  top: 640px,
-  overrides: [insert(modelMenu, after = launchPanel.startBtn)],
-
-  settings {
-    config {
-      modelRow {
-        @with-variant(selectFieldOpen)
-        field {}
-      }
-    }
-  }
-
-  modelMenu = frame : agentModelMenu {
-    left: 68px,
-    top: 228px,
-    ignore-stack: .true
-  }
-}
-
-@variants(
-  launchProjectWorktrees,
-  launchNewWorktree,
-  launchRail,
-  launchProjectTerminal
-)
-export launchProject = frame : launchPanel {
-  doc: "Project scope. The same panel plus one worktree choice. It opens on the current or most recent worktree.",
-  left: 40px,
-  top: 1144px,
-
-  contextBar {
-    display: .none
-  }
-
-  sourceSeg {
-    display: .visible
-  }
-
-  worktreeField {
-    display: .visible
-  }
 }
 
 export launchProjectTerminal = frame : launchProject {
+  overrides: [remove(launchPanel.settings)],
   doc: "Terminal starts a shell in the selected worktree. Existing and New Worktree remain available.",
   left: 4900px,
   top: 1760px,
-
-  settings {
-    display: .none
-  }
 
   @with-variant(terminalType)
   targetSeg {}
@@ -2265,19 +1948,12 @@ export launchProjectWorktrees = frame : launchProject {
       insert(create, after = rule1)
     ],
 
-    main = frame : choiceRowSelected {
+    main = frame : choiceRowSelectedNote {
       width: 100%,
 
       ico {
         fill[0].color: c.accent.wt-rail-1-line,
         contents: branchIcon
-      }
-
-      trail {
-        note {
-          contents: "Local",
-          display: .visible
-        }
       }
 
       lbl {
@@ -2287,7 +1963,7 @@ export launchProjectWorktrees = frame : launchProject {
       }
     }
 
-    notch = frame : choiceRow {
+    notch = frame : choiceRowNote {
       width: 100%,
 
       ico {
@@ -2300,12 +1976,9 @@ export launchProjectWorktrees = frame : launchProject {
         font-family: f.family.mono
       }
 
-      trail {
-        note {
-          contents: "lab-1",
-          display: .visible,
-          font-family: f.family.mono
-        }
+      note {
+        contents: "lab-1",
+        font-family: f.family.mono
       }
     }
 
@@ -2328,13 +2001,10 @@ export launchProjectWorktrees = frame : launchProject {
 }
 
 export launchProjectWorktreesTerminal = frame : launchProjectWorktrees {
+  overrides: [remove(launchPanel.settings)],
   doc: "Choosing a worktree keeps Terminal selected.",
   left: 6108px,
   top: 1760px,
-
-  settings {
-    display: .none
-  }
 
   @with-variant(terminalType)
   targetSeg {}
@@ -2350,27 +2020,79 @@ export launchNewWorktree = frame : launchProject {
   doc: "New Worktree opens in place. Start creates the branch on the chosen host, then launches there.",
   left: 1248px,
   top: 1144px,
+  overrides: [
+    remove(launchProject.worktreeField),
+    insert(worktreeForm, after = launchProject.sourceSeg)
+  ],
 
   @with-variant(segments.segmentPairSecond)
   sourceSeg {}
 
-  worktreeField {
-    display: .none
-  }
+  // Hosts are the Orca runtimes where this project is registered. SSH-only targets never appear.
+  worktreeForm = frame {
+    meta: {
+      hosts: "Local and paired Orca servers with this project",
+      scope: "project"
+    },
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    children: [hostRow, branchRow, baseRow],
 
-  worktreeForm {
-    display: .visible
+    hostRow = frame : ::hostRow {
+      width: 100%,
+
+      field {
+        value {
+          ico {
+            contents: serverIcon
+          }
+
+          val {
+            contents: "lab-1",
+            font-family: f.family.mono
+          }
+        }
+      }
+    }
+
+    branchRow = frame : inputRow {
+      width: 100%,
+
+      lbl {
+        contents: "Branch"
+      }
+
+      field {
+        val {
+          contents: "feat/launch-panel"
+        }
+      }
+    }
+
+    baseRow = frame : formRow {
+      width: 100%,
+
+      lbl {
+        contents: "Base"
+      }
+
+      field {
+        value {
+          val {
+            contents: "main",
+            font-family: f.family.mono
+          }
+        }
+      }
+    }
   }
 }
 
 export launchNewWorktreeTerminal = frame : launchNewWorktree {
+  overrides: [remove(launchPanel.settings)],
   doc: "New Worktree keeps Terminal selected. Start creates the worktree before opening its shell.",
   left: 5504px,
   top: 1760px,
-
-  settings {
-    display: .none
-  }
 
   @with-variant(terminalType)
   targetSeg {}
@@ -2400,36 +2122,20 @@ export launchNewWorktreeHosts = frame : launchNewWorktree {
     top: 84px,
     ignore-stack: .true,
 
+    @with-variant(choiceRowSelectedNote)
     lab {
-      highlight {
-        display: .visible
-      }
-
       lbl {
         font-style: "Bold"
-      }
-
-      trail {
-        note {
-          fill[0].color: c.ink.on-glass
-        }
-
-        mark {
-          display: .visible
-        }
       }
     }
   }
 }
 
 export launchNewWorktreeHostsTerminal = frame : launchNewWorktreeHosts {
+  overrides: [remove(launchPanel.settings)],
   doc: "Choosing a host for a new worktree keeps Terminal selected.",
   left: 6712px,
   top: 1760px,
-
-  settings {
-    display: .none
-  }
 
   @with-variant(terminalType)
   targetSeg {}
@@ -2444,6 +2150,8 @@ export launchBranchConflict = frame : launchNewWorktree {
   startBtn {}
 
   worktreeForm {
+    overrides: [insert(issue, after = launchNewWorktree.worktreeForm.branchRow)],
+
     branchRow {
       field {
         surface {
@@ -2455,9 +2163,17 @@ export launchBranchConflict = frame : launchNewWorktree {
         }
       }
     }
+  }
 
-    issue {
-      display: .visible
+  issue = frame {
+    width: 100%,
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 0px, 0px, 56px],
+    children: message,
+
+    message = text : t.micro {
+      fill: c.accent.error,
+      contents: "Branch already exists"
     }
   }
 }
@@ -2532,18 +2248,100 @@ export launchBases = frame : launchNewWorktree {
   }
 }
 
+// The tabs of the Projects +.
+@variants(projectsTabsAdd)
+projectsTabs = frame : segments.segmentPair {
+  left: 2192px,
+  top: 4804px,
+
+  first {
+    ico {
+      contents: sparklesIcon,
+      display: .visible
+    }
+
+    txt {
+      contents: "New Task"
+    }
+  }
+
+  second {
+    ico {
+      contents: repoIcon,
+      display: .visible
+    }
+
+    txt {
+      contents: "Add Project"
+    }
+  }
+}
+
+projectsTabsAdd = frame : projectsTabs {
+  left: 2192px,
+  top: 4888px,
+
+  @with-variant(segments.segment)
+  first {}
+
+  @with-variant(segments.segmentOn)
+  second {}
+}
+
+// The rail has one +, so its panel names the project first.
+@variants(railProjectOpen)
+export railProject = frame : selectField {
+  left: 2624px,
+  top: 4720px,
+
+  value {
+    overrides: [insert(ico, after = .nil)],
+
+    val {
+      contents: "Forcas",
+      font-style: "Medium"
+    }
+  }
+
+  ico = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.avatar.indigo,
+    contents: repoIcon
+  }
+}
+
+railProjectOpen = frame : railProject {
+  left: 2624px,
+  top: 4804px,
+
+  surface {
+    border[0].color: c.border.drop-slot,
+    border[0].width: l.size.rule
+  }
+
+  chev {
+    transform: [-1, 0, 0, 0, -1, 0]
+  }
+}
+
 @variants(launchRailProjects)
 export launchRail = frame : launchProject {
   doc: "Unified Projects + creation popover. New Task | Add Project share one 288 pt shell across expanded and minimal modes.",
   left: 5164px,
   top: 640px,
+  overrides: [
+    insert(projectsTabSeg, after = menus.floatingPanel.panel),
+    insert(projectField, after = projectsTabSeg)
+  ],
 
-  projectsTabSeg {
-    display: .visible
+  projectsTabSeg = frame : projectsTabs {
+    width: 100%
   }
 
-  projectField {
-    display: .visible
+  // The rail has one +, so it names the project first.
+  projectField = frame : railProject {
+    width: 100%
   }
 }
 
@@ -2562,36 +2360,14 @@ export projectsAddPanel = frame : menus.floatingPanel {
     insert(addBtn, after = form)
   ],
 
-  projectsTabSeg = frame : segments.segmentPairSecond {
-    width: 100%,
-
-    first {
-      ico {
-        contents: sparklesIcon,
-        display: .visible
-      }
-
-      txt {
-        contents: "New Task"
-      }
-    }
-
-    second {
-      ico {
-        contents: repoIcon,
-        display: .visible
-      }
-
-      txt {
-        contents: "Add Project"
-      }
-    }
+  projectsTabSeg = frame : projectsTabsAdd {
+    width: 100%
   }
 
   form = frame {
     width: 100%,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-    children: [hostField, sourceSeg, pathField, cloneFields],
+    children: [hostField, sourceSeg, pathField],
 
     hostField = frame : hostRow {
       width: 100%
@@ -2617,41 +2393,6 @@ export projectsAddPanel = frame : menus.floatingPanel {
     pathField = frame : pathRow {
       width: 100%
     }
-
-    cloneFields = frame {
-      width: 100%,
-      display: .none,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
-      },
-      children: [urlRow, destRow],
-
-      // The compact field shows the end of a long address, beside the caret.
-      urlRow = frame : inputRow {
-        width: 100%,
-
-        lbl {
-          contents: "Repo"
-        }
-
-        field {
-          val {
-            contents: "…example.com/fireside.git"
-          }
-        }
-      }
-
-      destRow = frame : inputRow {
-        width: 100%,
-
-        lbl {
-          contents: "Clone to"
-        }
-
-        @with-variant(inputFieldRest)
-        field {}
-      }
-    }
   }
 
   addBtn = frame : buttons.returnButton {
@@ -2669,21 +2410,50 @@ export projectsAddClone = frame : projectsAddPanel {
   top: 1144px,
 
   form {
+    overrides: [
+      remove(projectsAddPanel.form.pathField),
+      insert(cloneFields, after = projectsAddPanel.form.sourceSeg)
+    ],
+
     @with-variant(segments.segmentPairSecond)
     sourceSeg {}
-
-    pathField {
-      display: .none
-    }
-
-    cloneFields {
-      display: .visible
-    }
   }
 
   addBtn {
     label {
       contents: "Clone & Add"
+    }
+  }
+
+  cloneFields = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    children: [urlRow, destRow],
+
+    // The compact field shows the end of a long address, beside the caret.
+    urlRow = frame : inputRow {
+      width: 100%,
+
+      lbl {
+        contents: "Repo"
+      }
+
+      field {
+        val {
+          contents: "…example.com/fireside.git"
+        }
+      }
+    }
+
+    destRow = frame : inputRow {
+      width: 100%,
+
+      lbl {
+        contents: "Clone to"
+      }
+
+      @with-variant(inputFieldRest)
+      field {}
     }
   }
 }
@@ -2694,7 +2464,7 @@ export launchRailProjects = frame : launchRail {
   top: 1144px,
   overrides: [insert(projectMenu, after = launchPanel.startBtn)],
 
-  @with-variant(selectFieldOpen)
+  @with-variant(railProjectOpen)
   projectField {}
 
   projectMenu = frame : choiceMenu {
@@ -2778,33 +2548,17 @@ export launchRailProjects = frame : launchRail {
 }
 
 // Bot + adds the Bot identity and the three-way selector. The panel, divider, Agent controls and CTA are inherited.
-@variants(botAddAgent, botAddTerminal)
-export botAddPopover = frame : launchPanel {
-  doc: "Bot + opens in this Bot’s directory. Bot Chat needs only the Bot context and Start Chat. Return starts.",
-  left: 40px,
+@variants(botAddPopover, botAddTerminal)
+export botAddAgent = frame : launchPanel {
+  doc: "Switching to Agent reveals the exact same unified Agent grid, Mode, Model, and Effort strip in the Bot's folder.",
+  left: 644px,
   top: 1760px,
   overrides: [
-    insert(botContext, after = launchPanel.contextBar),
-    insert(modeSeg, after = launchPanel.targetSeg)
+    remove(launchPanel.contextBar),
+    insert(botContext, after = menus.floatingPanel.panel),
+    remove(launchPanel.targetSeg),
+    insert(modeSeg, after = launchPanel.divider)
   ],
-
-  contextBar {
-    display: .none
-  }
-
-  targetSeg {
-    display: .none
-  }
-
-  settings {
-    display: .none
-  }
-
-  startBtn {
-    label {
-      contents: "Start Chat"
-    }
-  }
 
   botContext = frame {
     meta: {directory: "Current Bot folder", editable: .false, scope: "bot"},
@@ -2843,7 +2597,7 @@ export botAddPopover = frame : launchPanel {
     }
   }
 
-  modeSeg = frame : segments.segmentTriple {
+  modeSeg = frame : segments.segmentTripleSecond {
     width: 100%,
 
     first {
@@ -2881,38 +2635,30 @@ export botAddPopover = frame : launchPanel {
   }
 }
 
-export botAddAgent = frame : botAddPopover {
-  doc: "Switching to Agent reveals the exact same unified Agent grid, Mode, Model, and Effort strip in the Bot's folder.",
-  left: 644px,
+export botAddPopover = frame : botAddAgent {
+  doc: "Bot + opens in this Bot’s directory. Bot Chat needs only the Bot context and Start Chat. Return starts.",
+  left: 40px,
   top: 1760px,
+  overrides: [remove(launchPanel.settings)],
 
-  @with-variant(segments.segmentTripleSecond)
+  @with-variant(segments.segmentTriple)
   modeSeg {}
 
   startBtn {
     label {
-      contents: "Start"
+      contents: "Start Chat"
     }
-  }
-
-  settings {
-    display: .visible
   }
 }
 
-export botAddTerminal = frame : botAddPopover {
+export botAddTerminal = frame : botAddAgent {
   doc: "Terminal starts in this Bot’s directory. No worktree selection or Agent settings.",
   left: 2484px,
   top: 1760px,
+  overrides: [remove(launchPanel.settings)],
 
   @with-variant(segments.segmentTripleThird)
   modeSeg {}
-
-  startBtn {
-    label {
-      contents: "Start"
-    }
-  }
 }
 
 export botAddAgentPicker = frame : agentPickerModal {
@@ -2988,6 +2734,33 @@ export rowLaunchStates = frame {
   }
 }
 
+// The picture a Bot got in Bot Avatar, in place of the mark.
+avatarMascot = frame {
+  left: 2192px,
+  top: 4972px,
+  width: l.size.avatar,
+  height: l.size.avatar,
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: l.radius.avatar,
+  overflow: .clip,
+  children: image,
+
+  image = asset {
+    width: 100%,
+    height: 100%,
+    contents: mascotF1
+  }
+}
+
+// Why the last attempt failed.
+export dialogProblem = text : t.caption {
+  meta: {lineLimit: 4},
+  left: 2192px,
+  top: 5040px,
+  fill: c.accent.error,
+  contents: "Couldn’t create the Bot"
+}
+
 // BotPanels.swift#BotFields. The same editable field group is used by the dialog and the compact rail.
 // Native EntryField's inner glassInput uses 12 pt. At small sizes the design's
 // PingFang SC needs Medium / Semibold for the optical weight of SF Regular / Medium.
@@ -3050,7 +2823,7 @@ botFields = frame {
       height: l.size.icon-button,
       layout: {stack: {align-items: .center, item-gap: 4px}},
       padding: [0px, 4px],
-      children: [surface, picture, mascot, chev],
+      children: [surface, picture, chev],
 
       surface = frame : glass.fieldLens {
         left: 0px,
@@ -3074,22 +2847,6 @@ botFields = frame {
           height: 100%,
           fill: c.ink.secondary,
           contents: botIcon
-        }
-      }
-
-      mascot = frame {
-        width: l.size.avatar,
-        height: l.size.avatar,
-        display: .none,
-        border: {color: c.border.strong, width: l.size.hairline},
-        corner-radius: l.radius.avatar,
-        overflow: .clip,
-        children: image,
-
-        image = asset {
-          width: 100%,
-          height: 100%,
-          contents: mascotF1
         }
       }
 
@@ -3208,10 +2965,7 @@ export createBotModal = frame : dialogPanel {
   },
   left: 40px,
   top: 2320px,
-  overrides: [
-    insert(form, after = dialogPanel.heading),
-    insert(problem, after = form)
-  ],
+  overrides: [insert(form, after = dialogPanel.heading)],
 
   panel {
     fill[0].opacity: 0.72
@@ -3226,14 +2980,6 @@ export createBotModal = frame : dialogPanel {
 
   form = frame : botFields {
     width: 100%
-  }
-
-  problem = text : t.caption {
-    meta: {lineLimit: 4},
-    width: 100%,
-    display: .none,
-    fill: c.accent.error,
-    contents: "Couldn’t create the Bot"
   }
 
   actions {
@@ -3283,7 +3029,7 @@ export createBotHosts = frame : createBotModal {
       fill[0].opacity: 0.72
     }
 
-    @with-variant(choiceRowSelected)
+    @with-variant(choiceRowSelectedNote)
     local {
       lbl {
         font-style: "Semibold"
@@ -3299,10 +3045,8 @@ export createBotHosts = frame : createBotModal {
         opacity: 0.45
       }
 
-      trail {
-        note {
-          contents: "Offline"
-        }
+      note {
+        contents: "Offline"
       }
     }
   }
@@ -3395,9 +3139,7 @@ export createBotNoEffort = frame : createBotAgent {
   form {
     settings {
       config {
-        effortRow {
-          display: .none
-        }
+        overrides: [remove(agentSettings.config.effortRow)],
 
         modelRow {
           field {
@@ -3457,18 +3199,17 @@ export createBotDressed = frame : createBotAgent {
   form {
     nameField {
       avatarBtn {
-        mascot {
-          display: .visible,
-
-          image {
-            contents: dressedF1
-          }
-        }
-
-        picture {
-          display: .none
-        }
+        overrides: [
+          remove(botFields.nameField.avatarBtn.picture),
+          insert(mascot, after = botFields.nameField.avatarBtn.surface)
+        ]
       }
+    }
+  }
+
+  mascot = frame : avatarMascot {
+    image {
+      contents: dressedF1
     }
   }
 }
@@ -3548,16 +3289,15 @@ export createBotWithAvatar = frame : createBotNamed {
   form {
     nameField {
       avatarBtn {
-        picture {
-          display: .none
-        }
-
-        mascot {
-          display: .visible
-        }
+        overrides: [
+          remove(botFields.nameField.avatarBtn.picture),
+          insert(mascot, after = botFields.nameField.avatarBtn.surface)
+        ]
       }
     }
   }
+
+  mascot = frame : avatarMascot {}
 }
 
 export createBotBusy = frame : createBotNamed {
@@ -3590,9 +3330,10 @@ export createBotFailed = frame : createBotNamed {
   doc: "A failed attempt keeps the draft. Show the returned problem above the actions.",
   left: 3308px,
   top: 3120px,
+  overrides: [insert(problem, after = createBotModal.form)],
 
-  problem {
-    display: .visible
+  problem = text : dialogProblem {
+    width: 100%
   }
 }
 
@@ -3607,10 +3348,7 @@ export addProjectModal = frame : dialogPanel {
   },
   left: 40px,
   top: 2720px,
-  overrides: [
-    insert(form, after = dialogPanel.heading),
-    insert(status, after = form)
-  ],
+  overrides: [insert(form, after = dialogPanel.heading)],
 
   heading {
     title {
@@ -3621,7 +3359,7 @@ export addProjectModal = frame : dialogPanel {
   form = frame {
     width: 100%,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-    children: [hostField, sourceSeg, urlField, pathField],
+    children: [hostField, sourceSeg, pathField],
 
     hostField = frame : hostRow {
       width: 100%,
@@ -3644,56 +3382,9 @@ export addProjectModal = frame : dialogPanel {
       }
     }
 
-    urlField = frame : inputRow {
-      width: 100%,
-      display: .none,
-      layout.grid.columns: [72px, 1fr],
-
-      lbl {
-        contents: "Repository"
-      }
-
-      field {
-        val {
-          contents: "https://git.example.com/fireside.git"
-        }
-      }
-    }
-
     pathField = frame : pathRow {
       width: 100%,
       layout.grid.columns: [72px, 1fr, .auto]
-    }
-  }
-
-  status = frame {
-    width: 100%,
-    display: .none,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-    children: [line, track],
-
-    line = frame {
-      width: 100%,
-      height: 16px,
-      layout: {grid: {columns: 1fr, rows: 1fr, align-items: .center}},
-      children: message,
-
-      message = text : t.caption {
-        meta: {lineLimit: 1, truncation: "tail"},
-        contents: "Cloning to gpu-01"
-      }
-    }
-
-    // Orca answers once the clone is done and reports no percentage, so this line is indeterminate.
-    track = frame {
-      width: 100%,
-      height: 4px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      children: bar,
-
-      bar = frame : files.fileLoadingBar {
-        width: 100%
-      }
     }
   }
 
@@ -3730,7 +3421,7 @@ export addProjectHosts = frame : addProjectModal {
     width: 272px,
     ignore-stack: .true,
 
-    @with-variant(choiceRowSelected)
+    @with-variant(choiceRowSelectedNote)
     local {}
   }
 }
@@ -3742,10 +3433,7 @@ export addProjectRemote = frame : addProjectModal {
 
   form {
     pathField {
-      browseBtn {
-        display: .none
-      }
-
+      overrides: [remove(pathRow.browseBtn)],
       layout.grid.columns: [72px, 1fr],
 
       field {
@@ -3779,6 +3467,8 @@ export addProjectClone = frame : addProjectModal {
   top: 2720px,
 
   form {
+    overrides: [insert(urlField, after = addProjectModal.form.sourceSeg)],
+
     @with-variant(segments.segmentPairSecond)
     sourceSeg {}
 
@@ -3790,10 +3480,6 @@ export addProjectClone = frame : addProjectModal {
         contents: "Clone to"
       }
     }
-
-    urlField {
-      display: .visible
-    }
   }
 
   actions {
@@ -3802,6 +3488,21 @@ export addProjectClone = frame : addProjectModal {
 
       label {
         contents: "Clone & Add"
+      }
+    }
+  }
+
+  urlField = frame : inputRow {
+    width: 100%,
+    layout.grid.columns: [72px, 1fr],
+
+    lbl {
+      contents: "Repository"
+    }
+
+    field {
+      val {
+        contents: "https://git.example.com/fireside.git"
       }
     }
   }
@@ -3815,10 +3516,7 @@ export addProjectCloneRemote = frame : addProjectClone {
 
   form {
     pathField {
-      browseBtn {
-        display: .none
-      }
-
+      overrides: [remove(pathRow.browseBtn)],
       layout.grid.columns: [72px, 1fr],
 
       field {
@@ -3845,10 +3543,32 @@ export addProjectCloneRemote = frame : addProjectClone {
   }
 }
 
+// What a clone is doing, or why it stopped.
+cloneStatus = frame {
+  left: 2192px,
+  top: 5108px,
+  width: 352px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  children: line,
+
+  line = frame {
+    width: 100%,
+    height: 16px,
+    layout: {grid: {columns: 1fr, rows: 1fr, align-items: .center}},
+    children: message,
+
+    message = text : t.caption {
+      meta: {lineLimit: 1, truncation: "tail"},
+      contents: "Cloning to gpu-01"
+    }
+  }
+}
+
 export addProjectCloning = frame : addProjectCloneRemote {
   doc: "Fields lock while cloning. The line shows activity without a percentage. Cancel stops the clone and removes the partial folder.",
   left: 40px,
   top: 3120px,
+  overrides: [insert(status, after = addProjectModal.form)],
 
   actions {
     @with-variant(buttons.disabledButton)
@@ -3864,8 +3584,21 @@ export addProjectCloning = frame : addProjectCloneRemote {
     opacity: 0.72
   }
 
-  status {
-    display: .visible
+  status = frame : cloneStatus {
+    width: 100%,
+    overrides: [insert(track, after = cloneStatus.line)],
+
+    // Orca answers once the clone is done and reports no percentage, so this line is indeterminate.
+    track = frame {
+      width: 100%,
+      height: 4px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      children: bar,
+
+      bar = frame : files.fileLoadingBar {
+        width: 100%
+      }
+    }
   }
 }
 
@@ -3873,20 +3606,17 @@ export addProjectCloneFailed = frame : addProjectCloneRemote {
   doc: "Say which host refused. Keep every field for a retry.",
   left: 504px,
   top: 3120px,
+  overrides: [insert(status, after = addProjectModal.form)],
 
-  status {
+  status = frame : cloneStatus {
+    width: 100%,
+
     line {
       message {
         fill[0].color: c.accent.error,
         contents: "gpu-01 can’t access this repository"
       }
     }
-
-    track {
-      display: .none
-    }
-
-    display: .visible
   }
 
   actions {
@@ -3946,8 +3676,7 @@ export botCreatePanel = frame : menus.floatingPanel {
   overrides: [
     insert(kindSeg, after = menus.floatingPanel.panel),
     insert(form, after = kindSeg),
-    insert(bots, after = form),
-    insert(createBtn, after = bots)
+    insert(createBtn, after = form)
   ],
 
   kindSeg = frame : segments.segmentPair {
@@ -4032,6 +3761,39 @@ export botCreatePanel = frame : menus.floatingPanel {
         }
       }
 
+      layout.stack.item-gap: 4px
+    }
+  }
+
+  createBtn = frame : buttons.disabledButton {
+    width: 100%,
+
+    label {
+      contents: "Create Bot",
+      font-style: "Semibold"
+    }
+  }
+}
+
+export botCreateAgent = frame : botCreatePanel {
+  doc: "The rail uses the same Bot fields. A valid draft shows the Return hint.",
+  left: 3692px,
+  top: 1760px,
+
+  @with-variant(buttons.returnButton)
+  createBtn {}
+
+  @with-variant(botFieldsAgent)
+  form {
+    nameField {
+      field {
+        val {
+          contents: "release-notes"
+        }
+      }
+    }
+
+    settings {
       config {
         modelRow {
           layout.grid.columns: [48px, 1fr]
@@ -4047,15 +3809,38 @@ export botCreatePanel = frame : menus.floatingPanel {
 
         layout.stack.item-gap: 4px
       }
+    }
+  }
+}
 
-      layout.stack.item-gap: 4px
+export botCreateChats = frame : botCreatePanel {
+  doc: "Return or a click starts a chat with that Bot on its own host.",
+  left: 4296px,
+  top: 1760px,
+  overrides: [
+    remove(botCreatePanel.form),
+    remove(botCreatePanel.createBtn),
+    insert(bots, after = botCreatePanel.kindSeg)
+  ],
+
+  @with-variant(segments.segmentPairSecond)
+  kindSeg {
+    first {
+      txt {
+        font-style: "Medium"
+      }
+    }
+
+    second {
+      txt {
+        font-style: "Semibold"
+      }
     }
   }
 
   bots = frame {
     width: 100%,
     max-height: 320px,
-    display: .none,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
     overflow: .scroll,
     children: [forcass, firebuddy, puzle],
@@ -4067,14 +3852,12 @@ export botCreatePanel = frame : menus.floatingPanel {
         insert(hint, after = botRow.name)
       ],
 
-      highlight = frame : glass.rowSelection {
+      highlight = frame : choiceLens {
         left: 0px,
         top: 0px,
         width: 100%,
         height: 100%,
-        ignore-stack: .true,
-        fill[0].color: c.surface.lens-active,
-        filter[0].visible: .false
+        ignore-stack: .true
       }
 
       avatar {
@@ -4108,68 +3891,6 @@ export botCreatePanel = frame : menus.floatingPanel {
         contents: "puzle-bot"
       }
     }
-  }
-
-  createBtn = frame : buttons.disabledButton {
-    width: 100%,
-
-    label {
-      contents: "Create Bot",
-      font-style: "Semibold"
-    }
-  }
-}
-
-export botCreateAgent = frame : botCreatePanel {
-  doc: "The rail uses the same Bot fields. A valid draft shows the Return hint.",
-  left: 3692px,
-  top: 1760px,
-
-  @with-variant(buttons.returnButton)
-  createBtn {}
-
-  @with-variant(botFieldsAgent)
-  form {
-    nameField {
-      field {
-        val {
-          contents: "release-notes"
-        }
-      }
-    }
-  }
-}
-
-export botCreateChats = frame : botCreatePanel {
-  doc: "Return or a click starts a chat with that Bot on its own host.",
-  left: 4296px,
-  top: 1760px,
-
-  @with-variant(segments.segmentPairSecond)
-  kindSeg {
-    first {
-      txt {
-        font-style: "Medium"
-      }
-    }
-
-    second {
-      txt {
-        font-style: "Semibold"
-      }
-    }
-  }
-
-  form {
-    display: .none
-  }
-
-  createBtn {
-    display: .none
-  }
-
-  bots {
-    display: .visible
   }
 }
 
@@ -4272,28 +3993,23 @@ export sshHostPickerPopover = frame : menus.floatingPanel {
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
     children: [hostMatch1, hostMatch2, hostMatch3, hostMatch4],
 
-    hostMatch1 = frame : hostChoice {
+    hostMatch1 = frame : choiceRowActiveNote {
       width: 100%,
       height: l.size.row-h,
 
-      highlight {
-        display: .visible
-      }
-
       ico {
-        fill[0].color: c.ink.primary
+        fill[0].color: c.ink.primary,
+        contents: serverIcon
       }
 
       lbl {
         contents: "lab-1",
+        font-family: f.family.mono,
         font-style: "Bold"
       }
 
-      trail {
-        note {
-          fill[0].color: c.ink.on-glass,
-          contents: "Orca  ↩"
-        }
+      note {
+        contents: "Orca  ↩"
       }
     }
 
@@ -4309,10 +4025,8 @@ export sshHostPickerPopover = frame : menus.floatingPanel {
         font-family: f.family.ui
       }
 
-      trail {
-        note {
-          contents: "This Mac"
-        }
+      note {
+        contents: "This Mac"
       }
     }
 
@@ -4327,10 +4041,8 @@ export sshHostPickerPopover = frame : menus.floatingPanel {
         contents: "jump"
       }
 
-      trail {
-        note {
-          contents: "SSH"
-        }
+      note {
+        contents: "SSH"
       }
     }
   }
@@ -4374,9 +4086,7 @@ export sshHostPickerRest = frame : sshHostPickerPopover {
     }
 
     queryCluster {
-      caret {
-        display: .none
-      }
+      overrides: [remove(searchField.queryCluster.caret)]
     }
   }
 }

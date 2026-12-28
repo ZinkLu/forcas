@@ -697,7 +697,7 @@ export sidebarProjects = frame {
           },
           children: [wtCap, sessClaude, sessCodex, sessSwiftTest],
 
-          wtCap = frame : subrows.worktreeRailCap {
+          wtCap = frame : subrows.worktreeRailCapPlain {
             width: 100%
           }
 
@@ -908,13 +908,10 @@ export sidebarProjectsHierarchy = frame : sidebarProjects {
   top: 416px,
 
   navScroll {
-    projPuzle {
-      display: .none
-    }
-
-    projOrca {
-      display: .none
-    }
+    overrides: [
+      remove(sidebarProjects.navScroll.projPuzle),
+      remove(sidebarProjects.navScroll.projOrca)
+    ],
 
     projFireside {
       overrides: [
@@ -926,6 +923,12 @@ export sidebarProjectsHierarchy = frame : sidebarProjects {
 
       wtGroupGlass {
         rowsCol {
+          overrides: [
+            remove(
+              sidebarProjects.navScroll.projFireside.wtGroupGlass.rowsCol.sessVite
+            )
+          ],
+
           wtCap {
             wtIco {
               fill[0].color: colorTokens.accent.wt-rail-1-line,
@@ -935,10 +938,6 @@ export sidebarProjectsHierarchy = frame : sidebarProjects {
             wtName {
               contents: "main"
             }
-          }
-
-          sessVite {
-            display: .none
           }
         }
 
@@ -982,12 +981,11 @@ export sidebarProjectsHierarchy = frame : sidebarProjects {
             insert(
               wtChildTests,
               after = sidebarProjects.navScroll.projForcas.wtGroupNotch.rowsCol.sessNotch
+            ),
+            remove(
+              sidebarProjects.navScroll.projForcas.wtGroupNotch.rowsCol.sessXcode
             )
-          ],
-
-          sessXcode {
-            display: .none
-          }
+          ]
         }
       }
 
@@ -1002,13 +1000,14 @@ export sidebarProjectsHierarchy = frame : sidebarProjects {
 
       wtGroupMain {
         rowsCol {
-          sessSwiftTest {
-            display: .none
-          }
-
-          sessCodex {
-            display: .none
-          }
+          overrides: [
+            remove(
+              sidebarProjects.navScroll.projForcas.wtGroupMain.rowsCol.sessSwiftTest
+            ),
+            remove(
+              sidebarProjects.navScroll.projForcas.wtGroupMain.rowsCol.sessCodex
+            )
+          ]
         }
       }
     }
@@ -1140,13 +1139,7 @@ export sidebarProjectsHierarchy = frame : sidebarProjects {
       children: [wtCap, sessLocal],
 
       wtCap = frame : subrows.worktreeRailCap {
-        width: 100%,
-
-        trailingCluster {
-          overrides: [insert(host, after = .nil)]
-        }
-
-        host = frame : subrows.hostTag {}
+        width: 100%
       }
 
       sessLocal = frame : subrows.projectSessionRowTermActive {
@@ -1164,7 +1157,7 @@ export sidebarProjectsHierarchy = frame : sidebarProjects {
   }
 }
 
-@variants(emptyHost, sidebarHostIdle, sidebarHostsReorder)
+@variants(emptyHost, sidebarTerminalsSingle, sidebarHostsReorder)
 export sidebarTerminals = frame {
   left: 1440px,
   top: 416px,
@@ -1380,12 +1373,36 @@ emptyHost = frame : sidebarTerminals {
 
   navScroll {
     hostLocal {
-      termsRailWrap {
-        display: .none
-      }
+      overrides: [remove(sidebarTerminals.navScroll.hostLocal.termsRailWrap)],
 
       hostRow {
         opacity: 0.72
+      }
+    }
+  }
+}
+
+// One host with one terminal.
+@variants(sidebarHostIdle)
+export sidebarTerminalsSingle = frame : sidebarTerminals {
+  left: 3680px,
+  top: 1200px,
+
+  navScroll {
+    overrides: [
+      remove(sidebarTerminals.navScroll.hostLocal),
+      remove(sidebarTerminals.navScroll.hostJump)
+    ],
+
+    hostRemote {
+      termsRailWrap {
+        termsRail {
+          overrides: [
+            remove(
+              sidebarTerminals.navScroll.hostRemote.termsRailWrap.termsRail.termGpu
+            )
+          ]
+        }
       }
     }
   }
@@ -1451,9 +1468,7 @@ export sidebarBotsMainChat = frame : sidebarBots {
       chatsRailWrap {
         chatsRail {
           chat1 {
-            selection {
-              display: .none
-            }
+            overrides: [remove(subrows.botChatRowSelected.selection)]
           }
         }
       }
@@ -1627,21 +1642,12 @@ botSidebarSample = frame {
     height: 100%,
 
     navScroll {
-      botFirebuddy {
-        display: .none
-      }
-
-      botPuzle {
-        display: .none
-      }
-
-      botOps {
-        display: .none
-      }
-
-      botReviewer {
-        display: .none
-      }
+      overrides: [
+        remove(sidebarBots.navScroll.botFirebuddy),
+        remove(sidebarBots.navScroll.botPuzle),
+        remove(sidebarBots.navScroll.botOps),
+        remove(sidebarBots.navScroll.botReviewer)
+      ]
     }
   }
 }
@@ -1702,12 +1708,9 @@ export sidebarBotsReorder = frame : sidebarBots {
     overrides: [
       insert(lifted, after = sidebarBots.navScroll.botReviewer),
       insert(pointer, after = lifted),
-      insert(slot, after = sidebarBots.navScroll.botFirebuddy)
-    ],
-
-    botForcass {
-      display: .none
-    }
+      insert(slot, after = sidebarBots.navScroll.botFirebuddy),
+      remove(sidebarBots.navScroll.botForcass)
+    ]
   }
 
   slot = frame : rows.reorderDropSlot {
@@ -1748,12 +1751,9 @@ export sidebarProjectsReorder = frame : sidebarProjects {
     overrides: [
       insert(slot, after = sidebarProjects.navScroll.projFireside),
       insert(lifted, after = sidebarProjects.navScroll.projPuzle),
-      insert(pointer, after = lifted)
-    ],
-
-    projForcas {
-      display: .none
-    }
+      insert(pointer, after = lifted),
+      remove(sidebarProjects.navScroll.projForcas)
+    ]
   }
 
   slot = frame : rows.reorderDropSlot {
@@ -1798,12 +1798,9 @@ export sidebarWorktreesReorder = frame : sidebarProjects {
 
     projForcas {
       overrides: [
-        insert(slot, after = sidebarProjects.navScroll.projForcas.projRow)
-      ],
-
-      wtGroupNotch {
-        display: .none
-      }
+        insert(slot, after = sidebarProjects.navScroll.projForcas.projRow),
+        remove(sidebarProjects.navScroll.projForcas.wtGroupNotch)
+      ]
     }
   }
 
@@ -1833,7 +1830,7 @@ export sidebarWorktreesReorder = frame : sidebarProjects {
       overrides: [insert(host, after = .nil)]
     }
 
-    host = frame : subrows.hostTagRemote {}
+    host = frame : subrows.worktreeHostRemote {}
 
     wtName {
       contents: "feat/notch"
@@ -1862,12 +1859,9 @@ export sidebarHostsReorder = frame : sidebarTerminals {
     overrides: [
       insert(lifted, after = sidebarTerminals.navScroll.hostJump),
       insert(pointer, after = lifted),
-      insert(slot, after = sidebarTerminals.navScroll.hostLocal)
-    ],
-
-    hostRemote {
-      display: .none
-    }
+      insert(slot, after = sidebarTerminals.navScroll.hostLocal),
+      remove(sidebarTerminals.navScroll.hostRemote)
+    ]
   }
 
   slot = frame : rows.reorderDropSlot {
@@ -2007,20 +2001,13 @@ export rowContextPopover = frame : menus.contextMenu {
 }
 
 export botChatContext = frame : rowContextPopover {
+  overrides: [
+    remove(rowContextPopover.menuMainChat),
+    remove(rowContextPopover.menuEditAvatar),
+    remove(rowContextPopover.deleteBot)
+  ],
   left: 360px,
   top: 248px,
-
-  menuMainChat {
-    display: .none
-  }
-
-  menuEditAvatar {
-    display: .none
-  }
-
-  deleteBot {
-    display: .none
-  }
 
   closeSession {
     display: .visible
@@ -2029,22 +2016,15 @@ export botChatContext = frame : rowContextPopover {
 
 @variants(worktreeContext)
 projectContext = frame : rowContextPopover {
+  overrides: [
+    remove(rowContextPopover.menuMainChat),
+    remove(rowContextPopover.menuEditAvatar),
+    remove(rowContextPopover.deleteBot)
+  ],
   left: 624px,
   top: 40px,
 
-  menuMainChat {
-    display: .none
-  }
-
-  menuEditAvatar {
-    display: .none
-  }
-
   separator {
-    display: .none
-  }
-
-  deleteBot {
     display: .none
   }
 
@@ -2065,9 +2045,7 @@ export worktreeContext = frame : projectContext {
   top: 40px,
 
   menuNewChat {
-    lens {
-      display: .none
-    }
+    overrides: [remove(menus.menuRowActive.lens)]
   }
 }
 
@@ -2103,29 +2081,20 @@ worktreeTerminalContext = frame : worktreeContext {
 
 @variants(terminalContext)
 hostContext = frame : rowContextPopover {
+  overrides: [
+    remove(rowContextPopover.menuMainChat),
+    remove(rowContextPopover.menuEditAvatar),
+    remove(rowContextPopover.deleteBot)
+  ],
   left: 1904px,
   top: 40px,
-
-  menuMainChat {
-    display: .none
-  }
-
-  menuEditAvatar {
-    display: .none
-  }
 
   separator {
     display: .none
   }
 
-  deleteBot {
-    display: .none
-  }
-
   menuNewChat {
-    lens {
-      display: .none
-    }
+    overrides: [remove(menus.menuRowActive.lens)],
 
     label {
       contents: "New Terminal"
@@ -2159,17 +2128,13 @@ export sidebarProjectIdle = frame : sidebarProjects {
   top: 2832px,
 
   navScroll {
-    projFireside {
-      display: .none
-    }
+    overrides: [remove(sidebarProjects.navScroll.projFireside)],
 
     projForcas {
       wtGroupNotch {
         rowsCol {
           sessNotch {
-            statusWrap {
-              display: .none
-            }
+            overrides: [remove(subrows.projectSessionRow.statusWrap)]
           }
         }
       }
@@ -2180,27 +2145,21 @@ export sidebarProjectIdle = frame : sidebarProjects {
             insert(
               focusedTerminal,
               after = sidebarProjects.navScroll.projForcas.wtGroupMain.rowsCol.sessCodex
+            ),
+            remove(
+              sidebarProjects.navScroll.projForcas.wtGroupMain.rowsCol.sessSwiftTest
             )
           ],
 
-          sessSwiftTest {
-            display: .none
-          }
-
           sessCodex {
-            statusWrap {
-              display: .none
-            }
+            overrides: [remove(subrows.projectSessionRow.statusWrap)]
           }
 
           sessClaude {
-            statusWrap {
-              display: .none
-            }
-
-            selection {
-              display: .none
-            }
+            overrides: [
+              remove(subrows.projectSessionRow.statusWrap),
+              remove(subrows.projectSessionRowSelected.selection)
+            ]
           }
         }
       }
@@ -2216,7 +2175,7 @@ export sidebarProjectIdle = frame : sidebarProjects {
 }
 
 @variants(sidebarHostRunning)
-export sidebarHostIdle = frame : sidebarTerminals {
+export sidebarHostIdle = frame : sidebarTerminalsSingle {
   left: 1440px,
   top: 2832px,
 
@@ -2224,11 +2183,12 @@ export sidebarHostIdle = frame : sidebarTerminals {
     hostRemote {
       termsRailWrap {
         termsRail {
-          overrides: [insert(focusedTerminal, after = .nil)],
-
-          termHtop {
-            display: .none
-          }
+          overrides: [
+            insert(focusedTerminal, after = .nil),
+            remove(
+              sidebarTerminals.navScroll.hostRemote.termsRailWrap.termsRail.termHtop
+            )
+          ]
         }
       }
     }

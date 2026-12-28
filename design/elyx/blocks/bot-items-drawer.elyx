@@ -74,13 +74,10 @@ export itemMarkProgress = frame : itemMark {
 }
 
 export itemMarkWaiting = frame : itemMark {
+  overrides: [remove(itemMark.dot)],
   meta: {label: "Waiting", wire: "waiting"},
   left: 120px,
   top: 40px,
-
-  dot {
-    display: .none
-  }
 
   glyph {
     display: .visible
@@ -103,13 +100,10 @@ export itemMarkPlanned = frame : itemMark {
 }
 
 export itemMarkDone = frame : itemMark {
+  overrides: [remove(itemMark.dot)],
   meta: {label: "Done", wire: "done"},
   left: 200px,
   top: 40px,
-
-  dot {
-    display: .none
-  }
 
   glyph {
     display: .visible,
@@ -118,13 +112,10 @@ export itemMarkDone = frame : itemMark {
 }
 
 export itemMarkCancelled = frame : itemMark {
+  overrides: [remove(itemMark.dot)],
   meta: {label: "Canceled", wire: "canceled"},
   left: 240px,
   top: 40px,
-
-  dot {
-    display: .none
-  }
 
   glyph {
     display: .visible,
@@ -380,26 +371,21 @@ export itemSectionHeaderCollapsed = frame : itemSectionHeader {
 }
 
 export itemSectionHeaderNeedsYou = frame : itemSectionHeader {
+  overrides: [remove(itemSectionHeader.chevron)],
   left: 1040px,
   top: 152px,
 
   heading {
+    overrides: [remove(itemSectionHeader.heading.count)],
+
     title {
       fill[0].color: c.ink.primary,
       contents: "Needs You"
     }
 
-    count {
-      display: .none
-    }
-
     countPill {
       display: .visible
     }
-  }
-
-  chevron {
-    display: .none
   }
 }
 
@@ -538,6 +524,8 @@ export itemCardNeedsYouHover = frame : itemCardNeedsYou {
 
   topRow {
     trailing {
+      overrides: [remove(itemCardNeedsYou.topRow.trailing.age)],
+
       moreBtn {
         fill[0].color: c.surface.shell-hover,
 
@@ -546,10 +534,6 @@ export itemCardNeedsYouHover = frame : itemCardNeedsYou {
         }
 
         display: .visible
-      }
-
-      age {
-        display: .none
       }
     }
   }
@@ -702,9 +686,7 @@ export itemRowHover = frame : itemRow {
 
   words {
     head {
-      age {
-        display: .none
-      }
+      overrides: [remove(itemRow.words.head.age)],
 
       title {
         contents: "Keep the transcript in place after resume",
@@ -784,9 +766,7 @@ export itemRowWaiting = frame : itemRow {
 
   words {
     meta {
-      number {
-        display: .none
-      }
+      overrides: [remove(itemRow.words.meta.number)],
 
       prChip {
         label {
@@ -822,9 +802,7 @@ export itemRowPlanned = frame : itemRow {
   top: 368px,
 
   words {
-    meta {
-      display: .none
-    }
+    overrides: [remove(itemRow.words.meta)],
 
     head {
       age {
@@ -885,6 +863,8 @@ export itemRowCancelled = frame : itemRow {
   top: 368px,
 
   words {
+    overrides: [remove(itemRow.words.meta)],
+
     head {
       title {
         fill[0].color: c.ink.secondary,
@@ -895,10 +875,6 @@ export itemRowCancelled = frame : itemRow {
       age {
         contents: "4d"
       }
-    }
-
-    meta {
-      display: .none
     }
   }
 
@@ -1243,9 +1219,7 @@ export rightDrawerItems = frame {
 
         words {
           meta {
-            prChip {
-              display: .none
-            }
+            overrides: [remove(itemRow.words.meta.prChip)],
 
             number {
               contents: "#15"
@@ -1442,9 +1416,7 @@ export rightDrawerItemsEmpty = frame : rightDrawerItems {
 
   filter {
     openTab {
-      count {
-        display: .none
-      }
+      overrides: [remove(itemFilter.openTab.count)]
     }
   }
 
@@ -1481,9 +1453,7 @@ export rightDrawerItemsSearch = frame : rightDrawerItems {
   }
 
   itemsHeader {
-    tabs {
-      display: .none
-    }
+    overrides: [remove(rightDrawerItems.itemsHeader.tabs)],
 
     searchBtn {
       glyph {

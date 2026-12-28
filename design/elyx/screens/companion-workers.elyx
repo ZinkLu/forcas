@@ -139,11 +139,8 @@ export companionWorkers = frame : main.companionChat {
   }
 
   reply = frame : messages.assistantMessageRow {
+    overrides: [remove(messages.assistantMessageRow.detail)],
     width: 564px,
-
-    detail {
-      display: .none
-    }
 
     summary {
       contents: "Mira is testing scroll restoration. Atlas and Reed are checking timing and focus."
@@ -178,9 +175,7 @@ export companionWorkersOpen = frame : companionWorkers {
 
     leo {
       status {
-        note {
-          display: .none
-        }
+        overrides: [remove(workers.workerItem.status.note)]
       }
 
       agent {
@@ -250,9 +245,7 @@ export companionWorkerView = frame : main.companionChat {
 
     bubble {
       header {
-        chev {
-          display: .none
-        }
+        overrides: [remove(messages.workerCallbackRow.bubble.header.chev)],
 
         sender {
           contents: "forcass"
@@ -862,9 +855,7 @@ export companionMiraApproval = frame : companionWorkerView {
 
     sheetTopBar {
       actionCluster {
-        workersTrigger {
-          display: .none
-        }
+        overrides: [remove(headers.hdr.headerActions.workersTrigger)]
       }
 
       titleCluster {
@@ -903,13 +894,10 @@ export companionMiraApproval = frame : companionWorkerView {
 
     footer {
       actions {
-        always {
-          display: .none
-        }
-
-        never {
-          display: .none
-        }
+        overrides: [
+          remove(cards.approvalCard.always),
+          remove(cards.approvalCard.never)
+        ]
       }
     }
 
@@ -983,9 +971,7 @@ export companionIrisQuestion = frame : companionWorkerView {
 
     sheetTopBar {
       actionCluster {
-        workersTrigger {
-          display: .none
-        }
+        overrides: [remove(headers.hdr.headerActions.workersTrigger)]
       }
 
       titleCluster {
@@ -1010,13 +996,10 @@ export companionIrisQuestion = frame : companionWorkerView {
 
     footer {
       actions {
-        back {
-          display: .none
-        }
-
-        skip {
-          display: .none
-        }
+        overrides: [
+          remove(cards.decisionCard.footer.actions.back),
+          remove(cards.decisionCard.footer.actions.skip)
+        ]
       }
 
       hint {

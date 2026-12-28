@@ -51,9 +51,7 @@ export botRowContextEditDelete = frame : main.companionMain {
     }
 
     menuNewChat {
-      lens {
-        display: .none
-      }
+      overrides: [remove(deletion.menus.menuRowActive.lens)]
     }
 
     highlight = frame : glass.rowSelection {

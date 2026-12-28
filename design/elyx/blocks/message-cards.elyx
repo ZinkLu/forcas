@@ -703,9 +703,7 @@ export forkedFromDivider = frame : harnessSwitchedDivider {
   top: 288px,
 
   mark {
-    agent {
-      display: .none
-    }
+    overrides: [remove(harnessSwitchedDivider.mark.agent)],
 
     lbl {
       contents: "Forked from Scroll restoration"
@@ -720,9 +718,7 @@ export contextClearedDivider = frame : harnessSwitchedDivider {
   top: 368px,
 
   mark {
-    agent {
-      display: .none
-    }
+    overrides: [remove(harnessSwitchedDivider.mark.agent)],
 
     lbl {
       contents: "Context cleared"
@@ -911,9 +907,7 @@ export usageLimitCard = frame : recoveryCard {
   overrides: [insert(lead, after = .nil), remove(recoveryCard.aIco)],
 
   uActions {
-    handoffBtn {
-      display: .none
-    }
+    overrides: [remove(recoveryCard.uActions.handoffBtn)],
 
     switchBtn {
       label {
@@ -1114,9 +1108,7 @@ export automationBlockedCard = frame : failureRecoveryCard {
   top: 1360px,
 
   uActions {
-    switchBtn {
-      display: .none
-    }
+    overrides: [remove(recoveryCard.uActions.switchBtn)],
 
     handoffBtn {
       display: .visible
@@ -1422,6 +1414,8 @@ export workerCallbackBlocked = frame : workerCallbackRow {
   top: 392px,
 
   bubble {
+    overrides: [remove(workerCallbackRow.bubble.attachment)],
+
     header {
       outcome {
         fill[0].color: c.accent.error-soft,
@@ -1439,10 +1433,6 @@ export workerCallbackBlocked = frame : workerCallbackRow {
       source {
         contents: "Report · #2"
       }
-    }
-
-    attachment {
-      display: .none
     }
 
     result {
@@ -1475,20 +1465,15 @@ export agentMailRow = frame : workerCallbackRow {
   top: 536px,
 
   bubble {
-    header {
-      outcome {
-        display: .none
-      }
+    overrides: [remove(workerCallbackRow.bubble.attachment)],
 
+    header {
+      overrides: [remove(workerCallbackRow.bubble.header.outcome)],
       layout.grid.columns: [12px, .auto, 1fr, 12px],
 
       source {
         contents: "Agent mail"
       }
-    }
-
-    attachment {
-      display: .none
     }
 
     result {
@@ -1923,9 +1908,7 @@ export streamingTextReduced = frame : streamingTextLiquidInk {
   top: 872px,
 
   activeRevealLine {
-    capillaryTip {
-      display: .none
-    }
+    overrides: [remove(streamingTextLiquidInk.activeRevealLine.capillaryTip)],
 
     settlingMid {
       opacity: 1
@@ -2695,11 +2678,8 @@ export dispatchCard = frame {
     }
 
     image = frame : imageReference {
-      width: 100%,
-
-      others {
-        display: .none
-      }
+      overrides: [remove(imageReference.others)],
+      width: 100%
     }
   }
 }
@@ -2778,6 +2758,7 @@ export dispatchFollowUp = frame : dispatchCard {
 }
 
 export dispatchHandoff = frame : dispatchCard {
+  overrides: [remove(dispatchCard.progress)],
   meta: {
     card: "agent-handoff",
     launchId: "release-build",
@@ -2790,9 +2771,7 @@ export dispatchHandoff = frame : dispatchCard {
 
   header {
     live {
-      mark {
-        display: .none
-      }
+      overrides: [remove(dispatchCard.header.live.mark)],
 
       label {
         contents: "Unverifiable"
@@ -2808,16 +2787,13 @@ export dispatchHandoff = frame : dispatchCard {
     }
   }
 
-  progress {
-    display: .none
-  }
-
   task {
     contents: "Take over the release build on lab-1."
   }
 }
 
 export dispatchCompleted = frame : dispatchCard {
+  overrides: [remove(dispatchCard.progress)],
   meta: {
     card: "agent-start",
     dispatchId: "profile",
@@ -2828,15 +2804,9 @@ export dispatchCompleted = frame : dispatchCard {
   left: 2800px,
   top: 592px,
 
-  progress {
-    display: .none
-  }
-
   header {
     live {
-      mark {
-        display: .none
-      }
+      overrides: [remove(dispatchCard.header.live.mark)],
 
       label {
         contents: "Completed"
@@ -2859,9 +2829,7 @@ export dispatchFailed = frame : dispatchCard {
 
   header {
     live {
-      mark {
-        display: .none
-      }
+      overrides: [remove(dispatchCard.header.live.mark)],
 
       label {
         contents: "Failed"
@@ -2899,9 +2867,7 @@ export dispatchStopped = frame : dispatchCard {
 
   header {
     live {
-      mark {
-        display: .none
-      }
+      overrides: [remove(dispatchCard.header.live.mark)],
 
       label {
         contents: "Stopped"
@@ -3018,6 +2984,7 @@ export dispatchGroup = frame : dispatchCard {
 }
 
 export dispatchExpanded = frame : dispatchCard {
+  overrides: [remove(dispatchCard.task)],
   meta: {
     card: "agent-start",
     dispatchId: "profile",
@@ -3028,10 +2995,6 @@ export dispatchExpanded = frame : dispatchCard {
   },
   left: 2800px,
   top: 1432px,
-
-  task {
-    display: .none
-  }
 
   header {
     disclosure {
@@ -3103,11 +3066,10 @@ export dispatchMailExpanded = frame : dispatchMail {
   top: 856px,
 
   bubble {
-    overrides: [insert(thread, after = workerCallbackRow.bubble.header)],
-
-    result {
-      display: .none
-    }
+    overrides: [
+      insert(thread, after = workerCallbackRow.bubble.header),
+      remove(workerCallbackRow.bubble.result)
+    ],
 
     header {
       chev {
@@ -3293,10 +3255,10 @@ export itemOwnerMail = frame : dispatchMail {
   top: 1200px,
 
   bubble {
+    overrides: [remove(workerCallbackRow.bubble.attachment)],
+
     header {
-      outcome {
-        display: .none
-      }
+      overrides: [remove(workerCallbackRow.bubble.header.outcome)],
 
       chev {
         display: .hidden
@@ -3311,10 +3273,6 @@ export itemOwnerMail = frame : dispatchMail {
       source {
         contents: "Item owner · #3"
       }
-    }
-
-    attachment {
-      display: .none
     }
 
     result {
@@ -3447,25 +3405,16 @@ export agentMailSending = frame : agentMailWaiting {
 
   bubble {
     header {
-      outcome {
-        display: .none
-      }
-
+      overrides: [remove(workerCallbackRow.bubble.header.outcome)],
       layout.grid.columns: [12px, .auto, 1fr]
     }
 
     delivery {
-      send {
-        display: .none
-      }
-
-      edit {
-        display: .none
-      }
-
-      remove {
-        display: .none
-      }
+      overrides: [
+        remove(agentMailWaiting.delivery.send),
+        remove(agentMailWaiting.delivery.edit),
+        remove(agentMailWaiting.delivery.remove)
+      ],
 
       ring {
         display: .visible
@@ -3525,6 +3474,8 @@ export agentMailDelivered = frame : agentMailWaiting {
   top: 2080px,
 
   bubble {
+    overrides: [remove(agentMailWaiting.delivery)],
+
     header {
       outcome {
         fill[0].color: c.surface.group-inset,
@@ -3540,10 +3491,6 @@ export agentMailDelivered = frame : agentMailWaiting {
       chev {
         display: .visible
       }
-    }
-
-    delivery {
-      display: .none
     }
   }
 }
@@ -3658,15 +3605,13 @@ export rewindUnavailable = frame : rewindConfirm {
   border[0].width: l.size.hairline,
 
   uActions {
+    overrides: [remove(recoveryCard.uActions.switchBtn)],
+
     @with-variant(buttons.secondaryButtonCompact)
     handoffBtn {
       label {
         contents: "Open in Orca"
       }
-    }
-
-    switchBtn {
-      display: .none
     }
   }
 
@@ -3686,6 +3631,7 @@ export rewindUnavailable = frame : rewindConfirm {
 }
 
 export rewindResult = frame : rewindConfirm {
+  overrides: [remove(recoveryCard.uActions)],
   meta: {state: "completed"},
   left: 4200px,
   top: 880px,
@@ -3697,17 +3643,11 @@ export rewindResult = frame : rewindConfirm {
   }
 
   uBody {
-    uSub {
-      display: .none
-    }
+    overrides: [remove(recoveryCard.uBody.uSub)],
 
     uTitle {
       contents: "Rewound to 14:28 · Files unchanged"
     }
-  }
-
-  uActions {
-    display: .none
   }
 }
 
@@ -3771,13 +3711,10 @@ export usageWaiting = frame : usageResume {
   top: 160px,
 
   uActions {
-    resume {
-      display: .none
-    }
-
-    switchBtn {
-      display: .none
-    }
+    overrides: [
+      remove(usageResume.resume),
+      remove(recoveryCard.uActions.switchBtn)
+    ]
   }
 
   uBody {
@@ -3800,9 +3737,7 @@ export usageFailed = frame : usageResume {
   top: 280px,
 
   uActions {
-    switchBtn {
-      display: .none
-    }
+    overrides: [remove(recoveryCard.uActions.switchBtn)],
 
     resume {
       label {
@@ -3828,9 +3763,7 @@ export interruptedResume = frame : usageResume {
   top: 400px,
 
   uActions {
-    switchBtn {
-      display: .none
-    }
+    overrides: [remove(recoveryCard.uActions.switchBtn)]
   }
 
   uBody {
@@ -3850,9 +3783,7 @@ export restartResume = frame : usageResume {
   top: 520px,
 
   uActions {
-    switchBtn {
-      display: .none
-    }
+    overrides: [remove(recoveryCard.uActions.switchBtn)]
   }
 
   uBody {
@@ -4158,6 +4089,11 @@ export providerTasks = frame {
 }
 
 export providerIncomplete = frame : providerTasks {
+  overrides: [
+    remove(providerTasks.child),
+    remove(providerTasks.command),
+    remove(providerTasks.settled)
+  ],
   meta: {
     commandDetailsAvailable: .false,
     incomplete: .true,
@@ -4168,25 +4104,11 @@ export providerIncomplete = frame : providerTasks {
   top: 1512px,
 
   header {
-    all {
-      display: .none
-    }
+    overrides: [remove(providerTasks.header.all)],
 
     title {
       contents: "Background tasks · Details unavailable"
     }
-  }
-
-  child {
-    display: .none
-  }
-
-  command {
-    display: .none
-  }
-
-  settled {
-    display: .none
   }
 }
 

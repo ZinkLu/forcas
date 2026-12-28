@@ -684,7 +684,7 @@ export railPopupProjectForcas = frame : menus.floatingPanel {
       },
       children: [cap, rowAgent, rowCodex, rowTerm],
 
-      cap = frame : subrows.worktreeRailCap {
+      cap = frame : subrows.worktreeRailCapPlain {
         width: 100%
       }
 
@@ -1014,18 +1014,14 @@ export railPopupBotMainChat = frame : railPopupBotForcass {
 }
 
 export railPopupBotMainOnly = frame : railPopupBotForcass {
+  overrides: [
+    remove(railPopupBotForcass.sep),
+    remove(railPopupBotForcass.chatList)
+  ],
   doc: "No side chats. The header stands alone with its + and no empty-state copy.",
   meta: {chatList: "side chats", mainChat: "header", sideChats: 0},
   left: 2016px,
   top: 792px,
-
-  sep {
-    display: .none
-  }
-
-  chatList {
-    display: .none
-  }
 
   popHeader {
     bIco {
@@ -1039,16 +1035,12 @@ export railPopupBotMainOnly = frame : railPopupBotForcass {
 }
 
 export emptyHost = frame : railPopupHostRemote {
+  overrides: [
+    remove(railPopupHostRemote.sep),
+    remove(railPopupHostRemote.termList)
+  ],
   left: 1440px,
   top: 640px,
-
-  sep {
-    display: .none
-  }
-
-  termList {
-    display: .none
-  }
 
   popHeader {
     hIco {
@@ -1107,7 +1099,7 @@ export longProjectList = frame : railPopupProjectForcas {
         corner-radius: lengthTokens.radius.rail
       }
 
-      cap = frame : subrows.worktreeRailCap {
+      cap = frame : subrows.worktreeRailCapPlain {
         width: 100%
       }
 
@@ -1315,9 +1307,7 @@ export railPopupProjectIdle = frame : railPopupProjectForcas {
   wtNotchBlock {
     col {
       rowMotion {
-        statusWrap {
-          display: .none
-        }
+        overrides: [remove(subrows.projectSessionRow.statusWrap)]
       }
     }
   }
@@ -1328,27 +1318,19 @@ export railPopupProjectIdle = frame : railPopupProjectForcas {
         insert(
           focusedTerminal,
           after = railPopupProjectForcas.wtMainBlock.col.rowCodex
-        )
+        ),
+        remove(railPopupProjectForcas.wtMainBlock.col.rowTerm)
       ],
 
-      rowTerm {
-        display: .none
-      }
-
       rowCodex {
-        statusWrap {
-          display: .none
-        }
+        overrides: [remove(subrows.projectSessionRow.statusWrap)]
       }
 
       rowAgent {
-        statusWrap {
-          display: .none
-        }
-
-        selection {
-          display: .none
-        }
+        overrides: [
+          remove(subrows.projectSessionRow.statusWrap),
+          remove(subrows.projectSessionRowSelected.selection)
+        ]
       }
     }
   }
@@ -1368,11 +1350,10 @@ export railPopupHostIdle = frame : railPopupHostRemote {
   top: 1664px,
 
   termList {
-    overrides: [insert(focusedTerminal, after = .nil)],
-
-    t1 {
-      display: .none
-    }
+    overrides: [
+      insert(focusedTerminal, after = .nil),
+      remove(railPopupHostRemote.termList.t1)
+    ]
   }
 
   focusedTerminal = frame : subrows.terminalRowIdle {

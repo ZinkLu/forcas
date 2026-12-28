@@ -106,16 +106,13 @@ export workerItemCurrent = frame : workerItem {
 }
 
 export workerItemOpening = frame : workerItem {
+  overrides: [remove(workerItem.enter)],
   doc: "A closed terminal worker starts again before its view appears. The row waits in place.",
   meta: {rpc: "orchestration.partyOpen", starts: "a real process"},
   left: 1856px,
   top: 80px,
   fill[0].color: c.surface.shell-hover,
   layout.grid.columns: [12px, 1fr, .auto],
-
-  enter {
-    display: .none
-  }
 
   task {
     contents: "Profile history…"
@@ -130,6 +127,7 @@ export workerItemOpening = frame : workerItem {
 }
 
 export workerItemUnavailable = frame : workerItem {
+  overrides: [remove(workerItem.enter)],
   doc: "Its host is offline. The row stays, without a ring, until the host answers.",
   left: 2368px,
   top: 80px,
@@ -144,18 +142,12 @@ export workerItemUnavailable = frame : workerItem {
   }
 
   status {
-    ring {
-      display: .none
-    }
+    overrides: [remove(workerItem.status.ring)],
 
     note {
       display: .visible,
       contents: "lab-1 offline"
     }
-  }
-
-  enter {
-    display: .none
   }
 }
 

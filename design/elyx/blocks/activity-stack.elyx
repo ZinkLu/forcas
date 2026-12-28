@@ -503,9 +503,7 @@ export activityStepThought = frame : activityStepDetail {
   top: 704px,
 
   title {
-    target {
-      display: .none
-    }
+    overrides: [remove(activityStepDetail.title.target)],
 
     verb {
       contents: "Thought"
@@ -513,13 +511,10 @@ export activityStepThought = frame : activityStepDetail {
   }
 
   result {
-    added {
-      display: .none
-    }
-
-    removed {
-      display: .none
-    }
+    overrides: [
+      remove(activityStepDetail.result.added),
+      remove(activityStepDetail.result.removed)
+    ],
 
     detail {
       contents: "Rows above the anchor change height · 8s"
@@ -533,9 +528,7 @@ export activityStepRun = frame : activityStepDetail {
   top: 704px,
 
   result {
-    removed {
-      display: .none
-    }
+    overrides: [remove(activityStepDetail.result.removed)],
 
     added {
       contents: "48 passed"
@@ -850,9 +843,7 @@ export activityThoughtOpen = frame : activityThought {
 
     line {
       main {
-        target {
-          display: .none
-        }
+        overrides: [remove(activityEvent.content.line.main.target)]
       }
 
       result {
@@ -994,9 +985,7 @@ export activityEdit = frame : activityEvent {
   content {
     line {
       result {
-        detail {
-          display: .none
-        }
+        overrides: [remove(activityEvent.content.line.result.detail)],
 
         added {
           display: .visible
@@ -1573,10 +1562,7 @@ export activityStackOpen = frame {
         width: 100%,
 
         header {
-          lead {
-            display: .none
-          }
-
+          overrides: [remove(activityLinkedWorker.header.lead)],
           layout.grid.columns: [.auto, .auto, .auto, 1fr, .auto, .auto, 12px]
         }
       }
@@ -1625,11 +1611,8 @@ export activityStackOpen = frame {
         children: card,
 
         card = frame : activityLinkedPreview {
-          doc: .nil,
-
-          glyph {
-            display: .none
-          }
+          overrides: [remove(activityLinkedPreview.glyph)],
+          doc: .nil
         }
       }
     }
@@ -1656,12 +1639,9 @@ export activityStackOpen = frame {
       }
 
       card = frame : activityLinkedItemUpdate {
+        overrides: [remove(activityLinkedItemUpdate.lead)],
         doc: .nil,
-        width: 100%,
-
-        lead {
-          display: .none
-        }
+        width: 100%
       }
     }
 
@@ -1892,12 +1872,9 @@ export stepConnector = frame {
 }
 
 export stepConnectorLast = frame : stepConnector {
+  overrides: [remove(stepConnector.spine)],
   left: 1560px,
-  top: 40px,
-
-  spine {
-    display: .none
-  }
+  top: 40px
 }
 
 // Between history rows the connector also crosses the 12 pt gap above the card.
@@ -1917,15 +1894,12 @@ export stepConnectorStream = frame : stepConnector {
 }
 
 export stepConnectorStreamLast = frame : stepConnector {
+  overrides: [remove(stepConnector.spine)],
   left: 1720px,
   top: 40px,
 
   elbow {
     top: -12px,
     height: 26px
-  }
-
-  spine {
-    display: .none
   }
 }

@@ -1221,12 +1221,10 @@ export chooseAvatarSelected = frame : chooseAvatar {
     }
 
     identity {
+      overrides: [remove(chooseAvatar.avatarBody.identity.fallback)],
+
       outfitBadge {
         display: .visible
-      }
-
-      fallback {
-        display: .none
       }
 
       info {
@@ -1290,13 +1288,11 @@ export chooseAvatarGenerating = frame : chooseAvatarPrompt {
 
   avatarBody {
     generation {
+      overrides: [remove(chooseAvatar.avatarBody.generation.generate)],
+
       @with-variant(add.inputFieldRest)
       prompt {
         opacity: 0.45
-      }
-
-      generate {
-        display: .none
       }
 
       layout.grid.columns: [1fr, 76px],
@@ -1338,9 +1334,7 @@ export chooseAvatarResult = frame : chooseAvatarPrompt {
     }
 
     identity {
-      fallback {
-        display: .none
-      }
+      overrides: [remove(chooseAvatar.avatarBody.identity.fallback)],
 
       preview {
         picture {
@@ -1357,9 +1351,10 @@ export chooseAvatarFailed = frame : chooseAvatarPrompt {
   doc: "Keep the prompt available for a retry.",
   left: 2152px,
   top: 760px,
+  overrides: [insert(problem, after = chooseAvatar.avatarBody)],
 
-  problem {
-    display: .visible,
+  problem = text : add.dialogProblem {
+    width: 100%,
     contents: "Couldn’t generate an avatar with Codex"
   }
 }
@@ -1370,9 +1365,7 @@ export chooseAvatarUnavailable = frame : chooseAvatar {
   top: 160px,
 
   avatarBody {
-    toolbar {
-      display: .none
-    }
+    overrides: [remove(chooseAvatar.avatarBody.toolbar)],
 
     identity {
       info {
@@ -1390,9 +1383,7 @@ export chooseAvatarSignedOut = frame : chooseAvatar {
   top: 160px,
 
   avatarBody {
-    toolbar {
-      display: .none
-    }
+    overrides: [remove(chooseAvatar.avatarBody.toolbar)],
 
     identity {
       info {
@@ -1478,23 +1469,16 @@ export chooseOutfit = frame : chooseAvatarSelected {
   top: 1320px,
 
   avatarBody {
-    toolbar {
-      display: .none
-    }
-
-    grid {
-      display: .none
-    }
+    overrides: [
+      remove(chooseAvatar.avatarBody.toolbar),
+      remove(chooseAvatar.avatarBody.grid)
+    ],
 
     identity {
-      outfitBadge {
-        display: .none
-      }
+      overrides: [remove(chooseAvatar.avatarBody.identity.outfitBadge)],
 
       info {
-        colors {
-          display: .none
-        }
+        overrides: [remove(chooseAvatar.avatarBody.identity.info.colors)],
 
         worn {
           display: .visible
@@ -1720,9 +1704,7 @@ export chooseAvatarLegacyHost = frame : chooseAvatarSelected {
 
   avatarBody {
     identity {
-      outfitBadge {
-        display: .none
-      }
+      overrides: [remove(chooseAvatar.avatarBody.identity.outfitBadge)],
 
       info {
         nameRow {

@@ -85,16 +85,17 @@ wallpaperPlain = frame : wallpaper {
   fill[3]: .nil
 }
 
-@variants(menuStripTall, menuStripClear, menuStripBlank, menuStripApp)
-menuStrip = frame {
+// The system menu bar. A blank bar is only its material, a short crop keeps the app name and the clock.
+@variants(menuStripApp)
+menuStripBlank = frame {
   meta: {sample: "system menu bar, 24 pt on displays without a camera housing"},
   left: 4320px,
-  top: 368px,
+  top: 568px,
   width: 640px,
   height: 24px,
   layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
   padding: [0px, 16px],
-  children: [material, menus, extras],
+  children: material,
 
   material = frame {
     left: 0px,
@@ -105,38 +106,24 @@ menuStrip = frame {
     fill: {color: c.surface.menubar, opacity: 0.52},
     filter: {type: .background-blur, radius: l.frost.notch}
   }
+}
+
+@variants(menuStripFull)
+export menuStripApp = frame : menuStripBlank {
+  left: 5040px,
+  top: 368px,
+  overrides: [
+    insert(menus, after = menuStripBlank.material),
+    insert(extras, after = menus)
+  ],
 
   menus = frame {
     layout: {stack: {align-items: .center, item-gap: 16px}},
-    children: [app, file, edit, view, go, window, help],
+    children: app,
 
     app = text : t.label {
       contents: "Finder",
       font-style: "Semibold"
-    }
-
-    file = text : t.label {
-      contents: "File"
-    }
-
-    edit = text : t.label {
-      contents: "Edit"
-    }
-
-    view = text : t.label {
-      contents: "View"
-    }
-
-    go = text : t.label {
-      contents: "Go"
-    }
-
-    window = text : t.label {
-      contents: "Window"
-    }
-
-    help = text : t.label {
-      contents: "Help"
     }
   }
 
@@ -159,7 +146,59 @@ menuStrip = frame {
   }
 }
 
-// A MacBook bar is as tall as its camera housing.
+// With the menus most apps have.
+@variants(menuStrip)
+menuStripFull = frame : menuStripApp {
+  left: 5040px,
+  top: 432px,
+
+  menus {
+    overrides: [
+      insert(file, after = menuStripApp.menus.app),
+      insert(edit, after = file),
+      insert(view, after = edit),
+      insert(window, after = view),
+      insert(help, after = window)
+    ]
+  }
+
+  file = text : t.label {
+    contents: "File"
+  }
+
+  edit = text : t.label {
+    contents: "Edit"
+  }
+
+  view = text : t.label {
+    contents: "View"
+  }
+
+  window = text : t.label {
+    contents: "Window"
+  }
+
+  help = text : t.label {
+    contents: "Help"
+  }
+}
+
+// Finder adds one more.
+@variants(menuStripTall, menuStripClear)
+export menuStrip = frame : menuStripFull {
+  left: 4320px,
+  top: 368px,
+
+  menus {
+    overrides: [insert(go, after = menuStripFull.view)]
+  }
+
+  go = text : t.label {
+    contents: "Go"
+  }
+}
+
+// A MacBook bar is as tall as its camera housing, which leaves room for fewer menus.
 menuStripTall = frame : menuStrip {
   meta: {sample: "MacBook menu bar beside the camera housing"},
   left: 4320px,
@@ -167,17 +206,11 @@ menuStripTall = frame : menuStrip {
   height: 32px,
 
   menus {
-    go {
-      display: .none
-    }
-
-    help {
-      display: .none
-    }
-
-    window {
-      display: .none
-    }
+    overrides: [
+      remove(menuStrip.go),
+      remove(menuStripFull.window),
+      remove(menuStripFull.help)
+    ]
   }
 }
 
@@ -185,55 +218,7 @@ menuStripTall = frame : menuStrip {
 menuStripClear = frame : menuStrip {
   left: 4320px,
   top: 504px,
-
-  material {
-    display: .none
-  }
-}
-
-menuStripBlank = frame : menuStrip {
-  left: 4320px,
-  top: 568px,
-
-  extras {
-    display: .none
-  }
-
-  menus {
-    display: .none
-  }
-}
-
-// Short crops keep the app name and the clock.
-export menuStripApp = frame : menuStrip {
-  left: 5040px,
-  top: 368px,
-
-  menus {
-    edit {
-      display: .none
-    }
-
-    file {
-      display: .none
-    }
-
-    go {
-      display: .none
-    }
-
-    help {
-      display: .none
-    }
-
-    view {
-      display: .none
-    }
-
-    window {
-      display: .none
-    }
-  }
+  overrides: [remove(menuStripBlank.material)]
 }
 
 housingLens = shape {
@@ -504,6 +489,7 @@ export menuBarClear = frame {
 }
 
 export menuBarHidden = frame : menuBarClear {
+  overrides: [remove(menuBarClear.bar)],
   doc: "Automatically hide the menu bar. The notch rests on the top edge itself: flat top, 16 pt lower corners, Liquid Glass. Full-screen spaces look the same.",
   left: 320px,
   top: 1056px,
@@ -511,10 +497,6 @@ export menuBarHidden = frame : menuBarClear {
   @with-variant(notch.topEdgeNotchUsage)
   item {
     left: 352px
-  }
-
-  bar {
-    display: .none
   }
 }
 
@@ -848,13 +830,10 @@ export stickyFoldedReply = frame {
           }
 
           conversation {
-            followUp {
-              display: .none
-            }
-
-            live {
-              display: .none
-            }
+            overrides: [
+              remove(notch.stickyPanel.sheet.conversation.followUp),
+              remove(notch.stickyPanel.sheet.conversation.live)
+            ],
 
             question {
               bubble {
@@ -1016,15 +995,11 @@ export unfold = frame {
 
     tile = frame : unfoldTile {
       view {
-        overrides: [insert(shell, after = unfoldTile.view.bar)],
-
-        hand {
-          display: .none
-        }
-
-        item {
-          display: .none
-        }
+        overrides: [
+          insert(shell, after = unfoldTile.view.bar),
+          remove(unfoldTile.view.hand),
+          remove(unfoldTile.view.item)
+        ]
       }
 
       // The outline alone. Content is laid out at full size behind it and still at 0 opacity.
@@ -1036,27 +1011,18 @@ export unfold = frame {
         height: 222px,
 
         rail {
-          level1Stack {
-            display: .none
-          }
-
-          modeCapsule {
-            display: .none
-          }
+          overrides: [
+            remove(railBlock.iconRailBots.level1Stack),
+            remove(railBlock.iconRailBots.modeCapsule)
+          ]
         }
 
         sheet {
-          composerDock {
-            display: .none
-          }
-
-          conversation {
-            display: .none
-          }
-
-          header {
-            display: .none
-          }
+          overrides: [
+            remove(notch.stickyPanel.sheet.composerDock),
+            remove(notch.stickyPanel.sheet.conversation),
+            remove(notch.stickyPanel.sheet.header)
+          ]
         }
       }
     }
@@ -1072,15 +1038,11 @@ export unfold = frame {
 
     tile = frame : unfoldTile {
       view {
-        overrides: [insert(panel, after = unfoldTile.view.bar)],
-
-        hand {
-          display: .none
-        }
-
-        item {
-          display: .none
-        }
+        overrides: [
+          insert(panel, after = unfoldTile.view.bar),
+          remove(unfoldTile.view.hand),
+          remove(unfoldTile.view.item)
+        ]
       }
 
       panel = frame : notch.stickyPanelRight {
@@ -1153,39 +1115,27 @@ export dockStates = frame {
     children: [working, needsYou, many, usage, critical, idle],
 
     working = frame : notch.hardwareIsland {
-      fillets {
-        display: .none
-      }
+      overrides: [remove(notch.hardwareIsland.fillets)]
     }
 
     needsYou = frame : notch.hardwareIslandNeedsYou {
-      fillets {
-        display: .none
-      }
+      overrides: [remove(notch.hardwareIsland.fillets)]
     }
 
     many = frame : notch.hardwareIslandMax {
-      fillets {
-        display: .none
-      }
+      overrides: [remove(notch.hardwareIsland.fillets)]
     }
 
     usage = frame : notch.hardwareIslandUsage {
-      fillets {
-        display: .none
-      }
+      overrides: [remove(notch.hardwareIsland.fillets)]
     }
 
     critical = frame : notch.hardwareIslandCritical {
-      fillets {
-        display: .none
-      }
+      overrides: [remove(notch.hardwareIsland.fillets)]
     }
 
     idle = frame : notch.hardwareIslandIdle {
-      fillets {
-        display: .none
-      }
+      overrides: [remove(notch.hardwareIsland.fillets)]
     }
   }
 
@@ -1337,27 +1287,19 @@ export slotPaging = frame {
     children: [rest, hover, scroll, usage],
 
     rest = frame : notch.hardwareIsland {
-      fillets {
-        display: .none
-      }
+      overrides: [remove(notch.hardwareIsland.fillets)]
     }
 
     hover = frame : notch.hardwareIslandHover {
-      fillets {
-        display: .none
-      }
+      overrides: [remove(notch.hardwareIsland.fillets)]
     }
 
     scroll = frame : notch.hardwareIslandPaging {
-      fillets {
-        display: .none
-      }
+      overrides: [remove(notch.hardwareIsland.fillets)]
     }
 
     usage = frame : notch.hardwareIslandUsage {
-      fillets {
-        display: .none
-      }
+      overrides: [remove(notch.hardwareIsland.fillets)],
 
       rightWing {
         pages {
@@ -1484,14 +1426,11 @@ dragTile = frame {
 
 // The right side of this crop is the edge of the screen.
 sideTile = frame : dragTile {
+  overrides: [remove(dragTile.bar)],
   left: 4560px,
   top: 832px,
   width: 264px,
-  height: 200px,
-
-  bar {
-    display: .none
-  }
+  height: 200px
 }
 
 windowSketch = frame {
@@ -1872,11 +1811,7 @@ export dragOut = frame {
     tile = frame : dragTile {
       doc: "The 864 × 632 window opens where the preview was. Grow the canvas before the spring and trim it after. Reduce Motion cross-fades in 0.16 s. Reduced to 34% here.",
       width: 360px,
-      overrides: [insert(item, after = dragTile.bar)],
-
-      hand {
-        display: .none
-      }
+      overrides: [insert(item, after = dragTile.bar), remove(dragTile.hand)],
 
       item = frame : windowSketch {
         left: 32px,
@@ -1909,7 +1844,7 @@ export edgeDocking = frame {
     tile = frame : sideTile {
       doc: "From 64 pt the capsule leans toward the edge, up to 8 pt ahead of the pointer. It always stays 8 pt inside the screen.",
       overrides: [
-        insert(slot, after = dragTile.bar),
+        insert(slot, after = dragTile.desktop),
         insert(item, after = slot)
       ],
 
@@ -1941,7 +1876,7 @@ export edgeDocking = frame {
 
     tile = frame : sideTile {
       doc: "One haptic tick, then the row becomes a column on the spring. Rows cross-fade into columns over the first 40%.",
-      overrides: [insert(item, after = dragTile.bar)],
+      overrides: [insert(item, after = dragTile.desktop)],
 
       hand {
         left: 220px,
@@ -1966,11 +1901,7 @@ export edgeDocking = frame {
 
     tile = frame : sideTile {
       doc: "Settles at 28 pt with response 0.28 and damping 0.86. The edge, the position along it and the display are remembered.",
-      overrides: [insert(item, after = dragTile.bar)],
-
-      hand {
-        display: .none
-      }
+      overrides: [insert(item, after = dragTile.desktop), remove(dragTile.hand)],
 
       item = frame : notch.rightEdgeNotch {
         left: .auto,
@@ -1991,7 +1922,7 @@ export edgeDocking = frame {
     tile = frame : sideTile {
       doc: "Movement along the edge is 1:1 and stops 48 pt from each corner. It never detaches while the lift stays under 32 pt.",
       overrides: [
-        insert(origin, after = dragTile.bar),
+        insert(origin, after = dragTile.desktop),
         insert(item, after = origin)
       ],
 
@@ -2299,7 +2230,7 @@ export menuPreview = frame : wallpaper {
   overflow: .clip,
   overrides: [insert(bar, after = .nil), insert(notchAnchor, after = bar)],
 
-  bar = frame : menuStrip {
+  bar = frame : menuStripFull {
     left: 0px,
     top: 0px,
     width: 100%,
@@ -2307,10 +2238,6 @@ export menuPreview = frame : wallpaper {
     menus {
       app {
         contents: "Forcas"
-      }
-
-      go {
-        display: .none
       }
     }
   }
@@ -2333,11 +2260,10 @@ export notchPoppedOut = frame : menuPreview {
   top: 272px,
   width: 960px,
   height: 752px,
-  overrides: [insert(companion, after = menuPreview.notchAnchor)],
-
-  notchAnchor {
-    display: .none
-  }
+  overrides: [
+    insert(companion, after = menuPreview.notchAnchor),
+    remove(menuPreview.notchAnchor)
+  ],
 
   companion = frame : windows.companionMain {
     doc: "Expand the panel canvas before the spring and trim it after settling. Use response 0.34 s and damping 0.86. Transparent margins pass clicks through.",

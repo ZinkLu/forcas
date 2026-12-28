@@ -643,9 +643,7 @@ export taskItemMultipleNext = frame : taskItemMultiple {
 
     o1 {
       trailing {
-        recommended {
-          display: .none
-        }
+        overrides: [remove(decisionOption.trailing.recommended)]
       }
 
       words {
@@ -869,9 +867,7 @@ export approvalCard = frame : decisionCard {
 
     top {
       name {
-        number {
-          display: .none
-        }
+        overrides: [remove(decisionCard.heading.top.name.number)],
 
         title {
           contents: "Allow this command?"
@@ -946,6 +942,8 @@ export planApprovalCard = frame : approvalCard {
 
   footer {
     actions {
+      overrides: [remove(approvalCard.always), remove(approvalCard.never)],
+
       submit {
         width: 80px,
 
@@ -960,14 +958,6 @@ export planApprovalCard = frame : approvalCard {
         label {
           contents: "Request Changes"
         }
-      }
-
-      always {
-        display: .none
-      }
-
-      never {
-        display: .none
       }
     }
   }
@@ -1000,6 +990,8 @@ export urlApprovalCard = frame : approvalCard {
 
   footer {
     actions {
+      overrides: [remove(approvalCard.always), remove(approvalCard.never)],
+
       submit {
         width: 64px,
 
@@ -1015,21 +1007,11 @@ export urlApprovalCard = frame : approvalCard {
           contents: "Decline"
         }
       }
-
-      always {
-        display: .none
-      }
-
-      never {
-        display: .none
-      }
     }
   }
 
   command {
-    line2 {
-      display: .none
-    }
+    overrides: [remove(approvalCard.command.line2)],
 
     line1 {
       contents: "https://github.com/example/forcas/pull/84"
@@ -1148,15 +1130,11 @@ export askQuestionCard = frame : decisionCard {
   }
 
   heading {
-    prompt {
-      display: .none
-    }
+    overrides: [remove(decisionCard.heading.prompt)],
 
     top {
       name {
-        number {
-          display: .none
-        }
+        overrides: [remove(decisionCard.heading.top.name.number)],
 
         title {
           contents: "When should the chat follow new messages?"
@@ -1263,6 +1241,11 @@ export askQuestionFreeText = frame : askQuestionCard {
   }
 
   options {
+    overrides: [
+      remove(decisionCard.options.o2),
+      remove(decisionCard.options.o1)
+    ],
+
     @with-variant(decisionReplyFocused)
     reply {
       words {
@@ -1270,14 +1253,6 @@ export askQuestionFreeText = frame : askQuestionCard {
           contents: "Loading older messages during a live reply"
         }
       }
-    }
-
-    o2 {
-      display: .none
-    }
-
-    o1 {
-      display: .none
     }
   }
 

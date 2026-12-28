@@ -115,16 +115,13 @@ export harnessControlStaged = frame : harnessControl {
 }
 
 export harnessControlFixed = frame : harnessControl {
+  overrides: [remove(harnessControl.chev)],
   doc: "Read-only chats and hosts that cannot change options keep the words and lose the chevron.",
   left: 2112px,
   top: 80px,
 
   words {
     fill[0].color: c.ink.secondary
-  }
-
-  chev {
-    display: .none
   }
 }
 
@@ -194,7 +191,7 @@ export harnessMenu = frame : menus.floatingPanel {
       }
     }
 
-    codex = frame : launch.choiceRow {
+    codex = frame : launch.choiceRowActive {
       width: 100%,
 
       ico {
@@ -202,12 +199,7 @@ export harnessMenu = frame : menus.floatingPanel {
       }
 
       lbl {
-        contents: "Codex",
-        font-style: "Medium"
-      }
-
-      highlight {
-        display: .visible
+        contents: "Codex"
       }
     }
 
@@ -248,10 +240,7 @@ export harnessMenu = frame : menus.floatingPanel {
     first = frame : launch.choiceRowSelected {
       width: 100%,
       layout.grid.columns: [1fr, .auto],
-
-      ico {
-        display: .none
-      }
+      overrides: [remove(launch.choiceRow.ico)],
 
       lbl {
         contents: "GPT-5"
@@ -261,10 +250,7 @@ export harnessMenu = frame : menus.floatingPanel {
     second = frame : launch.choiceRow {
       width: 100%,
       layout.grid.columns: [1fr, .auto],
-
-      ico {
-        display: .none
-      }
+      overrides: [remove(launch.choiceRow.ico)],
 
       lbl {
         contents: "GPT-5 Codex"
@@ -274,10 +260,7 @@ export harnessMenu = frame : menus.floatingPanel {
     third = frame : launch.choiceRow {
       width: 100%,
       layout.grid.columns: [1fr, .auto],
-
-      ico {
-        display: .none
-      }
+      overrides: [remove(launch.choiceRow.ico)],
 
       lbl {
         contents: "GPT-5 mini"
@@ -385,32 +368,15 @@ export harnessMenuStaged = frame : harnessMenu {
   top: 320px,
 
   agentGrid {
+    @with-variant(launch.choiceRowNote)
     codex {
-      highlight {
-        display: .none
-      }
-
-      trail {
-        note {
-          contents: "Current",
-          display: .visible
-        }
-      }
-
-      lbl {
-        font-style: "Regular"
+      launch.choiceRowNote.note {
+        contents: "Current"
       }
     }
 
-    claude {
-      lbl {
-        font-style: "Medium"
-      }
-
-      highlight {
-        display: .visible
-      }
-    }
+    @with-variant(launch.choiceRowActive)
+    claude {}
   }
 
   models {
@@ -428,16 +394,14 @@ export harnessMenuStaged = frame : harnessMenu {
       }
     }
 
+    @with-variant(launch.choiceRowNote)
     third {
       lbl {
         contents: "Haiku"
       }
 
-      trail {
-        note {
-          contents: "No effort",
-          display: .visible
-        }
+      launch.choiceRowNote.note {
+        contents: "No effort"
       }
     }
   }
@@ -496,7 +460,7 @@ export harnessMenuAgents = frame : harnessMenu {
       }
     }
 
-    gemini = frame : launch.choiceRow {
+    gemini = frame : launch.choiceRowNote {
       width: 100%,
 
       ico {
@@ -509,15 +473,12 @@ export harnessMenuAgents = frame : harnessMenu {
         contents: "Gemini"
       }
 
-      trail {
-        note {
-          display: .visible,
-          contents: "Sign in"
-        }
+      note {
+        contents: "Sign in"
       }
     }
 
-    goose = frame : launch.choiceRow {
+    goose = frame : launch.choiceRowNote {
       width: 100%,
 
       ico {
@@ -530,11 +491,8 @@ export harnessMenuAgents = frame : harnessMenu {
         contents: "goose"
       }
 
-      trail {
-        note {
-          display: .visible,
-          contents: "Not installed"
-        }
+      note {
+        contents: "Not installed"
       }
     }
   }
@@ -572,30 +530,17 @@ export harnessMenuOlderHost = frame : harnessMenu {
 }
 
 export harnessMenuPlain = frame : harnessMenu {
+  overrides: [remove(harnessMenu.ruleBottom), remove(harnessMenu.tuning)],
   doc: "Haiku has no effort levels, so the block below the models leaves.",
   left: 1472px,
   top: 688px,
 
   agentGrid {
-    codex {
-      highlight {
-        display: .none
-      }
+    @with-variant(launch.choiceRow)
+    codex {}
 
-      lbl {
-        font-style: "Regular"
-      }
-    }
-
-    claude {
-      lbl {
-        font-style: "Medium"
-      }
-
-      highlight {
-        display: .visible
-      }
-    }
+    @with-variant(launch.choiceRowActive)
+    claude {}
   }
 
   models {
@@ -618,14 +563,6 @@ export harnessMenuPlain = frame : harnessMenu {
         contents: "Haiku"
       }
     }
-  }
-
-  ruleBottom {
-    display: .none
-  }
-
-  tuning {
-    display: .none
   }
 }
 

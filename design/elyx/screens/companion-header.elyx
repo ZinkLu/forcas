@@ -116,9 +116,11 @@ export companionChatClosed = frame : main.companionMainChat {
       botForcass {
         chatsRailWrap {
           chatsRail {
-            chat1 {
-              display: .none
-            }
+            overrides: [
+              remove(
+                sidebarBlock.sidebarBots.navScroll.botForcass.chatsRailWrap.chatsRail.chat1
+              )
+            ]
           }
         }
       }

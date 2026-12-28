@@ -383,32 +383,20 @@ export commandPaletteHosts = frame : commandPalette {
   top: 56px,
 
   resultsList {
+    overrides: [
+      remove(commandPalette.resultsList.secBotsProjects),
+      remove(commandPalette.resultsList.itemBotSelected),
+      remove(commandPalette.resultsList.itemAgent),
+      remove(commandPalette.resultsList.itemWorktree),
+      remove(commandPalette.resultsList.itemPortForward)
+    ],
+
     itemWildTerm {
       fill[0].color: c.surface.lens-active,
 
       titleTxt {
         font-style: "Medium"
       }
-    }
-
-    secBotsProjects {
-      display: .none
-    }
-
-    itemBotSelected {
-      display: .none
-    }
-
-    itemAgent {
-      display: .none
-    }
-
-    itemWorktree {
-      display: .none
-    }
-
-    itemPortForward {
-      display: .none
     }
 
     itemNewSshTerm {
@@ -431,46 +419,26 @@ export commandPaletteEmpty = frame : commandPalette {
   top: 536px,
 
   footerLegend {
+    overrides: [remove(commandPalette.footerLegend.hostsConnected)],
+
     keyTips {
       width: 100%,
       align: .right
-    }
-
-    hostsConnected {
-      display: .none
     }
 
     layout.grid.columns: 1fr
   }
 
   resultsList {
-    secBotsProjects {
-      display: .none
-    }
-
-    itemBotSelected {
-      display: .none
-    }
-
-    itemAgent {
-      display: .none
-    }
-
-    itemWorktree {
-      display: .none
-    }
-
-    secTermsPorts {
-      display: .none
-    }
-
-    itemWildTerm {
-      display: .none
-    }
-
-    itemPortForward {
-      display: .none
-    }
+    overrides: [
+      remove(commandPalette.resultsList.secBotsProjects),
+      remove(commandPalette.resultsList.itemBotSelected),
+      remove(commandPalette.resultsList.itemAgent),
+      remove(commandPalette.resultsList.itemWorktree),
+      remove(commandPalette.resultsList.secTermsPorts),
+      remove(commandPalette.resultsList.itemWildTerm),
+      remove(commandPalette.resultsList.itemPortForward)
+    ]
   }
 
   searchHeader {

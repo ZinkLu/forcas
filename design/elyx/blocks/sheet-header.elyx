@@ -202,9 +202,7 @@ export sheetHeaderBotQuiet = frame : sheetHeaderBot {
   top: 624px,
 
   actionCluster {
-    workersTrigger {
-      display: .none
-    }
+    overrides: [remove(hdr.headerActions.workersTrigger)]
   }
 }
 
@@ -215,21 +213,16 @@ export sheetHeaderBotMain = frame : sheetHeaderBot {
   top: 720px,
 
   titleCluster {
+    overrides: [remove(sheetHeader.titleCluster.rule)],
+
     botBadge {
       bName {
         fill[0].color: c.ink.primary
       }
     }
 
-    rule {
-      display: .none
-    }
-
     sessionCluster {
-      sessionTitle {
-        display: .none
-      }
-
+      overrides: [remove(sheetHeader.titleCluster.sessionCluster.sessionTitle)],
       padding-left: 0px
     }
   }
@@ -256,18 +249,14 @@ export sheetHeaderWorker = frame : sheetHeader {
   overrides: [insert(backBtn, after = .nil)],
 
   actionCluster {
-    portsTrigger {
-      display: .none
-    }
+    overrides: [remove(hdr.headerActions.portsTrigger)]
   }
 
   titleCluster {
     overrides: [insert(workerBadge, after = sheetHeader.titleCluster.lens)],
 
     sessionCluster {
-      threadChevron {
-        display: .none
-      }
+      overrides: [remove(sheetHeader.titleCluster.sessionCluster.threadChevron)],
 
       sessionTitle {
         contents: "Compare load times"
@@ -417,9 +406,7 @@ export sheetHeaderWorkerReadOnly = frame : sheetHeaderWorker {
   }
 
   actionCluster {
-    workersTrigger {
-      display: .none
-    }
+    overrides: [remove(hdr.headerActions.workersTrigger)]
   }
 
   readOnly = text : t.micro {
@@ -461,9 +448,7 @@ export sheetHeaderWorktreeAgent = frame : sheetHeader {
   }
 
   actionCluster {
-    workersTrigger {
-      display: .none
-    }
+    overrides: [remove(hdr.headerActions.workersTrigger)]
   }
 
   worktreeBadge = frame {
@@ -538,19 +523,16 @@ export sheetHeaderNoSelection = frame : sheetHeader {
   width: 684px,
 
   actionCluster {
+    overrides: [
+      remove(hdr.headerActions.portsTrigger),
+      remove(hdr.headerActions.workersTrigger)
+    ],
+
     @with-variant(hdr.headerActionDisabled)
     moreBtn {}
 
     @with-variant(hdr.headerActionDisabled)
     filesToggleBtn {}
-
-    portsTrigger {
-      display: .none
-    }
-
-    workersTrigger {
-      display: .none
-    }
   }
 
   titleCluster {
@@ -626,9 +608,7 @@ export sheetHeaderWildTerminal = frame : sheetHeader {
   }
 
   actionCluster {
-    workersTrigger {
-      display: .none
-    }
+    overrides: [remove(hdr.headerActions.workersTrigger)]
   }
 
   hostBadge = frame {
@@ -782,13 +762,10 @@ export sessionListPopover = frame : menus.floatingPanel {
 }
 
 export sessionListEmpty = frame : sessionListPopover {
+  overrides: [remove(sessionListPopover.sessions)],
   doc: "No side chats yet. Only the Bot row and + remain.",
   left: 1280px,
-  top: 296px,
-
-  sessions {
-    display: .none
-  }
+  top: 296px
 }
 
 export sessionListProjects = frame : menus.floatingPanel {
@@ -853,7 +830,7 @@ export sessionListProjects = frame : menus.floatingPanel {
     overflow: .clip,
     children: [capMain, rowArch, rowSwift, capNotch, rowMotion],
 
-    capMain = frame : leaves.worktreeRailCap {
+    capMain = frame : leaves.worktreeRailCapPlain {
       width: 100%
     }
 
@@ -935,11 +912,8 @@ export chatMenu = frame : menus.floatingPanel {
   }
 
   openInOrca = frame : menuRow {
+    overrides: [remove(menuRow.keys)],
     width: 100%,
-
-    keys {
-      display: .none
-    }
 
     label {
       contents: "Open in Orca"
@@ -1016,12 +990,9 @@ export chatMenuBot = frame : chatMenu {
   }
 
   editAvatar = frame : menuRow {
+    overrides: [remove(menuRow.keys)],
     width: 100%,
     fill[0].color: c.surface.shell-hover,
-
-    keys {
-      display: .none
-    }
 
     label {
       contents: "Change Avatar…"
@@ -1029,15 +1000,12 @@ export chatMenuBot = frame : chatMenu {
   }
 
   deleteBot = frame : menuRow {
+    overrides: [remove(menuRow.keys)],
     width: 100%,
 
     label {
       fill[0].color: c.accent.error,
       contents: "Delete Bot…"
-    }
-
-    keys {
-      display: .none
     }
   }
 }
@@ -1129,9 +1097,7 @@ export groupContextProject = frame : groupContextEmpty {
   }
 
   chip {
-    rail {
-      display: .none
-    }
+    overrides: [remove(groupContextEmpty.chip.rail)],
 
     source {
       contents: repo

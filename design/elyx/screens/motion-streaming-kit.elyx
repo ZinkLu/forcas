@@ -982,27 +982,14 @@ crossing = frame {
       }
 
       timings = frame : messages.markdownReply {
-        width: 564px,
-
-        math {
-          display: .none
-        }
-
-        testList {
-          display: .none
-        }
-
-        code {
-          display: .none
-        }
-
-        divider {
-          display: .none
-        }
-
-        callout {
-          display: .none
-        }
+        overrides: [
+          remove(messages.markdownReply.math),
+          remove(messages.markdownReply.testList),
+          remove(messages.markdownReply.code),
+          remove(messages.markdownReply.divider),
+          remove(messages.markdownReply.callout)
+        ],
+        width: 564px
       }
 
       visual = frame : messages.inlineVisualTrigger {
@@ -1145,11 +1132,8 @@ atBottom = frame : crossing {
 
   viewport {
     transcript {
-      bottom: 116px,
-
-      receipt {
-        display: .none
-      }
+      overrides: [remove(crossing.viewport.transcript.receipt)],
+      bottom: 116px
     }
   }
 }
@@ -1179,15 +1163,11 @@ export composerRaisedEdge = frame : crossing {
 
   viewport {
     transcript {
+      overrides: [
+        remove(crossing.viewport.transcript.timings),
+        remove(crossing.viewport.transcript.receipt)
+      ],
       bottom: 296px,
-
-      timings {
-        display: .none
-      }
-
-      receipt {
-        display: .none
-      }
 
       latest {
         detail {
@@ -1229,9 +1209,7 @@ export composerRaisedEdge = frame : crossing {
   }
 
   fixedArea {
-    input {
-      display: .none
-    }
+    overrides: [remove(crossing.fixedArea.input)],
 
     queuedDraft {
       display: .visible

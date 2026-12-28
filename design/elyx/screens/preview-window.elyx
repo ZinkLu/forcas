@@ -738,12 +738,9 @@ export previewBesideChat = frame : pills.menuPreview {
   height: 832px,
   overrides: [
     insert(companion, after = pills.menuPreview.notchAnchor),
-    insert(preview, after = companion)
+    insert(preview, after = companion),
+    remove(pills.menuPreview.notchAnchor)
   ],
-
-  notchAnchor {
-    display: .none
-  }
 
   companion = frame : main.companionMain {
     left: 40px,
@@ -847,6 +844,8 @@ export previewFailed = frame : previewLoading {
   top: 2024px,
 
   state {
+    overrides: [remove(previewLoading.state.track)],
+
     words {
       title {
         fill[0].color: c.ink.primary,
@@ -863,10 +862,6 @@ export previewFailed = frame : previewLoading {
       }
     }
 
-    track {
-      display: .none
-    }
-
     retry {
       display: .visible
     }
@@ -880,9 +875,7 @@ export previewMissing = frame : previewFailed {
   top: 2024px,
 
   state {
-    retry {
-      display: .none
-    }
+    overrides: [remove(previewLoading.state.retry)],
 
     words {
       glyph {

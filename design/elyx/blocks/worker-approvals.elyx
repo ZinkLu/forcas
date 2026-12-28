@@ -181,13 +181,10 @@ export workerApprovalOnce = frame : workerApproval {
   top: 224px,
 
   actions {
-    session {
-      display: .none
-    }
-
-    feedback {
-      display: .none
-    }
+    overrides: [
+      remove(workerApproval.actions.session),
+      remove(workerApproval.actions.feedback)
+    ]
   }
 
   heading {
@@ -229,9 +226,7 @@ export workerApprovalSubmitting = frame : workerApproval {
 
   heading {
     status {
-      dot {
-        display: .none
-      }
+      overrides: [remove(workerApproval.heading.status.dot)],
 
       label {
         contents: "Submitting"
@@ -240,17 +235,11 @@ export workerApprovalSubmitting = frame : workerApproval {
   }
 
   actions {
-    allow {
-      display: .none
-    }
-
-    session {
-      display: .none
-    }
-
-    deny {
-      display: .none
-    }
+    overrides: [
+      remove(workerApproval.actions.allow),
+      remove(workerApproval.actions.session),
+      remove(workerApproval.actions.deny)
+    ],
 
     feedback {
       contents: "Allowing Shell for Mira’s session…"
@@ -268,17 +257,11 @@ export workerApprovalRetry = frame : workerApproval {
   top: 592px,
 
   actions {
-    allow {
-      display: .none
-    }
-
-    session {
-      display: .none
-    }
-
-    deny {
-      display: .none
-    }
+    overrides: [
+      remove(workerApproval.actions.allow),
+      remove(workerApproval.actions.session),
+      remove(workerApproval.actions.deny)
+    ],
 
     feedback {
       contents: "Couldn’t allow Shell for Mira’s session. Connection lost."
@@ -296,21 +279,12 @@ export workerApprovalReadOnly = frame : workerApproval {
   top: 776px,
 
   actions {
-    allow {
-      display: .none
-    }
-
-    session {
-      display: .none
-    }
-
-    deny {
-      display: .none
-    }
-
-    feedback {
-      display: .none
-    }
+    overrides: [
+      remove(workerApproval.actions.allow),
+      remove(workerApproval.actions.session),
+      remove(workerApproval.actions.deny),
+      remove(workerApproval.actions.feedback)
+    ],
 
     open {
       display: .visible
@@ -327,6 +301,7 @@ export workerApprovalReadOnly = frame : workerApproval {
 }
 
 export workerApprovalExpired = frame : workerApproval {
+  overrides: [remove(workerApproval.actions)],
   meta: {state: "expired"},
   left: 760px,
   top: 584px,
@@ -335,13 +310,11 @@ export workerApprovalExpired = frame : workerApproval {
 
   heading {
     status {
+      overrides: [remove(workerApproval.heading.status.dot)],
+
       label {
         fill[0].color: c.ink.secondary,
         contents: "Expired"
-      }
-
-      dot {
-        display: .none
       }
     }
 
@@ -351,17 +324,12 @@ export workerApprovalExpired = frame : workerApproval {
   }
 
   scope {
-    reason {
-      display: .none
-    }
-  }
-
-  actions {
-    display: .none
+    overrides: [remove(workerApproval.scope.reason)]
   }
 }
 
 export workerApprovalElsewhere = frame : workerApproval {
+  overrides: [remove(workerApproval.actions)],
   meta: {by: "other", state: "answered"},
   left: 760px,
   top: 712px,
@@ -370,13 +338,11 @@ export workerApprovalElsewhere = frame : workerApproval {
 
   heading {
     status {
+      overrides: [remove(workerApproval.heading.status.dot)],
+
       label {
         fill[0].color: c.ink.secondary,
         contents: "Allowed in Orca · 14:36"
-      }
-
-      dot {
-        display: .none
       }
     }
 
@@ -386,17 +352,12 @@ export workerApprovalElsewhere = frame : workerApproval {
   }
 
   scope {
-    reason {
-      display: .none
-    }
-  }
-
-  actions {
-    display: .none
+    overrides: [remove(workerApproval.scope.reason)]
   }
 }
 
 export workerApprovalQueued = frame : workerApproval {
+  overrides: [remove(workerApproval.scope), remove(workerApproval.actions)],
   meta: {collapsed: .true, state: "open"},
   left: 760px,
   top: 488px,
@@ -407,14 +368,6 @@ export workerApprovalQueued = frame : workerApproval {
   border[0].color: c.border.strong,
   border[0].width: l.size.hairline,
   fill[0].color: c.surface.sheet-subtle,
-
-  scope {
-    display: .none
-  }
-
-  actions {
-    display: .none
-  }
 
   heading {
     chevron {

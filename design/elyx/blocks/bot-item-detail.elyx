@@ -75,6 +75,7 @@ export itemLinkDone = frame : itemLink {
 }
 
 export itemLinkPull = frame : itemLink {
+  overrides: [remove(itemLink.state)],
   meta: {
     click: "Open the pull request",
     source: "links.pr",
@@ -86,10 +87,6 @@ export itemLinkPull = frame : itemLink {
   glyph {
     fill[0].color: c.ink.secondary,
     contents: pullRequest
-  }
-
-  state {
-    display: .none
   }
 
   label {
@@ -105,11 +102,11 @@ export itemLinkFile = frame : itemLink {
   },
   left: 680px,
   top: 40px,
-  overrides: [insert(kind, after = .nil), remove(itemLink.glyph)],
-
-  state {
-    display: .none
-  }
+  overrides: [
+    insert(kind, after = .nil),
+    remove(itemLink.glyph),
+    remove(itemLink.state)
+  ],
 
   label {
     contents: "scroll-notes.md"
@@ -119,6 +116,7 @@ export itemLinkFile = frame : itemLink {
 }
 
 export itemLinkChat = frame : itemLink {
+  overrides: [remove(itemLink.state)],
   meta: {click: "Switch to the linked Bot chat", source: "item.chat"},
   left: 864px,
   top: 40px,
@@ -126,10 +124,6 @@ export itemLinkChat = frame : itemLink {
   glyph {
     fill[0].color: c.ink.secondary,
     contents: chatBubble
-  }
-
-  state {
-    display: .none
   }
 
   label {
@@ -290,9 +284,7 @@ export itemChoiceSelected = frame : itemChoice {
   fill[0].color: c.accent.primary-soft,
 
   key {
-    digit {
-      display: .none
-    }
+    overrides: [remove(itemChoice.key.digit)],
 
     mark {
       display: .visible
@@ -760,9 +752,7 @@ export rightDrawerItemProgress = frame {
           width: 100%,
 
           rail {
-            thread {
-              display: .none
-            }
+            overrides: [remove(itemEvent.rail.thread)]
           }
 
           words {
@@ -793,9 +783,7 @@ export rightDrawerItemNeedsYou = frame : rightDrawerItemProgress {
 
         e3 {
           rail {
-            thread {
-              display: .none
-            }
+            overrides: [remove(itemEvent.rail.thread)]
           }
 
           words {

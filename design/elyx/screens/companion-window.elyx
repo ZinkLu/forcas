@@ -129,15 +129,13 @@ export centerSequence = frame {
 
   moving = frame : keyframeTile {
     desktop {
+      overrides: [remove(keyframeTile.desktop.cursor)],
+
       window {
         left: 86px,
         top: 36px,
         width: 248px,
         height: 174px
-      }
-
-      cursor {
-        display: .none
       }
 
       origin {
@@ -400,23 +398,16 @@ keyframeTile = frame {
     overrides: [
       insert(origin, after = pills.menuPreview.bar),
       insert(window, after = origin),
-      insert(cursor, after = window)
+      insert(cursor, after = window),
+      remove(pills.menuPreview.notchAnchor)
     ],
 
     bar {
-      height: 7px,
-
-      menus {
-        display: .none
-      }
-
-      extras {
-        display: .none
-      }
-    }
-
-    notchAnchor {
-      display: .none
+      overrides: [
+        remove(pills.menuStripApp.menus),
+        remove(pills.menuStripApp.extras)
+      ],
+      height: 7px
     }
 
     // The dashed outline marks where the window was.

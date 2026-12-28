@@ -20,30 +20,10 @@ export companionTerminal = frame : shell.windowShell {
     insert(terminalCanvas, after = leftSidebar)
   ],
 
-  leftSidebar = frame : sidebarBlock.sidebarTerminals {
+  leftSidebar = frame : sidebarBlock.sidebarTerminalsSingle {
     border[0].color: c.border.strong,
     border[0].sides: .right,
-    border[0].width: l.size.hairline,
-
-    navScroll {
-      hostRemote {
-        termsRailWrap {
-          termsRail {
-            termGpu {
-              display: .none
-            }
-          }
-        }
-      }
-
-      hostLocal {
-        display: .none
-      }
-
-      hostJump {
-        display: .none
-      }
-    }
+    border[0].width: l.size.hairline
   }
 
   terminalCanvas = frame {

@@ -622,9 +622,7 @@ export rightDrawerFilesLoading = frame : rightDrawerFilesRemote {
 
   treeBody {
     filePdf {
-      cloudDot {
-        display: .none
-      }
+      overrides: [remove(treeFile.cloudDot)]
     }
   }
 
@@ -641,23 +639,23 @@ export rightDrawerFilesSearch = frame : rightDrawerFiles {
   meta: {debounceMilliseconds: 140},
   left: 856px,
   top: 264px,
-  overrides: [insert(matches, after = rightDrawerFiles.treeHeader)],
+  overrides: [
+    insert(matches, after = rightDrawerFiles.treeHeader),
+    remove(rightDrawerFiles.treeBody)
+  ],
 
   treeHeader {
+    overrides: [
+      remove(rightDrawerFiles.treeHeader.rootAction),
+      remove(rightDrawerFiles.treeHeader.pathCluster)
+    ],
+
     searchBtn {
       meta: {label: "Close Search"},
 
       glyph {
         contents: cross
       }
-    }
-
-    rootAction {
-      display: .none
-    }
-
-    pathCluster {
-      display: .none
     }
 
     layout.grid.columns: [1fr, 28px],
@@ -667,10 +665,6 @@ export rightDrawerFilesSearch = frame : rightDrawerFiles {
     searchField {
       display: .visible
     }
-  }
-
-  treeBody {
-    display: .none
   }
 
   matches = frame {
@@ -745,9 +739,7 @@ export rightDrawerFilesError = frame : rightDrawerFiles {
   overrides: [insert(issue, after = rightDrawerFiles.treeBody)],
 
   treeBody {
-    fileDesign {
-      display: .none
-    }
+    overrides: [remove(rightDrawerFiles.treeBody.fileDesign)],
 
     @with-variant(treeFolder)
     dirDesign {}
@@ -826,12 +818,10 @@ export rightDrawerBotFiles = frame : rightDrawerFiles {
   ],
 
   treeHeader {
-    overrides: [insert(tabs, after = rightDrawerFiles.treeHeader.pathCluster)],
-
-    pathCluster {
-      display: .none
-    }
-
+    overrides: [
+      insert(tabs, after = rightDrawerFiles.treeHeader.pathCluster),
+      remove(rightDrawerFiles.treeHeader.pathCluster)
+    ],
     padding-left: 12px
   }
 
@@ -1304,15 +1294,11 @@ export transferDone = frame : transferRow {
 
   body {
     line {
-      percent {
-        display: .none
-      }
+      overrides: [remove(transferRow.body.line.percent)]
     }
 
     slot {
-      track {
-        display: .none
-      }
+      overrides: [remove(transferRow.body.slot.track)],
 
       note {
         display: .visible
@@ -1334,22 +1320,18 @@ export transferFailed = frame : transferRow {
 
   body {
     slot {
+      overrides: [remove(transferRow.body.slot.track)],
+
       note {
         fill[0].color: c.accent.error,
         contents: "Connection lost",
         display: .visible,
         font-style: "Regular"
       }
-
-      track {
-        display: .none
-      }
     }
 
     line {
-      percent {
-        display: .none
-      }
+      overrides: [remove(transferRow.body.line.percent)],
 
       name {
         contents: "build.zip"
@@ -1416,41 +1398,25 @@ export rightDrawerFilesDrop = frame : rightDrawerFilesRemote {
   ],
 
   treeBody {
-    overrides: [insert(target, after = .nil)],
-
-    dirTransport {
-      display: .none
-    }
-
-    fileIsland {
-      display: .none
-    }
-
-    fileBridge {
-      display: .none
-    }
-
-    fileWindow {
-      display: .none
-    }
-
-    dirCompanion {
-      display: .none
-    }
+    overrides: [
+      insert(target, after = .nil),
+      remove(rightDrawerFiles.treeBody.dirTransport),
+      remove(rightDrawerFiles.treeBody.fileIsland),
+      remove(rightDrawerFiles.treeBody.fileBridge),
+      remove(rightDrawerFiles.treeBody.fileWindow),
+      remove(rightDrawerFiles.treeBody.dirCompanion)
+    ],
 
     @with-variant(treeFolder)
     dirSources {}
 
     filePdf {
+      overrides: [remove(treeFile.cloudDot)],
       fill[0]: .nil,
       border[0]: .nil,
 
       name {
         fill[0].color: c.ink.secondary
-      }
-
-      cloudDot {
-        display: .none
       }
     }
   }
@@ -1552,25 +1518,13 @@ export rightDrawerFilesTransfers = frame : rightDrawerFilesRemote {
   overrides: [insert(strip, after = rightDrawerFiles.treeBody)],
 
   treeBody {
-    dirTransport {
-      display: .none
-    }
-
-    fileIsland {
-      display: .none
-    }
-
-    fileBridge {
-      display: .none
-    }
-
-    fileWindow {
-      display: .none
-    }
-
-    dirCompanion {
-      display: .none
-    }
+    overrides: [
+      remove(rightDrawerFiles.treeBody.dirTransport),
+      remove(rightDrawerFiles.treeBody.fileIsland),
+      remove(rightDrawerFiles.treeBody.fileBridge),
+      remove(rightDrawerFiles.treeBody.fileWindow),
+      remove(rightDrawerFiles.treeBody.dirCompanion)
+    ],
 
     @with-variant(treeFolder)
     dirSources {}
@@ -1598,12 +1552,10 @@ export rightDrawerFilesDownloaded = frame : rightDrawerFilesTransfers {
   top: 992px,
 
   strip {
+    overrides: [remove(rightDrawerFilesTransfers.strip.sending)],
+
     @with-variant(transferDone)
     fetching {}
-
-    sending {
-      display: .none
-    }
   }
 }
 
@@ -1612,12 +1564,10 @@ export rightDrawerFilesTransferFailed = frame : rightDrawerFilesTransfers {
   top: 992px,
 
   strip {
+    overrides: [remove(rightDrawerFilesTransfers.strip.sending)],
+
     @with-variant(transferFailed)
     fetching {}
-
-    sending {
-      display: .none
-    }
   }
 }
 

@@ -38,9 +38,7 @@ export companionNeedsYou = frame : main.companionChat {
         chatsRailWrap {
           chatsRail {
             chat1 {
-              selection {
-                display: .none
-              }
+              overrides: [remove(subrows.botChatRowSelected.selection)]
             }
           }
         }
@@ -131,11 +129,8 @@ export companionNeedsYou = frame : main.companionChat {
   }
 
   scope = frame : messages.assistantMessageRow {
+    overrides: [remove(messages.assistantMessageRow.detail)],
     width: 564px,
-
-    detail {
-      display: .none
-    }
 
     summary {
       contents: "The merge will create a commit on main."
@@ -418,9 +413,7 @@ export companionWorkerOverflow = frame : companionWorkerApprovals {
 
     sheetTopBar {
       actionCluster {
-        workersTrigger {
-          display: .none
-        }
+        overrides: [remove(capsule.headerActions.workersTrigger)]
       }
     }
   }
@@ -569,11 +562,8 @@ export companionTaskItemChosen = frame : companionTaskItem {
   }
 
   reply = frame : messages.assistantMessageRow {
+    overrides: [remove(messages.assistantMessageRow.detail)],
     width: 564px,
-
-    detail {
-      display: .none
-    }
 
     summary {
       contents: "The notes are ready. I’ll ship once you choose."
@@ -637,11 +627,8 @@ export companionTaskItemAnswered = frame : companionTaskItem {
   }
 
   reply = frame : messages.assistantMessageRow {
+    overrides: [remove(messages.assistantMessageRow.detail)],
     width: 564px,
-
-    detail {
-      display: .none
-    }
 
     summary {
       contents: "The notes are ready. I’ll ship once you choose."
@@ -661,9 +648,7 @@ export companionDrawerBotItems = frame : companionTaskItem {
     @with-variant(headerBlock.sheetHeaderBotFilesOpen)
     sheetTopBar {
       actionCluster {
-        workersTrigger {
-          display: .none
-        }
+        overrides: [remove(capsule.headerActions.workersTrigger)]
       }
     }
   }

@@ -161,11 +161,10 @@ export terminalMarkedText = frame : terminalPrompt {
 export terminalSelectedText = frame : terminalPrompt {
   left: 1264px,
   top: 1600px,
-  overrides: [insert(selection, after = terminalPrompt.promptCmd)],
-
-  blockCursor {
-    display: .none
-  }
+  overrides: [
+    insert(selection, after = terminalPrompt.promptCmd),
+    remove(terminalPrompt.blockCursor)
+  ],
 
   promptCmd {
     contents: " cat "
@@ -910,13 +909,7 @@ export terminalTestIdle = frame : terminalTest {
   top: 48px,
 
   ptyCanvas {
-    build {
-      display: .none
-    }
-
-    outputCaret {
-      display: .none
-    }
+    overrides: [remove(terminalTest.build), remove(terminalTest.outputCaret)],
 
     promptLine {
       promptCmd {
@@ -936,13 +929,7 @@ export terminalTestTyped = frame : terminalTest {
   top: 48px,
 
   ptyCanvas {
-    build {
-      display: .none
-    }
-
-    outputCaret {
-      display: .none
-    }
+    overrides: [remove(terminalTest.build), remove(terminalTest.outputCaret)],
 
     promptLine {
       blockCursor {
@@ -983,12 +970,9 @@ export terminalTestFinished = frame : terminalTestResumed {
   ptyCanvas {
     overrides: [
       insert(total, after = terminalTestResumed.results),
-      insert(nextPrompt, after = total)
-    ],
-
-    outputCaret {
-      display: .none
-    }
+      insert(nextPrompt, after = total),
+      remove(terminalTest.outputCaret)
+    ]
   }
 
   total = text : t.terminal {
@@ -1033,9 +1017,7 @@ export terminalReconnecting = frame : terminalTest {
   overrides: [insert(notice, after = liveWorktreeTerminalPanel.ptyCanvas)],
 
   ptyCanvas {
-    outputCaret {
-      display: .none
-    }
+    overrides: [remove(terminalTest.outputCaret)]
   }
 
   notice = frame : terminalConnecting {
@@ -1105,9 +1087,7 @@ export terminalRetryRequired = frame : terminalReconnecting {
   top: 2184px,
 
   notice {
-    reason {
-      display: .none
-    }
+    overrides: [remove(terminalReconnecting.notice.reason)],
 
     symbolGlyph {
       contents: info
@@ -1198,9 +1178,7 @@ export terminalFind = frame : terminalTestResumed {
   ],
 
   ptyCanvas {
-    outputCaret {
-      display: .none
-    }
+    overrides: [remove(terminalTest.outputCaret)]
   }
 
   selection = frame {
@@ -1353,9 +1331,7 @@ export terminalFindMatches = frame : terminalFind {
 
   findBar {
     field {
-      placeholder {
-        display: .none
-      }
+      overrides: [remove(terminalFind.findBar.field.placeholder)],
 
       query {
         display: .visible
@@ -1433,9 +1409,7 @@ export terminalFindNoMatches = frame : terminalFind {
 
   findBar {
     field {
-      placeholder {
-        display: .none
-      }
+      overrides: [remove(terminalFind.findBar.field.placeholder)],
 
       query {
         contents: "Skipped",
@@ -1490,9 +1464,7 @@ export terminalLinkText = frame : liveWorktreeTerminalPanel {
     ],
 
     promptLine {
-      blockCursor {
-        display: .none
-      }
+      overrides: [remove(terminalPrompt.blockCursor)],
 
       promptCmd {
         contents: " cat .build/report.txt"
@@ -1670,6 +1642,7 @@ export terminalRemotePath = frame : terminalLocalPath {
 }
 
 export terminalPathUnavailable = frame : terminalLocalPath {
+  overrides: [remove(terminalOSC8.hand)],
   doc: "The path cannot be resolved on lab-1. Keep it selectable without a link cursor, underline or local fallback.",
   left: 5040px,
   top: 3640px,
@@ -1684,12 +1657,9 @@ export terminalPathUnavailable = frame : terminalLocalPath {
   }
 
   destination {
+    overrides: [remove(terminalOSC8.destination.shortcut)],
     left: 296px,
     right: .auto,
-
-    shortcut {
-      display: .none
-    }
 
     kind {
       contents: remote
@@ -1699,10 +1669,6 @@ export terminalPathUnavailable = frame : terminalLocalPath {
       contents: "Path unavailable on lab-1",
       font-family: f.family.ui
     }
-  }
-
-  hand {
-    display: .none
   }
 }
 
@@ -1726,9 +1692,7 @@ export terminalCommandJump = frame : liveWorktreeTerminalPanel {
     ],
 
     promptLine {
-      blockCursor {
-        display: .none
-      }
+      overrides: [remove(terminalPrompt.blockCursor)],
 
       promptCmd {
         contents: " swift test --filter TerminalLayoutTests"
@@ -1831,15 +1795,12 @@ terminalOutputMenu = frame : terminalContextMenu {
   }
 
   selectOutput = frame : headers.menuRow {
+    overrides: [remove(headers.menuRow.keys)],
     width: 100%,
     fill[0].color: c.surface.shell-hover,
 
     label {
       contents: "Select Command Output"
-    }
-
-    keys {
-      display: .none
     }
   }
 }
@@ -1848,11 +1809,10 @@ export terminalCommandMenu = frame : terminalCommandJump {
   doc: "Offer Select Command Output only for a known output range. Clear uses ⌥⌘K. ⌘K opens Quick Jump.",
   left: 2208px,
   top: 4368px,
-  overrides: [insert(menu, after = terminalCommandJump.exitCode)],
-
-  jump {
-    display: .none
-  }
+  overrides: [
+    insert(menu, after = terminalCommandJump.exitCode),
+    remove(terminalCommandJump.jump)
+  ],
 
   menu = frame : terminalOutputMenu {
     left: .auto,
@@ -1866,7 +1826,7 @@ export terminalCommandOutput = frame : terminalCommandJump {
   doc: "Select only the output between C and D. Exclude the command and the next prompt.",
   left: 3152px,
   top: 4368px,
-  overrides: [insert(selected, after = .nil)],
+  overrides: [insert(selected, after = .nil), remove(terminalCommandJump.jump)],
 
   ptyCanvas {
     failure {
@@ -1876,14 +1836,8 @@ export terminalCommandOutput = frame : terminalCommandJump {
     }
 
     nextPrompt {
-      blockCursor {
-        display: .none
-      }
+      overrides: [remove(terminalPrompt.blockCursor)]
     }
-  }
-
-  jump {
-    display: .none
   }
 
   selected = frame {
@@ -1922,11 +1876,11 @@ export terminalWrappedLine = frame : liveWorktreeTerminalPanel {
   overrides: [insert(scrollThumb, after = liveWorktreeTerminalPanel.ptyCanvas)],
 
   ptyCanvas {
-    overrides: [insert(earlier, after = .nil), insert(wrapped, after = earlier)],
-
-    promptLine {
-      display: .none
-    }
+    overrides: [
+      insert(earlier, after = .nil),
+      insert(wrapped, after = earlier),
+      remove(liveWorktreeTerminalPanel.ptyCanvas.promptLine)
+    ]
   }
 
   earlier = text : t.terminal {

@@ -560,12 +560,9 @@ export usageRow = frame {
 }
 
 export usageRowThree = frame : usageRow {
+  overrides: [remove(usageRow.fourth)],
   left: 464px,
-  top: 168px,
-
-  fourth {
-    display: .none
-  }
+  top: 168px
 }
 
 export usageRowCritical = frame : usageRow {
@@ -610,12 +607,9 @@ export usageColumn = frame : usageRow {
 }
 
 export usageColumnThree = frame : usageColumn {
+  overrides: [remove(usageRow.fourth)],
   left: 1448px,
-  top: 168px,
-
-  fourth {
-    display: .none
-  }
+  top: 168px
 }
 
 export usageColumnCritical = frame : usageColumn {
@@ -871,70 +865,39 @@ export botStack = frame {
 }
 
 export botStackPair = frame : botStack {
+  overrides: [remove(botStack.third)],
   left: 464px,
-  top: 504px,
-
-  third {
-    display: .none
-  }
+  top: 504px
 }
 
 export botStackWorking = frame : botStack {
+  overrides: [remove(botStack.second), remove(botStack.third)],
   left: 640px,
-  top: 504px,
-
-  second {
-    display: .none
-  }
-
-  third {
-    display: .none
-  }
+  top: 504px
 }
 
 export botStackNeedsYou = frame : botStack {
+  overrides: [remove(botStack.third), remove(botStack.second)],
   left: 840px,
   top: 504px,
-
-  third {
-    display: .none
-  }
-
-  second {
-    display: .none
-  }
 
   @with-variant(badges.avatarNotchNeedsYou)
   front {}
 }
 
 export botStackUnread = frame : botStack {
+  overrides: [remove(botStack.third), remove(botStack.second)],
   left: 1048px,
   top: 504px,
-
-  third {
-    display: .none
-  }
-
-  second {
-    display: .none
-  }
 
   @with-variant(badges.avatarNotchUnread)
   front {}
 }
 
 export botStackIdle = frame : botStack {
+  overrides: [remove(botStack.third), remove(botStack.second)],
   left: 1240px,
   top: 504px,
-
-  third {
-    display: .none
-  }
-
-  second {
-    display: .none
-  }
 
   @with-variant(badges.avatarNotch)
   front {}
@@ -1025,29 +988,15 @@ export botStackBlack = frame : botStack {
 }
 
 export botStackBlackWorking = frame : botStackBlack {
+  overrides: [remove(botStack.second), remove(botStack.third)],
   left: 1600px,
-  top: 504px,
-
-  second {
-    display: .none
-  }
-
-  third {
-    display: .none
-  }
+  top: 504px
 }
 
 export botStackBlackNeedsYou = frame : botStackBlack {
+  overrides: [remove(botStack.third), remove(botStack.second)],
   left: 1832px,
   top: 504px,
-
-  third {
-    display: .none
-  }
-
-  second {
-    display: .none
-  }
 
   @with-variant(badges.avatarNotchNeedsYou)
   front {
@@ -1064,16 +1013,9 @@ export botStackBlackNeedsYou = frame : botStackBlack {
 }
 
 export botStackBlackUnread = frame : botStackBlack {
+  overrides: [remove(botStack.third), remove(botStack.second)],
   left: 2072px,
   top: 504px,
-
-  third {
-    display: .none
-  }
-
-  second {
-    display: .none
-  }
 
   @with-variant(badges.avatarNotchUnread)
   front {
@@ -1090,16 +1032,9 @@ export botStackBlackUnread = frame : botStackBlack {
 }
 
 export botStackBlackIdle = frame : botStackBlack {
+  overrides: [remove(botStack.third), remove(botStack.second)],
   left: 2304px,
   top: 504px,
-
-  third {
-    display: .none
-  }
-
-  second {
-    display: .none
-  }
 
   @with-variant(badges.avatarNotch)
   front {}
@@ -1142,61 +1077,33 @@ export botColumn = frame : botStack {
 }
 
 export botColumnWorking = frame : botColumn {
+  overrides: [remove(botStack.second), remove(botStack.third)],
   left: 472px,
-  top: 592px,
-
-  second {
-    display: .none
-  }
-
-  third {
-    display: .none
-  }
+  top: 592px
 }
 
 export botColumnNeedsYou = frame : botColumn {
+  overrides: [remove(botStack.third), remove(botStack.second)],
   left: 680px,
   top: 592px,
-
-  third {
-    display: .none
-  }
-
-  second {
-    display: .none
-  }
 
   @with-variant(badges.avatarNotchNeedsYou)
   front {}
 }
 
 export botColumnUnread = frame : botColumn {
+  overrides: [remove(botStack.third), remove(botStack.second)],
   left: 896px,
   top: 592px,
-
-  third {
-    display: .none
-  }
-
-  second {
-    display: .none
-  }
 
   @with-variant(badges.avatarNotchUnread)
   front {}
 }
 
 export botColumnIdle = frame : botColumn {
+  overrides: [remove(botStack.third), remove(botStack.second)],
   left: 1096px,
   top: 592px,
-
-  third {
-    display: .none
-  }
-
-  second {
-    display: .none
-  }
 
   @with-variant(badges.avatarNotch)
   front {}
@@ -1393,12 +1300,10 @@ export hardwareIslandUsage = frame : hardwareIsland {
   width: 376px,
 
   rightWing {
+    overrides: [remove(hardwareIsland.rightWing.workers)],
+
     @with-variant(pageDotsBlackSecond)
     pages {}
-
-    workers {
-      display: .none
-    }
 
     usage {
       display: .visible
@@ -1412,13 +1317,11 @@ export hardwareIslandCritical = frame : hardwareIsland {
   width: 376px,
 
   rightWing {
+    overrides: [remove(hardwareIsland.rightWing.workers)],
+
     @with-variant(usageRowBlackCritical)
     usage {
       display: .visible
-    }
-
-    workers {
-      display: .none
     }
   }
 }
@@ -1429,9 +1332,7 @@ export hardwareIslandIdle = frame : hardwareIsland {
   width: 256px,
 
   rightWing {
-    workers {
-      display: .none
-    }
+    overrides: [remove(hardwareIsland.rightWing.workers)]
   }
 
   leftWing {
@@ -1670,9 +1571,7 @@ export menuBarNotchUsage = frame : menuBarNotch {
   width: 176px,
 
   content {
-    workers {
-      display: .none
-    }
+    overrides: [remove(menuBarNotch.content.workers)],
 
     usage {
       display: .visible
@@ -1686,13 +1585,10 @@ export menuBarNotchIdle = frame : menuBarNotch {
   width: 56px,
 
   content {
-    workers {
-      display: .none
-    }
-
-    rule {
-      display: .none
-    }
+    overrides: [
+      remove(menuBarNotch.content.workers),
+      remove(menuBarNotch.content.rule)
+    ],
 
     @with-variant(botStackIdle)
     bots {}
@@ -1804,6 +1700,7 @@ export topEdgeNotchHover = frame : topEdgeNotch {
 }
 
 export topEdgeNotchUsage = frame : topEdgeNotch {
+  overrides: [remove(topEdgeNotch.workers)],
   left: 712px,
   top: 1096px,
   width: 160px,
@@ -1811,16 +1708,13 @@ export topEdgeNotchUsage = frame : topEdgeNotch {
   @with-variant(pageDotsSecond)
   pages {}
 
-  workers {
-    display: .none
-  }
-
   usage {
     display: .visible
   }
 }
 
 export topEdgeNotchCritical = frame : topEdgeNotch {
+  overrides: [remove(topEdgeNotch.workers)],
   left: 928px,
   top: 1096px,
   width: 160px,
@@ -1829,24 +1723,13 @@ export topEdgeNotchCritical = frame : topEdgeNotch {
   usage {
     display: .visible
   }
-
-  workers {
-    display: .none
-  }
 }
 
 export topEdgeNotchIdle = frame : topEdgeNotch {
+  overrides: [remove(topEdgeNotch.workers), remove(topEdgeNotch.rule)],
   left: 1160px,
   top: 1096px,
   width: 40px,
-
-  workers {
-    display: .none
-  }
-
-  rule {
-    display: .none
-  }
 
   @with-variant(botStackIdle)
   bots {}
@@ -1862,17 +1745,10 @@ export topEdgeNotchNeedsYou = frame : topEdgeNotch {
 }
 
 export topEdgeNotchUnread = frame : topEdgeNotch {
+  overrides: [remove(topEdgeNotch.workers), remove(topEdgeNotch.rule)],
   left: 1600px,
   top: 1096px,
   width: 40px,
-
-  workers {
-    display: .none
-  }
-
-  rule {
-    display: .none
-  }
 
   @with-variant(botStackUnread)
   bots {}
@@ -1944,13 +1820,10 @@ export bottomEdgeNotch = frame : topEdgeNotch {
 }
 
 export bottomEdgeNotchUsage = frame : bottomEdgeNotch {
+  overrides: [remove(topEdgeNotch.workers)],
   left: 520px,
   top: 1208px,
   width: 160px,
-
-  workers {
-    display: .none
-  }
 
   usage {
     display: .visible
@@ -2049,15 +1922,14 @@ export rightEdgeNotchPaging = frame : rightEdgeNotch {
   left: 744px,
   top: 1312px,
   height: 160px,
-  overrides: [insert(turning, after = rightEdgeNotch.rule)],
+  overrides: [
+    insert(turning, after = rightEdgeNotch.rule),
+    remove(rightEdgeNotch.workers)
+  ],
 
   pages {
     top: 102.5px,
     display: .visible
-  }
-
-  workers {
-    display: .none
   }
 
   turning = frame {
@@ -2084,6 +1956,7 @@ export rightEdgeNotchPaging = frame : rightEdgeNotch {
 }
 
 export rightEdgeNotchUsage = frame : rightEdgeNotch {
+  overrides: [remove(rightEdgeNotch.workers)],
   left: 976px,
   top: 1312px,
   height: 160px,
@@ -2093,27 +1966,16 @@ export rightEdgeNotchUsage = frame : rightEdgeNotch {
     top: 102.5px
   }
 
-  workers {
-    display: .none
-  }
-
   usage {
     display: .visible
   }
 }
 
 export rightEdgeNotchIdle = frame : rightEdgeNotch {
+  overrides: [remove(rightEdgeNotch.workers), remove(rightEdgeNotch.rule)],
   left: 1208px,
   top: 1312px,
   height: 40px,
-
-  workers {
-    display: .none
-  }
-
-  rule {
-    display: .none
-  }
 
   @with-variant(botColumnIdle)
   bots {}
@@ -2179,13 +2041,10 @@ export leftEdgeNotch = frame : rightEdgeNotch {
 }
 
 export leftEdgeNotchUsage = frame : leftEdgeNotch {
+  overrides: [remove(rightEdgeNotch.workers)],
   left: 2088px,
   top: 1312px,
   height: 160px,
-
-  workers {
-    display: .none
-  }
 
   usage {
     display: .visible
@@ -2618,15 +2477,12 @@ export stickyPanel = frame {
         width: 100%,
 
         bubble {
+          overrides: [remove(messages.userMessageRow.pillMeta)],
           max-width: 280px,
 
           msgText {
             max-width: 260px,
             contents: "Which tests failed on main?"
-          }
-
-          pillMeta {
-            display: .none
           }
 
           padding-top: 7px,
@@ -2641,16 +2497,13 @@ export stickyPanel = frame {
       }
 
       answer = frame : messages.assistantMessageRow {
+        overrides: [remove(messages.assistantMessageRow.summary)],
         doc: .nil,
         width: 332px,
 
         detail {
           width: 332px,
           contents: "The reconnect test timed out after 5 s. The other 42 tests passed."
-        }
-
-        summary {
-          display: .none
         }
       }
 
@@ -2659,15 +2512,12 @@ export stickyPanel = frame {
         width: 100%,
 
         bubble {
+          overrides: [remove(messages.userMessageRow.pillMeta)],
           max-width: 280px,
 
           msgText {
             max-width: 260px,
             contents: "Rerun just that test."
-          }
-
-          pillMeta {
-            display: .none
           }
 
           padding-top: 7px,
@@ -2722,6 +2572,7 @@ export stickyPanel = frame {
 }
 
 export stickyPanelRight = frame : stickyPanel {
+  overrides: [remove(stickyPanel.shoulders)],
   meta: {host: "right"},
   left: 784px,
   top: 2240px,
@@ -2747,20 +2598,11 @@ export stickyPanelRight = frame : stickyPanel {
 
     conversation {
       overrides: [
-        insert(decision, after = stickyPanel.sheet.conversation.answer)
+        insert(decision, after = stickyPanel.sheet.conversation.answer),
+        remove(stickyPanel.sheet.conversation.live),
+        remove(stickyPanel.sheet.conversation.followUp),
+        remove(stickyPanel.sheet.conversation.steps)
       ],
-
-      live {
-        display: .none
-      }
-
-      followUp {
-        display: .none
-      }
-
-      steps {
-        display: .none
-      }
 
       answer {
         detail {
@@ -2802,10 +2644,6 @@ export stickyPanelRight = frame : stickyPanel {
   @with-variant(railBlock.iconRailStickyNeedsYou)
   rail {}
 
-  shoulders {
-    display: .none
-  }
-
   material {
     corner-radius: [24px, 0px, 0px, 24px]
   }
@@ -2819,15 +2657,11 @@ export stickyPanelRight = frame : stickyPanel {
     padding-right: 12px,
 
     heading {
-      prompt {
-        display: .none
-      }
+      overrides: [remove(decisions.decisionCard.heading.prompt)]
     }
 
     command {
-      line2 {
-        display: .none
-      }
+      overrides: [remove(decisions.approvalCard.command.line2)],
 
       line1 {
         contents: "git merge --no-ff feature/story-table"
@@ -2836,19 +2670,17 @@ export stickyPanelRight = frame : stickyPanel {
 
     footer {
       actions {
-        always {
-          display: .none
-        }
-
-        never {
-          display: .none
-        }
+        overrides: [
+          remove(decisions.approvalCard.always),
+          remove(decisions.approvalCard.never)
+        ]
       }
     }
   }
 }
 
 export stickyPanelBottom = frame : stickyPanel {
+  overrides: [remove(stickyPanel.shoulders)],
   doc: .nil,
   meta: {host: "bottom"},
   left: 1248px,
@@ -2859,10 +2691,6 @@ export stickyPanelBottom = frame : stickyPanel {
   rim {
     border[0].sides: [.top, .left, .right],
     corner-radius: [24px, 24px, 0px, 0px]
-  }
-
-  shoulders {
-    display: .none
   }
 
   material {

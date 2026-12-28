@@ -114,13 +114,14 @@ export projectEmptyWorktree = frame : shell.windowShell {
       projForcas {
         wtGroupNotch {
           rowsCol {
-            sessXcode {
-              display: .none
-            }
-
-            sessNotch {
-              display: .none
-            }
+            overrides: [
+              remove(
+                sidebar.sidebarProjects.navScroll.projForcas.wtGroupNotch.rowsCol.sessXcode
+              ),
+              remove(
+                sidebar.sidebarProjects.navScroll.projForcas.wtGroupNotch.rowsCol.sessNotch
+              )
+            ],
 
             @with-variant(subrows.worktreeRailCapRemoteHover)
             wtCap {}
@@ -153,6 +154,11 @@ export projectEmptyWorktree = frame : shell.windowShell {
       width: 100%,
 
       titleCluster {
+        overrides: [
+          remove(headers.sheetHeader.titleCluster.sessionCluster),
+          remove(headers.sheetHeader.titleCluster.rule)
+        ],
+
         worktreeBadge {
           wtDot {
             fill[0].color: c.accent.wt-rail-2-line
@@ -166,14 +172,6 @@ export projectEmptyWorktree = frame : shell.windowShell {
           wtPath {
             contents: "Forcas / feat/notch"
           }
-        }
-
-        sessionCluster {
-          display: .none
-        }
-
-        rule {
-          display: .none
         }
       }
     }

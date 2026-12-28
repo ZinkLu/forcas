@@ -112,21 +112,12 @@ export projectNoSelection = frame : projectWorktreeAgent {
 
   leftSidebar {
     navScroll {
-      projPuzle {
-        display: .none
-      }
-
-      projOrca {
-        display: .none
-      }
-
-      projFireside {
-        display: .none
-      }
-
-      projForcas {
-        display: .none
-      }
+      overrides: [
+        remove(sidebarBlock.sidebarProjects.navScroll.projPuzle),
+        remove(sidebarBlock.sidebarProjects.navScroll.projOrca),
+        remove(sidebarBlock.sidebarProjects.navScroll.projFireside),
+        remove(sidebarBlock.sidebarProjects.navScroll.projForcas)
+      ]
     }
   }
 
@@ -153,14 +144,6 @@ export projectOffline = frame : projectNoSelection {
   top: 912px,
 
   paper {
-    sheetTopBar {
-      actionCluster {
-        portsTrigger {
-          display: .none
-        }
-      }
-    }
-
     conversationStream {
       overrides: [
         insert(offlineActions, after = .nil),

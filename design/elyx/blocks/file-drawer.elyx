@@ -142,9 +142,7 @@ fileHeaderMedia = frame : fileHeader {
   top: 2496px,
 
   rightCluster {
-    wrapBtn {
-      display: .none
-    }
+    overrides: [remove(fileHeader.rightCluster.wrapBtn)]
   }
 
   leftCluster {
@@ -425,11 +423,8 @@ export centerCodePreview = frame {
     }
 
     l3 = frame : editorLine {
+      overrides: [remove(editorLine.c)],
       width: 100%,
-
-      c {
-        display: .none
-      }
 
       n {
         contents: "3"
@@ -575,11 +570,8 @@ export centerCodePreview = frame {
     }
 
     l11 = frame : editorLine {
+      overrides: [remove(editorLine.c)],
       width: 100%,
-
-      c {
-        display: .none
-      }
 
       n {
         contents: "11"
@@ -738,6 +730,8 @@ export centerCodePreviewUnwrapped = frame : centerCodePreview {
   width: 808px,
 
   codeViewport {
+    overrides: [remove(centerCodePreview.codeViewport.l14Continuation)],
+
     l14 {
       c {
         subrange[10].range: [87, 101],
@@ -750,10 +744,6 @@ export centerCodePreviewUnwrapped = frame : centerCodePreview {
         subrange[7].fill[0].color: colorTokens.syntax.ink,
         contents: "        animateSpring(from: rect, to: .companion, duration: 0.26, bounce: 0.14, label: \"Expand panel\")"
       }
-    }
-
-    l14Continuation {
-      display: .none
     }
   }
 
@@ -791,18 +781,14 @@ export centerCodePreviewReadOnly = frame : centerCodePreview {
     }
 
     l14 {
+      overrides: [
+        remove(centerCodePreview.codeViewport.l14.caret),
+        remove(centerCodePreview.codeViewport.l14.selection)
+      ],
       fill[0]: .nil,
 
       n {
         fill[0].color: colorTokens.syntax.gutter
-      }
-
-      caret {
-        display: .none
-      }
-
-      selection {
-        display: .none
       }
     }
 
@@ -968,13 +954,10 @@ export previewZoomControls = frame {
 }
 
 export imageZoomControls = frame : previewZoomControls {
+  overrides: [remove(previewZoomControls.pages)],
   left: 1624px,
   top: 2480px,
   width: 280px,
-
-  pages {
-    display: .none
-  }
 
   sizeTxt {
     contents: "120 KB"

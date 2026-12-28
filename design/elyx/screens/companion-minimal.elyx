@@ -270,9 +270,10 @@ export minimalCompanionCreateLocked = frame : minimalCompanionHoverProjects {
     left: 40px,
     top: 172px,
     ignore-stack: .true,
+    overrides: [insert(projectField, after = add.menus.floatingPanel.panel)],
 
-    projectField {
-      display: .visible
+    projectField = frame : add.railProject {
+      width: 100%
     }
   }
 }
@@ -324,9 +325,7 @@ export minimalCompanionMainChat = frame : minimalCompanionZen {
 
     conversationStream {
       liquidStream {
-        activeRevealLine {
-          display: .none
-        }
+        overrides: [remove(messages.streamingTextLiquidInk.activeRevealLine)],
 
         settledLine {
           contents: "Two items. The scroll fix needs your review, and the app needs a signed build."
@@ -348,9 +347,7 @@ export minimalCompanionMainChat = frame : minimalCompanionZen {
     @with-variant(headerBlock.sheetHeaderBotMain)
     sheetTopBar {
       actionCluster {
-        workersTrigger {
-          display: .none
-        }
+        overrides: [remove(headerBlock.hdr.headerActions.workersTrigger)]
       }
     }
   }
@@ -388,9 +385,7 @@ export minimalCompanionMainOnly = frame : minimalCompanionZen {
 
     conversationStream {
       liquidStream {
-        activeRevealLine {
-          display: .none
-        }
+        overrides: [remove(messages.streamingTextLiquidInk.activeRevealLine)],
 
         settledLine {
           contents: "The build passed. No alerts since 21:14."
@@ -429,13 +424,10 @@ export minimalCompanionMainOnly = frame : minimalCompanionZen {
       }
 
       actionCluster {
-        portsTrigger {
-          display: .none
-        }
-
-        workersTrigger {
-          display: .none
-        }
+        overrides: [
+          remove(headerBlock.hdr.headerActions.portsTrigger),
+          remove(headerBlock.hdr.headerActions.workersTrigger)
+        ]
       }
     }
   }

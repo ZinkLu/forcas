@@ -349,8 +349,8 @@ export projectSessionRowSelectedTermActive = frame : projectSessionRowSelected {
 }
 
 // The host of a worktree. Local shows only when it tells two worktrees of one name apart.
-@variants(hostTagRemote)
-export hostTag = frame {
+@variants(worktreeHostRemote)
+worktreeHost = frame {
   left: 600px,
   top: 760px,
   height: 16px,
@@ -376,7 +376,7 @@ export hostTag = frame {
   }
 }
 
-export hostTagRemote = frame : hostTag {
+export worktreeHostRemote = frame : worktreeHost {
   left: 680px,
   top: 760px,
   border: {color: colorTokens.border.subtle, width: lengthTokens.size.hairline},
@@ -422,13 +422,7 @@ prTag = frame {
 // Worktree row header. Leading repo/branch icon reflects checkout role (or chevron-right when folded).
 // Host tag shows only for remote hosts or when local disambiguates a same-named remote sibling.
 // Drag the row to reorder sibling worktrees inside their project.
-@variants(
-  worktreeRailCapRemote,
-  worktreeRailCapCollapsed,
-  worktreeRailCapPR,
-  worktreeRailCapIdle,
-  worktreeRailCapDragging
-)
+@variants(worktreeRailCapRemote, worktreeRailCapPlain)
 export worktreeRailCap = frame {
   meta: {code: "Sources/Forcas/Sidebar/WorktreeCap.swift#WorktreeCap"},
   left: 320px,
@@ -460,11 +454,13 @@ export worktreeRailCap = frame {
     contents: "main"
   }
 
-  // Holds the tags of a state: a host, a pull request, a count or +.
   trailingCluster = frame {
     layout: {
       stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-    }
+    },
+    children: hostTag,
+
+    hostTag = frame : worktreeHost {}
   }
 }
 
@@ -483,10 +479,9 @@ export worktreeRailCapRemote = frame : worktreeRailCap {
   }
 
   trailingCluster {
-    overrides: [insert(host, after = .nil)]
+    @with-variant(worktreeHostRemote)
+    hostTag {}
   }
-
-  host = frame : hostTagRemote {}
 }
 
 export worktreeRailCapRemoteHover = frame : worktreeRailCapRemote {
@@ -500,7 +495,7 @@ export worktreeRailCapRemoteHover = frame : worktreeRailCapRemote {
   }
 
   trailingCluster {
-    overrides: [insert(addBtn, after = worktreeRailCapRemote.host)]
+    overrides: [insert(addBtn, after = worktreeRailCap.trailingCluster.hostTag)]
   }
 
   addBtn = frame : rows.rowActionHover {
@@ -508,7 +503,23 @@ export worktreeRailCapRemoteHover = frame : worktreeRailCapRemote {
   }
 }
 
-export worktreeRailCapCollapsed = frame : worktreeRailCap {
+// No host to tell apart. A state puts its own tag there: a pull request, or a count and a dot.
+@variants(
+  worktreeRailCapCollapsed,
+  worktreeRailCapPR,
+  worktreeRailCapIdle,
+  worktreeRailCapDragging
+)
+export worktreeRailCapPlain = frame : worktreeRailCap {
+  left: 600px,
+  top: 840px,
+
+  trailingCluster {
+    overrides: [remove(worktreeRailCap.trailingCluster.hostTag)]
+  }
+}
+
+export worktreeRailCapCollapsed = frame : worktreeRailCapPlain {
   doc: "Folded worktree rolls up session count and highest non-terminal status indicator.",
   left: 320px,
   top: 1000px,
@@ -538,7 +549,7 @@ export worktreeRailCapCollapsed = frame : worktreeRailCap {
   statusDot = frame : dots.statusDotNeedsYou {}
 }
 
-export worktreeRailCapPR = frame : worktreeRailCap {
+export worktreeRailCapPR = frame : worktreeRailCapPlain {
   doc: "Human display names use SF Pro while git branch slugs stay in SF Mono. Linked PRs show a compact chip.",
   left: 320px,
   top: 1080px,
@@ -560,7 +571,7 @@ export worktreeRailCapPR = frame : worktreeRailCap {
   pr = frame : prTag {}
 }
 
-export worktreeRailCapIdle = frame : worktreeRailCap {
+export worktreeRailCapIdle = frame : worktreeRailCapPlain {
   left: 320px,
   top: 1160px,
   opacity: 0.72,
@@ -575,7 +586,7 @@ export worktreeRailCapIdle = frame : worktreeRailCap {
   }
 }
 
-export worktreeRailCapDragging = frame : worktreeRailCap {
+export worktreeRailCapDragging = frame : worktreeRailCapPlain {
   left: 320px,
   top: 1240px,
   height: lengthTokens.size.subrow-h,

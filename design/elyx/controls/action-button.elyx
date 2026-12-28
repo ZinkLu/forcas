@@ -77,6 +77,7 @@ export ghostButton = frame : actionButton {
 
 @variants(disabledButtonSmall, disabledButtonCompact)
 export disabledButton = frame : actionButton {
+  overrides: [remove(actionButton.actionSurface)],
   left: 536px,
   top: 40px,
   min-width: 76px,
@@ -88,10 +89,6 @@ export disabledButton = frame : actionButton {
   label {
     fill[0].color: colorTokens.ink.disabled,
     contents: "Locked"
-  }
-
-  actionSurface {
-    display: .none
   }
 }
 
