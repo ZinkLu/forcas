@@ -27,7 +27,10 @@ public final class CompanionStore: ObservableObject {
   @Published public internal(set) var sidebarWidth: CGFloat
   @Published public internal(set) var drawerWidth: CGFloat
   @Published public internal(set) var busy = false
-  @Published public var error: String?
+  @Published public var error: String? {
+    didSet { failedLink = nil }
+  }
+  public internal(set) var failedLink: URL?
   @Published public internal(set) var onlineRevision = 0
   @Published public private(set) var visible = true
   public private(set) var showsPanel = false
