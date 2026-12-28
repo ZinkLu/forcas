@@ -384,7 +384,7 @@ describe("messages from Swift", { concurrency: 6 }, () => {
           kind: "user",
           id: "reply-1",
           itemReply: { number: 42, title: "Clean dead code" },
-          text: "Proceed? → Yes, ship it",
+          text: "Proceed? → Yes, ship it\nWhen? → Today\nWhy? →",
         },
       ],
       { open: ["activity:fail-auto", "note-1"] },
@@ -403,7 +403,16 @@ describe("messages from Swift", { concurrency: 6 }, () => {
     assert.match(await page.innerText("[data-id=mail-1]"), /Build green\./);
     // Structured itemReply user bubble renders Answered context link and Q->A pairs.
     assert.match(await page.innerText("[data-id=reply-1]"), /Answered ·\s*Clean dead code/);
-    assert.match(await page.innerText("[data-id=reply-1]"), /Yes, ship it/);
+    const reply = await page.innerText("[data-id=reply-1]");
+    assert.match(reply, /Yes, ship it/);
+    assert.match(reply, /Today/);
+    assert.doesNotMatch(reply, /Why/);
+    await page.locator('[data-id=reply-1] [title="Go to item #42"]').click();
+    assert.ok(await page.$("[data-id=note-1][data-flash]"));
+    assert.deepEqual(await page.taken("openLink"), []);
+    await page.apply({ op: "remove", id: "note-1" });
+    await page.locator('[data-id=reply-1] [title="Go to item #42"]').click();
+    assert.deepEqual(await page.taken("openLink"), [{ action: "openLink", url: "item:42" }]);
   });
   on("repeated item updates in one activity run show only the newest card per item when collapsed", async (page) => {
     await page.reset([

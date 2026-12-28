@@ -228,8 +228,12 @@ struct CanvasProjection {
   func ownerReplyRows(
     _ replies: [OwnerItemReply], id: String, time: JSONValue?, images: [JSONValue], queue: [JSONValue]?
   ) -> [CanvasRow] {
-    replies.enumerated().map { index, reply in
+    // Older deliveries lack per-event counts. Keep their gallery together on the last bubble.
+    var remaining = images[...]
+    return replies.enumerated().map { index, reply in
       let isLast = index == replies.count - 1
+      let attached = isLast ? remaining : remaining.prefix(reply.attachmentCount)
+      remaining.removeFirst(attached.count)
       return CanvasRow(
         isLast ? id : "\(id)#reply\(index)",
         "user",
@@ -237,7 +241,7 @@ struct CanvasProjection {
           "itemReply": ["number": .int(Int64(reply.number)), "title": .string(reply.title)],
           "text": .string(reply.text),
           "time": time,
-          "images": isLast ? .list(images) : nil,
+          "images": .list(Array(attached)),
           "queue": isLast ? queue.map(JSONValue.array) : nil
         ])
     }

@@ -269,31 +269,24 @@ public extension SessionWorker {
 }
 
 /// Structured owner reply extracted from an Orca items mail delivery (`orca:items`).
-/// Orca batches status changes and comments; only answer events (or comments that resumed Needs You)
-/// own the following angle-bracket fence whose width exceeds every `>` run in the user's answer.
+/// Replies and comments can be interleaved with status changes in one delivery.
 public struct OwnerItemReply: Equatable, Sendable {
   public let number: Int
   public let title: String
   public let text: String
+  /// Images in a delivery are ordered by event. Orca numbers them in the attachment note.
+  public let attachmentCount: Int
 
-  public init(number: Int, title: String, text: String) {
+  public init(number: Int, title: String, text: String, attachmentCount: Int = 0) {
     self.number = number
     self.title = title
     self.text = text
+    self.attachmentCount = max(0, attachmentCount)
   }
 
   private static let envelopeRegex = try? NSRegularExpression(
-    pattern: #"^─* *From: ORCA:ITEMS \(orca:items\)"#,
+    pattern: #"^─* *From: ORCA:ITEMS \((?:orca:items|status)\)"#,
     options: [.caseInsensitive]
-  )
-  private static let ownerChangedRegex = try? NSRegularExpression(
-    pattern: #"^Your owner changed (?:item [1-9]\d* "|\d+ items:)"#,
-    options: [.anchorsMatchLines]
-  )
-  private static let eventRegex = try? NSRegularExpression(
-    pattern:
-      #"^- item ([1-9]\d{0,9}) "(.*)": (answered your question[^\n]*?|commented)(?: \(event [^)\n]+\))?:\s*(<{3,})[ \t\n]"#,
-    options: [.anchorsMatchLines]
   )
 
   public static func hasItemsEnvelope(_ text: String) -> Bool {
@@ -309,7 +302,8 @@ public struct OwnerItemReply: Equatable, Sendable {
     subject: String? = nil,
     payload: String? = nil,
     fromAddress: String? = nil,
-    ownerSourced: Bool? = nil
+    ownerSourced: Bool? = nil,
+    imageCount: Int = 0
   ) -> [OwnerItemReply] {
     guard let rawText else { return [] }
     let text = rawText.replacingOccurrences(of: "\r\n", with: "\n")
@@ -329,49 +323,123 @@ public struct OwnerItemReply: Equatable, Sendable {
     }
     if let fromAddress, !fromAddress.isEmpty, fromAddress != "orca:items" { return [] }
 
+    var lines = text.split(separator: "\n", omittingEmptySubsequences: false)[...]
+    if isRawEnvelope { lines.removeFirst() }
+    if let first = lines.first, first.hasPrefix("Subject: ") {
+      if !sourced && !first.hasPrefix("Subject: Your owner ") { return [] }
+      lines.removeFirst()
+    }
+    while lines.first == "" { lines.removeFirst() }
+    guard let header = lines.popFirst(), isHeader(header) else { return [] }
+    // Legacy mail has no source flag. Only the actual header can establish ownership,
+    // never a quoted owner header inside somebody else's comment.
     if !sourced {
-      let hasOwnerHeader = ownerChangedRegex?.firstMatch(in: text, range: fullRange) != nil
-      let startsWithOwner =
-        isRawEnvelope || text.hasPrefix("Your owner changed ") || text.hasPrefix("Subject: Your owner ")
-      guard hasOwnerHeader, startsWithOwner else { return [] }
+      guard header.hasPrefix("Your owner changed ") else { return [] }
       if let subject, !subject.isEmpty, !subject.hasPrefix("Your owner ") { return [] }
     }
-
-    guard let eventRegex else { return [] }
-    let resumed = text.contains(" replied on the item, so it moved to In progress.")
-    let nsText = text as NSString
-    let totalLength = nsText.length
-    var cursor = 0
     var result: [OwnerItemReply] = []
+    while let line = lines.popFirst() {
+      if line.isEmpty || isStatus(line) || isFooter(line) { continue }
+      // A malformed or future event must keep the entire original mail visible, even when
+      // another event in the same delivery was understood.
+      guard
+        let event = line.wholeMatch(
+          of:
+            #/- item ([1-9][0-9]{0,9}) "(.*)": (?:answered your question(?: [^:() ]+)?|commented)(?: \(event [^)]+\))?(?:: *(.*))?/#
+        ),
+        let number = Int(event.1)
+      else { return [] }
 
-    while cursor < totalLength {
-      let searchRange = NSRange(location: cursor, length: totalLength - cursor)
-      guard let match = eventRegex.firstMatch(in: text, range: searchRange) else { break }
-      let numberString = nsText.substring(with: match.range(at: 1))
-      let title = nsText.substring(with: match.range(at: 2))
-      let action = nsText.substring(with: match.range(at: 3))
-      let fence = nsText.substring(with: match.range(at: 4))
-      guard let number = Int(numberString) else { return [] }
+      var opening = event.3 ?? ""
+      if opening.isEmpty, let next = lines.first, next == "The question:" || next.hasPrefix("<<<") {
+        opening = lines.removeFirst()
+      }
+      if opening == "The question:" {
+        guard let start = lines.popFirst(), fence(start, in: &lines) != nil else { return [] }
+        opening = ""
+        if lines.first == "The answer:" {
+          lines.removeFirst()
+          guard let start = lines.popFirst() else { return [] }
+          opening = start
+        }
+      }
 
-      let closeFence = String(repeating: ">", count: fence.count)
-      let bodyStart = NSMaxRange(match.range)
-      let closeRange = nsText.range(
-        of: closeFence,
-        options: [],
-        range: NSRange(location: bodyStart, length: totalLength - bodyStart)
-      )
-      guard closeRange.location != NSNotFound else { return [] }
-
-      let answer = nsText.substring(
-        with: NSRange(location: bodyStart, length: closeRange.location - bodyStart)
-      )
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-      cursor = NSMaxRange(closeRange)
-
-      if answer.isEmpty || (action == "commented" && !resumed) { return [] }
-      result.append(OwnerItemReply(number: number, title: title, text: answer))
+      var answer = ""
+      if !opening.isEmpty {
+        guard let body = fence(opening, in: &lines) else { return [] }
+        answer = OrcaChatText.withoutSentImagePromptMarkers(body, count: imageCount)
+          .trimmingCharacters(in: .whitespacesAndNewlines)
+      }
+      // Annotations follow the fence. Do not strip similar user-authored text inside it.
+      var attachments = 0
+      while let line = lines.first {
+        let note = line.drop(while: { $0 == " " })
+        guard note.hasPrefix("[Orca: "), note.hasSuffix("]") else { break }
+        if note.hasPrefix("[Orca: they attached ") {
+          attachments = note.matches(of: #/\[Image #[0-9]+\]/#).count
+          if answer.isEmpty { answer = "Image" }
+        } else if note.hasPrefix("[Orca: they skipped "), answer.isEmpty {
+          answer = "Skipped"
+        }
+        lines.removeFirst()
+      }
+      guard !answer.isEmpty else { return [] }
+      result.append(.init(number: number, title: String(event.2), text: answer, attachmentCount: attachments))
     }
-
     return result
+  }
+
+  /// Each field chooses its own delimiter, longer than any '>' run in that field.
+  private static func fence(_ start: Substring, in lines: inout ArraySlice<Substring>) -> String? {
+    let width = start.prefix { $0 == "<" }.count
+    guard width >= 3 else { return nil }
+    let close = String(repeating: ">", count: width)
+    var line = start.dropFirst(width)
+    var body: [Substring] = []
+    while !line.hasSuffix(close) {
+      if !body.isEmpty || !line.isEmpty { body.append(line) }
+      guard let next = lines.popFirst() else { return nil }
+      line = next
+    }
+    body.append(line.dropLast(width))
+    return body.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
+  /// Only recognized status events without notes may disappear. Unknown formats stay as mail.
+  public static func isStatusOnly(_ text: String) -> Bool {
+    var lines = text.replacingOccurrences(of: "\r\n", with: "\n").split(separator: "\n")[...]
+    if let first = lines.first, hasItemsEnvelope(String(first)) {
+      lines.removeFirst()
+      if lines.first?.hasPrefix("Subject: ") == true { lines.removeFirst() }
+    }
+    if let first = lines.first, isHeader(first) { lines.removeFirst() }
+    guard let event = lines.popFirst(), isStatus(event) else { return false }
+    return lines.allSatisfy { isStatus($0) || isStatusFooter($0) }
+  }
+
+  private static func isHeader(_ line: Substring) -> Bool {
+    line.wholeMatch(of: #/.+ changed (?:item [1-9][0-9]* ".*"|[0-9]+ items):/#) != nil
+  }
+
+  private static func isStatus(_ line: Substring) -> Bool {
+    line.wholeMatch(
+      of:
+        #/- item [1-9][0-9]* ".*": (?:marked it Done|canceled it|(?:reopened it as|moved it to) (?:Planned|In progress|Waiting|Needs you|Done|Canceled))(?: \(event [^)]+\))?/#
+    ) != nil
+  }
+
+  private static func isStatusFooter(_ line: Substring) -> Bool {
+    line.hasPrefix("Check with `orca bot item show ")
+      || line.hasPrefix("If work on a closed item is still running, ")
+      || line.hasPrefix("A Waiting item waits on what its note says:")
+      || line.hasPrefix("Pick a moved item up from there.")
+      || line.hasPrefix("This item is currently assigned to your owner;")
+  }
+
+  private static func isFooter(_ line: Substring) -> Bool {
+    isStatusFooter(line)
+      || line == "[Orca: Some of the owner's attachments expired before delivery.]"
+      || line.contains(" answered your question, and the item is In progress again:")
+      || line.contains(" replied on the item, so it moved to In progress.")
   }
 }

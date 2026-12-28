@@ -369,31 +369,22 @@ extension CanvasProjection {
     let queued = WorkerBadge(label: "Awaiting delivery", mark: .needsYou)
 
     if !latest.start {
-      let parsedReplies = parts.map { part in
-        OwnerItemReply.parse(
-          text: part.body,
-          subject: part.subject,
-          payload: part.payload,
-          fromAddress: part.link?.address ?? (part.isItemMail ? "orca:items" : nil),
-          ownerSourced: part.ownerSourced
-        )
+      var kept: [(part: AgentMessagePart, replies: [OwnerItemReply])] = []
+      for part in parts {
+        if part.isItemMail, waiting == nil, !part.shortened, row.images.isEmpty,
+          OwnerItemReply.isStatusOnly(part.body)
+        {
+          continue
+        }
+        let replies =
+          part.isItemMail
+          ? OwnerItemReply.parse(
+            text: part.body, subject: part.subject, payload: part.payload,
+            ownerSourced: part.ownerSourced, imageCount: row.images.count)
+          : []
+        kept.append((part, replies))
       }
-      let suppressNonReplyItemMail = waiting == nil
-      let hasReplies = parsedReplies.contains { !$0.isEmpty }
-      let hasSuppressedItemMail =
-        suppressNonReplyItemMail
-        && zip(parts, parsedReplies).contains { $0.isItemMail && $1.isEmpty }
-
-      if hasReplies || hasSuppressedItemMail {
-        var kept: [(part: AgentMessagePart, replies: [OwnerItemReply])] = []
-        for (part, replies) in zip(parts, parsedReplies) {
-          if replies.isEmpty, suppressNonReplyItemMail, part.isItemMail { continue }
-          kept.append((part, replies))
-        }
-        guard !kept.isEmpty else { return [] }
-        if !hasReplies {
-          return reportRow(kept.map(\.part), row: row, items: items, waiting: waiting, queued: queued)
-        }
+      if kept.contains(where: { !$0.replies.isEmpty }) {
         var rows: [CanvasRow] = []
         let rowTime = time(row.item)
         let rowImages = gallery(waiting?.images ?? row.images, of: row.id)
@@ -424,6 +415,7 @@ extension CanvasProjection {
         }
         return rows
       }
+      return reportRow(kept.map(\.part), row: row, items: items, waiting: waiting, queued: queued)
     }
 
     return reportRow(parts, row: row, items: items, waiting: waiting, queued: queued)
