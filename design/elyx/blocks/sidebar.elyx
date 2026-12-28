@@ -2012,9 +2012,7 @@ terminalContext = frame : hostContext {
   }
 }
 
-// Bind the focused PTY directly to the shared terminal leaf. Keep the
-// original sample rows available to older screens without their sample text
-// or command icons overriding the active terminal after normalization.
+// The terminal in focus is the shared terminal row, in place of the sample session.
 @variants(sidebarProjectRunning)
 export sidebarProjectIdle = frame : sidebarProjects {
   left: 320px,

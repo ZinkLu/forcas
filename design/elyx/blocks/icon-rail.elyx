@@ -1254,9 +1254,7 @@ export longProjectList = frame : railPopupProjectForcas {
   }
 }
 
-// Bind the focused PTY directly to the shared terminal leaf. Keep the
-// original sample rows available to older screens without their sample text
-// or command icons overriding the active terminal after normalization.
+// The terminal in focus is the shared terminal row, in place of the sample session.
 @variants(railPopupProjectRunning)
 export railPopupProjectIdle = frame : railPopupProjectForcas {
   left: 320px,

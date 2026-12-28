@@ -11,6 +11,7 @@ import "blocks/terminal-follow.elyx" as terminalBlock
 import "blocks/icon-rail.elyx" as railBlock
 import "blocks/window-shell.elyx" as shell
 import "controls/sidebar-row.elyx" as rows
+import "controls/sidebar-subrow.elyx" as subrows
 
 @variants(minimalCompanionHoverBot)
 export minimalCompanionZen = frame : shell.windowShellMinimal {
@@ -131,14 +132,18 @@ export minimalCompanionHoverProjects = frame : minimalCompanionZen {
       col {
         capHover {
           trailingCluster {
-            @with-variant(rows.rowActionOpen)
-            addBtn {
-              fill[0].color: colorTokens.surface.lens-active
-            }
+            overrides: [
+              insert(openBtn, after = subrows.worktreeRailCapRemoteHover.addBtn),
+              remove(subrows.worktreeRailCapRemoteHover.addBtn)
+            ]
           }
         }
       }
     }
+  }
+
+  openBtn = frame : rows.rowActionOpen {
+    meta: {help: "New", opens: "launchPanel scope: worktree"}
   }
 
   // Same component as the worktree + in the expanded sidebar, clamped 8 pt above the window edge.

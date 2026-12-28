@@ -1165,6 +1165,16 @@ export glassWindowFocus = frame {
 export glassUnfocused = frame : normal {
   doc: "Unfocused. Use active frost, neutralize all three window controls, lower selection emphasis and release keyboard focus. Preserve the pending request and full-strength actions.",
   meta: {increaseContrast: .false, key: .false, reduceTransparency: .false},
+  overrides: [
+    insert(finderBar, after = desktop.menuPreview.bar),
+    remove(desktop.menuPreview.bar)
+  ],
+
+  finderBar = frame : desktop.menuStrip {
+    left: 0px,
+    top: 0px,
+    width: 100%
+  }
 
   companion {
     windowMaterial {
@@ -1282,14 +1292,5 @@ export glassUnfocused = frame : normal {
 
     shadow[0].drop-shadow.offset: [0px, 8px],
     shadow[0].drop-shadow.blur-radius: 28px
-  }
-
-  @with-variant(desktop.menuStrip)
-  bar {
-    menus {
-      app {
-        contents: "Finder"
-      }
-    }
   }
 }

@@ -28,7 +28,6 @@ import "resources/assets/check.svg" as checkIcon
 import "resources/assets/gemini.svg" as geminiIcon
 import "resources/assets/opencode.svg" as opencodeIcon
 import "resources/assets/plug.svg" as plugIcon
-import "resources/assets/sparkles.svg" as sparklesIcon
 import "resources/mascots/f1-scientist.png" as dressedF1
 import "resources/mascots/mascot-f1.png" as mascotF1
 import "controls/menu.elyx" as menus
@@ -995,6 +994,7 @@ export agentPickerModal = frame : menus.floatingPanel {
   }
 }
 
+// A Bot runs its agent as a chat, so an agent's row names no mode.
 @variants(newBotPickerClaude, newBotPickerSearch, newBotPickerRemote)
 export newBotAgentPicker = frame : agentPickerModal {
   doc: "All Agents keeps the New Bot draft. Show compatible agents on the selected host and explain disabled choices.",
@@ -1010,7 +1010,6 @@ export newBotAgentPicker = frame : agentPickerModal {
     }
   }
 
-  // A Bot runs its agent as a chat, so an agent's row names no mode.
   agentsList {
     overrides: [
       insert(defaultAgent, after = .nil),
@@ -1489,6 +1488,7 @@ botDefaults = frame : botClaude {
   }
 }
 
+// The third place shows a choice from All Agents.
 botOpenCode = frame : botClaude {
   meta: {
     capabilities: "This host advertises a model choice only. Clear effort and access."
@@ -1505,7 +1505,6 @@ botOpenCode = frame : botClaude {
         }
       }
 
-      // The third place shows a choice from All Agents.
       @with-variant(choiceRowSelected)
       codex {
         ico {

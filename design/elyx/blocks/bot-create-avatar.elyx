@@ -1381,6 +1381,7 @@ export changeAvatar = frame : chooseAvatar {
   }
 }
 
+@variants(changeDressed)
 export changeAvatarSelected = frame : chooseAvatarSelected {
   doc: "The selected preset replaces the preview. Nothing has been saved yet.",
   left: 3560px,
@@ -1496,7 +1497,6 @@ export tryScientist = frame : chooseOutfit {
   }
 }
 
-@variants(changeDressed)
 export chooseDressed = frame : chooseAvatarSelected {
   doc: "The hanger reopens the worn outfit. Choose No outfit to remove it without changing the mascot or the tile color.",
   left: 1448px,
@@ -1577,21 +1577,13 @@ export tryPenguinScientist = frame : tryScientist {
 }
 
 @variants(changeWearing, changeDetective)
-export changeDressed = frame : chooseDressed {
+export changeDressed = frame : changeAvatarSelected {
   doc: "The outfit is staged on the current mascot. Use Avatar saves it to this Bot.",
   left: 3560px,
   top: 1320px,
 
   avatarBody {
     identity {
-      info {
-        nameRow {
-          name {
-            contents: "forcass"
-          }
-        }
-      }
-
       preview {
         picture {
           contents: outfitScientist
@@ -1600,20 +1592,10 @@ export changeDressed = frame : chooseDressed {
     }
 
     grid {
-      @with-variant(mascotCellOn)
       pickA1 {
         tile {
           picture {
             contents: outfitScientist
-          }
-        }
-      }
-
-      @with-variant(mascotCell)
-      pickF1 {
-        tile {
-          picture {
-            contents: mF1
           }
         }
       }
