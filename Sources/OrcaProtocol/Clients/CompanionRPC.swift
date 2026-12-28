@@ -252,6 +252,39 @@ public struct CompanionRPC: Sendable {
     else { throw OrcaRpcError.invalidResponse }
   }
 
+  /// A particular open tab. Reopening the same conversation can give it a different tab.
+  public struct ChatTab: Equatable, Sendable {
+    fileprivate let workspace: OrcaWorkspace.Key
+    fileprivate let id: String
+  }
+
+  /// Index only unambiguous chat tabs on the requested host, keyed by session.
+  public func chatTabs(in workspace: OrcaWorkspace) async throws -> [String: ChatTab] {
+    let list = try await tabs(in: workspace.id)
+    guard workspace.acceptsTabSnapshot(list), list["agentSessionsUnverifiable"] != true else {
+      throw OrcaRpcError.invalidResponse
+    }
+    var result: [String: ChatTab] = [:]
+    var ids = Set<String>()
+    for row in list["tabs"]?.arrayValue ?? [] where OrcaSidebarIndex.isOpen(row) {
+      guard let id = row.nonemptyString("id"), ids.insert(id).inserted else {
+        throw OrcaRpcError.invalidResponse
+      }
+      guard row["type"] == "agent-session" else { continue }
+      guard (row["hostId"]?.stringValue ?? workspace.id.host) == workspace.id.host,
+        let session = row.nonemptyString("sessionId"), result[session] == nil
+      else { throw OrcaRpcError.invalidResponse }
+      result[session] = ChatTab(workspace: workspace.id, id: id)
+    }
+    return result
+  }
+
+  /// A replacement may close only its captured tab. Never fall back to ending a session.
+  public func close(_ tab: ChatTab) async throws {
+    try Task.checkCancellation()
+    try await closeTab(tab.id, in: tab.workspace)
+  }
+
   /// - Returns: Whether `reopenClosedTab` can bring the chat back.
   @discardableResult
   public func closeChat(_ id: String, in workspace: OrcaWorkspace? = nil) async throws -> Bool {
@@ -310,7 +343,7 @@ public struct CompanionRPC: Sendable {
     let result = try await client.call(
       method: "session.tabs.close",
       params: ["worktree": .string(workspace.worktree), "tabId": .string(tab), "reason": "user"])
-    guard result["refused"] != true, result["closed"] != false else { throw OrcaRpcError.invalidResponse }
+    guard result["refused"] != true, result["closed"] == true else { throw OrcaRpcError.invalidResponse }
   }
 
   public func createBot(name: String, agent: String? = nil) async throws -> String {

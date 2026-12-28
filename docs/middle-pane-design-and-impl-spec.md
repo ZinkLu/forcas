@@ -1178,7 +1178,7 @@ Tango Light 在白底上最低是 3.29（亮品红），另有绿 3.53、亮红 
 - 草稿的第一个词是 `/resume` 或 `/sessions`，不分大小写。后面的文字是搜索词。
 - 打开面板时清掉这段文字，附件保留。关掉面板，焦点回到输入框。
 - 本地历史搜索词不会发给 Agent。选中的同名 Skill 照常发送。没有本地历史面板时，Agent 明确报告的同名命令也照常发送。
-- 会话正在运行时也能用，它只是切到另一个会话。
+- 会话正在运行时也能打开面板。替换正在运行的聊天前需要确认，取消后继续留在原聊天。
 - 主机没有 `aiVault.v1`，或者工作区不在这台主机上（`focusedWorkspace.id.host` 不是 `local`，和 `/fork` 的条件一样），菜单里就没有这一行。
 
 #### 列表
@@ -1225,6 +1225,7 @@ Tango Light 在白底上最低是 3.29（亮品红），另有绿 3.53、亮红 
 - 写法照 `Sources/ForcasCore/Chat/Composer/ChatCommands.swift:54`，把 `forkFrom` 换成 `resumeFrom`，两个不能一起带。
 - 只有 Codex 可能要先整理账号目录：`codexHome` 以 `codex-runtime-home/home` 或 `codex-accounts/<ID>/home` 结尾时，先调用 `aiVault.prepareSessionResume {agent, sessionId, filePath, codexHome}`，成功后再创建。
 - `agentSession.reveal` 带 `navigation: "caller"` 只接受配对后的 WebSocket。
+- 选中已经打开的聊天时只跳转。新建或重新打开聊天时，先读到目标历史，再切换选中项和输入焦点。核对同一工作区的 `session.tabs.list`，确认目标标签已出现、来源标签 ID 未变后，才用 `session.tabs.close` 关闭来源标签。保留 Bot 主聊天、群聊和临时查看的 Worker。取消、打开失败或用户已切走时不关闭原聊天。
 
 #### 失败时
 

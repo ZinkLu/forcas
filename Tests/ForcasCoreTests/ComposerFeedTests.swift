@@ -242,6 +242,56 @@ final class ComposerFeedTests: XCTestCase {
     "fingerprint": .string(String(repeating: "a", count: 64))
   ]
 
+  /// The host publishes a new tab before it answers reveal/create.
+  private final class Tabs: Sendable {
+    let worktree: String
+    private let open: OSAllocatedUnfairLock<[String]>
+
+    init(_ sessions: [String], worktree: String = "main") {
+      self.worktree = worktree
+      open = OSAllocatedUnfairLock(initialState: sessions)
+    }
+
+    func publish(_ session: String) {
+      open.withLock { if !$0.contains(session) { $0.append(session) } }
+    }
+
+    func serve(_ peer: MockWebSocketTransport) async {
+      await peer.on("session.tabs.list") { [self] params in
+        guard params?["worktree"] == .string(worktree) else { throw OrcaRpcError.invalidResponse }
+        let rows: [JSONValue] = open.withLock { $0 }.map {
+          ["type": "agent-session", "id": .string("tab-" + $0), "sessionId": .string($0), "agent": "codex"]
+        }
+        return ["worktree": .string(worktree), "hostId": "local", "tabs": .array(rows)]
+      }
+      await peer.on("agentSession.reveal") { [self] params in
+        guard let session = params?["sessionId"]?.stringValue else { throw OrcaRpcError.invalidResponse }
+        publish(session)
+        return ["ok": true, "sessionId": .string(session), "workspaceId": .string(worktree)]
+      }
+      await peer.on("session.tabs.close") { [self] params in
+        open.withLock { $0.removeAll { params?["tabId"] == .string("tab-" + $0) } }
+        return ["closed": true, "retirementConfirmed": true]
+      }
+    }
+  }
+
+  private func pastChats(_ store: ForcasStore) async throws -> ChatResume {
+    let draft = store.activeDraft
+    draft.text = "/resume"
+    XCTAssertTrue(store.openPastChats(from: draft))
+    let panel = try XCTUnwrap(draft.pastChats)
+    try await until { panel.phase == .ready }
+    return panel
+  }
+
+  private func assertNoClose(_ rig: Rig, file: StaticString = #filePath, line: UInt = #line) async {
+    let closed = await rig.east.peer.calls.filter {
+      $0.method == "session.tabs.close" || $0.method == "agentSession.close"
+    }
+    XCTAssertTrue(closed.isEmpty, file: file, line: line)
+  }
+
   func testPastChatsOpenInPlaceOfAMessageEvenWhileTheChatRuns() async throws {
     let rig = try await Rig()
     defer { rig.stop() }
@@ -340,21 +390,264 @@ final class ComposerFeedTests: XCTestCase {
     let rig = try await Rig()
     defer { rig.stop() }
     await rig.east.peer.on("aiVault.listSessions") { _ in Self.scan }
-    await rig.east.peer.on("agentSession.reveal") { _ in ["ok": true] }
     let store = try await opened(rig)
+    let tabs = Tabs(["review-chat", "unrelated"])
+    await tabs.serve(rig.east.peer)
+    let tree = try XCTUnwrap(store.navigation.worktree)
+    await store.loadProjectTabs(tree, replacing: true)
     let draft = store.activeDraft
-    draft.text = "/resume"
-    XCTAssertTrue(store.openPastChats(from: draft))
-    let panel = try XCTUnwrap(draft.pastChats)
-    try await until { panel.phase == .ready }
-    await store.openPastChat(panel.rows[0], from: draft)
+    let panel = try await pastChats(store)
+    var visits: [String?] = []
+    let observer = store.chat.activeSessionChanged.sink { visits.append($0) }
+    defer { observer.cancel() }
+    var focused: [String?] = []
+    await store.openPastChat(panel.rows[0], from: draft) {
+      XCTFail("An idle chat needs no confirmation")
+      return false
+    } didOpen: {
+      XCTAssertTrue(store.chatReady)
+      focused.append(store.activeSessionId)
+    }
+    XCTAssertEqual(visits, ["shipped-chat"])
+    XCTAssertEqual(focused, visits)
     XCTAssertNil(draft.pastChats)
     XCTAssertEqual(store.activeSessionId, "shipped-chat")
     XCTAssertEqual(rig.app.selection, rig.east.target(.chat("shipped-chat")))
+    let closed = await calls(rig, "session.tabs.close")
+    XCTAssertEqual(closed, [["worktree": "main", "tabId": "tab-review-chat", "reason": "user"]])
+    XCTAssertEqual(store.navigation.projectChats.map(\.id), ["shipped-chat", "unrelated"])
+    XCTAssertEqual(store.outline.tabs[tree.id], store.navigation.currentTabs)
+    rig.app.rebuild()
+    XCTAssertNil(rig.app.snapshot.row(rig.east.session))
+    XCTAssertNotNil(rig.app.snapshot.row(rig.east.target(.chat("shipped-chat"))))
+    XCTAssertNotNil(rig.app.snapshot.row(rig.east.target(.chat("unrelated"))))
+    XCTAssertNotNil(rig.app.snapshot.row(rig.west.session))
+    await store.loadProjectTabs(tree, replacing: true)
+    XCTAssertFalse(store.navigation.projectChats.contains { $0.id == "review-chat" })
+    XCTAssertEqual(store.activeSessionId, "shipped-chat")
     let reveals = await calls(rig, "agentSession.reveal")
     XCTAssertEqual(reveals, [["sessionId": "shipped-chat", "navigation": "caller"]])
     let made = await calls(rig, "agentSession.create")
     XCTAssertTrue(made.isEmpty)
+  }
+
+  func testCancelWhileReadingTheDestinationLeavesTheSourceSelected() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    await rig.east.peer.on("aiVault.listSessions") { _ in Self.scan }
+    let store = try await opened(rig)
+    await Tabs(["review-chat"]).serve(rig.east.peer)
+    await rig.east.peer.setDelay(method: "agentSession.history", duration: .milliseconds(180))
+    let draft = store.activeDraft
+    let panel = try await pastChats(store)
+    let opening = Task {
+      await store.openPastChat(panel.rows[0], from: draft, didOpen: { XCTFail("Cancelled") })
+    }
+    try await until {
+      await self.calls(rig, "agentSession.history").contains { $0["sessionId"] == "shipped-chat" }
+    }
+    XCTAssertTrue(store.chatReady)
+    XCTAssertEqual(store.activeSessionId, "review-chat")
+    store.closePastChats(of: draft)
+    await opening.value
+    XCTAssertTrue(store.activeDraft === draft)
+    XCTAssertEqual(rig.app.selection, rig.east.session)
+    XCTAssertEqual(store.navigation.projectChats.map(\.id), ["review-chat"])
+    await assertNoClose(rig)
+  }
+
+  func testARefusedRevealOrUnreadableHistoryKeepsTheOriginalChatAndPicker() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    await rig.east.peer.on("aiVault.listSessions") { _ in Self.scan }
+    let store = try await opened(rig)
+    let draft = store.activeDraft
+    let panel = try await pastChats(store)
+    await rig.east.peer.on("agentSession.reveal") { _ in
+      ["ok": false, "refusal": ["message": "No longer available."]]
+    }
+    await store.openPastChat(panel.rows[0], from: draft)
+    XCTAssertEqual(panel.problem, "No longer available.")
+    await rig.east.peer.on("agentSession.reveal") { _ in ["ok": true, "workspaceId": "other"] }
+    await store.openPastChat(panel.rows[0], from: draft)
+    XCTAssertNotNil(panel.problem)
+    await rig.east.peer.on("agentSession.reveal") { _ in ["ok": true, "readable": false] }
+    await store.openPastChat(panel.rows[0], from: draft)
+    XCTAssertNotNil(panel.problem)
+    await Tabs(["review-chat"]).serve(rig.east.peer)
+    await rig.east.peer.on("agentSession.history") { _ in throw OrcaRpcError.timeout }
+    await store.openPastChat(panel.rows[0], from: draft)
+    XCTAssertEqual(panel.problem, "Couldn’t open this chat. Try again.")
+    XCTAssertTrue(draft.pastChats === panel)
+    XCTAssertNil(panel.opening)
+    XCTAssertTrue(store.activeDraft === draft)
+    XCTAssertTrue(store.chatReady)
+    XCTAssertEqual(store.activeSessionId, "review-chat")
+    XCTAssertEqual(rig.app.selection, rig.east.session)
+    await assertNoClose(rig)
+  }
+
+  func testAnOpenDestinationIsOnlySelectedEvenWhenTheSourceIsBusy() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    await rig.east.peer.on("aiVault.listSessions") { _ in Self.scan }
+    let store = try await opened(rig)
+    await Tabs(["review-chat", "shipped-chat"]).serve(rig.east.peer)
+    await store.loadProjectTabs(try XCTUnwrap(store.navigation.worktree), replacing: true)
+    store.liveTurn.working = true
+    let panel = try await pastChats(store)
+    await store.openPastChat(panel.rows[0], from: store.activeDraft)
+    XCTAssertEqual(store.activeSessionId, "shipped-chat")
+    XCTAssertEqual(store.navigation.projectChats.map(\.id), ["review-chat", "shipped-chat"])
+    await assertNoClose(rig)
+  }
+
+  func testAChatWithoutAVerifiableTabCanResumeWithoutEndingItsSession() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    await rig.east.peer.on("aiVault.listSessions") { _ in Self.scan }
+    let store = try await opened(rig)
+    await Tabs(["unrelated"]).serve(rig.east.peer)
+    await rig.east.peer.on("agentSession.history") { _ in
+      ["page": ["sessionId": "shipped-chat", "items": [], "working": false]]
+    }
+    store.currentFence = 9
+    let panel = try await pastChats(store)
+    await store.openPastChat(panel.rows[0], from: store.activeDraft)
+    XCTAssertEqual(store.activeSessionId, "shipped-chat")
+    XCTAssertEqual(store.currentFence, 1)
+    XCTAssertEqual(store.navigation.projectChats.map(\.id), ["review-chat", "shipped-chat"])
+    await assertNoClose(rig)
+  }
+
+  func testTheLiveTabListCanPublishTheDestinationBeforeRevealReturns() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    await rig.east.peer.on("aiVault.listSessions") { _ in Self.scan }
+    let store = try await opened(rig)
+    let tabs = Tabs(["review-chat"])
+    await tabs.serve(rig.east.peer)
+    await rig.east.peer.setDelay(method: "agentSession.reveal", duration: .milliseconds(180))
+    let panel = try await pastChats(store)
+    let opening = Task { await store.openPastChat(panel.rows[0], from: store.activeDraft) }
+    try await until { await !self.calls(rig, "agentSession.reveal").isEmpty }
+    tabs.publish("shipped-chat")
+    await store.loadProjectTabs(try XCTUnwrap(store.navigation.worktree), replacing: true)
+    XCTAssertEqual(store.navigation.projectChats.count, 2)
+    await opening.value
+    XCTAssertEqual(store.navigation.projectChats.map(\.id), ["shipped-chat"])
+    XCTAssertEqual(store.activeSessionId, "shipped-chat")
+  }
+
+  func testAnOldRevealCannotTakeFocusBackAfterLeavingTheWorkspace() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    await rig.east.peer.on("aiVault.listSessions") { _ in Self.scan }
+    let store = try await opened(rig)
+    await Tabs(["review-chat"]).serve(rig.east.peer)
+    await rig.east.peer.setDelay(method: "agentSession.reveal", duration: .milliseconds(180))
+    let panel = try await pastChats(store)
+    let opening = Task {
+      await store.openPastChat(panel.rows[0], from: store.activeDraft, didOpen: { XCTFail("Stale focus") })
+    }
+    try await until { await !self.calls(rig, "agentSession.reveal").isEmpty }
+    await rig.app.select(rig.west.session)
+    await opening.value
+    XCTAssertEqual(rig.app.selection, rig.west.session)
+    XCTAssertEqual(store.activeSessionId, "review-chat")
+    await assertNoClose(rig)
+  }
+
+  func testAWorkerVisitDoesNotCloseTheWorkerOrItsParent() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    await rig.east.peer.on("aiVault.listSessions") { _ in Self.scan }
+    let store = try await opened(rig)
+    await Tabs(["review-chat", "worker"]).serve(rig.east.peer)
+    await store.visit(GuestChat(session: "worker", workspace: store.chatWorkspace, agent: "codex"))
+    let panel = try await pastChats(store)
+    let past = try XCTUnwrap(panel.rows.first { $0.route == .reveal(session: "shipped-chat") })
+    await store.openPastChat(past, from: store.activeDraft)
+    XCTAssertEqual(store.guest?.session, "shipped-chat")
+    XCTAssertEqual(rig.app.selection, rig.east.session)
+    await assertNoClose(rig)
+  }
+
+  func testATabReopenedElsewhereIsNoLongerTheOneToClose() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    await rig.east.peer.on("aiVault.listSessions") { _ in Self.scan }
+    let store = try await opened(rig)
+    let panel = try await pastChats(store)
+    let reopened = OSAllocatedUnfairLock(initialState: false)
+    await rig.east.peer.on("agentSession.reveal") { _ in
+      reopened.withLock { $0 = true }
+      return ["ok": true]
+    }
+    await rig.east.peer.on("session.tabs.list") { _ in
+      if !reopened.withLock({ $0 }) {
+        return [
+          "worktree": "main", "tabs": [["id": "1", "type": "agent-session", "sessionId": "review-chat"]]
+        ]
+      }
+      return [
+        "worktree": "main",
+        "tabs": [
+          ["id": "2", "type": "agent-session", "sessionId": "review-chat"],
+          ["id": "3", "type": "agent-session", "sessionId": "shipped-chat"]
+        ]
+      ]
+    }
+    await store.openPastChat(panel.rows[0], from: store.activeDraft)
+    XCTAssertEqual(store.activeSessionId, "shipped-chat")
+    XCTAssertTrue(store.navigation.projectChats.contains { $0.id == "review-chat" })
+    await assertNoClose(rig)
+  }
+
+  func testReplacingABusyChatWaitsForConfirmation() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    await rig.east.peer.on("aiVault.listSessions") { _ in Self.scan }
+    let store = try await opened(rig)
+    await Tabs(["review-chat"]).serve(rig.east.peer)
+    store.liveTurn.working = true
+    let draft = store.activeDraft
+    let panel = try await pastChats(store)
+    var asked = 0
+    await store.openPastChat(
+      panel.rows[0], from: draft,
+      confirmReplacement: {
+        asked += 1
+        return false
+      })
+    XCTAssertEqual(asked, 1)
+    XCTAssertNil(draft.pastChats)
+    XCTAssertTrue(store.liveTurn.working)
+    XCTAssertEqual(store.activeSessionId, "review-chat")
+    let reveals = await calls(rig, "agentSession.reveal")
+    XCTAssertTrue(reveals.isEmpty)
+    await assertNoClose(rig)
+
+    let retry = try await pastChats(store)
+    await store.openPastChat(retry.rows[0], from: draft, confirmReplacement: { true })
+    XCTAssertEqual(store.activeSessionId, "shipped-chat")
+    XCTAssertEqual(store.navigation.projectChats.map(\.id), ["shipped-chat"])
+  }
+
+  func testARefusedTabCloseDoesNotHideTheSourceOrCloseTheSession() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    await rig.east.peer.on("aiVault.listSessions") { _ in Self.scan }
+    let store = try await opened(rig)
+    await Tabs(["review-chat"]).serve(rig.east.peer)
+    await rig.east.peer.on("session.tabs.close") { _ in ["closed": true, "refused": true] }
+    let panel = try await pastChats(store)
+    await store.openPastChat(panel.rows[0], from: store.activeDraft)
+    XCTAssertEqual(store.activeSessionId, "shipped-chat")
+    XCTAssertEqual(store.activeDraft.actionError, "Couldn’t close the previous chat.")
+    XCTAssertTrue(store.navigation.projectChats.contains { $0.id == "review-chat" })
+    let ended = await calls(rig, "agentSession.close")
+    XCTAssertTrue(ended.isEmpty)
   }
 
   /// Return can come twice before the panel shows that a chat is opening.
@@ -362,13 +655,10 @@ final class ComposerFeedTests: XCTestCase {
     let rig = try await Rig()
     defer { rig.stop() }
     await rig.east.peer.on("aiVault.listSessions") { _ in Self.scan }
-    await rig.east.peer.on("agentSession.reveal") { _ in ["ok": true] }
     let store = try await opened(rig)
+    await Tabs(["review-chat"]).serve(rig.east.peer)
     let draft = store.activeDraft
-    draft.text = "/resume"
-    XCTAssertTrue(store.openPastChats(from: draft))
-    let panel = try XCTUnwrap(draft.pastChats)
-    try await until { panel.phase == .ready }
+    let panel = try await pastChats(store)
     let past = panel.rows[0]
     let first = Task { await store.openPastChat(past, from: draft) }
     let second = Task { await store.openPastChat(past, from: draft) }
@@ -376,6 +666,8 @@ final class ComposerFeedTests: XCTestCase {
     await second.value
     let reveals = await calls(rig, "agentSession.reveal")
     XCTAssertEqual(reveals.count, 1)
+    let closed = await calls(rig, "session.tabs.close")
+    XCTAssertEqual(closed.count, 1)
     XCTAssertEqual(store.activeSessionId, "shipped-chat")
   }
 
@@ -385,18 +677,21 @@ final class ComposerFeedTests: XCTestCase {
     await rig.east.peer.on("aiVault.listSessions") { _ in Self.scan }
     await rig.east.peer.on("agentSession.create") { _ in throw OrcaRpcError.timeout }
     let store = try await opened(rig)
+    let tabs = Tabs(["review-chat"])
+    await tabs.serve(rig.east.peer)
     let draft = store.activeDraft
-    draft.text = "/resume"
-    store.openPastChats(from: draft)
-    let panel = try XCTUnwrap(draft.pastChats)
-    try await until { panel.phase == .ready }
+    let panel = try await pastChats(store)
     let past = try XCTUnwrap(panel.rows.last)
     await store.openPastChat(past, from: draft)
     XCTAssertEqual(panel.problem, "Couldn’t open this chat. Try again.")
     XCTAssertTrue(draft.pastChats === panel)
+    XCTAssertEqual(store.activeSessionId, "review-chat")
+    await assertNoClose(rig)
 
     await rig.east.peer.on("agentSession.create") { params in
-      ["ok": true, "value": ["sessionId": params?["envelope"]?["sessionId"] ?? .null]]
+      let id = params?["envelope"]?["sessionId"]?.stringValue ?? ""
+      tabs.publish(id)
+      return ["ok": true, "value": ["sessionId": .string(id)]]
     }
     await store.openPastChat(past, from: draft)
     let made = await calls(rig, "agentSession.create")
@@ -408,7 +703,10 @@ final class ComposerFeedTests: XCTestCase {
     XCTAssertNil(made[1]["forkFrom"])
     let session = try XCTUnwrap(made[1]["envelope"]?["sessionId"]?.stringValue)
     XCTAssertEqual(store.activeSessionId, session)
-    XCTAssertEqual(store.navigation.currentTabs.last?.title, "Fix the scroll jump")
+    XCTAssertEqual(store.navigation.projectChats.map(\.id), [session])
+    XCTAssertEqual(store.navigation.projectChats.first?.title, "Fix the scroll jump")
+    let closed = await calls(rig, "session.tabs.close")
+    XCTAssertEqual(closed.map { $0["tabId"] }, ["tab-review-chat"])
   }
 
   func testABotsPastChatGoesOnWithTheBotsOwnPermission() async throws {
@@ -429,24 +727,41 @@ final class ComposerFeedTests: XCTestCase {
     past["cwd"] = "/srv/bots/east"
     let scan: JSONValue = ["sessions": [.object(past)]]
     await rig.east.peer.on("aiVault.listSessions") { _ in scan }
+    let tabs = Tabs(["daily"], worktree: "folder:home")
     await rig.east.peer.on("agentSession.create") { params in
-      ["ok": true, "value": ["sessionId": params?["envelope"]?["sessionId"] ?? .null]]
+      let id = params?["envelope"]?["sessionId"]?.stringValue ?? ""
+      tabs.publish(id)
+      return ["ok": true, "value": ["sessionId": .string(id)]]
     }
     let flags = Self.capabilities.stringArrayValue ?? []
     let store = try await opened(
       rig, capabilities: .array((flags + ["agent-session.create-options.v1"]).map(JSONValue.string)))
     await rig.app.select(rig.east.chat)
     try await until { store.chatReady && store.activeSessionId == "daily" }
+    await tabs.serve(rig.east.peer)
     let draft = store.activeDraft
-    draft.text = "/resume"
-    store.openPastChats(from: draft)
-    let panel = try XCTUnwrap(draft.pastChats)
-    try await until { panel.phase == .ready }
+    let panel = try await pastChats(store)
     await store.openPastChat(try XCTUnwrap(panel.rows.first), from: draft)
     let made = await calls(rig, "agentSession.create")
     XCTAssertEqual(made.map { $0["worktree"] }, ["folder:home"])
     XCTAssertEqual(made.map { $0["options"] }, [["permissionMode": "ask"]])
     XCTAssertNil(store.permission(in: .init(host: "local", worktree: "main")))
+    let side = try XCTUnwrap(store.activeSessionId)
+    XCTAssertNotEqual(side, "daily")
+    XCTAssertEqual(store.activeBotChats.map(\.sessionID), [side, "daily"])
+    await assertNoClose(rig)
+
+    // From a side chat only that tab leaves the Bot's folder. Main Chat remains open.
+    let second = try await pastChats(store)
+    await store.openPastChat(try XCTUnwrap(second.rows.first), from: store.activeDraft)
+    let next = try XCTUnwrap(store.activeSessionId)
+    XCTAssertNotEqual(side, next)
+    XCTAssertEqual(store.activeBotChats.map(\.sessionID), [next, "daily"])
+    XCTAssertEqual(store.outline.chats["bot"], store.activeBotChats)
+    XCTAssertEqual(store.navigation.botSession["bot"], next)
+    XCTAssertEqual(rig.app.selection, .bot(source: rig.east.id, bot: "bot", chat: next))
+    let closed = await calls(rig, "session.tabs.close")
+    XCTAssertEqual(closed, [["worktree": "folder:home", "tabId": .string("tab-" + side), "reason": "user"]])
   }
 
   func testAConversationThatAnotherChatOwnsOpensThere() async throws {
@@ -465,18 +780,20 @@ final class ComposerFeedTests: XCTestCase {
       ]
     }
     let store = try await opened(rig)
+    await Tabs(["review-chat"]).serve(rig.east.peer)
     let draft = store.activeDraft
-    draft.text = "/resume"
-    store.openPastChats(from: draft)
-    let panel = try XCTUnwrap(draft.pastChats)
-    try await until { panel.phase == .ready }
+    let panel = try await pastChats(store)
     let past = try XCTUnwrap(panel.rows.last)
     await store.openPastChat(past, from: draft)
     XCTAssertEqual(
       panel.problem, "Codex is running this chat in a terminal. Quit it there, then try again.")
     held.withLock { $0 = false }
+    await assertNoClose(rig)
     await store.openPastChat(past, from: draft)
     XCTAssertEqual(store.activeSessionId, "owner-chat")
+    XCTAssertEqual(store.navigation.projectChats.map(\.id), ["owner-chat"])
+    let revealed = await calls(rig, "agentSession.reveal")
+    XCTAssertEqual(revealed.map { $0["sessionId"] }, ["owner-chat"])
     XCTAssertNil(store.activeDraft.actionError)
   }
 

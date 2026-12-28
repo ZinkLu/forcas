@@ -535,9 +535,18 @@ struct SessionComposerDock: View {
     output.openPastChats = { [session, draft] in _ = session.openPastChats(from: draft) }
     output.openPastChat = { [ui, session, draft] id in
       guard let chat = draft.pastChats?.rows.first(where: { $0.id == id }) else { return }
-      await session.openPastChat(chat, from: draft)
-      // It took the place of this chat, so its composer has the keyboard next.
-      if draft.pastChats == nil, session.activeDraft !== draft { ui.requestComposerFocus() }
+      let window = NSApp.keyWindow
+      await session.openPastChat(chat, from: draft) {
+        guard let window, window.isKeyWindow else { return false }
+        let alert = NSAlert()
+        alert.messageText = "Replace this chat?"
+        alert.informativeText = "Resuming “\(chat.title)” will close this chat and may stop work in progress."
+        alert.addButton(withTitle: "Replace").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
+      } didOpen: {
+        ui.requestComposerFocus()
+      }
     }
     output.retryPastChats = { [session, draft] in await session.loadPastChats(for: draft) }
     output.closePastChats = { [session, draft] in session.closePastChats(of: draft) }
