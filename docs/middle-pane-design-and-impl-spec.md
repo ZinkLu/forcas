@@ -1581,7 +1581,7 @@ if followUps.capabilities?.switchProvider == true,
 
 ### 5.5 Activity Stack
 
-画板：`blocks/activity-stack.elyx`、`screens/companion-activity.elyx`、`screens/chat-protocol-kit.elyx#orcaTranscriptKit`。
+画板：`blocks/activity-stack.elyx`、`screens/companion-activity.elyx`。
 
 一段连续的中间步骤收成一条 28 高的轨迹条，宽度贴合内容。
 
@@ -1666,7 +1666,7 @@ if followUps.capabilities?.switchProvider == true,
 
 ### 5.6 决策卡
 
-画板：`blocks/decision-cards.elyx`、`screens/companion-needs-you.elyx`、`screens/chat-protocol-kit.elyx#orcaDecisionKit`。
+画板：`blocks/decision-cards.elyx`、`screens/companion-needs-you.elyx`。
 
 Task Item、Permission、提问共用一个外框：宽度占满消息列，内边距 16，圆角 12，1 pt 琥珀描边，段间距 12。内容依次是标题和状态、问题、选项、自定义回答、操作行。
 
@@ -1705,7 +1705,7 @@ Task Item、Permission、提问共用一个外框：宽度占满消息列，内�
 
 ### 5.7 派发与 Worker 汇报
 
-画板：`blocks/message-cards.elyx`、`screens/chat-protocol-kit.elyx#protocolDispatchKit`、`screens/chat-protocol-kit.elyx#protocolWorkerCallbacks`。
+画板：`blocks/message-cards.elyx#dispatchLibrary`、`blocks/message-cards.elyx#mailLibrary`、`screens/companion-workers.elyx`。
 
 - **派发卡片**（`dispatchCard`）：宽度占满，写 Worker、Agent、任务和实时状态。点击打开 Worker。
 - **汇报**（`workerCallbackRow`）：靠右，Worker 自己的头像加气泡，不是信封。最多 8 行，点击打开 Worker 看全文。`workerCallbackBlocked` 是失败的汇报。
@@ -1722,7 +1722,7 @@ Task Item、Permission、提问共用一个外框：宽度占满消息列，内�
 - **选择文字**：正文可以跨段、跨行选择。图标、按钮、计数和时间设 `user-select: none`，复制出来的内容才干净。
 - **文件改动**（`turnChanges`）：一轮结束时一行，点开是文件列表。
 - **分隔行**：切换 Agent、fork、清空上下文，都用同一种 24 高的细线加文字（`harnessSwitchedDivider`、`forkedFromDivider`、`contextClearedDivider`）。
-- **其他卡片**：登录、用量、连接器、自动化等见 `screens/chat-protocol-kit.elyx#orcaCardRegistry`。没见过的类型用中性卡片显示文字，不猜测操作。
+- **其他卡片**：登录、用量、连接器、自动化等见 `blocks/message-cards.elyx#messageLibrary`。没见过的类型用中性卡片显示文字，不猜测操作。
 
 ### 5.9 预览
 
@@ -1881,7 +1881,10 @@ elyx find screens/companion-main.elyx --at 640,240      # 从坐标找到图层
 | | `headerActions`、`headerActionsQuiet` | 右侧整组。Quiet 是只剩两个按钮 |
 | | `headerBack` | 左侧返回按钮 |
 | `controls/board-title.elyx` **新** | `boardTitle` | 样张页的标题，不进应用 |
-| `controls/badge.elyx` | 删除 `portPill`、`portPillActive` | 由 `headerCount` 代替。其余导出不变 |
+| `controls/badge.elyx` | 删除 `portPill`、`portPillActive` | 由 `headerCount` 代替 |
+| | 新增 `avatarTile`、`avatarTileIndigo`、`avatarTilePlum`、`avatarTileTeal` | 头像底色，侧栏、窄栏、Header 和 Notch 共用 |
+| `controls/menu.elyx` **新** | `contextMenu`、`menuRow`、`menuRowActive`、`menuRowDanger` | 右键菜单的外壳和行 |
+| | `panelRule`、`panelRuleStrong` | 弹层里的分隔线 |
 | `resources/assets/` | 新增 `message-square-text.svg`、`fold-vertical.svg`、`flag.svg`、`history.svg` | 来自 Lucide。过渡文字、压缩、目标、`/resume` |
 
 ### 6.2 组件
@@ -1917,9 +1920,9 @@ elyx find screens/companion-main.elyx --at 640,240      # 从坐标找到图层
 
 | 符号 | 状态 |
 | --- | --- |
-| `portItem`、`portItemHover`、`portItemManaged`、`portItemStarting` | 一行：普通、悬停、由 Orca 管理、正在启动 |
 | `portsPopover`、`portsEmpty` | 有转发、没有转发 |
-| `portsAdding`、`portsChooseHost`、`portsConflict`、`portsInvalid` | 新建转发：输入端口、选主机、端口被占用、超出范围 |
+| `portsChooseHost`、`portsMissingHost`、`portsStarting` | 新建转发：选主机、没有选主机、正在启动 |
+| `portsConflict`、`portsInvalid`、`portsSamePort` | 端口被占用、超出范围、转发本机时两个端口相同 |
 
 **`blocks/activity-stack.elyx`** **新**：轨迹条
 
@@ -1978,7 +1981,7 @@ elyx find screens/companion-main.elyx --at 640,240      # 从坐标找到图层
 | `turnChanges`、`turnChangesExpanded` | 一轮的文件改动 |
 | `turnWorking`、`turnReceipt`、`turnStopped`、`turnSuperseded`、`turnInterrupted`、`turnUnconfirmed` | 一轮的状态 |
 | `assistantMessageRow`、`markdownReply`、`streamingTextLiquidInk`、`streamingTextReduced`、`assistantProtocolReply`、`imageReference` | 回答：普通、Markdown、流式、减弱动效、协议回复、图片 |
-| `historyLoading`、`historyFailure`、`earlierMessages`、`jumpToLatest` | 历史记录和回到最新 |
+| `historyFailure`、`jumpToLatest` | 历史记录加载失败、回到最新 |
 | `rewindConfirm`、`rewindUnavailable`、`rewindResult` | Rewind |
 | `usageLimitCard`、`usageResume`、`usageWaiting`、`usageFailed`、`interruptedResume`、`restartResume` | 用量上限和恢复 |
 | `processEvent`、`processEventExpanded`，以及 `importDoneCard`、`toolAddedCard`、`agentStartedCard`、`agentHandoffCard`、`automationSavedCard`、`waitEndedCard`、`botItemNoteCard`、`automationRunCard`、`automationResultCard`、`threadGoalCard`、`botContextCard`、`tidyUpCard`、`tookOverCard`、`subagentCard`、`backgroundTaskCard`、`pullRequestCard` | 一行的过程记录 |
@@ -2000,7 +2003,9 @@ elyx find screens/companion-main.elyx --at 640,240      # 从坐标找到图层
 | `blocks/file-drawer.elyx` | 占位条：`fileLoadingBar`。编辑器：`centerCodePreview`、`centerCodePreviewUnwrapped`、`centerCodePreviewReadOnly`、`editorLine`、`editorStatus`、`editorStatusDirty`、`editorStatusSaving`、`editorStatusSaved`、`editorStatusError` |
 | | 媒体和其他：`centerMediaPreview`、`centerImagePreview`、`centerAudioPreview`、`centerVideoPreview`、`imagePreviewLoading`、`previewZoomControls`、`imageZoomControls`、`minimumZoomControls`、`maximumZoomControls`、`defaultAppCard`、`defaultAppOpening`、`defaultAppOpenFailed`、`centerDefaultAppPreview`、`centerFileTooLarge` |
 | `blocks/bot-directory.elyx` **新** | `botSoulEditor`：打开 `SOUL.md` 时的编辑器 |
-| `blocks/new-task-panel.elyx` | 只把 `choiceRow` 和 `segmentPair` 改为导出，供切换器复用。其余导出和外观都不变 |
+| `blocks/window-shell.elyx` **新** | 主窗口外框：`windowShell`、`windowShellDrawer`（带右边栏）、`windowShellMinimal`（窄栏）。对话框背后的遮罩：`windowScrim` |
+| `blocks/new-task-panel.elyx` | 切换器复用的 `choiceRow` 和 `segmentPair`，以及它们的选中状态 `choiceRowSelected`、`segmentPairSecond`。列表外壳：`choiceMenu`。表单：`selectField`、`selectFieldOpen`、`inputField`、`inputFieldRest` |
+| `blocks/bot-create-avatar.elyx`、`blocks/bot-delete.elyx` | Bot 头像对话框，新建和已有的 Bot 共用；删除 Bot 的确认 |
 | `blocks/right-drawer-tree.elyx`、`blocks/bot-items-drawer.elyx`、`blocks/bot-item-detail.elyx` **新** | 右边栏的文件树和事项，见 `docs/right-drawer-design-and-impl-spec.md` 第 3 节 |
 | `blocks/notch-dock.elyx` **新** | Notch 和小窗，见 `docs/notch-and-edge-dock-spec.md` 第 8 节 |
 
@@ -2010,57 +2015,53 @@ elyx find screens/companion-main.elyx --at 640,240      # 从坐标找到图层
 | --- | --- | --- |
 | `screens/companion-main.elyx` | `companionMain` | Bot 的会话，正在输出，3 个 Worker，一轮里有两条轨迹条 |
 | | `companionMainChat`、`companionMainChatOnly` | Main Chat：有其他会话、没有其他会话 |
-| | `companionUsageOverflow` | 侧栏 Usage 溢出，与侧栏定稿一致 |
-| `screens/companion-header.elyx` **新** | `companionChatSwitcher`、`companionMoreMenu`、`companionChatClosed` | 会话列表、More、关闭后的撤销 |
+| | `companionBotAvatarHover`、`companionBotCollapsed`、`companionBotAvatarHoverCollapsed`、`companionMainChatCollapsed` | 悬停头像、收起其他会话，以及收起后的悬停和 Main Chat |
+| `screens/companion-header.elyx` | `companionChatSwitcher`、`companionMoreMenu`、`companionChatClosed` | 会话列表、More、关闭后的撤销 |
+| | `companionChatMenu` | 侧栏里会话的右键菜单 |
 | `screens/companion-workers.elyx` | `companionWorkers`、`companionWorkersOpen` | 有 Worker、列表打开 |
 | | `companionWorkerView`、`companionWorkerViewDone`、`companionWorkerViewReadOnly`、`companionWorkerTerminal` | Worker 视图的四种情况 |
 | | `companionWorkersAttention`、`companionWorkerFailed`、`companionWorkersCleared` | 有 Worker 等决定、失败的汇报、全部结束 |
+| | `companionBotOwnStatus`、`companionMiraApproval`、`companionIrisQuestion` | 两个 Worker 在等人，在 Worker 自己的会话里回答审批和提问 |
+| | `protocolMailWaiting`、`protocolMailDelivered` | 等待中的 Agent Mail、已送达 |
 | | `companionProviderOnly`、`stickyWorkerSummary` | 只有 subagent、小窗里的 Worker 审批入口 |
-| `screens/companion-activity.elyx` **新** | `companionActivityHover`、`companionActivityStep`、`companionActivityOpen`、`companionActivityLive` | 悬停整条、悬停图标、展开、运行中展开 |
-| `screens/companion-needs-you.elyx` | `companionTaskItem`、`companionTaskItemChosen`、`companionTaskItemAnswered` | Task Item：等待、已选、已回答 |
+| `screens/companion-activity.elyx` | `companionActivityHover`、`companionActivityStep`、`companionActivityOpen`、`companionActivityLive`、`companionActivityLinked` | 悬停整条、悬停图标、展开、运行中展开、下面挂着卡片 |
+| `screens/companion-needs-you.elyx` | `companionTaskItem`、`companionTaskItemChosen`、`companionTaskItemAnswered`、`companionDrawerBotItems` | Task Item：等待、已选、已回答，以及右边栏里的同一条 |
 | | `companionNeedsYou`、`companionNeedsYouPorts` | 主会话的 Permission，以及同时打开 Ports |
 | | `companionWorkerApprovals`、`companionWorkerSwitch`、`companionWorkerSubmitting`、`companionWorkerReceipt`、`companionWorkerOverflow`、`companionMixedApprovals` | Worker 审批：等待、切换、提交中、结果、超出高度、与主会话同时出现 |
-| `screens/companion-harness.elyx` **新** | `companionHarnessOpen`、`companionHarnessStaged`、`companionHarnessQueued`、`companionHarnessSwitched`、`companionHarnessConfirm` | 切换器：打开、已预选、排队、已切换、Main Chat 确认 |
-| `screens/preview-window.elyx` **新** | `previewWindow`、`previewFullScreen`、`previewBesideChat` | 独立窗口、全屏、与聊天并排 |
+| `screens/companion-harness.elyx` | `companionHarnessOpen`、`companionHarnessStaged`、`companionHarnessQueued`、`companionHarnessSwitched`、`companionHarnessConfirm` | 切换器：打开、已预选、排队、已切换、Main Chat 确认 |
+| `screens/preview-window.elyx` | `previewWindow`、`previewFullScreen`、`previewBesideChat` | 独立窗口、全屏、与聊天并排 |
 | | `previewLoading`、`previewFailed`、`previewMissing`、`previewTooLarge` | 加载中、失败、文件没了、太大 |
 | `screens/companion-files.elyx` | `companionBotDirectory`、`companionBotDirectoryFile` | Bot 目录、打开 `SOUL.md` |
-| | `companionFileCodePreview`、`companionFileDrawerClosed`、`companionFileTerminalDrawer`、`companionFileMinimalSearch` | 代码、抽屉关闭、终端里打开抽屉、窄栏搜索 |
-| | `companionFileMediaPreview`、`companionFileVideoPreview`、`companionFileBinaryPreview` | PDF、视频、二进制 |
-| `screens/companion-right-drawer.elyx` **新** | 全部 | 右边栏的完整窗口，见 `docs/right-drawer-design-and-impl-spec.md` 第 3 节 |
-| `screens/companion-terminal.elyx` | `companionTerminal`、`companionTerminalConnectHost`、`companionTerminalMinimalConnectHost` | 主机终端，以及选择主机 |
-| | `terminalProjectIdle`、`terminalProjectTyped`、`terminalProjectRunning`、`terminalProjectReturned`、`terminalProjectFallbacks` | 工作区终端：空闲、输入中、运行中、运行结束、标题退回规则 |
-| | `terminalHostIdle`、`terminalHostTyped`、`terminalHostRunning`、`terminalHostReturned`、`terminalHostSSH` | 主机终端：同上，以及纯 SSH |
-| | `terminalHostReconnecting`、`terminalHostResumed`、`terminalHostSnapshotSync`、`terminalHostRetry`、`terminalHostReadOnly`、`terminalHostExited`、`terminalHostChanged` | 重连、恢复、同步快照、需要手动重连、只读、已退出、换了进程 |
-| | `terminalSearchEmpty`、`terminalSearchMatches`、`terminalSearchNone` | 查找：刚打开、有结果、没有结果 |
-| | `terminalLinkPlain`、`terminalLinkOSC8`、`terminalLinkURL`、`terminalLinkLocal`、`terminalLinkRemote`、`terminalLinkUnavailable` | 链接：普通文字、OSC 8、网址、本机路径、远端路径、打不开 |
-| | `terminalPromptJump`、`terminalPromptPrevious`、`terminalPromptMenu`、`terminalPromptSelection` | 在命令之间跳转、命令菜单、选择输出 |
-| | `terminalSoftWrap`、`terminalScrollback`、`terminalIME`、`terminalIMECommitted` | 折行选择、滚动中选择、输入法组字、上屏 |
-| | `terminalMinimalHostIdle`、`terminalMinimalHostRunning`、`terminalMinimalHostReturned`、`terminalMinimalProjectIdle`、`terminalMinimalProjectRunning`、`terminalMinimalProjectReturned`、`terminalMinimalReconnecting`、`terminalMinimalFind` | 窄栏下的同一组状态 |
+| | `companionFileCodePreview`、`companionFileDrawerClosed`、`companionFileTerminalDrawer`、`companionFileMinimalSearch` | 代码、抽屉关闭、终端里打开抽屉、窄栏搜索。PDF、图片、视频、音频和打不开的文件见 `blocks/file-drawer.elyx` |
+| `screens/companion-terminal.elyx` | `companionTerminal`、`companionTerminalConnectHost` | 主机终端，以及选择主机 |
+| | `terminalProjectIdle`、`terminalProjectRunning` | 工作区终端：空闲、运行中 |
+| | `terminalHostIdle`、`terminalHostRunning`、`terminalHostReturned` | 主机终端：空闲、运行中、运行结束 |
+| | `terminalHostReconnecting`、`terminalHostResumed`、`terminalHostSnapshotSync` | 重连、恢复、同步快照。需要手动重连、只读、已退出和换了进程见 `blocks/terminal-follow.elyx` |
+| | `terminalSearchMatches`、`terminalLinkPlain`、`terminalLinkOSC8` | 查找和链接。其余查找、链接、命令、选择和输入法状态见 `blocks/terminal-follow.elyx` |
 | `screens/terminal-contrast.elyx` | `overTerminalLaunch`、`overTerminalProjects`、`overTerminalHosts`、`overTerminalUsage`、`overTerminalWorkers`、`overTerminalPorts` | 浮层压在浅色终端上 |
 | | `overTerminalLaunchDark`、`overTerminalProjectsDark`、`overTerminalHostsDark`、`overTerminalUsageDark`、`overTerminalWorkersDark`、`overTerminalPortsDark` | 浮层压在深色终端上 |
 | | `terminalPalette`、`terminalPaletteDark` | 16 色样张 |
-| `screens/chat-protocol-kit.elyx` | `orcaChatProtocolKit`、`orcaCardRegistry`、`orcaDecisionKit`、`orcaTranscriptKit`、`protocolProcessCards`、`protocolAttentionCards`、`protocolWorkerCallbacks`、`protocolInlineVisuals`、`protocolDispatchKit`、`protocolMailWaiting`、`protocolMailDelivered`、`protocolRecoveryKit` | 每一种记录的样张 |
 | `screens/chat-agent-detail.elyx` | `chatAgentDetail`、`subagentSheet` | subagent 的记录 |
 | `screens/motion-streaming-kit.elyx` | `motionStreamingKit`、`companionVisualHover`、`composerScrollEdges`、`composerRaisedEdge` | 流式文字和八种执行动效、预览小图、渐隐位置 |
 | `screens/glass-states.elyx` | `glassTierMatrix`、`glassAccessibility`、`glassHighContrastSolid`、`glassWindowFocus`、`glassUnfocused` | 材质和辅助功能 |
 | `screens/companion-minimal.elyx` | `minimalCompanionZen`、`minimalCompanionMainChat`、`minimalCompanionMainOnly` | 窄栏：正在输出、Main Chat、没有其他会话的 Main Chat |
-| | `companionBotOwnStatus`、`companionMiraApproval`、`companionIrisQuestion`、`companionItemQuestion` | 标准窗口：两个 Worker 在等人、在 Worker 自己的会话里回答审批和提问、Bot 自己的 Task Item |
-| | `minimalCompanionHoverBot`、`minimalCompanionHoverProjects`、`minimalCompanionHoverTerm`、`minimalCompanionCreateBot`、`minimalCompanionCreateProject`、`minimalCompanionCreateLocked`、`minimalCompanionCreateTerminal`、`minimalUsageOverflow` | 窄栏的弹层，只有背后的中间栏变了 |
-| `screens/companion-projects.elyx` | `projectWorktreeAgent`、`projectNoSelection`、`projectOffline`、`projectChatUnavailable`、`projectWorktreeTerminal` | 项目会话 |
-| `screens/ambient-pills.elyx` | `menuPreview`、`notchPoppedOut`、`notchPendingRelease` | 桌面底图，以及从 Notch 打开的主窗口 |
-| `screens/companion-notch-dock.elyx` **新** | 全部 | Notch 和小窗，见 `docs/notch-and-edge-dock-spec.md` 第 8 节 |
+| | `minimalCompanionHoverBot`、`minimalCompanionHoverProjects`、`minimalCompanionHoverTerm`、`minimalCompanionCreateBot`、`minimalCompanionCreateProject`、`minimalCompanionCreateLocked`、`minimalCompanionCreateTerminal` | 窄栏的弹层。终端运行中的弹层见 `blocks/icon-rail.elyx` |
+| `screens/companion-projects.elyx` | `projectWorktreeAgent`、`projectWorktreeHierarchy`、`companionWorktreeMenu` | 项目会话、Worktree 层级、Worktree 的右键菜单 |
+| | `projectNoSelection`、`projectOffline`、`projectChatUnavailable` | 没有选中、离线、会话打不开 |
+| `screens/companion-new-task.elyx` | `companionBotAdd`、`projectNewFromProject`、`projectNewFromWorktree`、`projectEmptyWorktree`、`projectAddPath` | 三种行上的 +、空的 Worktree、工具栏的 New。面板的其他状态见 `blocks/new-task-panel.elyx#rowLaunchStates` |
+| `screens/companion-bot-add.elyx` | `companionCreateBot`、`companionBotCreated`、`companionBotCreatedWithAvatar` | New Bot 对话框，以及创建之后。对话框的其他状态见 `blocks/new-task-panel.elyx#createBotModal` |
+| `screens/companion-bot-avatar.elyx` | `botRowMore`、`botRowContextEditDelete`、`botChangeAvatar`、`botDeleteConfirm` | Bot 行的 More 和右键菜单、换头像、删除确认 |
+| | `botWearingChat`、`botAvatarSaved`、`botOutfitRemoved` | 已经穿着装饰、保存后可撤销、取下装饰后可撤销 |
+| `screens/companion-reorder.elyx` | `companionReorderBots`、`reorderLevels` | 拖动 Bot 排序，以及四种行的同一个动作 |
+| `screens/companion-subscriptions.elyx` | `companionUsageHover`、`companionSubscriptionsFull`、`companionUsageOverflow` | 侧栏 Usage：悬停、列表、溢出 |
+| | `companionUsageHoverMinimal`、`companionSubscriptionsMinimal`、`minimalUsageOverflow`、`minimalUsageMidScroll` | 窄栏里的同样几种，以及滚动位置 |
+| `screens/companion-window.elyx` | `companionGreenHover`、`companionCentered`、`centerSequence`、`trafficLightStates`、`sidebarResize`、`drawerResize` | 绿灯和居中放大、两侧拖动改宽度 |
+| `screens/companion-command-k.elyx` | `companionCommandK` | `⌘K` 面板 |
+| `screens/companion-notch-dock.elyx` | 全部 | Notch 和小窗，见 `docs/notch-and-edge-dock-spec.md` 第 8 节。桌面底图 `menuPreview` 和从 Notch 打开的主窗口 `notchPoppedOut` 也在这里 |
 
-下面三个文件只有弹层背后的中间栏变了，弹层本身与 `5c089de` 相同：
+每一种聊天记录的样张在 `blocks/message-cards.elyx`：`messageLibrary`、`dispatchLibrary`、`mailLibrary`、`responseLibrary`、`providerLibrary`。
 
-| 文件 | 画板 |
-| --- | --- |
-| `screens/companion-new-task.elyx` | `launchScopes`、`projectOverlayBase`、`projectNewFromWorktree`、`projectNewFromProject`、`projectChooseWorktree`、`projectCreateWorktree`、`projectCreateWorktreeHosts`、`projectEmptyWorktree`、`projectAddPath`、`projectAddHosts`、`projectAddRemote`、`projectAddClone`、`projectAddCloning`、`projectAddCloneFailed` |
-| `screens/companion-bot-add.elyx` | `companionOverlayBase`、`companionBotAdd`、`companionBotAddAgent`、`companionCreateBot`、`companionCreateBotHosts`、`companionCreateBotRemote` |
-| `screens/companion-reorder.elyx` | `companionPopOut`、`companionReorderBots`、`companionReorderProjects`、`companionReorderWorktrees`、`companionReorderHosts`、`companionChatMenu`、`companionWorktreeMenu`、`reorderLevels` |
-
-另外三个文件的源码没有改，但它们继承上面的画板，所以中间栏也跟着变了：`screens/companion-window.elyx`（绿灯和居中放大）、`screens/companion-subscriptions.elyx`（Usage 弹层）、`screens/companion-command-k.elyx`（`⌘K` 面板）。
-
-`flows/overview.elyx` 有 200 张画板，中间栏在最上方连成一片，右边栏在最下方。箭头只在这个文件里显示。
+流程在 `flows/`，一个功能一份。先看 `flows/overview.elyx`，它只有主要入口，每个入口写着后续看哪一份。全部流程和入口见 `design/elyx/AGENTS.md` 的 Project structure & flows。箭头只写在流程文件里。
 
 ### 6.4 删除的内容
 

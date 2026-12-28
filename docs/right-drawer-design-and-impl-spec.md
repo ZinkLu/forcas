@@ -909,12 +909,14 @@ Worker 芯片右侧的状态：`working` 是琥珀环，`completed` 是灰色勾
 | `blocks/right-drawer-tree.elyx` | 行：`treeFile`、`treeFileHover`、`treeFileSelected`、`treeFolder`、`treeFolderOpen`、`treeFileDragging`<br>菜单：`fileMenu`、`fileMenuFolder`、`fileMenuRemote`、`fileMenuRemoteFolder`<br>传输：`transferRow`（下载）、`transferUpload`、`transferDone`、`transferFailed`<br>抽屉：`rightDrawerFiles` 和后缀 `Remote`、`Loading`、`Search`、`Error`、`Binary`、`Drop`、`DropRoot`、`Transfers`、`Downloaded`、`TransferFailed`、`DragOut`；`rightDrawerBotFiles` 和后缀 `Selected`、`Remote` |
 | `blocks/bot-items-drawer.elyx` | 图标：`itemMark`（Needs You）和后缀 `Progress`、`Waiting`、`Planned`、`Done`、`Cancelled`<br>胶囊：`itemPill` 和同样五个后缀<br>行：`itemRow` 和后缀 `Hover`、`Progress`、`Waiting`、`Planned`、`Done`、`Cancelled`<br>其他：`itemFilter`、`itemFilterAll`、`itemShowMore`<br>抽屉：`rightDrawerItems`、`rightDrawerItemsAll`、`rightDrawerItemsEmpty` |
 | `blocks/bot-item-detail.elyx` | 芯片：`itemLink`、`itemLinkHover`、`itemLinkDone`、`itemLinkPull`、`itemLinkFile`<br>活动：`itemEvent`、`itemEventComment`<br>选项：`itemChoice`、`itemChoiceHover`、`itemChoiceSelected`<br>问题：`itemQuestion`、`itemQuestionChosen`、`itemQuestionSending`、`itemQuestionChanged`、`itemQuestionOlderHost`<br>抽屉：`rightDrawerItemProgress`、`rightDrawerItemNeedsYou` |
-| `screens/companion-right-drawer.elyx` | 完整窗口：`companionDrawerProject`、`companionDrawerBotFiles`、`companionDrawerBotItems`、`companionDrawerBotItem`、`companionDrawerBotNeedsYou`、`companionDrawerFinder`、`companionDrawerRemoteMenu`、`companionDrawerRemoteDrop`、`companionDrawerRemoteTransfers`，以及各自加后缀 `Dark` 的深色版 |
+| `screens/companion-files.elyx` | 完整窗口：`companionFileCodePreview`（项目）、`companionBotDirectory`、`companionBotDirectoryFile`（Bot），以及抽屉关闭、终端旁和窄栏的三种：`companionFileDrawerClosed`、`companionFileTerminalDrawer`、`companionFileMinimalSearch` |
+| `screens/companion-needs-you.elyx` | 完整窗口：`companionDrawerBotItems`，聊天里和抽屉里是同一个事项 |
+| `flows/flow-files.elyx`、`flows/flow-bot-items.elyx` | 文件和事项各一份流程，从入口走到每个状态 |
 | `resources/assets/` | 19 个 `file-type-*.svg`、`item-waiting.svg`、`item-cancelled.svg`、`download.svg`、`upload.svg`、`folder-down.svg`、`folder-up.svg`、`MATERIAL-ICON-THEME-LICENSE.txt` |
 
-- 完整窗口是 1080 × 632：侧栏 240，中间栏 632，抽屉 208。
-- Bot 画板的中间栏是占位内容，只用来看比例，不代表中间栏的最终设计。
-- 项目画板的中间栏是真的，直接用中间栏的 `centerCodePreview` 和 `centerMediaPreview`。
+- 完整窗口是 1080 × 632：侧栏 240，中间栏 632，抽屉 208。外框共用 `blocks/window-shell.elyx#windowShellDrawer`。
+- 中间栏都是真的，直接用主窗口的聊天和编辑器。深色用 `--context appearance=dark` 看，不再单独画。
+- PDF、图片、视频、音频和打不开的文件只画中间栏，在 `blocks/file-drawer.elyx`（`centerMediaPreview` 等）。
 
 ---
 
@@ -973,7 +975,6 @@ Worker 芯片右侧的状态：`working` 是琥珀环，`completed` 是灰色勾
 
 - 中间栏的文件页头改用 `fileIcon*`，和抽屉一致。对应的 Swift 在 `Sources/Forcas/Workspace/SheetHeader.swift:76-78`。
 - `gitMark` 不要换成中间栏的 `c.syntax.modified`、`c.syntax.added`。深色数值相同，浅色的 `gitMark` 更深：换成 `syntax` 的颜色，悬停行上的字母只有 4.16 和 4.34，不到 4.5:1。
-- 把 Bot 画板的占位中间栏换成真的：`sheetHeaderBotFilesOpen` 等。
 
 ### 4.9 合并后的检查结果
 
@@ -983,6 +984,20 @@ Worker 芯片右侧的状态：`working` 是琥珀环，`completed` 是灰色勾
 | 旧 symbol 的引用 | 没有剩下 |
 | 目视 | `companion-files.elyx` 的 9 个画板和 `companion-right-drawer.elyx` 的 18 个画板，深浅各一遍。文件夹都没有箭头，图标有颜色 |
 | 总览 | 新加的 11 个画板没有压到别的 |
+
+### 4.10 流程拆分后的旧名字
+
+2026 年 12 月按功能重新整理了流程，`screens/companion-right-drawer.elyx` 已删除。它的画板与其他文件重复，现在用：
+
+| 旧 symbol | 现在用 |
+|---|---|
+| `companionDrawerProject` | `screens/companion-files.elyx` 的 `companionFileCodePreview` |
+| `companionDrawerBotFiles` | `screens/companion-files.elyx` 的 `companionBotDirectory` |
+| `companionDrawerBotItems` | 名字不变，移到 `screens/companion-needs-you.elyx` |
+| `companionDrawerBotItem`、`companionDrawerBotNeedsYou` | `blocks/bot-item-detail.elyx` 的 `rightDrawerItemProgress`、`rightDrawerItemNeedsYou` |
+| `companionDrawerFinder` | `blocks/right-drawer-tree.elyx` 的 `fileMenu` |
+| `companionDrawerRemoteMenu`、`companionDrawerRemoteDrop`、`companionDrawerRemoteTransfers` | `blocks/right-drawer-tree.elyx` 的 `fileMenuRemoteFolder`、`rightDrawerFilesDrop`、`rightDrawerFilesTransfers` |
+| `companionFileMediaPreview`、`companionFileVideoPreview`、`companionFileBinaryPreview` | `blocks/file-drawer.elyx` 的 `centerMediaPreview`、`centerVideoPreview`、`centerDefaultAppPreview` |
 
 ---
 
