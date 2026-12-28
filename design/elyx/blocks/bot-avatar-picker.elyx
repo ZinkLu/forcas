@@ -40,10 +40,10 @@ import "resources/mascots/outfit-scientist.png" as outfitScientist
 import "resources/mascots/outfit-party.png" as outfitParty
 import "resources/mascots/outfit-security.png" as outfitSecurity
 
-// Reusable 44 pt Bot identity avatar button for New Bot. Initialized to a random Orca mascot.
+// Standalone 44 pt avatar tile exploration. Bot creation uses BotFields in new-task-panel.
 @variants(botIdentityTileGenerating)
 export botIdentityTile = frame {
-  doc: "44 pt avatar trigger in New Bot. Starts with a random mascot; click opens the 288 pt avatar picker in place. Paste (⌘V) or drop an image directly onto it.",
+  doc: "Avatar exploration. A random mascot opens the 288 pt picker. Paste (⌘V) or drop an image directly onto the tile.",
   meta: {
     code: "Sources/Forcas/Workspace/BotAvatarPicker.swift#BotIdentityTile",
     initial: "random from 19 Orca mascots",
@@ -435,12 +435,11 @@ export avatarColorPopover = frame {
   }
 }
 
-// Primary 288 pt Bot Avatar Picker — shared by New Bot drill-in and standalone Edit Avatar popover.
+// Independent 288 pt tint, outfit and generation studies. The active picker lives in bot-create-avatar.
 @variants(
   botAvatarPickerOutfits,
   botAvatarPickerCustomColor,
   botAvatarPickerDrop,
-  botAvatarPickerSaved,
   botAvatarPickerGenerate,
   botAvatarPickerGenerating,
   botAvatarPickerPreview,
@@ -448,7 +447,7 @@ export avatarColorPopover = frame {
   botAvatarPickerError
 )
 export botAvatarPicker = frame {
-  doc: "Unified 288 pt Bot Avatar Picker: 19-preset mascot carousel, 11 preset tint swatches + custom picker, 9 expandable outfits, upload/paste/drop, and 3-engine AI generation.",
+  doc: "Independent 288 pt study with a 19-preset mascot carousel, 11 preset tint swatches + custom picker, 9 expandable outfits, upload/paste/drop, and 3-engine AI generation.",
   meta: {
     code: "Sources/Forcas/Workspace/BotAvatarPicker.swift#BotAvatarPicker",
     colors: 11,
@@ -810,6 +809,7 @@ export botAvatarPicker = frame {
         }
       },
       corner-radius: l.radius.pill,
+      connections: {target: botAvatarPickerOutfits, label: "Outfit"},
       children: ico,
 
       ico = asset {
@@ -1561,7 +1561,7 @@ export botAvatarPicker = frame {
     }
   }
 
-  // Auto-save confirmation line (Edit Avatar mode) with one-click Undo.
+  // Confirmation with one-click Undo for the independent carousel study.
   statusLine = frame {
     width: 100%,
     display: .none,
@@ -1617,12 +1617,15 @@ export botAvatarPickerOutfits = frame : botAvatarPicker {
 
   carousel {
     outfitBadge {
+      connections[0].target: botAvatarPicker,
       border[0].color: c.accent.primary,
       fill[0].color: c.accent.primary,
 
       ico {
         fill[0].color: c.ink.on-accent
       }
+
+      connections[0].label: "Close outfits"
     }
 
     viewport {
@@ -1733,79 +1736,24 @@ export botAvatarPickerDrop = frame : botAvatarPicker {
   }
 }
 
-export botAvatarPickerSaved = frame : botAvatarPicker {
-  doc: "Standalone Edit Avatar popover opened from a Bot's row menu or header menu. Changes auto-save immediately with one-click Undo.",
+export botAvatarPickerSaved = frame : botAvatarPickerPreview {
+  doc: "The applied picture in the multi-engine study. For the product picker, see bot-create-avatar.elyx#changeAvatar.",
   left: 2800px,
   top: 320px,
 
+  generateBox {
+    display: .none
+  }
+
+  actionRow {
+    display: .none
+  }
+
   header {
-    title {
-      fill[0].color: c.ink.primary,
-      contents: "forcass",
-      font-size: n.typeSize.label,
-      align: .left
-    }
-
     counter {
-      fill[0].color: c.surface.shell-hover,
-      width: 24px,
-      height: 24px,
-
       countTxt {
-        display: .none
+        contents: "Saved"
       }
-
-      padding-left: 0px,
-      padding-right: 0px,
-
-      closeIco {
-        display: .visible
-      }
-    }
-
-    backBtn {
-      display: .none
-    }
-
-    layout.grid.columns: [1fr, .auto]
-  }
-
-  carousel {
-    viewport {
-      centerTile {
-        fill[0].color: rgb(78.8235%, 72.1569%, 90.9804%),
-
-        art {
-          contents: outfitScientist
-        }
-      }
-
-      leftNeighbour {
-        fill[0].color: rgb(78.8235%, 72.1569%, 90.9804%)
-      }
-
-      rightNeighbour {
-        fill[0].color: rgb(78.8235%, 72.1569%, 90.9804%)
-      }
-    }
-  }
-
-  colorRow {
-    sLavender {
-      border[0].color: c.ink.primary,
-      border[0].width: 1.5px
-    }
-
-    sSky {
-      border[0].width: 0px,
-      width: 16px,
-
-      dot {
-        width: 16px,
-        height: 16px
-      }
-
-      height: 16px
     }
   }
 
@@ -1940,6 +1888,7 @@ export botAvatarPickerGenerating = frame : botAvatarPicker {
   }
 }
 
+@variants(botAvatarPickerSaved)
 export botAvatarPickerPreview = frame : botAvatarPicker {
   doc: "Generated preview waits for confirmation before saving. Use applies it; Discard returns to the carousel; ↻ regenerates with the prompt.",
   left: 1560px,
@@ -2115,6 +2064,41 @@ export botAvatarPickerError = frame : botAvatarPicker {
       countTxt {
         contents: "Grok"
       }
+    }
+  }
+}
+
+// The hanger menu reuses just the appearance controls, separate from the carousel study.
+export avatarStylePopover = frame {
+  doc: "Edit the selected mascot’s tint or outfit before applying it. The + swatch opens the custom color picker.",
+  left: 1820px,
+  top: 40px,
+  width: 288px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 10px}},
+  padding: 12px,
+  children: [panel, colors, outfits],
+
+  panel = frame : glass.compactPanel {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  colors = frame : botAvatarPicker.colorRow {}
+
+  outfits = frame : botAvatarPicker.outfitGrid {
+    display: .visible,
+
+    oNone {
+      border[0].color: c.ink.primary,
+      border[0].width: 1.5px
+    }
+
+    oDetective {
+      border[0].color: c.border.subtle,
+      border[0].width: l.size.hairline
     }
   }
 }

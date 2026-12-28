@@ -1,0 +1,1543 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "blocks/new-task-panel.elyx" as add
+import "resources/assets/bot.svg" as botIcon
+import "controls/action-button.elyx" as buttons
+import "resources/assets/laptop.svg" as laptopIcon
+import "resources/assets/sparkles.svg" as sparkles
+import "resources/mascots/mascot-f1.png" as mF1
+import "resources/assets/image.svg" as photoIcon
+import "resources/assets/shuffle.svg" as shuffleIcon
+import "resources/mascots/outfit-artist.png" as examplePicture
+import "resources/mascots/mascot-a1.png" as mA1
+import "resources/mascots/mascot-b1.png" as mB1
+import "resources/mascots/mascot-d1.webp" as mD1
+import "resources/mascots/mascot-e1.webp" as mE1
+import "resources/mascots/mascot-g1.webp" as mG1
+import "resources/mascots/mascot-h1.webp" as mH1
+import "resources/mascots/mascot-h2.webp" as mH2
+import "resources/mascots/mascot-i1.webp" as mI1
+import "resources/mascots/mascot-j1.webp" as mJ1
+import "resources/mascots/mascot-k2.webp" as mK2
+import "resources/mascots/mascot-l2.webp" as mL2
+import "resources/mascots/mascot-m1.webp" as mM1
+import "resources/mascots/mascot-n1.webp" as mN1
+import "resources/mascots/mascot-o1.webp" as mO1
+import "resources/mascots/mascot-p3.webp" as mP3
+import "resources/mascots/mascot-q1.webp" as mQ1
+import "resources/mascots/mascot-r3.webp" as mR3
+import "resources/mascots/mascot-t1.png" as mT1
+import "blocks/bot-avatar-picker.elyx" as wardrobe
+import "resources/mascots/outfit-tie.png" as outfitTie
+import "resources/mascots/outfit-detective.png" as outfitDetective
+import "resources/mascots/outfit-hard-hat.png" as outfitHardHat
+import "resources/mascots/outfit-reviewer.png" as outfitReviewer
+import "resources/mascots/outfit-night-shift.png" as outfitNightShift
+import "resources/mascots/outfit-scientist.png" as outfitScientist
+import "resources/mascots/outfit-party.png" as outfitParty
+import "resources/mascots/outfit-security.png" as outfitSecurity
+import "resources/mascots/f1-tie.png" as f1Tie
+import "resources/mascots/f1-detective.png" as f1Detective
+import "resources/mascots/f1-hard-hat.png" as f1HardHat
+import "resources/mascots/f1-reviewer.png" as f1Reviewer
+import "resources/mascots/f1-night-shift.png" as f1NightShift
+import "resources/mascots/f1-artist.png" as f1Artist
+import "resources/mascots/f1-scientist.png" as f1Scientist
+import "resources/mascots/f1-party.png" as f1Party
+import "resources/mascots/f1-security.png" as f1Security
+
+// BotAvatarDialog.swift#mascots. OrcaBotMascot.choices in product order, with 40 pt hit areas.
+mascotCell = frame {
+  left: 40px,
+  top: 40px,
+  width: 40px,
+  height: 40px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  corner-radius: l.radius.sm,
+  children: tile,
+
+  tile = frame {
+    width: 32px,
+    height: 32px,
+    border: {color: c.border.strong, width: l.size.hairline},
+    corner-radius: l.radius.avatar,
+    overflow: .clip,
+    children: picture,
+
+    picture = asset {
+      width: 100%,
+      height: 100%,
+      contents: mA1
+    }
+  }
+}
+
+avatarAction = frame {
+  left: 136px,
+  top: 40px,
+  height: l.size.icon-button,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+  },
+  fill: c.surface.pill-bg,
+  border: {color: c.border.subtle, width: l.size.hairline},
+  corner-radius: l.radius.pill,
+  padding: [0px, 12px],
+  children: [ico, label],
+
+  ico = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: photoIcon
+  }
+
+  label = text {
+    fill: c.ink.secondary,
+    contents: "Choose File…",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Semibold",
+    line-height: n.lineHeight.caption,
+    vertical-align: .center
+  }
+}
+
+avatarFiles = frame {
+  left: 312px,
+  top: 40px,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
+  children: [chooseFile, shuffle],
+
+  chooseFile = frame : avatarAction {
+    width: 116px
+  }
+
+  shuffle = frame : avatarAction {
+    width: 84px,
+
+    ico {
+      contents: shuffleIcon
+    }
+
+    label {
+      contents: "Shuffle"
+    }
+  }
+}
+
+// Orca BOT_AVATAR_OUTFITS order, with a single nullable selection per mascot.
+// F1 uses the local outfit sheets at their F1 coordinates, including Reviewer's alternate face.
+// The existing A1 tiles are the same outfits on the penguin. The tile color is independent.
+outfitOption = frame {
+  left: 40px,
+  top: 1900px,
+  width: 64px,
+  layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+  children: [tile, label],
+
+  tile = frame : wardrobe.botAvatarPicker.outfitGrid.oNone {
+    meta: {role: "preview"},
+    width: 56px,
+    height: 56px,
+    fill[0].color: c.surface.shell-hover,
+
+    art {
+      contents: mF1
+    }
+  }
+
+  label = text {
+    fill: c.ink.secondary,
+    contents: "No outfit",
+    font-size: n.typeSize.caption,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.caption,
+    align: .center,
+    vertical-align: .center
+  }
+}
+
+@variants(penguinOutfits)
+outfitChoices = frame {
+  left: 440px,
+  top: 1900px,
+  width: 352px,
+  height: 176px,
+  layout: {
+    grid: {
+      columns: [1fr, 1fr, 1fr, 1fr, 1fr],
+      rows: [76px, 76px],
+      column-gap: 8px,
+      row-gap: 16px,
+      align-items: .center
+    }
+  },
+  padding: [4px, 0px],
+  children: [
+    oNone,
+    oTie,
+    oDetective,
+    oHardHat,
+    oReviewer,
+    oNightShift,
+    oArtist,
+    oScientist,
+    oParty,
+    oSecurity
+  ],
+
+  oNone = frame : outfitOption {
+    meta: {help: "No outfit"}
+  }
+
+  oTie = frame : outfitOption {
+    meta: {help: "Tie"},
+
+    tile {
+      art {
+        contents: f1Tie
+      }
+    }
+
+    label {
+      contents: "Tie"
+    }
+  }
+
+  oDetective = frame : outfitOption {
+    meta: {help: "Detective"},
+
+    tile {
+      art {
+        contents: f1Detective
+      }
+    }
+
+    label {
+      contents: "Detective"
+    }
+  }
+
+  oHardHat = frame : outfitOption {
+    meta: {help: "Hard hat"},
+
+    tile {
+      art {
+        contents: f1HardHat
+      }
+    }
+
+    label {
+      contents: "Hard hat"
+    }
+  }
+
+  oReviewer = frame : outfitOption {
+    meta: {help: "Reviewer"},
+
+    tile {
+      art {
+        contents: f1Reviewer
+      }
+    }
+
+    label {
+      contents: "Reviewer"
+    }
+  }
+
+  oNightShift = frame : outfitOption {
+    meta: {help: "Night shift"},
+
+    tile {
+      art {
+        contents: f1NightShift
+      }
+    }
+
+    label {
+      contents: "Night shift"
+    }
+  }
+
+  oArtist = frame : outfitOption {
+    meta: {help: "Artist"},
+
+    tile {
+      art {
+        contents: f1Artist
+      }
+    }
+
+    label {
+      contents: "Artist"
+    }
+  }
+
+  oScientist = frame : outfitOption {
+    meta: {help: "Scientist"},
+
+    tile {
+      art {
+        contents: f1Scientist
+      }
+    }
+
+    label {
+      contents: "Scientist"
+    }
+  }
+
+  oParty = frame : outfitOption {
+    meta: {help: "Party"},
+
+    tile {
+      art {
+        contents: f1Party
+      }
+    }
+
+    label {
+      contents: "Party"
+    }
+  }
+
+  oSecurity = frame : outfitOption {
+    meta: {help: "Security"},
+
+    tile {
+      art {
+        contents: f1Security
+      }
+    }
+
+    label {
+      contents: "Security"
+    }
+  }
+}
+
+penguinOutfits = frame : outfitChoices {
+  left: 1144px,
+  top: 1900px,
+
+  oNone {
+    tile {
+      art {
+        contents: mA1
+      }
+    }
+  }
+
+  oTie {
+    tile {
+      art {
+        contents: outfitTie
+      }
+    }
+  }
+
+  oDetective {
+    tile {
+      art {
+        contents: outfitDetective
+      }
+    }
+  }
+
+  oHardHat {
+    tile {
+      art {
+        contents: outfitHardHat
+      }
+    }
+  }
+
+  oReviewer {
+    tile {
+      art {
+        contents: outfitReviewer
+      }
+    }
+  }
+
+  oNightShift {
+    tile {
+      art {
+        contents: outfitNightShift
+      }
+    }
+  }
+
+  oArtist {
+    tile {
+      art {
+        contents: examplePicture
+      }
+    }
+  }
+
+  oScientist {
+    tile {
+      art {
+        contents: outfitScientist
+      }
+    }
+  }
+
+  oParty {
+    tile {
+      art {
+        contents: outfitParty
+      }
+    }
+  }
+
+  oSecurity {
+    tile {
+      art {
+        contents: outfitSecurity
+      }
+    }
+  }
+}
+
+// New Bot updates a draft. Change Avatar updates the existing Bot and returns to its chat with Undo.
+// Both use the same body, file and shuffle actions, local Codex states and 19-cell grid.
+@variants(
+  chooseAvatarSelected,
+  chooseAvatarCodex,
+  chooseAvatarUnavailable,
+  chooseAvatarSignedOut,
+  changeAvatar
+)
+export chooseAvatar = frame : add.createBotModal {
+  doc: "Choose Avatar opens this dialog in place of New Bot. Use Avatar updates the draft. Cancel and Close restore it unchanged.",
+  meta: {
+    availability: "Generate Avatar opens the local Codex prompt when image generation is ready. Keep file and shuffle available without Codex.",
+    code: "Sources/Forcas/Workspace/BotAvatarDialog.swift#BotAvatarDialog",
+    generator: "Local Codex is independent of the Bot host, default Agent and active conversation.",
+    images: "Choose File, drop and paste accept a local image. Shuffle picks another mascot. Preview before committing.",
+    outfit: "For an editable built-in mascot on a bots.avatar-outfit.v1 host, show Outfit. Hide it on upload, generated image, drop and active generation. Background color has its own host capability.",
+    submit: "Enable after a change, while idle. Use Avatar applies to the caller. Cancel, Close and Esc leave the original untouched."
+  },
+  left: 40px,
+  top: 160px,
+  overrides: [
+    insert(avatarBody, after = add.createBotModal.heading),
+    remove(add.createBotModal.form)
+  ],
+
+  actions {
+    createBtn {
+      label {
+        contents: "Use Avatar"
+      }
+    }
+  }
+
+  heading {
+    title {
+      contents: "Bot Avatar"
+    }
+  }
+
+  avatarBody = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .center, item-gap: 12px}},
+    children: [identity, toolbar, generation, progress, grid, signIn, outfits],
+
+    outfits = frame : outfitChoices {
+      display: .none
+    }
+
+    identity = frame {
+      width: 100%,
+      height: 64px,
+      layout: {stack: {align-items: .center, item-gap: 12px}},
+      children: [fallback, preview, info, outfitBadge],
+
+      outfitBadge = frame : wardrobe.botAvatarPicker.carousel.outfitBadge {
+        left: 48px,
+        top: 48px,
+        display: .none,
+        ignore-stack: .true,
+        connections[0]: .nil,
+
+        ico {
+          width: 14px,
+          height: 14px
+        }
+      }
+
+      fallback = frame {
+        width: 64px,
+        height: 64px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        fill: c.surface.shell-hover,
+        border: {color: c.border.subtle, width: l.size.hairline},
+        corner-radius: l.radius.sm,
+        children: bot,
+
+        bot = asset {
+          width: l.size.slot,
+          height: l.size.slot,
+          fill: c.ink.secondary,
+          contents: botIcon
+        }
+      }
+
+      preview = frame {
+        width: 64px,
+        height: 64px,
+        display: .none,
+        border: {color: c.border.strong, width: l.size.hairline},
+        corner-radius: l.radius.avatar,
+        overflow: .clip,
+        children: picture,
+
+        picture = asset {
+          width: 100%,
+          height: 100%,
+          contents: mF1
+        }
+      }
+
+      info = frame {
+        layout: {stack: {direction: .column, item-gap: 8px}},
+        children: [nameRow, options, colors, worn],
+
+        colors = frame : wardrobe.botAvatarPicker.colorRow {
+          meta: {help: "Background color"},
+          width: 240px,
+          display: .none,
+
+          sSky {
+            border[0].width: 0px
+          }
+        }
+
+        worn = text {
+          display: .none,
+          fill: c.ink.secondary,
+          contents: "No outfit",
+          font-size: n.typeSize.caption,
+          font-family: f.family.ui,
+          font-style: "Regular",
+          line-height: n.lineHeight.caption
+        }
+
+        nameRow = frame {
+          layout: {stack: {align-items: .center, item-gap: 8px}},
+          children: [name, host],
+
+          name = text {
+            meta: {lineLimit: 1, truncation: "middle"},
+            fill: c.ink.primary,
+            contents: "New Bot",
+            font-size: n.typeSize.label,
+            font-family: f.family.ui,
+            font-style: "Semibold",
+            line-height: n.lineHeight.label,
+            vertical-align: .center
+          }
+
+          host = frame : add.hostTag {
+            ico {
+              contents: laptopIcon
+            }
+
+            txt {
+              contents: "Local",
+              font-family: f.family.ui,
+              font-style: "Medium"
+            }
+          }
+        }
+
+        options = frame : avatarFiles {
+          display: .none
+        }
+      }
+    }
+
+    // Ready Codex uses the full inner width. The other two actions keep their labels in all states.
+    toolbar = frame {
+      width: 100%,
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [files, generateAvatar],
+
+      files = frame : avatarFiles {}
+
+      generateAvatar = frame : avatarAction {
+        width: 136px,
+        border[0].color: c.accent.primary-border,
+        fill[0].color: c.accent.primary-soft,
+
+        ico {
+          fill[0].color: c.ink.primary,
+          contents: sparkles
+        }
+
+        label {
+          fill[0].color: c.ink.primary,
+          contents: "Generate Avatar"
+        }
+      }
+    }
+
+    progress = frame {
+      meta: {accessibilityLabel: "Preparing avatar"},
+      width: 100%,
+      height: 4px,
+      display: .none,
+      layout: {stack: {justify-content: .center}},
+      fill: c.accent.quota-track,
+      corner-radius: l.radius.pill,
+      children: moving,
+
+      moving = frame {
+        width: 35%,
+        height: 4px,
+        fill: c.ink.tertiary,
+        corner-radius: l.radius.pill
+      }
+    }
+
+    grid = frame {
+      width: 328px,
+      height: 136px,
+      layout: {
+        grid: {
+          columns: [40px, 40px, 40px, 40px, 40px, 40px, 40px],
+          rows: [40px, 40px, 40px],
+          column-gap: 8px,
+          row-gap: 8px
+        }
+      },
+      children: [
+        pickA1,
+        pickB1,
+        pickD1,
+        pickE1,
+        pickF1,
+        pickG1,
+        pickH1,
+        pickH2,
+        pickI1,
+        pickJ1,
+        pickK2,
+        pickL2,
+        pickM1,
+        pickN1,
+        pickO1,
+        pickP3,
+        pickQ1,
+        pickR3,
+        pickT1
+      ],
+
+      pickA1 = frame : mascotCell {
+        meta: {help: "Mascot A1"},
+
+        tile {
+          picture {
+            contents: mA1
+          }
+        }
+      }
+
+      pickB1 = frame : mascotCell {
+        meta: {help: "Mascot B1"},
+
+        tile {
+          picture {
+            contents: mB1
+          }
+        }
+      }
+
+      pickD1 = frame : mascotCell {
+        meta: {help: "Mascot D1"},
+
+        tile {
+          picture {
+            contents: mD1
+          }
+        }
+      }
+
+      pickE1 = frame : mascotCell {
+        meta: {help: "Mascot E1"},
+
+        tile {
+          picture {
+            contents: mE1
+          }
+        }
+      }
+
+      pickF1 = frame : mascotCell {
+        meta: {help: "Mascot F1"},
+
+        tile {
+          picture {
+            contents: mF1
+          }
+        }
+      }
+
+      pickG1 = frame : mascotCell {
+        meta: {help: "Mascot G1"},
+
+        tile {
+          picture {
+            contents: mG1
+          }
+        }
+      }
+
+      pickH1 = frame : mascotCell {
+        meta: {help: "Mascot H1"},
+
+        tile {
+          picture {
+            contents: mH1
+          }
+        }
+      }
+
+      pickH2 = frame : mascotCell {
+        meta: {help: "Mascot H2"},
+
+        tile {
+          picture {
+            contents: mH2
+          }
+        }
+      }
+
+      pickI1 = frame : mascotCell {
+        meta: {help: "Mascot I1"},
+
+        tile {
+          picture {
+            contents: mI1
+          }
+        }
+      }
+
+      pickJ1 = frame : mascotCell {
+        meta: {help: "Mascot J1"},
+
+        tile {
+          picture {
+            contents: mJ1
+          }
+        }
+      }
+
+      pickK2 = frame : mascotCell {
+        meta: {help: "Mascot K2"},
+
+        tile {
+          picture {
+            contents: mK2
+          }
+        }
+      }
+
+      pickL2 = frame : mascotCell {
+        meta: {help: "Mascot L2"},
+
+        tile {
+          picture {
+            contents: mL2
+          }
+        }
+      }
+
+      pickM1 = frame : mascotCell {
+        meta: {help: "Mascot M1"},
+
+        tile {
+          picture {
+            contents: mM1
+          }
+        }
+      }
+
+      pickN1 = frame : mascotCell {
+        meta: {help: "Mascot N1"},
+
+        tile {
+          picture {
+            contents: mN1
+          }
+        }
+      }
+
+      pickO1 = frame : mascotCell {
+        meta: {help: "Mascot O1"},
+
+        tile {
+          picture {
+            contents: mO1
+          }
+        }
+      }
+
+      pickP3 = frame : mascotCell {
+        meta: {help: "Mascot P3"},
+
+        tile {
+          picture {
+            contents: mP3
+          }
+        }
+      }
+
+      pickQ1 = frame : mascotCell {
+        meta: {help: "Mascot Q1"},
+
+        tile {
+          picture {
+            contents: mQ1
+          }
+        }
+      }
+
+      pickR3 = frame : mascotCell {
+        meta: {help: "Mascot R3"},
+
+        tile {
+          picture {
+            contents: mR3
+          }
+        }
+      }
+
+      pickT1 = frame : mascotCell {
+        meta: {help: "Mascot T1"},
+
+        tile {
+          picture {
+            contents: mT1
+          }
+        }
+      }
+    }
+
+    generation = frame {
+      width: 100%,
+      display: .none,
+      layout: {
+        grid: {
+          columns: [1fr, 148px],
+          rows: 32px,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      children: [prompt, generate, stop],
+
+      prompt = frame : add.inputField {
+        width: 100%,
+
+        surface {
+          border[0].color: c.border.strong,
+          border[0].width: l.size.hairline
+        }
+
+        val {
+          fill[0].color: c.ink.secondary,
+          contents: "Describe an avatar",
+          font-size: n.typeSize.label,
+          font-family: f.family.ui,
+          font-style: "Medium",
+          line-height: n.lineHeight.label
+        }
+
+        caret {
+          display: .none
+        }
+      }
+
+      generate = frame : buttons.secondaryButton {
+        meta: {busy: "Stop", requires: "Nonempty description within the limit"},
+        width: 148px,
+        opacity: 0.45,
+        padding-top: 0px,
+        padding-left: 12px,
+        padding-bottom: 0px,
+        padding-right: 12px,
+
+        label {
+          contents: "Generate with Codex",
+          font-style: "Semibold"
+        }
+      }
+
+      stop = frame : buttons.secondaryButton {
+        width: 76px,
+        display: .none,
+
+        label {
+          contents: "Stop",
+          font-style: "Semibold"
+        }
+      }
+    }
+
+    signIn = text {
+      width: 100%,
+      display: .none,
+      fill: c.ink.secondary,
+      contents: "Sign in to Codex to generate avatars.",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption
+    }
+  }
+}
+
+@variants(
+  changeAvatarSelected,
+  chooseOutfit,
+  chooseDressed,
+  chooseAvatarLegacyHost
+)
+export chooseAvatarSelected = frame : chooseAvatar {
+  doc: "A selected mascot changes the preview and enables Use Avatar.",
+  left: 744px,
+  top: 160px,
+
+  actions {
+    @with-variant(buttons.actionButton)
+    createBtn {}
+  }
+
+  avatarBody {
+    grid {
+      pickF1 {
+        border[0].color: c.accent.primary,
+        border[0].width: 2px
+      }
+    }
+
+    identity {
+      outfitBadge {
+        connections[0].target: chooseOutfit,
+        connections[0].label: "Outfit",
+        display: .visible
+      }
+
+      fallback {
+        display: .none
+      }
+
+      info {
+        colors {
+          display: .visible
+        }
+      }
+
+      preview {
+        display: .visible
+      }
+    }
+  }
+}
+
+@variants(chooseAvatarPrompt)
+export chooseAvatarCodex = frame : chooseAvatar {
+  doc: "A nonblank description of up to 500 UTF-16 units enables generation with local Codex.",
+  left: 1448px,
+  top: 160px,
+
+  avatarBody {
+    toolbar {
+      generateAvatar {
+        fill[0].color: c.surface.lens-active
+      }
+    }
+
+    generation {
+      display: .visible
+    }
+  }
+}
+
+@variants(chooseAvatarGenerating, chooseAvatarResult, chooseAvatarFailed)
+export chooseAvatarPrompt = frame : chooseAvatarCodex {
+  left: 40px,
+  top: 760px,
+
+  avatarBody {
+    generation {
+      prompt {
+        surface {
+          border[0].color: c.border.drop-slot,
+          border[0].width: l.size.rule
+        }
+
+        val {
+          fill[0].color: c.ink.primary,
+          contents: "Penguin in a red beret"
+        }
+
+        caret {
+          display: .visible
+        }
+      }
+
+      generate {
+        opacity: 1
+      }
+    }
+  }
+}
+
+export chooseAvatarGenerating = frame : chooseAvatarPrompt {
+  doc: "Stop cancels the local request. Keep the previous picture until a result is ready.",
+  left: 744px,
+  top: 760px,
+
+  avatarBody {
+    generation {
+      prompt {
+        surface {
+          border[0].color: c.border.strong,
+          border[0].width: l.size.hairline
+        }
+
+        caret {
+          display: .none
+        }
+
+        opacity: 0.45
+      }
+
+      generate {
+        display: .none
+      }
+
+      layout.grid.columns: [1fr, 76px],
+
+      stop {
+        display: .visible
+      }
+    }
+
+    toolbar {
+      opacity: 0.45
+    }
+
+    grid {
+      opacity: 0.45
+    }
+
+    progress {
+      display: .visible
+    }
+  }
+}
+
+// A stand-in for the local image. Uploads and generated pictures use the same preview.
+export chooseAvatarResult = frame : chooseAvatarPrompt {
+  doc: "A generated image leaves all presets unselected. Use Avatar applies the preview to the open draft or existing Bot.",
+  left: 1448px,
+  top: 760px,
+
+  actions {
+    @with-variant(buttons.actionButton)
+    createBtn {}
+  }
+
+  avatarBody {
+    generation {
+      prompt {
+        surface {
+          border[0].color: c.border.strong,
+          border[0].width: l.size.hairline
+        }
+
+        caret {
+          display: .none
+        }
+      }
+    }
+
+    identity {
+      fallback {
+        display: .none
+      }
+
+      preview {
+        picture {
+          contents: examplePicture
+        }
+
+        display: .visible
+      }
+    }
+  }
+}
+
+export chooseAvatarFailed = frame : chooseAvatarPrompt {
+  doc: "Keep the prompt available for a retry.",
+  left: 2152px,
+  top: 760px,
+
+  problem {
+    display: .visible,
+    contents: "Couldn’t generate an avatar with Codex"
+  }
+}
+
+export chooseAvatarUnavailable = frame : chooseAvatar {
+  doc: "No local Codex image tool. Keep Choose File, Shuffle and all presets.",
+  left: 2152px,
+  top: 160px,
+
+  avatarBody {
+    toolbar {
+      display: .none
+    }
+
+    identity {
+      info {
+        options {
+          display: .visible
+        }
+      }
+    }
+  }
+}
+
+export chooseAvatarSignedOut = frame : chooseAvatar {
+  doc: "Local Codex is present but signed out.",
+  left: 2856px,
+  top: 160px,
+
+  avatarBody {
+    toolbar {
+      display: .none
+    }
+
+    identity {
+      info {
+        options {
+          display: .visible
+        }
+      }
+    }
+
+    signIn {
+      display: .visible
+    }
+  }
+}
+
+// Existing Bot. The identity is supplied by the calling row or conversation.
+export changeAvatar = frame : chooseAvatar {
+  doc: "Change Avatar opens on the current picture. Use Avatar saves to this Bot and returns to the same conversation with Undo.",
+  left: 2856px,
+  top: 760px,
+
+  avatarBody {
+    identity {
+      fallback {
+        fill[0].color: opacity(c.avatar.indigo, 20%),
+
+        bot {
+          fill[0].color: c.avatar.indigo
+        }
+      }
+
+      info {
+        nameRow {
+          name {
+            contents: "forcass"
+          }
+        }
+      }
+    }
+  }
+}
+
+export changeAvatarSelected = frame : chooseAvatarSelected {
+  doc: "The selected preset replaces the preview. Nothing has been saved yet.",
+  left: 3560px,
+  top: 760px,
+
+  avatarBody {
+    grid {
+      pickA1 {
+        border[0].color: c.accent.primary,
+        border[0].width: 2px
+      }
+
+      pickF1 {
+        border[0].width: 0px
+      }
+    }
+
+    identity {
+      outfitBadge {
+        connections[0].target: choosePenguinOutfit,
+        connections[0].label: "Outfit"
+      }
+
+      preview {
+        picture {
+          contents: mA1
+        }
+      }
+
+      info {
+        nameRow {
+          name {
+            contents: "forcass"
+          }
+        }
+      }
+    }
+  }
+}
+
+// Done stages a single outfit in Bot Avatar. Cancel or Escape restores the state at entry.
+@variants(tryScientist, choosePenguinOutfit)
+export chooseOutfit = frame : chooseAvatarSelected {
+  doc: "Outfit previews one item on the current mascot. Done returns to Bot Avatar. Only Use Avatar applies the picture.",
+  left: 40px,
+  top: 1320px,
+
+  avatarBody {
+    toolbar {
+      display: .none
+    }
+
+    grid {
+      display: .none
+    }
+
+    identity {
+      outfitBadge {
+        display: .none,
+        connections[0]: .nil
+      }
+
+      info {
+        colors {
+          display: .none
+        }
+
+        worn {
+          display: .visible
+        }
+      }
+    }
+
+    outfits {
+      oNone {
+        tile {
+          border[0].color: c.accent.primary,
+          border[0].width: 2px
+        }
+
+        label {
+          fill[0].color: c.ink.primary,
+          font-style: "Semibold"
+        }
+      }
+
+      display: .visible
+    }
+  }
+
+  heading {
+    title {
+      contents: "Outfit"
+    }
+  }
+
+  actions {
+    createBtn {
+      width: 76px,
+
+      label {
+        contents: "Done"
+      }
+    }
+  }
+}
+
+@variants(tryPenguinScientist)
+export tryScientist = frame : chooseOutfit {
+  doc: "The selection and large preview update together. Picking another outfit replaces this one.",
+  left: 744px,
+  top: 1320px,
+
+  avatarBody {
+    outfits {
+      oNone {
+        tile {
+          border[0].color: c.border.subtle,
+          border[0].width: l.size.hairline
+        }
+
+        label {
+          fill[0].color: c.ink.secondary,
+          font-style: "Medium"
+        }
+      }
+
+      oScientist {
+        tile {
+          border[0].color: c.accent.primary,
+          border[0].width: 2px
+        }
+
+        label {
+          fill[0].color: c.ink.primary,
+          font-style: "Semibold"
+        }
+      }
+    }
+
+    identity {
+      preview {
+        picture {
+          contents: f1Scientist
+        }
+      }
+
+      info {
+        worn {
+          contents: "Scientist"
+        }
+      }
+    }
+  }
+}
+
+@variants(changeDressed)
+export chooseDressed = frame : chooseAvatarSelected {
+  doc: "The hanger reopens the worn outfit. Choose No outfit to remove it without changing the mascot or the tile color.",
+  left: 1448px,
+  top: 1320px,
+
+  avatarBody {
+    identity {
+      outfitBadge {
+        connections[0].target: tryScientist,
+        connections[0].label: "Outfit"
+      }
+
+      preview {
+        picture {
+          contents: f1Scientist
+        }
+      }
+    }
+
+    grid {
+      pickF1 {
+        tile {
+          picture {
+            contents: f1Scientist
+          }
+        }
+      }
+    }
+  }
+}
+
+export choosePenguinOutfit = frame : chooseOutfit {
+  left: 2152px,
+  top: 1320px,
+
+  avatarBody {
+    @with-variant(penguinOutfits)
+    outfits {}
+
+    identity {
+      preview {
+        picture {
+          contents: mA1
+        }
+      }
+    }
+  }
+}
+
+@variants(tryPenguinDetective)
+export tryPenguinScientist = frame : tryScientist {
+  left: 2856px,
+  top: 1320px,
+
+  avatarBody {
+    @with-variant(penguinOutfits)
+    outfits {}
+
+    identity {
+      preview {
+        picture {
+          contents: outfitScientist
+        }
+      }
+    }
+  }
+}
+
+@variants(changeDetective)
+export changeDressed = frame : chooseDressed {
+  doc: .nil,
+  left: 3560px,
+  top: 1320px,
+
+  avatarBody {
+    identity {
+      outfitBadge {
+        connections[0].target: tryPenguinScientist,
+        connections[0].label: "Outfit"
+      }
+
+      preview {
+        picture {
+          contents: outfitScientist
+        }
+      }
+    }
+
+    grid {
+      pickA1 {
+        border[0].color: c.accent.primary,
+        border[0].width: 2px,
+
+        tile {
+          picture {
+            contents: outfitScientist
+          }
+        }
+      }
+
+      pickF1 {
+        border[0].width: 0px,
+
+        tile {
+          picture {
+            contents: mF1
+          }
+        }
+      }
+    }
+  }
+}
+
+export chooseAvatarLegacyHost = frame : chooseAvatarSelected {
+  doc: "A host that lacks bots.avatar-outfit.v1 can still store a tile color. Custom images do not offer either control.",
+  left: 3560px,
+  top: 160px,
+
+  avatarBody {
+    identity {
+      outfitBadge {
+        display: .none,
+        connections[0]: .nil
+      }
+
+      info {
+        nameRow {
+          host {
+            txt {
+              contents: "Studio"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+export tryPenguinDetective = frame : tryPenguinScientist {
+  left: 2152px,
+  top: 1900px,
+
+  avatarBody {
+    outfits {
+      oScientist {
+        tile {
+          border[0].color: c.border.subtle,
+          border[0].width: l.size.hairline
+        }
+
+        label {
+          fill[0].color: c.ink.secondary,
+          font-style: "Medium"
+        }
+      }
+
+      oDetective {
+        tile {
+          border[0].color: c.accent.primary,
+          border[0].width: 2px
+        }
+
+        label {
+          fill[0].color: c.ink.primary,
+          font-style: "Semibold"
+        }
+      }
+    }
+
+    identity {
+      preview {
+        picture {
+          contents: outfitDetective
+        }
+      }
+
+      info {
+        worn {
+          contents: "Detective"
+        }
+      }
+    }
+  }
+}
+
+export changeDetective = frame : changeDressed {
+  left: 2856px,
+  top: 1900px,
+
+  avatarBody {
+    identity {
+      outfitBadge {
+        connections[0].target: tryPenguinDetective
+      }
+
+      preview {
+        picture {
+          contents: outfitDetective
+        }
+      }
+    }
+
+    grid {
+      pickA1 {
+        tile {
+          picture {
+            contents: outfitDetective
+          }
+        }
+      }
+    }
+  }
+}

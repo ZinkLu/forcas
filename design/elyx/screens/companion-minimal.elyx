@@ -233,7 +233,7 @@ export minimalCompanionHoverProjects = frame : minimalCompanionZen {
   }
 
   // Same component as the worktree + in the expanded sidebar, clamped 8 pt above the window edge.
-  hoverPopupLevel2 = frame : add.launchPanel {
+  hoverPopupLevel2 = frame : add.launchWorktree {
     left: 292px,
     top: 316px,
     ignore-stack: .true
@@ -322,9 +322,110 @@ export minimalCompanionCreateBot = frame : minimalCompanionZen {
   }
 
   create = frame : add.botCreatePanel {
+    doc: .nil,
     left: 40px,
-    top: 296px,
-    ignore-stack: .true
+    top: 294px,
+    ignore-stack: .true,
+
+    kindSeg {
+      second {
+        connections[0].target: minimalCompanionNewChat,
+        connections[0].label: "New Chat"
+      }
+    }
+
+    form {
+      settings {
+        choices {
+          agentGrid {
+            claude {
+              connections[0].target: minimalCompanionBotAgent,
+              connections[0].label: "Claude"
+            }
+
+            more {
+              connections[0].target: minimalCompanionAgents,
+              connections[0].label: "All Agents"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+export minimalCompanionNewChat = frame : minimalCompanionCreateBot {
+  doc: "New Chat lists existing Bots. A click or Return starts a chat with the chosen Bot.",
+  left: 4560px,
+  top: 896px,
+
+  @with-variant(add.botCreateChats)
+  create {}
+}
+
+export minimalCompanionBotAgent = frame : minimalCompanionCreateBot {
+  doc: "The compact Bot form grows to fit the selected agent’s options. Return submits a valid name.",
+  left: 4560px,
+  top: 80px,
+
+  @with-variant(add.botCreateAgent)
+  create {
+    form {
+      settings {
+        choices {
+          agentGrid {
+            more {
+              connections[0].target: minimalCompanionAgentsClaude
+            }
+          }
+        }
+      }
+    }
+
+    top: 284px
+  }
+}
+
+export minimalCompanionAgents = frame : minimalCompanionCreateBot {
+  doc: "Use the New Bot catalog at the width of the rail popover. Escape returns to the compact draft.",
+  left: 5620px,
+  top: 896px,
+  overrides: [
+    insert(picker, after = minimalCompanionZen.sheetInsetWrapper),
+    remove(minimalCompanionCreateBot.create)
+  ],
+
+  picker = frame : add.newBotAgentPicker {
+    doc: .nil,
+    left: 40px,
+    top: 228px,
+    width: 288px,
+    ignore-stack: .true,
+    padding-top: 12px,
+    padding-left: 12px,
+    padding-bottom: 12px,
+    padding-right: 12px,
+
+    header {
+      backBtn {
+        connections[0].target: minimalCompanionCreateBot,
+        connections[0].label: "Back"
+      }
+    }
+  }
+}
+
+export minimalCompanionAgentsClaude = frame : minimalCompanionAgents {
+  left: 5620px,
+  top: 80px,
+
+  @with-variant(add.newBotPickerClaude)
+  picker {
+    header {
+      backBtn {
+        connections[0].target: minimalCompanionBotAgent
+      }
+    }
   }
 }
 
@@ -349,8 +450,8 @@ export minimalCompanionCreateProject = frame : minimalCompanionHoverProjects {
   leftRail {
     level1Stack {
       addBtn {
-        fill[0].color: colorTokens.surface.lens-active,
         border[0].color: colorTokens.accent.primary-border,
+        fill[0].color: colorTokens.surface.lens-active,
 
         glyph {
           fill[0].color: colorTokens.ink.primary
@@ -382,8 +483,8 @@ export minimalCompanionCreateLocked = frame : minimalCompanionHoverProjects {
   leftRail {
     level1Stack {
       addBtn {
-        fill[0].color: colorTokens.surface.lens-active,
         border[0].color: colorTokens.accent.primary-border,
+        fill[0].color: colorTokens.surface.lens-active,
 
         glyph {
           fill[0].color: colorTokens.ink.primary
@@ -424,8 +525,8 @@ export minimalCompanionCreateTerminal = frame : minimalCompanionHoverTerm {
   leftRail {
     level1Stack {
       addBtn {
-        fill[0].color: colorTokens.surface.lens-active,
         border[0].color: colorTokens.accent.primary-border,
+        fill[0].color: colorTokens.surface.lens-active,
 
         glyph {
           fill[0].color: colorTokens.ink.primary

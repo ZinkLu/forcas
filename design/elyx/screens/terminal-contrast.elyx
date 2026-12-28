@@ -27,8 +27,8 @@ export overTerminalLaunch = frame : terminal.terminalMinimalProjectRunning {
   leftRail {
     level1Stack {
       addBtn {
-        fill[0].color: c.surface.lens-active,
         border[0].color: c.accent.primary-border,
+        fill[0].color: c.surface.lens-active,
 
         glyph {
           fill[0].color: c.ink.primary
@@ -122,7 +122,7 @@ export overTerminalProjects = frame : terminal.terminalMinimalProjectRunning {
     }
   }
 
-  create = frame : add.launchPanel {
+  create = frame : add.launchWorktree {
     left: 292px,
     top: 316px,
     ignore-stack: .true

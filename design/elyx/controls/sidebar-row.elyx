@@ -5,6 +5,7 @@ import "tokens/fonts.elyx" as fontTokens
 import "resources/assets/chevron-down.svg" as chevronDownIcon
 import "resources/assets/chevron-right.svg" as chevronRightIcon
 import "resources/assets/more-dots.svg" as moreIcon
+import "resources/assets/chat-bubble.svg" as chatIcon
 import "resources/assets/repo.svg" as repoIcon
 import "resources/assets/plus.svg" as plusIcon
 import "resources/assets/server.svg" as serverIcon
@@ -12,8 +13,9 @@ import "controls/glass.elyx" as glass
 import "controls/badge.elyx" as badges
 
 // Level 1 rows share a 20 pt avatar, a 12 pt title and 24 pt action slots.
-// Clicking any collapsible top-level row folds or unfolds its group across Bots, Projects and Term.
-// Bots without side chats stay a single row that opens Main Chat directly.
+// Bot avatars open Main Chat in place, preserving disclosure. Name, padding and chevron
+// toggle side chats only. Without side chats, that area is inert and has no chevron.
+// More and + are separate targets. A drag still lifts the group after 5 pt.
 // The avatar mark reports the Bot's own chats and items. Worker activity never changes it.
 @variants(
   sidebarRowSelected,
@@ -23,13 +25,15 @@ import "controls/badge.elyx" as badges
   sidebarRowSelectedNeedsYou,
   sidebarRowUnread,
   sidebarRowHover,
+  sidebarRowAvatarHover,
   sidebarRowCollapsed,
   sidebarRowDragging
 )
 export sidebarRow = frame {
   meta: {
     code: "Sources/Forcas/Sidebar/SidebarRows.swift#GroupHeader",
-    primaryAction: "toggleGroupOrOpenMainChat",
+    disclosure: "Name, whitespace and chevron toggle side chats only when present",
+    selection: "Main Chat highlights this row in either disclosure state",
     statusScope: "own conversations"
   },
   left: 40px,
@@ -47,11 +51,16 @@ export sidebarRow = frame {
   corner-radius: lengthTokens.radius.row,
   corner-smoothing: 0.6,
   padding: [0px, 4px, 0px, 8px],
-  children: [selection, avatarBox, titleText, trailingSlot],
+  children: [selection, avatarBox, titleText, disclosureChevron, trailingSlot],
 
   avatarBox = frame : badges.avatar {
     meta: {
+      click: "Open Main Chat",
+      fadeMs: 140,
+      help: "Open Main Chat",
+      hover: "Crossfade only the avatar artwork to chat-bubble.svg on pointer enter and restore it on exit",
       knockoutCutout: .true,
+      preserveDisclosure: .true,
       source: "row.icon.bot",
       swiftUI: ".compositingGroup() + .blendMode(.destinationOut)"
     }
@@ -66,6 +75,15 @@ export sidebarRow = frame {
     font-style: "Regular",
     line-height: numTokens.lineHeight.label,
     vertical-align: .center
+  }
+
+  disclosureChevron = asset {
+    meta: {click: "Toggle side chats", requiresSideChats: .true},
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    display: .none,
+    fill: colorTokens.ink.tertiary,
+    contents: chevronRightIcon
   }
 
   trailingSlot = frame {
@@ -96,7 +114,11 @@ export sidebarRow = frame {
     }
 
     newChatBtn = frame {
-      meta: {help: "New"},
+      meta: {
+        help: "New",
+        opens: "launchPanel scope: bot",
+        preserveDisclosure: .true
+      },
       width: lengthTokens.size.slot,
       height: lengthTokens.size.slot,
       layout: {stack: {justify-content: .center, align-items: .center}},
@@ -123,7 +145,7 @@ export sidebarRow = frame {
 }
 
 export sidebarRowSelected = frame : sidebarRow {
-  doc: "Single-row Bot (no side chats): Main Chat is open.",
+  doc: "Main Chat is selected on the Bot row, even when the side chats are folded.",
   meta: {selectedChat: "main"},
   left: 40px,
   top: 120px,
@@ -162,7 +184,7 @@ export sidebarRowRunning = frame : sidebarRow {
 }
 
 export sidebarRowSelectedRunning = frame : sidebarRow {
-  doc: "Single-row Bot (no side chats): Main Chat is open and working.",
+  doc: "Main Chat is open and working.",
   meta: {selectedChat: "main"},
   left: 40px,
   top: 280px,
@@ -204,7 +226,6 @@ export sidebarRowNeedsYou = frame : sidebarRow {
 }
 
 export sidebarRowSelectedNeedsYou = frame : sidebarRow {
-  doc: "Single-row Bot (no side chats): Main Chat is open and waiting for you.",
   meta: {selectedChat: "main"},
   left: 320px,
   top: 120px,
@@ -244,12 +265,13 @@ export sidebarRowUnread = frame : sidebarRow {
   }
 }
 
+@variants(sidebarRowHoverEmpty)
 export sidebarRowHover = frame : sidebarRow {
+  doc: "Row hover leaves the avatar intact. Only groups with side chats show a chevron.",
   left: 40px,
   top: 440px,
   fill[0].color: colorTokens.surface.shell-hover,
   layout.grid.columns: [20px, .auto, 1fr, .auto],
-  overrides: [insert(disclosureChevron, after = sidebarRow.titleText)],
 
   trailingSlot {
     overrides: [insert(hostHint, after = .nil)],
@@ -267,11 +289,10 @@ export sidebarRowHover = frame : sidebarRow {
     }
   }
 
-  disclosureChevron = asset {
-    width: lengthTokens.size.icon,
-    height: lengthTokens.size.icon,
-    fill: colorTokens.ink.secondary,
-    contents: chevronDownIcon
+  disclosureChevron {
+    fill[0].color: colorTokens.ink.secondary,
+    contents: chevronDownIcon,
+    display: .visible
   }
 
   hostHint = text {
@@ -286,19 +307,46 @@ export sidebarRowHover = frame : sidebarRow {
   }
 }
 
+export sidebarRowHoverEmpty = frame : sidebarRowHover {
+  doc: "No side chats. Row hover keeps More and + available without a disclosure arrow.",
+  left: 320px,
+  top: 440px,
+  layout.grid.columns: [20px, 1fr, .auto],
+
+  disclosureChevron {
+    display: .none
+  }
+}
+
+// The bubble stays inside the existing 20 pt tile, above and left of the status cutout.
+export sidebarRowAvatarHover = frame : sidebarRow {
+  doc: "Hover only the avatar. Fade the bubble in over 140 ms. Leaving restores the picture. The status mark stays in place.",
+  left: 40px,
+  top: 776px,
+
+  @with-variant(badges.avatarWorking)
+  avatarBox {
+    avatarBg {
+      leadingIcon {
+        fill[0].color: colorTokens.accent.primary,
+        left: 3px,
+        top: 3px,
+        ignore-stack: .true,
+        contents: chatIcon
+      }
+    }
+  }
+}
+
 export sidebarRowCollapsed = frame : sidebarRow {
-  doc: "Collapsed Bot group. Single click expands its Main Chat and side chats without switching the active conversation.",
+  doc: "Click the name, whitespace or arrow to expand side chats. The avatar opens Main Chat and keeps the group folded.",
   meta: {folded: .true},
   left: 40px,
   top: 684px,
   layout.grid.columns: [20px, .auto, 1fr, .auto],
-  overrides: [insert(disclosureChevron, after = sidebarRow.titleText)],
 
-  disclosureChevron = asset {
-    width: lengthTokens.size.icon,
-    height: lengthTokens.size.icon,
-    fill: colorTokens.ink.tertiary,
-    contents: chevronRightIcon
+  disclosureChevron {
+    display: .visible
   }
 }
 

@@ -134,14 +134,7 @@ export companionDrawerBotFiles = frame {
     navScroll {
       botsList {
         botForcass {
-          chatsRailWrap {
-            chatsRail {
-              @with-variant(subrows.botMainChatRowSelectedNeedsYou)
-              mainChat {}
-            }
-          }
-
-          @with-variant(rows.sidebarRowNeedsYou)
+          @with-variant(rows.sidebarRowSelectedNeedsYou)
           botRow {}
         }
       }

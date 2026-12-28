@@ -1,7 +1,7 @@
 import "screens/companion-notch-dock.elyx" as dockScreen
 import "screens/companion-projects.elyx" as projectsScreen
 import "screens/companion-terminal.elyx" as termScreen
-import "screens/companion-main.elyx" as mainScreen
+import "screens/companion-bot-add.elyx" as botScreen
 import "screens/companion-minimal.elyx" as minimalScreen
 import "screens/companion-activity.elyx" as activityScreen
 import "screens/companion-right-drawer.elyx" as drawerScreen
@@ -34,8 +34,8 @@ stickyChat = frame : dockScreen.stickyFromHousing {
   connections[0].target: companionBots
 }
 
-companionBots = frame : mainScreen.companionMain {
-  doc: "Standard Companion (864 × 632). Restrained .sidebar, floating macOS 26 Liquid Glass controls, left/right drag-resize & navigation -> flows/flow-companion-shell.elyx.",
+companionBots = frame : botScreen.companionCreateBotEntry {
+  doc: "In flow-companion-shell, + Bot opens createBot. Right-click a Bot or use More for changeAvatar. Click its avatar for Main Chat. Row + opens chat, agent and terminal actions.",
   left: 2920px,
   top: 80px,
   connections[0].label: "Projects",
@@ -43,7 +43,7 @@ companionBots = frame : mainScreen.companionMain {
 }
 
 projectsWorktrees = frame : projectsScreen.projectWorktreeAgent {
-  doc: "Projects & Worktrees. Colored worktree markers, agent sessions, shared Launch Panel & Add Project -> flows/flow-companion-shell.elyx.",
+  doc: "Projects & Worktrees. Compare all three row + menus in screens/companion-new-task.elyx#launchScopes. Toolbar + New keeps the project actions.",
   left: 4220px,
   top: 80px,
   connections[0].label: "⌃⌘S Minimal",

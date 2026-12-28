@@ -350,7 +350,7 @@ liquid = frame {
       display: .none
     }
 
-    launch = frame : creation.launchPanel {
+    launch = frame : creation.launchWorktree {
       startBtn {
         actionSurface {
           filter[0].visible: .false

@@ -14,12 +14,12 @@ import "controls/sidebar-row.elyx" as rows
 import "resources/assets/repo.svg" as repoIcon
 import "resources/assets/server.svg" as serverIcon
 import "controls/sidebar-subrow.elyx" as subrows
-import "resources/assets/bot-message-square.svg" as botMainChatIcon
 import "resources/assets/swift.svg" as swiftIcon
 import "resources/assets/terminal.svg" as termIcon
 import "resources/assets/laptop.svg" as laptopIcon
 import "resources/assets/branch.svg" as branchIcon
 import "resources/assets/git-pr.svg" as reviewIcon
+import "resources/assets/bot-message-square.svg" as botMainChatIcon
 import "resources/assets/activity.svg" as activityIcon
 import "resources/assets/file-text.svg" as fileTextIcon
 import "resources/assets/pointer.svg" as pointerIcon
@@ -610,10 +610,15 @@ export sidebarFooterEmpty = frame : sidebarFooter {
   sidebarBotsNeedsYou,
   sidebarBotsMainChat,
   sidebarBotsMainOnly,
-  sidebarBotsCollapsed
+  sidebarBotsCollapsed,
+  sidebarBotsAvatarHover
 )
 export sidebarBots = frame {
-  meta: {chatList: "main chat + side chats", collapseAction: "Bot row"},
+  meta: {
+    chatList: "side chats only",
+    collapseAction: "name, whitespace or chevron",
+    mainChat: "avatar"
+  },
   left: 320px,
   top: 416px,
   width: lengthTokens.size.sidebar-w,
@@ -621,7 +626,13 @@ export sidebarBots = frame {
   layout: {grid: {columns: 1fr, rows: [.auto, .auto, 1fr, .auto]}},
   children: [topChrome, tabsWrap, navScroll, footer],
 
-  topChrome = frame : chrome.windowChromeTop {}
+  topChrome = frame : chrome.windowChromeTop {
+    addTopPill {
+      lbl {
+        contents: "Bot"
+      }
+    }
+  }
 
   tabsWrap = frame {
     width: 100%,
@@ -642,9 +653,7 @@ export sidebarBots = frame {
     padding: [0px, 12px, 8px],
     children: botsList,
 
-    // Collapsible Bots pin their non-closable Main Chat row above side chats so single-clicking
-    // the Bot row collapses/expands the group just like Projects and Term.
-    // Bots with no side chats stay a single row that opens Main Chat directly.
+    // The Bot row owns Main Chat selection. Only side chats participate in the child stack.
     // Workers never show here. The header of the middle pane counts and lists them.
     botsList = frame {
       width: 100%,
@@ -705,11 +714,7 @@ export sidebarBots = frame {
             layout: {
               stack: {direction: .column, align-items: .stretch, item-gap: 4px}
             },
-            children: [mainChat, chat1, chat2],
-
-            mainChat = frame : subrows.botMainChatRow {
-              width: 100%
-            }
+            children: [chat1, chat2],
 
             chat1 = frame : subrows.botChatRowRunning {
               width: 100%,
@@ -786,11 +791,7 @@ export sidebarBots = frame {
             layout: {
               stack: {direction: .column, align-items: .stretch, item-gap: 4px}
             },
-            children: [mainChat, chatNeeds],
-
-            mainChat = frame : subrows.botMainChatRow {
-              width: 100%
-            }
+            children: chatNeeds,
 
             chatNeeds = frame : subrows.botChatRowNeedsYou {
               width: 100%,
@@ -1683,7 +1684,7 @@ export sidebarTerminals = frame {
 }
 
 locateBotChat = frame : sidebarBots {
-  doc: "Locate in Sidebar scrolls the selected row into view, unfolding a collapsed Bot to reveal Main Chat or highlighting a single-row Bot. Hold its outline for 650 ms, then fade it out over 350 ms.",
+  doc: "Reveal in Sidebar unfolds a hidden side chat. For Main Chat, highlight the Bot row without unfolding it. Hold the outline for 650 ms, then fade it out over 350 ms.",
   left: 320px,
   top: 1200px,
 
@@ -1776,8 +1777,9 @@ export sidebarBotsNeedsYou = frame : sidebarBots {
   }
 }
 
+@variants(sidebarBotsMainCollapsed)
 export sidebarBotsMainChat = frame : sidebarBots {
-  doc: "forcass’s Main Chat is open on the pinned Main Chat row, while the Bot header stays a collapse toggle.",
+  doc: "The avatar opens Main Chat. The Bot row is selected and the side chats stay expanded.",
   meta: {selectedChat: "main", statusScope: "own conversations"},
   left: 1440px,
   top: 2016px,
@@ -1787,20 +1789,23 @@ export sidebarBotsMainChat = frame : sidebarBots {
       botForcass {
         chatsRailWrap {
           chatsRail {
-            @with-variant(subrows.botChatRow)
-            chat1 {}
-
-            @with-variant(subrows.botMainChatRowSelectedRunning)
-            mainChat {}
+            chat1 {
+              selection {
+                display: .none
+              }
+            }
           }
         }
+
+        @with-variant(rows.sidebarRowSelectedRunning)
+        botRow {}
       }
     }
   }
 }
 
 export sidebarBotsMainOnly = frame : sidebarBots {
-  doc: "infra-watch has no side chats, so it stays a single compact row that opens Main Chat directly with no placeholder copy.",
+  doc: "infra-watch has no side chats. Its avatar opens Main Chat. There is no disclosure arrow or action on the name.",
   meta: {selectedChat: "main", sideChats: 0},
   left: 2000px,
   top: 2016px,
@@ -1826,22 +1831,13 @@ export sidebarBotsMainOnly = frame : sidebarBots {
 }
 
 export sidebarBotsCollapsed = frame : sidebarBots {
-  doc: "Single-clicking a Bot row with side chats collapses it just like Projects and Term, keeping a quiet chevron indicator without changing the active conversation.",
+  doc: "Clicking the name folds the list. The active side chat remains open in the center pane.",
   meta: {folded: "forcass"},
   left: 2560px,
   top: 2016px,
 
   navScroll {
     botsList {
-      botFirebuddy {
-        chatsRailWrap {
-          chatsRail {
-            @with-variant(subrows.botChatRowSelectedNeedsYou)
-            chatNeeds {}
-          }
-        }
-      }
-
       botForcass {
         chatsRailWrap {
           display: .none
@@ -1854,6 +1850,209 @@ export sidebarBotsCollapsed = frame : sidebarBots {
         }
       }
     }
+  }
+}
+
+// Float the tooltip outside the scroll view. It takes no space in the row or the list.
+@variants(sidebarBotsAvatarHoverCollapsed)
+export sidebarBotsAvatarHover = frame : sidebarBots {
+  doc: "Only the avatar reveals the bubble and tooltip. Pointer exit restores the picture. Clicking keeps the current fold state.",
+  left: 3120px,
+  top: 2016px,
+  overrides: [insert(avatarTip, after = sidebarBots.footer)],
+
+  navScroll {
+    botsList {
+      botForcass {
+        @with-variant(rows.sidebarRowAvatarHover)
+        botRow {
+          avatarBox {
+            avatarBg {
+              leadingIcon {
+                fill[0].color: colorTokens.ink.primary
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  avatarTip = frame {
+    meta: {anchor: "botForcass.botRow.avatarBox", hitTesting: .false},
+    left: 44px,
+    top: 72px,
+    ignore-stack: .true,
+    layout: {stack: {align-items: .center}},
+    padding: [4px, 8px],
+    children: [lens, label],
+
+    lens = frame : glass.compactPanel {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true,
+      corner-radius: lengthTokens.radius.avatar,
+      shadow[0].drop-shadow.blur-radius: 8px,
+      shadow[0].drop-shadow.offset: [0px, 3px],
+      shadow[0].drop-shadow.spread: 0px,
+
+      frostPass {
+        corner-radius: lengthTokens.radius.avatar
+      }
+    }
+
+    label = text {
+      fill: colorTokens.ink.primary,
+      contents: "Open Main Chat",
+      font-size: numTokens.typeSize.caption,
+      font-family: fontTokens.family.ui,
+      font-style: "Regular",
+      line-height: numTokens.lineHeight.caption
+    }
+  }
+}
+
+export sidebarBotsAvatarHoverCollapsed = frame : sidebarBotsAvatarHover {
+  doc: "Hover the folded Bot avatar. The chevron stays closed and the status stays visible.",
+  left: 3680px,
+  top: 2016px,
+
+  navScroll {
+    botsList {
+      botForcass {
+        chatsRailWrap {
+          display: .none
+        }
+
+        botRow {
+          layout.grid.columns: [20px, .auto, 1fr, .auto],
+
+          disclosureChevron {
+            display: .visible
+          }
+        }
+      }
+    }
+  }
+}
+
+export sidebarBotsMainCollapsed = frame : sidebarBotsMainChat {
+  doc: "Main Chat stays selected on the folded Bot. Expanding it leaves the conversation in place.",
+  left: 4240px,
+  top: 2016px,
+
+  navScroll {
+    botsList {
+      botForcass {
+        chatsRailWrap {
+          display: .none
+        }
+
+        botRow {
+          layout.grid.columns: [20px, .auto, 1fr, .auto],
+
+          disclosureChevron {
+            display: .visible
+          }
+        }
+      }
+    }
+  }
+}
+
+// Editor comparison. The same sidebar in a one-Bot workspace isolates the avatar hit area.
+botSidebarSample = frame {
+  left: 3520px,
+  top: 40px,
+  width: lengthTokens.size.sidebar-w,
+  height: 252px,
+  fill: colorTokens.surface.sheet,
+  corner-radius: lengthTokens.radius.sheet,
+  overflow: .clip,
+  children: [material, sidebar],
+
+  material = frame : glass.sidebarLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    corner-radius: lengthTokens.radius.sheet
+  }
+
+  sidebar = frame : sidebarBots {
+    doc: .nil,
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+
+    navScroll {
+      botsList {
+        botFirebuddy {
+          display: .none
+        }
+
+        botPuzle {
+          display: .none
+        }
+
+        botOps {
+          display: .none
+        }
+
+        botReviewer {
+          display: .none
+        }
+      }
+    }
+  }
+}
+
+export botMainChatStates = frame {
+  doc: "Expanded above, folded below. From left to right, compare the active side chat, avatar-only hover and Main Chat. Click the avatar at any time without changing disclosure.",
+  left: 2560px,
+  top: 40px,
+  width: 816px,
+  layout: {
+    grid: {
+      columns: [240px, 240px, 240px],
+      rows: [252px, 252px],
+      column-gap: 24px,
+      row-gap: 24px
+    }
+  },
+  fill: colorTokens.surface.sheet-subtle,
+  corner-radius: lengthTokens.radius.window,
+  padding: 24px,
+  children: [expanded, hover, main, folded, hoverFolded, mainFolded],
+
+  expanded = frame : botSidebarSample {}
+
+  hover = frame : botSidebarSample {
+    @with-variant(sidebarBotsAvatarHover)
+    sidebar {}
+  }
+
+  main = frame : botSidebarSample {
+    @with-variant(sidebarBotsMainChat)
+    sidebar {}
+  }
+
+  folded = frame : botSidebarSample {
+    @with-variant(sidebarBotsCollapsed)
+    sidebar {}
+  }
+
+  hoverFolded = frame : botSidebarSample {
+    @with-variant(sidebarBotsAvatarHoverCollapsed)
+    sidebar {}
+  }
+
+  mainFolded = frame : botSidebarSample {
+    @with-variant(sidebarBotsMainCollapsed)
+    sidebar {}
   }
 }
 
@@ -2196,7 +2395,7 @@ export rowContextPopover = frame {
     label = text {
       meta: {lineLimit: 1, truncation: "tail"},
       fill: colorTokens.ink.primary,
-      contents: "Edit Avatar…",
+      contents: "Change Avatar…",
       font-size: numTokens.typeSize.caption,
       font-family: fontTokens.family.ui,
       font-style: "Regular",

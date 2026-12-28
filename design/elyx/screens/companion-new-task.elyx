@@ -1,106 +1,108 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "screens/companion-bot-add.elyx" as companion
 import "blocks/sidebar.elyx" as sidebar
 import "resources/assets/server.svg" as serverIcon
 import "controls/sidebar-subrow.elyx" as subrows
-import "blocks/sheet-header.elyx" as headers
 import "controls/action-button.elyx" as buttons
+import "blocks/sheet-header.elyx" as headers
 import "blocks/harness-menu.elyx" as harness
 import "blocks/new-task-panel.elyx" as add
 
-// Worktree + and Project + open one component. The scope only decides what sits above the launch controls.
-export launchScopes = frame {
-  doc: "One panel, two scopes. Terminal or Agent, mode, model, effort and Start stay the same. Project scope adds the worktree choice above them.",
-  meta: {component: "launchPanel", scope: "project | worktree"},
+// Review the controls at their real widths, with no per-instance visual overrides.
+export agentCreationStates = frame {
+  doc: "New Bot with Default and Claude, then the Agent panels from the Bot, Project and Worktree rows. Each uses agentSettings.",
+  left: 2880px,
+  top: 80px,
+  width: 1840px,
+  layout: {stack: {item-gap: 32px}},
+  fill: c.surface.sheet-subtle,
+  corner-radius: l.radius.window,
+  padding: 40px,
+  children: [inherited, configured, bot, project, worktree],
+
+  inherited = frame : add.createBotModal {
+    doc: .nil
+  }
+
+  configured = frame : add.createBotAgent {
+    doc: .nil
+  }
+
+  bot = frame : add.botAddAgent {
+    doc: .nil
+  }
+
+  project = frame : add.launchProject {
+    doc: .nil
+  }
+
+  worktree = frame : add.launchWorktree {
+    doc: .nil
+  }
+}
+
+// Each cell opens its full window example. Labels here are canvas annotations only.
+export launchScopes = frame : add.rowLaunchStates {
+  doc: "Compare Bot, Project and Worktree row + from left to right. Project can choose or create a worktree. Bot and Worktree keep their directories fixed.",
+  meta: {component: "launchPanel", scope: "bot | project | worktree"},
   left: 320px,
   top: 80px,
-  width: 1008px,
-  height: 520px,
-  layout: {grid: {columns: [1fr, 1fr, 1fr], rows: .auto, column-gap: 32px}},
-  fill: c.surface.sheet,
-  border: {
-    color: c.border.shell-outer,
-    width: l.size.hairline,
-    position: .outside
-  },
-  corner-radius: l.radius.window,
-  corner-smoothing: 0.6,
-  padding: 40px,
-  children: [worktreeScope, projectScope, newWorktree],
 
-  worktreeScope = frame {
-    width: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
-    children: [caption, panel],
-
-    caption = text {
-      fill: c.ink.secondary,
-      contents: "Worktree +",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+  bot {
+    chat {
+      connections[0].target: companion.companionBotAdd,
+      connections[0].label: "Bot Chat"
     }
 
-    panel = frame : add.launchPanel {
-      width: 100%,
-      connections[0].label: "Worktree +",
-      connections[0].target: projectNewFromWorktree
+    agent {
+      connections[0].target: companion.companionBotAddAgent,
+      connections[0].label: "Agent"
+    }
+
+    terminal {
+      connections[0].target: companion.companionBotAddTerminal,
+      connections[0].label: "Terminal"
     }
   }
 
-  projectScope = frame {
-    width: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
-    children: [caption, panel],
+  project {
+    agent {
+      connections[0].target: projectNewFromProject,
 
-    caption = text {
-      fill: c.ink.secondary,
-      contents: "Project + · Existing",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+      sourceSeg {
+        second {
+          connections[0].target: projectCreateWorktree,
+          connections[0].label: "New Worktree"
+        }
+      }
+
+      connections[0].label: "Project +"
     }
 
-    panel = frame : add.launchProject {
-      width: 100%,
-      connections[0].label: "Project +",
-      connections[0].target: projectNewFromProject
+    terminal {
+      connections[0].target: projectTerminalFromProject,
+      connections[0].label: "Terminal"
     }
   }
 
-  newWorktree = frame {
-    width: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 12px}},
-    children: [caption, panel],
-
-    caption = text {
-      fill: c.ink.secondary,
-      contents: "Project + · New Worktree",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+  worktree {
+    agent {
+      connections[0].target: projectNewFromWorktree,
+      connections[0].label: "Worktree +"
     }
 
-    panel = frame : add.launchNewWorktreeHosts {
-      width: 100%,
-      connections[0].label: "New Worktree",
-      connections[0].target: projectCreateWorktreeHosts
+    terminal {
+      connections[0].target: projectTerminalFromWorktree,
+      connections[0].label: "Terminal"
     }
   }
 }
 
 // The project window behind the panels. The open conversation never changes while a panel is up.
 export projectOverlayBase = frame : companion.companionOverlayBase {
-  doc: "Projects sidebar with one action per level. + Project adds a repository, the project row + and the worktree row + open the launch panel.",
+  doc: "Projects toolbar + New opens New Task or Add Project. Project and Worktree row + open the shared launcher.",
   left: 1600px,
   top: 80px,
   overrides: [
@@ -218,9 +220,44 @@ export projectNewFromWorktree = frame : projectOverlayBase {
     }
   }
 
-  launch = frame : add.launchPanel {
+  launch = frame : add.launchWorktree {
+    doc: .nil,
     left: 232px,
-    top: 252px
+    top: 252px,
+
+    targetSeg {
+      second {
+        connections[0].target: projectTerminalFromWorktree,
+        connections[0].label: "Terminal"
+      }
+    }
+
+    settings {
+      choices {
+        agentGrid {
+          more {
+            connections[0].target: projectAgentPicker,
+            connections[0].label: "All Agents"
+          }
+        }
+      }
+    }
+  }
+}
+
+export projectTerminalFromWorktree = frame : projectNewFromWorktree {
+  doc: "Terminal opens in feat/notch on lab-1. Its current branch and host stay read-only.",
+  left: 2880px,
+  top: 944px,
+
+  @with-variant(add.launchTerminal)
+  launch {
+    targetSeg {
+      first {
+        connections[0].target: projectNewFromWorktree,
+        connections[0].label: "Agent"
+      }
+    }
   }
 }
 
@@ -255,8 +292,27 @@ export projectNewFromProject = frame : projectOverlayBase {
   }
 
   launch = frame : add.launchProject {
+    doc: .nil,
     left: 232px,
     top: 88px,
+
+    targetSeg {
+      second {
+        connections[0].target: projectTerminalFromProject,
+        connections[0].label: "Terminal"
+      }
+    }
+
+    settings {
+      choices {
+        agentGrid {
+          more {
+            connections[0].target: projectLocalAgentPicker,
+            connections[0].label: "All Agents"
+          }
+        }
+      }
+    }
 
     sourceSeg {
       second {
@@ -270,6 +326,80 @@ export projectNewFromProject = frame : projectOverlayBase {
       connections[0].label: "Worktree"
     }
   }
+}
+
+export projectTerminalFromProject = frame : projectNewFromProject {
+  doc: "Project + retains the worktree choice above Terminal. Start uses the chosen directory.",
+  left: 2880px,
+  top: 1808px,
+
+  @with-variant(add.launchProjectTerminal)
+  launch {
+    targetSeg {
+      first {
+        connections[0].target: projectNewFromProject,
+        connections[0].label: "Agent"
+      }
+    }
+
+    worktreeField {
+      connections[0].target: projectChooseWorktreeTerminal
+    }
+
+    sourceSeg {
+      second {
+        connections[0].target: projectCreateWorktreeTerminal
+      }
+    }
+  }
+}
+
+export projectCreateWorktreeTerminal = frame : projectNewFromProject {
+  doc: "New Worktree keeps Terminal selected while the host, branch and base are chosen.",
+  left: 2880px,
+  top: 2672px,
+
+  @with-variant(add.launchNewWorktreeTerminal)
+  launch {
+    targetSeg {
+      first {
+        connections[0].target: projectCreateWorktree,
+        connections[0].label: "Agent"
+      }
+    }
+
+    worktreeForm {
+      hostRow {
+        connections[0].target: projectCreateWorktreeHostsTerminal,
+        connections[0].label: "Host"
+      }
+    }
+
+    sourceSeg {
+      first {
+        connections[0].target: projectTerminalFromProject,
+        connections[0].label: "Existing"
+      }
+    }
+  }
+}
+
+export projectChooseWorktreeTerminal = frame : projectTerminalFromProject {
+  doc: "Switch worktrees while keeping Terminal selected.",
+  left: 4160px,
+  top: 1808px,
+
+  @with-variant(add.launchProjectWorktreesTerminal)
+  launch {}
+}
+
+export projectCreateWorktreeHostsTerminal = frame : projectCreateWorktreeTerminal {
+  doc: "Pick the host for a new worktree before starting its terminal.",
+  left: 4160px,
+  top: 2672px,
+
+  @with-variant(add.launchNewWorktreeHostsTerminal)
+  launch {}
 }
 
 export projectChooseWorktree = frame : projectNewFromProject {
@@ -288,10 +418,23 @@ export projectCreateWorktree = frame : projectNewFromProject {
 
   @with-variant(add.launchNewWorktree)
   launch {
+    targetSeg {
+      second {
+        connections[0].target: projectCreateWorktreeTerminal
+      }
+    }
+
     worktreeForm {
       hostRow {
         connections[0].target: projectCreateWorktreeHosts,
         connections[0].label: "Host"
+      }
+    }
+
+    sourceSeg {
+      first {
+        connections[0].target: projectNewFromProject,
+        connections[0].label: "Existing"
       }
     }
   }
@@ -446,6 +589,11 @@ export projectAgentPicker = frame : projectNewFromWorktree {
     top: 168px,
 
     header {
+      backBtn {
+        connections[0].target: projectNewFromWorktree,
+        connections[0].label: "Back"
+      }
+
       host {
         ico {
           contents: serverIcon
@@ -455,6 +603,41 @@ export projectAgentPicker = frame : projectNewFromWorktree {
           contents: "lab-1",
           font-family: f.family.mono
         }
+      }
+    }
+
+    agentsList {
+      antigravity {
+        trail {
+          capPill {
+            capTxt {
+              contents: "TUI"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+export projectLocalAgentPicker = frame : projectNewFromProject {
+  doc: "All Agents uses the selected project worktree’s host. Back restores that selection.",
+  left: 2880px,
+  top: 3536px,
+  overrides: [
+    insert(picker, after = companion.companionOverlayBase.contentCanvas),
+    remove(projectNewFromProject.launch)
+  ],
+
+  picker = frame : add.agentPickerModal {
+    doc: .nil,
+    left: 232px,
+    top: 88px,
+
+    header {
+      backBtn {
+        connections[0].target: projectNewFromProject,
+        connections[0].label: "Back"
       }
     }
   }

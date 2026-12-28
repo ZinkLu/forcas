@@ -845,7 +845,7 @@ export sheetHeaderWildTerminalPortsOpen = frame : sheetHeaderWildTerminal {
 // marks and weight always match. Up and Down move focus. Return switches. Hover replaces the mark with Close.
 @variants(sessionListEmpty)
 export sessionListPopover = frame {
-  doc: "The same side chats, order and marks as the sidebar. The Bot row opens its Main Chat. There is no separate Needs You section.",
+  doc: "The same side chats, order and marks as the sidebar. The switcher’s Bot row opens Main Chat. In the sidebar, click the avatar.",
   meta: {code: "Sources/Forcas/Workspace/ContextActions.swift#SessionList"},
   left: 1280px,
   top: 48px,
@@ -1223,9 +1223,9 @@ export chatMenuClosed = frame : chatMenu {
   }
 }
 
-// Bot header More menu adds Edit Avatar and Delete Bot alongside standard chat actions.
+// Bot header More menu adds Change Avatar and Delete Bot alongside standard chat actions.
 export chatMenuBot = frame : chatMenu {
-  doc: "Header More menu on a Bot conversation exposes Edit Avatar and safe Delete Bot alongside Reveal, Open in Orca, and Close.",
+  doc: "Header More menu on a Bot conversation exposes Change Avatar and safe Delete Bot alongside Reveal, Open in Orca, and Close.",
   left: 1840px,
   top: 416px,
   overrides: [
@@ -1246,7 +1246,7 @@ export chatMenuBot = frame : chatMenu {
     }
 
     label {
-      contents: "Edit Avatar…"
+      contents: "Change Avatar…"
     }
   }
 

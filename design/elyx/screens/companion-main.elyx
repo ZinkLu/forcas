@@ -11,7 +11,12 @@ import "blocks/composer.elyx" as composerBlock
 import "blocks/worker-approvals.elyx" as decisions
 
 // The compatibility wrappers have no insets, second radius or sheet shadow. The sidebar owns the only shell lens.
-@variants(companionUsageOverflow)
+@variants(
+  companionUsageOverflow,
+  companionBotAvatarHover,
+  companionBotCollapsed,
+  companionBotAvatarHoverCollapsed
+)
 export companionMain = frame {
   doc: "The answer is streaming while three workers run. The right-aligned worker report breaks the first Activity Stack; the inline preview tethers below the second stack via the x=14 connector. A 28 px right gutter aligns all agent rows with bubble right edges.",
   meta: {turnWorking: .true, workers: 3},
@@ -248,19 +253,45 @@ export companionMain = frame {
   }
 }
 
-// Collapsible Bot groups pin a non-closable Main Chat row at the top so clicking the Bot row
-// consistently collapses/expands the group. Single-row Bots (no side chats) open Main Chat directly.
-@variants(companionMainChatOnly)
+// Compare the same conversation with disclosure open and closed. The tooltip is a transient overlay.
+export companionBotAvatarHover = frame : companionMain {
+  doc: "Hover the avatar to reveal Open Main Chat. The side chat, + and activity mark stay in place.",
+  left: 1520px,
+  top: 80px,
+
+  @with-variant(sidebarBlock.sidebarBotsAvatarHover)
+  leftSidebar {}
+}
+
+export companionBotCollapsed = frame : companionMain {
+  doc: "Clicking the name, arrow or empty space folds the side chats without navigating.",
+  left: 320px,
+  top: 896px,
+
+  @with-variant(sidebarBlock.sidebarBotsCollapsed)
+  leftSidebar {}
+}
+
+export companionBotAvatarHoverCollapsed = frame : companionMain {
+  doc: "Hover the avatar of a folded Bot. Its name and arrow still control disclosure only.",
+  left: 1520px,
+  top: 896px,
+
+  @with-variant(sidebarBlock.sidebarBotsAvatarHoverCollapsed)
+  leftSidebar {}
+}
+
+@variants(companionMainChatOnly, companionMainChatCollapsed)
 export companionMainChat = frame : companionMain {
-  doc: "forcass’s Main Chat is open on the pinned Main Chat row, while the forcass header stays a collapse toggle and the top header names the Bot once.",
+  doc: "Clicking the avatar opens Main Chat and selects the Bot row. The expanded side chats remain visible.",
   meta: {
     chat: "main",
-    click: "pinned Main Chat row",
+    click: "Bot avatar",
     sideChats: 2,
     turnWorking: .true,
     workers: 0
   },
-  left: 1520px,
+  left: 2720px,
   top: 80px,
 
   sheetInsetWrapper {
@@ -283,19 +314,19 @@ export companionMainChat = frame : companionMain {
           insert(plan, after = trailBefore),
           insert(goAhead, after = plan),
           remove(
+            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.liquidStream
+          ),
+          remove(
             companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workingBar
           ),
           remove(
-            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.liquidStream
+            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workerResult
           ),
           remove(
             companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.inlineVisualSlot
           ),
           remove(
             companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trailAfter
-          ),
-          remove(
-            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workerResult
           )
         ],
 
@@ -355,16 +386,25 @@ export companionMainChat = frame : companionMain {
   }
 }
 
+export companionMainChatCollapsed = frame : companionMainChat {
+  doc: "Clicking the same avatar while folded selects the Bot row and opens Main Chat without expanding it.",
+  left: 2720px,
+  top: 896px,
+
+  @with-variant(sidebarBlock.sidebarBotsMainCollapsed)
+  leftSidebar {}
+}
+
 export companionMainChatOnly = frame : companionMainChat {
-  doc: "infra-watch has no side chats. Its row opens the Main Chat and nothing follows it. With no workers or ports the header keeps Files and More.",
+  doc: "infra-watch has no side chats. Its avatar opens Main Chat. The name has no disclosure action or arrow.",
   meta: {
     chat: "main",
-    click: "Bot avatar or row",
+    click: "Bot avatar",
     sideChats: 0,
     turnWorking: .false,
     workers: 0
   },
-  left: 2720px,
+  left: 3920px,
   top: 80px,
 
   sheetInsetWrapper {
@@ -454,7 +494,7 @@ export companionMainChatOnly = frame : companionMainChat {
 
 export companionUsageOverflow = frame : companionMain {
   doc: "4–10 accounts cap the right-aligned 28 pt Usage Liquid Glass capsule at 144 pt with horizontal scroll and trailing fade. The bottom-left 28 × 28 toggle and search pair never shifts.",
-  left: 320px,
+  left: 3920px,
   top: 896px,
 
   leftSidebar {
