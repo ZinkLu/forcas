@@ -209,7 +209,7 @@ extension ForcasStore {
     if snapshot.map(tree.acceptsTabSnapshot) != true && listing?["agents"]?.arrayValue == nil {
       issue = terminals == nil ? "Couldn’t load tabs" : "Chat list unavailable"
     } else if listing?["truncated"]?.boolValue == true
-      || snapshot?["agentSessionsUnverifiable"]?.boolValue == true
+      || snapshot.flatMap({ OrcaTabSnapshot($0, in: tree.id) })?.agentSessionsUnverifiable == true
     {
       issue = "Some sessions couldn’t be verified"
     } else if terminals == nil {

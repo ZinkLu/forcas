@@ -437,6 +437,9 @@ extension CompanionStore {
       } else {
         return nil
       }
+    } catch CompanionRPC.TabError.unverified {
+      error = "Couldn’t verify this chat tab"
+      return nil
     } catch {
       self.error = target.isTerminal ? "Couldn’t close this terminal" : "Couldn’t close this chat"
       return nil
@@ -448,13 +451,15 @@ extension CompanionStore {
 extension ForcasStore {
   /// A tab close can finish after a switch. Only update the lists that owned it.
   func forgetBotChat(_ session: String, bot: String) {
-    sessionStatuses.removeValue(forKey: session)
+    if sessionStatuses[session]?.keepRunningOnClose != true { sessionStatuses.removeValue(forKey: session) }
     outline.install((outline.chats[bot] ?? []).filter { $0.sessionID != session }, botID: bot)
     if selectedBotId == bot { activeBotChats.removeAll { $0.sessionID == session } }
   }
 
   func forgetProjectChat(_ session: String, in key: OrcaWorkspace.Key) {
-    if sessionStatuses[session]?.workspaceId == key.worktree {
+    if sessionStatuses[session]?.workspaceId == key.worktree,
+      sessionStatuses[session]?.keepRunningOnClose != true
+    {
       sessionStatuses.removeValue(forKey: session)
     }
     outline.install((outline.tabs[key] ?? []).filter { $0.id != .chat(session) }, tree: key)

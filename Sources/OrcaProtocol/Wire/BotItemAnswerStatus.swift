@@ -17,10 +17,12 @@ public enum BotItemAnswerStatus: Equatable, Sendable {
   case sending
   /// The host has it. The card changes only when the item says so.
   case sent
+  /// A different participant answered before this client could send.
+  case answeredElsewhere
   case failed(Problem)
 
   /// Nothing can be chosen meanwhile.
-  public var isLocked: Bool { self == .sending || self == .sent }
+  public var isLocked: Bool { self == .sending || self == .sent || self == .answeredElsewhere }
 
   public var problem: Problem? { if case .failed(let problem) = self { problem } else { nil } }
 }

@@ -114,7 +114,10 @@ extension ForcasStore {
 
   var prefersQueue: Bool {
     let preferences = connection.followUpPreferences
-    let bot = selectedBotId != nil && guest == nil && navigation.sidebar == .bots
+    // Orca marks chats owned by a Bot even when reached through another surface.
+    let bot =
+      activeSessionStatus?.keepRunningOnClose == true
+      || (selectedBotId != nil && guest == nil && navigation.sidebar == .bots)
     return (bot ? preferences.bot : preferences.native) ?? true
   }
 }

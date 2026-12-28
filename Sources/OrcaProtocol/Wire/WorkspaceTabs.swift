@@ -69,11 +69,25 @@ public struct OrcaWorkspaceTab: Identifiable, Equatable, Sendable {
   }
 }
 
+/// A partial inventory can still describe terminals, but cannot establish chat identity.
+public struct OrcaTabSnapshot: Sendable {
+  public let tabs: [JSONValue]
+  public let agentSessionsUnverifiable: Bool
+
+  public init?(_ raw: JSONValue, in workspace: OrcaWorkspace.Key) {
+    guard raw["worktree"]?.stringValue == workspace.worktree,
+      (raw["hostId"] ?? "local") == .string(workspace.host),
+      let tabs = raw["tabs"]?.arrayValue,
+      raw["agentSessionsUnverifiable"] == nil || raw["agentSessionsUnverifiable"]?.boolValue != nil
+    else { return nil }
+    self.tabs = tabs
+    agentSessionsUnverifiable = raw["agentSessionsUnverifiable"] == true
+  }
+}
+
 extension OrcaWorkspace {
   public func acceptsTabSnapshot(_ result: JSONValue) -> Bool {
-    result["worktree"]?.stringValue == id.worktree
-      && (result["hostId"]?.stringValue ?? "local") == id.host
-      && result["tabs"]?.arrayValue != nil
+    OrcaTabSnapshot(result, in: id)?.agentSessionsUnverifiable == false
   }
 
   /// Desktop's ordered session surfaces come first. Older/headless runtimes can
@@ -84,8 +98,12 @@ extension OrcaWorkspace {
     snapshot: JSONValue?, agents: JSONValue?, terminals: [OrcaTerminal],
     besides known: Set<OrcaWorkspaceTab.Key> = []
   ) -> [OrcaWorkspaceTab] {
-    let snapshot = snapshot.flatMap { acceptsTabSnapshot($0) ? $0 : nil }
-    let surfaces = snapshot?["tabs"]?.arrayValue?.filter(OrcaSidebarIndex.isOpen) ?? []
+    let inventory = snapshot.flatMap { OrcaTabSnapshot($0, in: id) }
+    let snapshot = inventory?.agentSessionsUnverifiable == false ? snapshot : nil
+    let surfaces =
+      inventory?.tabs.filter {
+        OrcaSidebarIndex.isOpen($0) && (snapshot != nil || $0["type"] != "agent-session")
+      } ?? []
     let listing = agents?["agents"]?.arrayValue?.filter {
       $0["worktreeId"]?.stringValue == id.worktree
         && ($0["hostId"]?.stringValue ?? "local") == id.host

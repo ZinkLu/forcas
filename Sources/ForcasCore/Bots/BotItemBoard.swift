@@ -213,7 +213,11 @@ public struct BotItemChip: Identifiable, Equatable, Sendable {
 
 /// One line of an item's Activity.
 public struct BotItemTrace: Identifiable, Equatable, Sendable {
-  public enum Author: Equatable, Sendable { case you, bot, orca }
+  public enum Author: Equatable, Sendable {
+    case you, bot, orca
+    case collaborator(String)
+    case unknown
+  }
 
   public enum Content: Equatable, Sendable {
     case added(Author)
@@ -261,6 +265,8 @@ public struct BotItemTrace: Identifiable, Equatable, Sendable {
     let author: Author
     switch event.actor {
     case .owner: author = .you
+    case .collaborator(let person), .unknown(_, .some(let person)): author = .collaborator(person.displayName)
+    case .unknown: author = .unknown
     case .bot: author = .bot
     case .orca: author = .orca
     }

@@ -127,6 +127,35 @@ final class BotItemsTests: XCTestCase {
     XCTAssertEqual(detail(waitingAsk: .null)?.waiting?.eventId, "e50")
   }
 
+  func testSharedActorsKeepTheirIdentityAndCannotClaimTheOwnersAnswer() throws {
+    func detail(_ actor: JSONValue) throws -> BotItemDetail {
+      try XCTUnwrap(
+        BotItemDetail([
+          "item": ["uid": "u", "number": 1, "title": "Note", "status": "working"],
+          "events": [
+            [
+              "id": "e9", "kind": "commented", "actor": actor,
+              "data": [
+                "text": "Friday", "answers": "e8", "decisions": []
+              ]
+            ]
+          ]
+        ]))
+    }
+    let shared = try detail(["kind": "owner", "person": ["accountId": "other", "name": "Casey"]])
+    guard case .collaborator(let person) = shared.events.first?.actor else { return XCTFail("Lost person") }
+    XCTAssertEqual(person.accountId, "other")
+    XCTAssertEqual(person.name, "Casey")
+    XCTAssertNil(shared.events.first?.question)
+    XCTAssertEqual(shared.outcome(of: "e8"), .answeredElsewhere(name: "Casey", reply: "Friday"))
+    let unnamed = try detail(["kind": "owner", "person": ["accountId": "other"]])
+    XCTAssertEqual(unnamed.outcome(of: "e8"), .answeredElsewhere(name: "Collaborator", reply: "Friday"))
+    let future = try detail(["kind": "future"])
+    XCTAssertEqual(future.events.first?.actor, .unknown(kind: "future", person: nil))
+    XCTAssertEqual(future.outcome(of: "e8"), .answeredElsewhere(name: nil, reply: "Friday"))
+    XCTAssertEqual(try detail(["kind": "owner"]).outcome(of: "e8"), .answered("Friday"))
+  }
+
   func testWhatBecameOfAQuestion() throws {
     func outcome(status: JSONValue, asks: JSONValue, answers: JSONValue) -> BotItemQuestionOutcome? {
       BotItemDetail([

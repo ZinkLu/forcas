@@ -37,7 +37,7 @@ extension CompanionStore {
           store.scheduleCatalogRefresh(metadata: false)
           continue
         }
-        guard tree.acceptsTabSnapshot(raw), raw["agentSessionsUnverifiable"] != true else { continue }
+        guard tree.acceptsTabSnapshot(raw) else { continue }
         let terminals =
           inventory(id, epoch: epoch) ?? store.navigation.currentTabs.compactMap(\.terminal)
         let rows = tree.tabs(snapshot: raw, agents: nil, terminals: terminals)

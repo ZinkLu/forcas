@@ -274,21 +274,25 @@ public struct CompanionRPC: Sendable {
 
   /// Index only unambiguous chat tabs on the requested host, keyed by session.
   public func chatTabs(in workspace: OrcaWorkspace) async throws -> [String: ChatTab] {
-    let list = try await tabs(in: workspace.id)
-    guard workspace.acceptsTabSnapshot(list), list["agentSessionsUnverifiable"] != true else {
+    try await verifiedChatTabs(in: workspace.id)
+  }
+
+  private func verifiedChatTabs(in workspace: OrcaWorkspace.Key) async throws -> [String: ChatTab] {
+    let list = try await tabs(in: workspace)
+    guard let snapshot = OrcaTabSnapshot(list, in: workspace), !snapshot.agentSessionsUnverifiable else {
       throw OrcaRpcError.invalidResponse
     }
     var result: [String: ChatTab] = [:]
     var ids = Set<String>()
-    for row in list["tabs"]?.arrayValue ?? [] where OrcaSidebarIndex.isOpen(row) {
+    for row in snapshot.tabs where OrcaSidebarIndex.isOpen(row) {
       guard let id = row.nonemptyString("id"), ids.insert(id).inserted else {
         throw OrcaRpcError.invalidResponse
       }
       guard row["type"] == "agent-session" else { continue }
-      guard (row["hostId"]?.stringValue ?? workspace.id.host) == workspace.id.host,
+      guard (row["hostId"] ?? .string(workspace.host)) == .string(workspace.host),
         let session = row.nonemptyString("sessionId"), result[session] == nil
       else { throw OrcaRpcError.invalidResponse }
-      result[session] = ChatTab(workspace: workspace.id, id: id)
+      result[session] = ChatTab(workspace: workspace, id: id)
     }
     return result
   }
@@ -302,38 +306,22 @@ public struct CompanionRPC: Sendable {
   /// - Returns: Whether `reopenClosedTab` can bring the chat back.
   @discardableResult
   public func closeChat(_ id: String, in workspace: OrcaWorkspace? = nil) async throws -> Bool {
-    guard !id.isEmpty else { throw OrcaRpcError.invalidResponse }
-    if let workspace {
-      let list = try await tabs(in: workspace.id)
-      guard workspace.acceptsTabSnapshot(list) else { throw OrcaRpcError.invalidResponse }
-      let rows = Self.tabs(of: id, in: list)
-      if rows.count == 1, let tab = rows[0].nonemptyString("id") {
-        try await closeTab(tab, in: workspace.id)
-        return true
-      }
-      guard rows.isEmpty, workspace.sessions.contains(where: { $0.id == id }) else {
-        throw OrcaRpcError.invalidResponse
-      }
-    }
-    let value = try await client.call(method: "agentSession.close", params: ["sessionId": .string(id)])
-    guard value["ok"] == true else { throw OrcaRpcError.invalidResponse }
-    return false
+    try await closeVerifiedChat(id, in: workspace?.id)
   }
 
-  /// A Bot's chat leaves its list. What it works on goes on.
-  /// - Returns: Whether `reopenClosedTab` can bring the chat back.
+  /// Orca applies keepRunningOnClose to a user tab close in a Bot folder.
   public func closeBotChat(_ id: String, in folder: OrcaWorkspace.Key?) async throws -> Bool {
-    if let folder, let list = try? await tabs(in: folder), list["worktree"]?.stringValue == folder.worktree,
-      (list["hostId"]?.stringValue ?? "local") == folder.host
-    {
-      let rows = Self.tabs(of: id, in: list)
-      if rows.count == 1, let tab = rows[0].nonemptyString("id") {
-        try await closeTab(tab, in: folder)
-        return true
-      }
-    }
-    try Task.checkCancellation()
-    return try await closeChat(id)
+    try await closeVerifiedChat(id, in: folder)
+  }
+
+  public enum TabError: Error { case unverified }
+
+  private func closeVerifiedChat(_ id: String, in workspace: OrcaWorkspace.Key?) async throws -> Bool {
+    guard let workspace, !id.isEmpty,
+      let tab = try? await verifiedChatTabs(in: workspace)[id]
+    else { throw TabError.unverified }
+    try await close(tab)
+    return true
   }
 
   /// Opens the tab again that was closed last in this workspace, whichever client closed it.
@@ -345,12 +333,6 @@ public struct CompanionRPC: Sendable {
 
   private func tabs(in workspace: OrcaWorkspace.Key) async throws -> JSONValue {
     try await client.call(method: "session.tabs.list", params: ["worktree": .string(workspace.worktree)])
-  }
-
-  private static func tabs(of session: String, in list: JSONValue) -> [JSONValue] {
-    list["tabs"]?.arrayValue?.filter {
-      $0["type"] == "agent-session" && $0["sessionId"]?.stringValue == session
-    } ?? []
   }
 
   private func closeTab(_ tab: String, in workspace: OrcaWorkspace.Key) async throws {

@@ -259,6 +259,7 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
   public let children: [AgentChildWorkView]
   public let rewindBlockedReason: String?
   public var runtime: OrcaSessionRuntime?
+  public var keepRunningOnClose = false
 
   public init(
     sessionId: String,
@@ -372,6 +373,7 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
       stagedPick: OrcaStagedPick(value["stagedTargetSelection"])
     )
     parsed.runtime = OrcaSessionRuntime(value)
+    parsed.keepRunningOnClose = value["keepRunningOnClose"] == true
     return parsed
   }
 }

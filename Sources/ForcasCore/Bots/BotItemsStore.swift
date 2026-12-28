@@ -350,7 +350,7 @@ public final class BotItemsStore {
     guard let waiting = detail.waiting else { return }
     let asked = Asked(item: item.uid, question: waiting.eventId)
     // The host took the answer and still waits on the same question. It wants another one.
-    if answers[asked] == .sent, sends == mark {
+    if answers[asked] == .sent || answers[asked] == .answeredElsewhere, sends == mark {
       answers[asked] = nil
       requests[asked] = nil
     }
@@ -413,8 +413,8 @@ public final class BotItemsStore {
       let now = try await client.show(uid)
       guard now.waiting?.eventId == question.eventId else {
         switch now.outcome(of: question.eventId) {
-        // An earlier try arrived after all, or it was answered elsewhere.
         case .answered: return .sent
+        case .answeredElsewhere: return .answeredElsewhere
         case .closed: return .failed(.closed)
         case .replaced, .waiting: return .failed(.changed)
         }

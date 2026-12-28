@@ -146,7 +146,7 @@ final class ClosedChatTests: XCTestCase {
     XCTAssertFalse(tabs.has("review-chat"))
   }
 
-  func testAChatWithoutATabIsClosedForGood() async throws {
+  func testAChatWithoutAVerifiedTabStaysOpen() async throws {
     let rig = try await Rig()
     defer { rig.stop() }
     await serve(Tabs(), in: "main", on: rig)
@@ -160,10 +160,12 @@ final class ClosedChatTests: XCTestCase {
     store.outline.install([.init(chat: row)], tree: .init(host: "local", worktree: "main"))
     rig.app.rebuild()
     let closed = await rig.app.close(rig.east.session)
-    XCTAssertTrue(closed)
+    XCTAssertFalse(closed)
     let sessions = await calls(rig, "agentSession.close")
-    XCTAssertEqual(sessions, [["sessionId": "review-chat"]])
-    XCTAssertEqual(rig.app.closedChat?.canUndo, false)
+    XCTAssertTrue(sessions.isEmpty)
+    XCTAssertEqual(rig.app.error, "Couldn’t verify this chat tab")
+    XCTAssertNotNil(rig.app.snapshot.row(rig.east.session))
+    XCTAssertNil(rig.app.closedChat)
     await rig.app.undoClose()
     let undone = await calls(rig, "session.tabs.reopenClosed")
     XCTAssertTrue(undone.isEmpty)
@@ -195,7 +197,14 @@ final class ClosedChatTests: XCTestCase {
     await rig.app.loadChildren(rig.east.bot)
     await rig.app.select(side)
     XCTAssertEqual(rig.app.selection, side)
+    let store = try rig.store(rig.east)
+    store.sessionStatuses["side-chat"] = OrcaSessionStatus.parse([
+      "sessionId": "side-chat", "agent": "codex", "status": "working", "keepRunningOnClose": true
+    ])
     let closed = await rig.app.close(side)
+    XCTAssertEqual(store.sessionStatuses["side-chat"]?.status, .working)
+    let ended = await calls(rig, "agentSession.close")
+    XCTAssertTrue(ended.isEmpty)
     XCTAssertTrue(closed)
     let sent = await calls(rig, "session.tabs.close")
     XCTAssertEqual(sent, [["worktree": "folder:home", "tabId": "tab-side-chat", "reason": "user"]])
