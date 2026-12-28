@@ -17,30 +17,28 @@ sideChat = frame : mainScreens.companionMain {
 
   leftSidebar {
     navScroll {
-      botsList {
-        botForcass {
-          botRow {
-            avatarBox {
-              connections: [
-                {
-                  target: avatarHover,
-                  label: "Hover avatar",
-                  route: [{x: -859px}, {y: -250px}, {x: 153px}]
-                }
-              ]
-            }
+      botForcass {
+        botRow {
+          avatarBox {
+            connections: [
+              {
+                target: avatarHover,
+                label: "Hover avatar",
+                route: [{x: -859px}, {y: -250px}, {x: 153px}]
+              }
+            ]
           }
+        }
 
-          chatsRailWrap {
-            railCol {
-              connections: [
-                {
-                  target: folded,
-                  label: "Click name",
-                  route: [{x: -239px}, {y: 61px}]
-                }
-              ]
-            }
+        chatsRailWrap {
+          railCol {
+            connections: [
+              {
+                target: folded,
+                label: "Click name",
+                route: [{x: -239px}, {y: 61px}]
+              }
+            ]
           }
         }
       }
@@ -54,18 +52,16 @@ avatarHover = frame : mainScreens.companionBotAvatarHover {
 
   leftSidebar {
     navScroll {
-      botsList {
-        botForcass {
-          botRow {
-            avatarBox {
-              connections: [
-                {
-                  target: mainChat,
-                  label: "Click avatar",
-                  route: [{x: -859px}, {y: -250px}, {x: 153px}]
-                }
-              ]
-            }
+      botForcass {
+        botRow {
+          avatarBox {
+            connections: [
+              {
+                target: mainChat,
+                label: "Click avatar",
+                route: [{x: -859px}, {y: -250px}, {x: 153px}]
+              }
+            ]
           }
         }
       }
@@ -79,18 +75,16 @@ mainChat = frame : mainScreens.companionMainChat {
 
   leftSidebar {
     navScroll {
-      botsList {
-        botForcass {
-          chatsRailWrap {
-            railCol {
-              connections: [
-                {
-                  target: mainChatFolded,
-                  label: "Click name",
-                  route: [{x: -239px}, {y: 61px}]
-                }
-              ]
-            }
+      botForcass {
+        chatsRailWrap {
+          railCol {
+            connections: [
+              {
+                target: mainChatFolded,
+                label: "Click name",
+                route: [{x: -239px}, {y: 61px}]
+              }
+            ]
           }
         }
       }
@@ -112,18 +106,16 @@ folded = frame : mainScreens.companionBotCollapsed {
 
   leftSidebar {
     navScroll {
-      botsList {
-        botForcass {
-          botRow {
-            avatarBox {
-              connections: [
-                {
-                  target: foldedHover,
-                  label: "Hover avatar",
-                  route: [{x: -859px}, {y: -250px}, {x: 153px}]
-                }
-              ]
-            }
+      botForcass {
+        botRow {
+          avatarBox {
+            connections: [
+              {
+                target: foldedHover,
+                label: "Hover avatar",
+                route: [{x: -859px}, {y: -250px}, {x: 153px}]
+              }
+            ]
           }
         }
       }
@@ -137,18 +129,16 @@ foldedHover = frame : mainScreens.companionBotAvatarHoverCollapsed {
 
   leftSidebar {
     navScroll {
-      botsList {
-        botForcass {
-          botRow {
-            avatarBox {
-              connections: [
-                {
-                  target: mainChatFolded,
-                  label: "Click avatar",
-                  route: [{x: -859px}, {y: -250px}, {x: 153px}]
-                }
-              ]
-            }
+      botForcass {
+        botRow {
+          avatarBox {
+            connections: [
+              {
+                target: mainChatFolded,
+                label: "Click avatar",
+                route: [{x: -859px}, {y: -250px}, {x: 153px}]
+              }
+            ]
           }
         }
       }
@@ -167,19 +157,13 @@ chatSwitcher = frame : headerScreens.companionChatSwitcher {
   left: 320px,
   top: 1824px,
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      sheetTopBar {
-        actionCluster {
-          moreBtn {
-            connections: [
-              {
-                target: moreMenu,
-                label: "More",
-                route: [{y: -209px}, {x: -248px}]
-              }
-            ]
-          }
+  paper {
+    sheetTopBar {
+      actionCluster {
+        moreBtn {
+          connections: [
+            {target: moreMenu, label: "More", route: [{y: -209px}, {x: -248px}]}
+          ]
         }
       }
     }
@@ -231,24 +215,22 @@ rowMore = frame : botAvatarScreens.botRowMore {
 
   leftSidebar {
     navScroll {
-      botsList {
-        botForcass {
-          botRow {
-            trailingSlot {
-              moreBtn {
-                connections: [
-                  {
-                    target: rowMenu,
-                    label: "Click More",
-                    route: [
-                      {y: -126px, near: -744px},
-                      {x: -936px},
-                      {y: -250px},
-                      {x: 76px}
-                    ]
-                  }
-                ]
-              }
+      botForcass {
+        botRow {
+          trailingSlot {
+            moreBtn {
+              connections: [
+                {
+                  target: rowMenu,
+                  label: "Click More",
+                  route: [
+                    {y: -126px, near: -744px},
+                    {x: -936px},
+                    {y: -250px},
+                    {x: 76px}
+                  ]
+                }
+              ]
             }
           }
         }

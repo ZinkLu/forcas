@@ -5,6 +5,7 @@ import "tokens/fonts.elyx" as f
 import "controls/glass.elyx" as glass
 import "blocks/sidebar.elyx" as sidebars
 import "screens/companion-main.elyx" as main
+import "controls/text.elyx" as t
 
 // One level: its caption above a sidebar plate. Each level inserts its own list.
 reorderLevel = frame {
@@ -15,13 +16,9 @@ reorderLevel = frame {
   layout: {stack: {direction: .column, item-gap: 12px}},
   children: [caption, plate],
 
-  caption = text {
+  caption = text : t.captionMedium {
     fill: c.ink.secondary,
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+    contents: "Level"
   }
 
   plate = frame {

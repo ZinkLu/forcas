@@ -9,6 +9,7 @@ import "resources/assets/alert-circle.svg" as alertIcon
 import "resources/assets/trash-2.svg" as trashIcon
 import "resources/assets/server.svg" as serverIcon
 import "resources/assets/bot.svg" as botIcon
+import "controls/text.elyx" as t
 
 // Centered confirmation, 340 pt. The local folder stays on disk.
 @variants(deleteBotModalRemote, deleteBotModalDeleting)
@@ -74,23 +75,14 @@ export deleteBotModal = frame {
       },
       children: [title, subtitle],
 
-      title = text {
+      title = text : t.title {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
         contents: "Delete forcass?",
-        font-size: n.typeSize.title,
-        font-family: f.family.ui,
-        font-style: "Medium",
         line-height: 1.3571
       }
 
-      subtitle = text {
-        fill: c.ink.secondary,
-        contents: "Local files are preserved.",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption
+      subtitle = text : t.caption {
+        contents: "Local files are preserved."
       }
     }
 
@@ -111,14 +103,8 @@ export deleteBotModal = frame {
         contents: serverIcon
       }
 
-      lbl = text {
-        fill: c.ink.secondary,
-        contents: "lab-1",
-        font-size: n.typeSize.micro,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+      lbl = text : t.microMono {
+        contents: "lab-1"
       }
     }
   }
@@ -132,23 +118,14 @@ export deleteBotModal = frame {
     padding: [8px, 10px],
     children: [pathLine, noteLine],
 
-    pathLine = text {
+    pathLine = text : t.captionMono {
       width: 100%,
-      fill: c.ink.primary,
-      contents: "~/.orca/bots/forcass",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption
+      contents: "~/.orca/bots/forcass"
     }
 
-    noteLine = text {
+    noteLine = text : t.caption {
       width: 100%,
-      fill: c.ink.secondary,
       contents: "Folder stays on disk with its soul and memory.",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
       line-height: 1.4
     }
   }
@@ -210,14 +187,9 @@ export deleteBotModal = frame {
         contents: trashIcon
       }
 
-      lbl = text {
+      lbl = text : t.labelMedium {
         fill: c.ink.on-accent,
-        contents: "Delete Bot",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "Delete Bot"
       }
     }
   }

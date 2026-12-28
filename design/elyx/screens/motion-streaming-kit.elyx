@@ -22,6 +22,7 @@ import "blocks/sheet-header.elyx" as sheetHeaders
 import "blocks/worker-approvals.elyx" as decisions
 import "screens/companion-main.elyx" as mainScreen
 import "screens/preview-window.elyx" as visuals
+import "controls/text.elyx" as t
 
 export motionStreamingKit = frame {
   doc: "Static keyframes. Web motion animates opacity and transform only, at 60 fps. Reduce Motion holds the working ring and the running step still, shows new text at once and swaps without scale or spring.",
@@ -73,14 +74,8 @@ export motionStreamingKit = frame {
           },
           children: [mode, liveStream],
 
-          mode = text {
-            fill: c.ink.primary,
-            contents: "Live",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Medium",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
+          mode = text : t.captionMedium {
+            contents: "Live"
           }
 
           liveStream = frame : messages.streamingTextLiquidInk {
@@ -95,14 +90,8 @@ export motionStreamingKit = frame {
           },
           children: [mode, staticStream],
 
-          mode = text {
-            fill: c.ink.primary,
-            contents: "Reduce Motion",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Medium",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
+          mode = text : t.captionMedium {
+            contents: "Reduce Motion"
           }
 
           staticStream = frame : messages.streamingTextReduced {
@@ -147,15 +136,8 @@ export motionStreamingKit = frame {
 
           indicator = frame : dots.statusDotRunning {}
 
-          description = text {
-            fill: c.ink.secondary,
-            contents: "Working · 100%",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            font-features: .tabular-figures,
-            vertical-align: .center
+          description = text : t.captionTabular {
+            contents: "Working · 100%"
           }
         }
 
@@ -168,15 +150,8 @@ export motionStreamingKit = frame {
             transform: [0.88, 0, 0, 0, 0.88, 0]
           }
 
-          description = text {
-            fill: c.ink.secondary,
-            contents: "35% · 0.88×",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            font-features: .tabular-figures,
-            vertical-align: .center
+          description = text : t.captionTabular {
+            contents: "35% · 0.88×"
           }
         }
 
@@ -186,14 +161,8 @@ export motionStreamingKit = frame {
 
           indicator = frame : dots.statusDotRunning {}
 
-          description = text {
-            fill: c.ink.secondary,
-            contents: "Reduce Motion",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
+          description = text : t.caption {
+            contents: "Reduce Motion"
           }
         }
 
@@ -203,14 +172,8 @@ export motionStreamingKit = frame {
 
           indicator = frame : dots.statusDotNeedsYou {}
 
-          description = text {
-            fill: c.ink.secondary,
-            contents: "Needs You",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
+          description = text : t.caption {
+            contents: "Needs You"
           }
         }
 
@@ -220,14 +183,8 @@ export motionStreamingKit = frame {
 
           indicator = frame : dots.statusDotError {}
 
-          description = text {
-            fill: c.ink.secondary,
-            contents: "Error",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
+          description = text : t.caption {
+            contents: "Error"
           }
         }
       }
@@ -296,35 +253,16 @@ export motionStreamingKit = frame {
             }
           }
 
-          verb = text {
-            fill: c.ink.primary,
-            contents: "Thinking",
-            font-size: n.typeSize.label,
-            font-family: f.family.ui,
-            font-style: "Medium",
-            line-height: n.lineHeight.label,
-            vertical-align: .center
+          verb = text : t.labelMedium {
+            contents: "Thinking"
           }
 
-          what = text {
-            fill: c.ink.secondary,
-            contents: "Star overshoots, sparks hop",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
+          what = text : t.caption {
+            contents: "Star overshoots, sparks hop"
           }
 
-          time = text {
-            fill: c.ink.secondary,
-            contents: "2.16 s",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            font-features: .tabular-figures,
-            vertical-align: .center
+          time = text : t.captionTabular {
+            contents: "2.16 s"
           }
         }
 
@@ -349,35 +287,16 @@ export motionStreamingKit = frame {
             }
           }
 
-          verb = text {
-            fill: c.ink.primary,
-            contents: "Reading",
-            font-size: n.typeSize.label,
-            font-family: f.family.ui,
-            font-style: "Medium",
-            line-height: n.lineHeight.label,
-            vertical-align: .center
+          verb = text : t.labelMedium {
+            contents: "Reading"
           }
 
-          what = text {
-            fill: c.ink.secondary,
-            contents: "Corner bends, lines scan down",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
+          what = text : t.caption {
+            contents: "Corner bends, lines scan down"
           }
 
-          time = text {
-            fill: c.ink.secondary,
-            contents: "1.85 s",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            font-features: .tabular-figures,
-            vertical-align: .center
+          time = text : t.captionTabular {
+            contents: "1.85 s"
           }
         }
 
@@ -402,35 +321,16 @@ export motionStreamingKit = frame {
             }
           }
 
-          verb = text {
-            fill: c.ink.primary,
-            contents: "Searching",
-            font-size: n.typeSize.label,
-            font-family: f.family.ui,
-            font-style: "Medium",
-            line-height: n.lineHeight.label,
-            vertical-align: .center
+          verb = text : t.labelMedium {
+            contents: "Searching"
           }
 
-          what = text {
-            fill: c.ink.secondary,
-            contents: "Lens probes with spring",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
+          what = text : t.caption {
+            contents: "Lens probes with spring"
           }
 
-          time = text {
-            fill: c.ink.secondary,
-            contents: "1.85 s",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            font-features: .tabular-figures,
-            vertical-align: .center
+          time = text : t.captionTabular {
+            contents: "1.85 s"
           }
         }
 
@@ -455,35 +355,16 @@ export motionStreamingKit = frame {
             }
           }
 
-          verb = text {
-            fill: c.ink.primary,
-            contents: "Editing",
-            font-size: n.typeSize.label,
-            font-family: f.family.ui,
-            font-style: "Medium",
-            line-height: n.lineHeight.label,
-            vertical-align: .center
+          verb = text : t.labelMedium {
+            contents: "Editing"
           }
 
-          what = text {
-            fill: c.ink.secondary,
-            contents: "Pen arcs, ink stroke draws in",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
+          what = text : t.caption {
+            contents: "Pen arcs, ink stroke draws in"
           }
 
-          time = text {
-            fill: c.ink.secondary,
-            contents: "1.85 s",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            font-features: .tabular-figures,
-            vertical-align: .center
+          time = text : t.captionTabular {
+            contents: "1.85 s"
           }
         }
 
@@ -508,35 +389,16 @@ export motionStreamingKit = frame {
             }
           }
 
-          verb = text {
-            fill: c.ink.primary,
-            contents: "Running",
-            font-size: n.typeSize.label,
-            font-family: f.family.ui,
-            font-style: "Medium",
-            line-height: n.lineHeight.label,
-            vertical-align: .center
+          verb = text : t.labelMedium {
+            contents: "Running"
           }
 
-          what = text {
-            fill: c.ink.secondary,
-            contents: "Chevron thrusts, prompt taps",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
+          what = text : t.caption {
+            contents: "Chevron thrusts, prompt taps"
           }
 
-          time = text {
-            fill: c.ink.secondary,
-            contents: "1.85 s",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            font-features: .tabular-figures,
-            vertical-align: .center
+          time = text : t.captionTabular {
+            contents: "1.85 s"
           }
         }
 
@@ -561,35 +423,16 @@ export motionStreamingKit = frame {
             }
           }
 
-          verb = text {
-            fill: c.ink.primary,
-            contents: "Writing",
-            font-size: n.typeSize.label,
-            font-family: f.family.ui,
-            font-style: "Medium",
-            line-height: n.lineHeight.label,
-            vertical-align: .center
+          verb = text : t.labelMedium {
+            contents: "Writing"
           }
 
-          what = text {
-            fill: c.ink.secondary,
-            contents: "Lines scale in staggered",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
+          what = text : t.caption {
+            contents: "Lines scale in staggered"
           }
 
-          time = text {
-            fill: c.ink.secondary,
-            contents: "1.85 s",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            font-features: .tabular-figures,
-            vertical-align: .center
+          time = text : t.captionTabular {
+            contents: "1.85 s"
           }
         }
 
@@ -614,35 +457,16 @@ export motionStreamingKit = frame {
             }
           }
 
-          verb = text {
-            fill: c.ink.primary,
-            contents: "Compacting",
-            font-size: n.typeSize.label,
-            font-family: f.family.ui,
-            font-style: "Medium",
-            line-height: n.lineHeight.label,
-            vertical-align: .center
+          verb = text : t.labelMedium {
+            contents: "Compacting"
           }
 
-          what = text {
-            fill: c.ink.secondary,
-            contents: "Arrows press, core squeezes",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
+          what = text : t.caption {
+            contents: "Arrows press, core squeezes"
           }
 
-          time = text {
-            fill: c.ink.secondary,
-            contents: "1.85 s",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            font-features: .tabular-figures,
-            vertical-align: .center
+          time = text : t.captionTabular {
+            contents: "1.85 s"
           }
         }
 
@@ -667,35 +491,16 @@ export motionStreamingKit = frame {
             }
           }
 
-          verb = text {
-            fill: c.ink.primary,
-            contents: "Working",
-            font-size: n.typeSize.label,
-            font-family: f.family.ui,
-            font-style: "Medium",
-            line-height: n.lineHeight.label,
-            vertical-align: .center
+          verb = text : t.labelMedium {
+            contents: "Working"
           }
 
-          what = text {
-            fill: c.ink.secondary,
-            contents: "Core pops, waves ripple",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
+          what = text : t.caption {
+            contents: "Core pops, waves ripple"
           }
 
-          time = text {
-            fill: c.ink.secondary,
-            contents: "1.85 s",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            font-features: .tabular-figures,
-            vertical-align: .center
+          time = text : t.captionTabular {
+            contents: "1.85 s"
           }
         }
       }
@@ -723,16 +528,9 @@ export motionStreamingKit = frame {
         layout: {stack: {align-items: .center, item-gap: 12px}},
         children: [moment, strip],
 
-        moment = text {
+        moment = text : t.captionTabular {
           width: 48px,
-          fill: c.ink.secondary,
-          contents: "0 ms",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          font-features: .tabular-figures,
-          vertical-align: .center
+          contents: "0 ms"
         }
 
         strip = frame : activity.activityStackRunning {
@@ -745,16 +543,9 @@ export motionStreamingKit = frame {
         layout: {stack: {align-items: .center, item-gap: 12px}},
         children: [moment, strip],
 
-        moment = text {
+        moment = text : t.captionTabular {
           width: 48px,
-          fill: c.ink.secondary,
-          contents: "90 ms",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          font-features: .tabular-figures,
-          vertical-align: .center
+          contents: "90 ms"
         }
 
         strip = frame : activity.activityStackRunning {
@@ -786,16 +577,9 @@ export motionStreamingKit = frame {
         layout: {stack: {align-items: .center, item-gap: 12px}},
         children: [moment, strip],
 
-        moment = text {
+        moment = text : t.captionTabular {
           width: 48px,
-          fill: c.ink.secondary,
-          contents: "180 ms",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          font-features: .tabular-figures,
-          vertical-align: .center
+          contents: "180 ms"
         }
 
         strip = frame : activity.activityStackRunning {
@@ -936,14 +720,8 @@ export motionStreamingKit = frame {
             }
           }
 
-          stage = text {
-            fill: c.ink.secondary,
-            contents: "Empty",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
+          stage = text : t.caption {
+            contents: "Empty"
           }
         }
 
@@ -975,14 +753,8 @@ export motionStreamingKit = frame {
             }
           }
 
-          stage = text {
-            fill: c.ink.secondary,
-            contents: "Send",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
+          stage = text : t.caption {
+            contents: "Send"
           }
         }
 
@@ -1014,14 +786,8 @@ export motionStreamingKit = frame {
             }
           }
 
-          stage = text {
-            fill: c.ink.secondary,
-            contents: "Stop · Esc",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
+          stage = text : t.caption {
+            contents: "Stop · Esc"
           }
         }
 
@@ -1055,14 +821,8 @@ export motionStreamingKit = frame {
             }
           }
 
-          stage = text {
-            fill: c.ink.secondary,
-            contents: "Stopping",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
+          stage = text : t.caption {
+            contents: "Stopping"
           }
         }
       }
@@ -1148,14 +908,8 @@ export motionStreamingKit = frame {
             shadow[1].drop-shadow.spread: 7px
           }
 
-          note = text {
-            fill: c.ink.secondary,
-            contents: "Expands stack, scrolls center, flashes 1.5 s",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
+          note = text : t.caption {
+            contents: "Expands stack, scrolls center, flashes 1.5 s"
           }
         }
       }
@@ -1211,24 +965,12 @@ export motionStreamingKit = frame {
             },
             children: [event, effect],
 
-            event = text {
-              fill: c.ink.primary,
-              contents: "Hover or focus",
-              font-size: n.typeSize.label,
-              font-family: f.family.ui,
-              font-style: "Medium",
-              line-height: n.lineHeight.label,
-              vertical-align: .center
+            event = text : t.labelMedium {
+              contents: "Hover or focus"
             }
 
-            effect = text {
-              fill: c.ink.secondary,
-              contents: "Quick preview",
-              font-size: n.typeSize.caption,
-              font-family: f.family.ui,
-              font-style: "Regular",
-              line-height: n.lineHeight.caption,
-              vertical-align: .center
+            effect = text : t.caption {
+              contents: "Quick preview"
             }
           }
 
@@ -1243,24 +985,12 @@ export motionStreamingKit = frame {
             },
             children: [event, effect],
 
-            event = text {
-              fill: c.ink.primary,
-              contents: "Click or Return",
-              font-size: n.typeSize.label,
-              font-family: f.family.ui,
-              font-style: "Medium",
-              line-height: n.lineHeight.label,
-              vertical-align: .center
+            event = text : t.labelMedium {
+              contents: "Click or Return"
             }
 
-            effect = text {
-              fill: c.ink.secondary,
-              contents: "Preview window",
-              font-size: n.typeSize.caption,
-              font-family: f.family.ui,
-              font-style: "Regular",
-              line-height: n.lineHeight.caption,
-              vertical-align: .center
+            effect = text : t.caption {
+              contents: "Preview window"
             }
           }
 
@@ -1275,24 +1005,12 @@ export motionStreamingKit = frame {
             },
             children: [event, effect],
 
-            event = text {
-              fill: c.ink.primary,
-              contents: "⌘W or red",
-              font-size: n.typeSize.label,
-              font-family: f.family.ui,
-              font-style: "Medium",
-              line-height: n.lineHeight.label,
-              vertical-align: .center
+            event = text : t.labelMedium {
+              contents: "⌘W or red"
             }
 
-            effect = text {
-              fill: c.ink.secondary,
-              contents: "Back to the chat",
-              font-size: n.typeSize.caption,
-              font-family: f.family.ui,
-              font-style: "Regular",
-              line-height: n.lineHeight.caption,
-              vertical-align: .center
+            effect = text : t.caption {
+              contents: "Back to the chat"
             }
           }
         }
@@ -1330,14 +1048,12 @@ export companionVisualHover = frame {
     left: 0px,
     top: 0px,
 
-    sheetInsetWrapper {
-      insetPaperSheet {
-        conversationStream {
-          inlineVisualSlot {
-            cardSlot {
-              @with-variant(messages.inlineVisualTriggerHover)
-              inlineVisual {}
-            }
+    paper {
+      conversationStream {
+        inlineVisualSlot {
+          cardSlot {
+            @with-variant(messages.inlineVisualTriggerHover)
+            inlineVisual {}
           }
         }
       }

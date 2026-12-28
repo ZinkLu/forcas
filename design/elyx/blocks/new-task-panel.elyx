@@ -32,6 +32,7 @@ import "resources/assets/sparkles.svg" as sparklesIcon
 import "resources/mascots/f1-scientist.png" as dressedF1
 import "resources/mascots/mascot-f1.png" as mascotF1
 import "controls/menu.elyx" as menus
+import "controls/text.elyx" as t
 
 // A 28 pt row for menus, agents and hosts. The panel supplies the only glass pass.
 @variants(choiceRowSelected)
@@ -70,31 +71,20 @@ export choiceRow = frame {
     contents: terminalIcon
   }
 
-  lbl = text {
+  lbl = text : t.caption {
     meta: {lineLimit: 1, truncation: "tail"},
     fill: c.ink.primary,
-    contents: "Terminal",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+    contents: "Terminal"
   }
 
   trail = frame {
     layout: {stack: {align-items: .center, item-gap: 8px}},
     children: [note, mark],
 
-    note = text {
+    note = text : t.micro {
       meta: {lineLimit: 1, truncation: "tail"},
       display: .none,
-      fill: c.ink.secondary,
-      contents: "Local",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      vertical-align: .center
+      contents: "Local"
     }
 
     mark = asset {
@@ -260,15 +250,10 @@ selectField = frame {
       contents: laptopIcon
     }
 
-    val = text {
+    val = text : t.caption {
       meta: {lineLimit: 1, truncation: "tail"},
       fill: c.ink.primary,
-      contents: "Default",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+      contents: "Default"
     }
   }
 
@@ -317,15 +302,9 @@ export inputField = frame {
     filter[0].visible: .false
   }
 
-  val = text {
+  val = text : t.captionMono {
     meta: {lineLimit: 1, truncation: "tail"},
-    fill: c.ink.primary,
-    contents: "feat/launch-panel",
-    font-size: n.typeSize.caption,
-    font-family: f.family.mono,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+    contents: "feat/launch-panel"
   }
 
   caret = frame {
@@ -365,14 +344,8 @@ formRow = frame {
   },
   children: [lbl, field],
 
-  lbl = text {
-    fill: c.ink.secondary,
-    contents: "Host",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+  lbl = text : t.caption {
+    contents: "Host"
   }
 
   field = frame : selectField {
@@ -425,15 +398,9 @@ export segmentPair = frame {
       contents: terminalIcon
     }
 
-    txt = text {
-      fill: c.ink.primary,
+    txt = text : t.captionMedium {
       contents: "First",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      align: .center,
-      vertical-align: .center
+      align: .center
     }
   }
 
@@ -463,15 +430,9 @@ export segmentPair = frame {
       contents: sparklesIcon
     }
 
-    txt = text {
-      fill: c.ink.secondary,
+    txt = text : t.caption {
       contents: "Second",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      align: .center,
-      vertical-align: .center
+      align: .center
     }
   }
 }
@@ -529,15 +490,10 @@ export hostTag = frame {
     contents: serverIcon
   }
 
-  txt = text {
+  txt = text : t.microMono {
     meta: {lineLimit: 1, truncation: "tail"},
     fill: c.ink.glass-caption,
-    contents: "lab-1",
-    font-size: n.typeSize.micro,
-    font-family: f.family.mono,
-    font-style: "Regular",
-    line-height: n.lineHeight.micro,
-    vertical-align: .center
+    contents: "lab-1"
   }
 }
 
@@ -602,15 +558,9 @@ segmentTriple = frame {
       contents: chatIcon
     }
 
-    txt = text {
-      fill: c.ink.primary,
+    txt = text : t.captionMedium {
       contents: "First",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      align: .center,
-      vertical-align: .center
+      align: .center
     }
   }
 
@@ -640,15 +590,9 @@ segmentTriple = frame {
       contents: sparklesIcon
     }
 
-    txt = text {
-      fill: c.ink.secondary,
+    txt = text : t.caption {
       contents: "Second",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      align: .center,
-      vertical-align: .center
+      align: .center
     }
   }
 
@@ -678,15 +622,9 @@ segmentTriple = frame {
       contents: terminalIcon
     }
 
-    txt = text {
-      fill: c.ink.secondary,
+    txt = text : t.caption {
       contents: "Third",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      align: .center,
-      vertical-align: .center
+      align: .center
     }
   }
 }
@@ -782,15 +720,9 @@ effortStrip = frame {
     layout: {stack: {justify-content: .center, align-items: .center}},
     children: txt,
 
-    txt = text {
-      fill: c.ink.secondary,
+    txt = text : t.caption {
       contents: "Low",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      align: .center,
-      vertical-align: .center
+      align: .center
     }
   }
 
@@ -810,15 +742,9 @@ effortStrip = frame {
       filter[0].visible: .false
     }
 
-    txt = text {
-      fill: c.ink.secondary,
+    txt = text : t.caption {
       contents: "Medium",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      align: .center,
-      vertical-align: .center
+      align: .center
     }
   }
 
@@ -837,15 +763,9 @@ effortStrip = frame {
       filter[0].visible: .false
     }
 
-    txt = text {
-      fill: c.ink.primary,
+    txt = text : t.captionMedium {
       contents: "High",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      align: .center,
-      vertical-align: .center
+      align: .center
     }
   }
 
@@ -855,15 +775,9 @@ effortStrip = frame {
     layout: {stack: {justify-content: .center, align-items: .center}},
     children: txt,
 
-    txt = text {
-      fill: c.ink.secondary,
+    txt = text : t.caption {
       contents: "Max",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      align: .center,
-      vertical-align: .center
+      align: .center
     }
   }
 }
@@ -944,15 +858,9 @@ agentPickerRow = frame {
 
   badge = frame : agentBadge {}
 
-  lbl = text {
+  lbl = text : t.label {
     meta: {lineLimit: 1, truncation: "tail"},
-    fill: c.ink.primary,
-    contents: "Claude Code",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
+    contents: "Claude Code"
   }
 
   trail = frame {
@@ -967,14 +875,8 @@ agentPickerRow = frame {
       padding: [0px, 6px],
       children: capTxt,
 
-      capTxt = text {
-        fill: c.ink.secondary,
-        contents: "Chat · TUI",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+      capTxt = text : t.micro {
+        contents: "Chat · TUI"
       }
     }
 
@@ -1049,27 +951,16 @@ export agentPickerModal = frame {
         contents: backIcon
       }
 
-      backLbl = text {
-        fill: c.ink.primary,
-        contents: "Back",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+      backLbl = text : t.labelMedium {
+        contents: "Back"
       }
     }
 
-    title = text {
+    title = text : t.captionMedium {
       meta: {lineLimit: 1, truncation: "tail"},
       fill: c.ink.secondary,
       contents: "Agents",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      align: .center,
-      vertical-align: .center
+      align: .center
     }
 
     host = frame : hostTag {
@@ -1130,14 +1021,8 @@ export agentPickerModal = frame {
         fill: c.ink.primary
       }
 
-      queryTxt = text {
-        fill: c.ink.secondary,
-        contents: "Filter agents…",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+      queryTxt = text : t.caption {
+        contents: "Filter agents…"
       }
     }
 
@@ -1363,25 +1248,13 @@ export agentPickerModal = frame {
     padding: [0px, 4px],
     children: [countTxt, hintTxt],
 
-    countTxt = text {
-      fill: c.ink.secondary,
-      contents: "5 available",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+    countTxt = text : t.microTabular {
+      contents: "5 available"
     }
 
-    hintTxt = text {
+    hintTxt = text : t.micro {
       fill: c.ink.tertiary,
-      contents: "↑↓ · ↩ · Esc",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      vertical-align: .center
+      contents: "↑↓ · ↩ · Esc"
     }
   }
 }
@@ -1713,14 +1586,9 @@ export agentSettings = frame {
       layout: {stack: {align-items: .center}},
       children: lbl,
 
-      lbl = text {
+      lbl = text : t.captionMedium {
         fill: c.ink.secondary,
-        contents: "Agent",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "Agent"
       }
     }
 
@@ -1851,14 +1719,8 @@ export agentSettings = frame {
       },
       children: [lbl, modeSeg],
 
-      lbl = text {
-        fill: c.ink.secondary,
-        contents: "Mode",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+      lbl = text : t.caption {
+        contents: "Mode"
       }
 
       modeSeg = frame : segmentPair {
@@ -1907,14 +1769,8 @@ export agentSettings = frame {
       },
       children: [lbl, strip, emptyField],
 
-      lbl = text {
-        fill: c.ink.secondary,
-        contents: "Effort",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+      lbl = text : t.caption {
+        contents: "Effort"
       }
 
       strip = frame : effortStrip {
@@ -2433,15 +2289,10 @@ export launchPanel = frame {
       }
     }
 
-    branch = text {
+    branch = text : t.captionMono {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.primary,
       contents: "feat/notch",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Bold",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+      font-style: "Bold"
     }
 
     host = frame : hostTag {}
@@ -2475,15 +2326,10 @@ export launchPanel = frame {
 
     mark = frame : branchDot {}
 
-    branch = text {
+    branch = text : t.captionMono {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.primary,
       contents: "main",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Bold",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+      font-style: "Bold"
     }
 
     host = frame : hostTag {
@@ -2550,14 +2396,8 @@ export launchPanel = frame {
       },
       children: [lbl, field],
 
-      lbl = text {
-        fill: c.ink.secondary,
-        contents: "Branch",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+      lbl = text : t.caption {
+        contents: "Branch"
       }
 
       field = frame : inputField {
@@ -2576,14 +2416,9 @@ export launchPanel = frame {
       padding: [0px, 0px, 0px, 56px],
       children: message,
 
-      message = text {
+      message = text : t.micro {
         fill: c.accent.error,
-        contents: "Branch already exists",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+        contents: "Branch already exists"
       }
     }
 
@@ -2626,14 +2461,9 @@ export launchPanel = frame {
       contents: "Start"
     }
 
-    returnKey = text {
+    returnKey = text : t.label {
       fill: c.ink.on-accent,
-      contents: "↩",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+      contents: "↩"
     }
   }
 }
@@ -3196,14 +3026,8 @@ export projectsAddPanel = frame {
       },
       children: [lbl, field, browseBtn],
 
-      lbl = text {
-        fill: c.ink.secondary,
-        contents: "Path",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+      lbl = text : t.caption {
+        contents: "Path"
       }
 
       field = frame : inputField {
@@ -3244,14 +3068,8 @@ export projectsAddPanel = frame {
         },
         children: [lbl, field],
 
-        lbl = text {
-          fill: c.ink.secondary,
-          contents: "Repo",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+        lbl = text : t.caption {
+          contents: "Repo"
         }
 
         // The compact field shows the end of a long address, beside the caret.
@@ -3276,14 +3094,8 @@ export projectsAddPanel = frame {
         },
         children: [lbl, field],
 
-        lbl = text {
-          fill: c.ink.secondary,
-          contents: "Clone to",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+        lbl = text : t.caption {
+          contents: "Clone to"
         }
 
         field = frame : inputField {
@@ -3315,14 +3127,9 @@ export projectsAddPanel = frame {
       contents: "Add Project"
     }
 
-    returnKey = text {
+    returnKey = text : t.label {
       fill: c.ink.on-accent,
-      contents: "↩",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+      contents: "↩"
     }
   }
 }
@@ -3490,15 +3297,9 @@ export botAddPopover = frame : launchPanel {
       avatarBg {}
     }
 
-    name = text {
+    name = text : t.labelMedium {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.primary,
-      contents: "forcass",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+      contents: "forcass"
     }
 
     host = frame : hostTag {
@@ -3712,14 +3513,9 @@ botFields = frame {
     },
     children: [lbl, avatarBtn, field],
 
-    lbl = text {
+    lbl = text : t.captionMedium {
       fill: c.ink.secondary,
-      contents: "Name",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+      contents: "Name"
     }
 
     avatarBtn = frame {
@@ -3853,15 +3649,10 @@ export createBotModal = frame {
     },
     children: [title, closeBtn],
 
-    title = text {
+    title = text : t.title {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.primary,
       contents: "New Bot",
-      font-size: n.typeSize.title,
-      font-family: f.family.ui,
-      font-style: "Semibold",
-      line-height: 1.4286,
-      vertical-align: .center
+      font-style: "Semibold"
     }
 
     closeBtn = frame : icons.iconButton {
@@ -3879,17 +3670,12 @@ export createBotModal = frame {
     width: 100%
   }
 
-  problem = text {
+  problem = text : t.caption {
     meta: {lineLimit: 4},
     width: 100%,
     display: .none,
     fill: c.accent.error,
-    contents: "Couldn’t create the Bot",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+    contents: "Couldn’t create the Bot"
   }
 
   actions = frame {
@@ -4299,15 +4085,9 @@ export addProjectModal = frame {
     },
     children: [title, closeBtn],
 
-    title = text {
+    title = text : t.title {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.primary,
-      contents: "Add Project",
-      font-size: n.typeSize.title,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: 1.4286,
-      vertical-align: .center
+      contents: "Add Project"
     }
 
     closeBtn = frame : icons.iconButton {
@@ -4377,14 +4157,8 @@ export addProjectModal = frame {
       },
       children: [lbl, field],
 
-      lbl = text {
-        fill: c.ink.secondary,
-        contents: "Repository",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+      lbl = text : t.caption {
+        contents: "Repository"
       }
 
       field = frame : inputField {
@@ -4408,14 +4182,8 @@ export addProjectModal = frame {
       },
       children: [lbl, field, browseBtn],
 
-      lbl = text {
-        fill: c.ink.secondary,
-        contents: "Path",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+      lbl = text : t.caption {
+        contents: "Path"
       }
 
       field = frame : inputField {
@@ -4448,15 +4216,9 @@ export addProjectModal = frame {
       layout: {grid: {columns: 1fr, rows: 1fr, align-items: .center}},
       children: message,
 
-      message = text {
+      message = text : t.caption {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.secondary,
-        contents: "Cloning to gpu-01",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "Cloning to gpu-01"
       }
     }
 
@@ -4862,25 +4624,13 @@ export botCreatePanel = frame {
         avatarBg {}
       }
 
-      name = text {
+      name = text : t.labelMedium {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "forcass",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "forcass"
       }
 
-      hint = text {
-        fill: c.ink.secondary,
-        contents: "↩",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+      hint = text : t.caption {
+        contents: "↩"
       }
     }
 
@@ -4915,26 +4665,14 @@ export botCreatePanel = frame {
         avatarBg {}
       }
 
-      name = text {
+      name = text : t.label {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "firebuddy",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "firebuddy"
       }
 
-      hint = text {
+      hint = text : t.caption {
         display: .none,
-        fill: c.ink.secondary,
-        contents: "↩",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "↩"
       }
     }
 
@@ -4969,26 +4707,14 @@ export botCreatePanel = frame {
         avatarBg {}
       }
 
-      name = text {
+      name = text : t.label {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "puzle-bot",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "puzle-bot"
       }
 
-      hint = text {
+      hint = text : t.caption {
         display: .none,
-        fill: c.ink.secondary,
-        contents: "↩",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "↩"
       }
     }
   }
@@ -5003,15 +4729,10 @@ export botCreatePanel = frame {
       font-style: "Semibold"
     }
 
-    returnKey = text {
+    returnKey = text : t.label {
       display: .none,
       fill: c.ink.on-accent,
-      contents: "↩",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+      contents: "↩"
     }
   }
 }
@@ -5132,15 +4853,9 @@ export sshHostPickerPopover = frame {
       contents: terminalIcon
     }
 
-    title = text {
+    title = text : t.labelMedium {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.primary,
-      contents: "New Terminal",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+      contents: "New Terminal"
     }
 
     countPill = frame {
@@ -5151,15 +4866,9 @@ export sshHostPickerPopover = frame {
       padding: [0px, 6px],
       children: countTxt,
 
-      countTxt = text {
+      countTxt = text : t.microTabular {
         fill: c.ink.glass-caption,
-        contents: "4 hosts",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        font-features: .tabular-figures,
-        vertical-align: .center
+        contents: "4 hosts"
       }
     }
   }
@@ -5210,14 +4919,8 @@ export sshHostPickerPopover = frame {
         fill: c.ink.primary
       }
 
-      queryTxt = text {
-        fill: c.ink.secondary,
-        contents: "Host or user@host",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+      queryTxt = text : t.caption {
+        contents: "Host or user@host"
       }
     }
 
@@ -5348,25 +5051,12 @@ export sshHostPickerPopover = frame {
     padding: [0px, 4px],
     children: [leftTxt, rightTxt],
 
-    leftTxt = text {
-      fill: c.ink.secondary,
-      contents: "4 of 4 hosts",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+    leftTxt = text : t.microTabular {
+      contents: "4 of 4 hosts"
     }
 
-    rightTxt = text {
-      fill: c.ink.secondary,
-      contents: "dev@lab-1",
-      font-size: n.typeSize.micro,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      vertical-align: .center
+    rightTxt = text : t.microMono {
+      contents: "dev@lab-1"
     }
   }
 
@@ -5379,14 +5069,9 @@ export sshHostPickerPopover = frame {
       contents: "Open Terminal"
     }
 
-    returnKey = text {
+    returnKey = text : t.label {
       fill: c.ink.on-accent,
-      contents: "↩",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+      contents: "↩"
     }
   }
 }

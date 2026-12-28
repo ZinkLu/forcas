@@ -11,7 +11,6 @@ import "blocks/composer.elyx" as composerBlock
 import "blocks/worker-approvals.elyx" as decisions
 import "controls/badge.elyx" as badges
 
-// The compatibility wrappers have no insets, second radius or sheet shadow.
 @variants(
   companionBotAvatarHover,
   companionBotCollapsed,
@@ -24,31 +23,29 @@ export companionMain = frame : shell.windowShell {
   top: 80px,
   overrides: [
     insert(leftSidebar, after = shell.windowShell.windowMaterial),
-    insert(sheetInsetWrapper, after = leftSidebar)
+    insert(paper, after = leftSidebar)
   ],
 
   leftSidebar = frame : sidebarBlock.sidebarBots {
     navScroll {
-      botsList {
-        botForcass {
-          chatsRailWrap {
-            chatsRail {
-              chat1 {
-                chatTitle {
-                  contents: "Transcript speed"
-                }
+      botForcass {
+        chatsRailWrap {
+          chatsRail {
+            chat1 {
+              chatTitle {
+                contents: "Transcript speed"
               }
             }
           }
         }
+      }
 
-        botFirebuddy {
-          chatsRailWrap {
-            chatsRail {
-              chatNeeds {
-                chatTitle {
-                  contents: "Story Table merge"
-                }
+      botFirebuddy {
+        chatsRailWrap {
+          chatsRail {
+            chatNeeds {
+              chatTitle {
+                contents: "Story Table merge"
               }
             }
           }
@@ -57,147 +54,140 @@ export companionMain = frame : shell.windowShell {
     }
   }
 
-  sheetInsetWrapper = frame {
+  paper = frame {
     width: 100%,
     height: 100%,
-    layout: {stack: {direction: .column, align-items: .stretch}},
-    children: insetPaperSheet,
+    layout: {grid: {columns: 1fr, rows: [44px, 1fr, .auto]}},
+    fill: c.surface.sheet,
+    border: {color: c.border.strong, width: l.size.hairline, sides: .left},
+    children: [sheetTopBar, conversationStream, composerDock],
 
-    insetPaperSheet = frame {
+    sheetTopBar = frame : headerBlock.sheetHeaderBot {
+      doc: .nil,
+      width: 100%,
+
+      titleCluster {
+        sessionCluster {
+          sessionTitle {
+            contents: "Transcript speed"
+          }
+        }
+      }
+    }
+
+    // The strip and the working line share one 28 pt row, so a step can follow text without moving the page.
+    conversationStream = frame {
+      meta: {autoPrependTopPx: 320, followThreshold: 4, latestThreshold: 48},
       width: 100%,
       height: 100%,
-      layout: {grid: {columns: 1fr, rows: [44px, 1fr, .auto]}},
-      fill: c.surface.sheet,
-      border: {color: c.border.strong, width: l.size.hairline, sides: .left},
-      children: [sheetTopBar, conversationStream, composerDock],
+      layout: {
+        stack: {direction: .column, justify-content: .end, item-gap: 12px}
+      },
+      overflow: .scroll,
+      padding: [12px, 16px, 8px],
+      children: [
+        msgUser,
+        trail,
+        workerResult,
+        trailAfter,
+        inlineVisualSlot,
+        liquidStream,
+        workingBar
+      ],
 
-      sheetTopBar = frame : headerBlock.sheetHeaderBot {
+      msgUser = frame : messages.userMessageRow {
         doc: .nil,
         width: 100%,
 
-        titleCluster {
-          sessionCluster {
-            sessionTitle {
-              contents: "Transcript speed"
-            }
-          }
-        }
-      }
-
-      // The strip and the working line share one 28 pt row, so a step can follow text without moving the page.
-      conversationStream = frame {
-        meta: {autoPrependTopPx: 320, followThreshold: 4, latestThreshold: 48},
-        width: 100%,
-        height: 100%,
-        layout: {
-          stack: {direction: .column, justify-content: .end, item-gap: 12px}
-        },
-        overflow: .scroll,
-        padding: [12px, 16px, 8px],
-        children: [
-          msgUser,
-          trail,
-          workerResult,
-          trailAfter,
-          inlineVisualSlot,
-          liquidStream,
-          workingBar
-        ],
-
-        msgUser = frame : messages.userMessageRow {
-          doc: .nil,
-          width: 100%,
-
-          bubble {
-            pillMeta {
-              display: .none
-            }
-
-            msgText {
-              contents: "Check scroll restoration and compare timings with main."
-            }
-          }
-        }
-
-        trail = frame : activity.activityStack {
-          doc: .nil
-        }
-
-        workerResult = frame : messages.workerCallbackRow {
-          doc: .nil,
-          width: 100%
-        }
-
-        trailAfter = frame : activity.activityStackShort {
-          doc: .nil
-        }
-
-        inlineVisualSlot = frame {
-          width: 564px,
-          layout: {grid: {columns: [32px, 1fr], rows: 1fr}},
-          children: [connector, cardSlot],
-
-          connector = frame : activity.stepConnectorStreamLast {}
-
-          cardSlot = frame {
-            width: 100%,
-            layout: {stack: {}},
-            children: inlineVisual,
-
-            inlineVisual = frame : messages.inlineVisualTrigger {
-              doc: .nil
-            }
-          }
-        }
-
-        liquidStream = frame : messages.streamingTextLiquidInk {
-          width: 564px
-        }
-
-        workingBar = frame : messages.turnWorking {
-          width: 564px,
-
-          workingBar {
-            statusTxt {
-              contents: "Working"
-            }
-          }
-        }
-      }
-
-      composerDock = frame {
-        width: 100%,
-        layout: {
-          stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-        },
-        padding: [8px, 16px, 12px],
-        children: [approvals, paired, rootTask, personal, activeComposer],
-
-        approvals = frame : decisions.workerApprovalStack {
-          width: 100%,
-          display: .none
-        }
-
-        paired = frame : decisions.pairedServerAsk {
-          width: 100%,
-          display: .none
-        }
-
-        rootTask = frame : composerBlock.rootTaskDock {
-          width: 100%,
-          display: .none
-        }
-
-        personal = frame : composerBlock.queueStrip {
-          width: 100%
-        }
-
-        activeComposer = frame : composerBlock.composerStreamingWithQueue {
-          width: 100%,
-
-          queueCard {
+        bubble {
+          pillMeta {
             display: .none
           }
+
+          msgText {
+            contents: "Check scroll restoration and compare timings with main."
+          }
+        }
+      }
+
+      trail = frame : activity.activityStack {
+        doc: .nil
+      }
+
+      workerResult = frame : messages.workerCallbackRow {
+        doc: .nil,
+        width: 100%
+      }
+
+      trailAfter = frame : activity.activityStackShort {
+        doc: .nil
+      }
+
+      inlineVisualSlot = frame {
+        width: 564px,
+        layout: {grid: {columns: [32px, 1fr], rows: 1fr}},
+        children: [connector, cardSlot],
+
+        connector = frame : activity.stepConnectorStreamLast {}
+
+        cardSlot = frame {
+          width: 100%,
+          layout: {stack: {}},
+          children: inlineVisual,
+
+          inlineVisual = frame : messages.inlineVisualTrigger {
+            doc: .nil
+          }
+        }
+      }
+
+      liquidStream = frame : messages.streamingTextLiquidInk {
+        width: 564px
+      }
+
+      workingBar = frame : messages.turnWorking {
+        width: 564px,
+
+        workingBar {
+          statusTxt {
+            contents: "Working"
+          }
+        }
+      }
+    }
+
+    composerDock = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 8px}
+      },
+      padding: [8px, 16px, 12px],
+      children: [approvals, paired, rootTask, personal, activeComposer],
+
+      approvals = frame : decisions.workerApprovalStack {
+        width: 100%,
+        display: .none
+      }
+
+      paired = frame : decisions.pairedServerAsk {
+        width: 100%,
+        display: .none
+      }
+
+      rootTask = frame : composerBlock.rootTaskDock {
+        width: 100%,
+        display: .none
+      }
+
+      personal = frame : composerBlock.queueStrip {
+        width: 100%
+      }
+
+      activeComposer = frame : composerBlock.composerStreamingWithQueue {
+        width: 100%,
+
+        queueCard {
+          display: .none
         }
       }
     }
@@ -245,68 +235,56 @@ export companionMainChat = frame : companionMain {
   left: 2720px,
   top: 80px,
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      composerDock {
-        @with-variant(composerBlock.composerStreamingEmpty)
-        activeComposer {}
+  paper {
+    composerDock {
+      @with-variant(composerBlock.composerStreamingEmpty)
+      activeComposer {}
 
-        personal {
+      personal {
+        display: .none
+      }
+    }
+
+    conversationStream {
+      overrides: [
+        insert(
+          trailBefore,
+          after = companionMain.paper.conversationStream.msgUser
+        ),
+        insert(plan, after = trailBefore),
+        insert(goAhead, after = plan),
+        remove(companionMain.paper.conversationStream.liquidStream),
+        remove(companionMain.paper.conversationStream.workingBar),
+        remove(companionMain.paper.conversationStream.workerResult),
+        remove(companionMain.paper.conversationStream.inlineVisualSlot),
+        remove(companionMain.paper.conversationStream.trailAfter)
+      ],
+
+      @with-variant(activity.activityStackRunning)
+      trail {
+        steps {
+          s5 {
+            glyph {
+              contents: run
+            }
+          }
+        }
+      }
+
+      msgUser {
+        bubble {
+          msgText {
+            contents: "Check what is left before the release. Compare the scroll timings with main, run the transcript tests on lab-1, and tell me if anything still needs my review."
+          }
+        }
+      }
+    }
+
+    @with-variant(headerBlock.sheetHeaderBotMain)
+    sheetTopBar {
+      actionCluster {
+        workersTrigger {
           display: .none
-        }
-      }
-
-      conversationStream {
-        overrides: [
-          insert(
-            trailBefore,
-            after = companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.msgUser
-          ),
-          insert(plan, after = trailBefore),
-          insert(goAhead, after = plan),
-          remove(
-            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.liquidStream
-          ),
-          remove(
-            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workingBar
-          ),
-          remove(
-            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workerResult
-          ),
-          remove(
-            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.inlineVisualSlot
-          ),
-          remove(
-            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trailAfter
-          )
-        ],
-
-        @with-variant(activity.activityStackRunning)
-        trail {
-          steps {
-            s5 {
-              glyph {
-                contents: run
-              }
-            }
-          }
-        }
-
-        msgUser {
-          bubble {
-            msgText {
-              contents: "Check what is left before the release. Compare the scroll timings with main, run the transcript tests on lab-1, and tell me if anything still needs my review."
-            }
-          }
-        }
-      }
-
-      @with-variant(headerBlock.sheetHeaderBotMain)
-      sheetTopBar {
-        actionCluster {
-          workersTrigger {
-            display: .none
-          }
         }
       }
     }
@@ -358,72 +336,61 @@ export companionMainChatOnly = frame : companionMainChat {
   left: 3920px,
   top: 80px,
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      composerDock {
-        overrides: [
-          insert(
-            nextDraft,
-            after = companionMain.sheetInsetWrapper.insetPaperSheet.composerDock.personal
-          ),
-          remove(
-            companionMain.sheetInsetWrapper.insetPaperSheet.composerDock.activeComposer
-          )
-        ]
+  paper {
+    composerDock {
+      overrides: [
+        insert(nextDraft, after = companionMain.paper.composerDock.personal),
+        remove(companionMain.paper.composerDock.activeComposer)
+      ]
+    }
+
+    conversationStream {
+      overrides: [remove(companionMain.paper.conversationStream.trail)],
+
+      goAhead {
+        display: .none
       }
 
-      conversationStream {
-        overrides: [
-          remove(
-            companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trail
-          )
-        ],
-
-        goAhead {
+      plan {
+        detail {
           display: .none
         }
 
-        plan {
-          detail {
-            display: .none
-          }
+        summary {
+          contents: "The build passed. No alerts since 21:14."
+        }
+      }
 
-          summary {
-            contents: "The build passed. No alerts since 21:14."
+      msgUser {
+        bubble {
+          msgText {
+            contents: "Watch the release build tonight."
           }
         }
+      }
+    }
 
-        msgUser {
-          bubble {
-            msgText {
-              contents: "Watch the release build tonight."
+    sheetTopBar {
+      titleCluster {
+        botBadge {
+          bIco {
+            @with-variant(badges.avatarTile)
+            avatarBg {
+              leadingIcon {
+                contents: watch
+              }
             }
+          }
+
+          bName {
+            contents: "infra-watch"
           }
         }
       }
 
-      sheetTopBar {
-        titleCluster {
-          botBadge {
-            bIco {
-              @with-variant(badges.avatarTile)
-              avatarBg {
-                leadingIcon {
-                  contents: watch
-                }
-              }
-            }
-
-            bName {
-              contents: "infra-watch"
-            }
-          }
-        }
-
-        actionCluster {
-          portsTrigger {
-            display: .none
-          }
+      actionCluster {
+        portsTrigger {
+          display: .none
         }
       }
     }

@@ -12,6 +12,7 @@ import "resources/assets/repo.svg" as repoIcon
 import "resources/assets/search.svg" as searchIcon
 import "resources/assets/server.svg" as serverIcon
 import "resources/assets/activity.svg" as activityIcon
+import "controls/text.elyx" as t
 
 @variants(commandPaletteHosts, commandPaletteEmpty)
 export commandPalette = frame {
@@ -60,14 +61,9 @@ export commandPalette = frame {
       layout: {stack: {align-items: .center}},
       children: [queryText, caret],
 
-      queryText = text {
-        fill: c.ink.primary,
+      queryText = text : t.title {
         contents: "lab",
-        font-size: n.typeSize.title,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: 1.4286,
-        vertical-align: .center
+        font-style: "Regular"
       }
 
       caret = frame {
@@ -108,15 +104,9 @@ export commandPalette = frame {
       padding: [0px, 8px],
       children: lbl,
 
-      lbl = text {
+      lbl = text : t.microMedium {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.secondary,
-        contents: "Bots & Project Worktrees",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+        contents: "Bots & Project Worktrees"
       }
     }
 
@@ -152,15 +142,9 @@ export commandPalette = frame {
         contents: botIcon
       }
 
-      titleTxt = text {
+      titleTxt = text : t.labelMedium {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "firebuddy · Review changes",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "firebuddy · Review changes"
       }
 
       hostChip = frame : badges.metaChip {
@@ -197,15 +181,9 @@ export commandPalette = frame {
         contents: claudeIcon
       }
 
-      titleTxt = text {
+      titleTxt = text : t.label {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "Forcas · feat/notch · Window tests",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "Forcas · feat/notch · Window tests"
       }
 
       hostChip = frame : badges.metaChip {
@@ -243,15 +221,9 @@ export commandPalette = frame {
         contents: repoIcon
       }
 
-      titleTxt = text {
+      titleTxt = text : t.labelMedium {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "Fireside · feat/glass",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "Fireside · feat/glass"
       }
 
       hostChip = frame : badges.metaChip {
@@ -273,15 +245,9 @@ export commandPalette = frame {
       padding: [0px, 8px],
       children: lbl,
 
-      lbl = text {
+      lbl = text : t.microMedium {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.secondary,
-        contents: "Terminals, SSH Hosts & Ports",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+        contents: "Terminals, SSH Hosts & Ports"
       }
     }
 
@@ -307,27 +273,15 @@ export commandPalette = frame {
         contents: activityIcon
       }
 
-      titleTxt = text {
+      titleTxt = text : t.label {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "htop · gpu check",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "htop · gpu check"
       }
 
-      metaTxt = text {
+      metaTxt = text : t.microMono {
         height: 20px,
         max-width: 132px,
-        fill: c.ink.secondary,
-        contents: "lab-1",
-        font-size: n.typeSize.micro,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+        contents: "lab-1"
       }
     }
 
@@ -353,27 +307,15 @@ export commandPalette = frame {
         contents: portIcon
       }
 
-      titleTxt = text {
+      titleTxt = text : t.label {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "Open 127.0.0.1:4187 ← lab-1:4187",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "Open 127.0.0.1:4187 ← lab-1:4187"
       }
 
-      urlTxt = text {
+      urlTxt = text : t.micro {
         height: 20px,
         max-width: 132px,
-        fill: c.ink.secondary,
-        contents: "Fireside",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+        contents: "Fireside"
       }
     }
 
@@ -400,27 +342,15 @@ export commandPalette = frame {
         contents: serverIcon
       }
 
-      titleTxt = text {
+      titleTxt = text : t.label {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "New SSH Terminal · gpu-01",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "New SSH Terminal · gpu-01"
       }
 
-      keyHint = text {
+      keyHint = text : t.micro {
         height: 20px,
         max-width: 132px,
-        fill: c.ink.secondary,
-        contents: "SSH",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+        contents: "SSH"
       }
     }
   }
@@ -442,24 +372,12 @@ export commandPalette = frame {
     padding: [0px, 16px],
     children: [hostsConnected, keyTips],
 
-    hostsConnected = text {
-      fill: c.ink.secondary,
-      contents: "Hosts: Local · lab-1 · gpu-01",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      vertical-align: .center
+    hostsConnected = text : t.micro {
+      contents: "Hosts: Local · lab-1 · gpu-01"
     }
 
-    keyTips = text {
-      fill: c.ink.secondary,
-      contents: "↑↓ Navigate · ↩ Open",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      vertical-align: .center
+    keyTips = text : t.micro {
+      contents: "↑↓ Navigate · ↩ Open"
     }
   }
 }

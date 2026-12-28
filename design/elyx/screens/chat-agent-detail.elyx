@@ -13,6 +13,7 @@ import "resources/assets/search.svg" as searchIcon
 import "resources/assets/x-close.svg" as xCloseIcon
 import "screens/companion-workers.elyx" as workers
 import "blocks/window-shell.elyx" as shell
+import "controls/text.elyx" as t
 
 export chatAgentDetail = frame : workers.companionProviderOnly {
   doc: "Only rows from the selected agentId appear in the sheet. Close or Esc restores the parent head, scroll anchor and draft.",
@@ -92,24 +93,12 @@ export subagentSheet = frame {
       },
       children: [title, model],
 
-      title = text {
-        fill: c.ink.primary,
-        contents: "Focus review",
-        font-size: n.typeSize.title,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: 1.4286,
-        vertical-align: .center
+      title = text : t.title {
+        contents: "Focus review"
       }
 
-      model = text {
-        fill: c.ink.secondary,
-        contents: "Codex · GPT-5 · High effort",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+      model = text : t.caption {
+        contents: "Codex · GPT-5 · High effort"
       }
     }
 
@@ -119,14 +108,8 @@ export subagentSheet = frame {
 
       mark = frame : dots.statusDotRunning {}
 
-      title = text {
-        fill: c.ink.primary,
-        contents: "Working",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+      title = text : t.captionMedium {
+        contents: "Working"
       }
     }
 
@@ -160,25 +143,12 @@ export subagentSheet = frame {
       border: {color: c.border.strong, width: l.size.hairline, sides: .top},
       children: [operation, usage],
 
-      operation = text {
-        fill: c.ink.primary,
-        contents: "Check keyboard focus after loading earlier messages.",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+      operation = text : t.label {
+        contents: "Check keyboard focus after loading earlier messages."
       }
 
-      usage = text {
-        fill: c.ink.secondary,
-        contents: "1:24 · 4.2k tokens",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        font-features: .tabular-figures,
-        vertical-align: .center
+      usage = text : t.captionTabular {
+        contents: "1:24 · 4.2k tokens"
       }
     }
 
@@ -345,15 +315,9 @@ export subagentSheet = frame {
       },
       children: [title, message],
 
-      title = text {
+      title = text : t.captionMediumTabular {
         fill: c.ink.secondary,
-        contents: "Last message · 14:32",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        font-features: .tabular-figures,
-        vertical-align: .center
+        contents: "Last message · 14:32"
       }
 
       message = frame : messages.assistantMessageRow {

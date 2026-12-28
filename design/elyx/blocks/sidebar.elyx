@@ -30,6 +30,7 @@ import "resources/assets/vite.svg" as viteIcon
 import "resources/assets/edit.svg" as editIcon
 import "resources/assets/trash-2.svg" as trashIcon
 import "controls/menu.elyx" as menus
+import "controls/text.elyx" as t
 
 @variants(sidebarTabsProjects, sidebarTabsTerminals)
 export sidebarTabs = frame {
@@ -74,14 +75,8 @@ export sidebarTabs = frame {
       contents: botIcon
     }
 
-    lbl = text {
-      fill: colorTokens.ink.primary,
-      contents: "Bots",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium",
-      line-height: numTokens.lineHeight.caption,
-      vertical-align: .center
+    lbl = text : t.captionMedium {
+      contents: "Bots"
     }
   }
 
@@ -101,14 +96,8 @@ export sidebarTabs = frame {
       contents: repoIcon
     }
 
-    lbl = text {
-      fill: colorTokens.ink.secondary,
-      contents: "Projects",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Regular",
-      line-height: numTokens.lineHeight.caption,
-      vertical-align: .center
+    lbl = text : t.caption {
+      contents: "Projects"
     }
   }
 
@@ -128,14 +117,8 @@ export sidebarTabs = frame {
       contents: termIcon
     }
 
-    lbl = text {
-      fill: colorTokens.ink.secondary,
-      contents: "Term",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Regular",
-      line-height: numTokens.lineHeight.caption,
-      vertical-align: .center
+    lbl = text : t.caption {
+      contents: "Term"
     }
   }
 
@@ -652,164 +635,152 @@ export sidebarBots = frame {
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
     overflow: .scroll,
     padding: [0px, 12px, 8px],
-    children: botsList,
+    children: [botForcass, botFirebuddy, botPuzle, botOps, botReviewer],
 
     // The Bot row owns Main Chat selection. Only side chats participate in the child stack.
     // Workers never show here. The header of the middle pane counts and lists them.
-    botsList = frame {
+    botForcass = frame {
       width: 100%,
       layout: {
         stack: {direction: .column, align-items: .stretch, item-gap: 4px}
       },
-      children: [botForcass, botFirebuddy, botPuzle, botOps, botReviewer],
+      children: [botRow, chatsRailWrap],
 
-      botForcass = frame {
-        width: 100%,
-        layout: {
-          stack: {direction: .column, align-items: .stretch, item-gap: 4px}
-        },
-        children: [botRow, chatsRailWrap],
-
-        botRow = frame : rows.sidebarRowRunning {
-          width: 100%,
-
-          avatarBox {
-            @with-variant(badges.avatarTileIndigo)
-            avatarBg {}
-          }
-        }
-
-        chatsRailWrap = frame {
-          width: 100%,
-          layout: {
-            grid: {columns: [20px, 1fr], rows: 1fr, align-items: .stretch}
-          },
-          padding: [0px, 0px, 4px, 8px],
-          children: [railCol, chatsRail],
-
-          railCol = frame : railLine {
-            height: 100%
-          }
-
-          chatsRail = frame {
-            width: 100%,
-            layout: {
-              stack: {direction: .column, align-items: .stretch, item-gap: 4px}
-            },
-            children: [chat1, chat2],
-
-            chat1 = frame : subrows.botChatRowRunning {
-              width: 100%,
-
-              chatTitle {
-                contents: "Forcas v2 protocol"
-              }
-            }
-
-            chat2 = frame : subrows.botChatRowUnread {
-              width: 100%,
-
-              chatTitle {
-                contents: "Critique of Forcas"
-              }
-            }
-          }
-        }
-      }
-
-      botFirebuddy = frame {
-        width: 100%,
-        layout: {
-          stack: {direction: .column, align-items: .stretch, item-gap: 4px}
-        },
-        children: [botRow, chatsRailWrap],
-
-        botRow = frame : rows.sidebarRowNeedsYou {
-          width: 100%,
-
-          avatarBox {
-            @with-variant(badges.avatarTilePlum)
-            avatarBg {}
-          }
-
-          titleText {
-            contents: "firebuddy"
-          }
-        }
-
-        chatsRailWrap = frame {
-          width: 100%,
-          layout: {
-            grid: {columns: [20px, 1fr], rows: 1fr, align-items: .stretch}
-          },
-          padding: [0px, 0px, 4px, 8px],
-          children: [railCol, chatsRail],
-
-          railCol = frame : railLine {
-            height: 100%
-          }
-
-          chatsRail = frame {
-            width: 100%,
-            layout: {
-              stack: {direction: .column, align-items: .stretch, item-gap: 4px}
-            },
-            children: chatNeeds,
-
-            chatNeeds = frame : subrows.botChatRowNeedsYou {
-              width: 100%,
-
-              chatTitle {
-                contents: "Story Table merge"
-              }
-            }
-          }
-        }
-      }
-
-      botPuzle = frame : rows.sidebarRowUnread {
+      botRow = frame : rows.sidebarRowRunning {
         width: 100%,
 
         avatarBox {
-          @with-variant(badges.avatarTileTeal)
+          @with-variant(badges.avatarTileIndigo)
+          avatarBg {}
+        }
+      }
+
+      chatsRailWrap = frame {
+        width: 100%,
+        layout: {grid: {columns: [20px, 1fr], rows: 1fr, align-items: .stretch}},
+        padding: [0px, 0px, 4px, 8px],
+        children: [railCol, chatsRail],
+
+        railCol = frame : railLine {
+          height: 100%
+        }
+
+        chatsRail = frame {
+          width: 100%,
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+          },
+          children: [chat1, chat2],
+
+          chat1 = frame : subrows.botChatRowRunning {
+            width: 100%,
+
+            chatTitle {
+              contents: "Forcas v2 protocol"
+            }
+          }
+
+          chat2 = frame : subrows.botChatRowUnread {
+            width: 100%,
+
+            chatTitle {
+              contents: "Critique of Forcas"
+            }
+          }
+        }
+      }
+    }
+
+    botFirebuddy = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+      },
+      children: [botRow, chatsRailWrap],
+
+      botRow = frame : rows.sidebarRowNeedsYou {
+        width: 100%,
+
+        avatarBox {
+          @with-variant(badges.avatarTilePlum)
           avatarBg {}
         }
 
         titleText {
-          contents: "puzle-bot"
+          contents: "firebuddy"
         }
       }
 
-      botOps = frame : rows.sidebarRow {
+      chatsRailWrap = frame {
         width: 100%,
+        layout: {grid: {columns: [20px, 1fr], rows: 1fr, align-items: .stretch}},
+        padding: [0px, 0px, 4px, 8px],
+        children: [railCol, chatsRail],
 
-        avatarBox {
-          avatarBg {
-            leadingIcon {
-              contents: activityIcon
+        railCol = frame : railLine {
+          height: 100%
+        }
+
+        chatsRail = frame {
+          width: 100%,
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 4px}
+          },
+          children: chatNeeds,
+
+          chatNeeds = frame : subrows.botChatRowNeedsYou {
+            width: 100%,
+
+            chatTitle {
+              contents: "Story Table merge"
             }
           }
         }
+      }
+    }
 
-        titleText {
-          contents: "infra-watch"
+    botPuzle = frame : rows.sidebarRowUnread {
+      width: 100%,
+
+      avatarBox {
+        @with-variant(badges.avatarTileTeal)
+        avatarBg {}
+      }
+
+      titleText {
+        contents: "puzle-bot"
+      }
+    }
+
+    botOps = frame : rows.sidebarRow {
+      width: 100%,
+
+      avatarBox {
+        avatarBg {
+          leadingIcon {
+            contents: activityIcon
+          }
         }
       }
 
-      botReviewer = frame : rows.sidebarRow {
-        width: 100%,
+      titleText {
+        contents: "infra-watch"
+      }
+    }
 
-        avatarBox {
-          avatarBg {
-            leadingIcon {
-              contents: reviewIcon
-            }
+    botReviewer = frame : rows.sidebarRow {
+      width: 100%,
+
+      avatarBox {
+        avatarBg {
+          leadingIcon {
+            contents: reviewIcon
           }
         }
+      }
 
-        titleText {
-          contents: "pr-reviewer"
-        }
+      titleText {
+        contents: "pr-reviewer"
       }
     }
   }
@@ -1561,16 +1532,14 @@ locateBotChat = frame : sidebarBots {
   top: 1200px,
 
   navScroll {
-    botsList {
-      botForcass {
-        chatsRailWrap {
-          chatsRail {
-            chat1 {
-              selection {
-                border[0].color: colorTokens.border.drop-slot,
-                border[0].width: lengthTokens.size.rule,
-                border[0].position: .inside
-              }
+    botForcass {
+      chatsRailWrap {
+        chatsRail {
+          chat1 {
+            selection {
+              border[0].color: colorTokens.border.drop-slot,
+              border[0].width: lengthTokens.size.rule,
+              border[0].position: .inside
             }
           }
         }
@@ -1607,21 +1576,19 @@ export sidebarBotsIdle = frame : sidebarBots {
   top: 2016px,
 
   navScroll {
-    botsList {
-      botForcass {
-        chatsRailWrap {
-          chatsRail {
-            @with-variant(subrows.botChatRow)
-            chat2 {}
+    botForcass {
+      chatsRailWrap {
+        chatsRail {
+          @with-variant(subrows.botChatRow)
+          chat2 {}
 
-            @with-variant(subrows.botChatRowSelected)
-            chat1 {}
-          }
+          @with-variant(subrows.botChatRowSelected)
+          chat1 {}
         }
-
-        @with-variant(rows.sidebarRow)
-        botRow {}
       }
+
+      @with-variant(rows.sidebarRow)
+      botRow {}
     }
   }
 }
@@ -1633,18 +1600,16 @@ export sidebarBotsNeedsYou = frame : sidebarBots {
   top: 2016px,
 
   navScroll {
-    botsList {
-      botForcass {
-        chatsRailWrap {
-          chatsRail {
-            @with-variant(subrows.botChatRowSelectedNeedsYou)
-            chat1 {}
-          }
+    botForcass {
+      chatsRailWrap {
+        chatsRail {
+          @with-variant(subrows.botChatRowSelectedNeedsYou)
+          chat1 {}
         }
-
-        @with-variant(rows.sidebarRowNeedsYou)
-        botRow {}
       }
+
+      @with-variant(rows.sidebarRowNeedsYou)
+      botRow {}
     }
   }
 }
@@ -1657,21 +1622,19 @@ export sidebarBotsMainChat = frame : sidebarBots {
   top: 2016px,
 
   navScroll {
-    botsList {
-      botForcass {
-        chatsRailWrap {
-          chatsRail {
-            chat1 {
-              selection {
-                display: .none
-              }
+    botForcass {
+      chatsRailWrap {
+        chatsRail {
+          chat1 {
+            selection {
+              display: .none
             }
           }
         }
-
-        @with-variant(rows.sidebarRowSelectedRunning)
-        botRow {}
       }
+
+      @with-variant(rows.sidebarRowSelectedRunning)
+      botRow {}
     }
   }
 }
@@ -1683,21 +1646,19 @@ export sidebarBotsMainOnly = frame : sidebarBots {
   top: 2016px,
 
   navScroll {
-    botsList {
-      @with-variant(rows.sidebarRowSelected)
-      botOps {}
+    @with-variant(rows.sidebarRowSelected)
+    botOps {}
 
-      botForcass {
-        chatsRailWrap {
-          chatsRail {
-            @with-variant(subrows.botChatRow)
-            chat1 {}
-          }
+    botForcass {
+      chatsRailWrap {
+        chatsRail {
+          @with-variant(subrows.botChatRow)
+          chat1 {}
         }
-
-        @with-variant(rows.sidebarRowUnread)
-        botRow {}
       }
+
+      @with-variant(rows.sidebarRowUnread)
+      botRow {}
     }
   }
 }
@@ -1709,17 +1670,15 @@ export sidebarBotsCollapsed = frame : sidebarBots {
   top: 2016px,
 
   navScroll {
-    botsList {
-      botForcass {
-        chatsRailWrap {
-          display: .none
-        }
+    botForcass {
+      chatsRailWrap {
+        display: .none
+      }
 
-        @with-variant(rows.sidebarRowCollapsed)
-        botRow {
-          @with-variant(badges.avatarWorking)
-          avatarBox {}
-        }
+      @with-variant(rows.sidebarRowCollapsed)
+      botRow {
+        @with-variant(badges.avatarWorking)
+        avatarBox {}
       }
     }
   }
@@ -1734,15 +1693,13 @@ export sidebarBotsAvatarHover = frame : sidebarBots {
   overrides: [insert(avatarTip, after = sidebarBots.footer)],
 
   navScroll {
-    botsList {
-      botForcass {
-        @with-variant(rows.sidebarRowAvatarHover)
-        botRow {
-          avatarBox {
-            avatarBg {
-              leadingIcon {
-                fill[0].color: colorTokens.ink.primary
-              }
+    botForcass {
+      @with-variant(rows.sidebarRowAvatarHover)
+      botRow {
+        avatarBox {
+          avatarBg {
+            leadingIcon {
+              fill[0].color: colorTokens.ink.primary
             }
           }
         }
@@ -1775,13 +1732,9 @@ export sidebarBotsAvatarHover = frame : sidebarBots {
       }
     }
 
-    label = text {
+    label = text : t.caption {
       fill: colorTokens.ink.primary,
-      contents: "Open Main Chat",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Regular",
-      line-height: numTokens.lineHeight.caption
+      contents: "Open Main Chat"
     }
   }
 }
@@ -1792,18 +1745,16 @@ export sidebarBotsAvatarHoverCollapsed = frame : sidebarBotsAvatarHover {
   top: 2016px,
 
   navScroll {
-    botsList {
-      botForcass {
-        chatsRailWrap {
-          display: .none
-        }
+    botForcass {
+      chatsRailWrap {
+        display: .none
+      }
 
-        botRow {
-          layout.grid.columns: [20px, .auto, 1fr, .auto],
+      botRow {
+        layout.grid.columns: [20px, .auto, 1fr, .auto],
 
-          disclosureChevron {
-            display: .visible
-          }
+        disclosureChevron {
+          display: .visible
         }
       }
     }
@@ -1816,18 +1767,16 @@ export sidebarBotsMainCollapsed = frame : sidebarBotsMainChat {
   top: 2016px,
 
   navScroll {
-    botsList {
-      botForcass {
-        chatsRailWrap {
-          display: .none
-        }
+    botForcass {
+      chatsRailWrap {
+        display: .none
+      }
 
-        botRow {
-          layout.grid.columns: [20px, .auto, 1fr, .auto],
+      botRow {
+        layout.grid.columns: [20px, .auto, 1fr, .auto],
 
-          disclosureChevron {
-            display: .visible
-          }
+        disclosureChevron {
+          display: .visible
         }
       }
     }
@@ -1861,22 +1810,20 @@ botSidebarSample = frame {
     height: 100%,
 
     navScroll {
-      botsList {
-        botFirebuddy {
-          display: .none
-        }
+      botFirebuddy {
+        display: .none
+      }
 
-        botPuzle {
-          display: .none
-        }
+      botPuzle {
+        display: .none
+      }
 
-        botOps {
-          display: .none
-        }
+      botOps {
+        display: .none
+      }
 
-        botReviewer {
-          display: .none
-        }
+      botReviewer {
+        display: .none
       }
     }
   }
@@ -1936,18 +1883,13 @@ export sidebarBotsReorder = frame : sidebarBots {
 
   navScroll {
     overrides: [
-      insert(lifted, after = sidebarBots.navScroll.botsList),
-      insert(pointer, after = lifted)
+      insert(lifted, after = sidebarBots.navScroll.botReviewer),
+      insert(pointer, after = lifted),
+      insert(slot, after = sidebarBots.navScroll.botFirebuddy)
     ],
 
-    botsList {
-      overrides: [
-        insert(slot, after = sidebarBots.navScroll.botsList.botFirebuddy)
-      ],
-
-      botForcass {
-        display: .none
-      }
+    botForcass {
+      display: .none
     }
   }
 

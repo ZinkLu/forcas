@@ -3,6 +3,7 @@ import "tokens/lengths.elyx" as lengthTokens
 import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
 import "controls/glass.elyx" as glass
+import "controls/text.elyx" as t
 
 @variants(secondaryButton, ghostButton, disabledButton)
 export actionButton = frame {
@@ -19,15 +20,10 @@ export actionButton = frame {
   padding: [0px, 16px],
   children: [actionSurface, label],
 
-  label = text {
+  label = text : t.labelMedium {
     fill: colorTokens.ink.on-accent,
     contents: "Allow",
-    font-size: numTokens.typeSize.label,
-    font-family: fontTokens.family.ui,
-    font-style: "Medium",
-    line-height: numTokens.lineHeight.label,
-    align: .center,
-    vertical-align: .center
+    align: .center
   }
 
   actionSurface = frame : glass.inkButton {

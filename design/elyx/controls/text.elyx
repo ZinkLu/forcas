@@ -1,0 +1,178 @@
+import "tokens/colors.elyx" as c
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+
+// One component per type role, named after Sources/Forcas/Components/Chrome.swift#CompanionType.
+// An instance sets its words, and a color or alignment only when it differs. Tabular keeps changing digits in place.
+// 10 pt. Counts, host labels, durations, usage and shortcuts.
+@variants(microTabular, microMedium, microMediumTabular, microMono)
+export micro = text {
+  left: 40px,
+  top: 40px,
+  fill: c.ink.secondary,
+  contents: "Micro",
+  font-size: n.typeSize.micro,
+  font-family: f.family.ui,
+  font-style: "Regular",
+  line-height: n.lineHeight.micro,
+  vertical-align: .center
+}
+
+export microTabular = text : micro {
+  left: 40px,
+  top: 104px,
+  contents: "Micro 0123",
+  font-features: .tabular-figures
+}
+
+export microMedium = text : micro {
+  left: 40px,
+  top: 168px,
+  contents: "Micro Medium",
+  font-style: "Medium"
+}
+
+export microMediumTabular = text : micro {
+  left: 40px,
+  top: 232px,
+  contents: "Micro Medium 0123",
+  font-style: "Medium",
+  font-features: .tabular-figures
+}
+
+export microMono = text : micro {
+  left: 40px,
+  top: 296px,
+  contents: "Micro Mono",
+  font-family: f.family.mono
+}
+
+// 11 pt. Chat, session and terminal titles, and the second line of a row.
+@variants(captionTabular, captionMedium, captionMediumTabular, captionMono)
+export caption = text {
+  left: 280px,
+  top: 40px,
+  fill: c.ink.secondary,
+  contents: "Caption",
+  font-size: n.typeSize.caption,
+  font-family: f.family.ui,
+  font-style: "Regular",
+  line-height: n.lineHeight.caption,
+  vertical-align: .center
+}
+
+export captionTabular = text : caption {
+  left: 280px,
+  top: 104px,
+  contents: "Caption 0123",
+  font-features: .tabular-figures
+}
+
+export captionMedium = text : caption {
+  left: 280px,
+  top: 168px,
+  fill[0].color: c.ink.primary,
+  contents: "Caption Medium",
+  font-style: "Medium"
+}
+
+export captionMediumTabular = text : caption {
+  left: 280px,
+  top: 232px,
+  fill[0].color: c.ink.primary,
+  contents: "Caption Medium 0123",
+  font-style: "Medium",
+  font-features: .tabular-figures
+}
+
+export captionMono = text : caption {
+  left: 280px,
+  top: 296px,
+  fill[0].color: c.ink.primary,
+  contents: "Caption Mono",
+  font-family: f.family.mono
+}
+
+// 12 pt. Bot, project and host titles, the header and buttons.
+@variants(labelTabular, labelMedium, labelMediumTabular)
+export label = text {
+  left: 520px,
+  top: 40px,
+  fill: c.ink.primary,
+  contents: "Label",
+  font-size: n.typeSize.label,
+  font-family: f.family.ui,
+  font-style: "Regular",
+  line-height: n.lineHeight.label,
+  vertical-align: .center
+}
+
+export labelTabular = text : label {
+  left: 520px,
+  top: 104px,
+  contents: "Label 0123",
+  font-features: .tabular-figures
+}
+
+export labelMedium = text : label {
+  left: 520px,
+  top: 168px,
+  contents: "Label Medium",
+  font-style: "Medium"
+}
+
+export labelMediumTabular = text : label {
+  left: 520px,
+  top: 232px,
+  contents: "Label Medium 0123",
+  font-style: "Medium",
+  font-features: .tabular-figures
+}
+
+// 13 pt on a 20 pt line. Chat prose and the editor.
+@variants(bodyMedium)
+export body = text {
+  left: 760px,
+  top: 40px,
+  fill: c.ink.primary,
+  contents: "Body",
+  font-size: n.typeSize.body,
+  font-family: f.family.ui,
+  font-style: "Regular",
+  line-height: 1.5385,
+  vertical-align: .center
+}
+
+export bodyMedium = text : body {
+  left: 760px,
+  top: 104px,
+  contents: "Body Medium",
+  font-style: "Medium"
+}
+
+// 14 pt on a 20 pt line. Sheet and dialog titles.
+export title = text {
+  left: 760px,
+  top: 168px,
+  fill: c.ink.primary,
+  contents: "Title",
+  font-size: n.typeSize.title,
+  font-family: f.family.ui,
+  font-style: "Medium",
+  line-height: 1.4286,
+  vertical-align: .center
+}
+
+// 13 pt on a 16 pt cell. Terminal grid text, without ligatures.
+export terminal = text {
+  left: 760px,
+  top: 232px,
+  fill: c.terminal.ink,
+  contents: "Terminal",
+  font-size: n.typeSize.terminal,
+  font-family: f.family.mono,
+  font-style: "Regular",
+  line-height: n.lineHeight.terminal,
+  font-features: {calt: 0, liga: 0},
+  vertical-align: .center
+}

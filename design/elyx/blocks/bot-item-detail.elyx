@@ -14,6 +14,7 @@ import "resources/assets/chat-bubble.svg" as chatBubble
 import "resources/assets/arrow-left.svg" as arrow
 import "resources/assets/codex.svg" as codex
 import "resources/assets/edit.svg" as pencil
+import "controls/text.elyx" as t
 
 // One linked thing, 24 pt high. A click opens it: a worker in the center pane, a file from the local cache,
 // a pull request in the browser, or a linked Bot chat. Only a worker carries a state mark.
@@ -40,15 +41,10 @@ export itemLink = frame {
     contents: claude
   }
 
-  label = text {
+  label = text : t.caption {
     meta: {lineLimit: 1, truncation: "tail"},
     fill: c.ink.primary,
-    contents: "Fix the anchor",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+    contents: "Fix the anchor"
   }
 
   state = frame : items.itemMarkProgress {}
@@ -192,28 +188,17 @@ export itemEvent = frame {
     padding: [0px, 0px, 8px],
     children: [fact, comment],
 
-    fact = text {
+    fact = text : t.captionTabular {
       width: 100%,
-      fill: c.ink.secondary,
-      contents: "PR #45 linked · 40m",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      contents: "PR #45 linked · 40m"
     }
 
-    comment = text {
+    comment = text : t.caption {
       meta: {lineLimit: 4, truncation: "tail"},
       width: 100%,
       display: .none,
       fill: c.ink.primary,
-      contents: "The anchor holds on Local. Checking a paired host next.",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption
+      contents: "The anchor holds on Local. Checking a paired host next."
     }
   }
 }
@@ -265,15 +250,8 @@ export itemChoice = frame {
     layout: {stack: {justify-content: .center, align-items: .center}},
     children: [digit, mark],
 
-    digit = text {
-      fill: c.ink.secondary,
-      contents: "1",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+    digit = text : t.microMediumTabular {
+      contents: "1"
     }
 
     mark = asset {
@@ -290,24 +268,12 @@ export itemChoice = frame {
     layout: {stack: {direction: .column, align-items: .stretch}},
     children: [label, detail],
 
-    label = text {
-      fill: c.ink.primary,
-      contents: "Scroll fix only",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    label = text : t.captionMedium {
+      contents: "Scroll fix only"
     }
 
-    detail = text {
-      fill: c.ink.secondary,
-      contents: "48 tests pass",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      vertical-align: .center
+    detail = text : t.micro {
+      contents: "48 tests pass"
     }
   }
 }
@@ -361,14 +327,9 @@ export itemQuestion = frame {
   padding: 8px,
   children: [prompt, choices, foot],
 
-  prompt = text {
+  prompt = text : t.labelMedium {
     width: 100%,
-    fill: c.ink.primary,
-    contents: "Which changes go out today?",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.label
+    contents: "Which changes go out today?"
   }
 
   choices = frame {
@@ -449,14 +410,8 @@ export itemQuestion = frame {
         contents: pencil
       }
 
-      label = text {
-        fill: c.ink.secondary,
-        contents: "Something else…",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+      label = text : t.caption {
+        contents: "Something else…"
       }
     }
   }
@@ -474,16 +429,9 @@ export itemQuestion = frame {
     },
     children: [hint, submit],
 
-    hint = text {
+    hint = text : t.microTabular {
       width: 100%,
-      fill: c.ink.secondary,
-      contents: "",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      contents: ""
     }
 
     submit = frame : buttons.disabledButton {
@@ -640,14 +588,8 @@ export rightDrawerItemProgress = frame {
         contents: arrow
       }
 
-      label = text {
-        fill: c.ink.primary,
-        contents: "Items",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+      label = text : t.labelMedium {
+        contents: "Items"
       }
     }
 
@@ -679,15 +621,10 @@ export rightDrawerItemProgress = frame {
       padding: [0px, 8px],
       children: [title, facts],
 
-      title = text {
+      title = text : t.bodyMedium {
         meta: {lineLimit: 3, truncation: "tail"},
         width: 100%,
-        fill: c.ink.primary,
-        contents: "Keep the transcript in place after resume",
-        font-size: n.typeSize.body,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: 1.5385
+        contents: "Keep the transcript in place after resume"
       }
 
       facts = frame {
@@ -703,15 +640,8 @@ export rightDrawerItemProgress = frame {
         },
         children: [words, orca],
 
-        words = text {
-          fill: c.ink.secondary,
-          contents: "#18 · 12m",
-          font-size: n.typeSize.micro,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.micro,
-          font-features: .tabular-figures,
-          vertical-align: .center
+        words = text : t.microTabular {
+          contents: "#18 · 12m"
         }
 
         orca = asset {
@@ -735,25 +665,15 @@ export rightDrawerItemProgress = frame {
       padding: [0px, 8px],
       children: [name, words],
 
-      name = text {
-        fill: c.ink.secondary,
-        contents: "Done means",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+      name = text : t.microMedium {
+        contents: "Done means"
       }
 
-      words = text {
+      words = text : t.caption {
         meta: {lineLimit: 4, source: "doneMeans", truncation: "tail"},
         width: 100%,
         fill: c.ink.primary,
-        contents: "A resumed chat keeps its place on Local and paired hosts.",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption
+        contents: "A resumed chat keeps its place on Local and paired hosts."
       }
     }
 
@@ -765,14 +685,8 @@ export rightDrawerItemProgress = frame {
       padding: [0px, 8px],
       children: [name, chips],
 
-      name = text {
-        fill: c.ink.secondary,
-        contents: "Links",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+      name = text : t.microMedium {
+        contents: "Links"
       }
 
       chips = frame {
@@ -814,14 +728,8 @@ export rightDrawerItemProgress = frame {
       padding: [0px, 8px],
       children: [name, events],
 
-      name = text {
-        fill: c.ink.secondary,
-        contents: "Activity",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+      name = text : t.microMedium {
+        contents: "Activity"
       }
 
       events = frame {

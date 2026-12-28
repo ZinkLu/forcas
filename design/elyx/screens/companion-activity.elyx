@@ -13,19 +13,17 @@ export companionActivityHover = frame : main.companionMain {
   },
   left: 320px,
   top: 80px,
-  overrides: [insert(totals, after = main.companionMain.sheetInsetWrapper)],
+  overrides: [insert(totals, after = main.companionMain.paper)],
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      conversationStream {
-        @with-variant(activity.activityStackHover)
-        trail {}
+  paper {
+    conversationStream {
+      @with-variant(activity.activityStackHover)
+      trail {}
 
-        msgUser {
-          bubble {
-            msgText {
-              contents: "Check scroll restoration."
-            }
+      msgUser {
+        bubble {
+          msgText {
+            contents: "Check scroll restoration."
           }
         }
       }
@@ -45,20 +43,18 @@ export companionActivityStep = frame : companionActivityHover {
   meta: {delayOpen: "0 ms after the first card", primitive: "Radix HoverCard"},
   left: 1520px,
   top: 80px,
-  overrides: [insert(step, after = main.companionMain.sheetInsetWrapper)],
+  overrides: [insert(step, after = main.companionMain.paper)],
 
   totals {
     display: .none
   }
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      conversationStream {
-        trail {
-          steps {
-            @with-variant(activity.activityStepHover)
-            s5 {}
-          }
+  paper {
+    conversationStream {
+      trail {
+        steps {
+          @with-variant(activity.activityStepHover)
+          s5 {}
         }
       }
     }
@@ -78,33 +74,31 @@ export companionActivityOpen = frame : main.companionMain {
   left: 2720px,
   top: 80px,
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      composerDock {
-        personal {
-          display: .none
-        }
+  paper {
+    composerDock {
+      personal {
+        display: .none
+      }
+    }
+
+    conversationStream {
+      overrides: [
+        insert(
+          opened,
+          after = main.companionMain.paper.conversationStream.trail
+        ),
+        insert(
+          latest,
+          after = main.companionMain.paper.conversationStream.workingBar
+        )
+      ],
+
+      trail {
+        display: .none
       }
 
-      conversationStream {
-        overrides: [
-          insert(
-            opened,
-            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trail
-          ),
-          insert(
-            latest,
-            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workingBar
-          )
-        ],
-
-        trail {
-          display: .none
-        }
-
-        layout.stack.justify-content: .start,
-        padding-top: 56px
-      }
+      layout.stack.justify-content: .start,
+      padding-top: 56px
     }
   }
 
@@ -140,19 +134,14 @@ export companionActivityLive = frame : main.companionMainChat {
   left: 3920px,
   top: 80px,
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      conversationStream {
-        overrides: [
-          insert(
-            live,
-            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trail
-          )
-        ],
+  paper {
+    conversationStream {
+      overrides: [
+        insert(live, after = main.companionMain.paper.conversationStream.trail)
+      ],
 
-        trail {
-          display: .none
-        }
+      trail {
+        display: .none
       }
     }
   }
@@ -168,34 +157,26 @@ export companionActivityLinked = frame : main.companionMain {
   left: 5120px,
   top: 80px,
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      composerDock {
-        personal {
-          display: .none
-        }
+  paper {
+    composerDock {
+      personal {
+        display: .none
       }
+    }
 
-      conversationStream {
-        overrides: [
-          insert(
-            linked,
-            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trail
-          ),
-          remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.inlineVisualSlot
-          ),
-          remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trailAfter
-          ),
-          remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workerResult
-          )
-        ],
+    conversationStream {
+      overrides: [
+        insert(
+          linked,
+          after = main.companionMain.paper.conversationStream.trail
+        ),
+        remove(main.companionMain.paper.conversationStream.inlineVisualSlot),
+        remove(main.companionMain.paper.conversationStream.trailAfter),
+        remove(main.companionMain.paper.conversationStream.workerResult)
+      ],
 
-        trail {
-          display: .none
-        }
+      trail {
+        display: .none
       }
     }
   }

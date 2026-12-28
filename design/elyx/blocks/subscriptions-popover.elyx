@@ -15,6 +15,7 @@ import "resources/assets/laptop.svg" as laptopIcon
 import "resources/assets/refresh-cw.svg" as refreshIcon
 import "resources/assets/grip-vertical.svg" as gripIcon
 import "controls/menu.elyx" as menus
+import "controls/text.elyx" as t
 
 // A quota window is one label/value line and a fractional track.
 quotaWindow = frame {
@@ -37,27 +38,13 @@ quotaWindow = frame {
     },
     children: [k, v],
 
-    k = text {
+    k = text : t.microTabular {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.secondary,
-      contents: "7d weekly",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      contents: "7d weekly"
     }
 
-    v = text {
-      fill: c.ink.secondary,
-      contents: "52%",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+    v = text : t.microTabular {
+      contents: "52%"
     }
   }
 
@@ -128,26 +115,14 @@ subscriptionAccount = frame {
       layout: {stack: {align-items: .center, item-gap: 4px}},
       children: [pName, acct],
 
-      pName = text {
+      pName = text : t.captionMedium {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "Codex Pro",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "Codex Pro"
       }
 
-      acct = text {
+      acct = text : t.micro {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.secondary,
-        contents: "dev@",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+        contents: "dev@"
       }
     }
 
@@ -168,16 +143,9 @@ subscriptionAccount = frame {
         contents: serverIcon
       }
 
-      hTxt = text {
+      hTxt = text : t.microTabular {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.secondary,
-        contents: "lab-1 · gpu-01",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        font-features: .tabular-figures,
-        vertical-align: .center
+        contents: "lab-1 · gpu-01"
       }
     }
 
@@ -300,15 +268,9 @@ export subscriptionsPopover = frame {
     padding: [0px, 8px],
     children: [tLbl, filterSeg, refreshBtn],
 
-    tLbl = text {
+    tLbl = text : t.labelMedium {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.primary,
-      contents: "Subscriptions",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+      contents: "Subscriptions"
     }
 
     filterSeg = frame {
@@ -334,15 +296,10 @@ export subscriptionsPopover = frame {
           filter[0].visible: .false
         }
 
-        txt = text {
+        txt = text : t.microMedium {
           fill: c.ink.primary,
           contents: "All",
-          font-size: n.typeSize.micro,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.micro,
-          align: .center,
-          vertical-align: .center
+          align: .center
         }
       }
 
@@ -362,15 +319,9 @@ export subscriptionsPopover = frame {
           filter[0].visible: .false
         }
 
-        txt = text {
-          fill: c.ink.secondary,
+        txt = text : t.micro {
           contents: "Shown",
-          font-size: n.typeSize.micro,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.micro,
-          align: .center,
-          vertical-align: .center
+          align: .center
         }
       }
     }
@@ -406,26 +357,12 @@ export subscriptionsPopover = frame {
     padding: [0px, 8px],
     children: [merged, freshness],
 
-    merged = text {
-      fill: c.ink.secondary,
-      contents: "4 accounts on 3 hosts",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+    merged = text : t.microTabular {
+      contents: "4 accounts on 3 hosts"
     }
 
-    freshness = text {
-      fill: c.ink.secondary,
-      contents: "Updated 1m ago",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+    freshness = text : t.microTabular {
+      contents: "Updated 1m ago"
     }
   }
 
@@ -834,14 +771,9 @@ export subscriptionsPopover = frame {
     padding: [0px, 8px],
     children: message,
 
-    message = text {
+    message = text : t.caption {
       fill: c.accent.error,
-      contents: "Refresh failed",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+      contents: "Refresh failed"
     }
   }
 
@@ -866,15 +798,8 @@ export subscriptionsPopover = frame {
       layout: {stack: {align-items: .center, item-gap: 8px}},
       children: lbl,
 
-      lbl = text {
-        fill: c.ink.secondary,
-        contents: "Show in Notch",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        font-features: .tabular-figures,
-        vertical-align: .center
+      lbl = text : t.captionTabular {
+        contents: "Show in Notch"
       }
     }
 
@@ -1187,38 +1112,20 @@ export usageTooltip = frame {
       contents: codexIcon
     }
 
-    name = text {
+    name = text : t.captionMedium {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.primary,
-      contents: "Codex Pro",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+      contents: "Codex Pro"
     }
 
-    percent = text {
+    percent = text : t.captionTabular {
       fill: c.accent.quota-warn-ink,
       contents: "84%",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Semibold",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      font-style: "Semibold"
     }
   }
 
-  window = text {
-    fill: c.ink.secondary,
-    contents: "5h · resets 32m",
-    font-size: n.typeSize.micro,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.micro,
-    font-features: .tabular-figures,
-    vertical-align: .center
+  window = text : t.microTabular {
+    contents: "5h · resets 32m"
   }
 
   rule = frame : menus.panelRule {
@@ -1245,27 +1152,13 @@ export usageTooltip = frame {
       contents: serverIcon
     }
 
-    host = text {
+    host = text : t.microTabular {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.secondary,
-      contents: "lab-1",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      contents: "lab-1"
     }
 
-    seen = text {
-      fill: c.ink.secondary,
-      contents: "1m ago",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+    seen = text : t.microTabular {
+      contents: "1m ago"
     }
   }
 
@@ -1289,27 +1182,13 @@ export usageTooltip = frame {
       contents: serverIcon
     }
 
-    host = text {
+    host = text : t.microTabular {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.secondary,
-      contents: "gpu-01",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      contents: "gpu-01"
     }
 
-    seen = text {
-      fill: c.ink.secondary,
-      contents: "4m ago",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+    seen = text : t.microTabular {
+      contents: "4m ago"
     }
   }
 }

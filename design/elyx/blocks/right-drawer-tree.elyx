@@ -21,6 +21,7 @@ import "resources/assets/check.svg" as doneIcon
 import "resources/assets/alert-circle.svg" as alertIcon
 import "resources/assets/pointer.svg" as handIcon
 import "controls/menu.elyx" as menus
+import "controls/text.elyx" as t
 
 // No disclosure arrows. The folder shape says open or closed, 12 pt of indent says depth,
 // and the whole row is the target. Every row is 24 pt, folder or file.
@@ -50,28 +51,18 @@ export treeFile = frame {
 
   ico = asset : kinds.fileIcon {}
 
-  name = text {
+  name = text : t.caption {
     meta: {lineLimit: 1, truncation: "middle"},
-    fill: c.ink.secondary,
-    contents: "notes.txt",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+    contents: "notes.txt"
   }
 
   // The letter carries the color. The name stays neutral.
-  gitFlag = text {
+  gitFlag = text : t.micro {
     meta: {label: "Modified"},
     display: .none,
     fill: files.gitMark.modified,
     contents: "M",
-    font-size: n.typeSize.micro,
-    font-family: f.family.ui,
-    font-style: "Semibold",
-    line-height: n.lineHeight.micro,
-    vertical-align: .center
+    font-style: "Semibold"
   }
 
   cloudDot = asset {
@@ -197,25 +188,13 @@ export rightDrawerFiles = frame {
         contents: laptop
       }
 
-      rootName = text {
-        fill: c.ink.primary,
-        contents: "Forcas",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+      rootName = text : t.labelMedium {
+        contents: "Forcas"
       }
 
-      rootDetail = text {
+      rootDetail = text : t.caption {
         meta: {holds: "branch, or the host when remote"},
-        fill: c.ink.secondary,
-        contents: "main",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "main"
       }
     }
 
@@ -237,14 +216,9 @@ export rightDrawerFiles = frame {
         contents: magnifier
       }
 
-      query = text {
+      query = text : t.caption {
         fill: c.ink.primary,
-        contents: "file",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "file"
       }
     }
 
@@ -751,25 +725,14 @@ treeMatch = frame {
   padding: [0px, 8px],
   children: [ico, name, folder],
 
-  name = text {
+  name = text : t.caption {
     fill: c.ink.primary,
-    contents: "FilePreview.swift",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+    contents: "FilePreview.swift"
   }
 
-  folder = text {
+  folder = text : t.micro {
     meta: {truncation: "head"},
-    fill: c.ink.secondary,
-    contents: "Companion",
-    font-size: n.typeSize.micro,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.micro,
-    vertical-align: .center
+    contents: "Companion"
   }
 
   ico = asset : kinds.fileIconSwift {}
@@ -805,14 +768,9 @@ export rightDrawerFilesError = frame : rightDrawerFiles {
     padding: [0px, 8px, 0px, 16px],
     children: [message, retry],
 
-    message = text {
+    message = text : t.caption {
       fill: c.accent.error,
-      contents: "Couldn’t refresh files",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+      contents: "Couldn’t refresh files"
     }
 
     retry = frame : buttons.iconButton {
@@ -1234,26 +1192,14 @@ export transferRow = frame {
       },
       children: [name, percent],
 
-      name = text {
+      name = text : t.caption {
         meta: {lineLimit: 1, truncation: "middle"},
         fill: c.ink.primary,
-        contents: "architecture.pdf",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "architecture.pdf"
       }
 
-      percent = text {
-        fill: c.ink.secondary,
-        contents: "72%",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        font-features: .tabular-figures,
-        vertical-align: .center
+      percent = text : t.microTabular {
+        contents: "72%"
       }
     }
 
@@ -1280,15 +1226,9 @@ export transferRow = frame {
         }
       }
 
-      note = text {
+      note = text : t.captionMedium {
         display: .none,
-        fill: c.ink.primary,
-        contents: "Reveal in Finder",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "Reveal in Finder"
       }
     }
   }
@@ -1453,14 +1393,8 @@ dropHint = frame {
     contents: uploadToIcon
   }
 
-  label = text {
-    fill: c.ink.primary,
-    contents: "Upload to Docs",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+  label = text : t.captionMedium {
+    contents: "Upload to Docs"
   }
 }
 

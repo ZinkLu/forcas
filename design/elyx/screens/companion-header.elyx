@@ -10,37 +10,33 @@ export companionChatSwitcher = frame : main.companionMain {
   meta: {click: "title segment"},
   left: 320px,
   top: 80px,
-  overrides: [insert(switcher, after = main.companionMain.sheetInsetWrapper)],
+  overrides: [insert(switcher, after = main.companionMain.paper)],
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      @with-variant(headers.sheetHeaderBotSessionsOpen)
-      sheetTopBar {}
-    }
+  paper {
+    @with-variant(headers.sheetHeaderBotSessionsOpen)
+    sheetTopBar {}
   }
 
   leftSidebar {
     navScroll {
-      botsList {
-        botForcass {
-          chatsRailWrap {
-            chatsRail {
-              overrides: [
-                insert(
-                  access,
-                  after = sidebarBlock.sidebarBots.navScroll.botsList.botForcass.chatsRailWrap.chatsRail.chat1
-                ),
-                insert(
-                  notes,
-                  after = sidebarBlock.sidebarBots.navScroll.botsList.botForcass.chatsRailWrap.chatsRail.chat2
-                )
-              ]
-            }
+      botForcass {
+        chatsRailWrap {
+          chatsRail {
+            overrides: [
+              insert(
+                access,
+                after = sidebarBlock.sidebarBots.navScroll.botForcass.chatsRailWrap.chatsRail.chat1
+              ),
+              insert(
+                notes,
+                after = sidebarBlock.sidebarBots.navScroll.botForcass.chatsRailWrap.chatsRail.chat2
+              )
+            ]
           }
-
-          @with-variant(rows.sidebarRowNeedsYou)
-          botRow {}
         }
+
+        @with-variant(rows.sidebarRowNeedsYou)
+        botRow {}
       }
     }
   }
@@ -89,13 +85,11 @@ export companionMoreMenu = frame : main.companionMain {
   meta: {click: "More", shortcuts: "⇧⌘L, ⌘W"},
   left: 1520px,
   top: 80px,
-  overrides: [insert(menu, after = main.companionMain.sheetInsetWrapper)],
+  overrides: [insert(menu, after = main.companionMain.paper)],
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      @with-variant(headers.sheetHeaderBotMenuOpen)
-      sheetTopBar {}
-    }
+  paper {
+    @with-variant(headers.sheetHeaderBotMenuOpen)
+    sheetTopBar {}
   }
 
   menu = frame : headers.chatMenuBot {
@@ -115,17 +109,15 @@ export companionChatClosed = frame : main.companionMainChat {
   },
   left: 2720px,
   top: 80px,
-  overrides: [insert(closed, after = main.companionMain.sheetInsetWrapper)],
+  overrides: [insert(closed, after = main.companionMain.paper)],
 
   leftSidebar {
     navScroll {
-      botsList {
-        botForcass {
-          chatsRailWrap {
-            chatsRail {
-              chat1 {
-                display: .none
-              }
+      botForcass {
+        chatsRailWrap {
+          chatsRail {
+            chat1 {
+              display: .none
             }
           }
         }
@@ -145,7 +137,7 @@ export companionChatMenu = frame : main.companionMain {
   doc: "Right-click a chat to start another chat or close this one. The Bot header offers only New Chat.",
   left: 320px,
   top: 896px,
-  overrides: [insert(rowMenu, after = main.companionMain.sheetInsetWrapper)],
+  overrides: [insert(rowMenu, after = main.companionMain.paper)],
 
   rowMenu = frame : sidebarBlock.botChatContext {
     left: 180px,

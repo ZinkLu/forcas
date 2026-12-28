@@ -13,6 +13,7 @@ import "resources/assets/server.svg" as serverIcon
 import "resources/assets/laptop.svg" as laptopIcon
 import "resources/assets/check.svg" as checkIcon
 import "controls/menu.elyx" as menus
+import "controls/text.elyx" as t
 
 @variants(
   portsChooseHost,
@@ -79,14 +80,9 @@ export portsPopover = frame {
         },
         children: [localPort, arrowIco, remotePort],
 
-        localPort = text {
-          fill: c.ink.primary,
+        localPort = text : t.captionMono {
           contents: ":4187",
-          font-size: n.typeSize.caption,
-          font-family: f.family.mono,
-          font-style: "Bold",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+          font-style: "Bold"
         }
 
         arrowIco = asset {
@@ -96,14 +92,8 @@ export portsPopover = frame {
           contents: arrowIcon
         }
 
-        remotePort = text {
-          fill: c.ink.secondary,
-          contents: "lab-1:4187",
-          font-size: n.typeSize.micro,
-          font-family: f.family.mono,
-          font-style: "Regular",
-          line-height: n.lineHeight.micro,
-          vertical-align: .center
+        remotePort = text : t.microMono {
+          contents: "lab-1:4187"
         }
       }
 
@@ -195,14 +185,9 @@ export portsPopover = frame {
         },
         children: [localPort, arrowIco, remotePort],
 
-        localPort = text {
-          fill: c.ink.primary,
+        localPort = text : t.captionMono {
           contents: ":3000",
-          font-size: n.typeSize.caption,
-          font-family: f.family.mono,
-          font-style: "Bold",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+          font-style: "Bold"
         }
 
         arrowIco = asset {
@@ -212,14 +197,8 @@ export portsPopover = frame {
           contents: arrowIcon
         }
 
-        remotePort = text {
-          fill: c.ink.secondary,
-          contents: "gpu-01:3000",
-          font-size: n.typeSize.micro,
-          font-family: f.family.mono,
-          font-style: "Regular",
-          line-height: n.lineHeight.micro,
-          vertical-align: .center
+        remotePort = text : t.microMono {
+          contents: "gpu-01:3000"
         }
       }
 
@@ -322,14 +301,9 @@ export portsPopover = frame {
         ignore-stack: .true
       }
 
-      txt = text {
+      txt = text : t.microMono {
         fill: c.ink.primary,
-        contents: "lab-1",
-        font-size: n.typeSize.micro,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+        contents: "lab-1"
       }
 
       chev = asset {
@@ -355,14 +329,9 @@ export portsPopover = frame {
         ignore-stack: .true
       }
 
-      txt = text {
+      txt = text : t.microMono {
         fill: c.ink.primary,
-        contents: "8080",
-        font-size: n.typeSize.micro,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+        contents: "8080"
       }
     }
 
@@ -389,14 +358,9 @@ export portsPopover = frame {
         ignore-stack: .true
       }
 
-      txt = text {
+      txt = text : t.microMono {
         fill: c.ink.tertiary,
-        contents: ":8080",
-        font-size: n.typeSize.micro,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+        contents: ":8080"
       }
     }
 
@@ -458,14 +422,9 @@ export portsPopover = frame {
         contents: laptopIcon
       }
 
-      label = text {
+      label = text : t.caption {
         fill: c.ink.primary,
-        contents: "Local",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "Local"
       }
     }
 
@@ -492,14 +451,8 @@ export portsPopover = frame {
         contents: serverIcon
       }
 
-      label = text {
-        fill: c.ink.primary,
-        contents: "lab-1",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+      label = text : t.captionMedium {
+        contents: "lab-1"
       }
 
       mark = asset {
@@ -531,29 +484,19 @@ export portsPopover = frame {
         contents: serverIcon
       }
 
-      label = text {
+      label = text : t.caption {
         fill: c.ink.primary,
-        contents: "gpu-01",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "gpu-01"
       }
     }
   }
 
-  issue = text {
+  issue = text : t.caption {
     width: 100%,
     max-height: 32px,
     display: .none,
     fill: c.accent.error,
-    contents: "Local port 4187 is in use",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+    contents: "Local port 4187 is in use"
   }
 }
 

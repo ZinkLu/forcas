@@ -153,13 +153,11 @@ export companionBotDirectory = frame : main.companionMain {
   top: 1712px,
   width: 1080px,
   layout.grid.columns: [240px, 1fr, 208px],
-  overrides: [insert(drawer, after = main.companionMain.sheetInsetWrapper)],
+  overrides: [insert(drawer, after = main.companionMain.paper)],
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      @with-variant(headers.sheetHeaderBotFilesOpen)
-      sheetTopBar {}
-    }
+  paper {
+    @with-variant(headers.sheetHeaderBotFilesOpen)
+    sheetTopBar {}
   }
 
   drawer = frame : trees.rightDrawerBotFiles {
@@ -175,7 +173,7 @@ export companionBotDirectoryFile = frame : companionBotDirectory {
   top: 1712px,
   overrides: [
     insert(document, after = main.companionMain.leftSidebar),
-    remove(main.companionMain.sheetInsetWrapper)
+    remove(main.companionMain.paper)
   ],
 
   @with-variant(trees.rightDrawerBotFilesSelected)

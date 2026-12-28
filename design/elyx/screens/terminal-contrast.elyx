@@ -13,6 +13,7 @@ import "screens/companion-workers.elyx" as workerScreens
 import "screens/companion-minimal.elyx" as minimal
 import "blocks/icon-rail.elyx" as rail
 import "blocks/terminal-follow.elyx" as terminals
+import "controls/text.elyx" as t
 
 // Acceptance boards for panels that float over the terminal, white Tango Light in the first row and the dark canvas
 // in the second. The panel fill is 94% opaque, so the terminal cannot shift the text. Each board names its own appearance.
@@ -22,7 +23,7 @@ export overTerminalLaunch = frame : overTerminalProjects {
   left: 320px,
   top: 80px,
   overrides: [
-    insert(create, after = minimal.minimalCompanionZen.sheetInsetWrapper),
+    insert(create, after = minimal.minimalCompanionZen.paper),
     remove(minimal.minimalCompanionHoverProjects.hoverPopupLevel2),
     remove(minimal.minimalCompanionHoverProjects.hoverPopupLevel1)
   ],
@@ -48,23 +49,17 @@ export overTerminalProjects = frame : minimal.minimalCompanionHoverProjects {
   left: 1380px,
   top: 80px,
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      overrides: [
-        insert(pty, after = minimal.minimalCompanionHoverProjects.projectTopBar),
-        remove(
-          minimal.minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.composerDock
-        ),
-        remove(
-          minimal.minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.conversationStream
-        )
-      ],
-      fill[0].color: c.terminal.bg,
-      layout.grid.rows: [44px, 1fr],
+  paper {
+    overrides: [
+      insert(pty, after = minimal.minimalCompanionHoverProjects.projectTopBar),
+      remove(minimal.minimalCompanionZen.paper.composerDock),
+      remove(minimal.minimalCompanionZen.paper.conversationStream)
+    ],
+    fill[0].color: c.terminal.bg,
+    layout.grid.rows: [44px, 1fr],
 
-      @with-variant(headers.sheetHeaderWorktreeTerminal)
-      projectTopBar {}
-    }
+    @with-variant(headers.sheetHeaderWorktreeTerminal)
+    projectTopBar {}
   }
 
   // The list selects the terminal shown behind it and keeps every status mark.
@@ -122,7 +117,7 @@ export overTerminalUsage = frame : minimal.minimalCompanionHoverTerm {
   left: 3500px,
   top: 80px,
   overrides: [
-    insert(tooltip, after = minimal.minimalCompanionZen.sheetInsetWrapper),
+    insert(tooltip, after = minimal.minimalCompanionZen.paper),
     remove(minimal.minimalCompanionHoverTerm.hoverPopupHost)
   ],
 
@@ -237,14 +232,9 @@ paletteCell = frame {
     corner-radius: l.radius.xs
   }
 
-  label = text {
+  label = text : t.captionMono {
     fill: c.terminal.ink,
-    contents: "Black",
-    font-size: n.typeSize.caption,
-    font-family: f.family.mono,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+    contents: "Black"
   }
 }
 
@@ -522,14 +512,9 @@ export terminalPalette = frame {
       padding: [0px, 4px],
       children: words,
 
-      words = text {
+      words = text : t.captionMono {
         fill: c.terminal.ink,
-        contents: "swift test",
-        font-size: n.typeSize.caption,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "swift test"
       }
     }
 
@@ -539,14 +524,9 @@ export terminalPalette = frame {
       padding: [0px, 4px],
       children: words,
 
-      words = text {
+      words = text : t.captionMono {
         fill: c.terminal.muted,
-        contents: "Building for debugging...",
-        font-size: n.typeSize.caption,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "Building for debugging..."
       }
     }
 
@@ -557,14 +537,9 @@ export terminalPalette = frame {
       padding: [0px, 4px],
       children: words,
 
-      words = text {
+      words = text : t.captionMono {
         fill: c.terminal.ink,
-        contents: "Package.swift",
-        font-size: n.typeSize.caption,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "Package.swift"
       }
     }
 
@@ -575,14 +550,9 @@ export terminalPalette = frame {
       padding: [0px, 4px],
       children: words,
 
-      words = text {
+      words = text : t.captionMono {
         fill: c.terminal.match-ink,
-        contents: "Passed",
-        font-size: n.typeSize.caption,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "Passed"
       }
     }
 
@@ -593,14 +563,9 @@ export terminalPalette = frame {
       padding: [0px, 4px],
       children: words,
 
-      words = text {
+      words = text : t.captionMono {
         fill: c.terminal.match-current-ink,
-        contents: "Passed",
-        font-size: n.typeSize.caption,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "Passed"
       }
     }
 
@@ -611,14 +576,9 @@ export terminalPalette = frame {
       padding: [0px, 4px],
       children: words,
 
-      words = text {
+      words = text : t.captionMono {
         fill: c.terminal.cursor-ink,
-        contents: "$",
-        font-size: n.typeSize.caption,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "$"
       }
     }
   }

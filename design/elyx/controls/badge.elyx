@@ -8,6 +8,7 @@ import "resources/assets/codex.svg" as codexIcon
 import "resources/assets/antigravity.svg" as antigravityIcon
 import "resources/assets/bot.svg" as botIcon
 import "controls/glass.elyx" as glass
+import "controls/text.elyx" as t
 
 // Counts, hosts, usage and shortcuts share a 16 pt label with 10 pt figures.
 export metaChip = frame {
@@ -24,15 +25,10 @@ export metaChip = frame {
   padding: [0px, 8px],
   children: label,
 
-  label = text {
+  label = text : t.microMono {
     fill: colorTokens.ink.on-glass,
     contents: "local · main",
-    font-size: numTokens.typeSize.micro,
-    font-family: fontTokens.family.mono,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.micro,
-    align: .center,
-    vertical-align: .center
+    align: .center
   }
 }
 
@@ -48,16 +44,10 @@ export kbdChip = frame {
   padding: [0px, 4px],
   children: keyLabel,
 
-  keyLabel = text {
+  keyLabel = text : t.microMediumTabular {
     fill: colorTokens.ink.on-glass,
     contents: "⌘K",
-    font-size: numTokens.typeSize.micro,
-    font-family: fontTokens.family.ui,
-    font-style: "Medium",
-    line-height: numTokens.lineHeight.micro,
-    font-features: .tabular-figures,
-    align: .center,
-    vertical-align: .center
+    align: .center
   }
 }
 
@@ -87,16 +77,10 @@ export usageItem = frame {
     contents: claudeIcon
   }
 
-  percent = text {
-    fill: colorTokens.ink.secondary,
+  percent = text : t.microMediumTabular {
     contents: "68",
-    font-size: numTokens.typeSize.micro,
-    font-family: fontTokens.family.ui,
-    font-style: "Medium",
     line-height: 1.2,
-    font-features: .tabular-figures,
-    align: .center,
-    vertical-align: .center
+    align: .center
   }
 }
 

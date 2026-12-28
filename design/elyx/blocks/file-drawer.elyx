@@ -21,6 +21,7 @@ import "resources/assets/file-video.svg" as fileVideoIcon
 import "resources/assets/file-audio.svg" as fileAudioIcon
 import "resources/assets/play.svg" as play
 import "resources/assets/orca-mark.svg" as logo
+import "controls/text.elyx" as t
 
 // Wait 140ms before showing. The 35% segment crosses the track in 1.1s.
 // With Reduce Motion it rests at the center.
@@ -94,15 +95,9 @@ fileHeader = frame {
       contents: fileTextIcon
     }
 
-    fileName = text {
+    fileName = text : t.labelMedium {
       meta: {lineLimit: 1, truncation: "middle"},
-      fill: colorTokens.ink.primary,
-      contents: "WorkspaceDocument…IntegrationTests.swift",
-      font-size: numTokens.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: numTokens.lineHeight.label,
-      vertical-align: .center
+      contents: "WorkspaceDocument…IntegrationTests.swift"
     }
   }
 
@@ -193,14 +188,8 @@ export editorStatus = frame {
   padding: [0px, 16px],
   children: [leftMeta, saveState, rightMeta],
 
-  leftMeta = text {
-    fill: colorTokens.ink.secondary,
-    contents: "Swift · UTF-8",
-    font-size: numTokens.typeSize.micro,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.micro,
-    vertical-align: .center
+  leftMeta = text : t.micro {
+    contents: "Swift · UTF-8"
   }
 
   saveState = frame {
@@ -209,15 +198,9 @@ export editorStatus = frame {
     layout: {stack: {align-items: .center, item-gap: 8px}},
     children: [feedback, saveBtn],
 
-    feedback = text {
+    feedback = text : t.micro {
       display: .none,
-      fill: colorTokens.ink.secondary,
-      contents: "Saving…",
-      font-size: numTokens.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: numTokens.lineHeight.micro,
-      vertical-align: .center
+      contents: "Saving…"
     }
 
     saveBtn = frame {
@@ -239,28 +222,15 @@ export editorStatus = frame {
         type: .ellipse
       }
 
-      key = text {
-        fill: colorTokens.ink.secondary,
+      key = text : t.micro {
         contents: "⌘S",
-        font-size: numTokens.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: numTokens.lineHeight.micro,
-        align: .center,
-        vertical-align: .center
+        align: .center
       }
     }
   }
 
-  rightMeta = text {
-    fill: colorTokens.ink.secondary,
-    contents: "Ln 14, Col 22",
-    font-size: numTokens.typeSize.micro,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.micro,
-    font-features: .tabular-figures,
-    vertical-align: .center
+  rightMeta = text : t.microTabular {
+    contents: "Ln 14, Col 22"
   }
 }
 
@@ -334,16 +304,11 @@ export editorLine = frame {
   padding: [0px, 12px, 0px, 4px],
   children: [n, g, c],
 
-  n = text {
+  n = text : t.captionMono {
     width: 20px,
     fill: colorTokens.syntax.gutter,
     contents: "1",
-    font-size: numTokens.typeSize.caption,
-    font-family: f.family.mono,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.caption,
-    align: .right,
-    vertical-align: .center
+    align: .right
   }
 
   g = frame {
@@ -910,17 +875,11 @@ export previewZoomControls = frame {
       }
     }
 
-    pageTxt = text {
+    pageTxt = text : t.captionTabular {
       width: 40px,
       fill: colorTokens.ink.primary,
       contents: "1 / 4",
-      font-size: numTokens.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: numTokens.lineHeight.caption,
-      font-features: .tabular-figures,
-      align: .center,
-      vertical-align: .center
+      align: .center
     }
 
     next = frame : buttons.iconButton {
@@ -934,18 +893,11 @@ export previewZoomControls = frame {
     }
   }
 
-  dimensions = text {
+  dimensions = text : t.microTabular {
     width: 72px,
     display: .none,
-    fill: colorTokens.ink.secondary,
     contents: "384 × 384",
-    font-size: numTokens.typeSize.micro,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.micro,
-    font-features: .tabular-figures,
-    align: .center,
-    vertical-align: .center
+    align: .center
   }
 
   sep1 = frame {
@@ -976,19 +928,12 @@ export previewZoomControls = frame {
       }
     }
 
-    zoomTxt = text {
+    zoomTxt = text : t.captionTabular {
       meta: {label: "Reset Zoom"},
       width: 40px,
       height: 24px,
-      fill: colorTokens.ink.secondary,
       contents: "100%",
-      font-size: numTokens.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: numTokens.lineHeight.caption,
-      font-features: .tabular-figures,
-      align: .center,
-      vertical-align: .center
+      align: .center
     }
 
     plusBtn = frame : buttons.iconButton {
@@ -1015,17 +960,10 @@ export previewZoomControls = frame {
     }
   }
 
-  sizeTxt = text {
+  sizeTxt = text : t.microTabular {
     width: 44px,
-    fill: colorTokens.ink.secondary,
     contents: "428 KB",
-    font-size: numTokens.typeSize.micro,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.micro,
-    font-features: .tabular-figures,
-    align: .right,
-    vertical-align: .center
+    align: .right
   }
 }
 
@@ -1144,16 +1082,11 @@ export centerMediaPreview = frame {
           bullet3
         ],
 
-        docEyebrow = text {
+        docEyebrow = text : t.microMono {
           left: 28px,
           top: 24px,
           fill: rgb(12.1569%, 12.1569%, 12.1569%),
-          contents: "FORCAS V2 · SYSTEM ARCHITECTURE",
-          font-size: numTokens.typeSize.micro,
-          font-family: f.family.mono,
-          font-style: "Regular",
-          line-height: numTokens.lineHeight.micro,
-          vertical-align: .center
+          contents: "FORCAS V2 · SYSTEM ARCHITECTURE"
         }
 
         docTitle = text {
@@ -1168,16 +1101,11 @@ export centerMediaPreview = frame {
           vertical-align: .center
         }
 
-        docLead = text {
+        docLead = text : t.caption {
           left: 28px,
           top: 84px,
           fill: rgb(32.1569%, 36.0784%, 43.1373%),
-          contents: "Text opens in the offline editor. Media is cached on the Mac\nand displayed with native controls.",
-          font-size: numTokens.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: numTokens.lineHeight.caption,
-          vertical-align: .center
+          contents: "Text opens in the offline editor. Media is cached on the Mac\nand displayed with native controls."
         }
 
         diagramBox = frame {
@@ -1224,26 +1152,17 @@ export centerMediaPreview = frame {
               contents: serverIcon
             }
 
-            t1 = text {
+            t1 = text : t.microMono {
               fill: rgb(12.1569%, 12.1569%, 12.1569%),
               contents: "lab-1 (SSH)",
-              font-size: numTokens.typeSize.micro,
-              font-family: f.family.mono,
               font-style: "Bold",
-              line-height: numTokens.lineHeight.micro,
-              align: .center,
-              vertical-align: .center
+              align: .center
             }
 
-            t2 = text {
+            t2 = text : t.microMono {
               fill: rgb(32.1569%, 36.0784%, 43.1373%),
               contents: "Git status",
-              font-size: numTokens.typeSize.micro,
-              font-family: f.family.mono,
-              font-style: "Regular",
-              line-height: numTokens.lineHeight.micro,
-              align: .center,
-              vertical-align: .center
+              align: .center
             }
           }
 
@@ -1273,26 +1192,17 @@ export centerMediaPreview = frame {
               contents: laptopIcon
             }
 
-            t1 = text {
+            t1 = text : t.microMono {
               fill: rgb(12.1569%, 12.1569%, 12.1569%),
               contents: "Local cache",
-              font-size: numTokens.typeSize.micro,
-              font-family: f.family.mono,
               font-style: "Bold",
-              line-height: numTokens.lineHeight.micro,
-              align: .center,
-              vertical-align: .center
+              align: .center
             }
 
-            t2 = text {
+            t2 = text : t.microMono {
               fill: rgb(32.1569%, 36.0784%, 43.1373%),
               contents: "PDFKit / AVKit",
-              font-size: numTokens.typeSize.micro,
-              font-family: f.family.mono,
-              font-style: "Regular",
-              line-height: numTokens.lineHeight.micro,
-              align: .center,
-              vertical-align: .center
+              align: .center
             }
           }
 
@@ -1308,40 +1218,25 @@ export centerMediaPreview = frame {
           }
         }
 
-        bullet1 = text {
+        bullet1 = text : t.micro {
           left: 28px,
           top: 296px,
           fill: rgb(32.1569%, 36.0784%, 43.1373%),
-          contents: "•  File status is shown in the project tree.",
-          font-size: numTokens.typeSize.micro,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: numTokens.lineHeight.micro,
-          vertical-align: .center
+          contents: "•  File status is shown in the project tree."
         }
 
-        bullet2 = text {
+        bullet2 = text : t.micro {
           left: 28px,
           top: 320px,
           fill: rgb(32.1569%, 36.0784%, 43.1373%),
-          contents: "•  Cached files are keyed by host, path and revision.",
-          font-size: numTokens.typeSize.micro,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: numTokens.lineHeight.micro,
-          vertical-align: .center
+          contents: "•  Cached files are keyed by host, path and revision."
         }
 
-        bullet3 = text {
+        bullet3 = text : t.micro {
           left: 28px,
           top: 344px,
           fill: rgb(32.1569%, 36.0784%, 43.1373%),
-          contents: "•  The viewer reads the local copy after transfer.",
-          font-size: numTokens.typeSize.micro,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: numTokens.lineHeight.micro,
-          vertical-align: .center
+          contents: "•  The viewer reads the local copy after transfer."
         }
       }
     }
@@ -1463,15 +1358,8 @@ inlinePlayback = frame {
     }
   }
 
-  elapsed = text {
-    fill: colorTokens.ink.secondary,
-    contents: "0:12",
-    font-size: numTokens.typeSize.micro,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.micro,
-    font-features: .tabular-figures,
-    vertical-align: .center
+  elapsed = text : t.microTabular {
+    contents: "0:12"
   }
 
   timeline = frame {
@@ -1491,15 +1379,8 @@ inlinePlayback = frame {
     }
   }
 
-  duration = text {
-    fill: colorTokens.ink.secondary,
-    contents: "0:38",
-    font-size: numTokens.typeSize.micro,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.micro,
-    font-features: .tabular-figures,
-    vertical-align: .center
+  duration = text : t.microTabular {
+    contents: "0:38"
   }
 }
 
@@ -1754,25 +1635,12 @@ export defaultAppCard = frame {
       layout: {stack: {direction: .column, item-gap: 4px}},
       children: [fileName, fileSize],
 
-      fileName = text {
-        fill: colorTokens.ink.primary,
-        contents: "build.zip",
-        font-size: numTokens.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: numTokens.lineHeight.label,
-        vertical-align: .center
+      fileName = text : t.labelMedium {
+        contents: "build.zip"
       }
 
-      fileSize = text {
-        fill: colorTokens.ink.secondary,
-        contents: "2 KB",
-        font-size: numTokens.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: numTokens.lineHeight.micro,
-        font-features: .tabular-figures,
-        vertical-align: .center
+      fileSize = text : t.microTabular {
+        contents: "2 KB"
       }
     }
   }
@@ -1795,15 +1663,10 @@ export defaultAppCard = frame {
       contents: openIcon
     }
 
-    label = text {
+    label = text : t.captionMedium {
       fill: colorTokens.ink.secondary,
       contents: "Open in Default App",
-      font-size: numTokens.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: numTokens.lineHeight.caption,
-      align: .center,
-      vertical-align: .center
+      align: .center
     }
 
     loading = frame : fileLoadingBar {
@@ -1815,16 +1678,10 @@ export defaultAppCard = frame {
     }
   }
 
-  issue = text {
+  issue = text : t.caption {
     display: .none,
-    fill: colorTokens.ink.secondary,
     contents: "Couldn’t open this file",
-    font-size: numTokens.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.caption,
-    align: .center,
-    vertical-align: .center
+    align: .center
   }
 }
 

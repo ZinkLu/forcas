@@ -8,6 +8,7 @@ import "resources/assets/port-globe.svg" as globe
 import "resources/assets/panel-right.svg" as panelRight
 import "resources/assets/more-dots.svg" as more
 import "resources/assets/arrow-left.svg" as back
+import "controls/text.elyx" as t
 
 // The 44 pt header holds one glass capsule on each side. Capsules are 28 pt high.
 // Segments inside are 24 pt, with 12 pt glyphs and 12 pt type. Only a segment reacts to the pointer.
@@ -35,15 +36,8 @@ export headerCount = frame {
     contents: layers
   }
 
-  value = text {
-    fill: c.ink.primary,
-    contents: "3",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.label,
-    font-features: .tabular-figures,
-    vertical-align: .center
+  value = text : t.labelMediumTabular {
+    contents: "3"
   }
 }
 
@@ -213,13 +207,7 @@ export headerBack = frame {
     contents: back
   }
 
-  label = text {
-    fill: c.ink.primary,
-    contents: "Back",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
+  label = text : t.labelMedium {
+    contents: "Back"
   }
 }

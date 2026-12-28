@@ -49,6 +49,7 @@ import "resources/mascots/f1-security.png" as f1Security
 import "resources/assets/hanger.svg" as hangerIcon
 import "resources/assets/plus.svg" as plusIcon
 import "controls/glass.elyx" as glass
+import "controls/text.elyx" as t
 
 // BotAvatarDialog.swift#mascots. OrcaBotMascot.choices in product order, with 40 pt hit areas.
 mascotCell = frame {
@@ -96,14 +97,9 @@ avatarAction = frame {
     contents: photoIcon
   }
 
-  label = text {
-    fill: c.ink.secondary,
+  label = text : t.caption {
     contents: "Choose File…",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Semibold",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+    font-style: "Semibold"
   }
 }
 
@@ -446,25 +442,14 @@ export avatarColorPopover = frame {
       padding: [0px, 6px],
       children: val,
 
-      val = text {
+      val = text : t.microMono {
         fill: c.ink.primary,
-        contents: "#5B6EE1",
-        font-size: n.typeSize.micro,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+        contents: "#5B6EE1"
       }
     }
 
-    resetBtn = text {
-      fill: c.ink.secondary,
-      contents: "Reset",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.micro,
-      vertical-align: .center
+    resetBtn = text : t.microMedium {
+      contents: "Reset"
     }
   }
 }
@@ -498,15 +483,10 @@ outfitOption = frame {
     }
   }
 
-  label = text {
+  label = text : t.captionMedium {
     fill: c.ink.secondary,
     contents: "No outfit",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.caption,
-    align: .center,
-    vertical-align: .center
+    align: .center
   }
 }
 
@@ -858,29 +838,19 @@ export chooseAvatar = frame : add.createBotModal {
           display: .none
         }
 
-        worn = text {
+        worn = text : t.caption {
           display: .none,
-          fill: c.ink.secondary,
-          contents: "No outfit",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption
+          contents: "No outfit"
         }
 
         nameRow = frame {
           layout: {stack: {align-items: .center, item-gap: 8px}},
           children: [name, host],
 
-          name = text {
+          name = text : t.label {
             meta: {lineLimit: 1, truncation: "middle"},
-            fill: c.ink.primary,
             contents: "New Bot",
-            font-size: n.typeSize.label,
-            font-family: f.family.ui,
-            font-style: "Semibold",
-            line-height: n.lineHeight.label,
-            vertical-align: .center
+            font-style: "Semibold"
           }
 
           host = frame : add.hostTag {
@@ -1221,15 +1191,10 @@ export chooseAvatar = frame : add.createBotModal {
       }
     }
 
-    signIn = text {
+    signIn = text : t.caption {
       width: 100%,
       display: .none,
-      fill: c.ink.secondary,
-      contents: "Sign in to Codex to generate avatars.",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption
+      contents: "Sign in to Codex to generate avatars."
     }
   }
 }

@@ -22,18 +22,16 @@ staged = frame : harnessScreens.companionHarnessStaged {
   top: 80px,
   connections: [{target: confirm, label: "In a Main Chat"}],
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      composerDock {
-        draft {
-          inputBox {
-            toolbarRow {
-              rightTools {
-                sendBtn {
-                  connections: [
-                    {target: switched, label: "Send", route: [{x: -243px}]}
-                  ]
-                }
+  paper {
+    composerDock {
+      draft {
+        inputBox {
+          toolbarRow {
+            rightTools {
+              sendBtn {
+                connections: [
+                  {target: switched, label: "Send", route: [{x: -243px}]}
+                ]
               }
             }
           }

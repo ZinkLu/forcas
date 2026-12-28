@@ -18,6 +18,7 @@ import "resources/assets/branch.svg" as branchIcon
 import "resources/assets/chevron-right.svg" as chevronRightIcon
 import "resources/assets/chevron-down.svg" as chevronDownIcon
 import "resources/assets/git-pr.svg" as gitPrIcon
+import "controls/text.elyx" as t
 
 @variants(
   botChatRowHover,
@@ -57,15 +58,9 @@ export botChatRow = frame {
     contents: chatIcon
   }
 
-  chatTitle = text {
+  chatTitle = text : t.caption {
     meta: {lineLimit: 1, truncation: "tail"},
-    fill: colorTokens.ink.secondary,
-    contents: "Critique of Forcas",
-    font-size: numTokens.typeSize.caption,
-    font-family: fontTokens.family.ui,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.caption,
-    vertical-align: .center
+    contents: "Critique of Forcas"
   }
 
   statusWrap = frame {
@@ -238,15 +233,9 @@ export projectSessionRow = frame {
     contents: termIcon
   }
 
-  sessionTitle = text {
+  sessionTitle = text : t.caption {
     meta: {lineLimit: 1, truncation: "tail"},
-    fill: colorTokens.ink.secondary,
-    contents: "zsh",
-    font-size: numTokens.typeSize.caption,
-    font-family: fontTokens.family.ui,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.caption,
-    vertical-align: .center
+    contents: "zsh"
   }
 
   statusWrap = frame {
@@ -456,15 +445,10 @@ export worktreeRailCap = frame {
     contents: repoIcon
   }
 
-  wtName = text {
+  wtName = text : t.captionMono {
     meta: {lineLimit: 1, truncation: "tail"},
     fill: colorTokens.ink.secondary,
-    contents: "main",
-    font-size: numTokens.typeSize.caption,
-    font-family: fontTokens.family.mono,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.caption,
-    vertical-align: .center
+    contents: "main"
   }
 
   trailingCluster = frame {
@@ -491,16 +475,11 @@ export worktreeRailCap = frame {
         contents: gitPrIcon
       }
 
-      prNum = text {
+      prNum = text : t.microMono {
         fill: colorTokens.ink.glass-caption,
         contents: "#42",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.mono,
-        font-style: "Regular",
-        line-height: numTokens.lineHeight.micro,
         font-features: .tabular-figures,
-        align: .center,
-        vertical-align: .center
+        align: .center
       }
     }
 
@@ -522,28 +501,17 @@ export worktreeRailCap = frame {
         contents: laptopIcon
       }
 
-      hostName = text {
+      hostName = text : t.micro {
         fill: colorTokens.ink.glass-caption,
         contents: "Local",
-        font-size: numTokens.typeSize.micro,
-        font-family: fontTokens.family.ui,
-        font-style: "Regular",
-        line-height: numTokens.lineHeight.micro,
-        align: .center,
-        vertical-align: .center
+        align: .center
       }
     }
 
-    countText = text {
+    countText = text : t.microTabular {
       display: .none,
       fill: colorTokens.ink.glass-caption,
-      contents: "2",
-      font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.ui,
-      font-style: "Regular",
-      line-height: numTokens.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      contents: "2"
     }
 
     statusDot = frame : dots.statusDotNeedsYou {
@@ -755,15 +723,9 @@ export worktreeIdleToggle = frame {
     contents: chevronRightIcon
   }
 
-  lbl = text {
+  lbl = text : t.microTabular {
     fill: colorTokens.ink.tertiary,
-    contents: "2 idle",
-    font-size: numTokens.typeSize.micro,
-    font-family: fontTokens.family.ui,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.micro,
-    font-features: .tabular-figures,
-    vertical-align: .center
+    contents: "2 idle"
   }
 }
 

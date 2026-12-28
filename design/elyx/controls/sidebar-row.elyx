@@ -11,6 +11,7 @@ import "resources/assets/plus.svg" as plusIcon
 import "resources/assets/server.svg" as serverIcon
 import "controls/glass.elyx" as glass
 import "controls/badge.elyx" as badges
+import "controls/text.elyx" as t
 
 // Level 1 rows share a 20 pt avatar, a 12 pt title and 24 pt action slots.
 // Bot avatars open Main Chat in place, preserving disclosure. Name, padding and chevron
@@ -66,15 +67,9 @@ export sidebarRow = frame {
     }
   }
 
-  titleText = text {
+  titleText = text : t.label {
     meta: {lineLimit: 1, truncation: "tail"},
-    fill: colorTokens.ink.primary,
-    contents: "forcass",
-    font-size: numTokens.typeSize.label,
-    font-family: fontTokens.family.ui,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.label,
-    vertical-align: .center
+    contents: "forcass"
   }
 
   disclosureChevron = asset {
@@ -295,15 +290,10 @@ export sidebarRowHover = frame : sidebarRow {
     display: .visible
   }
 
-  hostHint = text {
+  hostHint = text : t.microMono {
     fill: colorTokens.ink.glass-caption,
     contents: "lab-1",
-    font-size: numTokens.typeSize.micro,
-    font-family: fontTokens.family.mono,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.micro,
-    align: .center,
-    vertical-align: .center
+    align: .center
   }
 }
 
@@ -434,15 +424,9 @@ export projectRow = frame {
     }
   }
 
-  titleText = text {
+  titleText = text : t.label {
     meta: {lineLimit: 1, truncation: "tail"},
-    fill: colorTokens.ink.primary,
-    contents: "Forcas",
-    font-size: numTokens.typeSize.label,
-    font-family: fontTokens.family.ui,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.label,
-    vertical-align: .center
+    contents: "Forcas"
   }
 
   trailingSlot = frame {
@@ -452,17 +436,11 @@ export projectRow = frame {
     children: [unread, wtCount, newTaskBtn],
 
     // A bare figure. The worktree groups below already explain what it counts.
-    wtCount = text {
+    wtCount = text : t.microTabular {
       meta: {accessibilityLabel: "2 worktrees"},
       fill: colorTokens.ink.glass-caption,
       contents: "2",
-      font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.ui,
-      font-style: "Regular",
-      line-height: numTokens.lineHeight.micro,
-      font-features: .tabular-figures,
-      align: .right,
-      vertical-align: .center
+      align: .right
     }
 
     unread = frame : badges.railBadgeUnread {
@@ -625,15 +603,9 @@ export hostRow = frame {
     }
   }
 
-  titleText = text {
+  titleText = text : t.label {
     meta: {lineLimit: 1, truncation: "tail"},
-    fill: colorTokens.ink.primary,
-    contents: "lab-1",
-    font-size: numTokens.typeSize.label,
-    font-family: fontTokens.family.ui,
-    font-style: "Regular",
-    line-height: numTokens.lineHeight.label,
-    vertical-align: .center
+    contents: "lab-1"
   }
 
   trailingSlot = frame {

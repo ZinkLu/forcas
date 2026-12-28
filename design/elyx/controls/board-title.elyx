@@ -2,6 +2,7 @@ import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
+import "controls/text.elyx" as t
 
 // Heads one group on a kit or library board. The words belong to the board and never ship in the app.
 export boardTitle = frame {
@@ -29,14 +30,7 @@ export boardTitle = frame {
     vertical-align: .center
   }
 
-  detail = text {
-    fill: c.ink.secondary,
-    contents: "Stacks into one strip",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    font-features: .tabular-figures,
-    vertical-align: .center
+  detail = text : t.captionTabular {
+    contents: "Stacks into one strip"
   }
 }

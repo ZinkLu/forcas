@@ -15,6 +15,7 @@ import "resources/assets/goose.svg" as gooseIcon
 import "resources/assets/opencode.svg" as opencodeIcon
 import "resources/assets/plug.svg" as plugIcon
 import "controls/menu.elyx" as menus
+import "controls/text.elyx" as t
 
 // One Composer control names the Agent, model and effort of the next message.
 // The Agent glyph is the official ACP registry artwork in one ink. The model truncates before the effort does.
@@ -68,15 +69,9 @@ export harnessControl = frame {
     }
   }
 
-  words = text {
+  words = text : t.captionMedium {
     meta: {lineLimit: 1, truncation: "tail"},
-    fill: c.ink.primary,
-    contents: "GPT-5 · High",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+    contents: "GPT-5 · High"
   }
 
   chev = asset {
@@ -168,14 +163,8 @@ effortLevel = frame {
     filter[0].visible: .false
   }
 
-  txt = text {
-    fill: c.ink.secondary,
-    contents: "Low",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+  txt = text : t.caption {
+    contents: "Low"
   }
 }
 
@@ -409,14 +398,8 @@ export harnessMenu = frame {
         padding: [0px, 8px],
         children: lbl,
 
-        lbl = text {
-          fill: c.ink.secondary,
-          contents: "Effort",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+        lbl = text : t.caption {
+          contents: "Effort"
         }
       }
 
@@ -490,14 +473,9 @@ export harnessMenu = frame {
       padding: [0px, 8px],
       children: [lbl, toggle],
 
-      lbl = text {
+      lbl = text : t.caption {
         fill: c.ink.primary,
-        contents: "Fast Mode",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "Fast Mode"
       }
 
       toggle = frame : fastSwitch {}
@@ -512,14 +490,8 @@ export harnessMenu = frame {
     padding: [0px, 8px],
     children: hint,
 
-    hint = text {
-      fill: c.ink.secondary,
-      contents: "Starts with your next message",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      vertical-align: .center
+    hint = text : t.micro {
+      contents: "Starts with your next message"
     }
   }
 }
@@ -852,26 +824,16 @@ export harnessConfirm = frame {
       }
     }
 
-    title = text {
+    title = text : t.body {
       width: 100%,
-      fill: c.ink.primary,
       contents: "Switch forcass to Claude?",
-      font-size: n.typeSize.body,
-      font-family: f.family.ui,
-      font-style: "Semibold",
-      line-height: 1.5385,
-      vertical-align: .center
+      font-style: "Semibold"
     }
 
-    detail = text {
+    detail = text : t.label {
       width: 100%,
       fill: c.ink.secondary,
-      contents: "Main Chat, new chats and automations will use Claude.",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+      contents: "Main Chat, new chats and automations will use Claude."
     }
   }
 

@@ -13,6 +13,7 @@ import "resources/assets/edit.svg" as pencil
 import "resources/assets/check.svg" as check
 import "resources/assets/x-close.svg" as cross
 import "resources/assets/chevron-down.svg" as opened
+import "controls/text.elyx" as t
 
 // One 36 pt choice. The whole row is the target and its number is the shortcut.
 @variants(decisionOptionHover, decisionOptionSelected)
@@ -49,24 +50,12 @@ export decisionOption = frame {
     layout: {stack: {align-items: .center, item-gap: 8px}},
     children: [label, detail],
 
-    label = text {
-      fill: c.ink.primary,
-      contents: "Scroll fix only",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+    label = text : t.labelMedium {
+      contents: "Scroll fix only"
     }
 
-    detail = text {
-      fill: c.ink.secondary,
-      contents: "48 tests pass",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    detail = text : t.caption {
+      contents: "48 tests pass"
     }
   }
 
@@ -83,14 +72,8 @@ export decisionOption = frame {
       padding: [0px, 8px],
       children: tag,
 
-      tag = text {
-        fill: c.ink.secondary,
-        contents: "Recommended",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+      tag = text : t.microMedium {
+        contents: "Recommended"
       }
     }
 
@@ -164,14 +147,9 @@ export decisionReply = frame {
     layout: {stack: {align-items: .center, item-gap: 1px}},
     children: [answer, caret],
 
-    answer = text {
+    answer = text : t.label {
       fill: c.ink.secondary,
-      contents: "Something else…",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+      contents: "Something else…"
     }
 
     caret = frame {
@@ -249,25 +227,12 @@ export decisionCard = frame {
         layout: {stack: {align-items: .center, item-gap: 8px}},
         children: [title, number],
 
-        title = text {
-          fill: c.ink.primary,
-          contents: "Ship the scroll fix",
-          font-size: n.typeSize.title,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: 1.4286,
-          vertical-align: .center
+        title = text : t.title {
+          contents: "Ship the scroll fix"
         }
 
-        number = text {
-          fill: c.ink.secondary,
-          contents: "#12",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          font-features: .tabular-figures,
-          vertical-align: .center
+        number = text : t.captionTabular {
+          contents: "#12"
         }
       }
 
@@ -278,27 +243,15 @@ export decisionCard = frame {
 
         dot = frame : dots.statusDotNeedsYou {}
 
-        label = text {
-          fill: c.ink.primary,
-          contents: "Needs You",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+        label = text : t.captionMedium {
+          contents: "Needs You"
         }
       }
     }
 
-    prompt = text {
+    prompt = text : t.body {
       width: 100%,
-      fill: c.ink.primary,
-      contents: "Which changes go out today?",
-      font-size: n.typeSize.body,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: 1.5385,
-      vertical-align: .center
+      contents: "Which changes go out today?"
     }
   }
 
@@ -388,15 +341,8 @@ export decisionCard = frame {
         display: .none
       }
 
-      words = text {
-        fill: c.ink.secondary,
-        contents: "",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        font-features: .tabular-figures,
-        vertical-align: .center
+      words = text : t.captionTabular {
+        contents: ""
       }
     }
 
@@ -452,6 +398,7 @@ export decisionCard = frame {
 }
 
 // Bot task item. It is answered here through bots.items.owner.show and bots.items.owner.comment.
+// A non-owner commented.question is actionable only until that specific question id is answered.
 @variants(taskItemChosen, taskItemMultiple, taskItemOlderHost)
 export taskItemCard = frame : decisionCard {
   doc: "A Bot asks through its task item. Nothing is chosen in advance, even with a recommendation. A number picks, Return submits. The Bot continues by itself once the answer arrives.",
@@ -797,35 +744,17 @@ export taskItemAnswered = frame {
     contents: check
   }
 
-  subject = text {
+  subject = text : t.label {
     fill: c.ink.secondary,
-    contents: "Ship the scroll fix",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
+    contents: "Ship the scroll fix"
   }
 
-  choice = text {
-    fill: c.ink.primary,
-    contents: "Scroll fix only",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
+  choice = text : t.labelMedium {
+    contents: "Scroll fix only"
   }
 
-  time = text {
-    fill: c.ink.secondary,
-    contents: "14:32",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    font-features: .tabular-figures,
-    vertical-align: .center
+  time = text : t.captionTabular {
+    contents: "14:32"
   }
 }
 
@@ -898,24 +827,13 @@ answerLine = frame {
   padding: [0px, 8px, 0px, 28px],
   children: [ask, reply],
 
-  ask = text {
+  ask = text : t.label {
     fill: c.ink.secondary,
-    contents: "Which changes go out today?",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
+    contents: "Which changes go out today?"
   }
 
-  reply = text {
-    fill: c.ink.primary,
-    contents: "Scroll fix only",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
+  reply = text : t.label {
+    contents: "Scroll fix only"
   }
 }
 
@@ -992,24 +910,13 @@ export approvalCard = frame : decisionCard {
     padding: [8px, 12px],
     children: [line1, line2],
 
-    line1 = text {
-      fill: c.ink.primary,
-      contents: "git merge --no-ff feature/story-table",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    line1 = text : t.captionMono {
+      contents: "git merge --no-ff feature/story-table"
     }
 
-    line2 = text {
+    line2 = text : t.captionMono {
       fill: c.ink.secondary,
-      contents: "Story Table · main",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+      contents: "Story Table · main"
     }
   }
 

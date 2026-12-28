@@ -22,6 +22,7 @@ import "resources/assets/search.svg" as searchIcon
 import "resources/assets/sidebar-toggle.svg" as sidebarToggleIcon
 import "resources/assets/chart.svg" as chartIcon
 import "controls/menu.elyx" as menus
+import "controls/text.elyx" as t
 
 // 36 pt minimal rail. Top floating Liquid Glass 3-mode capsule (28 × 84), scrolling avatars + `+`,
 // bottom floating 28 pt Usage Liquid Glass capsule above 28 × 28 circular Liquid Glass search & expand buttons.
@@ -923,27 +924,15 @@ export railPopupProjectForcas = frame {
       contents: repoIcon
     }
 
-    title = text {
+    title = text : t.labelMedium {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: colorTokens.ink.primary,
-      contents: "Forcas",
-      font-size: numTokens.typeSize.label,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium",
-      line-height: numTokens.lineHeight.label,
-      vertical-align: .center
+      contents: "Forcas"
     }
 
-    wtCount = text {
+    wtCount = text : t.microTabular {
       meta: {accessibilityLabel: "4 worktrees"},
       fill: colorTokens.ink.on-glass,
-      contents: "4",
-      font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.ui,
-      font-style: "Regular",
-      line-height: numTokens.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      contents: "4"
     }
 
     addProjectTask = frame {
@@ -1127,15 +1116,9 @@ export railPopupHostRemote = frame {
       contents: serverIcon
     }
 
-    hTitle = text {
+    hTitle = text : t.labelMedium {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: colorTokens.ink.primary,
-      contents: "lab-1",
-      font-size: numTokens.typeSize.label,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium",
-      line-height: numTokens.lineHeight.label,
-      vertical-align: .center
+      contents: "lab-1"
     }
 
     addBtn = frame {
@@ -1249,15 +1232,9 @@ export railPopupBotForcass = frame {
       contents: botIcon
     }
 
-    bTitle = text {
+    bTitle = text : t.labelMedium {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: colorTokens.ink.primary,
-      contents: "forcass",
-      font-size: numTokens.typeSize.label,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium",
-      line-height: numTokens.lineHeight.label,
-      vertical-align: .center
+      contents: "forcass"
     }
 
     addBtn = frame {

@@ -1705,7 +1705,7 @@ Task Item、Permission、提问共用一个外框：宽度占满消息列，内�
 
 ### 5.7 派发与 Worker 汇报
 
-画板：`blocks/message-cards.elyx#dispatchLibrary`、`blocks/message-cards.elyx#mailLibrary`、`screens/companion-workers.elyx`。
+画板：`blocks/message-cards.elyx`、`screens/companion-workers.elyx`。
 
 - **派发卡片**（`dispatchCard`）：宽度占满，写 Worker、Agent、任务和实时状态。点击打开 Worker。
 - **汇报**（`workerCallbackRow`）：靠右，Worker 自己的头像加气泡，不是信封。最多 8 行，点击打开 Worker 看全文。`workerCallbackBlocked` 是失败的汇报。
@@ -1722,7 +1722,7 @@ Task Item、Permission、提问共用一个外框：宽度占满消息列，内�
 - **选择文字**：正文可以跨段、跨行选择。图标、按钮、计数和时间设 `user-select: none`，复制出来的内容才干净。
 - **文件改动**（`turnChanges`）：一轮结束时一行，点开是文件列表。
 - **分隔行**：切换 Agent、fork、清空上下文，都用同一种 24 高的细线加文字（`harnessSwitchedDivider`、`forkedFromDivider`、`contextClearedDivider`）。
-- **其他卡片**：登录、用量、连接器、自动化等见 `blocks/message-cards.elyx#messageLibrary`。没见过的类型用中性卡片显示文字，不猜测操作。
+- **其他卡片**：登录、用量、连接器、自动化等见 `blocks/message-cards.elyx`，名字见 6.2。没见过的类型用中性卡片显示文字，不猜测操作。
 
 ### 5.9 预览
 
@@ -2059,7 +2059,7 @@ elyx find screens/companion-main.elyx --at 640,240      # 从坐标找到图层
 | `screens/companion-command-k.elyx` | `companionCommandK` | `⌘K` 面板 |
 | `screens/companion-notch-dock.elyx` | 全部 | Notch 和小窗，见 `docs/notch-and-edge-dock-spec.md` 第 8 节。桌面底图 `menuPreview` 和从 Notch 打开的主窗口 `notchPoppedOut` 也在这里 |
 
-每一种聊天记录的样张在 `blocks/message-cards.elyx`：`messageLibrary`、`dispatchLibrary`、`mailLibrary`、`responseLibrary`、`providerLibrary`。
+每一种聊天记录在 `blocks/message-cards.elyx` 里各有一张样张，按用途分栏排列，名字见 6.2。
 
 流程在 `flows/`，一个功能一份。先看 `flows/overview.elyx`，它只有主要入口，每个入口写着后续看哪一份。全部流程和入口见 `design/elyx/AGENTS.md` 的 Project structure & flows。箭头只写在流程文件里。
 

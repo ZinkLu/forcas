@@ -15,6 +15,7 @@ import "resources/assets/alert-circle.svg" as alertIcon
 import "blocks/message-cards.elyx" as messages
 import "screens/companion-notch-dock.elyx" as pills
 import "screens/companion-main.elyx" as main
+import "controls/text.elyx" as t
 
 // A separate macOS window, never a sheet or a modal of the chat. The page runs in its own nonpersistent
 // WKWebView without a bridge, so it can never reach the session, the disk or a token.
@@ -57,25 +58,13 @@ previewBar = frame {
       contents: chartIcon
     }
 
-    title = text {
+    title = text : t.labelMedium {
       meta: {lineLimit: 1, truncation: "middle"},
-      fill: c.ink.primary,
-      contents: "Transcript timings",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+      contents: "Transcript timings"
     }
 
-    kind = text {
-      fill: c.ink.secondary,
-      contents: "HTML",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      vertical-align: .center
+    kind = text : t.micro {
+      contents: "HTML"
     }
   }
 
@@ -155,14 +144,9 @@ timingsPage = frame {
         vertical-align: .center
       }
 
-      detail = text {
+      detail = text : t.label {
         fill: c.ink.secondary,
-        contents: "Median of 5 runs in milliseconds. Lower is better.",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "Median of 5 runs in milliseconds. Lower is better."
       }
     }
 
@@ -181,14 +165,9 @@ timingsPage = frame {
           corner-radius: l.radius.xs
         }
 
-        value = text {
+        value = text : t.label {
           fill: c.ink.secondary,
-          contents: "Baseline",
-          font-size: n.typeSize.label,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.label,
-          vertical-align: .center
+          contents: "Baseline"
         }
       }
 
@@ -203,14 +182,9 @@ timingsPage = frame {
           corner-radius: l.radius.xs
         }
 
-        value = text {
+        value = text : t.label {
           fill: c.ink.secondary,
-          contents: "Current",
-          font-size: n.typeSize.label,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.label,
-          vertical-align: .center
+          contents: "Current"
         }
       }
     }
@@ -301,16 +275,10 @@ timingsPage = frame {
         },
         children: [operation, pair],
 
-        operation = text {
+        operation = text : t.label {
           width: 100%,
-          fill: c.ink.primary,
           contents: "History",
-          font-size: n.typeSize.label,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.label,
-          align: .right,
-          vertical-align: .center
+          align: .right
         }
 
         pair = frame {
@@ -330,15 +298,8 @@ timingsPage = frame {
               corner-radius: [0px, 4px, 4px, 0px]
             }
 
-            value = text {
-              fill: c.ink.secondary,
-              contents: "340",
-              font-size: n.typeSize.caption,
-              font-family: f.family.ui,
-              font-style: "Regular",
-              line-height: n.lineHeight.caption,
-              font-features: .tabular-figures,
-              vertical-align: .center
+            value = text : t.captionTabular {
+              contents: "340"
             }
           }
 
@@ -354,15 +315,8 @@ timingsPage = frame {
               corner-radius: [0px, 4px, 4px, 0px]
             }
 
-            value = text {
-              fill: c.ink.primary,
-              contents: "172",
-              font-size: n.typeSize.caption,
-              font-family: f.family.ui,
-              font-style: "Medium",
-              line-height: n.lineHeight.caption,
-              font-features: .tabular-figures,
-              vertical-align: .center
+            value = text : t.captionMediumTabular {
+              contents: "172"
             }
           }
         }
@@ -381,16 +335,10 @@ timingsPage = frame {
         },
         children: [operation, pair],
 
-        operation = text {
+        operation = text : t.label {
           width: 100%,
-          fill: c.ink.primary,
           contents: "Diff",
-          font-size: n.typeSize.label,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.label,
-          align: .right,
-          vertical-align: .center
+          align: .right
         }
 
         pair = frame {
@@ -410,15 +358,8 @@ timingsPage = frame {
               corner-radius: [0px, 4px, 4px, 0px]
             }
 
-            value = text {
-              fill: c.ink.secondary,
-              contents: "264",
-              font-size: n.typeSize.caption,
-              font-family: f.family.ui,
-              font-style: "Regular",
-              line-height: n.lineHeight.caption,
-              font-features: .tabular-figures,
-              vertical-align: .center
+            value = text : t.captionTabular {
+              contents: "264"
             }
           }
 
@@ -434,15 +375,8 @@ timingsPage = frame {
               corner-radius: [0px, 4px, 4px, 0px]
             }
 
-            value = text {
-              fill: c.ink.primary,
-              contents: "148",
-              font-size: n.typeSize.caption,
-              font-family: f.family.ui,
-              font-style: "Medium",
-              line-height: n.lineHeight.caption,
-              font-features: .tabular-figures,
-              vertical-align: .center
+            value = text : t.captionMediumTabular {
+              contents: "148"
             }
           }
         }
@@ -461,16 +395,10 @@ timingsPage = frame {
         },
         children: [operation, pair],
 
-        operation = text {
+        operation = text : t.label {
           width: 100%,
-          fill: c.ink.primary,
           contents: "Search",
-          font-size: n.typeSize.label,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.label,
-          align: .right,
-          vertical-align: .center
+          align: .right
         }
 
         pair = frame {
@@ -490,15 +418,8 @@ timingsPage = frame {
               corner-radius: [0px, 4px, 4px, 0px]
             }
 
-            value = text {
-              fill: c.ink.secondary,
-              contents: "212",
-              font-size: n.typeSize.caption,
-              font-family: f.family.ui,
-              font-style: "Regular",
-              line-height: n.lineHeight.caption,
-              font-features: .tabular-figures,
-              vertical-align: .center
+            value = text : t.captionTabular {
+              contents: "212"
             }
           }
 
@@ -514,15 +435,8 @@ timingsPage = frame {
               corner-radius: [0px, 4px, 4px, 0px]
             }
 
-            value = text {
-              fill: c.ink.primary,
-              contents: "116",
-              font-size: n.typeSize.caption,
-              font-family: f.family.ui,
-              font-style: "Medium",
-              line-height: n.lineHeight.caption,
-              font-features: .tabular-figures,
-              vertical-align: .center
+            value = text : t.captionMediumTabular {
+              contents: "116"
             }
           }
         }
@@ -541,16 +455,10 @@ timingsPage = frame {
         },
         children: [operation, pair],
 
-        operation = text {
+        operation = text : t.label {
           width: 100%,
-          fill: c.ink.primary,
           contents: "Render",
-          font-size: n.typeSize.label,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.label,
-          align: .right,
-          vertical-align: .center
+          align: .right
         }
 
         pair = frame {
@@ -570,15 +478,8 @@ timingsPage = frame {
               corner-radius: [0px, 4px, 4px, 0px]
             }
 
-            value = text {
-              fill: c.ink.secondary,
-              contents: "168",
-              font-size: n.typeSize.caption,
-              font-family: f.family.ui,
-              font-style: "Regular",
-              line-height: n.lineHeight.caption,
-              font-features: .tabular-figures,
-              vertical-align: .center
+            value = text : t.captionTabular {
+              contents: "168"
             }
           }
 
@@ -594,15 +495,8 @@ timingsPage = frame {
               corner-radius: [0px, 4px, 4px, 0px]
             }
 
-            value = text {
-              fill: c.ink.primary,
-              contents: "92",
-              font-size: n.typeSize.caption,
-              font-family: f.family.ui,
-              font-style: "Medium",
-              line-height: n.lineHeight.caption,
-              font-features: .tabular-figures,
-              vertical-align: .center
+            value = text : t.captionMediumTabular {
+              contents: "92"
             }
           }
         }
@@ -630,15 +524,8 @@ timingsPage = frame {
           layout: {stack: {justify-content: .center, align-items: .center}},
           children: lbl,
 
-          lbl = text {
-            fill: c.ink.secondary,
-            contents: "0 ms",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            font-features: .tabular-figures,
-            vertical-align: .center
+          lbl = text : t.captionTabular {
+            contents: "0 ms"
           }
         }
 
@@ -651,15 +538,8 @@ timingsPage = frame {
           layout: {stack: {justify-content: .center, align-items: .center}},
           children: lbl,
 
-          lbl = text {
-            fill: c.ink.secondary,
-            contents: "100",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            font-features: .tabular-figures,
-            vertical-align: .center
+          lbl = text : t.captionTabular {
+            contents: "100"
           }
         }
 
@@ -672,15 +552,8 @@ timingsPage = frame {
           layout: {stack: {justify-content: .center, align-items: .center}},
           children: lbl,
 
-          lbl = text {
-            fill: c.ink.secondary,
-            contents: "200",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            font-features: .tabular-figures,
-            vertical-align: .center
+          lbl = text : t.captionTabular {
+            contents: "200"
           }
         }
 
@@ -693,15 +566,8 @@ timingsPage = frame {
           layout: {stack: {justify-content: .center, align-items: .center}},
           children: lbl,
 
-          lbl = text {
-            fill: c.ink.secondary,
-            contents: "300",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            font-features: .tabular-figures,
-            vertical-align: .center
+          lbl = text : t.captionTabular {
+            contents: "300"
           }
         }
 
@@ -714,15 +580,8 @@ timingsPage = frame {
           layout: {stack: {justify-content: .center, align-items: .center}},
           children: lbl,
 
-          lbl = text {
-            fill: c.ink.secondary,
-            contents: "400",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: n.lineHeight.caption,
-            font-features: .tabular-figures,
-            vertical-align: .center
+          lbl = text : t.captionTabular {
+            contents: "400"
           }
         }
       }
@@ -747,55 +606,31 @@ timingsPage = frame {
       },
       children: [operation, base, now, change],
 
-      operation = text {
+      operation = text : t.labelTabular {
         width: 100%,
         fill: c.ink.secondary,
-        contents: "Operation",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        vertical-align: .center
+        contents: "Operation"
       }
 
-      base = text {
+      base = text : t.labelTabular {
         width: 100%,
         fill: c.ink.secondary,
         contents: "Baseline",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        align: .right,
-        vertical-align: .center
+        align: .right
       }
 
-      now = text {
+      now = text : t.labelTabular {
         width: 100%,
         fill: c.ink.secondary,
         contents: "Current",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        align: .right,
-        vertical-align: .center
+        align: .right
       }
 
-      change = text {
+      change = text : t.labelTabular {
         width: 100%,
         fill: c.ink.secondary,
         contents: "Change",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        align: .right,
-        vertical-align: .center
+        align: .right
       }
     }
 
@@ -813,55 +648,28 @@ timingsPage = frame {
       border: {color: c.border.hairline, width: l.size.hairline, sides: .top},
       children: [operation, base, now, change],
 
-      operation = text {
+      operation = text : t.labelTabular {
         width: 100%,
-        fill: c.ink.primary,
-        contents: "History",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        vertical-align: .center
+        contents: "History"
       }
 
-      base = text {
+      base = text : t.labelTabular {
         width: 100%,
         fill: c.ink.secondary,
         contents: "340 ms",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        align: .right,
-        vertical-align: .center
+        align: .right
       }
 
-      now = text {
+      now = text : t.labelMediumTabular {
         width: 100%,
-        fill: c.ink.primary,
         contents: "172 ms",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        align: .right,
-        vertical-align: .center
+        align: .right
       }
 
-      change = text {
+      change = text : t.labelTabular {
         width: 100%,
-        fill: c.ink.primary,
         contents: "−49%",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        align: .right,
-        vertical-align: .center
+        align: .right
       }
     }
 
@@ -879,55 +687,28 @@ timingsPage = frame {
       border: {color: c.border.hairline, width: l.size.hairline, sides: .top},
       children: [operation, base, now, change],
 
-      operation = text {
+      operation = text : t.labelTabular {
         width: 100%,
-        fill: c.ink.primary,
-        contents: "Diff",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        vertical-align: .center
+        contents: "Diff"
       }
 
-      base = text {
+      base = text : t.labelTabular {
         width: 100%,
         fill: c.ink.secondary,
         contents: "264 ms",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        align: .right,
-        vertical-align: .center
+        align: .right
       }
 
-      now = text {
+      now = text : t.labelMediumTabular {
         width: 100%,
-        fill: c.ink.primary,
         contents: "148 ms",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        align: .right,
-        vertical-align: .center
+        align: .right
       }
 
-      change = text {
+      change = text : t.labelTabular {
         width: 100%,
-        fill: c.ink.primary,
         contents: "−44%",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        align: .right,
-        vertical-align: .center
+        align: .right
       }
     }
 
@@ -945,55 +726,28 @@ timingsPage = frame {
       border: {color: c.border.hairline, width: l.size.hairline, sides: .top},
       children: [operation, base, now, change],
 
-      operation = text {
+      operation = text : t.labelTabular {
         width: 100%,
-        fill: c.ink.primary,
-        contents: "Search",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        vertical-align: .center
+        contents: "Search"
       }
 
-      base = text {
+      base = text : t.labelTabular {
         width: 100%,
         fill: c.ink.secondary,
         contents: "212 ms",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        align: .right,
-        vertical-align: .center
+        align: .right
       }
 
-      now = text {
+      now = text : t.labelMediumTabular {
         width: 100%,
-        fill: c.ink.primary,
         contents: "116 ms",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        align: .right,
-        vertical-align: .center
+        align: .right
       }
 
-      change = text {
+      change = text : t.labelTabular {
         width: 100%,
-        fill: c.ink.primary,
         contents: "−45%",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        align: .right,
-        vertical-align: .center
+        align: .right
       }
     }
 
@@ -1011,55 +765,28 @@ timingsPage = frame {
       border: {color: c.border.hairline, width: l.size.hairline, sides: .top},
       children: [operation, base, now, change],
 
-      operation = text {
+      operation = text : t.labelTabular {
         width: 100%,
-        fill: c.ink.primary,
-        contents: "Render",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        vertical-align: .center
+        contents: "Render"
       }
 
-      base = text {
+      base = text : t.labelTabular {
         width: 100%,
         fill: c.ink.secondary,
         contents: "168 ms",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        align: .right,
-        vertical-align: .center
+        align: .right
       }
 
-      now = text {
+      now = text : t.labelMediumTabular {
         width: 100%,
-        fill: c.ink.primary,
         contents: "92 ms",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        align: .right,
-        vertical-align: .center
+        align: .right
       }
 
-      change = text {
+      change = text : t.labelTabular {
         width: 100%,
-        fill: c.ink.primary,
         contents: "−45%",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        font-features: .tabular-figures,
-        align: .right,
-        vertical-align: .center
+        align: .right
       }
     }
   }
@@ -1176,14 +903,12 @@ export previewBesideChat = frame : pills.menuPreview {
     left: 40px,
     top: 104px,
 
-    sheetInsetWrapper {
-      insetPaperSheet {
-        conversationStream {
-          inlineVisualSlot {
-            cardSlot {
-              @with-variant(messages.inlineVisualTriggerHover)
-              inlineVisual {}
-            }
+    paper {
+      conversationStream {
+        inlineVisualSlot {
+          cardSlot {
+            @with-variant(messages.inlineVisualTriggerHover)
+            inlineVisual {}
           }
         }
       }
@@ -1247,25 +972,15 @@ export previewLoading = frame : previewWindow {
         contents: alertIcon
       }
 
-      title = text {
+      title = text : t.label {
         fill: c.ink.secondary,
-        contents: "Loading preview",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "Loading preview"
       }
 
-      detail = text {
+      detail = text : t.label {
         display: .none,
         fill: c.ink.secondary,
-        contents: "Check the connection to lab-1.",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "Check the connection to lab-1."
       }
     }
 

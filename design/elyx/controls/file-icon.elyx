@@ -22,6 +22,7 @@ import "resources/assets/file-type-video.svg" as videoGlyph
 import "resources/assets/file-type-audio.svg" as audioGlyph
 import "resources/assets/file-type-archive.svg" as archiveGlyph
 import "resources/assets/file-type-unknown.svg" as unknownGlyph
+import "controls/text.elyx" as t
 
 // Material Icon Theme shapes, each with one flat tint. Lucide supplies elyx and generic code, which the theme lacks.
 // Match the exact name first, then the longest extension. Swap the whole variant so shape and tint change together.
@@ -212,14 +213,9 @@ legendCell = frame {
 
   ico = asset : fileIcon {}
 
-  label = text {
+  label = text : t.caption {
     fill: c.ink.primary,
-    contents: "txt",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+    contents: "txt"
   }
 }
 

@@ -12,33 +12,7 @@ import "resources/assets/chevron-right.svg" as chevronRightIcon
 import "resources/assets/server.svg" as serverIcon
 import "resources/assets/shield.svg" as shieldIcon
 import "resources/assets/x-close.svg" as closeIcon
-
-workerApprovalLibrary = frame {
-  doc: "Two worker requests with independent decisions, receipts and a separate paired host request.",
-  left: 320px,
-  top: 80px,
-  width: 640px,
-  layout: {stack: {direction: .column, item-gap: 32px}},
-  fill: c.surface.sheet,
-  border: {color: c.border.strong, width: l.size.hairline},
-  corner-radius: l.radius.window,
-  padding: [32px, 24px, 24px],
-  children: [
-    workerApprovalStack,
-    workerApprovalSwitched,
-    workerApprovalSubmitting,
-    workerApprovalRetry,
-    workerApprovalReadOnly,
-    workerApprovalExpired,
-    workerApprovalElsewhere,
-    workerApprovalReceipt,
-    workerDenialReceipt,
-    pairedServerAsk,
-    workerApproval,
-    workerApprovalOnce,
-    workerApprovalQueued
-  ]
-}
+import "controls/text.elyx" as t
 
 // Match the requester by dispatchId. Deduplicate by approvalId across reconnects and the dock.
 // Only the selected request's allowedActions can be submitted. Session grants also require allowForSession.
@@ -59,6 +33,8 @@ export workerApproval = frame {
     source: "workerApprovals",
     state: "open"
   },
+  left: 40px,
+  top: 40px,
   width: 592px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
   fill: c.surface.sheet,
@@ -87,24 +63,12 @@ export workerApproval = frame {
       contents: claudeIcon
     }
 
-    identity = text {
-      fill: c.ink.primary,
-      contents: "Mira · Claude",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+    identity = text : t.labelMedium {
+      contents: "Mira · Claude"
     }
 
-    task = text {
-      fill: c.ink.secondary,
-      contents: "Test scroll restoration",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    task = text : t.caption {
+      contents: "Test scroll restoration"
     }
 
     status = frame {
@@ -113,15 +77,8 @@ export workerApproval = frame {
 
       dot = frame : dots.statusDotNeedsYou {}
 
-      label = text {
-        fill: c.ink.primary,
-        contents: "Needs You",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        font-features: .tabular-figures,
-        vertical-align: .center
+      label = text : t.captionMediumTabular {
+        contents: "Needs You"
       }
     }
 
@@ -150,35 +107,18 @@ export workerApproval = frame {
         contents: shieldIcon
       }
 
-      name = text {
-        fill: c.ink.primary,
-        contents: "Shell",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+      name = text : t.captionMedium {
+        contents: "Shell"
       }
 
-      target = text {
-        fill: c.ink.primary,
-        contents: "swift test --filter ScrollRestorationTests",
-        font-size: n.typeSize.caption,
-        font-family: f.family.mono,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+      target = text : t.captionMono {
+        contents: "swift test --filter ScrollRestorationTests"
       }
     }
 
-    reason = text {
+    reason = text : t.label {
       fill: c.ink.secondary,
-      contents: "Run the UI tests on this Mac to verify the restored scroll position.",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+      contents: "Run the UI tests on this Mac to verify the restored scroll position."
     }
   }
 
@@ -237,14 +177,8 @@ export workerApproval = frame {
       display: .none
     }
 
-    feedback = text {
-      fill: c.ink.secondary,
-      contents: "Session access is limited to Mira.",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    feedback = text : t.caption {
+      contents: "Session access is limited to Mira."
     }
 
     retry = frame : buttons.secondaryButton {
@@ -288,6 +222,8 @@ export workerApprovalOnce = frame : workerApproval {
     dispatchId: "profile",
     state: "open"
   },
+  left: 40px,
+  top: 224px,
 
   actions {
     session {
@@ -333,6 +269,8 @@ export workerApprovalOnce = frame : workerApproval {
 // The next header remains selectable while this request is in flight.
 export workerApprovalSubmitting = frame : workerApproval {
   meta: {locked: .true, state: "submitting"},
+  left: 40px,
+  top: 408px,
 
   heading {
     status {
@@ -371,6 +309,8 @@ export workerApprovalSubmitting = frame : workerApproval {
 
 export workerApprovalRetry = frame : workerApproval {
   meta: {state: "failed"},
+  left: 40px,
+  top: 592px,
 
   actions {
     allow {
@@ -397,6 +337,8 @@ export workerApprovalRetry = frame : workerApproval {
 
 export workerApprovalReadOnly = frame : workerApproval {
   meta: {canDecide: .false, state: "open"},
+  left: 40px,
+  top: 776px,
 
   actions {
     allow {
@@ -431,6 +373,8 @@ export workerApprovalReadOnly = frame : workerApproval {
 
 export workerApprovalExpired = frame : workerApproval {
   meta: {state: "expired"},
+  left: 760px,
+  top: 584px,
   border[0].color: c.border.strong,
   border[0].width: l.size.hairline,
 
@@ -464,6 +408,8 @@ export workerApprovalExpired = frame : workerApproval {
 
 export workerApprovalElsewhere = frame : workerApproval {
   meta: {by: "other", state: "answered"},
+  left: 760px,
+  top: 712px,
   border[0].color: c.border.strong,
   border[0].width: l.size.hairline,
 
@@ -497,6 +443,8 @@ export workerApprovalElsewhere = frame : workerApproval {
 
 export workerApprovalQueued = frame : workerApproval {
   meta: {collapsed: .true, state: "open"},
+  left: 760px,
+  top: 488px,
   padding-top: 8px,
   padding-left: 12px,
   padding-bottom: 8px,
@@ -531,6 +479,8 @@ export workerApprovalQueued = frame : workerApproval {
 @variants(workerApprovalSwitched)
 export workerApprovalStack = frame {
   meta: {deduplicate: "approvalId", pending: 2, selected: "test-run"},
+  left: 760px,
+  top: 40px,
   width: 592px,
   max-height: 176px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
@@ -567,6 +517,8 @@ export workerApprovalStack = frame {
 
 export workerApprovalSwitched = frame : workerApprovalStack {
   meta: {pending: 2, selected: "save-trace"},
+  left: 760px,
+  top: 264px,
 
   queued {
     meta: {
@@ -604,6 +556,8 @@ export workerApprovalReceipt = frame {
     source: "workerApprovals.outcome",
     state: "answered"
   },
+  left: 760px,
+  top: 840px,
   height: 28px,
   max-width: 592px,
   layout: {stack: {align-items: .center, item-gap: 8px}},
@@ -619,40 +573,24 @@ export workerApprovalReceipt = frame {
     contents: checkIcon
   }
 
-  worker = text {
-    fill: c.ink.primary,
-    contents: "Mira · Claude",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
+  worker = text : t.labelMedium {
+    contents: "Mira · Claude"
   }
 
-  scope = text {
+  scope = text : t.label {
     fill: c.ink.secondary,
-    contents: "Shell allowed for Mira’s session",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
+    contents: "Shell allowed for Mira’s session"
   }
 
-  time = text {
-    fill: c.ink.secondary,
-    contents: "14:36",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    font-features: .tabular-figures,
-    vertical-align: .center
+  time = text : t.captionTabular {
+    contents: "14:36"
   }
 }
 
 export workerDenialReceipt = frame : workerApprovalReceipt {
   meta: {approvalId: "save-trace", decision: "deny", forSession: .false},
+  left: 760px,
+  top: 928px,
 
   mark {
     contents: closeIcon
@@ -674,6 +612,8 @@ export workerDenialReceipt = frame : workerApprovalReceipt {
 // Paired requests use their own review flow and never affect the worker approval count.
 export pairedServerAsk = frame {
   meta: {permission: "send", review: "Orca", source: "paired-server"},
+  left: 760px,
+  top: 1016px,
   width: 592px,
   layout: {
     grid: {
@@ -700,24 +640,13 @@ export pairedServerAsk = frame {
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
     children: [sender, scope],
 
-    sender = text {
-      fill: c.ink.primary,
-      contents: "Paired server · Mira on lab-1",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+    sender = text : t.labelMedium {
+      contents: "Paired server · Mira on lab-1"
     }
 
-    scope = text {
+    scope = text : t.label {
       fill: c.ink.secondary,
-      contents: "Send one message to forcass / Transcript speed on this Mac.",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+      contents: "Send one message to forcass / Transcript speed on this Mac."
     }
   }
 

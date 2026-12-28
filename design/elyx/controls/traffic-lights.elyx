@@ -7,6 +7,7 @@ import "resources/assets/x-close.svg" as closeIcon
 import "resources/assets/minus.svg" as minimizeIcon
 import "resources/assets/move-diagonal.svg" as centerIcon
 import "controls/glass.elyx" as glass
+import "controls/text.elyx" as t
 
 // Each 12 pt light is centered in a 20 pt hit area, which leaves 8 pt between lights.
 @variants(trafficLightsHover, trafficLightsRail)
@@ -217,15 +218,10 @@ export windowChromeTop = frame {
       contents: plusIcon
     }
 
-    lbl = text {
+    lbl = text : t.microMedium {
       fill: colorTokens.ink.on-glass,
       contents: "New",
-      font-size: numTokens.typeSize.micro,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium",
-      line-height: numTokens.lineHeight.micro,
-      align: .center,
-      vertical-align: .center
+      align: .center
     }
   }
 }

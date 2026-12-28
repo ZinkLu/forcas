@@ -21,6 +21,7 @@ import "blocks/notch-dock.elyx" as notch
 import "blocks/terminal-follow.elyx" as terminalBlock
 import "blocks/decision-cards.elyx" as cards
 import "blocks/harness-menu.elyx" as harness
+import "controls/text.elyx" as t
 
 // Workers live in the header count, the history and their own views. Nothing sits between the header and the history.
 // A separate sheet isolates these boards from the live turn of companionMain.
@@ -38,7 +39,7 @@ export companionWorkers = frame : main.companionMain {
   top: 80px,
   overrides: [
     insert(workerSheet, after = main.companionMain.leftSidebar),
-    remove(main.companionMain.sheetInsetWrapper)
+    remove(main.companionMain.paper)
   ],
 
   @with-variant(sidebarBlock.sidebarBotsIdle)
@@ -893,15 +894,8 @@ export stickyWorkerSummary = frame : notch.stickyPanel {
 
     mark = frame : dots.statusDotNeedsYou {}
 
-    title = text {
-      fill: c.ink.primary,
-      contents: "Mira and Atlas · 2 approvals",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      font-features: .tabular-figures,
-      vertical-align: .center
+    title = text : t.labelMediumTabular {
+      contents: "Mira and Atlas · 2 approvals"
     }
 
     open = frame : buttons.secondaryButton {

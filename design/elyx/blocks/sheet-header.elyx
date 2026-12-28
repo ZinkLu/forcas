@@ -17,6 +17,7 @@ import "resources/assets/laptop.svg" as laptop
 import "resources/assets/repo.svg" as repo
 import "resources/assets/chevron-down.svg" as down
 import "resources/assets/activity.svg" as activity
+import "controls/text.elyx" as t
 
 // Both capsules come from controls/header-group.elyx. The context segment and the title segment
 // are separate targets inside the leading capsule. The title truncates before the trailing capsule.
@@ -80,15 +81,10 @@ export sheetHeaderBot = frame {
         avatarBg {}
       }
 
-      bName = text {
+      bName = text : t.labelMedium {
         meta: {lineLimit: 1, truncation: "tail"},
         fill: c.ink.secondary,
-        contents: "forcass",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "forcass"
       }
     }
 
@@ -106,15 +102,9 @@ export sheetHeaderBot = frame {
       padding: [0px, 8px],
       children: [sessionTitle, threadChevron],
 
-      sessionTitle = text {
+      sessionTitle = text : t.labelMedium {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "Forcas v2 protocol",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "Forcas v2 protocol"
       }
 
       threadChevron = asset {
@@ -289,15 +279,10 @@ export sheetHeaderWorker = frame : sheetHeaderBot {
       contents: codex
     }
 
-    identity = text {
+    identity = text : t.labelMedium {
       meta: {lineLimit: 1, truncation: "tail"},
       fill: c.ink.secondary,
-      contents: "Atlas · Codex",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+      contents: "Atlas · Codex"
     }
   }
 }
@@ -349,25 +334,13 @@ export sheetHeaderWorkerDone = frame : sheetHeaderWorker {
     padding: [0px, 8px],
     children: [label, countdown],
 
-    label = text {
-      fill: c.ink.primary,
-      contents: "Keep Open",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+    label = text : t.labelMedium {
+      contents: "Keep Open"
     }
 
-    countdown = text {
+    countdown = text : t.labelTabular {
       fill: c.ink.secondary,
-      contents: "1:42",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      contents: "1:42"
     }
   }
 }
@@ -437,14 +410,8 @@ export sheetHeaderWorkerReadOnly = frame : sheetHeaderWorker {
     }
   }
 
-  readOnly = text {
-    fill: c.ink.secondary,
-    contents: "Read-only · lab-1",
-    font-size: n.typeSize.micro,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.micro,
-    vertical-align: .center
+  readOnly = text : t.micro {
+    contents: "Read-only · lab-1"
   }
 }
 
@@ -516,26 +483,15 @@ export sheetHeaderWorktreeAgent = frame {
         type: .ellipse
       }
 
-      wtPath = text {
+      wtPath = text : t.labelMedium {
         meta: {lineLimit: 1, truncation: "tail"},
         fill: c.ink.secondary,
-        contents: "Forcas / main",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "Forcas / main"
       }
 
-      wtHost = text {
+      wtHost = text : t.micro {
         display: .none,
-        fill: c.ink.secondary,
-        contents: "Local",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+        contents: "Local"
       }
     }
 
@@ -560,15 +516,9 @@ export sheetHeaderWorktreeAgent = frame {
         contents: claude
       }
 
-      sessionTitle = text {
+      sessionTitle = text : t.labelMedium {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "Phase 0 architecture",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "Phase 0 architecture"
       }
 
       threadChevron = asset {
@@ -752,14 +702,9 @@ export sheetHeaderWildTerminal = frame {
         contents: server
       }
 
-      hTxt = text {
+      hTxt = text : t.labelMedium {
         fill: c.ink.secondary,
-        contents: "lab-1",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "lab-1"
       }
     }
 
@@ -784,15 +729,9 @@ export sheetHeaderWildTerminal = frame {
         contents: activity
       }
 
-      termTitle = text {
+      termTitle = text : t.labelMedium {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.primary,
-        contents: "htop · gpu check",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "htop · gpu check"
       }
 
       threadChevron = asset {
@@ -879,15 +818,9 @@ export sessionListPopover = frame {
       }
     }
 
-    name = text {
+    name = text : t.labelMedium {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.primary,
-      contents: "forcass",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+      contents: "forcass"
     }
 
     newChat = frame : buttons.iconButton {
@@ -992,26 +925,14 @@ export sessionListProjects = frame {
       contents: repo
     }
 
-    name = text {
+    name = text : t.labelMedium {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.primary,
-      contents: "Forcas",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+      contents: "Forcas"
     }
 
-    wtCount = text {
+    wtCount = text : t.microTabular {
       fill: c.ink.on-glass,
-      contents: "4",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      contents: "4"
     }
 
     newTask = frame : buttons.iconButton {
@@ -1077,24 +998,12 @@ export menuRow = frame {
   padding: [0px, 8px],
   children: [label, keys],
 
-  label = text {
-    fill: c.ink.primary,
-    contents: "Reveal in Sidebar",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
+  label = text : t.label {
+    contents: "Reveal in Sidebar"
   }
 
-  keys = text {
-    fill: c.ink.secondary,
-    contents: "⇧⌘L",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+  keys = text : t.caption {
+    contents: "⇧⌘L"
   }
 }
 
@@ -1182,14 +1091,8 @@ export chatMenuClosed = frame : chatMenu {
   @with-variant(glass.compactPanel)
   panel {}
 
-  message = text {
-    fill: c.ink.primary,
-    contents: "Chat closed",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
+  message = text : t.label {
+    contents: "Chat closed"
   }
 
   undo = frame : actions.secondaryButton {
@@ -1289,15 +1192,9 @@ export groupContextEmpty = frame {
       contents: laptop
     }
 
-    identity = text {
+    identity = text : t.microMono {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.secondary,
-      contents: "Forcas / main · Local",
-      font-size: n.typeSize.micro,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      vertical-align: .center
+      contents: "Forcas / main · Local"
     }
   }
 

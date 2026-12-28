@@ -28,356 +28,13 @@ import "resources/assets/plug.svg" as plugIcon
 import "blocks/harness-menu.elyx" as harness
 import "blocks/new-task-panel.elyx" as launch
 import "resources/assets/x-close.svg" as xCloseIcon
-
-composerLibrary = frame {
-  left: 320px,
-  top: 80px,
-  layout: {stack: {item-gap: 32px}},
-  fill: c.surface.sheet,
-  border: {color: c.border.strong, width: l.size.hairline},
-  corner-radius: l.radius.window,
-  padding: 24px,
-  children: [editorStates, running, additional],
-
-  editorStates = frame {
-    width: 592px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 24px}},
-    children: [compose, docks],
-
-    compose = frame {
-      width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 48px}
-      },
-      children: [
-        titleBar,
-        composerIdle,
-        composerFocused,
-        composerWaiting,
-        composerReadOnly,
-        composerDropTarget,
-        composerHarnessStaged,
-        composerWithAttachments,
-        composerWithModes
-      ],
-
-      titleBar = frame {
-        width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
-
-        title = text {
-          fill: c.ink.primary,
-          contents: "Composer",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
-        }
-
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Idle, focus, waiting and attachments",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
-        }
-      }
-    }
-
-    docks = frame {
-      width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 48px}
-      },
-      children: [
-        titleBar,
-        rootTaskDock,
-        rootTaskDockExpanded,
-        queueStrip,
-        queuePaused,
-        queueBusy
-      ],
-
-      titleBar = frame {
-        width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
-
-        title = text {
-          fill: c.ink.primary,
-          contents: "Tasks and queue",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
-        }
-
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Independent docks",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
-        }
-      }
-    }
-  }
-
-  running = frame {
-    width: 592px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 24px}},
-    children: [delivery, queueManagement],
-
-    delivery = frame {
-      width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 48px}
-      },
-      children: [
-        titleBar,
-        composerStreaming,
-        composerStreamingEmpty,
-        composerStopping,
-        composerQueuePrimary,
-        composerSteerOnly,
-        composerQueueOnly,
-        composerStreamingWithQueue,
-        composerQueueEditing
-      ],
-
-      titleBar = frame {
-        width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
-
-        title = text {
-          fill: c.ink.primary,
-          contents: "Streaming",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
-        }
-
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Stop · Queue ⌘↩ · Steer ↩",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
-        }
-      }
-    }
-
-    queueManagement = frame {
-      width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 48px}
-      },
-      children: [titleBar, queueExpanded, queueEditor],
-
-      titleBar = frame {
-        width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
-
-        title = text {
-          fill: c.ink.primary,
-          contents: "Queue editing",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
-        }
-
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Expanded and editing",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
-        }
-      }
-    }
-  }
-
-  additional = frame {
-    width: 592px,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 24px}},
-    children: [options, attention],
-
-    options = frame {
-      width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 48px}
-      },
-      children: [titleBar, thresholds, pickerRow, composerAttachments],
-
-      titleBar = frame {
-        width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: [title, detail],
-
-        title = text {
-          fill: c.ink.primary,
-          contents: "Input controls",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
-        }
-
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "Context, permissions and model",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
-        }
-      }
-
-      thresholds = frame {
-        width: 100%,
-        height: 32px,
-        layout: {stack: {align-items: .center, item-gap: 120px}},
-        children: [contextRing, contextRingWarning, contextRingCritical]
-      }
-
-      pickerRow = frame {
-        width: 100%,
-        layout: {stack: {item-gap: 20px}},
-        children: [choices, catalog],
-
-        choices = frame {
-          width: 284px,
-          layout: {
-            stack: {direction: .column, align-items: .stretch, item-gap: 48px}
-          },
-          children: [permissionMenu, contextUsageMenu]
-        }
-
-        catalog = frame {
-          width: 288px,
-          layout: {
-            stack: {direction: .column, align-items: .stretch, item-gap: 48px}
-          },
-          children: [
-            switcher,
-            composerSuggestions,
-            composerCommands,
-            composerResume
-          ],
-
-          switcher = frame : harness.harnessMenu {}
-        }
-      }
-    }
-
-    attention = frame {
-      width: 592px,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 48px}
-      },
-      children: [
-        titleBar,
-        queueFailed,
-        queueChanged,
-        queueLeaseExpired,
-        queueGone,
-        queueUndo,
-        recoverDraft,
-        queueUnconfirmed,
-        uploadProgress,
-        uploadFailure,
-        reconnectFeedback
-      ],
-
-      titleBar = frame {
-        width: 100%,
-        height: 32px,
-        layout: {
-          stack: {
-            justify-content: .space-between,
-            align-items: .center,
-            item-gap: 8px
-          }
-        },
-        border: {color: c.border.strong, width: l.size.hairline, sides: .bottom},
-        children: title,
-
-        title = text {
-          fill: c.ink.primary,
-          contents: "Recovery",
-          font-size: n.typeSize.heading,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.tight,
-          vertical-align: .center
-        }
-      }
-    }
-  }
-}
+import "controls/text.elyx" as t
 
 // Toolbar · Use the measured percentage. The amber threshold is inclusive at 80%, red at 90%.
 export contextRing = frame {
   meta: {minPercent: 0},
+  left: 2920px,
+  top: 1160px,
   width: 56px,
   height: 24px,
   layout: {
@@ -404,20 +61,15 @@ export contextRing = frame {
     type: .ellipse
   }
 
-  pctTxt = text {
-    fill: c.ink.secondary,
-    contents: "68%",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    font-features: .tabular-figures,
-    vertical-align: .center
+  pctTxt = text : t.captionTabular {
+    contents: "68%"
   }
 }
 
 export contextRingWarning = frame {
   meta: {minPercent: 80},
+  left: 2920px,
+  top: 1240px,
   width: 56px,
   height: 24px,
   layout: {
@@ -444,20 +96,16 @@ export contextRingWarning = frame {
     type: .ellipse
   }
 
-  pctTxt = text {
+  pctTxt = text : t.captionTabular {
     fill: c.accent.needs-you,
-    contents: "80%",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    font-features: .tabular-figures,
-    vertical-align: .center
+    contents: "80%"
   }
 }
 
 export contextRingCritical = frame {
   meta: {minPercent: 90},
+  left: 2920px,
+  top: 1320px,
   width: 56px,
   height: 24px,
   layout: {
@@ -484,15 +132,9 @@ export contextRingCritical = frame {
     type: .ellipse
   }
 
-  pctTxt = text {
+  pctTxt = text : t.captionTabular {
     fill: c.accent.error,
-    contents: "90%",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    font-features: .tabular-figures,
-    vertical-align: .center
+    contents: "90%"
   }
 }
 
@@ -500,6 +142,8 @@ export contextRingCritical = frame {
 // Only the latest accepted root plan is docked. Empty plans clear it. Keep subagent plans in the transcript.
 export rootTaskDock = frame {
   meta: {scope: "root", source: "TodoWrite / update_plan"},
+  left: 1480px,
+  top: 40px,
   width: 592px,
   height: 32px,
   layout: {
@@ -522,25 +166,12 @@ export rootTaskDock = frame {
     contents: listChecksIcon
   }
 
-  tasksCount = text {
-    fill: c.ink.primary,
-    contents: "Tasks · 1/3",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.caption,
-    font-features: .tabular-figures,
-    vertical-align: .center
+  tasksCount = text : t.captionMediumTabular {
+    contents: "Tasks · 1/3"
   }
 
-  currentStep = text {
-    fill: c.ink.primary,
-    contents: "Check keyboard navigation",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
+  currentStep = text : t.label {
+    contents: "Check keyboard navigation"
   }
 
   expandChev = asset {
@@ -552,6 +183,8 @@ export rootTaskDock = frame {
 }
 
 export rootTaskDockExpanded = frame {
+  left: 1480px,
+  top: 128px,
   width: 592px,
   max-height: 144px,
   layout: {stack: {direction: .column, align-items: .stretch}},
@@ -581,24 +214,12 @@ export rootTaskDockExpanded = frame {
       contents: checkIcon
     }
 
-    title = text {
-      fill: c.ink.secondary,
-      contents: "Compare test runs",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    title = text : t.caption {
+      contents: "Compare test runs"
     }
 
-    state = text {
-      fill: c.ink.secondary,
-      contents: "· Completed",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    state = text : t.caption {
+      contents: "· Completed"
     }
   }
 
@@ -611,24 +232,12 @@ export rootTaskDockExpanded = frame {
 
     dot = frame : dots.statusDotRunning {}
 
-    title = text {
-      fill: c.ink.primary,
-      contents: "Check keyboard navigation",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    title = text : t.captionMedium {
+      contents: "Check keyboard navigation"
     }
 
-    state = text {
-      fill: c.ink.secondary,
-      contents: "· In progress",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    state = text : t.caption {
+      contents: "· In progress"
     }
   }
 
@@ -653,24 +262,12 @@ export rootTaskDockExpanded = frame {
       }
     }
 
-    title = text {
-      fill: c.ink.secondary,
-      contents: "Attach report",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    title = text : t.caption {
+      contents: "Attach report"
     }
 
-    state = text {
-      fill: c.ink.secondary,
-      contents: "· Pending",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    state = text : t.caption {
+      contents: "· Pending"
     }
   }
 }
@@ -680,6 +277,8 @@ export rootTaskDockExpanded = frame {
 @variants(queuePaused, queueBusy)
 export queueStrip = frame {
   meta: {delivery: "queue", state: "waiting"},
+  left: 1480px,
+  top: 480px,
   width: 592px,
   height: 40px,
   layout: {
@@ -703,15 +302,9 @@ export queueStrip = frame {
     padding: [0px, 8px],
     children: [badgeText, expand],
 
-    badgeText = text {
+    badgeText = text : t.microTabular {
       fill: c.ink.primary,
-      contents: "Queued · 2",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      contents: "Queued · 2"
     }
 
     expand = asset {
@@ -722,14 +315,9 @@ export queueStrip = frame {
     }
   }
 
-  queuePreview = text {
+  queuePreview = text : t.label {
     fill: c.ink.secondary,
-    contents: "Attach the report to the pull request.",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
+    contents: "Attach the report to the pull request."
   }
 
   queueActions = frame {
@@ -765,15 +353,9 @@ export queueStrip = frame {
       padding: [0px, 8px],
       children: label,
 
-      label = text {
-        fill: c.ink.primary,
+      label = text : t.captionMedium {
         contents: "Steer",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        align: .center,
-        vertical-align: .center
+        align: .center
       }
     }
 
@@ -787,15 +369,9 @@ export queueStrip = frame {
       padding: [0px, 8px],
       children: label,
 
-      label = text {
-        fill: c.ink.primary,
+      label = text : t.captionMedium {
         contents: "Resume",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        align: .center,
-        vertical-align: .center
+        align: .center
       }
     }
 
@@ -813,6 +389,8 @@ export queueStrip = frame {
 
 export queuePaused = frame : queueStrip {
   meta: {state: "paused"},
+  left: 1480px,
+  top: 576px,
 
   queueActions {
     steerBtn {
@@ -831,6 +409,8 @@ export queuePaused = frame : queueStrip {
 
 export queueBusy = frame : queueStrip {
   meta: {state: "busy"},
+  left: 1480px,
+  top: 672px,
 
   queueBadge {
     expand {
@@ -849,6 +429,8 @@ export queueBusy = frame : queueStrip {
 
 export queueExpanded = frame {
   meta: {excludesAgentMail: .true, scope: "personal"},
+  left: 1480px,
+  top: 768px,
   width: 592px,
   max-height: 160px,
   layout: {stack: {direction: .column, align-items: .stretch}},
@@ -907,26 +489,16 @@ export queueExpanded = frame {
         padding: [0px, 8px],
         children: txt,
 
-        txt = text {
+        txt = text : t.micro {
           fill: c.ink.primary,
-          contents: "Steer",
-          font-size: n.typeSize.micro,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.micro,
-          vertical-align: .center
+          contents: "Steer"
         }
       }
     }
 
-    summary = text {
+    summary = text : t.label {
       fill: c.ink.secondary,
-      contents: "Run the additional checks.",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+      contents: "Run the additional checks."
     }
 
     tools = frame {
@@ -991,26 +563,16 @@ export queueExpanded = frame {
         padding: [0px, 8px],
         children: txt,
 
-        txt = text {
+        txt = text : t.micro {
           fill: c.ink.primary,
-          contents: "Returned",
-          font-size: n.typeSize.micro,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.micro,
-          vertical-align: .center
+          contents: "Returned"
         }
       }
     }
 
-    summary = text {
+    summary = text : t.label {
       fill: c.ink.secondary,
-      contents: "Recheck the timings.",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+      contents: "Recheck the timings."
     }
 
     tools = frame {
@@ -1035,15 +597,9 @@ export queueExpanded = frame {
         padding: [0px, 8px],
         children: label,
 
-        label = text {
-          fill: c.ink.primary,
+        label = text : t.captionMedium {
           contents: "Retry",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.caption,
-          align: .center,
-          vertical-align: .center
+          align: .center
         }
       }
 
@@ -1063,6 +619,8 @@ export queueExpanded = frame {
 // Acquire and renew a lease during editing. Release on save or cancel. Disable Save while busy or composing marked text.
 export queueEditor = frame {
   meta: {lease: "held"},
+  left: 1480px,
+  top: 944px,
   width: 592px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
   fill: c.surface.sheet-subtle,
@@ -1083,25 +641,12 @@ export queueEditor = frame {
     },
     children: [title, position],
 
-    title = text {
-      fill: c.ink.primary,
-      contents: "Editing queued message",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+    title = text : t.labelMedium {
+      contents: "Editing queued message"
     }
 
-    position = text {
-      fill: c.ink.secondary,
-      contents: "1 of 2",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
+    position = text : t.captionTabular {
+      contents: "1 of 2"
     }
   }
 
@@ -1115,14 +660,8 @@ export queueEditor = frame {
     padding: [0px, 12px],
     children: value,
 
-    value = text {
-      fill: c.ink.primary,
-      contents: "Attach timings.md to pull request #84.",
-      font-size: n.typeSize.body,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: 1.5385,
-      vertical-align: .center
+    value = text : t.body {
+      contents: "Attach timings.md to pull request #84."
     }
   }
 
@@ -1139,14 +678,8 @@ export queueEditor = frame {
     },
     children: [hint, cancel, save],
 
-    hint = text {
-      fill: c.ink.secondary,
-      contents: "Your current draft is saved.",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    hint = text : t.caption {
+      contents: "Your current draft is saved."
     }
 
     cancel = frame {
@@ -1158,15 +691,9 @@ export queueEditor = frame {
       padding: [0px, 8px],
       children: label,
 
-      label = text {
-        fill: c.ink.primary,
+      label = text : t.captionMedium {
         contents: "Cancel",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        align: .center,
-        vertical-align: .center
+        align: .center
       }
     }
 
@@ -1179,15 +706,10 @@ export queueEditor = frame {
       padding: [0px, 8px],
       children: label,
 
-      label = text {
+      label = text : t.captionMedium {
         fill: c.ink.on-accent,
         contents: "Save",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        align: .center,
-        vertical-align: .center
+        align: .center
       }
     }
   }
@@ -1195,6 +717,8 @@ export queueEditor = frame {
 
 @variants(uploadFailure)
 export queueFailed = frame {
+  left: 2200px,
+  top: 40px,
   width: 592px,
   layout: {
     grid: {
@@ -1212,14 +736,9 @@ export queueFailed = frame {
 
   mark = frame : dots.statusDotError {}
 
-  title = text {
+  title = text : t.caption {
     fill: c.ink.primary,
-    contents: "Message failed to send. The draft is still available.",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+    contents: "Message failed to send. The draft is still available."
   }
 
   actions = frame {
@@ -1234,15 +753,9 @@ export queueFailed = frame {
       padding: [0px, 8px],
       children: label,
 
-      label = text {
-        fill: c.ink.primary,
+      label = text : t.captionMedium {
         contents: "Retry",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        align: .center,
-        vertical-align: .center
+        align: .center
       }
     }
 
@@ -1254,15 +767,9 @@ export queueFailed = frame {
       padding: [0px, 8px],
       children: label,
 
-      label = text {
-        fill: c.ink.primary,
+      label = text : t.captionMedium {
         contents: "Restore",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        align: .center,
-        vertical-align: .center
+        align: .center
       }
     }
   }
@@ -1276,6 +783,8 @@ export queueFailed = frame {
   queueUnconfirmed
 )
 export queueChanged = frame {
+  left: 2200px,
+  top: 136px,
   width: 592px,
   layout: {
     grid: {
@@ -1293,14 +802,9 @@ export queueChanged = frame {
 
   mark = frame : dots.statusDotNeedsYou {}
 
-  title = text {
+  title = text : t.caption {
     fill: c.ink.primary,
-    contents: "This message was edited on another device.",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+    contents: "This message was edited on another device."
   }
 
   actions = frame {
@@ -1315,15 +819,9 @@ export queueChanged = frame {
       padding: [0px, 8px],
       children: label,
 
-      label = text {
-        fill: c.ink.primary,
+      label = text : t.captionMedium {
         contents: "Reload",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        align: .center,
-        vertical-align: .center
+        align: .center
       }
     }
 
@@ -1335,21 +833,18 @@ export queueChanged = frame {
       padding: [0px, 8px],
       children: label,
 
-      label = text {
-        fill: c.ink.primary,
+      label = text : t.captionMedium {
         contents: "Cancel",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        align: .center,
-        vertical-align: .center
+        align: .center
       }
     }
   }
 }
 
 export queueLeaseExpired = frame : queueChanged {
+  left: 2200px,
+  top: 232px,
+
   title {
     contents: "The editing session expired. Your draft is saved."
   }
@@ -1364,6 +859,9 @@ export queueLeaseExpired = frame : queueChanged {
 }
 
 export queueGone = frame : queueChanged {
+  left: 2200px,
+  top: 328px,
+
   title {
     contents: "This message was already sent."
   }
@@ -1384,6 +882,9 @@ export queueGone = frame : queueChanged {
 }
 
 export queueUndo = frame : queueChanged {
+  left: 2200px,
+  top: 424px,
+
   title {
     contents: "Queued message removed."
   }
@@ -1404,6 +905,9 @@ export queueUndo = frame : queueChanged {
 }
 
 export recoverDraft = frame : queueChanged {
+  left: 2200px,
+  top: 520px,
+
   title {
     contents: "A draft is already open."
   }
@@ -1424,6 +928,9 @@ export recoverDraft = frame : queueChanged {
 }
 
 export queueUnconfirmed = frame : queueChanged {
+  left: 2200px,
+  top: 616px,
+
   actions {
     action2 {
       display: .none
@@ -1443,6 +950,8 @@ export queueUnconfirmed = frame : queueChanged {
 
 @variants(reconnectFeedback)
 export uploadProgress = frame {
+  left: 2200px,
+  top: 712px,
   width: 592px,
   layout: {
     grid: {
@@ -1460,15 +969,9 @@ export uploadProgress = frame {
 
   mark = frame : dots.statusDotRunning {}
 
-  title = text {
+  title = text : t.captionTabular {
     fill: c.ink.primary,
-    contents: "Uploading image 1 of 2…",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    font-features: .tabular-figures,
-    vertical-align: .center
+    contents: "Uploading image 1 of 2…"
   }
 
   actions = frame {
@@ -1483,21 +986,18 @@ export uploadProgress = frame {
       padding: [0px, 8px],
       children: label,
 
-      label = text {
-        fill: c.ink.primary,
+      label = text : t.captionMedium {
         contents: "Cancel",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.caption,
-        align: .center,
-        vertical-align: .center
+        align: .center
       }
     }
   }
 }
 
 export uploadFailure = frame : queueFailed {
+  left: 2200px,
+  top: 808px,
+
   title {
     contents: "Image upload failed. PNG and JPEG only, up to 10 MB each."
   }
@@ -1512,6 +1012,9 @@ export uploadFailure = frame : queueFailed {
 }
 
 export reconnectFeedback = frame : uploadProgress {
+  left: 2200px,
+  top: 904px,
+
   actions {
     display: .none
   }
@@ -1525,6 +1028,8 @@ export reconnectFeedback = frame : uploadProgress {
 // Paste or drop images. Up to 20 items and 64 MiB total, PNG or JPEG up to 10 MB each. Remove by attachment ID.
 export composerAttachments = frame {
   meta: {maxBytes: 67108864, maxCount: 20},
+  left: 40px,
+  top: 1200px,
   width: 592px,
   layout: {stack: {align-items: .center, item-gap: 8px}},
   children: [first, second, textAttachment],
@@ -1599,15 +1104,9 @@ export composerAttachments = frame {
       corner-radius: 8px,
       children: index,
 
-      index = text {
+      index = text : t.microTabular {
         fill: c.ink.on-accent,
-        contents: "1",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        font-features: .tabular-figures,
-        vertical-align: .center
+        contents: "1"
       }
     }
 
@@ -1701,15 +1200,9 @@ export composerAttachments = frame {
       corner-radius: 8px,
       children: index,
 
-      index = text {
+      index = text : t.microTabular {
         fill: c.ink.on-accent,
-        contents: "2",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        font-features: .tabular-figures,
-        vertical-align: .center
+        contents: "2"
       }
     }
 
@@ -1748,14 +1241,8 @@ export composerAttachments = frame {
       contents: fileTextIcon
     }
 
-    name = text {
-      fill: c.ink.secondary,
-      contents: "notes.txt",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    name = text : t.caption {
+      contents: "notes.txt"
     }
 
     remove = asset {
@@ -1780,6 +1267,8 @@ export composerIdle = frame {
     code: "Sources/ForcasChatUI/Composer/ChatComposer.swift",
     state: "idle"
   },
+  left: 40px,
+  top: 40px,
   width: 592px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
   children: [tasksDockStrip, inputBox],
@@ -1823,14 +1312,9 @@ export composerIdle = frame {
         padding: [0px, 8px],
         children: txt,
 
-        txt = text {
+        txt = text : t.microMono {
           fill: c.ink.primary,
-          contents: "@ChatDiff.swift",
-          font-size: n.typeSize.micro,
-          font-family: f.family.mono,
-          font-style: "Regular",
-          line-height: n.lineHeight.micro,
-          vertical-align: .center
+          contents: "@ChatDiff.swift"
         }
       }
 
@@ -1841,14 +1325,9 @@ export composerIdle = frame {
         fill: c.ink.primary
       }
 
-      placeholderText = text {
+      placeholderText = text : t.body {
         fill: c.ink.secondary,
-        contents: "Message, /command, or @file…",
-        font-size: n.typeSize.body,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: 1.5385,
-        vertical-align: .center
+        contents: "Message, /command, or @file…"
       }
     }
 
@@ -1905,14 +1384,8 @@ export composerIdle = frame {
             contents: shieldIcon
           }
 
-          sTxt = text {
-            fill: c.ink.primary,
-            contents: "Ask",
-            font-size: n.typeSize.caption,
-            font-family: f.family.ui,
-            font-style: "Medium",
-            line-height: n.lineHeight.caption,
-            vertical-align: .center
+          sTxt = text : t.captionMedium {
+            contents: "Ask"
           }
 
           chev = asset {
@@ -1932,14 +1405,9 @@ export composerIdle = frame {
           padding: [0px, 8px],
           children: [pTxt, xIco],
 
-          pTxt = text {
+          pTxt = text : t.microMono {
             fill: c.ink.primary,
-            contents: "/plan",
-            font-size: n.typeSize.micro,
-            font-family: f.family.mono,
-            font-style: "Regular",
-            line-height: n.lineHeight.micro,
-            vertical-align: .center
+            contents: "/plan"
           }
 
           xIco = asset {
@@ -1959,14 +1427,9 @@ export composerIdle = frame {
           padding: [0px, 8px],
           children: [gTxt, xIco],
 
-          gTxt = text {
+          gTxt = text : t.microMono {
             fill: c.ink.primary,
-            contents: "/goal",
-            font-size: n.typeSize.micro,
-            font-family: f.family.mono,
-            font-style: "Regular",
-            line-height: n.lineHeight.micro,
-            vertical-align: .center
+            contents: "/goal"
           }
 
           xIco = asset {
@@ -2010,6 +1473,8 @@ export composerIdle = frame {
 @variants(composerHarnessStaged, composerWithAttachments, composerWithModes)
 export composerFocused = frame : composerIdle {
   meta: {state: "focused"},
+  left: 40px,
+  top: 176px,
 
   inputBox {
     toolbarRow {
@@ -2042,6 +1507,8 @@ export composerFocused = frame : composerIdle {
 
 export composerWaiting = frame : composerIdle {
   meta: {state: "waiting"},
+  left: 40px,
+  top: 312px,
 
   inputBox {
     inputRow {
@@ -2054,6 +1521,8 @@ export composerWaiting = frame : composerIdle {
 
 export composerReadOnly = frame : composerIdle {
   meta: {editable: .false, state: "readOnly"},
+  left: 40px,
+  top: 448px,
 
   inputBox {
     toolbarRow {
@@ -2075,6 +1544,8 @@ export composerReadOnly = frame : composerIdle {
 
 export composerDropTarget = frame : composerIdle {
   meta: {state: "drop"},
+  left: 40px,
+  top: 584px,
 
   inputBox {
     inputRow {
@@ -2095,6 +1566,8 @@ export composerDropTarget = frame : composerIdle {
 // The control keeps the running Agent in front of the next one until the message starts.
 export composerHarnessStaged = frame : composerFocused {
   meta: {state: "harnessStaged"},
+  left: 40px,
+  top: 720px,
 
   inputBox {
     toolbarRow {
@@ -2118,6 +1591,8 @@ export composerHarnessStaged = frame : composerFocused {
 
 export composerWithAttachments = frame : composerFocused {
   meta: {state: "attachments"},
+  left: 40px,
+  top: 856px,
 
   inputBox {
     inputRow {
@@ -2138,6 +1613,8 @@ export composerWithAttachments = frame : composerFocused {
 
 export composerWithModes = frame : composerFocused {
   meta: {state: "modes"},
+  left: 40px,
+  top: 1064px,
 
   inputBox {
     inputRow {
@@ -2186,6 +1663,8 @@ export composerWithModes = frame : composerFocused {
 )
 export composerStreaming = frame {
   meta: {primary: "steer", state: "streaming"},
+  left: 760px,
+  top: 40px,
   width: 592px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
   padding: 12px,
@@ -2199,14 +1678,8 @@ export composerStreaming = frame {
     ignore-stack: .true
   }
 
-  draftInput = text {
-    fill: c.ink.primary,
-    contents: "Include the keyboard test results.",
-    font-size: n.typeSize.body,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: 1.5385,
-    vertical-align: .center
+  draftInput = text : t.body {
+    contents: "Include the keyboard test results."
   }
 
   controlsRow = frame {
@@ -2261,14 +1734,8 @@ export composerStreaming = frame {
           contents: shieldIcon
         }
 
-        sTxt = text {
-          fill: c.ink.primary,
-          contents: "Auto",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+        sTxt = text : t.captionMedium {
+          contents: "Auto"
         }
       }
 
@@ -2313,14 +1780,8 @@ export composerStreaming = frame {
         corner-radius: 8px,
         children: [queueLabel, queueKey],
 
-        queueLabel = text {
-          fill: c.ink.primary,
-          contents: "Queue",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+        queueLabel = text : t.captionMedium {
+          contents: "Queue"
         }
 
         queueKey = frame : badges.kbdChip {
@@ -2340,24 +1801,14 @@ export composerStreaming = frame {
         corner-radius: l.radius.pill,
         children: [steerLabel, steerKey],
 
-        steerLabel = text {
+        steerLabel = text : t.captionMedium {
           fill: c.ink.on-accent,
-          contents: "Steer",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+          contents: "Steer"
         }
 
-        steerKey = text {
+        steerKey = text : t.label {
           fill: c.ink.on-accent,
-          contents: "↩",
-          font-size: n.typeSize.label,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.label,
-          vertical-align: .center
+          contents: "↩"
         }
       }
     }
@@ -2367,6 +1818,8 @@ export composerStreaming = frame {
 @variants(composerStopping)
 export composerStreamingEmpty = frame : composerStreaming {
   meta: {hasContent: .false, state: "running"},
+  left: 760px,
+  top: 176px,
 
   draftInput {
     fill[0].color: c.ink.secondary,
@@ -2388,6 +1841,8 @@ export composerStreamingEmpty = frame : composerStreaming {
 
 export composerStopping = frame : composerStreamingEmpty {
   meta: {canStop: .false, state: "stopping"},
+  left: 760px,
+  top: 312px,
 
   controlsRow {
     streamingButtons {
@@ -2404,6 +1859,8 @@ export composerStopping = frame : composerStreamingEmpty {
 
 export composerQueuePrimary = frame : composerStreaming {
   meta: {primary: "queue", state: "commandDown"},
+  left: 760px,
+  top: 448px,
 
   controlsRow {
     streamingButtons {
@@ -2440,6 +1897,8 @@ export composerQueuePrimary = frame : composerStreaming {
 
 export composerSteerOnly = frame : composerStreaming {
   meta: {offersQueue: .false, primary: "steer"},
+  left: 760px,
+  top: 584px,
 
   controlsRow {
     streamingButtons {
@@ -2452,6 +1911,8 @@ export composerSteerOnly = frame : composerStreaming {
 
 export composerQueueOnly = frame : composerStreaming {
   meta: {offersSteer: .false, primary: "queue"},
+  left: 760px,
+  top: 720px,
 
   controlsRow {
     streamingButtons {
@@ -2477,6 +1938,8 @@ export composerQueueOnly = frame : composerStreaming {
 }
 
 export composerStreamingWithQueue = frame {
+  left: 760px,
+  top: 856px,
   width: 592px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
   children: [queueCard, inputShell],
@@ -2491,6 +1954,8 @@ export composerStreamingWithQueue = frame {
 }
 
 export composerQueueEditing = frame {
+  left: 760px,
+  top: 1040px,
   width: 592px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
   children: [queueCard, editor, inputBox],
@@ -2518,6 +1983,8 @@ export composerQueueEditing = frame {
 
 // Pickers · Filter by agent capabilities. The input does not move when a menu opens.
 export permissionMenu = frame {
+  left: 2920px,
+  top: 688px,
   width: 244px,
   layout: {stack: {direction: .column, align-items: .stretch}},
   padding: 12px,
@@ -2538,14 +2005,8 @@ export permissionMenu = frame {
     padding: [0px, 8px],
     children: title,
 
-    title = text {
-      fill: c.ink.secondary,
-      contents: "Permissions",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    title = text : t.caption {
+      contents: "Permissions"
     }
   }
 
@@ -2604,6 +2065,8 @@ export permissionMenu = frame {
 
 export contextUsageMenu = frame {
   meta: {hoverDismiss: 230, hoverShow: 180},
+  left: 2920px,
+  top: 904px,
   width: 284px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
   padding: 12px,
@@ -2638,15 +2101,9 @@ export contextUsageMenu = frame {
     },
     children: title,
 
-    title = text {
+    title = text : t.labelMedium {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.primary,
-      contents: "Context usage",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+      contents: "Context usage"
     }
   }
 
@@ -2662,15 +2119,9 @@ export contextUsageMenu = frame {
     },
     children: [tokensUsed, indicator],
 
-    tokensUsed = text {
+    tokensUsed = text : t.captionTabular {
       fill: c.ink.primary,
-      contents: "102,400 / 128,000 tokens",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      contents: "102,400 / 128,000 tokens"
     }
 
     indicator = frame : contextRingWarning {}
@@ -2708,27 +2159,15 @@ export contextUsageMenu = frame {
       layout: {stack: {align-items: .center, item-gap: 8px}},
       children: title,
 
-      title = text {
+      title = text : t.caption {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.secondary,
-        contents: "Messages",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "Messages"
       }
     }
 
-    count = text {
+    count = text : t.captionTabular {
       fill: c.ink.primary,
-      contents: "72,000",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      contents: "72,000"
     }
   }
 
@@ -2748,27 +2187,15 @@ export contextUsageMenu = frame {
       layout: {stack: {align-items: .center, item-gap: 8px}},
       children: title,
 
-      title = text {
+      title = text : t.caption {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.secondary,
-        contents: "Tool output",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "Tool output"
       }
     }
 
-    count = text {
+    count = text : t.captionTabular {
       fill: c.ink.primary,
-      contents: "22,000",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      contents: "22,000"
     }
   }
 
@@ -2788,27 +2215,15 @@ export contextUsageMenu = frame {
       layout: {stack: {align-items: .center, item-gap: 8px}},
       children: title,
 
-      title = text {
+      title = text : t.caption {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.secondary,
-        contents: "Instructions",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "Instructions"
       }
     }
 
-    count = text {
+    count = text : t.captionTabular {
       fill: c.ink.primary,
-      contents: "8,400",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      contents: "8,400"
     }
   }
 
@@ -2828,37 +2243,19 @@ export contextUsageMenu = frame {
       layout: {stack: {align-items: .center, item-gap: 8px}},
       children: [title, status],
 
-      title = text {
+      title = text : t.caption {
         meta: {lineLimit: 1, truncation: "tail"},
-        fill: c.ink.secondary,
-        contents: "Skills",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "Skills"
       }
 
-      status = text {
-        fill: c.ink.secondary,
-        contents: "Deferred",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+      status = text : t.micro {
+        contents: "Deferred"
       }
     }
 
-    count = text {
+    count = text : t.captionTabular {
       fill: c.ink.primary,
-      contents: "0",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      contents: "0"
     }
   }
 }
@@ -2867,6 +2264,8 @@ export contextUsageMenu = frame {
 @variants(composerCommands, composerResume)
 export composerSuggestions = frame {
   meta: {fileDebounce: 90},
+  left: 2920px,
+  top: 40px,
   width: 288px,
   layout: {stack: {direction: .column, align-items: .stretch}},
   padding: 12px,
@@ -2887,14 +2286,8 @@ export composerSuggestions = frame {
     padding: [0px, 8px],
     children: title,
 
-    title = text {
-      fill: c.ink.secondary,
-      contents: "Suggestions",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    title = text : t.caption {
+      contents: "Suggestions"
     }
   }
 
@@ -2963,6 +2356,8 @@ export composerCommands = frame : composerSuggestions {
     code: "Sources/ForcasChatUI/Composer/ChatComposer.swift#ComposerSuggestions",
     read: "agentSession.commands {sessionId}, skills.discover {worktreeId, agent, compact}"
   },
+  left: 2920px,
+  top: 256px,
 
   path {
     ico {
@@ -3048,6 +2443,8 @@ export composerResume = frame : composerSuggestions {
     open: "agentSession.reveal {sessionId, navigation: caller}, or agentSession.create {resumeFrom}. Codex may need aiVault.prepareSessionResume first",
     read: "aiVault.listSessions {scopePaths, scopeOnly, limit}"
   },
+  left: 2920px,
+  top: 472px,
 
   plan {
     ico {
@@ -3132,51 +2529,13 @@ export composerResume = frame : composerSuggestions {
   }
 }
 
-// Next send answers the pending async question. Skip advances the skipped-through marker without sending the draft.
-asyncComposerLibrary = frame {
-  doc: "The draft remains editable before and after Skip.",
-  left: 320px,
-  top: 2256px,
-  width: 640px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 32px}},
-  fill: c.surface.sheet,
-  border: {color: c.border.strong, width: l.size.hairline},
-  corner-radius: l.radius.window,
-  padding: [32px, 24px, 24px],
-  children: [asyncQuestion, editor, asyncQuestionSkipped, afterSkip],
-
-  editor = frame : composerFocused {
-    inputBox {
-      inputRow {
-        filePill {
-          display: .none
-        }
-
-        placeholderText {
-          contents: "Use the release build."
-        }
-      }
-    }
-  }
-
-  afterSkip = frame : composerFocused {
-    inputBox {
-      inputRow {
-        filePill {
-          display: .none
-        }
-
-        placeholderText {
-          contents: "Use the release build."
-        }
-      }
-    }
-  }
-}
-
+// Next send answers the pending async question. Skip advances the skipped-through marker without sending the draft,
+// so the draft stays editable before and after Skip.
 @variants(asyncQuestionSkipped)
 export asyncQuestion = frame {
   meta: {blocking: .false, source: "asyncQuestion"},
+  left: 1480px,
+  top: 304px,
   width: 592px,
   height: 32px,
   layout: {
@@ -3194,24 +2553,12 @@ export asyncQuestion = frame {
 
   mark = frame : dots.statusDotNeedsYou {}
 
-  prompt = text {
-    fill: c.ink.primary,
-    contents: "Which build should I test?",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
+  prompt = text : t.labelMedium {
+    contents: "Which build should I test?"
   }
 
-  note = text {
-    fill: c.ink.secondary,
-    contents: "Your next message answers this question.",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+  note = text : t.caption {
+    contents: "Your next message answers this question."
   }
 
   skip = frame : buttons.secondaryButton {
@@ -3232,6 +2579,8 @@ export asyncQuestion = frame {
 
 export asyncQuestionSkipped = frame : asyncQuestion {
   meta: {blocking: .false, state: "skipped"},
+  left: 1480px,
+  top: 392px,
 
   prompt {
     fill[0].color: c.ink.secondary

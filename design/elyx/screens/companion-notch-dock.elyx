@@ -13,6 +13,7 @@ import "resources/assets/mail.svg" as mailIcon
 import "resources/assets/pointer.svg" as pointerIcon
 import "resources/assets/settings.svg" as settingsIcon
 import "screens/companion-main.elyx" as windows
+import "controls/text.elyx" as t
 
 // Notch dock scenes. The wallpaper, menu bar, Dock and camera lens are the sample desktop.
 // Forcas draws only the notch and the panel that unfolds from it.
@@ -85,18 +86,6 @@ wallpaperPlain = frame : wallpaper {
   fill[3]: .nil
 }
 
-menuText = text {
-  left: 4320px,
-  top: 320px,
-  fill: c.ink.primary,
-  contents: "File",
-  font-size: n.typeSize.label,
-  font-family: f.family.ui,
-  font-style: "Regular",
-  line-height: n.lineHeight.label,
-  vertical-align: .center
-}
-
 @variants(menuStripTall, menuStripClear, menuStripBlank, menuStripApp)
 menuStrip = frame {
   meta: {sample: "system menu bar, 24 pt on displays without a camera housing"},
@@ -122,30 +111,32 @@ menuStrip = frame {
     layout: {stack: {align-items: .center, item-gap: 16px}},
     children: [app, file, edit, view, go, window, help],
 
-    app = text : menuText {
+    app = text : t.label {
       contents: "Finder",
       font-style: "Semibold"
     }
 
-    file = text : menuText {}
+    file = text : t.label {
+      contents: "File"
+    }
 
-    edit = text : menuText {
+    edit = text : t.label {
       contents: "Edit"
     }
 
-    view = text : menuText {
+    view = text : t.label {
       contents: "View"
     }
 
-    go = text : menuText {
+    go = text : t.label {
       contents: "Go"
     }
 
-    window = text : menuText {
+    window = text : t.label {
       contents: "Window"
     }
 
-    help = text : menuText {
+    help = text : t.label {
       contents: "Help"
     }
   }
@@ -161,7 +152,7 @@ menuStrip = frame {
       contents: searchIcon
     }
 
-    time = text : menuText {
+    time = text : t.label {
       contents: "Mon 20:58",
       font-style: "Medium",
       font-features: .tabular-figures
@@ -336,17 +327,11 @@ pointer = asset {
   contents: pointerIcon
 }
 
-caption = text {
+caption = text : t.captionMediumTabular {
   left: 4480px,
   top: 784px,
   fill: c.ink.secondary,
-  contents: "Rest",
-  font-size: n.typeSize.caption,
-  font-family: f.family.ui,
-  font-style: "Medium",
-  line-height: n.lineHeight.caption,
-  font-features: .tabular-figures,
-  vertical-align: .center
+  contents: "Rest"
 }
 
 // ---------------------------------------------------------------------------------------------

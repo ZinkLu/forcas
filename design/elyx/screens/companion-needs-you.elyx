@@ -24,23 +24,21 @@ export companionNeedsYou = frame : main.companionMain {
 
   leftSidebar {
     navScroll {
-      botsList {
-        botFirebuddy {
-          chatsRailWrap {
-            chatsRail {
-              @with-variant(subrows.botChatRowSelectedNeedsYou)
-              chatNeeds {}
-            }
+      botFirebuddy {
+        chatsRailWrap {
+          chatsRail {
+            @with-variant(subrows.botChatRowSelectedNeedsYou)
+            chatNeeds {}
           }
         }
+      }
 
-        botForcass {
-          chatsRailWrap {
-            chatsRail {
-              chat1 {
-                selection {
-                  display: .none
-                }
+      botForcass {
+        chatsRailWrap {
+          chatsRail {
+            chat1 {
+              selection {
+                display: .none
               }
             }
           }
@@ -49,90 +47,80 @@ export companionNeedsYou = frame : main.companionMain {
     }
   }
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      composerDock {
-        @with-variant(composerBlock.composerWaiting)
-        activeComposer {}
+  paper {
+    composerDock {
+      @with-variant(composerBlock.composerWaiting)
+      activeComposer {}
 
-        personal {
-          display: .none
-        }
+      personal {
+        display: .none
       }
+    }
 
-      conversationStream {
-        overrides: [
-          insert(
-            review,
-            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trail
-          ),
-          insert(
-            scope,
-            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workerResult
-          ),
-          insert(approvalBlock, after = scope),
-          remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trailAfter
-          ),
-          remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.inlineVisualSlot
-          ),
-          remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.liquidStream
-          ),
-          remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workingBar
-          )
-        ],
+    conversationStream {
+      overrides: [
+        insert(
+          review,
+          after = main.companionMain.paper.conversationStream.trail
+        ),
+        insert(
+          scope,
+          after = main.companionMain.paper.conversationStream.workerResult
+        ),
+        insert(approvalBlock, after = scope),
+        remove(main.companionMain.paper.conversationStream.trailAfter),
+        remove(main.companionMain.paper.conversationStream.inlineVisualSlot),
+        remove(main.companionMain.paper.conversationStream.liquidStream),
+        remove(main.companionMain.paper.conversationStream.workingBar)
+      ],
 
-        msgUser {
-          bubble {
-            msgText {
-              contents: "Merge the Story Table branch if all tests pass."
-            }
-          }
-        }
-
-        @with-variant(messages.workerCallbackBlocked)
-        workerResult {
-          bubble {
-            details {
-              report {
-                contents: "The working tree is clean. No commits were created."
-              }
-            }
-
-            result {
-              subject {
-                contents: "Merge paused"
-              }
-
-              summary {
-                contents: "All checks passed. The merge command needs permission."
-              }
-            }
+      msgUser {
+        bubble {
+          msgText {
+            contents: "Merge the Story Table branch if all tests pass."
           }
         }
       }
 
-      @with-variant(headerBlock.sheetHeaderBotQuiet)
-      sheetTopBar {
-        titleCluster {
-          botBadge {
-            bIco {
-              @with-variant(badges.avatarTilePlum)
-              avatarBg {}
-            }
-
-            bName {
-              contents: "firebuddy"
+      @with-variant(messages.workerCallbackBlocked)
+      workerResult {
+        bubble {
+          details {
+            report {
+              contents: "The working tree is clean. No commits were created."
             }
           }
 
-          sessionCluster {
-            sessionTitle {
-              contents: "Story Table merge"
+          result {
+            subject {
+              contents: "Merge paused"
             }
+
+            summary {
+              contents: "All checks passed. The merge command needs permission."
+            }
+          }
+        }
+      }
+    }
+
+    @with-variant(headerBlock.sheetHeaderBotQuiet)
+    sheetTopBar {
+      titleCluster {
+        botBadge {
+          bIco {
+            @with-variant(badges.avatarTilePlum)
+            avatarBg {}
+          }
+
+          bName {
+            contents: "firebuddy"
+          }
+        }
+
+        sessionCluster {
+          sessionTitle {
+            contents: "Story Table merge"
           }
         }
       }
@@ -174,15 +162,13 @@ export companionNeedsYouPorts = frame : companionNeedsYou {
   doc: "The 344 pt Ports list drops from its segment, right edges aligned. Open, Copy and Close stay visible inline on each active row (Close is disabled for managed forwards). The pending decision stays available underneath.",
   left: 1520px,
   top: 80px,
-  overrides: [insert(ports, after = main.companionMain.sheetInsetWrapper)],
+  overrides: [insert(ports, after = main.companionMain.paper)],
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      sheetTopBar {
-        actionCluster {
-          @with-variant(capsule.headerCountOpen)
-          portsTrigger {}
-        }
+  paper {
+    sheetTopBar {
+      actionCluster {
+        @with-variant(capsule.headerCountOpen)
+        portsTrigger {}
       }
     }
   }
@@ -566,52 +552,39 @@ export companionTaskItem = frame : main.companionMain {
   left: 320px,
   top: 2480px,
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      composerDock {
-        @with-variant(composerBlock.composerStreamingEmpty)
-        activeComposer {}
+  paper {
+    composerDock {
+      @with-variant(composerBlock.composerStreamingEmpty)
+      activeComposer {}
 
-        personal {
-          display: .none
-        }
+      personal {
+        display: .none
       }
+    }
 
-      conversationStream {
-        overrides: [
-          insert(
-            item,
-            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trail
-          ),
-          remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workingBar
-          ),
-          remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.inlineVisualSlot
-          ),
-          remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workerResult
-          ),
-          remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.liquidStream
-          )
-        ],
+    conversationStream {
+      overrides: [
+        insert(item, after = main.companionMain.paper.conversationStream.trail),
+        remove(main.companionMain.paper.conversationStream.workingBar),
+        remove(main.companionMain.paper.conversationStream.inlineVisualSlot),
+        remove(main.companionMain.paper.conversationStream.workerResult),
+        remove(main.companionMain.paper.conversationStream.liquidStream)
+      ],
 
-        @with-variant(activity.activityStackRunning)
-        trailAfter {}
+      @with-variant(activity.activityStackRunning)
+      trailAfter {}
 
-        msgUser {
-          bubble {
-            msgText {
-              contents: "Get the scroll fix ready to ship and draft the notes."
-            }
+      msgUser {
+        bubble {
+          msgText {
+            contents: "Get the scroll fix ready to ship and draft the notes."
           }
         }
       }
-
-      @with-variant(headerBlock.sheetHeaderBotQuiet)
-      sheetTopBar {}
     }
+
+    @with-variant(headerBlock.sheetHeaderBotQuiet)
+    sheetTopBar {}
   }
 
   @with-variant(sidebarBlock.sidebarBotsNeedsYou)
@@ -635,41 +608,39 @@ export companionTaskItemChosen = frame : companionTaskItem {
   left: 1520px,
   top: 2480px,
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      composerDock {
-        overrides: [
-          insert(
-            note,
-            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.composerDock.activeComposer
-          )
-        ],
+  paper {
+    composerDock {
+      overrides: [
+        insert(
+          note,
+          after = main.companionMain.paper.composerDock.activeComposer
+        )
+      ],
 
-        activeComposer {
-          display: .none
-        }
+      activeComposer {
+        display: .none
       }
+    }
 
-      conversationStream {
-        overrides: [
-          insert(
-            reply,
-            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trailAfter
-          )
-        ],
+    conversationStream {
+      overrides: [
+        insert(
+          reply,
+          after = main.companionMain.paper.conversationStream.trailAfter
+        )
+      ],
 
-        @with-variant(activity.activityStackShort)
-        trailAfter {}
+      @with-variant(activity.activityStackShort)
+      trailAfter {}
 
-        @with-variant(cards.taskItemChosen)
-        item {
-          options {
-            @with-variant(cards.decisionOptionSelected)
-            o2 {}
+      @with-variant(cards.taskItemChosen)
+      item {
+        options {
+          @with-variant(cards.decisionOptionSelected)
+          o2 {}
 
-            @with-variant(cards.decisionOption)
-            o1 {}
-          }
+          @with-variant(cards.decisionOption)
+          o1 {}
         }
       }
     }
@@ -704,28 +675,26 @@ export companionTaskItemAnswered = frame : companionTaskItem {
   left: 2720px,
   top: 2480px,
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      conversationStream {
-        overrides: [
-          insert(
-            answer,
-            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trail
-          ),
-          insert(humanReply, after = answer),
-          insert(
-            reply,
-            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trailAfter
-          ),
-          insert(shipping, after = reply)
-        ],
+  paper {
+    conversationStream {
+      overrides: [
+        insert(
+          answer,
+          after = main.companionMain.paper.conversationStream.trail
+        ),
+        insert(humanReply, after = answer),
+        insert(
+          reply,
+          after = main.companionMain.paper.conversationStream.trailAfter
+        ),
+        insert(shipping, after = reply)
+      ],
 
-        @with-variant(activity.activityStackShort)
-        trailAfter {}
+      @with-variant(activity.activityStackShort)
+      trailAfter {}
 
-        item {
-          display: .none
-        }
+      item {
+        display: .none
       }
     }
   }
@@ -777,16 +746,14 @@ export companionDrawerBotItems = frame : companionTaskItem {
   top: 2480px,
   width: 1080px,
   layout.grid.columns: [240px, 1fr, 208px],
-  overrides: [insert(itemList, after = main.companionMain.sheetInsetWrapper)],
+  overrides: [insert(itemList, after = main.companionMain.paper)],
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      @with-variant(headerBlock.sheetHeaderBotFilesOpen)
-      sheetTopBar {
-        actionCluster {
-          workersTrigger {
-            display: .none
-          }
+  paper {
+    @with-variant(headerBlock.sheetHeaderBotFilesOpen)
+    sheetTopBar {
+      actionCluster {
+        workersTrigger {
+          display: .none
         }
       }
     }

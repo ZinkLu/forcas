@@ -18,56 +18,46 @@ export companionHarnessOpen = frame : main.companionMain {
   },
   left: 320px,
   top: 80px,
-  overrides: [insert(panel, after = main.companionMain.sheetInsetWrapper)],
+  overrides: [insert(panel, after = main.companionMain.paper)],
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      composerDock {
-        overrides: [
-          insert(
-            draft,
-            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.composerDock.activeComposer
-          )
-        ],
+  paper {
+    composerDock {
+      overrides: [
+        insert(
+          draft,
+          after = main.companionMain.paper.composerDock.activeComposer
+        )
+      ],
 
-        activeComposer {
-          display: .none
-        }
-
-        personal {
-          display: .none
-        }
+      activeComposer {
+        display: .none
       }
 
-      conversationStream {
-        overrides: [
-          insert(
-            answer,
-            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trail
-          ),
-          insert(receipt, after = answer),
-          remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workingBar
-          ),
-          remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.liquidStream
-          ),
-          remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.inlineVisualSlot
-          ),
-          remove(
-            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workerResult
-          )
-        ],
-
-        trailAfter {
-          display: .none
-        }
+      personal {
+        display: .none
       }
-
-      @with-variant(headers.sheetHeaderBotQuiet)
-      sheetTopBar {}
     }
+
+    conversationStream {
+      overrides: [
+        insert(
+          answer,
+          after = main.companionMain.paper.conversationStream.trail
+        ),
+        insert(receipt, after = answer),
+        remove(main.companionMain.paper.conversationStream.workingBar),
+        remove(main.companionMain.paper.conversationStream.liquidStream),
+        remove(main.companionMain.paper.conversationStream.inlineVisualSlot),
+        remove(main.companionMain.paper.conversationStream.workerResult)
+      ],
+
+      trailAfter {
+        display: .none
+      }
+    }
+
+    @with-variant(headers.sheetHeaderBotQuiet)
+    sheetTopBar {}
   }
 
   @with-variant(sidebarBlock.sidebarBotsIdle)
@@ -133,16 +123,14 @@ export companionHarnessStaged = frame : companionHarnessOpen {
   @with-variant(harness.harnessMenuStaged)
   panel {}
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      composerDock {
-        draft {
-          inputBox {
-            toolbarRow {
-              leftTools {
-                @with-variant(harness.harnessControlStaged)
-                harnessBtn {}
-              }
+  paper {
+    composerDock {
+      draft {
+        inputBox {
+          toolbarRow {
+            leftTools {
+              @with-variant(harness.harnessControlStaged)
+              harnessBtn {}
             }
           }
         }
@@ -161,43 +149,41 @@ export companionHarnessSwitched = frame : companionHarnessOpen {
     display: .none
   }
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      composerDock {
-        draft {
-          display: .none
-        }
+  paper {
+    composerDock {
+      draft {
+        display: .none
+      }
 
-        @with-variant(composer.composerStreamingEmpty)
-        activeComposer {
-          composer.composerStreaming.controlsRow {
-            leftMeta {
-              harnessBtn {
-                agent {
-                  contents: claudeIcon
-                }
+      @with-variant(composer.composerStreamingEmpty)
+      activeComposer {
+        composer.composerStreaming.controlsRow {
+          leftMeta {
+            harnessBtn {
+              agent {
+                contents: claudeIcon
+              }
 
-                words {
-                  contents: "Sonnet · High"
-                }
+              words {
+                contents: "Sonnet · High"
               }
             }
           }
-
-          display: .visible
         }
-      }
 
-      conversationStream {
-        overrides: [
-          insert(
-            divider,
-            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trailAfter
-          ),
-          insert(followUp, after = divider),
-          insert(running, after = followUp)
-        ]
+        display: .visible
       }
+    }
+
+    conversationStream {
+      overrides: [
+        insert(
+          divider,
+          after = main.companionMain.paper.conversationStream.trailAfter
+        ),
+        insert(followUp, after = divider),
+        insert(running, after = followUp)
+      ]
     }
   }
 
@@ -240,18 +226,16 @@ export companionHarnessQueued = frame : main.companionMain {
   meta: {error: "backgroundTasksRunning, workerTaskOpen", turnWorking: .true},
   left: 3920px,
   top: 80px,
-  overrides: [insert(panel, after = main.companionMain.sheetInsetWrapper)],
+  overrides: [insert(panel, after = main.companionMain.paper)],
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      composerDock {
-        activeComposer {
-          inputShell {
-            controlsRow {
-              leftMeta {
-                @with-variant(harness.harnessControlStaged)
-                harnessBtn {}
-              }
+  paper {
+    composerDock {
+      activeComposer {
+        inputShell {
+          controlsRow {
+            leftMeta {
+              @with-variant(harness.harnessControlStaged)
+              harnessBtn {}
             }
           }
         }
@@ -276,18 +260,16 @@ export companionHarnessConfirm = frame : main.companionMainChatOnly {
   },
   left: 320px,
   top: 880px,
-  overrides: [insert(question, after = main.companionMain.sheetInsetWrapper)],
+  overrides: [insert(question, after = main.companionMain.paper)],
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      composerDock {
-        nextDraft {
-          inputBox {
-            toolbarRow {
-              leftTools {
-                @with-variant(harness.harnessControlOpen)
-                harnessBtn {}
-              }
+  paper {
+    composerDock {
+      nextDraft {
+        inputBox {
+          toolbarRow {
+            leftTools {
+              @with-variant(harness.harnessControlOpen)
+              harnessBtn {}
             }
           }
         }

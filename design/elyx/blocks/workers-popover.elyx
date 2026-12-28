@@ -9,6 +9,7 @@ import "resources/assets/claude.svg" as claude
 import "resources/assets/gemini.svg" as gemini
 import "resources/assets/opencode.svg" as opencode
 import "resources/assets/chevron-right.svg" as forward
+import "controls/text.elyx" as t
 
 // One line per worker. The Agent, the task, a ring while it works and a chevron. Nothing else.
 // Waiting and finished workers leave the list with the count. Their callback bubbles stay in the history.
@@ -47,30 +48,18 @@ export workerItem = frame {
     contents: codex
   }
 
-  task = text {
+  task = text : t.label {
     meta: {lineLimit: 1, truncation: "tail"},
-    fill: c.ink.primary,
-    contents: "Profile history loading",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
+    contents: "Profile history loading"
   }
 
   status = frame {
     layout: {stack: {align-items: .center, item-gap: 8px}},
     children: [note, ring],
 
-    note = text {
+    note = text : t.micro {
       display: .none,
-      fill: c.ink.secondary,
-      contents: "lab-1",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      vertical-align: .center
+      contents: "lab-1"
     }
 
     ring = frame : dots.statusDotRunning {

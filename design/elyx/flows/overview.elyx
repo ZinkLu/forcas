@@ -86,19 +86,17 @@ bots = frame : mainScreens.companionMain {
     }
 
     navScroll {
-      botsList {
-        botReviewer {
-          trailingSlot {
-            newChatBtn {
-              connections: [
-                {
-                  target: launch,
-                  label: "Row +",
-                  label-position: 0.65,
-                  route: [{y: -158px, near: 34px}, {x: -88px}, {y: 84px}]
-                }
-              ]
-            }
+      botReviewer {
+        trailingSlot {
+          newChatBtn {
+            connections: [
+              {
+                target: launch,
+                label: "Row +",
+                label-position: 0.65,
+                route: [{y: -158px, near: 34px}, {x: -88px}, {y: 84px}]
+              }
+            ]
           }
         }
       }
@@ -115,13 +113,11 @@ bots = frame : mainScreens.companionMain {
     }
   }
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      sheetTopBar {
-        actionCluster {
-          workersTrigger {
-            connections: [{target: workers, label: "Workers"}]
-          }
+  paper {
+    sheetTopBar {
+      actionCluster {
+        workersTrigger {
+          connections: [{target: workers, label: "Workers"}]
         }
       }
     }
@@ -134,13 +130,11 @@ projects = frame : projectsScreens.projectWorktreeAgent {
   top: 912px,
   connections: [{target: term, label: "Term tab"}],
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      sheetTopBar {
-        actionCluster {
-          filesToggleBtn {
-            connections: [{target: files, label: "Files"}]
-          }
+  paper {
+    sheetTopBar {
+      actionCluster {
+        filesToggleBtn {
+          connections: [{target: files, label: "Files"}]
         }
       }
     }

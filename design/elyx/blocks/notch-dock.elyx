@@ -17,6 +17,7 @@ import "blocks/message-cards.elyx" as messages
 import "blocks/decision-cards.elyx" as decisions
 import "blocks/composer.elyx" as composerBlock
 import "resources/assets/gemini.svg" as geminiIcon
+import "controls/text.elyx" as t
 
 // Notch dock. One indicator, six hosts: the camera housing, the menu bar, the bare top edge,
 // and the bottom, left and right screen edges. No host ever shows a Bot name.
@@ -648,16 +649,10 @@ export workerSlot = frame {
     contents: workersIcon
   }
 
-  count = text {
+  count = text : t.microMediumTabular {
     fill: c.ink.primary,
     contents: "3",
-    font-size: n.typeSize.micro,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.micro,
-    font-features: .tabular-figures,
-    align: .center,
-    vertical-align: .center
+    align: .center
   }
 }
 
@@ -2357,14 +2352,9 @@ export windowPreview = frame {
         contents: claudeIcon
       }
 
-      title = text {
+      title = text : t.labelMedium {
         fill: c.ink.secondary,
-        contents: "Fix reconnect",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "Fix reconnect"
       }
     }
 
@@ -2389,14 +2379,9 @@ export windowPreview = frame {
           contents: termIcon
         }
 
-        command = text {
+        command = text : t.captionMono {
           fill: c.ink.secondary,
-          contents: "swift test --filter Reconnect",
-          font-size: n.typeSize.caption,
-          font-family: f.family.mono,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+          contents: "swift test --filter Reconnect"
         }
       }
     }
@@ -2450,14 +2435,8 @@ export expandButton = frame {
     contents: expandIcon
   }
 
-  label = text {
-    fill: c.ink.primary,
-    contents: "Expand",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+  label = text : t.captionMedium {
+    contents: "Expand"
   }
 }
 

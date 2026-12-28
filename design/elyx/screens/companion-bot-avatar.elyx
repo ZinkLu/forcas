@@ -18,14 +18,12 @@ export botRowMore = frame : main.companionMain {
 
   leftSidebar {
     navScroll {
-      botsList {
-        botForcass {
-          botRow {
-            trailingSlot {
-              moreBtn {
-                fill[0].color: c.surface.shell-hover,
-                display: .visible
-              }
+      botForcass {
+        botRow {
+          trailingSlot {
+            moreBtn {
+              fill[0].color: c.surface.shell-hover,
+              display: .visible
             }
           }
         }
@@ -38,7 +36,7 @@ export botRowContextEditDelete = frame : main.companionMain {
   doc: "Right-click a Bot row or open its More button. Changing its picture preserves the open conversation.",
   left: 1520px,
   top: 80px,
-  overrides: [insert(rowMenu, after = main.companionMain.sheetInsetWrapper)],
+  overrides: [insert(rowMenu, after = main.companionMain.paper)],
 
   rowMenu = frame : sidebarBlock.rowContextPopover {
     doc: .nil,
@@ -73,7 +71,7 @@ export botChangeAvatar = frame : main.companionMain {
   left: 320px,
   top: 896px,
   overrides: [
-    insert(scrim, after = main.companionMain.sheetInsetWrapper),
+    insert(scrim, after = main.companionMain.paper),
     insert(dialog, after = scrim)
   ],
 
@@ -100,17 +98,15 @@ export botWearingChat = frame : main.companionMain {
 
   leftSidebar {
     navScroll {
-      botsList {
-        botForcass {
-          botRow {
-            avatarBox {
-              @with-variant(badges.avatarTile)
-              avatarBg {
-                leadingIcon {
-                  width: 100%,
-                  height: 100%,
-                  contents: scientist
-                }
+      botForcass {
+        botRow {
+          avatarBox {
+            @with-variant(badges.avatarTile)
+            avatarBg {
+              leadingIcon {
+                width: 100%,
+                height: 100%,
+                contents: scientist
               }
             }
           }
@@ -119,19 +115,17 @@ export botWearingChat = frame : main.companionMain {
     }
   }
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      sheetTopBar {
-        titleCluster {
-          botBadge {
-            bIco {
-              @with-variant(badges.avatarTile)
-              avatarBg {
-                leadingIcon {
-                  width: 100%,
-                  height: 100%,
-                  contents: scientist
-                }
+  paper {
+    sheetTopBar {
+      titleCluster {
+        botBadge {
+          bIco {
+            @with-variant(badges.avatarTile)
+            avatarBg {
+              leadingIcon {
+                width: 100%,
+                height: 100%,
+                contents: scientist
               }
             }
           }
@@ -146,7 +140,7 @@ export botAvatarSaved = frame : botWearingChat {
   doc: "Use Avatar saves and returns to the same chat. Undo restores the previous picture. Presets, outfits, colors and generated pictures all end here.",
   left: 2720px,
   top: 896px,
-  overrides: [insert(updated, after = main.companionMain.sheetInsetWrapper)],
+  overrides: [insert(updated, after = main.companionMain.paper)],
 
   updated = frame : headers.chatMenuClosed {
     doc: .nil,
@@ -167,14 +161,12 @@ export botOutfitRemoved = frame : botAvatarSaved {
 
   leftSidebar {
     navScroll {
-      botsList {
-        botForcass {
-          botRow {
-            avatarBox {
-              avatarBg {
-                leadingIcon {
-                  contents: mascotA1
-                }
+      botForcass {
+        botRow {
+          avatarBox {
+            avatarBg {
+              leadingIcon {
+                contents: mascotA1
               }
             }
           }
@@ -183,16 +175,14 @@ export botOutfitRemoved = frame : botAvatarSaved {
     }
   }
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      sheetTopBar {
-        titleCluster {
-          botBadge {
-            bIco {
-              avatarBg {
-                leadingIcon {
-                  contents: mascotA1
-                }
+  paper {
+    sheetTopBar {
+      titleCluster {
+        botBadge {
+          bIco {
+            avatarBg {
+              leadingIcon {
+                contents: mascotA1
               }
             }
           }
@@ -208,7 +198,7 @@ export botDeleteConfirm = frame : main.companionMain {
   left: 320px,
   top: 1712px,
   overrides: [
-    insert(scrim, after = main.companionMain.sheetInsetWrapper),
+    insert(scrim, after = main.companionMain.paper),
     insert(modal, after = scrim)
   ],
 

@@ -13,32 +13,30 @@ question = frame : needsYouScreens.companionTaskItem {
   left: 320px,
   top: 80px,
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      conversationStream {
-        item {
-          options {
-            o2 {
-              connections: [
-                {target: chosen, label: "Pick an answer", route: [{x: -108px}]}
-              ]
-            }
+  paper {
+    conversationStream {
+      item {
+        options {
+          o2 {
+            connections: [
+              {target: chosen, label: "Pick an answer", route: [{x: -108px}]}
+            ]
           }
         }
       }
+    }
 
-      sheetTopBar {
-        actionCluster {
-          filesToggleBtn {
-            connections: [
-              {
-                target: itemList,
-                label: "Drawer · Items",
-                label-position: 0.6,
-                route: [{y: -645px}, {x: 252px}, {y: 127px}]
-              }
-            ]
-          }
+    sheetTopBar {
+      actionCluster {
+        filesToggleBtn {
+          connections: [
+            {
+              target: itemList,
+              label: "Drawer · Items",
+              label-position: 0.6,
+              route: [{y: -645px}, {x: 252px}, {y: 127px}]
+            }
+          ]
         }
       }
     }
@@ -49,17 +47,15 @@ chosen = frame : needsYouScreens.companionTaskItemChosen {
   left: 1560px,
   top: 80px,
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      conversationStream {
-        item {
-          footer {
-            actions {
-              submit {
-                connections: [
-                  {target: answered, label: "Submit", route: [{x: -228px}]}
-                ]
-              }
+  paper {
+    conversationStream {
+      item {
+        footer {
+          actions {
+            submit {
+              connections: [
+                {target: answered, label: "Submit", route: [{x: -228px}]}
+              ]
             }
           }
         }

@@ -3,6 +3,7 @@ import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "controls/glass.elyx" as glass
+import "controls/text.elyx" as t
 
 // The sidebar's Bots, Projects and Term switch at header size: 28 pt track, 24 pt thumb, words only.
 @variants(drawerTabsQuiet, drawerTabsItems)
@@ -42,14 +43,8 @@ export drawerTabs = frame {
       ignore-stack: .true
     }
 
-    label = text {
-      fill: c.ink.primary,
-      contents: "Files",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    label = text : t.captionMedium {
+      contents: "Files"
     }
   }
 
@@ -69,14 +64,8 @@ export drawerTabs = frame {
       ignore-stack: .true
     }
 
-    label = text {
-      fill: c.ink.secondary,
-      contents: "Items",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    label = text : t.caption {
+      contents: "Items"
     }
 
     // The same 6 pt dot as every Needs You. No count: the list has it.

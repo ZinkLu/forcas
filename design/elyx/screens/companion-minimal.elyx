@@ -20,76 +20,69 @@ export minimalCompanionZen = frame : shell.windowShellMinimal {
   top: 80px,
   overrides: [
     insert(leftRail, after = shell.windowShell.windowMaterial),
-    insert(sheetInsetWrapper, after = leftRail)
+    insert(paper, after = leftRail)
   ],
 
   leftRail = frame : railBlock.iconRailBots {}
 
-  sheetInsetWrapper = frame {
+  paper = frame {
     width: 100%,
     height: 100%,
-    layout: {grid: {columns: 1fr, rows: 1fr}},
-    children: insetPaperSheet,
+    layout: {grid: {columns: 1fr, rows: [44px, 1fr, .auto]}},
+    fill: colorTokens.surface.sheet,
+    children: [sheetTopBar, conversationStream, composerDock],
 
-    insetPaperSheet = frame {
+    sheetTopBar = frame : headerBlock.sheetHeaderBot {
+      doc: .nil,
+      width: 100%
+    }
+
+    conversationStream = frame {
       width: 100%,
       height: 100%,
-      layout: {grid: {columns: 1fr, rows: [44px, 1fr, .auto]}},
-      fill: colorTokens.surface.sheet,
-      children: [sheetTopBar, conversationStream, composerDock],
+      layout: {
+        stack: {direction: .column, justify-content: .end, item-gap: 12px}
+      },
+      overflow: .clip,
+      padding: [12px, 16px, 8px],
+      children: [msgUser, trail, liquidStream],
 
-      sheetTopBar = frame : headerBlock.sheetHeaderBot {
+      msgUser = frame : messages.userMessageRow {
         doc: .nil,
+        width: 100%,
+
+        bubble {
+          pillMeta {
+            display: .none
+          }
+
+          msgText {
+            contents: "Collapse the sidebar to icons. Fold thoughts and commands into one strip and fade in new text."
+          }
+        }
+      }
+
+      trail = frame : activity.activityStackWriting {
+        doc: .nil
+      }
+
+      liquidStream = frame : messages.streamingTextLiquidInk {
+        width: 624px,
+
+        settledLine {
+          contents: "The rail is now 36 pt wide. A gray dot marks unread chats on each avatar."
+        }
+      }
+    }
+
+    composerDock = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, align-items: .stretch}},
+      padding: [8px, 16px, 12px],
+      children: activeComposer,
+
+      activeComposer = frame : composerBlock.composerStreamingEmpty {
         width: 100%
-      }
-
-      conversationStream = frame {
-        width: 100%,
-        height: 100%,
-        layout: {
-          stack: {direction: .column, justify-content: .end, item-gap: 12px}
-        },
-        overflow: .clip,
-        padding: [12px, 16px, 8px],
-        children: [msgUser, trail, liquidStream],
-
-        msgUser = frame : messages.userMessageRow {
-          doc: .nil,
-          width: 100%,
-
-          bubble {
-            pillMeta {
-              display: .none
-            }
-
-            msgText {
-              contents: "Collapse the sidebar to icons. Fold thoughts and commands into one strip and fade in new text."
-            }
-          }
-        }
-
-        trail = frame : activity.activityStackWriting {
-          doc: .nil
-        }
-
-        liquidStream = frame : messages.streamingTextLiquidInk {
-          width: 624px,
-
-          settledLine {
-            contents: "The rail is now 36 pt wide. A gray dot marks unread chats on each avatar."
-          }
-        }
-      }
-
-      composerDock = frame {
-        width: 100%,
-        layout: {stack: {direction: .column, align-items: .stretch}},
-        padding: [8px, 16px, 12px],
-        children: activeComposer,
-
-        activeComposer = frame : composerBlock.composerStreamingEmpty {
-          width: 100%
-        }
       }
     }
   }
@@ -99,9 +92,7 @@ export minimalCompanionHoverBot = frame : minimalCompanionZen {
   doc: "Click a Bot to open its Main Chat. Hover or focus it to list its side chats. The Main Chat and Workers are not listed.",
   left: 1380px,
   top: 80px,
-  overrides: [
-    insert(hoverPopupBot, after = minimalCompanionZen.sheetInsetWrapper)
-  ],
+  overrides: [insert(hoverPopupBot, after = minimalCompanionZen.paper)],
 
   hoverPopupBot = frame : railBlock.railPopupBotForcass {
     left: 40px,
@@ -117,44 +108,40 @@ export minimalCompanionHoverProjects = frame : minimalCompanionZen {
   left: 320px,
   top: 896px,
   overrides: [
-    insert(hoverPopupLevel1, after = minimalCompanionZen.sheetInsetWrapper),
+    insert(hoverPopupLevel1, after = minimalCompanionZen.paper),
     insert(hoverPopupLevel2, after = hoverPopupLevel1)
   ],
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      overrides: [
-        insert(projectTopBar, after = .nil),
-        remove(
-          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.sheetTopBar
-        )
-      ],
+  paper {
+    overrides: [
+      insert(projectTopBar, after = .nil),
+      remove(minimalCompanionZen.paper.sheetTopBar)
+    ],
 
-      composerDock {
-        activeComposer {
-          controlsRow {
-            leftMeta {
-              @with-variant(harness.harnessControlClaude)
-              harnessBtn {}
-            }
+    composerDock {
+      activeComposer {
+        controlsRow {
+          leftMeta {
+            @with-variant(harness.harnessControlClaude)
+            harnessBtn {}
           }
         }
       }
+    }
 
-      conversationStream {
-        overrides: [insert(live, after = .nil)],
+    conversationStream {
+      overrides: [insert(live, after = .nil)],
 
-        liquidStream {
-          display: .none
-        }
+      liquidStream {
+        display: .none
+      }
 
-        trail {
-          display: .none
-        }
+      trail {
+        display: .none
+      }
 
-        msgUser {
-          display: .none
-        }
+      msgUser {
+        display: .none
       }
     }
   }
@@ -205,28 +192,18 @@ export minimalCompanionHoverTerm = frame : minimalCompanionZen {
   doc: "Open lab-1 from the rail to switch terminals. Active terminals have no activity dot.",
   left: 320px,
   top: 1712px,
-  overrides: [
-    insert(hoverPopupHost, after = minimalCompanionZen.sheetInsetWrapper)
-  ],
+  overrides: [insert(hoverPopupHost, after = minimalCompanionZen.paper)],
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      overrides: [
-        insert(termTopBar, after = .nil),
-        insert(wildTerm, after = termTopBar),
-        remove(
-          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.composerDock
-        ),
-        remove(
-          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.conversationStream
-        ),
-        remove(
-          minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.sheetTopBar
-        )
-      ],
-      fill[0].color: colorTokens.terminal.bg,
-      layout.grid.rows: [44px, 1fr]
-    }
+  paper {
+    overrides: [
+      insert(termTopBar, after = .nil),
+      insert(wildTerm, after = termTopBar),
+      remove(minimalCompanionZen.paper.composerDock),
+      remove(minimalCompanionZen.paper.conversationStream),
+      remove(minimalCompanionZen.paper.sheetTopBar)
+    ],
+    fill[0].color: colorTokens.terminal.bg,
+    layout.grid.rows: [44px, 1fr]
   }
 
   @with-variant(railBlock.iconRailTerm)
@@ -264,7 +241,7 @@ export minimalCompanionCreateBot = frame : minimalCompanionZen {
   },
   left: 4560px,
   top: 80px,
-  overrides: [insert(create, after = minimalCompanionZen.sheetInsetWrapper)],
+  overrides: [insert(create, after = minimalCompanionZen.paper)],
 
   leftRail {
     level1Stack {
@@ -294,7 +271,7 @@ export minimalCompanionCreateProject = frame : minimalCompanionHoverProjects {
   left: 1380px,
   top: 896px,
   overrides: [
-    insert(create, after = minimalCompanionZen.sheetInsetWrapper),
+    insert(create, after = minimalCompanionZen.paper),
     remove(minimalCompanionHoverProjects.hoverPopupLevel2),
     remove(minimalCompanionHoverProjects.hoverPopupLevel1)
   ],
@@ -319,7 +296,7 @@ export minimalCompanionCreateLocked = frame : minimalCompanionHoverProjects {
   left: 2440px,
   top: 896px,
   overrides: [
-    insert(create, after = minimalCompanionZen.sheetInsetWrapper),
+    insert(create, after = minimalCompanionZen.paper),
     remove(minimalCompanionHoverProjects.hoverPopupLevel2),
     remove(minimalCompanionHoverProjects.hoverPopupLevel1)
   ],
@@ -354,7 +331,7 @@ export minimalCompanionCreateTerminal = frame : minimalCompanionHoverTerm {
   left: 1380px,
   top: 1712px,
   overrides: [
-    insert(create, after = minimalCompanionZen.sheetInsetWrapper),
+    insert(create, after = minimalCompanionZen.paper),
     remove(minimalCompanionHoverTerm.hoverPopupHost)
   ],
 
@@ -379,44 +356,42 @@ export minimalCompanionMainChat = frame : minimalCompanionZen {
   meta: {chat: "main", click: "Bot avatar or popup header", sideChats: 3},
   left: 2440px,
   top: 80px,
-  overrides: [insert(chats, after = minimalCompanionZen.sheetInsetWrapper)],
+  overrides: [insert(chats, after = minimalCompanionZen.paper)],
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      composerDock {
-        @with-variant(composerBlock.composerIdle)
-        activeComposer {}
-      }
+  paper {
+    composerDock {
+      @with-variant(composerBlock.composerIdle)
+      activeComposer {}
+    }
 
-      conversationStream {
-        liquidStream {
-          activeRevealLine {
-            display: .none
-          }
-
-          settledLine {
-            contents: "Two items. The scroll fix needs your review, and the app needs a signed build."
-          }
+    conversationStream {
+      liquidStream {
+        activeRevealLine {
+          display: .none
         }
 
-        @with-variant(activity.activityStack)
-        trail {}
-
-        msgUser {
-          bubble {
-            msgText {
-              contents: "What is left before the release?"
-            }
-          }
+        settledLine {
+          contents: "Two items. The scroll fix needs your review, and the app needs a signed build."
         }
       }
 
-      @with-variant(headerBlock.sheetHeaderBotMain)
-      sheetTopBar {
-        actionCluster {
-          workersTrigger {
-            display: .none
+      @with-variant(activity.activityStack)
+      trail {}
+
+      msgUser {
+        bubble {
+          msgText {
+            contents: "What is left before the release?"
           }
+        }
+      }
+    }
+
+    @with-variant(headerBlock.sheetHeaderBotMain)
+    sheetTopBar {
+      actionCluster {
+        workersTrigger {
+          display: .none
         }
       }
     }
@@ -445,65 +420,63 @@ export minimalCompanionMainOnly = frame : minimalCompanionZen {
   meta: {chat: "main", click: "Bot avatar or popup header", sideChats: 0},
   left: 3500px,
   top: 80px,
-  overrides: [insert(chats, after = minimalCompanionZen.sheetInsetWrapper)],
+  overrides: [insert(chats, after = minimalCompanionZen.paper)],
 
-  sheetInsetWrapper {
-    insetPaperSheet {
-      composerDock {
-        @with-variant(composerBlock.composerIdle)
-        activeComposer {}
-      }
+  paper {
+    composerDock {
+      @with-variant(composerBlock.composerIdle)
+      activeComposer {}
+    }
 
-      conversationStream {
-        liquidStream {
-          activeRevealLine {
-            display: .none
-          }
-
-          settledLine {
-            contents: "The build passed. No alerts since 21:14."
-          }
+    conversationStream {
+      liquidStream {
+        activeRevealLine {
+          display: .none
         }
 
-        @with-variant(activity.activityStack)
-        trail {}
-
-        msgUser {
-          bubble {
-            msgText {
-              contents: "Watch the release build tonight."
-            }
-          }
+        settledLine {
+          contents: "The build passed. No alerts since 21:14."
         }
       }
 
-      @with-variant(headerBlock.sheetHeaderBotMain)
-      sheetTopBar {
-        titleCluster {
-          botBadge {
-            bIco {
-              @with-variant(badges.avatarTile)
-              avatarBg {
-                leadingIcon {
-                  contents: watch
-                }
+      @with-variant(activity.activityStack)
+      trail {}
+
+      msgUser {
+        bubble {
+          msgText {
+            contents: "Watch the release build tonight."
+          }
+        }
+      }
+    }
+
+    @with-variant(headerBlock.sheetHeaderBotMain)
+    sheetTopBar {
+      titleCluster {
+        botBadge {
+          bIco {
+            @with-variant(badges.avatarTile)
+            avatarBg {
+              leadingIcon {
+                contents: watch
               }
             }
+          }
 
-            bName {
-              contents: "infra-watch"
-            }
+          bName {
+            contents: "infra-watch"
           }
         }
+      }
 
-        actionCluster {
-          portsTrigger {
-            display: .none
-          }
+      actionCluster {
+        portsTrigger {
+          display: .none
+        }
 
-          workersTrigger {
-            display: .none
-          }
+        workersTrigger {
+          display: .none
         }
       }
     }

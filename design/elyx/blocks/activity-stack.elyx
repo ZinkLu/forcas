@@ -25,6 +25,7 @@ import "resources/assets/image.svg" as imageGlyph
 import "resources/assets/notebook-pen.svg" as itemNoteGlyph
 import "resources/assets/external-open.svg" as externalOpenGlyph
 import "resources/assets/send-horizontal.svg" as workerGlyph
+import "controls/text.elyx" as t
 
 // Everything an Agent does between two messages shares one tight pure-icon strip.
 // Each step appends one circular glyph badge in order; cards surfaced by default tether below
@@ -149,15 +150,9 @@ export activityStack = frame {
       padding: [0px, 9px, 0px, 4px],
       children: count,
 
-      count = text {
+      count = text : t.microMediumTabular {
         fill: c.ink.tertiary,
-        contents: "+14",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.micro,
-        font-features: .tabular-figures,
-        vertical-align: .center
+        contents: "+14"
       }
     }
 
@@ -206,16 +201,10 @@ export activityStack = frame {
     }
   }
 
-  failure = text {
+  failure = text : t.microTabular {
     display: .none,
     fill: opacity(c.accent.error, 48%),
-    contents: "1 failed",
-    font-size: n.typeSize.micro,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.micro,
-    font-features: .tabular-figures,
-    vertical-align: .center
+    contents: "1 failed"
   }
 }
 
@@ -451,15 +440,8 @@ export activitySummary = frame {
     ignore-stack: .true
   }
 
-  line = text {
-    fill: c.ink.primary,
-    contents: "Thought 8s · Read 3 · Edited 1 · Ran 2",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.caption,
-    font-features: .tabular-figures,
-    vertical-align: .center
+  line = text : t.captionMediumTabular {
+    contents: "Thought 8s · Read 3 · Edited 1 · Ran 2"
   }
 }
 
@@ -486,24 +468,12 @@ export activityStepDetail = frame {
     layout: {stack: {align-items: .center, item-gap: 4px}},
     children: [verb, target],
 
-    verb = text {
-      fill: c.ink.primary,
-      contents: "Edited",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+    verb = text : t.labelMedium {
+      contents: "Edited"
     }
 
-    target = text {
-      fill: c.ink.primary,
-      contents: "ChatTranscript.swift",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    target = text : t.captionMono {
+      contents: "ChatTranscript.swift"
     }
   }
 
@@ -511,37 +481,18 @@ export activityStepDetail = frame {
     layout: {stack: {align-items: .center, item-gap: 8px}},
     children: [added, removed, detail],
 
-    added = text {
+    added = text : t.captionTabular {
       fill: c.accent.diff-add-ink,
-      contents: "+18",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      contents: "+18"
     }
 
-    removed = text {
+    removed = text : t.captionTabular {
       fill: c.accent.diff-del-ink,
-      contents: "−6",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      contents: "−6"
     }
 
-    detail = text {
-      fill: c.ink.secondary,
-      contents: "3s",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
+    detail = text : t.captionTabular {
+      contents: "3s"
     }
   }
 }
@@ -683,24 +634,13 @@ export activityEvent = frame {
         layout: {stack: {align-items: .center, item-gap: 4px}},
         children: [verb, target],
 
-        verb = text {
+        verb = text : t.label {
           fill: c.ink.secondary,
-          contents: "Read",
-          font-size: n.typeSize.label,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.label,
-          vertical-align: .center
+          contents: "Read"
         }
 
-        target = text {
-          fill: c.ink.primary,
-          contents: "ChatTranscript.swift",
-          font-size: n.typeSize.caption,
-          font-family: f.family.mono,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          vertical-align: .center
+        target = text : t.captionMono {
+          contents: "ChatTranscript.swift"
         }
       }
 
@@ -708,39 +648,20 @@ export activityEvent = frame {
         layout: {stack: {align-items: .center, item-gap: 8px}},
         children: [added, removed, detail, disclosure],
 
-        added = text {
+        added = text : t.captionTabular {
           display: .none,
           fill: c.accent.diff-add-ink,
-          contents: "+18",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          font-features: .tabular-figures,
-          vertical-align: .center
+          contents: "+18"
         }
 
-        removed = text {
+        removed = text : t.captionTabular {
           display: .none,
           fill: c.accent.diff-del-ink,
-          contents: "−6",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          font-features: .tabular-figures,
-          vertical-align: .center
+          contents: "−6"
         }
 
-        detail = text {
-          fill: c.ink.secondary,
-          contents: "312 lines",
-          font-size: n.typeSize.caption,
-          font-family: f.family.ui,
-          font-style: "Regular",
-          line-height: n.lineHeight.caption,
-          font-features: .tabular-figures,
-          vertical-align: .center
+        detail = text : t.captionTabular {
+          contents: "312 lines"
         }
 
         disclosure = asset {
@@ -833,15 +754,9 @@ export activityNote = frame : activityEvent {
     }
   }
 
-  words = text {
+  words = text : t.label {
     width: 100%,
-    fill: c.ink.primary,
-    contents: "The build passes. I’ll run the transcript tests next.",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
+    contents: "The build passes. I’ll run the transcript tests next."
   }
 }
 
@@ -918,15 +833,10 @@ export activityThoughtOpen = frame : activityThought {
     padding-right: 0px
   }
 
-  body = text {
+  body = text : t.label {
     width: 100%,
     fill: c.ink.secondary,
-    contents: "Rows above the anchor change height when an image or a diff finishes loading, so the view jumps. Pinning the first visible row keeps the place without measuring every row.",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
+    contents: "Rows above the anchor change height when an image or a diff finishes loading, so the view jumps. Pinning the first visible row keeps the place without measuring every row."
   }
 }
 
@@ -951,26 +861,16 @@ export activityDiff = frame {
     padding: [0px, 12px],
     children: [number, code],
 
-    number = text {
+    number = text : t.microMono {
       width: 24px,
       fill: c.accent.diff-del-ink,
       contents: "252",
-      font-size: n.typeSize.micro,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      align: .right,
-      vertical-align: .center
+      align: .right
     }
 
-    code = text {
+    code = text : t.captionMono {
       fill: c.accent.diff-del-ink,
-      contents: "− scrollToBottom()",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+      contents: "− scrollToBottom()"
     }
   }
 
@@ -982,26 +882,16 @@ export activityDiff = frame {
     padding: [0px, 12px],
     children: [number, code],
 
-    number = text {
+    number = text : t.microMono {
       width: 24px,
       fill: c.accent.diff-add-ink,
       contents: "252",
-      font-size: n.typeSize.micro,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      align: .right,
-      vertical-align: .center
+      align: .right
     }
 
-    code = text {
+    code = text : t.captionMono {
       fill: c.accent.diff-add-ink,
-      contents: "+ if isFollowing {",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+      contents: "+ if isFollowing {"
     }
   }
 
@@ -1013,26 +903,16 @@ export activityDiff = frame {
     padding: [0px, 12px],
     children: [number, code],
 
-    number = text {
+    number = text : t.microMono {
       width: 24px,
       fill: c.accent.diff-add-ink,
       contents: "253",
-      font-size: n.typeSize.micro,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      align: .right,
-      vertical-align: .center
+      align: .right
     }
 
-    code = text {
+    code = text : t.captionMono {
       fill: c.accent.diff-add-ink,
-      contents: "+     scrollToBottom()",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+      contents: "+     scrollToBottom()"
     }
   }
 
@@ -1044,26 +924,16 @@ export activityDiff = frame {
     padding: [0px, 12px],
     children: [number, code],
 
-    number = text {
+    number = text : t.microMono {
       width: 24px,
       fill: c.accent.diff-add-ink,
       contents: "254",
-      font-size: n.typeSize.micro,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      align: .right,
-      vertical-align: .center
+      align: .right
     }
 
-    code = text {
+    code = text : t.captionMono {
       fill: c.accent.diff-add-ink,
-      contents: "+ }",
-      font-size: n.typeSize.caption,
-      font-family: f.family.mono,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+      contents: "+ }"
     }
   }
 
@@ -1081,25 +951,12 @@ export activityDiff = frame {
     padding: [0px, 12px],
     children: [count, more, copy],
 
-    count = text {
-      fill: c.ink.secondary,
-      contents: "4 of 24 lines",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
+    count = text : t.captionTabular {
+      contents: "4 of 24 lines"
     }
 
-    more = text {
-      fill: c.ink.primary,
-      contents: "Show All",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    more = text : t.captionMedium {
+      contents: "Show All"
     }
 
     copy = asset {
@@ -1252,14 +1109,9 @@ export activityTasks = frame : activityEvent {
         contents: checkGlyph
       }
 
-      name = text {
+      name = text : t.label {
         fill: c.ink.secondary,
-        contents: "Compare baseline timings",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "Compare baseline timings"
       }
     }
 
@@ -1272,14 +1124,8 @@ export activityTasks = frame : activityEvent {
         doc: .nil
       }
 
-      name = text {
-        fill: c.ink.primary,
-        contents: "Test history loading",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+      name = text : t.label {
+        contents: "Test history loading"
       }
     }
 
@@ -1302,14 +1148,9 @@ export activityTasks = frame : activityEvent {
         }
       }
 
-      name = text {
+      name = text : t.label {
         fill: c.ink.secondary,
-        contents: "Collect the timing report",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.label,
-        vertical-align: .center
+        contents: "Collect the timing report"
       }
     }
   }
@@ -1329,26 +1170,15 @@ export activityOutput = frame {
   padding: [8px, 12px],
   children: [o1, o2],
 
-  o1 = text {
+  o1 = text : t.captionMono {
     width: 100%,
     fill: c.ink.secondary,
-    contents: "[142/160] Compiling ForcasChatUI ChatDiff.swift",
-    font-size: n.typeSize.caption,
-    font-family: f.family.mono,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+    contents: "[142/160] Compiling ForcasChatUI ChatDiff.swift"
   }
 
-  o2 = text {
+  o2 = text : t.captionMono {
     width: 100%,
-    fill: c.ink.primary,
-    contents: "[143/160] Compiling ForcasChatUI ChatTranscript.swift",
-    font-size: n.typeSize.caption,
-    font-family: f.family.mono,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+    contents: "[143/160] Compiling ForcasChatUI ChatTranscript.swift"
   }
 }
 
@@ -1401,24 +1231,13 @@ export activityLinkedWorker = frame {
       contents: codexGlyph
     }
 
-    action = text {
+    action = text : t.label {
       fill: c.ink.secondary,
-      contents: "Started",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+      contents: "Started"
     }
 
-    name = text {
-      fill: c.ink.primary,
-      contents: "Atlas",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+    name = text : t.labelMedium {
+      contents: "Atlas"
     }
 
     item = frame {
@@ -1429,14 +1248,8 @@ export activityLinkedWorker = frame {
       padding: [0px, 8px],
       children: label,
 
-      label = text {
-        fill: c.ink.secondary,
-        contents: "for #3",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+      label = text : t.micro {
+        contents: "for #3"
       }
     }
 
@@ -1455,26 +1268,14 @@ export activityLinkedWorker = frame {
 
       mark = frame : dots.statusDotRunning {}
 
-      label = text {
+      label = text : t.microMedium {
         fill: c.ink.primary,
-        contents: "Working",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+        contents: "Working"
       }
     }
 
-    time = text {
-      fill: c.ink.secondary,
-      contents: "14:30",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      font-features: .tabular-figures,
-      vertical-align: .center
+    time = text : t.captionTabular {
+      contents: "14:30"
     }
 
     disclosure = asset {
@@ -1485,15 +1286,9 @@ export activityLinkedWorker = frame {
     }
   }
 
-  task = text {
+  task = text : t.label {
     width: 100%,
-    fill: c.ink.primary,
-    contents: "Compare history loading with main.",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
+    contents: "Compare history loading with main."
   }
 }
 
@@ -1516,24 +1311,12 @@ export activityLinkedPreview = frame {
     contents: imageGlyph
   }
 
-  name = text {
-    fill: c.ink.primary,
-    contents: "Transcript timings",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
+  name = text : t.labelMedium {
+    contents: "Transcript timings"
   }
 
-  kind = text {
-    fill: c.ink.secondary,
-    contents: "HTML",
-    font-size: n.typeSize.micro,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.micro,
-    vertical-align: .center
+  kind = text : t.micro {
+    contents: "HTML"
   }
 
   open = asset {
@@ -1571,26 +1354,14 @@ export activityLinkedItemUpdate = frame {
     padding: [0px, 8px],
     children: label,
 
-    label = text {
-      fill: c.ink.secondary,
-      contents: "In Progress",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.micro,
-      vertical-align: .center
+    label = text : t.microMedium {
+      contents: "In Progress"
     }
   }
 
-  title = text {
+  title = text : t.labelMedium {
     width: 100%,
-    fill: c.ink.primary,
-    contents: "#3 · Scroll restoration",
-    font-size: n.typeSize.label,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.label,
-    vertical-align: .center
+    contents: "#3 · Scroll restoration"
   }
 
   disclosure = asset {

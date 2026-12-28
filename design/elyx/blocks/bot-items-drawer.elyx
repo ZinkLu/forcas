@@ -18,6 +18,7 @@ import "resources/assets/search.svg" as magnifier
 import "resources/assets/x-close.svg" as cross
 import "resources/assets/chat-bubble.svg" as chatBubble
 import "controls/menu.elyx" as menus
+import "controls/text.elyx" as t
 
 // Item status in the shared 12 pt slot. Needs You and In Progress are the marks used everywhere else.
 // The rest stay grey, so amber always means a person or an Agent has something to do.
@@ -151,14 +152,9 @@ export itemPill = frame {
 
   mark = frame : itemMark {}
 
-  label = text {
+  label = text : t.microMedium {
     fill: c.ink.primary,
-    contents: "Needs You",
-    font-size: n.typeSize.micro,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.micro,
-    vertical-align: .center
+    contents: "Needs You"
   }
 
   chevron = asset {
@@ -275,15 +271,8 @@ export itemMetaChip = frame {
     contents: botGlyph
   }
 
-  label = text {
-    fill: c.ink.secondary,
-    contents: "2",
-    font-size: n.typeSize.micro,
-    font-family: f.family.ui,
-    font-style: "Medium",
-    line-height: n.lineHeight.micro,
-    font-features: .tabular-figures,
-    vertical-align: .center
+  label = text : t.microMediumTabular {
+    contents: "2"
   }
 }
 
@@ -344,25 +333,14 @@ export itemSectionHeader = frame {
     layout: {stack: {align-items: .center, item-gap: 4px}},
     children: [title, count, countPill],
 
-    title = text {
+    title = text : t.captionMedium {
       fill: c.ink.secondary,
-      contents: "In Progress",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+      contents: "In Progress"
     }
 
-    count = text {
+    count = text : t.microTabular {
       fill: c.ink.tertiary,
-      contents: "2",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      contents: "2"
     }
 
     countPill = frame {
@@ -374,15 +352,9 @@ export itemSectionHeader = frame {
       padding: [0px, 6px],
       children: value,
 
-      value = text {
+      value = text : t.microMediumTabular {
         fill: c.accent.quota-warn-ink,
-        contents: "1",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.micro,
-        font-features: .tabular-figures,
-        vertical-align: .center
+        contents: "1"
       }
     }
   }
@@ -464,15 +436,10 @@ export itemCardNeedsYou = frame {
       mark = frame : itemMark {}
     }
 
-    title = text {
+    title = text : t.labelMedium {
       meta: {lineLimit: 2, truncation: "tail"},
       width: 100%,
-      fill: c.ink.primary,
-      contents: "Ship the scroll fix",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.label
+      contents: "Ship the scroll fix"
     }
 
     trailing = frame {
@@ -481,15 +448,9 @@ export itemCardNeedsYou = frame {
       layout: {stack: {justify-content: .end, align-items: .center}},
       children: [age, moreBtn],
 
-      age = text {
+      age = text : t.microTabular {
         fill: c.ink.tertiary,
-        contents: "4m",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        font-features: .tabular-figures,
-        vertical-align: .center
+        contents: "4m"
       }
 
       moreBtn = frame {
@@ -516,15 +477,10 @@ export itemCardNeedsYou = frame {
     padding: [0px, 0px, 4px, 20px],
     children: prompt,
 
-    prompt = text {
+    prompt = text : t.caption {
       meta: {lineLimit: 2, truncation: "tail"},
       width: 100%,
-      fill: c.ink.secondary,
-      contents: "Which changes go out today?",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption
+      contents: "Which changes go out today?"
     }
   }
 
@@ -546,15 +502,9 @@ export itemCardNeedsYou = frame {
       layout: {stack: {align-items: .center, item-gap: 4px}},
       children: [number, prChip],
 
-      number = text {
+      number = text : t.microTabular {
         fill: c.ink.tertiary,
-        contents: "#12",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        font-features: .tabular-figures,
-        vertical-align: .center
+        contents: "#12"
       }
 
       prChip = frame : itemMetaChipPR {
@@ -573,14 +523,9 @@ export itemCardNeedsYou = frame {
       padding: [0px, 8px],
       children: label,
 
-      label = text {
+      label = text : t.microMedium {
         fill: c.ink.primary,
-        contents: "Answer",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+        contents: "Answer"
       }
     }
   }
@@ -654,27 +599,16 @@ export itemRow = frame {
       layout: {grid: {columns: [1fr, .auto], rows: .auto, column-gap: 4px}},
       children: [title, age],
 
-      title = text {
+      title = text : t.labelMedium {
         meta: {lineLimit: 2, truncation: "tail"},
         width: 100%,
-        fill: c.ink.primary,
-        contents: "Ship the scroll fix",
-        font-size: n.typeSize.label,
-        font-family: f.family.ui,
-        font-style: "Medium",
-        line-height: n.lineHeight.label
+        contents: "Ship the scroll fix"
       }
 
-      age = text {
+      age = text : t.microTabular {
         height: 16px,
         fill: c.ink.tertiary,
-        contents: "4m",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        font-features: .tabular-figures,
-        vertical-align: .center
+        contents: "4m"
       }
     }
 
@@ -684,26 +618,14 @@ export itemRow = frame {
       layout: {stack: {align-items: .center, item-gap: 4px}},
       children: [wait, number, workerChip, prChip],
 
-      wait = text {
+      wait = text : t.micro {
         display: .none,
-        fill: c.ink.secondary,
-        contents: "CI",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        vertical-align: .center
+        contents: "CI"
       }
 
-      number = text {
+      number = text : t.microTabular {
         fill: c.ink.tertiary,
-        contents: "#12",
-        font-size: n.typeSize.micro,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.micro,
-        font-features: .tabular-figures,
-        vertical-align: .center
+        contents: "#12"
       }
 
       workerChip = frame : itemMetaChip {
@@ -1011,25 +933,12 @@ export itemFilter = frame {
     padding: [0px, 8px],
     children: [label, count],
 
-    label = text {
-      fill: c.ink.primary,
-      contents: "Open",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Medium",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    label = text : t.captionMedium {
+      contents: "Open"
     }
 
-    count = text {
-      fill: c.ink.secondary,
-      contents: "6",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+    count = text : t.microTabular {
+      contents: "6"
     }
   }
 
@@ -1040,25 +949,13 @@ export itemFilter = frame {
     padding: [0px, 8px],
     children: [label, count],
 
-    label = text {
-      fill: c.ink.secondary,
-      contents: "All",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    label = text : t.caption {
+      contents: "All"
     }
 
-    count = text {
+    count = text : t.microTabular {
       fill: c.ink.tertiary,
-      contents: "9",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.micro,
-      font-features: .tabular-figures,
-      vertical-align: .center
+      contents: "9"
     }
   }
 }
@@ -1113,14 +1010,8 @@ export itemShowMore = frame {
   padding: [0px, 28px],
   children: label,
 
-  label = text {
-    fill: c.ink.secondary,
-    contents: "Show More",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
+  label = text : t.caption {
+    contents: "Show More"
   }
 }
 
@@ -1289,14 +1180,9 @@ export rightDrawerItems = frame {
         contents: magnifier
       }
 
-      query = text {
+      query = text : t.caption {
         fill: c.ink.primary,
-        contents: "scroll",
-        font-size: n.typeSize.caption,
-        font-family: f.family.ui,
-        font-style: "Regular",
-        line-height: n.lineHeight.caption,
-        vertical-align: .center
+        contents: "scroll"
       }
     }
 
@@ -1574,14 +1460,8 @@ export rightDrawerItemsEmpty = frame : rightDrawerItems {
     padding: [0px, 8px],
     children: label,
 
-    label = text {
-      fill: c.ink.secondary,
-      contents: "No open items",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    label = text : t.caption {
+      contents: "No open items"
     }
   }
 }
