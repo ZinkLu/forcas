@@ -21,8 +21,7 @@ struct SSHHostPicker: View {
 
   private func current(in rows: [QuickDestination]) -> QuickDestination? {
     guard let cursor else { return rows.first }
-    // A refresh may promote a newly connected pairing above the selected SSH alias.
-    return rows.first { $0.id == cursor || $0.hostChoices.contains { .start($0.id) == cursor } } ?? rows.first
+    return rows.first { $0.matchesHostCursor(cursor) } ?? rows.first
   }
 
   /// The search, two rules and the footer around the list.
@@ -103,7 +102,9 @@ struct SSHHostPicker: View {
   static func connections(
     for item: QuickDestination, in hosts: [CompanionHost], open: @escaping @MainActor (String) -> Void
   ) -> [ChoiceItem] {
-    let routes = item.hostChoices.map { host in
+    let choices = item.hostChoices
+    guard choices.count > 1 else { return [] }
+    let routes = choices.map { host in
       let kind = host.sshAlias != nil ? "SSH" : host.isSSH ? "Orca SSH" : "Orca"
       let source = hosts.first { $0.id == host.source }
       return (host: host, kind: kind, note: host.hostname ?? host.sshAlias ?? source?.title ?? host.title)
@@ -121,7 +122,7 @@ struct SSHHostPicker: View {
   }
 }
 
-/// The name and Return open the preferred connection. The disclosure keeps other routes explicit.
+/// The entire row opens a live Orca pairing. Other hosts can offer multiple routes.
 private struct HostPickerRow: View {
   let ui: CompanionUI
   let item: QuickDestination
@@ -130,7 +131,8 @@ private struct HostPickerRow: View {
   @Environment(\.glassPalette) private var glass
 
   var body: some View {
-    let host = item.hostChoices.first
+    let choices = item.hostChoices
+    let host = choices.first
     let isLocal = host?.local == true
     let kind =
       host?.isOffline == true ? "Offline" : isLocal ? "This Mac" : host?.isSSH == false ? "Orca" : "SSH"
@@ -150,7 +152,7 @@ private struct HostPickerRow: View {
         }.foregroundStyle(isActive ? glass.primary : glass.secondary)
           .padding(.horizontal, 8).frame(height: 32).contentShape(Rectangle())
       }.glassControl()
-      if item.hostChoices.count > 1 {
+      if choices.count > 1 {
         let open = ui.choices.active == menu
         RowButton("Choose Connection", "chevron-down", active: open, tint: glass.secondary) {
           if open {
@@ -167,7 +169,7 @@ private struct HostPickerRow: View {
         box = $0
         ui.choices.move(menu, to: $0)
       }
-      .onChange(of: item.hostChoices) { ui.choices.close(menu) }
+      .onChange(of: choices) { ui.choices.close(menu) }
       .onDisappear { ui.choices.close(menu) }
   }
 }

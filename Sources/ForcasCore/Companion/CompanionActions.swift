@@ -221,8 +221,19 @@ public struct QuickDestination: Identifiable, Equatable, Sendable {
   public let detail: String
   public let icon: CompanionIcon
   public var activity: CompanionActivity = .idle
-  /// Only the terminal host picker groups routes. The first one is the default for Return.
-  public private(set) var hostChoices: [CompanionHost] = []
+  private var hostMatches: [CompanionHost] = []
+
+  /// The first route opens on click or Return. A live pairing is the only choice on its row.
+  public var hostChoices: [CompanionHost] {
+    guard let host = hostMatches.first, host.isLivePairing else { return hostMatches }
+    return [host]
+  }
+
+  /// Keep the cursor on the same row when a newly connected pairing replaces its SSH alias.
+  public func matchesHostCursor(_ cursor: ID) -> Bool {
+    id == cursor || hostMatches.contains { .start($0.id) == cursor }
+  }
+
   public var primary: Bool {
     if case .show(let target) = id { return target.mode != .term }
     return false
@@ -313,7 +324,7 @@ public struct QuickDestination: Identifiable, Equatable, Sendable {
       guard let (host, score) = matches.first else { continue }
       let row = Self(
         id: .start(host.id), title: host.title, detail: host.searchDetail, icon: .host(local: host.local),
-        hostChoices: matches.map(\.host))
+        hostMatches: matches.map(\.host))
       entries.append((score, row))
     }
     if query.contains("@"), SSHHost.isSafeAlias(query), positions[query.lowercased()] == nil,
